@@ -23,6 +23,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -106,8 +107,13 @@ async function aufrufe(fn, antworten = {}) {
 /** Die Ids der Zeilen eines Markup-Stuecks, in ihrer Reihenfolge. */
 const zeilenIds = (html) => [...html.matchAll(/data-swipe-id="(\d+)"/g)].map((m) => Number(m[1]));
 
-/** Zerlegt renderItems() in seine Gruppen: [{ html, kategorie|null }]. */
-function gruppen(html) {
+/**
+ * Zerlegt renderItems() in seine Gruppen: [{ html, kategorie|null }].
+ * @param {unknown} value
+ * @returns {any[]}
+ */
+function gruppen(value) {
+  const html = markupOf(value);
   return html.split('<div class="list-group ').slice(1).map((teil) => ({
     html: teil,
     abgehakt: teil.startsWith('item-ticked'),
@@ -173,7 +179,7 @@ test('renderItems: "Abgehakt" ist die letzte Gruppe, zugeklappt, mit Zaehler im 
   assert.equal(abgehakt.zaehler, 2);
   assert.equal(abgehakt.versteckt, false);
   assert.equal(abgehakt.traegerVersteckt, true, 'der Abschnitt startet zugeklappt');
-  assert.match(abgehakt.html, /data-ticked-toggle\s+aria-expanded="false" aria-controls="shopping-ticked-rows"/);
+  assert.match(abgehakt.html, /<button(?=[^>]*\sdata-ticked-toggle[\s>])(?=[^>]*\saria-expanded="false")(?=[^>]*\saria-controls="shopping-ticked-rows")[^>]*>/);
   assert.match(abgehakt.html, /aria-labelledby="shopping-ticked-label shopping-ticked-count"/,
     'Wort UND Zahl benennen den Knopf - zugeklappt ist die Zahl alles, was er ueber den Inhalt sagt');
   assert.match(abgehakt.html, /id="shopping-ticked-label">shopping\.tickedSection</);
@@ -495,7 +501,7 @@ test('Eine von Hand GEWAEHLTE Kategorie wird geschrieben, und die Liste baut neu
   // einzelnen Zeile fragt ihn nur ab.
   let neubau = 0;
   const liste5 = {
-    dataset: {}, replaceChildren() { neubau += 1; }, insertAdjacentHTML() {},
+    dataset: {}, ownerDocument: litDocument, replaceChildren() { neubau += 1; }, insertAdjacentHTML() {},
     querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
   };
   const base = f.container.querySelector;
@@ -638,8 +644,9 @@ test('Das Dropdown markiert Namen, die abgehakt auf der offenen Liste stehen - u
   const input = { value: 'kar', addEventListener(type, fn) { listeners[type] = fn; } };
   const dropdown = {
     hidden: true,
-    replaceChildren() { html = ''; },
-    insertAdjacentHTML(_pos, markup) { html += markup; },
+    ownerDocument: litDocument,
+    /** @param {...Node} nodes */
+    replaceChildren(...nodes) { html = nodesMarkup(nodes); },
     querySelectorAll: () => [],
   };
   const els = { '#item-name-input': input, '#autocomplete-dropdown': dropdown };

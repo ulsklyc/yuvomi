@@ -35,8 +35,17 @@ import { eachRule } from './css-rules.js';
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 
-const { installMiniDom, MiniElement } = await import('./mini-dom.js');
+const { installMiniDom, MiniElement, MiniText } = await import('./mini-dom.js');
+const { litDocument, markupOf, nodesMarkup } = await import('./lit-markup.js');
 installMiniDom();
+// The page draws with lit-html (utils/lit-draw.ts): it renders into a fragment of
+// the target's ownerDocument and hands that fragment over. A mini-dom element
+// takes it as the markup it stands for, as it takes insertAdjacentHTML.
+Object.defineProperty(MiniElement.prototype, 'ownerDocument', { get: () => litDocument, configurable: true });
+const miniAppend = MiniElement.prototype.append;
+MiniElement.prototype.append = function append(/** @type {unknown[]} */ ...nodes) {
+  miniAppend.call(this, ...nodes.map((n) => (typeof n === 'string' || n instanceof MiniElement || n instanceof MiniText ? n : { outerHTML: nodesMarkup([n]) })));
+};
 // Der Einkauf ruft `window.yuvomi.showToast` ohne `?.`.
 globalThis.window.yuvomi = { showToast() {}, ...globalThis.window.yuvomi };
 globalThis.window.innerWidth = 1280;
@@ -179,8 +188,9 @@ function klick({ aktion = null, id = 1, checked = 0, zeile = null } = {}) {
 
 test('Zeile bei `read`: der Haken bleibt als Zeichen, jede Handlung geht', async () => {
   zustand();
-  const html = await withAccess(LESEN, () => shopping.renderItem(artikel()));
-  assert.match(html, /<span class="item-check item-check--static\s*"\s+role="img"/);
+  const html = await withAccess(LESEN, () => markupOf(shopping.renderItem(artikel())));
+  // lit setzt gebundene Attribute hinter die festen: die Reihenfolge ist frei.
+  assert.match(html, /<span(?=[^>]*\bclass="item-check item-check--static\s*")(?=[^>]*\brole="img")[^>]*>/);
   assert.match(html, /aria-label="Milch: shopping\.itemStateOpen"/, 'die Beschriftung nennt den Zustand');
   for (const weg of ['data-action="toggle-item"', 'data-action="delete-item"', 'data-action="reorder-handle"',
     'swipe-reveal', 'shopping.markDoneLabel', 'data-lucide="pencil"']) {
@@ -192,7 +202,7 @@ test('Zeile bei `read`: der Haken bleibt als Zeichen, jede Handlung geht', async
 
 test('Zeile mit Schreibrecht (Gegenfall): Knopf, Griff, Bearbeiten, Loeschen, Wischflaechen', async () => {
   zustand();
-  const html = await withAccess(SCHREIBEN, () => shopping.renderItem(artikel()));
+  const html = await withAccess(SCHREIBEN, () => markupOf(shopping.renderItem(artikel())));
   for (const da of ['data-action="toggle-item"', 'data-action="delete-item"', 'data-action="reorder-handle"',
     'data-action="item-details"', 'swipe-reveal--done', 'swipe-reveal--delete']) {
     assert.ok(html.includes(da), `${da} fehlt - dann misst der Lesefall nichts`);
@@ -202,7 +212,7 @@ test('Zeile mit Schreibrecht (Gegenfall): Knopf, Griff, Bearbeiten, Loeschen, Wi
 
 test('Zeile bei `read`: ein abgehakter Artikel zeigt den Haken gesetzt und sagt es', async () => {
   zustand();
-  const html = await withAccess(LESEN, () => shopping.renderItem(artikel({ is_checked: 1 })));
+  const html = await withAccess(LESEN, () => markupOf(shopping.renderItem(artikel({ is_checked: 1 }))));
   assert.match(html, /item-check--static item-check--checked/);
   assert.match(html, /aria-label="Milch: shopping\.itemStateChecked"/);
 });
@@ -210,14 +220,14 @@ test('Zeile bei `read`: ein abgehakter Artikel zeigt den Haken gesetzt und sagt 
 test('Leseansicht-Knopf folgt dem Datensatz: nur, wo Preis, Laden, Link oder Notiz stehen', async () => {
   zustand();
   await withAccess(LESEN, () => {
-    assert.doesNotMatch(shopping.renderItem(artikel()), /data-action="item-details"/,
+    assert.doesNotMatch(markupOf(shopping.renderItem(artikel())), /data-action="item-details"/,
       'Name, Menge und Kategorie zeigt die Zeile selbst - der Knopf saehe nichts Neues');
     for (const feld of [{ notes: 'laktosefrei' }, { url: 'https://example.org' }, { price_cents: 129 }, { store_id: 9 }]) {
-      const html = shopping.renderItem(artikel(feld));
+      const html = markupOf(shopping.renderItem(artikel(feld)));
       assert.match(html, /data-action="item-details"/, `${Object.keys(feld)[0]} steht nur im Editor`);
       assert.match(html, /data-lucide="info"/, 'kein Stift: der Knopf oeffnet nichts zum Bearbeiten');
     }
-    assert.doesNotMatch(shopping.renderItem(artikel({ store_id: 404 })), /data-action="item-details"/,
+    assert.doesNotMatch(markupOf(shopping.renderItem(artikel({ store_id: 404 }))), /data-action="item-details"/,
       'ein Laden, den es nicht mehr gibt, ist kein Wert');
   });
 });
@@ -965,7 +975,10 @@ async function seite(modules, { search = '', items = [artikel()], lists = [LISTE
     '.shopping-item[data-item-id="1"]': treffer, '[data-action="new-list"]': neueListe,
   };
   const c = {
-    replaceChildren() { html = ''; },
+    // The page draws its frame with lit-html into a fragment (utils/lit-draw.ts).
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {unknown[]} */ ...n) { html = nodesMarkup(n); },
+    append(/** @type {unknown[]} */ ...n) { html += nodesMarkup(n); },
     // Nach den Daten raeumt render() alles ausser der Kuechen-Leiste einzeln
     // ab (die Leiste bleibt fuer die View Transition eingehaengt); das
     // Skelett traegt keinen FAB, das gesammelte Markup bleibt aussagekraeftig.

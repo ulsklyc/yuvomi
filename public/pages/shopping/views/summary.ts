@@ -3,7 +3,8 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import type { Markup } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
 import { priceReadText, itemPriceCents } from '../prices.ts';
@@ -15,26 +16,25 @@ import { priceReadText, itemPriceCents } from '../prices.ts';
  * "Tilde 3,00 €". Darum stehen Anzeige und Wortlaut getrennt.
  * @param {string} formatted
  */
-export function estimatedPriceHtml(formatted: string) {
-  return `<span aria-hidden="true">${esc(t('shopping.estimatedPrice', { price: formatted }))}</span>`
-    + `<span class="sr-only">${esc(t('shopping.estimatedPriceAria', { price: formatted }))}</span>`;
+export function estimatedPrice(formatted: string): Markup {
+  return html`<span aria-hidden="true">${t('shopping.estimatedPrice', { price: formatted })}</span><span class="sr-only">${t('shopping.estimatedPriceAria', { price: formatted })}</span>`;
 }
 
 /**
  * Die Huelle der Summenzeile (#1003): drei benannte Werte, ausgeblendet, bis
  * `renderShoppingSummary()` sie fuellt. Jeder Wert hat eine sichtbare und eine
- * gesprochene Fassung (siehe `estimatedPriceHtml`).
+ * gesprochene Fassung (siehe `estimatedPrice`).
  */
-export function renderShoppingSummaryShell() {
+export function renderShoppingSummaryShell(): Markup {
   /** @param {string} key @param {string} part */
-  const item = (key: string, part: string) => `
+  const item = (key: string, part: string) => html`
       <span class="shopping-price-summary__item">
-        <span class="shopping-price-summary__label">${esc(t(key))}</span>
+        <span class="shopping-price-summary__label">${t(key)}</span>
         <span class="shopping-price-summary__value" data-summary="${part}"><span class="shopping-price-summary__shown" aria-hidden="true"></span><span class="sr-only"></span></span>
       </span>`;
-  const dot = `
-      <span class="shopping-price-summary__dot" aria-hidden="true">${esc(t('shopping.metaSeparator'))}</span>`;
-  return `
+  const dot = html`
+      <span class="shopping-price-summary__dot" aria-hidden="true">${t('shopping.metaSeparator')}</span>`;
+  return html`
     <div class="shopping-price-summary" id="shopping-price-summary" hidden>${item('shopping.summaryRemaining', 'pending')}${dot}${item('shopping.summaryPurchased', 'purchased')}${dot}${item('shopping.summaryTotal', 'total')}
     </div>`;
 }

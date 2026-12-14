@@ -4,15 +4,18 @@
 
 import { flushRowFill } from '/utils/row-fill.js';
 import { stagger, collapseOut, expandIn, durationToken, drawIconsInSightOrder } from '/utils/ux.js';
-import { maybeShowSwipeHint, deferredRevealHtml } from '/utils/swipe-row.js';
+import { maybeShowSwipeHint } from '/utils/swipe-row.js';
 import { flipSnapshot, flipPlay } from '/utils/flip.js';
 import { t } from '/i18n.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { shopState, state } from '../state.ts';
 import { checkedOf, heldRows } from '../sync.ts';
 import { placementOf } from '../model.ts';
 import { readOnly, shown } from '../access.ts';
 import { renderShoppingSummary } from './summary.ts';
-import { renderItemMeta, renderItemTags, itemStateLabel, renderItemDetailsMeta } from './item-row.ts';
+import { renderItemMeta, renderItemTags, itemStateLabel, renderItemDetailsMeta, doneRevealContent } from './item-row.ts';
+import { deferredReveal } from './reveal.ts';
 import { destroyItemSortables, refreshHandleLabels, wireItemReorder, wireSwipeGestures } from './reorder.ts';
 import { updateCheckedActions } from '../bulk.ts';
 import { toggleCategoryCollapse, toggleTickedSection, mountItems, applyLaneFreeze } from './list.ts';
@@ -267,14 +270,9 @@ export function updateItemRow(container: HTMLElement, item: ShoppingItem) {
 
   // Swipe-Affordance (links) spiegelt den neuen Status
   const reveal = row.querySelector<HTMLElement>('.swipe-reveal--done');
-  // Bleibt aufgeschoben, wie die Zeile sie gebaut hat (`deferredRevealHtml`):
+  // Bleibt aufgeschoben, wie die Zeile sie gebaut hat (`deferredReveal`):
   // erst die naechste Geste haengt sie ein.
-  if (reveal) {
-    reveal.replaceChildren();
-    reveal.insertAdjacentHTML('beforeend', deferredRevealHtml(`
-      <i data-lucide="${isDone ? 'rotate-ccw' : 'check'}" class="icon-xl" aria-hidden="true"></i>
-      <span>${isDone ? t('shopping.swipeBack') : t('shopping.swipeCheck')}</span>`));
-  }
+  if (reveal) draw(reveal, html`${deferredReveal(doneRevealContent(isDone))}`);
 }
 
 /**
@@ -292,12 +290,9 @@ export function refreshItemName(container: HTMLElement, item: ShoppingItem) {
   const nameEl = card?.querySelector<HTMLElement>('.list-row__name');
   if (!nameEl) return;
 
-  nameEl.replaceChildren(document.createTextNode(item.name));
-  const metaHtml = renderItemMeta(item);
-  if (metaHtml) {
-    nameEl.insertAdjacentHTML('beforeend', metaHtml);
-    if (window.lucide) window.lucide.createIcons({ el: nameEl });
-  }
+  const meta = renderItemMeta(item);
+  draw(nameEl, html`${item.name}${meta}`);
+  if (meta !== nothing && window.lucide) window.lucide.createIcons({ el: nameEl });
 
   /* Die Metazeile trägt seit dem Zeilenschnitt ZWEI Dinge, Menge und Etiketten.
    * `metaEl.textContent = …` hätte die Etiketten dabei mitgelöscht - deshalb
@@ -305,15 +300,14 @@ export function refreshItemName(container: HTMLElement, item: ShoppingItem) {
    * wenn beides fehlt. */
   const main = card!.querySelector<HTMLElement>('.list-row__main');
   const metaEl = main?.querySelector<HTMLElement>('.list-row__meta');
-  const detailsMetaHtml = renderItemDetailsMeta(item);
-  const tagsHtml = renderItemTags(item.tags);
+  const detailsMeta = renderItemDetailsMeta(item);
+  const tags = renderItemTags(item.tags);
 
-  if (detailsMetaHtml || tagsHtml) {
+  if (detailsMeta !== nothing || tags !== nothing) {
     if (!metaEl) {
-      main?.insertAdjacentHTML('beforeend', `<div class="list-row__meta">${detailsMetaHtml}${tagsHtml}</div>`);
+      if (main) draw(main, html`<div class="list-row__meta">${detailsMeta}${tags}</div>`, 'beforeend');
     } else {
-      metaEl.replaceChildren();
-      metaEl.insertAdjacentHTML('beforeend', `${detailsMetaHtml}${tagsHtml}`);
+      draw(metaEl, html`${detailsMeta}${tags}`);
     }
   } else {
     metaEl?.remove();

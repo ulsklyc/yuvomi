@@ -174,14 +174,14 @@ function einkaufZustand() {
 
 test('Einkauf bei `shopping: read`: der Info-Knopf heisst „Details anzeigen" samt Artikel', () => {
   einkaufZustand();
-  const zeile = (modules, over) => withAccess(modules, () => shopping.renderItem(artikel(over)));
+  const zeile = (modules, over) => withAccess(modules, () => markupOf(shopping.renderItem(artikel(over))));
   const name = (html) => html.match(/<button class="row-action" data-action="item-details"[^>]*aria-label="([^"]*)"/)?.[1];
 
   const lesend = zeile({ shopping: 'read' });
   assert.match(lesend, /data-lucide="info"/, 'der Knopf zur Leseansicht steht');
   assert.equal(name(lesend), 'common.showDetails: Milch', 'derselbe Satz wie an den anderen Lesezeilen, mit dem Objekt');
-  assert.equal(name(zeile({ shopping: 'read' }, { name: 'A "B" <c>' })), 'common.showDetails: A &quot;B&quot; &lt;c&gt;',
-    'der Name laeuft durch esc()');
+  assert.equal(name(zeile({ shopping: 'read' }, { name: 'A "B" <c>' })), 'common.showDetails: A &quot;B&quot; <c>',
+    'der Name ist ein gebundener Attributwert: das Anfuehrungszeichen beendet das Attribut nicht (der Serialisierer laesst < im Attribut stehen)');
 
   const schreibend = zeile({ shopping: 'write' });
   assert.match(schreibend, /data-lucide="pencil"/);

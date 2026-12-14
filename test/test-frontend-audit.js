@@ -23867,7 +23867,10 @@ test('R22-F F2.1: Aufgaben und Einkauf bauen ihre Zeilen ueber row-fill, Platzha
   const shop = pageSource('shopping');
   const mount = shop.slice(shop.indexOf('function mountItems('), shop.indexOf('function renderItems('));
   assert.match(mount, /const fill = beginRowFill\(listEl, \{ group: '\.list-group' \}\);/, 'Einkauf: der Aufbau der Liste beginnt keine Fuellung');
-  assert.match(mount, /renderItems\(fill\.rows\)/);
+  // Seit Phase 4 (2c) wie die Aufgaben: filledRows() reicht die Zeilen als
+  // lit-Vorlagen weiter und nur den ersten Aufbau (fill.lazy) ueber fill.rows.
+  assert.match(mount, /renderItems\(filledRows\(fill, listEl\.ownerDocument\)\)/, 'Einkauf: die Zeilen kommen nicht ueber fill.rows');
+  assert.match(mount, /fill\.lazy\s*\?\s*html`\$\{foreign\(fill\.rows\(items, /, 'Einkauf: der erste Aufbau setzt die Platzhalter von fill.rows');
   assert.match(mount, /fill\.start\(/);
   assert.match(shop.slice(shop.indexOf('function revealHighlightedItem(')), /^\s*flushRowFill\(/m, 'Einkauf: die angesteuerte Zeile muss stehen');
 

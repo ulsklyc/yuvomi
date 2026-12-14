@@ -5,7 +5,8 @@
 import { api } from '/api.js';
 import { collapseOut, expandIn, isImeComposing } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
 import { findPageFab } from '/utils/fab.js';
 import { showToast, feedbackScope } from '/utils/toast-show.js';
@@ -144,16 +145,15 @@ export function wireAutocomplete(container: HTMLElement) {
         const suggestions = data.data ?? [];
         if (!suggestions.length) { dropdown.hidden = true; return; }
 
-        dropdown.replaceChildren();
         // Angezeigt wird nur der Name - Kategorie/Menge reisen unsichtbar als
         // data-Attribute mit und füllen beim Wählen die übrigen Felder (#1103).
         // Ein Name, der abgehakt auf dieser Liste steht, sagt es (#1816): die
         // Wahl holt dann die Zeile zurueck, statt eine zweite anzulegen.
-        dropdown.insertAdjacentHTML('beforeend', suggestions.map((s: { name: string; category?: string | null; quantity?: string | null }, i: number) =>
-          `<div class="autocomplete-item" data-idx="${i}" data-name="${esc(s.name)}"
-                data-category="${esc(s.category ?? '')}" data-quantity="${esc(s.quantity ?? '')}"><span>${esc(s.name)}</span>${
-            tickedItemNamed(s.name) ? `<span class="autocomplete-item__state">${esc(t('shopping.itemStateChecked'))}</span>` : ''}</div>`
-        ).join(''));
+        draw(dropdown, html`${suggestions.map((s: { name: string; category?: string | null; quantity?: string | null }, i: number) =>
+          html`<div class="autocomplete-item" data-idx="${i}" data-name="${s.name}"
+                data-category="${s.category ?? ''}" data-quantity="${s.quantity ?? ''}"><span>${s.name}</span>${
+            tickedItemNamed(s.name) ? html`<span class="autocomplete-item__state">${t('shopping.itemStateChecked')}</span>` : nothing}</div>`
+        )}`);
         dropdown.hidden = false;
         activeIdx = -1;
 
