@@ -81,6 +81,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   result at 100 rows, oldest due date first. Done tasks are not archived automatically, so a
   household with more than 100 of them filled the whole limit, and an open task due today could
   drop out of the answer entirely. `status: "done"` still lists them.
+- **Custom fields of a shift type stay readable on a phone (#3130).** When editing a shift
+  type on a narrow screen, the field name, the "Show on calendar" switch and its label ran into
+  each other. The row now breaks into two lines: the field name on top, the switch and the
+  move and remove buttons below.
 
 ## [2.100.0] - 2026-12-13
 
