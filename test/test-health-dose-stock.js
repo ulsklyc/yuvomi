@@ -1,0 +1,172 @@
+/**
+ * Modul: Health-API-Test, Bestand je Dosis-Eintrag (#3176, Codex an #3232)
+ * Zweck: Was eine Buchung wirklich vom Bestand abzog, steht in der Zeile
+ *        (`medication_logs.stock_deducted`, v291), und genau das geht beim
+ *        Zuruecknehmen wieder zurueck - ueber PATCH (Dialog "Dosis-Eintrag")
+ *        wie ueber /undo (Toast): hoechstens er, auch wenn der Client mehr
+ *        verlangt. Bis hierher deckelte die Gutschrift nur auf die Dosis: bei
+ *        0,5 Tabletten Rest und einer Dosis von 1 ging 0,5 ab, der Dialog
+ *        schrieb beim Wieder-Oeffnen aber die volle Dosis gut, und der Bestand
+ *        stand danach hoeher als vorher. Altzeilen (Spalte NULL) behalten den
+ *        Deckel auf die Dosis.
+ * Ausfuehren: node --test test/test-health-dose-stock.js (Teil von test:health-api)
+ */
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import test from 'node:test';
+// @ts-expect-error better-sqlite3-multiple-ciphers ships no type declarations (TS7016)
+import Database from 'better-sqlite3-multiple-ciphers';
+import { createHealthApp } from './health-app.js';
+import { buildMigratedDatabase } from './helpers/migrated-database.js';
+
+process.env.DB_PATH = ':memory:';
+
+const { MIGRATIONS, _setTestDatabase } = await import('../server/db.js');
+
+const db = buildMigratedDatabase(Database, MIGRATIONS);
+_setTestDatabase(db);
+
+const userA = db.prepare(`INSERT INTO users (username, display_name, password_hash, role)
+  VALUES ('alice', 'Alice', '$2b$12$x', 'member')`).run().lastInsertRowid;
+
+const app = await createHealthApp({
+  auth: (req, _res, next) => {
+    req.authUserId = userA;
+    req.authRole = 'member';
+    req.session = { userId: userA, role: 'member' };
+    next();
+  },
+});
+const server = http.createServer(app);
+await new Promise((r) => server.listen(0, '127.0.0.1', () => r(null)));
+const address = /** @type {import('node:net').AddressInfo} */ (server.address());
+const base = `http://127.0.0.1:${address.port}/api/v1/health`;
+test.after(() => { server.close(); });
+
+/**
+ * @param {string} method
+ * @param {string} path
+ * @param {Record<string, unknown>} [body]
+ */
+async function call(method, path, body) {
+  const res = await fetch(`${base}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null };
+}
+
+/** @param {number} id */
+const stockOf = (id) => db.prepare('SELECT stock_qty FROM medications WHERE id = ?').get(id).stock_qty;
+/** @param {number} lid */
+const storedOf = (lid) => db.prepare('SELECT stock_deducted FROM medication_logs WHERE id = ?').get(lid).stock_deducted;
+
+/**
+ * Ein Medikament mit Bestand und Zeitplan (Dosis 1) samt offenem Eintrag.
+ * @param {string} name
+ * @param {number} stock
+ */
+async function pendingEntry(name, stock) {
+  const med = await call('POST', '/medications', { name, stock_qty: stock });
+  const id = med.body.data.id;
+  const sched = await call('POST', `/medications/${id}/schedules`, { time_of_day: '08:00', dose_qty: 1 });
+  const pending = await call('POST', `/medications/${id}/logs`, {
+    status: 'pending', scheduled_at: '2026-06-10T08:00', schedule_id: sched.body.data.id, dose_qty: 1,
+  });
+  assert.equal(pending.status, 201);
+  return { id, lid: pending.body.data.id };
+}
+
+test('Dialog: abhaken bei 0,5 Rest und Dosis 1, wieder offen - der Bestand steht wieder bei 0,5', async () => {
+  const { id, lid } = await pendingEntry('Rest-Dialog', 0.5);
+  // Genau, was der Dialog schickt: die Dosis des Eintrags, in beide Richtungen.
+  const taken = await call('PATCH', `/logs/${lid}`, { status: 'taken', taken_at: '2026-06-10T08:05', stock_deduct: 1 });
+  assert.equal(taken.status, 200);
+  assert.equal(taken.body.stock_deducted, 0.5, 'nur der Rest ging ab');
+  assert.equal(stockOf(id), 0);
+
+  const reopened = await call('PATCH', `/logs/${lid}`, { status: 'pending', stock_credit: 1 });
+  assert.equal(reopened.status, 200);
+  assert.equal(reopened.body.stock_credited, 0.5, 'gedeckelt auf den gespeicherten Abzug, nicht auf die Dosis');
+  assert.equal(stockOf(id), 0.5, 'kein Bestand aus dem Nichts');
+  assert.equal(storedOf(lid), null, 'nach der Gutschrift ist nichts mehr offen');
+
+  // Ein zweiter Durchgang bucht wieder genau, was da ist.
+  await call('PATCH', `/logs/${lid}`, { status: 'taken', stock_deduct: 1 });
+  assert.equal(stockOf(id), 0);
+  assert.equal(storedOf(lid), 0.5, 'die Zeile haelt den echten Abzug');
+  await call('PATCH', `/logs/${lid}`, { status: 'skipped', stock_credit: 1 });
+  assert.equal(stockOf(id), 0.5);
+  // Weniger als abging verlangt: nur das geht zurueck.
+  await call('PATCH', `/logs/${lid}`, { status: 'taken', stock_deduct: 1 });
+  const partial = await call('PATCH', `/logs/${lid}`, { status: 'pending', stock_credit: 0.25 });
+  assert.equal(partial.body.stock_credited, 0.25);
+  assert.equal(stockOf(id), 0.25);
+});
+
+test('Undo: abhaken bei 0,5 Rest und Dosis 1, zuruecknehmen - die Zeile deckelt die Gutschrift', async () => {
+  const { id, lid } = await pendingEntry('Rest-Undo', 0.5);
+  const taken = await call('POST', `/logs/${lid}/take`, { stock_deduct: 1 });
+  assert.equal(taken.body.stock_deducted, 0.5);
+  // Ein Client, der die Antwort nicht mehr kennt (anderer Tab, neu geladen),
+  // schickt die Dosis - gutgeschrieben wird trotzdem nur, was abging.
+  const undo = await call('POST', `/logs/${lid}/undo`, { stock_credit: 1 });
+  assert.equal(undo.status, 200);
+  assert.equal(undo.body.data.status, 'pending');
+  assert.equal(stockOf(id), 0.5, 'nicht mehr als vorher');
+  assert.equal(storedOf(lid), null);
+
+  // Der Toast schickt, was die Antwort nannte - auch das geht genau zurueck.
+  const again = await call('POST', `/logs/${lid}/take`, { stock_deduct: 1 });
+  assert.equal(stockOf(id), 0);
+  assert.equal(storedOf(lid), 0.5, 'die Zeile haelt den echten Abzug');
+  await call('POST', `/logs/${lid}/undo`, { stock_credit: again.body.stock_deducted });
+  assert.equal(stockOf(id), 0.5);
+
+  // `{}` schreibt wie bisher nichts gut: die Zeile ist Obergrenze, nicht Auftrag.
+  await call('POST', `/logs/${lid}/take`, { stock_deduct: 1 });
+  await call('POST', `/logs/${lid}/undo`, {});
+  assert.equal(stockOf(id), 0, 'ohne verlangte Gutschrift keine');
+  assert.equal(storedOf(lid), null);
+  db.prepare('UPDATE medications SET stock_qty = 0.5 WHERE id = ?').run(id);
+
+  // Bedarfsdosis: POST .../logs schreibt den Abzug ebenso in die neue Zeile.
+  const prn = await call('POST', `/medications/${id}/logs`, { status: 'taken', dose_qty: 1, stock_deduct: 1 });
+  assert.equal(prn.status, 201);
+  assert.equal(storedOf(prn.body.data.id), 0.5);
+  await call('POST', `/logs/${prn.body.data.id}/undo`, { stock_credit: 1 });
+  assert.equal(stockOf(id), 0.5);
+});
+
+test('Ohne gefuehrten Bestand: der Abzug ist 0, und das Zuruecknehmen erzeugt keinen', async () => {
+  const med = await call('POST', '/medications', { name: 'Ohne-Bestand' });
+  const id = med.body.data.id;
+  const log = await call('POST', `/medications/${id}/logs`, { status: 'taken', dose_qty: 1, stock_deduct: 1 });
+  assert.equal(storedOf(log.body.data.id), 0, 'nichts abgezogen ist eine bekannte Tatsache, nicht NULL');
+  // Der Bestand wird erst danach erfasst: die alte Einnahme hat nichts abgezogen.
+  db.prepare('UPDATE medications SET stock_qty = 3 WHERE id = ?').run(id);
+  await call('PATCH', `/logs/${log.body.data.id}`, { status: 'pending', stock_credit: 1 });
+  assert.equal(stockOf(id), 3, 'nichts gutzuschreiben');
+});
+
+test('Altzeile (stock_deducted NULL): Client-Wert, gedeckelt auf die Dosis, wie bisher', async () => {
+  const { id, lid } = await pendingEntry('Altzeile', 10);
+  await call('PATCH', `/logs/${lid}`, { status: 'taken', stock_deduct: 1 });
+  assert.equal(stockOf(id), 9);
+  // Vor v291 gebucht: die Zeile weiss nicht, was abging.
+  db.prepare('UPDATE medication_logs SET stock_deducted = NULL WHERE id = ?').run(lid);
+  const reopened = await call('PATCH', `/logs/${lid}`, { status: 'pending', stock_credit: 5 });
+  assert.equal(reopened.body.stock_credited, 1, 'auf die Dosis gedeckelt');
+  assert.equal(stockOf(id), 10);
+
+  await call('POST', `/logs/${lid}/take`, { stock_deduct: 1 });
+  db.prepare('UPDATE medication_logs SET stock_deducted = NULL WHERE id = ?').run(lid);
+  await call('POST', `/logs/${lid}/undo`, { stock_credit: 0.25 });
+  assert.equal(stockOf(id), 9.25, 'der Client-Wert unter der Dosis gilt');
+  await call('POST', `/logs/${lid}/take`, { stock_deduct: 1 });
+  db.prepare('UPDATE medication_logs SET stock_deducted = NULL WHERE id = ?').run(lid);
+  await call('POST', `/logs/${lid}/undo`, {});
+  assert.equal(stockOf(id), 8.25, 'ohne Client-Wert keine Gutschrift');
+});
