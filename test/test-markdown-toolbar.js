@@ -145,9 +145,9 @@ test('die Platzhalter kommen aus der Uebersetzung, nicht aus dem Quelltext', asy
 // Eine Leiste, zwei Aufrufer
 // --------------------------------------------------------------------------
 
-test('Notizen und Aufgaben ziehen dieselbe Leiste aus derselben Datei', async () => {
-  for (const page of ['public/pages/notes.js', 'public/pages/tasks.js']) {
-    const src = page === 'public/pages/tasks.js' ? pageSource('tasks') : await read(page);
+test('Notizen und Aufgaben ziehen dieselbe Leiste aus derselben Datei', () => {
+  for (const page of ['notes', 'tasks']) {
+    const src = pageSource(page);
     assert.match(src, /from '\/utils\/markdown-toolbar\.js'/, `${page} muss die geteilte Leiste importieren`);
     assert.match(src, /renderMarkdownToolbar\(\)/, `${page} muss sie rendern`);
     assert.match(src, /wireMarkdownToolbar\(/, `${page} muss sie verdrahten`);
