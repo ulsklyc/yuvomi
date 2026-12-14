@@ -467,6 +467,19 @@ function applyDuration(dtstart, dur, allDay) {
   const weeks = parseInt(m[1] || '0', 10), days  = parseInt(m[2] || '0', 10);
   const hours = parseInt(m[3] || '0', 10), mins  = parseInt(m[4] || '0', 10);
   const secs  = parseInt(m[5] || '0', 10);
+  if (!allDay && dtstart.includes('T') && !hasExplicitZone(dtstart)) {
+    // Zonenloser Start (schwebend oder nicht aufloesbare TZID, #3083): das Ende
+    // bleibt in derselben Form, so wie ein DTEND es waere. Auf den Ziffern
+    // selbst rechnen ('Z' nur zum Parsen): `new Date(dtstart)` laese sie in der
+    // Prozesszone, und `toISOString()` haengte ein `Z` an, das der Start nie
+    // hatte - die Expansion rechnete die Dauer dann zwischen Wanduhr und UTC
+    // (Codex-Review zu #3142).
+    const wall = new Date(Date.parse(`${dtstart}Z`));
+    if (isNaN(wall)) return null;
+    wall.setUTCDate(wall.getUTCDate() + weeks * 7 + days);
+    wall.setUTCHours(wall.getUTCHours() + hours, wall.getUTCMinutes() + mins, wall.getUTCSeconds() + secs);
+    return wall.toISOString().slice(0, 19);
+  }
   const base = new Date(dtstart.includes('T') ? dtstart : dtstart + 'T00:00:00');
   base.setDate(base.getDate() + weeks * 7 + days);
   base.setHours(base.getHours() + hours, base.getMinutes() + mins, base.getSeconds() + secs);

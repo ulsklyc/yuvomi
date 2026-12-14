@@ -359,6 +359,31 @@ test('expandRRULE: Dauer eines Windows-Zonentermins bleibt ueber die DST-Grenze 
   assert(occ.dtend === '2026-03-29T04:30:00', `dtend sollte die volle 3h-Wanduhrdauer behalten: ${occ.dtend}`);
 });
 
+// #3083, Codex-Review zu #3142: Ohne DTEND rechnet `applyDuration()` das Ende
+// aus DURATION. Fuer einen zonenlosen Start las es die Ziffern in der
+// Prozesszone und gab einen UTC-Zeitpunkt mit `Z` zurueck - die Expansion
+// bildete die Dauer dann zwischen Wanduhr-Start und UTC-Ende, und mit
+// TZ=Europe/Berlin endete ein 08:15-Termin um 07:30. Die Prozesszone wird hier
+// fest auf Berlin gestellt, sonst misst der Test auf einem UTC-Runner nichts.
+test('expandRRULE: DURATION-Ende eines Windows-Zonentermins bleibt Wanduhrzeit, auch ausserhalb von UTC (#3083)', () => {
+  const prevTZ = process.env.TZ;
+  process.env.TZ = 'Europe/Berlin';
+  try {
+    assert(new Date('2026-12-02T08:15:00').getTimezoneOffset() === -60, 'Reichweite: die Prozesszone ist Berlin');
+    const tz = 'W. Europe Standard Time';
+    const ics = `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:dur@x\r\nSUMMARY:Standup\r\n`
+      + `DTSTART;TZID=${tz}:20261202T081500\r\nDURATION:PT15M\r\n`
+      + `RRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+    const [ev] = parseICS(ics);
+    assert(ev.dtend === '2026-12-02T08:30:00', `Master-Ende in der Form des Starts: ${ev.dtend}`);
+    const [occ] = expandRRULE(ev, '2026-12-09', '2026-12-09');
+    assert(occ.dtstart === '2026-12-09T08:15:00', `dtstart: ${occ.dtstart}`);
+    assert(occ.dtend === '2026-12-09T08:30:00', `dtend sollte 15 Minuten nach dem Start liegen: ${occ.dtend}`);
+  } finally {
+    if (prevTZ === undefined) delete process.env.TZ; else process.env.TZ = prevTZ;
+  }
+});
+
 // #1269: Beim Schnitt "dieser und alle folgenden" endet die alte Serie EINE
 // SEKUNDE VOR ihrem Start am Schnitttag (Open-Xchange), nicht am Vortag. Nur
 // den Datumsteil zu lesen laesst den Schnitttag eingeschlossen - und die neue

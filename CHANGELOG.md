@@ -74,7 +74,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that reads the wall-clock digits in the server process's own time zone, and `toISOString()`
   then always appends a UTC `Z`. The end could land before the start, or an hour off, depending
   on the container's `TZ`. The arithmetic now stays on the wall-clock digits when the start has
-  no explicit zone, matching the start's own form.
+  no explicit zone, matching the start's own form - also for an end computed from `DURATION`
+  instead of `DTEND`.
 
 ## [2.100.0] - 2026-12-13
 
