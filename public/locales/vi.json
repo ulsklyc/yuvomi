@@ -6542,7 +6542,7 @@
         "updated": "Đã cập nhật món.",
         "deleted": "Đã xóa món.",
         "productDeletedWithLinks": "Đã xóa {{name}}, cùng {{count}} liên kết của nó trong công thức.",
-        "productDeletedWithLinks_one": "Đã xóa {{name}}, cùng liên kết của nó trong công thức.",
+        "productDeletedWithLinks_one": "Đã xóa {{name}}, cùng {{count}} liên kết của nó trong công thức.",
         "unlocated": "Không có nơi cất giữ",
         "manageLocations": "Quản lý nơi cất giữ",
         "locationDeleteConfirmDetail": "Đồ dự trữ ở vị trí này vẫn còn, nhưng sẽ không còn vị trí lưu trữ và phải gán lại. Vị trí lưu trữ cuối cùng thì không xoá được.",
