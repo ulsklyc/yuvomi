@@ -295,9 +295,8 @@ test('ein Bild auf der Whitelist geht in den Cache, sein Rumpf wird nie als Text
     clone() { return new ImageResponse(this._body, { status: this.status, statusText: this.statusText, headers: this.headers.toObject(), type: this.type }); }
     async text() { textReads += 1; return super.text(); }
   }
-  const env = loadSw({ withSession: true,
-    fetchImpl: async () => new ImageResponse('PNG-BYTES', { status: 200, headers: { 'content-type': 'image/png' } }),
-  });
+  const env = loadSw({ withSession: true });
+  env.setFetch(async () => new ImageResponse('PNG-BYTES', { status: 200, headers: { 'content-type': 'image/png' } }));
   const req = new MockRequest(apiUrl('/contacts/5/photo'), { method: 'GET' });
   const photo = dispatchFetch(env, req);
   await photo.result;
@@ -307,7 +306,7 @@ test('ein Bild auf der Whitelist geht in den Cache, sein Rumpf wird nie als Text
   assert.equal(photo.waited.length, 0, 'ein Bild startet kein Mitholen');
 
   env.setFetch(async () => { throw new TypeError('Failed to fetch'); });
-  const res = await dispatchFetch(env, req).result;
+  const res = /** @type {MockResponse} */ (/** @type {unknown} */ (await dispatchFetch(env, req).result));
   assert.equal(res.status, 200, 'offline kommt das Foto aus dem Cache');
 });
 
