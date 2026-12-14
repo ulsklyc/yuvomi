@@ -345,9 +345,9 @@ public/                  # The source of the web app (what you edit)
     tokens.css         # Design tokens - all colors, radii, shadows, fonts
   components/          # Reusable UI building blocks (modal, pickers, detail views); the Web Components among them use the yuvomi-* prefix
   pages/               # Page modules - each exports a render() function; a cut page is a folder <module>/ with index.ts
-  shell/               # Navigation, module switches and the app frame
+  shell/               # Navigation, module list and theme, registered by the router
   shared/              # Code that runs in the browser and on the server (dates, currencies)
-  utils/               # Browser helpers (esc(), safeUrl(), toasts, layout)
+  utils/               # Browser helpers (esc() re-exported from shared/, safeUrl(), toasts, layout)
   settings/            # The settings leaves
   sw.js                # Service worker source; the build fills in the precache list and the release
   offline.html         # Offline fallback page (served by service worker)
@@ -694,7 +694,7 @@ This is a promise the project can keep because it is not a promise: it is a cond
 
 ### The pre-release handrail
 
-`npm run test:document-guards` is the one suite that is deliberately not in `npm test` and not in CI (only its part `test:fasting-browser` also runs in CI, as a job of its own). It drives a real browser against a seeded server and costs around 80 minutes (82 measured on 2 September 2026), which is not a price worth paying on every push for invariants that only change in bursts. It is a handrail run once before a release instead.
+`npm run test:document-guards` is the one suite that is deliberately not in `npm test` and not in CI (some of its parts also run in CI: `test:fasting-browser` with the renderer probes as a job of their own, and the page golden master `test:page-golden` as another). It drives a real browser against a seeded server and costs around 80 minutes (82 measured on 2 September 2026), which is not a price worth paying on every push for invariants that only change in bursts. It is a handrail run once before a release instead.
 
 **It is required for any release that carries the interface train**, that is, any release whose diff touches `public/pages`, `public/styles`, `public/utils`, `public/shared`, `public/shell`, `public/components` or `public/settings`. A release on the other track does not need it: those probes measure the rendered document, and a change that never reaches the document cannot move them.
 

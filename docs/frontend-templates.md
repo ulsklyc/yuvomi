@@ -1,6 +1,6 @@
 # Frontend templates with lit-html
 
-How Yuvomi draws a component with [lit-html](https://lit.dev/docs/libraries/standalone-templates/) instead of markup strings. The first user was the quick-links manager (`public/components/quick-links-manager.ts`); since Phase 4 the pages cut into folders under `public/pages/<module>/` draw with it too, one page at a time. Most conventions below are held by a lint rule (seen red against a fixture) or by a browser test, named with the convention. Two are prose only, marked as such: no free text in `style`, and no `value=` attribute on a field.
+How Yuvomi draws a component with [lit-html](https://lit.dev/docs/libraries/standalone-templates/) instead of markup strings. The first user was the quick-links manager (`public/components/quick-links-manager.ts`); since Phase 4 most pages cut into folders under `public/pages/<module>/` draw with it too, one page at a time. Most conventions below are held by a lint rule (seen red against a fixture) or by a browser test, named with the convention. Two are prose only, marked as such: no free text in `style`, and no `value=` attribute on a field.
 
 lit-html is a template library, not a framework: no virtual DOM, no components, no build step of its own. It is pinned exactly (`package.json`, `IMPORTED_PACKAGES` in `test/test-vendor-policy.js`) and bundled by Vite like any other import.
 

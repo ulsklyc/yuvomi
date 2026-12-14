@@ -6218,7 +6218,7 @@ coupled display (`req.authMethod === 'display'`) before it leaves the server.
   makes the next poll reload the change that fell between the two answers, a higher one saves a
   pointless reload. A receipt or a held state that arrives before the first versions answer is
   kept and applied to it, in order. Own edits also survive a reload: the intent overlay (see the check-intent rules in
-  `public/pages/shopping/`) keeps a pending tap on top of an older server answer, and a row
+  `public/pages/shopping/sync.ts`) keeps a pending tap on top of an older server answer, and a row
   removed locally stays out of every answer that started before its DELETE was confirmed - during
   the undo window and for a load still in flight when the window closes - because the receipt
   has already moved the mark and no poll would reload it otherwise. "Clear checked" names the
