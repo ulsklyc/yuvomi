@@ -1,0 +1,62 @@
+/**
+ * Part of the budget page; the entry and the order of the layers: budget/index.ts.
+ */
+
+import { t } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { renderUserMultiSelect } from '/components/user-multi-select.js';
+import { withChosenPeople } from '/utils/people-picker.js';
+
+/**
+ * Der Zustaendigen-Picker einer Buchung (#1057), als eigene Funktion, damit
+ * sich pruefen laesst, wann er erscheint und wen er anbietet.
+ */
+export function responsiblePickerHtml({ members, entry, isEdit }) {
+  // Gezaehlt wird die ERGAENZTE Liste: nennt eine Buchung schon Personal oder
+  // einen Gast, gibt es auch mit einem Mitglied etwas zu sehen und zu entfernen.
+  const people = withChosenPeople(members, isEdit ? entry.responsible_users : []);
+  return people.length > 1 ? `<div class="form-group js-entry-field">
+      ${renderUserMultiSelect(people, isEdit ? (entry.responsible_users ?? []).map((u) => u.id) : [], 'bm-responsible', 'budget.responsibleLabel')}
+      <p class="form-hint">${esc(t('budget.responsibleHint'))}</p>
+      ${/* Der Weg von der Zuschreibung zur Forderung (#1057) - und er ist
+          * ausdruecklich ein Weg und keine Verschmelzung: hier entsteht nichts,
+          * dort bestaetigt die Person, was entsteht. Nur beim Bearbeiten, weil
+          * eine noch nicht gespeicherte Buchung nichts zu uebergeben hat. */ ''}
+      ${isEdit && (entry.responsible_users ?? []).length ? `
+      <button type="button" class="btn btn--secondary btn--sm" id="bm-to-split">
+        <i data-lucide="arrow-right-left" class="icon-sm" aria-hidden="true"></i>${esc(t('budget.handoverToSplit'))}
+      </button>` : ''}
+    </div>` : '';
+}
+
+/**
+ * Der Name auf dem Zustaendigen-Filterchip. Den Filter setzt ein Klick auf den
+ * Avatar-Stapel einer Buchung - der kann auch Hauspersonal oder einen Gast
+ * nennen, den die Mitgliederliste nicht kennt (#1207). Dann traegt der Chip
+ * den Namen aus der Buchung selbst statt eines leeren Etiketts.
+ */
+export function responsibleFilterName(id, { members = [], entries = [] } = {}) {
+  const same = (person) => Number(person?.id) === Number(id);
+  return members.find(same)?.display_name
+    ?? entries.flatMap((entry) => entry.responsible_users ?? []).find(same)?.display_name
+    ?? '';
+}
+
+/**
+ * Setzt den Zustaendigen-Filter - oder hebt ihn auf, wenn dieselbe Person
+ * erneut gewaehlt wird. Der Name wird beim Setzen gemerkt: der Filter bleibt
+ * ueber einen Monatswechsel aktiv, und nennt im neuen Monat keine Buchung mehr
+ * Hauspersonal oder einen Gast, kennt ihn sonst niemand mehr - der Chip waere
+ * leer, die Liste gefiltert (#1207).
+ */
+export function toggleResponsibleFilter(target, id) {
+  target.responsibleFilterId = target.responsibleFilterId === id ? null : id;
+  target.responsibleFilterCachedName = target.responsibleFilterId == null
+    ? ''
+    : responsibleFilterName(target.responsibleFilterId, target);
+}
+
+/** Die Beschriftung des aktiven Zustaendigen-Filterchips. */
+export function responsibleFilterLabel(source) {
+  return responsibleFilterName(source.responsibleFilterId, source) || source.responsibleFilterCachedName || '';
+}

@@ -1,0 +1,192 @@
+/**
+ * Part of the budget page; the entry and the order of the layers: budget/index.ts.
+ */
+
+import { api } from '/api.js';
+import { openModal as openSharedModal, closeModal } from '/components/modal.js';
+import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
+import { t } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { state, budgetHooks } from '../state.ts';
+import { readOnly } from '../read-only.ts';
+import { summaryWith } from '../format.ts';
+import { showBudgetError } from '../refusals.ts';
+import { findEntry, reloadMonth } from '../data.ts';
+
+// --------------------------------------------------------
+// Hilfsfunktion
+// --------------------------------------------------------
+
+/** Felder, die den Rhythmus einer Serie beschreiben - nie Werte einer Buchung. */
+const SERIES_RHYTHM_FIELDS = new Set([
+  'is_recurring', 'recurrence_interval', 'recurrence_interval_count',
+  'recurrence_virtual', 'recurrence_confirm', 'recurrence_rule',
+]);
+
+/**
+ * Der Body fuer "Alle zukuenftigen" aus einem VORKOMMEN heraus (#1546).
+ *
+ * Das Formular ist mit den Werten DIESES Vorkommens vorbelegt. Fuer die Werte
+ * ist das richtig, fuer den Rhythmus nicht: ein erzeugtes Vorkommen traegt
+ * is_recurring = 0 und die Spalten-Defaults (monatlich, alle 1, nicht virtuell,
+ * ohne Bestaetigung). Gingen die an PUT /budget/:id/series, beendete das die
+ * Serie, loeschte jedes Vorkommen ab heute und setzte eine Wochen-, Jahres-
+ * oder virtuelle Serie auf "monatlich" zurueck - gemessen, still, mit
+ * Erfolgs-Toast. Der Rhythmus faellt deshalb ganz weg; er wird an der ersten
+ * Buchung geaendert.
+ *
+ * Von den Werten geht nur mit, was der Nutzer GEAENDERT hat. Ein Vorkommen kann
+ * einen einmaligen Betrag tragen (Nachzahlung im Maerz); wer an ihm nur den
+ * Titel der Serie korrigiert, soll den Maerz-Betrag nicht in jeden kuenftigen
+ * Monat schreiben. Und bei einer virtuellen Serie ist der Betrag des Vorkommens
+ * der Monatsanteil, nicht der Periodenbetrag der Serie - unveraendert
+ * mitgeschickt wuerde er ein zweites Mal geglaettet. Datum und Belege gehoeren
+ * ohnehin der einzelnen Buchung.
+ *
+ * @param {object} body   der Body, den der Dialog gebaut hat
+ * @param {object} entry  das Vorkommen, an dem der Dialog geoeffnet wurde
+ * @returns {object}
+ */
+export function occurrenceSeriesBody(body, entry) {
+  return changedSeriesBody(body, entry, { amount: Number(entry.amount), keepRhythm: false });
+}
+
+/**
+ * Der Body fuer "Alle zukuenftigen" von der ERSTEN Buchung aus (#1035).
+ *
+ * Die erste Buchung traegt den Rhythmus der Serie wirklich - er geht mit, von
+ * hier aus wird er geaendert. Ihre WERTE dagegen sind seit #1035 die einer
+ * gebuchten Buchung: nach einem "alle kuenftigen" an einem Vorkommen haelt die
+ * Definition den neuen Titel und Betrag, der Anker weiter den alten, und mit
+ * genau dem ist das Formular vorbelegt. Schickte der Dialog sie alle mit,
+ * schriebe "nur den Rhythmus aendern" die alten Werte still zurueck in die
+ * Serie und in jede Buchung ab heute. Es geht deshalb nur mit, was der Nutzer
+ * hier geaendert hat - wie an einem Vorkommen.
+ *
+ * Verglichen wird mit dem, was das Formular zeigt: bei einer virtuellen Serie
+ * ist das der Periodenbetrag, nicht der Monatsanteil in `amount`.
+ *
+ * Das DATUM gehoert wie der Rhythmus hierher (#1545): die Serie hat einen
+ * eigenen Starttag, und nur von der ersten Buchung aus laesst er sich
+ * verlegen. Geht nur mit, wenn es hier geaendert wurde - nach einer
+ * Einzelkorrektur ("abgebucht am 6., nicht am 5.") zeigt das Formular das
+ * Datum der Buchung, nicht den Starttag, und unveraendert mitgeschickt
+ * verschoebe es das Raster der ganzen Serie.
+ *
+ * @param {object} body   der Body, den der Dialog gebaut hat
+ * @param {object} entry  die erste Buchung der Serie
+ * @returns {object}
+ */
+export function anchorSeriesBody(body, entry) {
+  const shown = entry.recurrence_virtual && entry.recurrence_full_amount != null
+    ? entry.recurrence_full_amount
+    : entry.amount;
+  const out = changedSeriesBody(body, entry, { amount: Number(shown), keepRhythm: true });
+  if (body.date && body.date !== entry.date) out.start_date = body.date;
+  return out;
+}
+
+/**
+ * Nur die Werte, die im Formular von `entry` abweichen; Datum und Belege nie
+ * (sie gehoeren der einzelnen Buchung - den Starttag der Serie setzt
+ * anchorSeriesBody() eigens), den Rhythmus nur mit `keepRhythm`.
+ */
+function changedSeriesBody(body, entry, { amount, keepRhythm }) {
+  const before = {
+    title: entry.title ?? '',
+    amount,
+    category: entry.category ?? '',
+    subcategory: entry.subcategory ?? '',
+    account_id: entry.account_id ?? null,
+    visibility: entry.visibility,
+    responsible_user_ids: (entry.responsible_users ?? []).map((u) => u.id),
+  };
+  const same = (a, b) => (Array.isArray(a) && Array.isArray(b)
+    ? a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i])
+    : a === b);
+  const out = {};
+  for (const [key, value] of Object.entries(body)) {
+    if (key === 'date' || key === 'attachment_document_ids' || key === 'is_pending') continue;
+    if (SERIES_RHYTHM_FIELDS.has(key)) {
+      if (keepRhythm) out[key] = value;
+      continue;
+    }
+    if (key in before && same(key === 'amount' ? Number(value) : value, before[key])) continue;
+    out[key] = value;
+  }
+  return out;
+}
+
+/**
+ * Zeigt ein Modal mit zwei Wahloptionen für wiederkehrende Einträge.
+ * Gibt 'this' | 'series' | null (abgebrochen) zurück.
+ *
+ * `note` steht ÜBER den Knöpfen, nicht darunter: der Hinweis soll gelesen
+ * werden, bevor die Wahl fällt, und die gestapelten Knöpfe sind das Ende des
+ * Dialogs. Optional: das Bearbeiten nennt ihn immer, das Löschen nur an der
+ * ersten Buchung einer Serie (#1544) - dort beendet auch „Nur dieser Eintrag"
+ * die Serie, an einem Vorkommen sagen die Knöpfe schon alles.
+ */
+export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDanger = false, note = '' }) {
+  return new Promise((resolve) => {
+    let resolved = false;
+    function finish(value) {
+      if (resolved) return;
+      resolved = true;
+      closeModal({ force: true });
+      resolve(value);
+    }
+    openSharedModal({
+      title,
+      size: 'sm',
+      content: `
+        ${note ? `<p class="form-hint">${esc(note)}</p>` : ''}
+        <div class="modal-actions modal-actions--stack">
+          <button type="button" class="btn btn--secondary" id="rcs-this">${thisLabel}</button>
+          <button type="button" class="btn ${seriesDanger ? 'btn--danger' : 'btn--primary'}" id="rcs-series">${seriesLabel}</button>
+          <button type="button" class="btn btn--secondary" id="rcs-cancel">${t('common.cancel')}</button>
+        </div>`,
+      onClose: () => finish(null),
+      onSave(panel) {
+        panel.querySelector('#rcs-this')?.addEventListener('click', () => finish('this'));
+        panel.querySelector('#rcs-series')?.addEventListener('click', () => finish('series'));
+        panel.querySelector('#rcs-cancel')?.addEventListener('click', () => finish(null));
+      },
+    });
+  });
+}
+
+export async function deleteEntrySeries(id) {
+  if (readOnly()) return;
+  const entry = findEntry(id);
+  const parentId = entry?.recurrence_parent_id ?? (entry?.is_recurring ? entry.id : id);
+  const inSeries = (e) => e.id === parentId || e.recurrence_parent_id === parentId;
+  const removed = state.entries.filter(inSeries);
+  state.entries = state.entries.filter((e) => !inSeries(e));
+  if (state.ledgerResults) state.ledgerResults = state.ledgerResults.filter((e) => !inSeries(e));
+  // Das Undo laedt den Monat neu (restore unten) - herausrechnen genuegt hier.
+  // Auch im Konto-Drilldown: die Bilanz folgt seit der Re-Critique 2026-10-17
+  // dem Kontofilter, die Vorkommen auf anderen Konten zaehlt sie also gar
+  // nicht erst (Codex #1485 fragte nach genau dieser Luecke).
+  state.summary = summaryWith(state.summary, removed, -1);
+  budgetHooks.renderBody();
+  vibrate([30, 50, 30]);
+
+  scheduleUndoableDelete({
+    message: t('budget.recurringSeriesDeleted'),
+    commit: async ({ keepalive }) => {
+      await api.delete(`/budget/${id}/series`, { keepalive });
+      if (keepalive) return; // Seite verschwindet — kein UI-Refresh mehr
+      await reloadMonth();
+      budgetHooks.renderBody();
+    },
+    // Undo stellte bisher nichts wieder her (Serie blieb bis zum nächsten
+    // Reload verschwunden) — jetzt lädt der Monat neu, der Server hat ja
+    // nie gelöscht.
+    restore: async (err) => {
+      await reloadMonth();
+      budgetHooks.renderBody();
+      if (err) showBudgetError(err);
+    },
+  });
+}
