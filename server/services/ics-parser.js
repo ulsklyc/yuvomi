@@ -467,6 +467,19 @@ function applyDuration(dtstart, dur, allDay) {
   const weeks = parseInt(m[1] || '0', 10), days  = parseInt(m[2] || '0', 10);
   const hours = parseInt(m[3] || '0', 10), mins  = parseInt(m[4] || '0', 10);
   const secs  = parseInt(m[5] || '0', 10);
+  if (!allDay && dtstart.includes('T') && !hasExplicitZone(dtstart)) {
+    // Zonenloser Start (schwebend oder nicht aufloesbare TZID, #3083): das Ende
+    // bleibt in derselben Form, so wie ein DTEND es waere. Auf den Ziffern
+    // selbst rechnen ('Z' nur zum Parsen): `new Date(dtstart)` laese sie in der
+    // Prozesszone, und `toISOString()` haengte ein `Z` an, das der Start nie
+    // hatte - die Expansion rechnete die Dauer dann zwischen Wanduhr und UTC
+    // (Codex-Review zu #3142).
+    const wall = new Date(Date.parse(`${dtstart}Z`));
+    if (Number.isNaN(wall.getTime())) return null;
+    wall.setUTCDate(wall.getUTCDate() + weeks * 7 + days);
+    wall.setUTCHours(wall.getUTCHours() + hours, wall.getUTCMinutes() + mins, wall.getUTCSeconds() + secs);
+    return wall.toISOString().slice(0, 19);
+  }
   const base = new Date(dtstart.includes('T') ? dtstart : dtstart + 'T00:00:00');
   base.setDate(base.getDate() + weeks * 7 + days);
   base.setHours(base.getHours() + hours, base.getMinutes() + mins, base.getSeconds() + secs);
@@ -484,8 +497,15 @@ function expandRRULE(vevent, windowStart, windowEnd) {
   const timeSuffix = vevent.allDay ? '' : (vevent.dtstart.slice(10) || '');
   let durationMs = null;
   if (vevent.dtend) {
-    const s = new Date(vevent.allDay ? vevent.dtstart + 'T00:00:00Z' : vevent.dtstart);
-    const e = new Date(vevent.allDay ? vevent.dtend   + 'T00:00:00Z' : vevent.dtend);
+    // Fuer eine schwebende oder nicht unterstuetzte TZID (kein explizites Zonensuffix)
+    // die Dauer auf den zonenlosen Wanduhr-Ziffern selbst rechnen ('Z' nur zum
+    // Parsen anhaengen), sonst liest new Date(...) die Ziffern in der Prozesszone
+    // und die Dauer gewinnt oder verliert eine Stunde, wenn dtstart/dtend eine
+    // DST-Grenze der Containerzone einrahmen (#3083 Folgefehler bei der Expansion).
+    const s = new Date(vevent.allDay || !hasExplicitZone(vevent.dtstart)
+      ? Date.parse(`${vevent.dtstart}${vevent.allDay ? 'T00:00:00Z' : 'Z'}`) : vevent.dtstart);
+    const e = new Date(vevent.allDay || !hasExplicitZone(vevent.dtend)
+      ? Date.parse(`${vevent.dtend}${vevent.allDay ? 'T00:00:00Z' : 'Z'}`) : vevent.dtend);
     if (!isNaN(s) && !isNaN(e)) durationMs = e - s;
   }
   const countMatch = /;COUNT=(\d+)/i.exec(vevent.rrule);
@@ -570,9 +590,16 @@ function expandRRULE(vevent, windowStart, windowEnd) {
           const d = new Date(current + 'T00:00:00Z');
           d.setUTCMilliseconds(d.getUTCMilliseconds() + durationMs);
           occEnd = d.toISOString().slice(0, 10);
-        } else {
+        } else if (hasExplicitZone(occStart)) {
           occEnd = new Date(new Date(occStart).getTime() + durationMs)
             .toISOString().replace('.000Z', 'Z');
+        } else {
+          // Kein Zoneninstant (#3083): `new Date(occStart)` las die Wanduhr-Ziffern
+          // in der Prozesszone statt sie einfach fortzuschreiben, und `toISOString()`
+          // haengt dann immer ein UTC-`Z` an - occEnd driftete je nach TZ des
+          // Containers und bekam eine Zone, die occStart nie hatte. Stattdessen auf
+          // den Ziffern selbst rechnen: `+ 'Z'` nur zum Parsen, dann wieder abstreifen.
+          occEnd = new Date(Date.parse(`${occStart}Z`) + durationMs).toISOString().slice(0, 19);
         }
       }
       results.push({

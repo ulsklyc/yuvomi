@@ -1542,7 +1542,11 @@
         "errorAddressEntryInvalid": "Eine der Adressen ist unvollständig oder ungültig.",
         "errorAddressesTooMany": "Dieser Kontakt hat zu viele Adressen. Höchstens {{limit}} sind möglich.",
         "errorAddressLabelTooLong": "Die Bezeichnung einer Adresse darf höchstens {{limit}} Zeichen lang sein.",
-        "errorAddressPartTooLong": "Straße, Ort, Region, Postleitzahl und Land einer Adresse dürfen je höchstens {{limit}} Zeichen lang sein."
+        "errorAddressPartTooLong": "Straße, Ort, Region, Postleitzahl und Land einer Adresse dürfen je höchstens {{limit}} Zeichen lang sein.",
+        "errorPhotoTooLarge": "Das Foto ist zu groß.",
+        "errorPhotoNotAnImage": "Das Foto muss ein Bild sein.",
+        "errorPhotoTypeMismatch": "Das Foto passt nicht zu dem Bildtyp, den es angibt.",
+        "errorPhotoUnreadable": "Dieses Foto kann nicht gelesen werden."
     },
     "budget": {
         "title": "Budget",
@@ -3948,6 +3952,12 @@
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Zutaten",
         "addToMeals": "In den Essensplan",
+        "takeFromPantry": "Aus dem Vorrat nehmen",
+        "takeFromPantryDone": "Aus dem Vorrat genommen: {{items}}.",
+        "takeFromPantryShort": "Nicht genug vorrätig, jetzt auf 0: {{items}}.",
+        "takeFromPantrySkipped": "Nicht abgebucht, Menge oder Einheit passt nicht: {{items}}.",
+        "takeFromPantryNone": "Nichts aus dem Vorrat genommen.",
+        "takeFromPantryUndone": "Vorrat wiederhergestellt.",
         "toShoppingSuccess": "{{count}} Zutaten auf {{list}} übernommen.",
         "toShoppingSuccess_one": "{{count}} Zutat auf {{list}} übernommen.",
         "toShoppingNoIngredients": "Dieses Rezept hat keine Zutaten.",

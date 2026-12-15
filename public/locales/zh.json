@@ -1524,7 +1524,11 @@
         "errorAddressEntryInvalid": "某个地址不完整或无效。",
         "errorAddressesTooMany": "此联系人的地址过多，最多 {{limit}} 个。",
         "errorAddressLabelTooLong": "地址的标签最多 {{limit}} 个字符。",
-        "errorAddressPartTooLong": "地址中的街道、城市、地区、邮编和国家各自最多 {{limit}} 个字符。"
+        "errorAddressPartTooLong": "地址中的街道、城市、地区、邮编和国家各自最多 {{limit}} 个字符。",
+        "errorPhotoTooLarge": "照片太大。",
+        "errorPhotoNotAnImage": "照片必须是图片。",
+        "errorPhotoTypeMismatch": "照片与其声明的图片类型不符。",
+        "errorPhotoUnreadable": "无法读取这张照片。"
     },
     "budget": {
         "title": "预算",
@@ -3812,6 +3816,12 @@
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "材料",
         "addToMeals": "加入用餐计划",
+        "takeFromPantry": "从库存取用",
+        "takeFromPantryDone": "已从库存取用：{{items}}。",
+        "takeFromPantryShort": "库存不足，现已设为 0：{{items}}。",
+        "takeFromPantrySkipped": "未扣除，数量或单位不符：{{items}}。",
+        "takeFromPantryNone": "未从库存取用任何项目。",
+        "takeFromPantryUndone": "已恢复库存。",
         "toShoppingSuccess": "已向 {{list}} 添加 {{count}} 个食材。",
         "toShoppingSuccess_one": "已向 {{list}} 添加 {{count}} 个食材。",
         "toShoppingNoIngredients": "此食谱没有食材。",

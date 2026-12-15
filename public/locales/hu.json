@@ -1524,7 +1524,11 @@
         "errorAddressEntryInvalid": "Az egyik cím hiányos vagy érvénytelen.",
         "errorAddressesTooMany": "Ennek a névjegynek túl sok címe van. Legfeljebb ennyi lehet: {{limit}}.",
         "errorAddressLabelTooLong": "Egy cím címkéje legfeljebb {{limit}} karakter lehet.",
-        "errorAddressPartTooLong": "Egy cím utcája, települése, régiója, irányítószáma és országa egyenként legfeljebb {{limit}} karakter lehet."
+        "errorAddressPartTooLong": "Egy cím utcája, települése, régiója, irányítószáma és országa egyenként legfeljebb {{limit}} karakter lehet.",
+        "errorPhotoTooLarge": "A fotó túl nagy.",
+        "errorPhotoNotAnImage": "A fotónak képnek kell lennie.",
+        "errorPhotoTypeMismatch": "A fotó nem egyezik a megadott képtípussal.",
+        "errorPhotoUnreadable": "Ez a fotó nem olvasható."
     },
     "budget": {
         "title": "Költségvetés",
@@ -3929,6 +3933,12 @@
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Hozzávalók",
         "addToMeals": "Az étkezési tervbe",
+        "takeFromPantry": "Kivétel a készletből",
+        "takeFromPantryDone": "Kivéve a készletből: {{items}}.",
+        "takeFromPantryShort": "Nincs elég készleten, most 0: {{items}}.",
+        "takeFromPantrySkipped": "Nem levonva, a mennyiség vagy a mértékegység nem illik: {{items}}.",
+        "takeFromPantryNone": "Semmi sem lett kivéve a készletből.",
+        "takeFromPantryUndone": "Készlet visszaállítva.",
         "toShoppingSuccess": "{{count}} hozzávaló hozzáadva a következőhöz: {{list}}.",
         "toShoppingSuccess_one": "{{count}} hozzávaló hozzáadva a következőhöz: {{list}}.",
         "toShoppingNoIngredients": "Ennek a receptnek nincsenek hozzávalói.",

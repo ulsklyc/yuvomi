@@ -1692,7 +1692,11 @@
         "errorAddressEntryInvalid": "Одна з адрес неповна або недійсна.",
         "errorAddressesTooMany": "У цього контакту забагато адрес. Максимум: {{limit}}.",
         "errorAddressLabelTooLong": "Мітка адреси може містити не більше {{limit}} символів.",
-        "errorAddressPartTooLong": "Вулиця, місто, регіон, індекс і країна адреси можуть містити не більше {{limit}} символів кожне."
+        "errorAddressPartTooLong": "Вулиця, місто, регіон, індекс і країна адреси можуть містити не більше {{limit}} символів кожне.",
+        "errorPhotoTooLarge": "Фотографія занадто велика.",
+        "errorPhotoNotAnImage": "Фотографія має бути зображенням.",
+        "errorPhotoTypeMismatch": "Фотографія не відповідає вказаному типу зображення.",
+        "errorPhotoUnreadable": "Цю фотографію не вдалося прочитати."
     },
     "budget": {
         "title": "Бюджет",
@@ -4082,6 +4086,12 @@
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Інгредієнти",
         "addToMeals": "До плану харчування",
+        "takeFromPantry": "Взяти із запасів",
+        "takeFromPantryDone": "Взято із запасів: {{items}}.",
+        "takeFromPantryShort": "Недостатньо в запасах, тепер 0: {{items}}.",
+        "takeFromPantrySkipped": "Не списано, кількість або одиниця не підходять: {{items}}.",
+        "takeFromPantryNone": "Із запасів нічого не взято.",
+        "takeFromPantryUndone": "Запаси відновлено.",
         "toShoppingSuccess": "До {{list}} додано: {{count}} інгредієнтів.",
         "toShoppingSuccess_one": "До {{list}} додано {{count}} інгредієнт.",
         "toShoppingSuccess_many": "До {{list}} додано: {{count}} інгредієнтів.",

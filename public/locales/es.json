@@ -1524,7 +1524,11 @@
         "errorAddressEntryInvalid": "Una de las direcciones está incompleta o no es válida.",
         "errorAddressesTooMany": "Este contacto tiene demasiadas direcciones. El máximo es {{limit}}.",
         "errorAddressLabelTooLong": "La etiqueta de una dirección puede tener como máximo {{limit}} caracteres.",
-        "errorAddressPartTooLong": "La calle, la ciudad, la región, el código postal y el país de una dirección pueden tener como máximo {{limit}} caracteres cada uno."
+        "errorAddressPartTooLong": "La calle, la ciudad, la región, el código postal y el país de una dirección pueden tener como máximo {{limit}} caracteres cada uno.",
+        "errorPhotoTooLarge": "La foto es demasiado grande.",
+        "errorPhotoNotAnImage": "La foto debe ser una imagen.",
+        "errorPhotoTypeMismatch": "La foto no coincide con el tipo de imagen que declara.",
+        "errorPhotoUnreadable": "Esta foto no se puede leer."
     },
     "budget": {
         "title": "Presupuesto",
@@ -3812,6 +3816,12 @@
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredientes",
         "addToMeals": "Al plan de comidas",
+        "takeFromPantry": "Sacar de la despensa",
+        "takeFromPantryDone": "Sacado de la despensa: {{items}}.",
+        "takeFromPantryShort": "No hay suficiente, ahora en 0: {{items}}.",
+        "takeFromPantrySkipped": "No descontado, la cantidad o la unidad no encaja: {{items}}.",
+        "takeFromPantryNone": "No se sacó nada de la despensa.",
+        "takeFromPantryUndone": "Despensa restaurada.",
         "toShoppingSuccess": "{{count}} ingredientes añadidos a {{list}}.",
         "toShoppingSuccess_one": "{{count}} ingrediente añadido a {{list}}.",
         "toShoppingNoIngredients": "Esta receta no tiene ingredientes.",

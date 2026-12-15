@@ -14,11 +14,13 @@ import { CONTACT_PHONE_MAX_LENGTH } from '../../public/shared/contact-limits.js'
 import { toE164, defaultCountryFromConfig } from '../utils/phone.js';
 import { birthDateInput, placeholderBirthDate, validateYearUnknown, birthdayLinkSuggestion, contactBirthdayMatch } from '../services/birthdays.js';
 import { mayReadModule } from '../authorize/index.ts';
+import { createHash } from 'node:crypto';
+import { dataUrlContentMatches, contentMatchesMime } from '../utils/file-signature.js';
 import {
   contactActorFromRequest, mayChangeContactEmails, bodyChangesContactEmails,
   emailsTakenByOtherAccounts, EMAIL_IN_USE_MESSAGE,
 } from '../services/contact-identity.js';
-import { CONTACT_CATEGORY_COLORS } from '../services/contacts-fields.js';
+import { CONTACT_CATEGORY_COLORS, CONTACT_PHOTO_MAX_LENGTH, CONTACT_PHOTO_PATTERN } from '../services/contacts-fields.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
@@ -89,6 +91,83 @@ function namePartChecks(parts) {
     limitedStr(parts.namePrefix, 'namePrefix',   MAX_SHORT, { reason: 'contacts_name_too_long' }),
     limitedStr(parts.nameSuffix, 'nameSuffix',   MAX_SHORT, { reason: 'contacts_name_too_long' }),
   ];
+}
+
+/** Foto-Validierung (wie Geburtstage): data-URL, Inhalt und Größe stimmt. */
+// Laenge und Gestalt prueft schon das Anfrage-Schema (dieselbe Quelle,
+// services/contacts-fields.js); hier stehen sie fuer Wege ohne Schema (Import
+// je Eintrag) und weil der Handler nach dem Trimmen zaehlt.
+const MAX_PHOTO_LENGTH = CONTACT_PHOTO_MAX_LENGTH;
+const PHOTO_RE = new RegExp(CONTACT_PHOTO_PATTERN);
+// Dieselbe Liste wie in PHOTO_RE, als Werte: `decodeStoredPhoto()` probiert sie
+// der Reihe nach an der Signatur durch. Reihenfolge nach Haeufigkeit; jeder
+// Eintrag hat eine bekannte Signatur (utils/file-signature.js), sonst wuerde
+// contentMatchesMime() ihn mit "nicht widerlegt" immer bestaetigen.
+const PHOTO_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
+/** @param {unknown} val Der Wert aus dem Request-Body */
+function validateContactPhoto(val) {
+  if (val === undefined) return { value: undefined, error: null };
+  if (val === null || val === '') return { value: null, error: null };
+  const s = String(val).trim();
+  // JEDE ABSAGE BENENNT IHREN FALL (#1909): die Seite besitzt den Satz, und
+  // "zu gross" braucht einen anderen als "kein Bild".
+  if (s.length > MAX_PHOTO_LENGTH) {
+    return { value: null, error: 'Contact photo is too large.', case: { reason: 'contacts_photo_too_large' } };
+  }
+  if (!PHOTO_RE.test(s)) {
+    return { value: null, error: 'Contact photo must be a valid image data URL.', case: { reason: 'contacts_photo_not_an_image' } };
+  }
+  if (!dataUrlContentMatches(s)) {
+    return { value: null, error: 'Contact photo content does not match its declared image type.', case: { reason: 'contacts_photo_type_mismatch' } };
+  }
+  return { value: s, error: null };
+}
+
+/**
+ * DIE ZWEI FORMEN EINES GESPEICHERTEN FOTOS (#2128).
+ *
+ * Bis zu diesem Change schrieb der CardDAV-Sync die nackten Base64-Zeichen in
+ * `contacts.photo` (`vcard.photo = value`, ohne `data:`-Praefix). Jedes Foto,
+ * das vor diesem Change synchronisiert wurde, liegt also OHNE Praefix da -
+ * und `maybeUpdate()` schreibt eine belegte Spalte nie neu, die Zeilen heilen
+ * sich auch beim naechsten Sync nicht. Migration 289 raeumt sie auf; dieser
+ * Leser nimmt trotzdem beide Formen an, denn eine Zeile, deren Typ die
+ * Migration nicht bestimmen konnte, darf die Anzeige nicht mit einem 500
+ * beantworten.
+ *
+ * Fuer die nackte Form wird der Typ an der Signatur ERKANNT, nicht geraten:
+ * der alte Sync nahm pauschal `image/jpeg` an, und ein PNG mit diesem Etikett
+ * ist genau der Fall, den `dataUrlContentMatches()` sonst abweist.
+ *
+ * @param {unknown} stored  Der Spaltenwert
+ * @returns {{ mime: string, buffer: Buffer } | null} null, wenn es kein Bild ist
+ */
+function decodeStoredPhoto(stored) {
+  const s = String(stored ?? '').trim();
+  if (!s) return null;
+
+  // DER KOPF KOMMT NUR AUS DER ALLOWLIST (PHOTO_MIMES), nie aus dem
+  // Spaltenwert: ein `data:image/svg+xml` aus derselben Origin waere ein
+  // Skript-Traeger. Ein Etikett ausserhalb der Liste wird verworfen, und ein
+  // falsches (PNG-Bytes als jpeg, wie ein vCard ohne `TYPE=` sie hinterlaesst)
+  // weicht der Signatur der Bytes.
+  const asDataUrl = s.match(/^data:(image\/[a-z+.-]+);base64,([\s\S]+)$/i);
+  if (asDataUrl) {
+    const declared = asDataUrl[1].toLowerCase().replace(/^image\/jpg$/, 'image/jpeg');
+    if (!PHOTO_MIMES.includes(declared)) return null;
+    const buffer = Buffer.from(asDataUrl[2].replace(/\s/g, ''), 'base64');
+    if (!buffer.length) return null;
+    const mime = PHOTO_MIMES.find((candidate) => contentMatchesMime(buffer, candidate));
+    return mime ? { mime, buffer } : null;
+  }
+
+  // Die nackte Form: nur Base64-Zeichen, und die Bytes muessen ein Bild sein.
+  if (!/^[A-Za-z0-9+/=\s]+$/.test(s)) return null;
+  const buffer = Buffer.from(s.replace(/\s/g, ''), 'base64');
+  if (!buffer.length) return null;
+  const mime = PHOTO_MIMES.find((candidate) => contentMatchesMime(buffer, candidate));
+  return mime ? { mime, buffer } : null;
 }
 
 /** Ein Geburtstag, den der Server als Datum abweist, benennt seinen Fall (#1909). */
@@ -421,6 +500,23 @@ const CONTACT_BIRTHDAY = contactBirthdayMatch('contacts');
 const CONTACT_BIRTHDAY_ORDER = 'ORDER BY (b.contact_id = contacts.id) DESC, b.id ASC LIMIT 1';
 
 /**
+ * DIE FOTO-SPALTE VERLAESST DIE ANTWORT NIE (#2128).
+ *
+ * `CONTACT_SELECT` nimmt `contacts.*` und damit die Bytes mit; gebraucht wird
+ * davon nur `has_photo`. Die Liste hat das schon abgezogen, Detail und
+ * PUT-Antwort nicht - dort stand das Foto als Spaltenwert in der Antwort und
+ * landete im `src` der Karte, was bei einer Bestandszeile (nackte Base64) kein
+ * Bild ist. Das Bild selbst kommt ueber GET /contacts/:id/photo.
+ *
+ * @param {Record<string, unknown> | undefined} contact
+ */
+function withoutPhoto(contact) {
+  if (!contact) return contact;
+  const { photo: _photo, ...rest } = contact;
+  return rest;
+}
+
+/**
  * EIN MENSCH, EINE FARBE - auch hier.
  *
  * Ein Kontakt mit `family_user_id` IST ein Haushaltsmitglied, und die
@@ -447,6 +543,7 @@ const CONTACT_SELECT = `
          u.display_name  AS family_display_name,
          u.avatar_color  AS family_avatar_color,
          u.avatar_data   AS family_avatar_data,
+         (contacts.photo IS NOT NULL) AS has_photo,
          (SELECT b.id FROM birthdays b WHERE ${CONTACT_BIRTHDAY} ${CONTACT_BIRTHDAY_ORDER}) AS birthday_id,
          (SELECT b.birth_date FROM birthdays b WHERE ${CONTACT_BIRTHDAY} ${CONTACT_BIRTHDAY_ORDER}) AS birthday_link_date,
          (SELECT b.year_unknown FROM birthdays b WHERE ${CONTACT_BIRTHDAY} ${CONTACT_BIRTHDAY_ORDER}) AS birthday_link_year_unknown
@@ -534,14 +631,15 @@ router.get('/', validateRequest(), (req, res) => {
   // `category` sonst mehrdeutig.
   sql += ' ORDER BY contacts.category ASC, COALESCE(NULLIF(contacts.last_name, \'\'), contacts.name) COLLATE NOCASE ASC, contacts.name COLLATE NOCASE ASC';
 
-  const contacts = db.get().prepare(sql).all(...params).map((c) => withBirthdayLink(req, c));
+  const contacts = db.get().prepare(sql).all(...params)
+    .map((c) => withBirthdayLink(req, withoutPhoto(c)));
   res.json({ data: contacts });
 });
 
 /**
  * Die geprueften Werte eines neuen Kontakts (prepareContact -> insertContact).
  * @typedef {{ name: any, category: any, phone: any, email: any, address: any, notes: any,
- *   birthday: any, birthdayYearUnknown: number, parts: any, phones: any[], emails: any[], addresses: any[] }} ContactValues
+ *   birthday: any, birthdayYearUnknown: number, photo: any, parts: any, phones: any[], emails: any[], addresses: any[] }} ContactValues
  */
 
 /**
@@ -566,7 +664,8 @@ function prepareContact(body) {
   // Platzhalter, die Anzeige laesst es weg.
   const vYearUnknown = validateYearUnknown(body.birthday_year_unknown, 'birthday_year_unknown');
   const vBirthday = birthdayCheck(date(birthDateInput(body.birthday, vYearUnknown.value === true), 'birthday', false));
-  const checks   = [vName, vCat, vPhone, vEmail, vAddress, vNotes, vYearUnknown, vBirthday,
+  const vPhoto    = validateContactPhoto(body.photo);
+  const checks   = [vName, vCat, vPhone, vEmail, vAddress, vNotes, vYearUnknown, vBirthday, vPhoto,
                     ...namePartChecks(nameParts.parts)];
   const errors   = collectErrors(checks);
   if (errors.length) return { refusal: { error: errors.join(' '), ...fieldCase(vCat, checks, errors) } };
@@ -588,6 +687,7 @@ function prepareContact(body) {
       name: vName.value, category: vCat.value || FALLBACK_CATEGORY, phone: vPhone.value, email: vEmail.value,
       address: vAddress.value, notes: vNotes.value, birthday: vBirthday.value,
       birthdayYearUnknown: vBirthday.value && vYearUnknown.value ? 1 : 0,
+      photo: vPhoto.value,
       parts: nameParts.parts,
       phones: Array.isArray(body.phones) ? body.phones : [],
       emails: Array.isArray(body.emails) ? body.emails : [],
@@ -605,10 +705,10 @@ function prepareContact(body) {
 function insertContact(v) {
   const result = db.get().prepare(`
     INSERT INTO contacts (name, category, phone, email, address, notes, birthday, birthday_year_unknown,
-                          first_name, last_name, middle_name, name_prefix, name_suffix)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          photo, first_name, last_name, middle_name, name_prefix, name_suffix)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(v.name, v.category, v.phone, v.email, v.address, v.notes, v.birthday, v.birthdayYearUnknown,
-         v.parts.firstName, v.parts.lastName, v.parts.middleName, v.parts.namePrefix, v.parts.nameSuffix);
+         v.photo ?? null, v.parts.firstName, v.parts.lastName, v.parts.middleName, v.parts.namePrefix, v.parts.nameSuffix);
 
   const contactId = Number(result.lastInsertRowid);
 
@@ -673,7 +773,7 @@ function createdContact(req, contactId) {
 /**
  * POST /api/v1/contacts
  * Neuen Kontakt anlegen.
- * Body: { name, category?, phone?, email?, address?, notes?, phones?, emails?, addresses? }
+ * Body: { name, category?, phone?, email?, address?, notes?, photo?, phones?, emails?, addresses? }
  * Response: { data: Contact }
  */
 router.post('/', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
@@ -735,6 +835,8 @@ router.put('/:id', validateRequest(), (req, res) => {
   if (req.body.email    !== undefined) checks.push(limitedStr(req.body.email,   'email',   MAX_TITLE, { reason: 'contacts_email_too_long' }));
   if (req.body.address  !== undefined) checks.push(limitedStr(req.body.address, 'address', MAX_TEXT,  { reason: 'contacts_address_too_long' }));
   if (req.body.notes    !== undefined) checks.push(limitedStr(req.body.notes,   'notes',   MAX_TEXT,  { reason: 'contacts_notes_too_long' }));
+  const vPhoto = validateContactPhoto(req.body.photo);
+  checks.push(vPhoto);
   // Fehlt `birthday_year_unknown`, bleibt die gespeicherte Marke (#2095); wer
   // sie abnimmt, schickt das Jahr mit, sonst wuerde der Platzhalter 2000 zum
   // echten Geburtsjahr.
@@ -819,6 +921,15 @@ router.put('/:id', validateRequest(), (req, res) => {
 
   // Update contact and multi-value fields in a transaction
   withTx(db.get(), () => {
+    // DAS FOTO IN DERSELBEN TRANSAKTION (Review zu #2128): es stand hinter dem
+    // COMMIT, also konnte der Kontakt gespeichert sein und sein Bild nicht -
+    // oder das alte Bild stehen bleiben, obwohl der Aufrufer `null` geschickt
+    // hatte und eine 200 bekam. Eigenes Statement, nicht Teil des UPDATE
+    // darunter: nur ein mitgeschicktes Feld darf die Spalte anfassen.
+    if (vPhoto.value !== undefined) {
+      db.get().prepare('UPDATE contacts SET photo = ? WHERE id = ?').run(vPhoto.value, id);
+    }
+
     // Update scalar fields
     db.get().prepare(`
       UPDATE contacts
@@ -990,10 +1101,54 @@ router.get('/:id', validateRequest(), (req, res) => {
 
   res.json({
     data: {
-      ...withBirthdaySuggestion(req, withBirthdayLink(req, contact)),
+      ...withBirthdaySuggestion(req, withBirthdayLink(req, withoutPhoto(contact))),
       ...multiValueFields
     }
   });
+});
+
+/**
+ * GET /api/v1/contacts/:id/photo
+ * Kontakt-Foto als Bild-Bytes zurückliefern.
+ * Sendet den gespeicherten data-URL-Inhalt als rohe Bild-Bytes; setzt ETag
+ * für Browser-Caching (kein separater Upload-Endpunkt nötig).
+ */
+router.get('/:id/photo', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const id = pathId(req);
+  const row = db.get().prepare('SELECT photo FROM contacts WHERE id = ?').get(id);
+  if (!row) return res.status(404).json({ error: 'Contact not found.', code: 404, reason: 'contacts_contact_not_found' });
+  if (!row.photo) return res.status(404).json({ error: 'Contact has no photo.', code: 404, reason: 'contacts_no_photo' });
+
+  // Beide Formen, nicht nur die mit Praefix: ein vor #2128 synchronisiertes
+  // Foto liegt als nackte Base64-Zeichen da (siehe decodeStoredPhoto).
+  const decoded = decodeStoredPhoto(row.photo);
+  // 422, nicht 500: ein Spaltenwert, der kein Bild ist, ist kein Fehler DIESES
+  // Servers - er benennt den Fall und laesst die Liste weiterlaufen.
+  if (!decoded) {
+    return res.status(422).json({
+      error: 'Stored photo is not a readable image.', code: 422, reason: 'contacts_photo_unreadable',
+    });
+  }
+
+  const { mime, buffer: buf } = decoded;
+  // DER ETAG IST EIN INHALTS-HASH, KEINE LAENGE. Vorher stand hier die
+  // Bytelaenge: zwei verschiedene Fotos gleicher Groesse galten damit als
+  // dasselbe Bild, und `If-None-Match` beantwortete das eine mit dem anderen.
+  const etag = `"${createHash('sha256').update(buf).digest('hex').slice(0, 32)}"`;
+
+  // Die 304 traegt Validator und Politik wie die 200 (Vorbild
+  // /people/:id/avatar): ohne sie bliebe das `no-store` aus server/index.js
+  // stehen, und der Browser verwuerfe das gerade bestaetigte Bild.
+  // `no-cache` HEISST NICHT "nicht zwischenspeichern", sondern "vor dem
+  // Benutzen nachfragen" - der Browser behaelt das Bild und bekommt auf den
+  // bedingten GET ein 304, solange der Hash gleich bleibt. Vorher stand hier
+  // `max-age=31536000, immutable` auf einer Adresse, die sich NIE aendert:
+  // ein neues Foto desselben Kontakts blieb damit ein Jahr unsichtbar.
+  res.setHeader('Cache-Control', 'private, no-cache');
+  res.setHeader('ETag', etag);
+  if (req.headers['if-none-match'] === etag) return res.status(304).end();
+  res.setHeader('Content-Type', mime);
+  res.send(buf);
 });
 
 /**

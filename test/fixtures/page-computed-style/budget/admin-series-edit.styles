@@ -3280,14 +3280,6 @@ dialog#shared-modal-overlay.modal-overlay
           font-size: 13px
           font-weight: 500
           line-height: 19.11px
-          span.required-marker
-            box-sizing: border-box
-            margin-left: 2px
-            user-select: text
-            color: rgb(215, 0, 21)
-            font-size: 12px
-            font-weight: 700
-            line-height: 12px
         input#bm-title.form-input
           display: block
           min-height: 40px

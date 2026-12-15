@@ -1542,7 +1542,11 @@
         "errorAddressEntryInvalid": "Salah satu alamat tidak lengkap atau tidak valid.",
         "errorAddressesTooMany": "Kontak ini memiliki terlalu banyak alamat. Maksimal {{limit}}.",
         "errorAddressLabelTooLong": "Label alamat paling banyak {{limit}} karakter.",
-        "errorAddressPartTooLong": "Jalan, kota, wilayah, kode pos, dan negara pada alamat masing-masing paling banyak {{limit}} karakter."
+        "errorAddressPartTooLong": "Jalan, kota, wilayah, kode pos, dan negara pada alamat masing-masing paling banyak {{limit}} karakter.",
+        "errorPhotoTooLarge": "Foto terlalu besar.",
+        "errorPhotoNotAnImage": "Foto harus berupa gambar.",
+        "errorPhotoTypeMismatch": "Foto tidak sesuai dengan tipe gambar yang dinyatakan.",
+        "errorPhotoUnreadable": "Foto ini tidak dapat dibaca."
     },
     "budget": {
         "title": "Anggaran",
@@ -3948,6 +3952,12 @@
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Bahan",
         "addToMeals": "Ke rencana menu",
+        "takeFromPantry": "Ambil dari persediaan",
+        "takeFromPantryDone": "Diambil dari persediaan: {{items}}.",
+        "takeFromPantryShort": "Stok tidak cukup, sekarang 0: {{items}}.",
+        "takeFromPantrySkipped": "Tidak dikurangi, jumlah atau satuan tidak cocok: {{items}}.",
+        "takeFromPantryNone": "Tidak ada yang diambil dari persediaan.",
+        "takeFromPantryUndone": "Persediaan dipulihkan.",
         "toShoppingSuccess": "{{count}} bahan ditambahkan ke {{list}}.",
         "toShoppingSuccess_one": "{{count}} bahan ditambahkan ke {{list}}.",
         "toShoppingNoIngredients": "Resep ini tidak punya bahan.",

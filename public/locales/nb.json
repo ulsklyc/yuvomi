@@ -1524,7 +1524,11 @@
         "errorAddressEntryInvalid": "En av adressene er ufullstendig eller ugyldig.",
         "errorAddressesTooMany": "Denne kontakten har for mange adresser. Maksimum er {{limit}}.",
         "errorAddressLabelTooLong": "Etiketten til en adresse kan være på høyst {{limit}} tegn.",
-        "errorAddressPartTooLong": "Gate, sted, region, postnummer og land i en adresse kan hver være på høyst {{limit}} tegn."
+        "errorAddressPartTooLong": "Gate, sted, region, postnummer og land i en adresse kan hver være på høyst {{limit}} tegn.",
+        "errorPhotoTooLarge": "Bildet er for stort.",
+        "errorPhotoNotAnImage": "Bildet må være et bilde.",
+        "errorPhotoTypeMismatch": "Bildet stemmer ikke med bildetypen det oppgir.",
+        "errorPhotoUnreadable": "Dette bildet kan ikke leses."
     },
     "budget": {
         "title": "Budsjett",
@@ -3929,6 +3933,12 @@
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredienser",
         "addToMeals": "Til måltidsplanen",
+        "takeFromPantry": "Ta fra spiskammeret",
+        "takeFromPantryDone": "Tatt fra spiskammeret: {{items}}.",
+        "takeFromPantryShort": "Ikke nok på lager, nå 0: {{items}}.",
+        "takeFromPantrySkipped": "Ikke trukket fra, mengde eller enhet passer ikke: {{items}}.",
+        "takeFromPantryNone": "Ingenting ble tatt fra spiskammeret.",
+        "takeFromPantryUndone": "Spiskammeret er gjenopprettet.",
         "toShoppingSuccess": "{{count}} ingredienser lagt til i {{list}}.",
         "toShoppingSuccess_one": "{{count}} ingrediens lagt til i {{list}}.",
         "toShoppingNoIngredients": "Denne oppskriften har ingen ingredienser.",
