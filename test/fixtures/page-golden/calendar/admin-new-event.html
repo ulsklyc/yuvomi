@@ -958,28 +958,112 @@
           <label class="cal-when__label form-label" for="modal-start-date">
             Von
           </label>
-          <yuvomi-datepicker id="modal-start-date" type="date" value="11.03.2026">
+          <yuvomi-datepicker class="ydp" id="modal-start-date" type="date" value="11.03.2026">
+            <div class="ydp__fields">
+              <div class="ydp__sub ydp__sub--date">
+                <input :value="11.03.2026" aria-invalid="false" aria-label="Von" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                  <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                    <rect height="18" rx="2" width="18" x="3" y="4">
+                    </rect>
+                    <path d="M16 2v4M8 2v4M3 10h18">
+                    </path>
+                  </svg>
+                </button>
+              </div>
+            </div>
           </yuvomi-datepicker>
-          <yuvomi-datepicker id="modal-start-time" label="Startzeit" type="time" value="10:30">
+          <yuvomi-datepicker class="ydp" id="modal-start-time" label="Startzeit" type="time" value="10:30">
+            <div class="ydp__fields">
+              <div class="ydp__sub ydp__sub--time">
+                <input :value="10:30" aria-invalid="false" aria-label="Startzeit" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="HH:MM" type="text">
+                <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="time">
+                <button aria-expanded="false" aria-haspopup="dialog" aria-label="Uhrzeit-Auswahl öffnen" class="ydp__trigger" type="button">
+                  <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9">
+                    </circle>
+                    <path d="M12 7v5l3 2">
+                    </path>
+                  </svg>
+                </button>
+              </div>
+            </div>
           </yuvomi-datepicker>
           <label class="cal-when__label form-label" for="modal-end-date">
             Bis
           </label>
-          <yuvomi-datepicker id="modal-end-date" type="date" value="11.03.2026">
+          <yuvomi-datepicker class="ydp" id="modal-end-date" type="date" value="11.03.2026">
+            <div class="ydp__fields">
+              <div class="ydp__sub ydp__sub--date">
+                <input :value="11.03.2026" aria-invalid="false" aria-label="Bis" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                  <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                    <rect height="18" rx="2" width="18" x="3" y="4">
+                    </rect>
+                    <path d="M16 2v4M8 2v4M3 10h18">
+                    </path>
+                  </svg>
+                </button>
+              </div>
+            </div>
           </yuvomi-datepicker>
-          <yuvomi-datepicker id="modal-end-time" label="Endzeit" type="time" value="11:30">
+          <yuvomi-datepicker class="ydp" id="modal-end-time" label="Endzeit" type="time" value="11:30">
+            <div class="ydp__fields">
+              <div class="ydp__sub ydp__sub--time">
+                <input :value="11:30" aria-invalid="false" aria-label="Endzeit" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="HH:MM" type="text">
+                <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="time">
+                <button aria-expanded="false" aria-haspopup="dialog" aria-label="Uhrzeit-Auswahl öffnen" class="ydp__trigger" type="button">
+                  <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9">
+                    </circle>
+                    <path d="M12 7v5l3 2">
+                    </path>
+                  </svg>
+                </button>
+              </div>
+            </div>
           </yuvomi-datepicker>
         </div>
         <div class="cal-when cal-when--dates" id="allday-fields" style="display: none;">
           <label class="cal-when__label form-label" for="modal-allday-start">
             Von
           </label>
-          <yuvomi-datepicker id="modal-allday-start" type="date" value="11.03.2026">
+          <yuvomi-datepicker class="ydp" id="modal-allday-start" type="date" value="11.03.2026">
+            <div class="ydp__fields">
+              <div class="ydp__sub ydp__sub--date">
+                <input :value="11.03.2026" aria-invalid="false" aria-label="Von" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                  <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                    <rect height="18" rx="2" width="18" x="3" y="4">
+                    </rect>
+                    <path d="M16 2v4M8 2v4M3 10h18">
+                    </path>
+                  </svg>
+                </button>
+              </div>
+            </div>
           </yuvomi-datepicker>
           <label class="cal-when__label form-label" for="modal-allday-end">
             Bis
           </label>
-          <yuvomi-datepicker id="modal-allday-end" type="date" value="11.03.2026">
+          <yuvomi-datepicker class="ydp" id="modal-allday-end" type="date" value="11.03.2026">
+            <div class="ydp__fields">
+              <div class="ydp__sub ydp__sub--date">
+                <input :value="11.03.2026" aria-invalid="false" aria-label="Bis" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                  <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                    <rect height="18" rx="2" width="18" x="3" y="4">
+                    </rect>
+                    <path d="M16 2v4M8 2v4M3 10h18">
+                    </path>
+                  </svg>
+                </button>
+              </div>
+            </div>
           </yuvomi-datepicker>
         </div>
         <p class="form-hint" hidden id="event-local-calendar-upload-hint">
@@ -1108,7 +1192,21 @@
                 <label class="form-label label" for="event-rrule-until">
                   Endet am
                 </label>
-                <yuvomi-datepicker id="event-rrule-until" type="date" value>
+                <yuvomi-datepicker class="ydp" id="event-rrule-until" type="date" value>
+                  <div class="ydp__fields">
+                    <div class="ydp__sub ydp__sub--date">
+                      <input :value aria-invalid="false" aria-label="Endet am" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                      <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                      <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                        <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                          <rect height="18" rx="2" width="18" x="3" y="4">
+                          </rect>
+                          <path d="M16 2v4M8 2v4M3 10h18">
+                          </path>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
                 </yuvomi-datepicker>
               </div>
               <div class="form-group rrule-count-field" hidden id="event-rrule-count-wrap">
@@ -1134,7 +1232,7 @@
                 <button aria-label="Di" aria-pressed="false" class="rrule-day" data-day="TU" type="button">
                   Di
                 </button>
-                <button aria-label="Mi" aria-pressed="false" class="rrule-day" data-day="WE" type="button">
+                <button aria-label="Mi" aria-pressed="true" class="rrule-day rrule-day--active" data-day="WE" data-implied="true" type="button">
                   Mi
                 </button>
                 <button aria-label="Do" aria-pressed="false" class="rrule-day" data-day="TH" type="button">
@@ -1165,7 +1263,7 @@
                 </label>
               </div>
               <p class="rrule-anchor__hint" hidden id="event-rrule-monthday-hint">
-                Die Serie beginnt am ersten Monatsletzten ab dem Startdatum.
+                Das eingegebene Datum 11.03.2026 ist kein eigener Termin. Der erste Termin ist am 31.03.2026.
               </p>
             </div>
           </div>

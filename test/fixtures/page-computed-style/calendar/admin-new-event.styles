@@ -5221,18 +5221,214 @@ dialog#shared-modal-overlay.modal-overlay
             font-size: 13px
             font-weight: 500
             line-height: 19.11px
-          yuvomi-datepicker#modal-start-date
+          yuvomi-datepicker#modal-start-date.ydp
             display: block
             box-sizing: border-box
             min-width: auto
             min-height: auto
             user-select: text
-          yuvomi-datepicker#modal-start-time
+            div.ydp__fields
+              display: flex
+              box-sizing: border-box
+              row-gap: 8px
+              column-gap: 8px
+              user-select: text
+              div.ydp__sub.ydp__sub--date
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                flex-grow: 1
+                user-select: text
+                input.form-input.ydp__input
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 40px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+                input.ydp__native
+                  display: block
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  opacity: 0
+                  pointer-events: none
+                  user-select: text
+                button.ydp__trigger
+                  display: flex
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: center
+                  align-items: center
+                  user-select: text
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  svg
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    pointer-events: none
+                    user-select: text
+                    fill: none
+                    stroke: rgb(107, 103, 95)
+                    stroke-width: 2px
+                    rect
+                      box-sizing: border-box
+                      user-select: text
+                    path
+                      box-sizing: border-box
+                      user-select: text
+          yuvomi-datepicker#modal-start-time.ydp
             display: block
             box-sizing: border-box
             min-width: auto
             min-height: auto
             user-select: text
+            div.ydp__fields
+              display: flex
+              box-sizing: border-box
+              row-gap: 8px
+              column-gap: 8px
+              user-select: text
+              div.ydp__sub.ydp__sub--time
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                flex-grow: 1
+                user-select: text
+                input.form-input.ydp__input
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 40px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+                input.ydp__native
+                  display: block
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  opacity: 0
+                  pointer-events: none
+                  user-select: text
+                button.ydp__trigger
+                  display: flex
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: center
+                  align-items: center
+                  user-select: text
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  svg
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    pointer-events: none
+                    user-select: text
+                    fill: none
+                    stroke: rgb(107, 103, 95)
+                    stroke-width: 2px
+                    circle
+                      box-sizing: border-box
+                      user-select: text
+                    path
+                      box-sizing: border-box
+                      user-select: text
           label.cal-when__label.form-label
             display: block
             box-sizing: border-box
@@ -5243,18 +5439,214 @@ dialog#shared-modal-overlay.modal-overlay
             font-size: 13px
             font-weight: 500
             line-height: 19.11px
-          yuvomi-datepicker#modal-end-date
+          yuvomi-datepicker#modal-end-date.ydp
             display: block
             box-sizing: border-box
             min-width: auto
             min-height: auto
             user-select: text
-          yuvomi-datepicker#modal-end-time
+            div.ydp__fields
+              display: flex
+              box-sizing: border-box
+              row-gap: 8px
+              column-gap: 8px
+              user-select: text
+              div.ydp__sub.ydp__sub--date
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                flex-grow: 1
+                user-select: text
+                input.form-input.ydp__input
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 40px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+                input.ydp__native
+                  display: block
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  opacity: 0
+                  pointer-events: none
+                  user-select: text
+                button.ydp__trigger
+                  display: flex
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: center
+                  align-items: center
+                  user-select: text
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  svg
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    pointer-events: none
+                    user-select: text
+                    fill: none
+                    stroke: rgb(107, 103, 95)
+                    stroke-width: 2px
+                    rect
+                      box-sizing: border-box
+                      user-select: text
+                    path
+                      box-sizing: border-box
+                      user-select: text
+          yuvomi-datepicker#modal-end-time.ydp
             display: block
             box-sizing: border-box
             min-width: auto
             min-height: auto
             user-select: text
+            div.ydp__fields
+              display: flex
+              box-sizing: border-box
+              row-gap: 8px
+              column-gap: 8px
+              user-select: text
+              div.ydp__sub.ydp__sub--time
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                flex-grow: 1
+                user-select: text
+                input.form-input.ydp__input
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 40px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+                input.ydp__native
+                  display: block
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  opacity: 0
+                  pointer-events: none
+                  user-select: text
+                button.ydp__trigger
+                  display: flex
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: center
+                  align-items: center
+                  user-select: text
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  svg
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    pointer-events: none
+                    user-select: text
+                    fill: none
+                    stroke: rgb(107, 103, 95)
+                    stroke-width: 2px
+                    circle
+                      box-sizing: border-box
+                      user-select: text
+                    path
+                      box-sizing: border-box
+                      user-select: text
         div#allday-fields.cal-when.cal-when--dates
           display: none
           box-sizing: border-box
@@ -5271,10 +5663,106 @@ dialog#shared-modal-overlay.modal-overlay
             font-size: 13px
             font-weight: 500
             line-height: 19.11px
-          yuvomi-datepicker#modal-allday-start
+          yuvomi-datepicker#modal-allday-start.ydp
+            display: block
             box-sizing: border-box
             grid-column-start: span 2
             user-select: text
+            div.ydp__fields
+              display: flex
+              box-sizing: border-box
+              row-gap: 8px
+              column-gap: 8px
+              user-select: text
+              div.ydp__sub.ydp__sub--date
+                position: relative
+                box-sizing: border-box
+                flex-grow: 1
+                user-select: text
+                input.form-input.ydp__input
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 40px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+                input.ydp__native
+                  display: block
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  opacity: 0
+                  pointer-events: none
+                  user-select: text
+                button.ydp__trigger
+                  display: flex
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: center
+                  align-items: center
+                  user-select: text
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  svg
+                    display: block
+                    box-sizing: border-box
+                    max-width: 100%
+                    pointer-events: none
+                    user-select: text
+                    fill: none
+                    stroke: rgb(107, 103, 95)
+                    stroke-width: 2px
+                    rect
+                      box-sizing: border-box
+                      user-select: text
+                    path
+                      box-sizing: border-box
+                      user-select: text
           label.cal-when__label.form-label
             display: block
             box-sizing: border-box
@@ -5283,10 +5771,106 @@ dialog#shared-modal-overlay.modal-overlay
             font-size: 13px
             font-weight: 500
             line-height: 19.11px
-          yuvomi-datepicker#modal-allday-end
+          yuvomi-datepicker#modal-allday-end.ydp
+            display: block
             box-sizing: border-box
             grid-column-start: span 2
             user-select: text
+            div.ydp__fields
+              display: flex
+              box-sizing: border-box
+              row-gap: 8px
+              column-gap: 8px
+              user-select: text
+              div.ydp__sub.ydp__sub--date
+                position: relative
+                box-sizing: border-box
+                flex-grow: 1
+                user-select: text
+                input.form-input.ydp__input
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 40px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+                input.ydp__native
+                  display: block
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  opacity: 0
+                  pointer-events: none
+                  user-select: text
+                button.ydp__trigger
+                  display: flex
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: center
+                  align-items: center
+                  user-select: text
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  svg
+                    display: block
+                    box-sizing: border-box
+                    max-width: 100%
+                    pointer-events: none
+                    user-select: text
+                    fill: none
+                    stroke: rgb(107, 103, 95)
+                    stroke-width: 2px
+                    rect
+                      box-sizing: border-box
+                      user-select: text
+                    path
+                      box-sizing: border-box
+                      user-select: text
         p#event-local-calendar-upload-hint.form-hint
           display: none
           box-sizing: border-box
@@ -6136,9 +6720,105 @@ dialog#shared-modal-overlay.modal-overlay
                   font-size: 13px
                   font-weight: 500
                   line-height: 19.11px
-                yuvomi-datepicker#event-rrule-until
+                yuvomi-datepicker#event-rrule-until.ydp
+                  display: block
                   box-sizing: border-box
                   user-select: text
+                  div.ydp__fields
+                    display: flex
+                    box-sizing: border-box
+                    row-gap: 8px
+                    column-gap: 8px
+                    user-select: text
+                    div.ydp__sub.ydp__sub--date
+                      position: relative
+                      box-sizing: border-box
+                      flex-grow: 1
+                      user-select: text
+                      input.form-input.ydp__input
+                        min-height: 40px
+                        padding-top: 8px
+                        padding-right: 40px
+                        padding-bottom: 8px
+                        padding-left: 12px
+                        border-top-width: 1px
+                        border-right-width: 1px
+                        border-bottom-width: 1px
+                        border-left-width: 1px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgb(140, 136, 128)
+                        border-right-color: rgb(140, 136, 128)
+                        border-bottom-color: rgb(140, 136, 128)
+                        border-left-color: rgb(140, 136, 128)
+                        border-top-left-radius: 10px
+                        border-top-right-radius: 10px
+                        border-bottom-right-radius: 10px
+                        border-bottom-left-radius: 10px
+                        user-select: text
+                        line-height: 20.8px
+                        cursor: text
+                      input.ydp__native
+                        display: block
+                        position: absolute
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-width: 0px
+                        border-right-width: 0px
+                        border-bottom-width: 0px
+                        border-left-width: 0px
+                        border-top-style: none
+                        border-right-style: none
+                        border-bottom-style: none
+                        border-left-style: none
+                        opacity: 0
+                        pointer-events: none
+                        user-select: text
+                      button.ydp__trigger
+                        display: flex
+                        position: absolute
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-width: 0px
+                        border-right-width: 0px
+                        border-bottom-width: 0px
+                        border-left-width: 0px
+                        border-top-style: none
+                        border-right-style: none
+                        border-bottom-style: none
+                        border-left-style: none
+                        border-top-left-radius: 10px
+                        border-top-right-radius: 10px
+                        border-bottom-right-radius: 10px
+                        border-bottom-left-radius: 10px
+                        background-color: rgba(0, 0, 0, 0)
+                        justify-content: center
+                        align-items: center
+                        user-select: text
+                        color: rgb(107, 103, 95)
+                        text-align: center
+                        cursor: pointer
+                        svg
+                          display: block
+                          box-sizing: border-box
+                          max-width: 100%
+                          pointer-events: none
+                          user-select: text
+                          fill: none
+                          stroke: rgb(107, 103, 95)
+                          stroke-width: 2px
+                          rect
+                            box-sizing: border-box
+                            user-select: text
+                          path
+                            box-sizing: border-box
+                            user-select: text
               div#event-rrule-count-wrap.form-group.rrule-count-field
                 display: none
                 box-sizing: border-box
@@ -6321,7 +7001,7 @@ dialog#shared-modal-overlay.modal-overlay
                     background-color: rgba(0, 0, 0, 0)
                     user-select: text
                     appearance: none
-                button.rrule-day
+                button.rrule-day.rrule-day--active
                   display: flex
                   position: relative
                   padding-top: 0px
@@ -6336,19 +7016,19 @@ dialog#shared-modal-overlay.modal-overlay
                   border-right-style: solid
                   border-bottom-style: solid
                   border-left-style: solid
-                  border-top-color: rgb(228, 224, 215)
-                  border-right-color: rgb(228, 224, 215)
-                  border-bottom-color: rgb(228, 224, 215)
-                  border-left-color: rgb(228, 224, 215)
+                  border-top-color: rgb(108, 58, 237)
+                  border-right-color: rgb(108, 58, 237)
+                  border-bottom-color: rgb(108, 58, 237)
+                  border-left-color: rgb(108, 58, 237)
                   border-top-left-radius: 10px
                   border-top-right-radius: 10px
                   border-bottom-right-radius: 10px
                   border-bottom-left-radius: 10px
-                  background-color: rgba(0, 0, 0, 0)
+                  background-color: rgb(108, 58, 237)
                   justify-content: center
                   align-items: center
                   user-select: text
-                  color: rgb(99, 97, 91)
+                  color: rgb(255, 255, 255)
                   font-size: 14px
                   font-weight: 500
                   line-height: 20.58px
