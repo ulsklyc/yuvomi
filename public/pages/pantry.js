@@ -25,6 +25,7 @@ import {
   constraintErrors,
   refocusAfterRender,
   whenModalClosed,
+  beginModalOpen,
 } from '/components/modal.js';
 /** @typedef {import('/components/modal.js').DialogHandle} DialogHandle */
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
@@ -107,6 +108,35 @@ const state = {
  *     vorher losgeschickt wurde, ihn nicht zurueckdreht.
  */
 const intents = new Map();
+
+/**
+ * ONE WRITE AT A TIME PER BATCH (#3307): the stepper's PATCH, a take and its
+ * undo. They speak in two languages - the stepper sends the quantity the row
+ * showed (absolute), a take and its undo send an amount the server adds or
+ * subtracts (a delta). In flight side by side, whichever arrives last wins: an
+ * undo pressed while a step's PATCH was on its way could be overwritten by it,
+ * or overtake it. In a row, every write starts from what the one before left.
+ *
+ * Holds the end of each batch's queue; it never rejects, so one failed write
+ * does not stop the next.
+ * @type {Map<number, Promise<void>>}
+ */
+const writeQueues = new Map();
+
+/**
+ * Runs `write` after every write of this batch already queued.
+ * @template T
+ * @param {number} id
+ * @param {() => Promise<T>} write
+ * @returns {Promise<T>}
+ */
+function queueWrite(id, write) {
+  const run = (writeQueues.get(id) ?? Promise.resolve()).then(write);
+  const end = run.then(() => {}, () => {});
+  writeQueues.set(id, end);
+  end.then(() => { if (writeQueues.get(id) === end) writeQueues.delete(id); });
+  return run;
+}
 
 /**
  * Products whose batches are open (product keys, see productKeyOf). Held for
@@ -1787,18 +1817,25 @@ function adjustQuantity(item, direction, row) {
   if (vorher) clearTimeout(vorher.timer);
   const seq = ++_quantitySeq;
 
-  const timer = setTimeout(async () => {
+  const timer = setTimeout(() => queueWrite(item.id, async () => {
+    // A later step replaced this one while it waited behind a take or an
+    // undo: that one writes (#3307).
+    const own = intents.get(item.id);
+    if (own?.seq !== seq) return;
+    // What the intent says NOW, not at the tap: a take or an undo that went
+    // first has moved it by what it changed (applyServerQuantity).
+    const sending = own.quantity;
     try {
-      const res = await api.patch(`/pantry/${item.id}`, { quantity: next });
+      const res = await api.patch(`/pantry/${item.id}`, { quantity: sending });
       // Ueberholt: ein spaeterer Schritt hat die Absicht ersetzt, sein Ausgang
-      // entscheidet. Der Server steht trotzdem auf `next` - das gehoert in den
+      // entscheidet. Der Server steht trotzdem auf `sending` - das gehoert in den
       // SERVERSTAND, damit ein Fehlschlag des spaeteren nicht daran vorbei
       // zurueckfaellt.
       const aktuell = intents.get(item.id);
       // NUR die Menge aus der Antwort. Sie ist ein Schnappschuss vom Zeitpunkt
       // DIESES Schreibvorgangs und fuer nichts anderes autoritativ - hat jemand
       // Name, Ort oder Notiz geaendert, holt die naechste Auffrischung das.
-      const bestaetigt = normalizePantryQuantity(res.data?.quantity, { fallback: next });
+      const bestaetigt = normalizePantryQuantity(res.data?.quantity, { fallback: sending });
       const current = state.items.find((i) => i.id === item.id);
       if (current) current.quantity = bestaetigt;
       settledAt.set(item.id, _pantryLoadSeq);
@@ -1824,9 +1861,9 @@ function adjustQuantity(item, direction, row) {
       if (renderFilters().wasReset) renderList();
       window.yuvomi?.showToast(errorSentence(err), 'danger');
     }
-  }, QUANTITY_DEBOUNCE_MS_OVERRIDE ?? QUANTITY_DEBOUNCE_MS);
+  }), QUANTITY_DEBOUNCE_MS_OVERRIDE ?? QUANTITY_DEBOUNCE_MS);
 
-  intents.set(item.id, {
+  const intent = {
     quantity: next,
     seq,
     timer,
@@ -1837,10 +1874,13 @@ function adjustQuantity(item, direction, row) {
       clearTimeout(timer);
       // keepalive: der Request muss den Seitenwechsel überleben. Ohne ihn
       // bricht der Browser ihn mit dem Dokument ab.
-      api.patch(`/pantry/${item.id}`, { quantity: next }, { keepalive: true })
+      // Der Wert der Absicht, wie er JETZT steht (#3307: ein Entnehmen oder
+      // sein Rueckgaengig kann ihn seit dem Tippen verschoben haben).
+      api.patch(`/pantry/${item.id}`, { quantity: intent.quantity }, { keepalive: true })
         .catch(() => { /* Die Seite ist weg; ein Toast hätte kein Ziel mehr. */ });
     },
-  });
+  };
+  intents.set(item.id, intent);
 
   vibrate(8);
   refreshRowQuantity(row, withIntent(item), { stepped: true });
@@ -2256,14 +2296,24 @@ function stateItem(id) {
  * From the item dialog to the take dialog. The item dialog closes first, with
  * the question its X asks when something in it was changed; the take dialog
  * opens once the focus is back on the row, so that closing it returns there.
+ *
+ * The wait is the closing animation (up to 400 ms on a phone), and in it the
+ * user can open another item or leave the page (#3307). The take dialog is a
+ * wish of this tap, like a dialog that opens after an answer (#1997,
+ * beginModalOpen): it falls when another dialog takes the slot, the page goes
+ * or a newer wish comes, and then nothing opens. Before, it opened over the
+ * newer dialog, and openModal() closed that one.
  * @param {any} item
  */
 async function switchToTake(item) {
   if (readOnly()) return;
   const closed = await closeSharedModal();
   if (closed === false) return;
+  const wish = beginModalOpen();
   // Not a redraw of the page: the row and its focus stay as they are.
-  whenModalClosed().then(() => openTakeModal(item));
+  whenModalClosed().then(() => {
+    if (!wish.aborted) openTakeModal(item);
+  });
 }
 
 /**
@@ -2399,10 +2449,20 @@ async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), 
   // handle closes its own dialog), and no receipt in the next module (R24).
   const scope = feedbackScope();
   try {
-    const res = await api.post(`/pantry/${item.id}/take`, { amount }, { headers: { 'Idempotency-Key': attempt.key } });
+    // In the batch's queue (#3307): after a step's PATCH already on its way,
+    // and with the state updated before the next write of the batch starts.
+    const res = await queueWrite(item.id, async () => {
+      const answer = await api.post(`/pantry/${item.id}/take`, { amount }, { headers: { 'Idempotency-Key': attempt.key } });
+      // A 200 whose body broke off on the way comes out of apiFetch() as
+      // `null` (#3307): the take may be booked, and nothing was read. An open
+      // outcome (status 0) like the recipe's take (#3288): the dialog stays,
+      // and the next tap sends the same key.
+      if (!answer?.data) throw Object.assign(new Error('The take answered without a readable receipt.'), { status: 0 });
+      applyServerQuantity(item.id, answer.data);
+      return answer;
+    });
     dialog?.close({ force: true });
     const taken = normalizePantryQuantity(res.taken, { fallback: 0 });
-    applyServerQuantity(item.id, res.data);
     const what = quantityText({ quantity: taken, unit: item.unit });
     if (!(taken > 0)) {
       showToast(t('pantry.takenNothing', { name: item.name }), 'default', undefined, null, { scope });
@@ -2414,10 +2474,12 @@ async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), 
       message: Number(res.data?.quantity) <= 0
         ? t('pantry.takenAll', { name: item.name, quantity: what })
         : t('pantry.taken', { name: item.name, quantity: what }),
-      undo: async () => {
+      // Behind a step's write pressed before it, and before one pressed while
+      // it runs (#3307): the undo adds on the server, so it composes with both.
+      undo: () => queueWrite(item.id, async () => {
         const back = await api.post(`/pantry/${item.id}/take/undo`, { amount: taken });
         applyServerQuantity(item.id, back.data);
-      },
+      }),
       onError: (err) => showToast(errorSentence(err), 'danger'),
     });
   } catch (err) {
@@ -2439,13 +2501,24 @@ async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), 
  * The quantity the server answered a take or its undo with, into the state
  * and the row: only the quantity, like a confirmed step (adjustQuantity). The
  * row, its product's total and the live region follow as after a step.
+ *
+ * A step that still waits for its write was counted from the stock before
+ * this take or undo, and it moves by what the server changed (#3307): 250 g,
+ * 30 taken, one step of 100 down shows 120; the undo puts 30 back, and the
+ * step then writes 150, not 120. It waits for sure: this runs in the batch's
+ * write queue (queueWrite), so no PATCH of the step is out meanwhile.
  * @param {number} id
  * @param {any} data
  */
 function applyServerQuantity(id, data) {
   const current = stateItem(id);
   if (!current) return;
-  current.quantity = normalizePantryQuantity(data?.quantity, { fallback: Number(current.quantity) });
+  const before = Number(current.quantity);
+  current.quantity = normalizePantryQuantity(data?.quantity, { fallback: before });
+  const waiting = intents.get(id);
+  if (waiting) {
+    waiting.quantity = normalizePantryQuantity(waiting.quantity + (current.quantity - before), { fallback: waiting.quantity });
+  }
   settledAt.set(id, _pantryLoadSeq);
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current), { stepped: true });
