@@ -49,6 +49,8 @@ import {
   listModules,
   loadModuleDir,
   moduleFolderPath,
+  normalizeCommitSha,
+  readReviewBase,
   readInstallMeta,
   readInstallRecord,
   setModuleDisabledFlag,
@@ -649,6 +651,49 @@ async function writeStaged(stageDir, keep, meta) {
 }
 
 /**
+ * The base of GitHub's compare view for an install over `target` (#2064): the
+ * commit the admin last had in front of them. Only when both the installed
+ * record and the incoming one come from GitHub and name the same repository.
+ * The URL is the one module-github.js builds from the parsed owner and
+ * repository, and GitHub treats both case-insensitively. A changed repository,
+ * a ZIP on either side or an older record without a commit gives null: the
+ * compare view across two repositories shows nothing the admin could review.
+ *
+ * The base is the commit an admin last switched on at this place
+ * (readReviewBase): the installed commit if it is approved, else the
+ * `approvedCommit` its record carries - written on approval, kept by a
+ * disable, and carried into the new record by every replace from the same
+ * repository. So approved B switched off and replaced by C is B..C; approved
+ * A, replaced by B, replaced by C before anyone switched B on, is A..C, not
+ * B..C - nobody reviewed B. The base survives a version that equals it:
+ * approved A, then B, back to A (nothing to compare), then C is still A..C,
+ * as is approved A installed again and then C (Codex on #2849). A place
+ * nobody ever switched on has no base: A installed, never approved, replaced
+ * by B shows no A..B, which would claim a review of A that never happened.
+ * An incoming archive without a commit carries no base either: the next
+ * replace then shows no comparison, which is a missing link, never a wrong one.
+ * Never throws; a target that is no module folder is refused later in
+ * installFilesUnlocked.
+ *
+ * @param {string} target  modules/<id>
+ * @param {{ source: string, url?: string, commit?: string }} incoming  the record about to be staged
+ * @returns {Promise<{ base: string|null, previousCommit: string|null }>}  `base` goes
+ *   into the new record as `approvedCommit`, `previousCommit` only when it differs
+ *   from the incoming commit
+ */
+async function replacedCommit(target, incoming) {
+  const none = { base: null, previousCommit: null };
+  if (incoming.source !== 'github' || !incoming.commit || !incoming.url) return none;
+  const st = await lstatOrNull(target).catch(() => null);
+  if (!st || st.isSymbolicLink() || !st.isDirectory()) return none;
+  const installed = await readInstallMeta(target);
+  if (installed?.source !== 'github' || !installed.commit || !installed.url) return none;
+  if (installed.url.toLowerCase() !== incoming.url.toLowerCase()) return none;
+  const base = await readReviewBase(target);
+  return { base, previousCommit: base && base !== incoming.commit ? base : null };
+}
+
+/**
  * Installs from already-unpacked files. Caller holds the lock.
  *
  * @param {ReturnType<typeof import('../db.js').get>} db
@@ -658,7 +703,8 @@ async function writeStaged(stageDir, keep, meta) {
  * @param {string}  [opts.path]      sub-folder inside the archive
  * @param {'zip'|'github'} opts.source
  * @param {number}  [opts.userId]
- * @param {object}  [opts.meta]      { url, ref, commit } for GitHub installs
+ * @param {{ url?: string, ref?: string, commit?: unknown }} [opts.meta]  for GitHub installs; a
+ *   commit that is not 40 hex characters is left out, and a ZIP install records none
  * @returns {Promise<{ module: object, replaced: boolean, skipped: string[] }>}
  *   The module is disabled either way: a fresh install and a replace both
  *   write `approved: false` into the install record (see TRUST MODEL).
@@ -672,11 +718,15 @@ export async function installFilesUnlocked(db, files, opts = {}) {
   const id = rawManifest.id;
   const { keep, skipped } = selectFiles(files, located.dir);
 
+  const source = opts.source === 'github' ? 'github' : 'zip';
+  // What the details show and link to on github.com (#2064): only a GitHub
+  // install has a commit, and only one in the form GitHub writes it.
+  const commit = source === 'github' ? normalizeCommitSha(opts.meta?.commit) : null;
   const meta = {
-    source: opts.source === 'github' ? 'github' : 'zip',
+    source,
     ...(opts.meta?.url ? { url: String(opts.meta.url) } : {}),
     ...(opts.meta?.ref ? { ref: String(opts.meta.ref) } : {}),
-    ...(opts.meta?.commit ? { commit: String(opts.meta.commit) } : {}),
+    ...(commit ? { commit } : {}),
     ...(located.relDir ? { path: located.relDir } : {}),
     installedAt: new Date().toISOString(),
     installedBy: opts.userId ?? null,
@@ -701,6 +751,12 @@ export async function installFilesUnlocked(db, files, opts = {}) {
     || path.dirname(path.resolve(stageDir)) !== path.resolve(stagingRoot)) {
     throw new InstallError('bad_manifest', 'module.json must define an id that names a single folder inside modules/.');
   }
+  // Read before the staged record is written, so it goes into that record: a
+  // replace removes the old folder and its record with it, and the approval
+  // that follows is exactly when the admin needs the old commit (#2064).
+  const { base, previousCommit } = await replacedCommit(target, meta);
+  if (base) Object.assign(meta, { approvedCommit: base });
+  if (previousCommit) Object.assign(meta, { previousCommit });
   try {
     await fs.mkdir(stagingRoot, { mode: 0o755 });
     await writeStaged(stageDir, keep, meta);
