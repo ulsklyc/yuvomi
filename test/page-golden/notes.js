@@ -64,6 +64,11 @@ export const spec = {
     // card (the admin changes every note).
     'admin': { role: 'admin' },
     'admin-mobile': { role: 'admin', device: 'mobile' },
+    // Between phone and desktop (#3274): the grid steps by its container, 2 columns from
+    // 520 px, 3 from 720, 4 from 1200 (notes.css). The tablet (820) draws 3, the short
+    // window (640, a laptop at 200 % zoom) draws 2; desktop and phone draw 4 and 1.
+    'admin-tablet': { role: 'admin', device: 'tablet' },
+    'admin-short': { role: 'admin', device: 'short' },
     // Sees their own private notes; changes other people's notes too (no
     // `notes_edit_others` refusal in the seed).
     'member': { role: 'member' },

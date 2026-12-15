@@ -21,7 +21,12 @@
  * what it draws: every role that sees a different page, the narrow device
  * where the page draws differently, the error the page shows when its
  * main read fails, and each dialog of its own (plan E3, at most 15 states a
- * page). A dialog state names its click trail in `actions`: one selector a
+ * page). Beside them every page draws `admin-tablet` (DEVICES.tablet, 820 px):
+ * between the phone (375) and the desktop (1280) lie the width steps of most
+ * page sheets (640, 768, 1024 and the container steps), and no state drew
+ * them (#3274); a page whose steps need a second width names one more
+ * (notes: `admin-short`, 640 px). The width states draw no dialog and stand
+ * outside the cap. A dialog state names its click trail in `actions`: one selector a
  * step, clicked in the page once the previous step settled; the master is
  * taken after the last step settled. A selector that matches nothing fails
  * the state instead of drawing the page without its dialog.
@@ -65,7 +70,7 @@ import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
 import { openComponentPage } from './component-harness.js';
-import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
+import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, markModuleReadonly, ROUTER_COMPONENTS, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
 import { DEVICES } from './document-guards-harness.js';
 import { PAGES, PAGE_DIR } from './page-golden-pages.js';
 
@@ -209,7 +214,7 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       }
       new MutationObserver(() => { window.__goldenLastChange = performance.now(); })
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js']);
+      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js'], ${JSON.stringify(ROUTER_COMPONENTS)});
       const path = ${JSON.stringify(state.path ?? null)};
       if (path !== null) history.replaceState(history.state, '', path);
       const mod = await import(${JSON.stringify(spec.module)});
@@ -222,6 +227,9 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       } catch (err) {
         window.__goldenRejected = String(err);
       }
+      // As the router: after a render that resolved, not after one that rejected
+      // (the router then draws its error card instead).
+      if (window.__goldenRejected === null) await (${markModuleReadonly.toString()})('/permissions.js', ${JSON.stringify(spec.navModule)});
     })()`);
     const rejected = /** @type {string | null} */ (await page.evaluate('window.__goldenRejected'));
     if (state.rejects) {
@@ -497,6 +505,125 @@ test('font: a machine with other default fonts gives the same computed-style mas
     });
     assertSameMaster(text, readFileSync(new URL(`dashboard/${stateName}.styles`, STYLE_DIR), 'utf8'), `dashboard/${stateName} computed style with other system fonts`);
   }
+});
+
+/**
+ * The property lines under the first element of a computed-style master whose
+ * label matches, up to the next element.
+ * @param {string} styles
+ * @param {RegExp} label matches the label line without its indent
+ */
+function styleBlock(styles, label) {
+  const lines = styles.split('\n');
+  const at = lines.findIndex((line) => label.test(line.trim()));
+  assert.ok(at >= 0, `the master has an element ${label}`);
+  const depth = lines[at].length - lines[at].trimStart().length;
+  /** @type {string[]} */
+  const block = [];
+  for (const line of lines.slice(at + 1)) {
+    const indent = line.length - line.trimStart().length;
+    // A property line holds `name: value`; the label of a child element holds none.
+    if (indent <= depth || !line.includes(': ')) break;
+    block.push(line.trim());
+  }
+  return block;
+}
+
+test('router context: a read-only state draws under html[data-module-readonly], the page FAB hidden as in the app (#3284)', { skip: UPDATE }, async () => {
+  // public/router.js applyModuleReadonly(): `navModuleAccess(module) === 'read'` sets the
+  // attribute, and layout.css hides `.page-fab` under it. Without it the masters of every
+  // read-only state recorded a FAB the app never shows.
+  const read = await drawState(PAGES.notes, PAGES.notes.states['member-read'], { styled: true });
+  assert.ok(styleBlock(read, /^button#fab-new-note\.page-fab$/).includes('display: none'), 'member-read: the FAB is hidden');
+  const write = await drawState(PAGES.notes, PAGES.notes.states.admin, { styled: true });
+  assert.ok(!styleBlock(write, /^button#fab-new-note\.page-fab$/).includes('display: none'), 'admin: the FAB shows');
+});
+
+test('router context: <yuvomi-datepicker> is defined, a date field draws its input and gives its value (#3286)', { skip: UPDATE }, async () => {
+  // Only public/router.js imports /components/datepicker.js; a page relies on it. Undefined,
+  // the element stays empty, `.value` is undefined and the meal-plan import never asks for
+  // its preview.
+  const text = await drawState(PAGES.shopping, PAGES.shopping.states['admin-meal-import']);
+  const lines = text.split('\n');
+  const at = lines.findIndex((line) => line.trim().startsWith('<yuvomi-datepicker ') && line.includes(' id="shopping-import-from"'));
+  assert.ok(at >= 0, 'the dialog has the from field');
+  assert.match(lines[at + 1], /^\s+<(?!\/yuvomi-datepicker)/, 'the field draws children of its own');
+  assert.match(text, /^# POST \/api\/v1\/shopping\/\d+\/import-meal-plan 200$/m, 'the dialog asks for its preview with the dates of the fields');
+});
+
+test('normaliser: a random id is named by its order, not by the stream it came from (#3289)', async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const [first, shifted, broken, firstStyles, shiftedStyles] = /** @type {string[]} */ (await page.evaluate(`(() => {
+      const serialize = ${serializeDocument.toString()};
+      const styles = () => (${serializeComputedStyle.toString()})(['display'], []);
+      const root = document.getElementById('component-root');
+      const rid = () => 'more-' + Math.random().toString(36).slice(2, 9);
+      // As components/detail-view.js draws its menu: a trigger and the panel it names.
+      const draw = (trigger, panel) => {
+        const label = document.createElement('label');
+        label.htmlFor = 'username';
+        label.textContent = 'Name';
+        const input = document.createElement('input');
+        input.id = 'username';
+        const button = document.createElement('button');
+        button.setAttribute('popovertarget', trigger);
+        button.setAttribute('aria-controls', trigger);
+        button.textContent = 'More';
+        const menu = document.createElement('div');
+        menu.id = panel;
+        menu.setAttribute('popover', '');
+        root.replaceChildren(label, input, button, menu);
+      };
+      const id = rid();
+      draw(id, id);
+      const out = [serialize(), '', '', styles(), ''];
+      Math.random(); // a module that draws once more at load (lit-html's marker)
+      const next = rid();
+      draw(next, next);
+      out[1] = serialize();
+      out[4] = styles();
+      draw(rid(), rid());
+      out[2] = serialize();
+      return out;
+    })()`));
+    assert.equal(shifted, first, 'a shifted stream leaves the master unchanged');
+    assert.equal(shiftedStyles, firstStyles, 'and the computed-style master');
+    // First, before the numbering: seven letters like a random word, and only a word that
+    // begins a drawn value is renamed. Without that check every id here would be.
+    assert.match(first, /<label for="username">/, 'an id of the markup stays as it is');
+    assert.match(first, /<button aria-controls="more-rid-1" popovertarget="more-rid-1">/);
+    assert.match(first, /<div id="more-rid-1" popover>/);
+    assert.match(firstStyles, /div#more-rid-1/);
+    assert.notEqual(broken, first, 'a trigger that names another panel is a different master');
+    assert.match(broken, /popovertarget="more-rid-1"/);
+    assert.match(broken, /<div id="more-rid-2" popover>/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('widths: the notes masters see every column step of notes.css (#3274)', { skip: UPDATE }, () => {
+  // The grid steps by its container (public/styles/notes.css, `@container notes-page`):
+  // 2 columns from 520 px, 3 from 720, 4 from 1200. A state per step range, or a mutant on
+  // a step nobody draws survives (#3243 killed only the one at 1200). The steps are named
+  // here, not read from the sheet: a suite runs the page, it does not read public/ as text
+  // (test/text-reader-inventory.json); a step that moves turns the masters red anyway.
+  const steps = [{ width: 520, columns: 2 }, { width: 720, columns: 3 }, { width: 1200, columns: 4 }];
+  const dir = new URL('notes/', STYLE_DIR);
+  const seen = new Set();
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.styles'))) {
+    const styles = readFileSync(new URL(file, dir), 'utf8');
+    if (!styles.includes('div#notes-grid.notes-grid\n')) continue;
+    const tracks = styleBlock(styles, /^div#notes-grid\.notes-grid$/).find((line) => line.startsWith('grid-template-columns: '));
+    const columns = tracks?.match(/repeat\((\d+),/)?.[1];
+    if (columns) seen.add(Number(columns));
+  }
+  for (const { width, columns } of steps) assert.ok(seen.has(columns), `a notes state draws the step from ${width}px (${columns} columns)`);
 });
 
 test('setup: no request of the seed ran into a rate limit', () => {

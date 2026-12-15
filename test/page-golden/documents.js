@@ -15,6 +15,8 @@ export const spec = {
   states: {
     'admin': { role: 'admin' },
     'admin-mobile': { role: 'admin', device: 'mobile' },
+    // Between phone and desktop (#3274): the width steps of the page sheets.
+    'admin-tablet': { role: 'admin', device: 'tablet' },
     'member': { role: 'member' },
     'child': { role: 'child' },
     // Reads, never writes: no folder button, no selection.

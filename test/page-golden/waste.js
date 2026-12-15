@@ -20,6 +20,8 @@ export const spec = {
     // admin's page byte for byte. No display state: a display has no waste scope.
     'admin': { role: 'admin' },
     'admin-mobile': { role: 'admin', device: 'mobile' },
+    // Between phone and desktop (#3274): the width steps of the page sheets.
+    'admin-tablet': { role: 'admin', device: 'tablet' },
     // A child starts with waste 'read' (CHILD_START_PERMISSIONS): no tools, no row menus,
     // and the sources without their URL and error (redactSourceForReader). member_read
     // draws the same.

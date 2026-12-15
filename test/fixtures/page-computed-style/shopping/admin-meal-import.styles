@@ -3832,10 +3832,6 @@ dialog#shared-modal-overlay.modal-overlay
           border-top-right-radius: 9999px
           border-bottom-right-radius: 9999px
           border-bottom-left-radius: 9999px
-          outline-style: solid
-          outline-width: 2px
-          outline-color: rgb(108, 58, 237)
-          outline-offset: 2px
           background-color: rgba(0, 0, 0, 0)
           flex-shrink: 0
           justify-content: center
@@ -3898,12 +3894,112 @@ dialog#shared-modal-overlay.modal-overlay
             font-size: 13px
             font-weight: 500
             line-height: 19.11px
-          yuvomi-datepicker#shopping-import-from
+          yuvomi-datepicker#shopping-import-from.ydp
             display: block
             box-sizing: border-box
             min-width: auto
             min-height: auto
             user-select: text
+            div.ydp__fields
+              display: flex
+              box-sizing: border-box
+              row-gap: 8px
+              column-gap: 8px
+              user-select: text
+              div.ydp__sub.ydp__sub--date
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                flex-grow: 1
+                user-select: text
+                input.form-input.ydp__input
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 40px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(108, 58, 237)
+                  border-right-color: rgb(108, 58, 237)
+                  border-bottom-color: rgb(108, 58, 237)
+                  border-left-color: rgb(108, 58, 237)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  outline-offset: 2px
+                  box-shadow: color(srgb 0.423529 0.227451 0.929412 / 0.2) 0px 0px 0px 3px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+                input.ydp__native
+                  display: block
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  opacity: 0
+                  pointer-events: none
+                  user-select: text
+                button.ydp__trigger
+                  display: flex
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: center
+                  align-items: center
+                  user-select: text
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  svg
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    pointer-events: none
+                    user-select: text
+                    fill: none
+                    stroke: rgb(107, 103, 95)
+                    stroke-width: 2px
+                    rect
+                      box-sizing: border-box
+                      user-select: text
+                    path
+                      box-sizing: border-box
+                      user-select: text
         div.form-group
           display: flex
           box-sizing: border-box
@@ -3924,12 +4020,110 @@ dialog#shared-modal-overlay.modal-overlay
             font-size: 13px
             font-weight: 500
             line-height: 19.11px
-          yuvomi-datepicker#shopping-import-to
+          yuvomi-datepicker#shopping-import-to.ydp
             display: block
             box-sizing: border-box
             min-width: auto
             min-height: auto
             user-select: text
+            div.ydp__fields
+              display: flex
+              box-sizing: border-box
+              row-gap: 8px
+              column-gap: 8px
+              user-select: text
+              div.ydp__sub.ydp__sub--date
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                flex-grow: 1
+                user-select: text
+                input.form-input.ydp__input
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 40px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+                input.ydp__native
+                  display: block
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  opacity: 0
+                  pointer-events: none
+                  user-select: text
+                button.ydp__trigger
+                  display: flex
+                  position: absolute
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: center
+                  align-items: center
+                  user-select: text
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  svg
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    pointer-events: none
+                    user-select: text
+                    fill: none
+                    stroke: rgb(107, 103, 95)
+                    stroke-width: 2px
+                    rect
+                      box-sizing: border-box
+                      user-select: text
+                    path
+                      box-sizing: border-box
+                      user-select: text
         p#shopping-import-preview.form-hint
           box-sizing: border-box
           min-width: auto

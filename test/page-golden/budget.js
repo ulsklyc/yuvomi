@@ -125,6 +125,8 @@ export const spec = {
     // the comparison with February (the seed below), the list tools.
     'admin': { role: 'admin' },
     'admin-mobile': { role: 'admin', device: 'mobile' },
+    // Between phone and desktop (#3274): the width steps of the page sheets.
+    'admin-tablet': { role: 'admin', device: 'tablet' },
     // A pending expense with its confirm button, a zero expense, a transfer pair.
     'member': { role: 'member' },
     // An empty month that may be written: the empty list with its call to add an entry.
