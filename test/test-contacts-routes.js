@@ -628,6 +628,172 @@ try {
     const many = Array.from({ length: 201 }, (_, i) => ({ name: `Viele ${i}` }));
     assert((await jsend(`${base}/import`, 'POST', { contacts: many })).status === 400, '201 Kontakte');
   });
+
+  // ------------------------------------------------------------------
+  // #2128: Kontakt-Fotos.
+  // Vor diesem Fix: CONTACT_SELECT enthielt contacts.photo in jeder
+  // Listen-Antwort; POST/PUT ignorierten das Feld; GET /:id/photo
+  // existierte nicht; vCard-4-PHOTO wurde beim CardDAV-Sync fallen gelassen.
+  // ------------------------------------------------------------------
+  await asyncTest('GET / liefert has_photo, aber kein photo-Feld (#2128)', async () => {
+    const PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const created = await jsend(base, 'POST', { name: 'Foto-Kontakt', photo: PHOTO });
+    const id = created.body.data.id;
+    const list = (await jget(base)).body.data;
+    const item = list.find((/** @type {Record<string, any>} */ c) => c.id === id);
+    assert(item?.has_photo === 1, `Liste: has_photo sollte 1 sein, ist ${item?.has_photo}`);
+    assert(!('photo' in (item ?? {})), `Liste: photo darf nicht im Payload stehen`);
+    const detail = (await jget(`${base}/${id}`)).body.data;
+    // AUCH DAS DETAIL FUEHRT DIE BYTES NICHT MEHR (Review zu #2128). Vorher
+    // stand hier `detail.photo === PHOTO`: die Karte setzte den Spaltenwert
+    // direkt in ihr `src`, und bei einer vor #2128 synchronisierten Zeile sind
+    // das nackte Base64-Zeichen - kein Bild. Jede Antwort sagt nur, OB es ein
+    // Foto gibt; das Bild kommt ueber GET /:id/photo.
+    assert(detail.has_photo === 1, `Detail: has_photo sollte 1 sein, ist ${detail.has_photo}`);
+    assert(!('photo' in detail), 'Detail: photo darf nicht im Payload stehen');
+  });
+
+  await asyncTest('ein vor #2128 synchronisiertes Foto (nackte Base64) wird ueberall gelesen', async () => {
+    // DER FALL, DER JEDE BESTANDSINSTALLATION TRIFFT. Bis #2128 schrieb der
+    // CardDAV-Sync `vcard.photo = value`, also die nackten Base64-Zeichen ohne
+    // `data:`-Praefix, und `maybeUpdate()` schreibt eine belegte Spalte nie neu.
+    // Vor dem Fix beantwortete GET /:id/photo genau diese Zeilen mit 500 und die
+    // Karte setzte den Spaltenwert als `src` - also kein Bild.
+    const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const created = await jsend(base, 'POST', { name: 'Altbestand-Foto' });
+    const id = created.body.data.id;
+    // Am Router vorbei in die Spalte, so wie der alte Sync es hinterliess.
+    db.get().prepare('UPDATE contacts SET photo = ? WHERE id = ?').run(PNG_B64, id);
+
+    const item = (await jget(base)).body.data.find((/** @type {Record<string, any>} */ c) => c.id === id);
+    assert(item?.has_photo === 1, `Liste: has_photo sollte 1 sein, ist ${item?.has_photo}`);
+    assert(!('photo' in (item ?? {})), 'Liste: photo darf nicht im Payload stehen');
+
+    const detail = (await jget(`${base}/${id}`)).body.data;
+    assert(detail.has_photo === 1, `Detail: has_photo sollte 1 sein, ist ${detail.has_photo}`);
+    assert(!('photo' in detail), 'Detail: photo darf nicht im Payload stehen');
+
+    const res = await fetch(`${base}/${id}/photo`);
+    assert(res.status === 200, `Status ${res.status} - eine Bestandszeile muss gelesen werden`);
+    // Der Typ wird an der Signatur ERKANNT: der alte Sync nahm pauschal jpeg an,
+    // die Bytes sind aber ein PNG.
+    assert(res.headers.get('content-type') === 'image/png',
+      `Content-Type: ${res.headers.get('content-type')} - der Typ kommt aus den Bytes, nicht aus einer Annahme`);
+    assert((await res.arrayBuffer()).byteLength > 0, 'Kein Inhalt');
+  });
+
+  await asyncTest('ein Spaltenwert, der kein Bild ist, ist 422 mit Grund - nicht 500', async () => {
+    const created = await jsend(base, 'POST', { name: 'Kaputtes Foto' });
+    const id = created.body.data.id;
+    db.get().prepare('UPDATE contacts SET photo = ? WHERE id = ?').run('nicht-einmal-base64!!!', id);
+    const res = await fetch(`${base}/${id}/photo`);
+    assert(res.status === 422, `Status ${res.status} - ein unlesbarer Spaltenwert ist kein Serverfehler`);
+    const body = await res.json();
+    assert(body.reason === 'contacts_photo_unreadable', `reason: ${body.reason}`);
+    // Und die Liste laeuft weiter, sie faellt nicht mit der einen Zeile.
+    const item = (await jget(base)).body.data.find((/** @type {Record<string, any>} */ c) => c.id === id);
+    assert(item?.has_photo === 1, 'die Liste nennt das Foto weiter - nur das Bild selbst fehlt');
+  });
+
+  await asyncTest('das Schema prueft photo: Typ, Gestalt und Laenge, mit dem Grund der Route (#2128)', async () => {
+    // Eingaben prueft das Schema, nicht der Handler: die Ablehnung nennt das Feld.
+    for (const [photo, reason] of /** @type {Array<[unknown, string]>} */ ([
+      ['kein-bild', 'contacts_photo_not_an_image'],
+      [42, 'contacts_photo_not_an_image'],
+      ['data:image/svg+xml;base64,PHN2Zz4=', 'contacts_photo_not_an_image'],
+    ])) {
+      const res = await jsend(base, 'POST', { name: 'Schema-Foto', photo });
+      assert(res.status === 400, `${JSON.stringify(photo)}: Status ${res.status}`);
+      assert(res.body.reason === reason, `${JSON.stringify(photo)}: reason ${res.body.reason}`);
+      assert(res.body.fields?.some((/** @type {any} */ f) => f.path === 'body/photo'), `${JSON.stringify(photo)}: das Feld ist nicht benannt`);
+    }
+    // null und "" heissen "kein Foto" und gehen durch.
+    for (const photo of [null, '']) {
+      const res = await jsend(base, 'POST', { name: 'Ohne Foto', photo });
+      assert(res.status === 201 || res.status === 200, `${JSON.stringify(photo)}: Status ${res.status}`);
+    }
+  });
+
+  await asyncTest('der Content-Type kommt nur aus der Allowlist, nie aus dem Spaltenwert (#2128)', async () => {
+    // Ein SVG aus derselben Origin waere ein Skript-Traeger; der Leser darf den
+    // deklarierten Typ einer data-URL nicht ungeprueft in den Kopf schreiben.
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>').toString('base64');
+    const created = await jsend(base, 'POST', { name: 'SVG-Foto' });
+    const id = created.body.data.id;
+    db.get().prepare('UPDATE contacts SET photo = ? WHERE id = ?').run(`data:image/svg+xml;base64,${svg}`, id);
+    const res = await fetch(`${base}/${id}/photo`);
+    assert(res.status === 422, `Status ${res.status}, Content-Type ${res.headers.get('content-type')} - SVG darf nie ausgeliefert werden`);
+
+    // Ein falsches Etikett (PNG-Bytes als jpeg, wie ein vCard ohne TYPE=) wird
+    // an der Signatur erkannt statt abgewiesen.
+    const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const mislabeled = (await jsend(base, 'POST', { name: 'Falsches Etikett' })).body.data.id;
+    db.get().prepare('UPDATE contacts SET photo = ? WHERE id = ?').run(`data:image/jpeg;base64,${PNG_B64}`, mislabeled);
+    const res2 = await fetch(`${base}/${mislabeled}/photo`);
+    assert(res2.status === 200 && res2.headers.get('content-type') === 'image/png',
+      `Status ${res2.status}, Content-Type ${res2.headers.get('content-type')} - der Typ kommt aus den Bytes`);
+  });
+
+  await asyncTest('der ETag ist ein Inhalts-Hash, nicht die Laenge (#2128)', async () => {
+    // Vorher war der ETag die Bytelaenge: zwei verschiedene Bilder gleicher
+    // Groesse galten als dasselbe, und `If-None-Match` beantwortete das eine
+    // mit dem anderen. Zwei 1x1-PNGs unterschiedlicher Farbe sind genau so ein Paar.
+    const A = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const B = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAcc5G2wAAAABJRU5ErkJggg==';
+    const a = (await jsend(base, 'POST', { name: 'ETag A', photo: A })).body.data.id;
+    const b = (await jsend(base, 'POST', { name: 'ETag B', photo: B })).body.data.id;
+
+    const resA = await fetch(`${base}/${a}/photo`);
+    const resB = await fetch(`${base}/${b}/photo`);
+    const etagA = resA.headers.get('etag');
+    const etagB = resB.headers.get('etag');
+    assert(etagA && etagB, 'beide Antworten brauchen einen ETag');
+    // Die Vorbedingung der Probe: gleich lang, verschiedener Inhalt.
+    assert(A.length === B.length, 'die Probe braucht zwei gleich lange Bilder');
+    assert(etagA !== etagB, `gleich lange, verschiedene Bilder brauchen verschiedene ETags (${etagA})`);
+
+    // Der bedingte GET trifft noch, und der Kopf sagt nachfragen statt ein Jahr behalten.
+    const again = await fetch(`${base}/${a}/photo`, { headers: { 'If-None-Match': etagA ?? '' } });
+    assert(again.status === 304, `derselbe Inhalt muss 304 sein, war ${again.status}`);
+    // Die 304 traegt den Validator und dieselbe Politik wie die 200 (RFC 9110
+    // 15.4.5): sonst setzt server/index.js `no-store` darauf, und der Browser
+    // verwirft das gerade bestaetigte Bild. Vorbild: /people/:id/avatar.
+    assert(again.headers.get('etag') === etagA, `die 304 muss den ETag tragen, war ${again.headers.get('etag')}`);
+    assert(again.headers.get('cache-control') === 'private, no-cache',
+      `die 304 muss private, no-cache tragen, war ${again.headers.get('cache-control')}`);
+    assert(/\bprivate\b/.test(resA.headers.get('cache-control') ?? ''), 'die 200 muss private sein');
+    const cc = resA.headers.get('cache-control') ?? '';
+    assert(/no-cache/.test(cc), `Cache-Control muss nachfragen lassen, ist: ${cc}`);
+    assert(!/immutable|max-age=31536000/.test(cc),
+      `eine Adresse, die sich nie aendert, darf nicht ein Jahr unveraenderlich sein: ${cc}`);
+  });
+
+  await asyncTest('GET /:id/photo liefert Bild-Bytes mit ETag (#2128)', async () => {
+    const PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const created = await jsend(base, 'POST', { name: 'Foto-Endpoint', photo: PHOTO });
+    const id = created.body.data.id;
+    const res = await fetch(`${base}/${id}/photo`);
+    assert(res.status === 200, `Status ${res.status}`);
+    assert(res.headers.get('content-type')?.startsWith('image/png'), `Content-Type: ${res.headers.get('content-type')}`);
+    assert(res.headers.get('etag'), `ETag fehlt`);
+    const buf = await res.arrayBuffer();
+    assert(buf.byteLength > 0, `Kein Inhalt`);
+  });
+
+  await asyncTest('PUT /:id kann photo setzen und entfernen (#2128)', async () => {
+    const PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const created = await jsend(base, 'POST', { name: 'Foto-PUT' });
+    const id = created.body.data.id;
+    const withPhoto = await jsend(`${base}/${id}`, 'PUT', { photo: PHOTO });
+    assert(withPhoto.body.data.photo === PHOTO, `nach PUT: photo fehlt`);
+    const removed = await jsend(`${base}/${id}`, 'PUT', { photo: null });
+    assert(removed.body.data.photo === null, `nach Entfernen: photo sollte null sein, ist ${removed.body.data.photo}`);
+  });
+
+  await asyncTest('POST / mit ungültigem Foto → 400 (#2128)', async () => {
+    const { status } = await jsend(base, 'POST', { name: 'Foto-Invalid', photo: 'not-a-data-url' });
+    assert(status === 400, `Status ${status}`);
+  });
 } finally {
   server.close();
   try { fs.unlinkSync(process.env.DB_PATH); } catch { /* egal */ }

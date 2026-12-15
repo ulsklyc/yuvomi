@@ -65,6 +65,10 @@ const STUBS = {
       // Das Ende des Rundgangs der Uebersicht vermerkt ihn am Konto
       // (test:first-steps faehrt den Rundgang bis zum Ende).
       markOnboardingSeen: async (...a) => viaStub('markOnboardingSeen', a, { ok: true }),
+      // Die 2FA-Karte im Konto-Blatt (test:account-form-errors, #3002): nach
+      // dem Einschalten und nach neuen Codes zeichnet sie den Verlauf neu.
+      enableTwoFactor: async (...a) => viaStub('enableTwoFactor', a, { data: null }),
+      regenerateRecoveryCodes: async (...a) => viaStub('regenerateRecoveryCodes', a, { data: null }),
     };
     export const email = {
       getConfig: async () => ({ data: null }),

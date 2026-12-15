@@ -47,6 +47,7 @@ export interface Contact {
   family_display_name?: string | null;
   family_avatar_color?: string | null;
   family_avatar_data?: string | null;
+  has_photo?: boolean | number | null;
   phones?: ContactValue[];
   emails?: ContactValue[];
   addresses?: (ContactAddress | string)[];
