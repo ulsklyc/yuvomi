@@ -2306,6 +2306,46 @@ test('Kontakt-Detailansicht mit `contacts: read`: kein Bearbeiten, kein Loeschen
   }
 });
 
+// Loeschen schliesst das Blatt mit `force: true`, BEVOR es den Kontakt
+// loescht (#3293): das Formular bleibt beim Zurueckwechseln versteckt im DOM
+// stehen und zaehlte ohne das Flag weiter als ungesicherte Eingabe. Bis hier
+// gab es kein Test dafuer - ein Mutant, der `force` faellt laesst, ueberlebte
+// die Kontakt-Goldmaster und die Einzeltests gleichermassen. Nach dem Muster
+// der Geburtstags-Bearbeiten-Aktion oben (R17 E7).
+test('Kontakt-Detailansicht: Loeschen schliesst das Blatt mit `force: true`, bevor es loescht (#3293)', async () => {
+  const { mock } = await import('node:test');
+  const eigenes = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
+  const vorherStub = globalThis.__apiStub;
+  mock.timers.enable({ apis: ['setTimeout'] });
+  globalThis.__apiStub = { delete: async () => ({}) };
+  try {
+    const eintrag = kontakt();
+    contacts.state.contacts = [eintrag];
+    contacts.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
+    const opts = withAccess({ contacts: 'write' }, () => (
+      detailOptionen(() => contacts.openContactDetail(eintrag))
+    ));
+    const loeschen = opts.actions.find((a) => a.id === 'contact-detail-delete');
+    assert.ok(loeschen, 'ohne diese Aktion gaebe es nichts zu pruefen');
+
+    const geschlossen = [];
+    await loeschen.onClick({ close: async (o) => { geschlossen.push(o); } });
+    assert.deepEqual(geschlossen, [{ force: true }],
+      'ein Mutant, der `force` fallen laesst (nur `close()`), muss hier rot werden');
+
+    // Das Undo-Fenster laeuft ab: der Server loescht.
+    mock.timers.runAll();
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally {
+    mock.timers.reset();
+    contacts.setContainerForTest(null);
+    if (vorherStub === undefined) delete globalThis.__apiStub; else globalThis.__apiStub = vorherStub;
+    if (eigenes) Object.defineProperty(globalThis, 'document', eigenes);
+    else delete (/** @type {any} */ (globalThis)).document;
+  }
+});
+
 // -------------------------------------------------------------------------
 // Der Import-Toast der Kontakte und sein Sprung in ein FREMDES Modul (#1348)
 //
