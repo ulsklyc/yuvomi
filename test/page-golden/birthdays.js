@@ -94,6 +94,8 @@ export const spec = {
     // The desktop selects the first birthday itself: today's, with its cake, in the pane.
     'admin': { role: 'admin' },
     'admin-mobile': { role: 'admin', device: 'mobile' },
+    // Between phone and desktop (#3274): the width steps of the page sheets.
+    'admin-tablet': { role: 'admin', device: 'tablet' },
     // The member and the child (calendar write, CHILD_START_PERMISSIONS) draw the admin's
     // page byte for byte, markup and computed style (measured).
     // calendar: read - no tools menu, no add button, no row menu, the row a read button.

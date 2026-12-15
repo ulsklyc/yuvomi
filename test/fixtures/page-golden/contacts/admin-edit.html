@@ -547,11 +547,11 @@
                 </span>
               </button>
               <div class="detail-view__more">
-                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--ghost btn--icon detail-view__more-btn popover-menu__trigger" popovertarget="detail-view-more-3t90t8m" title="Weitere Aktionen" type="button">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--ghost btn--icon detail-view__more-btn popover-menu__trigger" popovertarget="detail-view-more-rid-1" title="Weitere Aktionen" type="button">
                   <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                   </i>
                 </button>
-                <div class="popover-menu" id="detail-view-more-3t90t8m" popover role="menu">
+                <div class="popover-menu" id="detail-view-more-rid-1" popover role="menu">
                   <button class="popover-menu__item" id="contact-detail-export" role="menuitem" type="button">
                     <i aria-hidden="true" class="icon-md" data-lucide="download">
                     </i>
@@ -738,7 +738,21 @@
               Geburtstag
             </label>
             <div class="birth-date-field" data-birth-date-field="cm-birthday">
-              <yuvomi-datepicker id="cm-birthday" type="date" value="1980-05-14">
+              <yuvomi-datepicker class="ydp" id="cm-birthday" type="date" value="1980-05-14">
+                <div class="ydp__fields">
+                  <div class="ydp__sub ydp__sub--date">
+                    <input :value="14.05.1980" aria-invalid="false" aria-label="Geburtstag" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                    <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                    <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                      <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                        <rect height="18" rx="2" width="18" x="3" y="4">
+                        </rect>
+                        <path d="M16 2v4M8 2v4M3 10h18">
+                        </path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
               </yuvomi-datepicker>
               <div aria-labelledby="cm-birthday-label" class="birth-date-field__yearless" hidden id="cm-birthday-yearless" role="group">
                 <select aria-label="Monat des Geburtstags" class="birth-date-field__select form-input" id="cm-birthday-month">

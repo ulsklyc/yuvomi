@@ -1077,7 +1077,21 @@
             *
           </span>
         </label>
-        <yuvomi-datepicker id="wpm-date" name="date" required type="date" value="2026-05-05">
+        <yuvomi-datepicker class="ydp" id="wpm-date" name="date" required type="date" value="2026-05-05">
+          <div class="ydp__fields">
+            <div class="ydp__sub ydp__sub--date">
+              <input :value="05.05.2026" aria-invalid="false" aria-label="Datum *" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+              <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+              <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                  <rect height="18" rx="2" width="18" x="3" y="4">
+                  </rect>
+                  <path d="M16 2v4M8 2v4M3 10h18">
+                  </path>
+                </svg>
+              </button>
+            </div>
+          </div>
         </yuvomi-datepicker>
       </div>
       <div class="form-group">
@@ -1089,7 +1103,7 @@
       </div>
     </div>
     <div class="modal-panel__footer modal-panel__footer--has-delete modal-panel__footer--one-row modal-panel__footer--plain">
-      <button class="btn btn--danger-outline modal-panel__delete" id="wpm-delete" type="button">
+      <button aria-label="05.05.2026 löschen" class="btn btn--danger-outline modal-panel__delete" id="wpm-delete" type="button">
         <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
         </i>
         <span class="modal-panel__delete-label">

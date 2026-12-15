@@ -48,6 +48,8 @@ export const spec = {
     // the latest bookings; the bonus is the page button.
     'admin': { role: 'admin' },
     'admin-mobile': { role: 'admin', device: 'mobile' },
+    // Between phone and desktop (#3274): the width steps of the page sheets.
+    'admin-tablet': { role: 'admin', device: 'tablet' },
     // A parent who collects: their own card instead of the tools.
     'member': { role: 'member' },
     // Collects, asks instead of redeeming, sees only their own money.

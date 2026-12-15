@@ -18,6 +18,8 @@ export const spec = {
     'admin': { role: 'admin' },
     // The report period moves out of the title row below 1024 px (placeReportPeriod).
     'admin-mobile': { role: 'admin', device: 'mobile' },
+    // Between phone and desktop (#3274): the width steps of the page sheets.
+    'admin-tablet': { role: 'admin', device: 'tablet' },
     // render() does not reject: it draws its own load error card (mountLoadError).
     'member-none': { role: 'member_none' },
     // Reads only, with amounts: no check-in, no row menus, no FAB.
