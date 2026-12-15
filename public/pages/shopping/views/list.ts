@@ -239,7 +239,10 @@ export function mountItems(listEl: HTMLElement, container: HTMLElement) {
   // in zwei Spalten packt (shopping.css, `.items-lanes`). Der Scroller selbst
   // kann das nicht - mit begrenzter Hoehe liefe Multicol seitlich ueber.
   // Mobil ist sie `display: contents` und aendert nichts.
-  draw(listEl, html`<div class="items-lanes">${renderItems(filledRows(fill, listEl.ownerDocument))}</div>${renderShoppingSummaryShell()}`);
+  // `icons: false`: die Zeichen kommen in Sicht-Reihenfolge (drawItemIcons in
+  // updateItemsList, R22 D22) - draw() wuerde sie alle im Frame des Wechsels
+  // materialisieren.
+  draw(listEl, html`<div class="items-lanes">${renderItems(filledRows(fill, listEl.ownerDocument))}</div>${renderShoppingSummaryShell()}`, 'replace', { icons: false });
   // DIE SPALTEN SCHIEBEN AUF, WAS NICHT IN SICHT IST - erst nachdem jede
   // Kategorie einmal ganz gelegt ist und sich ihre Hoehe gemerkt hat
   // (shopping.css, `.items-lanes.is-sized`; Critique R22-F F2.2).
@@ -304,8 +307,9 @@ type RowsMarkup = (items: ShoppingItem[], render: (item: ShoppingItem) => Markup
  * filled later with the nodes of its drawn row. Every later build draws whole.
  */
 function filledRows(fill: ReturnType<typeof beginRowFill>, doc: Document): RowsMarkup {
+  // Die Zeichen bleiben Platzhalter: drawRowIcons zeichnet sie je Happen.
   return (items, render) => (fill.lazy
-    ? html`${foreign(fill.rows(items, (item: ShoppingItem) => elementsOf(render(item), doc)))}`
+    ? html`${foreign(fill.rows(items, (item: ShoppingItem) => elementsOf(render(item), doc, { icons: false })))}`
     : items.map(render));
 }
 

@@ -10,13 +10,18 @@
  *          `draw()` materialises the icons of what it draws itself: the rule
  *          then holds for every lit page by construction, whoever calls it.
  *
- *          Measured before the change (15.12.2026): 126 files draw through
- *          `draw()`; none of them looks for an `<i data-lucide>` it drew
- *          afterwards (the three places that set `data-lucide` by hand build
- *          the element with createElement, or remove `i[data-lucide], svg.lucide`
- *          alike). A caller's own `createIcons` after a draw stays harmless:
- *          the scoped createIcons (public/lucide-scope.js) replaces an
- *          `svg[data-lucide]` with the same SVG again.
+ *          Measured (15.12.2026): 126 files draw through `draw()`. Two of
+ *          them look for the `<i data-lucide>` they drew afterwards, on
+ *          purpose: the task and shopping lists draw their icons in sight
+ *          order (R20/R22, `drawIconsInSightOrder` in utils/ux.js,
+ *          `drawRowIcons` in utils/row-fill.js), so they pass
+ *          `{ icons: false }` (held by test:tasks-page and
+ *          test:shopping-readonly-ui). The three places that set `data-lucide`
+ *          by hand build the element with createElement, or remove
+ *          `i[data-lucide], svg.lucide` alike. A caller's own `createIcons`
+ *          after a draw stays harmless: the scoped createIcons
+ *          (public/lucide-scope.js) replaces an `svg[data-lucide]` with the
+ *          same SVG again. The `scoped` mark is checked against the real file.
  *
  * Runs the real `draw()` on the fake DOM of the browser loader (lit-html draws
  * there, test/lit-document.mjs) with a stand-in for `lucide.createIcons` that
@@ -26,7 +31,7 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { html } from 'lit-html';
-import { FakeDocument } from './fake-dom.js';
+import { FakeDocument, FakeElement } from './fake-dom.js';
 import { draw, elementsOf } from '../public/utils/lit-draw.ts';
 
 /** @type {any[]} */
@@ -132,4 +137,53 @@ test('draw() without Lucide (no global, as in a node test or before lucide.min.j
   const host = stage();
   draw(host, html`<i data-lucide="pencil"></i>`);
   assert.deepEqual(icons(host), ['i:pencil']);
+});
+
+test('draw(..., { icons: false }) and elementsOf(..., { icons: false }) leave the placeholders to a caller that draws them in sight order', () => {
+  // The task and shopping lists (R20/R22): their rows keep `<i data-lucide>`
+  // for drawIconsInSightOrder (utils/ux.js) and drawRowIcons (utils/row-fill.js).
+  const host = stage();
+  draw(host, html`<li><i data-lucide="check"></i></li>`, 'replace', { icons: false });
+  const [row] = elementsOf(html`<li><i data-lucide="grip-vertical"></i></li>`, /** @type {any} */ (new FakeDocument()), { icons: false });
+  assert.equal(scopes.length, 0, 'createIcons ran although the caller owns its icons');
+  assert.deepEqual(icons(host), ['i:check']);
+  assert.deepEqual(icons(row), ['i:grip-vertical']);
+});
+
+test('the real public/lucide-scope.js marks its createIcons `scoped`, and draw() materialises through it', async () => {
+  // Without the mark draw() would quietly materialise nothing and every other
+  // case here would stay green on the stand-in. So: the real file, on a
+  // minimal Lucide with the three members the patch needs.
+  const doc = new FakeDocument();
+  /** @type {unknown[]} */
+  const unscoped = [];
+  const bundle = {
+    createIcons: (/** @type {unknown} */ opts) => { unscoped.push(opts); },
+    createElement: () => doc.createElement('svg'),
+    icons: { Pencil: [] },
+  };
+  const g = /** @type {any} */ (globalThis);
+  const hadWindow = 'window' in g;
+  const windowBefore = g.window;
+  g.window = { lucide: bundle };
+  g.lucide = bundle;
+  // The patch copies the placeholder's attributes through `node.attributes`;
+  // the fake DOM only has getAttributeNames(). Lent for this case alone.
+  Object.defineProperty(FakeElement.prototype, 'attributes', {
+    configurable: true,
+    get() { return this.getAttributeNames().map((/** @type {string} */ name) => ({ name, value: this.getAttribute(name) })); },
+  });
+  try {
+    await import(`../public/lucide-scope.js?scope-mark=${Date.now()}`);
+    assert.equal(/** @type {any} */ (bundle.createIcons).scoped, true, 'lucide-scope.js no longer marks its createIcons `scoped`');
+    const host = doc.createElement('div');
+    doc.body.appendChild(host);
+    draw(/** @type {any} */ (host), html`<button><i data-lucide="pencil" class="btn__icon"></i></button>`);
+    assert.deepEqual(icons(host), ['svg:pencil'], 'draw() did not materialise through the real scoped createIcons');
+    assert.equal(unscoped.length, 0, 'the bundled, unscoped createIcons ran');
+  } finally {
+    delete (/** @type {any} */ (FakeElement.prototype)).attributes;
+    if (hadWindow) g.window = windowBefore;
+    else delete g.window;
+  }
 });
