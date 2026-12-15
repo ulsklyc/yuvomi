@@ -41,7 +41,11 @@ const LOG_WHEN = 'COALESCE(scheduled_at, taken_at, created_at)';
 /**
  * Zieht `qty` vom erfassten Bestand ab, nie unter 0. Ohne erfassten Bestand
  * (stock_qty NULL) bleibt alles, wie es ist - wer keinen Bestand fuehrt,
- * bekommt keinen. Laeuft in der Transaktion des Aufrufers.
+ * bekommt keinen. Ein bereits negativer Bestand bleibt ebenfalls unangetastet
+ * (#3313): das Formular sperrt einen negativen Wert zwar, ein API-Token oder
+ * MCP-Client nicht, und `MAX(0, stock_qty - qty)` wuerde eine Einnahme sonst
+ * von z. B. -3 auf 0 HEBEN statt den Fehlbestand stehen zu lassen. Laeuft in
+ * der Transaktion des Aufrufers.
  *
  * Dosis und Abzug sind EINE Aktion (#2069). Bis dahin schickte der Client sie
  * als zwei Anfragen (Log, dann PATCH stock_qty mit einem selbst gerechneten
@@ -53,7 +57,7 @@ const LOG_WHEN = 'COALESCE(scheduled_at, taken_at, created_at)';
 function deductStock(medId, qty) {
   if (!(qty > 0)) return 0;
   const before = db.get().prepare('SELECT stock_qty FROM medications WHERE id = ?').get(medId)?.stock_qty;
-  if (before == null) return 0;
+  if (before == null || before < 0) return 0;
   db.get().prepare(
     'UPDATE medications SET stock_qty = MAX(0, stock_qty - ?) WHERE id = ? AND stock_qty IS NOT NULL'
   ).run(qty, medId);
