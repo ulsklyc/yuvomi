@@ -4552,6 +4552,7 @@
  "test/test-medication-scheduler.js\tTS7016": 1,
  "test/test-medication-scheduler.js\tTS7031": 2,
  "test/test-medication-scheduler.js\tTS7034": 3,
+ "test/test-medication-stock-floor-migration.js\tTS2349": 1,
  "test/test-member-order-ui.js\tTS2307": 1,
  "test/test-member-order-ui.js\tTS2322": 3,
  "test/test-member-order-ui.js\tTS2339": 1,
