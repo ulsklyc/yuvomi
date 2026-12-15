@@ -276,7 +276,7 @@
   "test-restore-drill.js": "corpus databases under the temp directory",
   "test-rewards-ui.js": "locale JSON",
   "test-rrule-ui.js": "locale JSON",
-  "test-schedule-field-row-browser.js": "locale JSON, and stylesheet paths the probe page links",
+  "test-schedule-field-row-browser.js": "locale JSON",
   "test-search-permissions.js": "locale JSON",
   "test-seed-demo-pdfs.js": "a key file under the temp directory; pdf.js is imported, not read",
   "test-settings-cron-label.js": "locale JSON",

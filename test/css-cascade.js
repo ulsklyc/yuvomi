@@ -293,7 +293,7 @@ function atHolds(preamble, env) {
     // Mischung (`(a) or ((b) and (c))`) liest es nicht: lieber laut scheitern
     // als still false.
     return splitTop(query, ',').every((q) => q.split(/\s+or\s+/).some((alt) => alt.split(/\s+and\s+/).every((f) => {
-      if (/[()]/.test(f.trim().slice(1, -1))) throw new Error(`css-cascade: verschachtelte @container-Bedingung nicht unterstuetzt: ${query}`);
+      if (/[()]/.test(f.trim().slice(1, -1))) throw new Error(`css-cascade: nicht unterstuetzte @container-Bedingung: ${query}`);
       return featureHolds(f, width, env);
     })));
   }

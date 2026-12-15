@@ -269,7 +269,7 @@
 }
 
 /* #3130: AUF SCHMALEN SCHIRMEN ZWEI ZEILEN. Griff, Name, Schalter samt Label
- * und drei Knoepfe (44px mit Maus, 48px bei Touch) passen im Dialog eines
+ * zwei Pfeile (44/48px) und x (48px) passen im Dialog eines
  * 360px-Telefons (Liste 302px) nicht in eine Reihe, alles schob sich
  * ineinander. Darunter wird die Zeile ein Raster: oben Griff und Name ueber
  * die volle Breite, darunter Schalter, Pfeile und x - in DOM- und damit
@@ -294,10 +294,10 @@
  *   darueber 79px fuer den Namen), ab 18px ist der Desktop-Dialog immer ein
  *   Raster (28rem = 504px).
  * Gemessen wurde die Schwelle an "Ansprechpartner" (122px bei 16px): ueber
- * ihr bricht es hoechstens in zwei Zeilen. 30rem allein (bis #3130-Folge)
+ * ihr bricht es (de) hoechstens in zwei Zeilen. 30rem allein (bis #3130-Folge)
  * kippte den Desktop schon bei 16px mit Scrollbar; 440px/25rem (erste
  * Fassung von #3314) liess bei 16px bis 18px Grundschrift Namenskaesten von
- * 38 bis 50px stehen. Die Browser-Sonde
+ * 35 bis 50px stehen. Die Browser-Sonde
  * test/test-schedule-field-row-browser.js misst beides nach. */
 @container schedule-type-fields (max-width: 468px) or (max-width: 28rem) {
   .schedule-type-field-row {
