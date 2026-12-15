@@ -7159,5 +7159,23 @@
         "confirmWithPasskey": "पासकी से पुष्टि करें",
         "passwordChangeWarning": "पासवर्ड बदलने पर आपकी सभी पासकी हट जाती हैं। इसके बाद उन्हें फिर से जोड़ें।",
         "removed": "पासकी हटा दी गई।"
+    },
+    "signInChanges": {
+        "title": "साइन-इन में बदलाव",
+        "empty": "आपके साइन-इन के तरीकों में हाल में कोई बदलाव नहीं हुआ।",
+        "unavailable": "साइन-इन में बदलाव लोड नहीं हो सके।",
+        "unknownDevice": "अज्ञात डिवाइस",
+        "two_factor_enabled": "दो-कारक प्रमाणीकरण चालू किया गया।",
+        "two_factor_disabled": "दो-कारक प्रमाणीकरण बंद किया गया।",
+        "passkey_added": "पासकी जोड़ दी गई है।",
+        "passkey_removed": "पासकी हटा दी गई।",
+        "password_changed": "पासवर्ड बदला गया।",
+        "passkeys_removed": "सभी पासकी हटा दी गईं।",
+        "password_set": "पासवर्ड जोड़ा गया।",
+        "password_removed": "पासवर्ड हटाया गया - साइन-इन केवल SSO से।",
+        "recovery_codes_regenerated": "नए रिकवरी कोड बनाए गए।",
+        "oidc_linked": "SSO साइन-इन जोड़ा गया।",
+        "oidc_unlinked": "SSO का जोड़ हटाया गया।",
+        "byAdmin": "व्यवस्थापक द्वारा"
     }
 }

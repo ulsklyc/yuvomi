@@ -7159,5 +7159,23 @@
         "confirmWithPasskey": "Kumpirmahin gamit ang passkey",
         "passwordChangeWarning": "Aalisin ng pagpapalit ng password ang lahat ng iyong passkey. Idagdag silang muli pagkatapos.",
         "removed": "Naalis na ang passkey."
+    },
+    "signInChanges": {
+        "title": "Mga pagbabago sa pag-sign in",
+        "empty": "Walang kamakailang pagbabago sa iyong mga paraan ng pag-sign in.",
+        "unavailable": "Hindi ma-load ang mga pagbabago sa pag-sign in.",
+        "unknownDevice": "Hindi kilalang device",
+        "two_factor_enabled": "Na-enable ang two-factor authentication.",
+        "two_factor_disabled": "Na-disable ang two-factor authentication.",
+        "passkey_added": "Naidagdag ang passkey.",
+        "passkey_removed": "Naalis na ang passkey.",
+        "password_changed": "Napalitan ang password.",
+        "passkeys_removed": "Naalis na ang lahat ng passkey.",
+        "password_set": "Naidagdag ang password.",
+        "password_removed": "Naalis na ang password - pag-sign in sa SSO lamang.",
+        "recovery_codes_regenerated": "Nagawa ang mga bagong recovery code.",
+        "oidc_linked": "Naka-link ang pag-sign in sa SSO.",
+        "oidc_unlinked": "Naalis ang link ng SSO.",
+        "byAdmin": "Ng isang administrator"
     }
 }

@@ -7159,5 +7159,23 @@
         "confirmWithPasskey": "Xác nhận bằng khóa truy cập",
         "passwordChangeWarning": "Đổi mật khẩu sẽ xóa tất cả khóa truy cập của bạn. Hãy thêm lại chúng sau đó.",
         "removed": "Đã xóa khóa truy cập."
+    },
+    "signInChanges": {
+        "title": "Thay đổi đăng nhập",
+        "empty": "Gần đây không có thay đổi nào đối với phương thức đăng nhập của bạn.",
+        "unavailable": "Không thể tải các thay đổi đăng nhập.",
+        "unknownDevice": "Thiết bị không xác định",
+        "two_factor_enabled": "Đã bật xác thực hai yếu tố.",
+        "two_factor_disabled": "Đã tắt xác thực hai yếu tố.",
+        "passkey_added": "Đã thêm khóa truy cập.",
+        "passkey_removed": "Đã xóa khóa truy cập.",
+        "password_changed": "Đã thay đổi mật khẩu.",
+        "passkeys_removed": "Đã xóa tất cả khóa truy cập.",
+        "password_set": "Đã thêm mật khẩu.",
+        "password_removed": "Đã xóa mật khẩu - chỉ đăng nhập bằng SSO.",
+        "recovery_codes_regenerated": "Đã tạo mã khôi phục mới.",
+        "oidc_linked": "Đã liên kết đăng nhập SSO.",
+        "oidc_unlinked": "Đã hủy liên kết SSO.",
+        "byAdmin": "Bởi quản trị viên"
     }
 }

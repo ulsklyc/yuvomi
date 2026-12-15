@@ -240,7 +240,9 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
    * Response: { ok: true }
    */
   targetRouter.delete('/oidc/link', requireAuth, csrfMiddleware, validateRequest(), (req: any, res: any) => {
-    const result = unlinkOidcAccount(db.get(), req.authUserId);
+    const result = unlinkOidcAccount(db.get(), req.authUserId, {
+      userAgent: req.get('User-Agent'), fingerprint: req.get('X-Push-Subscription-Fingerprint'),
+    });
     if (result.ok) return res.json({ ok: true });
 
     if (result.reason === 'user_gone')   return res.status(404).json({ error: 'User not found.', code: 404 });
@@ -345,7 +347,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
         // keine neue Bindung - `user_gone` ist dieselbe Antwort wie fuer ein
         // Konto, das es nicht mehr gibt.
         const result = canSignIn(db.get(), stored.linkUserId)
-          ? linkOidcAccount(db.get(), stored.linkUserId, { sub: claims.sub, iss: claims.iss })
+          ? linkOidcAccount(db.get(), stored.linkUserId, { sub: claims.sub, iss: claims.iss, userAgent: req.get('User-Agent') })
           : { ok: false, reason: 'user_gone' };
         if (!result.ok) {
           log.warn(`OIDC link rejected for user ${stored.linkUserId}: ${result.reason}`);
@@ -367,7 +369,7 @@ export function buildOidcRoutes(targetRouter: TargetRouter, { requireAuth }: { r
         preferred_username: userinfo.preferred_username,
         // non-standard, u. a. Synology DSM SSO: der reine Kontoname ohne Directory-Teil
         username:           userinfo.username ?? claims.username,
-      });
+      }, { userAgent: req.get('User-Agent') });
 
       // Kein Konto, und keins anlegen duerfen (#654). Der Grund steht im
       // Redirect, weil die Anmeldeseite sonst „SSO-Anmeldung fehlgeschlagen"

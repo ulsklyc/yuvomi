@@ -17,6 +17,7 @@ import {
   OIDC_PASSWORD_SENTINEL,
 } from '../services/oidc.js';
 import { avatarColors, canSignIn, ssoLinkCandidates, syncFamilyMemberArtifacts } from './users-shared.ts';
+import { recordSignInChange, sendSignInChangePush } from '../services/sign-in-changes.js';
 
 // `Database` aus ../authorize/catalog.ts tippt `.get()` als `unknown` und braeche
 // in dieser Datei jeden Property-Zugriff; ohne db-Import bleibt sie `any`.
@@ -99,7 +100,7 @@ function sanitizeOidcUsername(raw: unknown) {
  *   abgeschaltet ist; `{ refused }` mit dem Redirect-Grund, wenn die Adresse
  *   kein Konto eindeutig und sicher benennt.
  */
-export function findOrCreateOidcUser(database: SqliteConnection, claims: OidcClaims) {
+export function findOrCreateOidcUser(database: SqliteConnection, claims: OidcClaims, { userAgent }: { userAgent?: string } = {}) {
   const { sub, iss, email_verified, name, preferred_username, username: usernameClaim } = claims;
   // Die Adresse EINMAL normalisieren und denselben Wert fuers Verknuepfen und
   // fuer den Kontakt nehmen: verglich die Verknuepfung die rohe Adresse und
@@ -158,9 +159,15 @@ export function findOrCreateOidcUser(database: SqliteConnection, claims: OidcCla
       if (!isSsoOnlyAccount(account.password_hash) && account.role !== 'admin') {
         return { refused: 'oidc_link_required', accountIds: candidates };
       }
-      database.prepare(
-        'UPDATE users SET oidc_sub = ?, oidc_provider = ? WHERE id = ?',
-      ).run(sub, provider, account.id);
+      // Ein neuer SSO-Weg in ein bestehendes Konto - ohne dass dort jemand
+      // angemeldet war. Genau den soll der Verlauf melden (#3002, Uebernahme).
+      withTx(database, () => {
+        database.prepare(
+          'UPDATE users SET oidc_sub = ?, oidc_provider = ? WHERE id = ?',
+        ).run(sub, provider, account.id);
+        recordSignInChange(database, account.id, 'oidc_linked', userAgent);
+      });
+      sendSignInChangePush(database, account.id, 'oidc_linked', undefined);
       return database.prepare('SELECT * FROM users WHERE id = ?').get(account.id);
     }
   }
@@ -244,7 +251,10 @@ export function findOrCreateOidcUser(database: SqliteConnection, claims: OidcCla
  *
  * @returns {{ ok: true } | { ok: false, reason: 'user_gone'|'already_linked'|'sub_taken' }}
  */
-export function linkOidcAccount(database: SqliteConnection, userId: number, { sub, iss }: { sub: string; iss?: string }) {
+export function linkOidcAccount(
+  database: SqliteConnection, userId: number,
+  { sub, iss, userAgent }: { sub: string; iss?: string; userAgent?: string },
+) {
   const user = database.prepare('SELECT id, oidc_sub FROM users WHERE id = ?').get(userId);
   if (!user) return { ok: false, reason: 'user_gone' };
 
@@ -259,8 +269,13 @@ export function linkOidcAccount(database: SqliteConnection, userId: number, { su
   const taken = database.prepare('SELECT id FROM users WHERE oidc_sub = ?').get(sub);
   if (taken) return { ok: false, reason: 'sub_taken' };
 
-  database.prepare('UPDATE users SET oidc_sub = ?, oidc_provider = ? WHERE id = ?')
-    .run(sub, iss || process.env.OIDC_ISSUER || null, userId);
+  withTx(database, () => {
+    database.prepare('UPDATE users SET oidc_sub = ?, oidc_provider = ? WHERE id = ?')
+      .run(sub, iss || process.env.OIDC_ISSUER || null, userId);
+    recordSignInChange(database, userId, 'oidc_linked', userAgent);
+  });
+  // Der Rueckweg vom Anbieter traegt keinen Fingerprint: alle Geraete hoeren es.
+  sendSignInChangePush(database, userId, 'oidc_linked', undefined);
   return { ok: true };
 }
 
@@ -274,7 +289,10 @@ export function linkOidcAccount(database: SqliteConnection, userId: number, { su
  *
  * @returns {{ ok: true } | { ok: false, reason: 'user_gone'|'not_linked'|'no_password'|'last_sso_admin' }}
  */
-export function unlinkOidcAccount(database: SqliteConnection, userId: number) {
+export function unlinkOidcAccount(
+  database: SqliteConnection, userId: number,
+  { userAgent, fingerprint }: { userAgent?: string; fingerprint?: string } = {},
+) {
   const user = database
     .prepare('SELECT id, oidc_sub, password_hash FROM users WHERE id = ?').get(userId);
   if (!user) return { ok: false, reason: 'user_gone' };
@@ -303,6 +321,10 @@ export function unlinkOidcAccount(database: SqliteConnection, userId: number) {
     }
   }
 
-  database.prepare('UPDATE users SET oidc_sub = NULL, oidc_provider = NULL WHERE id = ?').run(userId);
+  withTx(database, () => {
+    database.prepare('UPDATE users SET oidc_sub = NULL, oidc_provider = NULL WHERE id = ?').run(userId);
+    recordSignInChange(database, userId, 'oidc_unlinked', userAgent);
+  });
+  sendSignInChangePush(database, userId, 'oidc_unlinked', fingerprint);
   return { ok: true };
 }

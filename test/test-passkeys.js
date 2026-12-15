@@ -528,16 +528,64 @@ test('the four credential-recovery paths revoke planted passkeys and pending enr
         response = await route('/reset-password', 'POST', {token, password:'Replacement-password-123!'});
       }
       if (action === 'admin-password') response = await route(`/users/${person.id}`, 'PATCH', {password:'Replacement-password-123!'});
-      if (action === 'admin-emergency') response = await route(`/users/${person.id}/devices/sign-out`, 'POST', {});
+      if (action === 'admin-emergency') response = await route(`/users/${person.id}/devices/sign-out`, 'POST', {}, {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0)'});
       assert.ok(response);
       assert.equal(response.status, 200, `${action}: ${JSON.stringify(response.data)}`);
       assert.equal(passkeys.list(database, person.id).length, 0, action);
       assert.equal(database.prepare('SELECT count(*) AS n FROM passkey_challenges WHERE user_id = ?').get(person.id).n, 0);
       assert.equal(passkeys.list(database, other.id).length, 1, 'another member keeps their credential');
+      // #3002 (Uebernahme): lueckenlos. Wo die Passkeys mit fallen, steht das
+      // eigens im Verlauf; was ein Admin ausloest, traegt den Akteur "admin".
+      const byActor = action.startsWith('admin') ? 'admin' : 'self';
+      const changes = database.prepare('SELECT kind, actor FROM sign_in_changes WHERE user_id = ? ORDER BY id');
+      if (action.startsWith('admin')) {
+        const devices = database.prepare('SELECT device FROM sign_in_changes WHERE user_id = ?').all(person.id).map((/** @type {any} */ row) => row.device);
+        assert.deepEqual([...new Set(devices)], [null], `${action}: kein Geraet des Admins im Verlauf des Mitglieds`);
+      }
+      assert.deepEqual(changes.all(person.id).map((/** @type {any} */ row) => ({ ...row })), action === 'admin-emergency'
+        ? [{ kind: 'passkeys_removed', actor: 'admin' }]
+        : [{ kind: 'passkeys_removed', actor: byActor }, { kind: 'password_changed', actor: byActor }], action);
+      if (actor.id !== person.id) {
+        assert.deepEqual((await route('/me/sign-in-changes')).data.data, [], 'an admin only sees their own history');
+      }
       const options = await passkeys.beginAuthentication(database, `recovered-${action}`);
       await assert.rejects(passkeys.finishAuthentication(database, `recovered-${action}`, assertion(options, own.device, own.handle)));
       if (action !== 'password-reset') assert.equal((await call('/__test/proof')).data.userId, actor.id);
     } finally { await close(); }
+  }
+});
+
+// #3002 (Uebernahme): "Nur SSO" nimmt Passwort und Passkeys - beides steht im
+// Verlauf des Mitglieds, als Handlung eines Admins.
+test('#3002: switching a member to SSO-only records the removed password and passkeys as an admin change', async () => {
+  const { hashPassword } = await import('../server/utils/password.js');
+  const password = 'Sso-switch-password-123!'; const hash = await hashPassword(password);
+  const { route, close } = await httpFixture();
+  const person = user(); const admin = user();
+  database.prepare('UPDATE users SET password_hash = ? WHERE id IN (?, ?)').run(hash, person.id, admin.id);
+  database.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(admin.id);
+  await enroll(person);
+  // "Nur SSO" verlangt einen eingerichteten Anbieter (sonst kaeme niemand hinein).
+  const oidcEnv = { OIDC_ISSUER: 'https://idp.example.test', OIDC_CLIENT_ID: 'yuvomi', OIDC_CLIENT_SECRET: 'secret', OIDC_REDIRECT_URI: 'https://yuvomi.example.test/api/v1/auth/oidc/callback' };
+  /** @type {Record<string, string|undefined>} */
+  const savedEnv = {};
+  for (const [key, value] of Object.entries(oidcEnv)) { savedEnv[key] = process.env[key]; process.env[key] = value; }
+  try {
+    assert.equal((await route('/login', 'POST', {username:admin.username, password})).status, 200);
+    const response = await route(`/users/${person.id}`, 'PATCH', {sso_only:true, email:`sso-${person.id}@example.test`},
+      {'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'});
+    assert.equal(response.status, 200, JSON.stringify(response.data));
+    // Das Geraet des Admins bleibt aus dem Verlauf des Mitglieds: in einem
+    // Haushalt mit mehreren Admins verriete "iPhone", wer es war. Die API
+    // liefert nichts, was die Oberflaeche verbergen muesste.
+    const rows = database.prepare('SELECT kind, actor, device FROM sign_in_changes WHERE user_id = ? ORDER BY id').all(person.id);
+    assert.deepEqual(rows.map((/** @type {any} */ row) => ({ ...row })), [
+      { kind: 'passkeys_removed', actor: 'admin', device: null },
+      { kind: 'password_removed', actor: 'admin', device: null },
+    ]);
+  } finally {
+    for (const [key, value] of Object.entries(savedEnv)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+    await close();
   }
 });
 
@@ -942,4 +990,91 @@ test('public passkey confirmation requires the session marker set by options', a
   } finally {
     await close();
   }
+});
+
+test('history and push reflect only committed changes for the affected account', async (t) => {
+  const { hashPassword } = await import('../server/utils/password.js');
+  const { pushService } = await import('../server/services/push.js');
+  const { generateCode } = await import('../server/utils/totp.js');
+  const password = 'Sign-in-changes-test-password!';
+  const person = user();
+  const bystander = user();
+  database.prepare('UPDATE users SET password_hash = ? WHERE id IN (?, ?)').run(await hashPassword(password), person.id, bystander.id);
+  /** @type {typeof pushService.sendPushToUser} */
+  const sendNotice = async () => 1;
+  const push = t.mock.method(pushService, 'sendPushToUser', sendNotice);
+  const owner = await httpFixture();
+  const other = await httpFixture();
+  const fingerprint = 'ab'.repeat(32);
+  const headers = { 'User-Agent': 'Example private marker Android', 'X-Push-Subscription-Fingerprint': fingerprint };
+  try {
+    assert.equal((await owner.route('/me/sign-in-changes')).status, 401);
+    assert.equal((await owner.route('/login', 'POST', { username: person.username, password })).status, 200);
+    const options = (await owner.route('/passkeys/register/options', 'POST', {})).data.data;
+    const invalid = registration(options, authenticator(), { flags: 0x41 });
+    assert.equal((await owner.route('/passkeys/register/verify', 'POST', { credential: invalid, name: 'Private key label' }, headers)).status, 400);
+    assert.deepEqual((await owner.route('/me/sign-in-changes')).data.data, []);
+    assert.equal(push.mock.callCount(), 0);
+
+    const retry = (await owner.route('/passkeys/register/options', 'POST', {})).data.data;
+    const credential = registration(retry, authenticator());
+    assert.equal((await owner.route('/passkeys/register/verify', 'POST', { credential, name: 'Private key label' }, headers)).status, 200);
+    const keyId = passkeys.list(database, person.id)[0].id;
+    assert.equal((await owner.route(`/passkeys/${keyId}`, 'DELETE', undefined, headers)).status, 200);
+    const setup = await owner.route('/2fa/setup', 'POST', {});
+    assert.equal(setup.status, 200);
+    const enabled = await owner.route('/2fa/enable', 'POST', { code: generateCode(setup.data.data.secret, Date.now()) }, headers);
+    assert.equal(enabled.status, 200, JSON.stringify(enabled.data));
+    const disabled = await owner.route('/2fa/disable', 'POST', { code: enabled.data.data.recovery_codes[0] }, headers);
+    assert.equal(disabled.status, 200);
+
+    /** @type {ReturnType<typeof import('../server/services/sign-in-changes.js').listSignInChanges>} */
+    const history = (await owner.route('/me/sign-in-changes')).data.data;
+    assert.deepEqual(history.map(row => row.kind), ['two_factor_disabled', 'two_factor_enabled', 'passkey_removed', 'passkey_added']);
+    for (const row of history) {
+      assert.deepEqual(Object.keys(row).sort(), ['actor', 'changed_at', 'device', 'kind']);
+      assert.equal(row.actor, 'self');
+      assert.equal(row.device, 'Android');
+      assert.ok(Number.isFinite(Date.parse(row.changed_at)));
+    }
+    assert.equal((await other.route('/login', 'POST', { username: bystander.username, password })).status, 200);
+    assert.deepEqual((await other.route(`/me/sign-in-changes?user_id=${person.id}`)).data.data, []);
+
+    const apiToken = 'yuvomi_test_history_scope';
+    database.prepare('INSERT INTO api_tokens (name, token_hash, token_prefix, created_by) VALUES (?, ?, ?, ?)')
+      .run('History test token', digest(apiToken).toString('hex'), 'yuvomi_test', person.id);
+    const refused = await owner.route('/me/sign-in-changes', 'GET', undefined, { Authorization: `Bearer ${apiToken}` });
+    assert.equal(refused.status, 403);
+    assert.equal(refused.data.reason, 'browser_session_required');
+
+    assert.equal(push.mock.callCount(), 4);
+    for (const { arguments: [pushDatabase, userId, payload, options] } of push.mock.calls) {
+      assert.equal(pushDatabase, database);
+      assert.equal(userId, person.id);
+      assert.equal(payload.url, '/settings/personal/account');
+      assert.deepEqual(Object.keys(payload).sort(), ['body', 'tag', 'title', 'url']);
+      assert.equal(options?.excludeFingerprint, fingerprint);
+      assert.doesNotMatch(JSON.stringify(payload), /Private|Android|secret/i);
+    }
+  } finally {
+    await owner.close();
+    await other.close();
+  }
+});
+
+test('sign-in history retains the latest 50 entries per account and cascades on account removal', async () => {
+  const { listSignInChanges, recordSignInChange } = await import('../server/services/sign-in-changes.js');
+  const owner = user();
+  const other = user();
+  recordSignInChange(database, other.id, 'two_factor_disabled', undefined);
+  recordSignInChange(database, owner.id, 'passkey_added', 'iPhone');
+  for (let i = 0; i < 49; i++) recordSignInChange(database, owner.id, 'passkey_removed', undefined);
+  recordSignInChange(database, owner.id, 'password_changed', 'Windows');
+  const history = listSignInChanges(database, owner.id);
+  assert.equal(history.length, 50);
+  assert.equal(history[0].kind, 'password_changed');
+  assert.ok(history.slice(1).every(change => change.kind === 'passkey_removed'));
+  database.prepare('DELETE FROM users WHERE id = ?').run(owner.id);
+  assert.deepEqual(listSignInChanges(database, owner.id), []);
+  assert.equal(listSignInChanges(database, other.id).length, 1);
 });

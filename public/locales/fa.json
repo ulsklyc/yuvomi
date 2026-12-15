@@ -7159,5 +7159,23 @@
         "confirmWithPasskey": "تأیید با کلید عبور",
         "passwordChangeWarning": "با تغییر گذرواژه، همهٔ کلیدهای عبور شما حذف می‌شوند. پس از آن دوباره آن‌ها را اضافه کنید.",
         "removed": "کلید عبور حذف شد."
+    },
+    "signInChanges": {
+        "title": "تغییرات ورود",
+        "empty": "تغییر تازه‌ای در روش‌های ورود شما وجود ندارد.",
+        "unavailable": "بارگیری تغییرات ورود ممکن نبود.",
+        "unknownDevice": "دستگاه ناشناس",
+        "two_factor_enabled": "احراز هویت دومرحله‌ای فعال شد.",
+        "two_factor_disabled": "احراز هویت دومرحله‌ای غیرفعال شد.",
+        "passkey_added": "کلید عبور افزوده شد.",
+        "passkey_removed": "کلید عبور حذف شد.",
+        "password_changed": "رمز عبور تغییر کرد.",
+        "passkeys_removed": "همه کلیدهای عبور حذف شدند.",
+        "password_set": "رمز عبور افزوده شد.",
+        "password_removed": "رمز عبور حذف شد - ورود فقط با SSO.",
+        "recovery_codes_regenerated": "کدهای بازیابی جدید ایجاد شد.",
+        "oidc_linked": "ورود با SSO پیوند شد.",
+        "oidc_unlinked": "پیوند SSO حذف شد.",
+        "byAdmin": "توسط مدیر"
     }
 }

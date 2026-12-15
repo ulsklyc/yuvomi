@@ -449,6 +449,7 @@ const SIGN_IN_SESSION_REFUSALS = {
   pairing: { error: 'A pairing code can only be created from a sign-in.', code: 403, reason: 'session_required' },
 };
 const BROWSER_SESSION_REFUSALS = {
+  signInChanges: { error: 'Only a signed-in browser session can read sign-in changes.', code: 403, reason: 'browser_session_required' },
   logoutOthers: { error: 'Only a signed-in browser session can sign out other sessions.', code: 403, reason: 'browser_session_required' },
   signOutMember: { error: 'Only a signed-in browser session can sign out a member.', code: 403, reason: 'browser_session_required' },
 };

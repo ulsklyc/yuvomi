@@ -7159,5 +7159,23 @@
         "confirmWithPasskey": "Konfirmasi dengan kunci sandi",
         "passwordChangeWarning": "Mengubah kata sandi akan menghapus semua kunci sandi Anda. Tambahkan kembali setelahnya.",
         "removed": "Kunci sandi dihapus."
+    },
+    "signInChanges": {
+        "title": "Perubahan cara masuk",
+        "empty": "Tidak ada perubahan terbaru pada metode masuk Anda.",
+        "unavailable": "Perubahan cara masuk tidak dapat dimuat.",
+        "unknownDevice": "Perangkat tidak dikenal",
+        "two_factor_enabled": "Autentikasi dua faktor diaktifkan.",
+        "two_factor_disabled": "Autentikasi dua faktor dinonaktifkan.",
+        "passkey_added": "Kunci sandi ditambahkan.",
+        "passkey_removed": "Kunci sandi dihapus.",
+        "password_changed": "Kata sandi diubah.",
+        "passkeys_removed": "Semua kunci sandi dihapus.",
+        "password_set": "Kata sandi ditambahkan.",
+        "password_removed": "Kata sandi dihapus - masuk hanya dengan SSO.",
+        "recovery_codes_regenerated": "Kode pemulihan baru dibuat.",
+        "oidc_linked": "Masuk dengan SSO ditautkan.",
+        "oidc_unlinked": "Tautan SSO diputuskan.",
+        "byAdmin": "Oleh administrator"
     }
 }

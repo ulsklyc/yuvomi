@@ -47,6 +47,7 @@
  "GET /api/v1/auth/oidc/callback [refuseWhileRestoring, validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/auth/setup [<anonymous>, requireSetupOpen, validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/auth/me [requireAuth, validateRequestMiddleware, <anonymous>]",
+ "GET /api/v1/auth/me/sign-in-changes [requireAuth, requireBrowserSessionMiddleware, validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/auth/onboarding-seen [requireAuth, csrfMiddleware, validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/auth/changelog-seen [requireAuth, csrfMiddleware, validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/auth/2fa/verify [<anonymous>, validateRequestMiddleware, <anonymous>]",
