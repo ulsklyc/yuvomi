@@ -18,6 +18,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 const dbmod = await import('../server/db.js');
 const migration293 = dbmod.MIGRATIONS.find((/** @type {{ version: number }} */ m) => m.version === 293);
+assert.ok(migration293, 'Migration 293 fehlt - Nummer in server/migrations/index.ts geaendert?');
 
 /**
  * Nur die eine Spalte, die die Migration anfasst.
