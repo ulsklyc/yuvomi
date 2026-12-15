@@ -18,6 +18,7 @@ import { loadTasks } from '../data.ts';
 import { wireSyncTarget } from './sync-target.ts';
 import { renderTagChips, wireTagEditor } from './tag-editor.ts';
 import { wireVisibilityWarning, wireCountdownGate, syncReminderAfterDue, wireReminderAfterDue } from './reminder.ts';
+import { wireDueClear, wireReminderArrival } from './due-clear.ts';
 import { wireRotationGate, wireRotationOrder } from './rotation.ts';
 import { renderModalContent } from './task-form.ts';
 import { handleFormSubmit } from './task-save.ts';
@@ -91,6 +92,7 @@ export function wireTaskForm(panel: HTMLElement, { task = null, container = null
     task?.created_by ?? state.currentUserId, 'task_rotation');
   wireRotationOrder(panel);
   wireCountdownGate(panel);
+  wireDueClear(panel);
 
   // Tag-Editor (#586)
   renderTagChips(panel);
@@ -159,6 +161,7 @@ export function wireTaskForm(panel: HTMLElement, { task = null, container = null
     syncReminderAfterDue(panel);
   });
   wireReminderAfterDue(panel);
+  wireReminderArrival(panel);
   // Form-Events
   panel.querySelector('#task-form')
     ?.addEventListener('submit', (e: Event) => handleFormSubmit(e, { container, onChanged }));

@@ -17,6 +17,7 @@ import { KANBAN_COLS, runColumnMove, renderKanbanCard, kanbanPager, wireKanbanPa
 import { renderHistoryEntry, openHistoryEntry } from './views/history.ts';
 import { activeFilterCount, toolsMenuItems, filterSheetGroups, syncFilterSheet, renderFilters, openTaskFilters, wireGroupMode, onFilterSheetChange, onFilterSheetClick, resetTaskFilters } from './views/filters.ts';
 import { renderReminderSection, afterDueResolution, reminderRemindAtFromForm, wireVisibilityWarning, wireCountdownGate, syncReminderAfterDue, wireReminderAfterDue } from './dialogs/reminder.ts';
+import { renderDueClear, wireDueClear, wireReminderArrival } from './dialogs/due-clear.ts';
 import { ROTATION_MODES, renderRotationSection, renderRotationPool, wireRotationGate, moveRotationRow, wireRotationOrder } from './dialogs/rotation.ts';
 import { taskAdvancedTopics, renderModalContent } from './dialogs/task-form.ts';
 import { openBulkTagDialog } from './dialogs/tags.ts';
@@ -102,6 +103,9 @@ export const __test = {
   // Faelligkeit. Was der Abschnitt dabei sagt, ist der halbe Fix - die andere
   // Haelfte ist, dass das Speichern daraus nicht rechnet.
   renderReminderSection, reminderRemindAtFromForm, afterDueResolution,
+  // Faelligkeit mit einer Aktion entfernen (Knopf unter Datum und Uhrzeit) und
+  // der Hinweis, wann die Erinnerung ohne Uhrzeit kommt (#2705).
+  renderDueClear, wireDueClear, wireReminderArrival,
   // Die Verdrahtung steht mit hier: die Regel allein zu messen hiesse, den
   // haeufigsten Ausfall auszulassen - einen Listener, den niemand anhaengt.
   syncReminderAfterDue, wireReminderAfterDue,
