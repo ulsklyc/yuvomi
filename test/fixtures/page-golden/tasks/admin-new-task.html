@@ -3153,6 +3153,13 @@
                     Löschen
                   </span>
                 </button>
+                <button class="btn btn--ghost task-detail__overflow" id="task-detail-clear-due" title="Fälligkeit entfernen" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="calendar-x">
+                  </i>
+                  <span class="btn__label">
+                    Fälligkeit entfernen
+                  </span>
+                </button>
                 <button class="btn btn--ghost task-detail__overflow" id="task-detail-archive" title="Aufgabe archivieren" type="button">
                   <i aria-hidden="true" class="icon-md" data-lucide="archive">
                   </i>
@@ -3246,6 +3253,13 @@
                     </i>
                     <span>
                       Starten
+                    </span>
+                  </button>
+                  <button class="popover-menu__item" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="calendar-x">
+                    </i>
+                    <span>
+                      Fälligkeit entfernen
                     </span>
                   </button>
                   <button class="popover-menu__item" role="menuitem" type="button">
@@ -3357,7 +3371,23 @@
                 </div>
               </div>
             </yuvomi-datepicker>
+            <p class="task-field-hint" hidden id="task-due-time-reminder" role="status">
+            </p>
           </div>
+        </div>
+        <div class="task-due-clear" hidden id="task-due-clear-row">
+          <button class="btn btn--ghost btn--sm task-due-clear__btn" hidden id="task-due-clear" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="calendar-x">
+            </i>
+            Fälligkeit entfernen
+          </button>
+          <p class="field-hint--warn task-field-hint" hidden id="task-due-clear-hint" role="status">
+            <i aria-hidden="true" data-lucide="alert-triangle">
+            </i>
+            <span>
+              Die Erinnerung wird beim Speichern mit entfernt.
+            </span>
+          </p>
         </div>
         <div class="form-group">
           <div class="user-ms" data-ms-name="task_assigned">
