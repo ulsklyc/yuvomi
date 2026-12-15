@@ -168,3 +168,79 @@ test('markup in a name and a javascript: URL render as text: no element, no scri
   const outcome = await components.page.evaluate(() => ({ xss: /** @type {any} */ (window).__xss ?? null, csp: /** @type {any} */ (window).__csp }));
   assert.deepEqual(outcome, { xss: null, csp: [] });
 });
+
+// --------------------------------------------------------
+// sortable.js (#3325): a caller that gives makeSortable() no `draggable` -
+// category-manager.js's own top-level `.cat-list` is one of the only two -
+// must still be able to drag. A present-but-`undefined` option key replaces
+// SortableJS' own default instead of leaving it unset, so a Node-context
+// test that stubs makeSortable() entirely (as the rest of this suite's
+// sibling test-sortable-reorder.js does) can never see this: it needs the
+// real vendored SortableJS in a real browser, dragging with the mouse.
+// --------------------------------------------------------
+
+const CATEGORY_MODULE = '/components/category-manager.js';
+const CATEGORY_LIST = '/api/v1/__test/categories';
+
+/**
+ * Mounts `<yuvomi-category-manager>` directly (no modal, no page) and waits
+ * for its stubbed list to render.
+ */
+async function openCategoryManager() {
+  await components.render(CATEGORY_MODULE, async (root) => {
+    const el = document.createElement('yuvomi-category-manager');
+    root.appendChild(el);
+    el.configure({
+      basePath: '/__test/categories',
+      groups: [{ key: 'main', addLabelKey: 'common.add' }],
+    });
+  });
+  await components.page.waitForSelector('.cat-list .cat-row');
+}
+
+/**
+ * Drags the row `name` by its handle onto the row `target` with the mouse
+ * (SortableJS runs in fallback mode: pointer events, no native DnD) - same
+ * pattern as dragRow() in test-quick-links-browser.js.
+ * @param {string} name @param {string} target
+ */
+async function dragCategoryRow(name, target) {
+  const page = components.page;
+  /** @param {string} selector */
+  const box = async (selector) => {
+    const b = await (await page.$(selector))?.boundingBox();
+    if (!b) throw new Error(`${selector} has no box`);
+    return b;
+  };
+  const from = await box(`.cat-list .cat-row[data-key="${name}"] .cat-row__handle`);
+  const to = await box(`.cat-list .cat-row[data-key="${target}"]`);
+  const x = from.x + from.width / 2;
+  const startY = from.y + from.height / 2;
+  const endY = to.y + (to.y > from.y ? to.height * 0.8 : to.height * 0.2);
+  await page.mouse.move(x, startY);
+  await page.mouse.down();
+  const steps = 15;
+  for (let i = 1; i <= steps; i += 1) {
+    await page.mouse.move(x, startY + ((endY - startY) * i) / steps);
+    await new Promise((r) => setTimeout(r, 30));
+  }
+  await new Promise((r) => setTimeout(r, 250));
+  await page.mouse.up();
+}
+
+test('drag: the top-level category list has no draggable option of its own, and still drags (#3325)', async () => {
+  const page = components.page;
+  components.stub('GET', CATEGORY_LIST, { data: [{ key: 'a', name: 'Alpha', type: 'main' }, { key: 'b', name: 'Bravo', type: 'main' }] });
+  /** @type {string[]} */
+  const reorderBodies = [];
+  page.on('request', (req) => {
+    if (req.method() === 'PATCH' && new URL(req.url()).pathname === `${CATEGORY_LIST}/reorder`) reorderBodies.push(req.postData() ?? '');
+  });
+  components.stub('PATCH', `${CATEGORY_LIST}/reorder`, { data: [{ key: 'b', name: 'Bravo', type: 'main' }, { key: 'a', name: 'Alpha', type: 'main' }] });
+  await openCategoryManager();
+
+  const saved = page.waitForResponse((res) => res.request().method() === 'PATCH' && new URL(res.url()).pathname === `${CATEGORY_LIST}/reorder`);
+  await dragCategoryRow('a', 'b');
+  assert.equal((await saved).status(), 200, 'the drop never reached makeSortable() - today\'s wrapper drops the default draggable selector');
+  assert.deepEqual(reorderBodies.map((b) => JSON.parse(b).order), [['b', 'a']]);
+});

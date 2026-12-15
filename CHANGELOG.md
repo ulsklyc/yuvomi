@@ -110,6 +110,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **Drag never started in the two lists that give `makeSortable()` no `draggable` option of their
+  own** (#3325): the shift-type custom-field rows and the top-level category list of the generic
+  category manager (used by budget categories, pantry/inventory locations, task and contact
+  categories). SortableJS only fills in its own default (`draggable: '>*'`) when the key is absent
+  from the options object; the wrapper passed `draggable`/`filter` through even when a caller left
+  them `undefined`, and a present-but-`undefined` key replaced the default with nothing, so no row
+  ever matched and dragging silently never started. The up/down buttons kept working throughout, so
+  keyboard reordering was unaffected. `makeSortable()` now only sets these options when a caller
+  actually gives one.
 - **Escape in a date or time picker returns the focus to where it came from.** It stayed on a row
   of the closed picker, so the next Tab started from nowhere.
 - **Correcting a dose entry now books the stock along with it (#3176).** Marking a dose taken or

@@ -110,8 +110,14 @@ export async function makeSortable(listEl, { handle, draggable, filter, group, s
   let home = null;
   return Sortable.create(listEl, {
     handle,
-    draggable,
-    filter,
+    // SortableJS fuellt seinen Standard (draggable: '>*') nur, wenn der
+    // Schluessel ganz fehlt (`!(name in options)`) - ein da stehendes, aber
+    // undefiniertes `draggable`/`filter` ersetzt den Standard durch nichts,
+    // und `closest(target, undefined)` findet nie eine Zeile: Ziehen startet
+    // nie (#3325). Ein Aufrufer ohne diese Optionen darf den Schluessel
+    // deshalb gar nicht erst mitgeben.
+    ...(draggable !== undefined ? { draggable } : {}),
+    ...(filter !== undefined ? { filter } : {}),
     // FILTERN HEISST "NICHT ZIEHEN", NICHT "NICHT BEDIENEN". SortableJS ruft mit
     // seinem Standard `preventOnFilter: true` ein preventDefault() auf dem
     // Aufsetz-Ereignis, und auf einem Touchgerät nimmt das dem gefilterten
