@@ -124,6 +124,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **Rows can be dragged again in the category manager, the shift-type field list and the
+  subscription category and payment-method lists** (#3325). Dragging a row never started there;
+  the up and down buttons kept working.
 - **Escape in a date or time picker returns the focus to where it came from.** It stayed on a row
   of the closed picker, so the next Tab started from nowhere.
 - **Correcting a dose entry now books the stock along with it (#3176).** Marking a dose taken or
