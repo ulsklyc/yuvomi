@@ -250,7 +250,11 @@ function documentedValues(schema) {
   const named = (node) => [...(node?.enum ?? []), ...(node && Object.hasOwn(node, 'const') ? [node.const] : [])];
   if (schema.type === 'array') {
     const items = schema.items ?? {};
-    const item = () => String(named(items)[0] ?? (Object.hasOwn(items, 'const') ? items.const : 'a'));
+    // A value the items schema itself documents (enum, const, a bound) comes
+    // first, so an integer-items or pattern-constrained array is filled with
+    // something that can actually satisfy items, not always the string 'a'
+    // (#3039 follow-up) - 'a' only when items documents nothing at all.
+    const item = () => documentedValues(items)[0] ?? 'a';
     const counts = [
       ...(Object.hasOwn(schema, 'minItems') ? [schema.minItems] : []),
       ...(Object.hasOwn(schema, 'maxItems') ? [schema.maxItems] : []),
@@ -393,8 +397,22 @@ test('every x-accepts sits on a query parameter, documents less than its schema 
             // #3039: a relaxation that drops only minLength still leaves the
             // pattern in place - the length filler ('aa') never satisfies
             // it, so it is not a real documented value and must not be probed
-            // (schemaCheck below rules it out before check() ever runs; see #3039).
-            { in: 'query', name: 'patterned', schema: { type: 'string', minLength: 2, pattern: '^[A-Z]+$' }, 'x-accepts': { type: 'string' } },
+            // (schemaCheck below rules it out before check() ever runs). The
+            // x-accepts here keeps the same pattern (only minLength is
+            // dropped) so the case actually depends on schemaCheck: without
+            // it, 'aa' would reach check() and be refused by x-accepts'
+            // own pattern too, flagging a finding that isn't real.
+            { in: 'query', name: 'patterned', schema: { type: 'string', minLength: 2, pattern: '^[A-Z]+$' }, 'x-accepts': { type: 'string', pattern: '^[A-Z]+$' } },
+            // #3039 follow-up: the array-items filler now reads the items
+            // schema's own documented bound first - an integer items schema
+            // fills with its minimum ('1'), not the string 'a', so a
+            // narrower x-accepts on the items themselves is still caught.
+            {
+              in: 'query',
+              name: 'arrayIntMismatch',
+              schema: { type: 'array', items: { type: 'integer', minimum: 1 }, maxItems: 2 },
+              'x-accepts': { type: 'array', items: { type: 'integer', minimum: 5 }, maxItems: 2 },
+            },
             // #3039: x-accepts naming the array via a local $ref (resolved
             // to an array schema) must count as accepting arrays, same as
             // naming `type: array` inline.
@@ -408,7 +426,7 @@ test('every x-accepts sits on a query parameter, documents less than its schema 
     },
   };
   const probe = xAcceptsFindings(synthetic);
-  assert.equal(probe.seen, 15);
+  assert.equal(probe.seen, 16);
   assert.deepEqual(probe.wrong.map((line) => line.replace(/does not compile: .*/, 'does not compile')), [
     'PARAMETERS /s/{id} path:id: x-accepts outside a query parameter',
     'GET /s/{id} query:bare: the schema beside x-accepts documents nothing more than it',
@@ -419,6 +437,7 @@ test('every x-accepts sits on a query parameter, documents less than its schema 
     'GET /s/{id} query:items: x-accepts refuses the documented ["x"]',
     'GET /s/{id} query:bound: x-accepts refuses the documented "1"',
     "GET /s/{id} query:arrayMismatch: schema is an array, x-accepts is not - the comma split commaListsOf() reads from schema would fail it",
+    'GET /s/{id} query:arrayIntMismatch: x-accepts refuses the documented ["1","1"]',
   ]);
 
   const real = xAcceptsFindings(spec);
