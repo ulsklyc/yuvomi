@@ -1,7 +1,7 @@
 /**
  * Tests: ein Dialog, der erst nach einer Antwort aufgeht, verdraengt keinen
  * anderen (#1997, #2134)
- * Module: public/components/budget-transfer-dialog.js,
+ * Module: public/pages/budget/dialogs/transfer.ts,
  *         public/pages/birthdays.js,
  *         calendar.js, contacts.js, documents.js, inventory.js, pantry.js,
  *         recipes.js, rewards.js, shopping.js, split-expenses.js, waste.js,
@@ -41,7 +41,7 @@ globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast() {} };
 globalThis.window.matchMedia = globalThis.window.matchMedia
   ?? (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 
-const { openTransferDialog } = await import('../public/components/budget-transfer-dialog.js');
+const { openTransferDialog } = await import('../public/pages/budget/dialogs/transfer.ts');
 const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../public/pages/contacts/index.ts'));

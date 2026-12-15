@@ -6941,7 +6941,7 @@ test('showToast is never called with an unsupported variant', () => {
     '../public/pages/contacts.js',
     '../public/pages/meals.js',
     '../public/pages/recipes.js',
-    '../public/pages/budget-plans.js',
+    '../public/pages/budget/plans.ts',
   ];
   for (const file of files) {
     assert.doesNotMatch(read(file), /showToast\([^;]*?,\s*'error'\)/s, `${file} uses showToast(..., 'error')`);
@@ -11380,7 +11380,7 @@ test('budget bars animate with transforms instead of layout-driving widths', () 
  * stand unter keinem Guard. */
 test('ein Kategoriebalken bleibt proportional - kein Prozentboden im Anteil', () => {
   const budgetCss = read('../public/styles/budget.css');
-  const builders = ['../public/pages/budget.js', '../public/pages/budget-stats.js'];
+  const builders = ['../public/pages/budget.js', '../public/pages/budget/stats.ts'];
 
   for (const file of builders) {
     const src = read(file);
@@ -18961,7 +18961,7 @@ test('PAGE-015: a tab panel inside a page declares the mode of that page', () =>
     return m[1];
   };
   const page = modeOf('../public/pages/budget.js');
-  for (const panel of ['../public/pages/budget-stats.js', '../public/pages/budget-plans.js']) {
+  for (const panel of ['../public/pages/budget/stats.ts', '../public/pages/budget/plans.ts']) {
     assert.equal(modeOf(panel), page,
       `PAGE-015: ${panel} is a tab panel of budget.js and must declare its mode (${page}), not its own`);
   }

@@ -1659,7 +1659,7 @@ test('Erstfokus "edit": am Finger der Titel (ohne Ring), am Zeiger das erste Fel
     }
   }
   const meals = pageSource('meals');
-  const budget = readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8');
+  const budget = pageSource('budget');
   assert.match(meals, /initialFocus: isEdit \? 'edit' : 'first-field'/, 'die Mahlzeit-Karte oeffnet das Bearbeiten mit der Regel');
   assert.match(budget, /initialFocus: isEdit \? 'edit' : 'first-field'/, 'die Buchung ebenso - kein Eigenbau mehr');
 });

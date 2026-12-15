@@ -44,7 +44,7 @@ const { renderUserMultiSelect } = await import('../public/components/user-multi-
 globalThis.__renderUserMultiSelect = renderUserMultiSelect;
 
 const { setHouseholdSize } = await import('../public/utils/household.js');
-const { __test: budget } = await import('../public/pages/budget.js');
+const { __test: budget } = await import('../public/pages/budget/index.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { __test: schedule } = await import('../public/pages/schedule.js');
 

@@ -408,7 +408,7 @@ globalThis.customElements = globalThis.customElements ?? { define() {}, get() {}
 globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {} };
 
 test('Sprungziel: das Budget oeffnet den Reiter aus ?tab=, und nur einen, den es gibt', async () => {
-  const { __test: budget } = await import('../public/pages/budget.js');
+  const { __test: budget } = await import('../public/pages/budget/index.ts');
   assert.equal(budget.tabFromQuery('?tab=split-expenses&group=7'), 'split-expenses');
   assert.equal(budget.tabFromQuery('?tab=subscriptions'), 'subscriptions');
   assert.equal(budget.tabFromQuery('?tab=__proto__'), null, 'ein unbekannter Reiter faellt auf den bisherigen zurueck');

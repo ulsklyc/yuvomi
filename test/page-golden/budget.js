@@ -118,7 +118,7 @@ const ACCOUNTS_STUB = ['GET', '/api/v1/budget/accounts', ACCOUNTS, 200];
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/budget.js',
+  module: '/pages/budget/index.js',
   style: '/styles/budget.css',
   states: {
     // March, scope Mine: the overview's income and seven expenses, the category bars,

@@ -12,6 +12,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 import { installMiniDom, MiniElement } from './mini-dom.js';
 
 installMiniDom();
@@ -87,7 +88,7 @@ test('Schichtplan und Budget melden einen Ladefehler nicht zusaetzlich per Toast
       assert.doesNotMatch(block, /error: true/, `${field}: der Fehler reist als true statt als Objekt`);
     }
   }
-  const budget = readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8');
+  const budget = pageSource('budget');
   const meta = budget.slice(budget.indexOf('async function loadBudgetMeta'), budget.indexOf('function reportMetaError'));
   assert.doesNotMatch(meta, /showToast/, 'loadBudgetMeta meldet per Toast, bevor klar ist, ob die Seite den Fehler zeigt');
   assert.match(budget, /function reportMetaError\(\) \{\n\s+if \(state\.metaError && !state\.loadError\)/);

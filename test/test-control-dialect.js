@@ -2274,7 +2274,7 @@ if (process.env.CONTROL_DIALECT_DUMP) {
 test('Reichweite: die Scanner laufen ueber die ganze App (JS und CSS)', () => {
   assert.ok(JS.length >= 150, `nur ${JS.length} JS-Dateien gelesen - der Walker ist kaputt`);
   assert.ok(CSS.length >= 40, `nur ${CSS.length} CSS-Dateien gelesen`);
-  assert.ok(JS.some((f) => f.file === 'public/pages/budget.js'));
+  assert.ok(JS.some((f) => f.file === 'public/pages/budget/index.ts'));
   assert.ok(JS.some((f) => f.file.startsWith('public/settings/pages/')));
   assert.deepEqual(Object.keys(PENDING).sort(), Object.keys(RULES).sort());
 });
@@ -2379,7 +2379,8 @@ test('R22 D9: die Dialog-Fuesse von Budget, Plan und Abos tragen keinen Inline-S
   // (layout.css), die Gruppe Abbrechen/Speichern `.modal-panel__footer-group`.
   // Ein `<span>` um das Wort am Loeschen-Knopf blieb mobil sichtbar, weil
   // decorateFooterDelete nur loses Wort und `.btn__label` zur Wortspanne macht.
-  const PAGES = /pages\/(budget|budget-plans)\.js$|pages\/subscriptions\/$/;
+  // Budget und Plan sind seit dem Schnitt EINE Ordnerseite (pages/budget/, plans.ts).
+  const PAGES = /pages\/(budget|subscriptions)\/$/;
   const offenders = [];
   for (const { file, src } of JS_PAGES) {
     if (!PAGES.test(file)) continue;
@@ -2392,7 +2393,7 @@ test('R22 D9: die Dialog-Fuesse von Budget, Plan und Abos tragen keinen Inline-S
       offenders.push(`${file}: <span> am Loeschen-Wort (${m.index})`);
     }
   }
-  assert.equal(JS_PAGES.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Seiten');
+  assert.equal(JS_PAGES.filter(({ file }) => PAGES.test(file)).length, 2, 'Vorbedingung: der Scanner sieht die zwei Ordnerseiten');
   assert.deepEqual(offenders, []);
 });
 

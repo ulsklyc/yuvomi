@@ -1,7 +1,7 @@
 /**
  * Tests: Betraege eines Kontos in dessen Waehrung - Buchungsdialog und
  * Kontoseite (#2302)
- * Module: public/pages/budget.js
+ * Module: public/pages/budget/
  *
  * ENTSCHEIDUNG (Ulas, 27.10.2026): Ein Betrag auf einem Konto in Fremdwaehrung
  * steht in der Waehrung des Kontos. Der Buchungsdialog zeigt deshalb die
@@ -15,7 +15,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 global.HTMLElement = class HTMLElement {};
 global.customElements = { define() {}, get() { return undefined; } };
@@ -31,7 +31,7 @@ global.document = {
 };
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 
-const { __test: budgetUi } = await import('../public/pages/budget.js');
+const { __test: budgetUi } = await import('../public/pages/budget/index.ts');
 const { formatMoney, currencySymbol, amountPlaceholder } = await import('../public/utils/money.js');
 
 const ACCOUNTS = [
@@ -117,7 +117,7 @@ test('Kontoseite: Saldo und Rahmen stehen in der Kontowaehrung; der Startsaldo s
   assert.match(html, /class="row-carrier budget-glance budget-glance--lead budget-glance--everywhere"/);
   assert.doesNotMatch(html, /metric-grid--rail/);
   assert.ok(html.indexOf('budget-glance--everywhere') < html.indexOf('budget-accounts__list'), 'die Zahl steht ueber den Konten');
-  const src = readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8');
+  const src = pageSource('budget');
   assert.match(src, /const start = `<div class="budget-list-header__filter">\$\{esc\(t\('budget\.startingBalanceShort'\)\)\}/, 'der Startsaldo steht im Kopf des Kontoauszugs');
   assert.ok(html.includes(formatMoney(460, 'USD')), 'verfuegbarer Rahmen in Dollar');
   assert.ok(html.includes(formatMoney(100, 'EUR')), 'das Konto ohne eigene Waehrung in der Budget-Waehrung');
@@ -188,9 +188,10 @@ test('Filter: jede Karte der Bilanz rechnet in der Waehrung der Uebersicht', asy
   // Die Bilanzkarten stehen im Rumpf von renderBody, der ein ganzes DOM
   // braucht; gemessen wird deshalb der Quelltext: jeder Betrag der Summary
   // (`s.`) und des Ausstehenden geht mit `viewCurrency()` durch.
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8');
-  const body = src.slice(src.indexOf('function renderBody()'), src.indexOf('function categoryFilterLabel()'));
+  const src = pageSource('budget');
+  // Bis zur naechsten Funktion: seit dem Schnitt (budget/) steht categoryFilterLabel in einem anderen Teil.
+  const from = src.indexOf('function renderBody()');
+  const body = src.slice(from, from + 1 + src.slice(from + 1).search(/\n(?:export )?(?:async )?function /));
   const calls = [...body.matchAll(/amountByRole\((s\.\w+|pendingTotal)[^)]*\)/g)].map((m) => m[0]);
   assert.ok(calls.length >= 5, `Bilanzbetraege gefunden: ${calls.length}`);
   for (const call of calls) assert.match(call, /currency: viewCurrency\(\)/, call);

@@ -1901,9 +1901,7 @@ Kernseite fuehrt es. Die Zuordnung aller Seiten:
 | `meals.js` Mahlzeiten | Flaeche | Wochenraster (Kompositions-Ausnahme) |
 | `documents.js` Dokumente | Flaeche | `full` |
 | `schedule.js` Schichtplan | Flaeche | `full` |
-| `budget.js` Budget | Flaeche | `reading` mit eigener Bahn |
-| `budget-stats.js` Budget-Statistik | Flaeche | Reiter des Budgets |
-| `budget-plans.js` Budget-Plan | Flaeche | Reiter des Budgets |
+| `budget.js` Budget | Flaeche | `reading` mit eigener Bahn; Statistik und Plan sind seine Reiter (`budget/stats.ts`, `budget/plans.ts`) |
 | `subscriptions.js` Abos | Flaeche | `full` |
 
 **Einstellungen (R10, 2026-09-27).** Drei Bereiche: Konto (fuer alle), Haushalt (Admin) und

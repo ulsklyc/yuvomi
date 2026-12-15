@@ -61,6 +61,7 @@ export function pagesInBothForms(dir = PAGES_DIR) {
  */
 export function pageSource(module, dir = PAGES_DIR) {
   if (module === 'shopping' && dir === PAGES_DIR) return shoppingSource();
+  if (module === 'budget' && dir === PAGES_DIR) return budgetSource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
@@ -306,4 +307,63 @@ function partHeadAndBody(src) {
   let j = i;
   while (j > 0 && lines[j - 1] !== '' && !/^(import|export \{)/.test(lines[j - 1])) j -= 1;
   return { head: lines.slice(0, j).join('\n'), body: lines.slice(j).join('\n') };
+}
+
+/**
+ * The parts of the budget page in the order their code first stood in budget.js before the cut
+ * (phase 4 C, budget PR 2). stats.ts, plans.ts and dialogs/transfer.ts were files of their own
+ * before (budget-stats.js, budget-plans.js, components/budget-transfer-dialog.js) and are read
+ * through budgetPartSource(). A part that is missing here throws in budgetSource().
+ */
+export const BUDGET_PART_ORDER = [
+  'constants.ts', 'categories.ts', 'accounts.ts', 'state.ts', 'types.ts', 'tabs.ts', 'read-only.ts', 'format.ts', 'data.ts',
+  'views/ledger.ts', 'shell/nav.ts', 'index.ts', 'shell/fit.ts', 'views/body.ts', 'views/overview.ts',
+  'views/ledger-tools.ts', 'views/filters.ts', 'views/entry-rows.ts', 'views/accounts.ts', 'dialogs/account.ts',
+  'views/loans.ts', 'dialogs/loan-report.ts', 'views/loan-card.ts', 'dialogs/category-manager.ts', 'responsible.ts',
+  'dialogs/entry-read.ts', 'dialogs/entry-form.ts', 'refusals.ts', 'dialogs/loan-form.ts', 'dialogs/loan-save.ts',
+  'entry-actions.ts', 'dialogs/series.ts', 'test-hooks.ts',
+];
+
+/** The budget parts that were files of their own before the cut, read one by one. */
+const BUDGET_OWN_FILES = ['stats.ts', 'plans.ts', 'dialogs/transfer.ts'];
+
+/**
+ * TRANSITIONAL: one part of the budget folder as Node runs it, with the room of the types closed
+ * up (typesClosedUp): stats.ts, plans.ts and dialogs/transfer.ts for the suites that read
+ * budget-stats.js, budget-plans.js and budget-transfer-dialog.js as text. Goes with the budget
+ * text readers (budget PR 3).
+ * @param {string} file
+ * @returns {string}
+ */
+export function budgetPartSource(file) {
+  return typesClosedUp(readFileSync(join(PAGES_DIR, 'budget', file), 'utf8'));
+}
+
+/**
+ * TRANSITIONAL: the budget page as the suites that read budget.js as text knew it, before it was
+ * cut into public/pages/budget/ (phase 4 C, budget PR 2). The parts in BUDGET_PART_ORDER, the
+ * heads of all parts (comment, imports) first, typed code with the room of the types closed up,
+ * the module lets read through `budgetMod.` and the calls up through `budgetHooks.` written bare
+ * again, the fields of budgetMod written as the lets they were, `state` as the let it was, and the
+ * `export ` the cut put before a shared name dropped. Goes with the budget text readers (budget
+ * PR 3).
+ * @returns {string}
+ */
+export function budgetSource() {
+  const dir = join(PAGES_DIR, 'budget');
+  const missing = pageSourceFiles(dir).filter((file) => !BUDGET_PART_ORDER.includes(file) && !BUDGET_OWN_FILES.includes(file));
+  if (missing.length) throw new Error(`budgetSource: parts without a place in BUDGET_PART_ORDER: ${missing.join(', ')}`);
+  const parts = BUDGET_PART_ORDER.map((file) => partHeadAndBody(typesClosedUp(readFileSync(join(dir, file), 'utf8'))));
+  return [...parts.map((p) => p.head), ...parts.map((p) => p.body)]
+    .join('\n')
+    // The hooks object and its installation are the cut's own wiring.
+    .replace(/^export const budgetHooks = \{\n[\s\S]*?^\};\n/m, '')
+    .replace(/^budgetHooks\.([A-Za-z_$][\w$]*) = \1;\n/gm, '')
+    .replace(/\bbudget(Mod|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!async function render\b|function entryFormErrors\b|const __test\b)/gm, '')
+    .replace(/^const state = \{$/m, 'let state = {')
+    // The fields of budgetMod were the module lets of budget.js.
+    .replace(/^const budgetMod = \{\n([\s\S]*?)^\};$/m, (block, body) => body
+      .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( +\/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => `let ${name} = ${init};${comment}`)
+      .replace(/^ {2}/gm, ''));
 }

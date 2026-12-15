@@ -16,7 +16,7 @@
  * den Body baut. Ob der Dialog sie auch AUFRUFT - und mit dem Formular eines
  * Vorkommens -, sieht keine der beiden. Der Fehler sass genau dort.
  *
- * AUFBAU OHNE ANMELDUNG: die echte Seite `public/pages/budget.js` in echtem
+ * AUFBAU OHNE ANMELDUNG: die echte Seite `public/pages/budget/` in echtem
  * Chrome, dahinter der echte Budget-Router auf einer In-Memory-Datenbank. Die
  * Identitaet setzt eine Middleware, wie in test:budget-entries-routes; die
  * uebrige App-Shell (Router, Navigation) ist fuer diesen Dialog unbeteiligt.
@@ -67,7 +67,7 @@ before(async () => {
   import '/components/datepicker.js';
   await initI18n();
   setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
-  const { render } = await import('/pages/budget.js');
+  const { render } = await import('/pages/budget/index.ts');
   await render(document.getElementById('c'), { user: { id: ${A}, role: 'member' } });
   window.__ready = true;
 </script></body></html>`));

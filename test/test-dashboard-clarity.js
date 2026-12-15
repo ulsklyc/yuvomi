@@ -1454,7 +1454,7 @@ test('#1607: der Reiter aus der Kachel ist einer, den das Budget kennt', async (
   globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
   globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
   globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {} };
-  const { __test: budget } = await import('../public/pages/budget.js');
+  const { __test: budget } = await import('../public/pages/budget/index.ts');
   assert.equal(budget.tabFromQuery('?tab=budget'), 'budget');
 });
 

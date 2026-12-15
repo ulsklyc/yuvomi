@@ -22,7 +22,7 @@ const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { __test: budget } = await import('../public/pages/budget.js');
+const { __test: budget } = await import('../public/pages/budget/index.ts');
 const {
   LOAN_SORTS, DEFAULT_LOAN_SORT, normalizeLoanSort, sortLoans, groupLoans, loanGroup, loanSortRate, loanSortBalance,
 } = await import('../public/utils/loan-order.js');

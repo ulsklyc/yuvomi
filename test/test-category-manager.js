@@ -78,7 +78,7 @@ test('Unterstützt Subkategorien unter basePath/:key/subcategories', () => {
   assert(/this\._supportsSub/.test(comp), 'supportsSubcategories muss ausgewertet werden');
 });
 
-const budgetPage = readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8');
+const budgetPage = pageSource('budget');
 test('Budget importiert die generische Komponente', () => {
   assert(/components\/category-manager\.js/.test(budgetPage), 'budget.js muss die Komponente importieren');
   assert(/yuvomi-category-manager/.test(budgetPage), 'budget.js muss das Element verwenden');
