@@ -113,6 +113,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   did not appear on the next day at all. It now runs until midnight on its first day and from
   midnight to its end on the next.
 
+### Fixed
+- **The documents page's person filter chip shows the chosen member's own colour.** Once that
+  member had no document left in the current view (for example after switching to the archive),
+  the chip's avatar fell back to the neutral placeholder colour instead of the member's own
+  (#3190).
+
 ## [2.100.0] - 2026-12-13
 
 ### Added
