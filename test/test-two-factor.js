@@ -392,6 +392,22 @@ test('neue Wiederherstellungscodes entwerten die alten', () => {
   assert.equal(twoFactor.verifySecondFactor(db, user.id, fresh[0]).valid, true);
 });
 
+// #3002 (Uebernahme): neue Wiederherstellungscodes sind ein neuer Weg ins Konto.
+// Wer Sitzung und Code erbeutet hat, holte sich sonst still einen frischen Satz.
+test('#3002: neue Wiederherstellungscodes stehen im Verlauf, ein falscher Code schreibt nichts', async () => {
+  const user = seedAccount('verlauf-codes');
+  const session = await signIn(user, freshIp());
+  assert.equal(session.status, 200, 'Vorbedingung: angemeldet');
+  const { codes } = enableFor(user);
+  const rows = () => db.prepare('SELECT kind, actor FROM sign_in_changes WHERE user_id = ? ORDER BY id').all(user.id)
+    .map((/** @type {any} */ row) => ({ ...row }));
+  const auth = { jar: session.jar, csrf: session.json.csrfToken };
+  assert.equal((await call('POST', '/2fa/recovery-codes', { ...auth, body: { code: '000000' } })).status, 400);
+  assert.deepEqual(rows(), [], 'ein falscher Code schreibt nichts');
+  assert.equal((await call('POST', '/2fa/recovery-codes', { ...auth, body: { code: codes[0] } })).status, 200);
+  assert.deepEqual(rows(), [{ kind: 'recovery_codes_regenerated', actor: 'self' }]);
+});
+
 test('ohne eingerichteten Faktor gibt es keine neuen Codes', () => {
   const user = seedUser('nichts');
   assert.throws(() => twoFactor.regenerateRecoveryCodes(db, user.id), (err) => err.code === 'not_enabled');

@@ -1,6 +1,6 @@
 import { op, idParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
 import { MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
-import { HANDOVER_LIMIT_NOTE, MAX_INGREDIENTS, MAX_KEYS } from '../array-limits.js';
+import { HANDOVER_LIMIT_NOTE, MAX_INGREDIENTS, MAX_KEYS, MAX_PANTRY_TAKE_CHANGES } from '../array-limits.js';
 
 // Dieselbe Form wie in paths/family.js.
 const apiError = (description) => ({
@@ -111,6 +111,61 @@ function recipeInput({ replace }) {
   };
 }
 
+/**
+ * POST /recipes/{id}/take-from-pantry (#3288). Its own function, so
+ * recipesPaths() stays within the function length limit.
+ */
+function takeFromPantryPath() {
+  return {
+    post: op({
+      summary: 'Take recipe ingredients out of the pantry',
+      tag: 'Recipes',
+      description: 'Reduces the pantry by the ingredients of this recipe, for the household that has just cooked it. An `Idempotency-Key` header makes a repeated request answer with the first take instead of taking again (the app sends one per attempt and keeps it while the outcome is unknown). Only ingredients with a confirmed pantry match (`PUT /recipes/{id}/ingredient-match`) are touched - nothing is matched by name. A match names a household product; the amount is taken from that product\'s batches, the one that expires first first (batches without a best-before date last, then the older row). '
+        + 'An ingredient is taken when its quantity starts with a number (decimal, fraction such as `1/2` or `1 1/2`, or `½`) and its written unit fits the unit of the matched product: the same unit, one that converts (g/kg, ml/l, and `cl`/`dl` as ml), a common written form of one (`Gramm`, `Dosen`, `Stück`, `bottles` ...), or no unit at all for a counting unit (`pcs`, `pkg`, `can`, `bottle`, `jar`, `bag`). A grouped number such as `1,000` or `1.000` is ambiguous (a thousand or one) and is skipped as `no_amount`, as is an amount below 0.01 in the product\'s unit. '
+        + 'A batch never goes below 0: when all batches together hold too little, they are set to 0 and the ingredient is marked `short: true`. Several ingredients matched to the same product are taken one after the other. '
+        + 'The response lists `taken` (`name`, `pantry_product_id`, `pantry_product_name`, `quantity_taken` and `remaining` across all batches in the product\'s `unit`, `short`), `skipped` (`name`, `reason`: `not_matched`, `no_amount` or `unit_mismatch`) and `changes` (`pantry_item_id`, `quantity_taken` per batch), which `POST /api/v1/pantry/take/undo` takes back in one request; a take whose matched products hold more than ' + MAX_PANTRY_TAKE_CHANGES + ' batches in stock is refused with 400 `pantry_take_too_large` (`params.limit`) before anything is written, so that its `changes` always fit. '
+        + 'An optional `quantities` array works as in `POST /recipes/{id}/to-shopping-list`: one text (or `null`) per ingredient replaces the stored quantities, so a recipe viewed for another number of servings takes the scaled amounts; `ingredientIds` is then required, and when it no longer matches the recipe nothing is taken and the answer is 409 `recipes_ingredients_changed` with the current recipe in `recipe`. '
+        + 'Writes the pantry, so it requires write access to the `pantry` module in addition to `meals` (which owns `/recipes`) - a credential without it is refused with 403, for any body. Then the body is checked against the schema, before the recipe is looked up.',
+      params: [idParam('id', RECIPE_ID)],
+      stateChanging: true,
+      requestBody: {
+        required: false,
+        description: 'JSON request body; left out, the stored quantities are taken.',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                quantities: {
+                  type: 'array',
+                  maxItems: MAX_INGREDIENTS,
+                  items: { type: ['string', 'null'], maxLength: MAX_SHORT },
+                  description: `One text (at most ${MAX_SHORT} characters) or \`null\` per ingredient, in the order of \`ingredientIds\`.`,
+                },
+                ingredientIds: {
+                  type: 'array',
+                  maxItems: MAX_INGREDIENTS,
+                  items: { type: 'integer', minimum: 1 },
+                  description: 'The ingredient row ids the quantities belong to; required with `quantities`, ignored without.',
+                },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        200: { description: 'Successful response' },
+        400: { $ref: '#/components/responses/BadRequest' },
+        401: { $ref: '#/components/responses/Unauthorized' },
+        403: { $ref: '#/components/responses/Forbidden' },
+        404: { description: 'No such recipe' },
+        409: { description: 'The recipe\'s ingredients changed since `ingredientIds` were loaded; `recipe` carries the current recipe' },
+        500: { $ref: '#/components/responses/InternalServerError' },
+      },
+    }),
+  };
+}
+
 export function recipesPaths() {
   return withCaseReasons('recipes', CASE_REASONS, {
     '/api/v1/recipes': {
@@ -182,6 +237,7 @@ export function recipesPaths() {
         },
       }),
     },
+    '/api/v1/recipes/{id}/take-from-pantry': takeFromPantryPath(),
     '/api/v1/recipes/{id}/ingredient-match': {
       put: op({
         summary: 'Confirm which household product a recipe ingredient means',
@@ -276,6 +332,9 @@ const CASE_REASONS = {
   '/api/v1/recipes/{id}': { put: `${RECIPE_GONE}, ${MIRRORED}`, delete: `${RECIPE_GONE}, ${MIRRORED}` },
   '/api/v1/recipes/{id}/to-shopping-list': {
     post: `${RECIPE_GONE}, \`shopping_list_not_found\` (404, the chosen shopping list does not exist), \`recipes_ingredients_changed\` (409, the ingredients changed since \`ingredientIds\` were loaded; \`recipe\` carries the current recipe), ${SHOPPING_WRITE_REQUIRED}`,
+  },
+  '/api/v1/recipes/{id}/take-from-pantry': {
+    post: `${RECIPE_GONE}, \`recipes_ingredients_changed\` (409, the ingredients changed since \`ingredientIds\` were loaded; \`recipe\` carries the current recipe), \`pantry_take_too_large\` (400, the matched products hold more than ${MAX_PANTRY_TAKE_CHANGES} batches in stock, so the undo would not fit into one request; \`params.limit\`, nothing is written), ${PANTRY_WRITE_REQUIRED}`,
   },
   '/api/v1/recipes/{id}/ingredient-match': {
     put: `${RECIPE_GONE}, \`recipes_ingredient_not_found\` (404, the recipe no longer has this ingredient), \`recipes_selected_pantry_item_not_found\` (404, the chosen pantry product, or the batch named by \`pantryItemId\`, does not exist), ${PANTRY_WRITE_REQUIRED}`,

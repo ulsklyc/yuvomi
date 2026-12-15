@@ -1,6 +1,6 @@
 import { op, idParam, stringPathParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
 import { OPTIONAL_DATE_PATTERN } from '../../utils/datetime-pattern.js';
-import { CONTACT_CATEGORY_COLORS } from '../../services/contacts-fields.js';
+import { CONTACT_CATEGORY_COLORS, CONTACT_PHOTO_MAX_LENGTH, CONTACT_PHOTO_PATTERN } from '../../services/contacts-fields.js';
 import { MAX_CONTACT_ENTRIES, MAX_ORDER_ROWS, MAX_CONTACT_DELETE, MAX_CONTACT_IMPORT } from '../array-limits.js';
 
 // ---------------------------------------------------------------------------
@@ -125,6 +125,15 @@ const CONTACT_PROPERTIES = {
   phones: multi('contacts_phone_entry_invalid', valueEntry('phone number'), 'Phone numbers. On update the list replaces all stored ones.'),
   emails: multi('contacts_email_entry_invalid', valueEntry('email address'), 'Email addresses. On update the list replaces all stored ones.'),
   addresses: multi('contacts_address_entry_invalid', ADDRESS_ENTRY, 'Postal addresses. On update the list replaces all stored ones.'),
+  photo: {
+    type: ['string', 'null'],
+    maxLength: CONTACT_PHOTO_MAX_LENGTH,
+    pattern: CONTACT_PHOTO_PATTERN,
+    'x-reason': { maxLength: 'contacts_photo_too_large', default: 'contacts_photo_not_an_image' },
+    description: 'The photo as a `data:` URL of a JPEG, PNG, WebP or GIF image (about 5 MB at most); `null` or `""` means none. '
+      + 'Bytes that do not match the declared type are refused by the route with `contacts_photo_type_mismatch`. '
+      + 'Read it back through GET /api/v1/contacts/{id}/photo.',
+  },
 };
 
 /** A category colour: one of the curated tones, `null` or `""` for neutral. */
@@ -299,6 +308,7 @@ export function contactsPaths() {
       delete: withValidationRefusal(op({ summary: 'Delete contact', tag: 'Contacts', params: [contactId()], stateChanging: true })),
     },
     '/api/v1/contacts/{id}/vcard': { get: withValidationRefusal(op({ summary: 'Download contact as vCard', tag: 'Contacts', description: 'vCard 3.0. A birthday without a year is written the way Apple and sabre/vobject write it in 3.0, `BDAY;X-APPLE-OMIT-YEAR=1604:1604-MM-DD`.', params: [contactId()] })) },
+    '/api/v1/contacts/{id}/photo': { get: withValidationRefusal(op({ summary: 'Get contact photo', tag: 'Contacts', description: 'Returns the raw image bytes with `Content-Type` and an `ETag` for caching. The ETag is a hash of the image CONTENT, and the answer is `Cache-Control: private, no-cache`: the URL never changes, so the client revalidates and gets a 304 while the photo is the same, instead of keeping a replaced photo for a year. `Content-Type` is always one of `image/jpeg`, `image/png`, `image/webp` or `image/gif`, determined from the image signature. Both stored forms are read - an older synced photo has no `data:` prefix. Responds 404 when the contact has no photo, and 422 when the stored value is not a readable image.', params: [contactId()] })) },
   });
 }
 
@@ -310,7 +320,9 @@ const CATEGORY_GONE = '`contacts_selected_category_not_found` (400, the chosen `
 // scheitert, mit der Grenze als Zahl (vor allem der vCard-Import erreicht sie).
 const FIELD_CASES = '`contacts_name_too_long`, `contacts_phone_too_long`, `contacts_email_too_long`, '
   + '`contacts_address_too_long`, `contacts_notes_too_long` (400, the first field that is too long; '
-  + '`params.limit` carries its maximum length), `contacts_birthday_invalid` (400, `birthday` is not a valid date)';
+  + '`params.limit` carries its maximum length), `contacts_birthday_invalid` (400, `birthday` is not a valid date), '
+  + '`contacts_photo_too_large`, `contacts_photo_not_an_image` (400, `photo` is not an image data URL) and '
+  + '`contacts_photo_type_mismatch` (400, the bytes do not match the declared image type)';
 // Die Mehrfachfelder: erst nach den Einzelfeldern geprueft, in der Reihenfolge
 // phones, emails, addresses, und je Liste der ERSTE Eintrag, der scheitert.
 const MULTI_CASES = 'for `phones`, `emails` and `addresses`, checked after the fields above and in this order, '
@@ -342,4 +354,5 @@ const CASE_REASONS = {
     delete: `${CONTACT_GONE}, ${FAMILY_MEMBER}`,
   },
   '/api/v1/contacts/{id}/vcard': { get: CONTACT_GONE },
+  '/api/v1/contacts/{id}/photo': { get: `${CONTACT_GONE}, \`contacts_no_photo\` (404, the contact exists but has no photo), \`contacts_photo_unreadable\` (422, the stored value is not a readable image)` },
 };

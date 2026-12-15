@@ -31,6 +31,8 @@ const IMAGE_PATHS = [
   '/api/v1/recipes/1/provider-thumbnail?v=2026-10-01',
   '/api/v1/recipes/1/image',
   '/api/v1/people/1/avatar?v=0123456789abcdef0123456789abcdef',
+  // Kontaktfotos (#2128): jede Zeile der Liste laedt eins, `loading=lazy`.
+  '/api/v1/contacts/1/photo',
 ];
 
 /** `count` Abrufe in Wellen zu 50, Statuscodes in Reihenfolge. */

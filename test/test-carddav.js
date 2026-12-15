@@ -481,6 +481,7 @@ describe('CardDAV Contacts Schema (Migration 30)', () => {
 
 describe('CardDAV Sync Service', () => {
   let testDb;
+  /** @type {(vCardText: string) => Record<string, any>} */
   let parseVCard;
 
   before(async () => {
@@ -536,6 +537,69 @@ describe('CardDAV Sync Service', () => {
   // ========================================
 
   describe('parseVCard', () => {
+    // --------------------------------------------------------
+    // PHOTO (#2128): beide vCard-Formen, und der Typ aus TYPE=
+    // --------------------------------------------------------
+    const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+    it('liest die vCard-4-Form PHOTO:data:image/...;base64,... (#2128)', () => {
+      // Der Weg, den Nextcloud und iCloud heute schreiben. Vor #2128 sah der
+      // Parser nur ENCODING=BASE64 und liess diese Karten ganz ohne Foto.
+      const vCardText = `BEGIN:VCARD
+VERSION:4.0
+UID:urn:uuid:photo-4
+FN:Vier Punkt Null
+PHOTO:data:image/png;base64,${PNG_B64}
+END:VCARD`;
+
+      const result = parseVCard(vCardText);
+      assert.strictEqual(result.photo, `data:image/png;base64,${PNG_B64}`);
+    });
+
+    it('normalisiert die vCard-3-Form ENCODING=BASE64 zu einer data-URL (#2128)', () => {
+      const vCardText = `BEGIN:VCARD
+VERSION:3.0
+UID:urn:uuid:photo-3
+FN:Drei Punkt Null
+PHOTO;ENCODING=BASE64;TYPE=PNG:${PNG_B64}
+END:VCARD`;
+
+      const result = parseVCard(vCardText);
+      assert.strictEqual(result.photo, `data:image/png;base64,${PNG_B64}`);
+    });
+
+    it('nimmt TYPE= in jeder Schreibweise und nie doppelt (#2128)', () => {
+      // `TYPE=image/jpeg` ergab `image/image/jpeg` - der Wert wurde ungeprueft
+      // hinter `image/` gesetzt. Jetzt entscheidet die Allowlist.
+      const card = (/** @type {string} */ typeParam) => `BEGIN:VCARD
+VERSION:3.0
+UID:urn:uuid:photo-type
+FN:Typ-Probe
+PHOTO;ENCODING=BASE64;${typeParam}:${PNG_B64}
+END:VCARD`;
+
+      assert.strictEqual(parseVCard(card('TYPE=image/png')).photo, `data:image/png;base64,${PNG_B64}`,
+        'TYPE=image/png darf nicht zu image/image/png werden');
+      assert.strictEqual(parseVCard(card('TYPE=JPEG')).photo, `data:image/jpeg;base64,${PNG_B64}`);
+      assert.strictEqual(parseVCard(card('TYPE=jpg')).photo, `data:image/jpeg;base64,${PNG_B64}`,
+        'jpg und jpeg sind derselbe Typ');
+      // Ein Typ, den die Allowlist nicht kennt, faellt auf jpeg zurueck statt
+      // in das data-Praefix zu wandern.
+      assert.strictEqual(parseVCard(card('TYPE=heic')).photo, `data:image/jpeg;base64,${PNG_B64}`);
+    });
+
+    it('laesst nur Bildtypen der Allowlist durch, auch in vCard 4 (#2128)', () => {
+      const v4 = (/** @type {string} */ mime) => `BEGIN:VCARD
+VERSION:4.0
+UID:urn:uuid:photo-allow
+FN:Allowlist
+PHOTO:data:${mime};base64,${PNG_B64}
+END:VCARD`;
+      assert.equal(parseVCard(v4('image/svg+xml')).photo, null, 'SVG wird nie gespeichert');
+      assert.equal(parseVCard(v4('image/bmp')).photo, null, 'bmp steht nicht auf der Allowlist');
+      assert.strictEqual(parseVCard(v4('image/png')).photo, `data:image/png;base64,${PNG_B64}`);
+    });
+
     it('should parse basic vCard with FN and UID', () => {
       const vCardText = `BEGIN:VCARD
 VERSION:3.0
@@ -3916,5 +3980,97 @@ describe('CardDAV: one run per account, the selection holds at the write (#2943)
     await run;
 
     assert.deepStrictEqual(uids(), [], 'nothing from the switched-off address book');
+  });
+});
+
+describe('Migration: Bestandsfotos ohne data-Praefix (#2128)', () => {
+  // Die Migration fasst Bestandsdaten an: jedes vor #2128 synchronisierte Foto
+  // liegt als nackte Base64-Zeichen da. Sie findet sich ueber ihre Beschreibung,
+  // weil die Nummer erst beim Merge feststeht.
+  const migration = MIGRATIONS.find((m) => String(m.description).includes('#2128'));
+  // `up` ist SQL-Text oder eine Funktion; diese Migration ist eine Funktion.
+  const up = /** @type {(db: unknown) => void} */ (/** @type {unknown} */ (migration?.up));
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]).toString('base64');
+  const GIF = Buffer.from('GIF89a\x01\x00\x01\x00', 'binary').toString('base64');
+
+  it('setzt den erkannten Typ davor, laesst Fertiges und Unbekanntes stehen und ist wiederholbar', () => {
+    assert.ok(migration && typeof up === 'function', 'Migration fuer #2128 fehlt');
+    const mdb = new Database(':memory:');
+    mdb.exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, photo TEXT)');
+    const rows = {
+      1: PNG, // nackt, PNG trotz frueherem image/jpeg-Etikett
+      2: JPEG,
+      3: `${GIF.slice(0, 8)}\n${GIF.slice(8)}`, // umbrochen wie in alten vCards
+      4: `data:image/png;base64,${PNG}`, // schon normalisiert
+      5: Buffer.from('kein Bild, nur Text').toString('base64'), // unbekannte Bytes
+      6: 'nicht base64 %%%',
+      7: null,
+    };
+    const insert = mdb.prepare('INSERT INTO contacts (id, photo) VALUES (?, ?)');
+    for (const [id, photo] of Object.entries(rows)) insert.run(Number(id), photo);
+
+    up(mdb);
+    const read = () => Object.fromEntries(
+      /** @type {Array<{ id: number, photo: string | null }>} */ (mdb.prepare('SELECT id, photo FROM contacts').all())
+        .map((r) => [r.id, r.photo]),
+    );
+    const after = read();
+    assert.equal(after[1], `data:image/png;base64,${PNG}`);
+    assert.equal(after[2], `data:image/jpeg;base64,${JPEG}`);
+    assert.equal(after[3], `data:image/gif;base64,${GIF}`, 'Zeilenumbrueche fallen weg');
+    assert.equal(after[4], rows[4], 'eine data-URL bleibt unberuehrt');
+    assert.equal(after[5], rows[5], 'unbekannte Bytes bleiben stehen (kein Datenverlust)');
+    assert.equal(after[6], rows[6]);
+    assert.equal(after[7], null);
+
+    up(mdb);
+    assert.deepEqual(read(), after, 'ein zweiter Lauf aendert nichts');
+    mdb.close();
+  });
+
+  // Codex-Review zu #2128: ein `.all()` ueber die Fotos laedt den ganzen
+  // Base64-Bestand auf einmal in den Heap - 1000 Fotos zu 1 MiB sind ~1,3 GiB,
+  // und die Migration laeuft synchron vor dem Start. Gesammelt werden nur die
+  // ids, jedes Foto kommt einzeln (Vorbild: Migration 0067).
+  it('laedt die Fotos einzeln, nie alle auf einmal', () => {
+    const mdb = new Database(':memory:');
+    mdb.exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, photo TEXT)');
+    const insert = mdb.prepare('INSERT INTO contacts (id, photo) VALUES (?, ?)');
+    for (let id = 1; id <= 3; id += 1) insert.run(id, PNG);
+    /** @type {string[]} */
+    const bulkWithPhoto = [];
+    const watched = new Proxy(mdb, {
+      get(target, prop) {
+        if (prop !== 'prepare') { const v = Reflect.get(target, prop); return typeof v === 'function' ? v.bind(target) : v; }
+        return (/** @type {string} */ sql) => {
+          const stmt = target.prepare(sql);
+          return new Proxy(stmt, {
+            get(st, key) {
+              const value = Reflect.get(st, key);
+              if (key !== 'all' && key !== 'iterate') return typeof value === 'function' ? value.bind(st) : value;
+              return (/** @type {unknown[]} */ ...args) => {
+                const result = value.apply(st, args);
+                const rows = key === 'all' ? result : [...result];
+                if (rows.some((/** @type {Record<string, unknown>} */ r) => r && Object.hasOwn(r, 'photo'))) bulkWithPhoto.push(sql);
+                return key === 'all' ? rows : rows[Symbol.iterator]();
+              };
+            },
+          });
+        };
+      },
+    });
+    up(watched);
+    assert.deepEqual(bulkWithPhoto, [], `keine Sammelabfrage darf die Fotos tragen: ${bulkWithPhoto.join(' | ')}`);
+    const after = /** @type {Array<{ photo: string }>} */ (mdb.prepare('SELECT photo FROM contacts').all());
+    assert.ok(after.every((r) => r.photo === `data:image/png;base64,${PNG}`), 'jede Zeile ist trotzdem normalisiert');
+    mdb.close();
+  });
+
+  it('tut nichts, wenn die Tabelle keine Foto-Spalte hat', () => {
+    const mdb = new Database(':memory:');
+    mdb.exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, name TEXT)');
+    assert.doesNotThrow(() => up(mdb));
+    mdb.close();
   });
 });
