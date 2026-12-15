@@ -171,8 +171,8 @@ test('markup in a name and a javascript: URL render as text: no element, no scri
 
 // --------------------------------------------------------
 // sortable.js (#3325): a caller that gives makeSortable() no `draggable` -
-// category-manager.js's own top-level `.cat-list` is one of the only two -
-// must still be able to drag. A present-but-`undefined` option key replaces
+// category-manager.js's own top-level `.cat-list` is one of three - must
+// still be able to drag. A present-but-`undefined` option key replaces
 // SortableJS' own default instead of leaving it unset, so a Node-context
 // test that stubs makeSortable() entirely (as the rest of this suite's
 // sibling test-sortable-reorder.js does) can never see this: it needs the
@@ -231,16 +231,15 @@ async function dragCategoryRow(name, target) {
 test('drag: the top-level category list has no draggable option of its own, and still drags (#3325)', async () => {
   const page = components.page;
   components.stub('GET', CATEGORY_LIST, { data: [{ key: 'a', name: 'Alpha', type: 'main' }, { key: 'b', name: 'Bravo', type: 'main' }] });
-  /** @type {string[]} */
-  const reorderBodies = [];
-  page.on('request', (req) => {
-    if (req.method() === 'PATCH' && new URL(req.url()).pathname === `${CATEGORY_LIST}/reorder`) reorderBodies.push(req.postData() ?? '');
-  });
   components.stub('PATCH', `${CATEGORY_LIST}/reorder`, { data: [{ key: 'b', name: 'Bravo', type: 'main' }, { key: 'a', name: 'Alpha', type: 'main' }] });
   await openCategoryManager();
 
-  const saved = page.waitForResponse((res) => res.request().method() === 'PATCH' && new URL(res.url()).pathname === `${CATEGORY_LIST}/reorder`);
+  const saved = page.waitForResponse(
+    (res) => res.request().method() === 'PATCH' && new URL(res.url()).pathname === `${CATEGORY_LIST}/reorder`,
+    { timeout: 5000 },
+  );
   await dragCategoryRow('a', 'b');
-  assert.equal((await saved).status(), 200, 'the drop never reached makeSortable() - today\'s wrapper drops the default draggable selector');
-  assert.deepEqual(reorderBodies.map((b) => JSON.parse(b).order), [['b', 'a']]);
+  const response = await saved;
+  assert.equal(response.status(), 200, 'the drop never reached makeSortable() - today\'s wrapper drops the default draggable selector');
+  assert.deepEqual(JSON.parse(response.request().postData() ?? '').order, ['b', 'a']);
 });
