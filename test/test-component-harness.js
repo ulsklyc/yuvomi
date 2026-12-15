@@ -188,7 +188,7 @@ const CATEGORY_LIST = '/api/v1/__test/categories';
  */
 async function openCategoryManager() {
   await components.render(CATEGORY_MODULE, async (root) => {
-    const el = document.createElement('yuvomi-category-manager');
+    const el = /** @type {any} */ (document.createElement('yuvomi-category-manager'));
     root.appendChild(el);
     el.configure({
       basePath: '/__test/categories',
