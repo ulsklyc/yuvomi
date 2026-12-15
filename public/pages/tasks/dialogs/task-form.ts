@@ -21,6 +21,7 @@ import type { Task, TaskUser } from '../types.ts';
 import { catLabel } from '../common.ts';
 import { syncTargetField } from './sync-target.ts';
 import { renderReminderSection } from './reminder.ts';
+import { renderDueClear } from './due-clear.ts';
 import { renderRotationSection } from './rotation.ts';
 
 /**
@@ -237,8 +238,10 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
           <label class="label" for="task-due-time">${t('tasks.dueTimeLabel')}</label>
           <yuvomi-datepicker type="time" id="task-due-time" name="due_time"
                  value="${formatTimeInput(task?.due_time ?? '')}"></yuvomi-datepicker>
+          <p class="task-field-hint" id="task-due-time-reminder" role="status" hidden></p>
         </div>
       </div>
+      ${renderDueClear(task, reminder)}
 
       <!-- „Zugewiesen an" bot einer Solo-Nutzerin eine Chip-Reihe mit ihr selbst
            und „- Niemand -" (Critique 2026-08-10). Das Feld bleibt im DOM und

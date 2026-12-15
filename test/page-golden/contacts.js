@@ -121,6 +121,8 @@ export const spec = {
     // measured): all three write contacts, none sees another branch on these rows.
     'admin': { role: 'admin' },
     'admin-mobile': { role: 'admin', device: 'mobile' },
+    // Between phone and desktop (#3274): the width steps of the page sheets.
+    'admin-tablet': { role: 'admin', device: 'tablet' },
     // Reads only (readOnly(), #467): no tools menu, no delete in a row's menu, no edit or
     // delete in the detail.
     'member-read': { role: 'member_read' },

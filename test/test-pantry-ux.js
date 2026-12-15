@@ -2022,6 +2022,8 @@ test('#1891: an amount the field refuses is said at the field and nothing is sen
   const toasts = [];
   G.__apiStub = {
     post: async (/** @type {string} */ path) => { sent.push(path); throw Object.assign(new Error('boom'), { status: 500, data: {} }); },
+    // A 5xx is an open outcome: the list reads the server again (#3307). Nothing was booked here.
+    get: async () => ({ data: P.state.items.map((/** @type {any} */ i) => ({ ...i })), products: P.state.products, locations: P.state.locations, categories: P.state.categories }),
   };
   G.__reportFieldError = (/** @type {any} */ el, /** @type {string} */ msg) => reported.push([el, msg]);
   G.__closeModal = () => true;
@@ -2134,6 +2136,8 @@ test('#1891: one Idempotency-Key per dialog - kept when the answer never came, n
       sent.push({ amount: body.amount, key: opts?.headers?.['Idempotency-Key'] });
       return answers.shift()?.();
     },
+    // An open outcome reads the list again (#3307); the stock stays as it is here.
+    get: async () => ({ data: P.state.items.map((/** @type {any} */ i) => ({ ...i })), products: P.state.products, locations: P.state.locations, categories: P.state.categories }),
   };
   G.__closeModal = () => true;
   G.window.yuvomi = { showToast: () => true };

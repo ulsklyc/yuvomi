@@ -338,6 +338,43 @@ test('R20: die Liste ersetzt ihre Zeichen in Sicht-Reihenfolge, nicht alle auf e
   }
 });
 
+// #3319 gab draw() das Materialisieren der Zeichen. Die Liste muss ihre
+// Platzhalter trotzdem behalten: sonst stuende jedes Zeichen schon im Frame
+// des Wechsels, und drawIconsInSightOrder faende kein `i[data-lucide]` mehr.
+test('R20 nach #3319: draw() laesst die Zeichen der Liste stehen, sie kommen in Sicht-Reihenfolge', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {unknown[]} */
+  const scoped = [];
+  // Die gescopte Fassung aus lucide-scope.js, kurz: ersetzt unter `el`.
+  const createIcons = Object.assign((/** @type {any} */ { el }) => {
+    scoped.push(el);
+    for (const node of el.querySelectorAll('i[data-lucide]')) {
+      const svg = node.ownerDocument.createElement('svg');
+      svg.setAttribute('data-lucide', node.getAttribute('data-lucide'));
+      node.replaceWith(svg);
+    }
+  }, { scoped: true });
+  g.__iconStub = () => {};
+  try {
+    await withTasks({ yuvomi: {}, globals: {} }, async (page) => {
+      g.window.lucide = { createIcons };
+      g.lucide = g.window.lucide;
+      page.tasks.renderTaskList(/** @type {any} */ (page.container));
+      await rowsDrawn(page.container);
+      const listEl = one(page.container, '#task-list');
+      const rows = /** @type {any[]} */ ([...listEl.querySelectorAll('.swipe-row')]);
+      assert.ok(rows.length > 0, 'die Liste hat Zeilen');
+      const waiting = rows.flatMap((row) => [...row.querySelectorAll('i[data-lucide]')]);
+      const drawn = rows.flatMap((row) => [...row.querySelectorAll('svg[data-lucide]')]);
+      assert.ok(waiting.length > 0, 'die Zeilen tragen ihre Platzhalter fuer drawIconsInSightOrder');
+      assert.equal(drawn.length, 0, 'kein Zeichen einer Zeile ist schon im Frame des Wechsels materialisiert');
+    });
+  } finally {
+    delete g.__iconStub;
+    delete g.lucide;
+  }
+});
+
 test('R20: ab der zweiten Gruppe rechnet eine Gruppe erst in Sicht, mit gemerkter Hoehe', async () => {
   const css = sheet('tasks.css');
   await withTasks({ tasks: [taskRow(), taskRow({ id: 8, category: 'garden' })] }, async (page) => {

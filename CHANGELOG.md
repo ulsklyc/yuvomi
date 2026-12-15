@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A task's due date goes in one step, and its reminders go with it.** The task read view
+  has a "Remove due date" entry in its "More" menu, and the edit dialog a "Remove due date"
+  button under date and time; both clear date and time together, with the countdown flag. When
+  a task's due date is cleared, on any path (the app, the API, MCP or a CalDAV client), the server
+  now removes every reminder of that task, also those of other members, since a reminder needs a
+  due date (`PUT /tasks/{id}` reports them as `reminders_removed_others`, and your own as
+  `reminders_removed_own`). Undo in the read view brings back the date and every reminder of your
+  own that went with it (one that had already gone off stays quiet) and says
+  when other members' reminders went too; a reminder another member had already dismissed is not
+  counted. `PUT /reminders` takes an optional `already_sent` list for that.
+  Clearing only the time keeps the reminder's lead time, counted from the end of the day, and the
+  time field now says when the reminder will arrive. A message about the due date (a reminder
+  without a date, a date or time it cannot read) stands under that field, and the dialog moves
+  there, instead of at the bottom below the fold; the other messages at the bottom scroll into view.
 - **A module installed from GitHub shows the commit that was installed, and a replace links the
   changes** (#2064). Settings > Modules > Active modules: the Details of a module from GitHub
   name the commit in its short form, linked to that commit on GitHub, with a button that copies
@@ -110,6 +124,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **Rows can be dragged again in the category manager, the shift-type field list and the
+  subscription category and payment-method lists** (#3325). Dragging a row never started there;
+  the up and down buttons kept working.
 - **Escape in a date or time picker returns the focus to where it came from.** It stayed on a row
   of the closed picker, so the next Tab started from nowhere.
 - **Correcting a dose entry now books the stock along with it (#3176).** Marking a dose taken or
@@ -148,6 +165,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   category if there is no subcategory) you selected, so the entry is never saved untitled. Editing
   an entry and clearing the title leaves the stored title in place. API callers that omit the title
   get the same localized label from the household language. (Refs #2403)
+- **Taking an amount from a pantry batch no longer loses or doubles stock in three edge cases**
+  (#3307). Undoing a take while a quantity step on the same batch was still being saved wrote
+  the step's value from before the undo (250 g, take 30, one step down, undo: 120 g instead of
+  150 g); a take, its undo and the step on one batch now go to the server one after another, and
+  a step that is still waiting moves by what the take or undo changed. When the answer to a take
+  arrived without a readable body, the dialog closed and a second try took the amount again; it
+  now stays open, the list shows what the server holds, and the second try counts as the same take;
+  a quantity step on the same batch no longer writes over a take or undo whose outcome is open: it
+  first reads what the server holds, also when the app goes into the background right then. And opening another item or leaving
+  the page while the item dialog was closing no longer opens the old item's take dialog on top.
 - **An ICS subscription's recurring events from a Windows TZID now get the end in the same
   form as the start** (#3083). Outlook and Exchange publish zone names such as
   `W. Europe Standard Time`, which are not IANA zones, so an occurrence's start stayed zoneless

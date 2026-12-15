@@ -37,8 +37,11 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
- * @typedef {{ role: string, device?: 'desktop' | 'mobile', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: string[], rejects?: RegExp, params?: Record<string, unknown>, path?: string }} State
- * @typedef {{ module: string, style: string, params?: Record<string, unknown>, states: Record<string, State> }} PageSpec
+ * @typedef {{ role: string, device?: 'desktop' | 'mobile' | 'tablet' | 'short', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: string[], rejects?: RegExp, params?: Record<string, unknown>, path?: string }} State
+ * @typedef {{ module: string, style: string, navModule?: string, params?: Record<string, unknown>, states: Record<string, State> }} PageSpec
+ * `navModule`: the module of the router's route that draws the page, which decides whether the
+ * user only reads it (test/page-golden.js markModuleReadonly). The loader sets the page name when
+ * the file names none; a page the app draws inside another one names its host (`budget`).
  * The statements a seed uses; `get` only on an INSERT ... RETURNING id.
  * @typedef {{ prepare: (sql: string) => { run: (...params: unknown[]) => unknown, get: (...params: unknown[]) => { id: number } } }} Database
  * @typedef {{ db: Database, ids: Record<string, number>, shift: (key: string, days: number) => string, dates: { today: string } }} SeedOptions
@@ -65,9 +68,26 @@ async function loadPages() {
     if (mod.seed !== undefined && typeof mod.seed !== 'function') throw new Error(`test/page-golden/${file}: \`seed\` must be a function`);
     const same = pages.find((p) => p.order === mod.order);
     if (same) throw new Error(`test/page-golden/${file} and ${same.name}.js both take order ${mod.order} - the later page takes the next free number`);
-    pages.push({ name, order: mod.order, spec: mod.spec, seed: mod.seed });
+    pages.push({ name, order: mod.order, spec: { navModule: name, ...mod.spec }, seed: mod.seed });
   }
+  checkNavModules(pages);
   return pages.sort((a, b) => a.order - b.order);
+}
+
+/**
+ * Every `navModule` names a page with a file here. A typo would not fail on its own:
+ * public/permissions.js answers an unknown module with `write` (fail-open, as the
+ * router), and the read-only states of that page would draw without
+ * `html[data-module-readonly]`.
+ * @param {Array<{ name: string, spec: PageSpec }>} pages
+ */
+export function checkNavModules(pages) {
+  const names = new Set(pages.map((p) => p.name));
+  for (const { name, spec } of pages) {
+    if (spec.navModule !== undefined && !names.has(spec.navModule)) {
+      throw new Error(`test/page-golden/${name}.js: \`navModule\` '${spec.navModule}' is no page under test/page-golden/`);
+    }
+  }
 }
 
 export const PAGE_FILES = await loadPages();

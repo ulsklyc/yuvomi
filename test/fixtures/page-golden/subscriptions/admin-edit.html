@@ -1289,7 +1289,21 @@
                   *
                 </span>
               </label>
-              <yuvomi-datepicker id="subscription-next-date" required type="date" value="2026-03-14">
+              <yuvomi-datepicker class="ydp" id="subscription-next-date" required type="date" value="2026-03-14">
+                <div class="ydp__fields">
+                  <div class="ydp__sub ydp__sub--date">
+                    <input :value="14.03.2026" aria-invalid="false" aria-label="Nächste Zahlung *" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                    <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                    <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                      <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                        <rect height="18" rx="2" width="18" x="3" y="4">
+                        </rect>
+                        <path d="M16 2v4M8 2v4M3 10h18">
+                        </path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
               </yuvomi-datepicker>
             </div>
           </div>
@@ -1335,7 +1349,21 @@
               <label class="form-label" for="subscription-end-date">
                 Enddatum
               </label>
-              <yuvomi-datepicker id="subscription-end-date" type="date" value>
+              <yuvomi-datepicker class="ydp" id="subscription-end-date" type="date" value>
+                <div class="ydp__fields">
+                  <div class="ydp__sub ydp__sub--date">
+                    <input :value aria-invalid="false" aria-label="Enddatum" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                    <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                    <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                      <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                        <rect height="18" rx="2" width="18" x="3" y="4">
+                        </rect>
+                        <path d="M16 2v4M8 2v4M3 10h18">
+                        </path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
               </yuvomi-datepicker>
             </div>
             <div class="form-group" hidden id="subscription-end-count-field">

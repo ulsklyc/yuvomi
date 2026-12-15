@@ -3705,7 +3705,7 @@ main#component-root
                   min-width: auto
                   min-height: auto
     button#fab-new-contact.page-fab
-      display: flex
+      display: none
       position: fixed
       z-index: 99
       padding-top: 0px
@@ -3755,10 +3755,7 @@ main#component-root
         background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%)
         appearance: none
       i.icon-xl
-        display: block
         box-sizing: border-box
-        min-width: auto
-        min-height: auto
         flex-shrink: 0
         pointer-events: none
         font-style: italic

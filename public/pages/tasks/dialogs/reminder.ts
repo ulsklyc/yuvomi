@@ -20,7 +20,7 @@ import type { Task } from '../types.ts';
  * zeigte in einer gesetzten Haushaltszone die falsche Stunde an. Der Umweg
  * ueber `parseRemindAtAsUtc` macht daraus erst einen Zeitpunkt.
  */
-function reminderWhenText(reminder: any) {
+export function reminderWhenText(reminder: any) {
   if (!reminder?.remind_at) return '';
   const at = parseRemindAtAsUtc(reminder.remind_at);
   if (Number.isNaN(at.getTime())) return '';

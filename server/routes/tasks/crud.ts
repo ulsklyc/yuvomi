@@ -962,8 +962,32 @@ export function registerTaskUpdateRoute(router: any) {
     let undone  = 0;
     let spawned = false;
     let nextDueDate = null;
+    let remindersRemovedOthers = 0;
+    let remindersRemovedOwn: Array<{ remind_at: string; sent: boolean }> = [];
     let updated: any;
     withTx(db.get(), () => {
+      // DAS DATUM GEHT, DIE ERINNERUNGEN GEHEN MIT (#2705, Trigger
+      // trg_reminders_tasks_due_cleared, Migration 292). Gezaehlt wird vorher,
+      // wie viele davon ANDEREN gehoeren: „Rueckgaengig" kann nur die eigene
+      // zurueckholen, und die Oberflaeche sagt es, wenn mehr gegangen ist.
+      // Nur sichtbare zaehlen (`dismissed = 0`, wie `GET /reminders` fuer die
+      // eigene Seite): eine weggeklickte Erinnerung hat niemand vermisst.
+      if (task.due_date && !due_date) {
+        remindersRemovedOthers = db.get().prepare(`
+          SELECT COUNT(*) AS n FROM reminders
+          WHERE entity_type = 'task' AND entity_id = ? AND created_by != ? AND dismissed = 0
+        `).get(task.id, req.authUserId || req.session.userId).n;
+        // Die EIGENEN nennt die Antwort einzeln, mit dem Stand JETZT: die
+        // Leseansicht kennt nur eine (GET /reminders liefert die juengste),
+        // PUT /reminders legt bis zu fuenf an. „Rueckgaengig" holt so die ganze
+        // Menge zurueck, und eine schon gemeldete meldet sich nicht noch einmal.
+        remindersRemovedOwn = db.get().prepare(`
+          SELECT remind_at, pushed_at FROM reminders
+          WHERE entity_type = 'task' AND entity_id = ? AND created_by = ? AND dismissed = 0
+          ORDER BY remind_at, id
+        `).all(task.id, req.authUserId || req.session.userId)
+          .map((r: any) => ({ remind_at: r.remind_at, sent: r.pushed_at != null }));
+      }
       db.get().prepare(`
       UPDATE tasks SET
         title = ?, description = ?, category = ?, priority = ?,
@@ -1062,6 +1086,8 @@ export function registerTaskUpdateRoute(router: any) {
     addAssignedUsers(updated);
     updated.subtasks = loadSubtasks(updated.id, taskReader(req));
     updated.next_due_date = nextDueDate;
+    updated.reminders_removed_others = remindersRemovedOthers;
+    updated.reminders_removed_own = remindersRemovedOwn;
 
     res.json({ data: updated });
 

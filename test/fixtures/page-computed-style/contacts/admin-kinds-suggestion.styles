@@ -2774,7 +2774,7 @@ main#component-root
                     flex-shrink: 0
                     pointer-events: none
                     font-style: italic
-                div#detail-view-more-ob6coz2.popover-menu
+                div#detail-view-more-rid-1.popover-menu
                   display: none
                   position: fixed
                   box-sizing: border-box

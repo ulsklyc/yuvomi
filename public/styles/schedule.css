@@ -253,6 +253,14 @@
 .schedule-type-field-row__name {
   flex: 1;
   min-width: 0;
+  /* Ein langes Einzelwort ("Ansprechpartner") bricht im Kasten um, statt in
+   * den Schalter zu laufen (pr-reviewer an #3314). Neben `min-width: 0`
+   * bricht hier auch `break-word` (gemessen); `anywhere` senkt zusaetzlich
+   * die min-content-Breite, haelt also auch ohne `min-width: 0`. `hyphens`
+   * setzt den Bruch an die Silbe, wo der Browser die Sprache der Seite
+   * trennen kann (wie budget.css). */
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .schedule-type-field-row__overlay {
@@ -260,18 +268,38 @@
   font-size: var(--text-2xs);
 }
 
-/* #3130: AUF SCHMALEN SCHIRMEN ZWEI ZEILEN. Griff + Name + Schalter + drei
- * 48px-Knoepfe brauchen rund 370px plus den Namen; im Dialog eines 360px-
- * Telefons hat die Liste 302px, und alles schob sich ineinander. Darunter wird
- * die Zeile ein Raster: oben Griff und Name ueber die volle Breite, darunter
- * Schalter, Pfeile und x - in DOM- und damit Fokusreihenfolge. Gemessen bei
- * 360px: zwei Zeilen, Name 262px breit. Die erste Fassung (`flex: 1 1 100%`
- * am Namen) brach in vier Zeilen, der Griff stand allein.
+/* #3130: AUF SCHMALEN SCHIRMEN ZWEI ZEILEN. Griff, Name, Schalter samt Label
+ * zwei Pfeile (44/48px) und x (48px) passen im Dialog eines
+ * 360px-Telefons (Liste 302px) nicht in eine Reihe, alles schob sich
+ * ineinander. Darunter wird die Zeile ein Raster: oben Griff und Name ueber
+ * die volle Breite, darunter Schalter, Pfeile und x - in DOM- und damit
+ * Fokusreihenfolge. Gemessen bei 360px: zwei Zeilen, Name 262px breit. Die
+ * erste Fassung (`flex: 1 1 100%` am Namen) brach in vier Zeilen, der Griff
+ * stand allein.
  * Ein komponenteninterner Umbruch ist eine Container-Query, kein neuer
- * Viewport-Breakpoint (DESIGN.md, Breakpoints). Die Schwelle 30rem laesst den
- * Desktop-Dialog (Liste 486px) einzeilig wie bisher. Der Container ist
- * `.schedule-type-fields-rows` (oben). */
-@container schedule-type-fields (max-width: 30rem) {
+ * Viewport-Breakpoint (DESIGN.md, Breakpoints). Der Container ist
+ * `.schedule-type-fields-rows` (oben).
+ * DIE SCHWELLE HAT EINEN PX- UND EINEN REM-TEIL. Dialog (520px), Knoepfe und
+ * Abstaende sind px, mit der Grundschrift waechst nur das Label (rund 7px je
+ * 1px Grundschrift). Gemessen ohne den Namen, mit Maus und dem laengsten
+ * Label (fr, 27 Sprachen, Chrome auf macOS): einzeilig 391px bei 16px
+ * Grundschrift, 398px bei 17px, 405px bei 18px, 418px bei 20px, 443px bei
+ * 24px; mit Touch je 8px mehr (Pfeile 48 statt 44px). Die Desktop-Liste hat
+ * 486px, mit 17px Scrollbar 469px.
+ * - 468px traegt 16px Grundschrift: der Desktop-Dialog bleibt auch mit
+ *   Scrollbar einzeilig (469px, dem Namen bleiben 78px, ohne Scrollbar 95px,
+ *   Touch 87px). Darunter liegen nur schmale Fenster und Telefone, und dort
+ *   stehen zwei Zeilen besser als ein Name in 42px.
+ * - 28rem traegt jede groessere: bei 17px kippt die Zeile ab 476px (knapp
+ *   darueber 79px fuer den Namen), ab 18px ist der Desktop-Dialog immer ein
+ *   Raster (28rem = 504px).
+ * Gemessen wurde die Schwelle an "Ansprechpartner" (122px bei 16px): ueber
+ * ihr bricht es (de) hoechstens in zwei Zeilen. 30rem allein (bis #3130-Folge)
+ * kippte den Desktop schon bei 16px mit Scrollbar; 440px/25rem (erste
+ * Fassung von #3314) liess bei 16px bis 18px Grundschrift Namenskaesten von
+ * 35 bis 50px stehen. Die Browser-Sonde
+ * test/test-schedule-field-row-browser.js misst beides nach. */
+@container schedule-type-fields (max-width: 468px) or (max-width: 28rem) {
   .schedule-type-field-row {
     display: grid;
     grid-template-columns: auto 1fr auto auto auto;
