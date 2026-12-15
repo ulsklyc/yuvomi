@@ -380,6 +380,21 @@ test('Einstellung an: das gemerkte Set nennt den Ersteller und setzt ihn', async
   tasksPage.state.filters.creator = null;
 });
 
+// Codex-Review zu #3223: `/tasks/meta/options` nennt nur AKTIVE Mitglieder,
+// state.users enthaelt ein deaktiviertes Mitglied deshalb nicht mehr - aber
+// seine Aufgaben stehen mit seinem Namen (created_by_name) weiter in der
+// geladenen Liste, derselben Quelle, aus der die Ersteller-Chips selbst ihre
+// Namen ziehen (creatorMap oben). Das gemerkte Chip-Label muss von dort
+// denselben Namen holen, sonst zeigt es nur den Rest des Sets ("Offen"),
+// waehrend der Ersteller-Filter beim Klick trotzdem weiter mitsetzt.
+test('ein gemerktes Set nennt auch einen deaktivierten Ersteller (Chip-Label aus der geladenen Liste)', () => {
+  creatorPage({ showCreator: true, recent: [{ status: ['open'], creator: BEN.id }] });
+  tasksPage.state.users = [ANNA]; // Ben ist deaktiviert: nicht mehr in state.users
+  const labels = recentChipLabels();
+  assert.ok(labels.some((label) => label.includes('Ben')),
+    `der Chip nennt den deaktivierten Ersteller trotzdem: ${JSON.stringify(labels)}`);
+});
+
 // --------------------------------------------------------
 // Wo der Ersteller erscheint, entscheidet die Einstellung - an allen drei
 // Stellen, gemessen am Markup bzw. Rueckgabewert der echten Renderer: Karte

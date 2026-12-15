@@ -1777,7 +1777,11 @@
         "errorAddressEntryInvalid": "أحد العناوين غير مكتمل أو غير صالح.",
         "errorAddressesTooMany": "لدى جهة الاتصال هذه عناوين كثيرة جدًا. الحد الأقصى هو {{limit}}.",
         "errorAddressLabelTooLong": "يمكن أن تتكون تسمية العنوان من {{limit}} حرف كحد أقصى.",
-        "errorAddressPartTooLong": "يمكن أن يتكون كل من الشارع والمدينة والمنطقة والرمز البريدي والبلد في العنوان من {{limit}} حرف كحد أقصى."
+        "errorAddressPartTooLong": "يمكن أن يتكون كل من الشارع والمدينة والمنطقة والرمز البريدي والبلد في العنوان من {{limit}} حرف كحد أقصى.",
+        "errorPhotoTooLarge": "الصورة كبيرة جدًا.",
+        "errorPhotoNotAnImage": "يجب أن تكون الصورة ملف صورة.",
+        "errorPhotoTypeMismatch": "الصورة لا تطابق نوع الصورة المُعلن.",
+        "errorPhotoUnreadable": "لا يمكن قراءة هذه الصورة."
     },
     "budget": {
         "title": "الميزانية",
@@ -4163,6 +4167,12 @@
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "المكونات",
         "addToMeals": "إلى خطة الوجبات",
+        "takeFromPantry": "أخذ من المؤن",
+        "takeFromPantryDone": "تم الأخذ من المؤن: {{items}}.",
+        "takeFromPantryShort": "الكمية غير كافية، أصبحت الآن 0: {{items}}.",
+        "takeFromPantrySkipped": "لم يُخصم، الكمية أو الوحدة غير مطابقة: {{items}}.",
+        "takeFromPantryNone": "لم يُؤخذ شيء من المؤن.",
+        "takeFromPantryUndone": "تمت استعادة المؤن.",
         "toShoppingSuccess": "تمت إضافة {{count}} مكونات إلى {{list}}.",
         "toShoppingSuccess_one": "تمت إضافة {{count}} مكوّن إلى {{list}}.",
         "toShoppingSuccess_two": "تمت إضافة مكونين إلى {{list}}.",

@@ -1611,7 +1611,11 @@
         "errorAddressEntryInvalid": "Jedna z adres je neúplná nebo neplatná.",
         "errorAddressesTooMany": "Tento kontakt má příliš mnoho adres. Maximum je {{limit}}.",
         "errorAddressLabelTooLong": "Označení adresy může mít nejvýše {{limit}} znaků.",
-        "errorAddressPartTooLong": "Ulice, obec, kraj, PSČ a země adresy mohou mít každá nejvýše {{limit}} znaků."
+        "errorAddressPartTooLong": "Ulice, obec, kraj, PSČ a země adresy mohou mít každá nejvýše {{limit}} znaků.",
+        "errorPhotoTooLarge": "Fotka je příliš velká.",
+        "errorPhotoNotAnImage": "Fotka musí být obrázek.",
+        "errorPhotoTypeMismatch": "Fotka neodpovídá typu obrázku, který uvádí.",
+        "errorPhotoUnreadable": "Tuto fotku nelze přečíst."
     },
     "budget": {
         "title": "Rozpočet",
@@ -4901,6 +4905,12 @@
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Ingredience",
         "addToMeals": "Do jídelního plánu",
+        "takeFromPantry": "Vzít ze spíže",
+        "takeFromPantryDone": "Vzato ze spíže: {{items}}.",
+        "takeFromPantryShort": "Nedostatek zásob, nyní 0: {{items}}.",
+        "takeFromPantrySkipped": "Neodečteno, množství nebo jednotka nesedí: {{items}}.",
+        "takeFromPantryNone": "Ze spíže nebylo nic vzato.",
+        "takeFromPantryUndone": "Spíž obnovena.",
         "toShoppingSuccess": "{{count}} ingrediencí přidáno do {{list}}.",
         "toShoppingSuccess_one": "{{count}} ingredience přidána do {{list}}.",
         "toShoppingNoIngredients": "Tento recept nemá suroviny.",

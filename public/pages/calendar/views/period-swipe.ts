@@ -12,7 +12,7 @@ import type { CalendarEvent, CalendarHoliday, CalendarPageState, CalendarSchedul
 import { PERIOD_SWIPE_VIEWS } from '../constants.ts';
 import { getRangeForView, isMonthSplit, neighborCursor } from '../dates.ts';
 import { _dayIndex, buildDayIndex, scheduleEnabled, wasteEnabled } from '../filters-model.ts';
-import { fetchWindow } from '../data.ts';
+import { fetchWindow, scheduleForRange, schedulePath } from '../data.ts';
 import { navigate } from '../navigation.ts';
 import { fitMonthDayCells } from './month-fit.ts';
 import { renderMonthView } from './month.ts';
@@ -65,18 +65,19 @@ async function fetchPeriodData(from: string, to: string): Promise<NeighborPeriod
     api.get(`/calendar?from=${win.from}&to=${win.to}`),
     api.get(`/calendar/holidays?from=${from}&to=${to}`).catch(() => ({ data: [] })),
     scheduleEnabled()
-      ? api.get(`/schedule/entries?from=${from}&to=${to}`).catch(() => ({ data: { entries: [] } }))
+      ? api.get(schedulePath(from, to)).catch(() => ({ data: { entries: [] } }))
       : Promise.resolve({ data: { entries: [] } }),
     wasteEnabled()
       ? api.get(`/waste/occurrences?from=${win.from}&to=${win.to}`).catch(() => ({ data: [] }))
       : Promise.resolve({ data: [] }),
   ]);
+  const schedule = scheduleForRange(scheduleRes.data, from);
   return {
     from, to,
     events: (evRes.data ?? []).map(localizeBirthdayEvent),
     holidays: holRes.data ?? [],
-    scheduleEntries: scheduleRes.data?.entries ?? [],
-    scheduleWarnings: scheduleRes.data?.warnings ?? [],
+    scheduleEntries: schedule.entries,
+    scheduleWarnings: schedule.warnings,
     wasteOccurrences: wasteRes.data ?? [],
   };
 }
