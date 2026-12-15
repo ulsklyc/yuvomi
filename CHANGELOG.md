@@ -8,6 +8,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A module installed from GitHub shows the commit that was installed, and a replace links the
+  changes** (#2064). Settings > Modules > Active modules: the Details of a module from GitHub
+  name the commit in its short form, linked to that commit on GitHub, with a button that copies
+  the full SHA. A branch or a tag can point somewhere else after the next push; the commit names
+  the code that is on the server. After a replace from the same repository with a different
+  commit, which arrives switched off as before, Details also offer "See changes on GitHub",
+  GitHub's comparison from the commit last approved to the new one, so the review before
+  switching it on again can start from what changed. The commit comes from the downloaded
+  archive itself, with no extra request to GitHub, and modules installed from GitHub since
+  2.77.0 already have it recorded. A ZIP upload shows neither. Nothing here says the code was
+  checked. For your own API clients: `install.previousCommit` in `GET /api/v1/modules?admin=1`,
+  and `install.commit` is only ever 40 lowercase hex characters.
+- **A synced contact's photo now shows in the list and on its card** (#2128). Both vCard 3
+  (`PHOTO;ENCODING=BASE64;TYPE=JPEG:...`) and vCard 4 (`PHOTO:data:image/jpeg;base64,...`) forms
+  are read from CardDAV, and a photo synced before this change is normalized by the update
+  instead of staying unreadable. The list answer never carries the image itself - only a
+  `has_photo` flag - and the card fetches it lazily from its own endpoint, so megabytes of base64
+  no longer travel through every list response. There is no control yet to add a photo to a
+  contact created directly in Yuvomi; the API accepts one, but the dialog does not offer a picker.
 - **Stock: four more units, tube, roll, box and portion (#2607).** Toothpaste, kitchen roll,
   a box of tea and a portion of frozen soup no longer have to be counted as pieces. The units
   count in steps of one, show in every language with their plural, and a shopping quantity like
@@ -19,6 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   under Planned with the Expected badge and reported in the outstanding line under the summary cards,
   but stays out of every total and account balance until it is confirmed with an optional corrected
   amount and date; on a transfer pair, both legs wait and are confirmed together.
+- **See recent changes to your sign-in methods (#2577).** Account settings list every change to
+  how you sign in: passkeys, password, two-factor and recovery codes, and SSO links, including
+  changes an administrator made for you, which show as such. Other browsers with push enabled
+  get a notice.
 - **Stock: take an amount from an item by typing it** (#1891). 30 g of butter for a roux from
   250 g: the item dialog has "Take an amount" under the quantity, you type 30, and the item goes
   to 220 g, without doing the sum yourself. The amount is in the unit of the item, and the server
@@ -36,6 +59,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   typed price show an estimate based on the last purchase of an item with the same name. One
   quiet line at the end of the list shows what is still to buy, what is in the cart and the
   total, updates as items are ticked off or priced, and stays hidden while no item has a price.
+- **Each member can choose a custom accent colour for any module** (Refs #1115). Open
+  Settings > Appearance and pick a colour for the light and the dark design separately.
+  The sidebar icon, widget seal, and every element tied to that module's accent reflect
+  the chosen colour without affecting anyone else in the household. The kitchen is one row,
+  as in the navigation, and modules the household switched off are not listed. A colour that
+  is hard to read as text (below 4.5:1) or as an icon (below 3:1) shows a note; the choice
+  is saved either way.
+  A design you leave alone keeps following the app's own colour. The API accepts
+  `module_colors` as a PATCH-semantic object of `{light, dark}` entries, either side optional;
+  a `null` value removes an entry; keys that are not a module id are silently ignored.
 
 ### Changed
 - **Recipes: a confirmed pantry link holds for the whole household** (part 4 of #1448). Linking
@@ -65,6 +98,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   item belongs to, so a client that worked yesterday keeps working. Sending both `pantryItemId`
   and `pantryProductId` is refused with 400. Read `pantry_product_id` and send
   `pantryProductId` instead.
+- **Take a cooked recipe's ingredients out of the pantry in one step.** The recipe detail
+  (opened from the meal plan's chef hat, or in Recipes) has a new "Take from pantry" button
+  next to "To shopping list". It reduces every ingredient that is linked to a pantry product by
+  the amount the recipe needs, for the number of servings chosen above the ingredients, taking
+  from the batch that expires first. Amounts
+  in a different but compatible unit are converted (g/kg, ml/l, and written forms such as
+  "Gramm", "Dosen" or "Stück"); a batch never goes below 0. When there is not enough in stock
+  the batches are set to 0 and the message names it; ingredients whose amount or unit cannot be
+  matched ("1 EL", "a pinch") are left alone and named too. "Undo" puts back exactly what was
+  taken. For API clients: `POST /api/v1/recipes/{id}/take-from-pantry` and
+  `POST /api/v1/pantry/take/undo`.
+
+### Fixed
+- **Leaving the title blank in a budget entry dialog no longer blocks saving.** The title field is
+  now optional. When you leave it empty, the dialog fills in the label of the subcategory (or
+  category if there is no subcategory) you selected, so the entry is never saved untitled. Editing
+  an entry and clearing the title leaves the stored title in place. API callers that omit the title
+  get the same localized label from the household language. (Refs #2403)
+- **An ICS subscription's recurring events from a Windows TZID now get the end in the same
+  form as the start** (#3083). Outlook and Exchange publish zone names such as
+  `W. Europe Standard Time`, which are not IANA zones, so an occurrence's start stayed zoneless
+  wall-clock time but its end was computed as `new Date(occStart) + duration` - without a zone,
+  that reads the wall-clock digits in the server process's own time zone, and `toISOString()`
+  then always appends a UTC `Z`. The end could land before the start, or an hour off, depending
+  on the container's `TZ`. The arithmetic now stays on the wall-clock digits when the start has
+  no explicit zone, matching the start's own form - also for an end computed from `DURATION`
+  instead of `DTEND`.
+- **The MCP tool `list_tasks` without a `status` argument now leaves out done tasks** (#3082).
+  It is documented as "open by default", but the query let every status through and cut the
+  result at 100 rows, oldest due date first. Done tasks are not archived automatically, so a
+  household with more than 100 of them filled the whole limit, and an open task due today could
+  drop out of the answer entirely. `status: "done"` still lists them.
+- **Custom fields of a shift type stay readable on a phone (#3130).** When editing a shift
+  type on a narrow screen, the field name, the "Show on calendar" switch and its label ran into
+  each other. The row now breaks into two lines: the field name on top, the switch and the
+  move and remove buttons below.
+- **A night shift shows on both days in the calendar's time grid (#3137).** A shift that
+  runs past midnight, such as 20:00 - 04:00, stopped at midnight in the week and day views and
+  did not appear on the next day at all. It now runs until midnight on its first day and from
+  midnight to its end on the next.
+- **The documents page's person filter chip shows the chosen member's own colour.** Once that
+  member had no document left in the current view (for example after switching to the archive),
+  the chip's avatar fell back to the neutral placeholder colour instead of the member's own
+  (#3190).
 
 ## [2.100.0] - 2026-12-13
 

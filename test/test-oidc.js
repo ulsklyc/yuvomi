@@ -3,8 +3,10 @@
  * Ausführen: node test-oidc.js
  */
 import { DatabaseSync } from 'node:sqlite';
+import { deepStrictEqual, strictEqual } from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { openSchemaDb, withTransaction } from './helpers/schema-db.js';
+import signInChangesMigration from '../server/migrations/0290.ts';
 
 let passed = 0;
 let failed = 0;
@@ -186,6 +188,9 @@ function buildOidcTestDb({ withAdmin = false } = {}) {
       is_primary INTEGER NOT NULL DEFAULT 0
     );
   `);
+  // Der Verlauf der Anmeldemethoden (#3002): Verknuepfen und Loesen schreiben
+  // dorthin. Aus der echten Migration, keine Handkopie.
+  db.exec(signInChangesMigration.up);
   // node:sqlite kennt kein `transaction()` wie better-sqlite3; findOrCreateOidcUser
   // legt Konto und Kontakt in einer Transaktion an (#1357). withTransaction()
   // bildet es ueber withTx() nach (Commit, bei Wurf Rollback und weiterwerfen).
@@ -876,6 +881,40 @@ function addLocalUser(db, username) {
 }
 
 const subOf = (db, id) => db.prepare('SELECT oidc_sub FROM users WHERE id = ?').get(id)?.oidc_sub ?? null;
+
+/**
+ * Der Verlauf der Anmeldemethoden eines Kontos, aelteste zuerst (#3002).
+ * @param {ReturnType<typeof buildOidcTestDb>} db
+ * @param {number} id
+ */
+const signInChangesOf = (db, id) => db.prepare('SELECT kind, actor, device FROM sign_in_changes WHERE user_id = ? ORDER BY id').all(id)
+  .map((/** @type {object} */ row) => ({ ...row }));
+
+// #3002 (Uebernahme): ein neuer SSO-Weg ins Konto ist eine Aenderung der
+// Anmeldemethoden - gebunden, geloest, oder still ueber die Adresse verknuepft.
+test('#3002: Verknuepfen und Loesen stehen im Verlauf, eine Wiederholung nicht', () => {
+  const db = buildOidcTestDb();
+  const userId = addLocalUser(db, 'verlauf');
+  assert(linkOidcAccount(db, userId, { sub: 'verlauf-sub', iss: 'https://idp.example/', userAgent: 'Mozilla/5.0 (Windows NT 10.0)' }).ok === true);
+  assert(linkOidcAccount(db, userId, { sub: 'verlauf-sub' }).ok === true, 'idempotent');
+  assert(unlinkOidcAccount(db, userId, { userAgent: 'Mozilla/5.0 (iPhone)' }).ok === true);
+  deepStrictEqual(signInChangesOf(db, userId), [
+    { kind: 'oidc_linked', actor: 'self', device: 'Windows' },
+    { kind: 'oidc_unlinked', actor: 'self', device: 'iPhone' },
+  ]);
+});
+
+test('#3002: die stille Verknuepfung ueber die Adresse steht im Verlauf', () => {
+  const db = buildOidcTestDb();
+  const localId = addLocalUserWithEmail(db, 'verlauf-mail', 'verlauf@example.com');
+  const user = findOrCreateOidcUser(db, { sub: 'verlauf-mail-sub', email: 'verlauf@example.com', email_verified: true, name: 'V' },
+    { userAgent: 'Mozilla/5.0 (Macintosh)' });
+  assert(user.id === localId);
+  deepStrictEqual(signInChangesOf(db, localId), [{ kind: 'oidc_linked', actor: 'self', device: 'macOS' }]);
+  // Die naechste Anmeldung findet das Konto ueber den sub - kein zweiter Eintrag.
+  findOrCreateOidcUser(db, { sub: 'verlauf-mail-sub', email: 'verlauf@example.com', email_verified: true, name: 'V' });
+  strictEqual(signInChangesOf(db, localId).length, 1);
+});
 
 test('verknuepft ein angemeldetes Konto mit dem validierten sub', () => {
   const db = buildOidcTestDb();

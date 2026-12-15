@@ -263,6 +263,15 @@ export function getRecentFilters(): TaskFilters[] {
   const knownCategories = stale.categories ? null : new Set(state.categories.map((c) => c.key));
   const knownTags       = stale.tags       ? null : new Set(state.allTags.map((entry) => entry.tag.toLowerCase()));
   const knownUsers      = stale.users      ? null : new Set(state.users.map((u) => String(u.id)));
+  // Ersteller bleibt ein Ersteller, auch wenn das Mitglied deaktiviert wurde -
+  // `/tasks/meta/options` nennt nur AKTIVE Mitglieder, aber die Aufgaben eines
+  // deaktivierten Erstellers stehen weiter mit seiner `created_by`. Dieselbe
+  // geladene Liste, aus der die Chips selbst ihre Namen ziehen, zaehlt deshalb
+  // mit: nur wer dort GAR NICHT auftaucht, UND kein aktives Mitglied ist, ist
+  // wirklich geloescht (Codex-Review zu #2451).
+  const knownCreators = new Set(
+    state.tasks.map((t) => t.created_by).filter(Boolean).map(String),
+  );
 
   const beschnitten = sets
     .map((f) => ({
@@ -272,10 +281,9 @@ export function getRecentFilters(): TaskFilters[] {
       // Tag-Vergleich kleingeschrieben, wie ueberall sonst in dieser Datei
       // (`hasTagFilter`): der Server behaelt die Schreibweise des Anlegens.
       tags:        knownTags ? f.tags.filter((tag) => knownTags.has(String(tag).toLowerCase())) : f.tags,
-      // Ersteller ist ein Haushaltsmitglied wie "zugewiesen an" - dieselbe
-      // `knownUsers`-Pruefung, sonst brachte ein geloeschtes Mitglied einen
-      // Filter zurueck, den niemand mehr aufloesen kann (Review zu #2451).
-      creator:     knownUsers && f.creator != null && !knownUsers.has(String(f.creator)) ? null : f.creator,
+      creator:     knownUsers && f.creator != null
+        && !knownUsers.has(String(f.creator)) && !knownCreators.has(String(f.creator))
+        ? null : f.creator,
     }))
     // Ein Set, von dem nichts uebrig bleibt, ist kein Chip mehr. Es bliebe
     // sonst als leere Pille stehen und setzte beim Klick alle Filter zurueck.

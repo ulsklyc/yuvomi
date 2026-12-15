@@ -152,6 +152,7 @@ export const SETTINGS_SECTIONS = freezeEntries([
       { key: 'settings.timezoneLabel', synonyms: 'settingsSynonyms.timezone' },
       'settings.dateFormatLabel',
       { key: 'settings.timeFormatLabel', synonyms: 'settingsSynonyms.timeFormat' },
+      'settings.sectionModuleColors',
     ],
     adminOnly: false,
     loader: () => import('/settings/pages/personal-appearance.js'),

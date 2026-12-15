@@ -150,6 +150,10 @@ function loadSw({ fetchImpl, withSession = false, clock = null } = {}) {
 
 function apiUrl(path) { return `${ORIGIN}/api/v1${path}`; }
 
+// Der Server antwortet auf Listen mit JSON (Express `res.json`): nur diesen
+// Rumpf liest der Worker als Text, um Bildadressen darin zu finden.
+const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
+
 /** Feuert ein fetch-Event; liefert ob respondWith aufgerufen wurde + dessen Promise, dazu die waitUntil-Promises. */
 function dispatchFetch(env, request) {
   let responded = false;
@@ -261,7 +265,7 @@ test('eine gecachte Liste holt die Profilbilder ihrer Zeilen mit in den Cache', 
       return new MockResponse(JSON.stringify({ data: [
         { id: 1, assigned_avatar: `/api/v1/people/2/avatar?v=${key}` },
         { id: 2, assigned_users: [{ avatar_data: `/api/v1/people/2/avatar?v=${key}` }] },
-      ] }), { status: 200 });
+      ] }), { status: 200, headers: JSON_HEADERS });
     },
   });
   const list = dispatchFetch(env, new MockRequest(apiUrl('/tasks'), { method: 'GET' }));
@@ -281,6 +285,31 @@ test('eine gecachte Liste holt die Profilbilder ihrer Zeilen mit in den Cache', 
   assert.equal(res.status, 200, 'offline kommt das nie angezeigte Bild aus dem Cache');
 });
 
+// Das Kontaktfoto (#2128) liegt unter /contacts, also auf der Whitelist. Sein
+// Rumpf sind Bild-Bytes: der Worker legt ihn ab, liest ihn aber nie als Text
+// und sucht darin keine Bildadressen - bis zu 5 MB je Foto als String
+// dekodieren und an JSON.parse scheitern lassen kostet nur Speicher und Zeit.
+test('ein Bild auf der Whitelist geht in den Cache, sein Rumpf wird nie als Text gelesen', async () => {
+  let textReads = 0;
+  class ImageResponse extends MockResponse {
+    clone() { return new ImageResponse(this._body, { status: this.status, statusText: this.statusText, headers: this.headers.toObject(), type: this.type }); }
+    async text() { textReads += 1; return super.text(); }
+  }
+  const env = loadSw({ withSession: true });
+  env.setFetch(async () => new ImageResponse('PNG-BYTES', { status: 200, headers: { 'content-type': 'image/png' } }));
+  const req = new MockRequest(apiUrl('/contacts/5/photo'), { method: 'GET' });
+  const photo = dispatchFetch(env, req);
+  await photo.result;
+  await new Promise((r) => setTimeout(r, 0));
+  await Promise.all(photo.waited);
+  assert.equal(textReads, 0, 'der Bildrumpf darf nicht als Text gelesen werden');
+  assert.equal(photo.waited.length, 0, 'ein Bild startet kein Mitholen');
+
+  env.setFetch(async () => { throw new TypeError('Failed to fetch'); });
+  const res = /** @type {MockResponse} */ (/** @type {unknown} */ (await dispatchFetch(env, req).result));
+  assert.equal(res.status, 200, 'offline kommt das Foto aus dem Cache');
+});
+
 // Codex-Review zu #2056: nur die Bildfelder zaehlen. Ein Titel oder eine
 // Beschreibung, in die jemand Bildpfade tippt, loeste sonst je Treffer einen
 // Abruf aus - bei jedem Laden der Liste wieder, weil ein 404 nie im Cache liegt.
@@ -295,7 +324,7 @@ test('nur Bildfelder holen ein Bild mit, eingetippter Text nie', async () => {
       if (url.includes('/people/')) return new MockResponse('BILD', { status: 200 });
       return new MockResponse(JSON.stringify({ data: [
         { id: 1, title: typed[0], description: typed.slice(1).join(' '), creator_avatar: `/api/v1/people/3/avatar?v=${key}` },
-      ] }), { status: 200 });
+      ] }), { status: 200, headers: JSON_HEADERS });
     },
   });
   const list = dispatchFetch(env, new MockRequest(apiUrl('/tasks'), { method: 'GET' }));

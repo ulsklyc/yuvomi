@@ -1136,6 +1136,30 @@ test('der gewaehlte Personen-Chip zeigt den Avatar der Person statt des Zeichens
   });
 });
 
+test('der gewaehlte Personen-Chip traegt im Archiv die Mitglieds-, nicht die Ersatzfarbe (#3190)', async () => {
+  const people = [
+    documentRow({ id: 41, name: 'Pass Bo', original_name: 'pb.pdf', subject_user_id: 2, subject_name: 'Bo' }),
+  ];
+  /** @type {{ color: unknown }[]} */
+  const seen = [];
+  // Der Loader ersetzt renderAvatarStack durch einen Haken; hier merkt er sich nur die Farbe.
+  const hooks = { __renderAvatarStack: (/** @type {{ color: unknown }[]} */ users) => { seen.push(users[0]); return '<span class="avatar-stack"></span>'; } };
+  await withDocuments({
+    documents: people,
+    archived: [documentRow({ id: 44, name: 'Altvertrag', original_name: 'av.pdf', status: 'archived' })],
+    members: [{ id: 1, display_name: 'Ada', role: 'admin' }, { id: 2, display_name: 'Bo', role: 'member', avatar_color: '#34C759' }],
+    hooks,
+  }, async (page) => {
+    await page.tap('#documents-person-menu [data-person-choice="2"]');
+    // Im Archiv kommt Bo nicht mehr aus documentSubject(), sondern als rohes
+    // state.members-Objekt mit avatar_color statt color (facets.ts, #3190).
+    await page.tap('#documents-status [data-tab-id="archived"]');
+    assert.equal(page.container.querySelector('#documents-person-filter .filter-chip')?.classList.contains('filter-chip--active'), true, 'die Wahl bleibt');
+    assert.equal(seen.at(-1)?.color, '#34C759', 'die Farbe des Mitglieds, nicht die Ersatzfarbe');
+    await page.tap('#documents-status [data-tab-id="active"]');
+  });
+});
+
 test('der Statuswechsel zeigt das Skelett, bis die andere Liste da ist', async () => {
   /** @type {(value: unknown) => void} */
   let release = () => {};

@@ -193,6 +193,7 @@ function withEnv(vars, fn) {
   }
 }
 
+const { createHash } = await import('node:crypto');
 const { createPushService } = await import('../server/services/push.js');
 
 test('generates and persists VAPID keys on first use', () => {
@@ -1004,4 +1005,48 @@ test('die Standardfrist des Versands ist endlich und knapp', async () => {
   const { PUSH_SEND_TIMEOUT_MS } = await import('../server/services/push.js');
   assert.equal(typeof PUSH_SEND_TIMEOUT_MS, 'number');
   assert.ok(PUSH_SEND_TIMEOUT_MS > 0 && PUSH_SEND_TIMEOUT_MS <= 30_000);
+});
+
+test('a private push skips the originating subscription and subscriptions moved to another account', async () => {
+  const db = makeDb();
+  const webpush = makeWebpushMock();
+  db.prepare(`INSERT INTO push_subscriptions (user_id,endpoint,p256dh,auth) VALUES
+    (1,'https://push/sender','p','a'),(1,'https://push/other','p','a'),
+    (1,'https://push/reassigned','p','a'),(2,'https://push/another-user','p','a')`).run();
+  const send = webpush.sendNotification;
+  webpush.sendNotification = async (...args) => {
+    const result = await send(...args);
+    db.prepare("UPDATE push_subscriptions SET user_id = 2 WHERE endpoint = 'https://push/reassigned'").run();
+    return result;
+  };
+  const origin = createHash('sha256').update('https://push/sender').digest('hex');
+  const service = createPushService({ webpush });
+  assert.equal(await service.sendPushToUser(db, 1, { title: 'Account change' }, { excludeFingerprint: origin }), 1);
+  assert.deepEqual(webpush.calls.map(call => call.endpoint), ['https://push/other']);
+});
+
+// Review zur Uebernahme von #3002: jede Route, die den Fingerabdruck des
+// ausloesenden Geraets liest, muss ihn auch bekommen - api.js haengt den
+// Header nur an Pfade aus SIGN_IN_CHANGE_PATH. Fehlt ein Pfad, faellt der
+// Server still auf "an alle" zurueck, und genau das Geraet, das die Aenderung
+// gemacht hat, bekommt seine eigene Meldung. Die Liste nennt jede Stelle in
+// server/auth/routes, die `X-Push-Subscription-Fingerprint` liest.
+test('#3002: der Client schickt den Fingerabdruck an jede Route, die ihn liest', async () => {
+  const { SIGN_IN_CHANGE_PATH } = await import('../public/utils/push-fingerprint.js');
+  const readers = [
+    ['passkeys.ts', '/auth/passkeys/register/verify'],
+    ['passkeys.ts', '/auth/passkeys/12'],
+    ['two-factor.ts', '/auth/2fa/enable'],
+    ['two-factor.ts', '/auth/2fa/disable'],
+    ['two-factor.ts', '/auth/2fa/recovery-codes'],
+    ['profile.ts', '/auth/me/password'],
+    ['reset.ts', '/auth/reset-password'],
+    ['users.ts', '/auth/users/7'],
+    ['devices.ts', '/auth/users/7/devices/sign-out'],
+    ['oidc.ts', '/auth/oidc/link'],
+  ];
+  for (const [file, path] of readers) assert.match(path, SIGN_IN_CHANGE_PATH, `${file}: ${path}`);
+  for (const path of ['/auth/me', '/auth/2fa/status', '/auth/users', '/auth/users/7/devices', '/auth/oidc/link/extra']) {
+    assert.doesNotMatch(path, SIGN_IN_CHANGE_PATH, `kein Fingerabdruck an ${path}`);
+  }
 });
