@@ -32,9 +32,15 @@ ihre Werte behalten.
 
 ## Abgleich mit Upstream
 
-Seit dem 2026-09-14 ist der Spiegel mit `ix-dev/community/yuvomi/` byte-identisch
-(`questions.yaml`, `templates/docker-compose.yaml`,
-`templates/test_values/basic-values.yaml`, `item.yaml`). Bis dahin fehlte hier der
+Gemessen am 2026-12-15 ist der Spiegel mit `ix-dev/community/yuvomi/` byte-identisch
+(`item.yaml`, `README.md`, `templates/test_values/basic-values.yaml`), bis auf die
+Änderung, die hier vorausläuft (Abschnitt "Offen gegen Upstream" unten: `questions.yaml`
+und die `SESSION_SECRET`-Zeile in `templates/docker-compose.yaml`). Zwei Upstream-Änderungen
+von TrueNAS selbst sind an dem Tag nachgezogen: `{% do tpl.notes.declare_risk("host_network") %}`
+im Compose-Template (truenas/apps #6649 "attach risks to all apps", 2026-11-24) und der
+Warnblock `<!-- x-readme:warnings:start -->` im `README.md`, den ihr Metadaten-Skript
+aus `app.yaml` (`risks: [host_network]`) erzeugt - laut `CONTRIBUTIONS.md` nicht von Hand
+bearbeiten. Den ersten Gleichstand stellte ein Abgleich am 2026-09-14 her: davor fehlte hier der
 `modules`-Speicher (`/app/modules`) samt zwei Tippfehler-Korrekturen, und
 `questions.yaml` trug lokal eine `description` zur Zeitzonen-Frage, die mit dem
 Release-Commit von v2.34.0 hinzukam und Upstream nie erreicht hat. Sie ist
@@ -81,6 +87,12 @@ gehört serverseitig in einen eigenen Change, nicht in einen Deskriptor.
 Abweichungen.** Eine `app_migrations.yaml` ist nicht nötig: Name und Pfad der Frage
 bleiben, Bestandsinstallationen behalten ihren gesetzten Wert, es entfällt nur die
 Pflichtprüfung des Formulars.
+
+Stand 2026-12-15: der PR ist nicht eingereicht (`gh pr list --repo truenas/apps --search yuvomi`
+zeigt nur #5544 und Bot-PRs). Bis dahin liest TrueNAS-Nutzern die Beschreibung von
+`db_encryption_key` "Leave empty to store the database unencrypted", obwohl der Server seit
+v2.85.0 bei leerem Feld selbst verschlüsselt. Erst mit den Maintainern abstimmen, dann einreichen
+(siehe oben, "Config changes").
 
 ## Namensraum: `yuvomi`, nicht `oikos`
 
