@@ -60,11 +60,17 @@
     node.replaceWith(svg);
   };
 
-  lucide.createIcons = (opts = {}) => {
+  const scopedCreateIcons = (opts = {}) => {
     const { el, ...rest } = opts;
     const canScope = el && typeof el.querySelectorAll === 'function';
     if (!canScope) return orig(rest);
     if (typeof el.getAttribute === 'function' && el.getAttribute('data-lucide') != null) replaceScoped(el);
     for (const node of el.querySelectorAll('[data-lucide]')) replaceScoped(node);
   };
+  // DIE MARKE SAGT, DASS `el` GILT (#3319). `draw()` (utils/lit-draw.ts)
+  // materialisiert die Icons seiner frisch gezeichneten Knoten selbst und ruft
+  // dafuer nur diese Fassung: die gebuendelte (0.469) kennt `el` nicht und
+  // durchsuchte das ganze Dokument.
+  scopedCreateIcons.scoped = true;
+  lucide.createIcons = scopedCreateIcons;
 })();

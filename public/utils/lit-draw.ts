@@ -48,11 +48,38 @@ function parseForeignSvg(markup: string, doc: Document): ChildNode[] {
   return [...holder.childNodes];
 }
 
-/** The markup as a fresh fragment of `doc`. */
+/**
+ * THE ICONS OF A DRAW ARRIVE MATERIALISED (#3319). A render function with
+ * several callers that left `createIcons` to them showed empty buttons for
+ * the caller that forgot it (#668); the frontend-audit rule against that
+ * only sees `insertAdjacentHTML`/`replaceChildren`, not a draw. So the draw
+ * itself turns the Lucide placeholders of the nodes it made into SVGs,
+ * before they go anywhere: the rule holds for every lit page by
+ * construction. Only the drawn nodes are scanned, never the target, and
+ * only through the scoped createIcons of lucide-scope.js. The
+ * nodes are fresh and lit never draws into them again, so replacing an
+ * `<i>` breaks no part. A caller's own `createIcons` afterwards stays
+ * harmless (the scoped Lucide replaces an SVG with the same SVG). Without
+ * the global (a node test, a page before lucide.min.js) the placeholders
+ * stay, as before.
+ */
+function materialiseIcons(drawn: DocumentFragment) {
+  // Only the scoped createIcons of public/lucide-scope.js (marked `scoped`):
+  // the bundled Lucide 0.469 has no root and scans the whole document.
+  const create = (globalThis as unknown as { lucide?: { createIcons?: ScopedCreateIcons } }).lucide?.createIcons;
+  if (!create?.scoped || !drawn.querySelector('[data-lucide]')) return;
+  create({ el: drawn });
+}
+
+/** `lucide.createIcons` as public/lucide-scope.js patches it: it stays under `el`. */
+type ScopedCreateIcons = ((options: { el: ParentNode }) => void) & { scoped?: boolean };
+
+/** The markup as a fresh fragment of `doc`, its Lucide icons materialised. */
 function fragmentOf(value: Markup, doc: Document): DocumentFragment {
   // lit's own fragment: nothing else writes into it before it is inserted.
   const drawn = doc.createDocumentFragment();
   render(value, drawn, { creationScope: doc });
+  materialiseIcons(drawn);
   return drawn;
 }
 
