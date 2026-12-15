@@ -126,6 +126,17 @@ const intents = new Map();
 const writeQueues = new Map();
 
 /**
+ * Batches whose stock is unknown since a take or undo whose outcome stayed
+ * open (#3307): booked or not, nobody knows. A step tapped meanwhile was
+ * counted from the stock the row showed, so before its absolute PATCH goes out
+ * it reads the stock and moves by what it finds (settleUnknownStock); a
+ * reload that lands first does the same. If the stock cannot be read
+ * (offline), the step falls like a failed write and the batch stays unknown.
+ * @type {Set<number>}
+ */
+const unknownStock = new Set();
+
+/**
  * Runs `write` after every write of this batch already queued.
  * @template T
  * @param {number} id
@@ -1825,17 +1836,23 @@ function adjustQuantity(item, direction, row) {
   const send = () => queueWrite(item.id, async () => {
     // A later step replaced this one while it waited behind a take or an
     // undo, or this step was already sent: that one writes.
-    const own = intents.get(item.id);
-    if (own?.seq !== seq) return;
-    // What the intent says NOW, not at the tap: a take or an undo that went
-    // first has moved it by what it changed (applyServerQuantity).
-    const sending = own.quantity;
+    if (intents.get(item.id)?.seq !== seq) return;
+    let sending = next;
     try {
+      // The stock of this batch is unknown (unknownStock): read it first,
+      // and the step moves by what is there.
+      if (unknownStock.has(item.id)) {
+        await loadPantry();
+        settleUnknownStock(item.id);
+      }
+      const own = intents.get(item.id);
+      if (own?.seq !== seq) return;
+      // What the intent says NOW, not at the tap: a take or an undo that went
+      // first has moved it by what it changed (applyServerQuantity).
+      sending = own.quantity;
       // keepalive once the page is going (flush): the request has to outlive
       // the document, the browser would end it with the page otherwise.
-      const res = own.keepalive
-        ? await api.patch(`/pantry/${item.id}`, { quantity: sending }, { keepalive: true })
-        : await api.patch(`/pantry/${item.id}`, { quantity: sending });
+      const res = await api.patch(`/pantry/${item.id}`, { quantity: sending }, own.keepalive ? { keepalive: true } : undefined);
       // Ueberholt: ein spaeterer Schritt hat die Absicht ersetzt, sein Ausgang
       // entscheidet. Der Server steht trotzdem auf `sending` - das gehoert in den
       // SERVERSTAND, damit ein Fehlschlag des spaeteren nicht daran vorbei
@@ -1878,6 +1895,9 @@ function adjustQuantity(item, direction, row) {
     seq,
     timer,
     keepalive: false,
+    // The server stock this step was counted from, as the state has it: what
+    // moves it when that stock turns out to be another (settleUnknownStock).
+    base: Number(stateItem(item.id)?.quantity ?? item.quantity),
     // `flush` schickt den gedebouncten Wert sofort ab, wenn die Seite
     // verschwindet, mit keepalive. Auch er steht in der Warteschlange der
     // Charge (#3307): ein Rueckgaengig, das noch unterwegs ist, ueberholt er
@@ -2480,19 +2500,15 @@ async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), 
         // and the next tap sends the same key.
         if (!answer?.data) throw Object.assign(new Error('The take answered without a readable receipt.'), { status: 0 });
         if (mayBeReplay) {
-          dropWaitingStep(item.id);
-          reloadList();
+          markStockUnknown(item.id);
         } else {
           applyServerQuantity(item.id, answer.data, -normalizePantryQuantity(answer.taken, { fallback: 0 }));
         }
         return answer;
       } catch (err) {
-        // Booked or not, nobody knows: the waiting step falls, and the list
-        // asks the server, so that the next step counts from what is there.
-        if (outcomeUnknown(/** @type {any} */ (err))) {
-          dropWaitingStep(item.id);
-          reloadList();
-        }
+        // Booked or not, nobody knows: the waiting step falls, and the next
+        // one counts from what the server holds (markStockUnknown).
+        if (stockOutcomeOpen(err)) markStockUnknown(item.id);
         throw err;
       }
     });
@@ -2519,10 +2535,7 @@ async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), 
         } catch (err) {
           // Put back or not, nobody knows (the undo carries no key to ask
           // again with): the step falls, and the list asks the server.
-          if (outcomeUnknown(/** @type {any} */ (err))) {
-            dropWaitingStep(item.id);
-            reloadList();
-          }
+          if (stockOutcomeOpen(err)) markStockUnknown(item.id);
           throw err;
         }
       }),
@@ -2566,7 +2579,10 @@ function applyServerQuantity(id, data, shift) {
   if (!current) return;
   current.quantity = normalizePantryQuantity(data?.quantity, { fallback: Number(current.quantity) });
   const waiting = intents.get(id);
-  if (waiting) {
+  // The answer is the stock now: a batch that was unknown is known again, and
+  // its step moves by the distance to what it was counted from.
+  if (unknownStock.has(id)) settleUnknownStock(id);
+  else if (waiting) {
     waiting.quantity = normalizePantryQuantity(waiting.quantity + shift, { fallback: waiting.quantity });
   }
   settledAt.set(id, _pantryLoadSeq);
@@ -2575,9 +2591,56 @@ function applyServerQuantity(id, data, shift) {
   if (renderFilters().wasReset) renderList();
 }
 
-/** The list as the server has it: after an outcome nobody knows (#3307), and for a batch gone elsewhere. */
+/**
+ * The list as the server has it: after an outcome nobody knows (#3307), and
+ * for a batch gone elsewhere. A failed read is not retried here: a batch it
+ * was meant to settle stays unknown, and its next step reads first.
+ */
 function reloadList() {
-  loadPantry().then(() => { renderFilters(); renderList(); }).catch(() => {});
+  loadPantry().then(() => {
+    for (const id of [...unknownStock]) settleUnknownStock(id);
+    renderFilters();
+    renderList();
+  }).catch(() => {});
+}
+
+/**
+ * The stock of a batch that was unknown is in the state again (a reload, an
+ * answer): a step waiting since moves by the distance between that stock and
+ * the one it was counted from, and the batch is known.
+ * @param {number} id
+ */
+function settleUnknownStock(id) {
+  if (!unknownStock.delete(id)) return;
+  const current = stateItem(id);
+  const waiting = intents.get(id);
+  if (!current || !waiting) return;
+  const fresh = Number(current.quantity);
+  waiting.quantity = normalizePantryQuantity(waiting.quantity + (fresh - waiting.base), { fallback: waiting.quantity });
+  waiting.base = fresh;
+  const row = liveRow(id, null);
+  if (row) refreshRowQuantity(row, withIntent(current));
+}
+
+/**
+ * Open, for the stock: an outcome nobody knows (outcomeUnknown), except a 429,
+ * which the rate limit in front of every route answers before anything is
+ * booked. The Idempotency-Key still follows outcomeUnknown (submitTake).
+ * @param {any} err
+ */
+function stockOutcomeOpen(err) {
+  return outcomeUnknown(err) && err?.status !== 429;
+}
+
+/**
+ * After a take or undo whose outcome is open: the waiting step falls, the
+ * batch is unknown until its stock is read again, and the list asks the server.
+ * @param {number} id
+ */
+function markStockUnknown(id) {
+  dropWaitingStep(id);
+  unknownStock.add(id);
+  reloadList();
 }
 
 /**
@@ -2781,7 +2844,7 @@ export const __test = {
   // Aufraeumen am ANFANG: `_pantryLoadSeq` waechst global weiter, und eine
   // Bestaetigung aus einem frueheren Fall schuetzt sonst den Artikel des
   // naechsten vor seiner eigenen Auffrischung.
-  resetLoadOrderForTest: () => { _pantryAppliedLoad = 0; settledAt.clear(); },
+  resetLoadOrderForTest: () => { _pantryAppliedLoad = 0; settledAt.clear(); unknownStock.clear(); },
   // #1265 P4: der Warenkorb der Zeile und sein Handler schreiben in den
   // Einkauf - gemessen am echten Knoten und als Programm
   // (test-shopping-readonly-ui.js).

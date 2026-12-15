@@ -155,8 +155,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a step that is still waiting moves by what the take or undo changed. When the answer to a take
   arrived without a readable body, the dialog closed and a second try took the amount again; it
   now stays open, the list shows what the server holds, and the second try counts as the same take;
-  a step waiting on the same batch no longer writes over a take or undo whose outcome is open, also
-  when the app goes into the background right then. And opening another item or leaving
+  a quantity step on the same batch no longer writes over a take or undo whose outcome is open: it
+  first reads what the server holds, also when the app goes into the background right then. And opening another item or leaving
   the page while the item dialog was closing no longer opens the old item's take dialog on top.
 - **An ICS subscription's recurring events from a Windows TZID now get the end in the same
   form as the start** (#3083). Outlook and Exchange publish zone names such as
