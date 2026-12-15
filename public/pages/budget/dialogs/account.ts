@@ -18,13 +18,14 @@ import { ACCOUNT_TYPE_ICONS, accountTypeLabel, accountAccent, ACCOUNT_TYPES, ACC
 import { formatAmount } from '../format.ts';
 import { showBudgetError, BUDGET_SAVE_FAILED } from '../refusals.ts';
 import { reloadMonth, loadAccounts, deleteEmptyAccountWithUndo } from '../data.ts';
+import type { BudgetAccount } from '../types.ts';
 
 /**
  * Der Kontoauszug eines Kontos (Drilldown-Filter in der Buchungsliste). Kommt
  * der Weg aus dem Reiter Konten, fuehrt das x am Konto-Chip dorthin zurueck
  * (`accountFilterFrom`, S10-F3) - nicht in die ungefilterte Uebersicht.
  */
-async function showAccountStatement(accountId, { from = null } = {}) {
+async function showAccountStatement(accountId: number, { from = null }: { from?: string | null } = {}) {
   state.accountFilterId = accountId;
   state.accountFilterFrom = from;
   state.activeTab = 'budget';
@@ -33,11 +34,11 @@ async function showAccountStatement(accountId, { from = null } = {}) {
   budgetMod._tablist?.sync('budget');
   writeTabToUrl('budget');
   await reloadMonth();
-  budgetHooks.renderBody();
+  budgetHooks.renderBody!();
   // Der Ausloeser ist weg (Blatt geschlossen, Liste neu) - ohne Fokus-Umzug
   // faellt der Fokus auf <body> und Tastatur-/Screenreader-Nutzer landen
   // wieder am Seitenanfang. Das Panel ist tabindex="0" und trägt den Titel.
-  budgetMod._container.querySelector('#budget-body')?.focus();
+  budgetMod._container!.querySelector<HTMLElement>('#budget-body')?.focus();
 }
 
 /**
@@ -49,11 +50,11 @@ async function showAccountStatement(accountId, { from = null } = {}) {
  * x in die Konten zurueckfuehrt), "Bearbeiten" der eine Primaerknopf; bei
  * Nur-lesen steht nur der Weg zu den Buchungen.
  */
-function accountReadSections(account) {
+function accountReadSections(account: BudgetAccount) {
   const currency = account.currency || state.currency;
   const credit = account.type === 'credit';
   return [
-    { icon: ACCOUNT_TYPE_ICONS[account.type] || ACCOUNT_TYPE_ICONS.other, label: t('budget.accountTypeLabel'), value: accountTypeLabel(account.type) },
+    { icon: ACCOUNT_TYPE_ICONS[account.type as keyof typeof ACCOUNT_TYPE_ICONS] || ACCOUNT_TYPE_ICONS.other, label: t('budget.accountTypeLabel'), value: accountTypeLabel(account.type) },
     { icon: 'banknote', label: t('budget.balance'), value: formatAmount(account.current_balance ?? 0, currency) },
     { icon: 'flag', label: t('budget.startingBalanceLabel'), value: formatAmount(account.starting_balance ?? 0, currency) },
     { icon: 'landmark', label: t('budget.creditBankLabel'), value: credit ? (account.credit_bank || '') : '' },
@@ -61,8 +62,8 @@ function accountReadSections(account) {
   ];
 }
 
-export function openAccountReadView(account) {
-  const leave = (next) => async ({ close } = {}) => {
+export function openAccountReadView(account: BudgetAccount) {
+  const leave = (next: () => unknown) => async ({ close }: { close?: (opts?: { force?: boolean }) => Promise<unknown> } = {}) => {
     await (close ?? closeDetailView)({ force: true });
     await next();
   };
@@ -88,7 +89,7 @@ export function openAccountReadView(account) {
   });
 }
 
-export function openAccountModal(account = null) {
+export function openAccountModal(account: BudgetAccount | null = null) {
   if (readOnly()) return;
   const isEdit = !!account;
   // Ein Konto kann eine eigene Währung tragen (budget_accounts.currency). Der
@@ -97,11 +98,11 @@ export function openAccountModal(account = null) {
   // JPY-Konto im EUR-Haushalt liesse Bruchteile von Yen zu.
   const accountCurrency = account?.currency || state.currency;
   const typeOpts = ACCOUNT_TYPES.map((key) =>
-    `<option value="${key}" ${isEdit && account.type === key ? 'selected' : ''}>${esc(accountTypeLabel(key))}</option>`
+    `<option value="${key}" ${isEdit && account!.type === key ? 'selected' : ''}>${esc(accountTypeLabel(key))}</option>`
   ).join('');
 
-  const currentColor = isEdit ? (account.color || '') : '';
-  const activeType = isEdit ? account.type : 'checking';
+  const currentColor = isEdit ? (account!.color || '') : '';
+  const activeType = isEdit ? account!.type : 'checking';
   // EIN FARBWAEHLER (Critique R24, E6; Uebergabe S3): die Kontofarben sind
   // kuratierte Token-Toene (sie sind zugleich die Serienfarben der Diagramme)
   // und gehen deshalb OHNE "Eigene" durch denselben Baustein wie jede andere
@@ -117,7 +118,7 @@ export function openAccountModal(account = null) {
     <div class="form-group">
       <label class="form-label" for="am-name">${t('budget.accountNameLabel')}${REQUIRED_MARK}</label>
       <input type="text" class="form-input" id="am-name" maxlength="100"
-             placeholder="${t('budget.accountNamePlaceholder')}" value="${esc(isEdit ? account.name : '')}" required>
+             placeholder="${t('budget.accountNamePlaceholder')}" value="${esc(isEdit ? account!.name : '')}" required>
     </div>
     <div class="form-group">
       <label class="form-label" for="am-type">${t('budget.accountTypeLabel')}</label>
@@ -125,21 +126,21 @@ export function openAccountModal(account = null) {
     </div>
     <div class="form-group">
       <label class="form-label" for="am-balance">${t('budget.startingBalanceLabel')}</label>
-      ${amountFieldHtml({ id: 'am-balance', currency: accountCurrency, value: isEdit ? account.starting_balance : '', required: false })}
+      ${amountFieldHtml({ id: 'am-balance', currency: accountCurrency, value: isEdit ? account!.starting_balance : '', required: false })}
       <p class="form-hint">${t('budget.startingBalanceHint')}</p>
     </div>
     <div id="am-credit-fields" ${activeType === 'credit' ? '' : 'hidden'}>
       <div class="form-group">
         <label class="form-label" for="am-credit-bank">${t('budget.creditBankLabel')}</label>
         <input type="text" class="form-input" id="am-credit-bank" maxlength="100"
-               placeholder="${t('budget.creditBankPlaceholder')}" value="${esc(isEdit ? (account.credit_bank ?? '') : '')}">
+               placeholder="${t('budget.creditBankPlaceholder')}" value="${esc(isEdit ? (account!.credit_bank ?? '') : '')}">
       </div>
       <div class="form-group">
         <label class="form-label" for="am-credit-limit">${t('budget.creditLimitLabel')}</label>
         <!-- Platzhalter aus der Kontowährung: bei JPY ist ein Hundertstel keine
              Einheit, die es gibt. Ein Rahmen ist nie negativ, 0 ist erlaubt, und
              leer heisst "kein Rahmen gepflegt". -->
-        ${amountFieldHtml({ id: 'am-credit-limit', currency: accountCurrency, value: isEdit ? (account.credit_limit ?? '') : '', required: false })}
+        ${amountFieldHtml({ id: 'am-credit-limit', currency: accountCurrency, value: isEdit ? (account!.credit_limit ?? '') : '', required: false })}
         <p class="form-hint">${t('budget.creditLimitHint')}</p>
       </div>
     </div>
@@ -154,9 +155,9 @@ export function openAccountModal(account = null) {
         <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
       </button>
       <button class="btn btn--secondary btn--icon" id="am-archive"
-              aria-label="${account.archived ? t('budget.unarchiveAccount') : t('budget.archiveAccount')}"
-              title="${account.archived ? t('budget.unarchiveAccount') : t('budget.archiveAccount')}">
-        <i data-lucide="${account.archived ? 'archive-restore' : 'archive'}" class="icon-md" aria-hidden="true"></i>
+              aria-label="${account!.archived ? t('budget.unarchiveAccount') : t('budget.archiveAccount')}"
+              title="${account!.archived ? t('budget.unarchiveAccount') : t('budget.archiveAccount')}">
+        <i data-lucide="${account!.archived ? 'archive-restore' : 'archive'}" class="icon-md" aria-hidden="true"></i>
       </button>` : '<div></div>'}
       </div>
       <div class="modal-panel__footer-group">
@@ -179,19 +180,19 @@ export function openAccountModal(account = null) {
       // Bank und Limit gehören nur zur Kreditkarte; bei jedem anderen Typ wären
       // sie ein Feld ohne Bedeutung.
       const creditFields = panel.querySelector('#am-credit-fields');
-      panel.querySelector('#am-type').addEventListener('change', (ev) => {
+      panel.querySelector('#am-type').addEventListener('change', (ev: Event & { target: any }) => {
         creditFields.hidden = ev.target.value !== 'credit';
       });
 
       panel.querySelector('#am-archive')?.addEventListener('click', async () => {
         if (readOnly()) return;
-        const nextArchived = !account.archived;
+        const nextArchived = !account!.archived;
         const modalContext = captureModalContext();
         try {
-          await api.put(`/budget/accounts/${account.id}`, { archived: nextArchived });
+          await api.put(`/budget/accounts/${account!.id}`, { archived: nextArchived });
           closeModal({ force: true, context: modalContext });
           await reloadAfterSave(() => loadAccounts());
-          budgetHooks.renderBody();
+          budgetHooks.renderBody!();
           refocusAfterRender();
           window.yuvomi?.showToast(nextArchived ? t('budget.accountArchivedToast') : t('budget.accountRestoredToast'), 'success');
         } catch (err) {
@@ -208,9 +209,9 @@ export function openAccountModal(account = null) {
         // Haengen fremde private Buchungen daran, die hier niemand sieht,
         // laesst der Server das Konto fuer deren Besitzer als Huelle stehen
         // (helpers.js ACCOUNT_SHELL) - fuer diese Seite ist es so oder so weg.
-        if (!(Number(account.entry_count) > 0)) {
+        if (!(Number(account!.entry_count) > 0)) {
           closeModal({ force: true, context: captureModalContext() });
-          deleteEmptyAccountWithUndo(account);
+          deleteEmptyAccountWithUndo(account!);
           refocusAfterRender();
           return;
         }
@@ -218,16 +219,16 @@ export function openAccountModal(account = null) {
         // unverändert zurück, statt es samt Eingaben zu verdrängen. Bestätigt
         // der Nutzer, ist es beim Weiterlaufen hier bereits geschlossen.
         const ok = await confirmOverModal(
-          t('budget.deleteAccountConfirm', { name: account.name }),
+          t('budget.deleteAccountConfirm', { name: account!.name }),
           { confirmLabel: t('common.delete'), danger: true, detail: t('budget.deleteAccountConfirmDetail') },
         );
         if (!ok) return;
         try {
-          await api.delete(`/budget/accounts/${account.id}`);
+          await api.delete(`/budget/accounts/${account!.id}`);
           await reloadMonth();
-          budgetHooks.renderBody();
+          budgetHooks.renderBody!();
           refocusAfterRender();
-          window.yuvomi?.showToast(t('common.deletedNamed', { name: account.name }), 'success');
+          window.yuvomi?.showToast(t('common.deletedNamed', { name: account!.name }), 'success');
         } catch (err) {
           showBudgetError(err);
         }
@@ -246,10 +247,10 @@ export function openAccountModal(account = null) {
         if (reportFieldErrors([
           !name && [panel.querySelector('#am-name'), t('common.titleRequired')],
           amountFieldError(balanceEl, accountCurrency, {
-            sign: 'any', original: isEdit ? account.starting_balance : null,
+            sign: 'any', original: isEdit ? account!.starting_balance : null,
           }),
           type === 'credit' && amountFieldError(panel.querySelector('#am-credit-limit'), accountCurrency, {
-            sign: 'nonNegative', original: isEdit ? (account.credit_limit ?? null) : null,
+            sign: 'nonNegative', original: isEdit ? (account!.credit_limit ?? null) : null,
           }),
         ])) return;
 
@@ -257,19 +258,19 @@ export function openAccountModal(account = null) {
         saveBtn.disabled = true;
         saveBtn.textContent = '…';
         try {
-          const body = { name, type, starting_balance: startingBalance, color: panel.querySelector('#am-color').value || null };
+          const body: { name: string; type: string; starting_balance: number; color: string | null; credit_bank?: string | null; credit_limit?: number | null } = { name, type, starting_balance: startingBalance, color: panel.querySelector('#am-color').value || null };
           // Ein Typwechsel weg von der Kreditkarte räumt die Felder mit ab, sonst
           // blieben Bank und Limit unsichtbar am Konto hängen.
           body.credit_bank  = type === 'credit' ? (panel.querySelector('#am-credit-bank').value.trim() || null) : null;
           body.credit_limit = type === 'credit' ? creditLimit : null;
           if (isEdit) {
-            await api.put(`/budget/accounts/${account.id}`, body);
+            await api.put(`/budget/accounts/${account!.id}`, body);
           } else {
             await api.post('/budget/accounts', body);
           }
           closeModal({ force: true, context: modalContext });
           await reloadAfterSave(() => loadAccounts());
-          budgetHooks.renderBody();
+          budgetHooks.renderBody!();
           refocusAfterRender();
           window.yuvomi?.showToast(isEdit ? t('budget.accountSavedToast') : t('budget.accountAddedToast'), 'success');
         } catch (err) {

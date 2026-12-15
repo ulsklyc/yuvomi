@@ -12,6 +12,7 @@ import { readOnly } from '../read-only.ts';
 import { summaryWith } from '../format.ts';
 import { showBudgetError } from '../refusals.ts';
 import { findEntry, reloadMonth } from '../data.ts';
+import type { BudgetEntry } from '../types.ts';
 
 // --------------------------------------------------------
 // Hilfsfunktion
@@ -47,7 +48,7 @@ const SERIES_RHYTHM_FIELDS = new Set([
  * @param {object} entry  das Vorkommen, an dem der Dialog geoeffnet wurde
  * @returns {object}
  */
-export function occurrenceSeriesBody(body, entry) {
+export function occurrenceSeriesBody(body: Record<string, any>, entry: BudgetEntry): Record<string, any> {
   return changedSeriesBody(body, entry, { amount: Number(entry.amount), keepRhythm: false });
 }
 
@@ -77,7 +78,7 @@ export function occurrenceSeriesBody(body, entry) {
  * @param {object} entry  die erste Buchung der Serie
  * @returns {object}
  */
-export function anchorSeriesBody(body, entry) {
+export function anchorSeriesBody(body: Record<string, any>, entry: BudgetEntry): Record<string, any> {
   const shown = entry.recurrence_virtual && entry.recurrence_full_amount != null
     ? entry.recurrence_full_amount
     : entry.amount;
@@ -91,8 +92,8 @@ export function anchorSeriesBody(body, entry) {
  * (sie gehoeren der einzelnen Buchung - den Starttag der Serie setzt
  * anchorSeriesBody() eigens), den Rhythmus nur mit `keepRhythm`.
  */
-function changedSeriesBody(body, entry, { amount, keepRhythm }) {
-  const before = {
+function changedSeriesBody(body: Record<string, any>, entry: BudgetEntry, { amount, keepRhythm }: { amount: number; keepRhythm: boolean }): Record<string, any> {
+  const before: Record<string, any> = {
     title: entry.title ?? '',
     amount,
     category: entry.category ?? '',
@@ -101,10 +102,10 @@ function changedSeriesBody(body, entry, { amount, keepRhythm }) {
     visibility: entry.visibility,
     responsible_user_ids: (entry.responsible_users ?? []).map((u) => u.id),
   };
-  const same = (a, b) => (Array.isArray(a) && Array.isArray(b)
+  const same = (a: unknown, b: unknown) => (Array.isArray(a) && Array.isArray(b)
     ? a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i])
     : a === b);
-  const out = {};
+  const out: Record<string, any> = {};
   for (const [key, value] of Object.entries(body)) {
     if (key === 'date' || key === 'attachment_document_ids' || key === 'is_pending') continue;
     if (SERIES_RHYTHM_FIELDS.has(key)) {
@@ -127,10 +128,16 @@ function changedSeriesBody(body, entry, { amount, keepRhythm }) {
  * ersten Buchung einer Serie (#1544) - dort beendet auch „Nur dieser Eintrag"
  * die Serie, an einem Vorkommen sagen die Knöpfe schon alles.
  */
-export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDanger = false, note = '' }) {
+export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDanger = false, note = '' }: {
+  title: string;
+  thisLabel: string;
+  seriesLabel: string;
+  seriesDanger?: boolean;
+  note?: string;
+}): Promise<'this' | 'series' | null> {
   return new Promise((resolve) => {
     let resolved = false;
-    function finish(value) {
+    function finish(value: 'this' | 'series' | null) {
       if (resolved) return;
       resolved = true;
       closeModal({ force: true });
@@ -156,11 +163,11 @@ export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDang
   });
 }
 
-export async function deleteEntrySeries(id) {
+export async function deleteEntrySeries(id: number | string): Promise<void> {
   if (readOnly()) return;
   const entry = findEntry(id);
   const parentId = entry?.recurrence_parent_id ?? (entry?.is_recurring ? entry.id : id);
-  const inSeries = (e) => e.id === parentId || e.recurrence_parent_id === parentId;
+  const inSeries = (e: BudgetEntry) => e.id === parentId || e.recurrence_parent_id === parentId;
   const removed = state.entries.filter(inSeries);
   state.entries = state.entries.filter((e) => !inSeries(e));
   if (state.ledgerResults) state.ledgerResults = state.ledgerResults.filter((e) => !inSeries(e));
@@ -169,7 +176,7 @@ export async function deleteEntrySeries(id) {
   // dem Kontofilter, die Vorkommen auf anderen Konten zaehlt sie also gar
   // nicht erst (Codex #1485 fragte nach genau dieser Luecke).
   state.summary = summaryWith(state.summary, removed, -1);
-  budgetHooks.renderBody();
+  budgetHooks.renderBody!();
   vibrate([30, 50, 30]);
 
   scheduleUndoableDelete({
@@ -178,14 +185,14 @@ export async function deleteEntrySeries(id) {
       await api.delete(`/budget/${id}/series`, { keepalive });
       if (keepalive) return; // Seite verschwindet — kein UI-Refresh mehr
       await reloadMonth();
-      budgetHooks.renderBody();
+      budgetHooks.renderBody!();
     },
     // Undo stellte bisher nichts wieder her (Serie blieb bis zum nächsten
     // Reload verschwunden) — jetzt lädt der Monat neu, der Server hat ja
     // nie gelöscht.
     restore: async (err) => {
       await reloadMonth();
-      budgetHooks.renderBody();
+      budgetHooks.renderBody!();
       if (err) showBudgetError(err);
     },
   });

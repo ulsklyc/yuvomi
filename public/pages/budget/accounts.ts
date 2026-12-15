@@ -36,23 +36,23 @@ export const ACCOUNT_COLORS = [
   { value: 'var(--chart-series-5)', nameKey: 'budget.colorOcher' },
 ];
 
-export function accountTypeLabel(type) {
+export function accountTypeLabel(type: string) {
   return t(`budget.accountType_${ACCOUNT_TYPES.includes(type) ? type : 'other'}`);
 }
 
 // Akzentfarbe eines Kontos für die Kachel; Fallback auf den Modul-Akzent.
-export function accountAccent(color) {
+export function accountAccent(color: string | null | undefined) {
   return esc(color) || 'var(--module-accent)';
 }
 
-export function accountName(id) {
+export function accountName(id: number | string | null | undefined) {
   if (id == null) return '';
   return state.accounts.find((a) => a.id === id)?.name || '';
 }
 
 // Die Waehrung eines Kontos (#2302): jeder Betrag auf ihm steht in ihr - Saldo,
 // Startsaldo, Buchungen. Ohne Konto oder ohne eigene gilt die Budget-Waehrung.
-export function accountCurrency(id) {
+export function accountCurrency(id: number | string | null | undefined) {
   if (id == null) return state.currency;
   return (state.accounts ?? []).find((a) => a.id === id)?.currency || state.currency;
 }

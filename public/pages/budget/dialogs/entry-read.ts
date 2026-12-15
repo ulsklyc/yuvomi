@@ -12,6 +12,7 @@ import { categoryLabel, subcategoryLabel } from '../categories.ts';
 import { accountName } from '../accounts.ts';
 import { amountByRole } from '../format.ts';
 import { openBudgetModal } from './entry-form.ts';
+import type { BudgetEntry } from '../types.ts';
 
 /**
  * Die Zeilen der Leseansicht einer Buchung (#1265 P7) - alles, was der
@@ -24,7 +25,7 @@ import { openBudgetModal } from './entry-form.ts';
  * weg - die Antwort folgt dem Datensatz. Die Belege gehoeren dem
  * Dokumente-Modul und fragen dessen Recht (`attachmentLinksNode`).
  */
-export function entryReadSections(entry) {
+export function entryReadSections(entry: BudgetEntry) {
   const amount = entry.recurrence_virtual && entry.recurrence_full_amount != null
     ? Math.sign(entry.amount || -1) * Math.abs(entry.recurrence_full_amount)
     : entry.amount;
@@ -68,13 +69,13 @@ export function entryReadSections(entry) {
  * Bearbeiten ist darin der EINE Primaerknopf (withPrimaryEdit), dieselbe
  * Antwort wie Inventar, Notiz, Termin und Mahlzeit.
  */
-export function openEntryReadView(entry, { editable = false } = {}) {
+export function openEntryReadView(entry: BudgetEntry, { editable = false }: { editable?: boolean } = {}) {
   const actions = editable ? withPrimaryEdit([], {
     id: 'budget-read-edit',
     label: t('common.edit'),
-    onClick: async ({ close } = {}) => {
+    onClick: async ({ close }: { close?: typeof closeDetailView } = {}) => {
       await (close ?? closeDetailView)({ force: true });
-      openBudgetModal({ mode: 'edit', entry });
+      openBudgetModal({ mode: 'edit', entry } as any);
     },
   }) : [];
   return openDetailView({

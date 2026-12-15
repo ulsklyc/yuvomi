@@ -19,7 +19,7 @@ import { amountFieldError } from '/utils/amount-field.js';
  *
  * @returns {boolean} true, wenn abgewiesen wurde (der Aufrufer bricht dann ab)
  */
-export function rejectAmount(input, currency, { original = null, originalCurrency = null } = {}) {
+export function rejectAmount(input: HTMLInputElement | null, currency: string, { original = null, originalCurrency = null }: { original?: number | string | null; originalCurrency?: string | null } = {}): boolean {
   const problem = amountFieldError(input, currency, { required: true, original, originalCurrency });
   if (!problem) return false;
   reportFieldError(...problem);
@@ -84,7 +84,7 @@ export const LOAN_REFUSALS = new Map([
  * @param {unknown} err
  * @returns {{ fields: string|null, message: string }}
  */
-export function loanSaveError(err) {
+export function loanSaveError(err: any): { fields: string | null; message: string } {
   return refusalSentence(err, { refusals: LOAN_REFUSALS, statuses: [400], fallback: LOAN_SAVE_FAILED });
 }
 
@@ -92,7 +92,7 @@ export function loanSaveError(err) {
  * Die Grenze, die eine Absage nennt - nur eine ganze Zahl ab 0 wird zum Satz.
  * @returns {number|null}
  */
-function refusalMax(value) {
+function refusalMax(value: any): number | null {
   return Number.isInteger(value) && value >= 0 ? value : null;
 }
 
@@ -100,7 +100,7 @@ function refusalMax(value) {
  * Der Satz zu einem Eintrag aus LOAN_REFUSALS/BUDGET_REFUSALS: mit Grenze, wo
  * der Eintrag einen Satz dafuer hat und die Grenze bekannt ist.
  */
-export function refusalText([, key, keyWithMax], max) {
+export function refusalText([, key, keyWithMax]: [string | null, string, string?], max: any): string {
   const limit = refusalMax(max);
   return keyWithMax && limit !== null ? t(keyWithMax, { max: limit }) : t(key);
 }
@@ -114,7 +114,7 @@ export function refusalText([, key, keyWithMax], max) {
  * @param {{ refusals: Map<string, Array>, statuses: number[], fallback: string }} options
  * @returns {{ fields: string|null, message: string }}
  */
-function refusalSentence(err, { refusals, statuses, fallback }) {
+function refusalSentence(err: any, { refusals, statuses, fallback }: { refusals: Map<string, any>; statuses: number[]; fallback: string }): { fields: string | null; message: string } {
   const status = err?.status;
   if (statuses.includes(status)) {
     const entry = refusals.get(err.data?.reason);
@@ -205,7 +205,7 @@ export const BUDGET_REFUSALS = new Map([
  * @param {string} [fallback] - Satz fuer eine Absage ohne bekannten Grund
  * @returns {{ fields: string|null, message: string }}
  */
-export function budgetError(err, fallback = BUDGET_FAILED) {
+export function budgetError(err: any, fallback = BUDGET_FAILED): { fields: string | null; message: string } {
   return refusalSentence(err, { refusals: BUDGET_REFUSALS, statuses: [400, 409], fallback });
 }
 
@@ -214,7 +214,7 @@ export function budgetError(err, fallback = BUDGET_FAILED) {
  * Feld, das nicht mehr im Dokument haengt (der Dialog ist inzwischen zu), zaehlt
  * nicht - die Meldung daran saehe niemand.
  */
-function refusalField(panel, fields) {
+function refusalField(panel: ParentNode | null, fields: string | null): Element | null {
   if (!panel || !fields) return null;
   return [...panel.querySelectorAll(fields)]
     .find((el) => el.isConnected !== false && !el.closest('[hidden]')) ?? null;
@@ -227,7 +227,7 @@ function refusalField(panel, fields) {
  * @param {unknown} err
  * @param {{ panel?: Element|null, fallback?: string }} [options]
  */
-export function showBudgetError(err, { panel = null, fallback = BUDGET_FAILED } = {}) {
+export function showBudgetError(err: any, { panel = null, fallback = BUDGET_FAILED }: { panel?: ParentNode | null; fallback?: string } = {}) {
   const { fields, message } = budgetError(err, fallback);
   const input = refusalField(panel, fields);
   if (input) reportFieldError(input, message);
@@ -235,7 +235,7 @@ export function showBudgetError(err, { panel = null, fallback = BUDGET_FAILED } 
 }
 
 /** Zeigt die Absage am Feld, wenn es eines gibt und es sichtbar ist - sonst als Toast. */
-export function showLoanSaveError(panel, err) {
+export function showLoanSaveError(panel: ParentNode | null, err: any) {
   const { fields, message } = loanSaveError(err);
   const input = refusalField(panel, fields);
   if (input) reportFieldError(input, message);

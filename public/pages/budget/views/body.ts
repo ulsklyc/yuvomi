@@ -38,7 +38,7 @@ import { renderLoansPage, wireLoansPage } from './loans.ts';
 import { updateLabel, syncCurrentButton, syncStatsRange } from '../shell/nav.ts';
 
 export function renderBody() {
-  const body = budgetMod._container.querySelector('#budget-body');
+  const body = budgetMod._container!.querySelector('#budget-body');
   if (!body) return;
   watchAsideFit(null);
   updateLabel();
@@ -49,7 +49,7 @@ export function renderBody() {
   if (state.loadError) {
     updateTabs();
     setHtml(body, '<div class="budget-tab-panel page-scrollport" data-scroll-port="budget" id="budget-error-panel"></div>');
-    mountLoadError(body.querySelector('#budget-error-panel'), {
+    mountLoadError(body.querySelector<HTMLElement>('#budget-error-panel')!, {
       title: t('budget.loadError'),
       description: t('common.loadErrorDescription'),
       error: state.loadError,
@@ -63,7 +63,7 @@ export function renderBody() {
     return;
   }
 
-  const s    = state.summary;
+  const s    = state.summary!;
   const p    = state.prevSummary;
   updateTabs();
   if (state.activeTab === 'reports') {
@@ -73,7 +73,7 @@ export function renderBody() {
       budgetMode: state.budgetMode, scope: state.scope,
       formatAmount, categoryLabel, esc,
       // Die Katalog-Reihenfolge traegt die Farbe der Kategorie (R19).
-      expenseCategoryKeys: expenseCategories().map((c) => c.key),
+      expenseCategoryKeys: expenseCategories().map((c: any) => c.key),
       // Zeitraum und Auflösung gehören dem Modul, nicht dem Panel: der Stepper
       // sitzt im geteilten Kopf, das Panel wählt nur noch die Auflösung.
       range: state.range,
@@ -81,12 +81,12 @@ export function renderBody() {
       // Der Leerzustand der Statistik legt von dort einen Eintrag an (R17);
       // bei `read` gibt es die Handlung nicht. Das Panel reicht den Zeitraum
       // mit, den es zeigt - der Dialog datiert den Eintrag dort hinein.
-      onAddEntry: readOnly() ? null : (period) => openBudgetModal({ mode: 'create', period }),
+      onAddEntry: readOnly() ? null : (period: any) => openBudgetModal({ mode: 'create', period }),
       // Die Wochengrenzen kennt der Server; das Kopf-Label holt sie sich von dort
       // nach, statt die Wochenlogik ein zweites Mal im Client zu führen. Die
       // rohen Grenzen (reportRangeFrom/To) braucht reportShowsToday() für die
       // Containment-Prüfung von „Aktuell" bei Auflösung „Woche".
-      onPeriod: ({ from, to }) => {
+      onPeriod: ({ from, to }: { from: string; to: string }) => {
         state.reportPeriod = dateRangeText(from, to);
         state.reportRangeFrom = from;
         state.reportRangeTo   = to;
@@ -106,8 +106,8 @@ export function renderBody() {
       formatAmount, categoryLabel, esc,
       expenseCategories: expenseCategories(),
       // Identitaetsfarbe je Kategorie wie in Uebersicht und Statistik (D9).
-      categoryColor: (category) => categoryColor(categoryColors(state.summary?.byCategory), category),
-      categoryTexture: (category) => categoryTexture(categoryColors(state.summary?.byCategory), category),
+      categoryColor: (category: string) => categoryColor(categoryColors(state.summary?.byCategory), category),
+      categoryTexture: (category: string) => categoryTexture(categoryColors(state.summary?.byCategory), category),
     }).catch((err) => console.error('[Budget] plans render error:', err));
     return;
   }
@@ -131,14 +131,14 @@ export function renderBody() {
   }
   if (state.activeTab === 'subscriptions') {
     setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--subscriptions" data-scroll-port="budget" id="budget-subscriptions-panel"></div>');
-    renderSubscriptions(body.querySelector('#budget-subscriptions-panel'), { user: budgetMod._user }).catch((err) => {
+    renderSubscriptions(body.querySelector<HTMLElement>('#budget-subscriptions-panel')!, { user: budgetMod._user }).catch((err) => {
       console.error('[Budget] subscriptions render error:', err);
     });
     return;
   }
   if (state.activeTab === 'split-expenses') {
     setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--split-expenses" data-scroll-port="budget" id="budget-split-expenses-panel"></div>');
-    const panel = body.querySelector('#budget-split-expenses-panel');
+    const panel = body.querySelector<HTMLElement>('#budget-split-expenses-panel')!;
     // Der Titel war bisher der Modulname („Geteilte Ausgaben") und die
     // Fehlermeldung stand darunter als Beschreibung - ein Leerzustand, der
     // aussieht, als sei nichts angelegt. Titel ist jetzt der Fehler selbst,
@@ -224,7 +224,7 @@ export function renderBody() {
   // DER SALDO FUEHRT (Critique R18): eine Display-Stufe in der Seitenleiste,
   // Einnahmen und Ausgaben eine Stufe leiser (panel.css `.metric-card--lead`).
   const balanceCard = `
-      <div class="metric-card budget-balance-card ${balanceTone} ${leadCardClass(amountByRole(s.balance, 'balance', { currency: viewCurrency() }).text)}">
+      <div class="metric-card budget-balance-card ${balanceTone} ${(leadCardClass as (value: string) => string)(amountByRole(s.balance, 'balance', { currency: viewCurrency() }).text)}">
         <div class="metric-card__label">${t('budget.balance')}</div>
         <div class="metric-card__value">${amountByRole(s.balance, 'balance', { currency: viewCurrency() }).text}</div>
         ${p && !balanceNeutral ? renderTrend(s.balance, p.balance, prevLabel) : ''}
@@ -354,26 +354,26 @@ export function renderBody() {
   watchAsideFit(body.querySelector('.budget-tab-panel--budget'));
   const ledgerSearch = wirePageSearch(body, { id: 'budget-ledger-search', delay: 250, onQuery: runLedgerSearch });
   // Am Listenknoten, nicht am Treffer: paintLedger() tauscht nur den Inhalt.
-  body.querySelector('#budget-list')?.addEventListener('click', (event) => {
+  body.querySelector('#budget-list')?.addEventListener('click', (event: any) => {
     if (!event.target.closest('[data-budget-reset-search]')) return;
     ledgerSearch?.clear();
     runLedgerSearch('');
     ledgerSearch?.input?.focus();
   });
-  budgetMod._container.querySelector('#empty-cta-budget')?.addEventListener('click', () => {
-    document.querySelector('.page-fab')?.click();
+  budgetMod._container!.querySelector('#empty-cta-budget')?.addEventListener('click', () => {
+    document.querySelector<HTMLElement>('.page-fab')?.click();
   });
-  budgetMod._container.querySelector('#budget-expenses-only')?.addEventListener('click', () => {
+  budgetMod._container!.querySelector('#budget-expenses-only')?.addEventListener('click', () => {
     state.expensesOnly = !state.expensesOnly;
     try { localStorage.setItem(EXPENSES_ONLY_KEY, state.expensesOnly ? '1' : '0'); } catch (_) { /* Private-Mode: nur diese Sitzung */ }
     vibrate(10);
     renderBody();
   });
-  budgetMod._container.querySelector('#budget-chart-more')?.addEventListener('click', toggleCategoryChart);
-  budgetMod._container.querySelector('#budget-categories-more')?.addEventListener('click', toggleCategoryChart);
-  budgetMod._container.querySelector('#budget-balance-more')?.addEventListener('click', toggleBalanceDetails);
-  budgetMod._container.querySelector('#budget-manage-categories')?.addEventListener('click', openCategoryManager);
-  budgetMod._container.querySelector('#budget-clear-account-filter')?.addEventListener('click', async () => {
+  budgetMod._container!.querySelector('#budget-chart-more')?.addEventListener('click', toggleCategoryChart);
+  budgetMod._container!.querySelector('#budget-categories-more')?.addEventListener('click', toggleCategoryChart);
+  budgetMod._container!.querySelector('#budget-balance-more')?.addEventListener('click', toggleBalanceDetails);
+  budgetMod._container!.querySelector('#budget-manage-categories')?.addEventListener('click', openCategoryManager);
+  budgetMod._container!.querySelector('#budget-clear-account-filter')?.addEventListener('click', async () => {
     const from = state.accountFilterFrom;
     state.accountFilterId = null;
     state.accountFilterFrom = null;
@@ -386,15 +386,15 @@ export function renderBody() {
       await reloadMonth();
     }
     renderBody();
-    if (from === 'accounts') budgetMod._container.querySelector('#budget-body')?.focus();
+    if (from === 'accounts') budgetMod._container!.querySelector<HTMLElement>('#budget-body')?.focus();
   });
   // Sortierung und Konto aus dem Werkzeug-Menue des Listenkopfs (R19). Die
   // Sortierzeile oeffnet dasselbe Menue (wie bei den Darlehen: kein zweites
   // `popovertarget`, das Menue richtet sich am ersten Ausloeser aus).
-  budgetMod._container.querySelector('#budget-ledger-sort-note')?.addEventListener('click', () => {
-    budgetMod._container.querySelector('#budget-list-tools-menu')?.showPopover?.();
+  budgetMod._container!.querySelector('#budget-ledger-sort-note')?.addEventListener('click', () => {
+    budgetMod._container!.querySelector<HTMLElement>('#budget-list-tools-menu')?.showPopover?.();
   });
-  budgetMod._container.querySelector('#budget-list-tools-menu')?.addEventListener('click', async (e) => {
+  budgetMod._container!.querySelector('#budget-list-tools-menu')?.addEventListener('click', async (e: any) => {
     const sortItem = e.target.closest('[data-ledger-sort]');
     const accountItem = e.target.closest('[data-ledger-account]');
     if (!sortItem && !accountItem) return;
@@ -413,28 +413,28 @@ export function renderBody() {
     renderBody();
     // Der Eintrag lag im Menue, das mit dem Neuaufbau verschwindet - der Fokus
     // geht an dessen Knopf zurueck statt auf <body>.
-    budgetMod._container.querySelector('.budget-list-tools')?.focus();
+    budgetMod._container!.querySelector<HTMLElement>('.budget-list-tools')?.focus();
   });
 
   // Zustaendigen-Filter und Gruppierung arbeiten auf den SCHON geladenen Zeilen
   // (#1057) - kein Nachladen, der Monat liegt vollstaendig vor.
-  budgetMod._container.querySelector('#budget-clear-responsible-filter')?.addEventListener('click', () => {
+  budgetMod._container!.querySelector('#budget-clear-responsible-filter')?.addEventListener('click', () => {
     state.responsibleFilterId = null;
     renderBody();
   });
-  budgetMod._container.querySelector('#budget-group-responsible')?.addEventListener('click', () => {
+  budgetMod._container!.querySelector('#budget-group-responsible')?.addEventListener('click', () => {
     state.groupByResponsible = !state.groupByResponsible;
     try { localStorage.setItem(GROUP_RESPONSIBLE_KEY, state.groupByResponsible ? '1' : '0'); } catch (_) { /* Private-Mode */ }
     vibrate(10);
     renderBody();
     // Der Eintrag lag im Menue, das mit dem Neuaufbau verschwindet - der Fokus
     // geht an dessen Knopf zurueck statt auf <body>.
-    budgetMod._container.querySelector('.budget-list-tools')?.focus();
+    budgetMod._container!.querySelector<HTMLElement>('.budget-list-tools')?.focus();
   });
   // Traeger ist `#budget-body`: `#budget-list` baut jeder renderBody() neu.
-  stagger(budgetMod._container.querySelector('#budget-list')?.querySelectorAll('.budget-entry') ?? [], { host: budgetMod._container.querySelector('#budget-body') });
+  stagger(budgetMod._container!.querySelector('#budget-list')?.querySelectorAll('.budget-entry') ?? [], { host: budgetMod._container!.querySelector('#budget-body') });
 
-  budgetMod._container.querySelector('#budget-list')?.addEventListener('click', async (e) => {
+  budgetMod._container!.querySelector('#budget-list')?.addEventListener('click', async (e: any) => {
     // Der Riegel vor der ersten Aktion (siehe READ_SAFE_ACTIONS): das Markup
     // nimmt die Affordanz, das hier nimmt auch dem uebrig gebliebenen Knoten
     // die Wirkung. Der Zustaendigen-Filter traegt kein `data-action` und
@@ -519,12 +519,12 @@ export function budgetChipHtml() {
 }
 
 export function updateTabs() {
-  budgetMod._container.classList.toggle('budget-page--split-active', state.activeTab === 'split-expenses' || budgetMod._user?.access_scope === 'split_guest');
-  budgetMod._container.classList.toggle('budget-page--loans-active', state.activeTab === 'loans');
-  budgetMod._container.classList.toggle('budget-page--subscriptions-active', state.activeTab === 'subscriptions');
+  budgetMod._container!.classList.toggle('budget-page--split-active', state.activeTab === 'split-expenses' || budgetMod._user?.access_scope === 'split_guest');
+  budgetMod._container!.classList.toggle('budget-page--loans-active', state.activeTab === 'loans');
+  budgetMod._container!.classList.toggle('budget-page--subscriptions-active', state.activeTab === 'subscriptions');
   // Tab-Optik (aktive Pille, aria-selected, Roving-Tabindex) trägt jetzt
   // wireTablist; hier bleiben nur Panel-Verknüpfung und Scroll-Fade.
-  const panel = budgetMod._container.querySelector('#budget-body');
+  const panel = budgetMod._container!.querySelector('#budget-body');
   if (panel) panel.setAttribute('aria-labelledby', `budget-tab-${state.activeTab}`);
   // Scroll-Fade der Tab-Leiste hält wireScrollFade selbst aktuell (Audit F-06).
 
@@ -532,7 +532,7 @@ export function updateTabs() {
   // Tab oder keines seiner Teile. Kein sichtbares Monatslabel ohne Pfeile mehr.
   const caps = tabCaps();
   ['#budget-prev', '#budget-next', '#budget-today', '#budget-label'].forEach((selector) => {
-    const el = budgetMod._container.querySelector(selector);
+    const el = budgetMod._container!.querySelector<HTMLElement>(selector);
     if (el) el.hidden = !caps.month;
   });
   // Verfeinerung fuer „Aktuell" (#1164): auf dem aktuellen Zeitraum bleibt der
@@ -540,12 +540,12 @@ export function updateTabs() {
   syncCurrentButton();
   // Wo kein Stepper steht, steht der Grund: der Slot bleibt besetzt, statt eine
   // Lücke zu hinterlassen, die der Nutzer als „Monat gilt noch" lesen könnte.
-  const note = budgetMod._container.querySelector('#budget-period-note');
+  const note = budgetMod._container!.querySelector<HTMLElement>('#budget-period-note');
   if (note) {
     note.hidden = !caps.note;
     if (caps.note) note.textContent = t(caps.note);
   }
-  const rangeSlot = budgetMod._container.querySelector('#budget-range-slot');
+  const rangeSlot = budgetMod._container!.querySelector<HTMLElement>('#budget-range-slot');
   if (rangeSlot) rangeSlot.hidden = !caps.range;
   syncStatsRange();
 

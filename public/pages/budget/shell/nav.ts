@@ -23,6 +23,9 @@ import { menuRadioHtml } from '../views/ledger-tools.ts';
 import { openLoanModal } from '../dialogs/loan-save.ts';
 import { openBudgetModal } from '../dialogs/entry-form.ts';
 import { openAccountModal } from '../dialogs/account.ts';
+import type { BudgetPageState } from '../types.ts';
+
+type TargetEvent = Event & { target: any; currentTarget: any };
 
 // --------------------------------------------------------
 // Entry Point
@@ -52,7 +55,7 @@ export function monthNavHtml() {
 }
 
 const STATS_RANGES = ['week', 'month', 'year'];
-const STATS_RANGE_LABELS = { week: 'budget.statsRangeWeek', month: 'budget.statsRangeMonth', year: 'budget.statsRangeYear' };
+const STATS_RANGE_LABELS: Record<string, string> = { week: 'budget.statsRangeWeek', month: 'budget.statsRangeMonth', year: 'budget.statsRangeYear' };
 
 /**
  * DER BEREICH DER STATISTIK IST EINE WAHL AM ZEITRAUM (Critique R24
@@ -84,18 +87,18 @@ function statsRangeHtml() {
 }
 
 /** Bereich und Menue nach einem Wechsel nachziehen, ohne den Kopf neu zu bauen. */
-export function syncStatsRange() {
+export function syncStatsRange(): void {
   const trigger = budgetMod._container?.querySelector('#budget-range-trigger');
   if (!trigger) return;
   const label = t(STATS_RANGE_LABELS[state.range] ?? STATS_RANGE_LABELS.month);
   // Beide Ausloeser desselben Menues (Kopf und, am Telefon, die Zeile ueber
   // der Statistik) nennen denselben Bereich.
-  for (const el of budgetMod._container.querySelectorAll?.('.budget-nav__range-trigger') ?? [trigger]) {
+  for (const el of budgetMod._container!.querySelectorAll?.('.budget-nav__range-trigger') ?? [trigger]) {
     const value = el.querySelector?.('.budget-range-value');
     if (value) value.textContent = label;
     el.setAttribute?.('aria-label', `${t('budget.statsRangeLabel')}: ${label}`);
   }
-  for (const item of budgetMod._container.querySelectorAll?.('[data-stats-range]') ?? []) {
+  for (const item of budgetMod._container!.querySelectorAll?.<HTMLElement>('[data-stats-range]') ?? []) {
     const on = item.dataset.statsRange === state.range;
     item.setAttribute('aria-checked', String(on));
     item.querySelector('.popover-menu__item-check')?.classList.toggle('popover-menu__item-check--hidden', !on);
@@ -159,7 +162,7 @@ export function syncCurrentButton(root = budgetMod._container) {
  * Seitenwechsel, und wer zurueckkam, sah eine gekuerzte Liste. Mit ihm faellt
  * der gemerkte Name, sonst beschriftete er den naechsten Chip.
  */
-export function resetSessionFilters(target) {
+export function resetSessionFilters(target: BudgetPageState): void {
   target.accountFilterId = null;
   target.accountFilterFrom = null;
   target.categoryFilter = null;
@@ -175,30 +178,30 @@ export function resetSessionFilters(target) {
 // Navigation
 // --------------------------------------------------------
 
-const bodyEl = () => budgetMod._container.querySelector('#budget-body');
+const bodyEl = (): HTMLElement => budgetMod._container!.querySelector<HTMLElement>('#budget-body')!;
 
 // `swap: false` setzt der Wisch, der sein eigenes Hereingleiten mitbringt
 // (utils/period-swipe.js) - kein zweiter Uebergang darueber.
 // Liefert, ob der Schritt GEZEICHNET hat: ein ueberholter laesst das alte
 // Panel stehen, und der Wisch darf es dann nicht hereingleiten lassen.
-export async function stepPeriod(dir, { swap = true } = {}) {
+export async function stepPeriod(dir: number, { swap = true }: { swap?: boolean } = {}): Promise<boolean> {
   if (state.activeTab === 'reports') {
     state.reportAnchor = stepAnchor(state.reportAnchor, state.range, dir);
-    if (swap) swapPeriod(bodyEl(), dir, budgetHooks.renderBody);
-    else budgetHooks.renderBody();
+    if (swap) swapPeriod(bodyEl(), dir, budgetHooks.renderBody!);
+    else budgetHooks.renderBody!();
     return true;
   }
   // Vom ANGEFRAGTEN Monat aus: ein zweiter Klick, waehrend der erste laedt,
   // fuehrt einen Monat weiter als dieser, nicht noch einmal zum selben (#1781).
   // Ein ueberholter Schritt blendet nichts ein - das tut der, der ihn ueberholt hat.
   if (!await loadMonth(addMonths(requestedMonth(), dir))) return false;
-  if (swap) swapPeriod(bodyEl(), dir, () => { budgetHooks.renderBody(); updateLabel(); });
-  else { budgetHooks.renderBody(); updateLabel(); }
+  if (swap) swapPeriod(bodyEl(), dir, () => { budgetHooks.renderBody!(); updateLabel(); });
+  else { budgetHooks.renderBody!(); updateLabel(); }
   return true;
 }
 
 /** "Aktuell": zurueck zum laufenden Zeitraum des Reiters. */
-export async function jumpToCurrentPeriod() {
+export async function jumpToCurrentPeriod(): Promise<void> {
   if (state.activeTab === 'reports') {
     // Containment statt Ankergleichheit (Befund 4, wie in reportShowsToday()):
     // ein Klick, waehrend der Anker schon im heutigen Bereich liegt, waere
@@ -206,7 +209,7 @@ export async function jumpToCurrentPeriod() {
     if (reportShowsToday()) return;
     const back = todayKey() < state.reportAnchor ? -1 : 1;
     state.reportAnchor = todayKey();
-    swapPeriod(bodyEl(), back, budgetHooks.renderBody);
+    swapPeriod(bodyEl(), back, budgetHooks.renderBody!);
     return;
   }
   const m = currentMonth();
@@ -218,7 +221,7 @@ export async function jumpToCurrentPeriod() {
   // 'YYYY-MM' vergleicht sich als Text: zurueck zum laufenden Monat oder vor.
   const back = m < from ? -1 : 1;
   if (!await loadMonth(m)) return;
-  swapPeriod(bodyEl(), back, () => { budgetHooks.renderBody(); updateLabel(); });
+  swapPeriod(bodyEl(), back, () => { budgetHooks.renderBody!(); updateLabel(); });
 }
 
 /**
@@ -231,7 +234,7 @@ export async function jumpToCurrentPeriod() {
  * wechselt, bevor der Monat da ist, nahm sonst den noch GEZEIGTEN als Anker mit
  * - und der Rueckweg lud genau den und nahm den Schritt zurueck.
  */
-export async function changeTab(id, { direction = 0 } = {}) {
+export async function changeTab(id: string, { direction = 0 }: { direction?: number } = {}): Promise<void> {
   const prev = state.activeTab;
   state.activeTab = id;
   writeTabToUrl(id);
@@ -240,12 +243,12 @@ export async function changeTab(id, { direction = 0 } = {}) {
   }
   // Nur der Reiterwechsel blendet (in Schrittrichtung der Leiste) - ein
   // Neuaufbau desselben Reiters (Filter, Speichern) nicht.
-  swapContent(budgetMod._container.querySelector('#budget-body'), budgetHooks.renderBody, { direction });
+  swapContent(budgetMod._container!.querySelector('#budget-body'), budgetHooks.renderBody!, { direction });
   if (prev === 'reports' && id !== 'reports') {
     const ym = state.reportAnchor.slice(0, 7);
     if (ym !== requestedMonth()) {
       await loadMonth(ym);
-      if (state.activeTab === id) budgetHooks.renderBody();
+      if (state.activeTab === id) budgetHooks.renderBody!();
     }
   }
 }
@@ -255,22 +258,22 @@ export async function changeTab(id, { direction = 0 } = {}) {
  * die Aufloesung gehoert dem Modul und ueberlebt den Reiterwechsel; der Inhalt
  * wechselt mit einer Blende ohne Richtung, Kopf und Menue ziehen nach.
  */
-function changeStatsRange(range) {
+function changeStatsRange(range: string): void {
   if (!STATS_RANGES.includes(range)) return;
   state.range = range;
   syncStatsRange();
-  if (state.activeTab === 'reports') swapContent(bodyEl(), budgetHooks.renderBody);
+  if (state.activeTab === 'reports') swapContent(bodyEl(), budgetHooks.renderBody!);
 }
 
-export function wireNav() {
+export function wireNav(): void {
   // Bereich der Statistik am Zeitraum (Critique R24 G4-Budget-P2-5).
-  budgetMod._container.querySelector('#budget-range-menu')?.addEventListener('click', (e) => {
+  budgetMod._container!.querySelector('#budget-range-menu')?.addEventListener('click', (e: TargetEvent) => {
     const item = e.target.closest('[data-stats-range]');
     if (!item) return;
     e.currentTarget.hidePopover?.();
     changeStatsRange(item.dataset.statsRange);
     // Der Fokus geht an den Ausloeser, der in dieser Breite steht.
-    [...budgetMod._container.querySelectorAll('.budget-nav__range-trigger')]
+    [...budgetMod._container!.querySelectorAll<HTMLElement>('.budget-nav__range-trigger')]
       .find((el) => el.getClientRects().length > 0)?.focus();
   });
   // EIN Stepper für alle Tabs mit Zeitbezug. Welche Achse er bewegt, sagt der
@@ -291,26 +294,26 @@ export function wireNav() {
     ignore: PERIOD_SWIPE_IGNORE,
     onStep: (step) => stepPeriod(step, { swap: false }),
   });
-  budgetMod._container.querySelector('#budget-prev').addEventListener('click', () => stepPeriod(-1));
-  budgetMod._container.querySelector('#budget-next').addEventListener('click', () => stepPeriod(1));
-  budgetMod._container.querySelector('#budget-today').addEventListener('click', jumpToCurrentPeriod);
-  wirePeriodArrowKeys(budgetMod._container.querySelector('#budget-prev')?.parentElement ?? null);
+  budgetMod._container!.querySelector('#budget-prev')!.addEventListener('click', () => stepPeriod(-1));
+  budgetMod._container!.querySelector('#budget-next')!.addEventListener('click', () => stepPeriod(1));
+  budgetMod._container!.querySelector('#budget-today')!.addEventListener('click', jumpToCurrentPeriod);
+  wirePeriodArrowKeys(budgetMod._container!.querySelector('#budget-prev')?.parentElement ?? null);
   // Ansichts-Scope (Mein Budget / Haushalt) — nur im personal-Modus vorhanden.
   // Dieselbe Verhaltensschicht wie die Haupt-Tabs: Roving-Tabindex ohne
   // Pfeiltasten wäre eine Tastaturfalle (nur ein Button per Tab erreichbar).
-  budgetMod._scopeTablist = wireTablist(budgetMod._container.querySelector('.budget-scope'), {
+  budgetMod._scopeTablist = wireTablist(budgetMod._container!.querySelector<HTMLElement>('.budget-scope')!, {
     activeId: state.scope,
     onChange: async (id) => {
       state.scope = id;
       await reloadMonth();
-      budgetHooks.renderBody();
+      budgetHooks.renderBody!();
     },
   });
   // Die gleitende Auswahl-Kapsel (utils/segment-indicator.js) - dieselbe
   // Bewegung wie jede Segment- und Tab-Leiste der App (Kanon, Runde 7 D8).
   // Beide Leisten leben im Kopf und ueberstehen jeden Tabwechsel; die Kapsel
   // folgt dem Aktiv-Wechsel von wireTablist selbst.
-  const scopeBar = budgetMod._container.querySelector('.budget-scope');
+  const scopeBar = budgetMod._container!.querySelector<HTMLElement>('.budget-scope');
   if (scopeBar) attachSegmentIndicator(scopeBar);
   // Neu-Aktion je Tab - spiegelt TAB_CAPS.add. Tabs ohne Neu-Aktion (Berichte,
   // Aufteilung im Archiv) blenden den FAB aus, der Handler bleibt dort folgenlos.
@@ -330,23 +333,23 @@ export function wireNav() {
       default:               openBudgetModal({ mode: 'create' });
     }
   };
-  findPageFab('fab-new-budget').addEventListener('click', addHandler);
+  findPageFab('fab-new-budget')!.addEventListener('click', addHandler);
   // Geteilte Tablist-Verhaltensschicht (Klick + Pfeiltasten/Home/End + Roving-
   // Tabindex + ARIA) — dieselbe Grammatik wie Rewards/Haushaltshilfe statt einer
   // modul-eigenen Nachbildung (utils/tablist.js). wireTablist malt den aktiven
   // Tab (sub-tab--active/aria/tabindex); renderBody übernimmt nur noch den Inhalt.
-  budgetMod._tablist = wireTablist(budgetMod._container.querySelector('.budget-tabs'), {
+  budgetMod._tablist = wireTablist(budgetMod._container!.querySelector<HTMLElement>('.budget-tabs')!, {
     activeId: state.activeTab,
     onChange: changeTab,
   });
   // Edge-Fade + Aktiver-Tab-in-Sicht übernimmt jetzt wireTablist zentral
   // (Audit A2-18: gleiche Affordanz für Budget, Haushaltshilfe, Rewards).
-  attachSegmentIndicator(budgetMod._container.querySelector('.budget-tabs'));
+  attachSegmentIndicator(budgetMod._container!.querySelector<HTMLElement>('.budget-tabs')!);
   updateLabel();
 }
 
-export function updateLabel() {
-  const lbl = budgetMod._container.querySelector('#budget-label');
+export function updateLabel(): void {
+  const lbl = budgetMod._container!.querySelector('#budget-label');
   if (!lbl) return;
   const reports = state.activeTab === 'reports';
   lbl.textContent = reports ? reportPeriodLabel() : formatMonthLabel(state.month);

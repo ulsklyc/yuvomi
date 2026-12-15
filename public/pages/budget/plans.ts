@@ -16,7 +16,62 @@ import { amountInputAttrs, amountFieldError } from '/utils/amount-field.js';
 import { isNavModuleReadOnly } from '/permissions.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 
-const view = { month: '', data: null, error: false, ctx: null, root: null };
+interface BudgetCategoryOption {
+  key: string;
+  name?: string;
+  [key: string]: any;
+}
+
+interface PlanRow {
+  category: string;
+  planned: number;
+  actual: number;
+  remaining: number;
+  ratio: number;
+  over: boolean | null;
+  [key: string]: any;
+}
+
+interface PlanSavings {
+  planned: number;
+  actual: number;
+  remaining: number;
+  ratio: number;
+  met: boolean | null;
+  income?: number;
+  [key: string]: any;
+}
+
+interface PlansData {
+  isCurrentMonth: boolean;
+  plans: PlanRow[];
+  savings: PlanSavings | null;
+  [key: string]: any;
+}
+
+interface PlansCtx {
+  user?: any;
+  currency: string;
+  month: string;
+  budgetMode: string;
+  scope: string;
+  formatAmount: (n: number, currency?: string) => string;
+  categoryLabel: (category: any) => string;
+  esc: (value: any) => string;
+  expenseCategories: BudgetCategoryOption[];
+  categoryColor?: (category: string) => string | null;
+  categoryTexture?: (category: string) => string | null;
+}
+
+interface PlansView {
+  month: string;
+  data: PlansData | null;
+  error: unknown;
+  ctx: PlansCtx | null;
+  root: Element;
+}
+
+const view: PlansView = { month: '', data: null, error: false, ctx: null, root: null as unknown as Element };
 
 /**
  * Darf dieser Nutzer Budgets setzen? (#1265 P7)
@@ -26,22 +81,22 @@ const view = { month: '', data: null, error: false, ctx: null, root: null };
  * oeffnete, und jeder Weg darin schreibt (setzen, aendern, loeschen). Bei
  * `budget: read` bleibt der Tab eine Auskunft: Soll, Ist und Auslastung.
  */
-function readOnly() {
+function readOnly(): boolean {
   return isNavModuleReadOnly('budget');
 }
 
-export async function renderPlans(panel, ctx) {
+export async function renderPlans(panel: Element | null, ctx: PlansCtx): Promise<void> {
   view.ctx = ctx;
-  view.root = panel;
+  view.root = panel!;
   view.month = ctx.month;
   renderShell();
   await load();
 }
 
-function fmt(v) { return view.ctx.formatAmount(v); }
+function fmt(v: number): string { return view.ctx!.formatAmount(v); }
 
-async function load() {
-  const body = view.root.querySelector('#budget-plan-body');
+async function load(): Promise<void> {
+  const body = view.root.querySelector<HTMLElement>('#budget-plan-body')!;
   // Gleiche Ladewahrnehmung wie im Budget-Tab statt leerer Fläche.
   if (body) {
     body.replaceChildren();
@@ -50,7 +105,7 @@ async function load() {
   try {
     // Im personal-Modus rechnet der Plan gegen die gewaehlte Ansicht (Mein
     // Budget / Haushalt), wie Uebersicht und Berichte (#659).
-    const scope = view.ctx?.budgetMode === 'personal' ? `&scope=${view.ctx.scope}` : '';
+    const scope = view.ctx?.budgetMode === 'personal' ? `&scope=${view.ctx!.scope}` : '';
     const res = await api.get(`/budget/plans?month=${view.month}${scope}`);
     view.data = res.data;
     view.error = false;
@@ -64,7 +119,7 @@ async function load() {
   renderBody(body);
 }
 
-function renderShell() {
+function renderShell(): void {
   view.root.replaceChildren();
   view.root.insertAdjacentHTML('beforeend', `
     <div class="budget-plan app-page app-page--reading page-measure--narrow" data-composition="reading">
@@ -79,13 +134,13 @@ function renderShell() {
 // feste Miete ist am Monatsersten zu 100 % gebucht und bleibt es; sie stand den
 // ganzen Monat in Bernstein mit Warndreieck, obwohl nichts mehr kommt. Amber
 // heisst "kurz davor" - wer den Plan genau trifft, ist angekommen, nicht knapp.
-function toneForRatio(ratio, over) {
+function toneForRatio(ratio: number, over: boolean | null): 'over' | 'near' | 'under' {
   if (over) return 'over';
   if (ratio > 0.85 && ratio < 1) return 'near';
   return 'under';
 }
 
-function renderBody(body) {
+function renderBody(body: HTMLElement): void {
   if (view.error) {
     body.replaceChildren();
     mountLoadError(body, {
@@ -98,7 +153,7 @@ function renderBody(body) {
     return;
   }
 
-  const d = view.data;
+  const d = view.data!;
   body.replaceChildren();
   body.insertAdjacentHTML('beforeend', `
     ${d.isCurrentMonth ? '' : `
@@ -127,7 +182,7 @@ function renderBody(body) {
   wire(body);
 }
 
-function renderSavingsCard(savings) {
+function renderSavingsCard(savings: PlanSavings | null): string {
   // DIE ANTWORT FOLGT DEM DATENSATZ (#1253): ein gesetztes Sparziel ist Zustand
   // und bleibt - als Karte, nicht als Knopf. Ein nicht gesetztes ist nur die
   // Aufforderung, eines zu setzen, und die faellt bei `budget: read` weg.
@@ -189,7 +244,7 @@ function renderSavingsCard(savings) {
     </${Tag}>`;
 }
 
-function renderRows(plans) {
+function renderRows(plans: PlanRow[]): string {
   const ro = readOnly();
   if (!plans.length) {
     // „Lege pro Kategorie ein Budget fest" ist eine Anleitung zu einem Weg,
@@ -204,7 +259,7 @@ function renderRows(plans) {
   // Die Zeile wird bei `budget: read` vom Knopf zum Kasten: Soll, Ist und Rest
   // sind die Auskunft, das „Bearbeiten" dahinter ist der Schreibweg.
   const Tag = ro ? 'div' : 'button';
-  return plans.map((p) => {
+  return plans.map((p: PlanRow) => {
     const tone = toneForRatio(p.ratio, p.over);
     const pct = Math.max(0, Math.min(100, Math.round(p.ratio * 100)));
     // over === null: vergangener Monat, kein Urteil (#1005). Ein „noch X uebrig"
@@ -218,13 +273,13 @@ function renderRows(plans) {
     // traegt die Identitaetsfarbe der Kategorie wie in Uebersicht und
     // Statistik; der ZUSTAND (knapp, ueber Plan) steht als Text mit Icon in der
     // Fusszeile, nicht als umgefaerbter Balken. Vorher war „Wohnen" hier amber.
-    const fill = view.ctx.categoryColor?.(p.category);
-    const texture = view.ctx.categoryTexture?.(p.category) ?? null;
+    const fill = view.ctx!.categoryColor?.(p.category);
+    const texture = view.ctx!.categoryTexture?.(p.category) ?? null;
     const stateIcon = p.over === null ? '' : p.over ? 'circle-alert' : tone === 'near' ? 'triangle-alert' : '';
     return `
-      <${Tag} ${ro ? '' : 'type="button" '}class="budget-plan-row budget-plan-row--tone-${tone}${ro ? ' budget-plan-row--static' : ''}" data-category="${view.ctx.esc(p.category)}"${fill ? ` style="--plan-fill:${fill}"` : ''}${texture ? ` data-texture="${texture}"` : ''}>
+      <${Tag} ${ro ? '' : 'type="button" '}class="budget-plan-row budget-plan-row--tone-${tone}${ro ? ' budget-plan-row--static' : ''}" data-category="${view.ctx!.esc(p.category)}"${fill ? ` style="--plan-fill:${fill}"` : ''}${texture ? ` data-texture="${texture}"` : ''}>
         <div class="budget-plan-row__top">
-          <span class="budget-plan-row__label">${view.ctx.esc(view.ctx.categoryLabel(p.category))}</span>
+          <span class="budget-plan-row__label">${view.ctx!.esc(view.ctx!.categoryLabel(p.category))}</span>
           <span class="budget-plan-row__amounts"><strong>${fmt(p.actual)}</strong> / ${fmt(p.planned)}</span>
         </div>
         <div class="budget-plan-row__track">
@@ -236,26 +291,26 @@ function renderRows(plans) {
   }).join('');
 }
 
-function wire(body) {
+function wire(body: Element): void {
   // Alle drei Verdrahtungen hier schreiben - ein `return` nimmt nichts Lesendes
   // mit. Das Markup oben traegt bei `read` ohnehin keinen Haken mehr; dies ist
   // der Riegel fuer einen Knoten aus einem aelteren Render.
   if (readOnly()) return;
   body.querySelector('#budget-plan-savings')?.addEventListener('click', () =>
     openPlanEditor({ category: '__savings__', savings: true }));
-  body.querySelectorAll('.budget-plan-row').forEach((row) =>
-    row.addEventListener('click', () => openPlanEditor({ category: row.dataset.category })));
+  body.querySelectorAll<HTMLElement>('.budget-plan-row').forEach((row) =>
+    row.addEventListener('click', () => openPlanEditor({ category: row.dataset.category as string })));
 }
 
 // Kategorie-Auswahl für einen neuen Plan (nur Kategorien ohne bestehenden Plan).
 // Der Weg dorthin ist der Budget-FAB (budget.js addHandler, Reiter „plan").
 // Ohne geladenen Plan (Laden laeuft oder schlug fehl) gibt es nichts, wogegen
 // die freien Kategorien zu rechnen waeren - dann tut der Knopf nichts.
-export function openAddPlan() {
+export function openAddPlan(): void {
   if (readOnly()) return;
   if (!view.data || !view.ctx) return;
   const planned = new Set((view.data?.plans || []).map((p) => p.category));
-  const options = (view.ctx.expenseCategories || []).filter((c) => !planned.has(c.key));
+  const options = (view.ctx!.expenseCategories || []).filter((c) => !planned.has(c.key));
   if (!options.length) {
     // 'info' ist kein gestylter Toast-Typ (es gibt nur success/danger/warning) —
     // der Aufruf landete stumm im Default-Stil. Neutrale Meldung, also 'default'.
@@ -263,7 +318,7 @@ export function openAddPlan() {
     return;
   }
   const optHtml = options.map((c) =>
-    `<option value="${view.ctx.esc(c.key)}">${view.ctx.esc(view.ctx.categoryLabel(c))}</option>`).join('');
+    `<option value="${view.ctx!.esc(c.key)}">${view.ctx!.esc(view.ctx!.categoryLabel(c))}</option>`).join('');
   openModal({
     staged: true, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: t('budget.planAddBudget'),
@@ -280,22 +335,22 @@ export function openAddPlan() {
           <button class="btn btn--primary" id="plan-save">${t('common.add')}</button>
         </div>
       </div>`,
-    onSave: (panel) => {
-      panel.querySelector('#plan-amount')?.focus();
-      panel.querySelector('#plan-save').addEventListener('click', () =>
-        savePlan(panel, panel.querySelector('#plan-category').value));
-      bindEnter(panel, () => savePlan(panel, panel.querySelector('#plan-category').value));
+    onSave: (panel: HTMLElement) => {
+      panel.querySelector<HTMLInputElement>('#plan-amount')?.focus();
+      panel.querySelector('#plan-save')!.addEventListener('click', () =>
+        savePlan(panel, panel.querySelector<HTMLSelectElement>('#plan-category')!.value));
+      bindEnter(panel, () => savePlan(panel, panel.querySelector<HTMLSelectElement>('#plan-category')!.value));
     },
   });
 }
 
 // Bestehenden Plan bzw. Sparziel bearbeiten (mit Löschen).
-function openPlanEditor({ category, savings = false }) {
+function openPlanEditor({ category, savings = false }: { category: string; savings?: boolean }): void {
   if (readOnly()) return;
   const current = savings
     ? view.data?.savings?.planned
     : view.data?.plans?.find((p) => p.category === category)?.planned;
-  const title = savings ? t('budget.planSavingsGoal') : view.ctx.categoryLabel(category);
+  const title = savings ? t('budget.planSavingsGoal') : view.ctx!.categoryLabel(category);
   const hasCurrent = current != null;
   openModal({
     title,
@@ -311,13 +366,13 @@ function openPlanEditor({ category, savings = false }) {
           <button class="btn btn--primary" id="plan-save">${t('common.save')}</button>
         </div>
       </div>`,
-    onSave: (panel) => {
-      const input = panel.querySelector('#plan-amount');
+    onSave: (panel: HTMLElement) => {
+      const input = panel.querySelector<HTMLInputElement>('#plan-amount');
       input?.focus();
       input?.select();
-      panel.querySelector('#plan-save').addEventListener('click', () => savePlan(panel, category, hasCurrent ? current : null));
+      panel.querySelector('#plan-save')!.addEventListener('click', () => savePlan(panel, category, hasCurrent ? current : null));
       panel.querySelector('#plan-delete')?.addEventListener('click', (e) => {
-        const btn = e.currentTarget;
+        const btn = e.currentTarget as HTMLButtonElement;
         if (btn.disabled) return;        // Doppel-Klick-Schutz gegen doppeltes DELETE
         btn.disabled = true;
         deletePlan(category).finally(() => { btn.disabled = false; });
@@ -327,33 +382,33 @@ function openPlanEditor({ category, savings = false }) {
   });
 }
 
-function amountFieldHtml(value) {
+function amountFieldHtml(value: number | string): string {
   return `
     <div class="form-group">
       <label class="form-label" for="plan-amount">${t('budget.planMonthlyAmount')}${REQUIRED_MARK}</label>
-      <input id="plan-amount" class="form-input"${amountInputAttrs(view.ctx.currency, value)} required />
+      <input id="plan-amount" class="form-input"${amountInputAttrs(view.ctx!.currency, value)} required />
     </div>`;
 }
 
-function bindEnter(panel, fn) {
-  panel.querySelector('#plan-amount')?.addEventListener('keydown', (e) => {
+function bindEnter(panel: HTMLElement, fn: () => void): void {
+  panel.querySelector<HTMLInputElement>('#plan-amount')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); fn(); }
   });
 }
 
-async function savePlan(panel, category, original = null) {
+async function savePlan(panel: HTMLElement, category: string, original: number | string | null = null): Promise<void> {
   if (readOnly()) return;
   // Fehler am Feld statt als ortloser Toast (geteiltes Muster, Critique P1),
   // mit dem benannten Grund (D1): gruppiert, keine Zahl, nicht positiv oder
   // mehr Stellen, als die Waehrung kennt. Ein unangetasteter Bestandswert,
   // der schon vorher neben dem Raster lag, bleibt speicherbar.
-  const problem = amountFieldError(panel.querySelector('#plan-amount'), view.ctx.currency, { required: true, original });
+  const problem = amountFieldError(panel.querySelector<HTMLInputElement>('#plan-amount'), view.ctx!.currency, { required: true, original });
   if (problem) {
     reportFieldError(...problem);
     return;
   }
-  const amount = parseAmountInput(panel.querySelector('#plan-amount').value);
-  const btn = panel.querySelector('#plan-save');
+  const amount = parseAmountInput(panel.querySelector<HTMLInputElement>('#plan-amount')!.value);
+  const btn = panel.querySelector<HTMLButtonElement>('#plan-save')!;
   // Geschlossen wird nur dieser Dialog, nicht einer, der waehrend der Anfrage
   // aufgegangen ist (#1997).
   const modalContext = captureModalContext();
@@ -376,7 +431,7 @@ async function savePlan(panel, category, original = null) {
 // mit Verlauf — er ist in zwei Klicks wieder gesetzt und reißt nichts mit sich.
 // Damit folgt der Plan-Tab demselben Modell wie Einträge, Darlehen und Raten;
 // eine Vorab-Bestätigung bleibt nur, wo Löschen kaskadiert (Konten).
-async function deletePlan(category) {
+async function deletePlan(category: string): Promise<void> {
   if (readOnly()) return;
   const previous = category === '__savings__'
     ? view.data?.savings?.planned
@@ -409,4 +464,4 @@ async function deletePlan(category) {
  * Messflaeche fuer die Nur-lesen-Regel (#1265 P7): die drei Renderer sind reine
  * Funktionen ueber `view`, das der Test mit `ctx` fuellt.
  */
-export const __test = { readOnly, renderSavingsCard, renderRows, view, openAddPlan, openPlanEditor, toneForRatio };
+export const __test: Record<string, any> = { readOnly, renderSavingsCard, renderRows, view, openAddPlan, openPlanEditor, toneForRatio };

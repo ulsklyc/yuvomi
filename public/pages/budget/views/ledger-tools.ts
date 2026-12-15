@@ -24,7 +24,7 @@ import { readOnly } from '../read-only.ts';
  * Die gewaehlte Sortierung des Hauptbuchs (Critique R19, Persona Alex) - wie
  * loanSort(): beim ersten Zeichnen aus dem Geraetespeicher, danach aus dem State.
  */
-export function ledgerSort() {
+export function ledgerSort(): string {
   if (state.ledgerSort == null) {
     let stored = null;
     try { stored = localStorage.getItem(LEDGER_SORT_KEY); } catch (_) { /* Private-Mode: Voreinstellung */ }
@@ -33,7 +33,7 @@ export function ledgerSort() {
   return state.ledgerSort;
 }
 
-const LEDGER_SORT_LABELS = {
+const LEDGER_SORT_LABELS: Record<string, string> = {
   date: 'budget.ledgerSortDate',
   amount: 'budget.ledgerSortAmount',
 };
@@ -43,7 +43,7 @@ const LEDGER_SORT_LABELS = {
  * Muster wie die Sortierzeile der Darlehen (loanSortNoteHtml): die Wahl wird
  * gemerkt, die Zeile sagt, wonach, und ein Tipp oeffnet das Menue.
  */
-export function ledgerSortNoteHtml() {
+export function ledgerSortNoteHtml(): string {
   const sort = ledgerSort();
   if (sort === DEFAULT_LEDGER_SORT) return '';
   return `<button type="button" class="budget-list-header__filter budget-ledger-sort-note" id="budget-ledger-sort-note"
@@ -51,7 +51,12 @@ export function ledgerSortNoteHtml() {
 }
 
 /** Ein Eintrag einer Einfachauswahl im Werkzeug-Menue, mit Haken. */
-export function menuRadioHtml({ on, attr, value, label }) {
+export function menuRadioHtml({ on, attr, value, label }: {
+  on: boolean;
+  attr: string;
+  value: string | number;
+  label: string;
+}): string {
   return `
         <button type="button" role="menuitemradio" aria-checked="${on ? 'true' : 'false'}" class="popover-menu__item" ${attr}="${esc(String(value))}">
           <i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i><span>${esc(label)}</span>
@@ -68,7 +73,7 @@ export function menuRadioHtml({ on, attr, value, label }) {
  * an einen Kontoauszug. Beides ordnet bzw. filtert nur und bleibt bei
  * `budget: read` stehen.
  */
-function ledgerViewMenuHtml() {
+function ledgerViewMenuHtml(): string {
   const sort = ledgerSort();
   const groups = [`
       <div class="popover-menu__group" role="group" aria-labelledby="budget-ledger-sort-label">
@@ -87,7 +92,7 @@ function ledgerViewMenuHtml() {
   return groups.join('');
 }
 
-export function listToolsMenuHtml() {
+export function listToolsMenuHtml(): string {
   const items = [ledgerViewMenuHtml()];
   if (state.entries.some((e) => e.responsible_users?.length)) {
     const on = state.groupByResponsible;

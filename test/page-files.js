@@ -359,6 +359,9 @@ export function budgetSource() {
     // The hooks object and its installation are the cut's own wiring.
     .replace(/^export const budgetHooks = \{\n[\s\S]*?^\};\n/m, '')
     .replace(/^budgetHooks\.([A-Za-z_$][\w$]*) = \1;\n/gm, '')
+    // The door was the exported object itself before it got its loose type.
+    .replace(/^const testDoor = \{$/m, 'export const __test = {')
+    .replace(/^export const __test: LooseDoor<typeof testDoor> = testDoor;\n/m, '')
     .replace(/\bbudget(Mod|Hooks)\.(?=[A-Za-z_$])/g, '')
     .replace(/^export (?!async function render\b|function entryFormErrors\b|const __test\b)/gm, '')
     .replace(/^const state = \{$/m, 'let state = {')

@@ -22,7 +22,7 @@ import { onBudgetBodyClick } from './views/filters.ts';
 import { resetSessionFilters, monthNavHtml, syncCurrentButton, wireNav } from './shell/nav.ts';
 import { renderBody } from './views/body.ts';
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: { user?: { access_scope?: string; [key: string]: any } | null }) {
   budgetMod._container = container;
   budgetMod._user = user;
   state.month = currentMonth();
@@ -117,7 +117,7 @@ export async function render(container, { user }) {
   // nur seine Kinder werden ersetzt -, also genuegt EIN Riegel pro Seitenaufbau.
   container.querySelector('#budget-body')?.addEventListener('click', readOnlyLatch, true);
 
-  const budgetBody = budgetMod._container.querySelector('#budget-body');
+  const budgetBody = budgetMod._container!.querySelector('#budget-body');
 
   budgetBody?.addEventListener('click', (event) => onBudgetBodyClick(event, budgetBody));
 

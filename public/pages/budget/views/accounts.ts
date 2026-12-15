@@ -13,6 +13,7 @@ import { readOnly } from '../read-only.ts';
 import { ACCOUNT_TYPE_ICONS, accountCurrency, accountAccent, accountTypeLabel } from '../accounts.ts';
 import { amountByRole, formatAmount } from '../format.ts';
 import { openAccountModal, openAccountReadView } from '../dialogs/account.ts';
+import type { BudgetAccount } from '../types.ts';
 
 /**
  * Ton des Kontostands (D8): `negative` nur, wo ein Minus eine Handlung
@@ -21,12 +22,12 @@ import { openAccountModal, openAccountReadView } from '../dialogs/account.ts';
  * @param {{type?: string, current_balance: number, available_limit?: number|null}} a
  * @returns {string}
  */
-function accountBalanceClass(a) {
+function accountBalanceClass(a: BudgetAccount): string {
   if (a.type === 'credit') {
     return a.available_limit != null && Number(a.available_limit) < 0
       ? 'budget-account__balance--negative' : 'budget-account__balance--neutral';
   }
-  return a.current_balance >= 0 ? 'budget-account__balance--positive' : 'budget-account__balance--negative';
+  return a.current_balance! >= 0 ? 'budget-account__balance--positive' : 'budget-account__balance--negative';
 }
 
 export function renderAccountsPage() {
@@ -39,7 +40,7 @@ export function renderAccountsPage() {
   // Rolle `balance`: das Vorzeichen steckt in der Zahl. Nebenbei behebt die
   // Rollenlogik, dass ein Nettovermögen von exakt 0 vorher als Erfolg grün
   // erschien - null Vermögen ist keine gute Nachricht, sondern gar keine.
-  const netWorth = amountByRole(state.netWorth ?? 0, 'balance', { block: 'metric-card' });
+  const netWorth = amountByRole(state.netWorth ?? 0, 'balance', { block: 'metric-card' } as any);
   // EIN STAND IST KEINE NACHRICHT (R18, budget.css `.budget-account__balance`):
   // das Nettovermoegen steht in Textfarbe, nur ein Minus traegt Rot.
   const netWorthTone = Number(state.netWorth) < 0 ? 'negative' : 'neutral';
@@ -118,7 +119,7 @@ export function renderAccountsPage() {
     // rot. Rot traegt sie erst, wenn der gepflegte Rahmen ueberschritten ist
     // (`available_limit` unter null); jedes andere Konto im Minus bleibt rot.
     const balClass = accountBalanceClass(a);
-    const icon = ACCOUNT_TYPE_ICONS[a.type] || ACCOUNT_TYPE_ICONS.other;
+    const icon = ACCOUNT_TYPE_ICONS[a.type as keyof typeof ACCOUNT_TYPE_ICONS] || ACCOUNT_TYPE_ICONS.other;
     const archivedBadge = a.archived
       ? `<span class="budget-account__badge">${t('budget.archivedBadge')}</span>`
       : '';
@@ -149,7 +150,7 @@ export function renderAccountsPage() {
             ${creditMeta}
           </span>
           <span class="budget-account__figures">
-            <span class="budget-account__balance ${balClass}">${formatAmount(a.current_balance, accountCurrency(a.id))}</span>
+            <span class="budget-account__balance ${balClass}">${formatAmount(a.current_balance!, accountCurrency(a.id))}</span>
           </span>
         </button>
         ${/* EIN OEFFNEN-WEG (D6): der Zeilentipp oeffnet das Leseblatt des
@@ -175,22 +176,22 @@ export function renderAccountsPage() {
 }
 
 export function wireAccountsPage() {
-  budgetMod._container.querySelector('#budget-add-account-empty')?.addEventListener('click', () => openAccountModal());
-  budgetMod._container.querySelector('#budget-toggle-archived')?.addEventListener('click', () => {
+  budgetMod._container!.querySelector('#budget-add-account-empty')?.addEventListener('click', () => openAccountModal());
+  budgetMod._container!.querySelector('#budget-toggle-archived')?.addEventListener('click', () => {
     state.accountsShowArchived = !state.accountsShowArchived;
-    budgetHooks.renderBody();
+    budgetHooks.renderBody!();
   });
   // Zeilen-Klick öffnet das Leseblatt des Kontos (S10-F3), von dort fuehrt
   // "Buchungen anzeigen" in den Kontoauszug; bearbeitet wird im Blatt oder im Mehr-Knopf.
-  budgetMod._container.querySelectorAll('.budget-account__main[data-drill]').forEach((el) => {
+  budgetMod._container!.querySelectorAll<HTMLElement>('.budget-account__main[data-drill]').forEach((el) => {
     el.addEventListener('click', () => {
-      const account = (state.accounts ?? []).find((a) => a.id === parseInt(el.dataset.drill, 10));
+      const account = (state.accounts ?? []).find((a) => a.id === parseInt(el.dataset.drill!, 10));
       if (account) openAccountReadView(account);
     });
   });
-  budgetMod._container.querySelectorAll('.budget-account [data-edit]').forEach((el) => {
+  budgetMod._container!.querySelectorAll<HTMLElement>('.budget-account [data-edit]').forEach((el) => {
     el.addEventListener('click', () => {
-      const account = state.accounts.find((a) => a.id === parseInt(el.dataset.edit, 10));
+      const account = state.accounts.find((a) => a.id === parseInt(el.dataset.edit!, 10));
       if (account) openAccountModal(account);
     });
   });

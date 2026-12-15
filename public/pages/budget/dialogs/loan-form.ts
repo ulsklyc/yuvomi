@@ -13,8 +13,18 @@ import { appendCurrencyOptions } from '/settings/currency.js';
 import { state } from '../state.ts';
 import { isBorrowedLoan, formatAmount } from '../format.ts';
 import { refusalText, LOAN_REFUSALS } from '../refusals.ts';
+import type { BudgetLoan } from '../types.ts';
 
-function loanCurrencyFieldsHtml(loan) {
+interface LoanPreviewBody {
+  interest_mode: string;
+  principal: number | null;
+  fixed_rate: number;
+  initial_repayment_rate: number;
+  fixed_period_months?: number;
+  followup_rate?: number;
+}
+
+function loanCurrencyFieldsHtml(loan: BudgetLoan | null): string {
   const currency = loan?.currency || state.currency;
   const foreign = currency !== state.currency;
   const rate = Number(loan?.exchange_rate ?? 1);
@@ -36,16 +46,16 @@ function loanCurrencyFieldsHtml(loan) {
 // Füllt die Währungsliste und hält den Kurs-Hinweis aktuell. Der Hinweis nennt
 // die Richtung ausdrücklich (1 Fremdwährung = x Budget-Währung), weil ein Kurs
 // ohne Richtung die häufigste Fehlerquelle bei der Eingabe ist.
-function wireLoanCurrencyFields(panel) {
-  const select = panel.querySelector('#lm-currency');
+function wireLoanCurrencyFields(panel: HTMLElement): void {
+  const select = panel.querySelector('#lm-currency') as HTMLSelectElement | null;
   if (!select) return;
   appendCurrencyOptions(select, select.dataset.selected || state.currency);
 
-  const rateGroup = panel.querySelector('#lm-rate-group');
-  const rateInput = panel.querySelector('#lm-exchange-rate');
-  const hint = panel.querySelector('#lm-rate-hint');
+  const rateGroup = panel.querySelector('#lm-rate-group') as HTMLElement;
+  const rateInput = panel.querySelector('#lm-exchange-rate') as HTMLInputElement;
+  const hint = panel.querySelector('#lm-rate-hint') as HTMLElement;
 
-  const update = ({ currencyChanged = false } = {}) => {
+  const update = ({ currencyChanged = false }: { currencyChanged?: boolean } = {}) => {
     // Kreditsumme und Darlehensbetrag stehen in der gewählten Währung, nicht in
     // der Budget-Währung: ohne das Nachziehen zeigte ein auf JPY gestelltes
     // Darlehen weiter "0,00" und liesse Hundertstel Yen zu.
@@ -74,7 +84,7 @@ function wireLoanCurrencyFields(panel) {
 // der Loan-Tab im Eintrags-Dialog und der eigene Darlehens-Dialog - teilen sich
 // diesen Baustein: die Richtung (#638) doppelt zu pflegen hieße, dass ein über
 // den einen Weg angelegter Kredit stumm wieder als Einnahme gebucht wird.
-function loanIdentityFieldsHtml(loan) {
+function loanIdentityFieldsHtml(loan: BudgetLoan | null): string {
   const borrowed = isBorrowedLoan(loan);
   return `
     <div class="form-grid-2">
@@ -97,7 +107,7 @@ function loanIdentityFieldsHtml(loan) {
 }
 
 /** Titel des Darlehens - selten gesetzt, er steht hinter "Weitere Angaben" (R24). */
-function loanTitleFieldHtml(loan) {
+function loanTitleFieldHtml(loan: BudgetLoan | null): string {
   return `
     <div class="form-group">
       <label class="form-label" for="lm-title">${t('budget.loanTitleLabel')}</label>
@@ -109,7 +119,7 @@ function loanTitleFieldHtml(loan) {
 // Konto für die Raten (#638): Bis dahin hatte der Raten-Eintrag nie eine
 // Kontozuordnung. Der Block entfällt komplett, solange kein Konto angelegt ist -
 // genau wie im Eintrags-Dialog.
-function loanAccountFieldHtml(loan) {
+function loanAccountFieldHtml(loan: BudgetLoan | null): string {
   if (!(state.accounts?.length)) return '';
   const opts = `<option value="">${t('budget.noAccount')}</option>` + state.accounts.map((a) =>
     `<option value="${a.id}" ${loan?.account_id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`
@@ -124,11 +134,11 @@ function loanAccountFieldHtml(loan) {
 // Richtung (#638): benennt das Personenfeld live um. Bei einem aufgenommenen
 // Kredit ist das Gegenüber der Kreditgeber, nicht der Kreditnehmer - stünde dort
 // weiter „Person", wäre nicht erkennbar, wessen Name gemeint ist.
-function wireLoanDirectionField(panel) {
-  const dirSel = panel.querySelector('#lm-direction');
+function wireLoanDirectionField(panel: HTMLElement): void {
+  const dirSel = panel.querySelector('#lm-direction') as HTMLSelectElement | null;
   if (!dirSel) return;
-  const label = panel.querySelector('#lm-borrower-label');
-  const input = panel.querySelector('#lm-borrower');
+  const label = panel.querySelector('#lm-borrower-label') as HTMLElement | null;
+  const input = panel.querySelector('#lm-borrower') as HTMLInputElement | null;
   dirSel.addEventListener('change', () => {
     const borrowed = dirSel.value === 'borrowed';
     if (label) label.textContent = t(borrowed ? 'budget.loanLenderLabel' : 'budget.loanBorrowerLabel');
@@ -140,14 +150,14 @@ function wireLoanDirectionField(panel) {
 // != 'none' werden Betrag/Ratenanzahl ausgeblendet (der Server leitet sie aus
 // Kreditsumme + Sollzins + Anfangstilgung ab) und stattdessen die Zinsfelder
 // gezeigt. Wird von beiden Dialogen (Neuanlage via + und Bearbeiten) genutzt.
-function loanInterestFieldsHtml(loan) {
+function loanInterestFieldsHtml(loan: BudgetLoan | null): string {
   const it = loan?.interest ?? null;
   const mode = it?.mode ?? 'none';
   // Die Kreditsumme ist ein Geldbetrag in der Darlehenswährung, nicht in der
   // Budget-Währung; wireLoanCurrencyFields zieht sie bei einem Wechsel nach.
   const currency = loan?.currency || state.currency;
-  const v = (x) => (x != null ? esc(String(x)) : '');
-  const opt = (val, key) => `<option value="${val}" ${mode === val ? 'selected' : ''}>${t(key)}</option>`;
+  const v = (x: unknown) => (x != null ? esc(String(x)) : '');
+  const opt = (val: string, key: string) => `<option value="${val}" ${mode === val ? 'selected' : ''}>${t(key)}</option>`;
   return `
     <div class="form-group">
       <label class="form-label" for="lm-interest-mode">${t('budget.loanInterestModeLabel')}</label>
@@ -205,16 +215,19 @@ function loanInterestFieldsHtml(loan) {
 // unvollständig oder ungültig, Antwort noch unterwegs). Daran deckelt der
 // Vorschlag der gezahlten Raten (#1648) - dieselbe Zahl, die POST /loans als
 // installment_count speichert, ohne eine zweite Zinsformel im Client.
-function wireLoanInterestFields(panel, { onTerm = () => {} } = {}) {
-  const modeSel = panel.querySelector('#lm-interest-mode');
+function wireLoanInterestFields(
+  panel: HTMLElement,
+  { onTerm = () => {} }: { onTerm?: (months: number | null) => void } = {},
+): void {
+  const modeSel = panel.querySelector('#lm-interest-mode') as HTMLSelectElement | null;
   if (!modeSel) return;
-  const interestFields = panel.querySelector('#lm-interest-fields');
-  const variableFields = panel.querySelector('#lm-variable-fields');
-  const manualFields = panel.querySelector('#lm-manual-fields');
-  const preview = panel.querySelector('#lm-interest-preview');
-  const rateLabel = panel.querySelector('#lm-fixed-rate-label');
-  const variableHint = panel.querySelector('#lm-variable-hint');
-  let timer = null;
+  const interestFields = panel.querySelector('#lm-interest-fields') as HTMLElement;
+  const variableFields = panel.querySelector('#lm-variable-fields') as HTMLElement;
+  const manualFields = panel.querySelector('#lm-manual-fields') as HTMLElement | null;
+  const preview = panel.querySelector('#lm-interest-preview') as HTMLElement;
+  const rateLabel = panel.querySelector('#lm-fixed-rate-label') as HTMLElement | null;
+  const variableHint = panel.querySelector('#lm-variable-hint') as HTMLElement | null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   // Zählt die Anfragen: eine Antwort, die von einer späteren Eingabe überholt
   // wurde, darf weder Text noch Laufzeit setzen - sonst deckelte der Vorschlag
   // an der Laufzeit der VORIGEN Angaben.
@@ -223,22 +236,22 @@ function wireLoanInterestFields(panel, { onTerm = () => {} } = {}) {
   const requestPreview = () => {
     const mode = modeSel.value;
     const seq = ++request;
-    clearTimeout(timer);
+    clearTimeout(timer!);
     // Jede Änderung macht die bekannte Laufzeit ungültig, bis die neue da ist.
     onTerm(null);
     if (mode === 'none') { preview.textContent = ''; return; }
-    const body = {
+    const body: LoanPreviewBody = {
       interest_mode: mode,
-      principal: parseAmountInput(panel.querySelector('#lm-principal').value),
-      fixed_rate: parseFloat(panel.querySelector('#lm-fixed-rate').value),
-      initial_repayment_rate: parseFloat(panel.querySelector('#lm-initial-repayment').value),
+      principal: parseAmountInput((panel.querySelector('#lm-principal') as HTMLInputElement).value),
+      fixed_rate: parseFloat((panel.querySelector('#lm-fixed-rate') as HTMLInputElement).value),
+      initial_repayment_rate: parseFloat((panel.querySelector('#lm-initial-repayment') as HTMLInputElement).value),
     };
     if (mode === 'fixed_then_variable') {
-      body.fixed_period_months = parseInt(panel.querySelector('#lm-fixed-period').value, 10);
-      body.followup_rate = parseFloat(panel.querySelector('#lm-followup-rate').value);
+      body.fixed_period_months = parseInt((panel.querySelector('#lm-fixed-period') as HTMLInputElement).value, 10);
+      body.followup_rate = parseFloat((panel.querySelector('#lm-followup-rate') as HTMLInputElement).value);
     }
-    const incomplete = !(body.principal > 0) || !(body.fixed_rate >= 0) || !(body.initial_repayment_rate > 0)
-      || (mode === 'fixed_then_variable' && !(body.fixed_period_months > 0 && body.followup_rate >= 0));
+    const incomplete = !(body.principal! > 0) || !(body.fixed_rate >= 0) || !(body.initial_repayment_rate > 0)
+      || (mode === 'fixed_then_variable' && !(body.fixed_period_months! > 0 && body.followup_rate! >= 0));
     if (incomplete) { preview.textContent = ''; return; }
     timer = setTimeout(async () => {
       try {
@@ -247,13 +260,13 @@ function wireLoanInterestFields(panel, { onTerm = () => {} } = {}) {
         if (!data?.ok) {
           // Zwei Faelle, zwei Saetze (#1668): die Rate deckt die Zinsen nicht,
           // oder das Darlehen liefe laenger, als gerechnet wird.
-          preview.textContent = refusalText(LOAN_REFUSALS.get(data?.reason) ?? [null, 'budget.loanPreviewInvalid'], data?.max);
+          preview.textContent = refusalText((LOAN_REFUSALS.get(data?.reason) ?? [null, 'budget.loanPreviewInvalid']) as any, data?.max);
           return;
         }
         onTerm(Number.isInteger(data.total_months) && data.total_months >= 1 ? data.total_months : null);
         // Die Vorschau rechnet in der im Dialog gewählten Darlehenswährung (#582) -
         // die Kreditsumme darüber wird ja ebenfalls in dieser Währung eingegeben.
-        const currency = panel.querySelector('#lm-currency')?.value || state.currency;
+        const currency = panel.querySelector<HTMLSelectElement>('#lm-currency')?.value || state.currency;
         preview.textContent = t('budget.loanPreviewSummary', {
           rate: formatAmount(data.monthly_payment, currency),
           term: t('budget.loanTermYearsMonths', { years: Math.floor(data.total_months / 12), months: data.total_months % 12 }),
@@ -310,15 +323,15 @@ function wireLoanInterestFields(panel, { onTerm = () => {} } = {}) {
  *
  * @returns {{ setTerm: (months: number|null) => void }}
  */
-function wireLoanPaidInstallmentsField(panel) {
-  const paid = panel.querySelector('#lm-paid');
+function wireLoanPaidInstallmentsField(panel: HTMLElement): { setTerm: (months: number | null) => void } {
+  const paid = panel.querySelector('#lm-paid') as HTMLInputElement | null;
   // Bearbeiten-Modus: das Feld gibt es dort bewusst nicht.
   if (!paid) return { setTerm() {} };
-  const start = panel.querySelector('#lm-start');
-  const installments = panel.querySelector('#lm-installments');
-  const modeSel = panel.querySelector('#lm-interest-mode');
+  const start = panel.querySelector('#lm-start') as HTMLInputElement;
+  const installments = panel.querySelector('#lm-installments') as HTMLInputElement | null;
+  const modeSel = panel.querySelector('#lm-interest-mode') as HTMLSelectElement | null;
   let touched = false;
-  let derivedTerm = null;
+  let derivedTerm: number | null = null;
   paid.addEventListener('input', () => { touched = true; });
 
   const suggest = () => {
@@ -328,7 +341,7 @@ function wireLoanPaidInstallmentsField(panel) {
     const now = todayKey().slice(0, 7).split('-');
     let months = Math.max(0, (Number(now[0]) - Number(m[1])) * 12 + (Number(now[1]) - Number(m[2])));
     if ((modeSel?.value ?? 'none') === 'none') {
-      const count = parseInt(installments?.value, 10);
+      const count = parseInt(installments?.value as string, 10);
       if (Number.isInteger(count) && count >= 1) months = Math.min(months, count);
     } else {
       months = derivedTerm === null ? 0 : Math.min(months, derivedTerm);
@@ -340,7 +353,7 @@ function wireLoanPaidInstallmentsField(panel) {
   modeSel?.addEventListener('change', suggest);
   suggest();
   return {
-    setTerm(months) {
+    setTerm(months: number | null) {
       derivedTerm = months;
       suggest();
     },
@@ -365,7 +378,7 @@ function wireLoanPaidInstallmentsField(panel) {
  *                                  bei der Neuanlage; der Aufrufer kennt seinen Kontext
  *                                  (angezeigter Monat der Übersicht bzw. heute).
  */
-export function loanFormFieldsHtml(loan, { startMonth }) {
+export function loanFormFieldsHtml(loan: BudgetLoan | null, { startMonth }: { startMonth: string }): string {
   const isEdit = Boolean(loan);
   const loanCurrency = loan?.currency || state.currency;
   /* DAS DARLEHEN IM GELDGERUEST (Critique R24 G4-Budget-P1-1): zwoelf Felder
@@ -422,7 +435,7 @@ export function loanFormFieldsHtml(loan, { startMonth }) {
 }
 
 /** Verhalten zu loanFormFieldsHtml() - ebenfalls die eine Stelle für beide Dialoge. */
-export function wireLoanFormFields(panel) {
+export function wireLoanFormFields(panel: HTMLElement): void {
   wireLoanDirectionField(panel);
   wireLoanCurrencyFields(panel);
   // Erst das Feld der gezahlten Raten, dann die Zinsfelder: die Vorschau meldet

@@ -17,6 +17,7 @@ import { rejectAmount, showBudgetError, BUDGET_SAVE_FAILED } from './refusals.ts
 import { reloadMonth, findEntry } from './data.ts';
 import { collapseEntryThenRedraw, redrawEntries } from './views/ledger.ts';
 import { recurringChoiceModal, deleteEntrySeries } from './dialogs/series.ts';
+import type { BudgetEntry } from './types.ts';
 
 // --------------------------------------------------------
 // Eintrag löschen
@@ -29,7 +30,7 @@ import { recurringChoiceModal, deleteEntrySeries } from './dialogs/series.ts';
  * Dienst bucht am 3. statt am 1. ab, und 19,99 statt 20,00. Ein reines
  * Bestaetigen haette die Diskrepanz zum Kontoauszug bestehen lassen.
  */
-export async function openConfirmBookingModal(id) {
+export async function openConfirmBookingModal(id: number | string) {
   if (readOnly()) return;
   const entry = state.entries.find((e) => e.id === id);
   if (!entry) return;
@@ -62,7 +63,7 @@ export async function openConfirmBookingModal(id) {
       panel.querySelector('#cb-save').addEventListener('click', async () => {
         if (readOnly()) return;
         const amountEl = panel.querySelector('#cb-amount');
-        if (rejectAmount(amountEl, currency, { original: absAmount })) return;
+        if (rejectAmount(amountEl, currency, { original: absAmount as any })) return;
         const value = parseAmountInput(amountEl.value);
         const date = panel.querySelector('#cb-date').value;
         const modalContext = captureModalContext();
@@ -70,7 +71,7 @@ export async function openConfirmBookingModal(id) {
           await api.patch(`/budget/${id}/confirm`, { amount: value, date: date || undefined });
           closeModal({ force: true, context: modalContext });
           await reloadAfterSave(() => reloadMonth());
-          budgetHooks.renderBody();
+          budgetHooks.renderBody!();
           refocusAfterRender();
           window.yuvomi?.showToast(t('budget.confirmSaved'), 'success');
         } catch (err) {
@@ -81,7 +82,7 @@ export async function openConfirmBookingModal(id) {
   });
 }
 
-export async function deleteEntry(id) {
+export async function deleteEntry(id: number | string) {
   if (readOnly()) return;
   const entry = findEntry(id);
   if (entry?.transfer_entry_id) {
@@ -98,7 +99,7 @@ export async function deleteEntry(id) {
     }
     const prompt = t(deletesSeries ? 'budget.transferDeleteSeriesConfirm' : 'budget.transferDeleteConfirm');
     if (!await confirmOverModal(prompt, { confirmLabel: t('common.delete'), danger: true, detail: t('budget.transferDeleteConfirmDetail') })) return;
-    try { await api.delete(route); await reloadMonth(); budgetHooks.renderBody(); refocusAfterRender(); }
+    try { await api.delete(route); await reloadMonth(); budgetHooks.renderBody!(); refocusAfterRender(); }
     catch (err) { showBudgetError(err, { fallback: BUDGET_SAVE_FAILED }); }
     return;
   }
@@ -140,12 +141,12 @@ export async function deleteEntry(id) {
       await api.delete(`/budget/${id}`, { keepalive });
       if (keepalive) return; // Seite verschwindet — kein UI-Refresh mehr
       await reloadMonth();
-      budgetHooks.renderBody();
+      budgetHooks.renderBody!();
     },
     restore: (err) => {
       // Nur in den Monat zurueck, aus dem sie kam: nach dem Blaettern zeigt
       // die Liste einen anderen Monat, und die Buchung gehoert nicht hinein.
-      const byDate = (a, b) => new Date(b.date) - new Date(a.date);
+      const byDate = (a: BudgetEntry, b: BudgetEntry) => (new Date(b.date) as unknown as number) - (new Date(a.date) as unknown as number);
       let back = false;
       if (entry && inMonth && String(entry.date ?? '').slice(0, 7) === state.month) {
         state.entries = [...state.entries, entry].sort(byDate);

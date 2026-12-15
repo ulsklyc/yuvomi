@@ -11,6 +11,7 @@ import { todayKey } from '/shared/date.js';
 import { parseAmountInput } from '/utils/money.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { state, budgetHooks } from '../state.ts';
+import type { BudgetLoan } from '../types.ts';
 import { readOnly } from '../read-only.ts';
 import { rejectAmount, showLoanSaveError, showBudgetError } from '../refusals.ts';
 import { reloadMonth } from '../data.ts';
@@ -24,8 +25,8 @@ import { loanFormFieldsHtml, wireLoanFormFields } from './loan-form.ts';
  *
  * @returns {{ value: number|null }|{ invalid: true }}
  */
-function readPaidInstallments(panel) {
-  const field = panel.querySelector('#lm-paid');
+function readPaidInstallments(panel: HTMLElement): { value: number | null; invalid?: undefined } | { invalid: true; value?: undefined } {
+  const field = panel.querySelector<HTMLInputElement>('#lm-paid');
   // Ein type=number-Feld liefert '' auch fuer Unlesbares ("abc", "1e"); das
   // sagt validity.badInput - ein leeres Feld ist dagegen gueltig.
   if (!field || (field.value.trim() === '' && !field.validity?.badInput)) return { value: null };
@@ -44,8 +45,8 @@ function readPaidInstallments(panel) {
  *
  * @returns {{ value: number|null }|{ invalid: true }}
  */
-function readDueDay(panel) {
-  const field = panel.querySelector('#lm-due-day');
+function readDueDay(panel: HTMLElement): { value: number | null; invalid?: undefined } | { invalid: true; value?: undefined } {
+  const field = panel.querySelector<HTMLInputElement>('#lm-due-day');
   // Wie bei den gezahlten Raten: ein type=number-Feld liefert '' auch fuer
   // Unlesbares, das sagt validity.badInput.
   if (!field || (field.value.trim() === '' && !field.validity?.badInput)) return { value: null };
@@ -67,7 +68,7 @@ function readDueDay(panel) {
  *
  * @returns {Promise<number|null>}
  */
-async function loanTermFromPreview(body) {
+async function loanTermFromPreview(body: Record<string, any>): Promise<number | null> {
   try {
     const { data } = await api.post('/budget/loans/preview', body);
     return data?.ok && Number.isInteger(data.total_months) ? data.total_months : null;
@@ -76,14 +77,14 @@ async function loanTermFromPreview(body) {
   }
 }
 
-export async function saveLoanFromPanel(panel, saveBtn, { loan = null, closeAfterSave = false } = {}) {
+export async function saveLoanFromPanel(panel: HTMLElement, saveBtn: HTMLButtonElement, { loan = null, closeAfterSave = false }: { loan?: BudgetLoan | null; closeAfterSave?: boolean } = {}) {
   if (readOnly()) return;
   const isEdit = Boolean(loan);
-  const borrower = panel.querySelector('#lm-borrower').value.trim();
-  const title = panel.querySelector('#lm-title').value.trim() || borrower;
-  const start_month = panel.querySelector('#lm-start').value;
-  const notes = panel.querySelector('#lm-notes').value.trim();
-  const mode = panel.querySelector('#lm-interest-mode')?.value ?? 'none';
+  const borrower = panel.querySelector<HTMLInputElement>('#lm-borrower')!.value.trim();
+  const title = panel.querySelector<HTMLInputElement>('#lm-title')!.value.trim() || borrower;
+  const start_month = panel.querySelector<HTMLInputElement>('#lm-start')!.value;
+  const notes = panel.querySelector<HTMLInputElement>('#lm-notes')!.value.trim();
+  const mode = panel.querySelector<HTMLSelectElement>('#lm-interest-mode')?.value ?? 'none';
 
   if (!borrower) {
     reportFieldError(panel.querySelector('#lm-borrower'), t('budget.loanBorrowerRequired'));
@@ -96,23 +97,23 @@ export async function saveLoanFromPanel(panel, saveBtn, { loan = null, closeAfte
 
   // Währung je Darlehen (#582): Der Kurs zählt nur bei einer abweichenden Währung;
   // sonst schickt der Client gar keinen, damit der Server ihn auf 1 normalisiert.
-  const currency = panel.querySelector('#lm-currency')?.value || state.currency;
+  const currency = panel.querySelector<HTMLSelectElement>('#lm-currency')?.value || state.currency;
   let exchange_rate = 1;
   if (currency !== state.currency) {
-    exchange_rate = parseFloat(panel.querySelector('#lm-exchange-rate').value);
+    exchange_rate = parseFloat(panel.querySelector<HTMLInputElement>('#lm-exchange-rate')!.value);
     if (!Number.isFinite(exchange_rate) || exchange_rate <= 0) {
       reportFieldError(panel.querySelector('#lm-exchange-rate'), t('budget.loanExchangeRateRequired'));
       return;
     }
   }
 
-  let body;
+  let body: Record<string, any>;
   if (mode === 'none') {
-    const total_amount = parseAmountInput(panel.querySelector('#lm-amount').value);
-    const installment_count = parseInt(panel.querySelector('#lm-installments').value, 10);
+    const total_amount = parseAmountInput(panel.querySelector<HTMLInputElement>('#lm-amount')!.value);
+    const installment_count = parseInt(panel.querySelector<HTMLInputElement>('#lm-installments')!.value, 10);
     // Gegen die Darlehenswährung, nicht gegen die des Budgets: ein Darlehen in
     // JPY rastert in ganzen Yen, auch wenn der Haushalt in EUR rechnet.
-    if (rejectAmount(panel.querySelector('#lm-amount'), currency, {
+    if (rejectAmount(panel.querySelector<HTMLInputElement>('#lm-amount'), currency, {
       original: loan?.total_amount ?? null,
       originalCurrency: loan?.currency || (loan ? state.currency : null),
     })) return;
@@ -129,14 +130,14 @@ export async function saveLoanFromPanel(panel, saveBtn, { loan = null, closeAfte
     body = { borrower, title, start_month, notes, interest_mode: 'none', total_amount, installment_count };
     if (paid.value !== null) body.paid_installments = paid.value;
   } else {
-    const principal = parseAmountInput(panel.querySelector('#lm-principal').value);
-    const fixed_rate = parseFloat(panel.querySelector('#lm-fixed-rate').value);
-    const initial_repayment_rate = parseFloat(panel.querySelector('#lm-initial-repayment').value);
-    if (!String(panel.querySelector('#lm-principal').value ?? '').trim()) {
+    const principal = parseAmountInput(panel.querySelector<HTMLInputElement>('#lm-principal')!.value);
+    const fixed_rate = parseFloat(panel.querySelector<HTMLInputElement>('#lm-fixed-rate')!.value);
+    const initial_repayment_rate = parseFloat(panel.querySelector<HTMLInputElement>('#lm-initial-repayment')!.value);
+    if (!String(panel.querySelector<HTMLInputElement>('#lm-principal')!.value ?? '').trim()) {
       reportFieldError(panel.querySelector('#lm-principal'), t('budget.loanPrincipalRequired'));
       return;
     }
-    if (rejectAmount(panel.querySelector('#lm-principal'), currency, {
+    if (rejectAmount(panel.querySelector<HTMLInputElement>('#lm-principal'), currency, {
       original: loan?.interest?.principal ?? null,
       originalCurrency: loan?.currency || (loan ? state.currency : null),
     })) return;
@@ -150,8 +151,8 @@ export async function saveLoanFromPanel(panel, saveBtn, { loan = null, closeAfte
     }
     body = { borrower, title, start_month, notes, interest_mode: mode, principal, fixed_rate, initial_repayment_rate };
     if (mode === 'fixed_then_variable') {
-      const fixed_period_months = parseInt(panel.querySelector('#lm-fixed-period').value, 10);
-      const followup_rate = parseFloat(panel.querySelector('#lm-followup-rate').value);
+      const fixed_period_months = parseInt(panel.querySelector<HTMLInputElement>('#lm-fixed-period')!.value, 10);
+      const followup_rate = parseFloat(panel.querySelector<HTMLInputElement>('#lm-followup-rate')!.value);
       if (!Number.isInteger(fixed_period_months) || fixed_period_months < 1 || fixed_period_months > 600) {
         reportFieldError(panel.querySelector('#lm-fixed-period'), t('budget.loanFixedPeriodRequired'));
         return;
@@ -175,8 +176,8 @@ export async function saveLoanFromPanel(panel, saveBtn, { loan = null, closeAfte
   // Richtung (#638) und Konto: der Server leitet daraus Vorzeichen, Kategorie und
   // Kontobelastung der Raten ab. Fehlt der Konto-Block (kein Konto angelegt), wird
   // account_id gar nicht mitgeschickt, damit ein PUT die Zuordnung nicht löscht.
-  body.direction = panel.querySelector('#lm-direction')?.value === 'borrowed' ? 'borrowed' : 'lent';
-  const accountSel = panel.querySelector('#lm-account');
+  body.direction = panel.querySelector<HTMLSelectElement>('#lm-direction')?.value === 'borrowed' ? 'borrowed' : 'lent';
+  const accountSel = panel.querySelector<HTMLSelectElement>('#lm-account');
   if (accountSel) body.account_id = accountSel.value === '' ? null : parseInt(accountSel.value, 10);
 
   const saveLabel = isEdit ? t('common.save') : t('common.add');
@@ -197,13 +198,13 @@ export async function saveLoanFromPanel(panel, saveBtn, { loan = null, closeAfte
   }
   try {
     if (isEdit) {
-      await api.put(`/budget/loans/${loan.id}`, body);
+      await api.put(`/budget/loans/${loan!.id}`, body);
     } else {
       await api.post('/budget/loans', body);
     }
     await reloadAfterSave(() => reloadMonth());
     if (closeAfterSave) closeModal({ force: true, context: modalContext });
-    budgetHooks.renderBody();
+    budgetHooks.renderBody!();
     window.yuvomi?.showToast(isEdit ? t('budget.loanSavedToast') : t('budget.loanAddedToast'), 'success');
   } catch (err) {
     saveBtn.disabled = false;
@@ -212,7 +213,7 @@ export async function saveLoanFromPanel(panel, saveBtn, { loan = null, closeAfte
   }
 }
 
-export function openLoanModal(loan = null) {
+export function openLoanModal(loan: BudgetLoan | null = null) {
   if (readOnly()) return;
   const isEdit = Boolean(loan);
   const content = `
@@ -245,7 +246,7 @@ export function openLoanModal(loan = null) {
   });
 }
 
-export async function markLoanPayment(id) {
+export async function markLoanPayment(id: number) {
   if (readOnly()) return;
   const loan = state.loans.loans.find((item) => item.id === id);
   if (!loan?.next_installment_number) return;
@@ -258,12 +259,12 @@ export async function markLoanPayment(id) {
       installment_number: loan.next_installment_number,
       amount: loan.next_installment_number === loan.installment_count
         ? loan.remaining_amount
-        : Math.min(loan.installment_amount, loan.remaining_amount),
+        : Math.min(loan.installment_amount!, loan.remaining_amount),
       paid_date: paidDate,
     });
     const paymentId = res.data?.payment?.id;
     await reloadAfterSave(() => reloadMonth());
-    budgetHooks.renderBody();
+    budgetHooks.renderBody!();
     vibrate(30);
 
     // Undo wie bei Löschungen: die eine Geld-Aktion, die eine Verpflichtung
@@ -273,7 +274,7 @@ export async function markLoanPayment(id) {
         try {
           await api.delete(`/budget/loans/${id}/payments/${paymentId}`);
           await reloadMonth();
-          budgetHooks.renderBody();
+          budgetHooks.renderBody!();
         } catch (err) {
           showBudgetError(err);
         }
@@ -286,13 +287,13 @@ export async function markLoanPayment(id) {
   }
 }
 
-export async function deleteLoan(id) {
+export async function deleteLoan(id: number) {
   if (readOnly()) return;
   const loan = state.loans.loans.find((item) => item.id === id);
   if (!loan) return;
 
   state.loans.loans = state.loans.loans.filter((item) => item.id !== id);
-  budgetHooks.renderBody();
+  budgetHooks.renderBody!();
 
   scheduleUndoableDelete({
     message: t('budget.loanDeletedToast'),
@@ -300,24 +301,24 @@ export async function deleteLoan(id) {
       await api.delete(`/budget/loans/${id}`, { keepalive });
       if (keepalive) return; // Seite verschwindet — kein UI-Refresh mehr
       await reloadMonth();
-      budgetHooks.renderBody();
+      budgetHooks.renderBody!();
     },
     restore: (err) => {
       state.loans.loans = [...state.loans.loans, loan];
-      budgetHooks.renderBody();
+      budgetHooks.renderBody!();
       if (err) showBudgetError(err);
     },
   });
 }
 
-export async function deleteLoanPayment(loanId, paymentId) {
+export async function deleteLoanPayment(loanId: number, paymentId: number) {
   if (readOnly()) return;
   const loan = state.loans.loans.find((item) => item.id === loanId);
   const payment = loan?.payments?.find((item) => item.id === paymentId);
 
   if (loan && payment) {
-    loan.payments = loan.payments.filter((item) => item.id !== paymentId);
-    budgetHooks.renderBody();
+    loan.payments = loan.payments!.filter((item) => item.id !== paymentId);
+    budgetHooks.renderBody!();
   }
 
   scheduleUndoableDelete({
@@ -326,12 +327,12 @@ export async function deleteLoanPayment(loanId, paymentId) {
       await api.delete(`/budget/loans/${loanId}/payments/${paymentId}`, { keepalive });
       if (keepalive) return; // Seite verschwindet — kein UI-Refresh mehr
       await reloadMonth();
-      budgetHooks.renderBody();
+      budgetHooks.renderBody!();
     },
     restore: (err) => {
       if (loan && payment) {
         loan.payments = [...(loan.payments || []), payment];
-        budgetHooks.renderBody();
+        budgetHooks.renderBody!();
       }
       if (err) showBudgetError(err);
     },

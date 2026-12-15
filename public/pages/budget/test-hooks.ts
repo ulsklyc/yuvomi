@@ -35,7 +35,7 @@ import { updateTabs, renderBody, budgetChipHtml } from './views/body.ts';
 // Sichtbarkeitsregel des „Aktuell"-Resets sind verhaltensgetrieben gepinnt
 // (test-budget-ui.js, #1164) - gerendertes Markup und echte Sync-Funktion
 // statt Quelltext-Regex.
-export const __test = {
+const testDoor = {
   entryFormErrors,
   // #2443: der Stepper weicht, wenn der Titel neben ihm nicht ganz steht.
   syncHeadFit,
@@ -101,7 +101,7 @@ export const __test = {
   // Wrapper laesst den TATSAECHLICHEN Render-Pfad laufen (mit einem
   // uebergebenen Test-Container statt des Modul-internen `_container`),
   // damit der Test die echte Verdrahtung prueft, nicht ihre Textform.
-  updateTabsForTest(container) {
+  updateTabsForTest(container: HTMLElement) {
     budgetMod._container = container;
     updateTabs();
   },
@@ -148,14 +148,14 @@ export const __test = {
   stepPeriod,
   jumpToCurrentPeriod,
   changeTab,
-  renderBodyForTest(container) {
+  renderBodyForTest(container: HTMLElement) {
     budgetMod._container = container;
     renderBody();
   },
   // Re-Critique 2026-09-27 (M4): die beiden Aufklapper der mobilen Kopfzeile
   // gegen einen Test-Container - beide Knoepfe des Diagramms muessen denselben
   // Zustand melden.
-  toggleCategoryChartForTest(container) {
+  toggleCategoryChartForTest(container: HTMLElement) {
     budgetMod._container = container;
     toggleCategoryChart();
   },
@@ -164,30 +164,43 @@ export const __test = {
   budgetChipHtml,
   ledgerStatusText,
   // #1593: "Filter leeren" und der Fokus danach gegen einen Test-Container.
-  clearBudgetFiltersForTest(container) {
+  clearBudgetFiltersForTest(container: HTMLElement) {
     budgetMod._container = container;
     clearBudgetFilters();
   },
-  budgetBodyClickForTest(container, event) {
+  budgetBodyClickForTest(container: HTMLElement, event: any) {
     budgetMod._container = container;
     onBudgetBodyClick(event, container.querySelector('#budget-body'));
   },
-  toggleCategoryFilterForTest(container, category) {
+  toggleCategoryFilterForTest(container: HTMLElement, category: any) {
     budgetMod._container = container;
     toggleCategoryFilter(category);
   },
-  toggleSubcategoryFilterForTest(container, category, key) {
+  toggleSubcategoryFilterForTest(container: HTMLElement, category: any, key: any) {
     budgetMod._container = container;
     toggleSubcategoryFilter(category, key);
   },
   // #1593: Monatswechsel behaelt den Filter.
   loadMonthForTest: loadMonth,
-  focusFilterResultForTest(container, options) {
+  focusFilterResultForTest(container: HTMLElement, options: any) {
     budgetMod._container = container;
     focusFilterResult(options);
   },
-  toggleBalanceDetailsForTest(container) {
+  toggleBalanceDetailsForTest(container: HTMLElement) {
     budgetMod._container = container;
     toggleBalanceDetails();
   },
 };
+
+/**
+ * The suites hand the door stand-ins - fake containers, half entries - as they
+ * did while the page was untyped. So the door takes any arguments but keeps
+ * what a function returns, and the fields of `state` stay open.
+ */
+type LooseState<T> = { [K in keyof T]: T[K] extends readonly unknown[] ? any[] : any };
+type LooseDoor<T> = {
+  [K in keyof T]: K extends 'state' ? LooseState<T[K]>
+    : T[K] extends (...args: any[]) => infer R ? (...args: any[]) => R : any;
+};
+
+export const __test: LooseDoor<typeof testDoor> = testDoor;

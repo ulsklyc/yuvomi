@@ -9,7 +9,13 @@ import { budgetCategoryLabel } from '/utils/category-labels.js';
 import { categoryColorIndex } from '/utils/budget-category-colors.js';
 import { state } from './state.ts';
 
-const SUBCATEGORY_I18N = () => ({
+interface CategoryItem {
+  key: string;
+  name?: string;
+  [key: string]: any;
+}
+
+const SUBCATEGORY_I18N = (): Record<string, string> => ({
   saving:                   t('budget.catSaving'),
   rent_mortgage:            t('budget.subcatRentMortgage'),
   condominium:              t('budget.subcatCondominium'),
@@ -61,7 +67,7 @@ const MASKED_CATEGORY = '__private__';
  * Muss mit BUDGET_VISIBILITY_VALUES im gleichnamigen Server-Modul uebereinstimmen. */
 export const VISIBILITY_LEVELS = ['private', 'shared_amount', 'shared'];
 
-export function categoryLabel(category) {
+export function categoryLabel(category: string | CategoryItem | null | undefined): string {
   // Der Sammel-Bucket fremder 'shared_amount'-Buchungen (#659) ist keine echte
   // Kategorie und steht in keiner Kategorienliste - er kommt vom Server als
   // Schluessel, damit die Maske nicht an einer Sprache klebt.
@@ -72,33 +78,33 @@ export function categoryLabel(category) {
     : [...expenseCategories(), ...incomeCategories()].find((c) => c.key === category);
   const key = item?.key ?? category;
   const name = item?.name ?? category;
-  return budgetCategoryLabel(key, name, t);
+  return budgetCategoryLabel(key as string, name as string, t);
 }
 
-export function subcategoryLabel(subcategory) {
+export function subcategoryLabel(subcategory: string | CategoryItem | null | undefined): string {
   const item = typeof subcategory === 'object'
     ? subcategory
-    : Object.values(state.meta.subcategories ?? {}).flat().find((s) => s.key === subcategory);
+    : (Object.values(state.meta.subcategories ?? {}).flat() as CategoryItem[]).find((s) => s.key === subcategory);
   const key = item?.key ?? subcategory;
   const name = item?.name ?? subcategory;
-  return SUBCATEGORY_I18N()[key] ?? name;
+  return SUBCATEGORY_I18N()[key as string] ?? (name as string);
 }
 
-export function expenseCategories() {
-  return state.meta.expenseCategories ?? [];
+export function expenseCategories(): CategoryItem[] {
+  return (state.meta.expenseCategories ?? []) as unknown as CategoryItem[];
 }
 
 /** Farbzuordnung des gezeigten Zeitraums - die Farbe kommt aus der Katalogstelle (R19). */
-export function categoryColors(byCategory) {
+export function categoryColors(byCategory: Array<{ category: string; expenses: number }>): Map<string, number> {
   return categoryColorIndex(byCategory, expenseCategories().map((c) => c.key));
 }
 
-export function incomeCategories() {
-  return state.meta.incomeCategories ?? [];
+export function incomeCategories(): CategoryItem[] {
+  return (state.meta.incomeCategories ?? []) as unknown as CategoryItem[];
 }
 
-export function getSubcategories(category) {
-  return state.meta.subcategories?.[category] || [];
+export function getSubcategories(category: string): CategoryItem[] {
+  return (state.meta.subcategories?.[category] || []) as CategoryItem[];
 }
 
 /* DIE UNTERKATEGORIE WIRD GEWAEHLT, NICHT GESETZT (Re-Critique 2026-09-27,
@@ -109,14 +115,14 @@ export function getSubcategories(category) {
  * es auch keine Pflicht (der Server laesst sie dann leer). Ein Bestandswert,
  * der zur Kategorie gehoert, bleibt stehen. Markup und Kategoriewahl im
  * offenen Dialog lesen beide diese eine Regel. */
-export function subcategoryChoice(category, selected = '') {
+export function subcategoryChoice(category: string, selected: string | null | undefined = ''): { value: string; required: boolean; placeholder: boolean } {
   const subs = getSubcategories(category);
   const several = subs.length > 1;
-  const value = subs.some((s) => s.key === selected) ? selected : (subs.length === 1 ? subs[0].key : '');
+  const value = subs.some((s) => s.key === selected) ? (selected as string) : (subs.length === 1 ? subs[0].key : '');
   return { value, required: several, placeholder: several };
 }
 
-export function subcategoryPlaceholderOption(selected) {
+export function subcategoryPlaceholderOption(selected: boolean | string | null | undefined): string {
   return `<option value="" disabled${selected ? ' selected' : ''}>${esc(t('budget.subcategoryPlaceholder'))}</option>`;
 }
 
@@ -124,11 +130,11 @@ export function subcategoryPlaceholderOption(selected) {
  * stand `defaultCategory()` - die erste Kategorie als Vorgabe, genau die Regel,
  * die still Miete buchte; aufgerufen wurde sie zuletzt nirgends mehr. `disabled`:
  * zurueck auf "keine Wahl" fuehrt kein Weg, nur zu einer anderen Kategorie. */
-export function categoryPlaceholderOption(selected) {
+export function categoryPlaceholderOption(selected: boolean | string | null | undefined): string {
   return `<option value="" disabled${selected ? ' selected' : ''}>${esc(t('budget.categoryPlaceholder'))}</option>`;
 }
 
-export function getMonthName(monthIndex) {
+export function getMonthName(monthIndex: number): string {
   // monthIndex: 0-based (0=Januar, 11=Dezember)
   const date = new Date(2000, monthIndex, 1);
   return new Intl.DateTimeFormat(getLocale(), { month: 'long' }).format(date);

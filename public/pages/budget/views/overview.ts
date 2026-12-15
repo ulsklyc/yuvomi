@@ -13,6 +13,29 @@ import { categoryLabel, categoryColors, subcategoryLabel, getSubcategories, expe
 import { viewCurrency } from '../accounts.ts';
 import { amountByRole } from '../format.ts';
 import { visibleEntries } from './ledger.ts';
+import type { BudgetEntry, BudgetSummary } from '../types.ts';
+
+type BlockKind = 'expenses' | 'income' | 'transfers';
+
+interface CategoryRow {
+  category: string;
+  income?: number | null;
+  expenses?: number | null;
+  transfers?: number | null;
+  total?: number | null;
+  [key: string]: any;
+}
+
+interface ChartRow {
+  category: string;
+  amount: number;
+}
+
+interface ChartBlocks {
+  expenses: ChartRow[];
+  income: ChartRow[];
+  transfers: ChartRow[];
+}
 
 /* ZWEI SKALEN STATT EINER (Critique 2026-09-25, P2). Einnahmen und Ausgaben
  * teilten sich ein Maximum (`maxAbs` ueber alle Kategorien): das Gehalt
@@ -27,29 +50,29 @@ import { visibleEntries } from './ledger.ts';
  * mit Ein- UND Ausgaben steht in beiden, und jeder Block summiert sich zu
  * seiner Kennzahl-Karte. Ohne die Felder (aeltere Antwort) entscheidet das
  * Vorzeichen des Saldos wie bisher. */
-export function categoryBlocks(byCategory) {
-  const part = (c, kind) => {
+export function categoryBlocks(byCategory: CategoryRow[]): ChartBlocks {
+  const part = (c: CategoryRow, kind: BlockKind): number => {
     if (kind === 'transfers') return Number(c.transfers) || 0;
     const own = kind === 'expenses' ? c.expenses : c.income;
     if (own != null) return Number(own) || 0;
     const total = Number(c.total) || 0;
     return kind === 'expenses' ? Math.min(total, 0) : Math.max(total, 0);
   };
-  const block = (kind) => byCategory
+  const block = (kind: BlockKind): ChartRow[] => byCategory
     .map((c) => ({ category: c.category, amount: part(c, kind) }))
     .filter((r) => r.amount !== 0)
     .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
   return { expenses: block('expenses'), income: block('income'), transfers: block('transfers') };
 }
 
-const CHART_BLOCKS = [
+const CHART_BLOCKS: Array<{ kind: BlockKind; labelKey: string }> = [
   { kind: 'expenses', labelKey: 'budget.expenses' },
   { kind: 'income', labelKey: 'budget.income' },
   { kind: 'transfers', labelKey: 'budget.summaryTransfers' },
 ];
 
-function blockTotal(rows) {
-  return rows.reduce((sum, r) => sum + r.amount, 0);
+function blockTotal(rows: ChartRow[]): number {
+  return rows.reduce((sum: number, r: ChartRow) => sum + r.amount, 0);
 }
 
 /* KEIN MINUS UNTER "AUSGABEN" (R23, Critique g4). Der Blocktitel nennt die
@@ -57,14 +80,14 @@ function blockTotal(rows) {
  * sagte sie in jeder Zeile ein zweites Mal. Ausgaben und Einnahmen stehen als
  * Betrag (Rolle `total`, die Richtung steht im Label); Umbuchungen behalten ihr
  * Vorzeichen, denn dort IST es die Auskunft (hinein oder hinaus). */
-function blockAmountText(amount, kind) {
+function blockAmountText(amount: number, kind: BlockKind): string {
   return kind === 'transfers'
     ? amountByRole(amount, 'flow', { currency: viewCurrency() }).text
     : amountByRole(amount, 'total', { currency: viewCurrency() }).text;
 }
 
 /* Wie in der Statistik: der Anteil steht nur bei Ausgaben, leise hinter dem Betrag. */
-function shareHtml(part, total) {
+function shareHtml(part: number, total: number): string {
   return ` <span class="budget-bar-row__share">${esc(sharePercent(part, total))}</span>`;
 }
 
@@ -72,7 +95,7 @@ function shareHtml(part, total) {
 // Anzahl Kategorien + groesster Posten mit Anteil AM BLOCK - seit den
 // getrennten Skalen ist ein Anteil an Einnahmen plus Ausgaben keine Aussage
 // mehr. Wird als .sr-only-Text vor dem rein visuellen Balken-Chart ausgegeben.
-export function chartSummary(byCategory) {
+export function chartSummary(byCategory: CategoryRow[]): string {
   const blocks = categoryBlocks(byCategory);
   return CHART_BLOCKS
     .filter(({ kind }) => blocks[kind].length)
@@ -105,12 +128,12 @@ export function chartSummary(byCategory) {
  * Monatswechsel. */
 export const CHART_LEAD = 3;
 
-function chartLeadKind(blocks) {
+function chartLeadKind(blocks: ChartBlocks): BlockKind {
   return blocks.expenses.length ? 'expenses' : blocks.income.length ? 'income' : 'transfers';
 }
 
 /** Blendet die einspaltige Kurzfassung etwas aus? Nur dann gibt es den Knopf. */
-export function chartHasMore(blocks) {
+export function chartHasMore(blocks: ChartBlocks): boolean {
   const lead = chartLeadKind(blocks);
   return blocks[lead].length > CHART_LEAD
     || CHART_BLOCKS.some(({ kind }) => kind !== lead && blocks[kind].length > 0);
@@ -119,7 +142,7 @@ export function chartHasMore(blocks) {
 /* Die Summe des eingeklappten Einnahmen-Blocks, als zweite Zeile unter dem
  * Titel „Nach Kategorie". Sie steht nur, solange der Block selbst verborgen
  * ist (einspaltig, eingeklappt) - budget.css blendet sie sonst aus. */
-export function chartIncomeLine(blocks) {
+export function chartIncomeLine(blocks: ChartBlocks): string {
   if (chartLeadKind(blocks) !== 'expenses' || !blocks.income.length) return '';
   return `
           <p class="budget-chart-head__income">
@@ -128,7 +151,7 @@ export function chartIncomeLine(blocks) {
           </p>`;
 }
 
-export function chartMoreLabel(count) {
+export function chartMoreLabel(count: number): string {
   return state.categoriesExpanded
     ? t('budget.showFewerCategories')
     : t('budget.showAllCategories', { count });
@@ -141,7 +164,7 @@ export function chartMoreLabel(count) {
  * beide muessen aber dasselbe sagen, wenn die Breite wechselt. Die Zeile
  * behaelt ihren Namen („Alle Kategorien (N)"), ihr Zustand steht im Chevron
  * und in aria-expanded - wie jede Gruppenzeile. */
-export function toggleCategoryChart() {
+export function toggleCategoryChart(): void {
   state.categoriesExpanded = !state.categoriesExpanded;
   const section = budgetMod._container?.querySelector('.budget-chart-section');
   section?.classList.toggle('is-expanded', state.categoriesExpanded);
@@ -172,7 +195,7 @@ export function toggleCategoryChart() {
  * Buchung bei y=354. `budget-glance--fold` stellt Etikett und Saldo in EINE
  * Zeile; Ein/Aus und die Kategorien-Zeile erscheinen erst, wenn die Bilanz
  * aufgeklappt ist (panel.css). Die Zahl fuehrt weiter, eine Stufe kleiner. */
-export function balanceGlanceHtml(s, { expensesOnly, forecast, balanceTone }) {
+export function balanceGlanceHtml(s: BudgetSummary, { expensesOnly, forecast, balanceTone }: { expensesOnly: boolean; forecast: boolean; balanceTone: string }): string {
   const tone = forecast ? 'forecast'
     : balanceTone === 'metric-card--balance-positive' ? 'positive'
       : balanceTone === 'metric-card--balance-negative' ? 'negative' : 'neutral';
@@ -186,7 +209,7 @@ export function balanceGlanceHtml(s, { expensesOnly, forecast, balanceTone }) {
         </span>`;
   const count = s.byCategory?.length ?? 0;
   return `
-    <div class="row-carrier budget-glance budget-glance--fold ${glanceLeadClass(lead.value)}">
+    <div class="row-carrier budget-glance budget-glance--fold ${(glanceLeadClass as (value?: string) => string)(lead.value)}">
       <button type="button" class="budget-glance__row budget-glance__balance" id="budget-balance-more"
               aria-expanded="${state.balanceExpanded ? 'true' : 'false'}" aria-controls="budget-balance-details">
         <span class="budget-glance__lead">
@@ -205,19 +228,19 @@ export function balanceGlanceHtml(s, { expensesOnly, forecast, balanceTone }) {
 }
 
 /* Wie toggleCategoryChart: ohne Neuaufbau, der Knopf behaelt den Fokus. */
-export function toggleBalanceDetails() {
+export function toggleBalanceDetails(): void {
   state.balanceExpanded = !state.balanceExpanded;
   budgetMod._container?.querySelector('#budget-balance-details')?.classList.toggle('is-expanded', state.balanceExpanded);
   budgetMod._container?.querySelector('#budget-balance-more')?.setAttribute('aria-expanded', state.balanceExpanded ? 'true' : 'false');
 }
 
-export function renderCategoryBars(byCategory) {
+export function renderCategoryBars(byCategory: CategoryRow[]): string {
   const blocks = categoryBlocks(byCategory);
   const leadKind = chartLeadKind(blocks);
   // DIE KATEGORIE TRAEGT IHRE FARBE (Critique 2026-10-16, D9): dieselbe wie
   // im Plan und in der Statistik (utils/budget-category-colors.js), statt
   // aller Ausgabenbalken im Modulton.
-  const colors = categoryColors(byCategory);
+  const colors = categoryColors(byCategory as Array<{ category: string; expenses: number }>);
 
   return CHART_BLOCKS.filter(({ kind }) => blocks[kind].length).map(({ kind, labelKey }) => {
     const rows = blocks[kind];
@@ -269,8 +292,8 @@ export function renderCategoryBars(byCategory) {
   }).join('');
 }
 
-function subcategoryRows(category, entries) {
-  const groups = new Map();
+function subcategoryRows(category: string, entries: BudgetEntry[]): string {
+  const groups = new Map<string, BudgetEntry[]>();
 
   for (const entry of entries) {
     if (entry.category !== category) continue;
@@ -278,14 +301,14 @@ function subcategoryRows(category, entries) {
     // Masked rows must not reveal their subcategory.
     const key = entry.details_hidden ? '' : (entry.subcategory ?? '');
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(entry);
+    groups.get(key)!.push(entry);
   }
 
   if (groups.size < 2) return '';
 
   const rows = [...groups.entries()].map(([key, items]) => {
     const amount = items.reduce(
-      (sum, entry) => sum + (entry.is_pending ? 0 : Number(entry.amount) || 0),
+      (sum: number, entry: BudgetEntry) => sum + (entry.is_pending ? 0 : Number(entry.amount) || 0),
       0
     );
     const label = key
@@ -298,7 +321,7 @@ function subcategoryRows(category, entries) {
   rows.sort((a, b) => {
     if (!a.key) return 1;
     if (!b.key) return -1;
-    const known = getSubcategories(category).map((item) => item.key);
+    const known = getSubcategories(category).map((item: { key: string }) => item.key);
     return known.indexOf(a.key) - known.indexOf(b.key);
   });
 
@@ -314,7 +337,7 @@ function subcategoryRows(category, entries) {
   const parentTexture = kind === 'expenses' ? categoryTexture(parentColors, category) : null;
   return rows.map((row) => {
     const selected = state.subcategoryFilter?.category === category
-      && state.subcategoryFilter.key === row.key;
+      && state.subcategoryFilter!.key === row.key;
     const scale = (Math.abs(row.amount) / (categoryTotal || 1)).toFixed(4);
     return `
       <button type="button"
@@ -334,7 +357,7 @@ function subcategoryRows(category, entries) {
   }).join('');
 }
 
-export function renderSubcategoryBreakdowns() {
+export function renderSubcategoryBreakdowns(): string {
   if (!state.categoryFilter) return '';
 
   const entries = visibleEntries({ ignoreSubcategory: true });
@@ -343,7 +366,7 @@ export function renderSubcategoryBreakdowns() {
   const rows = subcategoryRows(category, entries);
   const total = entries
     .filter((entry) => entry.category === category)
-    .reduce((sum, entry) => sum + (entry.is_pending ? 0 : Number(entry.amount) || 0), 0);
+    .reduce((sum: number, entry: BudgetEntry) => sum + (entry.is_pending ? 0 : Number(entry.amount) || 0), 0);
   const titleId = `budget-subcategory-${category}`;
 
   return rows
@@ -378,7 +401,7 @@ export function renderSubcategoryBreakdowns() {
  * @param {number} prev      Vormonatswert (im selben Raum)
  * @param {string} prevLabel Kurzname des Vormonats (z.B. "Mär")
  */
-export function renderTrend(current, prev, prevLabel) {
+export function renderTrend(current: number, prev: number, prevLabel: string): string {
   // Auf die Waehrung gerundet (Critique R19, roundToCurrency): die feste
   // Schwelle 0,005 kannte nur Waehrungen mit zwei Nachkommastellen.
   // Der Vergleich steht in derselben Waehrung wie die Karte darueber (#2302).

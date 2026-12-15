@@ -11,6 +11,7 @@ import { readOnly } from '../read-only.ts';
 import { categoryColors, expenseCategories, subcategoryLabel, categoryLabel } from '../categories.ts';
 import { accountCurrency, accountName } from '../accounts.ts';
 import { isForecastMonth, amountByRole, formatEntryDate, isUpcomingEntry } from '../format.ts';
+import type { BudgetEntry } from '../types.ts';
 
 /** Die Buchungszeilen selbst - einmal gebaut, von Liste und Gruppen benutzt. */
 /**
@@ -21,17 +22,17 @@ import { isForecastMonth, amountByRole, formatEntryDate, isUpcomingEntry } from 
  * je Liste einmal entsteht, nicht je Zeile.
  * @returns {(category: string) => string} Attribute fuer den Punkt
  */
-export function entryPaint() {
+export function entryPaint(): (category: string) => string {
   const index = categoryColors(state.summary?.byCategory);
-  const catalog = expenseCategories().map((c) => c.key);
-  return (category) => {
+  const catalog = (expenseCategories() as unknown as Array<{ key: string }>).map((c) => c.key);
+  return (category: string) => {
     const { color, texture } = categoryPaint(index, category, catalog);
     if (!color) return '';
     return ` style="--entry-color:${color}"${texture ? ` data-texture="${texture}"` : ''}`;
   };
 }
 
-export function entryRows(list, { fullDate = false, rowClass = '' } = {}) {
+export function entryRows(list: BudgetEntry[], { fullDate = false, rowClass = '' }: { fullDate?: boolean; rowClass?: string } = {}) {
   const ro = readOnly();
   // In einem Prognose-Monat liegt JEDE Zeile nach heute - dort sagt es der
   // Titel der Bilanz, und ein Symbol in jeder Metazeile waere Wiederholung.

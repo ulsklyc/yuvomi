@@ -26,7 +26,7 @@ export function openCategoryManager() {
     // Schicht: `refocusAfterRender()` findet ihn ueber seine id wieder. Der
     // frueher hier stehende `hadFocus`-Griff ist damit weg - eine Regel an
     // einer Stelle statt einer Kopie je Seite.
-    budgetHooks.renderBody();
+    budgetHooks.renderBody!();
     refocusAfterRender();
   };
   openSharedModal({
@@ -46,7 +46,7 @@ export function openCategoryManager() {
         // Die Route uebersetzt die eingebauten Kategorien selbst und braucht
         // dafuer die Sprache dieser Oberflaeche (#1859).
         localizedLabels: true,
-        labelResolver: (item) => item.label ?? budgetCategoryLabel(item.key, item.name, t),
+        labelResolver: (item: { label?: string | null; key: string; name?: string }) => item.label ?? budgetCategoryLabel(item.key, item.name, t),
         titleKey: 'budget.manageCategories',
         hintKey: 'category.manageHint',
         // Einziger Aufrufer mit Unterkategorien, und der Server weist benutzte

@@ -8,14 +8,19 @@ import { t } from '/i18n.js';
 import { state, applyLatestMonth, budgetMod, budgetHooks } from './state.ts';
 import { addMonths } from './format.ts';
 import { showBudgetError } from './refusals.ts';
+import type { BudgetAccount, BudgetEntry, BudgetLoans, BudgetSummary } from './types.ts';
+
+type MonthFlight = { month: string };
+
+type MonthResult = { err?: any; entries: BudgetEntry[]; summary: BudgetSummary; prevSummary: BudgetSummary | null; loans: BudgetLoans };
 
 // --------------------------------------------------------
 // API
 // --------------------------------------------------------
 
 /** Der Monat, zu dem die Seite unterwegs ist - sonst der, den sie zeigt. */
-export function requestedMonth() {
-  return budgetMod._monthInFlight?.month ?? state.month;
+export function requestedMonth(): string {
+  return (budgetMod._monthInFlight as unknown as MonthFlight | null)?.month ?? state.month;
 }
 
 /**
@@ -32,9 +37,9 @@ export function reloadMonth() {
  * @returns {Promise<boolean>} false, wenn eine juengere Ladung diese ueberholt
  *   hat - dann ist nichts geschrieben, und der Aufrufer blendet nichts ein.
  */
-export async function loadMonth(month) {
-  const flight = { month };
-  budgetMod._monthInFlight = flight;
+export async function loadMonth(month: string): Promise<boolean> {
+  const flight: MonthFlight = { month };
+  budgetMod._monthInFlight = flight as unknown as string;
   const prevMonth = addMonths(month, -1);
   // Konto-Drilldown: Transaktionsliste optional auf ein Konto filtern.
   const accountQuery = state.accountFilterId ? `&account_id=${state.accountFilterId}` : '';
@@ -61,7 +66,7 @@ export async function loadMonth(month) {
     }
   };
   try {
-    return await applyLatestMonth(request, async (result) => {
+    return await applyLatestMonth(request, async (result: MonthResult) => {
       // Ohne Yield zwischen den Feldern: Liste und Summen stammen aus EINER Ladung.
       if (result.err) {
         console.error('[Budget] loadMonth Fehler:', result.err);
@@ -89,7 +94,7 @@ export async function loadMonth(month) {
       if (state.ledgerQuery) await loadLedgerSearch(state.ledgerQuery);
     });
   } finally {
-    if (budgetMod._monthInFlight === flight) budgetMod._monthInFlight = null;
+    if ((budgetMod._monthInFlight as unknown as MonthFlight | null) === flight) budgetMod._monthInFlight = null;
   }
 }
 
@@ -98,7 +103,7 @@ export async function loadMonth(month) {
  * Monate (GET /budget?q=), gefaltet wie die globale Suche; Konto-Drilldown und
  * Mein/Haushalt gelten weiter. Die Antwort setzt nur die Liste, nicht die
  * Seite - das Feld behaelt den Fokus. */
-export async function loadLedgerSearch(query) {
+export async function loadLedgerSearch(query: string): Promise<boolean> {
   const seq = ++budgetMod._ledgerSeq;
   const accountQuery = state.accountFilterId ? `&account_id=${state.accountFilterId}` : '';
   const scopeQuery = state.budgetMode === 'personal' ? `&scope=${state.scope}` : '';
@@ -118,7 +123,7 @@ export async function loadLedgerSearch(query) {
   return true;
 }
 
-export function findEntry(id) {
+export function findEntry(id: number | string): BudgetEntry | undefined {
   return state.entries.find((e) => e.id === id) ?? state.ledgerResults?.find((e) => e.id === id);
 }
 
@@ -126,23 +131,23 @@ export function findEntry(id) {
 const pendingAccountDeletes = new Set();
 
 /** Ein Konto ohne Buchungen loeschen - mit Rueckgaengig statt Rueckfrage (R23, D6). */
-export function deleteEmptyAccountWithUndo(account) {
+export function deleteEmptyAccountWithUndo(account: BudgetAccount): void {
   const id = account.id;
   pendingAccountDeletes.add(id);
   state.accounts = state.accounts.filter((entry) => entry.id !== id);
-  budgetHooks.renderBody();
+  budgetHooks.renderBody!();
   scheduleUndoableDelete({
-    commit: async ({ keepalive } = {}) => {
+    commit: async ({ keepalive }: { keepalive?: boolean } = {}) => {
       await api.delete(`/budget/accounts/${id}`, { keepalive });
       pendingAccountDeletes.delete(id);
       await loadAccounts();
-      budgetHooks.renderBody();
+      budgetHooks.renderBody!();
     },
     restore: async (err) => {
       pendingAccountDeletes.delete(id);
       if (err) showBudgetError(err);
       await loadAccounts();
-      budgetHooks.renderBody();
+      budgetHooks.renderBody!();
     },
     message: t('common.deletedNamed', { name: account.name }),
   });
@@ -155,7 +160,7 @@ export async function loadAccounts() {
     // den optionalen „Archivierte anzeigen"-Modus. net_worth ignoriert archivierte
     // serverseitig; die Kachel-Liste filtert clientseitig.
     const res = await api.get('/budget/accounts?include_archived=1');
-    state.accounts = (res.data?.accounts ?? []).filter((entry) => !pendingAccountDeletes.has(entry.id));
+    state.accounts = (res.data?.accounts ?? []).filter((entry: BudgetAccount) => !pendingAccountDeletes.has(entry.id));
     state.netWorth = res.data?.net_worth ?? (res.data?.net_worth_by_currency ? null : 0);
     state.netWorthInfo = {
       approx: Boolean(res.data?.net_worth_approx),

@@ -23,6 +23,9 @@ import { plannedToggleLabel } from './ledger.ts';
 import { markLoanPayment, deleteLoanPayment } from '../dialogs/loan-save.ts';
 import { openBudgetModal } from '../dialogs/entry-form.ts';
 import { openLoanReport } from '../dialogs/loan-report.ts';
+import type { BudgetEntry, BudgetLoan, LoanPayment } from '../types.ts';
+
+type TargetEvent = Event & { target: any; currentTarget: any };
 
 /**
  * Die Kennzahlen der Darlehenssumme, nach Richtung getrennt (Re-Critique
@@ -34,13 +37,13 @@ import { openLoanReport } from '../dialogs/loan-report.ts';
  * weil sie über beide addiert wieder mischte.
  * @returns {{label: string, value: string}[]} erste Karte = Führungszahl
  */
-function loanSummaryCards(summary) {
-  const money = (n) => amountByRole(n ?? 0, 'total').text;
+function loanSummaryCards(summary: Record<string, any>): Array<{ label: string; value: string }> {
+  const money = (n: number | null | undefined): string => amountByRole(n ?? 0, 'total').text;
   const dirs = summary.by_direction;
   // Ohne Aufteilung (alte Server-Antwort) bleibt die bisherige Gesamtsicht.
   const borrowed = dirs ? (dirs.borrowed?.count ? dirs.borrowed : null) : summary;
   const lent = dirs?.lent?.count ? dirs.lent : null;
-  const cards = [];
+  const cards: Array<{ label: string; value: string }> = [];
   if (borrowed) {
     cards.push({
       label: t(borrowed.has_interest ? 'budget.loanRemainingPrincipal' : 'budget.loanRemainingAmount'),
@@ -130,13 +133,13 @@ function renderLoansDashboard() {
   `;
 }
 
-function filteredLoans() {
+function filteredLoans(): BudgetLoan[] {
   const loans = state.loans?.loans ?? [];
   return sortLoans(loans.filter((loan) => {
     const matchesStatus = state.loanStatusFilter === 'all' || loan.status === state.loanStatusFilter;
     const matchesLoan = !state.loanFilterId || loan.id === state.loanFilterId;
     return matchesStatus && matchesLoan;
-  }), loanSort());
+  }), loanSort()) as BudgetLoan[];
 }
 
 /**
@@ -144,7 +147,7 @@ function filteredLoans() {
  * Geraetespeicher gelesen, danach aus dem State - gelesen wird dort, wo der
  * Wert gebraucht wird, damit kein Seitenaufbau ihn vergessen kann.
  */
-function loanSort() {
+function loanSort(): string {
   if (state.loanSort == null) {
     let stored = null;
     try { stored = localStorage.getItem(LOAN_SORT_KEY); } catch (_) { /* Private-Mode: Voreinstellung */ }
@@ -155,7 +158,7 @@ function loanSort() {
 
 // Die Koepfe der Gruppen tragen die Woerter, die schon an Karte und Filter
 // stehen - dieselbe Sache heisst auf der Seite nicht zweimal verschieden.
-const LOAN_GROUP_LABELS = {
+const LOAN_GROUP_LABELS: Record<string, string> = {
   borrowed: 'budget.loanDirectionBorrowedBadge',
   lent: 'budget.loanDirectionLentBadge',
   paid: 'budget.loanStatusPaid',
@@ -167,12 +170,12 @@ const LOAN_GROUP_LABELS = {
  * (`.list-group__title`, DESIGN.md "Ueberschrift ueber Inhalt"); sonst ohne.
  * `visibleLoans` ist schon sortiert, gruppiert wird dieselbe Menge.
  */
-function loanListHtml(visibleLoans) {
+function loanListHtml(visibleLoans: BudgetLoan[]) {
   const groups = groupLoans(visibleLoans, loanSort());
   if (!groups) return visibleLoans.map(renderLoanCard).join('');
   return groups.map((group) => `
           <h3 class="list-group__title budget-loans__group" data-loan-group="${group.id}">${esc(t(LOAN_GROUP_LABELS[group.id]))}</h3>
-          ${group.loans.map(renderLoanCard).join('')}`).join('');
+          ${(group.loans as BudgetLoan[]).map(renderLoanCard).join('')}`).join('');
 }
 
 /**
@@ -189,7 +192,7 @@ function loanSortNoteHtml() {
                   aria-haspopup="menu" aria-controls="budget-loan-tools-menu">${esc(t('budget.loanSortActive', { sort: t(LOAN_SORT_LABELS[sort]) }))}</button>`;
 }
 
-const LOAN_SORT_LABELS = {
+const LOAN_SORT_LABELS: Record<string, string> = {
   start: 'budget.loanSortStart',
   rate: 'budget.loanSortRate',
   balance: 'budget.loanSortBalance',
@@ -231,15 +234,15 @@ function activeLoanLabel() {
   return loan ? t('budget.loanFilterActive', { title: loan.title }) : '';
 }
 
-function loanPaymentsFor(loans) {
+function loanPaymentsFor(loans: BudgetLoan[]): Array<LoanPayment & { loan: BudgetLoan }> {
   // Gleichstand (selber Tag, selbe Ratennummer an zwei Darlehen) bricht die
   // Reihenfolge des SERVERS, nicht die der Karten: sonst tauschte die
   // Sortierwahl der Darlehen (#1706) Zeilen in der Ratenliste.
-  const serverOrder = new Map((state.loans?.loans ?? []).map((loan, index) => [loan.id, index]));
-  const rank = (loan) => serverOrder.get(loan.id) ?? Number.MAX_SAFE_INTEGER;
+  const serverOrder = new Map((state.loans?.loans ?? []).map((loan, index) => [loan.id, index] as const));
+  const rank = (loan: BudgetLoan): number => serverOrder.get(loan.id) ?? Number.MAX_SAFE_INTEGER;
   return loans.flatMap((loan) => (loan.payments ?? []).map((payment) => ({ ...payment, loan })))
-    .sort((a, b) => new Date(b.paid_date) - new Date(a.paid_date)
-      || b.installment_number - a.installment_number
+    .sort((a, b) => (new Date(b.paid_date!) as unknown as number) - (new Date(a.paid_date!) as unknown as number)
+      || b.installment_number! - a.installment_number!
       || rank(a.loan) - rank(b.loan));
 }
 
@@ -254,12 +257,12 @@ function loanPaymentsFor(loans) {
  */
 const LOAN_PAYMENTS_PREVIEW_ROWS = 6;
 
-export function renderLoanTransactions(loans) {
+export function renderLoanTransactions(loans: BudgetLoan[]): string {
   const payments = loanPaymentsFor(loans);
   if (!payments.length) return '';
   const expanded = Boolean(state.loanPaymentsExpanded);
   const more = payments.length - LOAN_PAYMENTS_PREVIEW_ROWS;
-  const row = ({ loan, ...payment }, i) => renderLoanPaymentEntry(loan, payment, { more: i >= LOAN_PAYMENTS_PREVIEW_ROWS });
+  const row = ({ loan, ...payment }: LoanPayment & { loan: BudgetLoan }, i: number) => renderLoanPaymentEntry(loan, payment, { more: i >= LOAN_PAYMENTS_PREVIEW_ROWS });
   const toggle = more > 0 ? `
       <button type="button" class="budget-planned-toggle" data-action="toggle-loan-payments"
               aria-expanded="${expanded ? 'true' : 'false'}" aria-controls="budget-loan-transactions-list">
@@ -278,7 +281,7 @@ export function renderLoanTransactions(loans) {
 }
 
 /* Wie togglePlanned(): ohne Neuaufbau, der Knopf behaelt Fokus und Platz. */
-function toggleLoanPayments(button) {
+function toggleLoanPayments(button: Element): void {
   const section = button.closest('.budget-loan-transactions');
   if (!section) return;
   const expanded = !section.classList.contains('is-expanded');
@@ -299,7 +302,7 @@ function toggleLoanPayments(button) {
  * nebenbei jedes Feld ab, das der Nachbau nicht kennt. Das Bearbeiten lädt deshalb
  * den echten Eintrag, siehe openLoanPaymentEntry().
  */
-function loanPaymentToEntry(loan, payment) {
+function loanPaymentToEntry(loan: BudgetLoan, payment: LoanPayment) {
   if (!payment.budget_entry_id) return null;
   return {
     id: payment.budget_entry_id,
@@ -327,7 +330,7 @@ function loanPaymentToEntry(loan, payment) {
  * @param {Array<{id: number, borrower?: string}>} [loans]
  * @returns {string}
  */
-export function loanRowTitle(loan, loans = state.loans?.loans ?? []) {
+export function loanRowTitle(loan: BudgetLoan, loans: BudgetLoan[] = state.loans?.loans ?? []): string {
   const partner = String(loan?.borrower ?? '').trim();
   if (!partner) return loan?.title ?? '';
   const key = partner.toLocaleLowerCase();
@@ -336,7 +339,7 @@ export function loanRowTitle(loan, loans = state.loans?.loans ?? []) {
   return shared ? (loan.title || partner) : partner;
 }
 
-export function renderLoanPaymentEntry(loan, payment, { more = false } = {}) {
+export function renderLoanPaymentEntry(loan: BudgetLoan, payment: LoanPayment, { more = false }: { more?: boolean } = {}): string {
   const entry = loanPaymentToEntry(loan, payment);
   const installment = t('budget.loanInstallmentNumber', {
     number: payment.installment_number,
@@ -426,86 +429,86 @@ export function renderLoansPage() {
  * @param {ParentNode} root
  * @param {(loan: object) => void} [open]
  */
-export function wireLoanCards(root, open = openLoanReport) {
-  const openById = (id) => {
+export function wireLoanCards(root: ParentNode, open: (loan: BudgetLoan) => void = openLoanReport) {
+  const openById = (id: string): void => {
     const loan = state.loans?.loans?.find((item) => item.id === parseInt(id, 10));
     if (loan) open(loan);
   };
-  root.querySelectorAll('.budget-loan-card__open[data-loan-id]').forEach((btn) => {
-    btn.addEventListener('click', () => openById(btn.dataset.loanId));
+  root.querySelectorAll<HTMLElement>('.budget-loan-card__open[data-loan-id]').forEach((btn) => {
+    btn.addEventListener('click', () => openById(btn.dataset.loanId as string));
   });
-  root.querySelectorAll('.budget-loan-card[data-loan-id]').forEach((card) => {
-    card.addEventListener('click', (event) => {
+  root.querySelectorAll<HTMLElement>('.budget-loan-card[data-loan-id]').forEach((card) => {
+    card.addEventListener('click', (event: TargetEvent) => {
       // Knoepfe tragen ihre eigene Handlung - der Titelknopf oeffnet schon
       // selbst, "Rate buchen" und der Filter sollen den Bericht nicht mitoeffnen.
       // Das Menue des Mehr-Knopfs haengt im DOM der Karte: ein Tipp auf seine
       // Polsterung ist kein Tipp auf die Karte.
       if (event.target.closest('button, a, .popover-menu')) return;
-      openById(card.dataset.loanId);
+      openById(card.dataset.loanId as string);
     });
   });
 }
 
 export function wireLoansPage() {
-  budgetMod._container.querySelector('[data-action="toggle-loan-payments"]')?.addEventListener('click', (e) => toggleLoanPayments(e.currentTarget));
-  budgetMod._container.querySelector('#budget-empty-loan')?.addEventListener('click', () => openBudgetModal({ mode: 'create', initialType: 'loan' }));
-  budgetMod._container.querySelector('#budget-clear-loan-filter')?.addEventListener('click', () => {
+  budgetMod._container!.querySelector('[data-action="toggle-loan-payments"]')?.addEventListener('click', (e) => toggleLoanPayments(e.currentTarget as Element));
+  budgetMod._container!.querySelector('#budget-empty-loan')?.addEventListener('click', () => openBudgetModal({ mode: 'create', initialType: 'loan' }));
+  budgetMod._container!.querySelector('#budget-clear-loan-filter')?.addEventListener('click', () => {
     state.loanFilterId = null;
-    budgetHooks.renderBody();
+    budgetHooks.renderBody!();
   });
   // Geteilte Verhaltensschicht statt eigener Klick-Handler: dieselbe Grammatik
   // wie die Haupt-Tabs, im select-Modus (Einfachauswahl statt Sichtwechsel).
-  wireTablist(budgetMod._container.querySelector('.budget-loans__filters'), {
+  wireTablist(budgetMod._container!.querySelector<HTMLElement>('.budget-loans__filters')!, {
     activeId: state.loanStatusFilter,
     activeClass: 'is-active',
     mode: 'select',
     onChange: (id) => {
       state.loanStatusFilter = id;
-      budgetHooks.renderBody();
+      budgetHooks.renderBody!();
       refocusSegmented('.budget-loans__filters');
     },
   });
   // Die Statuszeile oeffnet dasselbe Menue wie der Mehr-Knopf. Kein zweites
   // `popovertarget`: das Menue richtet sich am ERSTEN sichtbaren Ausloeser aus
   // (popover-menu.js triggerOf) und haenge sonst immer an der Zeile.
-  budgetMod._container.querySelector('#budget-loan-sort-note')?.addEventListener('click', () => {
-    budgetMod._container.querySelector('#budget-loan-tools-menu')?.showPopover?.();
+  budgetMod._container!.querySelector('#budget-loan-sort-note')?.addEventListener('click', () => {
+    budgetMod._container!.querySelector<HTMLElement>('#budget-loan-tools-menu')?.showPopover?.();
   });
-  budgetMod._container.querySelector('#budget-loan-tools-menu')?.addEventListener('click', (e) => {
+  budgetMod._container!.querySelector('#budget-loan-tools-menu')?.addEventListener('click', (e: TargetEvent) => {
     const item = e.target.closest('[data-loan-sort]');
     if (!item) return;
     state.loanSort = normalizeLoanSort(item.dataset.loanSort);
     try { localStorage.setItem(LOAN_SORT_KEY, state.loanSort); } catch (_) { /* Private-Mode: nur diese Sitzung */ }
-    budgetHooks.renderBody();
+    budgetHooks.renderBody!();
     // Der Eintrag lag im Menue, das mit dem Neuaufbau verschwindet - der Fokus
     // geht an dessen Knopf zurueck statt auf <body>.
-    budgetMod._container.querySelector('.budget-loan-tools')?.focus();
+    budgetMod._container!.querySelector<HTMLElement>('.budget-loan-tools')?.focus();
   });
   // renderBody() baut die Leiste bei jedem Wechsel neu: der Schluessel laesst
   // die neue Kapsel von der Stelle der alten gleiten.
-  const loanFilters = budgetMod._container.querySelector('.budget-loans__filters');
+  const loanFilters = budgetMod._container!.querySelector<HTMLElement>('.budget-loans__filters');
   if (loanFilters) attachSegmentIndicator(loanFilters, { key: 'budget-loan-filter' });
-  wireLoanCards(budgetMod._container);
-  budgetMod._container.querySelectorAll('[data-action="loan-pay"]').forEach((btn) => {
+  wireLoanCards(budgetMod._container!);
+  budgetMod._container!.querySelectorAll<HTMLElement>('[data-action="loan-pay"]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      await markLoanPayment(parseInt(btn.dataset.id, 10));
+      await markLoanPayment(parseInt(btn.dataset.id!, 10));
     });
   });
-  budgetMod._container.querySelectorAll('[data-action="loan-filter"]').forEach((btn) => {
+  budgetMod._container!.querySelectorAll<HTMLElement>('[data-action="loan-filter"]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = parseInt(btn.dataset.id, 10);
+      const id = parseInt(btn.dataset.id!, 10);
       state.loanFilterId = state.loanFilterId === id ? null : id;
-      budgetHooks.renderBody();
+      budgetHooks.renderBody!();
     });
   });
-  budgetMod._container.querySelectorAll('[data-action="loan-payment-edit"]').forEach((btn) => {
+  budgetMod._container!.querySelectorAll<HTMLElement>('[data-action="loan-payment-edit"]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      openLoanPaymentEntry(parseInt(btn.dataset.loanId, 10), parseInt(btn.dataset.paymentId, 10));
+      openLoanPaymentEntry(parseInt(btn.dataset.loanId!, 10), parseInt(btn.dataset.paymentId!, 10));
     });
   });
-  budgetMod._container.querySelectorAll('[data-action="loan-payment-delete"]').forEach((btn) => {
+  budgetMod._container!.querySelectorAll<HTMLElement>('[data-action="loan-payment-delete"]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      await deleteLoanPayment(parseInt(btn.dataset.loanId, 10), parseInt(btn.dataset.paymentId, 10));
+      await deleteLoanPayment(parseInt(btn.dataset.loanId!, 10), parseInt(btn.dataset.paymentId!, 10));
     });
   });
 }
@@ -518,11 +521,11 @@ export function wireLoansPage() {
  * Eintragsobjekt zu bauen hiesse, denselben Datensatz ein zweites Mal und unvollständig
  * zu führen, und jedes dabei fehlende Feld wird beim Speichern stillschweigend geleert.
  */
-async function openLoanPaymentEntry(loanId, paymentId) {
+async function openLoanPaymentEntry(loanId: number, paymentId: number) {
   if (readOnly()) return;
   try {
     const res = await api.get(`/budget?loan_id=${loanId}`);
-    const entry = (res.data ?? []).find((e) => e.loan_payment_id === paymentId);
+    const entry = (res.data ?? []).find((e: BudgetEntry) => e.loan_payment_id === paymentId);
     if (!entry) {
       window.yuvomi?.showToast(t('common.unknownError'), 'danger');
       return;

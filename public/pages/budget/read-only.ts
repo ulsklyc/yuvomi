@@ -52,13 +52,13 @@ const EMBEDDED_PANELS = '#budget-subscriptions-panel, #budget-split-expenses-pan
  * Listener am Knopf selbst laeuft. Dieselbe Bauart wie `readOnlyLatch()` in
  * health.js, weil diese Seite ihre Knoepfe ebenfalls einzeln verdrahtet.
  */
-export function readOnlyLatch(e) {
+export function readOnlyLatch(e: Event) {
   if (!readOnly()) return;
-  if (e.target.closest(EMBEDDED_PANELS)) return;
-  const action = e.target.closest('[data-action]');
+  if ((e.target as Element).closest(EMBEDDED_PANELS)) return;
+  const action = (e.target as Element).closest<HTMLElement>('[data-action]');
   const schreibt = action
-    ? !READ_SAFE_ACTIONS.has(action.dataset.action)
-    : Boolean(e.target.closest(WRITE_HOOKS));
+    ? !READ_SAFE_ACTIONS.has(action.dataset.action!)
+    : Boolean((e.target as Element).closest(WRITE_HOOKS));
   if (!schreibt) return;
   e.preventDefault();
   e.stopPropagation();

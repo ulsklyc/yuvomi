@@ -10,16 +10,28 @@ import { rowMenuHtml } from '/utils/row-action.js';
 import { state } from '../state.ts';
 import { readOnly } from '../read-only.ts';
 import { formatLoanAmount, formatMonthLabel, isBorrowedLoan, loanBudgetEquivalent } from '../format.ts';
+import type { BudgetLoan } from '../types.ts';
+
+interface LoanInterest {
+  mode: string;
+  monthly_payment: number;
+  remaining_after_binding: number;
+  fixed_rate: number;
+  followup_rate: number;
+  binding_end_month?: string | null;
+  principal: number;
+  initial_repayment_rate?: number | null;
+}
 
 // Rate in Landes-Locale mit Prozentzeichen (z. B. „2,5 %"). Nicht-brechendes
 // Leerzeichen, damit Wert und Zeichen nicht umbrechen.
-function formatRate(r) {
+function formatRate(r: number) {
   return `${getNumberFormat({ maximumFractionDigits: 2 }).format(Number(r))} %`;
 }
 
 // Zins-Infozeile der Loan-Card (#569): Monatsrate + Zinsphasen. '' bei zinsfreien
 // Darlehen, sodass die Karte unverändert bleibt.
-export function loanInterestMeta(it, loan) {
+export function loanInterestMeta(it: LoanInterest, loan: BudgetLoan) {
   const monthly = t('budget.loanMonthlyRate', { amount: formatLoanAmount(it.monthly_payment, loan) });
   // Variable Phase nur zeigen, wenn das Darlehen die Zinsbindung überhaupt erreicht;
   // ist es vorher getilgt, verhält es sich wie ein Festzinsdarlehen (#569).
@@ -50,7 +62,7 @@ export function loanInterestMeta(it, loan) {
  * Server fuer eine ueberfaellige Rate den Ersten ihres Monats. Das ist das
  * Datum, auf das gebucht wird, keine Faelligkeit - die Karte bleibt beim Monat.
  */
-export function loanNextDueLabel(loan) {
+export function loanNextDueLabel(loan: BudgetLoan) {
   if (loan.due_day != null && loan.next_due_date) return dateText(loan.next_due_date);
   return loan.next_due_month ? formatMonthLabel(loan.next_due_month) : t('budget.loanPaidStatus');
 }
@@ -69,11 +81,11 @@ export function loanNextDueLabel(loan) {
  *
  * @returns {string} YYYY-MM-DD
  */
-export function loanPaymentDate(loan) {
+export function loanPaymentDate(loan: BudgetLoan) {
   return loan.next_due_date || todayKey();
 }
 
-export function renderLoanCard(loan) {
+export function renderLoanCard(loan: BudgetLoan) {
   const paidPct = Math.min(100, Math.round((loan.paid_amount / loan.total_amount) * 100));
   const nextDue = loanNextDueLabel(loan);
   // is_settled statt der Raten-Zaehlung: ein frueh volltilgtes Zins-Darlehen hat

@@ -2,6 +2,7 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
+import type { BudgetPageState, BudgetModuleState, BudgetHooks } from './types.ts';
 import { todayKey } from '/shared/date.js';
 import { createLatestResponseApplier } from '/utils/document-folder-delete.js';
 
@@ -9,7 +10,7 @@ import { createLatestResponseApplier } from '/utils/document-folder-delete.js';
 // State
 // --------------------------------------------------------
 
-export const state = {
+export const state: BudgetPageState = {
   month:       '',   // YYYY-MM
   entries:     [],
   // Fehlerobjekt des letzten Monats-Ladeversuchs, oder null. Nicht `true`:
@@ -82,7 +83,7 @@ export const applyLatestMonth = createLatestResponseApplier();
 // --------------------------------------------------------
 
 /** Die frueheren Modul-`let`s von budget.js, als Felder EINES Objekts: ein Import ist nur lesbar. */
-export const budgetMod = {
+export const budgetMod: BudgetModuleState = {
   _ledgerSeq: 0,    // nur die juengste Suchantwort darf die Liste setzen
   _monthInFlight: null,
   _container: null,
@@ -94,7 +95,7 @@ export const budgetMod = {
 };
 
 /** Die Aufrufe aus einem tieferen Teil hinauf in einen hoeheren (budget/index.ts setzt sie). */
-export const budgetHooks = {
+export const budgetHooks: BudgetHooks = {
   renderBody: null,
   openEntryReadView: null,
 };

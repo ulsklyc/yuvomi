@@ -11,10 +11,11 @@ import { accountName } from '../accounts.ts';
 import { formatLoanAmount, formatAmount, formatEntryDate, formatMonthLabel } from '../format.ts';
 import { loanInterestMeta } from '../views/loan-card.ts';
 import { openLoanModal, deleteLoan } from './loan-save.ts';
+import type { BudgetLoan } from '../types.ts';
 
-export function openLoanReport(loan) {
+export function openLoanReport(loan: BudgetLoan) {
   const payments = (loan.payments ?? []).slice()
-    .sort((a, b) => new Date(b.paid_date) - new Date(a.paid_date) || b.installment_number - a.installment_number);
+    .sort((a, b) => (new Date(b.paid_date as string) as unknown as number) - (new Date(a.paid_date as string) as unknown as number) || b.installment_number! - a.installment_number!);
   // Verzinste Darlehen trennen Restschuld (offenes Kapital, die Zahl der Bank) und
   // Restzahlungssumme (inklusive der Zinsen, die noch anfallen). Zinsfreie Darlehen
   // kennen den Unterschied nicht und behalten die bisherigen vier Kennzahlen.
@@ -108,7 +109,7 @@ export function openLoanReport(loan) {
       // wie bisher (deleteLoan) und schliesst den Bericht vorher.
       panel.querySelector('#loan-report-edit')?.addEventListener('click', () => {
         closeModal({ force: true });
-        openLoanModal(loan);
+        openLoanModal(loan as any);
       });
       panel.querySelector('#loan-report-delete')?.addEventListener('click', async () => {
         closeModal({ force: true });
@@ -127,7 +128,7 @@ export function openLoanReport(loan) {
  * Weg zu diesen Werten. Leere Angaben fallen weg: die Antwort folgt dem
  * Datensatz. Jeder Wert geht durch esc() - Konto und Notiz sind Eingaben.
  */
-export function loanReportDetails(loan) {
+export function loanReportDetails(loan: BudgetLoan) {
   const it = loan.interest;
   const rows = [
     [t('budget.loanAccountLabel'), accountName(loan.account_id), false],

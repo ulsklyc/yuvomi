@@ -95,10 +95,11 @@ async function faehre(name, { api = {}, oeffne }) {
 test('#1997: Umbuchung bearbeiten - laedt erst, oeffnet nur im Kontext von vorher', async () => {
   await faehre('Umbuchung', {
     api: { get: async () => ({ data: { id: 7, amount: -10, from_account_id: 1, to_account_id: 2, date: '2026-10-01' } }) },
-    oeffne: () => openTransferDialog({
+    // Nur die Felder, die der Ladeweg liest; der Rest des Dialogs bleibt ungenutzt.
+    oeffne: () => openTransferDialog(/** @type {any} */ ({
       entry: { id: 7 }, readOnly: () => false, onError: (err) => { throw err; },
       accounts: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }], categories: [], month: '2026-10', currency: 'EUR', budgetMode: 'simple',
-    }),
+    })),
   });
 });
 

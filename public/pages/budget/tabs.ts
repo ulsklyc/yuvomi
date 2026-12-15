@@ -19,7 +19,14 @@ import { state, budgetMod } from './state.ts';
 // (Woche|Monat|Jahr). Die Berichte hatten dafür einen ZWEITEN Zeitraumwähler an
 // anderer Position, in anderem Format und mit eigenem, nicht synchronisiertem
 // Anker: Budget auf März gestellt, Wechsel auf Berichte zeigte Juli.
-export const TAB_CAPS = {
+interface TabCaps {
+  month: boolean;
+  add?: string | null;
+  label?: string;
+  note?: string;
+  range?: boolean;
+}
+export const TAB_CAPS: Record<string, TabCaps> = {
   'budget':         { month: true,  add: 'budget.newEntryFabLabel', label: 'newLabel.budget' },
   'plan':           { month: true,  add: 'budget.planAddBudget',                                label: 'newLabel.budgetPlan' },
   'accounts':       { month: false, note: 'budget.periodNoteAccounts',      add: 'budget.addAccount', label: 'newLabel.budgetAccount' },
@@ -46,7 +53,7 @@ export const TAB_CAPS = {
 };
 
 /** Reiter aus `?tab=` - nur einer, den es gibt (TAB_CAPS ist die Liste). */
-export function tabFromQuery(search) {
+export function tabFromQuery(search: string) {
   const tab = new URLSearchParams(search || '').get('tab');
   return tab && Object.hasOwn(TAB_CAPS, tab) ? tab : null;
 }
@@ -59,13 +66,13 @@ export function tabFromQuery(search) {
  * kein Ort, zu dem "Zurueck" einzeln fuehren soll. `path` im State, weil der
  * Router ihn bei popstate liest (router.js). Fremde Parameter (`group` aus dem
  * Dashboard-Sprung) bleiben stehen. */
-export function tabSearch(search, tab) {
+export function tabSearch(search: string, tab: string) {
   const params = new URLSearchParams(search || '');
   params.set('tab', tab);
   return `?${params.toString()}`;
 }
 
-export function writeTabToUrl(tab) {
+export function writeTabToUrl(tab: string) {
   const loc = globalThis.location;
   const hist = globalThis.history;
   if (!loc || typeof hist?.replaceState !== 'function') return;

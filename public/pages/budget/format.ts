@@ -9,6 +9,16 @@ import { formatMoney, formatSignedAmount } from '/utils/money.js';
 import { fitMetricLeads } from '/utils/metric-card.js';
 import { state } from './state.ts';
 import { viewCurrency } from './accounts.ts';
+import type { BudgetEntry, BudgetLoan, BudgetSummary } from './types.ts';
+
+interface CategorySummaryRow {
+  category: string;
+  income: number;
+  expenses: number;
+  total: number;
+  transfers?: number;
+  [key: string]: any;
+}
 
 // --------------------------------------------------------
 // Formatierung
@@ -18,7 +28,7 @@ import { viewCurrency } from './accounts.ts';
 // unverändert die haushaltweite Budget-Währung.
 // Format und Vorzeichen kommen aus utils/money.js - EINE Quelle für das ganze
 // Modul, damit dieselbe Zahl nicht in zwei Untertabs verschieden geschrieben ist.
-export function formatAmount(n, currency = state.currency) {
+export function formatAmount(n: number, currency = state.currency): string {
   return formatMoney(n, currency);
 }
 
@@ -29,7 +39,7 @@ export function formatAmount(n, currency = state.currency) {
  * Kontostand, aber in keiner Karte. Dann zwei Zeilen, Eingang und Ausgang,
  * mit Vorzeichen und bewusst ohne Netto - die Bilanz bleibt Einnahmen minus
  * Ausgaben. Der Server liefert `transfers_in` nur im Kontofilter. */
-export function transferSummaryHtml(s) {
+export function transferSummaryHtml(s: BudgetSummary): string {
   const out = Number(s?.transfers) || 0;
   const filtered = state.accountFilterId && s?.transfers_in !== undefined;
   if (!filtered) {
@@ -37,7 +47,7 @@ export function transferSummaryHtml(s) {
   }
   const incoming = Number(s.transfers_in) || 0;
   if (!(incoming > 0) && !(out > 0)) return '';
-  const flow = (key, n) => `<div class="budget-transfer-summary__flow"><dt class="budget-transfer-summary__flow-label">${t(key)}</dt><dd class="budget-transfer-summary__flow-value">${amountByRole(n, 'flow', { currency: viewCurrency() }).text}</dd></div>`;
+  const flow = (key: string, n: number) => `<div class="budget-transfer-summary__flow"><dt class="budget-transfer-summary__flow-label">${t(key)}</dt><dd class="budget-transfer-summary__flow-value">${amountByRole(n, 'flow', { currency: viewCurrency() }).text}</dd></div>`;
   return `<div class="metric-card budget-transfer-summary budget-transfer-summary--split">
       <div class="metric-card__label" id="budget-transfer-summary-label">${t('budget.summaryTransfers')}</div>
       <dl class="budget-transfer-summary__flows" aria-labelledby="budget-transfer-summary-label">${flow('budget.summaryTransfersIn', incoming)}${flow('budget.summaryTransfersOut', -out)}</dl>
@@ -46,30 +56,38 @@ export function transferSummaryHtml(s) {
 
 // Betrag mit Rolle: die Rolle entscheidet Vorzeichen und Farbe gemeinsam.
 // Siehe die Rollentabelle in utils/money.js.
-export function amountByRole(n, role, { currency = state.currency, tone, block } = {}) {
+export function amountByRole(
+  n: number,
+  role: 'flow' | 'total' | 'balance' | 'plain',
+  { currency = state.currency, tone, block }: {
+    currency?: string;
+    tone?: 'positive' | 'negative' | 'neutral';
+    block?: string;
+  } = {},
+) {
   return formatSignedAmount(n, { currency, role, tone, block });
 }
 
 // Beträge eines Darlehens stehen in dessen eigener Währung (#582).
-export function formatLoanAmount(n, loan) {
+export function formatLoanAmount(n: number, loan: BudgetLoan | null | undefined): string {
   return formatAmount(n, loan?.currency || state.currency);
 }
 
 // Gegenwert eines Darlehensbetrags in Budget-Währung, z. B. „≈ 4.600,00 €".
 // '' bei Darlehen ohne Fremdwährung, damit der Normalfall unverändert bleibt.
-export function loanBudgetEquivalent(n, loan) {
+export function loanBudgetEquivalent(n: number, loan: BudgetLoan | null | undefined): string {
   if (!loan?.is_foreign_currency) return '';
   return t('budget.loanConvertedAmount', { amount: formatAmount(Number(n || 0) * Number(loan.exchange_rate || 1)) });
 }
 
 // Reihenfolge und Fuegung von Monat und Jahr kommen aus der Sprache (#1607),
 // nicht aus einem Leerzeichen zwischen zwei Teilen.
-export function formatMonthLabel(ym) {
+export function formatMonthLabel(ym: string): string {
   const [y, m] = ym.split('-');
   return formatMonthYear(y, m);
 }
 
-export function addMonths(ym, n) {
+export function addMonths(ym: string, n: number): string {
   const [y, m] = ym.split('-').map(Number);
   const d = new Date(y, m - 1 + n, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -83,24 +101,24 @@ export function currentMonth() {
 }
 
 /** Liegt der ganze Monat nach heute? Dann ist jede seiner Buchungen erwartet. */
-export function isForecastMonth(ym) {
+export function isForecastMonth(ym: string): boolean {
   return ym > currentMonth();
 }
 
 /** Eine gebuchte Zeile mit einem Datum nach heute ist noch nicht passiert. */
-export function isUpcomingEntry(entry) {
+export function isUpcomingEntry(entry: BudgetEntry): boolean {
   return !entry.is_pending && entry.date > todayKey();
 }
 
 // Tagesanker für einen Monat: im laufenden Monat der heutige Tag, sonst der
 // Monatserste. So landet ein Wechsel Budget → Berichte im gewählten Monat,
 // ohne bei „Woche" auf einen willkürlichen Tag zu springen.
-export function anchorForMonth(ym) {
+export function anchorForMonth(ym: string): string {
   return ym === currentMonth() ? todayKey() : `${ym}-01`;
 }
 
 // Ein Schritt in der Auflösung des jeweiligen Tabs.
-export function stepAnchor(anchor, range, dir) {
+export function stepAnchor(anchor: string, range: string, dir: number): string {
   if (range === 'week') return addLocalDays(anchor, 7 * dir);
   const d = parseLocalDateKey(anchor);
   if (range === 'month') d.setMonth(d.getMonth() + dir);
@@ -119,7 +137,7 @@ export function reportPeriodLabel() {
   return state.reportPeriod;
 }
 
-export function setHtml(element, html) {
+export function setHtml(element: Element, html: string): void {
   element.replaceChildren();
   element.insertAdjacentHTML('afterbegin', html);
   // Leitzahl in fester Stufe, kleiner nur bei Ueberlauf (R23, D12).
@@ -128,13 +146,13 @@ export function setHtml(element, html) {
 
 // Richtung (#638): Bei einem aufgenommenen Kredit geht die Rate raus. Vorzeichen,
 // Farbe und Kategorie hängen deshalb an loan.direction, nicht mehr fest an „Einnahme".
-export function isBorrowedLoan(loan) {
+export function isBorrowedLoan(loan: BudgetLoan | null | undefined): boolean {
   return loan?.direction === 'borrowed';
 }
 
 // Ein Datum ausserhalb der Monatsliste (Darlehensraten, Faelligkeit): Jahr nur
 // ausserhalb des laufenden (R23, D11) - "19.10." stand neben "25.10.2026".
-export function formatEntryDate(dateStr) {
+export function formatEntryDate(dateStr: string | null | undefined): string {
   return dateText(dateStr);
 }
 
@@ -147,12 +165,14 @@ export function formatEntryDate(dateStr) {
  * Offen-Hinweis, und nur Buchungen des Monats der Bilanz zaehlen - ein Undo
  * nach dem Blaettern rechnet nichts in den falschen Monat. Nach dem Commit
  * kommt ohnehin der Serverstand. Gibt eine neue Bilanz zurueck. */
-export function summaryWith(summary, entries, sign) {
+export function summaryWith(summary: BudgetSummary | null, entries: BudgetEntry[], sign: number): BudgetSummary | null;
+export function summaryWith(summary: BudgetSummary, entries: BudgetEntry[], sign: number): BudgetSummary;
+export function summaryWith(summary: BudgetSummary | null, entries: BudgetEntry[], sign: number): BudgetSummary | null {
   if (!summary) return summary;
-  const round = (n) => Math.round(n * 1e6) / 1e6;
-  const next = {
+  const round = (n: number) => Math.round(n * 1e6) / 1e6;
+  const next: BudgetSummary = {
     ...summary,
-    byCategory: (summary.byCategory ?? []).map((row) => ({ ...row })),
+    byCategory: (summary.byCategory ?? []).map((row: CategorySummaryRow) => ({ ...row })),
     pending: summary.pending ? { ...summary.pending } : summary.pending,
   };
   for (const e of entries) {
@@ -171,7 +191,7 @@ export function summaryWith(summary, entries, sign) {
     next.income = round((next.income || 0) + sign * income);
     next.expenses = round((next.expenses || 0) + sign * expenses);
     next.balance = round((next.balance || 0) + sign * amount);
-    let row = next.byCategory.find((r) => r.category === e.category);
+    let row = next.byCategory.find((r: CategorySummaryRow) => r.category === e.category);
     if (!row && sign > 0) {
       row = { category: e.category, income: 0, expenses: 0, total: 0 };
       next.byCategory.push(row);
@@ -182,6 +202,6 @@ export function summaryWith(summary, entries, sign) {
     row.total = round((row.total || 0) + sign * amount);
   }
   // Eine Kategorie ohne Buchung liefert der Server nicht - das Diagramm auch nicht.
-  next.byCategory = next.byCategory.filter((r) => r.income !== 0 || r.expenses !== 0 || r.transfers > 0);
+  next.byCategory = next.byCategory.filter((r: CategorySummaryRow) => r.income !== 0 || r.expenses !== 0 || r.transfers! > 0);
   return next;
 }

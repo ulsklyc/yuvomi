@@ -20,8 +20,11 @@ import { responsibleFilterLabel } from '../responsible.ts';
 import { loadLedgerSearch } from '../data.ts';
 import { ledgerSort } from './ledger-tools.ts';
 import { entryRows } from './entry-rows.ts';
+import type { BudgetEntry, BudgetMember } from '../types.ts';
 
-export async function runLedgerSearch(value) {
+type ResponsiblePerson = { id: number; display_name?: string; [key: string]: any };
+
+export async function runLedgerSearch(value: string | null | undefined): Promise<void> {
   const query = String(value ?? '').trim().slice(0, 100);
   state.ledgerQuery = query;
   if (!query) {
@@ -35,7 +38,7 @@ export async function runLedgerSearch(value) {
 }
 
 /** Nur die Liste und die Statuszeile neu - Kopf, Bilanz und Suchfeld bleiben stehen. */
-function paintLedger() {
+function paintLedger(): void {
   const list = budgetMod._container?.querySelector('#budget-list');
   if (list) {
     list.replaceChildren();
@@ -77,14 +80,14 @@ const BUDGET_ENTRY = '#budget-list .budget-entry[data-id]';
  * baut jeder renderBody() neu, wiedererkannt wird die Zeile an `data-id`.
  * Filter, Suche, Reiter und Monat zeichnen weiter ueber renderBody() bzw.
  * swapContent/swapPeriod - dort wechselt die Frage, nicht die Liste. */
-export function redrawEntries() {
+export function redrawEntries(): void {
   const body = budgetMod._container?.querySelector('#budget-body');
   if (!body) return;
-  redrawList(body, budgetHooks.renderBody, { selector: BUDGET_ENTRY, keyAttr: 'data-id' });
+  redrawList(body, budgetHooks.renderBody!, { selector: BUDGET_ENTRY, keyAttr: 'data-id' });
 }
 
 /** Die Zeile einer Buchung klappt aus, bevor die Liste ohne sie neu steht. */
-export function collapseEntryThenRedraw(id) {
+export function collapseEntryThenRedraw(id: number | string): void {
   const owner = budgetMod._container;
   const row = owner?.querySelector(`#budget-list .budget-entry[data-id="${id}"]`) ?? null;
   collapseRow(row).then(() => { if (budgetMod._container === owner) redrawEntries(); });
@@ -111,28 +114,28 @@ export function categoryFilterLabel() {
  * niemand kuemmert, ist die interessanteste Zeile der Ansicht, aber nicht die
  * erste, die jemand sucht.
  */
-function groupEntriesByResponsible(entries, members = state.members) {
-  const groups = new Map();
-  const unassigned = [];
+function groupEntriesByResponsible(entries: BudgetEntry[], members: BudgetMember[] = state.members): Array<{ person: ResponsiblePerson | null; entries: BudgetEntry[] }> {
+  const groups = new Map<number, { person: ResponsiblePerson; entries: BudgetEntry[] }>();
+  const unassigned: BudgetEntry[] = [];
   for (const e of entries) {
     const people = e.responsible_users ?? [];
     if (!people.length) { unassigned.push(e); continue; }
     for (const person of people) {
       if (!groups.has(person.id)) groups.set(person.id, { person, entries: [] });
-      groups.get(person.id).entries.push(e);
+      groups.get(person.id)!.entries.push(e);
     }
   }
   // In der Haushaltsreihenfolge (#1644). Die Person an einer Buchung traegt
   // keine Position, die Mitgliederliste schon - der Rang kommt deshalb von
   // dort. Wer nicht (mehr) Mitglied ist, steht hinter den Mitgliedern, nach Name.
   const ranks = memberRanks(members);
-  const ordered = [...groups.values()].sort((a, b) =>
-    memberRankOf(ranks, a.person.id) - memberRankOf(ranks, b.person.id) || compareMembers(a.person, b.person));
+  const ordered: Array<{ person: ResponsiblePerson | null; entries: BudgetEntry[] }> = [...groups.values()].sort((a, b) =>
+    memberRankOf(ranks, a.person!.id) - memberRankOf(ranks, b.person!.id) || compareMembers(a.person!, b.person!));
   if (unassigned.length) ordered.push({ person: null, entries: unassigned });
   return ordered;
 }
 
-export function visibleEntries({ ignoreSubcategory = false } = {}) {
+export function visibleEntries({ ignoreSubcategory = false }: { ignoreSubcategory?: boolean } = {}): BudgetEntry[] {
   return state.entries.filter((entry) => {
     const matchesResponsible = state.responsibleFilterId == null
       || (entry.responsible_users ?? []).some(
@@ -152,7 +155,7 @@ export function visibleEntries({ ignoreSubcategory = false } = {}) {
   });
 }
 
-export function renderEntries() {
+export function renderEntries(): string {
   if (state.ledgerQuery && state.ledgerResults) {
     if (state.ledgerError) {
       return emptyStateHTML({ icon: 'cloud-off', title: t('budget.ledgerSearchError') });
@@ -163,7 +166,7 @@ export function renderEntries() {
       return searchEmptyHTML({ query: state.ledgerQuery, resetAttrs: { 'data-budget-reset-search': '' } });
     }
     // Treffer aus vielen Monaten: die Zeile nennt das volle Datum.
-    return entryRows(sortLedger(state.ledgerResults, ledgerSort()), { fullDate: true });
+    return entryRows(sortLedger(state.ledgerResults, ledgerSort()) as BudgetEntry[], { fullDate: true });
   }
   if (!state.entries.length) {
     // BEI `budget: read` BLEIBT NUR DER TITEL. Beschreibung und Hinweis sind
@@ -183,7 +186,7 @@ export function renderEntries() {
     });
   }
 
-  const rows = sortLedger(visibleEntries(), ledgerSort());
+  const rows = sortLedger(visibleEntries(), ledgerSort()) as BudgetEntry[];
   if (!rows.length) {
     const activeFilters = [];
     if (state.categoryFilter) {
@@ -247,9 +250,9 @@ export const PLANNED_PREVIEW_ROWS = 3;
  * sie wartet auf ihr Haekchen. Stabil sortiert; `today` als Parameter, damit
  * ein Test den Tag festnagelt.
  */
-export function splitLedger(rows, today = todayKey()) {
-  const planned = [];
-  const booked = [];
+export function splitLedger(rows: BudgetEntry[], today = todayKey()): { planned: BudgetEntry[]; booked: BudgetEntry[] } {
+  const planned: BudgetEntry[] = [];
+  const booked: BudgetEntry[] = [];
   for (const entry of rows) {
     if (entry.is_pending || entry.date > today) planned.push(entry);
     else booked.push(entry);
@@ -258,7 +261,7 @@ export function splitLedger(rows, today = todayKey()) {
   return { planned, booked };
 }
 
-export function plannedToggleLabel(expanded, count) {
+export function plannedToggleLabel(expanded: boolean, count: number): string {
   return expanded ? t('budget.showFewerCategories') : t('budget.showAllPlanned', { count });
 }
 
@@ -280,7 +283,7 @@ export function plannedToggleLabel(expanded, count) {
  * Der Aufklapp-Zustand gilt fuer den Monat, in dem er gesetzt wurde
  * (`plannedExpandedMonth`), und wird nicht gespeichert.
  */
-export function ledgerSectionsHtml(rows) {
+export function ledgerSectionsHtml(rows: BudgetEntry[]): string {
   // „Geplant" und „Gebucht" sind UNTERTITEL von „Transaktionen" (R17): beide
   // standen als 20px-Abschnittstitel 17px unter einem 20px-Abschnittstitel -
   // zwei gleich grosse Ueberschriften uebereinander. `u-compact` ist die Stufe
@@ -292,7 +295,7 @@ export function ledgerSectionsHtml(rows) {
   // deshalb nach Betrag noch einmal sortiert.
   const split = splitLedger(rows);
   const booked = split.booked;
-  const planned = ledgerSort() === 'amount' ? sortLedger(split.planned, 'amount') : split.planned;
+  const planned = ledgerSort() === 'amount' ? sortLedger(split.planned, 'amount') as BudgetEntry[] : split.planned;
   if (!planned.length) return entryRows(rows);
   const expanded = state.plannedExpandedMonth === state.month;
   const more = planned.length - PLANNED_PREVIEW_ROWS;
@@ -322,7 +325,7 @@ export function ledgerSectionsHtml(rows) {
 /* Auf- und Zuklappen ohne Neuaufbau (wie toggleCategoryChart()): der Knopf
  * behaelt Fokus und Position, nur Klasse, aria-expanded und Beschriftung
  * ziehen nach. */
-export function togglePlanned(button) {
+export function togglePlanned(button: Element): void {
   const section = button.closest('.budget-ledger-section--planned');
   if (!section) return;
   const expanded = !section.classList.contains('is-expanded');

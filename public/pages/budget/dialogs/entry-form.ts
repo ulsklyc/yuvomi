@@ -24,6 +24,7 @@ import { inertOutside } from '/utils/background-inert.js';
 import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { state, budgetMod, budgetHooks } from '../state.ts';
+import type { BudgetEntry } from '../types.ts';
 import { readOnly } from '../read-only.ts';
 import { expenseCategories, incomeCategories, categoryPlaceholderOption, categoryLabel, subcategoryChoice, subcategoryPlaceholderOption, getSubcategories, subcategoryLabel, VISIBILITY_LEVELS } from '../categories.ts';
 import { accountCurrency } from '../accounts.ts';
@@ -43,7 +44,7 @@ import { saveLoanFromPanel } from './loan-save.ts';
  * Vorkommen) nur diese.
  * @param {boolean} recurring
  */
-function confirmFirstHint(recurring) {
+function confirmFirstHint(recurring: boolean) {
   return t(recurring ? 'budget.confirmFirstHint' : 'budget.confirmFirstHintSingle');
 }
 
@@ -54,12 +55,12 @@ function confirmFirstHint(recurring) {
  * Statistik blaettert ohne `state.month` zu bewegen - ohne den Zeitraum
  * landete ein Eintrag aus dem leeren Maerz im laufenden Monat (#1775).
  */
-export function newEntryDefaultDate(period, month, today) {
+export function newEntryDefaultDate(period: { from: string; to: string } | null, month: string, today: string) {
   const { from, to } = period?.from ? period : monthPeriodKeys(month);
   return defaultDateInPeriod(from, to, today);
 }
 
-export function openBudgetModal({ mode, entry = null, initialType = '', period = null }) {
+export function openBudgetModal({ mode, entry = null, initialType = '', period = null }: { mode: string; entry?: BudgetEntry | null; initialType?: string; period?: { from: string; to: string } | null }) {
   // DIE DRITTE LINIE, wie an jedem Einstieg in einen Schreibweg dieser Seite:
   // ein Aufruf, der gar nicht ueber einen Knopf kommt (FAB, Leerzustand, eine
   // Darlehensrate, ein Aufrufer von morgen), endet hier. An diesem Dialog
@@ -67,7 +68,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
   // Eine BESTEHENDE Buchung geht deshalb als Leseansicht auf (P1-Muster),
   // der Anlegeweg entfaellt ganz.
   if (readOnly()) {
-    if (mode === 'edit' && entry) budgetHooks.openEntryReadView(entry);
+    if (mode === 'edit' && entry) budgetHooks.openEntryReadView!(entry);
     return;
   }
   if (entry?.transfer_entry_id) { openBudgetTransfer(entry); return; }
@@ -80,18 +81,18 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
   // deshalb in utils/date.js und nicht zweimal hier und dort.
   const defaultDate = newEntryDefaultDate(period, state.month, today);
 
-  const isExpense  = isEdit ? entry.amount < 0 : true;
+  const isExpense  = isEdit ? entry!.amount < 0 : true;
   // Rate eines Darlehens (#638/#859): Ob sie Einnahme oder Ausgabe ist, entscheidet
   // die Richtung des Darlehens, nicht dieser Dialog. Der Umschalter bleibt sichtbar,
   // damit die Zuordnung ablesbar ist, nimmt hier aber keine Eingabe entgegen - der
   // Server bucht ohnehin nach der Richtung und würde eine Umkehr still zurückdrehen.
-  const isLoanPayment = isEdit && (entry.loan_payment_id != null || entry.loan_id != null);
+  const isLoanPayment = isEdit && (entry!.loan_payment_id != null || entry!.loan_id != null);
   const canTransfer = (state.accounts ?? []).filter(account => !account.archived).length >= 2;
   const initialTypeId = !isEdit && (initialType === 'loan' || initialType === 'transfer' && canTransfer) ? initialType : (isExpense ? 'expense' : 'income');
   // Bei virtuellen Serien hält amount nur den Monatsanteil; im Formular den eingegebenen Periodenbetrag zeigen.
-  const editAmount = isEdit && entry.recurrence_virtual && entry.recurrence_full_amount != null
-    ? entry.recurrence_full_amount
-    : (isEdit ? entry.amount : 0);
+  const editAmount = isEdit && entry!.recurrence_virtual && entry!.recurrence_full_amount != null
+    ? entry!.recurrence_full_amount
+    : (isEdit ? entry!.amount : 0);
   // Den gespeicherten Betrag unverändert zeigen. Ein toFixed() auf die
   // Nachkommastellen der Währung schrieb hier einen Finanzwert still um: ein
   // in EUR erfasstes 12,50 wurde unter JPY zu "13", und das nächste Speichern
@@ -102,10 +103,10 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
   const absAmount  = isEdit ? String(Math.abs(editAmount)) : '';
   // Der Betrag steht in der Waehrung des gewaehlten Kontos (#2302); die
   // Einheit am Feld wechselt mit der Kontowahl (bindEntryAccountCurrency).
-  const entryCurrency = accountCurrency(isEdit ? entry.account_id : null);
-  const curInterval = isEdit && entry.recurrence_interval ? entry.recurrence_interval : 'monthly';
+  const entryCurrency = accountCurrency(isEdit ? entry!.account_id : null);
+  const curInterval = isEdit && entry!.recurrence_interval ? entry!.recurrence_interval : 'monthly';
   // „Alle N" (#636). Bestandsserien tragen 1, solange niemand etwas anderes wählt.
-  const curCount = Math.min(MAX_INTERVAL_COUNT, Math.max(1, Number(isEdit && entry.recurrence_interval_count) || 1));
+  const curCount = Math.min(MAX_INTERVAL_COUNT, Math.max(1, Number(isEdit && entry!.recurrence_interval_count) || 1));
 
   // KEINE VORBELEGTE KATEGORIE (Re-Critique 2026-09-27, A5 P2-4). Die erste
   // Kategorie stand vorgewaehlt - "Wohnen / Zuhause" mit "Miete / Kreditrate":
@@ -115,19 +116,19 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
   const initialCats = isExpense ? expenseCategories() : incomeCategories();
   // Eine Bestandskategorie, die es nicht mehr gibt, faellt ebenfalls auf den
   // Platzhalter - sonst waehlte der Browser still die erste Option.
-  const initialCategory = isEdit && initialCats.some((c) => c.key === entry.category) ? entry.category : '';
-  const catOpts     = categoryPlaceholderOption(!initialCategory) + initialCats.map((c) =>
+  const initialCategory = isEdit && initialCats.some((c: any) => c.key === entry!.category) ? entry!.category : '';
+  const catOpts     = categoryPlaceholderOption(!initialCategory) + initialCats.map((c: any) =>
     `<option value="${esc(c.key)}" ${initialCategory === c.key ? 'selected' : ''}>${esc(categoryLabel(c))}</option>`
   ).join('');
-  const initialSub = subcategoryChoice(initialCategory, isEdit ? entry.subcategory : '');
+  const initialSub = subcategoryChoice(initialCategory, isEdit ? entry!.subcategory as string : '');
   const subcatOpts = (initialSub.placeholder ? subcategoryPlaceholderOption(!initialSub.value) : '')
-    + getSubcategories(initialCategory).map((s) =>
+    + getSubcategories(initialCategory).map((s: any) =>
       `<option value="${esc(s.key)}" ${initialSub.value === s.key ? 'selected' : ''}>${esc(subcategoryLabel(s))}</option>`
     ).join('');
 
   const hasAccounts = (state.accounts?.length ?? 0) > 0;
   const accountOpts = `<option value="">${t('budget.noAccount')}</option>` + (state.accounts ?? []).map((a) =>
-    `<option value="${a.id}" ${isEdit && entry.account_id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`
+    `<option value="${a.id}" ${isEdit && entry!.account_id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`
   ).join('');
   // DAS KONTO STEHT VORNE, SOBALD ES KONTEN GIBT (Critique R21, a4). Hinter
   // „Weitere Angaben" klappte es am Telefon unter den Fuss, und wer Konten
@@ -183,7 +184,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
     <div class="form-group js-entry-field">
       <label class="form-label" for="bm-title">${t('budget.titleLabel')}</label>
       <input type="text" class="form-input" id="bm-title"
-             placeholder="${t('budget.titlePlaceholder')}" value="${esc(isEdit ? entry.title : '')}">
+             placeholder="${t('budget.titlePlaceholder')}" value="${esc(isEdit ? entry!.title : '')}">
     </div>
 
     <div class="form-group js-entry-field">
@@ -211,7 +212,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
       <div class="form-group">
         <label class="form-label" for="bm-date">${t('budget.dateLabel')}${REQUIRED_MARK}</label>
         <yuvomi-datepicker type="date" id="bm-date"
-               value="${isEdit ? entry.date : defaultDate}" required></yuvomi-datepicker>
+               value="${isEdit ? entry!.date : defaultDate}" required></yuvomi-datepicker>
       </div>
       ${accountField}
     </div>
@@ -223,11 +224,11 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
           <label class="form-label" for="bm-visibility">${t('budget.visibilityLabel')}</label>
           <select class="form-input" id="bm-visibility">
             ${VISIBILITY_LEVELS.map((level) => `
-              <option value="${level}" ${(isEdit ? entry.visibility : 'shared') === level ? 'selected' : ''}>
+              <option value="${level}" ${(isEdit ? entry!.visibility : 'shared') === level ? 'selected' : ''}>
                 ${esc(t(`budget.visibility_${level}`))}
               </option>`).join('')}
           </select>
-          <p class="form-hint" id="bm-visibility-hint">${esc(t(`budget.visibilityHint_${isEdit ? entry.visibility : 'shared'}`))}</p>
+          <p class="form-hint" id="bm-visibility-hint">${esc(t(`budget.visibilityHint_${isEdit ? entry!.visibility : 'shared'}`))}</p>
         </div>` : ''}
         ${/* ZUSTAENDIG (#1057) - ein Etikett, das kein Geld bewegt.
             *
@@ -259,7 +260,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         <div class="form-group"${isLoanPayment ? ' hidden' : ''}>
           ${formSwitchRowHtml({
             label: t('budget.confirmFirstLabel'),
-            checked: Boolean(isEdit && (/** @type {any} */ (entry).is_recurring ? /** @type {any} */ (entry).recurrence_confirm : /** @type {any} */ (entry)?.is_pending)),
+            checked: Boolean(isEdit && (/** @type {any} */ (entry!).is_recurring ? /** @type {any} */ (entry!).recurrence_confirm : /** @type {any} */ (entry)?.is_pending)),
             disabled: isLoanPayment,
             hint: confirmFirstHint(Boolean(isEdit && /** @type {any} */ (entry)?.is_recurring)),
             hintId: 'bm-confirm-first-hint',
@@ -267,20 +268,20 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
           })}
         </div>
 
-        <div class="form-group" ${isEdit && entry.recurrence_parent_id ? 'hidden' : ''}>
-          ${budgetToggleHtml('bm-recurring', 'budget.recurringLabel', { checked: Boolean(isEdit && entry.is_recurring) })}
+        <div class="form-group" ${isEdit && entry!.recurrence_parent_id ? 'hidden' : ''}>
+          ${budgetToggleHtml('bm-recurring', 'budget.recurringLabel', { checked: Boolean(isEdit && entry!.is_recurring) })}
         </div>
 
-        <div class="form-group" id="bm-recurrence-options" ${isEdit && entry.is_recurring ? '' : 'hidden'}>
+        <div class="form-group" id="bm-recurrence-options" ${isEdit && entry!.is_recurring ? '' : 'hidden'}>
           ${budgetIntervalFieldsHtml('bm', curInterval, curCount)}
           ${formSwitchRowHtml({
-            label: t('budget.virtualBudgetLabel'), checked: Boolean(isEdit && entry.recurrence_virtual),
+            label: t('budget.virtualBudgetLabel'), checked: Boolean(isEdit && entry!.recurrence_virtual),
             hint: t('budget.virtualBudgetHint'), hintId: 'bm-virtual-hint', attrs: { id: 'bm-virtual' },
           })}
         </div>
 
         ${renderDocumentAttachField({
-          attachments: isEdit ? (entry.attachments || []) : [],
+          attachments: isEdit ? (entry!.attachments || []) : [],
           label: t('budget.receiptsLabel'),
           hint: t('budget.receiptsHint'),
           icon: 'receipt',
@@ -289,11 +290,11 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
           hint: t('budget.entryMoreDetailsHint'),
           // Beim Bearbeiten offen, sobald eine der Angaben gesetzt ist - ein
           // gesetzter Wert hinter einem geschlossenen Riegel waere unsichtbar.
-          open: isEdit && (entry.is_recurring
+          open: isEdit && (entry!.is_recurring
             || (/** @type {any} */ (entry)?.is_pending && !isLoanPayment)
-            || (entry.attachments?.length ?? 0) > 0
-            || (entry.responsible_users?.length ?? 0) > 0
-            || (state.budgetMode === 'personal' && (entry.visibility ?? 'shared') !== 'shared')),
+            || (entry!.attachments?.length ?? 0) > 0
+            || (entry!.responsible_users?.length ?? 0) > 0
+            || (state.budgetMode === 'personal' && (entry!.visibility ?? 'shared') !== 'shared')) as any,
         })}
     </div>
 
@@ -304,7 +305,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
     </div>
 
     <div class="modal-panel__footer modal-panel__footer--plain">
-      ${isEdit ? `<button type="button" class="btn btn--danger-outline" id="bm-delete" aria-label="${esc(t('budget.deleteLabel', { title: entry.title }))}">
+      ${isEdit ? `<button type="button" class="btn btn--danger-outline" id="bm-delete" aria-label="${esc(t('budget.deleteLabel', { title: entry!.title }))}">
         <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
       </button>` : '<div></div>'}
       <div class="modal-panel__footer-group">
@@ -331,7 +332,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
     initialFocus: isEdit ? 'edit' : 'first-field',
     onSave(panel) {
       let currentType = initialTypeId;
-      const saveTransfer = isEdit ? null : wireTransferForm(panel, transferDialogOptions());
+      const saveTransfer = isEdit ? null : wireTransferForm(panel, transferDialogOptions() as any);
 
       // Checkbox-Logik des Zustaendigen-Pickers (#1057): "Niemand" schliesst die
       // uebrigen aus und umgekehrt. Ohne diese Bindung waeren beide gleichzeitig
@@ -343,16 +344,16 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
       // und den Zustaendigen als Beteiligten - zu bestaetigen ist sie dort.
       panel.querySelector('#bm-to-split')?.addEventListener('click', async () => {
         prefillSplitExpense({
-          title: entry.title,
-          amount: Math.abs(entry.amount),
-          date: entry.date,
-          currency: accountCurrency(entry.account_id),
-          participantIds: (entry.responsible_users ?? []).map((u) => u.id),
+          title: entry!.title,
+          amount: Math.abs(entry!.amount),
+          date: entry!.date,
+          currency: accountCurrency(entry!.account_id),
+          participantIds: (entry!.responsible_users ?? []).map((u: any) => u.id),
         });
         await closeModal({ force: true });
         state.activeTab = 'split-expenses';
         budgetMod._tablist?.setActive?.('split-expenses');
-        budgetHooks.renderBody();
+        budgetHooks.renderBody!();
       });
 
       // DER DIALOG SPRINGT BEIM TYPWECHSEL NICHT (Critique R24
@@ -366,12 +367,12 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         const held = parseFloat(sheet.style?.minBlockSize) || 0;
         if (height > held && sheet.style) sheet.style.minBlockSize = `${Math.round(height)}px`;
       };
-      const setType = (type) => {
+      const setType = (type: string) => {
         if (type !== currentType) holdHeight();
         currentType = type;
         // Den Zustand der Leiste (is-active, aria-checked, tabindex) malt
         // wireTablist - hier nur, was am Typ haengt.
-        panel.querySelectorAll('.js-entry-field').forEach((el) => { el.hidden = type === 'loan' || type === 'transfer'; });
+        panel.querySelectorAll('.js-entry-field').forEach((el: HTMLElement) => { el.hidden = type === 'loan' || type === 'transfer'; });
         panel.querySelector('#bm-loan-fields').hidden = type !== 'loan';
         panel.querySelector('#bm-transfer-fields').hidden = type !== 'transfer';
         // Wiederkehrungs-Optionen nur zeigen, wenn "Wiederkehrend" aktiv ist.
@@ -396,7 +397,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         placeholder.value = '';
         placeholder.disabled = true;
         placeholder.textContent = t('budget.categoryPlaceholder');
-        const options = cats.map((c) => {
+        const options = cats.map((c: any) => {
           const opt = document.createElement('option');
           opt.value = c.key;
           opt.textContent = categoryLabel(c);
@@ -404,7 +405,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
           return opt;
         });
         catSelect.replaceChildren(placeholder, ...options);
-        if (!cats.some((c) => c.key === currentValue)) catSelect.value = '';
+        if (!cats.some((c: any) => c.key === currentValue)) catSelect.value = '';
         updateSubcategoryOptions();
       };
 
@@ -417,7 +418,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
 
         // Ohne Kategorie gibt es keine Unterkategorie zu waehlen.
         subcatGroup.hidden = !catSelect.value;
-        const options = subcategories.map((s) => {
+        const options = subcategories.map((s: any) => {
           const opt = document.createElement('option');
           opt.value = s.key;
           opt.textContent = subcategoryLabel(s);
@@ -495,14 +496,14 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         category: 'finance',
         folderKey: 'budget',
         folderName: t('documents.budgetFolder'),
-        documentName: (file) => t('budget.receiptDocumentName', {
+        documentName: (file: any) => t('budget.receiptDocumentName', {
           title: panel.querySelector('#bm-title').value.trim() || file.name,
           date: dateText(panel.querySelector('#bm-date').value, { year: true }),
         }),
       });
       panel.querySelector('#bm-category').addEventListener('change', () => updateSubcategoryOptions());
       bindEntryAccountCurrency(panel);
-      panel.querySelector('#bm-recurring').addEventListener('change', (e) => {
+      panel.querySelector('#bm-recurring').addEventListener('change', (e: any) => {
         panel.querySelector('#bm-recurrence-options').hidden = !e.target.checked;
         panel.querySelector('#bm-confirm-first-hint').textContent = confirmFirstHint(e.target.checked);
         // Ein Schalter, zwei Felder: bei einer Serie recurrence_confirm, bei
@@ -538,7 +539,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
 
       panel.querySelector('#bm-delete')?.addEventListener('click', async () => {
         closeModal({ force: true });
-        await deleteEntry(entry.id);
+        await deleteEntry(entry!.id);
         refocusAfterRender();
       });
 
@@ -549,7 +550,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         if (readOnly()) return;
         const saveBtn    = panel.querySelector('#bm-save');
         if (currentType === 'transfer') {
-          await saveTransfer(saveBtn);
+          await saveTransfer!(saveBtn);
           return;
         }
         if (currentType === 'loan') {
@@ -558,7 +559,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         }
 
         const title      = panel.querySelector('#bm-title').value.trim();
-        const absVal     = parseAmountInput(panel.querySelector('#bm-amount').value);
+        const absVal     = parseAmountInput(panel.querySelector('#bm-amount').value)!;
         const category   = panel.querySelector('#bm-category').value;
         const subcategory = panel.querySelector('#bm-subcategory').value;
         const date       = panel.querySelector('#bm-date').value;
@@ -601,7 +602,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
                 || (catSel?.value && catSel.selectedOptions[0]?.textContent.trim())
                 || '';
           })()) || title;
-          const body = {
+          const body: Record<string, any> = {
             title: titleToSend, amount, category, subcategory, date,
             is_recurring: recurring,
             recurrence_interval: interval,
@@ -636,7 +637,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
             closeModal({ force: true, context: modalContext });
             redrawEntries();
             window.yuvomi?.showToast(t('budget.addedToast'), 'success');
-          } else if (entry.recurrence_parent_id || (entry.is_recurring && recurring)) {
+          } else if (entry!.recurrence_parent_id || (entry!.is_recurring && recurring)) {
             // Buchung einer Serie - eine Instanz ODER die erste Buchung selbst:
             // Nutzer fragen, ob nur diese oder alle zukünftigen. Seit #1035 ist
             // die erste Buchung eine gewöhnliche Buchung neben einer eigenen
@@ -674,33 +675,33 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
               // weitergereicht löschte es deren Konto: wer eine kontolose
               // Altinstanz bearbeitete, nahm der Serie ihr Konto weg. Ein
               // Leeren zählt nur, wenn hier vorher etwas stand.
-              if (seriesBody.account_id === null && entry.account_id == null) {
+              if (seriesBody.account_id === null && entry!.account_id == null) {
                 delete seriesBody.account_id;
               }
               // Ein VORKOMMEN schickt keinen Rhythmus (#1546): sein Formular ist
               // mit Spalten-Defaults statt dem Rhythmus der Serie vorbelegt. Die
               // erste Buchung trägt ihn wirklich und schickt ihn mit. Werte gehen
               // von beiden nur mit, wenn sie hier geändert wurden (#1035).
-              await api.put(`/budget/${entry.id}/series`, entry.recurrence_parent_id
-                ? occurrenceSeriesBody(seriesBody, entry)
-                : anchorSeriesBody(seriesBody, entry));
+              await api.put(`/budget/${entry!.id}/series`, entry!.recurrence_parent_id
+                ? occurrenceSeriesBody(seriesBody, entry!)
+                : anchorSeriesBody(seriesBody, entry!));
               window.yuvomi?.showToast(t('budget.recurringSeriesSaved'), 'success');
             } else {
-              const res = await api.put(`/budget/${entry.id}`, await withReceipts());
-              const idx = state.entries.findIndex((e) => e.id === entry.id);
+              const res = await api.put(`/budget/${entry!.id}`, await withReceipts());
+              const idx = state.entries.findIndex((e) => e.id === entry!.id);
               if (idx !== -1) state.entries[idx] = res.data;
               window.yuvomi?.showToast(t('budget.savedToast'), 'success');
             }
             await reloadAfterSave(() => reloadMonth());
-            budgetHooks.renderBody();
+            budgetHooks.renderBody!();
             refocusAfterRender();
           } else {
-            const res = await api.put(`/budget/${entry.id}`, await withReceipts());
-            const idx = state.entries.findIndex((e) => e.id === entry.id);
+            const res = await api.put(`/budget/${entry!.id}`, await withReceipts());
+            const idx = state.entries.findIndex((e) => e.id === entry!.id);
             if (idx !== -1) state.entries[idx] = res.data;
             await reloadAfterSave(() => reloadMonth());
             closeModal({ force: true, context: modalContext });
-            budgetHooks.renderBody();
+            budgetHooks.renderBody!();
             window.yuvomi?.showToast(t('budget.savedToast'), 'success');
           }
         } catch (err) {
@@ -717,16 +718,16 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
 function transferDialogOptions() {
   return { accounts: state.accounts ?? [], categories: expenseCategories(), subcategories: state.meta.subcategories,
     month: state.month, currency: state.currency, budgetMode: state.budgetMode, readOnly,
-    onSaved: async () => { await reloadMonth(); budgetHooks.renderBody(); window.yuvomi?.showToast(t('budget.savedToast'), 'success'); },
-    onDelete: deleteEntry, onError: (err, panel = null) => showBudgetError(err, { panel, fallback: BUDGET_SAVE_FAILED }) };
+    onSaved: async () => { await reloadMonth(); budgetHooks.renderBody!(); window.yuvomi?.showToast(t('budget.savedToast'), 'success'); },
+    onDelete: deleteEntry, onError: (err: any, panel: Element | null = null) => showBudgetError(err, { panel, fallback: BUDGET_SAVE_FAILED }) };
 }
 
-function openBudgetTransfer(entry = null) {
+function openBudgetTransfer(entry: BudgetEntry | null = null) {
   return openTransferDialog({ ...transferDialogOptions(), entry });
 }
 
-function requestNameInPanel(panel, { title, label, placeholder }) {
-  return new Promise((resolve) => {
+function requestNameInPanel(panel: HTMLElement, { title, label, placeholder }: { title: string; label: string; placeholder: string }): Promise<string> {
+  return new Promise<string>((resolve) => {
     const overlay = document.createElement('div');
     overlay.className = 'budget-inline-modal';
     setHtml(overlay, `
@@ -749,10 +750,10 @@ function requestNameInPanel(panel, { title, label, placeholder }) {
     `);
     panel.append(overlay);
     if (window.lucide) lucide.createIcons({ el: overlay });
-    const input = overlay.querySelector('#budget-inline-name');
+    const input = overlay.querySelector<HTMLInputElement>('#budget-inline-name')!;
     // Der Auslöser bekommt den Fokus zurück, sonst fällt er beim Schließen auf
     // <body> — das Overlay liegt über einem offenen Modal.
-    const opener = document.activeElement;
+    const opener = document.activeElement as HTMLElement | null;
     // Das Formular darunter ist gesperrt, solange die Abfrage offen ist
     // (utils/background-inert.js) - erst NACH dem Merken des Ausloesers, sonst
     // gaebe der Browser seinen Fokus ab; freigegeben VOR der Fokus-Rueckgabe.
@@ -769,7 +770,7 @@ function requestNameInPanel(panel, { title, label, placeholder }) {
     overlay.querySelectorAll('[data-action="inline-cancel"]').forEach((btn) => {
       btn.addEventListener('click', () => cleanup(''));
     });
-    overlay.querySelector('[data-action="inline-save"]').addEventListener('click', () => {
+    overlay.querySelector('[data-action="inline-save"]')!.addEventListener('click', () => {
       cleanup(input.value.trim());
     });
     // Klick auf den Grund schließt — dieselbe Erwartung wie beim geteilten Modal.
@@ -782,7 +783,7 @@ function requestNameInPanel(panel, { title, label, placeholder }) {
       if (e.key === 'Escape') { e.stopPropagation(); cleanup(''); return; }
       if (e.key === 'Enter' && e.target === input && !isImeComposing(e)) { cleanup(input.value.trim()); return; }
       if (e.key !== 'Tab') return;
-      const focusable = [...overlay.querySelectorAll('button, input')].filter((el) => !el.disabled);
+      const focusable = [...overlay.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')].filter((el) => !el.disabled);
       if (!focusable.length) return;
       const first = focusable[0];
       const last  = focusable[focusable.length - 1];
@@ -798,8 +799,8 @@ function requestNameInPanel(panel, { title, label, placeholder }) {
 // solange beide gleich sind, gibt es nichts umzurechnen. Die Option-Liste füllt
 // wireLoanCurrencyFields() nach dem Einfügen (geteilte CURRENCY_CODES).
 /** Die Waehrung des im Buchungsdialog gewaehlten Kontos (#2302). */
-function entryDialogCurrency(panel) {
-  const value = panel.querySelector('#bm-account')?.value;
+function entryDialogCurrency(panel: ParentNode) {
+  const value = panel.querySelector<HTMLSelectElement>('#bm-account')?.value;
   return accountCurrency(value ? Number(value) : null);
 }
 
@@ -808,7 +809,7 @@ function entryDialogCurrency(panel) {
  * dem Quellkonto folgt. Platzhalter und Stellenzahl gehen mit; den Wert
  * prueft das Speichern.
  */
-export function bindEntryAccountCurrency(panel) {
+export function bindEntryAccountCurrency(panel: ParentNode) {
   const select = panel.querySelector('#bm-account');
   if (!select) return;
   select.addEventListener('change', () => {
@@ -829,13 +830,13 @@ export function bindEntryAccountCurrency(panel) {
  * @param {{title: string, absVal: number, category: string, subcategory: string, date: string, original: number|null}} values
  * @returns {Array<[Element|null, string]|false>}
  */
-export function entryFormErrors(panel, { category, subcategory, date, original = null }) {
+export function entryFormErrors(panel: ParentNode, { category, subcategory, date, original = null }: { title?: string; category: string; subcategory: string; date: string; original?: number | null }): Array<[Element | null, string] | false> {
   return [
     // Kein Titelcheck: leerer Titel ist gueltig; der Server oder der Dialog ersetzt
     // ihn durch den lokalisierten Unterkategorie-/Kategorienamen (#2403).
     // Der Grund kommt aus dem TEXT des Feldes (D1): gruppiert, keine Zahl,
     // nicht positiv oder zu viele Stellen - nie ein stilles Fehllesen.
-    amountFieldError(panel.querySelector('#bm-amount'), entryDialogCurrency(panel), { required: true, original }),
+    amountFieldError(panel.querySelector<HTMLInputElement>('#bm-amount'), entryDialogCurrency(panel), { required: true, original }),
     !category && [panel.querySelector('#bm-category'), t('budget.categoryRequired')],
     Boolean(category) && !subcategory && subcategoryChoice(category).required
       && [panel.querySelector('#bm-subcategory'), t('budget.subcategoryRequired')],

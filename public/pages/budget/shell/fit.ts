@@ -7,8 +7,8 @@ import { budgetMod } from '../state.ts';
 // Umschalter-Leisten, die im Panel sitzen, werden von renderBody() mit-neugebaut.
 // Ohne Rückgabe des Fokus endet die Tastaturnavigation nach dem ersten
 // Pfeildruck im Nichts - der Nutzer müsste sich von vorn durchtabben.
-export function refocusSegmented(barSelector) {
-  budgetMod._container.querySelector(`${barSelector} .segmented__item.is-active`)?.focus();
+export function refocusSegmented(barSelector: string): void {
+  budgetMod._container!.querySelector<HTMLElement>(`${barSelector} .segmented__item.is-active`)?.focus();
 }
 
 // --------------------------------------------------------
@@ -24,17 +24,17 @@ export function refocusSegmented(barSelector) {
  * Hoehe der Leiste haengt an den Daten (Kategorienzahl, Hinweiszeile), nicht am
  * Fenster, deshalb misst ein ResizeObserver statt einer Media-Query. Ohne
  * Klasse scrollt die Leiste einfach mit - derselbe EINE Scrollport. */
-export function watchAsideFit(panel) {
+export function watchAsideFit(panel: Element | null): void {
   budgetMod._asideFit?.disconnect();
   budgetMod._asideFit = null;
-  const aside = panel?.querySelector('.budget-overview__aside');
+  const aside = panel?.querySelector<HTMLElement>('.budget-overview__aside');
   if (!aside || typeof ResizeObserver === 'undefined') return;
   const check = () => {
     if (!aside.isConnected) { budgetMod._asideFit?.disconnect(); budgetMod._asideFit = null; return; }
-    aside.classList.toggle('budget-overview__aside--pinned', aside.offsetHeight <= panel.clientHeight);
+    aside.classList.toggle('budget-overview__aside--pinned', aside.offsetHeight <= panel!.clientHeight);
   };
   budgetMod._asideFit = new ResizeObserver(check);
-  budgetMod._asideFit.observe(panel);
+  budgetMod._asideFit.observe(panel!);
   budgetMod._asideFit.observe(aside);
 }
 
@@ -64,7 +64,7 @@ const HEAD_OWN_ROW = 'budget-nav--period-own-row';
  * des Zeitraums: auf der Aufteilung traegt er nichts, und der Reiterwechsel
  * aendert seine Breite, nicht die des Kopfs. Der Monatswechsel aendert keine
  * der beiden - das Label hat eine feste Breite (budget.css, R16). */
-export function syncHeadFit(nav) {
+export function syncHeadFit(nav: Element | null): void {
   if (!nav?.isConnected || nav.classList.contains('is-collapsed')) return;
   const title = nav.querySelector(':scope > .page-toolbar__title');
   if (!title) return;
@@ -75,7 +75,7 @@ export function syncHeadFit(nav) {
   nav.classList.toggle(HEAD_OWN_ROW, cut);
 }
 
-export function watchHeadFit(nav) {
+export function watchHeadFit(nav: Element | null): void {
   budgetMod._headFit?.disconnect();
   budgetMod._headFit = null;
   syncHeadFit(nav);
