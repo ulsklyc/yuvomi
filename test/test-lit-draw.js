@@ -15,8 +15,9 @@
  *          purpose: the task and shopping lists draw their icons in sight
  *          order (R20/R22, `drawIconsInSightOrder` in utils/ux.js,
  *          `drawRowIcons` in utils/row-fill.js), so they pass
- *          `{ icons: false }` (held by test:tasks-page and
- *          test:shopping-readonly-ui). The three places that set `data-lucide`
+ *          `{ icons: false }` (on the list draw: held by test:tasks-page and
+ *          test:shopping-readonly-ui; the elementsOf rows of their first
+ *          build are reached by no node harness). The three places that set `data-lucide`
  *          by hand build the element with createElement, or remove
  *          `i[data-lucide], svg.lucide` alike. A caller's own `createIcons`
  *          after a draw stays harmless: the scoped createIcons
@@ -174,7 +175,8 @@ test('the real public/lucide-scope.js marks its createIcons `scoped`, and draw()
     get() { return this.getAttributeNames().map((/** @type {string} */ name) => ({ name, value: this.getAttribute(name) })); },
   });
   try {
-    await import(`../public/lucide-scope.js?scope-mark=${Date.now()}`);
+    // Imported once in this suite: the patch runs on the Lucide set up above.
+    await import('../public/lucide-scope.js');
     assert.equal(/** @type {any} */ (bundle.createIcons).scoped, true, 'lucide-scope.js no longer marks its createIcons `scoped`');
     const host = doc.createElement('div');
     doc.body.appendChild(host);
