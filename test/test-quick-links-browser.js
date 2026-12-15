@@ -314,8 +314,26 @@ function holdNext(page, method, pathname) {
   };
 }
 
-/** @param {Page} page */
+/**
+ * The dialogs as they stand once no dialog is still leaving.
+ *
+ * A DIALOG THAT CLOSES STAYS IN THE DOCUMENT UNTIL ITS EXIT HAS RUN (#3327).
+ * closeModal() marks the overlay `modal-overlay--closing`, hands the page
+ * back at once, and removes the node on `animationend` of the panel (a 400 ms
+ * net in modal.js catches an end that never comes). "Discard" in the
+ * unsaved-changes confirm runs two exits one after the other: the confirm
+ * leaves first (~200 ms), only then the form (~360 ms in all). `quiet()`
+ * waits for time, not for that: with the network idle it is ~340 ms, and the
+ * discarded form was read as still open (CI run 49515123264; reproduced with
+ * quiet() at its idle-network length, and every time once the exits also ran
+ * into their 400 ms nets). So the read waits for the close itself - no
+ * overlay in its exit - and only then looks. A dialog that never starts to close, or a
+ * manager that comes back, is no `--closing` overlay and is read as it is.
+ * @param {Page} page
+ */
 async function dialogState(page) {
+  await page.waitForFunction(() => !document.querySelector('dialog.modal-overlay--closing'), { timeout: 5000 })
+    .catch(() => { /* still leaving after 5 s: read what is there, the assertion says the rest */ });
   return page.evaluate(() => ({
     overlays: document.querySelectorAll('dialog.modal-overlay').length,
     manager: Boolean(document.querySelector('#quick-link-manage-list, .quick-link-manage-empty')),

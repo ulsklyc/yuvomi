@@ -1213,3 +1213,32 @@ test('„In den Vorrat": Rueckgaengig raeumt den Vorrat zurueck und laesst die L
   assert.deepEqual(ohne.calls, ['POST /pantry/import-shopping', 'POST /pantry/import-shopping/undo'],
     'auch ohne Abraeumen steht das Rueckgaengig');
 });
+
+// -------------------------------------------------------------------------
+// Zeichen in Sicht-Reihenfolge (R22 D22) nach #3319
+// -------------------------------------------------------------------------
+// Hier, weil diese Suite die echte Liste ueber mountItems() zeichnet. draw()
+// materialisiert seit #3319 die Zeichen dessen, was es zeichnet; die
+// Einkaufsliste muss ihre Platzhalter trotzdem behalten, sonst stuenden alle
+// Zeichen wieder im Frame des Wechsels (259 Artikel, 100 ms bei 4x CPU) und
+// drawItemIcons faende kein `i[data-lucide]` mehr.
+
+test('R22 nach #3319: der Neubau der Liste laesst die Zeichen der Zeilen fuer drawItemIcons stehen', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {unknown[]} */
+  const gescopt = [];
+  // Die gescopte Fassung aus lucide-scope.js; hier nur mitschreiben.
+  g.lucide = { createIcons: Object.assign((/** @type {any} */ opts) => { gescopt.push(opts?.el); }, { scoped: true }) };
+  try {
+    const markup = await withAccess(SCHREIBEN, () => {
+      zustand({ items: [artikel(), artikel({ id: 2, name: 'Brot', sort_order: 1 })] });
+      const ziel = new MiniElement('div');
+      shopping.mountItems(ziel, container());
+      return ziel.innerHTML;
+    });
+    assert.match(markup, /<i [^>]*data-lucide=/, 'die Zeilen tragen ihre Platzhalter');
+    assert.equal(gescopt.length, 0, 'kein createIcons im Neubau - die Zeichen kommen ueber drawItemIcons in Sicht-Reihenfolge');
+  } finally {
+    delete g.lucide;
+  }
+});

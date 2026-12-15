@@ -48,11 +48,54 @@ function parseForeignSvg(markup: string, doc: Document): ChildNode[] {
   return [...holder.childNodes];
 }
 
-/** The markup as a fresh fragment of `doc`. */
-function fragmentOf(value: Markup, doc: Document): DocumentFragment {
+/**
+ * THE ICONS OF A DRAW ARRIVE MATERIALISED (#3319). A render function with
+ * several callers that left `createIcons` to them showed empty buttons for
+ * the caller that forgot it (#668); the frontend-audit rule against that
+ * only sees `insertAdjacentHTML`/`replaceChildren`, not a draw. So the draw
+ * itself turns the Lucide placeholders of the nodes it made into SVGs,
+ * before they go anywhere: the rule holds for every lit page by
+ * construction. Only the drawn nodes are scanned, never the target, and
+ * only through the scoped createIcons of lucide-scope.js. The
+ * nodes are fresh and lit never draws into them again, so replacing an
+ * `<i>` breaks no part. A caller's own `createIcons` afterwards stays
+ * harmless (the scoped Lucide replaces an SVG with the same SVG). Without
+ * the global (a node test, a page before lucide.min.js) the placeholders
+ * stay, as before.
+ *
+ * EXCEPT WHERE A LIST DRAWS ITS ICONS IN SIGHT ORDER (R20/R22): the task and
+ * shopping lists leave the placeholders of every row past the first screen
+ * for later tasks (`drawIconsInSightOrder` in utils/ux.js, `drawRowIcons` in
+ * utils/row-fill.js, both look for `i[data-lucide]`) - 200 rows held the
+ * frame of the switch 100-210 ms at 4x CPU. Such a caller passes
+ * `{ icons: false }` and owns its icons; nobody else does.
+ */
+function materialiseIcons(drawn: DocumentFragment) {
+  // Only the scoped createIcons of public/lucide-scope.js (marked `scoped`):
+  // the bundled Lucide 0.469 has no root and scans the whole document.
+  const create = (globalThis as unknown as { lucide?: { createIcons?: ScopedCreateIcons } }).lucide?.createIcons;
+  if (!create?.scoped || !drawn.querySelector('[data-lucide]')) return;
+  create({ el: drawn });
+}
+
+/** `lucide.createIcons` as public/lucide-scope.js patches it: it stays under `el`. */
+type ScopedCreateIcons = ((options: { el: ParentNode }) => void) & { scoped?: boolean };
+
+/** How a draw hands over its Lucide placeholders. */
+export interface DrawOptions {
+  /**
+   * `false`: leave every `<i data-lucide>` as it is, for a caller that draws
+   * them itself in sight order (see materialiseIcons). Default `true`.
+   */
+  icons?: boolean;
+}
+
+/** The markup as a fresh fragment of `doc`, its Lucide icons materialised unless told otherwise. */
+function fragmentOf(value: Markup, doc: Document, { icons = true }: DrawOptions = {}): DocumentFragment {
   // lit's own fragment: nothing else writes into it before it is inserted.
   const drawn = doc.createDocumentFragment();
   render(value, drawn, { creationScope: doc });
+  if (icons) materialiseIcons(drawn);
   return drawn;
 }
 
@@ -61,8 +104,8 @@ function fragmentOf(value: Markup, doc: Document): DocumentFragment {
  * `replaceChildren()` plus `insertAdjacentHTML('afterbegin', html)`, the other
  * positions for `insertAdjacentHTML(position, html)`.
  */
-export function draw(target: Element, value: Markup, position: DrawPosition = 'replace') {
-  const frag = fragmentOf(value, docOf(target));
+export function draw(target: Element, value: Markup, position: DrawPosition = 'replace', options: DrawOptions = {}) {
+  const frag = fragmentOf(value, docOf(target), options);
   if (position === 'replace') target.replaceChildren(frag);
   else if (position === 'afterbegin') target.prepend(frag);
   else if (position === 'beforeend') target.append(frag);
@@ -71,8 +114,8 @@ export function draw(target: Element, value: Markup, position: DrawPosition = 'r
 }
 
 /** The elements the markup draws, created in `doc` and not yet in the document. */
-export function elementsOf(value: Markup, doc: Document = document): HTMLElement[] {
-  return [...fragmentOf(value, doc).children] as HTMLElement[];
+export function elementsOf(value: Markup, doc: Document = document, options: DrawOptions = {}): HTMLElement[] {
+  return [...fragmentOf(value, doc, options).children] as HTMLElement[];
 }
 
 class ForeignMarkup extends Directive {

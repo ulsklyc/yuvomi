@@ -13329,6 +13329,11 @@ test('ein Dialog ueber einem offenen Modal nutzt confirmOverModal', () => {
  * Aufrufer werden am Namen erkannt, Kommentarzeilen zaehlen deshalb nicht mit -
  * sonst haette der Satz "pro render() genau einmal erzeugt" (shopping.js) einen
  * zweiten Aufrufer vorgetaeuscht.
+ *
+ * Lit-Seiten zeichnen ueber `draw()` (utils/lit-draw.ts) und stehen hier nicht:
+ * der Draw materialisiert die Icons seiner Knoten selbst, bevor er sie
+ * einfuegt (#3319, gehalten von test:lit-draw). Die Regel gilt dort durch Bau,
+ * nicht durch diesen Textguard.
  */
 test('Render-Funktionen mit mehreren Aufrufern materialisieren ihre Icons selbst', () => {
   const violations = [];
