@@ -100,7 +100,7 @@ interface SkeletonHead {
  * Anpassen-Geste nur die, die sie aendert (patchCustomize in render()) - aus
  * DENSELBEN drei Teilen, damit Geste und Aufbau nie zwei Fassungen einer Kachel
  * zeichnen: die Renderer je Widget, der Koerper einer Kachel, ihr Rahmen. */
-export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData, weather: WeatherData | null, currency: string, { visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null }: { visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null } = {}): TileRenderers {
+export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData, weather: WeatherData | null, currency: string, { visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null, now }: { visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null; now?: Date } = {}): TileRenderers {
   return {
     tasks: (size) => renderUrgentTasks(data.urgentTasks ?? [], data.openTaskCount as null, size),
     calendar: (size, options) => renderCalendarWidget(data, size, options),
@@ -123,7 +123,7 @@ export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData,
     // Hier ankommen heisst eingerichtet (`isWidgetModuleEnabled`); fehlt das
     // Wetter trotzdem, sagt die Kachel es, statt zu verschwinden.
     weather: (size) => (weather ? renderWeatherWidget(weather, size) : renderWeatherUnavailable(size)),
-    clock: (size) => renderClockWidget({ size }),
+    clock: (size) => renderClockWidget({ size, now }),
     quicklinks: (size) => renderQuickLinks(data.quicklinks ?? [], size),
     // Die Kachelreihe braucht als einziges Widget zu wissen, wer sonst noch
     // dasteht - sie ist die einzige, die fremde Zahlen zeigt. Gerechnet aus
