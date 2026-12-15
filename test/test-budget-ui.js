@@ -8138,3 +8138,20 @@ test('R24: der Typwechsel im Buchungsdialog haelt die Hoehe (kein Oberkantenspru
   assert.match(more, /hint: t\('budget\.loanMoreDetailsHint'\), open: more/);
   assert.ok(loan.indexOf('loanIdentityFieldsHtml(loan)') < loan.indexOf('id="lm-manual-fields"'), 'Richtung und Person zuerst');
 });
+
+// DER FOKUS KOMMT NACH DEM SCHLIESSEN ZURUECK (Stufe C, Budget PR 2b): ein Dialog,
+// der nach dem Speichern oder Loeschen zugeht, laesst den Fokus sonst auf <body>
+// fallen, und ein Neuaufbau aus dem Werkzeug-Menue nimmt den Knopf mit, der ihn
+// trug. Der Audit-Guard sieht nur, ob die Datei refocusAfterRender() ueberhaupt
+// ruft - ein einzelner fehlender Ruf fiel dort durch (Mutanten zu #3343).
+test('Budget-Dialoge und Listenmenue geben den Fokus nach dem Neuaufbau zurueck', () => {
+  const transfer = withoutCommentsKeepingLines(budgetPartSource('dialogs/transfer.ts'));
+  assert.match(transfer, /await closeModal\(\{ force: true, context \}\); await onSaved\(\); refocusAfterRender\(\);/, 'Umbuchung speichern');
+  assert.match(transfer, /await onDelete\(transfer!?\.id\); refocusAfterRender\(\);/, 'Umbuchung loeschen');
+  const entryForm = withoutCommentsKeepingLines(budgetPartSource('dialogs/entry-form.ts'));
+  assert.match(entryForm, /await deleteEntry\(entry!?\.id\);\s*refocusAfterRender\(\);/, 'Eintrag loeschen');
+  const body = withoutCommentsKeepingLines(budgetPartSource('views/body.ts'));
+  const listTools = body.match(/renderBody\(\);\s*budgetMod\._container!?\.querySelector(?:<HTMLElement>)?\('\.budget-list-tools'\)\?\.focus\(\);/g) ?? [];
+  assert.equal(listTools.length, 2, 'Sortierung/Konto und Gruppierung fokussieren das Werkzeug-Menue');
+  assert.match(body, /renderBody\(\);\s*if \(from === 'accounts'\) budgetMod\._container!?\.querySelector(?:<HTMLElement>)?\('#budget-body'\)\?\.focus\(\);/, 'Kontofilter zurueck in die Konten');
+});
