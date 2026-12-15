@@ -207,6 +207,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A medication's stock or refill threshold can no longer be set below zero** (#3313). The app
   already refused it; the API now does too, and a stock or refill threshold that was negative is
   set to 0.
+- **A recipe's ingredient amount written as a Unicode fraction (½, ¾, ...) now scales with the
+  servings, like a decimal or an ASCII fraction already did** (#3310). `½ l`, `1½ l` or `¾ Tasse`
+  stayed exactly as written when the chosen servings changed - the recipe sheet and meal dialog
+  showed the unscaled amount, and sending a cooked recipe's ingredients to the shopping list or
+  taking them from the pantry moved the unscaled amount too. `scaleQuantityText()` now reads
+  ½ ⅓ ⅔ ¼ ¾ ⅕ ⅖ ⅗ ⅘ ⅙ ⅚ ⅐ ⅛ ⅜ ⅝ ⅞ ⅑ ⅒, written alone or after a whole number with or without a
+  space, the same way it already read `1/2` and `1 1/2`.
 
 ## [2.100.0] - 2026-12-13
 
