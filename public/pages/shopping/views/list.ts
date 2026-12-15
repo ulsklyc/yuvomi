@@ -5,13 +5,15 @@
 import { beginRowFill, drawRowIcons, afterNextPaint } from '/utils/row-fill.js';
 import { collapseOut, expandIn } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.js';
 import { shopState, shopHooks, state } from '../state.ts';
 import { listSections } from '../model.ts';
 import { saveTickedOpen, categoryStorageKey, saveCollapsedCategories, pruneCollapsedCategories } from '../storage.ts';
-import { readOnly } from '../access.ts';
+import { readOnly, pantryTransferOffered } from '../access.ts';
 import { renderShoppingSummaryShell } from './summary.ts';
 import { renderItem } from './item-row.ts';
 import { wireSwipeGestures } from './reorder.ts';
@@ -118,9 +120,8 @@ export function renderListContent(container: HTMLElement) {
     return;
   }
 
-  content.replaceChildren();
-  content.insertAdjacentHTML('beforeend', `
-    ${readOnly() ? '' : `<!-- Quick-Add -->
+  draw(content, html`
+    ${readOnly() ? nothing : html`<!-- Quick-Add -->
     <div class="quick-add">
       <form class="quick-add__form" id="quick-add-form" novalidate autocomplete="off">
         <div class="quick-add__input-wrap">
@@ -131,14 +132,14 @@ export function renderListContent(container: HTMLElement) {
         <input class="quick-add__qty" type="text" id="item-qty-input"
                placeholder="${t('shopping.itemQtyPlaceholder')}" aria-label="${t('shopping.itemQtyLabel')}" autocomplete="off">
         <select class="quick-add__cat" id="item-cat-select" aria-label="${t('shopping.categoryLabel')}">
-          ${state.categories.map((c) => `<option value="${esc(c.name)}" ${c.name === DEFAULT_CATEGORY_NAME ? 'selected' : ''}>${esc(categoryLabel(c.name))}</option>`).join('')}
+          ${state.categories.map((c) => html`<option value="${c.name}" ?selected=${c.name === DEFAULT_CATEGORY_NAME}>${categoryLabel(c.name)}</option>`)}
         </select>
         <!-- EIN WORT STATT EINES ZEICHENS (R24, Critique G3-Einkauf-P3-1): hier
              stand eine nackte Return-Glyphe (Re-Critique 2026-09-28, A4 P2-4:
              kein zweites "+" neben der Kopf-Pille). Ein Pfeil ohne Wort sagt
              nur dem etwas, der Enter schon kennt; der ruhige Knopf mit
              „Hinzufuegen" sagt es jedem und bleibt dabei sekundaer. -->
-        <button class="btn btn--secondary btn--sm quick-add__btn" type="submit">${esc(t('common.add'))}</button>
+        <button class="btn btn--secondary btn--sm quick-add__btn" type="submit">${t('common.add')}</button>
       </form>
     </div>`}
 
@@ -222,7 +223,7 @@ export function mountItems(listEl: HTMLElement, container: HTMLElement) {
       icon: 'shopping-cart',
       title: t('shopping.emptyList'),
       description: ro ? undefined : t('shopping.emptyListDescription'),
-      hint: ro || !shopHooks.pantryTransferOffered!() ? undefined : t('emptyHint.shopping'),
+      hint: ro || !pantryTransferOffered() ? undefined : t('emptyHint.shopping'),
       // KEIN KNOPF (R23 D14, Critique G3 P2): er klickte nur den FAB, und
       // ueber der leeren Liste steht die Schnelleingabe - zwei Wege genuegen.
     });
@@ -234,13 +235,11 @@ export function mountItems(listEl: HTMLElement, container: HTMLElement) {
   // Spalten verteilen also schon richtig) und kommt in Happen nach
   // (utils/row-fill.js). Jeder spaetere Aufbau zeichnet ganz.
   const fill = beginRowFill(listEl, { group: '.list-group' });
-  listEl.replaceChildren();
   // EINE HUELLE UM DIE GRUPPEN (R11 H5): sie ist die Flaeche, die am Desktop
   // in zwei Spalten packt (shopping.css, `.items-lanes`). Der Scroller selbst
   // kann das nicht - mit begrenzter Hoehe liefe Multicol seitlich ueber.
   // Mobil ist sie `display: contents` und aendert nichts.
-  listEl.insertAdjacentHTML('beforeend', `<div class="items-lanes">${renderItems(fill.rows)}</div>`);
-  listEl.insertAdjacentHTML('beforeend', renderShoppingSummaryShell());
+  draw(listEl, html`<div class="items-lanes">${renderItems(filledRows(fill, listEl.ownerDocument))}</div>${renderShoppingSummaryShell()}`);
   // DIE SPALTEN SCHIEBEN AUF, WAS NICHT IN SICHT IST - erst nachdem jede
   // Kategorie einmal ganz gelegt ist und sich ihre Hoehe gemerkt hat
   // (shopping.css, `.items-lanes.is-sized`; Critique R22-F F2.2).
@@ -296,12 +295,26 @@ function freezeLanes(lanes: HTMLElement) {
   applyLaneFreeze(lanes);
 }
 
+/** Builds the rows of one group from its items and the renderer of one row. */
+type RowsMarkup = (items: ShoppingItem[], render: (item: ShoppingItem) => Markup) => Markup | Markup[];
+
 /**
- * @param {(items: object[], render: (item: object) => string) => string} [rowsHtml]
+ * The rows of the first build through row-fill: placeholders in their height
+ * (markup strings of utils/row-fill.js, entering as foreign markup), each
+ * filled later with the nodes of its drawn row. Every later build draws whole.
+ */
+function filledRows(fill: ReturnType<typeof beginRowFill>, doc: Document): RowsMarkup {
+  return (items, render) => (fill.lazy
+    ? html`${foreign(fill.rows(items, (item: ShoppingItem) => elementsOf(render(item), doc)))}`
+    : items.map(render));
+}
+
+/**
+ * @param {RowsMarkup} [rows]
  *   baut die Zeilen einer Kategorie - der erste Aufbau setzt dort Platzhalter
  *   (utils/row-fill.js)
  */
-export function renderItems(rowsHtml = (items: ShoppingItem[], render: (item: ShoppingItem) => string) => items.map(render).join('')) {
+export function renderItems(rows: RowsMarkup = (items, render) => items.map(render)): Markup {
   const { groups, ticked } = listSections(state.items);
   pruneCollapsedCategories(groups);
   // Geteilte Gruppen-Grammatik (styles/list-row.css): .list-group ordnet,
@@ -314,26 +327,26 @@ export function renderItems(rowsHtml = (items: ShoppingItem[], render: (item: Sh
   // Zeilen (.row-carrier) bleiben bei [hidden] im DOM - ein Rerender wuerde
   // Sortable-Instanzen und Swipe-Closures verwerfen, nur um eine Gruppe
   // zuzuklappen.
-  return groups.map(([cat, items], idx) => {
+  return html`${groups.map(([cat, items], idx) => {
     const key = categoryStorageKey(cat);
     const collapsed = state.collapsedCategories.has(key);
     const rowsId = `shopping-category-rows-${idx}`;
-    return `
-    <div class="list-group item-category" data-category="${esc(cat)}" ${items.length ? '' : 'hidden'}>
+    return html`
+    <div class="list-group item-category" data-category="${cat}" ?hidden=${!items.length}>
       <h2 class="list-group__title">
-        <button type="button" class="list-group__toggle" data-category-toggle="${esc(key)}"
+        <button type="button" class="list-group__toggle" data-category-toggle="${key}"
                 aria-expanded="${collapsed ? 'false' : 'true'}" aria-controls="${rowsId}">
           <i data-lucide="chevron-down" aria-hidden="true"
              class="list-group__chevron${collapsed ? ' list-group__chevron--collapsed' : ''}"></i>
-          <span>${esc(categoryLabel(cat))}</span>
+          <span>${categoryLabel(cat)}</span>
         </button>
         <span class="list-group__count">${items.length}</span>
       </h2>
-      <div class="row-carrier" id="${rowsId}" ${collapsed ? 'hidden' : ''}>
-        ${rowsHtml(items, renderItem)}
+      <div class="row-carrier" id="${rowsId}" ?hidden=${collapsed}>
+        ${rows(items, renderItem)}
       </div>
     </div>`;
-  }).join('') + renderTickedSection(ticked);
+  })}${renderTickedSection(ticked)}`;
 }
 
 /**
@@ -349,10 +362,10 @@ export function renderItems(rowsHtml = (items: ShoppingItem[], render: (item: Sh
  * Steht auch leer im DOM (`hidden`): der erste abgehakte Artikel braucht
  * seinen Traeger, ohne dass die Liste neu gebaut wird.
  */
-function renderTickedSection(ticked: ShoppingItem[]) {
+function renderTickedSection(ticked: ShoppingItem[]): Markup {
   const open = state.tickedOpen;
-  return `
-    <div class="list-group item-ticked" ${ticked.length ? '' : 'hidden'}>
+  return html`
+    <div class="list-group item-ticked" ?hidden=${!ticked.length}>
       <h2 class="list-group__title">
         <button type="button" class="list-group__toggle" data-ticked-toggle
                 aria-expanded="${open ? 'true' : 'false'}" aria-controls="shopping-ticked-rows"
@@ -363,8 +376,8 @@ function renderTickedSection(ticked: ShoppingItem[]) {
         </button>
         <span class="list-group__count" id="shopping-ticked-count">${ticked.length}</span>
       </h2>
-      <div class="row-carrier" id="shopping-ticked-rows" ${open ? '' : 'hidden'}>
-        ${ticked.map(renderItem).join('')}
+      <div class="row-carrier" id="shopping-ticked-rows" ?hidden=${!open}>
+        ${ticked.map(renderItem)}
       </div>
     </div>`;
 }

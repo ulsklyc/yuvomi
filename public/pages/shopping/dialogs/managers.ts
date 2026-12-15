@@ -6,6 +6,7 @@ import { t } from '/i18n.js';
 import { openModal, refocusAfterRender } from '/components/modal.js';
 import { categoryLabel } from '/utils/shopping-categories.js';
 import '/components/category-manager.js';
+import { navigate } from '/shell/navigation.ts';
 import { shopHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { renderListContent } from '../views/list.ts';
@@ -196,7 +197,7 @@ export async function openCategoryManager(container: HTMLElement, { fromDeepLink
     onClose: () => {
       // Deep-Link-Query entfernen, wenn der Manager über die URL geöffnet wurde.
       if (fromDeepLink && new URLSearchParams(window.location.search).has('manage')) {
-        window.yuvomi?.navigate?.('/shopping');
+        navigate('/shopping');
       }
     },
   });
