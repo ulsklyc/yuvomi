@@ -70,7 +70,24 @@ async function loadPages() {
     if (same) throw new Error(`test/page-golden/${file} and ${same.name}.js both take order ${mod.order} - the later page takes the next free number`);
     pages.push({ name, order: mod.order, spec: { navModule: name, ...mod.spec }, seed: mod.seed });
   }
+  checkNavModules(pages);
   return pages.sort((a, b) => a.order - b.order);
+}
+
+/**
+ * Every `navModule` names a page with a file here. A typo would not fail on its own:
+ * public/permissions.js answers an unknown module with `write` (fail-open, as the
+ * router), and the read-only states of that page would draw without
+ * `html[data-module-readonly]`.
+ * @param {Array<{ name: string, spec: PageSpec }>} pages
+ */
+export function checkNavModules(pages) {
+  const names = new Set(pages.map((p) => p.name));
+  for (const { name, spec } of pages) {
+    if (spec.navModule !== undefined && !names.has(spec.navModule)) {
+      throw new Error(`test/page-golden/${name}.js: \`navModule\` '${spec.navModule}' is no page under test/page-golden/`);
+    }
+  }
 }
 
 export const PAGE_FILES = await loadPages();

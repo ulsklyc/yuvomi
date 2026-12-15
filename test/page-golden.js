@@ -71,7 +71,9 @@
  *     `detail-view-more-<Math.random() in base 36>`, and a module that draws
  *     one value more at load (lit-html's marker) shifted the seeded stream and
  *     every such id with it (#3289). Random is what the harness drew: a word of
- *     an attribute value (letters and digits, five or more) that begins the
+ *     an attribute value (letters and digits, seven or more: the length the
+ *     detail view takes, `slice(2, 9)`; a shorter word is far likelier to
+ *     begin some drawn value by chance) that begins the
  *     base-36 digits of a value `Math.random()` gave in this page
  *     (`__goldenRandoms`, test/component-harness.js). Every attribute gets the
  *     same name for the same value, so an id and the attributes that point at
@@ -104,7 +106,7 @@ export function serializeDocument() {
     const digits = drawn.map((v) => v.toString(36).slice(2));
     /** @type {Map<string, string>} */
     const names = new Map();
-    return (/** @type {string} */ value) => value.replace(/[a-z0-9]{5,}/g, (word) => {
+    return (/** @type {string} */ value) => value.replace(/[a-z0-9]{7,}/g, (word) => {
       if (!digits.some((d) => d.startsWith(word))) return word;
       if (!names.has(word)) names.set(word, `rid-${names.size + 1}`);
       return /** @type {string} */ (names.get(word));
@@ -398,7 +400,7 @@ export function serializeComputedStyle(props, inherited) {
     const digits = drawn.map((v) => v.toString(36).slice(2));
     /** @type {Map<string, string>} */
     const names = new Map();
-    return (/** @type {string} */ value) => value.replace(/[a-z0-9]{5,}/g, (word) => {
+    return (/** @type {string} */ value) => value.replace(/[a-z0-9]{7,}/g, (word) => {
       if (!digits.some((d) => d.startsWith(word))) return word;
       if (!names.has(word)) names.set(word, `rid-${names.size + 1}`);
       return /** @type {string} */ (names.get(word));
