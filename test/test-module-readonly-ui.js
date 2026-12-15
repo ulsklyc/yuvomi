@@ -2314,23 +2314,26 @@ test('Kontakt-Detailansicht mit `contacts: read`: kein Bearbeiten, kein Loeschen
 // der Geburtstags-Bearbeiten-Aktion oben (R17 E7).
 test('Kontakt-Detailansicht: Loeschen schliesst das Blatt mit `force: true`, bevor es loescht (#3293)', async () => {
   const { mock } = await import('node:test');
+  const g = /** @type {any} */ (globalThis);
   const eigenes = Object.getOwnPropertyDescriptor(globalThis, 'document');
   Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
-  const vorherStub = globalThis.__apiStub;
+  const vorherStub = g.__apiStub;
   mock.timers.enable({ apis: ['setTimeout'] });
-  globalThis.__apiStub = { delete: async () => ({}) };
+  g.__apiStub = { delete: async () => ({}) };
   try {
     const eintrag = kontakt();
     contacts.state.contacts = [eintrag];
     contacts.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
+    /** @type {any} */
     const opts = withAccess({ contacts: 'write' }, () => (
       detailOptionen(() => contacts.openContactDetail(eintrag))
     ));
-    const loeschen = opts.actions.find((a) => a.id === 'contact-detail-delete');
+    const loeschen = opts.actions.find((/** @type {any} */ a) => a.id === 'contact-detail-delete');
     assert.ok(loeschen, 'ohne diese Aktion gaebe es nichts zu pruefen');
 
+    /** @type {any[]} */
     const geschlossen = [];
-    await loeschen.onClick({ close: async (o) => { geschlossen.push(o); } });
+    await loeschen.onClick({ close: async (/** @type {any} */ o) => { geschlossen.push(o); } });
     assert.deepEqual(geschlossen, [{ force: true }],
       'ein Mutant, der `force` fallen laesst (nur `close()`), muss hier rot werden');
 
@@ -2340,7 +2343,7 @@ test('Kontakt-Detailansicht: Loeschen schliesst das Blatt mit `force: true`, bev
   } finally {
     mock.timers.reset();
     contacts.setContainerForTest(null);
-    if (vorherStub === undefined) delete globalThis.__apiStub; else globalThis.__apiStub = vorherStub;
+    if (vorherStub === undefined) delete g.__apiStub; else g.__apiStub = vorherStub;
     if (eigenes) Object.defineProperty(globalThis, 'document', eigenes);
     else delete (/** @type {any} */ (globalThis)).document;
   }
