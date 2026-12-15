@@ -41,7 +41,7 @@ import assert from 'node:assert/strict';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { pageSource } from './page-files.js';
+import { pageSource, budgetPartSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -53,8 +53,8 @@ const miniDomAbraeumen = installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { pathAccess } = await import('../public/utils/module-access.js');
-const { __test: budget } = await import('../public/pages/budget.js');
-const { __test: plans } = await import('../public/pages/budget-plans.js');
+const { __test: budget } = await import('../public/pages/budget/index.ts');
+const { __test: plans } = await import('../public/pages/budget/plans.ts');
 // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: abosPage } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
 // The renderers of the subscriptions page return lit-html templates since PR 2 (Phase 4, 2c): the
@@ -75,8 +75,8 @@ function withAccess(modules, fn) {
 }
 
 const ohneKommentare = (src) => src.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-const BUDGET_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8'));
-const PLANS_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget-plans.js', import.meta.url), 'utf8'));
+const BUDGET_CODE = ohneKommentare(pageSource('budget'));
+const PLANS_CODE = ohneKommentare(budgetPartSource('plans.ts'));
 const ABOS_CODE = ohneKommentare(pageSource('subscriptions'));
 const SPLIT_CODE = ohneKommentare(pageSource('split-expenses'));
 const BUDGET_CSS = readFileSync(new URL('../public/styles/budget.css', import.meta.url), 'utf8');
@@ -1703,7 +1703,9 @@ test('Plan: kein zweites „+ Budget festlegen" im Koerper - der Budget-FAB ruft
   assert.doesNotMatch(PLANS_CODE, /budget-plan-add/, 'der Koerper traegt keinen eigenen Anlegen-Knopf mehr');
   assert.match(BUDGET_CODE, /case 'plan':\s*openAddPlan\(\); return;/,
     'der FAB-Zweig des Plans ruft openAddPlan() statt einen Knopf im Koerper zu klicken');
-  assert.match(BUDGET_CODE, /import \{ renderPlans, openAddPlan \} from '\/pages\/budget-plans\.js';/);
+  // Seit dem Schnitt (budget/) holt jeder Teil seinen Namen selbst aus plans.ts.
+  assert.match(BUDGET_CODE, /import \{ renderPlans \} from '\.\.\/plans\.ts';/);
+  assert.match(BUDGET_CODE, /import \{ openAddPlan \} from '\.\.\/plans\.ts';/);
   const geoeffnet = [];
   globalThis.__openModal = (opts) => geoeffnet.push(opts);
   const { view } = plans;
@@ -1967,7 +1969,7 @@ test('R24 S10-F3: ein Konto liest sich zuerst - Buchungen anzeigen sekundaer, Be
     assert.deepEqual(opts.actions.map((a) => a.id), ['budget-account-read-statement'], 'read: nur der Weg zu den Buchungen');
     assert.equal(zeilen(opts.sections)['budget.creditLimitLabel'], undefined, 'kein Rahmen ausserhalb der Kreditkarte');
   } finally { clearPermissions(); }
-  const src = readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8');
+  const src = pageSource('budget');
   assert.match(src, /\.budget-account__main\[data-drill\]'\)\.forEach\(\(el\) => \{\s*el\.addEventListener\('click', \(\) => \{[\s\S]{0,200}openAccountReadView\(account\)/,
     'der Zeilentipp oeffnet das Blatt, nicht den Auszug');
   assert.match(src, /if \(from === 'accounts'\) \{\s*state\.activeTab = 'accounts';/, 'das x am Konto-Chip fuehrt in die Konten zurueck');

@@ -1901,9 +1901,7 @@ Kernseite fuehrt es. Die Zuordnung aller Seiten:
 | `meals.js` Mahlzeiten | Flaeche | Wochenraster (Kompositions-Ausnahme) |
 | `documents.js` Dokumente | Flaeche | `full` |
 | `schedule.js` Schichtplan | Flaeche | `full` |
-| `budget.js` Budget | Flaeche | `reading` mit eigener Bahn |
-| `budget-stats.js` Budget-Statistik | Flaeche | Reiter des Budgets |
-| `budget-plans.js` Budget-Plan | Flaeche | Reiter des Budgets |
+| `budget.js` Budget | Flaeche | `reading` mit eigener Bahn; Statistik und Plan sind seine Reiter (`budget/stats.ts`, `budget/plans.ts`) |
 | `subscriptions.js` Abos | Flaeche | `full` |
 
 **Einstellungen (R10, 2026-09-27).** Drei Bereiche: Konto (fuer alle), Haushalt (Admin) und
@@ -4025,7 +4023,7 @@ Notiz der Reiter ohne Zeitraum nimmt dieselbe Zeile, am Zeilenanfang unter dem T
 schaltete fest unter 390px Modulbreite um, gerechnet an de und en - ab 390px stand der Titel in
 elf Sprachen gekuerzt („Presupuesto" 195px in 126px bei 390, in 166px bei 430), und unter 390px
 wich der Stepper auch neben einem kurzen Titel (ja „家計"). Seit #2443 misst der Kopf
-(`watchHeadFit` in pages/budget.js, Klasse `budget-nav--period-own-row`): gemessen wird der Titel
+(`watchHeadFit` in pages/budget/shell/fit.ts, Klasse `budget-nav--period-own-row`): gemessen wird der Titel
 in der EINEN Zeile, nicht im gezeigten Zustand - die Klasse geht fuer die Messung kurz ab, im
 selben Rueckruf vor dem Bild -, sonst schaltete die eigene Zeile, in der jeder Titel passt, sofort
 zurueck. Die feste Abfrage ist in diese Regel aufgegangen: zwei Ausloeser fuer dieselbe Zeile

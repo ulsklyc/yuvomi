@@ -56,7 +56,7 @@ ${['layout', 'typography', 'list-row', 'panel', 'budget'].map(name => `<link rel
   import '/components/datepicker.js';
   await initI18n();
   setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
-  const { render } = await import('/pages/budget.js');
+  const { render } = await import('/pages/budget/index.ts');
   await render(document.getElementById('c'), { user: { id: ${A}, role: 'member' } });
   window.__ready = true;
 </script></body></html>`));
@@ -107,7 +107,7 @@ async function request(method, path, body) {
 async function openTransferEditor(page, entry) {
   await page.evaluate(async entry => {
     const { closeModal } = await import('/components/modal.js');
-    const { openTransferDialog } = await import('/components/budget-transfer-dialog.js');
+    const { openTransferDialog } = await import('/pages/budget/dialogs/transfer.ts');
     await closeModal({ force: true });
     const accounts = (await (await fetch('/api/v1/budget/accounts')).json()).data.accounts;
     const meta = (await (await fetch('/api/v1/budget/meta')).json()).data;
@@ -341,7 +341,7 @@ test('editing a transfer opens with the source currency amount step', async () =
   await withTransfer(async page => {
     await page.evaluate(async entry => {
       const { closeModal } = await import('/components/modal.js');
-      const { openTransferDialog } = await import('/components/budget-transfer-dialog.js');
+      const { openTransferDialog } = await import('/pages/budget/dialogs/transfer.ts');
       await closeModal({ force: true });
       const accounts = (await (await fetch('/api/v1/budget/accounts')).json()).data.accounts;
       const meta = (await (await fetch('/api/v1/budget/meta')).json()).data;

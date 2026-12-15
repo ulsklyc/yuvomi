@@ -37,7 +37,7 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
-import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource } from './page-files.js';
+import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource, budgetPartSource } from './page-files.js';
 
 const stylesDir = new URL('../public/styles/', import.meta.url);
 const indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -1825,7 +1825,7 @@ test('Zeitraum-Wisch: das Budget blaettert seine Monats-Reiter wie der Kalender,
   for (const sel of ['.u-scroll-fade', '.budget-stats__points', 'input']) {
     assert.ok(ignore.split(',').map((s) => s.trim()).includes(sel), `${sel} fehlt in PERIOD_SWIPE_IGNORE`);
   }
-  assert.match(publicSource('pages/budget-stats.js'), /class="budget-stats__points"/, 'die Diagrammflaeche heisst noch so');
+  assert.match(budgetPartSource('stats.ts'), /class="budget-stats__points"/, 'die Diagrammflaeche heisst noch so');
   // Senkrecht scrollt, waagerecht gehoert dem Wisch - wie #cal-body.
   assert.match(ruleBodies('budget.css', '#budget-body').join(';'), /touch-action:\s*pan-y pinch-zoom/);
   // Das Hereingleiten steht im geteilten Blatt: calendar.css laedt nur mit dem Kalender.
@@ -1859,7 +1859,7 @@ test('Erststart: die Karte steht, der Schritt wechselt ueber swapContent mit fes
 });
 
 test('Diagramme: Kurven und Ring der Berichte zeichnen sich einmal ein (drawChartOnce)', () => {
-  const stats = publicSource('pages/budget-stats.js');
+  const stats = budgetPartSource('stats.ts');
   assert.match(stats, /import \{ growBars, drawChartOnce \} from '\/utils\/ux\.js';/);
   // Die Kurven stehen in EINER Gruppe - an ihr haengt der Beschnitt, Raster und Achse bleiben stehen.
   // Seit R17 (Zukunft punktiert) stehen bis zu vier Linien in der Gruppe - alle zeichnen sich mit ein.

@@ -625,7 +625,7 @@ test('every page names the alreadyDeletedReason of its manager, once per manager
   assert.deepEqual(found.sort(), [
     // #1909: die Orte und Kategorien des Inventars nennen ihr "gibt es nicht mehr",
     // seit der letzten Scheibe auch Budget, Aufgaben, Kontakte, Notizen und Vorrat.
-    'budget.js: budget_category_not_found',
+    'budget/dialogs/category-manager.ts: budget_category_not_found',
     'contacts/dialogs/category-manager.ts: contacts_category_not_found',
     'inventory/dialogs/managers.ts: inventory_category_not_found',
     'inventory/dialogs/managers.ts: inventory_location_not_found',

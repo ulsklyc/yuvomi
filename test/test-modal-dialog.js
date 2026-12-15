@@ -30,7 +30,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pageSource } from './page-files.js';
+import { pageSource, budgetPartSource } from './page-files.js';
 
 function makeNode(name, { tag = 'DIV' } = {}) {
   const listeners = [];
@@ -558,7 +558,8 @@ test('die FAB-Blaetter der Module oeffnen gestuft', async () => {
     ['health', 'openPeriodModal', /staged:\s*!isEdit/],
   ];
   for (const [file, fn, expected] of callers) {
-    const src = pageSource(file);
+    // Der Plan ist seit dem Schnitt ein Teil der Budget-Ordnerseite (budget/plans.ts).
+    const src = file === 'budget-plans' ? budgetPartSource('plans.ts') : pageSource(file);
     const start = src.search(new RegExp(`(?:^|\\n)(?:export )?(?:async )?function ${fn}\\(`));
     assert.ok(start >= 0, `${file}.js: ${fn} fehlt`);
     const next = src.slice(start + 1).search(/\n(?:export )?(?:async )?function /);

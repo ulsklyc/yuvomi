@@ -8,13 +8,76 @@ import { todayKey, monthPeriodKeys, defaultDateInPeriod } from '/shared/date.js'
 import { parseAmountInput, amountToInput } from '/utils/money.js';
 import { amountFieldHtml, setAmountUnit, amountFieldError } from '/utils/amount-field.js';
 import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.js';
+import type { BudgetEntry, BudgetAccount } from '../types.ts';
 
-export function transferFieldsHtml({ transfer = null, accounts, categories, month, currency, budgetMode }) {
+interface CategoryOption {
+  key: string;
+  name?: string;
+  [key: string]: any;
+}
+
+interface SubcategoryOption {
+  key: string;
+  name?: string;
+  [key: string]: any;
+}
+
+interface CheckedToggleEvent {
+  target: any;
+}
+
+interface CheckedToggleElement extends HTMLInputElement {
+  addEventListener(type: 'change', listener: ((e: CheckedToggleEvent) => void) & EventListener): void;
+}
+
+interface TransferRecord {
+  id: number | string;
+  title?: string | null;
+  amount: number;
+  date?: string;
+  category?: string;
+  subcategory?: string | null;
+  visibility?: string;
+  from_account_id?: number | null;
+  to_account_id?: number | null;
+  is_pending?: boolean | number;
+  is_recurring?: boolean | number;
+  recurrence_parent_id?: number | null;
+  recurrence_confirm?: boolean | number;
+  recurrence_interval?: string;
+  recurrence_interval_count?: number;
+  series?: TransferRecord;
+  [key: string]: any;
+}
+
+interface TransferDialogOptions {
+  entry?: BudgetEntry | null;
+  accounts: BudgetAccount[];
+  categories: CategoryOption[];
+  subcategories: Record<string, SubcategoryOption[]>;
+  month: string;
+  currency: string;
+  budgetMode: string;
+  readOnly: () => boolean;
+  onSaved: () => unknown;
+  onDelete: (id: number | string) => unknown;
+  onError: (err: unknown, panel?: HTMLElement | null) => void;
+}
+
+export function transferFieldsHtml({ transfer = null, accounts, categories, month, currency, budgetMode }: {
+  transfer?: TransferRecord | null;
+  accounts: BudgetAccount[];
+  categories: CategoryOption[];
+  month: string;
+  currency: string;
+  budgetMode: string;
+  [key: string]: any;
+}): string {
   const { from, to } = monthPeriodKeys(month);
   const date = transfer?.date ?? defaultDateInPeriod(from, to, todayKey());
-  const options = (selected, label) => `<option value="" disabled${selected ? '' : ' selected'}>${t(label)}</option>` + accounts.map(a =>
+  const options = (selected: number | null | undefined, label: string) => `<option value="" disabled${selected ? '' : ' selected'}>${t(label)}</option>` + accounts.map(a =>
     `<option value="${a.id}"${a.id === selected ? ' selected' : ''}${a.archived && a.id !== selected ? ' disabled' : ''}>${esc(a.name)}</option>`).join('');
-  const field = (id, label, control) => `<div class="form-group"><label class="form-label" for="${id}">${t(label)}${REQUIRED_MARK}</label>${control}</div>`;
+  const field = (id: string, label: string, control: string) => `<div class="form-group"><label class="form-label" for="${id}">${t(label)}${REQUIRED_MARK}</label>${control}</div>`;
   const cat = transfer?.category ?? (categories.some(c => c.key === 'financial_other') ? 'financial_other' : categories[0]?.key ?? '');
   const categoryOptions = `<option value="" disabled${cat ? '' : ' selected'}>${esc(t('budget.categoryPlaceholder'))}</option>` + categories.map(c => `<option value="${esc(c.key)}"${c.key === cat ? ' selected' : ''}>${esc(budgetCategoryLabel(c.key, c.name, t))}</option>`).join('');
   const recurring = Boolean(transfer?.is_recurring || transfer?.recurrence_parent_id);
@@ -59,58 +122,68 @@ export function transferFieldsHtml({ transfer = null, accounts, categories, mont
 }
 
 /** Der Titel einer Umbuchung ohne eigenen: "Umbuchung Girokonto -> Sparkonto". */
-function transferTitle(from, to) {
+function transferTitle(from: string | null | undefined, to: string | null | undefined): string {
   return from && to ? t('budget.transferDefaultTitle', { from, to }) : t('budget.typeTransfer');
 }
 
-export function wireTransferForm(panel, { transfer = null, accounts = [], currency, subcategories = {}, readOnly, onSaved, onDelete, onError }) {
+export function wireTransferForm(panel: HTMLElement, { transfer = null, accounts = [], currency, subcategories = {}, readOnly, onSaved, onDelete, onError }: {
+  transfer?: TransferRecord | null;
+  accounts?: BudgetAccount[];
+  currency: string;
+  subcategories?: Record<string, SubcategoryOption[]>;
+  readOnly: () => boolean;
+  onSaved: () => unknown;
+  onDelete: (id: number | string) => unknown;
+  onError: (err: unknown, panel?: HTMLElement | null) => void;
+  [key: string]: any;
+}): (button?: HTMLButtonElement) => Promise<void> {
   const syncAmountCurrency = () => {
-    const sourceId = Number(panel.querySelector('#bt-from').value);
+    const sourceId = Number(panel.querySelector<HTMLSelectElement>('#bt-from')!.value);
     const sourceCurrency = accounts.find(a => a.id === sourceId)?.currency || currency;
-    setAmountUnit(panel.querySelector('#bt-amount'), sourceCurrency);
+    setAmountUnit(panel.querySelector<HTMLInputElement>('#bt-amount'), sourceCurrency);
   };
   // Der Platzhalter des Titels nennt den Titel, den eine Umbuchung ohne
   // eigenen bekommt - er folgt den beiden Konten.
   const syncTitlePlaceholder = () => {
-    const name = (id) => accounts.find(a => a.id === Number(panel.querySelector(id).value))?.name;
-    panel.querySelector('#bt-title').placeholder = transferTitle(name('#bt-from'), name('#bt-to'));
+    const name = (id: string) => accounts.find(a => a.id === Number(panel.querySelector<HTMLInputElement>(id)!.value))?.name;
+    panel.querySelector<HTMLInputElement>('#bt-title')!.placeholder = transferTitle(name('#bt-from'), name('#bt-to'));
   };
-  panel.querySelector('#bt-from').addEventListener('change', () => { syncAmountCurrency(); syncTitlePlaceholder(); });
-  panel.querySelector('#bt-to').addEventListener('change', syncTitlePlaceholder);
+  panel.querySelector('#bt-from')!.addEventListener('change', () => { syncAmountCurrency(); syncTitlePlaceholder(); });
+  panel.querySelector('#bt-to')!.addEventListener('change', syncTitlePlaceholder);
   syncAmountCurrency();
   syncTitlePlaceholder();
   wireBudgetIntervalFields(panel, 'bt');
-  const syncSubcategory = (selected = '') => {
-    const subs = subcategories[panel.querySelector('#bt-category').value] ?? [];
-    const select = panel.querySelector('#bt-subcategory');
-    const value = subs.some(s => s.key === selected) ? selected : (subs.length === 1 ? subs[0].key : '');
+  const syncSubcategory = (selected: string | null | undefined = '') => {
+    const subs = subcategories[panel.querySelector<HTMLSelectElement>('#bt-category')!.value] ?? [];
+    const select = panel.querySelector<HTMLSelectElement>('#bt-subcategory')!;
+    const value = subs.some(s => s.key === selected) ? selected! : (subs.length === 1 ? subs[0].key : '');
     select.replaceChildren();
     select.insertAdjacentHTML('beforeend', (subs.length > 1 ? `<option value="" disabled${value ? '' : ' selected'}>${esc(t('budget.subcategoryPlaceholder'))}</option>` : '')
       + subs.map(s => `<option value="${esc(s.key)}"${s.key === value ? ' selected' : ''}>${esc(s.key === 'saving' ? t('budget.catSaving') : s.name)}</option>`).join(''));
     select.value = value;
     select.required = subs.length > 1;
-    panel.querySelector('#bt-subcategory-group').hidden = subs.length === 0;
+    panel.querySelector<HTMLElement>('#bt-subcategory-group')!.hidden = subs.length === 0;
   };
-  panel.querySelector('#bt-category').addEventListener('change', () => syncSubcategory());
+  panel.querySelector('#bt-category')!.addEventListener('change', () => syncSubcategory());
   syncSubcategory(transfer?.subcategory ?? 'saving');
-  const scope = panel.querySelector('#bt-scope');
+  const scope = panel.querySelector<HTMLSelectElement>('#bt-scope');
   const recurringTransfer = Boolean(/** @type {any} */ (transfer)?.is_recurring || /** @type {any} */ (transfer)?.recurrence_parent_id);
   const syncRecurrenceEditing = () => {
     for (const id of ['interval', 'interval-count', ...(recurringTransfer ? ['confirm'] : [])]) {
-      const input = panel.querySelector('#bt-' + id);
+      const input = panel.querySelector<HTMLInputElement>('#bt-' + id);
       if (input) input.disabled = Boolean(transfer) && scope?.value !== 'series';
     }
   };
   if (transfer?.series && scope) {
-    let defaults = transfer;
-    const sourceOf = (object) => accounts.find(a => a.id === object.from_account_id)?.currency || currency;
-    const text = (object, key) => String(key === 'amount' ? amountToInput(Math.abs(object.amount), sourceOf(object)) : object[key] ?? '');
+    let defaults: TransferRecord = transfer;
+    const sourceOf = (object: TransferRecord) => accounts.find(a => a.id === object.from_account_id)?.currency || currency;
+    const text = (object: TransferRecord, key: string) => String(key === 'amount' ? amountToInput(Math.abs(object.amount), sourceOf(object)) : object[key] ?? '');
     scope.addEventListener('change', () => {
-      const target = scope.value === 'series' ? transfer.series : transfer;
-      const subcategory = panel.querySelector('#bt-subcategory').value;
+      const target = scope.value === 'series' ? transfer.series! : transfer;
+      const subcategory = panel.querySelector<HTMLSelectElement>('#bt-subcategory')!.value;
       for (const [id, key] of [['title', 'title'], ['amount', 'amount'], ['date', 'date'], ['from', 'from_account_id'],
         ['to', 'to_account_id'], ['category', 'category'], ['visibility', 'visibility']]) {
-        const input = panel.querySelector('#bt-' + id);
+        const input = panel.querySelector<HTMLInputElement>('#bt-' + id);
         // Keep edits made before the user chose the scope; replace only untouched defaults.
         if (input && input.value === text(defaults, key)) input.value = text(target, key);
       }
@@ -121,22 +194,37 @@ export function wireTransferForm(panel, { transfer = null, accounts = [], curren
     });
   }
   syncRecurrenceEditing();
-  panel.querySelector('#bt-recurring').addEventListener('change', e => { panel.querySelector('#bt-recurrence').hidden = !e.target.checked; });
-  panel.querySelector('#bt-delete')?.addEventListener('click', async () => { await onDelete(transfer.id); refocusAfterRender(); });
-  return async (button = panel.querySelector('#bt-save')) => {
+  panel.querySelector<CheckedToggleElement>('#bt-recurring')!.addEventListener('change', e => { panel.querySelector<HTMLElement>('#bt-recurrence')!.hidden = !e.target.checked; });
+  panel.querySelector('#bt-delete')?.addEventListener('click', async () => { await onDelete(transfer!.id); refocusAfterRender(); });
+  return async (button: HTMLButtonElement = panel.querySelector<HTMLButtonElement>('#bt-save')!) => {
     if (readOnly()) return;
-    const value = id => panel.querySelector('#bt-' + id).value;
-    const body = { title: value('title').trim(), amount: parseAmountInput(value('amount')), category: value('category'), subcategory: value('subcategory'),
+    const value: (id: string) => string = id => panel.querySelector<HTMLInputElement>('#bt-' + id)!.value;
+    const body: {
+      title: string;
+      amount: number | null;
+      category: string;
+      subcategory: string;
+      date: string;
+      from_account_id: number;
+      to_account_id: number;
+      visibility?: string;
+      is_pending?: boolean;
+      is_recurring?: boolean;
+      recurrence_interval?: string;
+      recurrence_interval_count?: number;
+      recurrence_confirm?: boolean;
+      [key: string]: any;
+    } = { title: value('title').trim(), amount: parseAmountInput(value('amount')), category: value('category'), subcategory: value('subcategory'),
       date: value('date'), from_account_id: Number(value('from')), to_account_id: Number(value('to')) };
     // ALLE FEHLER AUF EINMAL, Fokus aufs erste im Bild (R23, D8 - wie der
     // Buchungsdialog seit R19): vorher meldete der Dialog einen Fehler je Klick.
     const sourceCurrency = accounts.find(a => a.id === body.from_account_id)?.currency || currency;
     const current = scope?.value === 'series' ? transfer?.series : transfer;
-    const original = current?.from_account_id === body.from_account_id ? Math.abs(current.amount) : null;
+    const original = current?.from_account_id === body.from_account_id ? Math.abs(current!.amount) : null;
     if (reportFieldErrors([
       !body.category && [panel.querySelector('#bt-category'), t('budget.categoryRequired')],
-      panel.querySelector('#bt-subcategory').required && !body.subcategory && [panel.querySelector('#bt-subcategory'), t('budget.subcategoryRequired')],
-      amountFieldError(panel.querySelector('#bt-amount'), sourceCurrency, { required: true, original }),
+      panel.querySelector<HTMLSelectElement>('#bt-subcategory')!.required && !body.subcategory && [panel.querySelector<HTMLSelectElement>('#bt-subcategory'), t('budget.subcategoryRequired')],
+      amountFieldError(panel.querySelector<HTMLInputElement>('#bt-amount'), sourceCurrency, { required: true, original }),
       (!body.from_account_id || !body.to_account_id || body.from_account_id === body.to_account_id)
         && [panel.querySelector('#bt-to'), t('budget.transferChooseAccounts')],
     ])) return;
@@ -144,9 +232,9 @@ export function wireTransferForm(panel, { transfer = null, accounts = [], curren
     // hat es gezeigt).
     if (!body.title) body.title = transferTitle(accounts.find(a => a.id === body.from_account_id)?.name, accounts.find(a => a.id === body.to_account_id)?.name);
     if (panel.querySelector('#bt-visibility')) body.visibility = value('visibility');
-    const suffix = panel.querySelector('#bt-scope')?.value === 'series' ? '/series' : '';
-    const isRecurring = panel.querySelector('#bt-recurring').checked;
-    const confirm = panel.querySelector('#bt-confirm').checked;
+    const suffix = panel.querySelector<HTMLSelectElement>('#bt-scope')?.value === 'series' ? '/series' : '';
+    const isRecurring = panel.querySelector<HTMLInputElement>('#bt-recurring')!.checked;
+    const confirm = panel.querySelector<HTMLInputElement>('#bt-confirm')!.checked;
     if (!isRecurring) Object.assign(body, { is_pending: confirm });
     if (!transfer || suffix) Object.assign(body, { is_recurring: isRecurring,
       recurrence_interval: value('interval'), recurrence_interval_count: Number(value('interval-count')),
@@ -161,7 +249,7 @@ export function wireTransferForm(panel, { transfer = null, accounts = [], curren
   };
 }
 
-export async function openTransferDialog(options) {
+export async function openTransferDialog(options: TransferDialogOptions): Promise<void> {
   const { entry, readOnly, onError } = options;
   if (readOnly()) return;
   // Laedt die Umbuchung erst, kann der Nutzer inzwischen einen anderen Dialog

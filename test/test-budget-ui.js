@@ -13,13 +13,13 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
-import { pageSourceFiles, pageSource } from './page-files.js';
+import { pageSourceFiles, pageSource, budgetPartSource } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 
-const budget = read('../public/pages/budget.js');
-const stats = read('../public/pages/budget-stats.js');
-const plans = read('../public/pages/budget-plans.js');
+const budget = pageSource('budget');
+const stats = budgetPartSource('stats.ts');
+const plans = budgetPartSource('plans.ts');
 const subscriptions = pageSource('subscriptions');
 const splitExpenses = pageSource('split-expenses');
 // Der Einstieg der Aufteilung allein: render() bis zum ersten Laden.
@@ -63,7 +63,7 @@ global.document = {
   documentElement: { lang: 'de' },
 };
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-const { __test: budgetUi } = await import('../public/pages/budget.js');
+const { __test: budgetUi } = await import('../public/pages/budget/index.ts');
 const { todayKey } = await import('../public/shared/date.js');
 
 // --------------------------------------------------------
@@ -671,11 +671,11 @@ test('R20: die Schraffur folgt der Kategorie in Ring, Balken und Plan', async ()
   assert.equal(categoryTexture(index, 'c'), null, 'die Sammelscheibe bleibt glatt');
   assert.equal(categoryTexture(index, 'x'), null);
   // Jede Stelle, die die Kategoriefarbe malt, setzt auch die Textur.
-  const budget = read('../public/pages/budget.js');
+  const budget = pageSource('budget');
   assert.match(budget, /data-texture="\$\{categoryTexture\(colors, r\.category\)\}"/, 'Uebersicht: Kategoriebalken');
   assert.match(budget, /data-texture="\$\{parentTexture\}"/, 'Uebersicht: Unterkategorien');
   assert.match(budget, /categoryTexture: \(category\) => categoryTexture\(/, 'Plan bekommt die Textur');
-  assert.match(read('../public/pages/budget-plans.js'), /data-texture="\$\{texture\}"/, 'Planbalken');
+  assert.match(budgetPartSource('plans.ts'), /data-texture="\$\{texture\}"/, 'Planbalken');
   assert.match(stats, /texture: categoryTexture\(colors, c\.category\)/, 'Donut-Segmente');
   assert.match(stats, /stroke="url\(#budget-donut-\$\{e\.texture\}\)"/, 'das Segment malt das Muster');
   assert.match(stats, /<pattern id="budget-donut-hatch"/);
@@ -743,7 +743,8 @@ test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme ze
   for (const m of router.matchAll(/page:\s*'\/pages\/([^']+)'[^}]*?module:\s*'([^']+)'/g)) {
     moduleOf.set(m[1], m[2]);
   }
-  const modules = [...new Set(users.map((f) => moduleOf.get(f)).filter(Boolean))];
+  // Ein Teil einer Ordnerseite (budget/views/body.ts) gehoert zum Modul ihres Einstiegs.
+  const modules = [...new Set(users.map((f) => moduleOf.get(f) ?? moduleOf.get(`${f.split('/')[0]}/index.ts`)).filter(Boolean))];
   assert.ok(
     modules.length >= 1,
     `Keine der Chart-Seiten (${users.join(', ')}) fand ein Modul in router.js - der Guard misst dann nichts.`,
@@ -984,9 +985,9 @@ const withoutComments = (src) => {
 // Stundensaetze ab, das Inventar fuehrt Kaufpreise, der Einkauf Preise).
 const inventory = pageSource('inventory');
 const shoppingPage = pageSource('shopping');
-const transferDialog = read('../public/components/budget-transfer-dialog.js');
+const transferDialog = budgetPartSource('dialogs/transfer.ts');
 const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], ['inventory.js', inventory],
-  ['budget-transfer-dialog.js', transferDialog]];
+  ['dialogs/transfer.ts', transferDialog]];
 
 /** Alle .js- und .ts-Dateien unter public/, ohne vendor - die ganze App, keine Liste. */
 function publicSources() {
@@ -1327,7 +1328,7 @@ test('wählbare Währungen ziehen das Betragsfeld nach', () => {
   // beim Wechsel nachziehen - sonst behält es den Platzhalter der vorherigen
   // Währung, der der Auswahl direkt daneben widerspricht. Die Stellen prueft
   // das Speichern gegen die NEUE Waehrung (amountFieldError).
-  for (const [file, src] of [['budget.js', budget], ['subscriptions.js', subscriptions], ['budget-transfer-dialog.js', transferDialog], ['split-expenses.js', splitExpenses]]) {
+  for (const [file, src] of [['budget.js', budget], ['subscriptions.js', subscriptions], ['dialogs/transfer.ts', transferDialog], ['split-expenses.js', splitExpenses]]) {
     assert.match(
       withoutComments(src),
       /setAmountCurrency\(|setAmountUnit\(|amountPlaceholder\(/,
@@ -2526,7 +2527,7 @@ test('das Bearbeiten-Modal bekommt immer einen echten Eintrag, nie einen nachgeb
  * und deren Konto gelöscht - reproduziert, bevor die Zeile entstand.
  *
  * EHRLICH ZUM GELTUNGSBEREICH: das hier misst die Schreibweise, nicht die
- * Sache. `public/pages/budget.js` hat keine `__test`-Naht, der Sendepfad ist
+ * Sache. `public/pages/budget/` hat keine `__test`-Naht, der Sendepfad ist
  * also aus einer Suite nicht aufrufbar. Der Guard hält damit den Fall fest, dass
  * jemand die Zeile entfernt - nicht den, dass jemand sie unwirksam macht. Die
  * Naht ist die richtige Folgearbeit; sie gehört nicht in einen Bugfix.
@@ -3100,13 +3101,12 @@ test('Betraege im Budget-Modul stehen in tabular-nums (benannt und aus dem Marku
     '.budget-stats__readout', '.budget-stats__legend-item', '.metric-card__trend',
   ];
 
-  const pages = ['budget.js', 'budget-stats.js', 'budget-plans.js', 'subscriptions.js', 'split-expenses.js'];
+  const pages = [pageSource('budget'), budgetPartSource('stats.ts'), budgetPartSource('plans.ts'), pageSource('subscriptions'), pageSource('split-expenses')];
   const amountFn = String.raw`\$\{\s*(?:money|fmt|formatAmount|formatMoney)\(`;
   const direct = new RegExp(String.raw`<\w+\s+class="([^"]*)"[^>]*>[^<]{0,160}?` + amountFn, 'g');
   const wrapped = new RegExp(String.raw`<\w+\s+class="([^"]*)"[^>]*>\s*<\w+[^>]*>\s*` + amountFn, 'g');
   const derived = new Set();
-  for (const page of pages) {
-    const src = page === 'split-expenses.js' || page === 'subscriptions.js' ? pageSource(page.slice(0, -'.js'.length)) : read(`../public/pages/${page}`);
+  for (const src of pages) {
     for (const re of [direct, wrapped]) {
       for (const m of src.matchAll(re)) {
         const first = m[1].split(/\s+/).find((cls) => cls && !cls.includes('$'));
@@ -4318,7 +4318,7 @@ test('Budget: Reiterwechsel und Blaettern tauschen ueber die geteilten Helfer (R
  * Ausgabenbalken die Farbe SEINES Donut-Segments und seinen Anteil; die
  * Donut-Legende, die alles ein zweites Mal aufzaehlte, entfaellt. */
 test('Statistik: Ausgabenbalken tragen Donut-Farbe und Anteil, keine zweite Legende (R14 P8)', async () => {
-  const { __test: st } = await import('../public/pages/budget-stats.js');
+  const { __test: st } = await import('../public/pages/budget/stats.ts');
   // R19 (Critique 2026-10-16): die Farbe folgt der Stelle im Katalog, nicht
   // dem Rang im Zeitraum. Nur wer im selben Zeitraum dieselbe Farbe haette,
   // weicht auf die naechste freie aus; sind alle vergeben, die Sammelfarbe.
@@ -4975,7 +4975,7 @@ test('#1668: jeder Grund der Budget-Routen ist eingeordnet, jedes Feld gibt es, 
   }
 
   // Jedes genannte Feld steht in einem Dialog der Seite.
-  const transferDialog = read('../public/components/budget-transfer-dialog.js');
+  const transferDialog = budgetPartSource('dialogs/transfer.ts');
   const { budgetIntervalFieldsHtml } = await import('../public/components/budget-recurrence-fields.js');
   const recurrenceMarkup = budgetIntervalFieldsHtml('bm') + budgetIntervalFieldsHtml('bt');
   for (const [reason, [fields]] of budgetUi.BUDGET_REFUSALS) {
@@ -5149,7 +5149,7 @@ test('#2440/#2443: steht der Titel neben dem Stepper nicht ganz, hat der Zeitrau
   // Zeile schon fuer sich. Wer das Muster uebernimmt, muss hier vorbei.
   const carriers = pageSourceFiles().filter((f) =>
     /<(?:div|header) class="[^"]*\bpage-toolbar--period-inline\b/.test(read(`../public/pages/${f}`)));
-  assert.deepEqual(carriers.sort(), ['budget.js', 'schedule.js'], 'ein neuer Traeger braucht seine eigene Antwort');
+  assert.deepEqual(carriers.sort(), ['budget/index.ts', 'schedule.js'], 'ein neuer Traeger braucht seine eigene Antwort');
   const schedule = [...eachRule(read('../public/styles/schedule.css'))].find((r) => r.at.some((a) => /max-width:\s*767px/.test(a))
     && r.selector.trim().endsWith('> .page-toolbar__center.schedule-nav'));
   assert.match(schedule?.body ?? '', /flex:\s*1 1 100%/, 'der Schichtplan bleibt unter 768px eine eigene Zeile');
@@ -5270,7 +5270,7 @@ test('R16 Budget: Gewichte kommen aus den Tokens, ohne !important - und der Betr
 });
 
 test('R16 Budget: "Darlehenstransaktionen" ist eine Ueberschrift auf der Buehne, kein div', () => {
-  const src = read('../public/pages/budget.js');
+  const src = pageSource('budget');
   assert.match(src, /<h2 class="budget-loan-transactions__title u-section-title">\$\{t\('budget\.loanTransactions'\)\}<\/h2>/);
   assert.doesNotMatch(src, /<div class="budget-loan-transactions__title"/);
 });
@@ -5334,7 +5334,7 @@ test('R16: der Zeitraum-Stepper ist ein Baustein - Reihenfolge, Namen, Reset-Reg
 test('R16: Kalender, Essensplan, Budget, Haushaltshilfe und Schichtplan bauen ihren Stepper nicht selbst', () => {
   const seiten = { calendar: 4, meals: 4, budget: 4, housekeeping: 4, schedule: 4 };
   for (const name of Object.keys(seiten)) {
-    const src = withoutHtmlComments(withoutComments(name === 'calendar' || name === 'housekeeping' ? pageSource(name) : name === 'meals' ? pageSource('meals') : read(`../public/pages/${name}.js`)));
+    const src = withoutHtmlComments(withoutComments(name === 'calendar' || name === 'housekeeping' ? pageSource(name) : name === 'meals' ? pageSource('meals') : name === 'budget' ? pageSource('budget') : read(`../public/pages/${name}.js`)));
     assert.match(src, /import \{ periodStepperHtml(?:, syncPeriodReset)?(?:, swapPeriod)?(?:, periodArrowKeys)?(?:, wirePeriodArrowKeys)? \} from '\/utils\/period-stepper\.js';/, `${name}.js nimmt den Baustein`);
     assert.match(src, /periodStepperHtml\(\{\s*prev: \{[^}]*label:[\s\S]*?value: \{[\s\S]*?next: \{[^}]*label:[\s\S]*?reset: \{/, `${name}.js: prev, value, next, reset`);
     assert.doesNotMatch(src, /classList\.toggle\('is-current'/, `${name}.js fuehrt keine eigene Fassung der Reset-Regel`);
@@ -6028,7 +6028,7 @@ test('R17/E5: "Ausgleichen" steht in der Salden-Zeile; schmal tritt der Gruppenk
 // ---------------------------------------------------------------------------
 
 test('R17: die Kurve teilt sich am heutigen Tag - nur wenn der Zeitraum eine Zukunft hat', async () => {
-  const { __test: st } = await import('../public/pages/budget-stats.js');
+  const { __test: st } = await import('../public/pages/budget/stats.ts');
   const days = ['2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04'];
   assert.equal(st.futureStartIndex(days, '2026-10-02'), 1, 'der letzte Tag bis heute ist der Teilungspunkt');
   assert.equal(st.futureStartIndex(days, '2026-10-01'), 0);
@@ -6057,7 +6057,7 @@ test('R17: die Kurve teilt sich am heutigen Tag - nur wenn der Zeitraum eine Zuk
 });
 
 test('Verlauf: die Legende nennt den Wert des Heute-Punkts, der Rest steht als geplant daneben (Re-Critique 2026-10-17)', async () => {
-  const { __test: st } = await import('../public/pages/budget-stats.js');
+  const { __test: st } = await import('../public/pages/budget/stats.ts');
   // Aufsummiert, heute ist Tag 3 von 5: Punkt 2.712, ganzer Monat 3.046,11.
   const raw = [2000, 500, 212, 0, 334.11];
   let acc = 0;
@@ -6098,7 +6098,7 @@ test('Statistik: alle Bahnen eines Blocks sind gleich lang - eine Skala je Block
 });
 
 test('R17: mobil rechnet der Verlauf auf einer hoeheren Flaeche (mindestens 160px bei 390px Fenster)', async () => {
-  const { __test: st } = await import('../public/pages/budget-stats.js');
+  const { __test: st } = await import('../public/pages/budget/stats.ts');
   // 390px Fenster: 358px Karte, davon 34px Achsenpolster - das SVG ist 324px breit.
   const height = 324 * st.TREND_CHART_NARROW.H / st.TREND_CHART_NARROW.W;
   assert.ok(height >= 160, `das Diagramm stuende bei ${Math.round(height)}px (vorher 108)`);
@@ -6189,7 +6189,7 @@ test('R17: der Verlauf zeichnet neu, wenn das Fenster die Schwelle kreuzt; ein M
  * die AELTERE Antwort spaeter, stand ihr Zeitraum unter dem Kopf des neueren.
  * Gefahren wird die echte fetchStats() mit Antworten in vertauschter Folge. */
 test('#1775: eine ueberholte Statistik-Antwort ueberschreibt den neueren Zeitraum nicht', async () => {
-  const { __test } = await import('../public/pages/budget-stats.js');
+  const { __test } = await import('../public/pages/budget/stats.ts');
   const view = __test.statsView();
   const saved = { ...view };
   const savedStub = globalThis.__apiStub;
@@ -6253,7 +6253,7 @@ test('the Savings chart filter selects the stored subcategory and preserves hous
 });
 
 test('transfer category changes replace subcategory options and deletion delegates before closing the editor', async () => {
-  const { wireTransferForm } = await import('../public/components/budget-transfer-dialog.js');
+  const { wireTransferForm } = await import('../public/pages/budget/dialogs/transfer.ts');
   const listeners = new Map();
   let optionHtml = '', clears = 0, closed = 0;
   const element = (id, value = '') => ({ value,
@@ -6441,8 +6441,7 @@ test('R23 D12: die Leitzahl wird nur kleiner, wenn sie nicht passt (fitMetricLea
     globalThis.ResizeObserver = vorher;
   }
   // Die echten Aufrufer: jedes Zeichnen im Budget und in den Abos misst.
-  for (const file of ['budget.js', 'subscriptions/common.ts']) {
-    const src = read(`../public/pages/${file}`);
+  for (const [file, src] of [['budget/index.ts', budget], ['subscriptions/common.ts', read('../public/pages/subscriptions/common.ts')]]) {
     // Die Abos zeichnen seit PR 2 Vorlagen (`markup`, typisiert), das Budget noch Strings (`html`).
     assert.match(src, /function setHtml\(element(?:: \w+)?, (?:html|markup)(?:: \w+)?\) \{[\s\S]*?fitMetricLeads\(element\);\s*\}/, `${file}: setHtml misst die Leitzahl`);
   }
@@ -6454,7 +6453,7 @@ test('R23 D12: die Leitzahl wird nur kleiner, wenn sie nicht passt (fitMetricLea
  * der den Monat nennt, bis zu sieben Gitterlinien, der Ring mit leerer Mitte
  * neben einem Satz. */
 test('R18 Verlauf: drei Gitterlinien, kurze Zeitachse, EIN Strichmuster, Punkt mit Wert, "Heute" ueber der Flaeche', async () => {
-  const { __test: st } = await import('../public/pages/budget-stats.js');
+  const { __test: st } = await import('../public/pages/budget/stats.ts');
   // Ruhige Achse: Grundlinie, Mitte, Obergrenze - mit Luft ueber dem Spitzenwert.
   for (const max of [1, 7, 42, 950, 5550, 6000, 24503, 175444.93, 6000000]) {
     const axis = st.calmAxis(max);
@@ -7036,7 +7035,7 @@ test('Critique 2026-10-16: Kurzzeile einzeilig bis aufgeklappt, Startsaldo beim 
 
   // Konten: seit R24 (G4-Budget-P3-1) kein Startsaldo mehr in der Zeile - er
   // steht im Kopf des Kontoauszugs. Mobil loest sich die Saldo-Spalte auf.
-  const budgetJs = read('../public/pages/budget.js');
+  const budgetJs = pageSource('budget');
   assert.doesNotMatch(budgetJs, /budget-account__starting|budget-account__type-start/, 'kein Startsaldo in der Kontozeile');
   const css = [...eachRule(budgetCss)];
   assert.ok(!css.some((r) => /budget-account__starting|budget-account__type-start/.test(r.selector)), 'und keine Regel mehr dafuer');
@@ -7059,7 +7058,7 @@ test('Critique 2026-10-16: Kurzzeile einzeilig bis aufgeklappt, Startsaldo beim 
   assert.match(bars, /;--bar-fill:var\(--chart-series-1\)">\s*<span class="budget-bar-row__fill[^>]*data-bar-key="expenses:housing"/, 'Wohnen: Serie 1');
   assert.match(bars, /;--bar-fill:var\(--chart-series-2\)">\s*<span class="budget-bar-row__fill[^>]*data-bar-key="expenses:food"/, 'Ernaehrung: Serie 2');
   // Plan: der Balken traegt die Kategoriefarbe, nicht den Zustand.
-  const plans = read('../public/pages/budget-plans.js');
+  const plans = budgetPartSource('plans.ts');
   assert.match(plans, /const fill = view\.ctx\.categoryColor\?\.\(p\.category\);/);
   assert.match(plans, /style="--plan-fill:\$\{fill\}"/);
   assert.match(budgetJs, /categoryColor: \(category\) => categoryColor\(categoryColors\(state\.summary\?\.byCategory\), category\)/,
@@ -7109,13 +7108,13 @@ test('entryFormErrors: ein leerer Dialog meldet Betrag, Kategorie und Datum zugl
 });
 
 test('der Buchungsdialog meldet ueber reportFieldErrors(entryFormErrors(...)) und bricht nicht mehr einzeln ab', () => {
-  const src = readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8');
+  const src = pageSource('budget');
   assert.match(src, /if \(reportFieldErrors\(entryFormErrors\(panel, \{/);
   const save = src.slice(src.indexOf("const title      = panel.querySelector('#bm-title')"), src.indexOf('const amount = currentType === '));
   assert.doesNotMatch(save, /reportFieldError\(/, 'im Speicherpfad steht wieder ein einzelner Abbruch');
   // Dieselbe Regel in den anderen Dialogen mit unabhaengigen Feldern.
   for (const [file, marker] of [
-    ['budget.js', "const balanceEl = panel.querySelector('#am-balance')"],
+    ['budget/dialogs/account.ts', "const balanceEl = panel.querySelector('#am-balance')"],
     ['calendar/event-save.ts', 'if (reportFieldErrors(fieldErrors)) return;'],
     ['meals/dialogs/meal-save.ts', 'if (reportFieldErrors(['],
     ['subscriptions.js', 'if (reportFieldErrors(fieldErrors)) return;'],
@@ -7127,7 +7126,7 @@ test('der Buchungsdialog meldet ueber reportFieldErrors(entryFormErrors(...)) un
 
 // ── Statistik: Trend auf die Waehrung gerundet, Ziel als Text (Critique R19) ─
 async function renderCatBarsWith({ byCategory, prevByCategory, plans = {} }) {
-  const { __test: st } = await import('../public/pages/budget-stats.js');
+  const { __test: st } = await import('../public/pages/budget/stats.ts');
   const view = st.statsView();
   const saved = { root: view.root, data: view.data, prev: view.prev, ctx: view.ctx };
   let html = '';
@@ -7634,7 +7633,9 @@ test('D8: Veraenderungen im Budget sind Sekundaerfarbe, Rot erst am ueberschritt
   assert.ok(calls.length >= 2, `die Statistik ruft trendMarkup nicht mehr: ${calls.length}`);
   for (const call of calls) assert.doesNotMatch(call, /betterWhen/, `${call}: ein Delta traegt keine Valenzfarbe`);
   const own = withoutCommentsKeepingLines(budget);
-  const trend = own.slice(own.indexOf('function renderTrend('), own.indexOf('function formatEntryDate('));
+  // Bis zur naechsten Funktion: seit dem Schnitt (budget/) steht formatEntryDate in einem anderen Teil.
+  const from = own.indexOf('function renderTrend(');
+  const trend = own.slice(from, from + 1 + own.slice(from + 1).search(/\n(?:export )?(?:async )?function /));
   assert.ok(trend.length > 50, 'renderTrend nicht gefunden');
   assert.doesNotMatch(trend, /betterWhen/, 'die Kennzahlkarten faerben ihr Delta nicht mehr nach Valenz');
   // Der ueberschrittene Plan: Klasse am "von"-Text, Rot in der Regel dazu.
@@ -7782,7 +7783,7 @@ test('Zeitraum-Stepper: Links/Rechts loesen den Pfeil aus, RTL gespiegelt, mit M
     globalThis.getComputedStyle = realStyle;
   }
   // Und das Budget haengt ihn an seinen Stepper, mit angesagten Tasten.
-  const budget = read('../public/pages/budget.js');
+  const budget = pageSource('budget');
   assert.match(budget, /wirePeriodArrowKeys\(_container\.querySelector\('#budget-prev'\)\?\.parentElement \?\? null\)/);
   assert.match(budget, /prev: \{ id: 'budget-prev', label: t\('budget\.prevMonth'\), keys: keys\.prev \}/);
 });
@@ -7896,7 +7897,7 @@ test('R22 D9: Konto, Abo und Ausgabe der Aufteilung beginnen mit derselben Lead-
       }
     }
   }
-  assert.match(read('../public/pages/budget.js'), /class="budget-account__icon budget-tile"/);
+  assert.match(pageSource('budget'), /class="budget-account__icon budget-tile"/);
   assert.match(pageSource('subscriptions'), /class="subscription-card__brand budget-tile"/);
   const split = pageSource('split-expenses');
   // Seit R24 (E12) tragen Ausgabe, Serie und Summe je Kategorie den PUNKT der
@@ -8003,7 +8004,7 @@ test('F4.4: der Buchungstyp ist nie schmaler als sein Wort, im schmalen Dialog g
 // R23 (D8, Rest aus S1): die Umbuchung meldet ALLE Fehler auf einmal, wie der
 // Buchungsdialog - vorher einen je Klick, und wer drei Felder vergass, klickte dreimal.
 test('Umbuchung: ein leerer Dialog meldet Kategorie, Betrag und Konten zugleich (reportFieldErrors); der Titel darf leer bleiben (R24)', async () => {
-  const { wireTransferForm } = await import('../public/components/budget-transfer-dialog.js');
+  const { wireTransferForm } = await import('../public/pages/budget/dialogs/transfer.ts');
   const element = (value = '') => ({ value, checked: false, dataset: {}, addEventListener() {}, setAttribute() {}, removeAttribute() {} });
   const select = element();
   select.replaceChildren = () => {};
@@ -8078,7 +8079,7 @@ test('R24: die Plan-Pille nennt das Kategoriebudget, nicht das Modul', async () 
 
 // Critique R24 G4-Budget-P2-1: die Umbuchung im Geldgeruest.
 test('R24: die Umbuchung - Betrag mit Waehrungszeichen, Von -> Auf in einer Zeile, Seltenes hinter "Weitere Angaben", Titel darf leer bleiben', async () => {
-  const { transferFieldsHtml, wireTransferForm } = await import('../public/components/budget-transfer-dialog.js');
+  const { transferFieldsHtml, wireTransferForm } = await import('../public/pages/budget/dialogs/transfer.ts');
   const accounts = [{ id: 1, name: 'Giro', currency: 'EUR' }, { id: 2, name: 'Spar', currency: 'EUR' }];
   const aufrufe = [];
   globalThis.__advancedSection = (inner, options) => { aufrufe.push({ inner, options }); return `<details>${inner}</details>`; };

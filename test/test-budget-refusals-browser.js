@@ -62,7 +62,7 @@ before(async () => {
   import '/components/datepicker.js';
   await initI18n();
   setPermissions({ admin: true, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
-  const { render } = await import('/pages/budget.js');
+  const { render } = await import('/pages/budget/index.ts');
   // Die Seite betreten - und, fuer #1593, noch einmal: das Modul bleibt geladen,
   // sein Zustand auch, genau wie beim Wechsel zu einer anderen Seite und zurueck.
   window.__enter = () => render(document.getElementById('c'), { user: { id: ${A}, role: 'admin' } });

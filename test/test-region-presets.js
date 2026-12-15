@@ -761,13 +761,13 @@ test('formatMonthYear liest keine Zone und rollt nicht ueber die Monatsgrenze (#
 
 test('Kalender und Budget nehmen fuer Monat und Jahr die EINE Funktion (#1607)', async () => {
   const calendar = withoutCommentsKeepingLines(pageSource('calendar'));
-  const budget = withoutCommentsKeepingLines(await readFile(new URL('../public/pages/budget.js', import.meta.url), 'utf8'));
-  for (const [name, source] of [['calendar.js', calendar], ['budget.js', budget]]) {
+  const budget = withoutCommentsKeepingLines(pageSource('budget'));
+  for (const [name, source] of [['calendar.js', calendar], ['budget/index.ts', budget]]) {
     assert.ok(/import \{[^}]*\bformatMonthYear\b[^}]*\} from '\/i18n\.js'/.test(source), `${name} importiert formatMonthYear nicht`);
     assert.ok(/formatMonthYear\(/.test(source.replace(/import \{[^}]*\}/g, '')), `${name} ruft formatMonthYear nicht`);
   }
   assert.ok(!/\$\{mon\} \$\{year\}/.test(calendar), 'calendar.js klebt Monat und Jahr noch selbst zusammen');
-  assert.ok(!/\$\{getMonthName\([^)]*\)\} \$\{y\}/.test(budget), 'budget.js klebt Monat und Jahr noch selbst zusammen');
+  assert.ok(!/\$\{getMonthName\([^)]*\)\} \$\{y\}/.test(budget), 'budget/index.ts klebt Monat und Jahr noch selbst zusammen');
   // Niemand darf das Ergebnis wieder am Leerzeichen zerlegen: "2026년 10월"
   // beginnt mit dem Jahr.
   assert.ok(!/formatMonthLabel\([^)]*\)\.split\(/.test(budget), 'budget.js zerlegt das Monatslabel am Leerzeichen');

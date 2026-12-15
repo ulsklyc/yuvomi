@@ -14,29 +14,104 @@ import { formatMoneyAxis, formatSignedAmount, sharePercent, roundToCurrency } fr
 import { addLocalDays, todayKey } from '/shared/date.js';
 import { trendMarkup } from '/utils/metric-card.js';
 
+interface ChartGeo {
+  readonly W: number;
+  readonly H: number;
+  readonly PAD_L: number;
+  readonly PAD_R: number;
+  readonly PAD_T: number;
+  readonly PAD_B: number;
+}
+
+interface StatsSeriesPoint {
+  period: string;
+  income: number;
+  expenses: number;
+}
+
+interface StatsCategory {
+  category: string;
+  income: number;
+  expenses: number;
+}
+
+interface StatsComparison {
+  income: number;
+  expenses: number;
+}
+
+interface StatsData {
+  range: string;
+  from: string;
+  to: string;
+  totals: { income: number; expenses: number };
+  series: StatsSeriesPoint[];
+  byCategory: StatsCategory[];
+  comparison?: StatsComparison | null;
+  plans?: Record<string, number | string> | null;
+}
+
+interface StatsCtx {
+  user?: any;
+  currency: string;
+  budgetMode: string;
+  scope: string;
+  formatAmount: (n: number, currency?: string) => string;
+  categoryLabel: (category: any) => string;
+  esc: (value: any) => string;
+  expenseCategoryKeys: string[];
+  range: string;
+  anchor: string;
+  onAddEntry: ((period: { from: string; to: string } | null) => void) | null;
+  onPeriod: (period: { from: string; to: string }) => void;
+}
+
+interface StatsView {
+  range: string;
+  anchor: string | null;
+  data: StatsData | null;
+  prev: StatsData | null;
+  error: unknown;
+  ctx: StatsCtx | null;
+  root: Element;
+}
+
+interface StatsRow {
+  category: string;
+  amount: number;
+  prev: number;
+}
+
+interface StatsDonutSlice {
+  label: string;
+  value: number;
+  color?: string | null;
+  texture?: 'hatch' | null;
+}
+
 // Zeitraum und Anker gehören dem Modul (budget.js) und kommen über ctx herein.
 // Vorher hielt dieser View beides selbst - damit gab es zwei Zeitachsen im selben
 // Modul, die nie synchron waren (Critique 2026-07-30, P1).
-const view = { range: 'month', anchor: null, data: null, prev: null, error: false, ctx: null, root: null };
+const view: StatsView = { range: 'month', anchor: null, data: null, prev: null, error: false, ctx: null, root: null as unknown as Element };
 
-const RANGE_LABEL_KEYS = { week: 'budget.statsRangeWeek', month: 'budget.statsRangeMonth', year: 'budget.statsRangeYear' };
+const RANGE_LABEL_KEYS: Record<string, string> = { week: 'budget.statsRangeWeek', month: 'budget.statsRangeMonth', year: 'budget.statsRangeYear' };
 
 
-export async function renderStats(panel, ctx) {
+export async function renderStats(panel: Element | null, ctx: StatsCtx): Promise<void> {
   view.ctx = ctx;
-  view.root = panel;
+  view.root = panel!;
   view.range = ctx.range;
   view.anchor = ctx.anchor;
   renderShell();
   await loadStats();
 }
 
-function fmtAmount(v) { return view.ctx.formatAmount(v); }
+function fmtAmount(v: number): string { return view.ctx!.formatAmount(v); }
 
 // Ansichts-Scope (#476/#505): im personal-Modus folgen Statistik und Export dem
 // Mein/Haushalt-Umschalter, sonst ignoriert der Server den Parameter.
-function scopeQuery() {
-  return view.ctx?.budgetMode === 'personal' ? `&scope=${view.ctx.scope}` : '';
+function scopeQuery(): string {
+  return view.ctx?.budgetMode === 'personal' ? `&scope=${view.ctx!.scope}` : '';
 }
 
 /* DIE LETZTE ANFRAGE GEWINNT, NICHT DIE LETZTE ANTWORT (#1775, Review). `view`
@@ -47,11 +122,11 @@ function scopeQuery() {
  * und schreibt nur, wenn sie noch die juengste ist. Liefert `false` fuer eine
  * ueberholte Ladung; die zeichnet dann auch nichts. */
 let loadSeq = 0;
-async function fetchStats() {
+async function fetchStats(): Promise<boolean> {
   const seq = ++loadSeq;
-  let data = null;
-  let prev = null;
-  let error = false;
+  let data: StatsData | null = null;
+  let prev: StatsData | null = null;
+  let error: unknown = false;
   try {
     const res = await api.get(`/budget/stats?range=${view.range}&anchor=${view.anchor}${scopeQuery()}`);
     data = res.data;
@@ -70,8 +145,8 @@ async function fetchStats() {
   return true;
 }
 
-async function loadStats() {
-  const body = view.root.querySelector('#budget-stats-body');
+async function loadStats(): Promise<void> {
+  const body = view.root.querySelector<HTMLElement>('#budget-stats-body')!;
   // Ladezustand statt leerer Fläche — der Budget-Tab zeigt beim Monatswechsel
   // ebenfalls ein Skelett; hier blieb das Panel bis zur Antwort einfach leer.
   if (body) {
@@ -89,7 +164,7 @@ async function loadStats() {
  * die Vorwoche, der Vormonat oder das Vorjahr, je nach Aufloesung, und die
  * Grenzen dafuer zieht der Server wie beim ersten Aufruf. Scheitert nur dieser
  * Aufruf, fehlt der Vergleich - die Auswertung selbst bleibt stehen. */
-async function loadPrevious(data) {
+async function loadPrevious(data: StatsData | null): Promise<StatsData | null> {
   if (!data?.from) return null;
   try {
     const res = await api.get(`/budget/stats?range=${view.range}&anchor=${addLocalDays(data.from, -1)}${scopeQuery()}`);
@@ -100,7 +175,7 @@ async function loadPrevious(data) {
   }
 }
 
-function renderShell() {
+function renderShell(): void {
   view.root.replaceChildren();
   view.root.insertAdjacentHTML('beforeend', `
     <!-- reading, wie die Budget-Seite, in der dieses Panel steckt: dashboard
@@ -130,11 +205,11 @@ function renderShell() {
   wire();
 }
 
-function wire() {
+function wire(): void {
   // Nichts mehr zu verdrahten: die Aufloesung waehlt der Kopf (budget.js).
 }
 
-function renderBodyContent(body) {
+function renderBodyContent(body: HTMLElement): void {
   // Zuerst der Zeitraum: er gehört in den Kopf und muss auch dann stimmen, wenn
   // der Zeitraum leer ist - sonst zeigte der Kopf beim Wochenwechsel in eine
   // buchungsfreie Woche weiter den alten Bereich.
@@ -164,13 +239,13 @@ function renderBodyContent(body) {
       icon: 'chart-column',
       title: t('budget.statsEmptyTitle'),
       description: t('budget.statsEmptyDescription'),
-      action: typeof view.ctx.onAddEntry === 'function'
+      action: typeof view.ctx!.onAddEntry === 'function'
         ? { label: t('budget.emptyAction'), icon: 'plus', attrs: { id: 'budget-stats-empty-add' } }
         : undefined,
     });
-    box?.querySelector('#budget-stats-empty-add')?.addEventListener('click', () => view.ctx.onAddEntry?.(
+    box?.querySelector('#budget-stats-empty-add')?.addEventListener('click', () => view.ctx!.onAddEntry?.(
       // Der Zeitraum, den der Server fuer DIESE Ansicht gemeldet hat (#1775).
-      view.data ? { from: view.data.from, to: view.data.to } : null,
+      view.data ? { from: view.data!.from, to: view.data!.to } : null,
     ));
     return;
   }
@@ -221,14 +296,14 @@ function renderBodyContent(body) {
 const DONUT_COLORS = CATEGORY_SERIES_COLORS;
 const DONUT_SEGMENTS = DONUT_COLORS.length;
 
-function signed(n) {
-  return formatSignedAmount(n, { currency: view.ctx.currency, role: 'flow' }).text;
+function signed(n: number): string {
+  return formatSignedAmount(n, { currency: view.ctx!.currency, role: 'flow' }).text;
 }
 
 // Je Kategorie die Summe EINER Richtung (Einnahmen oder Ausgaben) - dieselbe
 // Trennung wie im Monats-Diagramm (budget.js `categoryBlocks`).
-function categoryAmounts(byCategory, kind) {
-  const map = new Map();
+function categoryAmounts(byCategory: StatsCategory[] | null | undefined, kind: string): Map<string, number> {
+  const map = new Map<string, number>();
   for (const c of byCategory ?? []) {
     const value = Number(kind === 'expenses' ? c.expenses : c.income) || 0;
     if (value !== 0) map.set(c.category, value);
@@ -237,7 +312,7 @@ function categoryAmounts(byCategory, kind) {
 }
 
 // Der Vorzeitraum als Text: „August 2026", „2025" oder „01.09. - 07.09.".
-function previousPeriodLabel(prev) {
+function previousPeriodLabel(prev: StatsData | null | undefined): string {
   if (!prev?.from) return '';
   if (view.range === 'year') return prev.from.slice(0, 4);
   if (view.range === 'month') {
@@ -264,32 +339,32 @@ function previousPeriodLabel(prev) {
  * dieselbe Kategorie in der Uebersicht "1.620,99 €". Betraege und Summe eines
  * Blocks stehen ohne Vorzeichen wie in der Uebersicht; nur die Veraenderung
  * gegenueber dem Vorzeitraum traegt eins - sie IST eine Richtung. */
-function renderCatBars() {
+function renderCatBars(): void {
   const host = view.root.querySelector('#budget-stats-cat');
   if (!host) return;
   const hasPrev = !!view.prev;
   // Budgetplan-Ziele nur im Monatsbereich einblenden — dort deckt sich der
   // Zeitraum exakt mit dem stetigen Monatsplan (kein irreführendes Hochskalieren).
-  const plans = view.data.range === 'month' ? (view.data.plans || {}) : {};
+  const plans: Record<string, number | string> = view.data!.range === 'month' ? (view.data!.plans || {}) : {};
   const blocks = [
     { kind: 'expenses', labelKey: 'budget.statsExpenses' },
     { kind: 'income', labelKey: 'budget.statsIncome' },
   ].map((b) => {
-    const now = categoryAmounts(view.data.byCategory, b.kind);
+    const now = categoryAmounts(view.data!.byCategory, b.kind);
     const before = categoryAmounts(view.prev?.byCategory, b.kind);
-    const rows = [...new Set([...now.keys(), ...before.keys()])]
+    const rows: StatsRow[] = [...new Set([...now.keys(), ...before.keys()])]
       .map((category) => ({ category, amount: now.get(category) ?? 0, prev: before.get(category) ?? 0 }))
       .sort((x, y) => (Math.abs(y.amount) - Math.abs(x.amount)) || (Math.abs(y.prev) - Math.abs(x.prev)));
     return { ...b, rows };
   }).filter((b) => b.rows.some((r) => r.amount !== 0));
   if (!blocks.length) return;
 
-  const colors = categoryColorIndex(view.data.byCategory, view.ctx.expenseCategoryKeys);
+  const colors = categoryColorIndex(view.data!.byCategory, view.ctx!.expenseCategoryKeys);
   const html = blocks.map(({ kind, labelKey, rows }) => {
     // DAS EIGENE MAXIMUM DES BLOCKS, wie im Monats-Diagramm - samt der Ziele
     // (Critique R19): eine Zielmarke ueber dem groessten Betrag klemmte vorher
     // per Math.min an der Kante und sagte damit "Ziel erreicht", wo noch Luft war.
-    const targetOf = (r) => (kind === 'expenses' && plans[r.category] != null ? Number(plans[r.category]) : null);
+    const targetOf = (r: StatsRow) => (kind === 'expenses' && plans[r.category] != null ? Number(plans[r.category]) : null);
     const max = Math.max(...rows.map((r) => Math.abs(r.amount)), ...rows.map((r) => targetOf(r) ?? 0), 1);
     const total = rows.reduce((sum, r) => sum + r.amount, 0);
     const absTotal = rows.reduce((sum, r) => sum + Math.abs(r.amount), 0);
@@ -309,22 +384,22 @@ function renderCatBars() {
       // (95 € von 80 €, im Screenreader samt Prozent) - nie die Farbe allein.
       const over = target != null && target > 0 && Math.abs(r.amount) > target;
       const targetText = target != null
-        ? `<span class="budget-bar-row__of${over ? ' budget-bar-row__of--over' : ''}"><span aria-hidden="true">${view.ctx.esc(t('budget.planTargetOf', { amount: view.ctx.formatAmount(target) }))}</span><span class="sr-only">${view.ctx.esc(t('budget.planTargetSr', {
-          amount: view.ctx.formatAmount(target),
+        ? `<span class="budget-bar-row__of${over ? ' budget-bar-row__of--over' : ''}"><span aria-hidden="true">${view.ctx!.esc(t('budget.planTargetOf', { amount: view.ctx!.formatAmount(target) }))}</span><span class="sr-only">${view.ctx!.esc(t('budget.planTargetSr', {
+          amount: view.ctx!.formatAmount(target),
           percent: target > 0 ? sharePercent(Math.abs(r.amount), target) : '-',
         }))}</span></span>`
         : '';
-      const catLabel = view.ctx.esc(view.ctx.categoryLabel(r.category));
+      const catLabel = view.ctx!.esc(view.ctx!.categoryLabel(r.category));
       // Betragsraum wie auf den Karten: Ausgaben als Betrag, damit „+" mehr
       // ausgegeben heisst und nicht weniger.
       // Auf die Waehrung gerundet (Critique R19): sonst trug eine Differenz
       // von 2e-14 einen roten Pfeil neben "0,00 €".
-      const delta = roundToCurrency(Math.abs(r.amount) - Math.abs(r.prev), view.ctx.currency);
+      const delta = roundToCurrency(Math.abs(r.amount) - Math.abs(r.prev), view.ctx!.currency);
       // KEINE VALENZFARBE (Critique R21, D8): "+25,00 €" bei 25 von 80 € Plan
       // stand rot - siebenmal auf einer Seite. Das Delta ist Sekundaerfarbe mit
       // Vorzeichen und Pfeil; Rot traegt der ueberschrittene Plan (oben).
       const deltaHtml = (hasPrev
-        ? trendMarkup({ delta, text: view.ctx.esc(signed(delta)) })
+        ? trendMarkup({ delta, text: view.ctx!.esc(signed(delta)) })
         : '');
       // Ausgaben: Farbe des Donut-Segments und der Anteil als Text - die Farbe
       // ist Zuordnung, der Anteil die Aussage (auch ohne Farbsehen lesbar).
@@ -333,16 +408,16 @@ function renderCatBars() {
       const fillColor = color ? `;--bar-fill:${color}` : '';
       const texture = kind === 'expenses' ? categoryTexture(colors, r.category) : null;
       const share = kind === 'expenses' && absTotal > 0 && r.amount !== 0
-        ? ` <span class="budget-bar-row__share">${view.ctx.esc(sharePercent(r.amount, absTotal))}</span>`
+        ? ` <span class="budget-bar-row__share">${view.ctx!.esc(sharePercent(r.amount, absTotal))}</span>`
         : '';
       return `
         <div class="budget-bar-row budget-bar-row--compare">
           <div class="budget-bar-row__label" title="${catLabel}">${catLabel}</div>
           <div class="budget-bar-row__track" style="--bar-visible:${r.amount !== 0 ? 1 : 0}${fillColor}">
-            <div class="budget-bar-row__fill budget-bar-row__fill--${kind}" style="--bar-scale:${scale.toFixed(4)}"${texture ? ` data-texture="${texture}"` : ''} data-bar-key="${kind}:${view.ctx.esc(String(r.category))}"></div>
+            <div class="budget-bar-row__fill budget-bar-row__fill--${kind}" style="--bar-scale:${scale.toFixed(4)}"${texture ? ` data-texture="${texture}"` : ''} data-bar-key="${kind}:${view.ctx!.esc(String(r.category))}"></div>
             ${targetMarker}
           </div>
-          <div class="budget-bar-row__amount">${view.ctx.esc(fmtAmount(Math.abs(r.amount)))}${share}</div>
+          <div class="budget-bar-row__amount">${view.ctx!.esc(fmtAmount(Math.abs(r.amount)))}${share}</div>
           ${deltaHtml || targetText ? `<div class="budget-bar-row__delta">${targetText}${deltaHtml}</div>` : ''}
         </div>`;
     }).join('');
@@ -350,14 +425,14 @@ function renderCatBars() {
       <section class="budget-chart-block budget-chart-block--${kind}" aria-labelledby="${titleId}">
         <h3 class="budget-chart-block__title" id="${titleId}">
           <span>${t(labelKey)}</span>
-          <span class="budget-chart-block__total">${view.ctx.esc(fmtAmount(Math.abs(total)))}</span>
+          <span class="budget-chart-block__total">${view.ctx!.esc(fmtAmount(Math.abs(total)))}</span>
         </h3>
         <div class="budget-chart-block__rows">${body}</div>
       </section>`;
   }).join('');
 
   const note = hasPrev
-    ? `<p class="budget-stats__compare-note">${view.ctx.esc(t('budget.statsCompareNote', { period: previousPeriodLabel(view.prev) }))}</p>`
+    ? `<p class="budget-stats__compare-note">${view.ctx!.esc(t('budget.statsCompareNote', { period: previousPeriodLabel(view.prev) }))}</p>`
     : '';
   host.replaceChildren();
   host.insertAdjacentHTML('beforeend', `
@@ -376,12 +451,12 @@ function renderCatBars() {
 //
 // Jedes Segment traegt die Farbe SEINER Kategorie (R19: nach Katalogstelle,
 // nicht nach Rang - categoryColorIndex), die Sammelscheibe die neutrale.
-function donutSlices(byCategory) {
-  const colors = categoryColorIndex(byCategory, view.ctx.expenseCategoryKeys);
-  const exp = byCategory
+function donutSlices(byCategory: StatsCategory[]): StatsDonutSlice[] {
+  const colors = categoryColorIndex(byCategory, view.ctx!.expenseCategoryKeys);
+  const exp: StatsDonutSlice[] = byCategory
     .filter((c) => c.expenses < 0)
     .map((c) => ({
-      label: view.ctx.categoryLabel(c.category),
+      label: view.ctx!.categoryLabel(c.category),
       value: Math.abs(c.expenses),
       color: categoryColor(colors, c.category),
       texture: categoryTexture(colors, c.category),
@@ -399,13 +474,13 @@ function donutSlices(byCategory) {
  * zwischen je zwei Segmenten frei; ein einziges Segment schliesst den Ring. */
 const DONUT_GAP = 2;
 
-function renderDonut() {
+function renderDonut(): void {
   const host = view.root.querySelector('#budget-stats-donut');
-  const exp = donutSlices(view.data.byCategory);
+  const exp = donutSlices(view.data!.byCategory);
   const total = exp.reduce((s, e) => s + e.value, 0);
   if (!host || total === 0) return;
 
-  const pctOf = (value) => Math.round((value / total) * 100);
+  const pctOf = (value: number) => Math.round((value / total) * 100);
   const C = 2 * Math.PI * 60; // r=60
   let offset = 0;
   const gap = exp.length > 1 ? DONUT_GAP : 0;
@@ -453,12 +528,12 @@ function renderDonut() {
   host.insertAdjacentHTML('beforeend', `
     <div class="budget-chart-section">
       <h2 class="budget-chart-section__title">${t('budget.statsDonutTitle')}</h2>
-      <p class="sr-only">${view.ctx.esc(summary)}</p>
+      <p class="sr-only">${view.ctx!.esc(summary)}</p>
       <div class="budget-stats__card budget-stats__donut-wrap">
         <svg viewBox="0 0 160 160" class="budget-stats__donut" aria-hidden="true">${hatch}
           <g class="budget-stats__donut-arcs">${segs}</g>
-          <text class="budget-stats__donut-total" x="80" y="77" text-anchor="middle">${view.ctx.esc(formatMoneyAxis(total, view.ctx.currency))}</text>
-          <text class="budget-stats__donut-label" x="80" y="77" dy="1.5em" text-anchor="middle">${view.ctx.esc(t('budget.statsExpenses'))}</text>
+          <text class="budget-stats__donut-total" x="80" y="77" text-anchor="middle">${view.ctx!.esc(formatMoneyAxis(total, view.ctx!.currency))}</text>
+          <text class="budget-stats__donut-label" x="80" y="77" dy="1.5em" text-anchor="middle">${view.ctx!.esc(t('budget.statsExpenses'))}</text>
         </svg>
       </div>
     </div>`);
@@ -466,10 +541,10 @@ function renderDonut() {
   drawChartOnce('budget-stats-donut', { arcs: host.querySelectorAll('.budget-stats__donut circle') });
 }
 
-function renderExport() {
+function renderExport(): void {
   const host = view.root.querySelector('.budget-stats__export');
   if (!host) return;
-  const { from, to } = view.data;
+  const { from, to } = view.data!;
   host.replaceChildren();
   host.insertAdjacentHTML('beforeend', `
     <a class="btn btn--secondary" href="/api/v1/budget/export?from=${from}&to=${to}${scopeQuery()}">
@@ -478,11 +553,11 @@ function renderExport() {
   if (window.lucide) lucide.createIcons({ el: host });
 }
 
-function renderTrendChart() {
+function renderTrendChart(): void {
   const host = view.root.querySelector('#budget-stats-trend');
   if (!host) return;
-  const comparison = view.data.comparison;
-  const s = view.data.series;
+  const comparison = view.data!.comparison;
+  const s = view.data!.series;
   const rawIncomes  = s.map((p) => p.income);
   const rawExpenses = s.map((p) => Math.abs(p.expenses));
   /* AUFSUMMIERT, SOLANGE DIE PUNKTE TAGE SIND (Critique 2026-09-25). Als
@@ -492,7 +567,7 @@ function renderTrendChart() {
    * Abstand zwischen beiden ist der Saldo bis zu diesem Tag. Das Jahr bleibt
    * je Monat: zwoelf Monatswerte vergleicht man nebeneinander. */
   const cumulative = s.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(s[0].period);
-  const running = (arr) => { let acc = 0; return arr.map((v) => (acc += v)); };
+  const running = (arr: number[]) => { let acc = 0; return arr.map((v) => (acc += v)); };
   const incomes  = cumulative ? running(rawIncomes) : rawIncomes;
   const expenses = cumulative ? running(rawExpenses) : rawExpenses;
   const shown = s.map((p, i) => ({ period: p.period, income: incomes[i], expenses: expenses[i] }));
@@ -515,7 +590,7 @@ function renderTrendChart() {
   // punktierten Zukunft standen drei Strichmuster in einem Bild.
   const todayIndex = cumulative ? futureStartIndex(s.map((p) => p.period), todayKey()) : -1;
   const lastPast = todayIndex >= 0 ? todayIndex : s.length - 1;
-  const points = (arr, from = 0, to = arr.length - 1) => arr
+  const points = (arr: number[], from: number = 0, to: number = arr.length - 1) => arr
     .map((v, i) => (i < from || i > to ? null : `${chartX(i, s.length, geo).toFixed(1)},${chartY(v, 0, axis.max, geo).toFixed(1)}`))
     .filter(Boolean).join(' ');
   // Die Flaeche unter den Einnahmen reicht bis heute: die Linie, unten
@@ -526,7 +601,7 @@ function renderTrendChart() {
   // Daten. Er traegt, was die Kurve sonst nur ueber die Achse hergab.
   let markIndex = lastPast;
   if (todayIndex < 0 && !cumulative) while (markIndex > 0 && !rawIncomes[markIndex] && !rawExpenses[markIndex]) markIndex -= 1;
-  const sum = (arr) => arr.reduce((a, b) => a + b, 0);
+  const sum = (arr: number[]) => arr.reduce((a, b) => a + b, 0);
   const pointKey = cumulative ? 'budget.statsPointLabelCumulative' : 'budget.statsPointLabel';
 
   // DIE ACHSE STEHT JETZT IM BILD (utils/chart.js).
@@ -566,7 +641,7 @@ function renderTrendChart() {
     return `<button type="button" class="budget-stats__point" data-index="${i}"
               style="--point-x:${frac.toFixed(4)};--point-slots:${s.length}"
               tabindex="${i === s.length - 1 ? '0' : '-1'}"
-              aria-label="${view.ctx.esc(label)}"></button>`;
+              aria-label="${view.ctx!.esc(label)}"></button>`;
   }).join('');
 
   // `.chart` traegt 600 / 200 als Seitenverhaeltnis (panel.css); die hoehere
@@ -577,7 +652,7 @@ function renderTrendChart() {
   host.insertAdjacentHTML('beforeend', `
     <div class="budget-chart-section">
       <h2 class="budget-chart-section__title">${t(cumulative ? 'budget.statsTrendTitleCumulative' : 'budget.statsTrendTitle')}</h2>
-      <p class="sr-only">${view.ctx.esc(summary)}</p>
+      <p class="sr-only">${view.ctx!.esc(summary)}</p>
       <div class="budget-stats__card">
       <div class="budget-stats__trend-wrap">
         <div class="budget-stats__plot">
@@ -588,7 +663,7 @@ function renderTrendChart() {
                 <stop class="budget-stats__area-to" offset="1" />
               </linearGradient>
             </defs>
-            ${chartGridMarkup(0, axis.max, (val) => formatMoneyAxis(val, view.ctx.currency), geo, axis.steps)}
+            ${chartGridMarkup(0, axis.max, (val) => formatMoneyAxis(val, view.ctx!.currency), geo, axis.steps)}
             ${chartXLabelsMarkup(axisLabels(s.map((p) => p.period)), geo)}
             ${todayIndex >= 0 ? todayMarkerMarkup(chartX(todayIndex, s.length, geo), geo) : ''}
             <g class="budget-stats__lines">
@@ -639,8 +714,8 @@ const TREND_CHART_NARROW = Object.freeze({ ...CHART, H: 300 });
  * gedrungene Diagramm, das die hoehere Flaeche abloest. EIN Lauscher je
  * Modul; er meldet sich ab, sobald sein Panel aus dem Dokument ist.
  */
-let trendWatch = null;
-function watchTrendBreakpoint(panel) {
+let trendWatch: { mql: MediaQueryList; onChange: () => void } | null = null;
+function watchTrendBreakpoint(panel: Element): void {
   const mql = globalThis.window?.matchMedia?.('(max-width: 639px)');
   if (!mql?.addEventListener) return;
   trendWatch?.mql.removeEventListener('change', trendWatch.onChange);
@@ -656,7 +731,7 @@ function watchTrendBreakpoint(panel) {
   trendWatch = { mql, onChange };
 }
 
-function trendGeometry() {
+function trendGeometry(): ChartGeo {
   return globalThis.window?.matchMedia?.('(max-width: 639px)')?.matches === true ? TREND_CHART_NARROW : CHART;
 }
 
@@ -668,7 +743,7 @@ function trendGeometry() {
  * @param {string[]} periods  'YYYY-MM-DD', aufsteigend
  * @param {string} today      Tagesschluessel der Haushaltszone (todayKey())
  */
-function futureStartIndex(periods, today) {
+function futureStartIndex(periods: string[], today: string): number {
   if (!periods.length || today < periods[0] || today >= periods[periods.length - 1]) return -1;
   let index = -1;
   for (let i = 0; i < periods.length; i += 1) {
@@ -685,7 +760,7 @@ function futureStartIndex(periods, today) {
  * @param {number} max  groesster Datenwert
  * @returns {{ max: number, step: number, steps: 2 }}
  */
-function calmAxis(max) {
+function calmAxis(max: number): { max: number; step: number; steps: number } {
   const { max: top, step, steps } = calmDomain(max, { integer: true });
   return { max: top, step, steps };
 }
@@ -702,17 +777,17 @@ function calmAxis(max) {
  * Ueberlauf (`svg.chart`, panel.css), der Traeger haelt den Platz frei
  * (`.budget-stats__trend-wrap`, budget.css).
  */
-function todayMarkerMarkup(x, geo) {
+function todayMarkerMarkup(x: number, geo: ChartGeo): string {
   const top = geo.PAD_T;
   const bottom = geo.H - geo.PAD_B;
   const anchor = todayAnchor(x, geo);
   return `
             <line class="budget-stats__today" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${top}" y2="${bottom}" vector-effect="non-scaling-stroke" />
-            <text class="chart__axis budget-stats__today-label" x="${x.toFixed(1)}" y="${top}" dy="-0.5em" text-anchor="${anchor}">${view.ctx.esc(t('common.today'))}</text>`;
+            <text class="chart__axis budget-stats__today-label" x="${x.toFixed(1)}" y="${top}" dy="-0.5em" text-anchor="${anchor}">${view.ctx!.esc(t('common.today'))}</text>`;
 }
 
 /** An den Raendern steht das Wort buendig zur Marke, sonst liefe es aus dem Bild. */
-function todayAnchor(x, geo) {
+function todayAnchor(x: number, geo: ChartGeo): string {
   if (x > geo.W - geo.PAD_R - 40) return 'end';
   if (x < geo.PAD_L + 40) return 'start';
   return 'middle';
@@ -727,11 +802,11 @@ function todayAnchor(x, geo) {
  * er - Legende und Ableselinie nennen ihn weiter.
  * @returns {{ income: 'above'|'below'|null, expenses: 'above'|'below'|null }}
  */
-function markLabelPlan(income, expenses, axisMax) {
+function markLabelPlan(income: number, expenses: number, axisMax: number): { income: 'above' | 'below' | null; expenses: 'above' | 'below' | null } {
   const hi = income >= expenses ? 'income' : 'expenses';
   const lo = hi === 'income' ? 'expenses' : 'income';
   const value = { income, expenses };
-  const plan = { income: null, expenses: null };
+  const plan: { income: 'above' | 'below' | null; expenses: 'above' | 'below' | null } = { income: null, expenses: null };
   plan[hi] = 'above';
   if (value[lo] / axisMax >= 0.15) plan[lo] = 'below';
   else if ((value[hi] - value[lo]) / axisMax >= 0.2) plan[lo] = 'above';
@@ -746,20 +821,20 @@ function markLabelPlan(income, expenses, axisMax) {
  * loest. Die Werte tragen Textfarbe, nicht die der Serie, und einen Hof in
  * Flaechenfarbe (`paint-order`), damit keine Linie durch eine Ziffer laeuft.
  */
-function markMarkup({ x, income, expenses, axisMax, geo }) {
+function markMarkup({ x, income, expenses, axisMax, geo }: { x: number; income: number; expenses: number; axisMax: number; geo: ChartGeo }): string {
   const plan = markLabelPlan(income, expenses, axisMax);
   // Am rechten Rand stehen die Werte links vom Punkt.
   const flip = x > geo.W - geo.PAD_R - 90;
-  const dot = (series, value) => {
+  const dot = (series: 'income' | 'expenses', value: number) => {
     const y = chartY(value, 0, axisMax, geo).toFixed(1);
     const at = `x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${y}" y2="${y}" vector-effect="non-scaling-stroke"`;
     const where = plan[series];
     const label = where
-      ? `<text class="chart__axis budget-stats__mark-value" x="${x.toFixed(1)}" y="${y}" dx="${flip ? '-0.7em' : '0.7em'}" dy="${where === 'above' ? '-0.6em' : '1.4em'}" text-anchor="${flip ? 'end' : 'start'}">${view.ctx.esc(formatMoneyAxis(value, view.ctx.currency))}</text>`
+      ? `<text class="chart__axis budget-stats__mark-value" x="${x.toFixed(1)}" y="${y}" dx="${flip ? '-0.7em' : '0.7em'}" dy="${where === 'above' ? '-0.6em' : '1.4em'}" text-anchor="${flip ? 'end' : 'start'}">${view.ctx!.esc(formatMoneyAxis(value, view.ctx!.currency))}</text>`
       : '';
     return `<line class="budget-stats__mark-ring" ${at} /><line class="budget-stats__mark budget-stats__mark--${series}" ${at} />${label}`;
   };
-  return [['income', income], ['expenses', expenses]].map(([series, value]) => dot(series, value)).join('');
+  return [['income', income], ['expenses', expenses]].map(([series, value]) => dot(series as 'income' | 'expenses', value as number)).join('');
 }
 
 /**
@@ -771,13 +846,13 @@ function markMarkup({ x, income, expenses, axisMax, geo }) {
  * Ableselinie und Punkt-Labels nennen weiter das volle Datum (`periodLabel`).
  * @param {string[]} periods  'YYYY-MM-DD' oder 'YYYY-MM', aufsteigend
  */
-function axisLabels(periods) {
+function axisLabels(periods: string[]): string[] {
   if (!periods.length) return [];
   const first = periods[0];
   const last = periods[periods.length - 1];
   const daily = /^\d{4}-\d{2}-\d{2}$/.test(first);
   const sameYear = first.slice(0, 4) === last.slice(0, 4);
-  const options = daily
+  const options: Intl.DateTimeFormatOptions = daily
     ? (first.slice(0, 7) === last.slice(0, 7) ? { day: 'numeric' } : { day: 'numeric', month: 'numeric' })
     : (sameYear ? { month: 'short' } : { month: 'short', year: '2-digit' });
   // Mittags statt Mitternacht: der Schluessel ist ein Kalendertag, kein
@@ -802,7 +877,7 @@ function axisLabels(periods) {
 }
 
 // Bucket-Schlüssel der Serie: 'YYYY-MM' (Monatsraster) oder 'YYYY-MM-DD' (Tage).
-function periodLabel(period) {
+function periodLabel(period: string): string {
   if (/^\d{4}-\d{2}$/.test(period)) {
     const [y, m] = period.split('-').map(Number);
     return new Intl.DateTimeFormat(getLocale(), { month: 'short', year: 'numeric' }).format(new Date(y, m - 1, 1));
@@ -834,40 +909,40 @@ function periodLabel(period) {
  *                             (todayIndex gibt es nur aufsummiert)
  * @returns {{ total: number, value: number, planned: number }}
  */
-function trendLegendFigures(shownArr, rawArr, markIndex, running) {
+function trendLegendFigures(shownArr: number[], rawArr: number[], markIndex: number, running: boolean): { total: number; value: number; planned: number } {
   const total = rawArr.reduce((a, b) => a + b, 0);
   if (!running) return { total, value: total, planned: 0 };
   const value = shownArr[markIndex] ?? total;
-  const planned = roundToCurrency(total - value, view.ctx?.currency);
+  const planned = roundToCurrency(total - value, view.ctx?.currency!);
   return { total, value, planned: planned > 0 ? planned : 0 };
 }
 
-function legendItemHtml(kind, labelKey, { total, value, planned }, previous) {
+function legendItemHtml(kind: string, labelKey: string, { total, value, planned }: { total: number; value: number; planned: number }, previous: number | null | undefined): string {
   const plannedHtml = planned > 0
-    ? ` <span class="budget-stats__legend-planned">${view.ctx.esc(t('budget.statsPlannedRest', { amount: fmtAmount(planned) }))}</span>`
+    ? ` <span class="budget-stats__legend-planned">${view.ctx!.esc(t('budget.statsPlannedRest', { amount: fmtAmount(planned) }))}</span>`
     : '';
   return `<span class="budget-stats__legend-item"><i class="budget-stats__swatch budget-stats__swatch--${kind}"></i>${t(labelKey)} · ${fmtAmount(value)}${plannedHtml}${totalTrend(total, previous)}</span>`;
 }
 
-function totalTrend(current, previous) {
+function totalTrend(current: number, previous: number | null | undefined): string {
   if (previous == null) return '';
-  const delta = roundToCurrency(current - previous, view.ctx.currency);
+  const delta = roundToCurrency(current - previous, view.ctx!.currency);
   // Sekundaerfarbe mit Vorzeichen und Pfeil, keine Valenz (Critique R21, D8).
-  return ` ${trendMarkup({ delta, text: view.ctx.esc(signed(delta)) })}`;
+  return ` ${trendMarkup({ delta, text: view.ctx!.esc(signed(delta)) })}`;
 }
 
-function wireTrendPoints(host, series, labelKey, raw = series, startIndex = null) {
-  const group = host.querySelector('.budget-stats__points');
-  const readout = host.querySelector('#budget-stats-readout');
+function wireTrendPoints(host: Element, series: StatsSeriesPoint[], labelKey: string, raw: StatsSeriesPoint[] = series, startIndex: number | null = null): void {
+  const group = host.querySelector<HTMLElement>('.budget-stats__points');
+  const readout = host.querySelector<HTMLElement>('#budget-stats-readout');
   if (!group || !readout) return;
-  const buttons = [...group.querySelectorAll('.budget-stats__point')];
+  const buttons = [...group.querySelectorAll<HTMLElement>('.budget-stats__point')];
   if (!buttons.length) return;
 
   // `mark: false` fuer den Ausgangswert: die Ableselinie nennt ihn mit Datum,
   // aber die senkrechte Marke erscheint erst, wenn jemand zeigt, tippt oder
   // per Tastatur wandert. Ungefragt am letzten Datenpunkt stehend las sie sich
   // als "heute" (Critique 2026-10-05, R16).
-  const show = (index, { focus = false, mark = true } = {}) => {
+  const show = (index: number, { focus = false, mark = true }: { focus?: boolean; mark?: boolean } = {}) => {
     const point = series[index];
     if (!point) return;
     buttons.forEach((b, i) => {
@@ -882,11 +957,11 @@ function wireTrendPoints(host, series, labelKey, raw = series, startIndex = null
     if (focus) buttons[index].focus();
   };
 
-  group.addEventListener('focusin', (e) => {
+  group.addEventListener('focusin', (e: any) => {
     const btn = e.target.closest('.budget-stats__point');
     if (btn) show(Number(btn.dataset.index));
   });
-  group.addEventListener('pointerover', (e) => {
+  group.addEventListener('pointerover', (e: any) => {
     const btn = e.target.closest('.budget-stats__point');
     if (btn) show(Number(btn.dataset.index));
   });
@@ -929,9 +1004,9 @@ function wireTrendPoints(host, series, labelKey, raw = series, startIndex = null
 
 // Der Zeitraum steht im geteilten Kopf, nicht mehr im Panel. Gemeldet wird er
 // erst nach dem Laden, weil der Server die Wochengrenzen festlegt.
-function updatePeriodLabel() {
-  if (view.data) view.ctx.onPeriod({ from: view.data.from, to: view.data.to });
+function updatePeriodLabel(): void {
+  if (view.data) view.ctx!.onPeriod({ from: view.data!.from, to: view.data!.to });
 }
 
 // Nur fuer Tests: die Farbzuordnung von Balken und Donut (R14 P8).
-export const __test = { trendLegendFigures, fetchStats, statsView: () => view, renderCatBars, categoryColorIndex, DONUT_SEGMENTS, futureStartIndex, TREND_CHART_NARROW, calmAxis, markLabelPlan, todayAnchor, axisLabels };
+export const __test = { trendLegendFigures, fetchStats, statsView: (): any => view, renderCatBars, categoryColorIndex, DONUT_SEGMENTS, futureStartIndex, TREND_CHART_NARROW, calmAxis, markLabelPlan, todayAnchor, axisLabels };

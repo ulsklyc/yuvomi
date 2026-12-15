@@ -1351,7 +1351,7 @@ export { ACCOUNT_TYPE_KEYS };
  * kommt dazu, damit die Seite die Absage am Feld und in der Sprache der
  * Oberflaeche zeigen kann, statt den Satz des Servers durchzureichen. Wer hier
  * einen Grund ergaenzt, ordnet ihn in `LOAN_REFUSALS` bzw. `BUDGET_REFUSALS`
- * (public/pages/budget.js) ein; test:budget-ui haelt die Listen deckungsgleich.
+ * (public/pages/budget/refusals.ts) ein; test:budget-ui haelt die Listen deckungsgleich.
  *
  * `extra` traegt, was der Satz der Oberflaeche nennen soll und nur der Server
  * weiss - heute `max` (die Grenze, an der die Absage haengt).

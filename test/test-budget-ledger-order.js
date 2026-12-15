@@ -17,7 +17,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -27,7 +27,7 @@ const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { __test: budget } = await import('../public/pages/budget.js');
+const { __test: budget } = await import('../public/pages/budget/index.ts');
 const { LEDGER_SORTS, DEFAULT_LEDGER_SORT, normalizeLedgerSort, sortLedger } = await import('../public/utils/ledger-order.js');
 
 function withAccess(modules, fn) {
@@ -111,7 +111,7 @@ test('das Menue hakt die Sortierung und das Konto - auch bei budget: read', () =
 });
 
 test('Verdrahtung: die Sortierzeile nennt die Wahl, das Menue merkt sie und laedt den Kontoauszug nach', () => {
-  const src = readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8');
+  const src = pageSource('budget');
   assert.match(src, /\$\{budgetChipHtml\(\)\}\s*\$\{ledgerSortNoteHtml\(\)\}/, 'die Sortierzeile steht im Kopf der Liste');
   const wiring = src.slice(src.indexOf("querySelector('#budget-list-tools-menu')?.addEventListener('click'"));
   const body = wiring.slice(0, wiring.indexOf('\n  });') + 6);
