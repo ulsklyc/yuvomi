@@ -27,7 +27,7 @@ import { readOnly } from '../read-only.ts';
 export function ledgerSort(): string {
   if (state.ledgerSort == null) {
     let stored = null;
-    try { stored = localStorage.getItem(LEDGER_SORT_KEY); } catch (_) { /* Private-Mode: Voreinstellung */ }
+    try { stored = localStorage.getItem(LEDGER_SORT_KEY); } catch { /* Private-Mode: Voreinstellung */ }
     state.ledgerSort = normalizeLedgerSort(stored);
   }
   return state.ledgerSort;

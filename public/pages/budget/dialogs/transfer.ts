@@ -2,7 +2,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
-import { openModal, closeModal, reportFieldErrors, refocusAfterRender, captureModalContext, captureOpenContext, isModalContextCurrent, advancedSection } from '/components/modal.js';
+import { openModal, closeModal, reportFieldErrors, refocusAfterRender, captureModalContext, beginModalOpen, advancedSection } from '/components/modal.js';
 import { budgetCategoryLabel } from '/utils/category-labels.js';
 import { todayKey, monthPeriodKeys, defaultDateInPeriod } from '/shared/date.js';
 import { parseAmountInput, amountToInput } from '/utils/money.js';
@@ -255,11 +255,11 @@ export async function openTransferDialog(options: TransferDialogOptions): Promis
   // Laedt die Umbuchung erst, kann der Nutzer inzwischen einen anderen Dialog
   // geoeffnet oder die Seite verlassen haben: dann geht dieser nicht mehr auf
   // und verdraengt nichts (#1997).
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   let transfer = null;
   try { if (entry) transfer = (await api.get(`/budget/transfers/${entry.id}`)).data; }
   catch (err) { onError(err); return; }
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
   const content = transferFieldsHtml({ ...options, transfer }) + `
     <div class="modal-panel__footer">
       ${transfer ? `<button class="btn btn--danger-outline" id="bt-delete">${t('common.delete')}</button>` : ''}

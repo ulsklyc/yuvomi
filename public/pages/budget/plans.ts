@@ -15,6 +15,7 @@ import { parseAmountInput } from '/utils/money.js';
 import { amountInputAttrs, amountFieldError } from '/utils/amount-field.js';
 import { isNavModuleReadOnly } from '/permissions.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 
 interface BudgetCategoryOption {
   key: string;
@@ -314,7 +315,7 @@ export function openAddPlan(): void {
   if (!options.length) {
     // 'info' ist kein gestylter Toast-Typ (es gibt nur success/danger/warning) —
     // der Aufruf landete stumm im Default-Stil. Neutrale Meldung, also 'default'.
-    window.yuvomi?.showToast(t('budget.planAllCategoriesBudgeted'), 'default');
+    showToast(t('budget.planAllCategoriesBudgeted'), 'default');
     return;
   }
   const optHtml = options.map((c) =>
@@ -419,11 +420,11 @@ async function savePlan(panel: HTMLElement, category: string, original: number |
     closeModal({ force: true, context: modalContext });
     await reloadAfterSave(() => load());
     refocusAfterRender();
-    window.yuvomi?.showToast(t('budget.planSavedToast'), 'success');
+    showToast(t('budget.planSavedToast'), 'success');
   } catch (err) {
     console.error('[Budget] plan save error:', err);
     btn.disabled = false;
-    window.yuvomi?.showToast(t('budget.loadError'), 'danger');
+    showToast(t('budget.loadError'), 'danger');
   }
 }
 
@@ -443,7 +444,7 @@ async function deletePlan(category: string): Promise<void> {
     closeModal({ force: true, context: modalContext });
     await load();
     refocusAfterRender();
-    window.yuvomi?.showToast(t('budget.planRemovedToast'), 'default', 5000, async () => {
+    showToast(t('budget.planRemovedToast'), 'default', 5000, async () => {
       if (previous == null) return;
       try {
         await api.put(`/budget/plans/${encodeURIComponent(category)}`, { amount: previous });
@@ -451,12 +452,12 @@ async function deletePlan(category: string): Promise<void> {
         refocusAfterRender();
       } catch (err) {
         console.error('[Budget] plan restore error:', err);
-        window.yuvomi?.showToast(t('common.unknownError'), 'danger');
+        showToast(t('common.unknownError'), 'danger');
       }
     });
   } catch (err) {
     console.error('[Budget] plan delete error:', err);
-    window.yuvomi?.showToast(t('budget.loadError'), 'danger');
+    showToast(t('budget.loadError'), 'danger');
   }
 }
 

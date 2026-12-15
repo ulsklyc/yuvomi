@@ -17,6 +17,7 @@ import { rejectAmount, showLoanSaveError, showBudgetError } from '../refusals.ts
 import { reloadMonth } from '../data.ts';
 import { loanPaymentDate } from '../views/loan-card.ts';
 import { loanFormFieldsHtml, wireLoanFormFields } from './loan-form.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /**
  * Prueft "Bereits gezahlte Raten" am Feld, bevor etwas gesendet wird (#1656).
@@ -205,7 +206,7 @@ export async function saveLoanFromPanel(panel: HTMLElement, saveBtn: HTMLButtonE
     await reloadAfterSave(() => reloadMonth());
     if (closeAfterSave) closeModal({ force: true, context: modalContext });
     budgetHooks.renderBody!();
-    window.yuvomi?.showToast(isEdit ? t('budget.loanSavedToast') : t('budget.loanAddedToast'), 'success');
+    showToast(isEdit ? t('budget.loanSavedToast') : t('budget.loanAddedToast'), 'success');
   } catch (err) {
     saveBtn.disabled = false;
     saveBtn.textContent = saveLabel;
@@ -270,7 +271,7 @@ export async function markLoanPayment(id: number) {
     // Undo wie bei Löschungen: die eine Geld-Aktion, die eine Verpflichtung
     // *erzeugt*, bekommt dasselbe 5-Sekunden-Netz — Rücknahme löscht die Rate.
     if (paymentId) {
-      window.yuvomi?.showToast(booked, 'default', 5000, async () => {
+      showToast(booked, 'default', 5000, async () => {
         try {
           await api.delete(`/budget/loans/${id}/payments/${paymentId}`);
           await reloadMonth();
@@ -280,7 +281,7 @@ export async function markLoanPayment(id: number) {
         }
       });
     } else {
-      window.yuvomi?.showToast(booked, 'success');
+      showToast(booked, 'success');
     }
   } catch (err) {
     showBudgetError(err);

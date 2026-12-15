@@ -68,6 +68,13 @@ before(async () => {
   await render(document.getElementById('c'), { user: { id: ${A}, role: 'member' } });
   window.__ready = true;
 </script></body></html>`));
+  // showToast ist ein Modul (utils/toast-show.js); die Sonde liest Rueckmeldungen
+  // aber an ihrem window.yuvomi.showToast-Stub - derselbe Weg wie im Loader
+  // (test-browser-loader.mjs), der Rest des Moduls bleibt echt (?echt).
+  app.get('/utils/toast-show.js', (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => (req.query.echt === undefined
+    ? res.type('text/javascript').send(`export * from '/utils/toast-show.js?echt';
+export const showToast = (...args) => window.yuvomi?.showToast?.(...args);`)
+    : next()));
   app.use(serveTs(PUBLIC));
   app.use(express.static(PUBLIC));
   server = app.listen(0, '127.0.0.1');
