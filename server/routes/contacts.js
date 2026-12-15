@@ -503,10 +503,12 @@ const CONTACT_BIRTHDAY_ORDER = 'ORDER BY (b.contact_id = contacts.id) DESC, b.id
  * DIE FOTO-SPALTE VERLAESST DIE ANTWORT NIE (#2128).
  *
  * `CONTACT_SELECT` nimmt `contacts.*` und damit die Bytes mit; gebraucht wird
- * davon nur `has_photo`. Die Liste hat das schon abgezogen, Detail und
- * PUT-Antwort nicht - dort stand das Foto als Spaltenwert in der Antwort und
- * landete im `src` der Karte, was bei einer Bestandszeile (nackte Base64) kein
- * Bild ist. Das Bild selbst kommt ueber GET /contacts/:id/photo.
+ * davon nur `has_photo`. Die Liste zieht sie hier ab, Detail, PUT, POST und
+ * der Import ueber `readContact()` (#3329: PUT und POST trugen die Bytes noch,
+ * POST las `SELECT *` und kannte `has_photo` nicht). Vor #2128 stand das Foto
+ * als Spaltenwert in der Antwort und landete im `src` der Karte, was bei einer
+ * Bestandszeile (nackte Base64) kein Bild ist. Das Bild selbst kommt ueber
+ * GET /contacts/:id/photo.
  *
  * @param {Record<string, unknown> | undefined} contact
  */
@@ -759,15 +761,25 @@ function insertContact(v) {
 }
 
 /**
- * Ein angelegter Kontakt, wie POST / ihn zurueckgibt.
+ * EIN KONTAKT, EINE GESTALT (#3329): Detail, die Antwort von PUT und die von
+ * POST und POST /import lesen hier. Bis #3329 las POST `SELECT * FROM
+ * contacts`: die Foto-Bytes standen in der Antwort, `has_photo`, die
+ * Mitgliedsfarbe und der Weg zum Geburtstag fehlten, und die neue Kontaktzeile
+ * zeigte bis zum Neuladen die Initialen statt des Fotos.
+ *
+ * Beim Anlegen schon der Vorschlag (R23, G5-P2): wer "Tante Ingrid" mit dem
+ * Datum von "Ingrid Mueller" anlegt, sieht die Frage sofort.
  * @param {any} req
  * @param {number} contactId
+ * @returns {Record<string, unknown> | undefined} undefined, wenn es die Zeile nicht gibt
  */
-function createdContact(req, contactId) {
-  const contact = db.get().prepare('SELECT * FROM contacts WHERE id = ?').get(contactId);
-  // Beim Anlegen schon der Vorschlag (R23, G5-P2): wer "Tante Ingrid" mit
-  // dem Datum von "Ingrid Mueller" anlegt, sieht die Frage sofort.
-  return { ...withBirthdaySuggestion(req, contact), ...loadMultiValueFields(contactId) };
+function readContact(req, contactId) {
+  const contact = db.get().prepare(`${CONTACT_SELECT} WHERE contacts.id = ?`).get(contactId);
+  if (!contact) return undefined;
+  return {
+    ...withBirthdaySuggestion(req, withBirthdayLink(req, withoutPhoto(contact))),
+    ...loadMultiValueFields(contactId)
+  };
 }
 
 /**
@@ -780,7 +792,7 @@ router.post('/', validateRequest(), (/** @type {any} */ req, /** @type {any} */ 
   const prepared = prepareContact(req.body);
   if ('refusal' in prepared) return res.status(400).json({ ...prepared.refusal, code: 400 });
   const contactId = withTx(db.get(), () => insertContact(prepared.values));
-  res.status(201).json({ data: createdContact(req, contactId) });
+  res.status(201).json({ data: readContact(req, contactId) });
 });
 
 /**
@@ -804,7 +816,7 @@ router.post('/import', validateRequest(), (/** @type {any} */ req, /** @type {an
     else accepted.push(prepared.values);
   });
   const ids = withTx(db.get(), () => accepted.map((values) => insertContact(values)));
-  res.status(201).json({ data: { created: ids.map((id) => createdContact(req, id)), failed } });
+  res.status(201).json({ data: { created: ids.map((id) => readContact(req, id)), failed } });
 });
 
 /**
@@ -1016,16 +1028,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     }
   });
 
-  // Query the updated contact with multi-value fields
-  const updated = db.get().prepare(`${CONTACT_SELECT} WHERE contacts.id = ?`).get(id);
-  const multiValueFields = loadMultiValueFields(id);
-
-  res.json({
-    data: {
-      ...withBirthdaySuggestion(req, withBirthdayLink(req, updated)),
-      ...multiValueFields
-    }
-  });
+  res.json({ data: readContact(req, id) });
 });
 
 /**
@@ -1093,18 +1096,9 @@ router.get('/meta', validateRequest(), (_req, res) => {
  */
 router.get('/:id', validateRequest(), (req, res) => {
   const id = pathId(req);
-  const contact = db.get().prepare(`${CONTACT_SELECT} WHERE contacts.id = ?`).get(id);
+  const contact = readContact(req, id);
   if (!contact) return res.status(404).json({ error: 'Contact not found.', code: 404, reason: 'contacts_contact_not_found' });
-
-  // Load multi-value fields
-  const multiValueFields = loadMultiValueFields(id);
-
-  res.json({
-    data: {
-      ...withBirthdaySuggestion(req, withBirthdayLink(req, withoutPhoto(contact))),
-      ...multiValueFields
-    }
-  });
+  res.json({ data: contact });
 });
 
 /**
