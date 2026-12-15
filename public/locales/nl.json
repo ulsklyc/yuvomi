@@ -1524,7 +1524,11 @@
         "errorAddressEntryInvalid": "Een van de adressen is onvolledig of ongeldig.",
         "errorAddressesTooMany": "Dit contact heeft te veel adressen. Het maximum is {{limit}}.",
         "errorAddressLabelTooLong": "Het label van een adres mag maximaal {{limit}} tekens lang zijn.",
-        "errorAddressPartTooLong": "Straat, plaats, regio, postcode en land van een adres mogen elk maximaal {{limit}} tekens lang zijn."
+        "errorAddressPartTooLong": "Straat, plaats, regio, postcode en land van een adres mogen elk maximaal {{limit}} tekens lang zijn.",
+        "errorPhotoTooLarge": "De foto is te groot.",
+        "errorPhotoNotAnImage": "De foto moet een afbeelding zijn.",
+        "errorPhotoTypeMismatch": "De foto past niet bij het opgegeven afbeeldingstype.",
+        "errorPhotoUnreadable": "Deze foto kan niet worden gelezen."
     },
     "budget": {
         "title": "Budget",
@@ -2145,6 +2149,13 @@
         "moduleDetailInstalledBy": "Geïnstalleerd door",
         "moduleDetailFormerMember": "Een voormalig lid",
         "moduleDetailFolder": "Map",
+        "moduleDetailCommit": "Commit",
+        "moduleCommitOpen": "Commit {{commit}} op GitHub openen",
+        "moduleCommitCopy": "Commit kopiëren",
+        "moduleCommitCopied": "Commit gekopieerd",
+        "moduleCommitCopyFailed": "Kopiëren is niet gelukt. De commit is geselecteerd, kopieer hem met de hand.",
+        "moduleDetailChanges": "Wijzigingen",
+        "moduleCompareLink": "Wijzigingen op GitHub bekijken",
         "moduleDetailUnknown": "Onbekend",
         "moduleSourceGithub": "GitHub: {{url}}",
         "moduleSourceZip": "ZIP-upload",
@@ -2211,6 +2222,13 @@
         "screensaverCoverLabel": "Foto vult het scherm",
         "screensaverCoverHint": "Foto's vullen het hele scherm in plaats van erin te passen. De randen worden bijgesneden, vooral bij staande foto's. Geldt alleen voor dit apparaat.",
         "screensaverDeviceSaved": "Opgeslagen voor dit apparaat. Geldt vanaf de volgende start van de schermbeveiliging.",
+        "sectionModuleColors": "Modulekleuren",
+        "moduleColorsHint": "Kies een aangepaste accentkleur voor elke module - één voor licht en één voor donker ontwerp. Geldt alleen voor jou.",
+        "moduleColorsLightLabel": "Licht",
+        "moduleColorsDarkLabel": "Donker",
+        "moduleColorsSaved": "Modulekleur opgeslagen.",
+        "moduleColorsLowContrastLight": "Contrast in licht ontwerp te laag.",
+        "moduleColorsLowContrastDark": "Contrast in donker ontwerp te laag.",
         "changePassword": "Wachtwoord wijzigen",
         "currentPasswordLabel": "Huidig wachtwoord",
         "newPasswordLabel": "Nieuw wachtwoord",
@@ -3929,6 +3947,12 @@
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingrediënten",
         "addToMeals": "Naar het maaltijdplan",
+        "takeFromPantry": "Uit de voorraad nemen",
+        "takeFromPantryDone": "Uit de voorraad genomen: {{items}}.",
+        "takeFromPantryShort": "Niet genoeg op voorraad, nu op 0: {{items}}.",
+        "takeFromPantrySkipped": "Niet afgeboekt, hoeveelheid of eenheid past niet: {{items}}.",
+        "takeFromPantryNone": "Niets uit de voorraad genomen.",
+        "takeFromPantryUndone": "Voorraad hersteld.",
         "toShoppingSuccess": "{{count}} ingrediënten toegevoegd aan {{list}}.",
         "toShoppingSuccess_one": "{{count}} ingrediënt toegevoegd aan {{list}}.",
         "toShoppingNoIngredients": "Dit recept heeft geen ingrediënten.",
@@ -6513,7 +6537,8 @@
         "previousMonth": "Vorige maand",
         "nextMonth": "Volgende maand",
         "today": "Vandaag",
-        "clear": "Wissen"
+        "clear": "Wissen",
+        "typeIn": "Typen"
     },
     "pantry": {
         "badgeExpiredDays_one": "{{count}} dag geleden verlopen",
@@ -7135,5 +7160,23 @@
         "confirmWithPasskey": "Bevestigen met een toegangssleutel",
         "passwordChangeWarning": "Als je je wachtwoord wijzigt, worden al je passkeys verwijderd. Voeg ze daarna opnieuw toe.",
         "removed": "Passkey verwijderd."
+    },
+    "signInChanges": {
+        "title": "Aanmeldwijzigingen",
+        "empty": "Geen recente wijzigingen aan je aanmeldmethoden.",
+        "unavailable": "De aanmeldwijzigingen konden niet worden geladen.",
+        "unknownDevice": "Onbekend apparaat",
+        "two_factor_enabled": "Tweefactorauthenticatie ingeschakeld.",
+        "two_factor_disabled": "Tweefactorauthenticatie uitgeschakeld.",
+        "passkey_added": "Passkey toegevoegd.",
+        "passkey_removed": "Passkey verwijderd.",
+        "password_changed": "Wachtwoord gewijzigd.",
+        "passkeys_removed": "Alle passkeys verwijderd.",
+        "password_set": "Wachtwoord toegevoegd.",
+        "password_removed": "Wachtwoord verwijderd - alleen aanmelden via SSO.",
+        "recovery_codes_regenerated": "Nieuwe herstelcodes gegenereerd.",
+        "oidc_linked": "SSO-aanmelding gekoppeld.",
+        "oidc_unlinked": "SSO-koppeling verwijderd.",
+        "byAdmin": "Door een beheerder"
     }
 }

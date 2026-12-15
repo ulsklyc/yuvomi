@@ -1542,7 +1542,11 @@
         "errorAddressEntryInvalid": "Salah satu alamat tidak lengkap atau tidak valid.",
         "errorAddressesTooMany": "Kontak ini memiliki terlalu banyak alamat. Maksimal {{limit}}.",
         "errorAddressLabelTooLong": "Label alamat paling banyak {{limit}} karakter.",
-        "errorAddressPartTooLong": "Jalan, kota, wilayah, kode pos, dan negara pada alamat masing-masing paling banyak {{limit}} karakter."
+        "errorAddressPartTooLong": "Jalan, kota, wilayah, kode pos, dan negara pada alamat masing-masing paling banyak {{limit}} karakter.",
+        "errorPhotoTooLarge": "Foto terlalu besar.",
+        "errorPhotoNotAnImage": "Foto harus berupa gambar.",
+        "errorPhotoTypeMismatch": "Foto tidak sesuai dengan tipe gambar yang dinyatakan.",
+        "errorPhotoUnreadable": "Foto ini tidak dapat dibaca."
     },
     "budget": {
         "title": "Anggaran",
@@ -2193,6 +2197,13 @@
         "moduleDetailInstalledBy": "Dipasang oleh",
         "moduleDetailFormerMember": "Mantan anggota",
         "moduleDetailFolder": "Folder",
+        "moduleDetailCommit": "Commit",
+        "moduleCommitOpen": "Buka commit {{commit}} di GitHub",
+        "moduleCommitCopy": "Salin commit",
+        "moduleCommitCopied": "Commit disalin",
+        "moduleCommitCopyFailed": "Gagal menyalin. Commit sudah dipilih, salin secara manual.",
+        "moduleDetailChanges": "Perubahan",
+        "moduleCompareLink": "Lihat perubahan di GitHub",
         "moduleDetailUnknown": "Tidak diketahui",
         "moduleSourceGithub": "GitHub: {{url}}",
         "moduleSourceZip": "Unggahan ZIP",
@@ -2259,6 +2270,13 @@
         "screensaverCoverLabel": "Foto memenuhi layar",
         "screensaverCoverHint": "Foto memenuhi seluruh layar alih-alih muat di dalamnya. Tepinya terpotong, terutama pada foto potret. Hanya berlaku untuk perangkat ini.",
         "screensaverDeviceSaved": "Disimpan untuk perangkat ini. Berlaku saat screensaver dimulai berikutnya.",
+        "sectionModuleColors": "Warna modul",
+        "moduleColorsHint": "Pilih warna aksen khusus untuk setiap modul - satu untuk desain terang dan satu untuk gelap. Hanya berlaku untukmu.",
+        "moduleColorsLightLabel": "Terang",
+        "moduleColorsDarkLabel": "Gelap",
+        "moduleColorsSaved": "Warna modul disimpan.",
+        "moduleColorsLowContrastLight": "Kontras pada desain terang terlalu rendah.",
+        "moduleColorsLowContrastDark": "Kontras pada desain gelap terlalu rendah.",
         "changePassword": "Ubah kata sandi",
         "currentPasswordLabel": "Kata sandi saat ini",
         "newPasswordLabel": "Kata sandi baru",
@@ -3948,6 +3966,12 @@
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Bahan",
         "addToMeals": "Ke rencana menu",
+        "takeFromPantry": "Ambil dari persediaan",
+        "takeFromPantryDone": "Diambil dari persediaan: {{items}}.",
+        "takeFromPantryShort": "Stok tidak cukup, sekarang 0: {{items}}.",
+        "takeFromPantrySkipped": "Tidak dikurangi, jumlah atau satuan tidak cocok: {{items}}.",
+        "takeFromPantryNone": "Tidak ada yang diambil dari persediaan.",
+        "takeFromPantryUndone": "Persediaan dipulihkan.",
         "toShoppingSuccess": "{{count}} bahan ditambahkan ke {{list}}.",
         "toShoppingSuccess_one": "{{count}} bahan ditambahkan ke {{list}}.",
         "toShoppingNoIngredients": "Resep ini tidak punya bahan.",
@@ -6513,7 +6537,8 @@
         "previousMonth": "Bulan sebelumnya",
         "nextMonth": "Bulan berikutnya",
         "today": "Hari ini",
-        "clear": "Hapus"
+        "clear": "Hapus",
+        "typeIn": "Ketik"
     },
     "pantry": {
         "badgeExpiredDays_one": "Kedaluwarsa {{count}} hari lalu",
@@ -7135,5 +7160,23 @@
         "confirmWithPasskey": "Konfirmasi dengan kunci sandi",
         "passwordChangeWarning": "Mengubah kata sandi akan menghapus semua kunci sandi Anda. Tambahkan kembali setelahnya.",
         "removed": "Kunci sandi dihapus."
+    },
+    "signInChanges": {
+        "title": "Perubahan cara masuk",
+        "empty": "Tidak ada perubahan terbaru pada metode masuk Anda.",
+        "unavailable": "Perubahan cara masuk tidak dapat dimuat.",
+        "unknownDevice": "Perangkat tidak dikenal",
+        "two_factor_enabled": "Autentikasi dua faktor diaktifkan.",
+        "two_factor_disabled": "Autentikasi dua faktor dinonaktifkan.",
+        "passkey_added": "Kunci sandi ditambahkan.",
+        "passkey_removed": "Kunci sandi dihapus.",
+        "password_changed": "Kata sandi diubah.",
+        "passkeys_removed": "Semua kunci sandi dihapus.",
+        "password_set": "Kata sandi ditambahkan.",
+        "password_removed": "Kata sandi dihapus - masuk hanya dengan SSO.",
+        "recovery_codes_regenerated": "Kode pemulihan baru dibuat.",
+        "oidc_linked": "Masuk dengan SSO ditautkan.",
+        "oidc_unlinked": "Tautan SSO diputuskan.",
+        "byAdmin": "Oleh administrator"
     }
 }

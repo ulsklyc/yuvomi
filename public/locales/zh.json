@@ -1524,7 +1524,11 @@
         "errorAddressEntryInvalid": "某个地址不完整或无效。",
         "errorAddressesTooMany": "此联系人的地址过多，最多 {{limit}} 个。",
         "errorAddressLabelTooLong": "地址的标签最多 {{limit}} 个字符。",
-        "errorAddressPartTooLong": "地址中的街道、城市、地区、邮编和国家各自最多 {{limit}} 个字符。"
+        "errorAddressPartTooLong": "地址中的街道、城市、地区、邮编和国家各自最多 {{limit}} 个字符。",
+        "errorPhotoTooLarge": "照片太大。",
+        "errorPhotoNotAnImage": "照片必须是图片。",
+        "errorPhotoTypeMismatch": "照片与其声明的图片类型不符。",
+        "errorPhotoUnreadable": "无法读取这张照片。"
     },
     "budget": {
         "title": "预算",
@@ -2101,6 +2105,13 @@
         "screensaverCoverLabel": "照片铺满屏幕",
         "screensaverCoverHint": "照片铺满整个屏幕，而不是完整显示在屏幕内。边缘会被裁切，竖向照片尤其明显。仅适用于此设备。",
         "screensaverDeviceSaved": "已为此设备保存。下次屏幕保护启动时生效。",
+        "sectionModuleColors": "模块颜色",
+        "moduleColorsHint": "为每个模块选择自定义强调色 - 浅色设计一种，深色设计一种。仅对你生效。",
+        "moduleColorsLightLabel": "浅色",
+        "moduleColorsDarkLabel": "深色",
+        "moduleColorsSaved": "模块颜色已保存。",
+        "moduleColorsLowContrastLight": "浅色设计的对比度过低。",
+        "moduleColorsLowContrastDark": "深色设计的对比度过低。",
         "changePassword": "修改密码",
         "currentPasswordLabel": "当前密码",
         "newPasswordLabel": "新密码",
@@ -2773,6 +2784,13 @@
         "moduleDetailInstalledBy": "安装者",
         "moduleDetailFormerMember": "前成员",
         "moduleDetailFolder": "文件夹",
+        "moduleDetailCommit": "提交",
+        "moduleCommitOpen": "在 GitHub 上打开提交 {{commit}}",
+        "moduleCommitCopy": "复制提交",
+        "moduleCommitCopied": "已复制提交",
+        "moduleCommitCopyFailed": "无法复制。提交已选中，请手动复制。",
+        "moduleDetailChanges": "更改",
+        "moduleCompareLink": "在 GitHub 上查看更改",
         "moduleDetailUnknown": "未知",
         "moduleSourceGithub": "GitHub：{{url}}",
         "moduleSourceZip": "ZIP 上传",
@@ -3812,6 +3830,12 @@
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "材料",
         "addToMeals": "加入用餐计划",
+        "takeFromPantry": "从库存取用",
+        "takeFromPantryDone": "已从库存取用：{{items}}。",
+        "takeFromPantryShort": "库存不足，现已设为 0：{{items}}。",
+        "takeFromPantrySkipped": "未扣除，数量或单位不符：{{items}}。",
+        "takeFromPantryNone": "未从库存取用任何项目。",
+        "takeFromPantryUndone": "已恢复库存。",
         "toShoppingSuccess": "已向 {{list}} 添加 {{count}} 个食材。",
         "toShoppingSuccess_one": "已向 {{list}} 添加 {{count}} 个食材。",
         "toShoppingNoIngredients": "此食谱没有食材。",
@@ -6513,7 +6537,8 @@
         "previousMonth": "上个月",
         "nextMonth": "下个月",
         "today": "今天",
-        "clear": "清除"
+        "clear": "清除",
+        "typeIn": "手动输入"
     },
     "pantry": {
         "badgeExpiredDays_one": "{{count}} 天前过期",
@@ -7135,5 +7160,23 @@
         "confirmWithPasskey": "使用通行密钥确认",
         "passwordChangeWarning": "更改密码会移除你的所有通行密钥。请在更改后重新添加。",
         "removed": "通行密钥已移除。"
+    },
+    "signInChanges": {
+        "title": "登录方式变更",
+        "empty": "近期没有登录方式变更。",
+        "unavailable": "无法加载登录方式变更。",
+        "unknownDevice": "未知设备",
+        "two_factor_enabled": "已启用双重验证。",
+        "two_factor_disabled": "已停用双重验证。",
+        "passkey_added": "已添加通行密钥。",
+        "passkey_removed": "通行密钥已移除。",
+        "password_changed": "密码已修改。",
+        "passkeys_removed": "已移除所有通行密钥。",
+        "password_set": "已添加密码。",
+        "password_removed": "已移除密码 - 仅能通过 SSO 登录。",
+        "recovery_codes_regenerated": "已生成新的恢复码。",
+        "oidc_linked": "已关联 SSO 登录。",
+        "oidc_unlinked": "已解除 SSO 关联。",
+        "byAdmin": "由管理员"
     }
 }

@@ -1542,7 +1542,11 @@
         "errorAddressEntryInvalid": "یکی از نشانی‌ها ناقص یا نامعتبر است.",
         "errorAddressesTooMany": "این مخاطب نشانی بیش از حد دارد. حداکثر {{limit}} مجاز است.",
         "errorAddressLabelTooLong": "برچسب نشانی حداکثر می‌تواند {{limit}} نویسه باشد.",
-        "errorAddressPartTooLong": "خیابان، شهر، استان، کد پستی و کشور یک نشانی هر کدام حداکثر می‌توانند {{limit}} نویسه باشند."
+        "errorAddressPartTooLong": "خیابان، شهر، استان، کد پستی و کشور یک نشانی هر کدام حداکثر می‌توانند {{limit}} نویسه باشند.",
+        "errorPhotoTooLarge": "عکس بیش از حد بزرگ است.",
+        "errorPhotoNotAnImage": "عکس باید یک تصویر باشد.",
+        "errorPhotoTypeMismatch": "عکس با نوع تصویری که اعلام کرده مطابقت ندارد.",
+        "errorPhotoUnreadable": "این عکس خوانده نمی‌شود."
     },
     "budget": {
         "title": "بودجه",
@@ -2193,6 +2197,13 @@
         "moduleDetailInstalledBy": "نصب‌کننده",
         "moduleDetailFormerMember": "یک عضو پیشین",
         "moduleDetailFolder": "پوشه",
+        "moduleDetailCommit": "کامیت",
+        "moduleCommitOpen": "باز کردن کامیت {{commit}} در GitHub",
+        "moduleCommitCopy": "کپی کامیت",
+        "moduleCommitCopied": "کامیت کپی شد",
+        "moduleCommitCopyFailed": "کپی انجام نشد. کامیت انتخاب شده است، آن را دستی کپی کنید.",
+        "moduleDetailChanges": "تغییرات",
+        "moduleCompareLink": "دیدن تغییرات در GitHub",
         "moduleDetailUnknown": "نامشخص",
         "moduleSourceGithub": "GitHub: {{url}}",
         "moduleSourceZip": "بارگذاری ZIP",
@@ -2259,6 +2270,13 @@
         "screensaverCoverLabel": "عکس صفحه را پر کند",
         "screensaverCoverHint": "عکس‌ها به‌جای جا شدن در صفحه، کل صفحه را پر می‌کنند. لبه‌ها بریده می‌شوند، به‌ویژه در عکس‌های عمودی. فقط برای این دستگاه اعمال می‌شود.",
         "screensaverDeviceSaved": "برای این دستگاه ذخیره شد. از اجرای بعدی محافظ صفحه اعمال می‌شود.",
+        "sectionModuleColors": "رنگ‌های ماژول",
+        "moduleColorsHint": "برای هر ماژول یک رنگ تأکیدی سفارشی انتخاب کن - یکی برای طراحی روشن و یکی برای تاریک. فقط برای تو اعمال می‌شود.",
+        "moduleColorsLightLabel": "روشن",
+        "moduleColorsDarkLabel": "تاریک",
+        "moduleColorsSaved": "رنگ ماژول ذخیره شد.",
+        "moduleColorsLowContrastLight": "کنتراست در طراحی روشن خیلی کم است.",
+        "moduleColorsLowContrastDark": "کنتراست در طراحی تاریک خیلی کم است.",
         "changePassword": "تغییر رمز عبور",
         "currentPasswordLabel": "رمز عبور فعلی",
         "newPasswordLabel": "رمز عبور جدید",
@@ -3948,6 +3966,12 @@
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "مواد اولیه",
         "addToMeals": "به برنامهٔ غذایی",
+        "takeFromPantry": "برداشتن از انبار",
+        "takeFromPantryDone": "از انبار برداشته شد: {{items}}.",
+        "takeFromPantryShort": "موجودی کافی نیست، اکنون ۰: {{items}}.",
+        "takeFromPantrySkipped": "کسر نشد، مقدار یا واحد مطابقت ندارد: {{items}}.",
+        "takeFromPantryNone": "چیزی از انبار برداشته نشد.",
+        "takeFromPantryUndone": "انبار بازگردانده شد.",
         "toShoppingSuccess": "{{count}} ماده به {{list}} اضافه شد.",
         "toShoppingSuccess_one": "{{count}} ماده به {{list}} اضافه شد.",
         "toShoppingNoIngredients": "این دستور پخت ماده‌ای ندارد.",
@@ -6513,7 +6537,8 @@
         "previousMonth": "ماه قبل",
         "nextMonth": "ماه بعد",
         "today": "امروز",
-        "clear": "پاک کردن"
+        "clear": "پاک کردن",
+        "typeIn": "تایپ"
     },
     "pantry": {
         "badgeExpiredDays_one": "{{count}} روز پیش منقضی شد",
@@ -7135,5 +7160,23 @@
         "confirmWithPasskey": "تأیید با کلید عبور",
         "passwordChangeWarning": "با تغییر گذرواژه، همهٔ کلیدهای عبور شما حذف می‌شوند. پس از آن دوباره آن‌ها را اضافه کنید.",
         "removed": "کلید عبور حذف شد."
+    },
+    "signInChanges": {
+        "title": "تغییرات ورود",
+        "empty": "تغییر تازه‌ای در روش‌های ورود شما وجود ندارد.",
+        "unavailable": "بارگیری تغییرات ورود ممکن نبود.",
+        "unknownDevice": "دستگاه ناشناس",
+        "two_factor_enabled": "احراز هویت دومرحله‌ای فعال شد.",
+        "two_factor_disabled": "احراز هویت دومرحله‌ای غیرفعال شد.",
+        "passkey_added": "کلید عبور افزوده شد.",
+        "passkey_removed": "کلید عبور حذف شد.",
+        "password_changed": "رمز عبور تغییر کرد.",
+        "passkeys_removed": "همه کلیدهای عبور حذف شدند.",
+        "password_set": "رمز عبور افزوده شد.",
+        "password_removed": "رمز عبور حذف شد - ورود فقط با SSO.",
+        "recovery_codes_regenerated": "کدهای بازیابی جدید ایجاد شد.",
+        "oidc_linked": "ورود با SSO پیوند شد.",
+        "oidc_unlinked": "پیوند SSO حذف شد.",
+        "byAdmin": "توسط مدیر"
     }
 }

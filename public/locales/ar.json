@@ -1777,7 +1777,11 @@
         "errorAddressEntryInvalid": "أحد العناوين غير مكتمل أو غير صالح.",
         "errorAddressesTooMany": "لدى جهة الاتصال هذه عناوين كثيرة جدًا. الحد الأقصى هو {{limit}}.",
         "errorAddressLabelTooLong": "يمكن أن تتكون تسمية العنوان من {{limit}} حرف كحد أقصى.",
-        "errorAddressPartTooLong": "يمكن أن يتكون كل من الشارع والمدينة والمنطقة والرمز البريدي والبلد في العنوان من {{limit}} حرف كحد أقصى."
+        "errorAddressPartTooLong": "يمكن أن يتكون كل من الشارع والمدينة والمنطقة والرمز البريدي والبلد في العنوان من {{limit}} حرف كحد أقصى.",
+        "errorPhotoTooLarge": "الصورة كبيرة جدًا.",
+        "errorPhotoNotAnImage": "يجب أن تكون الصورة ملف صورة.",
+        "errorPhotoTypeMismatch": "الصورة لا تطابق نوع الصورة المُعلن.",
+        "errorPhotoUnreadable": "لا يمكن قراءة هذه الصورة."
     },
     "budget": {
         "title": "الميزانية",
@@ -2372,6 +2376,13 @@
         "screensaverCoverLabel": "ملء الشاشة بالصورة",
         "screensaverCoverHint": "تملأ الصور الشاشة بالكامل بدلاً من أن تتسع داخلها. تُقص الحواف، خاصةً في الصور الطولية. ينطبق على هذا الجهاز فقط.",
         "screensaverDeviceSaved": "تم الحفظ لهذا الجهاز. يُطبَّق عند التشغيل التالي لشاشة التوقف.",
+        "sectionModuleColors": "ألوان الوحدات",
+        "moduleColorsHint": "اختر لوناً مميزاً لكل وحدة - واحد للوضع الفاتح وآخر للوضع الداكن. ينطبق عليك فقط.",
+        "moduleColorsLightLabel": "فاتح",
+        "moduleColorsDarkLabel": "داكن",
+        "moduleColorsSaved": "تم حفظ لون الوحدة.",
+        "moduleColorsLowContrastLight": "التباين في التصميم الفاتح منخفض جداً.",
+        "moduleColorsLowContrastDark": "التباين في التصميم الداكن منخفض جداً.",
         "changePassword": "تغيير كلمة المرور",
         "currentPasswordLabel": "كلمة المرور الحالية",
         "newPasswordLabel": "كلمة المرور الجديدة",
@@ -3074,6 +3085,13 @@
         "moduleDetailInstalledBy": "ثبّتها",
         "moduleDetailFormerMember": "عضو سابق",
         "moduleDetailFolder": "المجلد",
+        "moduleDetailCommit": "الإيداع",
+        "moduleCommitOpen": "فتح الإيداع {{commit}} على GitHub",
+        "moduleCommitCopy": "نسخ الإيداع",
+        "moduleCommitCopied": "تم نسخ الإيداع",
+        "moduleCommitCopyFailed": "تعذّر النسخ. الإيداع محدَّد، انسخه يدويًا.",
+        "moduleDetailChanges": "التغييرات",
+        "moduleCompareLink": "عرض التغييرات على GitHub",
         "moduleDetailUnknown": "غير معروف",
         "moduleSourceGithub": "GitHub: {{url}}",
         "moduleSourceZip": "رفع ZIP",
@@ -4156,6 +4174,12 @@
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "المكونات",
         "addToMeals": "إلى خطة الوجبات",
+        "takeFromPantry": "أخذ من المؤن",
+        "takeFromPantryDone": "تم الأخذ من المؤن: {{items}}.",
+        "takeFromPantryShort": "الكمية غير كافية، أصبحت الآن 0: {{items}}.",
+        "takeFromPantrySkipped": "لم يُخصم، الكمية أو الوحدة غير مطابقة: {{items}}.",
+        "takeFromPantryNone": "لم يُؤخذ شيء من المؤن.",
+        "takeFromPantryUndone": "تمت استعادة المؤن.",
         "toShoppingSuccess": "تمت إضافة {{count}} مكونات إلى {{list}}.",
         "toShoppingSuccess_one": "تمت إضافة {{count}} مكوّن إلى {{list}}.",
         "toShoppingSuccess_two": "تمت إضافة مكونين إلى {{list}}.",
@@ -6959,7 +6983,8 @@
         "previousMonth": "الشهر السابق",
         "nextMonth": "الشهر التالي",
         "today": "اليوم",
-        "clear": "مسح"
+        "clear": "مسح",
+        "typeIn": "اكتب"
     },
     "pantry": {
         "badgeExpiredDays_one": "انتهت صلاحيته منذ يوم واحد",
@@ -7665,5 +7690,23 @@
         "confirmWithPasskey": "التأكيد بمفتاح مرور",
         "passwordChangeWarning": "يؤدي تغيير كلمة المرور إلى إزالة جميع مفاتيح المرور الخاصة بك. أضفها مجددًا بعد ذلك.",
         "removed": "تمت إزالة مفتاح المرور."
+    },
+    "signInChanges": {
+        "title": "تغييرات تسجيل الدخول",
+        "empty": "لا توجد تغييرات حديثة في طرق تسجيل الدخول.",
+        "unavailable": "تعذّر تحميل تغييرات تسجيل الدخول.",
+        "unknownDevice": "جهاز غير معروف",
+        "two_factor_enabled": "تم تفعيل المصادقة الثنائية.",
+        "two_factor_disabled": "تم إيقاف المصادقة الثنائية.",
+        "passkey_added": "تمت إضافة مفتاح المرور.",
+        "passkey_removed": "تمت إزالة مفتاح المرور.",
+        "password_changed": "تم تغيير كلمة المرور.",
+        "passkeys_removed": "تمت إزالة جميع مفاتيح المرور.",
+        "password_set": "تمت إضافة كلمة المرور.",
+        "password_removed": "تمت إزالة كلمة المرور - تسجيل الدخول عبر SSO فقط.",
+        "recovery_codes_regenerated": "تم إنشاء رموز استرداد جديدة.",
+        "oidc_linked": "تم ربط تسجيل الدخول عبر SSO.",
+        "oidc_unlinked": "تم إلغاء ربط SSO.",
+        "byAdmin": "بواسطة مسؤول"
     }
 }

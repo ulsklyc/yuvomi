@@ -786,3 +786,53 @@ test('Seite: Import der Historie ohne Inhalt meldet am Einfuegefeld, Aktivitaet 
     delete globalThis.__constraintErrors;
   }
 });
+
+// Codex-Review zu #3232: der Dosis-Eintrag-Dialog entschied am SCHNAPPSCHUSS
+// beim Oeffnen, ob er `stock_deduct` oder `stock_credit` mitschickt. Aendert
+// ein anderer Tab den Eintrag, solange der Dialog offen ist, sieht der Server
+// einen echten Statuswechsel, bekommt aber keinen Betrag dazu - Eintrag und
+// Bestand laufen auseinander. Der Server bucht ohnehin nur den tatsaechlichen
+// Wechsel (am Stand der Zeile); der Dialog muss ihm den Betrag deshalb immer
+// nennen. Gemessen gegen den echten Server.
+test('Dosis-Eintrag: der Dialog bucht am Stand des Servers, nicht am Schnappschuss beim Oeffnen (#3176, Codex)', async () => {
+  const med = await call('POST', '/medications', { name: 'Schnappschuss', stock_qty: 10 });
+  assert.equal(med.status, 201, JSON.stringify(med.body));
+  const medId = med.body.data.id;
+  const stock = () => db.prepare('SELECT stock_qty FROM medications WHERE id = ?').get(medId).stock_qty;
+  const durchreichen = {
+    patch: async (/** @type {string} */ path, /** @type {object} */ body) => {
+      const res = await call('PATCH', path.replace(/^\/health/, ''), body);
+      if (res.status >= 400) throw Object.assign(new Error('PATCH'), { status: res.status, data: res.body });
+      return res.body;
+    },
+  };
+  const zeige = (/** @type {object} */ row) => page.setViewStateForTest('meds', { list: [{ id: medId, name: 'Schnappschuss' }], logsByMed: { [medId]: [row] } });
+  try {
+    // 1. Offen als "genommen", ein anderer Tab nimmt zurueck, hier wird "genommen" gespeichert.
+    const log = await call('POST', `/medications/${medId}/logs`, { status: 'taken', dose_qty: 1, stock_deduct: 1, taken_at: '2026-01-05T08:00' });
+    const logId = log.body.data.id;
+    assert.equal(stock(), 9);
+    zeige(log.body.data);
+    const genommen = await dialog(() => page.openMedLogModal(logId), {
+      '#medlog-status': { value: 'taken' }, '#medlog-date': { value: '2026-01-05' }, '#medlog-time': { value: '08:00' },
+    });
+    await call('PATCH', `/logs/${logId}`, { status: 'pending', stock_credit: 1 });
+    assert.equal(stock(), 10, 'der andere Tab hat gutgeschrieben');
+    await mit(durchreichen, () => genommen.absenden('#medlog-form'));
+    assert.equal(db.prepare('SELECT status FROM medication_logs WHERE id = ?').get(logId).status, 'taken');
+    assert.equal(stock(), 9, 'pending -> taken am Server: die Dosis geht ab, obwohl der Dialog "genommen" schon beim Oeffnen sah');
+
+    // 2. Offen als "steht aus", ein anderer Tab hakt ab, hier wird "uebersprungen" gespeichert.
+    await call('PATCH', `/logs/${logId}`, { status: 'pending', stock_credit: 1 });
+    assert.equal(stock(), 10);
+    zeige(db.prepare('SELECT * FROM medication_logs WHERE id = ?').get(logId));
+    const ausstehend = await dialog(() => page.openMedLogModal(logId), { '#medlog-status': { value: 'skipped' } });
+    await call('PATCH', `/logs/${logId}`, { status: 'taken', stock_deduct: 1 });
+    assert.equal(stock(), 9, 'der andere Tab hat abgezogen');
+    await mit(durchreichen, () => ausstehend.absenden('#medlog-form'));
+    assert.equal(db.prepare('SELECT status FROM medication_logs WHERE id = ?').get(logId).status, 'skipped');
+    assert.equal(stock(), 10, 'taken -> skipped am Server: die Dosis geht zurueck, obwohl der Dialog "steht aus" beim Oeffnen sah');
+  } finally {
+    page.setViewStateForTest('meds', { list: [], logsByMed: {} });
+  }
+});

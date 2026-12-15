@@ -28,6 +28,7 @@
   "GET /oidc/callback | refuseWhileRestoring validateRequestMiddleware <anon>",
   "POST /setup | rateLimit#1 requireSetupOpen validateRequestMiddleware <anon>",
   "GET /me | requireAuth validateRequestMiddleware <anon>",
+  "GET /me/sign-in-changes | requireAuth requireBrowserSessionMiddleware validateRequestMiddleware <anon>",
   "POST /onboarding-seen | requireAuth csrfMiddleware validateRequestMiddleware <anon>",
   "POST /changelog-seen | requireAuth csrfMiddleware validateRequestMiddleware <anon>",
   "POST /2fa/verify | rateLimit#5 validateRequestMiddleware <anon>",

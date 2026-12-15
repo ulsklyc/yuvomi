@@ -688,7 +688,7 @@ test('Rezepte bei `read`: das Detail zeigt, was sonst nur im Formular stand', as
   const voll = await detail(SCHREIBEN);
   assert.doesNotMatch(voll.html, /recipe-card__meal-types|recipe-detail__ingredient-category/,
     'Gegenfall: mit Schreibrecht steht beides im Formular, das Detail bleibt wie es war');
-  assert.deepEqual(voll.aktionen.sort(), ['add-to-meals', 'match-ingredient', 'match-ingredients', 'to-shopping']);
+  assert.deepEqual(voll.aktionen.sort(), ['add-to-meals', 'match-ingredient', 'match-ingredients', 'take-from-pantry', 'to-shopping']);
 
   // Ein Rezept ohne alles: bei `read` bleibt ein Detail mit den Mahlzeiten und ohne leere Leiste.
   const karg = await detail(LESEN, kahl());

@@ -1524,7 +1524,11 @@
         "errorAddressEntryInvalid": "Una de las direcciones está incompleta o no es válida.",
         "errorAddressesTooMany": "Este contacto tiene demasiadas direcciones. El máximo es {{limit}}.",
         "errorAddressLabelTooLong": "La etiqueta de una dirección puede tener como máximo {{limit}} caracteres.",
-        "errorAddressPartTooLong": "La calle, la ciudad, la región, el código postal y el país de una dirección pueden tener como máximo {{limit}} caracteres cada uno."
+        "errorAddressPartTooLong": "La calle, la ciudad, la región, el código postal y el país de una dirección pueden tener como máximo {{limit}} caracteres cada uno.",
+        "errorPhotoTooLarge": "La foto es demasiado grande.",
+        "errorPhotoNotAnImage": "La foto debe ser una imagen.",
+        "errorPhotoTypeMismatch": "La foto no coincide con el tipo de imagen que declara.",
+        "errorPhotoUnreadable": "Esta foto no se puede leer."
     },
     "budget": {
         "title": "Presupuesto",
@@ -2101,6 +2105,13 @@
         "screensaverCoverLabel": "Llenar la pantalla con la foto",
         "screensaverCoverHint": "Las fotos ocupan toda la pantalla en lugar de ajustarse a ella. Los bordes se recortan, sobre todo en fotos verticales. Solo se aplica a este dispositivo.",
         "screensaverDeviceSaved": "Guardado para este dispositivo. Se aplica la próxima vez que se inicie el salvapantallas.",
+        "sectionModuleColors": "Colores de módulos",
+        "moduleColorsHint": "Elige un color de acento personalizado para cada módulo - uno para el diseño claro y otro para el oscuro. Se aplica solo a ti.",
+        "moduleColorsLightLabel": "Claro",
+        "moduleColorsDarkLabel": "Oscuro",
+        "moduleColorsSaved": "Color del módulo guardado.",
+        "moduleColorsLowContrastLight": "El contraste en el diseño claro es demasiado bajo.",
+        "moduleColorsLowContrastDark": "El contraste en el diseño oscuro es demasiado bajo.",
         "changePassword": "Cambiar contraseña",
         "currentPasswordLabel": "Contraseña actual",
         "newPasswordLabel": "Nueva contraseña",
@@ -2773,6 +2784,13 @@
         "moduleDetailInstalledBy": "Instalado por",
         "moduleDetailFormerMember": "Un antiguo miembro",
         "moduleDetailFolder": "Carpeta",
+        "moduleDetailCommit": "Commit",
+        "moduleCommitOpen": "Abrir el commit {{commit}} en GitHub",
+        "moduleCommitCopy": "Copiar commit",
+        "moduleCommitCopied": "Commit copiado",
+        "moduleCommitCopyFailed": "No se pudo copiar. El commit está seleccionado, cópialo a mano.",
+        "moduleDetailChanges": "Cambios",
+        "moduleCompareLink": "Ver los cambios en GitHub",
         "moduleDetailUnknown": "Desconocido",
         "moduleSourceGithub": "GitHub: {{url}}",
         "moduleSourceZip": "ZIP subido",
@@ -3812,6 +3830,12 @@
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredientes",
         "addToMeals": "Al plan de comidas",
+        "takeFromPantry": "Sacar de la despensa",
+        "takeFromPantryDone": "Sacado de la despensa: {{items}}.",
+        "takeFromPantryShort": "No hay suficiente, ahora en 0: {{items}}.",
+        "takeFromPantrySkipped": "No descontado, la cantidad o la unidad no encaja: {{items}}.",
+        "takeFromPantryNone": "No se sacó nada de la despensa.",
+        "takeFromPantryUndone": "Despensa restaurada.",
         "toShoppingSuccess": "{{count}} ingredientes añadidos a {{list}}.",
         "toShoppingSuccess_one": "{{count}} ingrediente añadido a {{list}}.",
         "toShoppingNoIngredients": "Esta receta no tiene ingredientes.",
@@ -6513,7 +6537,8 @@
         "previousMonth": "Mes anterior",
         "nextMonth": "Mes siguiente",
         "today": "Hoy",
-        "clear": "Borrar"
+        "clear": "Borrar",
+        "typeIn": "Escribir"
     },
     "pantry": {
         "badgeExpiredDays_one": "Caducado hace {{count}} día",
@@ -7135,5 +7160,23 @@
         "confirmWithPasskey": "Confirmar con una clave de acceso",
         "passwordChangeWarning": "Cambiar tu contraseña elimina todas tus claves de acceso. Vuelve a añadirlas después.",
         "removed": "Clave de acceso eliminada."
+    },
+    "signInChanges": {
+        "title": "Cambios en el inicio de sesión",
+        "empty": "No hay cambios recientes en tus métodos de inicio de sesión.",
+        "unavailable": "No se pudieron cargar los cambios de inicio de sesión.",
+        "unknownDevice": "Dispositivo desconocido",
+        "two_factor_enabled": "Se activó la autenticación de dos factores.",
+        "two_factor_disabled": "Se desactivó la autenticación de dos factores.",
+        "passkey_added": "Clave de acceso añadida.",
+        "passkey_removed": "Clave de acceso eliminada.",
+        "password_changed": "Contraseña cambiada.",
+        "passkeys_removed": "Todas las claves de acceso eliminadas.",
+        "password_set": "Contraseña añadida.",
+        "password_removed": "Contraseña eliminada - inicio de sesión solo con SSO.",
+        "recovery_codes_regenerated": "Nuevos códigos de recuperación generados.",
+        "oidc_linked": "Inicio de sesión con SSO vinculado.",
+        "oidc_unlinked": "Vínculo de SSO eliminado.",
+        "byAdmin": "Por un administrador"
     }
 }
