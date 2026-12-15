@@ -118,7 +118,11 @@ const intents = new Map();
  * or overtake it. In a row, every write starts from what the one before left.
  *
  * Holds the end of each batch's queue; it never rejects, so one failed write
- * does not stop the next.
+ * does not stop the next. A request that never settles holds the queue of its
+ * batch: later steps of that batch are shown and wait (api.js sets no fetch
+ * timeout), and only the pagehide flush sends them. The flush itself goes
+ * past the queue - a page that is leaving cannot wait - so a take or undo
+ * still in flight then races the flushed PATCH, as every write did before.
  * @type {Map<number, Promise<void>>}
  */
 const writeQueues = new Map();
@@ -2452,14 +2456,19 @@ async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), 
     // In the batch's queue (#3307): after a step's PATCH already on its way,
     // and with the state updated before the next write of the batch starts.
     const res = await queueWrite(item.id, async () => {
-      const answer = await api.post(`/pantry/${item.id}/take`, { amount }, { headers: { 'Idempotency-Key': attempt.key } });
-      // A 200 whose body broke off on the way comes out of apiFetch() as
-      // `null` (#3307): the take may be booked, and nothing was read. An open
-      // outcome (status 0) like the recipe's take (#3288): the dialog stays,
-      // and the next tap sends the same key.
-      if (!answer?.data) throw Object.assign(new Error('The take answered without a readable receipt.'), { status: 0 });
-      applyServerQuantity(item.id, answer.data);
-      return answer;
+      try {
+        const answer = await api.post(`/pantry/${item.id}/take`, { amount }, { headers: { 'Idempotency-Key': attempt.key } });
+        // A 200 whose body broke off on the way comes out of apiFetch() as
+        // `null` (#3307): the take may be booked, and nothing was read. An open
+        // outcome (status 0) like the recipe's take (#3288): the dialog stays,
+        // and the next tap sends the same key.
+        if (!answer?.data) throw Object.assign(new Error('The take answered without a readable receipt.'), { status: 0 });
+        applyServerQuantity(item.id, answer.data, -normalizePantryQuantity(answer.taken, { fallback: 0 }));
+        return answer;
+      } catch (err) {
+        if (outcomeUnknown(/** @type {any} */ (err))) dropWaitingStep(item.id);
+        throw err;
+      }
     });
     dialog?.close({ force: true });
     const taken = normalizePantryQuantity(res.taken, { fallback: 0 });
@@ -2477,8 +2486,19 @@ async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), 
       // Behind a step's write pressed before it, and before one pressed while
       // it runs (#3307): the undo adds on the server, so it composes with both.
       undo: () => queueWrite(item.id, async () => {
-        const back = await api.post(`/pantry/${item.id}/take/undo`, { amount: taken });
-        applyServerQuantity(item.id, back.data);
+        try {
+          const back = await api.post(`/pantry/${item.id}/take/undo`, { amount: taken });
+          if (!back?.data) throw Object.assign(new Error('The undo answered without a readable receipt.'), { status: 0 });
+          applyServerQuantity(item.id, back.data, taken);
+        } catch (err) {
+          // Put back or not, nobody knows (the undo carries no key to ask
+          // again with): the step falls, and the list asks the server.
+          if (outcomeUnknown(/** @type {any} */ (err))) {
+            dropWaitingStep(item.id);
+            loadPantry().then(() => { renderFilters(); renderList(); }).catch(() => {});
+          }
+          throw err;
+        }
       }),
       onError: (err) => showToast(errorSentence(err), 'danger'),
     });
@@ -2503,26 +2523,47 @@ async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), 
  * row, its product's total and the live region follow as after a step.
  *
  * A step that still waits for its write was counted from the stock before
- * this take or undo, and it moves by what the server changed (#3307): 250 g,
- * 30 taken, one step of 100 down shows 120; the undo puts 30 back, and the
- * step then writes 150, not 120. It waits for sure: this runs in the batch's
- * write queue (queueWrite), so no PATCH of the step is out meanwhile.
+ * this take or undo, and it moves by `shift`, what the take or undo moved
+ * (#3307): 250 g, 30 taken, one step of 100 down shows 120; the undo puts 30
+ * back, and the step then writes 150, not 120. It waits for sure: this runs in
+ * the batch's write queue (queueWrite), so no PATCH of the step is out
+ * meanwhile. The shift comes from the answer and the request (`taken`), not
+ * from the difference to the state: a reload outside the queue may already
+ * have put the new stock there, and the difference would then be 0.
  * @param {number} id
  * @param {any} data
+ * @param {number} shift - what the take (negative) or undo (positive) moved
  */
-function applyServerQuantity(id, data) {
+function applyServerQuantity(id, data, shift) {
   const current = stateItem(id);
   if (!current) return;
-  const before = Number(current.quantity);
-  current.quantity = normalizePantryQuantity(data?.quantity, { fallback: before });
+  current.quantity = normalizePantryQuantity(data?.quantity, { fallback: Number(current.quantity) });
   const waiting = intents.get(id);
   if (waiting) {
-    waiting.quantity = normalizePantryQuantity(waiting.quantity + (current.quantity - before), { fallback: waiting.quantity });
+    waiting.quantity = normalizePantryQuantity(waiting.quantity + shift, { fallback: waiting.quantity });
   }
   settledAt.set(id, _pantryLoadSeq);
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current), { stepped: true });
   if (renderFilters().wasReset) renderList();
+}
+
+/**
+ * A take or an undo whose outcome is open (#3307: no answer, an unreadable
+ * one, a 5xx): the step still waiting for its write was counted from a stock
+ * nobody knows now. Moving it would guess, and its absolute PATCH would write
+ * over what may have been booked. It falls like a step whose write failed,
+ * and the row shows the last stock the server confirmed.
+ * @param {number} id
+ */
+function dropWaitingStep(id) {
+  const waiting = intents.get(id);
+  if (!waiting) return;
+  clearTimeout(waiting.timer);
+  intents.delete(id);
+  const current = stateItem(id);
+  const row = liveRow(id, null);
+  if (row && current) refreshRowQuantity(row, withIntent(current));
 }
 
 async function removeItem(item) {

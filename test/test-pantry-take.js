@@ -119,9 +119,14 @@ function gate() {
 
 /**
  * A stub server with a quantity of its own. A take subtracts (down to 0), an
- * undo adds, a PATCH sets - as server/routes/pantry.js does. `hold[op]` keeps
- * the next request of that kind in transit: it reaches the server only when
- * released, so a later request can overtake it.
+ * undo adds, a PATCH sets - as server/routes/pantry.js does - and a take with
+ * a key it has seen answers with the first answer, as the idempotency layer
+ * does. Per kind of request (`take`, `undo`, `patch`):
+ *   - `hold[op]` keeps the next one in transit: it reaches the server only
+ *     when released, so a later request can overtake it;
+ *   - `holdAnswer[op]` books the next one at once and holds its ANSWER;
+ *   - `lose[op]` books the next one, and its 200 body never arrives
+ *     (apiFetch() returns null).
  * @param {number} quantity
  */
 function stubServer(quantity) {
@@ -131,9 +136,17 @@ function stubServer(quantity) {
     log: /** @type {string[]} */ ([]),
     /** @type {Record<string, { promise: Promise<void>, release: () => void } | undefined>} */
     hold: {},
+    /** @type {Record<string, { promise: Promise<void>, release: () => void } | undefined>} */
+    holdAnswer: {},
+    /** @type {Record<string, boolean>} */
+    lose: {},
     /** @type {number} requests sent and not yet answered */
     open: 0,
+    /** @type {string[]} the GETs that were answered */
+    reads: /** @type {string[]} */ ([]),
   };
+  /** @type {Map<string, any>} */
+  const seenKeys = new Map();
   const row = () => ({ ...P.state.items.find((/** @type {any} */ i) => i.id === BUTTER_ID), quantity: server.quantity });
   /** @param {string} op */
   const transit = async (op) => {
@@ -141,24 +154,43 @@ function stubServer(quantity) {
     server.hold[op] = undefined;
     if (held) await held.promise;
   };
+  /** @param {string} op @param {any} answer */
+  const answerOf = async (op, answer) => {
+    const held = server.holdAnswer[op];
+    server.holdAnswer[op] = undefined;
+    if (held) await held.promise;
+    if (server.lose[op]) { server.lose[op] = false; return null; }
+    return answer;
+  };
   G.__apiStub = {
-    post: async (/** @type {string} */ path, /** @type {any} */ body) => {
+    post: async (/** @type {string} */ path, /** @type {any} */ body, /** @type {any} */ opts) => {
       server.open += 1;
       try {
         if (path.endsWith('/take/undo')) {
           await transit('undo');
           server.quantity += body.amount;
           server.log.push(`undo +${body.amount} -> ${server.quantity}`);
-          return { data: row() };
+          return await answerOf('undo', { data: row() });
         }
         await transit('take');
+        const key = opts?.headers?.['Idempotency-Key'];
+        if (key && seenKeys.has(key)) {
+          server.log.push('take replayed');
+          return await answerOf('take', seenKeys.get(key));
+        }
         const taken = Math.min(server.quantity, body.amount);
         server.quantity -= taken;
         server.log.push(`take -${taken} -> ${server.quantity}`);
-        return { data: row(), taken };
+        const answer = { data: row(), taken };
+        if (key) seenKeys.set(key, answer);
+        return await answerOf('take', answer);
       } finally {
         server.open -= 1;
       }
+    },
+    get: async (/** @type {string} */ path) => {
+      server.reads.push(path);
+      return { data: [row()], products: P.state.products, locations: [], categories: [] };
     },
     patch: async (/** @type {string} */ _path, /** @type {any} */ body) => {
       server.open += 1;
@@ -365,6 +397,8 @@ test('#3307: a step pressed while the undo is in transit is rebased onto what th
     back.release();
     await undone;
     await until(quiet(server), 'the undo and the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'patch 150'],
+      'the step waits for the undo pressed before it, and is moved by the 30 g it put back');
     assert.equal(server.quantity, 150, `the 30 g put back count - server saw: ${server.log.join(', ')}`);
     assert.equal(butter().quantity, 150);
     assert.match(page.quantityEl.textContent, /^150\b/);
@@ -401,15 +435,90 @@ test('#3307: a take submitted while the step\'s PATCH is in transit waits for it
     P.openTakeModal(butter());
     const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
     page.opened.at(-1).onSave(panel);
-    const submitted = on['#pantry-take-form submit']({ preventDefault() {} });
+    // The listener starts submitTake() and returns nothing to wait for.
+    on['#pantry-take-form submit']({ preventDefault() {} });
     await drain();
     assert.deepEqual(server.log, [], 'the take does not overtake the PATCH');
     patch.release();
-    await submitted;
     await until(quiet(server), 'the PATCH and the take to settle');
     assert.deepEqual(server.log, ['patch 150', 'take -30 -> 120']);
     assert.equal(butter().quantity, 120);
     assert.match(page.quantityEl.textContent, /^120\b/);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3307: a reload that lands between the booked take and its answer does not swallow the shift of a waiting step', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    // -100 g: the row shows 150, the PATCH waits.
+    P.adjustQuantity(butter(), -1, page.row);
+    const answer = gate();
+    server.holdAnswer.take = answer;
+    P.openTakeModal(butter());
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => server.log.length === 1, 'the take to be booked');
+    // A reload outside the queue (another item saved, the location manager)
+    // answers now, and its rows already hold the 220 the take left.
+    await P.loadPantry();
+    assert.equal(butter().quantity, 220);
+    answer.release();
+    await until(quiet(server), 'the take and the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'patch 120'], 'the step moves by the 30 g the take reports, not by a difference to the state');
+    assert.equal(butter().quantity, 120);
+    assert.match(page.quantityEl.textContent, /^120\b/);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3307: an undo whose answer never arrived drops the waiting step instead of letting it write over the undo, and reloads', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const undo = await take(page, '30');
+    // -100 g on 220: the row shows 120, the PATCH waits.
+    P.adjustQuantity(butter(), -1, page.row);
+    server.lose.undo = true;
+    const before = page.toasts.length;
+    await undo();
+    await until(() => quiet(server)() && butter().quantity === 250, 'the reload after the open undo');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250'],
+      'no PATCH counted from before the undo: it would erase what may have been put back');
+    assert.deepEqual(server.reads, ['/pantry'], 'the stock is unknown, so the list asks the server');
+    assert.equal(page.toasts.length, before + 1);
+    assert.equal(page.toasts.at(-1).type, 'danger', 'and the user hears that it is open');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3307: a take whose answer never arrived drops the waiting step; the retry with the same key is the same take', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    // -100 g: the row shows 150, the PATCH waits.
+    P.adjustQuantity(butter(), -1, page.row);
+    server.lose.take = true;
+    P.openTakeModal(butter());
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 1 && quiet(server)(), 'the open take to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220'], 'the step counted before the open take does not write over it');
+    assert.deepEqual(page.closed, [], 'the dialog stays');
+    assert.equal(page.toasts[0].type, 'danger');
+
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 2 && quiet(server)(), 'the retry to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'take replayed'], 'booked once');
+    assert.equal(server.quantity, 220);
+    assert.equal(butter().quantity, 220, 'the state says what the server holds');
+    assert.deepEqual(page.closed, [{ force: true }]);
   } finally {
     cleanup();
   }
