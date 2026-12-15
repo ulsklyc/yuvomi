@@ -2311,39 +2311,41 @@ test('Kontakt-Detailansicht mit `contacts: read`: kein Bearbeiten, kein Loeschen
 // stehen und zaehlte ohne das Flag weiter als ungesicherte Eingabe. Bis hier
 // gab es kein Test dafuer - ein Mutant, der `force` faellt laesst, ueberlebte
 // die Kontakt-Goldmaster und die Einzeltests gleichermassen. Nach dem Muster
-// der Geburtstags-Bearbeiten-Aktion oben (R17 E7).
+// der Geburtstags-Bearbeiten-Aktion oben (R17 E7). Das Protokoll haelt BEIDE
+// Rufe fest, nicht nur das Argument: ein Mutant, der die Reihenfolge dreht
+// oder das Loeschen ganz fallen laesst, muss hier ebenso rot werden.
+// `test/test-browser-loader.mjs` ersetzt `scheduleUndoableDelete` durch einen
+// Aufruf von `__undoStub` - ohne den Stub laeuft kein Timer und kein
+// Server-Request, das Loeschen selbst zaehlt schon mit dem Ruf dieses Stubs.
 test('Kontakt-Detailansicht: Loeschen schliesst das Blatt mit `force: true`, bevor es loescht (#3293)', async () => {
-  const { mock } = await import('node:test');
-  const g = /** @type {any} */ (globalThis);
   const eigenes = Object.getOwnPropertyDescriptor(globalThis, 'document');
   Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
-  const vorherStub = g.__apiStub;
-  mock.timers.enable({ apis: ['setTimeout'] });
-  g.__apiStub = { delete: async () => ({}) };
+  const g = /** @type {any} */ (globalThis);
+  /** @type {unknown[]} */
+  const log = [];
+  const vorherUndo = g.__undoStub;
+  g.__undoStub = () => { log.push('delete'); };
+  // Ohne einen Container bleibt state._container (Default null) gleich
+  // `owner`, und deleteContact() zeichnet die Liste trotzdem neu
+  // (collapseRow(null, ...).then(() => { if (state._container === owner) ... })) -
+  // ein querySelector auf null stuerzt ab. Ein Stub mit leerem querySelector
+  // haelt renderList() harmlos (list.ts:89 bricht dann frueh ab).
+  contacts.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
   try {
-    const eintrag = kontakt();
-    contacts.state.contacts = [eintrag];
-    contacts.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
-    /** @type {any} */
     const opts = withAccess({ contacts: 'write' }, () => (
-      detailOptionen(() => contacts.openContactDetail(eintrag))
+      detailOptionen(() => contacts.openContactDetail(kontakt()))
     ));
-    const loeschen = opts.actions.find((/** @type {any} */ a) => a.id === 'contact-detail-delete');
+    const loeschen = opts.actions.find((/** @type {{ id: string }} */ a) => a.id === 'contact-detail-delete');
     assert.ok(loeschen, 'ohne diese Aktion gaebe es nichts zu pruefen');
 
-    /** @type {any[]} */
-    const geschlossen = [];
-    await loeschen.onClick({ close: async (/** @type {any} */ o) => { geschlossen.push(o); } });
-    assert.deepEqual(geschlossen, [{ force: true }],
-      'ein Mutant, der `force` fallen laesst (nur `close()`), muss hier rot werden');
-
-    // Das Undo-Fenster laeuft ab: der Server loescht.
-    mock.timers.runAll();
-    await new Promise((resolve) => setImmediate(resolve));
+    await withAccess({ contacts: 'write' }, () => loeschen.onClick({
+      close: async (/** @type {unknown} */ o) => { log.push(['close', o]); },
+    }));
+    assert.deepEqual(log, [['close', { force: true }], 'delete'],
+      'erst geht das Blatt mit `force: true` zu, danach erst loescht der Server');
   } finally {
-    mock.timers.reset();
     contacts.setContainerForTest(null);
-    if (vorherStub === undefined) delete g.__apiStub; else g.__apiStub = vorherStub;
+    if (vorherUndo === undefined) delete g.__undoStub; else g.__undoStub = vorherUndo;
     if (eigenes) Object.defineProperty(globalThis, 'document', eigenes);
     else delete (/** @type {any} */ (globalThis)).document;
   }
