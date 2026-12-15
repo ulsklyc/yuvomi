@@ -55,15 +55,17 @@ const REMINDER = { id: 3, entity_type: 'task', entity_id: 7, remind_at: '2026-11
  * Ein API-Doppel, das jeden Aufruf mitschreibt, auf Wunsch scheitert und auf
  * PUT /tasks die Zahl fremder Erinnerungen meldet, die der Server mitnahm.
  *
- * @param {{failOn?: ((method: string, url: string) => boolean) | null, othersRemoved?: number}} [options]
+ * @param {{failOn?: ((method: string, url: string) => boolean) | null, othersRemoved?: number, removedOwn?: Array<{remind_at: string, sent: boolean}>}} [options]
  */
-function apiLog({ failOn = null, othersRemoved = 0 } = {}) {
+function apiLog({ failOn = null, othersRemoved = 0, removedOwn = undefined } = {}) {
   /** @type {Array<[string, string, unknown]>} */
   const calls = [];
   const record = (/** @type {string} */ method) => async (/** @type {string} */ url, /** @type {unknown} */ body) => {
     calls.push([method, url, body]);
     if (failOn && failOn(method, url)) throw Object.assign(new Error('boom'), { status: 500 });
-    if (method === 'PUT' && url.startsWith('/tasks/')) return { data: { reminders_removed_others: othersRemoved } };
+    if (method === 'PUT' && url.startsWith('/tasks/')) {
+      return { data: { reminders_removed_others: othersRemoved, ...(removedOwn ? { reminders_removed_own: removedOwn } : {}) } };
+    }
     return { data: {} };
   };
   return { calls, put: record('PUT'), delete: record('DELETE'), post: record('POST'), patch: record('PATCH'), get: record('GET') };
@@ -106,6 +108,31 @@ test('„Rueckgaengig" sagt dem Server, was schon gemeldet war - sonst meldete e
     remind_ats: ['2026-11-13T16:00:00', '2026-11-13T17:00:00'],
     already_sent: ['2026-11-13T16:00:00'],
   }]);
+});
+
+test('„Rueckgaengig" holt jede eigene Erinnerung zurueck, die der Server mitnahm - nicht nur die, die die Ansicht kannte (Review #2706)', async () => {
+  // GET /reminders liefert eine Zeile, die Aufgabe trug zwei; die Antwort des
+  // PUT nennt beide, mit dem Stand zum Zeitpunkt des Loeschens.
+  const api = apiLog({ removedOwn: [
+    { remind_at: '2026-11-13T08:00:00', sent: true },
+    { remind_at: '2026-11-13T16:00:00', sent: false },
+  ] });
+  const result = await clearTaskDue(api, { ...TASK }, REMINDER);
+  assert.equal(result.ownReminderGone, true);
+  api.calls.length = 0;
+  await result.restore();
+  assert.deepEqual(api.calls[1], ['PUT', '/reminders?entity_type=task&entity_id=7', {
+    remind_ats: ['2026-11-13T08:00:00', '2026-11-13T16:00:00'],
+    already_sent: ['2026-11-13T08:00:00'],
+  }]);
+
+  // Konnte die Ansicht die Erinnerung nicht laden (null), zaehlt trotzdem,
+  // was der Server sagt.
+  const blind = await clearTaskDue(apiLog({ removedOwn: [{ remind_at: '2026-11-13T16:00:00', sent: false }] }), { ...TASK }, null);
+  assert.equal(blind.ownReminderGone, true, 'ein Ladefehler ist nicht „keine Erinnerung"');
+  // Und sagt der Server „keine", gibt es nichts zurueckzuholen.
+  const none = await clearTaskDue(apiLog({ removedOwn: [] }), { ...TASK }, REMINDER);
+  assert.equal(none.ownReminderGone, false);
 });
 
 test('ein PUT - die Erinnerungen raeumt der Server; „Rueckgaengig" holt nur die eigene zurueck', async () => {

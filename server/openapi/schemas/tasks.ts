@@ -167,6 +167,18 @@ export const tasksSchemas = {
         minimum: 0,
         description: 'How many visible (not dismissed) reminders of other members went with the due date when this call cleared it (the server removes every reminder of a task whose `due_date` becomes null). 0 in every other case.',
       },
+      reminders_removed_own: {
+        type: 'array',
+        description: 'The caller\'s own (not dismissed) reminders that went with the due date when this call cleared it, oldest first; `sent` says whether it had already gone off. Always sent, optional for clients of older servers. Pass them back to `PUT /reminders` (`remind_ats`, `already_sent`) to undo. Empty in every other case.',
+        items: {
+          type: 'object',
+          required: ['remind_at', 'sent'],
+          properties: {
+            remind_at: { type: 'string', description: 'Naive UTC, as stored.' },
+            sent: { type: 'boolean' },
+          },
+        },
+      },
     },
   },
   TaskResponse: {

@@ -9,7 +9,7 @@
  * (ohne Faelligkeit zaehlt er auf nichts, `wireCountdownGate`) geht mit.
  *
  * DIE ERINNERUNGEN RAEUMT DER SERVER (#2705): wird `due_date` leer, loescht
- * der Trigger aus Migration 288 alle Erinnerungen der Aufgabe, die eigenen und
+ * der Trigger aus Migration 292 alle Erinnerungen der Aufgabe, die eigenen und
  * die der anderen Mitglieder. „Rueckgaengig" kann nur die EIGENE zurueckholen -
  * die fremden hat dieser Nutzer nie gesehen (`server/routes/reminders.js`
  * filtert nach `created_by`), also kennt er sie nicht. Wie viele es waren, sagt
@@ -78,10 +78,19 @@ export async function clearTaskDue(api, task, reminders) {
     due_time: task.due_time ?? null,
     countdown: task.countdown ? 1 : 0,
   };
-  const remindAts = ownRemindAts(reminders);
-  const alreadySent = sentRemindAts(reminders);
+  let remindAts = ownRemindAts(reminders);
+  let alreadySent = sentRemindAts(reminders);
   const response = await api.put(`/tasks/${task.id}`, dueClearBody(task));
   const othersRemoved = Math.max(0, Number(response?.data?.reminders_removed_others) || 0);
+  // DIE GANZE EIGENE MENGE KOMMT VOM SERVER (Review #2706): die Ansicht kennt
+  // nur die juengste Erinnerung (GET /reminders), und ihr Stand ist der vom
+  // Oeffnen - ein Ladefehler sah aus wie „keine". Die Antwort nennt jede
+  // eigene, die mitging, mit `sent` zum Zeitpunkt des Loeschens.
+  const removedOwn = response?.data?.reminders_removed_own;
+  if (Array.isArray(removedOwn)) {
+    remindAts = ownRemindAts(removedOwn);
+    alreadySent = removedOwn.filter((r) => r?.sent).map((r) => r.remind_at).filter((at) => typeof at === 'string' && at.length > 0);
+  }
   const ownReminderGone = remindAts.length > 0 && !!before.due_date;
 
   return {

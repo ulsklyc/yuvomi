@@ -1959,7 +1959,7 @@ test('Serie: Original und Kopie einer Teilaufgabe zahlen auch in umgekehrter Rei
 // #2705: Das Faelligkeitsdatum geht, die Erinnerungen gehen mit
 // --------------------------------------------------------
 // Eine Erinnerung braucht ein Datum. Die Regel stand nur im Formular; der
-// Trigger aus Migration 288 haelt sie fuer jeden Schreibweg - auch fuer die
+// Trigger aus Migration 292 haelt sie fuer jeden Schreibweg - auch fuer die
 // Erinnerungen ANDERER Mitglieder, die kein Formular je loeschen konnte.
 
 /**
@@ -2000,6 +2000,29 @@ test('#2705: PUT ohne due_date loescht alle Erinnerungen der Aufgabe und nennt d
   assert.equal(r.body.data.reminders_removed_others, 1, 'eine davon gehoerte Bob');
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM reminders WHERE entity_type = 'event' AND entity_id = ?").get(id).n, 1);
   db.prepare("DELETE FROM reminders WHERE entity_type = 'event' AND entity_id = ?").run(id);
+});
+
+test('#2705 Review: die Antwort nennt ALLE eigenen Erinnerungen, die mitgingen - Rueckgaengig braucht die ganze Menge', async () => {
+  const id = await dueTask('Zwei Erinnerungen');
+  const ins = db.prepare(`
+    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, pushed_at, dismissed)
+    VALUES ('task', ?, ?, ?, ?, ?)
+  `);
+  // GET /reminders liefert nur die juengste Zeile; PUT /reminders legt bis zu
+  // fuenf an. Die Leseansicht kannte also nicht alle eigenen.
+  ins.run(id, '2026-11-13T08:00:00', ALICE, '2026-11-13T08:00:03.000Z', 0);
+  ins.run(id, '2026-11-13T16:00:00', ALICE, null, 0);
+  ins.run(id, '2026-11-13T12:00:00', ALICE, null, 1);
+  seedReminder(id, BOB);
+  const r = await call('PUT', `/${id}`, { as: { id: ALICE, role: 'admin' }, body: { due_date: null, due_time: null } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.data.reminders_removed_own, [
+    { remind_at: '2026-11-13T08:00:00', sent: true },
+    { remind_at: '2026-11-13T16:00:00', sent: false },
+  ], 'beide eigenen, die weggeklickte nicht, die fremde nicht');
+  assert.equal(r.body.data.reminders_removed_others, 1);
+  const again = await call('PUT', `/${id}`, { as: { id: ALICE, role: 'admin' }, body: { title: 'Zwei Erinnerungen!' } });
+  assert.deepEqual(again.body.data.reminders_removed_own, [], 'ohne Uebergang geht nichts');
 });
 
 test('#2705: bleibt das Datum, bleiben die Erinnerungen - auch wenn nur die Uhrzeit geht', async () => {
