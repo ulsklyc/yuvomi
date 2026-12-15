@@ -54,7 +54,7 @@ const REM = 16;
 
 /** @typedef {import('./fake-dom.js').FakeElement} CssNode */
 /** @typedef {Map<CssNode, Set<string>> | ((el: CssNode, name: string, arg?: string) => boolean)} CssState Pseudoklassen je Element (`focus-visible`, `hover`), oder eine Funktion wie `hasState()` */
-/** @typedef {{ viewport?: number, viewportHeight?: number, containers?: Record<string, number>, media?: Record<string, string>, supports?: boolean, rem?: number }} CssEnv  `rem`: Grundschrift in px, mit der rem/em in At-Bedingungen (@container, @media) rechnen; ohne Angabe 16 */
+/** @typedef {{ viewport?: number, viewportHeight?: number, containers?: Record<string, number>, media?: Record<string, string>, supports?: boolean, rem?: number }} CssEnv  `rem`: Grundschrift in px, mit der rem/em in At-Bedingungen (@container, @media) rechnen; ohne Angabe 16. Vereinfacht: im Browser rechnet `em` in @container mit der Schrift des Containers, rem/em in @media mit der Anfangsschriftgroesse (nicht der Grundschrift der Seite) */
 /** @typedef {{ prop: string, value: string, important: boolean, short?: string }} CssDecl  `short`: Langform, die erst aus dieser Kurzform gelesen wird */
 /** @typedef {{ env?: CssEnv, state?: CssState, pseudo?: 'before' | 'after' }} CssQuery */
 
@@ -287,9 +287,15 @@ function atHolds(preamble, env) {
   let m = /^@container\s+(?:([a-zA-Z][\w-]*)\s+)?(.+)$/.exec(preamble);
   if (m) {
     const width = env.containers?.[m[1] ?? '*'];
+    const query = m[2];
     // `a or b` gilt, wenn eine Seite gilt; CSS verbietet and/or ohne Klammern
-    // in einer Ebene, darum genuegt das flache Teilen.
-    return splitTop(m[2], ',').every((q) => q.split(/\s+or\s+/).some((alt) => alt.split(/\s+and\s+/).every((f) => featureHolds(f, width, env))));
+    // in einer Ebene, darum genuegt das flache Teilen. Eine geklammerte
+    // Mischung (`(a) or ((b) and (c))`) liest es nicht: lieber laut scheitern
+    // als still false.
+    return splitTop(query, ',').every((q) => q.split(/\s+or\s+/).some((alt) => alt.split(/\s+and\s+/).every((f) => {
+      if (/[()]/.test(f.trim().slice(1, -1))) throw new Error(`css-cascade: verschachtelte @container-Bedingung nicht unterstuetzt: ${query}`);
+      return featureHolds(f, width, env);
+    })));
   }
   m = /^@media\s+(.+)$/.exec(preamble);
   if (m) {

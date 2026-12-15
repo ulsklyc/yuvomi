@@ -3896,16 +3896,19 @@ test('#3130: die Feldzeile bricht per Container-Query in zwei Zeilen, Griff + Na
 });
 
 // #3130, Folge: DIE SCHWELLE. Die Desktop-Liste hat 486px, mit einer 17px-
-// Scrollbar im Dialogkoerper 469px - auch dort bleibt die Zeile einzeilig;
-// 30rem (480px) kippte sie dort in zwei Zeilen. Griff, Schalter samt Label,
-// drei Knoepfe und Abstaende brauchen einzeilig 387px bei 16px Grundschrift,
-// 401px bei 18px, 414px bei 20px, 439px bei 24px (fr, Maus; gemessen in
-// Chrome, nicht hier). Die Schwelle hat darum einen px-Teil fuer 16px und
-// einen rem-Teil, der mit der Grundschrift waechst (schedule.css). `rem` in
-// der Umgebung rechnet die Query-Laengen mit dieser Grundschrift
-// (test/css-cascade.js). Eine Container-Query fragt die Breite der Liste,
-// nicht das Fenster: DESKTOP steht hier nur als Umgebung.
-test('#3130: die Feldzeile bleibt im Desktop-Dialog mit Scrollbar einzeilig und bricht, bevor der Name verschwindet', async () => {
+// Scrollbar im Dialogkoerper 469px - bei 16px Grundschrift bleibt die Zeile
+// dort einzeilig; 30rem (480px) kippte sie in zwei Zeilen. Griff, Schalter
+// samt Label, drei Knoepfe und Abstaende brauchen einzeilig 391px bei 16px
+// Grundschrift, 398px bei 17px, 405px bei 18px (fr, Maus; Touch 8px mehr;
+// gemessen in Chrome, nicht hier). Die Schwelle hat darum einen px-Teil fuer
+// 16px und einen rem-Teil, der mit der Grundschrift waechst (schedule.css);
+// ab 18px steht der Name im Desktop-Dialog in eigener Zeile, darunter blieben
+// ihm 38 bis 81px. `rem` in der Umgebung rechnet die Query-Laengen mit dieser
+// Grundschrift (test/css-cascade.js). Eine Container-Query fragt die Breite
+// der Liste, nicht das Fenster: DESKTOP steht hier nur als Umgebung. Ob der
+// Name wirklich in seinen Kasten passt, misst
+// test/test-schedule-field-row-browser.js im Browser.
+test('#3130: die Feldzeile bleibt im Desktop-Dialog bei 16px Grundschrift einzeilig und bricht, bevor der Name zu schmal wird', async () => {
   const { __test } = await import('../public/pages/schedule.js');
   const { elementOf, parseHtml, sheet, DESKTOP } = await import('./css-cascade.js');
   const css = sheet('schedule.css');
@@ -3916,12 +3919,12 @@ test('#3130: die Feldzeile bleibt im Desktop-Dialog mit Scrollbar einzeilig und 
     const editor = parseHtml(__test.shiftTypeFieldsEditor({ id: 5, fields: [{ id: 11, name: 'Station', show_in_overlay: 1 }] }));
     const row = elementOf(editor, '.schedule-type-field-row');
     const at = (/** @type {number} */ width, /** @type {number} */ rem) => css.value(row, 'display', { env: { ...DESKTOP, rem, containers: { 'schedule-type-fields': width } } });
-    assert.notEqual(at(469, 16), 'grid', '16px Grundschrift, Desktop-Dialog mit 17px-Scrollbar: einzeilig');
-    assert.equal(at(420, 16), 'grid', '16px, 420px: dem Namen bliebe einzeilig kaum Platz (33px)');
-    assert.notEqual(at(469, 18), 'grid', '18px, Desktop-Dialog mit Scrollbar: einzeilig (68px fuer den Namen)');
-    assert.equal(at(440, 18), 'grid', '18px, 440px: einzeilig blieben 39px, darum zwei Zeilen');
-    assert.equal(at(486, 20), 'grid', '20px, Desktop-Dialog: der rem-Teil (25rem = 500px) gibt dem Namen die eigene Zeile');
-    assert.equal(at(486, 24), 'grid', '24px, Desktop-Dialog: einzeilig blieben 47px, ohne rem-Teil liefe der Name in den Schalter');
+    assert.notEqual(at(469, 16), 'grid', '16px Grundschrift, Desktop-Dialog mit 17px-Scrollbar: einzeilig (78px fuer den Namen)');
+    assert.equal(at(468, 16), 'grid', '16px, 468px: darunter liegen nur schmale Fenster und Telefone, zwei Zeilen');
+    assert.notEqual(at(486, 17), 'grid', '17px, Desktop-Dialog: einzeilig (88px fuer den Namen)');
+    assert.equal(at(476, 17), 'grid', '17px, 476px: der rem-Teil (28rem) kippt die Zeile');
+    assert.equal(at(486, 18), 'grid', '18px, Desktop-Dialog: einzeilig blieben 81px (Touch 73px), der Name bekommt die eigene Zeile');
+    assert.equal(at(486, 24), 'grid', '24px, Desktop-Dialog: einzeilig blieben 43px, ohne rem-Teil liefe der Name in den Schalter');
   } finally {
     state.customFields = savedFields;
   }

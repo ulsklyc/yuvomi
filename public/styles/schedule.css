@@ -253,6 +253,14 @@
 .schedule-type-field-row__name {
   flex: 1;
   min-width: 0;
+  /* Ein langes Einzelwort ("Ansprechpartner") bricht im Kasten um, statt in
+   * den Schalter zu laufen (pr-reviewer an #3314). Neben `min-width: 0`
+   * bricht hier auch `break-word` (gemessen); `anywhere` senkt zusaetzlich
+   * die min-content-Breite, haelt also auch ohne `min-width: 0`. `hyphens`
+   * setzt den Bruch an die Silbe, wo der Browser die Sprache der Seite
+   * trennen kann (wie budget.css). */
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .schedule-type-field-row__overlay {
@@ -274,19 +282,24 @@
  * DIE SCHWELLE HAT EINEN PX- UND EINEN REM-TEIL. Dialog (520px), Knoepfe und
  * Abstaende sind px, mit der Grundschrift waechst nur das Label (rund 7px je
  * 1px Grundschrift). Gemessen ohne den Namen, mit Maus und dem laengsten
- * Label (fr): einzeilig 387px bei 16px Grundschrift, 401px bei 18px, 414px
- * bei 20px, 439px bei 24px; mit Touch-Knoepfen je 12px mehr. Die Desktop-
- * Liste hat 486px, mit 17px Scrollbar 469px.
- * - 440px traegt 16px Grundschrift: Desktop mit Scrollbar einzeilig (29px
- *   Reserve), knapp darueber 54px fuer den Namen (Touch 42px).
- * - 25rem traegt jede groessere: bei 18px kippt die Zeile ab 450px (Desktop
- *   mit Scrollbar bleibt einzeilig, knapp darueber 50px, Touch 38px), ab 20px
- *   ist auch der Desktop-Dialog ein Raster (knapp ueber der Schwelle bleiben
- *   bei 20px 87px, bei 24px 162px, Touch je 12px weniger).
- * 30rem allein (bis #3130-Folge) kippte den Desktop schon bei 16px mit
- * Scrollbar; 440px allein liess bei 24px Grundschrift keinen Platz fuer den
- * Namen. */
-@container schedule-type-fields (max-width: 440px) or (max-width: 25rem) {
+ * Label (fr, 27 Sprachen, Chrome auf macOS): einzeilig 391px bei 16px
+ * Grundschrift, 398px bei 17px, 405px bei 18px, 418px bei 20px, 443px bei
+ * 24px; mit Touch je 8px mehr (Pfeile 48 statt 44px). Die Desktop-Liste hat
+ * 486px, mit 17px Scrollbar 469px.
+ * - 468px traegt 16px Grundschrift: der Desktop-Dialog bleibt auch mit
+ *   Scrollbar einzeilig (469px, dem Namen bleiben 78px, ohne Scrollbar 95px,
+ *   Touch 87px). Darunter liegen nur schmale Fenster und Telefone, und dort
+ *   stehen zwei Zeilen besser als ein Name in 42px.
+ * - 28rem traegt jede groessere: bei 17px kippt die Zeile ab 476px (knapp
+ *   darueber 79px fuer den Namen), ab 18px ist der Desktop-Dialog immer ein
+ *   Raster (28rem = 504px).
+ * Gemessen wurde die Schwelle an "Ansprechpartner" (122px bei 16px): ueber
+ * ihr bricht es hoechstens in zwei Zeilen. 30rem allein (bis #3130-Folge)
+ * kippte den Desktop schon bei 16px mit Scrollbar; 440px/25rem (erste
+ * Fassung von #3314) liess bei 16px bis 18px Grundschrift Namenskaesten von
+ * 38 bis 50px stehen. Die Browser-Sonde
+ * test/test-schedule-field-row-browser.js misst beides nach. */
+@container schedule-type-fields (max-width: 468px) or (max-width: 28rem) {
   .schedule-type-field-row {
     display: grid;
     grid-template-columns: auto 1fr auto auto auto;
