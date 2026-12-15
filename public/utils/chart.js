@@ -10,7 +10,7 @@
  * je eigen und je falscher beantwortet:
  *
  *   health.js          role="img", proportional      Achse IM SVG (5 Ticks)
- *   budget-stats.js    preserveAspectRatio="none"    Achse als Spans daneben
+ *   budget/stats.ts    preserveAspectRatio="none"    Achse als Spans daneben
  *   subscriptions.js   preserveAspectRatio="none"    Achse als DIV daneben
  *
  * Beide Fehler hängen zusammen: ohne feste Ränder gibt es keinen Platz für eine

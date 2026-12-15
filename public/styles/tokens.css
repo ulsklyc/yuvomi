@@ -701,7 +701,7 @@
    * unterscheidbar, die Views fassen den Rest zu „Sonstige" zusammen.
    *
    * WO DIESE PALETTE LÄUFT, entscheidet, welche Deckung ein Verstoß ist: nur
-   * budget.js, budget-stats.js und subscriptions.js beziehen --chart-series-*,
+   * budget/accounts.ts, budget/stats.ts und subscriptions beziehen --chart-series-*,
    * und alle drei liegen in der Familie money. Küche und Aufgaben haben keine
    * Diagramme. Gemessen (CIEDE2000, 2026-08-11) deckten sich DREI Serien mit
    * Familientönen: Serie 2 mit money (dE 0.0), Serie 3 mit kitchen (dE 0.0) und
