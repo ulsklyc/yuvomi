@@ -196,6 +196,14 @@ async function openCategoryManager() {
     });
   });
   await components.page.waitForSelector('.cat-list .cat-row');
+  // _wireSortableIn() (category-manager.js) starts makeSortable() without
+  // awaiting its lazy import - on a cold vendor module the rows can render
+  // before SortableJS is attached, so the drag below would land on nothing.
+  const list = await components.page.$('.cat-list');
+  await components.page.waitForFunction(
+    async (el, path) => Boolean((await import(path)).default.get(el)),
+    {}, list, '/vendor/sortablejs/sortable.esm.min.js',
+  );
 }
 
 /**
