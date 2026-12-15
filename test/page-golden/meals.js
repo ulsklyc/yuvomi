@@ -18,6 +18,8 @@ export const spec = {
     // a display has no meals scope (server/display-scopes.js).
     'admin': { role: 'admin' },
     'admin-mobile': { role: 'admin', device: 'mobile' },
+    // Between phone and desktop (#3274): the width steps of the page sheets.
+    'admin-tablet': { role: 'admin', device: 'tablet' },
     // Reads only: no recipe rail, no FAB, no tools menu, a card opens for reading.
     'member-read': { role: 'member_read' },
     'member-none': {

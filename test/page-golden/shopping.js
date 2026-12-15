@@ -140,6 +140,8 @@ export const spec = {
     // The full list on a phone: quick add folded behind the add button, the ticked
     // section closed.
     'admin-mobile': { role: 'admin', device: 'mobile', stubs: FULL },
+    // The full list between phone and desktop (#3274): the width steps of the page sheets.
+    'admin-tablet': { role: 'admin', device: 'tablet', stubs: FULL },
     // Reads only (#1265 P4): no quick add, no add button, no new list, no tools menu, the
     // tick as a sign, a read view button only on rows that carry more than they show.
     'member-read': { role: 'member_read', stubs: FULL },

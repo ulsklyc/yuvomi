@@ -21,7 +21,12 @@
  * what it draws: every role that sees a different page, the narrow device
  * where the page draws differently, the error the page shows when its
  * main read fails, and each dialog of its own (plan E3, at most 15 states a
- * page). A dialog state names its click trail in `actions`: one selector a
+ * page). Beside them every page draws `admin-tablet` (DEVICES.tablet, 820 px):
+ * between the phone (375) and the desktop (1280) lie the width steps of most
+ * page sheets (640, 768, 1024 and the container steps), and no state drew
+ * them (#3274); a page whose steps need a second width names one more
+ * (notes: `admin-short`, 640 px). The width states draw no dialog and stand
+ * outside the cap. A dialog state names its click trail in `actions`: one selector a
  * step, clicked in the page once the previous step settled; the master is
  * taken after the last step settled. A selector that matches nothing fails
  * the state instead of drawing the page without its dialog.
@@ -65,7 +70,7 @@ import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
 import { openComponentPage } from './component-harness.js';
-import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
+import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, markModuleReadonly, ROUTER_COMPONENTS, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
 import { DEVICES } from './document-guards-harness.js';
 import { PAGES, PAGE_DIR } from './page-golden-pages.js';
 
@@ -209,7 +214,7 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       }
       new MutationObserver(() => { window.__goldenLastChange = performance.now(); })
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js']);
+      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js'], ${JSON.stringify(ROUTER_COMPONENTS)});
       const path = ${JSON.stringify(state.path ?? null)};
       if (path !== null) history.replaceState(history.state, '', path);
       const mod = await import(${JSON.stringify(spec.module)});
@@ -222,6 +227,9 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       } catch (err) {
         window.__goldenRejected = String(err);
       }
+      // As the router: after a render that resolved, not after one that rejected
+      // (the router then draws its error card instead).
+      if (window.__goldenRejected === null) await (${markModuleReadonly.toString()})('/permissions.js', ${JSON.stringify(spec.navModule)});
     })()`);
     const rejected = /** @type {string | null} */ (await page.evaluate('window.__goldenRejected'));
     if (state.rejects) {

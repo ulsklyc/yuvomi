@@ -25,10 +25,13 @@
  *     it load), see `pinFont`. A page turns some measurements into markup
  *     (the overview's phone stage draws as many rows as fit above the fold),
  *     and the default fonts of macOS and of the Linux runner differ.
- *   - Router context: what the router hands a page and sets before the first
+ *   - Router context: what the router hands a page and sets around the first
  *     render, done the same way (see `prepareRouterContext` in the page):
- *     the user from `auth.me()`, date and time format, week start and display
- *     zone from `/preferences`, and `{ user, signal }` as the render context.
+ *     the custom elements it registers (ROUTER_COMPONENTS), the user from
+ *     `auth.me()`, date and time format, week start and display zone from
+ *     `/preferences`, `{ user, signal }` as the render context, and after the
+ *     render `html[data-module-readonly]` for a module the user only reads
+ *     (`markModuleReadonly`).
  *     `window.yuvomi` is a stand-in whose methods do nothing: toasts, counts
  *     and navigation are the shell's, not the page's markup.
  *   - Settled: after `render()` resolved, no request in flight, no view
@@ -63,6 +66,17 @@
  *     `transform`), and without the app's
  *     sheets that box follows the browser's own form controls, which differ
  *     between macOS and the Linux runner.
+ *   - a random id as `rid-<n>`, numbered in the order the master meets it
+ *     (`randomIdNames`): the detail view names its menu
+ *     `detail-view-more-<Math.random() in base 36>`, and a module that draws
+ *     one value more at load (lit-html's marker) shifted the seeded stream and
+ *     every such id with it (#3289). Random is what the harness drew: a word of
+ *     an attribute value (letters and digits, five or more) that begins the
+ *     base-36 digits of a value `Math.random()` gave in this page
+ *     (`__goldenRandoms`, test/component-harness.js). Every attribute gets the
+ *     same name for the same value, so an id and the attributes that point at
+ *     it (`popovertarget`, `aria-controls`, `for`, ...) stay paired, and a
+ *     reference to another id is still a different master.
  * Event listeners and properties other than these are not in the master.
  *
  * Update after a deliberate change: UPDATE_GOLDEN=1 npm run test:page-golden.
@@ -86,6 +100,17 @@ export const SETTLE_STABLE_MS = 1_000;
  * @returns {string}
  */
 export function serializeDocument() {
+  const randomIdNames = (/** @type {number[]} */ drawn) => {
+    const digits = drawn.map((v) => v.toString(36).slice(2));
+    /** @type {Map<string, string>} */
+    const names = new Map();
+    return (/** @type {string} */ value) => value.replace(/[a-z0-9]{5,}/g, (word) => {
+      if (!digits.some((d) => d.startsWith(word))) return word;
+      if (!names.has(word)) names.set(word, `rid-${names.size + 1}`);
+      return /** @type {string} */ (names.get(word));
+    });
+  };
+  const unrandom = randomIdNames(/** @type {any} */ (window).__goldenRandoms ?? []);
   const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
   /** Inputs whose `value` attribute is the default the user can type over. */
   const TYPED = new Set(['', 'text', 'search', 'email', 'url', 'tel', 'password', 'number', 'date', 'time', 'datetime-local', 'month', 'week', 'color', 'range']);
@@ -137,7 +162,9 @@ export function serializeDocument() {
     if (tag === 'input' && (type === 'checkbox' || type === 'radio') && /** @type {HTMLInputElement} */ (el).checked) out.push([':checked', '']);
     if (tag === 'option' && /** @type {HTMLOptionElement} */ (el).selected) out.push([':selected', '']);
     if (tag === 'textarea') out.push([':value', /** @type {HTMLTextAreaElement} */ (el).value]);
-    return out.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    // Named after sorting: the order of the attributes in the element is the
+    // renderer's, the numbering must not follow it.
+    return out.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([n, v]) => [n, unrandom(v)]);
   }
 
   /**
@@ -209,14 +236,26 @@ export async function pinFont(regularUrl, boldUrl) {
 }
 
 /**
+ * The modules public/router.js imports for their side effect alone, at its
+ * top: they register a custom element every page may draw without importing
+ * it. Today `<yuvomi-datepicker>`; without it every date field of a master
+ * was an empty element whose `.value` read undefined, and the meal-plan
+ * import never asked for its preview (#3286). A new `import '/...'` at the
+ * top of the router belongs here as well.
+ */
+export const ROUTER_COMPONENTS = ['/components/datepicker.js'];
+
+/**
  * Sets in the page what the router sets before a page's first render and
  * returns the render context. Runs in the page.
  * @param {string} apiPath '/api.js'
  * @param {string} i18nPath '/i18n.js' (setWeekStart)
  * @param {string} zonePath '/shared/timezone.js' (setDisplayTimeZone)
  * @param {string[]} shellPaths the built '/shell/*.js' modules a page imports
+ * @param {string[]} componentPaths ROUTER_COMPONENTS, imported first as the router does
  */
-export async function prepareRouterContext(apiPath, i18nPath, zonePath, shellPaths = []) {
+export async function prepareRouterContext(apiPath, i18nPath, zonePath, shellPaths = [], componentPaths = []) {
+  for (const path of componentPaths) await import(path);
   const { auth, api } = await import(apiPath);
   const me = await auth.me();
   const user = me?.user ?? null;
@@ -239,6 +278,21 @@ export async function prepareRouterContext(apiPath, i18nPath, zonePath, shellPat
     for (const [name, register] of Object.entries(shell)) if (/^register[A-Z]/.test(name)) register(w.yuvomi);
   }
   return { user };
+}
+
+/**
+ * What the router sets once a page's render resolved (public/router.js
+ * applyModuleReadonly(), #467): `html[data-module-readonly]` while the user
+ * may only read the page's module. layout.css hides the page FAB under it;
+ * without it the masters of every read-only state recorded a FAB the app
+ * never shows (#3284). The router's banner above the page is the shell's,
+ * not the page's, and stays out. Runs in the page.
+ * @param {string} permissionsPath '/permissions.js'
+ * @param {string} navModule the module of the page's route (`navModule` of its spec)
+ */
+export async function markModuleReadonly(permissionsPath, navModule) {
+  const { navModuleAccess } = await import(permissionsPath);
+  document.documentElement.toggleAttribute('data-module-readonly', navModuleAccess(navModule) === 'read');
 }
 
 /**
@@ -338,9 +392,22 @@ export function serializeComputedStyle(props, inherited) {
     }
     return values;
   };
+  // A random id as `rid-<n>`, as serializeDocument names it (#3289; the
+  // function runs in the page on its own, so the namer is its own copy).
+  const randomIdNames = (/** @type {number[]} */ drawn) => {
+    const digits = drawn.map((v) => v.toString(36).slice(2));
+    /** @type {Map<string, string>} */
+    const names = new Map();
+    return (/** @type {string} */ value) => value.replace(/[a-z0-9]{5,}/g, (word) => {
+      if (!digits.some((d) => d.startsWith(word))) return word;
+      if (!names.has(word)) names.set(word, `rid-${names.size + 1}`);
+      return /** @type {string} */ (names.get(word));
+    });
+  };
+  const unrandom = randomIdNames(/** @type {any} */ (window).__goldenRandoms ?? []);
   /** @param {Element} el */
   const label = (el) => {
-    const id = el.id ? `#${el.id}` : '';
+    const id = el.id ? `#${unrandom(el.id)}` : '';
     const classes = [...el.classList].sort().map((c) => `.${c}`).join('');
     return `${el.localName}${id}${classes}`;
   };
