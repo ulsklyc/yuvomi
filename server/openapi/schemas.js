@@ -31,6 +31,7 @@ import { modulesSchemas } from './schemas/modules.ts';
 import { availabilitySchemas } from './schemas/availability.ts';
 import { wasteSchemas } from './schemas/waste.ts';
 import { wasteInputSchemas } from './waste-inputs.js';
+import { contactsSchemas } from './schemas/contacts.ts';
 
 export const schemas = {
   ...calendarSchemas,
@@ -57,4 +58,5 @@ export const schemas = {
   ...wasteSchemas,
   // Die Anfrage-Schemata der Abfuhr (#2810) stehen in waste-inputs.js.
   ...wasteInputSchemas(),
+  ...contactsSchemas,
 };

@@ -252,7 +252,7 @@
 ["paths /api/v1/notes/categories","c59033d798af238af42d6a720042ce5d84c20aaf9c2d61527a4cc2227cf0970a"],
 ["paths /api/v1/notes/categories/reorder","16bf51a7b9e5cfb5187270207eb13de9c04c04174906bf993f3a5e39b4199617"],
 ["paths /api/v1/notes/categories/{id}","827fe1ec582dfe4d90b2d1d1a655a54c0bb9c6f9ecaf04cdce3f9905c153d3ea"],
-["paths /api/v1/contacts","931825c37304593fa49de4321af54f6f71c844ffc0e78a4a6572b9184f985050"],
+["paths /api/v1/contacts","0135586a9cdac01de542bf85f0b0b03b482edfb9e12d7bb3d4fee6a5f76f8a83"],
 ["paths /api/v1/contacts/import","8cbcdef1c94bb8c3055e8f26ee93f2eb26143c4af54d8e34c96175b9e7734db6"],
 ["paths /api/v1/contacts/meta","06f2922614aaf626f2c88e96843b7c9396d350a1fc69e65205288dc2063475bb"],
 ["paths /api/v1/contacts/categories","37572879ef8fc00afa0a0e37ac96c50b20ed37294b3b48c2c7b0c371b8e36ab4"],
@@ -265,7 +265,7 @@
 ["paths /api/v1/contacts/cardav/accounts/{id}/addressbooks/refresh","b526c25d814fdd95c8e84248645d1eb617f3cc295b362f664c9238d8e4ec3fc4"],
 ["paths /api/v1/contacts/cardav/addressbooks/{id}","e842de746d4b403064d3e22e93bfb917f00f6ee7c3e3754a4b23678d23671a0c"],
 ["paths /api/v1/contacts/cardav/accounts/{id}/sync","ea022d0a2446cc75ff99176b3e0561099d9ec12c23317bc2db43c7a19bebeaf1"],
-["paths /api/v1/contacts/{id}","4fbd541d5ef7ec3abef70af8033b1348c14139d55afb2eddc9825ff7656a1d9a"],
+["paths /api/v1/contacts/{id}","d305e7670742cb38d31f56d684d5f699c6572e1e8dda7c46b37ba9574dd6ce3c"],
 ["paths /api/v1/contacts/{id}/vcard","e97fdc393c294060b4ae56719e29339b0d507527f7bc0e2fdcb3576b86811b62"],
 ["paths /api/v1/contacts/{id}/photo","8f85b2fe158d1c87abd105f5bc4d297ee24e4df0a161c0e10f0973da3f82e78e"],
 ["paths /api/v1/birthdays","ab8b32f877db7a08a5450f4923f2d6bbc2e904894214748c9591c536142bf5d7"],
@@ -833,5 +833,9 @@
 ["schemas WasteFeedTypeSelectionInput","4b12935b905f291faa3d1226a72ff0c6a7123e4474bc32f42a6bdb6ec57d9f7c"],
 ["schemas WasteMappingProfileInput","39707f74346b96d110c7aee8e86955288c832dd67fa829cb5cc8fed541ea5ece"],
 ["schemas WasteMappingProfileImportPreviewInput","d19da52cfa80d96cccda890826ba30dd0dd25c62809f0fb734dda5c9f6e4b68a"],
-["schemas WasteMappingProfileImportCommitInput","ff906270aa9d6a73804569af62b32c34d114ac5b8c187024eeba9dc833ea96c2"]
+["schemas WasteMappingProfileImportCommitInput","ff906270aa9d6a73804569af62b32c34d114ac5b8c187024eeba9dc833ea96c2"],
+["schemas ContactListEntry","3f562658fd34578603c903169005b656c254d0e0bfdb7c1a883d1df31ef9e546"],
+["schemas Contact","cb89b99a71db535a96473852ba1b714805becb554482584b8dc2723d01f0d000"],
+["schemas ContactsResponse","c1756fbb781826147eb30bbad5847bf4f88d55a57a0a01a45a6f823f8fa7881f"],
+["schemas ContactResponse","4d93d151011e082fe95443447b894a7a4d9ade4543283a6e4d0b4cc6ab65233d"]
 ]
