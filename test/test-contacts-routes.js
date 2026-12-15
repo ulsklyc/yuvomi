@@ -784,10 +784,38 @@ try {
     const PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
     const created = await jsend(base, 'POST', { name: 'Foto-PUT' });
     const id = created.body.data.id;
+    // AUCH DIE PUT-ANTWORT FUEHRT DIE BYTES NICHT (#3329). Hier stand
+    // `withPhoto.body.data.photo === PHOTO`: PUT gab `CONTACT_SELECT` ungefiltert
+    // zurueck. Ob das Foto gesetzt ist, sagt `has_photo`; die Bytes liest das
+    // Detail ueber GET /:id/photo.
     const withPhoto = await jsend(`${base}/${id}`, 'PUT', { photo: PHOTO });
-    assert(withPhoto.body.data.photo === PHOTO, `nach PUT: photo fehlt`);
+    assert(withPhoto.body.data.has_photo === 1, `nach PUT: has_photo sollte 1 sein, ist ${withPhoto.body.data.has_photo}`);
+    assert(!('photo' in withPhoto.body.data), 'nach PUT: photo darf nicht im Payload stehen');
+    assert((await fetch(`${base}/${id}/photo`)).status === 200, 'nach PUT: das Bild liegt unter /:id/photo');
     const removed = await jsend(`${base}/${id}`, 'PUT', { photo: null });
-    assert(removed.body.data.photo === null, `nach Entfernen: photo sollte null sein, ist ${removed.body.data.photo}`);
+    assert(removed.body.data.has_photo === 0, `nach Entfernen: has_photo sollte 0 sein, ist ${removed.body.data.has_photo}`);
+    assert(!('photo' in removed.body.data), 'nach Entfernen: photo darf nicht im Payload stehen');
+  });
+
+  await asyncTest('POST / und POST /import antworten mit has_photo, ohne photo (#3329)', async () => {
+    // Vor dem Fix las `createdContact()` `SELECT * FROM contacts`: die Bytes
+    // standen in der Antwort, `has_photo` fehlte, und ein API-Client bekam
+    // eine andere Gestalt als von Liste und Detail.
+    const PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const created = (await jsend(base, 'POST', { name: 'Foto-POST', photo: PHOTO })).body.data;
+    assert(created.has_photo === 1, `POST: has_photo sollte 1 sein, ist ${created.has_photo}`);
+    assert(!('photo' in created), 'POST: photo darf nicht im Payload stehen');
+    // Dieselbe Gestalt wie das Detail: jedes Feld des Details steht auch in
+    // der Antwort des Anlegens (und umgekehrt).
+    const detail = (await jget(`${base}/${created.id}`)).body.data;
+    assert(JSON.stringify(Object.keys(created).sort()) === JSON.stringify(Object.keys(detail).sort()),
+      `POST und Detail tragen verschiedene Felder: ${Object.keys(created).sort()} / ${Object.keys(detail).sort()}`);
+    const plain = (await jsend(base, 'POST', { name: 'Ohne-Foto-POST' })).body.data;
+    assert(plain.has_photo === 0, `POST ohne Foto: has_photo sollte 0 sein, ist ${plain.has_photo}`);
+    assert(!('photo' in plain), 'POST ohne Foto: photo darf nicht im Payload stehen');
+    const imported = (await jsend(`${base}/import`, 'POST', { contacts: [{ name: 'Foto-Import', photo: PHOTO }] })).body.data.created[0];
+    assert(imported.has_photo === 1, `Import: has_photo sollte 1 sein, ist ${imported.has_photo}`);
+    assert(!('photo' in imported), 'Import: photo darf nicht im Payload stehen');
   });
 
   await asyncTest('POST / mit ungültigem Foto → 400 (#2128)', async () => {
