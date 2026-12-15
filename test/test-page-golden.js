@@ -593,10 +593,11 @@ test('normaliser: a random id is named by its order, not by the stream it came f
     })()`));
     assert.equal(shifted, first, 'a shifted stream leaves the master unchanged');
     assert.equal(shiftedStyles, firstStyles, 'and the computed-style master');
+    // First, before the numbering: seven letters like a random word, and only a word that
+    // begins a drawn value is renamed. Without that check every id here would be.
+    assert.match(first, /<label for="username">/, 'an id of the markup stays as it is');
     assert.match(first, /<button aria-controls="more-rid-1" popovertarget="more-rid-1">/);
     assert.match(first, /<div id="more-rid-1" popover>/);
-    // Seven letters like a random word: only a word that begins a drawn value is renamed.
-    assert.match(first, /<label for="username">/, 'an id of the markup stays as it is');
     assert.match(firstStyles, /div#more-rid-1/);
     assert.notEqual(broken, first, 'a trigger that names another panel is a different master');
     assert.match(broken, /popovertarget="more-rid-1"/);
