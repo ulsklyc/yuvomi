@@ -200,7 +200,8 @@ const testDoor = {
 type LooseState<T> = { [K in keyof T]: T[K] extends readonly unknown[] ? any[] : any };
 type LooseDoor<T> = {
   [K in keyof T]: K extends 'state' ? LooseState<T[K]>
-    : T[K] extends (...args: any[]) => infer R ? (...args: any[]) => R : any;
+    : T[K] extends (...args: any[]) => infer R ? (...args: any[]) => R
+    : T[K] extends string | number | boolean ? T[K] : any;
 };
 
 export const __test: LooseDoor<typeof testDoor> = testDoor;
