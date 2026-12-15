@@ -2010,8 +2010,9 @@ test('#2705 Review: die Antwort nennt ALLE eigenen Erinnerungen, die mitgingen -
   `);
   // GET /reminders liefert nur die juengste Zeile; PUT /reminders legt bis zu
   // fuenf an. Die Leseansicht kannte also nicht alle eigenen.
-  ins.run(id, '2026-11-13T08:00:00', ALICE, '2026-11-13T08:00:03.000Z', 0);
+  // Die spaetere zuerst: die Antwort sortiert nach Zeitpunkt, nicht nach Zeile.
   ins.run(id, '2026-11-13T16:00:00', ALICE, null, 0);
+  ins.run(id, '2026-11-13T08:00:00', ALICE, '2026-11-13T08:00:03.000Z', 0);
   ins.run(id, '2026-11-13T12:00:00', ALICE, null, 1);
   seedReminder(id, BOB);
   const r = await call('PUT', `/${id}`, { as: { id: ALICE, role: 'admin' }, body: { due_date: null, due_time: null } });

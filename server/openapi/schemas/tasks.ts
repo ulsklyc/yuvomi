@@ -174,7 +174,7 @@ export const tasksSchemas = {
           type: 'object',
           required: ['remind_at', 'sent'],
           properties: {
-            remind_at: { type: 'string', description: 'Naive UTC, as stored.' },
+            remind_at: { type: 'string', description: 'As stored: UTC; rows from up to v2.68.0 may carry an offset. `PUT /reminders` accepts either.' },
             sent: { type: 'boolean' },
           },
         },
