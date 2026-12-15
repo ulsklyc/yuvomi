@@ -1,0 +1,882 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/kitchen/summary?today=2026-03-11 200
+# GET /api/v1/pantry 200
+# GET /api/v1/preferences 200
+<main class="has-kitchen-tabs" id="component-root">
+  <nav aria-label="Küche" class="has-seg-indicator kitchen-tabs-bar sub-tabs-bar u-scroll-fade">
+    <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+    </span>
+    <span aria-hidden="true" class="module-seal module-seal--head">
+      <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+        <path d="M7.5 3.5v8a2 2 0 0 1-2 2h-.5v7">
+        </path>
+        <path d="M5.5 3.5v6M7.5 3.5v6M9.5 3.5v6">
+        </path>
+        <path d="M17 3.5c-1.8 0-3 1.5-3 3.5v5h2.2v8.5h1.6V3.5z">
+        </path>
+      </svg>
+    </span>
+    <span aria-hidden="true" class="sub-tabs-bar__title">
+      Küche
+    </span>
+    <a class="sub-tab" data-tab-id="/meals" href="/meals" id="sub-tabs-1-tab-meals">
+      <span class="sub-tab__label">
+        Mahlzeiten
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a class="sub-tab" data-tab-id="/recipes" href="/recipes" id="sub-tabs-1-tab-recipes">
+      <span class="sub-tab__label">
+        Rezepte
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a aria-label="Einkauf: 12 offene Artikel" class="sub-tab" data-tab-id="/shopping" href="/shopping" id="sub-tabs-1-tab-shopping">
+      <span class="sub-tab__label">
+        Einkauf
+      </span>
+      <span aria-hidden="true" class="sub-tab__badge">
+        12
+      </span>
+    </a>
+    <a aria-current="page" class="sub-tab sub-tab--active" data-seg-active data-tab-id="/pantry" href="/pantry" id="sub-tabs-1-tab-pantry">
+      <span class="sub-tab__label">
+        Vorrat
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <div class="kitchen-tabs-bar__trailing">
+      <button aria-label="Vorrat durchsuchen" class="btn btn--ghost btn--icon btn--icon-tight pantry-search-toggle" type="button">
+        <i aria-hidden="true" data-lucide="search">
+        </i>
+      </button>
+    </div>
+  </nav>
+  <div class="app-page app-page--reading page-measure--narrow pantry-page" data-composition="reading">
+    <h1 class="sr-only">
+      Vorrat
+    </h1>
+    <div aria-live="polite" class="sr-only" id="pantry-live" role="status">
+    </div>
+    <div class="page-toolbar page-toolbar--in-group" data-popover-menus="true">
+      <label class="page-search page-search--field page-toolbar__center pantry-search" for="pantry-search">
+        <span class="page-search__label sr-only">
+          Vorrat durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="pantry-search" placeholder="Vorrat durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <button aria-label="Lagerorte verwalten" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--direct" data-action="manage-locations" title="Lagerorte verwalten" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="map-pin">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="pantry-body">
+      <div class="list-scroller page-scrollport pantry-list" data-popover-menus="true" data-scroll-port="pantry" id="pantry-list">
+        <div aria-label="Filter" class="page-chip-row pantry-filters u-scroll-fade" data-fade-wired="true" id="pantry-filters" role="group">
+          <button aria-pressed="true" class="filter-chip filter-chip--active filter-chip--sm" data-filter="all" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="boxes">
+            </i>
+            <span>
+              Alle
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="soon" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="clock">
+            </i>
+            <span>
+              Läuft bald ab
+            </span>
+            <span class="filter-chip__count">
+              2
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="place:1" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="archive">
+            </i>
+            <span>
+              Vorratsschrank
+            </span>
+            <span class="filter-chip__count">
+              2
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="place:3" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="snowflake">
+            </i>
+            <span>
+              Gefrierschrank
+            </span>
+            <span class="filter-chip__count">
+              1
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="place:4" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="warehouse">
+            </i>
+            <span>
+              Keller
+            </span>
+            <span class="filter-chip__count">
+              1
+            </span>
+          </button>
+        </div>
+        <section class="list-group pantry-group">
+          <h2 class="list-group__title">
+            <span>
+              Tiefkühl
+            </span>
+            <span class="list-group__count">
+              1
+            </span>
+          </h2>
+          <ul class="pantry-rows row-carrier">
+            <li class="pantry-swipe swipe-row" data-swipe-id="14">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <div class="list-row pantry-row" data-id="14" data-product-key="p3">
+                <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                  <span class="pantry-row__headline">
+                    <span class="list-row__name">
+                      golden.pantry.peas
+                    </span>
+                  </span>
+                  <span class="list-row__meta pantry-row__meta">
+                    <span class="pantry-row__quantity">
+                      1,5 Beutel
+                    </span>
+                    <span class="pantry-row__where">
+                      <span aria-hidden="true" class="pantry-row__lead-sep">
+                        ·
+                      </span>
+                      <span class="pantry-row__place">
+                        Gefrierschrank
+                      </span>
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Bearbeiten
+                  </span>
+                </button>
+                <div class="list-row__actions">
+                  <div class="pantry-row__cart-slot">
+                  </div>
+                  <div class="pantry-stepper" data-step="1">
+                    <button aria-label="Menge verringern: golden.pantry.peas" class="pantry-stepper__btn" data-action="decrease" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                      </i>
+                    </button>
+                    <button aria-label="Menge erhöhen: golden.pantry.peas" class="pantry-stepper__btn" data-action="increase" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+          </ul>
+        </section>
+        <section class="list-group pantry-group">
+          <h2 class="list-group__title">
+            <span>
+              Sonstiges
+            </span>
+            <span class="list-group__count">
+              12
+            </span>
+          </h2>
+          <ul class="pantry-rows row-carrier">
+            <li class="pantry-swipe swipe-row" data-swipe-id="13">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <div class="list-row pantry-row" data-id="13" data-product-key="p2">
+                <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                  <span class="pantry-row__headline">
+                    <span class="list-row__name">
+                      golden.pantry.beans
+                    </span>
+                  </span>
+                  <span class="list-row__meta pantry-row__meta">
+                    <span class="pantry-row__quantity">
+                      4 Dosen
+                    </span>
+                    <span class="pantry-row__where">
+                      <span aria-hidden="true" class="pantry-row__lead-sep">
+                        ·
+                      </span>
+                      <span class="pantry-row__place">
+                        Vorratsschrank
+                      </span>
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Bearbeiten
+                  </span>
+                </button>
+                <div class="list-row__actions">
+                  <div class="pantry-row__cart-slot">
+                  </div>
+                  <div class="pantry-stepper" data-step="1">
+                    <button aria-label="Menge verringern: golden.pantry.beans" class="pantry-stepper__btn" data-action="decrease" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                      </i>
+                    </button>
+                    <button aria-label="Menge erhöhen: golden.pantry.beans" class="pantry-stepper__btn" data-action="increase" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="pantry-product" data-product-key="p1">
+              <div class="list-row pantry-product__row">
+                <button aria-controls="pantry-batches-p1" aria-expanded="true" class="list-row__main list-row__main--interactive pantry-product__toggle" data-action="toggle-product" type="button">
+                  <span class="pantry-product__text">
+                    <span class="pantry-row__headline">
+                      <span class="list-row__name">
+                        golden.pantry.rice
+                      </span>
+                    </span>
+                    <span class="list-row__meta pantry-row__meta">
+                      <span class="pantry-product__total">
+                        1.250 g insgesamt
+                      </span>
+                      <span class="pantry-product__badges pantry-row__badges">
+                      </span>
+                      <span class="pantry-row__where">
+                        <span aria-hidden="true" class="pantry-row__lead-sep">
+                          ·
+                        </span>
+                        <span class="pantry-product__where">
+                          2 Orte
+                        </span>
+                      </span>
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="icon-sm list-group__chevron" data-lucide="chevron-down">
+                  </i>
+                </button>
+                <div class="list-row__actions pantry-product__actions">
+                  <div class="pantry-row__cart-slot">
+                  </div>
+                </div>
+              </div>
+              <ul class="pantry-batches" id="pantry-batches-p1">
+                <li class="pantry-swipe swipe-row" data-swipe-id="11">
+                  <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                    <i class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </div>
+                  <div class="list-row pantry-row pantry-row--batch" data-id="11" data-product-key="p1">
+                    <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                      <span class="pantry-row__headline">
+                        <span class="list-row__name">
+                          <span class="sr-only">
+                            golden.pantry.rice:
+                          </span>
+                          Vorratsschrank
+                        </span>
+                      </span>
+                      <span class="list-row__meta pantry-row__meta">
+                        <span class="pantry-row__quantity">
+                          500 g
+                        </span>
+                      </span>
+                      <span class="sr-only">
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <div class="list-row__actions">
+                      <div class="pantry-row__cart-slot">
+                      </div>
+                      <div class="pantry-stepper" data-step="100">
+                        <button aria-label="Menge verringern: golden.pantry.rice, Vorratsschrank" class="pantry-stepper__btn" data-action="decrease" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                          </i>
+                        </button>
+                        <button aria-label="Menge erhöhen: golden.pantry.rice, Vorratsschrank" class="pantry-stepper__btn" data-action="increase" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                          </i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </li>
+                <li class="pantry-swipe swipe-row" data-swipe-id="12">
+                  <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                    <i class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </div>
+                  <div class="list-row pantry-row pantry-row--batch" data-id="12" data-product-key="p1">
+                    <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                      <span class="pantry-row__headline">
+                        <span class="list-row__name">
+                          <span class="sr-only">
+                            golden.pantry.rice:
+                          </span>
+                          Keller
+                        </span>
+                      </span>
+                      <span class="list-row__meta pantry-row__meta">
+                        <span class="pantry-row__quantity">
+                          750 g
+                        </span>
+                      </span>
+                      <span class="sr-only">
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <div class="list-row__actions">
+                      <div class="pantry-row__cart-slot">
+                      </div>
+                      <div class="pantry-stepper" data-step="100">
+                        <button aria-label="Menge verringern: golden.pantry.rice, Keller" class="pantry-stepper__btn" data-action="decrease" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                          </i>
+                        </button>
+                        <button aria-label="Menge erhöhen: golden.pantry.rice, Keller" class="pantry-stepper__btn" data-action="increase" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                          </i>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              </ul>
+            </li>
+            <li class="pantry-swipe swipe-row" data-swipe-id="8">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <div class="list-row pantry-row" data-id="8" data-product-key="b8">
+                <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                  <span class="pantry-row__headline">
+                    <span class="list-row__name">
+                      golden.pantry.soon
+                    </span>
+                  </span>
+                  <span class="list-row__meta pantry-row__meta">
+                    <span class="pantry-row__quantity">
+                      1 Stück
+                    </span>
+                    <span class="pantry-row__badges">
+                      <span class="pantry-badge pantry-badge--warning">
+                        Noch 3 Tage
+                      </span>
+                    </span>
+                    <span class="pantry-row__where">
+                      <span aria-hidden="true" class="pantry-row__lead-sep">
+                        ·
+                      </span>
+                      <span class="pantry-row__expiry">
+                        MHD 14.03.
+                      </span>
+                      <span class="pantry-row__place">
+                        · Ohne Lagerort
+                      </span>
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Bearbeiten
+                  </span>
+                </button>
+                <div class="list-row__actions">
+                  <div class="pantry-row__cart-slot">
+                  </div>
+                  <div class="pantry-stepper" data-step="1">
+                    <button aria-label="Menge verringern: golden.pantry.soon" class="pantry-stepper__btn" data-action="decrease" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                      </i>
+                    </button>
+                    <button aria-label="Menge erhöhen: golden.pantry.soon" class="pantry-stepper__btn" data-action="increase" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="pantry-swipe swipe-row" data-swipe-id="9">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <div class="list-row pantry-row" data-id="9" data-product-key="b9">
+                <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                  <span class="pantry-row__headline">
+                    <span class="list-row__name">
+                      goldkiwi pantry 0
+                    </span>
+                  </span>
+                  <span class="list-row__meta pantry-row__meta">
+                    <span class="pantry-row__quantity">
+                      1 Stück
+                    </span>
+                    <span class="pantry-row__where">
+                      <span aria-hidden="true" class="pantry-row__lead-sep">
+                        ·
+                      </span>
+                      <span class="pantry-row__place">
+                        Ohne Lagerort
+                      </span>
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Bearbeiten
+                  </span>
+                </button>
+                <div class="list-row__actions">
+                  <div class="pantry-row__cart-slot">
+                  </div>
+                  <div class="pantry-stepper" data-step="1">
+                    <button aria-label="Menge verringern: goldkiwi pantry 0" class="pantry-stepper__btn" data-action="decrease" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                      </i>
+                    </button>
+                    <button aria-label="Menge erhöhen: goldkiwi pantry 0" class="pantry-stepper__btn" data-action="increase" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="pantry-swipe swipe-row" data-swipe-id="10">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <div class="list-row pantry-row" data-id="10" data-product-key="b10">
+                <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                  <span class="pantry-row__headline">
+                    <span class="list-row__name">
+                      goldkiwi pantry 0
+                    </span>
+                  </span>
+                  <span class="list-row__meta pantry-row__meta">
+                    <span class="pantry-row__quantity">
+                      1 Stück
+                    </span>
+                    <span class="pantry-row__where">
+                      <span aria-hidden="true" class="pantry-row__lead-sep">
+                        ·
+                      </span>
+                      <span class="pantry-row__place">
+                        Ohne Lagerort
+                      </span>
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Bearbeiten
+                  </span>
+                </button>
+                <div class="list-row__actions">
+                  <div class="pantry-row__cart-slot">
+                  </div>
+                  <div class="pantry-stepper" data-step="1">
+                    <button aria-label="Menge verringern: goldkiwi pantry 0" class="pantry-stepper__btn" data-action="decrease" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                      </i>
+                    </button>
+                    <button aria-label="Menge erhöhen: goldkiwi pantry 0" class="pantry-stepper__btn" data-action="increase" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="pantry-swipe swipe-row" data-swipe-id="1">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <div class="list-row pantry-row" data-id="1" data-product-key="b1">
+                <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                  <span class="pantry-row__headline">
+                    <span class="list-row__name">
+                      goldkiwi pantry a
+                    </span>
+                  </span>
+                  <span class="list-row__meta pantry-row__meta">
+                    <span class="pantry-row__quantity">
+                      1 Stück
+                    </span>
+                    <span class="pantry-row__badges">
+                      <span class="pantry-badge pantry-badge--warning">
+                        Läuft heute ab
+                      </span>
+                    </span>
+                    <span class="pantry-row__where">
+                      <span aria-hidden="true" class="pantry-row__lead-sep">
+                        ·
+                      </span>
+                      <span class="pantry-row__expiry">
+                        MHD 11.03.
+                      </span>
+                      <span class="pantry-row__place">
+                        · Ohne Lagerort
+                      </span>
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Bearbeiten
+                  </span>
+                </button>
+                <div class="list-row__actions">
+                  <div class="pantry-row__cart-slot">
+                  </div>
+                  <div class="pantry-stepper" data-step="1">
+                    <button aria-label="Menge verringern: goldkiwi pantry a" class="pantry-stepper__btn" data-action="decrease" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                      </i>
+                    </button>
+                    <button aria-label="Menge erhöhen: goldkiwi pantry a" class="pantry-stepper__btn" data-action="increase" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="pantry-swipe swipe-row" data-swipe-id="2">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <div class="list-row pantry-row" data-id="2" data-product-key="b2">
+                <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                  <span class="pantry-row__headline">
+                    <span class="list-row__name">
+                      goldkiwi pantry b
+                    </span>
+                  </span>
+                  <span class="list-row__meta pantry-row__meta">
+                    <span class="pantry-row__quantity">
+                      1 Stück
+                    </span>
+                    <span class="pantry-row__where">
+                      <span aria-hidden="true" class="pantry-row__lead-sep">
+                        ·
+                      </span>
+                      <span class="pantry-row__place">
+                        Ohne Lagerort
+                      </span>
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Bearbeiten
+                  </span>
+                </button>
+                <div class="list-row__actions">
+                  <div class="pantry-row__cart-slot">
+                  </div>
+                  <div class="pantry-stepper" data-step="1">
+                    <button aria-label="Menge verringern: goldkiwi pantry b" class="pantry-stepper__btn" data-action="decrease" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                      </i>
+                    </button>
+                    <button aria-label="Menge erhöhen: goldkiwi pantry b" class="pantry-stepper__btn" data-action="increase" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="pantry-swipe swipe-row" data-swipe-id="3">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <div class="list-row pantry-row" data-id="3" data-product-key="b3">
+                <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                  <span class="pantry-row__headline">
+                    <span class="list-row__name">
+                      goldkiwi pantry c
+                    </span>
+                  </span>
+                  <span class="list-row__meta pantry-row__meta">
+                    <span class="pantry-row__quantity">
+                      1 Stück
+                    </span>
+                    <span class="pantry-row__where">
+                      <span aria-hidden="true" class="pantry-row__lead-sep">
+                        ·
+                      </span>
+                      <span class="pantry-row__place">
+                        Ohne Lagerort
+                      </span>
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Bearbeiten
+                  </span>
+                </button>
+                <div class="list-row__actions">
+                  <div class="pantry-row__cart-slot">
+                  </div>
+                  <div class="pantry-stepper" data-step="1">
+                    <button aria-label="Menge verringern: goldkiwi pantry c" class="pantry-stepper__btn" data-action="decrease" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                      </i>
+                    </button>
+                    <button aria-label="Menge erhöhen: goldkiwi pantry c" class="pantry-stepper__btn" data-action="increase" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="pantry-swipe swipe-row" data-swipe-id="4">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <div class="list-row pantry-row" data-id="4" data-product-key="b4">
+                <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                  <span class="pantry-row__headline">
+                    <span class="list-row__name">
+                      goldkiwi pantry d
+                    </span>
+                  </span>
+                  <span class="list-row__meta pantry-row__meta">
+                    <span class="pantry-row__quantity">
+                      1 Stück
+                    </span>
+                    <span class="pantry-row__where">
+                      <span aria-hidden="true" class="pantry-row__lead-sep">
+                        ·
+                      </span>
+                      <span class="pantry-row__place">
+                        Ohne Lagerort
+                      </span>
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Bearbeiten
+                  </span>
+                </button>
+                <div class="list-row__actions">
+                  <div class="pantry-row__cart-slot">
+                  </div>
+                  <div class="pantry-stepper" data-step="1">
+                    <button aria-label="Menge verringern: goldkiwi pantry d" class="pantry-stepper__btn" data-action="decrease" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                      </i>
+                    </button>
+                    <button aria-label="Menge erhöhen: goldkiwi pantry d" class="pantry-stepper__btn" data-action="increase" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="pantry-swipe swipe-row" data-swipe-id="5">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <div class="list-row pantry-row" data-id="5" data-product-key="b5">
+                <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                  <span class="pantry-row__headline">
+                    <span class="list-row__name">
+                      goldkiwi pantry e
+                    </span>
+                  </span>
+                  <span class="list-row__meta pantry-row__meta">
+                    <span class="pantry-row__quantity">
+                      1 Stück
+                    </span>
+                    <span class="pantry-row__where">
+                      <span aria-hidden="true" class="pantry-row__lead-sep">
+                        ·
+                      </span>
+                      <span class="pantry-row__place">
+                        Ohne Lagerort
+                      </span>
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Bearbeiten
+                  </span>
+                </button>
+                <div class="list-row__actions">
+                  <div class="pantry-row__cart-slot">
+                  </div>
+                  <div class="pantry-stepper" data-step="1">
+                    <button aria-label="Menge verringern: goldkiwi pantry e" class="pantry-stepper__btn" data-action="decrease" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                      </i>
+                    </button>
+                    <button aria-label="Menge erhöhen: goldkiwi pantry e" class="pantry-stepper__btn" data-action="increase" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="pantry-swipe swipe-row" data-swipe-id="6">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <div class="list-row pantry-row" data-id="6" data-product-key="b6">
+                <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                  <span class="pantry-row__headline">
+                    <span class="list-row__name">
+                      goldkiwi pantry f
+                    </span>
+                  </span>
+                  <span class="list-row__meta pantry-row__meta">
+                    <span class="pantry-row__quantity">
+                      1 Stück
+                    </span>
+                    <span class="pantry-row__where">
+                      <span aria-hidden="true" class="pantry-row__lead-sep">
+                        ·
+                      </span>
+                      <span class="pantry-row__place">
+                        Ohne Lagerort
+                      </span>
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Bearbeiten
+                  </span>
+                </button>
+                <div class="list-row__actions">
+                  <div class="pantry-row__cart-slot">
+                  </div>
+                  <div class="pantry-stepper" data-step="1">
+                    <button aria-label="Menge verringern: goldkiwi pantry f" class="pantry-stepper__btn" data-action="decrease" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                      </i>
+                    </button>
+                    <button aria-label="Menge erhöhen: goldkiwi pantry f" class="pantry-stepper__btn" data-action="increase" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="pantry-swipe swipe-row" data-swipe-id="7">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <div class="list-row pantry-row" data-id="7" data-product-key="b7">
+                <button class="list-row__main list-row__main--interactive pantry-row__main" data-action="edit" type="button">
+                  <span class="pantry-row__headline">
+                    <span class="list-row__name">
+                      goldkiwi pantry g
+                    </span>
+                  </span>
+                  <span class="list-row__meta pantry-row__meta">
+                    <span class="pantry-row__quantity">
+                      1 Stück
+                    </span>
+                    <span class="pantry-row__where">
+                      <span aria-hidden="true" class="pantry-row__lead-sep">
+                        ·
+                      </span>
+                      <span class="pantry-row__place">
+                        Ohne Lagerort
+                      </span>
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Bearbeiten
+                  </span>
+                </button>
+                <div class="list-row__actions">
+                  <div class="pantry-row__cart-slot">
+                  </div>
+                  <div class="pantry-stepper" data-step="1">
+                    <button aria-label="Menge verringern: goldkiwi pantry g" class="pantry-stepper__btn" data-action="decrease" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                      </i>
+                    </button>
+                    <button aria-label="Menge erhöhen: goldkiwi pantry g" class="pantry-stepper__btn" data-action="increase" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </div>
+    <button aria-label="Artikel hinzufügen" class="page-fab" data-dock-label="Artikel" id="fab-new-pantry-item" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
