@@ -88,11 +88,11 @@ Abweichungen.** Eine `app_migrations.yaml` ist nicht nötig: Name und Pfad der F
 bleiben, Bestandsinstallationen behalten ihren gesetzten Wert, es entfällt nur die
 Pflichtprüfung des Formulars.
 
-Stand 2026-12-15: der PR ist nicht eingereicht (`gh pr list --repo truenas/apps --search yuvomi`
-zeigt nur #5544 und Bot-PRs). Bis dahin liest TrueNAS-Nutzern die Beschreibung von
+Stand 2026-12-15: eingereicht als Issue truenas/apps#6944, der Weg, den schon #5512 nahm (ein
+Maintainer setzte es per #5544 selbst um). Bis zur Umsetzung lesen TrueNAS-Nutzer in der Beschreibung von
 `db_encryption_key` "Leave empty to store the database unencrypted", obwohl der Server seit
-v2.85.0 bei leerem Feld selbst verschlüsselt. Erst mit den Maintainern abstimmen, dann einreichen
-(siehe oben, "Config changes").
+v2.85.0 bei leerem Feld selbst verschlüsselt. Einen PR erst öffnen, wenn ein Maintainer im Issue
+zustimmt (Abschnitt "Versions-Bumps" unten, Config-Änderungen).
 
 ## Namensraum: `yuvomi`, nicht `oikos`
 

@@ -66,7 +66,10 @@ Compose-PR, allein ist sie keinen Versions-Bump wert.
 `storage: dataRoot: data` hat Umbrel selbst eingetragen (Sammelcommit "Enable umbrelOS
 2.0 storage management", 2026-09-16) und am 2026-12-15 hier nachgezogen. Ihre Regel: ein
 Paket, das `storage` erklärt, behält es. Ein PR, der den Spiegel als Quelle nimmt, darf es
-also nie entfernen.
+also nie entfernen. Ebenso gehören
+`data/app/.gitkeep` und `data/backups/.gitkeep` zum Upstream-Paket: die Platzhalter, aus denen
+eine Neuinstallation ihre Datenordner anlegt. Hier sind sie nicht gespiegelt, weil `.gitignore`
+`data/` ausschließt; ein PR aus diesem Spiegel muss sie upstream stehen lassen.
 
 ## Warum das Paket so aussieht
 
