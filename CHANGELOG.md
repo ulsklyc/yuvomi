@@ -98,6 +98,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   item belongs to, so a client that worked yesterday keeps working. Sending both `pantryItemId`
   and `pantryProductId` is refused with 400. Read `pantry_product_id` and send
   `pantryProductId` instead.
+
+### Fixed
+- **Correcting a dose entry now books the stock along with it (#3176).** Marking a dose taken or
+  skipped already deducted or credited the recorded stock, but editing an entry directly (for
+  example to log a forgotten dose, or to undo an accidental one) left the stock untouched - it
+  drifted out of sync, and had to be corrected by hand. A correction that turns an entry `taken`
+  now deducts the same way, and one that turns a `taken` entry into something else now credits the
+  stock back - exactly what the dose really took off, which the entry now keeps, so a dose that
+  found less stock than it needed no longer creates stock when it is taken back, from the dialog or
+  from the undo toast. Skipping a dose that was already marked taken (possible through the API and
+  MCP) now puts its stock back too, and so does deleting a dose that was taken. For API clients
+  this changes `POST /logs/{id}/undo` and `PATCH /logs/{id}`: for an entry booked from now on they
+  credit the stored amount whatever `stock_credit` says, so `{}` no longer credits nothing;
+  `stock_credit` only counts for entries booked before this release. `POST /logs/{id}/undo` now
+  also reports `stock_credited`.
 - **Take a cooked recipe's ingredients out of the pantry in one step.** The recipe detail
   (opened from the meal plan's chef hat, or in Recipes) has a new "Take from pantry" button
   next to "To shopping list". It reduces every ingredient that is linked to a pantry product by
@@ -109,8 +124,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   matched ("1 EL", "a pinch") are left alone and named too. "Undo" puts back exactly what was
   taken. For API clients: `POST /api/v1/recipes/{id}/take-from-pantry` and
   `POST /api/v1/pantry/take/undo`.
-
-### Fixed
 - **Leaving the title blank in a budget entry dialog no longer blocks saving.** The title field is
   now optional. When you leave it empty, the dialog fills in the label of the subcategory (or
   category if there is no subcategory) you selected, so the entry is never saved untitled. Editing

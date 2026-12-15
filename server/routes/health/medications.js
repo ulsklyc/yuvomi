@@ -60,7 +60,74 @@ function deductStock(medId, qty) {
   // WAS WIRKLICH ABGING, nicht was verlangt war (R23, D6): bei 0,5 Tabletten
   // Rest und einer Dosis von 1 gehen 0,5 ab. Genau das schreibt das
   // Zuruecknehmen wieder gut - sonst stuende danach mehr da als vorher.
-  return before - Math.max(0, before - qty);
+  // NIE NEGATIV (Review zu #3232): bei einem Bestand unter 0 (das Formular
+  // nimmt ihn an) ergaebe die Differenz einen negativen "Abzug", und den
+  // schriebe jede Gutschrift als Abzug zurueck. Abgegangen ist dann nichts.
+  return Math.max(0, before - Math.max(0, before - qty));
+}
+
+/**
+ * Bucht eine Dosis vom Bestand ab und HAELT DEN ECHTEN ABZUG IN DER ZEILE
+ * fest (`medication_logs.stock_deducted`, v291, #3176). Fuer jeden Wechsel
+ * eines Eintrags nach `taken`, in der Transaktion des Aufrufers. 0 heisst
+ * "nichts ging ab" (kein Bestand gefuehrt oder keiner verlangt), eine
+ * bekannte Tatsache - NULL bleibt den Zeilen von vor v291.
+ *
+ * Bis hierher kannte nur die Antwort dieser einen Anfrage den Abzug: der Toast
+ * derselben Sitzung schrieb ihn beim Rueckgaengig zurueck, jeder andere Weg
+ * (Dialog "Dosis-Eintrag", neu geladen, anderes Geraet) nur die Dosis - bei
+ * 0,5 Rest und einer Dosis von 1 entstand so Bestand aus dem Nichts (Codex an
+ * #3232).
+ * @param {number | bigint} logId
+ * @param {number} medId
+ * @param {number | null | undefined} qty
+ */
+function bookDose(logId, medId, qty) {
+  const deducted = deductStock(medId, qty);
+  db.get().prepare('UPDATE medication_logs SET stock_deducted = ? WHERE id = ?').run(deducted, logId);
+  return deducted;
+}
+
+/**
+ * Nimmt die Buchung eines genommenen Eintrags zurueck: schreibt gut, was sie
+ * abzog, und raeumt den Abzug in der Zeile ab (NULL). JEDER Wechsel WEG von
+ * `taken` laeuft hierueber (PATCH, undo, skip, ein wiederholtes POST
+ * .../logs, DELETE), in der Transaktion des Aufrufers: der Bestand bildet ab, was
+ * eingenommen wurde, gleich auf welchem Weg - auch ueber API und MCP. Gibt den
+ * gutgeschriebenen Betrag zurueck.
+ *
+ * Steht der Abzug in der Zeile, geht GENAU ER zurueck; `clientCredit` zaehlt
+ * dann nicht. Die fruehere Regel "`{}` schreibt nichts gut" war eine Kruecke,
+ * solange der Server den Abzug nicht kannte: der Client musste ihn aus der
+ * Antwort der Buchung mitbringen, und der Dialog "Dosis-Eintrag", der nur die
+ * Dosis kennt, schrieb bei 0,5 Rest und einer Dosis von 1 eine ganze Tablette
+ * gut (Codex an #3232).
+ *
+ * ALTZEILE (stock_deducted NULL, vor v291 gebucht): die Zeile weiss nicht, was
+ * abging. Dann bleibt die Regel von R23: der Betrag des Clients, gedeckelt auf
+ * die Dosis des Eintrags (oder seines Zeitfensters) - ohne Deckel liesse sich
+ * ueber das Zuruecknehmen ein beliebiger Bestand buchen. Wege ohne eigenen
+ * Betrag (skip, POST) reichen null durch und schreiben dort nichts gut.
+ * @param {Record<string, any>} logRow die Zeile, wie ownLogRow sie liest
+ * @param {number | null} clientCredit `stock_credit`, nur fuer Altzeilen
+ */
+function creditDose(logRow, clientCredit) {
+  let amount;
+  if (logRow.stock_deducted != null) {
+    amount = Number(logRow.stock_deducted) || 0;
+  } else {
+    const planned = logRow.schedule_id
+      ? db.get().prepare('SELECT dose_qty FROM medication_schedules WHERE id = ?').get(logRow.schedule_id)?.dose_qty
+      : null;
+    const cap = Number(logRow.dose_qty ?? planned ?? 0) || 0;
+    amount = clientCredit != null && clientCredit > 0 ? Math.min(clientCredit, cap) : 0;
+  }
+  if (amount > 0) {
+    db.get().prepare('UPDATE medications SET stock_qty = stock_qty + ? WHERE id = ? AND stock_qty IS NOT NULL')
+      .run(amount, logRow.medication_id);
+  }
+  db.get().prepare('UPDATE medication_logs SET stock_deducted = NULL WHERE id = ?').run(logRow.id);
+  return amount;
 }
 
 /**
@@ -468,14 +535,17 @@ router.post('/medications/:id/logs', validateRequest(), (req, res) => {
         nextStatus === 'taken' ? (existing.status === 'taken' && !takenAt.value ? existing.taken_at : nextTakenAt) : null,
         dose, b.note === undefined ? 0 : 1, note.value ?? null, existing.id,
       );
-      const deducted = nextStatus === 'taken' && existing.status !== 'taken' ? deductStock(medId, b.stock_deduct) : 0;
+      const deducted = nextStatus === 'taken' && existing.status !== 'taken' ? bookDose(existing.id, medId, b.stock_deduct) : 0;
+      // Verlaesst die Wiederholung `taken`, geht der Abzug zurueck wie bei
+      // skip und undo (creditDose).
+      if (existing.status === 'taken' && nextStatus !== 'taken') creditDose(existing, null);
       return { row: db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(existing.id), created: false, deducted };
     }
     const result = db.get().prepare(`
       INSERT INTO medication_logs (medication_id, schedule_id, scheduled_at, status, taken_at, dose_qty, note)
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `).run(medId, scheduleId, scheduledAt.value, nextStatus, nextTakenAt, dose, note.value);
-    const deducted = nextStatus === 'taken' ? deductStock(medId, b.stock_deduct) : 0;
+    const deducted = nextStatus === 'taken' ? bookDose(result.lastInsertRowid, medId, b.stock_deduct) : 0;
     return { row: db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(result.lastInsertRowid), created: true, deducted };
   });
   res.status(created ? 201 : 200).json({ data: row, stock_deducted: deducted });
@@ -502,11 +572,16 @@ function updateLogStatus(req, res, newStatus) {
     // Dosis doppelt vom Bestand.
     const deducted = withTx(db.get(), () => {
       db.get().prepare('UPDATE medication_logs SET status = ?, taken_at = ? WHERE id = ?').run('taken', when, id);
-      return logRow.status !== 'taken' ? deductStock(logRow.medication_id, b.stock_deduct) : 0;
+      return logRow.status !== 'taken' ? bookDose(id, logRow.medication_id, b.stock_deduct) : 0;
     });
     return res.json({ data: db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(id), stock_deducted: deducted });
   }
-  db.get().prepare('UPDATE medication_logs SET status = ?, taken_at = NULL WHERE id = ?').run('skipped', id);
+  // Ein genommener Eintrag, der ausgelassen wird, gibt seinen Abzug zurueck
+  // (creditDose) - in derselben Transaktion wie der Statuswechsel.
+  withTx(db.get(), () => {
+    db.get().prepare('UPDATE medication_logs SET status = ?, taken_at = NULL WHERE id = ?').run('skipped', id);
+    if (logRow.status === 'taken') creditDose(logRow, null);
+  });
   res.json({ data: db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(id), stock_deducted: 0 });
 }
 
@@ -531,7 +606,7 @@ function ownLogRow(id, viewer) {
 
 // --------------------------------------------------------
 // PATCH /logs/:id (#701)
-// Body: { status?, taken_at?, dose_qty?, note? }
+// Body: { status?, taken_at?, dose_qty?, note?, stock_deduct?, stock_credit? }
 //
 // Einen Fehlgriff korrigieren, statt mit ihm zu leben. Vorher gab es nur
 // take/skip, also zwei Einbahnstraßen: die falsche Uhrzeit blieb stehen, und
@@ -540,6 +615,16 @@ function ownLogRow(id, viewer) {
 //
 // `status: 'pending'` ist das Zurücknehmen: der Eintrag steht wieder aus, als
 // wäre nichts angehakt worden.
+//
+// BESTAND GEHÖRT ZUM STATUSWECHSEL (#3176): bis hierher buchten nur POST, take,
+// skip und undo den Bestand mit, diese Route nie - eine per PATCH nachgetragene
+// oder zurückgenommene Dosis ließ den Bestand unverändert stehen, und wer sie
+// benutzte, um vergessene Einnahmen nachzutragen, musste den Bestand von Hand
+// nachrechnen. Jetzt zieht ein Wechsel NACH `taken` ab (wie POST/take) und
+// haelt den Abzug in der Zeile fest, und ein Wechsel WEG von `taken` schreibt
+// genau diesen Abzug gut (wie undo; nur eine Altzeile ohne ihn nimmt
+// `stock_credit`, auf die Dosis gedeckelt) - beides in derselben Transaktion
+// wie der Statuswechsel.
 // --------------------------------------------------------
 router.patch('/logs/:id', validateRequest(), (req, res) => {
   const viewer = viewerId(req);
@@ -569,19 +654,33 @@ router.patch('/logs/:id', validateRequest(), (req, res) => {
     nextTakenAt = null;
   }
 
-  db.get().prepare(`
-    UPDATE medication_logs
-       SET status = ?, taken_at = ?,
-           dose_qty = COALESCE(?, dose_qty),
-           note     = CASE WHEN ? THEN ? ELSE note END
-     WHERE id = ?
-  `).run(
-    nextStatus, nextTakenAt, b.dose_qty ?? null,
-    b.note === undefined ? 0 : 1, note.value ?? null,
-    id,
-  );
+  const wasTaken = logRow.status === 'taken';
+  const willBeTaken = nextStatus === 'taken';
 
-  res.json({ data: db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(id) });
+  const { deducted, credited } = withTx(db.get(), () => {
+    db.get().prepare(`
+      UPDATE medication_logs
+         SET status = ?, taken_at = ?,
+             dose_qty = COALESCE(?, dose_qty),
+             note     = CASE WHEN ? THEN ? ELSE note END
+       WHERE id = ?
+    `).run(
+      nextStatus, nextTakenAt, b.dose_qty ?? null,
+      b.note === undefined ? 0 : 1, note.value ?? null,
+      id,
+    );
+    if (willBeTaken && !wasTaken) {
+      return { deducted: bookDose(id, logRow.medication_id, b.stock_deduct), credited: 0 };
+    }
+    if (wasTaken && !willBeTaken) {
+      // Der Abzug aus der Zeile; nur eine Altzeile ohne ihn nimmt
+      // `stock_credit`, auf die Dosis gedeckelt (creditDose, R23 D6).
+      return { deducted: 0, credited: creditDose(logRow, b.stock_credit ?? null) };
+    }
+    return { deducted: 0, credited: 0 };
+  });
+
+  res.json({ data: db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(id), stock_deducted: deducted, stock_credited: credited });
 });
 
 // --------------------------------------------------------
@@ -609,13 +708,23 @@ router.delete('/logs/:id', validateRequest(), (req, res) => {
     });
   }
 
-  db.get().prepare('DELETE FROM medication_logs WHERE id = ?').run(id);
+  // EINE GELOESCHTE EINNAHME FEHLT NICHT MEHR IM BESTAND (Review zu #3232):
+  // der gespeicherte Abzug geht zurueck, in derselben Transaktion wie das
+  // Loeschen (creditDose; eine Altzeile ohne ihn bucht wie bisher nichts).
+  // Ein Wiederherstellen gibt es am Server nicht: der Dialog nimmt die Zeile
+  // nur aus dem Bild und schickt DELETE erst mit dem Ende der Toast-Frist
+  // (deleteRowWithUndo), "Rueckgaengig" erreicht den Server nie. Was hier
+  // ankommt, ist endgueltig - die Gutschrift auch.
+  withTx(db.get(), () => {
+    if (logRow.status === 'taken') creditDose(logRow, null);
+    db.get().prepare('DELETE FROM medication_logs WHERE id = ?').run(id);
+  });
   res.json({ data: { id } });
 });
 
 // --------------------------------------------------------
 // POST /logs/:id/undo (R23, D6)
-// Body: { stock_credit? }  - was die Buchung abgezogen hat (`stock_deducted`)
+// Body: { stock_credit? }  - nur fuer Altzeilen ohne gespeicherten Abzug
 //
 // DER RUECKWEG DES TOASTS nach "Eingenommen"/"Ausgelassen". Bis R23 korrigierte
 // das Zuruecknehmen nur den Eintrag, nie den Bestand (#701) - eine versehentlich
@@ -624,9 +733,11 @@ router.delete('/logs/:id', validateRequest(), (req, res) => {
 //  - ein geplanter Eintrag steht wieder aus (`pending`, ohne Einnahmezeit) -
 //    loeschen hiesse, der Scheduler legte ihn beim naechsten Lauf neu an;
 //  - ein Eintrag ohne Plan (Bedarfsdosis) geht ganz, er war die Tat selbst;
-//  - der Bestand bekommt `stock_credit` gut, aber nur, wo einer gefuehrt wird.
-// Die Gutschrift ist gedeckelt auf die Dosis des Eintrags, und nur, wer das
-// Medikament schreiben darf, kommt hierher (writableChild).
+//  - der Bestand bekommt den Abzug gut, den die Buchung in der Zeile
+//    festhielt (v291, #3176), aber nur, wo einer gefuehrt wird; nur eine
+//    Altzeile ohne ihn nimmt `stock_credit`, auf die Dosis des Eintrags
+//    gedeckelt (creditDose).
+// Nur, wer das Medikament schreiben darf, kommt hierher (writableChild).
 // --------------------------------------------------------
 router.post('/logs/:id/undo', validateRequest(), (req, res) => {
   const viewer = viewerId(req);
@@ -639,28 +750,25 @@ router.post('/logs/:id/undo', validateRequest(), (req, res) => {
   if (logRow.status === 'pending') {
     return res.status(409).json({ error: 'This dose is not recorded.', code: 409, reason: 'health_dose_pending' });
   }
-  // NIE MEHR ALS DIE DOSIS DES EINTRAGS (Sicherheitspruefung zu R23): die
-  // Gutschrift kommt vom Client, und ohne Deckel liesse sich ueber das
-  // Zuruecknehmen ein beliebiger Bestand buchen. Abgezogen hat die Buchung
-  // hoechstens ihre Dosis (die des Eintrags, sonst die des Zeitfensters).
-  const planned = logRow.schedule_id
-    ? db.get().prepare('SELECT dose_qty FROM medication_schedules WHERE id = ?').get(logRow.schedule_id)?.dose_qty
-    : null;
-  const cap = Number(logRow.dose_qty ?? planned ?? 0) || 0;
-  const credited = logRow.status === 'taken' && credit > 0 ? Math.min(credit, cap) : 0;
-  const removed = withTx(db.get(), () => {
-    if (credited > 0) {
-      db.get().prepare('UPDATE medications SET stock_qty = stock_qty + ? WHERE id = ? AND stock_qty IS NOT NULL')
-        .run(credited, logRow.medication_id);
-    }
+  // Ein ausgelassener Eintrag hat nichts abgezogen, also nichts gutzuschreiben
+  // (skip hat einen Abzug schon zurueckgegeben). Fuer einen genommenen geht der
+  // Abzug aus der Zeile zurueck; nur bei einer Altzeile ohne ihn kommt der
+  // Betrag vom Client, NIE MEHR ALS DIE DOSIS DES EINTRAGS (Sicherheitspruefung
+  // zu R23, creditDose).
+  // Die Antwort nennt wie PATCH, was gutgeschrieben wurde (`stock_credited`).
+  const { removed, credited } = withTx(db.get(), () => {
+    const credited = logRow.status === 'taken' ? creditDose(logRow, credit) : 0;
     if (!logRow.schedule_id) {
       db.get().prepare('DELETE FROM medication_logs WHERE id = ?').run(id);
-      return true;
+      return { removed: true, credited };
     }
     db.get().prepare("UPDATE medication_logs SET status = 'pending', taken_at = NULL WHERE id = ?").run(id);
-    return false;
+    return { removed: false, credited };
   });
-  res.json({ data: removed ? { id, removed: true } : db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(id) });
+  res.json({
+    data: removed ? { id, removed: true } : db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(id),
+    stock_credited: credited,
+  });
 });
 
 // POST /logs/:id/take
