@@ -38,9 +38,16 @@ import { todayKey as householdToday } from '../utils/timezone.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
 import { MAX_PANTRY_TAKE_CHANGES } from '../openapi/array-limits.js';
 
+// Dieselben 18 Zeichen wie utils/scale-quantity.js (#3310) - beide Tabellen
+// muessen zusammen wachsen, sonst liest „Aus Vorrat nehmen" bei den
+// Portionen der Zutat (Faktor 1, takeRecipeFromPantry() schickt {}) eine
+// Menge, die der Skalierer schon konnte, wieder als no_amount.
 const VULGAR_FRACTIONS = new Map([
   ['½', 1 / 2], ['⅓', 1 / 3], ['⅔', 2 / 3], ['¼', 1 / 4], ['¾', 3 / 4],
-  ['⅕', 1 / 5], ['⅙', 1 / 6], ['⅛', 1 / 8],
+  ['⅕', 1 / 5], ['⅖', 2 / 5], ['⅗', 3 / 5], ['⅘', 4 / 5],
+  ['⅙', 1 / 6], ['⅚', 5 / 6], ['⅐', 1 / 7],
+  ['⅛', 1 / 8], ['⅜', 3 / 8], ['⅝', 5 / 8], ['⅞', 7 / 8],
+  ['⅑', 1 / 9], ['⅒', 1 / 10],
 ]);
 
 /**
@@ -75,7 +82,7 @@ export function parseIngredientAmount(text) {
   if (/^[+\-\u2212]/.test(digitsOnly)) return null;
   if (/^[1-9]\d{0,2}(?:[.,]\d{3})+(?!\d)/.test(digitsOnly)) return null;
 
-  const vulgar = ascii.match(/^(\d+)?\s*([½⅓⅔¼¾⅕⅙⅛])\s*(.*)$/);
+  const vulgar = ascii.match(/^(\d+)?\s*([¼-¾⅐-⅞])\s*(.*)$/);
   if (vulgar) {
     const amount = Number(vulgar[1] ?? 0) + (VULGAR_FRACTIONS.get(vulgar[2]) ?? 0);
     return { amount, unit: vulgar[3].trim() };
