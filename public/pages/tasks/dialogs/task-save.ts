@@ -53,9 +53,23 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
   const dueDate = parseDateInput(dueDateRaw);
   const rrule = getRRuleValues(document as any, 'task');
   const reminderToggle = form.querySelector('#reminder-toggle');
+  // MELDUNGEN ZUR FAELLIGKEIT STEHEN AM FELD (reportFieldError: Text darunter,
+  // Fokus und Scroll dorthin). Unten im Dialog lagen sie unter der Falz - wer
+  // speicherte, sah keinen Fehler, nur einen Knopf, der nichts tat.
+  const failAt = (field: Element, msg: string) => {
+    submitBtn.disabled = false;
+    submitBtn.textContent = originalLabel;
+    reportFieldError(field, msg);
+  };
+  const dueDateField = form.querySelector('#task-due-date');
+  if (!(startDateRaw && !isDateInputValid(startDateRaw)) && !isDateInputValid(dueDateRaw) && dueDateField) {
+    failAt(dueDateField, t('calendar.invalidDate'));
+    return;
+  }
   if ((startDateRaw && !isDateInputValid(startDateRaw)) || !isDateInputValid(dueDateRaw) || !rrule.valid_until) {
     errorEl.textContent = t('calendar.invalidDate');
     errorEl.hidden = false;
+    errorEl?.scrollIntoView?.({ block: 'nearest' });
     submitBtn.disabled = false;
     submitBtn.textContent = originalLabel;
     return;
@@ -92,10 +106,18 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
   const resetSubmit = (msg: string) => {
     errorEl.textContent = msg;
     errorEl.hidden = false;
+    // Die Zeile steht am Ende des Dialogs; ohne den Sprung blieb sie unter der
+    // Falz, und das Speichern sah aus, als haette es nichts getan.
+    errorEl?.scrollIntoView?.({ block: 'nearest' });
     submitBtn.disabled = false;
     submitBtn.textContent = originalLabel;
   };
-  if (dueTimeRaw && !dueTime) { resetSubmit(t('calendar.invalidDate')); return; }
+  const dueTimeField = form.querySelector('#task-due-time');
+  if (dueTimeRaw && !dueTime) {
+    if (dueTimeField) failAt(dueTimeField, t('calendar.invalidDate'));
+    else resetSubmit(t('calendar.invalidDate'));
+    return;
+  }
   body.due_time = dueTime || null;
   if (form.status) body.status = form.status.value;
 
@@ -167,12 +189,17 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
   const lockedReminderPresent = !canWriteReminder && !!reminderToggle?.checked;
   const dueDateWhenOpened = form.querySelector('.reminder-section[data-locked-due]')?.dataset.lockedDue || '';
   if (lockedReminderPresent && dueDateWhenOpened && !dueDate) {
-    resetSubmit(t('tasks.reminderLockedNeedsDueDate'));
+    if (dueDateField) failAt(dueDateField, t('tasks.reminderLockedNeedsDueDate'));
+    else resetSubmit(t('tasks.reminderLockedNeedsDueDate'));
     return;
   }
   let remindAt = null;
   if (wantsReminder) {
-    if (!dueDate) { resetSubmit(t('tasks.reminderNeedsDueDate')); return; }
+    if (!dueDate) {
+      if (dueDateField) failAt(dueDateField, t('tasks.reminderNeedsDueDate'));
+      else resetSubmit(t('tasks.reminderNeedsDueDate'));
+      return;
+    }
     const offsetField = form.querySelector('#reminder-offset');
     const offsetPreset = offsetField?.value || 'offset_none';
     // ES FEHLT DER VORLAUF, NICHT DAS DATUM (#2705, Frage 5). Schalter an,
@@ -182,14 +209,8 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
     // Text darunter, Fokus und Scroll dorthin) - unten im Dialog laege sie
     // unter der Falz.
     if (offsetPreset === 'offset_none') {
-      if (offsetField) {
-        const btn = /** @type {HTMLButtonElement} */ (submitBtn);
-        btn.disabled = false;
-        btn.textContent = originalLabel;
-        reportFieldError(offsetField, t('tasks.reminderNeedsOffset'));
-      } else {
-        resetSubmit(t('tasks.reminderNeedsOffset'));
-      }
+      if (offsetField) failAt(offsetField, t('tasks.reminderNeedsOffset'));
+      else resetSubmit(t('tasks.reminderNeedsOffset'));
       return;
     }
     remindAt = reminderRemindAtFromForm(form, { dueDate, dueTime: body.due_time });
@@ -224,7 +245,11 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
       // PUT liefert `next_due_date` nur beim Uebergang nach „erledigt".
       const response = await api.put(`/tasks/${taskId}`, body);
       const seriesText = body.status === 'done' ? seriesDoneText(response, { title: body.title }) : null;
-      showToast(seriesText ?? t('tasks.savedToast'), 'success');
+      // Mit dem Datum gehen ALLE Erinnerungen der Aufgabe (#2705, Trigger aus
+      // Migration 292) - auch die anderer Mitglieder, die dieser Dialog nie
+      // gezeigt hat. Das sagt die Quittung, statt sie still verschwinden zu lassen.
+      const othersGone = Number(response?.data?.reminders_removed_others) > 0;
+      showToast(seriesText ?? t(othersGone ? 'tasks.savedOthersRemindersRemoved' : 'tasks.savedToast'), 'success');
     } else {
       const res = await api.post('/tasks', body);
       savedTaskId = res.data?.id;

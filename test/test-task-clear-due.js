@@ -17,8 +17,10 @@
  *            Erinnerungen mitgingen, und die Meldungen am Feld statt unten.
  * Ausfuehren: npm run test:task-clear-due
  */
+import { markupOf } from './lit-markup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { nothing } from 'lit-html';
 
 // Ein Fenster ohne Browser: die Globals werden ueber `g` gesetzt, damit der
 // Typpruefer sie nicht gegen die echten DOM-Typen haelt.
@@ -42,7 +44,7 @@ g.document.documentElement.classList = {
 
 const { dueClearBody, ownRemindAts, sentRemindAts, clearTaskDue } = await import('../public/utils/task-due.js');
 const { openTaskDetail, __test: detail } = await import('../public/components/task-detail.js');
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 
 const TASK = { id: 7, title: 'Stromrechnung bezahlen', status: 'open', visibility: 'all', created_by: 2, subtasks: [],
@@ -280,18 +282,18 @@ test('der Toast sagt, was gegangen ist - und dass Rueckgaengig fremde Erinnerung
 // --------------------------------------------------------
 
 test('der Knopf unter Datum und Uhrzeit steht nur, wenn es eine Faelligkeit gibt', () => {
-  const withDue = tasks.renderDueClear({ ...TASK }, null);
+  const withDue = markupOf(tasks.renderDueClear({ ...TASK }, null));
   assert.match(withDue, /id="task-due-clear"/);
   assert.match(withDue, /tasks\.clearDue/);
   assert.doesNotMatch(withDue, /id="task-due-clear-row" hidden/);
   assert.doesNotMatch(withDue, /id="task-due-clear" hidden/);
   assert.match(withDue, /id="task-due-clear-hint"[^>]*\shidden/, 'der Hinweis wartet auf den Klick');
 
-  const without = tasks.renderDueClear({ ...TASK, due_date: null, due_time: null }, null);
+  const without = markupOf(tasks.renderDueClear({ ...TASK, due_date: null, due_time: null }, null));
   assert.match(without, /id="task-due-clear-row" hidden/, 'eine neue Aufgabe ohne Datum zeigt ihn nicht');
 
   // Der Abschnitt steht im echten Dialog direkt unter dem Paar aus Datum und Uhrzeit.
-  const html = tasks.renderModalContent(/** @type {any} */ ({ task: { ...TASK }, users: [], reminder: null }));
+  const html = markupOf(tasks.renderModalContent(/** @type {any} */ ({ task: { ...TASK }, users: [], reminder: null })));
   const pair = html.indexOf('id="task-due-time"');
   const clear = html.indexOf('id="task-due-clear-row"');
   assert.ok(pair > 0 && clear > pair, 'unter Datum und Uhrzeit');
@@ -300,8 +302,8 @@ test('der Knopf unter Datum und Uhrzeit steht nur, wenn es eine Faelligkeit gibt
 
 test('kein Knopf, wenn eine gesperrte Erinnerung haengt - das Speichern verweigerte genau das', () => {
   withAccess({ calendar: 'read' }, () => {
-    assert.equal(tasks.renderDueClear({ ...TASK }, REMINDER), '');
-    assert.notEqual(tasks.renderDueClear({ ...TASK }, null), '', 'ohne Erinnerung schon');
+    assert.equal(tasks.renderDueClear({ ...TASK }, REMINDER), nothing);
+    assert.notEqual(tasks.renderDueClear({ ...TASK }, null), nothing, 'ohne Erinnerung schon');
   });
 });
 
@@ -347,7 +349,7 @@ test('ein Klick leert Datum und Uhrzeit, schaltet die Erinnerung ab und sagt, da
   const { els, panel } = panelWith();
   let toggleChanged = 0;
   els['#reminder-toggle'].addEventListener('change', () => { toggleChanged += 1; });
-  tasks.wireDueClear(panel);
+  tasks.wireDueClear(/** @type {any} */ (panel));
   focused = null;
   els['#task-due-clear'].dispatchEvent(new Event('click'));
 
@@ -380,7 +382,7 @@ test('ein Klick leert Datum und Uhrzeit, schaltet die Erinnerung ab und sagt, da
 
 test('ohne gespeicherte Erinnerung kein Hinweis - es wird ja nichts geloescht', () => {
   const { els, panel } = panelWith({ stored: '' });
-  tasks.wireDueClear(panel);
+  tasks.wireDueClear(/** @type {any} */ (panel));
   els['#task-due-clear'].dispatchEvent(new Event('click'));
   assert.equal(els['#reminder-toggle'].checked, false, 'der Schalter geht trotzdem aus');
   assert.equal(els['#task-due-clear-hint'].hidden, true);
@@ -390,12 +392,12 @@ test('ohne gespeicherte Erinnerung kein Hinweis - es wird ja nichts geloescht', 
 test('ein gesperrter Schalter wird nicht angefasst, und ohne Abschnitt geht es auch', () => {
   const locked = panelWith();
   locked.els['#reminder-toggle'].disabled = true;
-  tasks.wireDueClear(locked.panel);
+  tasks.wireDueClear(/** @type {any} */ (locked.panel));
   locked.els['#task-due-clear'].dispatchEvent(new Event('click'));
   assert.equal(locked.els['#reminder-toggle'].checked, true);
 
   const none = panelWith({ toggle: null, stored: null });
-  tasks.wireDueClear(none.panel);
+  tasks.wireDueClear(/** @type {any} */ (none.panel));
   none.els['#task-due-clear'].dispatchEvent(new Event('click'));
   assert.equal(none.els['#task-due-date'].value, '');
   assert.equal(none.els['#task-due-clear-row'].hidden, true);
@@ -465,7 +467,7 @@ async function submitWith({ dueDate = '', dueTime = '', reminderChecked = true, 
   })) form[name] = { value };
   setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
   try {
-    await tasks.handleFormSubmit({ preventDefault() {}, target: form }, { container: null, onChanged: async () => {} });
+    await tasks.handleFormSubmit(/** @type {any} */ ({ preventDefault() {}, target: form }), { container: null, onChanged: async () => {} });
   } finally {
     clearPermissions();
     delete g.__apiStub;
@@ -548,13 +550,13 @@ function setValue(field, value) {
 
 test('wer nur die Uhrzeit leert, liest am Feld, wann die Erinnerung jetzt kommt - mit ihrem Vorlauf', () => {
   const { els, panel } = arrivalPanel();
-  tasks.wireReminderArrival(panel);
+  tasks.wireReminderArrival(/** @type {any} */ (panel));
   const hint = els['#task-due-time-reminder'];
   assert.equal(hint.hidden, true, 'mit Uhrzeit gibt es nichts zu sagen');
   setValue(els['#task-due-time'], '');
   assert.equal(hint.hidden, false);
   // Dieselbe Rechnung wie beim Speichern: Tagesende minus 1 Stunde.
-  const expected = tasks.reminderRemindAtFromForm(panel, /** @type {any} */ ({ dueDate: '2026-11-13', dueTime: null }));
+  const expected = tasks.reminderRemindAtFromForm(/** @type {any} */ (panel), /** @type {any} */ ({ dueDate: '2026-11-13', dueTime: null }));
   assert.ok(expected, 'die Rechnung ergibt einen Zeitpunkt');
   // Der Stub haengt die Werte an den Schluessel: `when` ist gesetzt.
   assert.match(hint.textContent, /^tasks\.reminderArrivesAt\{"when":"[^"]+"\}$/);
@@ -579,10 +581,10 @@ test('wer nur die Uhrzeit leert, liest am Feld, wann die Erinnerung jetzt kommt 
 
 test('kein Hinweis aufs Tagesende fuer eine Aufgabe, die nie eine Uhrzeit hatte, und keiner bei Vorlauf „Keine"', () => {
   const never = arrivalPanel({ time: '' });
-  tasks.wireReminderArrival(never.panel);
+  tasks.wireReminderArrival(/** @type {any} */ (never.panel));
   assert.equal(never.els['#task-due-time-reminder'].hidden, true);
   const none = arrivalPanel({ offset: 'offset_none' });
-  tasks.wireReminderArrival(none.panel);
+  tasks.wireReminderArrival(/** @type {any} */ (none.panel));
   setValue(none.els['#task-due-time'], '');
   assert.equal(none.els['#task-due-time-reminder'].hidden, true);
 });

@@ -2057,8 +2057,7 @@ test('#2705: eine weggeklickte Erinnerung eines anderen wird nicht als verloren 
  */
 async function deliverDue(now) {
   const sent = [];
-  await processDueNotifications({
-    database: db,
+  await processDueNotifications(db, {
     channelStore: createNotificationChannelStore({ db }),
     pushService: /** @type {any} */ ({
       sendPushToUser: async (/** @type {unknown} */ _userId, /** @type {unknown} */ payload) => { sent.push(payload); return 1; },
@@ -2144,20 +2143,20 @@ const vtodoOf = (uid, due) => parseVTODO([
 ].join('\r\n'))[0];
 
 test('#2705 Review: ein VTODO, dem die andere App DUE genommen hat, nimmt die Erinnerungen mit - jeder Abruf davor nicht', () => {
-  const id = Number(upsertTask(vtodoOf('clear-due-1', '20261113'), CALDAV_ACCOUNT, ALICE, OBJECT_URL));
+  const id = Number(upsertTask(db, vtodoOf('clear-due-1', '20261113'), CALDAV_ACCOUNT, ALICE, OBJECT_URL));
   assert.equal(db.prepare('SELECT due_date FROM tasks WHERE id = ?').get(id).due_date, '2026-11-13');
   seedReminder(id, ALICE);
   seedReminder(id, BOB);
   // Jeder Abruf schreibt due_date erneut, auch unveraendert: keine Wirkung.
-  upsertTask(vtodoOf('clear-due-1', '20261113'), CALDAV_ACCOUNT, ALICE, OBJECT_URL);
+  upsertTask(db, vtodoOf('clear-due-1', '20261113'), CALDAV_ACCOUNT, ALICE, OBJECT_URL);
   assert.deepEqual(taskReminderOwners(id), [Number(ALICE), Number(BOB)].sort((a, b) => a - b));
   // Die andere App hat DUE entfernt.
-  upsertTask(vtodoOf('clear-due-1', null), CALDAV_ACCOUNT, ALICE, OBJECT_URL);
+  upsertTask(db, vtodoOf('clear-due-1', null), CALDAV_ACCOUNT, ALICE, OBJECT_URL);
   assert.equal(db.prepare('SELECT due_date FROM tasks WHERE id = ?').get(id).due_date, null);
   assert.deepEqual(taskReminderOwners(id), [], 'alle Erinnerungen gehen mit dem Datum');
   // Und weitere Abrufe ohne DUE aendern nichts mehr (Uebergang, nicht Zustand).
   seedReminder(id, BOB);
-  upsertTask(vtodoOf('clear-due-1', null), CALDAV_ACCOUNT, ALICE, OBJECT_URL);
+  upsertTask(db, vtodoOf('clear-due-1', null), CALDAV_ACCOUNT, ALICE, OBJECT_URL);
   assert.deepEqual(taskReminderOwners(id), [Number(BOB)]);
   db.prepare("DELETE FROM reminders WHERE entity_type = 'task' AND entity_id = ?").run(id);
 });
