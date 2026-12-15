@@ -2306,6 +2306,51 @@ test('Kontakt-Detailansicht mit `contacts: read`: kein Bearbeiten, kein Loeschen
   }
 });
 
+// Loeschen schliesst das Blatt mit `force: true`, BEVOR es den Kontakt
+// loescht (#3293): das Formular bleibt beim Zurueckwechseln versteckt im DOM
+// stehen und zaehlte ohne das Flag weiter als ungesicherte Eingabe. Bis hier
+// gab es kein Test dafuer - ein Mutant, der `force` faellt laesst, ueberlebte
+// die Kontakt-Goldmaster und die Einzeltests gleichermassen. Nach dem Muster
+// der Geburtstags-Bearbeiten-Aktion oben (R17 E7). Das Protokoll haelt BEIDE
+// Rufe fest, nicht nur das Argument: ein Mutant, der die Reihenfolge dreht
+// oder das Loeschen ganz fallen laesst, muss hier ebenso rot werden.
+// `test/test-browser-loader.mjs` ersetzt `scheduleUndoableDelete` durch einen
+// Aufruf von `__undoStub` - ohne den Stub laeuft kein Timer und kein
+// Server-Request, das Loeschen selbst zaehlt schon mit dem Ruf dieses Stubs.
+test('Kontakt-Detailansicht: Loeschen schliesst das Blatt mit `force: true`, bevor es loescht (#3293)', async () => {
+  const eigenes = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
+  const g = /** @type {any} */ (globalThis);
+  /** @type {unknown[]} */
+  const log = [];
+  const vorherUndo = g.__undoStub;
+  g.__undoStub = () => { log.push('delete'); };
+  // Ohne einen Container bleibt state._container (Default null) gleich
+  // `owner`, und deleteContact() zeichnet die Liste trotzdem neu
+  // (collapseRow(null, ...).then(() => { if (state._container === owner) ... })) -
+  // ein querySelector auf null stuerzt ab. Ein Stub mit leerem querySelector
+  // haelt renderList() harmlos (list.ts:89 bricht dann frueh ab).
+  contacts.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
+  try {
+    const opts = withAccess({ contacts: 'write' }, () => (
+      detailOptionen(() => contacts.openContactDetail(kontakt()))
+    ));
+    const loeschen = opts.actions.find((/** @type {{ id: string }} */ a) => a.id === 'contact-detail-delete');
+    assert.ok(loeschen, 'ohne diese Aktion gaebe es nichts zu pruefen');
+
+    await withAccess({ contacts: 'write' }, () => loeschen.onClick({
+      close: async (/** @type {unknown} */ o) => { log.push(['close', o]); },
+    }));
+    assert.deepEqual(log, [['close', { force: true }], 'delete'],
+      'erst geht das Blatt mit `force: true` zu, danach erst loescht der Server');
+  } finally {
+    contacts.setContainerForTest(null);
+    if (vorherUndo === undefined) delete g.__undoStub; else g.__undoStub = vorherUndo;
+    if (eigenes) Object.defineProperty(globalThis, 'document', eigenes);
+    else delete (/** @type {any} */ (globalThis)).document;
+  }
+});
+
 // -------------------------------------------------------------------------
 // Der Import-Toast der Kontakte und sein Sprung in ein FREMDES Modul (#1348)
 //
