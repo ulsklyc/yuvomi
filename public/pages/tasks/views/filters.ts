@@ -12,7 +12,7 @@ import { PRIORITIES, FILTER_STATUSES, PRIORITY_LABELS, STATUS_LABELS } from '/ut
 import { taskHooks, DEFAULT_STATUS_FILTER, defaultFilters, state, SHOW_FUTURE_KEY } from '../state.ts';
 import { readOnly, actingAsDisplay } from '../access.ts';
 import { catLabel, canReorderTasks } from '../common.ts';
-import { setDueToday, writeDueTodayToUrl, activeCreatorFilter, setGroupMode, isAssignedToMe, hasTagFilter, toggleTagFilter, normalizeFilterSet, hasFilter, toggleValueFilter, getRecentFilters } from '../filters-store.ts';
+import { setDueToday, writeDueTodayToUrl, activeCreatorFilter, setGroupMode, isAssignedToMe, hasTagFilter, toggleTagFilter, normalizeFilterSet, hasFilter, toggleValueFilter, getRecentFilters, saveRecentFilter } from '../filters-store.ts';
 import { loadTasks } from '../data.ts';
 import { draw, elementsOf } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
@@ -186,7 +186,13 @@ export function filterSheetGroups() {
       const u = /** @type {{id: number, display_name: string}|undefined} */ (
         state.users.find((/** @type {{id: number, display_name: string}} */ user) => user.id === f.creator)
       );
+      // Ein deaktiviertes Mitglied steht nicht mehr in state.users (#2451-Folge:
+      // Codex-Review zu #3223), bleibt aber Ersteller seiner Aufgaben - derselbe
+      // Name, den creatorMap unten aus der geladenen Liste zieht.
+      const fallbackTask = !u && (state.tasks as Array<{ created_by?: number, created_by_name?: string }>)
+        .find((task) => task.created_by === f.creator && task.created_by_name);
       if (u) parts.push(u.display_name);
+      else if (fallbackTask) parts.push(fallbackTask.created_by_name!);
     }
     return parts.length ? { set: f, label: parts.join(' · ') } : null;
   }).filter(Boolean) as Array<{ set: TaskFilters; label: string }>;
@@ -487,6 +493,7 @@ export async function onFilterSheetClick(e: Event, container: HTMLElement) {
   if (chip.dataset.filter === 'creator') {
     const val = chip.dataset.value;
     state.filters.creator = val ? Number(val) : null;
+    if (state.filters.creator) saveRecentFilter(state.filters);
     renderFilters(container);
     taskHooks.renderTaskList!(container);
     return;
