@@ -46,7 +46,8 @@ const miniAppend = MiniElement.prototype.append;
 MiniElement.prototype.append = function append(/** @type {unknown[]} */ ...nodes) {
   miniAppend.call(this, ...nodes.map((n) => (typeof n === 'string' || n instanceof MiniElement || n instanceof MiniText ? n : { outerHTML: nodesMarkup([n]) })));
 };
-// Der Einkauf ruft `window.yuvomi.showToast` ohne `?.`.
+// Der Einkauf importiert showToast aus utils/toast-show.js; der Loader-Stub
+// (test-browser-loader.mjs) reicht den Aufruf an dieses window.yuvomi weiter.
 globalThis.window.yuvomi = { showToast() {}, ...globalThis.window.yuvomi };
 globalThis.window.innerWidth = 1280;
 // Ein Desktop-Fenster auch fuer die Medienabfrage: der Wisch-Hinweis fragt

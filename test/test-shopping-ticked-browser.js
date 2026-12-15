@@ -104,7 +104,7 @@ before(async () => {
   await page.goto('http://probe.local/probe.html', { waitUntil: 'load' });
   // Die echten Texte (de): die Griffe nennen ihre Position im Klartext, und
   // nur so ist sie messbar.
-  await page.evaluate(async () => { const { initI18n } = await import('/i18n.js'); await initI18n(); });
+  await page.evaluate(async () => { const i18n = '/i18n.js'; const { initI18n } = await import(i18n); await initI18n(); });
 });
 
 after(async () => {
@@ -125,12 +125,13 @@ async function setup(items, { tickedOpen = false, pause = PAUSE, reducedMotion =
     // Die Shell als Import (Phase 4, B2): im Browser registriert der Router
     // vor der ersten Seite, hier die Sonde - sonst wirft jeder Aufruf mit
     // Absicht. Alle Module an, so wie vorher `window.yuvomi?.` still nichts sagte.
-    // Der Pfad gilt nur im Browser der Sonde: als Variable, damit tsc ihn nicht
-    // im Repo sucht (TS2307, wie die beiden Literal-Importe hier in der Baseline).
+    // Die Pfade gelten nur im Browser der Sonde: als Variable, damit tsc sie
+    // nicht im Repo sucht (sonst TS2307).
     const shellModules = '/shell/modules.ts';
+    const shoppingPage = '/pages/shopping/index.ts';
     const { registerModules } = await import(shellModules);
     registerModules({ isModuleDisabled: () => false });
-    const { __test: s } = await import('/pages/shopping/index.ts');
+    const { __test: s } = await import(shoppingPage);
     window.s = s;
     window.yuvomi = { ...window.yuvomi, showToast: (text, kind) => { (window.toasts ??= []).push([text, kind]); } };
     window.toasts = [];
