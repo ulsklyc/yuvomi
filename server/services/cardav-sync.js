@@ -113,6 +113,29 @@ function decodeQuotedPrintable(value, charset) {
 }
 
 /**
+ * DER BILDTYP EINER vCARD-3-PHOTO-ZEILE, GEGEN DIE ALLOWLIST (#2128).
+ *
+ * `TYPE=` kommt in jeder Schreibweise vor, die Exporteure sich gedacht haben:
+ * `TYPE=JPEG`, `TYPE=jpg`, `TYPE=image/jpeg`. Hier stand
+ * `image/${TYPE-Wert}` - aus `TYPE=image/jpeg` wurde damit
+ * `image/image/jpeg`, und das Foto war als data-URL unbrauchbar.
+ *
+ * Ein unbekannter Typ wird NICHT durchgelassen, sondern faellt auf jpeg
+ * zurueck: der Wert wandert in ein `data:`-Praefix, und was dort steht,
+ * bestimmt, wie ein Browser die Bytes liest.
+ *
+ * @param {string[]} params Die Parameter der PHOTO-Zeile
+ * @returns {string} Ein MIME-Typ von der Allowlist
+ */
+function photoMimeFromType(params) {
+  const raw = (params.find(p => /^TYPE=/i.test(p)) || '').replace(/^TYPE=/i, '').trim().toLowerCase();
+  const bare = raw.replace(/^image\//, '');
+  /** @type {Record<string, string>} */
+  const ALLOWED = { jpeg: 'image/jpeg', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
+  return ALLOWED[bare] || 'image/jpeg';
+}
+
+/**
  * Parse vCard text into structured object
  * @param {string} vCardText - Raw vCard data
  * @returns {Object} Parsed vCard object
@@ -138,7 +161,7 @@ function parseVCard(vCardText) {
     website: null,
     birthday: null,
     birthdayYearUnknown: false,
-    photo: null,
+    photo: /** @type {string | null} */ (null),
     nickname: null,
     notes: null,
     categories: null,
@@ -253,9 +276,13 @@ function parseVCard(vCardText) {
       }
 
       case 'PHOTO':
-        // Handle base64 encoded photos
+        // vCard 3: ENCODING=BASE64 → normalise to data URL.
         if (params.some(p => p.toUpperCase().includes('ENCODING=BASE64') || p.toUpperCase().includes('ENCODING=B'))) {
-          // Photo might span multiple lines in old vCard format
+          vcard.photo = `data:${photoMimeFromType(params)};base64,${value}`;
+        } else if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(value)) {
+          // Dieselbe Allowlist wie vCard 3 (photoMimeFromType): SVG, bmp oder
+          // heic werden nicht gespeichert.
+          // vCard 4: PHOTO:data:image/jpeg;base64,…
           vcard.photo = value;
         }
         break;
