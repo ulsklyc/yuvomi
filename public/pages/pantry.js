@@ -120,9 +120,7 @@ const intents = new Map();
  * Holds the end of each batch's queue; it never rejects, so one failed write
  * does not stop the next. A request that never settles holds the queue of its
  * batch: later steps of that batch are shown and wait (api.js sets no fetch
- * timeout), and only the pagehide flush sends them. The flush itself goes
- * past the queue - a page that is leaving cannot wait - so a take or undo
- * still in flight then races the flushed PATCH, as every write did before.
+ * timeout), the pagehide flush included (see `flush` in adjustQuantity).
  * @type {Map<number, Promise<void>>}
  */
 const writeQueues = new Map();
@@ -1821,16 +1819,23 @@ function adjustQuantity(item, direction, row) {
   if (vorher) clearTimeout(vorher.timer);
   const seq = ++_quantitySeq;
 
-  const timer = setTimeout(() => queueWrite(item.id, async () => {
+  // The write of this step, in the batch's queue (#3307). The timer and the
+  // pagehide flush both start it; whichever runs first sends, and the other
+  // finds the intent settled or replaced and stops - one PATCH per step.
+  const send = () => queueWrite(item.id, async () => {
     // A later step replaced this one while it waited behind a take or an
-    // undo: that one writes (#3307).
+    // undo, or this step was already sent: that one writes.
     const own = intents.get(item.id);
     if (own?.seq !== seq) return;
     // What the intent says NOW, not at the tap: a take or an undo that went
     // first has moved it by what it changed (applyServerQuantity).
     const sending = own.quantity;
     try {
-      const res = await api.patch(`/pantry/${item.id}`, { quantity: sending });
+      // keepalive once the page is going (flush): the request has to outlive
+      // the document, the browser would end it with the page otherwise.
+      const res = own.keepalive
+        ? await api.patch(`/pantry/${item.id}`, { quantity: sending }, { keepalive: true })
+        : await api.patch(`/pantry/${item.id}`, { quantity: sending });
       // Ueberholt: ein spaeterer Schritt hat die Absicht ersetzt, sein Ausgang
       // entscheidet. Der Server steht trotzdem auf `sending` - das gehoert in den
       // SERVERSTAND, damit ein Fehlschlag des spaeteren nicht daran vorbei
@@ -1865,23 +1870,26 @@ function adjustQuantity(item, direction, row) {
       if (renderFilters().wasReset) renderList();
       window.yuvomi?.showToast(errorSentence(err), 'danger');
     }
-  }), QUANTITY_DEBOUNCE_MS_OVERRIDE ?? QUANTITY_DEBOUNCE_MS);
+  });
+  const timer = setTimeout(send, QUANTITY_DEBOUNCE_MS_OVERRIDE ?? QUANTITY_DEBOUNCE_MS);
 
   const intent = {
     quantity: next,
     seq,
     timer,
+    keepalive: false,
     // `flush` schickt den gedebouncten Wert sofort ab, wenn die Seite
-    // verschwindet. Die Absicht faellt dabei nicht - der Rundlauf laeuft ja
-    // noch, nur ohne Timer.
+    // verschwindet, mit keepalive. Auch er steht in der Warteschlange der
+    // Charge (#3307): ein Rueckgaengig, das noch unterwegs ist, ueberholt er
+    // nicht, und ein Schreibvorgang, dessen Timer schon abgelaufen ist, geht
+    // nicht ein zweites Mal raus. Mit leerer Warteschlange startet er noch im
+    // selben Ereignis (Mikrotask). Eine Seite, die wirklich endet, solange
+    // vor ihm etwas laeuft, verliert den Schritt - ein falscher absoluter
+    // Wert waere schlimmer.
     flush: () => {
       clearTimeout(timer);
-      // keepalive: der Request muss den Seitenwechsel überleben. Ohne ihn
-      // bricht der Browser ihn mit dem Dokument ab.
-      // Der Wert der Absicht, wie er JETZT steht (#3307: ein Entnehmen oder
-      // sein Rueckgaengig kann ihn seit dem Tippen verschoben haben).
-      api.patch(`/pantry/${item.id}`, { quantity: intent.quantity }, { keepalive: true })
-        .catch(() => { /* Die Seite ist weg; ein Toast hätte kein Ziel mehr. */ });
+      intent.keepalive = true;
+      send();
     },
   };
   intents.set(item.id, intent);
@@ -2342,7 +2350,9 @@ function openTakeModal(item) {
   // One Idempotency-Key per dialog (#2069, the rule of a dose): a second tap
   // after an answer that never came sends the same key, and the server answers
   // with the first take instead of taking a second time.
-  const attempt = { key: randomIdempotencyKey(), amount: /** @type {number | null} */ (null) };
+  // `openKey`: the key of the last try whose outcome stayed open, so that the
+  // answer to its retry is known to be maybe a replay (submitTake).
+  const attempt = { key: randomIdempotencyKey(), amount: /** @type {number | null} */ (null), openKey: /** @type {string | null} */ (null) };
   /**
    * This dialog's own handle from openModal() (#3059): the answer closes this
    * dialog and no other, the successor of captureModalContext(). Set before the
@@ -2423,7 +2433,7 @@ function takeAmountOf(input) {
  * Sends the amount; the server subtracts.
  * @param {HTMLElement} panel
  * @param {any} item
- * @param {{ key: string, amount: number | null }} [attempt] the dialog's key (openTakeModal)
+ * @param {{ key: string, amount: number | null, openKey?: string | null }} [attempt] the dialog's key (openTakeModal)
  * @param {DialogHandle | null} [dialog] the take dialog's handle (openTakeModal)
  */
 async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), amount: null }, dialog = null) {
@@ -2455,6 +2465,12 @@ async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), 
   try {
     // In the batch's queue (#3307): after a step's PATCH already on its way,
     // and with the state updated before the next write of the batch starts.
+    // The retry of a try whose outcome stayed open, with its key: if the first
+    // try was booked, the server answers with ITS receipt (Idempotent-Replayed),
+    // a snapshot from before every write since, and what the waiting step was
+    // counted from is unknown again. `taken` in it still holds; the quantity
+    // is read from the server instead (#3307).
+    const mayBeReplay = attempt.openKey === attempt.key;
     const res = await queueWrite(item.id, async () => {
       try {
         const answer = await api.post(`/pantry/${item.id}/take`, { amount }, { headers: { 'Idempotency-Key': attempt.key } });
@@ -2463,10 +2479,20 @@ async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), 
         // outcome (status 0) like the recipe's take (#3288): the dialog stays,
         // and the next tap sends the same key.
         if (!answer?.data) throw Object.assign(new Error('The take answered without a readable receipt.'), { status: 0 });
-        applyServerQuantity(item.id, answer.data, -normalizePantryQuantity(answer.taken, { fallback: 0 }));
+        if (mayBeReplay) {
+          dropWaitingStep(item.id);
+          reloadList();
+        } else {
+          applyServerQuantity(item.id, answer.data, -normalizePantryQuantity(answer.taken, { fallback: 0 }));
+        }
         return answer;
       } catch (err) {
-        if (outcomeUnknown(/** @type {any} */ (err))) dropWaitingStep(item.id);
+        // Booked or not, nobody knows: the waiting step falls, and the list
+        // asks the server, so that the next step counts from what is there.
+        if (outcomeUnknown(/** @type {any} */ (err))) {
+          dropWaitingStep(item.id);
+          reloadList();
+        }
         throw err;
       }
     });
@@ -2495,7 +2521,7 @@ async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), 
           // again with): the step falls, and the list asks the server.
           if (outcomeUnknown(/** @type {any} */ (err))) {
             dropWaitingStep(item.id);
-            loadPantry().then(() => { renderFilters(); renderList(); }).catch(() => {});
+            reloadList();
           }
           throw err;
         }
@@ -2508,11 +2534,12 @@ async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), 
     // have been booked, so a second tap keeps the key. Any other refusal
     // booked nothing, and a new tap is a new take.
     if (!outcomeUnknown(/** @type {any} */ (err))) attempt.key = randomIdempotencyKey();
+    else attempt.openKey = attempt.key;
     showToast(errorSentence(err), 'danger');
     // The batch is gone (deleted elsewhere): the list shows what is there.
     if (/** @type {any} */ (err)?.status === 404) {
       dialog?.close({ force: true });
-      loadPantry().then(() => { renderFilters(); renderList(); }).catch(() => {});
+      reloadList();
     }
   }
 }
@@ -2546,6 +2573,11 @@ function applyServerQuantity(id, data, shift) {
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current), { stepped: true });
   if (renderFilters().wasReset) renderList();
+}
+
+/** The list as the server has it: after an outcome nobody knows (#3307), and for a batch gone elsewhere. */
+function reloadList() {
+  loadPantry().then(() => { renderFilters(); renderList(); }).catch(() => {});
 }
 
 /**
