@@ -799,8 +799,8 @@ try {
 
   await asyncTest('POST / und POST /import antworten mit has_photo, ohne photo (#3329)', async () => {
     // Vor dem Fix las `createdContact()` `SELECT * FROM contacts`: die Bytes
-    // standen in der Antwort, `has_photo` fehlte, und die neue Kontaktzeile
-    // zeigte bis zum Neuladen die Initialen statt des Fotos.
+    // standen in der Antwort, `has_photo` fehlte, und ein API-Client bekam
+    // eine andere Gestalt als von Liste und Detail.
     const PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
     const created = (await jsend(base, 'POST', { name: 'Foto-POST', photo: PHOTO })).body.data;
     assert(created.has_photo === 1, `POST: has_photo sollte 1 sein, ist ${created.has_photo}`);

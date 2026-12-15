@@ -136,12 +136,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   matched ("1 EL", "a pinch") are left alone and named too. "Undo" puts back exactly what was
   taken. For API clients: `POST /api/v1/recipes/{id}/take-from-pantry` and
   `POST /api/v1/pantry/take/undo`.
-- **Saving a contact no longer sends its photo back in the answer** (#3329). The answers to `PUT`
-  and `POST /api/v1/contacts` (and `POST /api/v1/contacts/import`) returned the stored image bytes
-  in `photo`, although #2128 promised that the column never leaves an answer; a newly created
-  contact also lacked `has_photo`, so its row showed the initials until the next reload. Both
-  answers now have the shape of `GET /api/v1/contacts/{id}`: `has_photo` instead of the bytes,
-  plus the member colour and birthday link fields. The image itself stays at
+- **Saving a contact through the API no longer sends its photo back in the answer** (#3329). The
+  answers to `PUT` and `POST /api/v1/contacts` (and `POST /api/v1/contacts/import`) returned the
+  stored image bytes in `photo`, although #2128 promised that the column never leaves an answer,
+  and the `POST` answers lacked `has_photo`, so API clients got another shape than list and
+  detail. Both answers now have the shape of `GET /api/v1/contacts/{id}`: `has_photo` instead of
+  the bytes, plus the member colour and birthday link fields. The image itself stays at
   `GET /api/v1/contacts/{id}/photo`.
 - **Leaving the title blank in a budget entry dialog no longer blocks saving.** The title field is
   now optional. When you leave it empty, the dialog fills in the label of the subcategory (or

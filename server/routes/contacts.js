@@ -584,8 +584,9 @@ function withBirthdayLink(req, contact) {
  * unverknuepfte Geburtstag mit demselben Namen (derselbe Schluessel,
  * `sameNameKey`).
  *
- * Nur am EINZELNEN Kontakt (GET/PUT /:id): die Leseansicht laedt ihn ohnehin
- * nach, und die Liste muesste sonst je Zeile alle Geburtstage durchgehen.
+ * Nur am EINZELNEN Kontakt (`readContact()`: GET/PUT /:id, POST / und POST
+ * /import): die Leseansicht laedt ihn ohnehin nach, und die Liste muesste
+ * sonst je Zeile alle Geburtstage durchgehen.
  * Dieselbe Schranke wie `birthday_id` (ohne Kalender-Leserecht nichts, es
  * verriete die Namen im Geburtstagsmodul), und nichts fuer einen schon
  * verknuepften Kontakt oder den einer Haushaltshilfe, den die Geburtstagsseite
@@ -764,8 +765,9 @@ function insertContact(v) {
  * EIN KONTAKT, EINE GESTALT (#3329): Detail, die Antwort von PUT und die von
  * POST und POST /import lesen hier. Bis #3329 las POST `SELECT * FROM
  * contacts`: die Foto-Bytes standen in der Antwort, `has_photo`, die
- * Mitgliedsfarbe und der Weg zum Geburtstag fehlten, und die neue Kontaktzeile
- * zeigte bis zum Neuladen die Initialen statt des Fotos.
+ * Mitgliedsfarbe und der Weg zum Geburtstag fehlten, und ein API-Client bekam
+ * eine andere Gestalt als von Liste und Detail. Die App selbst sendet kein
+ * Foto (Kontaktfotos kommen ueber den CardDAV-Sync in die Zeile).
  *
  * Beim Anlegen schon der Vorschlag (R23, G5-P2): wer "Tante Ingrid" mit dem
  * Datum von "Ingrid Mueller" anlegt, sieht die Frage sofort.
