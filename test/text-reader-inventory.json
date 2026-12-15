@@ -170,6 +170,7 @@
   "test-permissions.js": {"class":"M","sBlocks":1,"targets":["public/settings/pages/admin-permissions.js"],"fate":"falls-with:public/settings/pages/admin-permissions.js"},
   "test-phone.js": {"class":"V","sBlocks":0,"targets":["public/vendor/libphonenumber/metadata.min.json"],"fate":"stays:executed"},
   "test-popover-menu.js": {"class":"M","sBlocks":2,"targets":["public/pages/","public/styles/layout.css"],"fate":"falls-with:public/styles/layout.css"},
+  "test-preferences-module-colors.js": {"class":"V","sBlocks":0,"targets":["public/","public/settings/pages/personal-appearance.js","public/styles/tokens.css","public/utils/module-color-overrides.js"],"fate":"stays:executed"},
   "test-push.js": {"class":"M","sBlocks":3,"targets":["public/router.js"],"fate":"falls-with:public/router.js"},
   "test-pwa-manifest.js": {"class":"M","sBlocks":6,"targets":["public/index.html","public/manifest.json","public/styles/tokens.css","server/index.js"],"fate":"falls-with:public/index.html"},
   "test-quick-links-browser.js": {"class":"V","sBlocks":0,"targets":["public/components/modal.js"],"fate":"stays:coupling"},

@@ -1366,6 +1366,8 @@ test('die Suche findet einzelne Optionen, nicht nur Blaetter', async () => {
   assert.ok(optionOn('Bildschirmschoner', 'device-display', { role: 'member' }), 'Bildschirmschoner findet die Wartezeit');
   // Diakritika und Gross-/Kleinschreibung zaehlen nicht.
   assert.ok(optionOn('wahrung', 'personal-appearance'), 'waehrung ohne Umlaut findet Waehrung');
+  // #2406: der Abschnitt "Modulfarben" steht im Index, jedes Mitglied findet ihn.
+  assert.ok(optionOn('Modulfarben', 'personal-appearance', { role: 'member' }), 'Modulfarben -> Darstellung');
 
   // Die Rechte gelten auch fuer Treffer: ein Mitglied findet keine Option
   // eines adminOnly-Abschnitts, wohl aber seine eigenen.
@@ -6035,4 +6037,32 @@ test('Live-folder settings follow DMS administration and expose personal credent
   assert.match(source, /type="password"/);
   assert.match(source, /has_personal_token/);
   assert.doesNotMatch(source, /value="\$\{account\.api_token/);
+});
+
+// Uebernahme #2406 (impeccable): Modulfarben sind eine Zeile je Modul. Der
+// Knopf zeigt beide Toene als Punkt und klappt die Waehler auf; offen standen
+// vorher 18 x 2 volle Waehler (414 Knoepfe, mobil 4400 px), und ein eigener
+// Zuruecksetzen-Knopf stand neben dem Weg ueber "Standardfarbe".
+test('#2406: Modulfarben - eine zugeklappte Zeile je Modul, kein zweiter Zuruecksetzen-Weg', async () => {
+  const html = await renderAppearance({ ...APPEARANCE_PREFS, module_colors: { tasks: { light: '#B91C1C' } } });
+  const toggles = html.match(/class="settings-module-color__toggle"/g) ?? [];
+  assert.equal(toggles.length, 15, 'ein Knopf je eingebautem Modul, die Kueche als eines');
+  const panels = html.match(/<div class="settings-module-color" id="module-color-[a-z]+-panel"[^>]*>/g) ?? [];
+  assert.equal(panels.length, 15);
+  assert.ok(panels.every((p) => /\shidden(\s|>)/.test(p)), 'jedes Feld startet zugeklappt');
+  assert.match(html, /id="module-color-tasks-toggle"[\s\S]*?data-side="light" style="--swatch:#B91C1C"/, 'der Punkt zeigt die eigene Farbe');
+  assert.doesNotMatch(html, /module-color-[a-z]+-reset/, 'kein eigener Zuruecksetzen-Knopf');
+});
+
+// Koordination #2406: ein Modul, das der Haushalt abgeschaltet hat, gibt es
+// nirgends zu sehen - eine Farbwahl dafuer waere eine Zeile ohne Wirkung. Das
+// Muster der Navigation (preferences.disabled_modules; die Kueche ist an,
+// solange eines ihrer vier Module an ist). Eine gespeicherte Wahl bleibt.
+test('#2406: Modulfarben - ein abgeschaltetes Modul steht nicht in der Liste', async () => {
+  const some = await renderAppearance({ ...APPEARANCE_PREFS, disabled_modules: ['waste', 'meals', 'recipes'] });
+  assert.doesNotMatch(some, /id="module-color-waste-toggle"/, 'Abfall ist aus');
+  assert.match(some, /id="module-color-kitchen-toggle"/, 'die Kueche ist an, solange eines ihrer Module an ist');
+  assert.match(some, /id="module-color-tasks-toggle"/);
+  const kitchenOff = await renderAppearance({ ...APPEARANCE_PREFS, disabled_modules: ['meals', 'recipes', 'shopping', 'pantry'] });
+  assert.doesNotMatch(kitchenOff, /id="module-color-kitchen-toggle"/, 'alle vier Kuechenmodule aus');
 });

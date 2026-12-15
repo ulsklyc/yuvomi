@@ -4327,4 +4327,55 @@
 .live-folder-settings__tags .toggle-row {
   width: 100%;
 }
+/* MODULFARBEN (#1115, Uebernahme #2406): eine Zeile je Modul. Der Knopf
+   rechts zeigt den hellen und den dunklen Ton als Punkt und klappt die beiden
+   Waehler darunter auf; zu bleiben 18 ruhige Zeilen statt 414 Knoepfe. */
+.settings-module-color__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+  min-block-size: var(--target-base);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-full);
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .settings-module-color__toggle:hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+.settings-module-color__dot {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+  border-radius: var(--radius-full);
+  background: var(--swatch, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.settings-module-color__chevron {
+  transition: transform var(--transition-fast);
+}
+
+.settings-module-color__toggle[aria-expanded='true'] .settings-module-color__chevron {
+  transform: rotate(180deg);
+}
+
+.settings-module-color {
+  display: grid;
+  gap: var(--space-4);
+  padding-block: var(--space-2) var(--space-3);
+}
+
+.settings-module-color__side {
+  display: grid;
+  gap: var(--space-1h);
+}
+
+.settings-module-color__theme-label {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
 } /* @layer legacy */
