@@ -113,8 +113,9 @@ type RowsMarkup = (items: Task[], render: (task: Task) => Markup) => Markup | Ma
  * filled later with the nodes of its drawn row. Every later build draws whole.
  */
 function filledRows(fill: ReturnType<typeof beginRowFill>, doc: Document): RowsMarkup {
+  // Die Zeichen bleiben Platzhalter: drawRowIcons zeichnet sie je Happen.
   return (items, render) => (fill.lazy
-    ? html`${foreign(fill.rows(items, (task: Task) => elementsOf(render(task), doc)))}`
+    ? html`${foreign(fill.rows(items, (task: Task) => elementsOf(render(task), doc, { icons: false })))}`
     : items.map(render));
 }
 
@@ -190,7 +191,9 @@ export function renderTaskList(container: HTMLElement, { paneQuiet = false } = {
   // Happen nach (utils/row-fill.js). Mobil 4x CPU, 261 Aufgaben: der Frame des
   // Wechsels hielt das alte Bild 276 ms. Jeder spaetere Aufbau zeichnet ganz.
   const fill = beginRowFill(listEl, { group: '.task-group' });
-  draw(listEl, renderTaskGroups(filteredTasks(), state.groupMode, filledRows(fill, listEl.ownerDocument)));
+  // `icons: false`: die Zeichen kommen in Sicht-Reihenfolge (drawTaskIcons,
+  // R20) - draw() wuerde sie alle im Frame des Wechsels materialisieren.
+  draw(listEl, renderTaskGroups(filteredTasks(), state.groupMode, filledRows(fill, listEl.ownerDocument)), 'replace', { icons: false });
   // Nachgekommene Zeilen bekommen Zeichen und Wischgeste wie die ersten
   // (die Verdrahtung uebergeht Zeilen, die sie schon haben).
   fill.start({ onRows: (rows) => { drawRowIcons(rows); wireSwipeGestures(container); } });
