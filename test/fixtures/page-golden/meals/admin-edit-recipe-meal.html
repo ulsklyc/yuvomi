@@ -965,7 +965,21 @@
         <label class="form-label" for="modal-date">
           Datum
         </label>
-        <yuvomi-datepicker id="modal-date" type="date" value="09.03.2026">
+        <yuvomi-datepicker class="ydp" id="modal-date" type="date" value="09.03.2026">
+          <div class="ydp__fields">
+            <div class="ydp__sub ydp__sub--date">
+              <input :value="09.03.2026" aria-invalid="false" aria-label="Datum" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+              <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+              <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                  <rect height="18" rx="2" width="18" x="3" y="4">
+                  </rect>
+                  <path d="M16 2v4M8 2v4M3 10h18">
+                  </path>
+                </svg>
+              </button>
+            </div>
+          </div>
         </yuvomi-datepicker>
       </div>
       <div class="form-group meal-modal__cook">

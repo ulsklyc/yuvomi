@@ -17,11 +17,15 @@ export const spec = {
   // The app draws the page only inside the budget (budget.js, tab "subscriptions"), so its
   // sheet arrives through budget.css's @import, with the budget's own rules after it.
   style: '/styles/budget.css',
+  // Drawn inside the budget: the budget's route decides whether the user only reads it.
+  navModule: 'budget',
   states: {
     // Seven subscriptions: due today, overdue, paused, completed, one in USD (the cached
     // rate, the refresh button), one private; over the monthly budget.
     'admin': { role: 'admin' },
     'admin-mobile': { role: 'admin', device: 'mobile' },
+    // Between phone and desktop (#3274): the width steps of the page sheets.
+    'admin-tablet': { role: 'admin', device: 'tablet' },
     // The budget runs in personal mode (visibility-matrix-seed.js): the admin's private
     // subscription is not in the member's list.
     'member': { role: 'member' },

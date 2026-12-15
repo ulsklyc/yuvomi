@@ -2974,7 +2974,7 @@ dialog#shared-modal-overlay.modal-overlay
             pointer-events: none
             user-select: text
             font-style: italic
-        div#detail-view-more-3t90t8m.popover-menu
+        div#detail-view-more-rid-1.popover-menu
           display: none
           position: fixed
           box-sizing: border-box

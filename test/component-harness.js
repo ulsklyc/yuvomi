@@ -63,7 +63,8 @@ function pageHtml(locale, styles) {
 /**
  * Makes a page repeatable before any of its scripts runs (test:page-golden):
  * `Date` without arguments and `Date.now()` answer `now` and do not move;
- * `Math.random()` and `crypto.randomUUID()` follow a fixed sequence; `Intl`
+ * `Math.random()` and `crypto.randomUUID()` follow a fixed sequence (the
+ * values `Math.random()` gave stay readable as `__goldenRandoms`); `Intl`
  * formats in `locale` whatever language the machine runs in. The zone is
  * already pinned to Europe/Berlin for every page.
  * @param {import('puppeteer').Page} page
@@ -87,12 +88,20 @@ async function pinPageClockAndChance(page, now, locale) {
     }
     globalThis.Date = /** @type {DateConstructor} */ (/** @type {unknown} */ (FrozenDate));
     // mulberry32: small, fixed, good enough to keep "random" choices stable.
+    // Every value drawn is kept in `__goldenRandoms`: the page golden serializer
+    // (test/page-golden.js) finds an id built from one by its value, not by its
+    // position in the stream, which a module drawing once more at load shifts.
     let seed = 0x9e3779b9;
+    /** @type {number[]} */
+    const drawn = [];
+    Object.defineProperty(globalThis, '__goldenRandoms', { value: drawn });
     Math.random = () => {
       seed = (seed + 0x6d2b79f5) | 0;
       let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
       x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
-      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+      const value = ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+      drawn.push(value);
+      return value;
     };
     let uuid = 0;
     if (typeof globalThis.crypto?.randomUUID === 'function') {

@@ -166,6 +166,12 @@ export const DEVICES = {
    * dritte Welt mit Touch waere ein vierter Zustand fuer jede Sonde, die sie
    * faehrt - dieselbe Rechnung, die LEAVES_SKIPPED oben fuehrt. */
   short: { width: 640, height: 400, deviceScaleFactor: 1, isMobile: false, hasTouch: false },
+  /* DAS TABLET IM HOCHFORMAT (820x1180, iPad Air / iPad 10. Generation), mit
+   * Touch wie das Geraet. Zwischen Telefon (375) und Desktop (1280) liegen die
+   * Breitenstufen der meisten Seitenblaetter (640, 768, 1024 und die
+   * Container-Stufen), und test:page-golden zeichnete keine davon (#3274):
+   * jede Seite zeichnet hier `admin-tablet`. */
+  tablet: { width: 820, height: 1180, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
 };
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
