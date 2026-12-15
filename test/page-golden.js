@@ -407,7 +407,9 @@ export function serializeComputedStyle(props, inherited) {
   const unrandom = randomIdNames(/** @type {any} */ (window).__goldenRandoms ?? []);
   /** @param {Element} el */
   const label = (el) => {
-    const id = el.id ? `#${unrandom(el.id)}` : '';
+    // `el.id` of a form is the field named `id` when it has one (housekeeping's worker
+    // form): that label stays as it was, only a string goes through the namer.
+    const id = el.id ? `#${typeof el.id === 'string' ? unrandom(el.id) : el.id}` : '';
     const classes = [...el.classList].sort().map((c) => `.${c}`).join('');
     return `${el.localName}${id}${classes}`;
   };

@@ -545,7 +545,7 @@ test('router context: <yuvomi-datepicker> is defined, a date field draws its inp
   // its preview.
   const text = await drawState(PAGES.shopping, PAGES.shopping.states['admin-meal-import']);
   const lines = text.split('\n');
-  const at = lines.findIndex((line) => line.trim().startsWith('<yuvomi-datepicker id="shopping-import-from"'));
+  const at = lines.findIndex((line) => line.trim().startsWith('<yuvomi-datepicker ') && line.includes(' id="shopping-import-from"'));
   assert.ok(at >= 0, 'the dialog has the from field');
   assert.match(lines[at + 1], /^\s+<(?!\/yuvomi-datepicker)/, 'the field draws children of its own');
   assert.match(text, /^# POST \/api\/v1\/shopping\/\d+\/import-meal-plan 200$/m, 'the dialog asks for its preview with the dates of the fields');
