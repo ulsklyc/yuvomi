@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, BUDGET_FORMER_FILES, budgetPartSource, formerPageName } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -28,9 +28,17 @@ const folderPage = (path) => {
   const m = /^\.\.\/public\/pages\/([\w-]+)\.js$/.exec(path);
   return m && !existsSync(new URL(path, import.meta.url)) && existsSync(new URL(`../public/pages/${m[1]}/index.ts`, import.meta.url)) ? m[1] : null;
 };
+// The budget parts that were files of their own (budget-stats.js, budget-plans.js,
+// budget-transfer-dialog.js) answer to their former name under pages/, as one part each.
+/** @param {string} path */
+const formerBudgetFile = (path) => {
+  const m = /^\.\.\/public\/pages\/([\w-]+\.js)$/.exec(path);
+  return m && Object.hasOwn(BUDGET_FORMER_FILES, m[1]) && !existsSync(new URL(path, import.meta.url)) ? BUDGET_FORMER_FILES[/** @type {keyof typeof BUDGET_FORMER_FILES} */ (m[1])] : null;
+};
 const read = (path) => {
   const page = folderPage(path);
-  return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
+  const part = formerBudgetFile(path);
+  return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : part ? budgetPartSource(part) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
 };
 /**
  * One top-level function of a page folder read as a whole: from its signature to the next
@@ -74,7 +82,7 @@ function walkJsFiles(dir) {
 function flatJsWithFolderPages(dir, basis) {
   const names = readdirSync(basis).filter((f) => f.endsWith('.js'));
   if (!/\/public\/pages\/?$/.test(dir)) return names;
-  return [...names, ...pageEntries().filter((e) => e.includes('/')).map((e) => `${e.split('/')[0]}.js`)];
+  return [...names, ...pageEntries().filter((e) => e.includes('/')).map((e) => `${e.split('/')[0]}.js`), ...Object.keys(BUDGET_FORMER_FILES)];
 }
 
 function walkFrontendFiles(dir) {
@@ -2805,7 +2813,7 @@ test('wer an der Frische haengt UND offline gecacht wird, liest ueber getWithSou
   const cached = [...whitelist.matchAll(/'([^']+)'/g)].map((m) => m[1]);
 
   // A folder page (pages/calendar/) counts as one page under its former name, read as a whole.
-  const seiten = [...new Set(pageSourceFiles().map((f) => (f.includes('/') ? `${f.split('/')[0]}.js` : f)))];
+  const seiten = [...new Set(pageSourceFiles().map(formerPageName))];
 
   const verletzt = [];
   const ungeprueft = [];
@@ -5284,7 +5292,7 @@ test('der Zustand „keine Einkaufsliste" hat genau eine Antwort', () => {
   let checked = 0;
   // A folder page counts as one page (its former file name, read() joins its parts): the
   // import and the call can stand in two parts of it.
-  for (const entry of new Set(pageSourceFiles().map((file) => (file.includes('/') ? `${file.split('/')[0]}.js` : file)))) {
+  for (const entry of new Set(pageSourceFiles().map(formerPageName))) {
     const source = read(`../public/pages/${entry}`);
     for (const url of transferCalls(source)) {
       if (isConfirmedTransfer(url)) continue;

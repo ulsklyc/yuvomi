@@ -48,7 +48,7 @@ export const state: BudgetPageState = {
   meta:        { expenseCategories: [], incomeCategories: [], subcategories: {} },
   metaError:   null,
   // Zeitachse der Berichte: dieselbe Kopfleiste wie der Monat, nur mit
-  // umschaltbarer Auflösung. Der Anker lebt hier statt in budget-stats.js, damit
+  // umschaltbarer Auflösung. Der Anker lebt hier statt in budget/stats.ts, damit
   // beide Enden beim Tabwechsel aneinander angeglichen werden können.
   range:        'month',      // 'week' | 'month' | 'year'
   reportAnchor: todayKey(),

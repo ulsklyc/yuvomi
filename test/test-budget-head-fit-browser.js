@@ -5,7 +5,7 @@
  *        stand der Titel in elf Sprachen gekuerzt (es "Presupues..." bei 390px,
  *        el selbst bei 430px). Jetzt misst der Kopf: passt der Titel neben dem
  *        Stepper nicht ganz, bekommt der Stepper die eigene Zeile, bei jeder
- *        Breite (`budget-nav--period-own-row`, pages/budget.js watchHeadFit).
+ *        Breite (`budget-nav--period-own-row`, pages/budget/shell/fit.ts watchHeadFit).
  * Ausfuehren: npm run test:budget-head-fit-browser (haengt an test:document-guards)
  *
  * WARUM IM BROWSER. Ob "Presupuesto" in 34px neben den Stepper passt, weiss kein

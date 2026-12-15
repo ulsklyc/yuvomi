@@ -324,8 +324,28 @@ export const BUDGET_PART_ORDER = [
   'entry-actions.ts', 'dialogs/series.ts', 'test-hooks.ts',
 ];
 
-/** The budget parts that were files of their own before the cut, read one by one. */
-const BUDGET_OWN_FILES = ['stats.ts', 'plans.ts', 'dialogs/transfer.ts'];
+/**
+ * TRANSITIONAL: the budget parts that were files of their own before the cut, by their former
+ * name (budget-transfer-dialog.js stood under components/). A guard that walks every page reads
+ * them on their own as before; budgetSource() leaves them out like budget.js did. Goes with the
+ * budget text readers (budget PR 3).
+ */
+export const BUDGET_FORMER_FILES = { 'budget-stats.js': 'stats.ts', 'budget-plans.js': 'plans.ts', 'budget-transfer-dialog.js': 'dialogs/transfer.ts' };
+const BUDGET_OWN_FILES = Object.values(BUDGET_FORMER_FILES);
+
+/**
+ * The name a guard that walks every page reads a file of pageSourceFiles() under: a flat page by
+ * its own name, a part of a folder page by the folder's former file name (`calendar.js`), and a
+ * budget part that was a file of its own by that file's name (BUDGET_FORMER_FILES).
+ * @param {string} file
+ * @returns {string}
+ */
+export function formerPageName(file) {
+  if (!file.includes('/')) return file;
+  const [folder, ...rest] = file.split('/');
+  const own = folder === 'budget' ? Object.entries(BUDGET_FORMER_FILES).find(([, part]) => part === rest.join('/')) : undefined;
+  return own ? own[0] : `${folder}.js`;
+}
 
 /**
  * TRANSITIONAL: one part of the budget folder as Node runs it, with the room of the types closed

@@ -7114,12 +7114,12 @@ test('der Buchungsdialog meldet ueber reportFieldErrors(entryFormErrors(...)) un
   assert.doesNotMatch(save, /reportFieldError\(/, 'im Speicherpfad steht wieder ein einzelner Abbruch');
   // Dieselbe Regel in den anderen Dialogen mit unabhaengigen Feldern.
   for (const [file, marker] of [
-    ['budget/index.ts', "const balanceEl = panel.querySelector('#am-balance')"],
+    ['budget/dialogs/account.ts', "const balanceEl = panel.querySelector('#am-balance')"],
     ['calendar/event-save.ts', 'if (reportFieldErrors(fieldErrors)) return;'],
     ['meals/dialogs/meal-save.ts', 'if (reportFieldErrors(['],
     ['subscriptions.js', 'if (reportFieldErrors(fieldErrors)) return;'],
   ]) {
-    const src = file === 'subscriptions.js' ? pageSource('subscriptions') : file === 'budget/index.ts' ? pageSource('budget') : readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8');
+    const src = file === 'subscriptions.js' ? pageSource('subscriptions') : readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8');
     assert.ok(src.includes(marker), `${file}: ${marker}`);
   }
 });

@@ -66,7 +66,7 @@ const STATS_RANGE_LABELS: Record<string, string> = { week: 'budget.statsRangeWee
  * entfaellt. Nur auf dem Reiter mit Bereichen (TAB_CAPS.range) sichtbar.
  * Am Telefon teilen sich Titel und Stepper die Kopfzeile ohne Platz fuer die
  * Wahl ("B..." neben "Okt. 2026 ⌄" gemessen): dort hat dasselbe Menue einen
- * zweiten Ausloeser als erste Zeile der Statistik (budget-stats.js), je
+ * zweiten Ausloeser als erste Zeile der Statistik (budget/stats.ts), je
  * Breite steht genau einer - dasselbe Muster wie das Gruppenmenue der
  * Aufteilung (popover-menu.js richtet sich am sichtbaren aus).
  */
@@ -227,7 +227,7 @@ export async function jumpToCurrentPeriod(): Promise<void> {
 /**
  * Reiterwechsel. Eine Zeitachse ueber den Wechsel hinweg: der Monat aus dem
  * Budget-Tab wird zum Anker der Berichte und umgekehrt. Vorher hielt
- * budget-stats.js einen eigenen Anker, sodass ein im Budget gewaehlter Maerz in
+ * budget-stats.js (heute budget/stats.ts) einen eigenen Anker, sodass ein im Budget gewaehlter Maerz in
  * den Berichten weiter als Juli erschien (Critique 2026-07-30, P1).
  *
  * GEMESSEN AM ANGEFRAGTEN MONAT (#1781). Wer "weiter" tippt und in die Berichte

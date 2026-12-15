@@ -302,7 +302,7 @@
  * "家計"). Die Abfrage ist deshalb in diese Regel aufgegangen statt neben ihr
  * zu bleiben: zwei Ausloeser fuer dieselbe Zeile waeren zwei Antworten auf
  * eine Frage, und die feste Grenze waere nur noch die Naeherung der Messung.
- * `budget-nav--period-own-row` setzt pages/budget.js (watchHeadFit), gemessen
+ * `budget-nav--period-own-row` setzt pages/budget/shell/fit.ts (watchHeadFit), gemessen
  * am Titel in der EINEN Zeile, nicht am gezeigten Zustand - kein Hin und Her.
  * Das Budget ist der einzige Traeger, der auf dem Telefon Titel und Stepper in
  * einer Zeile fuehrt: der Schichtplan tut das erst ab 768px (schedule.css),
