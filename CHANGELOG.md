@@ -174,8 +174,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   member had no document left in the current view (for example after switching to the archive),
   the chip's avatar fell back to the neutral placeholder colour instead of the member's own
   (#3190).
-- **A medication's stock can no longer be set below zero** (#3313). The app already refused it;
-  the API now does too, and a stock that was negative is set to 0.
+- **A medication's stock or refill threshold can no longer be set below zero** (#3313). The app
+  already refused it; the API now does too, and a stock or refill threshold that was negative is
+  set to 0.
 
 ## [2.100.0] - 2026-12-13
 
