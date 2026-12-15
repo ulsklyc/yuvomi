@@ -36,3 +36,13 @@ export const CONTACT_CATEGORY_COLORS = Object.freeze([
   'var(--color-danger)',
   'var(--color-text-secondary)',
 ]);
+
+/**
+ * DAS KONTAKTFOTO (#2128): eine data-URL eines Bildtyps der Allowlist, oder
+ * leer. Eine Quelle fuer das Anfrage-Schema (server/openapi/paths/contacts.js),
+ * das Typ, Gestalt und Laenge prueft, und den Handler, der danach nur noch
+ * vergleicht, ob die Bytes zum erklaerten Typ passen (kein Schema-Keyword).
+ * ~5 MB Bild als Base64.
+ */
+export const CONTACT_PHOTO_MAX_LENGTH = 6_990_507;
+export const CONTACT_PHOTO_PATTERN = '^(?:data:image/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+)?$';

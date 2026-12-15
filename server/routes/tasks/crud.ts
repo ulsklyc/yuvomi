@@ -966,7 +966,7 @@ export function registerTaskUpdateRoute(router: any) {
     let updated: any;
     withTx(db.get(), () => {
       // DAS DATUM GEHT, DIE ERINNERUNGEN GEHEN MIT (#2705, Trigger
-      // trg_reminders_tasks_due_cleared, Migration 288). Gezaehlt wird vorher,
+      // trg_reminders_tasks_due_cleared, Migration 292). Gezaehlt wird vorher,
       // wie viele davon ANDEREN gehoeren: „Rueckgaengig" kann nur die eigene
       // zurueckholen, und die Oberflaeche sagt es, wenn mehr gegangen ist.
       // Nur sichtbare zaehlen (`dismissed = 0`, wie `GET /reminders` fuer die

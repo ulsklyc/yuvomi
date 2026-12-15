@@ -68,14 +68,27 @@ export function remove(database, userId, id) {
 
 /** @param {Database} database
  * @param {number} userId
+ * @returns {number} how many passkeys were removed
  */
 export function revokeAll(database, userId) {
   // Rotating the opaque handle also invalidates registration already verifying.
-  withTx(database, () => {
-    database.prepare('DELETE FROM user_passkeys WHERE user_id = ?').run(userId);
+  return withTx(database, () => {
+    const { changes } = database.prepare('DELETE FROM user_passkeys WHERE user_id = ?').run(userId);
     database.prepare('DELETE FROM user_passkey_handles WHERE user_id = ?').run(userId);
     database.prepare('DELETE FROM passkey_challenges WHERE user_id = ?').run(userId);
+    return Number(changes);
   });
+}
+
+/**
+ * How many passkeys the account holds. A path that revokes them all asks first,
+ * so the sign-in history can say they went (#3002 takeover).
+ * @param {Database} database
+ * @param {number} userId
+ * @returns {number}
+ */
+export function count(database, userId) {
+  return Number(/** @type {{ n: number }} */ (database.prepare('SELECT count(*) AS n FROM user_passkeys WHERE user_id = ?').get(userId)).n);
 }
 
 /** @param {Database} database
@@ -153,8 +166,9 @@ export async function beginRegistration(database, user, sessionId) {
  * @param {import("@simplewebauthn/server").RegistrationResponseJSON} response
  * @param {string} name
  * @param {() => boolean} [isAllowed]
+ * @param {() => void} [onRegistered]
  */
-export async function finishRegistration(database, userId, sessionId, response, name, isAllowed = () => true) {
+export async function finishRegistration(database, userId, sessionId, response, name, isAllowed = () => true, onRegistered) {
   const cfg = config();
   const userHandle = database.prepare('SELECT user_handle FROM user_passkey_handles WHERE user_id = ?').get(userId)?.user_handle;
   const challenge = consume(database, sessionId, 'register', userId);
@@ -173,6 +187,7 @@ export async function finishRegistration(database, userId, sessionId, response, 
         || list(database, userId).length >= MAX_PASSKEYS) throw fail();
     database.prepare('INSERT INTO user_passkeys (user_id, credential_id, public_key, counter, transports, name) VALUES (?, ?, ?, ?, ?, ?)')
       .run(userId, credential.id, Buffer.from(credential.publicKey), credential.counter, JSON.stringify(transports), name.trim());
+    onRegistered?.();
   });
 }
 
