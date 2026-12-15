@@ -247,7 +247,7 @@ const HEALTH_PART_ORDER = [
  */
 export const SHOPPING_PART_ORDER = [
   'model.ts', 'state.ts', 'types.ts', 'storage.ts', 'views/list.ts', 'access.ts', 'bulk.ts', 'sync.ts', 'item-actions.ts',
-  'views/tabs.ts', 'dialogs/send.ts', 'dialogs/duplicate.ts', 'views/item-row.ts', 'views/quick-add.ts',
+  'views/tabs.ts', 'dialogs/send.ts', 'dialogs/duplicate.ts', 'views/reveal.ts', 'views/item-row.ts', 'views/quick-add.ts',
   'views/reorder.ts', 'views/placement.ts', 'prices.ts', 'views/summary.ts', 'dialogs/item-details.ts',
   'quantity.ts', 'dialogs/pantry-transfer.ts', 'data.ts', 'dialogs/meal-import.ts', 'live.ts', 'errors.ts',
   'choices.ts', 'events.ts', 'dialogs/managers.ts', 'index.ts', 'test-hooks.ts',

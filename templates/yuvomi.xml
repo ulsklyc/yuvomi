@@ -33,7 +33,7 @@ Independent modules - turn on what fits, ignore the rest:
 Why Yuvomi:
 
 - Mobile-first PWA - install it on any phone, works offline
-- Light &amp; dark mode, fast and polished (no bloated frameworks, no build step)
+- Light &amp; dark mode, fast and polished (no bloated frameworks, no tracking, nothing loaded from a CDN)
 - Optional sync - CalDAV / CardDAV, Apple and Google Calendar
 - OIDC single sign-on for households that already run an identity provider
 - Encrypted-at-rest storage (SQLCipher) with automated, scheduled backups

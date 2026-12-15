@@ -5,13 +5,14 @@
 import { api } from '/api.js';
 import { wireScrollFade } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { promptModal, refocusAfterRender } from '/components/modal.js';
 import { mayImportMealPlan } from '/utils/kitchen-transfer.js';
 import { pageToolsMenuHtml } from '/utils/popover-menu.js';
 import { shopState, shopHooks, state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
-import { readOnly, readOnlyBlocks } from '../access.ts';
+import { readOnly, readOnlyBlocks, pantryTransferOffered } from '../access.ts';
 
 // --------------------------------------------------------
 // Render-Bausteine
@@ -37,7 +38,7 @@ export function listToolsItems() {
   const checkedGroup = checkedCount ? [{
     group: t('shopping.checkedHint', { count: checkedCount }),
     items: [
-      ...(shopHooks.pantryTransferOffered!()
+      ...(pantryTransferOffered()
         ? [{ action: 'checked-to-pantry', label: t('shopping.toPantry'), icon: 'archive' }]
         : []),
       { action: 'clear-checked', label: t('shopping.clearChecked', { count: checkedCount }), icon: 'list-x', danger: true },
@@ -79,7 +80,7 @@ export function renderTabs(container: HTMLElement) {
     wireScrollFade(bar);
   }
 
-  const tabsHtml = state.lists.map((list) => {
+  const tabs = state.lists.map((list) => {
     const unchecked = list.item_total - list.item_checked;
     // Der Zähler ist aria-hidden, sonst klebt er am Buttonnamen („Einkauf23");
     // die Ansage steht als aria-label auf dem Tab selbst - dasselbe Muster wie
@@ -91,16 +92,15 @@ export function renderTabs(container: HTMLElement) {
     // kein Tablist - `aria-selected` waere dort ungueltig, `aria-current`
     // sagt genau „das ist die gezeigte Liste".
     const active = list.id === state.activeListId;
-    return `
+    return html`
       <button type="button" class="list-tab ${active ? 'list-tab--active' : ''}"
-              data-action="switch-list" data-id="${list.id}"${active ? ' aria-current="true"' : ''}
-              ${list.item_total > 0 ? `aria-label="${esc(list.name)}, ${esc(t('nav.shoppingOpen', { count: unchecked }))}"` : ''}>
-        ${esc(list.name)}
-        ${list.item_total > 0 ? `<span class="list-tab__count" aria-hidden="true">${unchecked > 0 ? unchecked : '✓'}</span>` : ''}
+              data-action="switch-list" data-id="${list.id}" aria-current="${active ? 'true' : nothing}"
+              aria-label="${list.item_total > 0 ? `${list.name}, ${t('nav.shoppingOpen', { count: unchecked })}` : nothing}">
+        ${list.name}
+        ${list.item_total > 0 ? html`<span class="list-tab__count" aria-hidden="true">${unchecked > 0 ? unchecked : '✓'}</span>` : nothing}
       </button>`;
-  }).join('');
+  });
 
-  bar.replaceChildren();
   // Führender Listen-Marker: signalisiert „das hier sind Listen" und grenzt die
   // Leiste sichtbar von den Küchen-Modul-Tabs darüber ab (dekorativ, aria-hidden).
   //
@@ -119,19 +119,19 @@ export function renderTabs(container: HTMLElement) {
   // duplizieren, uebernehmen, senden - ein POST -, verwalten, loeschen), und
   // ein Ausloeser ohne Eintraege waere ein Knopf, der nichts oeffnet.
   const ro = readOnly();
-  const actionsHtml = state.activeList && !ro ? `
-      ${pageToolsMenuHtml({
+  const actions = state.activeList && !ro ? html`
+      ${foreign(pageToolsMenuHtml({
         id: 'list-actions-menu',
         // Der Name muss die Liste nennen: der Trigger steht nicht mehr neben
         // einer Überschrift, die den Bezug herstellt. „Mehr" allein ließe offen,
         // worauf sich „Löschen" bezieht - und das löscht die Liste des Haushalts.
         label: t('shopping.listActionsLabel', { name: state.activeList.name }),
         items: listToolsItems(),
-      })}` : '';
+      }))}` : nothing;
 
-  bar.insertAdjacentHTML('beforeend', `
-    ${tabsHtml}
-    ${ro ? '' : `<button class="list-tab__new" data-action="new-list" aria-label="${t('shopping.newListButton')}">
+  draw(bar, html`
+    ${tabs}
+    ${ro ? nothing : html`<button class="list-tab__new" data-action="new-list" aria-label="${t('shopping.newListButton')}">
       <i data-lucide="plus" class="icon-md" aria-hidden="true"></i>
     </button>`}
   `);
@@ -157,8 +157,7 @@ export function renderTabs(container: HTMLElement) {
   // (dieselbe Lehre wie #recipes-source-filter, test:hidden-cascade).
   const tools = container.querySelector<HTMLElement>('#shopping-tools');
   if (tools) {
-    tools.replaceChildren();
-    tools.insertAdjacentHTML('beforeend', actionsHtml);
+    draw(tools, actions);
     if (window.lucide) window.lucide.createIcons({ el: tools });
   }
 }

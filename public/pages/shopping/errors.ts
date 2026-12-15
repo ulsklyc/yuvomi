@@ -4,6 +4,7 @@
 
 import { closeModal, captureModalContext } from '/components/modal.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { shopState, state } from './state.ts';
 import { refreshQuickAddChoices, refreshItemDialogChoices } from './choices.ts';
 import { loadCategories, loadStores } from './data.ts';
@@ -37,7 +38,7 @@ import { refreshFromFeed } from './live.ts';
  * @param {Record<string, unknown>} [params] - Werte fuer diesen Satz
  */
 export function reportError(err: unknown, container: Element | null, fallbackKey?: string, params?: Record<string, unknown>) {
-  window.yuvomi.showToast(errorSentence(err, fallbackKey, params), 'danger');
+  showToast(errorSentence(err, fallbackKey, params), 'danger');
   if (isGone(err)) reloadAfterGone(container as HTMLElement);
 }
 const NEVER_ABORTED = Object.freeze({ aborted: false });

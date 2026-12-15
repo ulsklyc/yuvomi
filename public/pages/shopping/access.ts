@@ -3,6 +3,8 @@
  */
 
 import { mayWritePath } from '/utils/module-access.js';
+import { mayTransferShoppingToPantry } from '/utils/kitchen-transfer.js';
+import { isModuleDisabled } from '/shell/modules.ts';
 
 // --------------------------------------------------------
 // Nur-lesen (#1265 P4)
@@ -45,4 +47,18 @@ export function readOnlyBlocks(action: string | undefined) {
 
 export function shouldIgnoreShoppingRowToggle(target: EventTarget | null) {
   return Boolean((target as Element | null)?.closest?.<HTMLElement>('button, a, input, select, textarea, [data-no-row-toggle]'));
+}
+
+/** Steht das Element im Bild - weder selbst noch ueber einen Vorfahren `hidden`? */
+export function shown(el: HTMLElement | null | undefined) {
+  return Boolean(el) && !el!.closest<HTMLElement>('[hidden]');
+}
+
+/**
+ * Steht der Weg „In den Vorrat" auf dieser Seite? Der Vorrat muss eingeschaltet
+ * sein und der Betrachter dort schreiben duerfen (#1265). Die Kapsel und der
+ * Hinweis im Leerzustand fragen beide hier.
+ */
+export function pantryTransferOffered() {
+  return !isModuleDisabled('pantry') && mayTransferShoppingToPantry();
 }

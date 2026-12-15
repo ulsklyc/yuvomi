@@ -2,16 +2,18 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
-import { deferredRevealHtml } from '/utils/swipe-row.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { readDetailsLabel } from '/utils/read-row.js';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
 import { priceReadText, itemPriceCents } from '../prices.ts';
 import { readOnly } from '../access.ts';
-import { estimatedPriceHtml } from './summary.ts';
+import { estimatedPrice } from './summary.ts';
+import { deferredReveal } from './reveal.ts';
 import type { ShoppingPriceItem, ShoppingItem } from '../types.ts';
 
 /**
@@ -19,11 +21,9 @@ import type { ShoppingPriceItem, ShoppingItem } from '../types.ts';
  * Artikel zusätzliche Details (Link/Notiz) trägt, ohne die Zeile zu überladen.
  * Rein visuell (aria-hidden) — der Zugang läuft über den beschrifteten Details-Button.
  */
-export function renderItemMeta(item: ShoppingItem) {
-  const bits = [];
-  if (item.url)   bits.push('<i data-lucide="link" class="item-meta__icon" aria-hidden="true"></i>');
-  if (item.notes) bits.push('<i data-lucide="sticky-note" class="item-meta__icon" aria-hidden="true"></i>');
-  return bits.length ? `<span class="item-meta">${bits.join('')}</span>` : '';
+export function renderItemMeta(item: ShoppingItem): Markup {
+  if (!item.url && !item.notes) return nothing;
+  return html`<span class="item-meta">${item.url ? html`<i data-lucide="link" class="item-meta__icon" aria-hidden="true"></i>` : nothing}${item.notes ? html`<i data-lucide="sticky-note" class="item-meta__icon" aria-hidden="true"></i>` : nothing}</span>`;
 }
 
 // Wie viele Tags eine Zeile zeigt, bevor sie zusammenfasst - wie auf den
@@ -39,20 +39,20 @@ const ITEM_TAGS_VISIBLE = 1;
  * verwaltet sie hier nicht und schreibt sie auch nicht zurück. Deshalb <span>
  * statt Button - anders als in den Aufgaben, wo ein Klick danach filtert.
  */
-export function renderItemTags(tags: string[] | null | undefined) {
-  if (!tags?.length) return '';
+export function renderItemTags(tags: string[] | null | undefined): Markup {
+  if (!tags?.length) return nothing;
   const shown = tags.slice(0, ITEM_TAGS_VISIBLE);
   const rest  = tags.length - shown.length;
-  const chips = shown.map((tag: string) => `<span class="tag list-row__tag">${esc(tag)}</span>`);
+  const chips: Markup[] = shown.map((tag: string) => html`<span class="tag list-row__tag">${tag}</span>`);
   if (rest > 0) {
-    chips.push(`<span class="tag list-row__tag list-row__tag--more"
-                      title="${esc(tags.slice(ITEM_TAGS_VISIBLE).join(', '))}">+${rest}</span>`);
+    chips.push(html`<span class="tag list-row__tag list-row__tag--more"
+                      title="${tags.slice(ITEM_TAGS_VISIBLE).join(', ')}">+${rest}</span>`);
   }
   // KEIN eigener Block mehr: die Etiketten stehen in der Metazeile neben der
   // Menge, nicht als dritte Zeile darunter. Als Block kosteten sie 27px in
   // jeder Zeile, die welche hat - gemessen 90,9px gegen 64px, und das war die
   // ganze Streuung des Einkaufs.
-  return chips.join('');
+  return html`${chips}`;
 }
 
 /**
@@ -83,18 +83,18 @@ export function itemStateLabel(item: ShoppingItem) {
   return `${item.name}: ${t(checkedOf(item) ? 'shopping.itemStateChecked' : 'shopping.itemStateOpen')}`;
 }
 
-function renderItemCheck(item: ShoppingItem, isDone: boolean) {
+function renderItemCheck(item: ShoppingItem, isDone: boolean): Markup {
   if (readOnly()) {
-    return `
+    return html`
         <span class="item-check item-check--static ${isDone ? 'item-check--checked' : ''}"
-              role="img" aria-label="${esc(itemStateLabel(item))}">
+              role="img" aria-label="${itemStateLabel(item)}">
           <i data-lucide="check" class="item-check__icon" aria-hidden="true"></i>
         </span>`;
   }
-  return `
+  return html`
         <button class="item-check ${isDone ? 'item-check--checked' : ''}"
                 data-action="toggle-item" data-id="${item.id}" data-checked="${checkedOf(item)}"
-                aria-label="${isDone ? t('shopping.markUndoneLabel', { name: esc(item.name) }) : t('shopping.markDoneLabel', { name: esc(item.name) })}">
+                aria-label="${isDone ? t('shopping.markUndoneLabel', { name: item.name }) : t('shopping.markDoneLabel', { name: item.name })}">
           <i data-lucide="check" class="item-check__icon" aria-hidden="true"></i>
         </button>`;
 }
@@ -104,52 +104,29 @@ function renderItemCheck(item: ShoppingItem, isDone: boolean) {
  * wenn es dort etwas zu lesen gibt. Der Container bleibt auch leer stehen,
  * damit die Zeile ihre Form behaelt.
  */
-function renderReadActions(item: ShoppingItem) {
-  if (!hasReadDetails(item)) return '';
-  return `
+function renderReadActions(item: ShoppingItem): Markup {
+  if (!hasReadDetails(item)) return nothing;
+  return html`
           <button class="row-action" data-action="item-details" data-id="${item.id}"
-                  aria-label="${esc(readDetailsLabel(item.name))}">
+                  aria-label="${readDetailsLabel(item.name)}">
             <i data-lucide="info" class="icon-md" aria-hidden="true"></i>
           </button>`;
 }
 
-export function renderItem(item: ShoppingItem) {
+export function renderItem(item: ShoppingItem): Markup {
   const isDone = Boolean(checkedOf(item));
   const ro = readOnly();
-  return `
-    <div class="swipe-row${ro ? ' swipe-row--static' : ''}" data-swipe-id="${item.id}" data-swipe-checked="${checkedOf(item)}">
-      ${ro ? '' : `<div class="swipe-reveal swipe-reveal--done swipe-reveal--leading" aria-hidden="true">${deferredRevealHtml(`
-        <i data-lucide="${isDone ? 'rotate-ccw' : 'check'}" class="icon-xl" aria-hidden="true"></i>
-        <span>${isDone ? t('shopping.swipeBack') : t('shopping.swipeCheck')}</span>`)}
-      </div>
-      <div class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing" aria-hidden="true">${deferredRevealHtml(`
-        <i data-lucide="trash-2" class="icon-xl" aria-hidden="true"></i>
-        <span>${t('shopping.swipeDelete')}</span>`)}
-      </div>`}
-      <div class="list-row shopping-item ${isDone ? 'shopping-item--checked' : ''}${ro ? ' shopping-item--static' : ''}"
-           data-item-id="${item.id}">
-        ${renderItemCheck(item, isDone)}
-        <div class="list-row__main">
-          <div class="list-row__name">${esc(item.name)}${renderItemMeta(item)}</div>
-          ${renderItemDetailsMeta(item) || item.tags?.length ? `<div class="list-row__meta">
-            ${renderItemDetailsMeta(item)}
-            ${renderItemTags(item.tags)}
-          </div>` : ''}
-        </div>
-        <!-- Geteilte .row-action-Grammatik aus layout.css (app-weit von sieben
-             Modulen genutzt), gruppiert in der geteilten .list-row__actions -
-             vorher hingen die zwei Buttons als direkte Flex-Kinder in der Zeile,
-             wodurch die Bedienzone in jedem Tab anders zusammengesetzt war. -->
-        <div class="list-row__actions">
-          ${ro ? renderReadActions(item) : `${/* ZWEI SICHTBAR, DER REST IM MEHR-KNOPF (Entscheidung 2026-10-07,
-               utils/row-action.js): Stift und Papierkorb standen in jeder der
-               23 Zeilen - drei Dauer-Aktionen neben dem Haken. Bearbeiten und
-               Loeschen sind jetzt Eintraege mit Wort; Loeschen bleibt
-               widerrufbar (Undo-Toast) und per Wischen erreichbar.
-               MEHR VOR DEM GRIFF (R21, D10 Zeilen-Endzone): der Griff steht
-               in jeder sortierbaren Liste ganz rechts, wie in den Aufgaben -
-               hier stand er als einziges Modul vor dem Mehr-Knopf. */ ''}
-          ${rowMenuHtml({
+  const meta = renderItemDetailsMeta(item);
+  // ZWEI SICHTBAR, DER REST IM MEHR-KNOPF (Entscheidung 2026-10-07,
+  // utils/row-action.js): Stift und Papierkorb standen in jeder der 23 Zeilen -
+  // drei Dauer-Aktionen neben dem Haken. Bearbeiten und Loeschen sind jetzt
+  // Eintraege mit Wort; Loeschen bleibt widerrufbar (Undo-Toast) und per
+  // Wischen erreichbar.
+  // MEHR VOR DEM GRIFF (R21, D10 Zeilen-Endzone): der Griff steht in jeder
+  // sortierbaren Liste ganz rechts, wie in den Aufgaben - hier stand er als
+  // einziges Modul vor dem Mehr-Knopf.
+  const actions = ro ? renderReadActions(item) : html`
+          ${foreign(rowMenuHtml({
             id: `shopping-item-menu-${item.id}`,
             label: t('common.moreActionsNamed', { name: item.name }),
             defer: true,
@@ -157,7 +134,7 @@ export function renderItem(item: ShoppingItem) {
               { action: 'item-details', id: item.id, icon: 'pencil', label: t('common.edit') },
               { action: 'delete-item', id: item.id, icon: 'trash-2', label: t('common.delete'), danger: true },
             ],
-          })}
+          }))}
           <!-- Griff für die Handsortierung (#678). Ein BUTTON, kein role="img"
                wie im Kategorie-Manager: dort steht daneben ein Auf/Ab-Paar als
                Tastaturpfad, hier trägt der Griff ihn selbst (Pfeiltasten bei
@@ -165,14 +142,48 @@ export function renderItem(item: ShoppingItem) {
                zwei Wischgesten - zwei weitere Knöpfe hätten die Bedienzone auf
                dem Handy zugestellt. -->
           <button class="row-action list-row__drag" data-action="reorder-handle" data-id="${item.id}"
-                  aria-label="${t('shopping.reorderHandle', { name: esc(item.name) })}"
+                  aria-label="${t('shopping.reorderHandle', { name: item.name })}"
                   title="${t('shopping.reorderHandleHint')}">
             <i data-lucide="grip-vertical" class="icon-md" aria-hidden="true"></i>
           </button>
-`}
+`;
+  return html`
+    <div class="swipe-row${ro ? ' swipe-row--static' : ''}" data-swipe-id="${item.id}" data-swipe-checked="${checkedOf(item)}">
+      ${ro ? nothing : html`<div class="swipe-reveal swipe-reveal--done swipe-reveal--leading" aria-hidden="true">${deferredReveal(doneRevealContent(isDone))}
+      </div>
+      <div class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing" aria-hidden="true">${deferredReveal(html`
+        <i data-lucide="trash-2" class="icon-xl" aria-hidden="true"></i>
+        <span>${t('shopping.swipeDelete')}</span>`)}
+      </div>`}
+      <div class="list-row shopping-item ${isDone ? 'shopping-item--checked' : ''}${ro ? ' shopping-item--static' : ''}"
+           data-item-id="${item.id}">
+        ${renderItemCheck(item, isDone)}
+        <div class="list-row__main">
+          <div class="list-row__name">${item.name}${renderItemMeta(item)}</div>
+          ${meta !== nothing || item.tags?.length ? html`<div class="list-row__meta">
+            ${meta}
+            ${renderItemTags(item.tags)}
+          </div>` : nothing}
+        </div>
+        <!-- Geteilte .row-action-Grammatik aus layout.css (app-weit von sieben
+             Modulen genutzt), gruppiert in der geteilten .list-row__actions -
+             vorher hingen die zwei Buttons als direkte Flex-Kinder in der Zeile,
+             wodurch die Bedienzone in jedem Tab anders zusammengesetzt war. -->
+        <div class="list-row__actions">
+          ${actions}
         </div>
       </div>
     </div>`;
+}
+
+/**
+ * Der Inhalt des Abhak-Panels der Wischgeste: er folgt dem Zustand der Zeile
+ * (`updateItemRow` zeichnet ihn nach dem Abhaken neu).
+ */
+export function doneRevealContent(isDone: boolean): Markup {
+  return html`
+        <i data-lucide="${isDone ? 'rotate-ccw' : 'check'}" class="icon-xl" aria-hidden="true"></i>
+        <span>${isDone ? t('shopping.swipeBack') : t('shopping.swipeCheck')}</span>`;
 }
 
 /**
@@ -180,30 +191,30 @@ export function renderItem(item: ShoppingItem) {
  * z.B. "3 · 30,00 €" in einheitlicher Typografie.
  * @param {ShoppingPriceItem} item
  */
-export function renderItemDetailsMeta(item: ShoppingPriceItem) {
+export function renderItemDetailsMeta(item: ShoppingPriceItem): Markup {
   const qtyText = String(item.quantity ?? '').trim();
   const price = itemPriceCents(item);
-  let priceHtml = '';
+  let priceMarkup: Markup = nothing;
 
   if (price != null) {
     const isEstimated = item.price_cents == null && item.estimated_price_cents != null;
     const formatted = priceReadText(price);
     if (isEstimated) {
-      priceHtml = `<span class="shopping-item__price shopping-item__price--estimated">${estimatedPriceHtml(formatted)}</span>`;
+      priceMarkup = html`<span class="shopping-item__price shopping-item__price--estimated">${estimatedPrice(formatted)}</span>`;
     } else {
-      priceHtml = `<span class="shopping-item__price">${esc(formatted)}</span>`;
+      priceMarkup = html`<span class="shopping-item__price">${formatted}</span>`;
     }
   }
 
-  const parts = [];
+  const parts: Markup[] = [];
   if (qtyText) {
-    parts.push(`<span class="shopping-item__quantity">${esc(qtyText)}</span>`);
+    parts.push(html`<span class="shopping-item__quantity">${qtyText}</span>`);
   }
-  if (priceHtml) {
-    parts.push(priceHtml);
+  if (priceMarkup !== nothing) {
+    parts.push(priceMarkup);
   }
 
-  if (!parts.length) return '';
-  const separator = `<span class="shopping-item__dot" aria-hidden="true">${esc(t('shopping.metaSeparator'))}</span>`;
-  return `<span class="shopping-item__subtotal-group">${parts.join(separator)}</span>`;
+  if (!parts.length) return nothing;
+  const separator = html`<span class="shopping-item__dot" aria-hidden="true">${t('shopping.metaSeparator')}</span>`;
+  return html`<span class="shopping-item__subtotal-group">${parts.map((part, i) => (i ? html`${separator}${part}` : part))}</span>`;
 }

@@ -68,7 +68,9 @@ test('Shopping-Löschaktionen importieren den gemeinsamen Undo-Helper', () => {
   assert(calls.length === 4, `Einzel-, Sammel-, Listenlöschung und Vorrats-Übernahme müssen den Undo-Helper nutzen, gefunden: ${calls.length}`);
   // Die Liste behält ZUSÄTZLICH ihre Rückfrage - eine Rückfrage schützt vor dem
   // Fehlgriff, ein Undo vor dem falschen Entschluss.
-  const deleteList = source.slice(source.indexOf("action === 'delete-list'"));
+  // Seit Phase 4 (2c) steht der Zweig als eigene Funktion (events.ts).
+  assert(/action === 'delete-list'\) \{\s*await deleteActiveList\(container\);/.test(source), 'der Zweig ruft die Listenlöschung');
+  const deleteList = source.slice(source.indexOf('function deleteActiveList('));
   assert(/confirmModal\(/.test(deleteList.slice(0, 1200)), 'die Listenlöschung braucht weiter eine Rückfrage');
   assert(/deleteListConfirm'?,?\s*\{[\s\S]{0,120}count/.test(deleteList.slice(0, 1600)),
     'die Rückfrage muss die Artikelzahl nennen - „und alle Artikel löschen?" sagte nicht, wie viele');
@@ -649,16 +651,28 @@ test('url() lehnt Unsinn ab und erlaubt Leerwert', () => {
 // --------------------------------------------------------
 // Frontend: Detail-Drawer (Progressive Disclosure)
 // --------------------------------------------------------
+/**
+ * Der Artikel-Dialog von der Link-Vorschau bis zum Ende des Speicherns (dialogs/item-details.ts).
+ * @param {string} source
+ */
+function itemDialogSource(source) {
+  const start = source.indexOf('function linkPreview(');
+  return start < 0 ? '' : source.slice(start, source.indexOf('\n}\n', source.indexOf('function saveItemDetails(', start)) + 2);
+}
+
 test('shopping.js rendert Detail-Button + Indikatoren und öffnet den Drawer', () => {
   const source = pageSource('shopping');
   assert(/data-action="item-details"/.test(source), 'Zeile muss einen Details-Button (item-details) haben');
   assert(/function renderItemMeta/.test(source), 'renderItemMeta muss die Indikatoren rendern');
   assert(/function openItemDetails/.test(source), 'openItemDetails muss existieren');
-  const fn = source.match(/function openItemDetails[\s\S]*?\n\}/)?.[0] ?? '';
+  // Seit Phase 4 (2c) ist der Dialog geteilt: Link-Vorschau, Vorlage, Oeffnen,
+  // Verdrahten, Speichern - der Leser nimmt den ganzen Lauf.
+  const fn = itemDialogSource(source);
   assert(/openModal\(/.test(fn), 'Detail-Drawer muss openModal nutzen');
   assert(/api\.patch\(`\/shopping\/items\/\$\{item\.id\}`/.test(fn), 'Speichern muss per PATCH erfolgen');
   assert(/rel="noopener noreferrer"/.test(fn) && /target="_blank"/.test(fn), 'Link-Vorschau muss rel=noopener + target=_blank setzen');
-  assert(/esc\(/.test(fn), 'User-Daten im Drawer müssen via esc() escaped werden');
+  assert(/mount: \(body[^)]*\) => draw\(body, view\)/.test(fn) && !/\besc\(/.test(fn),
+    'User-Daten im Drawer laufen als Bindungen von lit-html, nicht durch esc()');
   assert(!/\.innerHTML\s*=/.test(fn), 'Drawer darf innerHTML nicht zuweisen');
   // Aktion muss verdrahtet sein.
   assert(/action === 'item-details'/.test(source), 'wireListContentEvents muss die item-details-Aktion behandeln');
@@ -676,7 +690,7 @@ test('Detail-Refresh aktualisiert die Zeile, ohne das .shopping-item zu ersetzen
   assert(/list-row__meta/.test(fn), 'die Menge muss aktualisiert werden - sie kann auch wegfallen');
   // Ein Kategoriewechsel verschiebt die Zeile in eine andere Gruppe; das kann keine
   // Zeilen-Auffrischung leisten, dafür muss die Liste neu gruppiert werden.
-  const details = source.match(/function openItemDetails[\s\S]*?\n\}\n/)?.[0] ?? '';
+  const details = itemDialogSource(source);
   assert(/categoryChanged/.test(details), 'ein Kategoriewechsel muss die Gruppierung neu aufbauen');
 });
 
@@ -718,7 +732,7 @@ test('Gruppenkopf ist eine echte Disclosure (h2 > button[aria-expanded])', () =>
     'die Kategorie-Ueberschrift muss ein h2 mit echtem Umschalt-Knopf sein (Tasks-Muster, #812)');
   assert(/aria-expanded="\$\{collapsed \? 'false' : 'true'\}" aria-controls=/.test(source),
     'der Knopf muss aria-expanded/aria-controls tragen');
-  assert(/class="row-carrier" id="\$\{rowsId\}" \$\{collapsed \? 'hidden' : ''\}/.test(source),
+  assert(/class="row-carrier" id="\$\{rowsId\}" \?hidden=\$\{collapsed\}/.test(source),
     'die Zeilen bleiben im DOM und werden nur per [hidden] gefaltet - kein Rerender, keine verlorenen Sortable-Instanzen');
 });
 

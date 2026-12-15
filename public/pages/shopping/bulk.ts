@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { setBulkPill, clearBulkPill, bulkPillLayer } from '/utils/bulk-pill.js';
 import { shopState, shopHooks, state } from './state.ts';
 import { pendingRemovals, confirmRemovals, checkedOf } from './sync.ts';
-import { readOnly } from './access.ts';
+import { readOnly, pantryTransferOffered } from './access.ts';
 import { renderTabs } from './views/tabs.ts';
 
 // --------------------------------------------------------
@@ -145,7 +145,7 @@ export function updateCheckedActions(container: HTMLElement, { userChecked = fal
   const actions = [];
   // „In den Vorrat" schreibt in den VORRAT: abgeschaltet ODER ohne
   // Schreibrecht dort endete die Kapsel im Leeren bzw. im 403 (#1265).
-  if (shopHooks.pantryTransferOffered!()) {
+  if (pantryTransferOffered()) {
     actions.push({
       label: t('shopping.toPantry'),
       onClick: () => shopHooks.openPantryTransfer!(container),

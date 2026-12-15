@@ -57,8 +57,19 @@ einen gewollten Rückschritt:
 nur Upstream, nie diesen Ordner. `version`, das Image-Tag samt Digest und
 `releaseNotes` stehen hier deshalb auf dem Stand des letzten Handabgleichs, Upstream
 auf dem letzten gemergten Bump; ein `diff` zeigt dort immer Abweichung. Aussagekräftig
-sind die übrigen Zeilen (Volumes, Environment, `app_proxy`, `port`, `backupIgnore`):
-dort war der Abstand zu Upstream am 2026-09-14 null.
+sind die übrigen Zeilen (Volumes, Environment, `app_proxy`, `port`, `backupIgnore`,
+`storage`): dort war der Abstand zu Upstream am 2026-12-15 null, bis auf einen
+Kommentar in `docker-compose.yml`. Hier steht `setpriv`, Upstream noch `gosu`; das Image
+wechselt seit #2380 mit `setpriv` (`entrypoint.sh`). Die Zeile reist mit dem nächsten
+Compose-PR, allein ist sie keinen Versions-Bump wert.
+
+`storage: dataRoot: data` hat Umbrel selbst eingetragen (Sammelcommit "Enable umbrelOS
+2.0 storage management", 2026-09-16) und am 2026-12-15 hier nachgezogen. Ihre Regel: ein
+Paket, das `storage` erklärt, behält es. Ein PR, der den Spiegel als Quelle nimmt, darf es
+also nie entfernen. Ebenso gehören
+`data/app/.gitkeep` und `data/backups/.gitkeep` zum Upstream-Paket: die Platzhalter, aus denen
+eine Neuinstallation ihre Datenordner anlegt. Hier sind sie nicht gespiegelt, weil `.gitignore`
+`data/` ausschließt; ein PR aus diesem Spiegel muss sie upstream stehen lassen.
 
 ## Warum das Paket so aussieht
 
@@ -108,13 +119,19 @@ dort war der Abstand zu Upstream am 2026-09-14 null.
 
 ## Regeln von Umbrel, die bei Änderungen gelten
 
-Aus `.claude/skills/umbrel-update-app/` in `getumbrel/umbrel-apps`:
+Aus `.agents/skills/umbrel-update-app/` in `getumbrel/umbrel-apps` (`AGENTS.md` zeigt dorthin;
+eine Kopie liegt weiter unter `.claude/skills/`):
 
 - Bild-Tag **und** Digest immer gemeinsam ändern, Multi-Arch mit amd64 + arm64.
 - Wer Compose, Templates oder Images ändert, **muss** die Manifest-`version` erhöhen,
   sonst sehen Bestandsinstallationen kein Update. Umgekehrt gilt: `version` nicht
   allein hochziehen.
 - `id` niemals ändern - das ist Identität und Datenpfad.
+- Ein Update kopiert nur `docker-compose.yml`, `*.template`, `exports.sh`, `torrc`,
+  `hooks/` und `umbrel-app.yml`. Ein neuer Bind-Mount braucht `data/<dir>/.gitkeep`
+  (Neuinstallation) **und** ein idempotentes `hooks/pre-start` (Bestand).
+- `storage` gehört zu den Feldern, deren Änderung einen `version`-Bump verlangt; einmal
+  erklärt, bleibt es.
 - Vor dem PR `npm run lint:apps -- yuvomi --check-images` laufen lassen und den
   echten Update-Pfad testen, nicht nur eine Neuinstallation.
 - `releaseNotes` sind **knapp und für Endnutzer** geschrieben, mit Link auf die
