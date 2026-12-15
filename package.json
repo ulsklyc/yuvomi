@@ -294,7 +294,7 @@
     "test:kitchen-tabs": "node --loader ./test/test-browser-loader.mjs test/test-kitchen-tabs.js",
     "test:health-nav": "node --loader ./test/test-browser-loader.mjs test/test-health-nav.js",
     "test:health-nav-areas": "node --loader ./test/test-browser-loader.mjs test/test-health-nav-areas.js",
-    "test:health-api": "node --test test/test-health-api.js test/test-health-dose-stock.js",
+    "test:health-api": "node --test test/test-health-api.js test/test-health-dose-stock.js test/test-medication-stock-floor-migration.js",
     "test:health-fasting": "node --loader ./test/test-browser-loader.mjs --test test/test-health-fasting.js test/test-health-fasting-nav.js && node --test test/test-health-fasting-migration.js test/test-health-fasting-service.js test/test-health-fasting-api.js test/test-health-fasting-dates.js",
     "test:health-fasting-stats": "node --test test/test-health-fasting-stats.js test/test-health-fasting-stats-api.js",
     "test:fasting-reminders": "node --test test/test-fasting-reminders.js test/test-fasting-reminders-migration.js test/test-fasting-reminders-transactions.js test/test-fasting-reminders-api.js && node --loader ./test/test-browser-loader.mjs --test test/test-reminders-browser-notification.js test/test-fasting-notification-availability.js",

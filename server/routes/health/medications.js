@@ -43,6 +43,11 @@ const LOG_WHEN = 'COALESCE(scheduled_at, taken_at, created_at)';
  * (stock_qty NULL) bleibt alles, wie es ist - wer keinen Bestand fuehrt,
  * bekommt keinen. Laeuft in der Transaktion des Aufrufers.
  *
+ * Ein Bestand ist nie negativ (#3313): die Eingabe wird an der Grenze
+ * geprueft (`stock_qty: { minimum: 0 }`, server/openapi/paths/health.js),
+ * nicht hier nachtraeglich entschaerft - ein vorhandener negativer Wert
+ * (aus der Zeit vor dieser Grenze) wird per Migration auf 0 gebracht.
+ *
  * Dosis und Abzug sind EINE Aktion (#2069). Bis dahin schickte der Client sie
  * als zwei Anfragen (Log, dann PATCH stock_qty mit einem selbst gerechneten
  * Rest): scheiterte die zweite, stand die Dosis im Protokoll und der Bestand
@@ -59,10 +64,10 @@ function deductStock(medId, qty) {
   ).run(qty, medId);
   // WAS WIRKLICH ABGING, nicht was verlangt war (R23, D6): bei 0,5 Tabletten
   // Rest und einer Dosis von 1 gehen 0,5 ab. Genau das schreibt das
-  // Zuruecknehmen wieder gut - sonst stuende danach mehr da als vorher.
-  // NIE NEGATIV (Review zu #3232): bei einem Bestand unter 0 (das Formular
-  // nimmt ihn an) ergaebe die Differenz einen negativen "Abzug", und den
-  // schriebe jede Gutschrift als Abzug zurueck. Abgegangen ist dann nichts.
+  // Zuruecknehmen wieder gut - sonst stuende danach mehr da als vorher. Der
+  // innere MAX(0, ...) haelt die verlangte Dosis an dem fest, was der
+  // Bestand noch hergab (Review zu #3232): ohne ihn meldete eine Dosis von 1
+  // auf einem Rest von 0,5 einen Abzug von 1 statt 0,5.
   return Math.max(0, before - Math.max(0, before - qty));
 }
 

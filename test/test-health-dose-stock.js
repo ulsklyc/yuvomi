@@ -269,15 +269,33 @@ test('DELETE eines genommenen Eintrags ohne Plan schreibt den gespeicherten Abzu
   assert.equal(stockOf(id), 0);
 });
 
-test('Negativer Bestand: der Abzug ist nie negativ, gespeichert 0, Gutschrift 0', async () => {
-  const { id, lid } = await pendingEntry('Minusbestand', -3);
+test('Bestand 0: der Abzug ist nie negativ, gespeichert 0, Gutschrift 0', async () => {
+  // Ein negativer Bestand selbst ist seit #3313 kein Fall mehr, den die API
+  // annimmt (stock_qty: { minimum: 0 }) - ein bereits gespeicherter negativer
+  // Wert wird per Migration (v293, test-medication-stock-floor-migration.js)
+  // auf 0 gebracht. Was bleibt: der Abzug darf auf einem Bestand von 0 nicht
+  // selbst negativ werden.
+  const { id, lid } = await pendingEntry('Nullbestand', 0);
   const taken = await call('PATCH', `/logs/${lid}`, { status: 'taken', stock_deduct: 1 });
-  assert.equal(taken.body.stock_deducted, 0, 'von -3 geht nichts ab');
+  assert.equal(taken.body.stock_deducted, 0, 'von 0 geht nichts ab');
   assert.equal(storedOf(lid), 0);
   const after = stockOf(id);
   const back = await call('PATCH', `/logs/${lid}`, { status: 'pending' });
   assert.equal(back.body.stock_credited, 0);
   assert.equal(stockOf(id), after, 'die Gutschrift bewegt nichts');
+});
+
+test('ein negativer Bestand wird abgewiesen (#3313)', async () => {
+  // Das Formularfeld sperrt einen negativen Wert (min="0",
+  // public/pages/health/dialogs/med.ts), ein API-Token oder MCP-Client nicht
+  // - genau wie bei prn_dose_qty (test-health-api.js).
+  const res = await call('POST', '/medications', { name: 'Minusbestand', stock_qty: -3 });
+  assert.equal(res.status, 400);
+
+  const ok = await call('POST', '/medications', { name: 'Plusbestand', stock_qty: 2 });
+  assert.equal(ok.status, 201);
+  const patched = await call('PATCH', `/medications/${ok.body.data.id}`, { stock_qty: -1 });
+  assert.equal(patched.status, 400);
 });
 
 test('undo meldet stock_credited wie PATCH', async () => {
