@@ -71,6 +71,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a `null` value removes an entry; keys that are not a module id are silently ignored.
 
 ### Changed
+- **Picking a time takes two taps: hour and minute stand side by side.** The clock button of a
+  time field used to open one list of every time in 15-minute steps (96 rows, and 18:05 was not
+  in it). It now opens an hour column and a minute column in 5-minute steps, with an AM/PM column
+  for the 12-hour format; the hour keeps the picker open, the minute closes it. A minute typed
+  outside the steps (18:07) shows up marked in its column (#2671).
+- **On a phone, a tap into a date or time field opens its picker instead of the keyboard.** A
+  "Type" button in the picker closes it and brings the keyboard for typing as before. With a
+  mouse or a keyboard the field stays a text field: the button and the arrow key down open the
+  picker. While the picker is open, typing moves it along: `18` marks 18 in the hour column,
+  `24122026` turns the calendar to that day (#2671).
 - **Recipes: a confirmed pantry link holds for the whole household** (part 4 of #1448). Linking
   "chopped tomatoes" to your tomatoes once now links it in every recipe that names the ingredient
   the same way, and removing the link removes it everywhere; the dialog says so. The link names
@@ -100,6 +110,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **Escape in a date or time picker returns the focus to where it came from.** It stayed on a row
+  of the closed picker, so the next Tab started from nowhere.
 - **Correcting a dose entry now books the stock along with it (#3176).** Marking a dose taken or
   skipped already deducted or credited the recorded stock, but editing an entry directly (for
   example to log a forgotten dose, or to undo an accidental one) left the stock untouched - it
