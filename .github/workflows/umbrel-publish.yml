@@ -20,7 +20,7 @@ name: Umbrel Catalog Publish
 #
 # ES FOLGT DEN REGELN DES KATALOG-REPOS, und die stehen dort, nicht hier:
 # getumbrel/umbrel-apps führt eine `AGENTS.md`, die auf
-# `.claude/skills/umbrel-update-app/` verweist. Deren Maintainer hat vor dem
+# `.agents/skills/umbrel-update-app/` verweist. Deren Maintainer hat vor dem
 # Merge von v2.6.0 die `releaseNotes` von Hand umgeschrieben und darum gebeten,
 # diese Anleitung künftig zu befolgen (Kommentar an PR #5980). Drei Dinge daraus
 # sind hier eingebaut:
@@ -206,7 +206,7 @@ jobs:
           set -euo pipefail
           F=".github/umbrel-release-notes.md"
           if [ ! -f "$F" ]; then
-            echo "::error::$F fehlt. Der Umbrel-Store braucht knappe, für Endnutzer geschriebene releaseNotes (getumbrel/umbrel-apps AGENTS.md → .claude/skills/umbrel-update-app). Die Datei erklärt in ihrem Kopf, wie sie zu schreiben ist."
+            echo "::error::$F fehlt. Der Umbrel-Store braucht knappe, für Endnutzer geschriebene releaseNotes (getumbrel/umbrel-apps AGENTS.md → .agents/skills/umbrel-update-app). Die Datei erklärt in ihrem Kopf, wie sie zu schreiben ist."
             exit 1
           fi
           MARKED="$(grep -m1 -oE '^<!-- version: [0-9A-Za-z.+-]+ -->$' "$F" | grep -oE '[0-9][0-9A-Za-z.+-]*' || true)"
@@ -340,7 +340,7 @@ jobs:
           # Entwickler geschrieben und stand damit im Update-Dialog eines
           # Haushalts. Umbrels Maintainer hat den Text vor dem Merge von v2.6.0
           # von Hand ersetzt; die Regeln dafür stehen in ihrem
-          # `.claude/skills/umbrel-update-app/` und die Umsetzung im Kopf von
+          # `.agents/skills/umbrel-update-app/` und die Umsetzung im Kopf von
           # `.github/umbrel-release-notes.md`.
           python3 - "$NOTES_FILE" <<'PY'
           import re, sys, textwrap
