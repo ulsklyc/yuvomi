@@ -16,11 +16,15 @@ export const spec = {
   // style shared parts (the currency select of .budget-amount-field); without them that
   // select keeps the browser's native fill, which differs between macOS and Linux.
   style: '/styles/budget.css',
+  // Drawn inside the budget: the budget's route decides whether the user only reads it.
+  navModule: 'budget',
   params: { embedded: true },
   states: {
     // Debts in two currencies (golden.group of overview-golden-seed.js, first in the list).
     'admin': { role: 'admin' },
     'admin-mobile': { role: 'admin', device: 'mobile' },
+    // Between phone and desktop (#3274): the width steps of the page sheets.
+    'admin-tablet': { role: 'admin', device: 'tablet' },
     // Owes instead of being owed.
     'member': { role: 'member' },
     // In no group, may create one.

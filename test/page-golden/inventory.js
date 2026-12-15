@@ -22,6 +22,8 @@ export const spec = {
     // both may change other people's items.
     'admin': { role: 'admin' },
     'admin-mobile': { role: 'admin', device: 'mobile' },
+    // Between phone and desktop (#3274): the width steps of the page sheets.
+    'admin-tablet': { role: 'admin', device: 'tablet' },
     // Reads only: no tools menu, no add button, no edit or delete; a click on the laptop
     // draws the same page (measured).
     'member-read': { role: 'member_read' },

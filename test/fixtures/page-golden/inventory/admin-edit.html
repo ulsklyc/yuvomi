@@ -739,7 +739,21 @@
               <label class="form-label" for="inv-purchase-date">
                 Kaufdatum
               </label>
-              <yuvomi-datepicker id="inv-purchase-date" type="date" value="2024-04-01">
+              <yuvomi-datepicker class="ydp" id="inv-purchase-date" type="date" value="2024-04-01">
+                <div class="ydp__fields">
+                  <div class="ydp__sub ydp__sub--date">
+                    <input :value="01.04.2024" aria-invalid="false" aria-label="Kaufdatum" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                    <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                    <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                      <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                        <rect height="18" rx="2" width="18" x="3" y="4">
+                        </rect>
+                        <path d="M16 2v4M8 2v4M3 10h18">
+                        </path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
               </yuvomi-datepicker>
             </div>
             <div class="form-group">
@@ -813,7 +827,8 @@
                 Garantie (Monate)
               </label>
               <input :value="24" class="form-input" id="inv-warranty" inputmode="numeric" max="600" min="0" step="1" type="number">
-              <p class="inventory-warranty-status" hidden id="inv-warranty-status">
+              <p class="inventory-warranty-status inventory-warranty-status--expiring" id="inv-warranty-status">
+                Garantie läuft in 21 Tagen ab
               </p>
             </div>
             <div class="form-group">
@@ -860,7 +875,21 @@
               <label class="form-label" for="inv-odometer-on">
                 Ablesedatum
               </label>
-              <yuvomi-datepicker id="inv-odometer-on" type="date" value>
+              <yuvomi-datepicker class="ydp" id="inv-odometer-on" type="date" value>
+                <div class="ydp__fields">
+                  <div class="ydp__sub ydp__sub--date">
+                    <input :value aria-invalid="false" aria-label="Ablesedatum" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                    <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                    <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                      <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                        <rect height="18" rx="2" width="18" x="3" y="4">
+                        </rect>
+                        <path d="M16 2v4M8 2v4M3 10h18">
+                        </path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
               </yuvomi-datepicker>
             </div>
           </div>
@@ -874,10 +903,25 @@
             <div class="inventory-tracked-dates-rows" id="inv-tracked-dates-rows">
               <div class="inventory-tracked-date-row" data-tracked-date-row>
                 <input :value="golden.date.battery" class="form-input js-tracked-date-label" maxlength="100" placeholder="Bezeichnung (z. B. TÜV)" type="text">
-                <yuvomi-datepicker class="js-tracked-date-date" type="date" value="2026-09-01">
+                <yuvomi-datepicker class="js-tracked-date-date ydp" type="date" value="2026-09-01">
+                  <div class="ydp__fields">
+                    <div class="ydp__sub ydp__sub--date">
+                      <input :value="01.09.2026" aria-invalid="false" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                      <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                      <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                        <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                          <rect height="18" rx="2" width="18" x="3" y="4">
+                          </rect>
+                          <path d="M16 2v4M8 2v4M3 10h18">
+                          </path>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
                 </yuvomi-datepicker>
                 <input :value="30" aria-label="Erinnern (Tage vorher)" class="form-input js-tracked-date-offset" max="365" min="0" step="1" type="number">
                 <span class="inventory-tracked-date-row__countdown" data-countdown>
+                  In 174 Tagen
                 </span>
                 <button aria-label="Frist entfernen" class="btn btn--ghost btn--icon js-tracked-date-remove" type="button">
                   <i aria-hidden="true" class="icon-md" data-lucide="x">

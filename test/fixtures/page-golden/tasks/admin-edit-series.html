@@ -3646,14 +3646,42 @@
             <label class="label" for="task-due-date">
               Fälligkeit
             </label>
-            <yuvomi-datepicker id="task-due-date" name="due_date" type="date" value="10.05.2026">
+            <yuvomi-datepicker class="ydp" id="task-due-date" name="due_date" type="date" value="10.05.2026">
+              <div class="ydp__fields">
+                <div class="ydp__sub ydp__sub--date">
+                  <input :value="10.05.2026" aria-invalid="false" aria-label="Fälligkeit" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                  <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                  <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                    <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                      <rect height="18" rx="2" width="18" x="3" y="4">
+                      </rect>
+                      <path d="M16 2v4M8 2v4M3 10h18">
+                      </path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
             </yuvomi-datepicker>
           </div>
           <div class="form-group">
             <label class="label" for="task-due-time">
               Uhrzeit
             </label>
-            <yuvomi-datepicker id="task-due-time" name="due_time" type="time" value="09:00">
+            <yuvomi-datepicker class="ydp" id="task-due-time" name="due_time" type="time" value="09:00">
+              <div class="ydp__fields">
+                <div class="ydp__sub ydp__sub--time">
+                  <input :value="09:00" aria-invalid="false" aria-label="Uhrzeit" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="HH:MM" type="text">
+                  <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="time">
+                  <button aria-expanded="false" aria-haspopup="dialog" aria-label="Uhrzeit-Auswahl öffnen" class="ydp__trigger" type="button">
+                    <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="9">
+                      </circle>
+                      <path d="M12 7v5l3 2">
+                      </path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
             </yuvomi-datepicker>
           </div>
         </div>
@@ -3858,7 +3886,21 @@
                 <label class="label" for="task-start-date">
                   Startdatum
                 </label>
-                <yuvomi-datepicker id="task-start-date" name="start_date" type="date" value="10.04.2026">
+                <yuvomi-datepicker class="ydp" id="task-start-date" name="start_date" type="date" value="10.04.2026">
+                  <div class="ydp__fields">
+                    <div class="ydp__sub ydp__sub--date">
+                      <input :value="10.04.2026" aria-invalid="false" aria-label="Startdatum" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                      <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                      <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                        <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                          <rect height="18" rx="2" width="18" x="3" y="4">
+                          </rect>
+                          <path d="M16 2v4M8 2v4M3 10h18">
+                          </path>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
                 </yuvomi-datepicker>
               </div>
               <div class="form-group">
@@ -4007,7 +4049,7 @@
                       Auf der Übersicht herunterzählen
                     </span>
                     <span class="toggle">
-                      <input aria-describedby="task-countdown-hint" disabled id="task-countdown" name="countdown" role="switch" type="checkbox">
+                      <input aria-describedby="task-countdown-hint" id="task-countdown" name="countdown" role="switch" type="checkbox">
                       <span aria-hidden="true" class="toggle__track">
                       </span>
                     </span>
@@ -4087,7 +4129,21 @@
                 <label class="form-label label" for="task-rrule-until">
                   Endet am
                 </label>
-                <yuvomi-datepicker id="task-rrule-until" type="date" value>
+                <yuvomi-datepicker class="ydp" id="task-rrule-until" type="date" value>
+                  <div class="ydp__fields">
+                    <div class="ydp__sub ydp__sub--date">
+                      <input :value aria-invalid="false" aria-label="Endet am" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                      <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                      <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                        <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                          <rect height="18" rx="2" width="18" x="3" y="4">
+                          </rect>
+                          <path d="M16 2v4M8 2v4M3 10h18">
+                          </path>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
                 </yuvomi-datepicker>
               </div>
             </div>
