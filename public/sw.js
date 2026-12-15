@@ -619,7 +619,6 @@ async function networkFirst(request, cacheName, event) {
 // --------------------------------------------------------
 // Profilbilder einer gecachten Liste (server/routes/people.js)
 // --------------------------------------------------------
-const AVATAR_PATH_RE = /^\/api\/v1\/people\/\d+\/avatar$/;
 const AVATAR_URL_RE = /^\/api\/v1\/people\/\d+\/avatar\?v=[0-9a-f]{32}$/;
 // NUR DIESE FELDER, dieselben wie AVATAR_FIELDS in
 // server/services/person-avatar.js (test:sw-api-cache haelt beide gleich). Ein
@@ -703,7 +702,10 @@ async function networkFirstApi(request, event, generation = _cacheGeneration) {
       // (loading="lazy"). Die Liste wartet nicht darauf, das fetch-Event
       // schon: `waitUntil` haelt den Worker am Leben, bis die Bilder im Cache
       // liegen - sonst darf der Browser ihn nach der Antwort beenden.
-      if (!AVATAR_PATH_RE.test(new URL(request.url).pathname)) {
+      // Nur ein JSON-Rumpf kann Bildadressen tragen. Bilder auf der Whitelist
+      // (Profilbild, Kontaktfoto #2128) bleiben Bytes: sie als Text zu
+      // dekodieren, kostete je Foto bis zu 5 MB und endete in JSON.parse.
+      if (/\bjson\b/i.test(response.headers.get('content-type') || '')) {
         const prefetch = response.clone().text().then((text) => precacheAvatars(request.url, text, generation)).catch(() => {});
         if (event && typeof event.waitUntil === 'function') event.waitUntil(prefetch);
       }

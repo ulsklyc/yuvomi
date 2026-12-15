@@ -1524,7 +1524,11 @@
         "errorAddressEntryInvalid": "Μία από τις διευθύνσεις είναι ελλιπής ή μη έγκυρη.",
         "errorAddressesTooMany": "Αυτή η επαφή έχει πάρα πολλές διευθύνσεις. Το μέγιστο είναι {{limit}}.",
         "errorAddressLabelTooLong": "Η ετικέτα μιας διεύθυνσης μπορεί να έχει έως {{limit}} χαρακτήρες.",
-        "errorAddressPartTooLong": "Η οδός, η πόλη, η περιοχή, ο ταχυδρομικός κώδικας και η χώρα μιας διεύθυνσης μπορούν να έχουν έως {{limit}} χαρακτήρες το καθένα."
+        "errorAddressPartTooLong": "Η οδός, η πόλη, η περιοχή, ο ταχυδρομικός κώδικας και η χώρα μιας διεύθυνσης μπορούν να έχουν έως {{limit}} χαρακτήρες το καθένα.",
+        "errorPhotoTooLarge": "Η φωτογραφία είναι πολύ μεγάλη.",
+        "errorPhotoNotAnImage": "Η φωτογραφία πρέπει να είναι εικόνα.",
+        "errorPhotoTypeMismatch": "Η φωτογραφία δεν ταιριάζει με τον τύπο εικόνας που δηλώνει.",
+        "errorPhotoUnreadable": "Αυτή η φωτογραφία δεν μπορεί να διαβαστεί."
     },
     "budget": {
         "title": "Οικονομικά",
@@ -3819,6 +3823,12 @@
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Συστατικά",
         "addToMeals": "Στο πρόγραμμα γευμάτων",
+        "takeFromPantry": "Αφαίρεση από το απόθεμα",
+        "takeFromPantryDone": "Αφαιρέθηκαν από το απόθεμα: {{items}}.",
+        "takeFromPantryShort": "Δεν επαρκεί το απόθεμα, τώρα 0: {{items}}.",
+        "takeFromPantrySkipped": "Δεν αφαιρέθηκαν, η ποσότητα ή η μονάδα δεν ταιριάζει: {{items}}.",
+        "takeFromPantryNone": "Δεν αφαιρέθηκε τίποτα από το απόθεμα.",
+        "takeFromPantryUndone": "Το απόθεμα επανήλθε.",
         "toShoppingSuccess": "{{count}} υλικά προστέθηκαν στη λίστα {{list}}.",
         "toShoppingSuccess_one": "{{count}} υλικό προστέθηκε στη λίστα {{list}}.",
         "toShoppingNoIngredients": "Αυτή η συνταγή δεν έχει υλικά.",

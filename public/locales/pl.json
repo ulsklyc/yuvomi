@@ -1710,7 +1710,11 @@
         "errorAddressEntryInvalid": "Jeden z adresów jest niepełny lub nieprawidłowy.",
         "errorAddressesTooMany": "Ten kontakt ma zbyt wiele adresów. Maksimum to {{limit}}.",
         "errorAddressLabelTooLong": "Etykieta adresu może mieć najwyżej {{limit}} znaków.",
-        "errorAddressPartTooLong": "Ulica, miejscowość, region, kod pocztowy i kraj adresu mogą mieć każde najwyżej {{limit}} znaków."
+        "errorAddressPartTooLong": "Ulica, miejscowość, region, kod pocztowy i kraj adresu mogą mieć każde najwyżej {{limit}} znaków.",
+        "errorPhotoTooLarge": "Zdjęcie jest za duże.",
+        "errorPhotoNotAnImage": "Zdjęcie musi być obrazem.",
+        "errorPhotoTypeMismatch": "Zdjęcie nie odpowiada podanemu typowi obrazu.",
+        "errorPhotoUnreadable": "Nie można odczytać tego zdjęcia."
     },
     "budget": {
         "title": "Budżet",
@@ -4184,6 +4188,12 @@
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Składniki",
         "addToMeals": "Do planu posiłków",
+        "takeFromPantry": "Weź ze spiżarni",
+        "takeFromPantryDone": "Wzięto ze spiżarni: {{items}}.",
+        "takeFromPantryShort": "Za mało w zapasie, teraz 0: {{items}}.",
+        "takeFromPantrySkipped": "Nie odjęto, ilość lub jednostka nie pasuje: {{items}}.",
+        "takeFromPantryNone": "Niczego nie wzięto ze spiżarni.",
+        "takeFromPantryUndone": "Przywrócono spiżarnię.",
         "toShoppingSuccess": "Dodano {{count}} składników do {{list}}.",
         "toShoppingSuccess_one": "Dodano {{count}} składnik do {{list}}.",
         "toShoppingSuccess_many": "Dodano {{count}} składników do {{list}}.",

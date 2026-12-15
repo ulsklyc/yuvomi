@@ -14,6 +14,7 @@ import type { CalendarEvent, CalendarHoliday, CalendarPreferences, CalendarSched
 import { addDays, getRangeForView } from './dates.ts';
 import { UP_NEXT_DAYS, scheduleEnabled, wasteEnabled } from './filters-model.ts';
 import { filterTasksForCalendar } from './day-items.ts';
+import { scheduleCrossesMidnight } from './overlays.ts';
 import { showToast } from '/utils/toast-show.js';
 
 // --------------------------------------------------------
@@ -46,6 +47,35 @@ interface LoadRangeAnswers {
  */
 export function fetchWindow(from: string, to: string) {
   return { from: addLocalDays(from, -1), to: addLocalDays(to, 1) };
+}
+
+/**
+ * DIE SCHICHTEN EINES ZEITRAUMS SAMT VORTAG (#3137). Eine Nachtschicht
+ * 20:00-04:00 gehoert zum Tag ihres Beginns; ihr Schwanz steht im Raster des
+ * Folgetags. Fuer die erste Spalte des Zeitraums liegt dieser Beginn VOR
+ * `from` - ohne den Vortag fehlte der Schwanz in der Tagesansicht immer und
+ * in der Woche am ersten Tag. Geladen wird darum ab dem Vortag; davon bleibt
+ * nur, was ueber Mitternacht reicht, und Ueberlappungs-Warnungen nur im
+ * Zeitraum - ein Warnzeichen zeigt nichts vom unsichtbaren Vortag. Die
+ * Legende im Filterblatt (`scheduleLegendHtml`) liest dagegen alle Eintraege:
+ * Sie nennt die Schichtart einer Vortags-Nachtschicht mit, in Woche und Tag
+ * passend zum sichtbaren Schwanz, in Monat, Agenda und Kompaktansicht auch
+ * ohne sichtbaren Strich.
+ */
+export function schedulePath(from: string, to: string): string {
+  return `/schedule/entries?from=${addDays(from, -1)}&to=${to}`;
+}
+
+export function scheduleForRange(
+  answer: { entries?: CalendarScheduleEntry[]; warnings?: CalendarScheduleWarning[] } | null | undefined,
+  from: string,
+): { entries: CalendarScheduleEntry[]; warnings: CalendarScheduleWarning[] } {
+  const entries = Array.isArray(answer?.entries) ? answer.entries : [];
+  const warnings = Array.isArray(answer?.warnings) ? answer.warnings : [];
+  return {
+    entries: entries.filter((entry) => entry.date_key >= from || scheduleCrossesMidnight(entry)),
+    warnings: warnings.filter((warning) => warning.date_key >= from),
+  };
 }
 
 /**
@@ -108,7 +138,7 @@ export async function loadRange(from: string, to: string) {
         api.get("/tasks?include_future=1").catch((err) => { console.warn("[Calendar] Tasks fetch failed:", err); return { data: [] }; }),
         api.get(`/calendar/holidays?from=${from}&to=${to}`).catch(() => ({ data: [] })),
         scheduleEnabled()
-          ? api.get(`/schedule/entries?from=${from}&to=${to}`).catch(() => ({ data: { entries: [] } }))
+          ? api.get(schedulePath(from, to)).catch(() => ({ data: { entries: [] } }))
           : Promise.resolve({ data: { entries: [] } }),
       ]);
       const offlineSince = navigator.onLine ? null : await getCachedAt(calPath);
@@ -128,8 +158,9 @@ export async function loadRange(from: string, to: string) {
         applyPendingCalendarDeleteOverlay(state, { freshEvents: true });
         state.tasks = filterTasksForCalendar(taskRes.data ?? []);
         state.holidays = holRes.data ?? [];
-        state.scheduleEntries = scheduleRes.data?.entries ?? [];
-        state.scheduleWarnings = scheduleRes.data?.warnings ?? [];
+        const schedule = scheduleForRange(scheduleRes.data, from);
+        state.scheduleEntries = schedule.entries;
+        state.scheduleWarnings = schedule.warnings;
         state.offlineSince = offlineSince;
         state.rangeFrom = from;
         state.rangeTo   = to;
