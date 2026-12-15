@@ -35,9 +35,19 @@ import { eachRule } from './css-rules.js';
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 
-const { installMiniDom, MiniElement } = await import('./mini-dom.js');
+const { installMiniDom, MiniElement, MiniText } = await import('./mini-dom.js');
+const { litDocument, markupOf, mountedMarkup, nodesMarkup } = await import('./lit-markup.js');
 installMiniDom();
-// Der Einkauf ruft `window.yuvomi.showToast` ohne `?.`.
+// The page draws with lit-html (utils/lit-draw.ts): it renders into a fragment of
+// the target's ownerDocument and hands that fragment over. A mini-dom element
+// takes it as the markup it stands for, as it takes insertAdjacentHTML.
+Object.defineProperty(MiniElement.prototype, 'ownerDocument', { get: () => litDocument, configurable: true });
+const miniAppend = MiniElement.prototype.append;
+MiniElement.prototype.append = function append(/** @type {unknown[]} */ ...nodes) {
+  miniAppend.call(this, ...nodes.map((n) => (typeof n === 'string' || n instanceof MiniElement || n instanceof MiniText ? n : { outerHTML: nodesMarkup([n]) })));
+};
+// Der Einkauf importiert showToast aus utils/toast-show.js; der Loader-Stub
+// (test-browser-loader.mjs) reicht den Aufruf an dieses window.yuvomi weiter.
 globalThis.window.yuvomi = { showToast() {}, ...globalThis.window.yuvomi };
 globalThis.window.innerWidth = 1280;
 // Ein Desktop-Fenster auch fuer die Medienabfrage: der Wisch-Hinweis fragt
@@ -109,7 +119,8 @@ async function aufrufe(fn, antworten = {}) {
 function modalMitschnitt(fn) {
   const geoeffnet = [];
   const zuvor = globalThis.__openModal;
-  globalThis.__openModal = (opts) => { geoeffnet.push(opts); };
+  // Ein Dialog, der mit `mount` zeichnet (lit-html), liefert sein Markup als `content` mit.
+  globalThis.__openModal = (opts) => { geoeffnet.push({ ...opts, content: mountedMarkup(opts) }); };
   try {
     fn();
   } finally {
@@ -179,8 +190,9 @@ function klick({ aktion = null, id = 1, checked = 0, zeile = null } = {}) {
 
 test('Zeile bei `read`: der Haken bleibt als Zeichen, jede Handlung geht', async () => {
   zustand();
-  const html = await withAccess(LESEN, () => shopping.renderItem(artikel()));
-  assert.match(html, /<span class="item-check item-check--static\s*"\s+role="img"/);
+  const html = await withAccess(LESEN, () => markupOf(shopping.renderItem(artikel())));
+  // lit setzt gebundene Attribute hinter die festen: die Reihenfolge ist frei.
+  assert.match(html, /<span(?=[^>]*\bclass="item-check item-check--static\s*")(?=[^>]*\brole="img")[^>]*>/);
   assert.match(html, /aria-label="Milch: shopping\.itemStateOpen"/, 'die Beschriftung nennt den Zustand');
   for (const weg of ['data-action="toggle-item"', 'data-action="delete-item"', 'data-action="reorder-handle"',
     'swipe-reveal', 'shopping.markDoneLabel', 'data-lucide="pencil"']) {
@@ -192,7 +204,7 @@ test('Zeile bei `read`: der Haken bleibt als Zeichen, jede Handlung geht', async
 
 test('Zeile mit Schreibrecht (Gegenfall): Knopf, Griff, Bearbeiten, Loeschen, Wischflaechen', async () => {
   zustand();
-  const html = await withAccess(SCHREIBEN, () => shopping.renderItem(artikel()));
+  const html = await withAccess(SCHREIBEN, () => markupOf(shopping.renderItem(artikel())));
   for (const da of ['data-action="toggle-item"', 'data-action="delete-item"', 'data-action="reorder-handle"',
     'data-action="item-details"', 'swipe-reveal--done', 'swipe-reveal--delete']) {
     assert.ok(html.includes(da), `${da} fehlt - dann misst der Lesefall nichts`);
@@ -202,7 +214,7 @@ test('Zeile mit Schreibrecht (Gegenfall): Knopf, Griff, Bearbeiten, Loeschen, Wi
 
 test('Zeile bei `read`: ein abgehakter Artikel zeigt den Haken gesetzt und sagt es', async () => {
   zustand();
-  const html = await withAccess(LESEN, () => shopping.renderItem(artikel({ is_checked: 1 })));
+  const html = await withAccess(LESEN, () => markupOf(shopping.renderItem(artikel({ is_checked: 1 }))));
   assert.match(html, /item-check--static item-check--checked/);
   assert.match(html, /aria-label="Milch: shopping\.itemStateChecked"/);
 });
@@ -210,14 +222,14 @@ test('Zeile bei `read`: ein abgehakter Artikel zeigt den Haken gesetzt und sagt 
 test('Leseansicht-Knopf folgt dem Datensatz: nur, wo Preis, Laden, Link oder Notiz stehen', async () => {
   zustand();
   await withAccess(LESEN, () => {
-    assert.doesNotMatch(shopping.renderItem(artikel()), /data-action="item-details"/,
+    assert.doesNotMatch(markupOf(shopping.renderItem(artikel())), /data-action="item-details"/,
       'Name, Menge und Kategorie zeigt die Zeile selbst - der Knopf saehe nichts Neues');
     for (const feld of [{ notes: 'laktosefrei' }, { url: 'https://example.org' }, { price_cents: 129 }, { store_id: 9 }]) {
-      const html = shopping.renderItem(artikel(feld));
+      const html = markupOf(shopping.renderItem(artikel(feld)));
       assert.match(html, /data-action="item-details"/, `${Object.keys(feld)[0]} steht nur im Editor`);
       assert.match(html, /data-lucide="info"/, 'kein Stift: der Knopf oeffnet nichts zum Bearbeiten');
     }
-    assert.doesNotMatch(shopping.renderItem(artikel({ store_id: 404 })), /data-action="item-details"/,
+    assert.doesNotMatch(markupOf(shopping.renderItem(artikel({ store_id: 404 }))), /data-action="item-details"/,
       'ein Laden, den es nicht mehr gibt, ist kein Wert');
   });
 });
@@ -228,22 +240,22 @@ test('Leseansicht-Knopf folgt dem Datensatz: nur, wo Preis, Laden, Link oder Not
 
 test('Leseansicht zeigt alles, was der Editor zeigt, und keine Eingabe', () => {
   zustand();
-  const html = shopping.itemReadHtml(artikel({
+  const html = markupOf(shopping.itemReadMarkup(artikel({
     price_cents: 129, store_id: 9, url: 'https://example.org/milch', notes: 'laktosefrei',
-  }));
+  })));
   for (const wert of ['2 l', 'Sonstiges', 'Wochenmarkt', 'laktosefrei',
     'href="https://example.org/milch"', 'shopping.priceLabel']) {
     assert.ok(html.includes(wert), `${wert} fehlt in der Leseansicht`);
   }
   assert.doesNotMatch(html, /<(input|textarea|select|button|form)\b/, 'Leseansicht, kein gesperrtes Formular');
-  const leer = shopping.itemReadHtml(artikel({ quantity: null }));
+  const leer = markupOf(shopping.itemReadMarkup(artikel({ quantity: null })));
   assert.doesNotMatch(leer, /shopping\.itemQtyLabel|shopping\.priceLabel|shopping\.storeLabel|shopping\.urlLabel|shopping\.notesLabel/,
     'ein leeres Feld bekommt keine Zeile');
 });
 
 test('Leseansicht: ein Link ohne http(s) wird nicht zum Link', () => {
   zustand();
-  const html = shopping.itemReadHtml(artikel({ url: 'javascript:alert(1)' }));
+  const html = markupOf(shopping.itemReadMarkup(artikel({ url: 'javascript:alert(1)' })));
   assert.doesNotMatch(html, /href=/);
   assert.match(html, /javascript:alert\(1\)/, 'der Wert steht trotzdem da - als Text');
 });
@@ -965,7 +977,10 @@ async function seite(modules, { search = '', items = [artikel()], lists = [LISTE
     '.shopping-item[data-item-id="1"]': treffer, '[data-action="new-list"]': neueListe,
   };
   const c = {
-    replaceChildren() { html = ''; },
+    // The page draws its frame with lit-html into a fragment (utils/lit-draw.ts).
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {unknown[]} */ ...n) { html = nodesMarkup(n); },
+    append(/** @type {unknown[]} */ ...n) { html += nodesMarkup(n); },
     // Nach den Daten raeumt render() alles ausser der Kuechen-Leiste einzeln
     // ab (die Leiste bleibt fuer die View Transition eingehaengt); das
     // Skelett traegt keinen FAB, das gesammelte Markup bleibt aussagekraeftig.
@@ -1074,7 +1089,7 @@ test('Deep-Link ?highlight=: ein abgehakter Treffer klappt den Abschnitt "Abgeha
 
 test('Leseansicht: die Notiz geht durch esc()', () => {
   zustand();
-  const html = shopping.itemReadHtml(artikel({ notes: '<img src=x onerror=alert(1)>' }));
+  const html = markupOf(shopping.itemReadMarkup(artikel({ notes: '<img src=x onerror=alert(1)>' })));
   assert.doesNotMatch(html, /<img/);
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });
@@ -1089,7 +1104,7 @@ async function inDenVorrat(offen, bestaetigt, ausgang = 'frist') {
   zustand({ items: [artikel({ is_checked: 1 })] });
   let opts;
   const zuvor = globalThis.__openModal;
-  globalThis.__openModal = (o) => { opts = o; };
+  globalThis.__openModal = (o) => { opts = { ...o, content: mountedMarkup(o) }; };
   try {
     await withAccess(offen, () => aufrufe(() => shopping.openPantryTransfer(container())));
   } finally {

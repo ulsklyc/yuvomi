@@ -2105,6 +2105,13 @@
         "screensaverCoverLabel": "Preencher a tela com a foto",
         "screensaverCoverHint": "As fotos preenchem a tela inteira em vez de caber nela. As bordas são cortadas, principalmente em fotos na vertical. Vale apenas para este dispositivo.",
         "screensaverDeviceSaved": "Salvo para este dispositivo. Vale a partir do próximo início do protetor de tela.",
+        "sectionModuleColors": "Cores dos módulos",
+        "moduleColorsHint": "Escolha uma cor de destaque personalizada para cada módulo - uma para o design claro e outra para o escuro. Aplica-se somente a você.",
+        "moduleColorsLightLabel": "Claro",
+        "moduleColorsDarkLabel": "Escuro",
+        "moduleColorsSaved": "Cor do módulo salva.",
+        "moduleColorsLowContrastLight": "O contraste no design claro é muito baixo.",
+        "moduleColorsLowContrastDark": "O contraste no design escuro é muito baixo.",
         "changePassword": "Alterar senha",
         "currentPasswordLabel": "Senha atual",
         "newPasswordLabel": "Nova senha",
@@ -2776,6 +2783,13 @@
         "moduleDetailInstalledBy": "Instalado por",
         "moduleDetailFormerMember": "Um ex-membro",
         "moduleDetailFolder": "Pasta",
+        "moduleDetailCommit": "Commit",
+        "moduleCommitOpen": "Abrir o commit {{commit}} no GitHub",
+        "moduleCommitCopy": "Copiar commit",
+        "moduleCommitCopied": "Commit copiado",
+        "moduleCommitCopyFailed": "Não foi possível copiar. O commit está selecionado, copie-o manualmente.",
+        "moduleDetailChanges": "Alterações",
+        "moduleCompareLink": "Ver as alterações no GitHub",
         "moduleDetailUnknown": "Desconhecido",
         "moduleSourceGithub": "GitHub: {{url}}",
         "moduleSourceZip": "Envio de ZIP",
@@ -6140,7 +6154,8 @@
         "previousMonth": "Mês anterior",
         "nextMonth": "Mês seguinte",
         "today": "Hoje",
-        "clear": "Limpar"
+        "clear": "Limpar",
+        "typeIn": "Digitar"
     },
     "documentAttach": {
         "label": "Anexos",
@@ -7145,5 +7160,23 @@
         "confirmWithPasskey": "Confirmar com uma chave de acesso",
         "passwordChangeWarning": "Alterar sua senha remove todas as suas chaves de acesso. Adicione-as novamente depois.",
         "removed": "Chave de acesso removida."
+    },
+    "signInChanges": {
+        "title": "Alterações no login",
+        "empty": "Nenhuma alteração recente nos seus métodos de login.",
+        "unavailable": "Não foi possível carregar as alterações no login.",
+        "unknownDevice": "Dispositivo desconhecido",
+        "two_factor_enabled": "Autenticação de dois fatores ativada.",
+        "two_factor_disabled": "Autenticação de dois fatores desativada.",
+        "passkey_added": "Chave de acesso adicionada.",
+        "passkey_removed": "Chave de acesso removida.",
+        "password_changed": "Senha alterada.",
+        "passkeys_removed": "Todas as chaves de acesso removidas.",
+        "password_set": "Senha adicionada.",
+        "password_removed": "Senha removida - login apenas com SSO.",
+        "recovery_codes_regenerated": "Novos códigos de recuperação gerados.",
+        "oidc_linked": "Login com SSO vinculado.",
+        "oidc_unlinked": "Vínculo com SSO removido.",
+        "byAdmin": "Por um administrador"
     }
 }

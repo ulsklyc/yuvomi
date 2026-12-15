@@ -2105,6 +2105,13 @@
         "screensaverCoverLabel": "Riempi lo schermo con la foto",
         "screensaverCoverHint": "Le foto riempiono tutto lo schermo invece di adattarsi. I bordi vengono ritagliati, soprattutto nelle foto verticali. Vale solo per questo dispositivo.",
         "screensaverDeviceSaved": "Salvato per questo dispositivo. Vale dal prossimo avvio del salvaschermo.",
+        "sectionModuleColors": "Colori dei moduli",
+        "moduleColorsHint": "Scegli un colore accento personalizzato per ogni modulo - uno per il design chiaro e uno per lo scuro. Si applica solo a te.",
+        "moduleColorsLightLabel": "Chiaro",
+        "moduleColorsDarkLabel": "Scuro",
+        "moduleColorsSaved": "Colore modulo salvato.",
+        "moduleColorsLowContrastLight": "Il contrasto nel design chiaro è troppo basso.",
+        "moduleColorsLowContrastDark": "Il contrasto nel design scuro è troppo basso.",
         "changePassword": "Cambia password",
         "currentPasswordLabel": "Password attuale",
         "newPasswordLabel": "Nuova password",
@@ -2777,6 +2784,13 @@
         "moduleDetailInstalledBy": "Installato da",
         "moduleDetailFormerMember": "Un ex membro",
         "moduleDetailFolder": "Cartella",
+        "moduleDetailCommit": "Commit",
+        "moduleCommitOpen": "Apri il commit {{commit}} su GitHub",
+        "moduleCommitCopy": "Copia commit",
+        "moduleCommitCopied": "Commit copiato",
+        "moduleCommitCopyFailed": "Non è stato possibile copiare. Il commit è selezionato, copialo a mano.",
+        "moduleDetailChanges": "Modifiche",
+        "moduleCompareLink": "Vedi le modifiche su GitHub",
         "moduleDetailUnknown": "Sconosciuto",
         "moduleSourceGithub": "GitHub: {{url}}",
         "moduleSourceZip": "Caricamento ZIP",
@@ -6523,7 +6537,8 @@
         "previousMonth": "Mese precedente",
         "nextMonth": "Mese successivo",
         "today": "Oggi",
-        "clear": "Cancella"
+        "clear": "Cancella",
+        "typeIn": "Digita"
     },
     "pantry": {
         "badgeExpiredDays_one": "Scaduto {{count}} giorno fa",
@@ -7145,5 +7160,23 @@
         "confirmWithPasskey": "Conferma con una passkey",
         "passwordChangeWarning": "Cambiare la password rimuove tutte le tue passkey. Aggiungile di nuovo in seguito.",
         "removed": "Passkey rimossa."
+    },
+    "signInChanges": {
+        "title": "Modifiche all’accesso",
+        "empty": "Nessuna modifica recente ai tuoi metodi di accesso.",
+        "unavailable": "Impossibile caricare le modifiche all’accesso.",
+        "unknownDevice": "Dispositivo sconosciuto",
+        "two_factor_enabled": "Autenticazione a due fattori attivata.",
+        "two_factor_disabled": "Autenticazione a due fattori disattivata.",
+        "passkey_added": "Chiave di accesso aggiunta.",
+        "passkey_removed": "Passkey rimossa.",
+        "password_changed": "Password modificata.",
+        "passkeys_removed": "Tutte le chiavi di accesso rimosse.",
+        "password_set": "Password aggiunta.",
+        "password_removed": "Password rimossa - accesso solo tramite SSO.",
+        "recovery_codes_regenerated": "Nuovi codici di recupero generati.",
+        "oidc_linked": "Accesso SSO collegato.",
+        "oidc_unlinked": "Collegamento SSO rimosso.",
+        "byAdmin": "Da un amministratore"
     }
 }

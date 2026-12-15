@@ -23,7 +23,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { markupOf } from './lit-markup.js';
+import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
 
 /** The meal dialog body as markup (mealFormMarkup returns a template). */
 /**
@@ -217,9 +217,8 @@ function listenMenue() {
   // Zwei Traeger seit der Kopfregel mobil (2026-09-26): die Kapseln in
   // #list-tabs-bar, das Listenmenue im Werkzeug-Slot #shopping-tools des Kopfs.
   const sink = () => {
-    const el = { html: '' };
-    el.replaceChildren = () => { el.html = ''; };
-    el.insertAdjacentHTML = (_pos, markup) => { el.html += markup; };
+    const el = { html: '', ownerDocument: litDocument };
+    el.replaceChildren = (/** @type {Node[]} */ ...nodes) => { el.html = nodesMarkup(nodes); };
     return el;
   };
   const bar = sink();

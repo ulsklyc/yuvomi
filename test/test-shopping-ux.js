@@ -18,6 +18,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
+import { markupOf, mountedMarkup } from './lit-markup.js';
+import { sheet, token, elementOf, PHONE, DESKTOP } from './css-cascade.js';
 
 global.HTMLElement = class HTMLElement {};
 global.customElements = { define() {}, get() { return undefined; } };
@@ -2246,7 +2248,7 @@ test('Artikeldialog: Loeschen steht links im Fuss und geht den Weg mit Rueckgaen
   globalThis.__closeModal = (...args) => { closed.push(args[0] ?? {}); };
   try {
     __test.openItemDetails(10, makeNullContainer());
-    const footer = /<div class="modal-panel__footer[^"]*">([\s\S]*?)<\/div>/.exec(opts.content)?.[1] ?? '';
+    const footer = /<div class="modal-panel__footer[^"]*">([\s\S]*?)<\/div>/.exec(mountedMarkup(/** @type {any} */ (opts)))?.[1] ?? '';
     const del = footer.indexOf('id="item-details-delete"');
     assert.ok(del >= 0, 'der Fuss traegt einen Loeschen-Knopf');
     assert.match(footer, /class="btn btn--danger-outline" id="item-details-delete"/, 'Kanon: btn--danger-outline wie Mahlzeit');
@@ -2400,10 +2402,10 @@ test('shopping.js: der Vorschlags-Renderer zeigt s.name, nicht das ganze Vorschl
   // Ergaenzende Textprobe (Verhaltenstest oben deckt die eigentliche Logik ab):
   // haelt fest, dass der Renderer nie wieder auf ein bares `s` zurueckfaellt.
   const source = pageSource('shopping');
-  assert.match(source, /data-name="\$\{esc\(s\.name\)\}"/,
+  assert.match(source, /data-name="\$\{s\.name\}"/,
     'Der Vorschlags-Eintrag muss s.name rendern, nicht das ganze Vorschlagsobjekt.');
-  assert.doesNotMatch(source, /esc\(s\)/,
-    'Ein Vorschlagsobjekt darf nie als Ganzes in esc() laufen - das ergibt "[object Object]".');
+  assert.doesNotMatch(source, /data-name="\$\{s\}"|<span>\$\{s\}<\/span>/,
+    'Ein Vorschlagsobjekt darf nie als Ganzes gebunden werden - das ergibt "[object Object]".');
 });
 
 // --------------------------------------------------------------------------
@@ -2500,7 +2502,7 @@ test('ab 60rem Einkaufsflaeche stehen die Kategorien dicht gepackt in zwei Spalt
   // Die Huelle steht im Markup UM die Gruppen - der Scroller selbst hat eine
   // feste Hoehe, und Multicol liefe dort seitlich statt nach unten weiter.
   // Die Zeilen darin baut der erste Aufbau als Platzhalter (utils/row-fill.js).
-  assert.match(js, /insertAdjacentHTML\('beforeend', `<div class="items-lanes">\$\{renderItems\(fill\.rows\)\}<\/div>`\)/);
+  assert.match(js, /draw\(listEl, html`<div class="items-lanes">\$\{renderItems\(filledRows\(fill, listEl\.ownerDocument\)\)\}<\/div>/);
   const narrow = rules.find((r) => r.at.length === 0 && r.selector.trim() === '.items-lanes');
   assert.match(narrow?.body ?? '', /display:\s*contents/, 'schmal aendert die Huelle nichts');
 
@@ -2661,7 +2663,7 @@ const { expandSwipeReveals, deferredRevealHtml, wireSwipeRows, maybeShowSwipeHin
 
 test('R22 D22: Mehr-Menue und Aufdeck-Flaechen einer Einkaufszeile entstehen erst bei Bedarf', () => {
   resetShoppingState();
-  const html = __test.renderItem({ id: 9, name: 'Milch', quantity: '1', category: 'Sonstiges', is_checked: 0, tags: [] });
+  const html = markupOf(__test.renderItem({ id: 9, name: 'Milch', quantity: '1', category: 'Sonstiges', is_checked: 0, tags: [] }));
   const outside = html.replace(/<template[\s\S]*?<\/template>/g, '');
   assert.match(html, /role="menu"><template data-popover-entries>[\s\S]*data-action="item-details"[\s\S]*data-action="delete-item"/,
     'die Eintraege des Mehr-Menues stehen im Baum');
@@ -2866,13 +2868,13 @@ test('#1003: Eingetippter Preis sticht den Schätzpreis', () => {
   const itemBoth = { id: 20, name: 'Butter', price_cents: 299, estimated_price_cents: 199 };
   assert.equal(__test.itemPriceCents(itemBoth), 299, 'der tatsächliche Preis hat immer Vorrang');
 
-  const metaHtml = __test.renderItemDetailsMeta(itemBoth);
+  const metaHtml = markupOf(__test.renderItemDetailsMeta(itemBoth));
   assert.doesNotMatch(metaHtml, /shopping-item__price--estimated/, 'keine Schätzpreis-Klasse, wenn ein echter Preis existiert');
   assert.doesNotMatch(metaHtml, /~/, 'kein Tilde-Symbol, wenn ein echter Preis existiert');
 
   const itemEstOnly = { id: 21, name: 'Butter', price_cents: null, estimated_price_cents: 199 };
   assert.equal(__test.itemPriceCents(itemEstOnly), 199, 'fehlt der Preis, gilt der Schätzpreis');
-  const metaEstHtml = __test.renderItemDetailsMeta(itemEstOnly);
+  const metaEstHtml = markupOf(__test.renderItemDetailsMeta(itemEstOnly));
   assert.match(metaEstHtml, /shopping-item__price--estimated/, 'Schätzpreis-Klasse vorhanden');
   assert.match(metaEstHtml, /~/, 'Tilde-Präfix vorhanden');
 });
@@ -2885,7 +2887,7 @@ test('#1003: Schätzpreis trägt kein aria-label auf einem rollenlosen span, der
     'shopping.estimatedPrice': '~ {{price}}',
     'shopping.estimatedPriceAria': 'about {{price}}',
   };
-  const html = __test.renderItemDetailsMeta({ price_cents: null, estimated_price_cents: 199 });
+  const html = markupOf(__test.renderItemDetailsMeta({ price_cents: null, estimated_price_cents: 199 }));
   // aria-label auf einem span ohne Rolle ist nach ARIA 1.2 verboten und wird
   // von VoiceOver/NVDA uebergangen: vorgelesen wuerde "Tilde 1,99".
   assert.doesNotMatch(html, /aria-label=/, 'kein aria-label an einem rollenlosen Element');
@@ -2928,7 +2930,7 @@ test('#1003: Die Summenzeile benennt alle drei Werte, auch die Summe', () => {
     'shopping.summaryPurchased': 'In cart',
     'shopping.summaryTotal': 'Total',
   };
-  const html = __test.renderShoppingSummaryShell();
+  const html = markupOf(__test.renderShoppingSummaryShell());
   const labels = [...html.matchAll(/class="shopping-price-summary__label">([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(labels, ['To buy', 'In cart', 'Total'], 'die Summe traegt ihr Label, sonst steht eine unbenannte Zahl am Ende');
   assert.equal((html.match(/class="shopping-price-summary__shown" aria-hidden="true"/g) || []).length, 3);
@@ -2940,8 +2942,23 @@ test('#1003: Keine Mengenmultiplikation - Zeilenpreis bleibt wie eingetippt', ()
   const itemWithQty = { id: 30, name: 'Äpfel', quantity: '3 kg', price_cents: 500 };
   assert.equal(__test.itemPriceCents(itemWithQty), 500, 'itemPriceCents multipliziert nicht mit Menge');
 
-  const metaHtml = __test.renderItemDetailsMeta(itemWithQty);
+  const metaHtml = markupOf(__test.renderItemDetailsMeta(itemWithQty));
   assert.match(metaHtml, /<span class="shopping-item__quantity">3 kg<\/span>/, 'Menge bleibt im Original erhalten');
   assert.match(metaHtml, /5[,.]00/, 'Preisanzeige entspricht dem Einzel-/Zeilenpreis ohne Multiplikation');
   assert.doesNotMatch(metaHtml, /15[,.]00/, 'keine 3x-Multiplikation im Markup');
+});
+
+// Einkauf PR 2 (Phase 4): shopping.css zieht von `legacy` nach `pages`. Die
+// Kuerzung um die Kuechen-Leiste stand in kitchen-tabs.css (`legacy`) und gewann
+// dort per Spezifitaet; in `pages` gewaenne `.shopping-page { height: 100% }`.
+test('shopping.css steht ganz in `pages`, und unter der Kuechen-Leiste kuerzt die Seite aus EINER Quelle', () => {
+  const css = sheet('shopping.css');
+  assert.deepEqual(css.rules.filter((r) => r.layer !== 'pages').map((r) => r.selector.trim()), [],
+    'jede Regel der Seite liegt in @layer pages');
+  assert.ok(css.rules.length > 100, 'Vorbedingung: das Blatt ist gelesen');
+  const page = elementOf('<main class="has-kitchen-tabs"><div class="shopping-page"></div></main>', '.shopping-page');
+  for (const env of [PHONE, DESKTOP]) {
+    assert.equal(css.value(page, 'height', { env }), `calc(100% - ${token('--kitchen-tabs-height')})`, `${env.viewport}px`);
+    assert.equal(sheet('kitchen-tabs.css').value(page, 'height', { env }), null, 'kitchen-tabs.css nennt .shopping-page nicht mehr');
+  }
 });

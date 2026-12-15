@@ -3155,7 +3155,7 @@ nur das gerenderte Dokument sieht, ob eine Liste ueberhaupt verdrahtet ist.
     ("120 / 80 mmHg"): `role="group"` mit dem Zeilenetikett als Namen, JEDES Teilfeld mit eigenem
     zugaenglichen Namen, die Einheit als Beschreibung. Teilfelder bleiben Felder mit Kante.
   - **Schalter** = `toggleRowHtml({ control: 'switch' })` als Zeile des Traegers.
-  - **Lange Etiketten** (24 Sprachen): das Etikett bricht an der Silbe, der Wert bleibt
+  - **Lange Etiketten** (27 Sprachen): das Etikett bricht an der Silbe, der Wert bleibt
     einzeilig (hoechstens 62 % des Traegers); unter 20rem Traegerbreite stapelt jede Zeile, eine
     Zeile mit breitem Wert (`wide`, Datum mit Uhrzeit) schon unter 26rem (Container Query; ohne
     sie bleibt die Zeile zweispaltig).

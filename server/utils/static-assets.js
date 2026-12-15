@@ -27,7 +27,8 @@
  * 4. KOMMENTARE: SEIT DEM BUILD NICHT MEHR HIER. Von R19 bis Phase 1a schnitt
  *    dieser Weg Kommentare aus eigenem JS und CSS beim ersten Abruf
  *    (strip-comments.js, docs/DECISIONS.md #13). Seit `npm run build` minifiziert
- *    Vite das JS (Oxc) und das Kopier-Plugin die Blaetter (lightningcss); die
+ *    Vite das JS (Oxc) und das Kopier-Plugin die Blaetter (esbuild, nicht
+ *    lightningcss: scripts/build/vite-plugins.ts nennt den Grund); die
  *    Zeilentreue, fuer die der Schnitt die Zeilen stehen liess, geben die
  *    ausgelieferten Sourcemaps. Gemessen ueber dist/: eigenes JS nach Brotli
  *    0,82 MB (geschnitten aus public/ 0,9), CSS 0,14 MB (0,129). Der ETag ist

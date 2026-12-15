@@ -8,10 +8,10 @@ import { t } from '/i18n.js';
 import { promptModal, confirmModal, refocusAfterRender } from '/components/modal.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { isAlreadyDeleted } from '/utils/friendly-error.js';
-import { shopState, shopHooks, state } from './state.ts';
+import { shopState, state } from './state.ts';
 import { clearItems, checkedOf } from './sync.ts';
 import { tickedOpenStorageKey, collapsedCategoriesStorageKey } from './storage.ts';
-import { readOnly, readOnlyBlocks, shouldIgnoreShoppingRowToggle } from './access.ts';
+import { readOnly, readOnlyBlocks, shouldIgnoreShoppingRowToggle, pantryTransferOffered } from './access.ts';
 import { renderTabs } from './views/tabs.ts';
 import { clearCheckedUndoable } from './bulk.ts';
 import { toggleCategoryCollapse, toggleTickedSection, renderListContent } from './views/list.ts';
@@ -22,6 +22,7 @@ import { openDuplicateListDialog } from './dialogs/duplicate.ts';
 import { openStoreManager, openCategoryManager } from './dialogs/managers.ts';
 import { reportError, reloadAfterGone } from './errors.ts';
 import { openSendListDialog } from './dialogs/send.ts';
+import { openPantryTransfer } from './dialogs/pantry-transfer.ts';
 import { toggleShoppingItem, deleteItemUndoable } from './item-actions.ts';
 
 export function wireListContentEvents(container: HTMLElement) {
@@ -125,7 +126,7 @@ export function wireListContentEvents(container: HTMLElement) {
     // (Critique 2026-08-13, P0) - hier als Dialog, weil ein Menue keine
     // zweite Stufe in sich traegt.
     if (action === 'checked-to-pantry') {
-      if (shopHooks.pantryTransferOffered!()) await shopHooks.openPantryTransfer!(container);
+      if (pantryTransferOffered()) await openPantryTransfer(container);
     }
 
     if (action === 'clear-checked') {
@@ -167,93 +168,98 @@ export function wireListContentEvents(container: HTMLElement) {
       }
     }
 
-    // ---- Liste löschen ----
-    //
-    // Der Sicherheitsgradient war invertiert (Critique 2026-07-30, P2): ein
-    // einzelner Artikel hatte Undo und keine Rückfrage, die ganze Liste des
-    // Haushalts hatte eine Rückfrage und kein Undo - und die Rückfrage nannte nicht
-    // einmal, wie viel sie vernichtet („Liste \"Weekly Shop\" und alle Artikel
-    // löschen?" - wie viele?).
-    //
-    // Jetzt BEIDES, und in dieser Reihenfolge: die Rückfrage nennt die Artikelzahl,
-    // danach läuft der Commit über dieselbe 5s-Rücknahme wie jede andere Löschung im
-    // Modul. Redundant ist das nicht - eine Rückfrage schützt vor dem Fehlgriff, ein
-    // Undo vor dem falschen Entschluss, und hier hängen die Artikel eines ganzen
-    // Haushalts dran.
+    // ---- Liste löschen (deleteActiveList) ----
     if (action === 'delete-list') {
-      const deletedListId = state.activeListId;
-      const snapshot = {
-        list: state.activeList ? { ...state.activeList } : null,
-        listEntry: state.lists.find((l) => l.id === deletedListId),
-        items: state.items.map((i) => ({ ...i })),
-        index: state.lists.findIndex((l) => l.id === deletedListId),
-      };
-      // Bei 0 Artikeln eine eigene Fassung: „und 0 Artikel löschen?" ist zwar
-      // richtig, liest sich aber wie ein Fehler.
-      const confirmed = await confirmModal(
-        state.items.length
-          ? t('shopping.deleteListConfirm', { name: state.activeList?.name ?? '', count: state.items.length })
-          : t('shopping.deleteListConfirmEmpty', { name: state.activeList?.name ?? '' }),
-        { danger: true, confirmLabel: t('common.delete'), detail: t('shopping.deleteListConfirmDetail') },
-      );
-      if (!confirmed) return;
-
-      // Optimistisch aus der Leiste nehmen und auf die Nachbarliste wechseln.
-      state.lists = state.lists.filter((l) => l.id !== deletedListId);
-      state.activeListId = state.lists[0]?.id ?? null;
-      if (state.activeListId) {
-        await switchList(state.activeListId, container);
-        refocusAfterRender();
-      } else {
-        clearItems();
-        state.activeList = null;
-        renderTabs(container);
-        renderListContent(container);
-        wireListContentEvents(container);
-      }
-
-      scheduleUndoableDelete({
-        message: t('shopping.deletedListToast'),
-        commit: async ({ keepalive }) => {
-          let alreadyGone = false;
-          try {
-            await api.delete(`/shopping/${deletedListId}`, { keepalive });
-          } catch (err) {
-            // JEMAND ANDERES HAT DIE LISTE SCHON GELOESCHT: das Ziel ist
-            // erreicht, also gilt das als Erfolg wie beim Artikel
-            // (`isAlreadyDeleted`) - kein Toast, und `restore` holt die Liste
-            // nicht fuer einen Augenblick zurueck. Alles andere ist ein Fehler.
-            alreadyGone = isAlreadyDeleted(err, 'shopping_list_not_found');
-            if (!alreadyGone) throw err;
-          }
-          // Erst wenn das Loeschen wirklich feststeht (Undo-Fenster verstrichen):
-          // ein rueckgaengig gemachtes Loeschen soll den Klapp-Zustand behalten.
-          // BEIDE Eintraege der Liste (#1929): der Abschnitt "Abgehakt" merkt
-          // sich seit #1816 einen zweiten, und der blieb fuer immer liegen.
-          try {
-            localStorage.removeItem(collapsedCategoriesStorageKey(state.currentUserId, deletedListId));
-            localStorage.removeItem(tickedOpenStorageKey(state.currentUserId, deletedListId));
-          } catch { /* Privatmodus/Quota - unschaedlich, die Zeile war ohnehin verwaist */ }
-          // Der Stand der Seite war veraltet, also holt sie den frischen -
-          // still. Nicht beim Verlassen der Seite (`keepalive`): da zeichnet
-          // niemand mehr.
-          if (alreadyGone && !keepalive) reloadAfterGone(container);
-        },
-        restore: async (err) => {
-          // Der Server hat nichts gelöscht (der Commit war aufgeschoben) - die Liste
-          // muss also nur zurück in den State und an ihren alten Platz in der Leiste.
-          if (snapshot.listEntry) {
-            state.lists.splice(Math.max(0, snapshot.index), 0, snapshot.listEntry);
-          }
-          state.activeListId = deletedListId;
-          state.activeList = snapshot.list;
-          state.items = snapshot.items;
-          renderTabs(container);
-          renderListContent(container);
-          wireListContentEvents(container);
-          if (err) reportError(err, container, 'common.unknownError');
-        },
-      });
+      await deleteActiveList(container);
     }
+  });
+}
+
+// ---- Liste löschen ----
+//
+// Der Sicherheitsgradient war invertiert (Critique 2026-07-30, P2): ein
+// einzelner Artikel hatte Undo und keine Rückfrage, die ganze Liste des
+// Haushalts hatte eine Rückfrage und kein Undo - und die Rückfrage nannte nicht
+// einmal, wie viel sie vernichtet („Liste \"Weekly Shop\" und alle Artikel
+// löschen?" - wie viele?).
+//
+// Jetzt BEIDES, und in dieser Reihenfolge: die Rückfrage nennt die Artikelzahl,
+// danach läuft der Commit über dieselbe 5s-Rücknahme wie jede andere Löschung im
+// Modul. Redundant ist das nicht - eine Rückfrage schützt vor dem Fehlgriff, ein
+// Undo vor dem falschen Entschluss, und hier hängen die Artikel eines ganzen
+// Haushalts dran.
+async function deleteActiveList(container: HTMLElement) {
+  const deletedListId = state.activeListId;
+  const snapshot = {
+    list: state.activeList ? { ...state.activeList } : null,
+    listEntry: state.lists.find((l) => l.id === deletedListId),
+    items: state.items.map((i) => ({ ...i })),
+    index: state.lists.findIndex((l) => l.id === deletedListId),
+  };
+  // Bei 0 Artikeln eine eigene Fassung: „und 0 Artikel löschen?" ist zwar
+  // richtig, liest sich aber wie ein Fehler.
+  const confirmed = await confirmModal(
+    state.items.length
+      ? t('shopping.deleteListConfirm', { name: state.activeList?.name ?? '', count: state.items.length })
+      : t('shopping.deleteListConfirmEmpty', { name: state.activeList?.name ?? '' }),
+    { danger: true, confirmLabel: t('common.delete'), detail: t('shopping.deleteListConfirmDetail') },
+  );
+  if (!confirmed) return;
+
+  // Optimistisch aus der Leiste nehmen und auf die Nachbarliste wechseln.
+  state.lists = state.lists.filter((l) => l.id !== deletedListId);
+  state.activeListId = state.lists[0]?.id ?? null;
+  if (state.activeListId) {
+    await switchList(state.activeListId, container);
+    refocusAfterRender();
+  } else {
+    clearItems();
+    state.activeList = null;
+    renderTabs(container);
+    renderListContent(container);
+    wireListContentEvents(container);
+  }
+
+  scheduleUndoableDelete({
+    message: t('shopping.deletedListToast'),
+    commit: async ({ keepalive }) => {
+      let alreadyGone = false;
+      try {
+        await api.delete(`/shopping/${deletedListId}`, { keepalive });
+      } catch (err) {
+        // JEMAND ANDERES HAT DIE LISTE SCHON GELOESCHT: das Ziel ist
+        // erreicht, also gilt das als Erfolg wie beim Artikel
+        // (`isAlreadyDeleted`) - kein Toast, und `restore` holt die Liste
+        // nicht fuer einen Augenblick zurueck. Alles andere ist ein Fehler.
+        alreadyGone = isAlreadyDeleted(err, 'shopping_list_not_found');
+        if (!alreadyGone) throw err;
+      }
+      // Erst wenn das Loeschen wirklich feststeht (Undo-Fenster verstrichen):
+      // ein rueckgaengig gemachtes Loeschen soll den Klapp-Zustand behalten.
+      // BEIDE Eintraege der Liste (#1929): der Abschnitt "Abgehakt" merkt
+      // sich seit #1816 einen zweiten, und der blieb fuer immer liegen.
+      try {
+        localStorage.removeItem(collapsedCategoriesStorageKey(state.currentUserId, deletedListId));
+        localStorage.removeItem(tickedOpenStorageKey(state.currentUserId, deletedListId));
+      } catch { /* Privatmodus/Quota - unschaedlich, die Zeile war ohnehin verwaist */ }
+      // Der Stand der Seite war veraltet, also holt sie den frischen -
+      // still. Nicht beim Verlassen der Seite (`keepalive`): da zeichnet
+      // niemand mehr.
+      if (alreadyGone && !keepalive) reloadAfterGone(container);
+    },
+    restore: async (err) => {
+      // Der Server hat nichts gelöscht (der Commit war aufgeschoben) - die Liste
+      // muss also nur zurück in den State und an ihren alten Platz in der Leiste.
+      if (snapshot.listEntry) {
+        state.lists.splice(Math.max(0, snapshot.index), 0, snapshot.listEntry);
+      }
+      state.activeListId = deletedListId;
+      state.activeList = snapshot.list;
+      state.items = snapshot.items;
+      renderTabs(container);
+      renderListContent(container);
+      wireListContentEvents(container);
+      if (err) reportError(err, container, 'common.unknownError');
+    },
   });
 }

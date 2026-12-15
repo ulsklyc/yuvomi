@@ -2379,6 +2379,13 @@
         "moduleDetailInstalledBy": "Zainstalował(a)",
         "moduleDetailFormerMember": "Były członek",
         "moduleDetailFolder": "Folder",
+        "moduleDetailCommit": "Commit",
+        "moduleCommitOpen": "Otwórz commit {{commit}} na GitHubie",
+        "moduleCommitCopy": "Kopiuj commit",
+        "moduleCommitCopied": "Commit skopiowany",
+        "moduleCommitCopyFailed": "Kopiowanie się nie udało. Commit jest zaznaczony, skopiuj go ręcznie.",
+        "moduleDetailChanges": "Zmiany",
+        "moduleCompareLink": "Zobacz zmiany na GitHubie",
         "moduleDetailUnknown": "Nieznane",
         "moduleSourceGithub": "GitHub: {{url}}",
         "moduleSourceZip": "Przesłany ZIP",
@@ -2445,6 +2452,13 @@
         "screensaverCoverLabel": "Zdjęcie na cały ekran",
         "screensaverCoverHint": "Zdjęcia wypełniają cały ekran zamiast się w nim mieścić. Krawędzie są przycinane, zwłaszcza w zdjęciach pionowych. Dotyczy tylko tego urządzenia.",
         "screensaverDeviceSaved": "Zapisano dla tego urządzenia. Zadziała przy następnym uruchomieniu wygaszacza.",
+        "sectionModuleColors": "Kolory modułów",
+        "moduleColorsHint": "Wybierz niestandardowy kolor akcentu dla każdego modułu - jeden dla jasnego i jeden dla ciemnego projektu. Dotyczy tylko Ciebie.",
+        "moduleColorsLightLabel": "Jasny",
+        "moduleColorsDarkLabel": "Ciemny",
+        "moduleColorsSaved": "Kolor modułu zapisany.",
+        "moduleColorsLowContrastLight": "Kontrast w jasnym projekcie jest zbyt niski.",
+        "moduleColorsLowContrastDark": "Kontrast w ciemnym projekcie jest zbyt niski.",
         "changePassword": "Zmień hasło",
         "currentPasswordLabel": "Aktualne hasło",
         "newPasswordLabel": "Nowe hasło",
@@ -6819,7 +6833,8 @@
         "previousMonth": "Poprzedni miesiąc",
         "nextMonth": "Następny miesiąc",
         "today": "Dziś",
-        "clear": "Wyczyść"
+        "clear": "Wyczyść",
+        "typeIn": "Wpisz"
     },
     "pantry": {
         "badgeExpiredDays_one": "Przeterminowane {{count}} dzień temu",
@@ -7497,5 +7512,23 @@
         "confirmWithPasskey": "Potwierdź kluczem dostępu",
         "passwordChangeWarning": "Zmiana hasła usuwa wszystkie Twoje klucze dostępu. Dodaj je ponownie po zmianie.",
         "removed": "Klucz dostępu usunięty."
+    },
+    "signInChanges": {
+        "title": "Zmiany metod logowania",
+        "empty": "Brak ostatnich zmian w Twoich metodach logowania.",
+        "unavailable": "Nie udało się wczytać zmian metod logowania.",
+        "unknownDevice": "Nieznane urządzenie",
+        "two_factor_enabled": "Włączono uwierzytelnianie dwuskładnikowe.",
+        "two_factor_disabled": "Wyłączono uwierzytelnianie dwuskładnikowe.",
+        "passkey_added": "Dodano klucz dostępu.",
+        "passkey_removed": "Klucz dostępu usunięty.",
+        "password_changed": "Hasło zostało zmienione.",
+        "passkeys_removed": "Usunięto wszystkie klucze dostępu.",
+        "password_set": "Hasło zostało dodane.",
+        "password_removed": "Hasło usunięte - logowanie tylko przez SSO.",
+        "recovery_codes_regenerated": "Wygenerowano nowe kody odzyskiwania.",
+        "oidc_linked": "Powiązano logowanie przez SSO.",
+        "oidc_unlinked": "Usunięto powiązanie SSO.",
+        "byAdmin": "Przez administratora"
     }
 }

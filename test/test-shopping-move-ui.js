@@ -17,6 +17,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf, mountedMarkup } from './lit-markup.js';
+import { html } from 'lit-html';
+import { foreign } from '../public/utils/lit-draw.ts';
+import { formRowsHtml, formRowHtml } from '../public/utils/form-row.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -56,7 +60,8 @@ const nullContainer = () => ({ querySelector: () => null, querySelectorAll: () =
 /** Oeffnet den Dialog ueber den Modal-Stub und gibt seine Optionen zurueck. */
 function oeffne(id = 10) {
   let opts = null;
-  globalThis.__openModal = (o) => { opts = o; };
+  // Der Dialog zeichnet mit `mount` (lit-html): sein Markup steht als `content` bereit.
+  globalThis.__openModal = (o) => { opts = { ...o, content: mountedMarkup(o) }; };
   try {
     shopping.openItemDetails(id, nullContainer());
   } finally {
@@ -154,9 +159,17 @@ test('Mit mehreren Listen ist die Liste eine EIGENE Formularzeile unter Menge un
   assert.match(zeile, /<label class="form-row__label" for="item-details-list">shopping\.itemListLabel<\/label>/);
   assert.match(zeile, /<div class="form-row__control"><select class="form-input" id="item-details-list">/);
   assert.match(zeile, /<option value="1" selected>Wocheneinkauf<\/option>/, 'die offene Liste ist gewaehlt');
-  assert.match(zeile, /<option value="2" >Bau &amp; &lt;Markt&gt;<\/option>/, 'Listennamen sind Nutzerdaten');
+  assert.match(zeile, /<option value="2">Bau &amp; &lt;Markt&gt;<\/option>/, 'Listennamen sind Nutzerdaten');
   // Und sie steht VOR Preis und Laden.
   assert.ok(preisLaden.includes('id="item-details-price"') && !preisLaden.includes('item-details-list'));
+});
+
+test('Zwilling: listFormRow zeichnet dieselbe Formularzeile wie formRowsHtml(formRowHtml(...))', () => {
+  const control = '<select class="form-input" id="item-details-list"><option value="1" selected>A &amp; B</option></select>';
+  const label = 'Liste <&> "x"';
+  // Beide durch denselben Serialisierer: der Baustein als Fremd-Markup geparst.
+  const original = markupOf(html`${foreign(formRowsHtml(formRowHtml({ label, labelFor: 'item-details-list', field: true, control })))}`);
+  assert.equal(markupOf(shopping.listFormRow(label, html`${foreign(control)}`)), original);
 });
 
 test('Der Dialog sieht mit einer Liste aus wie mit mehreren - nur ohne die Zeile', () => {
@@ -179,8 +192,8 @@ test('Eine nur lesbar gespiegelte Liste steht nicht zur Wahl, die eigene schon (
     { id: 4, name: 'Alt', item_total: 0, item_checked: 0 }, // ohne Feld: wie bisher waehlbar
   ];
   const zeile = oeffne().content;
-  assert.match(zeile, /<option value="2" >/);
-  assert.match(zeile, /<option value="4" >Alt<\/option>/);
+  assert.match(zeile, /<option value="2">/);
+  assert.match(zeile, /<option value="4">Alt<\/option>/);
   assert.ok(!zeile.includes('value="3"'), 'die nur lesbare Liste wird als Ziel angeboten');
 
   // Steht der Artikel schon auf ihr, bleibt sie gewaehlt und waehlbar.

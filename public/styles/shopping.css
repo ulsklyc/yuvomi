@@ -4,7 +4,7 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
-@layer legacy {
+@layer pages {
 
 /* --------------------------------------------------------
  * Modul-Akzent
@@ -33,6 +33,14 @@
   .shopping-page {
     height: 100%;
   }
+}
+
+/* Unter der Kuechen-Tab-Leiste kuerzt die Seite um deren Hoehe. Stand in
+ * kitchen-tabs.css und gewann dort in `legacy` per Spezifitaet; in `pages`
+ * gewaenne `.shopping-page { height: 100% }` jede Spezifitaet, also steht die
+ * Regel jetzt bei ihrer Seite (Phase 4, Einkauf PR 2). */
+.has-kitchen-tabs .shopping-page {
+  height: calc(100% - var(--kitchen-tabs-height));
 }
 
 /* --------------------------------------------------------
@@ -1294,4 +1302,4 @@
   font-style: italic;
   color: var(--color-text-tertiary);
 }
-} /* @layer legacy */
+} /* @layer pages */

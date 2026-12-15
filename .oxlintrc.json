@@ -1107,7 +1107,8 @@
         "server/routes/tasks/comments.ts",
         "server/routes/push.js",
         "server/services/medication-scheduler.js",
-        "server/services/notifications.js"
+        "server/services/notifications.js",
+        "server/services/sign-in-changes.js"
       ],
       "rules": {
         "yv/push-send-user": "off"

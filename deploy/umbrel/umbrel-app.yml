@@ -1,5 +1,7 @@
 manifestVersion: 1
 id: yuvomi
+storage:
+  dataRoot: data
 category: files
 name: Yuvomi
 version: "1.77.0"

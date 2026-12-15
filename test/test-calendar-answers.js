@@ -1038,8 +1038,13 @@ test('the handled cases keep their own answer and never reach the central handle
   // A storage that cannot be written: the route's 502 with the storage code.
   const event = await created(C, EV({ title: 'Speicher' }));
   const series = await created(C, SERIES({ title: 'Speicher Serie' }));
-  const dirs = [STORAGE, ...fs.readdirSync(STORAGE, { recursive: true, withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(e.parentPath, e.name))];
-  for (const dir of dirs) fs.chmodSync(dir, 0o500);
+  // Not with permission bits: uid 0 writes through a 0500 directory, so the case would
+  // prove nothing. A file where the storage base must be a directory gives ENOTDIR for
+  // every uid; `toStorageError` maps any write failure to the same storage code.
+  const blocker = path.join(STORAGE, 'blocker');
+  fs.writeFileSync(blocker, '');
+  const previousBase = process.env.DOCUMENT_STORAGE_LOCAL_PATH;
+  process.env.DOCUMENT_STORAGE_LOCAL_PATH = path.join(blocker, 'inner');
   try {
     const refused = { error: 'Calendar attachment storage upload failed.', code: 502, storage_code: 'DOCUMENT_STORAGE_UPLOAD_FAILED' };
     assert.deepEqual(await call('POST', C, EV({ title: 'Speicher 2', attachment_data: PNG })), { status: 502, body: refused }, 'POST');
@@ -1047,7 +1052,8 @@ test('the handled cases keep their own answer and never reach the central handle
     assert.deepEqual(await call('PUT', `${C}/${series}/occurrences/${KEY(20)}`, { attachment_data: PNG }), { status: 502, body: refused }, 'PUT occurrence');
     assert.deepEqual(await call('PUT', `${C}/${series}/occurrences/${KEY(21)}/following`, { attachment_data: PNG }), { status: 502, body: refused }, 'PUT following');
   } finally {
-    for (const dir of dirs) fs.chmodSync(dir, 0o700);
+    process.env.DOCUMENT_STORAGE_LOCAL_PATH = previousBase;
+    fs.rmSync(blocker, { force: true });
   }
   // A private address while the private network is not allowed.
   process.env.ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK = 'false';

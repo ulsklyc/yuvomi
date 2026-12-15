@@ -5,6 +5,8 @@
  */
 
 import { t } from '/i18n.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { renderKitchenTabsBar, setKitchenTabsTrailing } from '/utils/kitchen-tabs.js';
 import { findPageFab } from '/utils/fab.js';
 import { shopState, shopHooks, state } from './state.ts';
@@ -14,14 +16,14 @@ import { destroyItemSortables } from './views/reorder.ts';
 import { resetPillMachine } from './bulk.ts';
 import { syncQuickAddDisclosure } from './views/quick-add.ts';
 import { renderListContent } from './views/list.ts';
-import { resetPlacementHold, shown, refreshItemName, updateItemsList, revealHighlightedItem } from './views/placement.ts';
+import { resetPlacementHold, refreshItemName, updateItemsList, revealHighlightedItem } from './views/placement.ts';
 import { updateListCounter, switchList, loadPageData } from './data.ts';
 import { acknowledgeOwnChange, wireLiveUpdates } from './live.ts';
 import { openCategoryManager } from './dialogs/managers.ts';
 import { reportError } from './errors.ts';
 import { toggleShoppingItem, deleteItemUndoable } from './item-actions.ts';
 import { wireListContentEvents } from './events.ts';
-import { openPantryTransfer, pantryTransferOffered } from './dialogs/pantry-transfer.ts';
+import { openPantryTransfer } from './dialogs/pantry-transfer.ts';
 
 // --------------------------------------------------------
 // Haupt-Render
@@ -54,8 +56,7 @@ export async function render(container: HTMLElement, { user, signal: routeSignal
   // faellt, laedt hoechstens einmal umsonst; die Ladeordnung (`_loadSeq`)
   // haelt die Antworten auseinander.
   wireLiveUpdates(container, routeSignal);
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <div class="shopping-page page-measure--narrow">
       <div class="list-tabs-bar" id="list-tabs-bar">
         <div class="skeleton skeleton-line skeleton-line--medium" style="height:36px;width:120px;border-radius:var(--radius-full)"></div>
@@ -63,9 +64,9 @@ export async function render(container: HTMLElement, { user, signal: routeSignal
       </div>
       <div id="list-content" style="flex:1;display:flex;flex-direction:column">
         <div style="padding:var(--space-6)">
-          ${[1,2,3].map(() => `
+          ${[1,2,3].map(() => html`
             <div class="skeleton skeleton-line skeleton-line--full" style="height:48px;margin-bottom:var(--space-2);border-radius:var(--radius-sm)"></div>
-          `).join('')}
+          `)}
         </div>
       </div>
     </div>
@@ -82,7 +83,7 @@ export async function render(container: HTMLElement, { user, signal: routeSignal
   // Alles ausser der Leiste abraeumen: sie bleibt eingehaengt, damit ihre
   // Kapsel weitergleitet und der waagrechte Scrollstand nicht zurueckspringt.
   [...container.children].forEach((child) => { if (child !== kitchenBar) child.remove(); });
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <div class="shopping-page page-measure--narrow">
       <h1 class="sr-only">${t('nav.shopping')}</h1>
       <!-- Die Listenwahl ist zugleich der Titel der Seite: der aktive Chip nennt
@@ -111,11 +112,11 @@ export async function render(container: HTMLElement, { user, signal: routeSignal
         </div>
       </div>
       <div id="list-content" style="flex:1;display:flex;flex-direction:column;overflow:hidden"></div>
-      ${readOnly() ? '' : `<button class="page-fab" id="fab-new-item" aria-label="${t('shopping.addItemLabel')}" data-dock-label="${t('newLabel.shopping')}">
+      ${readOnly() ? nothing : html`<button class="page-fab" id="fab-new-item" aria-label="${t('shopping.addItemLabel')}" data-dock-label="${t('newLabel.shopping')}">
         <i data-lucide="plus" class="icon-xl" aria-hidden="true"></i>
       </button>`}
     </div>
-  `);
+  `, 'beforeend');
 
   renderTabs(container);
   wireTabBar(container);
@@ -165,11 +166,9 @@ export { __test } from './test-hooks.ts';
 shopHooks.acknowledgeOwnChange = acknowledgeOwnChange;
 shopHooks.deleteItemUndoable = deleteItemUndoable;
 shopHooks.openPantryTransfer = openPantryTransfer;
-shopHooks.pantryTransferOffered = pantryTransferOffered;
 shopHooks.refreshItemName = refreshItemName;
 shopHooks.render = render;
 shopHooks.reportError = reportError;
-shopHooks.shown = shown;
 shopHooks.switchList = switchList;
 shopHooks.toggleShoppingItem = toggleShoppingItem;
 shopHooks.updateItemsList = updateItemsList;

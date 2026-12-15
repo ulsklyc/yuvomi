@@ -11,6 +11,7 @@
  */
 
 import * as db from '../../db.js';
+import { withTx } from '../../db/tx.ts';
 import { csrfMiddleware } from '../../middleware/csrf.js';
 import { createLogger } from '../../logger.js';
 import { isSsoOnlyAccount } from '../../services/oidc.js';
@@ -19,6 +20,7 @@ import { assertGatesNow, RefusedNowError } from '../../middleware/gate-now.js';
 import * as twoFactor from '../../services/two-factor.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import * as passkeys from '../../services/passkeys.js';
+import { recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
 import { TWO_FACTOR_WINDOW_MS } from '../limits.ts';
 import {
   canSignIn, hasSplitExpenseGuests, invalidateUserSessions, isPasswordLoginEnabled, isSplitExpenseGuest,
@@ -166,23 +168,31 @@ export function buildPasskeyRoutes(targetRouter: TargetRouter, { requireAuth, lo
       const database = db.get();
       const user = database.prepare('SELECT * FROM users WHERE id = ?').get(req.authUserId);
       if (!user || !canSignIn(database, user.id) || !nativePasskeysAllowed(user)) return res.status(403).json({ error: 'Native sign-in is not allowed for this account.', code: 403, reason: 'passkey_policy' });
-      await passkeys.finishRegistration(database, user.id, req.sessionID, req.body?.credential, req.body?.name,
+      await passkeys.finishRegistration(database, user.id, req.sessionID, req.body.credential, req.body.name,
         () => {
           assertGatesNow(database, req);
           const current = database.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
           return !!current && canSignIn(database, current.id) && nativePasskeysAllowed(current)
             && currentPasskeySession(req, current.id) && !!recentPasskeyProof(req);
-        });
+        },
+        () => recordSignInChange(database, user.id, 'passkey_added', req.get('User-Agent')));
       res.json({ data: { ok: true } });
+      sendSignInChangePush(database, user.id, 'passkey_added', req.get('X-Push-Subscription-Fingerprint'));
     } catch (error) { passkeyAuthFailure(req, res, error, 'registration'); }
   });
 
   targetRouter.delete('/passkeys/:id', requireAuth, csrfMiddleware, recentPasskeySession, passkeyOrigin, validateRequest(), (req: PasskeyRequest, res: PasskeyResponse, next: (error: unknown) => void) => {
     try {
+      const database = db.get();
       const id = Number(req.params.id);
-      if (!Number.isSafeInteger(id) || id <= 0 || !passkeys.remove(db.get(), req.authUserId, id)) return res.status(404).json({ error: 'Passkey not found.', code: 404 });
-      const ended = invalidateUserSessions(req.authUserId, req.sessionID);
+      const ended = withTx(database, () => {
+        if (!Number.isSafeInteger(id) || id <= 0 || !passkeys.remove(database, req.authUserId, id)) return null;
+        recordSignInChange(database, req.authUserId, 'passkey_removed', req.get('User-Agent'));
+        return invalidateUserSessions(req.authUserId, req.sessionID, database);
+      });
+      if (ended === null) return res.status(404).json({ error: 'Passkey not found.', code: 404 });
       res.json({ data: { ok: true, ended } });
+      sendSignInChangePush(database, req.authUserId, 'passkey_removed', req.get('X-Push-Subscription-Fingerprint'));
     } catch (error) { next(error); }
   });
 

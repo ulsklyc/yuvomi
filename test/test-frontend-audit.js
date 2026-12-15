@@ -6510,8 +6510,11 @@ test('die beiden Küchen-Editoren sind derselbe Dialog', () => {
   for (const [name, src] of [['shopping', shopping], ['pantry', pantry]]) {
     assert.ok(src.includes("t('common.editItem')"), `${name}.js muss den geteilten Dialog-Titel nutzen`);
   }
-  const detailsStart = shopping.indexOf('function openItemDetails');
-  const details = shopping.slice(detailsStart, shopping.indexOf('\n}\n', detailsStart) + 2);
+  // Seit Phase 4 (2c) ist der Dialog geteilt: Vorlage, Oeffnen, Verdrahten,
+  // Speichern - der Leser nimmt den ganzen Lauf.
+  const detailsStart = shopping.indexOf('function itemEditMarkup(');
+  const details = shopping.slice(detailsStart, shopping.indexOf('\n}\n', shopping.indexOf('function saveItemDetails(', detailsStart)) + 2);
+  assert.match(details, /function openItemDetails\(/, 'der Lauf reicht vom Formular ueber das Oeffnen bis zum Speichern');
   assert.doesNotMatch(details, /title: item\.name/,
     'der Datenwert ist kein Dialogtitel - er sagt nicht, was der Dialog tut');
 
@@ -23867,7 +23870,10 @@ test('R22-F F2.1: Aufgaben und Einkauf bauen ihre Zeilen ueber row-fill, Platzha
   const shop = pageSource('shopping');
   const mount = shop.slice(shop.indexOf('function mountItems('), shop.indexOf('function renderItems('));
   assert.match(mount, /const fill = beginRowFill\(listEl, \{ group: '\.list-group' \}\);/, 'Einkauf: der Aufbau der Liste beginnt keine Fuellung');
-  assert.match(mount, /renderItems\(fill\.rows\)/);
+  // Seit Phase 4 (2c) wie die Aufgaben: filledRows() reicht die Zeilen als
+  // lit-Vorlagen weiter und nur den ersten Aufbau (fill.lazy) ueber fill.rows.
+  assert.match(mount, /renderItems\(filledRows\(fill, listEl\.ownerDocument\)\)/, 'Einkauf: die Zeilen kommen nicht ueber fill.rows');
+  assert.match(mount, /fill\.lazy\s*\?\s*html`\$\{foreign\(fill\.rows\(items, /, 'Einkauf: der erste Aufbau setzt die Platzhalter von fill.rows');
   assert.match(mount, /fill\.start\(/);
   assert.match(shop.slice(shop.indexOf('function revealHighlightedItem(')), /^\s*flushRowFill\(/m, 'Einkauf: die angesteuerte Zeile muss stehen');
 

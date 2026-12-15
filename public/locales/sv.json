@@ -2105,6 +2105,13 @@
         "screensaverCoverLabel": "Fyll skärmen med fotot",
         "screensaverCoverHint": "Foton fyller hela skärmen i stället för att passas in. Kanterna beskärs, mest på stående foton. Gäller bara den här enheten.",
         "screensaverDeviceSaved": "Sparat för den här enheten. Gäller nästa gång skärmsläckaren startar.",
+        "sectionModuleColors": "Modulfärger",
+        "moduleColorsHint": "Välj en anpassad accentfärg för varje modul - en för ljus och en för mörk design. Gäller bara för dig.",
+        "moduleColorsLightLabel": "Ljust",
+        "moduleColorsDarkLabel": "Mörkt",
+        "moduleColorsSaved": "Modulfärg sparad.",
+        "moduleColorsLowContrastLight": "Kontrasten på ljus design är för låg.",
+        "moduleColorsLowContrastDark": "Kontrasten på mörk design är för låg.",
         "changePassword": "Byt lösenord",
         "currentPasswordLabel": "Aktuellt lösenord",
         "newPasswordLabel": "Nytt lösenord",
@@ -2777,6 +2784,13 @@
         "moduleDetailInstalledBy": "Installerad av",
         "moduleDetailFormerMember": "En tidigare medlem",
         "moduleDetailFolder": "Mapp",
+        "moduleDetailCommit": "Commit",
+        "moduleCommitOpen": "Öppna commit {{commit}} på GitHub",
+        "moduleCommitCopy": "Kopiera commit",
+        "moduleCommitCopied": "Commit kopierad",
+        "moduleCommitCopyFailed": "Det gick inte att kopiera. Commiten är markerad, kopiera den för hand.",
+        "moduleDetailChanges": "Ändringar",
+        "moduleCompareLink": "Se ändringarna på GitHub",
         "moduleDetailUnknown": "Okänt",
         "moduleSourceGithub": "GitHub: {{url}}",
         "moduleSourceZip": "ZIP-uppladdning",
@@ -6523,7 +6537,8 @@
         "previousMonth": "Föregående månad",
         "nextMonth": "Nästa månad",
         "today": "Idag",
-        "clear": "Rensa"
+        "clear": "Rensa",
+        "typeIn": "Skriv in"
     },
     "pantry": {
         "badgeExpiredDays_one": "Gick ut för {{count}} dag sedan",
@@ -7145,5 +7160,23 @@
         "confirmWithPasskey": "Bekräfta med en åtkomstnyckel",
         "passwordChangeWarning": "Om du ändrar ditt lösenord tas alla dina passkeys bort. Lägg till dem igen efteråt.",
         "removed": "Passkey borttagen."
+    },
+    "signInChanges": {
+        "title": "Inloggningsändringar",
+        "empty": "Inga ändringar av dina inloggningsmetoder på sistone.",
+        "unavailable": "Det gick inte att läsa in inloggningsändringarna.",
+        "unknownDevice": "Okänd enhet",
+        "two_factor_enabled": "Tvåfaktorsautentisering aktiverades.",
+        "two_factor_disabled": "Tvåfaktorsautentisering inaktiverades.",
+        "passkey_added": "Nyckel tillagd.",
+        "passkey_removed": "Passkey borttagen.",
+        "password_changed": "Lösenordet har ändrats.",
+        "passkeys_removed": "Alla passkeys borttagna.",
+        "password_set": "Lösenordet har lagts till.",
+        "password_removed": "Lösenord borttaget - inloggning endast via SSO.",
+        "recovery_codes_regenerated": "Nya återställningskoder skapade.",
+        "oidc_linked": "SSO-inloggning kopplad.",
+        "oidc_unlinked": "SSO-koppling borttagen.",
+        "byAdmin": "Av en administratör"
     }
 }

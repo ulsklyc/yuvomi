@@ -2105,6 +2105,13 @@
         "screensaverCoverLabel": "照片填滿螢幕",
         "screensaverCoverHint": "照片填滿整個螢幕，而不是完整顯示在螢幕內。邊緣會被裁切，直式照片尤其明顯。僅適用於此裝置。",
         "screensaverDeviceSaved": "已為此裝置儲存。下次螢幕保護啟動時生效。",
+        "sectionModuleColors": "模組顏色",
+        "moduleColorsHint": "為每個模組選擇自訂強調色 - 淺色設計一種，深色設計一種。僅適用於您。",
+        "moduleColorsLightLabel": "淺色",
+        "moduleColorsDarkLabel": "深色",
+        "moduleColorsSaved": "模組顏色已儲存。",
+        "moduleColorsLowContrastLight": "淺色設計的對比度過低。",
+        "moduleColorsLowContrastDark": "深色設計的對比度過低。",
         "changePassword": "修改密碼",
         "currentPasswordLabel": "當前密碼",
         "newPasswordLabel": "新密碼",
@@ -2777,6 +2784,13 @@
         "moduleDetailInstalledBy": "安裝者",
         "moduleDetailFormerMember": "前成員",
         "moduleDetailFolder": "資料夾",
+        "moduleDetailCommit": "提交",
+        "moduleCommitOpen": "在 GitHub 上開啟提交 {{commit}}",
+        "moduleCommitCopy": "複製提交",
+        "moduleCommitCopied": "已複製提交",
+        "moduleCommitCopyFailed": "無法複製。提交已選取，請手動複製。",
+        "moduleDetailChanges": "變更",
+        "moduleCompareLink": "在 GitHub 上查看變更",
         "moduleDetailUnknown": "未知",
         "moduleSourceGithub": "GitHub：{{url}}",
         "moduleSourceZip": "ZIP 上傳",
@@ -6523,7 +6537,8 @@
         "previousMonth": "上個月",
         "nextMonth": "下個月",
         "today": "今天",
-        "clear": "清除"
+        "clear": "清除",
+        "typeIn": "手動輸入"
     },
     "pantry": {
         "badgeExpiredDays_one": "{{count}} 天前過期",
@@ -7145,5 +7160,23 @@
         "confirmWithPasskey": "使用通行金鑰確認",
         "passwordChangeWarning": "變更密碼會移除你的所有通行金鑰。請在變更後重新新增。",
         "removed": "通行金鑰已移除。"
+    },
+    "signInChanges": {
+        "title": "登入方式異動",
+        "empty": "近期沒有登入方式異動。",
+        "unavailable": "無法載入登入方式異動。",
+        "unknownDevice": "未知裝置",
+        "two_factor_enabled": "已啟用雙重驗證。",
+        "two_factor_disabled": "已停用雙重驗證。",
+        "passkey_added": "已新增通行金鑰。",
+        "passkey_removed": "通行金鑰已移除。",
+        "password_changed": "密碼已修改。",
+        "passkeys_removed": "已移除所有通行金鑰。",
+        "password_set": "已新增密碼。",
+        "password_removed": "已移除密碼 - 僅能透過 SSO 登入。",
+        "recovery_codes_regenerated": "已生成新的恢復碼。",
+        "oidc_linked": "已關聯 SSO 登入。",
+        "oidc_unlinked": "已解除 SSO 關聯。",
+        "byAdmin": "由管理員"
     }
 }
