@@ -3003,12 +3003,13 @@ test('R24 S9: "Diese Woche geplant" steht nur, wenn nicht alle Rezepte geplant s
 
 test('R24 S9: der Artikel-Dialog des Einkaufs faltet Preis, Laden, Link, Notiz und holt keine Tastatur', () => {
   const shopping = pageSource('shopping');
-  const start = shopping.indexOf('function openItemDetails(');
-  const body = shopping.slice(start, shopping.indexOf('\nfunction ', start + 10));
+  // Seit Phase 4 (2c): das Formular (itemEditMarkup) und das Oeffnen stehen nacheinander.
+  const start = shopping.indexOf('function itemEditMarkup(');
+  const body = shopping.slice(start, shopping.indexOf('\nfunction ', shopping.indexOf('function openItemDetails(', start) + 10));
   assert.match(body, /initialFocus: 'edit'/, 'Bearbeiten holt am Finger keine Tastatur');
-  assert.match(body, /advancedSection\(itemMoreDetailsHtml\(item, linkPreview\), \{[\s\S]*?hint: t\('shopping\.moreDetailsHint'\)/, '"Weitere Angaben" nennt, was dahinter liegt');
+  assert.match(body, /advancedSectionMarkup\(itemMoreDetailsMarkup\(item\), \{[\s\S]*?hint: t\('shopping\.moreDetailsHint'\)/, '"Weitere Angaben" nennt, was dahinter liegt');
   assert.match(body, /open: item\.price_cents != null \|\| item\.store_id != null \|\| !!item\.url \|\| !!item\.notes/, 'offen, sobald eines einen Wert traegt');
   assert.match(body, /class="form-pair form-pair--wide"/, 'die Kategorie steht am Telefon nicht in der halben Zeile');
-  assert.match(shopping, /<option value="\$\{PICK_PLACE\}" disabled selected>\$\{esc\(t\('shopping\.toPantryAllToPlaceholder'\)\)\}<\/option>/,
+  assert.match(shopping, /<option value="\$\{PICK_PLACE\}" disabled selected>\$\{t\('shopping\.toPantryAllToPlaceholder'\)\}<\/option>/,
     '"Alle nach" steht auf einem Platzhalter, bis jemand waehlt');
 });

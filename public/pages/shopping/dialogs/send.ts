@@ -2,10 +2,12 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
+import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { openModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent } from '/components/modal.js';
+import { draw } from '/utils/lit-draw.ts';
+import { showToast } from '/utils/toast-show.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
 import { state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
 import { readOnly } from '../access.ts';
@@ -30,13 +32,13 @@ export async function openSendListDialog(container: HTMLElement) {
   const listId = state.activeListId;
   const openCount = state.items.filter((item) => !checkedOf(item)).length;
   if (!openCount) {
-    window.yuvomi.showToast(t('shopping.sendListEmpty'), 'warning');
+    showToast(t('shopping.sendListEmpty'), 'warning');
     return;
   }
 
   // Kommt die Antwort erst, nachdem der Nutzer einen anderen Dialog geoeffnet
   // oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   let members: { id: number; display_name: string }[] = [];
   try {
     // Nicht `/family/members`: der zeigt dieselben Haushaltsmitglieder, prueft
@@ -51,7 +53,7 @@ export async function openSendListDialog(container: HTMLElement) {
     const res = await api.get('/shopping/send-recipients');
     members = res.data || [];
   } catch {
-    window.yuvomi.showToast(t('common.errorGeneric'), 'danger');
+    showToast(t('common.errorGeneric'), 'danger');
     return;
   }
 
@@ -61,28 +63,30 @@ export async function openSendListDialog(container: HTMLElement) {
   // Bildschirm die neue steht. Bei etwas, das sich nicht zuruecknehmen laesst,
   // ist das der teuerste Fehler dieser Funktion.
   if (state.activeListId !== listId) return;
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
 
   if (!members.length) {
-    window.yuvomi.showToast(t('shopping.sendListNoRecipients'), 'warning');
+    showToast(t('shopping.sendListNoRecipients'), 'warning');
     return;
   }
 
-  openModal({
-    title: t('shopping.sendListTitle'),
-    content: `
-      <p class="form-hint">${esc(t('shopping.sendListDescription', { count: openCount }))}</p>
+  const view = html`
+      <p class="form-hint">${t('shopping.sendListDescription', { count: openCount })}</p>
       <div class="form-group">
-        <label class="form-label" for="send-list-recipient">${esc(t('shopping.sendListRecipient'))}</label>
+        <label class="form-label" for="send-list-recipient">${t('shopping.sendListRecipient')}</label>
         <select id="send-list-recipient" class="form-input">
-          ${members.map((m) => `<option value="${m.id}">${esc(m.display_name)}</option>`).join('')}
+          ${members.map((m) => html`<option value="${m.id}">${m.display_name}</option>`)}
         </select>
       </div>
-      <p class="form-hint">${esc(t('shopping.sendListSnapshotHint'))}</p>
+      <p class="form-hint">${t('shopping.sendListSnapshotHint')}</p>
       <div class="modal-panel__footer modal-panel__footer--plain">
-        <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
-        <button type="button" class="btn btn--primary" id="send-list-confirm">${esc(t('shopping.sendListSubmit'))}</button>
-      </div>`,
+        <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
+        <button type="button" class="btn btn--primary" id="send-list-confirm">${t('shopping.sendListSubmit')}</button>
+      </div>`;
+
+  openModal({
+    title: t('shopping.sendListTitle'),
+    mount: (body: HTMLElement) => draw(body, view),
     onSave(panel) {
       panel.querySelector('#send-list-confirm').addEventListener('click', async (event: any) => {
         const btn = event.currentTarget;
@@ -102,7 +106,7 @@ export async function openSendListDialog(container: HTMLElement) {
           // ist das Gegenteil: er passiert selten, laesst sich nicht
           // zuruecknehmen, und sein Ergebnis liegt in einem fremden Postfach.
           // Wer hier nichts sieht, weiss nicht, ob die Liste unterwegs ist.
-          window.yuvomi.showToast(t('shopping.sendListSent', { name }), 'info');
+          showToast(t('shopping.sendListSent', { name }), 'info');
         } catch (err) {
           // Der Server nennt seinen Grund maschinenlesbar mit, damit die drei
           // Absagen hier in der Sprache der Oberflaeche stehen koennen. Alles
@@ -113,7 +117,7 @@ export async function openSendListDialog(container: HTMLElement) {
             smtp_unconfigured: 'shopping.sendListSmtpMissing',
             nothing_open: 'shopping.sendListEmpty',
           } as Record<string, string>)[(err as any).data?.reason];
-          if (byReason) window.yuvomi.showToast(t(byReason), 'danger');
+          if (byReason) showToast(t(byReason), 'danger');
           else reportError(err, container, 'shopping.sendListError');
           btn.disabled = false;
         }

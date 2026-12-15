@@ -19,7 +19,7 @@ import { toggleCategoryCollapse, toggleTickedSection, renderListContent, mountIt
 import { settlePauseMs, holdPlacement, placeOrHold, resetPlacementHold, settleItemPlacements, updateItemRow, ICON_ROWS_NOW, drawItemIcons, updateItemsList, revealHighlightedItem } from './views/placement.ts';
 import { itemMovedAway, loadLists, firstListStorageKey, loadItems, switchList, loadPageData } from './data.ts';
 import { openMealPlanImport } from './dialogs/meal-import.ts';
-import { itemReadHtml, openItemDetails } from './dialogs/item-details.ts';
+import { itemReadMarkup, linkReadRow, listFormRow, openItemDetails } from './dialogs/item-details.ts';
 import { openDuplicateListDialog } from './dialogs/duplicate.ts';
 import { acknowledgeOwnChange, liveRefreshPlan, refreshFromFeed, wireLiveUpdates } from './live.ts';
 import { openStoreManager, openCategoryManager } from './dialogs/managers.ts';
@@ -145,7 +145,9 @@ const testDoor = {
   mountItems,
   updateItemRow,
   updateItemsList,
-  itemReadHtml,
+  itemReadMarkup,
+  linkReadRow,
+  listFormRow,
   wireListContentEvents,
   wireTabBar,
   openPantryTransfer,
