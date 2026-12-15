@@ -2135,6 +2135,18 @@ button.budget-bar-row:focus-visible {
   flex-shrink: 0;
 }
 
+/* Keep account filters usable with many accounts without pushing the other
+ * tools out of reach. The Accounts tab still scrolls with its page. */
+.budget-ledger-accounts {
+  max-height: 50vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.budget-accounts__group + .budget-accounts__group {
+  margin-top: var(--space-5);
+}
+
 .budget-recur-mark {
   display: inline-flex;
   align-items: center;

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Budget accounts can be grouped by type and sorted by name in the ledger filter and Accounts tab** (Refs #3320). Both locations share the same view preference, saved only in the current browser. The existing server order and ungrouped view remain the default. With many accounts, the ledger account list scrolls independently so the other tools stay reachable.
 - **A module installed from GitHub shows the commit that was installed, and a replace links the
   changes** (#2064). Settings > Modules > Active modules: the Details of a module from GitHub
   name the commit in its short form, linked to that commit on GitHub, with a button that copies

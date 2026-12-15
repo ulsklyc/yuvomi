@@ -41,6 +41,7 @@ import { trendMarkup, leadCardClass, fitMetricLeads } from '/utils/metric-card.j
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { LOAN_SORTS, DEFAULT_LOAN_SORT, normalizeLoanSort, sortLoans, groupLoans } from '/utils/loan-order.js';
 import { LEDGER_SORTS, DEFAULT_LEDGER_SORT, normalizeLedgerSort, sortLedger } from '/utils/ledger-order.js';
+import { ACCOUNT_TYPES, ACCOUNT_SORTS, DEFAULT_ACCOUNT_SORT, DEFAULT_ACCOUNT_GROUP, normalizeAccountSort, normalizeAccountGroup, groupAccounts } from '/utils/account-order.js';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { categoryColorIndex, categoryColor, categoryTexture, categoryPaint } from '/utils/budget-category-colors.js';
 import { metricGlanceHtml, wireMetricGlance, glanceLeadClass } from '/utils/metric-glance.js';
@@ -74,6 +75,8 @@ const GROUP_RESPONSIBLE_KEY = 'yuvomi:budget:group-responsible';
 // Darlehen stehen, ist eine Frage des Lesens, kein Datum des Haushalts (#1706).
 const LOAN_SORT_KEY = 'yuvomi:budget:loan-sort';
 const LEDGER_SORT_KEY = 'yuvomi:budget:ledger-sort';
+const ACCOUNT_SORT_KEY = 'yuvomi:budget:account-sort';
+const ACCOUNT_GROUP_KEY = 'yuvomi:budget:account-group';
 
 const SUBCATEGORY_I18N = () => ({
   saving:                   t('budget.catSaving'),
@@ -204,8 +207,8 @@ function getMonthName(monthIndex) {
 // Konten (#495)
 // --------------------------------------------------------
 
-// Muss mit ACCOUNT_TYPE_KEYS in server/routes/budget.js übereinstimmen.
-const ACCOUNT_TYPES = ['checking', 'savings', 'cash', 'credit', 'investment', 'other'];
+// ACCOUNT_TYPES is shared with the account sorting/grouping views and must
+// match ACCOUNT_TYPE_KEYS in server/routes/budget.js.
 const ACCOUNT_TYPE_ICONS = {
   checking:   'landmark',
   savings:    'piggy-bank',
@@ -263,6 +266,24 @@ function viewCurrency() {
 // State
 // --------------------------------------------------------
 
+/**
+ * Account fields returned by the budget API and read by this page.
+ * @typedef {object} BudgetAccount
+ * @property {number} id
+ * @property {string} name
+ * @property {string} type
+ * @property {number} current_balance
+ * @property {number} [starting_balance]
+ * @property {string} [currency]
+ * @property {number|null} [credit_limit]
+ * @property {number|null} [available_limit]
+ * @property {string} [credit_bank]
+ * @property {string|null} [color]
+ * @property {number|boolean} [archived]
+ * @property {number} [entry_count]
+ * @property {number} [sort_order]
+ */
+
 let state = {
   month:       '',   // YYYY-MM
   entries:     [],
@@ -287,6 +308,8 @@ let state = {
   loanStatusFilter: 'active',
   loanSort: null,              // 'start' | 'rate' | 'balance'; null = noch nicht gelesen (loanSort())
   ledgerSort: null,            // 'date' | 'amount'; null = noch nicht gelesen (ledgerSort())
+  accountSort: /** @type {'default'|'name'|null} */ (null), // lazy from localStorage
+  accountGroup: /** @type {'none'|'type'|null} */ (null),   // lazy from localStorage
   currency:    'EUR',
   budgetMode:  'shared',      // 'shared' (Altverhalten) | 'personal' (#476/#505)
   members:     [],            // Haushaltsmitglieder fuer den Zustaendigen-Picker (#1057)
@@ -1760,11 +1783,17 @@ function renderBody() {
   });
   _container.querySelector('#budget-list-tools-menu')?.addEventListener('click', async (e) => {
     const sortItem = e.target.closest('[data-ledger-sort]');
+    const accountSortItem = e.target.closest('[data-account-sort]');
+    const accountGroupItem = e.target.closest('[data-account-group]');
     const accountItem = e.target.closest('[data-ledger-account]');
-    if (!sortItem && !accountItem) return;
+    if (!sortItem && !accountSortItem && !accountGroupItem && !accountItem) return;
     if (sortItem) {
       state.ledgerSort = normalizeLedgerSort(sortItem.dataset.ledgerSort);
       try { localStorage.setItem(LEDGER_SORT_KEY, state.ledgerSort); } catch (_) { /* Private-Mode: nur diese Sitzung */ }
+    } else if (accountSortItem) {
+      setAccountViewSort(accountSortItem.dataset.accountSort);
+    } else if (accountGroupItem) {
+      toggleAccountViewGroup();
     } else {
       const id = accountItem.dataset.ledgerAccount ? parseInt(accountItem.dataset.ledgerAccount, 10) : null;
       if (id === state.accountFilterId) return;
@@ -2183,6 +2212,42 @@ function ledgerSort() {
   return state.ledgerSort;
 }
 
+const ACCOUNT_SORT_LABELS = {
+  default: 'budget.accountViewSortDefault',
+  name: 'budget.accountViewSortName',
+};
+
+/** @returns {'default'|'name'} The selected account order. */
+function accountViewSort() {
+  if (state.accountSort == null) {
+    let stored = null;
+    try { stored = localStorage.getItem(ACCOUNT_SORT_KEY); } catch { /* Private-Mode: Voreinstellung */ }
+    state.accountSort = normalizeAccountSort(stored);
+  }
+  return state.accountSort;
+}
+
+/** @returns {'none'|'type'} The selected account grouping. */
+function accountViewGroup() {
+  if (state.accountGroup == null) {
+    let stored = null;
+    try { stored = localStorage.getItem(ACCOUNT_GROUP_KEY); } catch { /* Private-Mode: Voreinstellung */ }
+    state.accountGroup = normalizeAccountGroup(stored);
+  }
+  return state.accountGroup;
+}
+
+/** @param {unknown} value */
+function setAccountViewSort(value) {
+  state.accountSort = normalizeAccountSort(value);
+  try { localStorage.setItem(ACCOUNT_SORT_KEY, state.accountSort); } catch { /* Private-Mode: nur diese Sitzung */ }
+}
+
+function toggleAccountViewGroup() {
+  state.accountGroup = accountViewGroup() === 'type' ? DEFAULT_ACCOUNT_GROUP : 'type';
+  try { localStorage.setItem(ACCOUNT_GROUP_KEY, state.accountGroup); } catch { /* Private-Mode: nur diese Sitzung */ }
+}
+
 const LEDGER_SORT_LABELS = {
   date: 'budget.ledgerSortDate',
   amount: 'budget.ledgerSortAmount',
@@ -2220,18 +2285,35 @@ function menuRadioHtml({ on, attr, value, label }) {
  */
 function ledgerViewMenuHtml() {
   const sort = ledgerSort();
+  const accountSort = accountViewSort();
+  const accountGroup = accountViewGroup();
   const groups = [`
       <div class="popover-menu__group" role="group" aria-labelledby="budget-ledger-sort-label">
         <div class="popover-menu__label" id="budget-ledger-sort-label">${esc(t('budget.ledgerSortLabel'))}</div>
         ${LEDGER_SORTS.map((id) => menuRadioHtml({ on: sort === id, attr: 'data-ledger-sort', value: id, label: t(LEDGER_SORT_LABELS[id]) })).join('')}
       </div>`];
-  const accounts = (state.accounts ?? []).filter((a) => !a.archived || a.id === state.accountFilterId);
+  const accounts = /** @type {BudgetAccount[]} */ (state.accounts ?? []).filter((a) => !a.archived || a.id === state.accountFilterId);
   if (accounts.length) {
     groups.push(`
-      <div class="popover-menu__group" role="group" aria-labelledby="budget-ledger-account-label">
+      <div class="popover-menu__group" role="group" aria-labelledby="budget-account-sort-label">
+        <div class="popover-menu__label" id="budget-account-sort-label">${esc(t('budget.accountViewSortLabel'))}</div>
+        ${ACCOUNT_SORTS.map((id) => menuRadioHtml({ on: accountSort === id, attr: 'data-account-sort', value: id, label: t(ACCOUNT_SORT_LABELS[id]) })).join('')}
+        <button type="button" role="menuitemcheckbox" aria-checked="${accountGroup === 'type' ? 'true' : 'false'}" class="popover-menu__item" data-account-group="type">
+          <i data-lucide="check" class="icon-md popover-menu__item-check${accountGroup === 'type' ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i><span>${esc(t('budget.accountViewGroupByType'))}</span>
+        </button>
+      </div>`);
+    const sections = groupAccounts(accounts, { sort: accountSort, group: accountGroup, locale: getLocale() });
+    /** @param {BudgetAccount[]} items */
+    const options = (items) => items.map((a) => menuRadioHtml({ on: state.accountFilterId === a.id, attr: 'data-ledger-account', value: a.id, label: a.name })).join('');
+    groups.push(`
+      <div class="popover-menu__group budget-ledger-accounts" role="group" aria-labelledby="budget-ledger-account-label">
         <div class="popover-menu__label" id="budget-ledger-account-label">${esc(t('budget.accountLabel'))}</div>
         ${menuRadioHtml({ on: state.accountFilterId == null, attr: 'data-ledger-account', value: '', label: t('budget.ledgerAccountsAll') })}
-        ${accounts.map((a) => menuRadioHtml({ on: state.accountFilterId === a.id, attr: 'data-ledger-account', value: a.id, label: a.name })).join('')}
+        ${sections.map((section) => section.type ? `
+          <div class="popover-menu__group" role="group" aria-label="${esc(accountTypeLabel(section.type))}">
+            <div class="popover-menu__label">${esc(accountTypeLabel(section.type))}</div>
+            ${options(section.accounts)}
+          </div>` : options(section.accounts)).join('')}
       </div>`);
   }
   return groups.join('');
@@ -3032,11 +3114,26 @@ function accountBalanceClass(a) {
   return a.current_balance >= 0 ? 'budget-account__balance--positive' : 'budget-account__balance--negative';
 }
 
+function accountViewControlsHtml() {
+  const sort = accountViewSort();
+  const group = accountViewGroup();
+  return `
+    <button class="budget-accounts__toggle" id="budget-account-view-sort" type="button"
+            aria-label="${esc(t('budget.accountViewSortLabel'))}" title="${esc(t('budget.accountViewSortLabel'))}">
+      <i data-lucide="arrow-down-a-z" class="icon-sm" aria-hidden="true"></i>
+      ${esc(t('budget.ledgerSortActive', { sort: t(ACCOUNT_SORT_LABELS[sort]) }))}
+    </button>
+    <button class="budget-accounts__toggle" id="budget-account-view-group" type="button" aria-pressed="${group === 'type'}">
+      <i data-lucide="group" class="icon-sm" aria-hidden="true"></i>
+      ${esc(t('budget.accountViewGroupByType'))}
+    </button>`;
+}
+
 function renderAccountsPage() {
   // Bei `budget: read` bleiben Saldo, Nettovermoegen, Archiv-Umschalter und der
   // Kontoauszug (Drilldown) - alles Lesen. Anlegen und Bearbeiten gehen.
   const ro = readOnly();
-  const all = state.accounts ?? [];
+  const all = /** @type {BudgetAccount[]} */ (state.accounts ?? []);
   const hasArchived = all.some((a) => a.archived);
   const visible = all.filter((a) => state.accountsShowArchived || !a.archived);
   // Rolle `balance`: das Vorzeichen steckt in der Zahl. Nebenbei behebt die
@@ -3074,13 +3171,14 @@ function renderAccountsPage() {
   // Angelegt wird ueber den Kopfknopf (TAB_CAPS.accounts.add) - ein zweiter,
   // dauerhafter „Konto hinzufuegen"-Knopf hier war ein zweiter Weg fuer dieselbe
   // Handlung. Nur der Leerzustand traegt ihn noch, als Aufforderung (CTA).
-  // Ohne Archiv-Umschalter bleibt keine sichtbare Aktion - die Kopfleiste
-  // faellt dann weg, sonst stuende ihr Abstand als 16px-Luecke ueber der Kennzahl.
+  // Sortierung und Gruppierung stehen bei vorhandenen Konten im Kopf. Nur ohne
+  // Konten und Archiv-Umschalter faellt die Kopfleiste weiterhin weg.
   const title = `<h2 class="panel-head__title sr-only">${t('budget.accountsTab')}</h2>`;
+  const viewControls = all.length ? accountViewControlsHtml() : '';
   const header = `
-    ${archiveToggle ? `<div class="panel-head">
+    ${viewControls || archiveToggle ? `<div class="panel-head">
       ${title}
-      <div class="panel-head__actions">${archiveToggle}</div>
+      <div class="panel-head__actions">${viewControls}${archiveToggle}</div>
     </div>` : title}
     `;
   // DAS NETTOVERMOEGEN IST EINE KARTE OBEN, IN JEDER BREITE (R24, E2; Critique
@@ -3165,6 +3263,16 @@ function renderAccountsPage() {
           items: [{ action: 'account-edit', icon: 'pencil', label: t('common.edit'), attrs: { 'data-edit': a.id } }],
         })}</div>`}
       </div>`;
+  });
+  const cardById = new Map(visible.map((account, index) => [account.id, cards[index]]));
+  const sections = groupAccounts(visible, { sort: accountViewSort(), group: accountViewGroup(), locale: getLocale() });
+  const cardsHtml = sections.map((section) => {
+    const content = section.accounts.map((account) => cardById.get(account.id)).join('');
+    if (!section.type) return `<div class="budget-accounts__list">${content}</div>`;
+    return `<section class="budget-accounts__group">
+      <h3 class="u-section-title">${esc(accountTypeLabel(section.type))}</h3>
+      <div class="budget-accounts__list">${content}</div>
+    </section>`;
   }).join('');
 
   return `
@@ -3172,13 +3280,21 @@ function renderAccountsPage() {
       ${header}
       <div class="budget-accounts">
         ${glance}
-        <div class="budget-accounts__list">${cards}</div>
+        ${cardsHtml}
       </div>
     </div>`;
 }
 
 function wireAccountsPage() {
   _container.querySelector('#budget-add-account-empty')?.addEventListener('click', () => openAccountModal());
+  _container.querySelector('#budget-account-view-sort')?.addEventListener('click', () => {
+    setAccountViewSort(accountViewSort() === DEFAULT_ACCOUNT_SORT ? 'name' : DEFAULT_ACCOUNT_SORT);
+    renderBody();
+  });
+  _container.querySelector('#budget-account-view-group')?.addEventListener('click', () => {
+    toggleAccountViewGroup();
+    renderBody();
+  });
   _container.querySelector('#budget-toggle-archived')?.addEventListener('click', () => {
     state.accountsShowArchived = !state.accountsShowArchived;
     renderBody();
@@ -6727,6 +6843,12 @@ export const __test = {
   // R17/E4: die Liste der Uebersicht als "Geplant" und "Gebucht".
   splitLedger, ledgerSectionsHtml, togglePlanned, PLANNED_PREVIEW_ROWS,
   renderAccountsPage,
+  ledgerViewMenuHtml,
+  accountViewControlsHtml,
+  accountViewSort,
+  accountViewGroup,
+  setAccountViewSort,
+  toggleAccountViewGroup,
   renderLoansPage,
   renderLoanCard,
   // #1631: Faelligkeitstag - das Datum der Karte und das, was "Als bezahlt
