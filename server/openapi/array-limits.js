@@ -50,6 +50,15 @@ export const HANDOVER_LIMIT_NOTE = ` A transfer of more than ${MAX_SHOPPING_ITEM
 /** Ingredients of one recipe or meal, and the ingredient ids of one recipe. */
 export const MAX_INGREDIENTS = 200;
 
+/**
+ * Batch changes in one undo of POST /recipes/{id}/take-from-pantry (#3288): the
+ * take answers one change per batch it touched, and the client sends them back
+ * unchanged in ONE POST /pantry/take/undo, so the undo stays atomic. A take that
+ * could touch more batches is refused before it writes anything
+ * (server/services/pantry-take.js), like a kitchen handover.
+ */
+export const MAX_PANTRY_TAKE_CHANGES = 1000;
+
 /** Planned meals applied at once (a week of every meal type, with room for custom types). */
 export const MAX_MEAL_ASSIGNMENTS = 500;
 

@@ -72,6 +72,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   item belongs to, so a client that worked yesterday keeps working. Sending both `pantryItemId`
   and `pantryProductId` is refused with 400. Read `pantry_product_id` and send
   `pantryProductId` instead.
+- **Take a cooked recipe's ingredients out of the pantry in one step.** The recipe detail
+  (opened from the meal plan's chef hat, or in Recipes) has a new "Take from pantry" button
+  next to "To shopping list". It reduces every ingredient that is linked to a pantry product by
+  the amount the recipe needs, for the number of servings chosen above the ingredients, taking
+  from the batch that expires first. Amounts
+  in a different but compatible unit are converted (g/kg, ml/l, and written forms such as
+  "Gramm", "Dosen" or "Stück"); a batch never goes below 0. When there is not enough in stock
+  the batches are set to 0 and the message names it; ingredients whose amount or unit cannot be
+  matched ("1 EL", "a pinch") are left alone and named too. "Undo" puts back exactly what was
+  taken. For API clients: `POST /api/v1/recipes/{id}/take-from-pantry` and
+  `POST /api/v1/pantry/take/undo`.
 
 ### Fixed
 - **Leaving the title blank in a budget entry dialog no longer blocks saving.** The title field is
