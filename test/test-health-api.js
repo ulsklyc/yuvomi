@@ -2419,16 +2419,6 @@ test('R23 D6: Bedarfsdosis - /undo loescht den Eintrag und schreibt nur das wirk
   assert.equal(stockOf(id), 0.5, 'nicht mehr als vorher');
 });
 
-test('#3313: eine Dosis auf bereits negativem Bestand laesst ihn unangetastet statt ihn auf 0 zu heben', async () => {
-  asA();
-  const med = await call('POST', '/medications', { name: 'Schon-Minus', stock_qty: -3 });
-  const id = med.body.data.id;
-  const taken = await call('POST', `/medications/${id}/logs`, { status: 'taken', stock_deduct: 1 });
-  assert.equal(taken.status, 201);
-  assert.equal(taken.body.stock_deducted, 0, 'ein schon negativer Bestand gilt als nichts abgezogen');
-  assert.equal(stockOf(id), -3, 'die Einnahme hat den Fehlbestand nicht auf 0 gehoben');
-});
-
 test('R23 D6: /undo nach "Ausgelassen" schreibt nichts gut, ohne Bestand bleibt er leer, fremd ist 404', async () => {
   asA();
   const med = await call('POST', '/medications', { name: 'Undo-Skip', stock_qty: 3 });

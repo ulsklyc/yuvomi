@@ -174,12 +174,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   member had no document left in the current view (for example after switching to the archive),
   the chip's avatar fell back to the neutral placeholder colour instead of the member's own
   (#3190).
-- **Taking a dose on a medication with a negative stock no longer raises it to 0** (#3313).
-  A medication's stock can go negative (an API client or MCP tool can set it, bypassing the
-  form's own guard), and recording a dose deducted from it with `MAX(0, stock_qty - qty)`,
-  which clamps a negative stock up to 0 instead of leaving the shortfall visible. The deduction
-  now leaves an already-negative stock untouched and reports nothing as deducted, so a shortfall
-  stays a shortfall until it is corrected directly.
+- **A medication's stock can no longer be set below zero** (#3313). The app already refused it;
+  the API now does too, and a stock that was negative is set to 0.
 
 ## [2.100.0] - 2026-12-13
 
