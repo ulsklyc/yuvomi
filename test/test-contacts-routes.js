@@ -12,6 +12,8 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
 import { createContactsMealsApp } from './contacts-meals-app.js';
+import { buildOpenApiSpec } from '../server/openapi.js';
+import { responseValidator } from './openapi-response-validator.js';
 
 let passed = 0, failed = 0;
 async function asyncTest(name, fn) {
@@ -45,6 +47,13 @@ const app = await createContactsMealsApp({
 const server = app.listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
 const base = `http://127.0.0.1:${server.address().port}/api/v1/contacts`;
+
+// #3283: ohne diesen Pruefer koennten die Antworten vom Dokument abweichen,
+// ohne dass ein Test es merkt - genau das Problem, das die Goldmaster (#3282)
+// bei ihren Stubs fand (postal_code statt postalCode, ein carddav_origin,
+// den der Server nie schreibt).
+const spec = buildOpenApiSpec({}, 'test');
+const validate = responseValidator(spec);
 
 const jget = async (u) => { const r = await fetch(u); return { status: r.status, body: await r.json().catch(() => null) }; };
 const jsend = async (u, method, body) => {
@@ -341,6 +350,59 @@ try {
     assert(plain.family_avatar_color === null, `unverknuepft: ${plain.family_avatar_color}`);
 
     database.prepare('DELETE FROM contacts WHERE id = ?').run(linkedId);
+  });
+
+  // ------------------------------------------------------------------
+  // #3283: GET / und GET /:id gegen das eigene Dokument (ContactsResponse/
+  // ContactResponse) - mit phones/emails/addresses, einer Geburtstags-
+  // Verknuepfung UND einem Vorschlag, damit jeder optionale Zweig mitlaeuft.
+  // ------------------------------------------------------------------
+  await asyncTest('GET / und GET /:id entsprechen ihrem Schema, auch mit Verknuepfung und Vorschlag', async () => {
+    const created = await jsend(`${base}`, 'POST', {
+      name: 'Schema Kontakt', category: 'misc', birthday: '1988-04-12',
+      phones: [{ value: '+4930555000', label: 'mobile', isPrimary: true }],
+      emails: [{ value: 'schema@example.org', label: 'home', isPrimary: true }],
+      addresses: [{ label: 'Zuhause', street: 'Hauptstr. 1', city: 'Berlin', postalCode: '10115', country: 'DE', isPrimary: true }],
+    });
+    assert(created.status === 201, `POST: ${created.status}`);
+    const contactId = created.body.data.id;
+
+    const birthdayId = database.prepare(
+      "INSERT INTO birthdays (name, birth_date, created_by, contact_id) VALUES ('Schema Kontakt', '1988-04-12', ?, ?)"
+    ).run(famUserId, contactId).lastInsertRowid;
+
+    // Ein zweiter, unverknuepfter Geburtstag mit anderem Namen aber demselben
+    // Tag loest den Vorschlag "by date" an einem EIGENEN Kontakt aus -
+    // `withBirthdaySuggestion` greift nicht, solange der Kontakt schon
+    // verknuepft ist (birthday_id).
+    const suggestedId = database.prepare(
+      "INSERT INTO birthdays (name, birth_date, created_by) VALUES ('Anderer Name', '1990-09-30', ?)"
+    ).run(famUserId).lastInsertRowid;
+    const suggestedContact = await jsend(`${base}`, 'POST', {
+      name: 'Noch ein Kontakt', category: 'misc', birthday: '1990-09-30',
+    });
+    assert(suggestedContact.status === 201, `POST (Vorschlag): ${suggestedContact.status}`);
+
+    try {
+      const list = await jget(`${base}`);
+      assert(list.status === 200, `GET /: ${list.status}`);
+      const listErrors = validate({ $ref: '#/components/schemas/ContactsResponse' }, list.body);
+      assert(listErrors.length === 0, `GET / entspricht ContactsResponse: ${listErrors.join('; ')}`);
+
+      const detail = await jget(`${base}/${contactId}`);
+      assert(detail.status === 200, `GET /:id: ${detail.status}`);
+      assert(detail.body.data.birthday_id === birthdayId, 'Detail traegt die Verknuepfung');
+      const detailErrors = validate({ $ref: '#/components/schemas/ContactResponse' }, detail.body);
+      assert(detailErrors.length === 0, `GET /:id entspricht ContactResponse: ${detailErrors.join('; ')}`);
+
+      const suggestedDetail = await jget(`${base}/${suggestedContact.body.data.id}`);
+      assert(suggestedDetail.body.data.suggested_birthday_id === suggestedId, 'Detail traegt den Vorschlag');
+      const suggestedErrors = validate({ $ref: '#/components/schemas/ContactResponse' }, suggestedDetail.body);
+      assert(suggestedErrors.length === 0, `GET /:id (Vorschlag) entspricht ContactResponse: ${suggestedErrors.join('; ')}`);
+    } finally {
+      database.prepare('DELETE FROM birthdays WHERE id IN (?, ?)').run(birthdayId, suggestedId);
+      database.prepare('DELETE FROM contacts WHERE id IN (?, ?)').run(contactId, suggestedContact.body.data.id);
+    }
   });
 
   // ------------------------------------------------------------------

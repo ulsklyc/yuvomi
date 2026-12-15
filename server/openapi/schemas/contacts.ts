@@ -68,13 +68,13 @@ const CONTACT_PROPERTIES = {
   family_display_name: { type: ['string', 'null'], description: 'Name of `family_user_id`, null without one.' },
   family_avatar_color: { type: ['string', 'null'], description: 'Identity colour of `family_user_id`, null without one.' },
   family_avatar_data: { type: ['string', 'null'], description: 'Picture of `family_user_id` as stored (a data URL, or null without one or without a picture).' },
-  carddav_account_id: { type: ['integer', 'null'], description: 'The CardDAV account this contact syncs with, null for one that does not.' },
-  carddav_uid: { type: ['string', 'null'] },
-  carddav_addressbook_url: { type: ['string', 'null'] },
+  carddav_account_id: { type: ['integer', 'null'], description: 'The CardDAV account this contact syncs with, null for one that does not (including a contact whose account was later removed).' },
+  carddav_uid: { type: ['string', 'null'], description: 'Set by the sync, and kept as-is if the account is later removed.' },
+  carddav_addressbook_url: { type: ['string', 'null'], description: 'Set by the sync, and kept as-is if the account is later removed.' },
   carddav_origin: {
     type: ['string', 'null'],
     enum: ['remote', 'merged', null],
-    description: '`remote`: created by a CardDAV sync. `merged`: a local contact CardDAV matched to a remote one by name and address book. Null for a contact with no CardDAV account.',
+    description: '`remote`/`merged` as written by the sync; stays set when the account is later removed. Null for a contact that never synced.',
   },
   birthday_id: {
     type: ['integer', 'null'],
@@ -100,7 +100,7 @@ export const contactsSchemas = {
   },
   Contact: {
     type: 'object',
-    description: 'A contact with its multi-value fields (GET, PUT, POST and POST /import all answer this shape, #3329), and, on create only, a suggested birthday link (R22-R23) when the contact has none yet and shares a name or date with an unlinked one.',
+    description: 'A contact with its multi-value fields (GET, PUT, POST and POST /import all answer this shape, #3329), and a suggested birthday link (R22-R23) when the contact has no birthday link yet and the caller may read the calendar module.',
     allOf: [
       { $ref: '#/components/schemas/ContactListEntry' },
       {
