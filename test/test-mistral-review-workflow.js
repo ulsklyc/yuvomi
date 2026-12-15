@@ -170,8 +170,17 @@ test('der Diff-Zaun ist laenger als jede Backtick-Folge in Diff und Beschreibung
 test('ein zu grosser Diff wird an einer Zeilengrenze gekuerzt, nie mitten in einem Zeichen', (t) => {
   // Mistral-Review #2965: `head -c` teilte ein Mehrbyte-Zeichen, und der
   // Rest ging als ungueltiges UTF-8 an `jq --rawfile`.
-  const kuerzung = workflow.match(/# KUERZUNG-ANFANG\n([\s\S]*?)\n\s*# KUERZUNG-ENDE/)?.[1];
-  assert.ok(kuerzung, 'Kuerzung nicht gefunden');
+  const gefangen = workflow.match(/# KUERZUNG-ANFANG\n([\s\S]*?)\n\s*# KUERZUNG-ENDE/)?.[1];
+  assert.ok(gefangen, 'Kuerzung nicht gefunden');
+  // Das Zitat kommt aus dem rohen YAML, die Zeilen tragen also den Einzug, den der
+  // `run: |`-Block in der Datei hat. bash lasst ihn durch, `python3 -c` nicht: es
+  // lehnt Code mit eingerueckter erster Anweisung mit `IndentationError` ab. Mit dem
+  // kleinsten gemeinsamen Einzug streicht, fuehrt bash denselben Schnipsel aus (vor
+  // dem Streichen exit != 0, danach exit 0.) Der Block-Einzug ist YAML-Form, nicht
+  // Teil des Befehls; hier ist er der Grund, warum das Zitat an pythons Syntax scheitert.
+  const zeilen = gefangen.split('\n');
+  const einzug = Math.min(...zeilen.filter((z) => z.trim() !== '').map((z) => z.length - z.trimStart().length));
+  const kuerzung = zeilen.map((z) => z.slice(einzug)).join('\n');
   try {
     execFileSync('bash', ['--version'], { stdio: 'ignore' });
   } catch {
