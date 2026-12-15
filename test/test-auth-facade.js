@@ -228,6 +228,54 @@ test('a second load of the facade does not share the login limiter', async () =>
     'the same client still passes the limiter of the second load');
 });
 
+/**
+ * Sends one POST per entry of `answers` through `limiter`; the handler behind
+ * it answers with that status. Before the next request it waits for the
+ * `finish` of the previous response and one turn of the event loop: the
+ * limiter takes a successful attempt back only on `finish` (express-rate-limit,
+ * `skipSuccessfulRequests`), and its listener sits in front of this one, so the
+ * take-back has run by then. Without that wait the next request can overtake
+ * it - the race behind #3268.
+ * @param {Function} limiter @param {number[]} answers @returns {Promise<number[]>}
+ */
+async function settledStatusesThrough(limiter, answers) {
+  const app = express();
+  let finished = Promise.resolve();
+  app.post('/probe', limiter, (/** @type {any} */ req, /** @type {any} */ res) => {
+    finished = once(res, 'finish').then(() => new Promise((resolve) => setImmediate(resolve)));
+    res.status(Number(req.query.status)).json({});
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+    const statuses = [];
+    for (const answer of answers) {
+      const res = await fetch(`http://127.0.0.1:${port}/probe?status=${answer}`, { method: 'POST' });
+      await res.arrayBuffer();
+      await finished;
+      statuses.push(res.status);
+    }
+    return statuses;
+  } finally {
+    server.close();
+  }
+}
+
+test('the login limiter takes successful attempts back and stops failed ones after max', async () => {
+  // Until #3268 no suite pinned this: test-setup ran at exactly zero headroom
+  // on this limit and relied on the take-back of its login having run already.
+  // test-setup now raises the limit, and this case holds both sides: a success
+  // does not count, a failed attempt does.
+  const limiter = loginLimiterOf((await loadFacade()).router);
+  const max = parseInt(process.env.RATE_LIMIT_MAX_ATTEMPTS ?? '', 10) || 5;
+  const successes = Array(2 * max).fill(200);
+  const failures = Array(max).fill(401);
+  assert.deepEqual(await settledStatusesThrough(limiter, [...successes, ...failures, 401]),
+    [...successes, ...failures, 429],
+    `${2 * max} successful attempts pass and are not counted; after ${max} failed ones the next is refused`);
+});
+
 test('registrations per method in the source match the route table', () => {
   assert.deepEqual(countsFromTable(routeTable(facade.router)), countsFromSource(),
     'every router.<method>( / targetRouter.<method>( call in the auth layer must reach the router exactly once');

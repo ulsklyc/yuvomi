@@ -1127,7 +1127,13 @@ test('FAB: nach dem Verlassen des Wand-Modus steht er in der Shell-Ebene, mit Pl
   // Die Wand hat sich gesetzt: der Knopf der Vorseite ist aus der Shell-Ebene
   // geraeumt, wie nach jeder Weile an der Wand.
   await page.waitForFunction(() => !document.querySelector('#fab-main'), { timeout: 10000 });
-  await page.click('#wall-exit');
+  // Der Locator fragt den Knopf beim Klick neu ab (#3304): #fab-main geht schon
+  // mit dem Lade-Render der Wand, der Daten-Render ersetzt #wall-exit danach.
+  // `page.click` hielt das Handle aus der Abfrage, und fiel der Daten-Render
+  // zwischen Abfrage und Klick, war es veraltet ("Node is either not clickable
+  // or not an Element"). Der Ausstieg haengt am Container und wirkt mit jedem
+  // der beiden Knoepfe.
+  await page.locator('#wall-exit').click();
   const after = await fabOverCapsule(page);
   await page.close();
   assertFabDocked(after, 'nach dem Verlassen');

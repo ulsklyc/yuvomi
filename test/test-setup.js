@@ -11,6 +11,13 @@ const { baseUrl: BASE } = await startTestServer({
   env: {
     SESSION_SECRET: 'test-setup-secret-minimum-32-chars-x',
     APP_BUILD_REVISION: 'acceptance-route-test',
+    // Die Suite misst die Antworten von Setup, nicht den Login-Limiter (#3268).
+    // Mit dessen Vorgabe von 5 lief der 403-Fall mit null Reserve: vier 400er
+    // plus er selbst. Setup (201) und Login (200) zaehlen erst mit und werden
+    // beim `finish` ihrer Antwort zurueckgenommen - darauf wartet `fetch`
+    // nicht, und stand die Ruecknahme des Logins noch aus, kam 429. Den
+    // Limiter selbst haelt test:auth-facade.
+    RATE_LIMIT_MAX_ATTEMPTS: '100',
   },
 });
 
