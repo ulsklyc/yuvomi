@@ -488,7 +488,7 @@ test('Kalender: die Scheibe im Filterblatt', async () => {
 });
 
 test('Dienstplan: die Kopfzeile einer Spur', async () => {
-  const { __test: schedule } = await import('../public/pages/schedule.js');
+  const { __test: schedule } = await import('../public/pages/schedule/index.ts');
   const state = schedule.scheduleState();
   const before = state.users;
   state.users = [{ id: 5, display_name: MINSU }];
@@ -693,7 +693,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
   const account = await import('../public/settings/pages/personal-account.js');
   const permissions = await import('../public/settings/pages/admin-permissions.js');
   const { __test: calendar } = await import('../public/pages/calendar/index.ts');
-  const { __test: schedule } = await import('../public/pages/schedule.js');
+  const { __test: schedule } = await import('../public/pages/schedule/index.ts');
   const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../public/pages/contacts/index.ts'));
   const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
   const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));

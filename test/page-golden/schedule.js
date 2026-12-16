@@ -101,7 +101,7 @@ const WEEK = [['GET', '/api/v1/schedule/entries', {
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/schedule.js',
+  module: '/pages/schedule/index.js',
   style: '/styles/schedule.css',
   states: {
     // The bare root starts on the overview (the week as lanes, the own person chosen):

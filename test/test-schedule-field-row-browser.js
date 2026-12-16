@@ -46,7 +46,7 @@ const label = (/** @type {string} */ loc) => JSON.parse(readFileSync(join(ROOT, 
 
 /** Der Feld-Editor einer Schichtart, wie schedule.js ihn baut, mit den drei Namen. */
 async function editorMarkup() {
-  const { __test } = await import('../public/pages/schedule.js');
+  const { __test } = await import('../public/pages/schedule/index.ts');
   const state = /** @type {{ customFields: Array<{ id: number, name: string }> }} */ (/** @type {unknown} */ (__test.scheduleState()));
   const saved = state.customFields;
   state.customFields = NAMES.map((name, i) => ({ id: i + 1, name }));
