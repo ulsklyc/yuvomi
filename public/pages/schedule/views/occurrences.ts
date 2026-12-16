@@ -1,0 +1,154 @@
+/**
+ * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
+ */
+
+import { t } from '/i18n.js';
+import { dateRangeText } from '/utils/date-format.js';
+import { esc } from '/utils/html.js';
+import { shiftTypeLabel } from '/utils/shift-label.js';
+import { addLocalDays } from '/shared/date.js';
+import { emptyStateHTML } from '/utils/empty-state.js';
+import { scheduleMod } from '../state.ts';
+import { sameFieldValues } from '../model.ts';
+import { readOnly, userName, canWrite } from '../access.ts';
+import { editDeleteMenu } from '../form-fields.ts';
+import { byPersonThenDate } from './patterns.ts';
+
+export function overrideGroups(overrides = scheduleMod.state.overrides) {
+  const sorted = [...overrides].sort(byPersonThenDate());
+  const groups = [];
+  for (const row of sorted) {
+    const last = groups[groups.length - 1];
+    const sameSeries = last
+      && Number(last.user_id) === Number(row.user_id)
+      && ((last.shift_type_id == null && row.shift_type_id == null) || Number(last.shift_type_id) === Number(row.shift_type_id));
+    // field_values tragen dieselbe "muss uebereinstimmen, um zu verschmelzen"-
+    // Regel wie note schon immer - zwei Tage mit unterschiedlichen Werten sind
+    // keine eine Reihe, auch wenn Schichttyp und Notiz zufaellig gleich sind.
+    const consecutive = sameSeries && (last.note ?? '') === (row.note ?? '') && sameFieldValues(last.field_values, row.field_values) && addLocalDays(last.to, 1) === row.date_key;
+    if (consecutive) {
+      last.to = row.date_key;
+      last.ids.push(row.id);
+    } else {
+      groups.push({ user_id: row.user_id, shift_type_id: row.shift_type_id, note: row.note, field_values: row.field_values ?? {}, from: row.date_key, to: row.date_key, ids: [row.id] });
+    }
+  }
+  return groups;
+}
+
+// Dieselbe Grammatik wie die Muster- und Schichtarten-Leerzustaende
+// (emptyStateHTML) statt eines blossen Absatzes - die drei Tabs derselben
+// Seite sollen sich wie ein Modul lesen, nicht wie drei verschiedene.
+//
+// KOMPAKT (R18, 2026-10-07): in der Planung standen drei volle Leerzustaende
+// untereinander (Schichtplaene, Ausnahmen, Zusatzschichten) - dreimal
+// dasselbe Zeichen, drei Ueberschriften unter drei Abschnittskoepfen. Der
+// volle gehoert dem Hauptabschnitt (emptyPatternState); Ausnahmen und
+// Zusatzschichten sind Nebenabschnitte und sagen es in einem Satz, mit ihrem
+// Anlege-Weg darunter.
+export function emptyOverrideState() {
+  return emptyStateHTML({
+    compact: true,
+    description: t('schedule.emptyOverridesDescription'),
+    action: readOnly() ? null : { label: t('schedule.createOverride'), icon: 'plus', tone: 'secondary', attrs: { 'data-action': 'open-create-override' } },
+  });
+}
+
+export function overrideRows() {
+  const groups = overrideGroups();
+  if (!groups.length) return emptyOverrideState();
+  return '<div class="row-carrier">' + groups.map((group) => {
+    const type = scheduleMod.state.types.find((item) => Number(item.id) === Number(group.shift_type_id));
+    const swatchColor = type ? type.color : 'var(--color-border)';
+    // DER ZEILENTITEL IST DAS OBJEKT (R24, Critique G1-Schichtplan-P3-2): was
+    // gilt („U · Urlaub"), darunter wann und fuer wen. Bis R24 stand das Datum
+    // als Titel und die Schicht nur in der Metazeile - eine Liste von Daten.
+    const typeLabel = type ? (shiftTypeLabel(type)) : t('schedule.freeDay');
+    const when = dateRangeText(group.from, group.to);
+    const meta = [when, userName(group.user_id), group.note].filter(Boolean).join(' · ');
+    const label = typeLabel;
+    const actions = canWrite(group.user_id)
+      ? editDeleteMenu({
+        key: `override-${group.user_id}-${group.from}`,
+        name: `${typeLabel}, ${when}`,
+        edit: { action: 'edit-override', attrs: { 'data-from': group.from, 'data-user-id': group.user_id } },
+        remove: { action: 'delete-override-range', attrs: { 'data-from': group.from, 'data-to': group.to, 'data-user-id': group.user_id } },
+      })
+      : '';
+    const icon = type?.icon ? '<i data-lucide="' + esc(type.icon) + '" class="schedule-type-icon" aria-hidden="true"></i>' : '';
+    return '<div class="list-row schedule-override"><span class="schedule-swatch" style="--schedule-color:' + esc(swatchColor) + '"></span>' + icon + '<div class="list-row__main"><span class="list-row__name">' + esc(label) + '</span><span class="list-row__meta">' + esc(meta) + '</span></div>' + actions + '</div>';
+  }).join('') + '</div>';
+}
+
+// Additiv zu Muster/Override, nie ein Ersatz - dieselbe Kennzeichnung ueberall,
+// wo ein Eintrag mit source==='extra' auftauchen kann (Heute-Liste hier,
+// Uebersichts-Kachel in dashboard.js, Kalender-Ueberlagerung in calendar.js),
+// damit Bereitschaft neben einer regulaeren Schicht auf den ersten Blick als
+// ZUSAETZLICH erkennbar bleibt, nicht wie ein zweiter Haupttermin.
+function extraBadge() {
+  return '<i data-lucide="layers" class="schedule-extra-badge" aria-label="' + esc(t('schedule.extraBadgeLabel')) + '"></i>';
+}
+
+export function emptyExtraShiftsState() {
+  return emptyStateHTML({
+    compact: true,
+    description: t('schedule.emptyExtraShiftsDescription'),
+    action: readOnly() ? null : { label: t('schedule.addExtraShift'), icon: 'plus', tone: 'secondary', attrs: { 'data-action': 'open-create-extra' } },
+  });
+}
+
+/**
+ * Dieselbe Zusammenfassung wie overrideGroups(), plus eine Achse, die
+ * Overrides nicht kennen: reminder_offset_minutes. "Aufeinanderfolgend"
+ * verlangt weiterhin den naechsten Kalendertag - zwei Zusatzschichten am
+ * SELBEN Tag (erlaubt, Extras duerfen sich stapeln) verschmelzen deshalb nie,
+ * das bleiben zwei Gruppen mit identischem Datum statt einer falsch
+ * zusammengefassten.
+ */
+// Parameter mit state-Default wie overrideGroups(): so laesst sich das
+// Verschmelzen behavioral testen, ohne state von aussen zu beschreiben.
+export function extraGroups(extras = scheduleMod.state.extras) {
+  const sorted = [...extras].sort(byPersonThenDate());
+  const groups = [];
+  for (const row of sorted) {
+    const last = groups[groups.length - 1];
+    const sameSeries = last
+      && Number(last.user_id) === Number(row.user_id)
+      && Number(last.shift_type_id) === Number(row.shift_type_id)
+      && (last.note ?? '') === (row.note ?? '')
+      && (last.reminder_offset_minutes ?? null) === (row.reminder_offset_minutes ?? null)
+      && sameFieldValues(last.field_values, row.field_values);
+    const consecutive = sameSeries && addLocalDays(last.to, 1) === row.date_key;
+    if (consecutive) {
+      last.to = row.date_key;
+      last.ids.push(row.id);
+    } else {
+      groups.push({ user_id: row.user_id, shift_type_id: row.shift_type_id, note: row.note, reminder_offset_minutes: row.reminder_offset_minutes, field_values: row.field_values ?? {}, from: row.date_key, to: row.date_key, ids: [row.id] });
+    }
+  }
+  return groups;
+}
+
+export function extraRows() {
+  const groups = extraGroups();
+  if (!groups.length) return emptyExtraShiftsState();
+  return '<div class="row-carrier">' + groups.map((group) => {
+    const type = scheduleMod.state.types.find((item) => Number(item.id) === Number(group.shift_type_id));
+    const swatchColor = type ? type.color : 'var(--color-border)';
+    // Wie die Ausnahme: die Schicht ist der Titel, Datum und Person die Meta.
+    const when = dateRangeText(group.from, group.to);
+    const typeLabel = type ? (shiftTypeLabel(type)) : t('schedule.extraBadgeLabel');
+    const meta = [when, userName(group.user_id), group.note].filter(Boolean).join(' · ');
+    const label = typeLabel;
+    const icon = type?.icon ? '<i data-lucide="' + esc(type.icon) + '" class="schedule-type-icon" aria-hidden="true"></i>' : '';
+    const actions = canWrite(group.user_id)
+      ? editDeleteMenu({
+        key: `extra-${group.ids.join('-')}`,
+        name: `${typeLabel}, ${when}`,
+        edit: { action: 'edit-extra-range', attrs: { 'data-ids': group.ids.join(',') } },
+        remove: { action: 'delete-extra-range', attrs: { 'data-ids': group.ids.join(','), 'data-user-id': group.user_id, 'data-from': group.from, 'data-to': group.to } },
+      })
+      : '';
+    return '<div class="list-row schedule-override"><span class="schedule-swatch" style="--schedule-color:' + esc(swatchColor) + '"></span>' + icon + extraBadge() + '<div class="list-row__main"><span class="list-row__name">' + esc(label) + '</span><span class="list-row__meta">' + esc(meta) + '</span></div>' + actions + '</div>';
+  }).join('') + '</div>';
+}

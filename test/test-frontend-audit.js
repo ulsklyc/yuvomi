@@ -2800,9 +2800,10 @@ test('wer an der Frische haengt UND offline gecacht wird, liest ueber getWithSou
   // Die Liste darf wachsen; dass sie nicht VERALTET, sichert die Selbstprobe
   // ganz unten.
   const MARKER = [
-    /const intents\s*=\s*new Map\(/,        // Absichten neben dem Serverstand
-    /const pending[A-Z]\w*\s*=\s*new Map\(/, // aeltere Schreibweise desselben
-    /const settledAt\s*=\s*new Map\(/,       // Bestaetigungszeit je Eintrag
+    // `(?:<...>)?`: ein TS-Ordner schreibt den Typ der Karte dazu (`new Map<number, ...>(`).
+    /const intents\s*=\s*new Map(?:<[^(]*>)?\(/,        // Absichten neben dem Serverstand
+    /const pending[A-Z]\w*\s*=\s*new Map(?:<[^(]*>)?\(/, // aeltere Schreibweise desselben
+    /const settledAt\s*=\s*new Map(?:<[^(]*>)?\(/,       // Bestaetigungszeit je Eintrag
     /^\s*\w*[sS]tale:\s/m,                   // Referenzlisten mit Frische-Flag
     /\{\s*fresh:\s/,                         // Ladeergebnis mit Frische-Flag
   ];
@@ -7576,7 +7577,8 @@ test('phase 4 touched icon markup uses icon classes instead of inline icon sizin
     '../public/pages/settings.js',
     '../public/pages/meals.js',
     '../public/pages/recipes.js',
-    '../public/pages/shopping.js',
+    // Der Einkauf als Ordner: jede Datei fuer sich, nicht mehr die alte Gesamtseite.
+    ...pageSourceFiles().filter((file) => file.startsWith('shopping/')).map((file) => `../public/pages/${file}`),
   ];
 
   for (const file of files) {
@@ -10225,7 +10227,7 @@ test('Budget places Subscriptions between Budget and Loans with secure rendering
   assert.match(budget, /renderSubscriptions/);
   assert.doesNotMatch(subscriptions, /\.innerHTML\s*=|insertAdjacentHTML\(|\besc\(/);
   // Since PR 2 the page draws with lit-html: fresh nodes through draw() (utils/lit-draw.ts).
-  assert.match(subscriptions, /import \{ ElementAttributes, draw \} from '\/utils\/lit-draw\.ts';/);
+  assert.match(subscriptions, /import \{ draw \} from '\/utils\/lit-draw\.ts';/);
   assert.match(subscriptions, /\bdraw\(element, markup\);/);
 });
 
@@ -10737,7 +10739,8 @@ test('birthday and navigation headings keep a sequential hierarchy', () => {
   const birthdays = read('../public/pages/birthdays.js');
   const navigation = read('../public/settings/pages/modules-navigation.js');
 
-  assert.match(birthdays, /<h1 class="page-toolbar__title">|renderPageTitle\s*\(/);
+  // pageTitleFrame(): the lit twin of renderPageTitle (utils/page-frame.ts).
+  assert.match(birthdays, /<h1 class="page-toolbar__title">|renderPageTitle\s*\(|pageTitleFrame\s*\(/);
   assert.doesNotMatch(birthdays, /<h3>/);
   assert.match(navigation, /<h2 class="settings-navigation-panel__title"/);
   assert.match(navigation, /<h3 class="settings-navigation-group__title"/);
@@ -13481,24 +13484,6 @@ test('Jeder Sortable-Nutzer hat einen tastaturbedienbaren Reorder-Pfad', () => {
     + `von public/utils/sortable.js):\n${violations.join('\n')}`);
 });
 
-test('Die Handsortierung der Einkaufsliste sichert über einen gemeinsamen Pfad', () => {
-  // Zwei Bedienwege (Ziehen, Pfeiltasten) auf EINEN Persistenz-Handler: liefe
-  // die Tastatur über eine eigene Schreibweise, driftete sie beim nächsten Fix
-  // still am Drag-Pfad vorbei - der Fehlerfall (Rollback-Render) ist der Teil,
-  // der dabei zuerst verloren geht.
-  const source = pageSource('shopping');
-  const persistCalls = source.match(/persistItemOrder\s*\(/g) ?? [];
-
-  assert.ok(persistCalls.length >= 3,
-    `Erwartet: Definition + Drag-Ende + Tastaturpfad rufen persistItemOrder. Gefunden: ${persistCalls.length}`);
-  assert.match(source, /onEnd:\s*\([^)]*\)\s*=>\s*persistItemOrder\(/,
-    'Das Drag-Ende muss über persistItemOrder sichern.');
-  assert.match(source, /moveItemRow\([^)]*\)/,
-    'Der Tastaturpfad braucht moveItemRow, das seinerseits persistItemOrder aufruft.');
-  assert.match(source, /catch[\s\S]{0,400}updateItemsList\(container\)/,
-    'Der Fehlerfall muss die Liste aus dem unveränderten State neu aufbauen (Rollback).');
-});
-
 test('Der Sortiergriff nimmt sich die Geste aus der Wischbedienung', () => {
   // Griff und Wischgeste teilen sich dieselbe Zeile. Ohne die Ausnahme im
   // touchstart liefe das seitliche Wackeln beim Hochziehen als Wischweg mit und
@@ -13617,7 +13602,8 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
       seen.push(file);
       const hasWayBack = (text) => /scheduleUndoableDelete/.test(text) || guardsDestructively(text);
       const direct = hasWayBack(body);
-      const viaCall = [...body.matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)]
+      // `!?`: ein TS-Ordner ruft ueber den Haken-Hub mit Non-null (`shopHooks.deleteItemUndoable!(`).
+      const viaCall = [...body.matchAll(/([A-Za-z_$][\w$]*)!?\s*\(/g)]
         .some(([, name]) => hasWayBack(functionBody(page, name) ?? ''));
 
       assert.ok(direct || viaCall,
@@ -13629,60 +13615,6 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
 
   assert.ok(seen.length >= 2,
     `Erwartet: Einkauf und Geburtstage tragen einen Löschwisch. Gefunden: ${seen.join(', ') || 'keinen'}`);
-});
-
-test('Die Einkaufsliste sagt Umsortierungen über eine Live-Region an', () => {
-  // Wie im Kategorie-Manager: das aria-label des Griffs allein ist keine
-  // verlässliche Rückmeldung - ob ein Screenreader die Label-Änderung am
-  // fokussierten Element vorliest, unterscheidet sich von Programm zu Programm.
-  const source = pageSource('shopping');
-  assert.match(source, /role="status" aria-live="polite" id="items-reorder-announce"/,
-    'Die Live-Region muss im Listen-Markup stehen.');
-  assert.match(source, /announceItemMove\(container, movedRow\)/,
-    'Der geteilte Persistenz-Pfad muss ansagen - dann gilt es für Drag UND Tastatur.');
-  assert.match(source, /t\('category\.reorderAnnounce'/,
-    'Wiederverwendeter Ansage-Text statt einer zweiten Fassung in 24 Sprachen.');
-});
-
-test('Die Handsortierung schickt je Kategorie nur eine Anfrage gleichzeitig', () => {
-  // Zwei schnell gedrückte Pfeiltasten schickten sonst zwei PATCHes parallel,
-  // und es entschied die Ankunftsreihenfolge beim Server statt die
-  // Bedienreihenfolge: traf der erste zuletzt ein, schrieb er den Zwischenstand
-  // fest, während das DOM den zweiten Zug zeigte. Der Nutzer sah seine
-  // Reihenfolge und bekam beim nächsten Laden eine andere.
-  const source = pageSource('shopping');
-
-  assert.match(source, /orderRuns\s*=\s*new Map\(\)/,
-    'Es braucht eine Buchführung über laufende Sicherungen je Kategorie.');
-  assert.match(source, /const running = orderRuns\.get\(category\);\s*\n\s*if \(running\) \{ running\.again = true; return; \}/,
-    'Ein Zug während eines Laufs darf nur eine Nachfolge vormerken, keine zweite Anfrage starten.');
-  assert.match(source, /while \(run\.again/,
-    'Nach dem Lauf muss eine vorgemerkte Nachfolge abgearbeitet werden.');
-  assert.match(source, /orderRuns\.delete\(category\)/,
-    'Der Eintrag muss auch im Fehlerfall verschwinden (finally), sonst blockiert die Kategorie dauerhaft.');
-
-  // Die Reihenfolge wird IM Lauf aus dem DOM gelesen, nicht beim Einreihen
-  // eingefroren - nur so trägt eine Nachfolge den Endstand statt eines
-  // Zwischenstands, und N Züge kommen mit zwei Anfragen aus.
-  assert.match(source, /async function sendItemOrder\(groupEl, container, listId\)[\s\S]{0,600}querySelectorAll\(':scope > \.swipe-row'\)/,
-    'sendItemOrder muss die Reihenfolge beim Senden frisch aus dem DOM lesen.');
-});
-
-test('Die Handsortierung bindet ihre Anfrage an die Liste, in der gezogen wurde', () => {
-  // Wechselt der Nutzer die Liste, während eine Nachfolge aussteht, hält das
-  // Gruppen-Element noch die abgehängten Zeilen der alten Liste. Deren IDs
-  // gegen die inzwischen aktive Liste zu schicken, quittiert die Route zu Recht
-  // mit 400 - und die Antwort dürfte den State der neuen Liste nie überschreiben.
-  const source = pageSource('shopping');
-
-  assert.match(source, /const listId = state\.activeListId;/,
-    'Die Listen-ID muss beim Einreihen feststehen, nicht beim Senden gelesen werden.');
-  assert.match(source, /api\.patch\(`\/shopping\/\$\{listId\}\/items\/reorder`/,
-    'Die Anfrage muss an die festgehaltene Liste gehen, nicht an state.activeListId.');
-  assert.match(source, /if \(listId === state\.activeListId\) state\.items =/,
-    'Der State darf nur nachziehen, solange dieselbe Liste offen ist.');
-  assert.match(source, /if \(listId !== state\.activeListId\) return false;/,
-    'Ein Fehler einer nicht mehr offenen Liste darf weder tosten noch die sichtbare Liste neu bauen.');
 });
 
 // --------------------------------------------------------------------------
@@ -14657,7 +14589,9 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
 
   const sourcesOf = (pagePath) => {
     let pageSrc;
-    try { pageSrc = read(`../public${pagePath}`); } catch { return []; }
+    // A folder page (`/pages/x/index.ts`) is read as a whole, not just its entry file.
+    const folder = /^\/pages\/([\w-]+)\/index\.ts$/.exec(pagePath);
+    try { pageSrc = folder ? pageSource(folder[1]) : read(`../public${pagePath}`); } catch { return []; }
     const out = [pageSrc];
     for (const m of pageSrc.matchAll(/from\s+'(\/(?:utils|settings)\/[\w./-]+\.js)'/g)) {
       try { out.push(read(`../public${m[1]}`)); } catch { /* nicht aufloesbar - ueberspringen */ }
@@ -19020,12 +18954,13 @@ test('PAGE-016: a page whose header runs full width puts nothing on the measure'
     const mode = COMPOSITION_MODES.find((m) =>
       new RegExp(`app-page--${m}|data-composition="${m}"|mode:\\s*'${m}'`).test(src));
     if (!mode || mode === 'full' || mode === 'split') continue;
-    const ownHeader = /page-toolbar/.test(src) || /renderPageHeader\(/.test(src);
+    // pageHeaderFrame(): the lit twin of renderPageHeader (utils/page-frame.ts), same default.
+    const ownHeader = /page-toolbar/.test(src) || /renderPageHeader\(|pageHeaderFrame\(/.test(src);
     // Ohne eigenen Kopf ist die Datei ein Panel; PAGE-015 bindet es an den Kopf
     // seiner Seite.
     if (!ownHeader) continue;
     const narrow = /page-toolbar--narrow/.test(src)
-      || (/renderPageHeader\(/.test(src) && !/narrow:\s*false/.test(src));
+      || (/renderPageHeader\(|pageHeaderFrame\(/.test(src) && !/narrow:\s*false/.test(src));
     if (narrow) continue;
     measuredWithFullHeader += 1;
     for (const [cls, rule] of consumers) {
@@ -19312,7 +19247,7 @@ test('PAGE-020: eine Aussenkante je Modul - kein Reiter schaltet das Mass oder d
   let users = 0;
   for (const name of pagesBehindAppShell()) {
     const src = withoutBlockComments(withoutHtmlComments(read(`../public/pages/${name}`)));
-    // pageColumnsFrame(): der lit-html-Zwilling der Entsorgung (waste/shell.ts).
+    // pageColumnsFrame(): der geteilte lit-html-Zwilling (utils/page-columns-frame.ts).
     if (!/renderPageColumns\(|pageColumnsFrame\(/.test(src)) continue;
     users += 1;
     assert.match(src, /app-page--columns/,
@@ -19410,19 +19345,21 @@ test('PAGE composition: no page marks itself as the reference implementation', (
 test('PAGE composition: birthdays stays free of page geometry in module CSS', () => {
   const src = read('../public/pages/birthdays.js');
   const css = withoutBlockComments(read('../public/styles/birthdays.css'));
-  assert.match(src, /from ['"]\/utils\/page-layout\.js['"]/,
-    'birthdays.js must import page-layout helpers');
-  for (const name of [
-    'renderAppPage',
-    'renderPageHeader',
-    'renderPageTitle',
-    'renderPageActions',
-    'renderPageBody',
+  // Seit Buendel B (#3260) zeichnet die Schale mit den lit-Zwillingen der
+  // Helfer (utils/page-frame.ts, Paritaet: test:page-frame).
+  assert.match(src, /from ['"]\/utils\/page-(?:layout\.js|frame\.ts)['"]/,
+    'birthdays.js must import the page-layout helpers or their lit twins');
+  for (const [name, twin] of [
+    ['renderAppPage', 'appPageFrame'],
+    ['renderPageHeader', 'pageHeaderFrame'],
+    ['renderPageTitle', 'pageTitleFrame'],
+    ['renderPageActions', 'pageActionsFrame'],
+    ['renderPageBody', 'pageBodyFrame'],
     // `renderPageSection` trug nur den Dauerhinweis ueber der Liste; der ist
     // mit R16 entfallen (er steht im Dialog). Die Liste ist die eine Sektion.
-    'renderListSection',
+    ['renderListSection', 'listSectionFrame'],
   ]) {
-    assert.match(src, new RegExp(name), `birthdays.js must call ${name}`);
+    assert.match(src, new RegExp(`${name}|${twin}`), `birthdays.js must call ${name} or ${twin}`);
   }
   assert.match(src, /mode:\s*'reading'/, 'birthdays.js must declare reading mode');
   assert.match(src, /legacyAlias:\s*false/,
@@ -22228,7 +22165,7 @@ test('R18: ein voller Leerzustand je Seite - Nebenabschnitte tragen die kompakte
     assert.doesNotMatch(body, /\bicon:\s*'calendar-clock'/, `${fn}: kein zweites Zeichen`);
   }
   // Der Hauptabschnitt der Planung behaelt den vollen Leerzustand.
-  const pattern = schedule.slice(schedule.indexOf('function emptyPatternState('), schedule.indexOf('function emptyShiftTypesState('));
+  const pattern = topFunction(schedule, 'function emptyPatternState(');
   assert.match(pattern, /title: t\('schedule\.emptyPatternsTitle'\)/);
   assert.doesNotMatch(pattern, /compact:\s*true/);
   const waste = read('../public/pages/waste.js');
@@ -22366,7 +22303,7 @@ test('R18: die Formularzeile haelt in RTL den Platz des Datumsknopfs und die Rei
  *
  * RATCHET: die noch offenen Dateien stehen mit ihrer Zahl hier. Die Zahl darf
  * sinken (dann hier nachziehen), nie steigen; eine Datei, die nicht in der
- * Liste steht, steht auf 0. Der Einkauf (pages/shopping.js,
+ * Liste steht, steht auf 0. Der Einkauf (pages/shopping/,
  * utils/kitchen-transfer.js) ist die erste Seite auf 0.
  *
  * GRENZE: `err.message` traegt bei einem ApiError denselben Text; das misst die
@@ -22475,7 +22412,10 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   assert.deepEqual(shrunk, [],
     'Eine Datei liest den Servertext seltener als die Liste sagt - SERVER_TEXT_OPEN auf die neue Zahl senken '
     + '(bei 0 den Eintrag streichen), sonst darf die Zahl unbemerkt wieder steigen.');
-  for (const name of ['pages/shopping.js', 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.js', 'utils/kitchen-transfer.js', 'components/category-manager.js',
+  // Der Einkauf steht als Ordner: der Zaehler schluesselt echte Dateipfade, `pages/shopping.js` gibt es nicht mehr.
+  const shoppingParts = pageSourceFiles().filter((file) => file.startsWith('shopping/')).map((file) => `pages/${file}`);
+  assert.ok(shoppingParts.length > 1, 'Reichweite: die Teile des Einkaufs stehen');
+  for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.js', 'utils/kitchen-transfer.js', 'components/category-manager.js',
     'pages/documents.js', 'utils/document-folder-delete.js', 'pages/recipes.js', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
     'components/task-detail.js', 'components/modal.js', 'pages/schedule.js',

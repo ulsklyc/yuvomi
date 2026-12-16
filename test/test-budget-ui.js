@@ -4950,7 +4950,7 @@ test('#2440/#2443: steht der Titel neben dem Stepper nicht ganz, hat der Zeitrau
   // Zeile schon fuer sich. Wer das Muster uebernimmt, muss hier vorbei.
   const carriers = pageSourceFiles().filter((f) =>
     /<(?:div|header) class="[^"]*\bpage-toolbar--period-inline\b/.test(read(`../public/pages/${f}`)));
-  assert.deepEqual(carriers.sort(), ['budget/index.ts', 'schedule.js'], 'ein neuer Traeger braucht seine eigene Antwort');
+  assert.deepEqual(carriers.sort(), ['budget/index.ts', 'schedule/views/shell.ts'], 'ein neuer Traeger braucht seine eigene Antwort');
   const schedule = [...eachRule(read('../public/styles/schedule.css'))].find((r) => r.at.some((a) => /max-width:\s*767px/.test(a))
     && r.selector.trim().endsWith('> .page-toolbar__center.schedule-nav'));
   assert.match(schedule?.body ?? '', /flex:\s*1 1 100%/, 'der Schichtplan bleibt unter 768px eine eigene Zeile');
@@ -5135,7 +5135,7 @@ test('R16: der Zeitraum-Stepper ist ein Baustein - Reihenfolge, Namen, Reset-Reg
 test('R16: Kalender, Essensplan, Budget, Haushaltshilfe und Schichtplan bauen ihren Stepper nicht selbst', () => {
   const seiten = { calendar: 4, meals: 4, budget: 4, housekeeping: 4, schedule: 4 };
   for (const name of Object.keys(seiten)) {
-    const src = withoutHtmlComments(withoutComments(name === 'calendar' || name === 'housekeeping' ? pageSource(name) : name === 'meals' ? pageSource('meals') : name === 'budget' ? pageSource('budget') : read(`../public/pages/${name}.js`)));
+    const src = withoutHtmlComments(withoutComments(name === 'calendar' || name === 'housekeeping' ? pageSource(name) : name === 'meals' ? pageSource('meals') : name === 'budget' || name === 'schedule' ? pageSource(name) : read(`../public/pages/${name}.js`)));
     assert.match(src, /import \{ periodStepperHtml(?:, syncPeriodReset)?(?:, swapPeriod)?(?:, periodArrowKeys)?(?:, wirePeriodArrowKeys)? \} from '\/utils\/period-stepper\.js';/, `${name}.js nimmt den Baustein`);
     assert.match(src, /periodStepperHtml\(\{\s*prev: \{[^}]*label:[\s\S]*?value: \{[\s\S]*?next: \{[^}]*label:[\s\S]*?reset: \{/, `${name}.js: prev, value, next, reset`);
     assert.doesNotMatch(src, /classList\.toggle\('is-current'/, `${name}.js fuehrt keine eigene Fassung der Reset-Regel`);

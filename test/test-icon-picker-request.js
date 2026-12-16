@@ -14,6 +14,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 const HREF = '/styles/icon-picker.css';
 
@@ -140,7 +141,7 @@ test('jeder Aufrufer nennt seinen Ausloeser', () => {
     '../public/pages/schedule.js',
   ];
   for (const file of callers) {
-    const src = readFileSync(new URL(file, import.meta.url), 'utf8');
+    const src = file === '../public/pages/schedule.js' ? pageSource('schedule') : readFileSync(new URL(file, import.meta.url), 'utf8');
     const calls = src.match(/openIconPicker\([^;]*\);/g) ?? [];
     assert.ok(calls.length >= 1, `${file}: kein Aufruf gefunden - der Guard misst nichts`);
     for (const call of calls) assert.match(call, /owner:/, `${file}: ${call} ohne owner`);

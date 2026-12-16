@@ -12,7 +12,7 @@ import { todayKey } from '/shared/date.js';
 import { state, housekeepingHooks } from '../state.ts';
 import { avatarFace } from '../common.ts';
 import { mayManageWorkers, readOnly } from '../access.ts';
-import { pageColumnsFrame } from '../frames.ts';
+import { pageColumnsFrame } from '/utils/page-columns-frame.ts';
 import { loadStaffVisits, reportLoadError, loadData } from '../data.ts';
 import { wireVisitRows, visitRow } from './visit-row.ts';
 import { openStaffReadModal } from '../dialogs/staff-read.ts';

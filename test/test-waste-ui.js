@@ -971,42 +971,8 @@ function canonical(markup) {
     .replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 }
 
-test('page frame twins: der Seitenrahmen der Entsorgung zeichnet, was die String-Helfer aus utils/page-layout.js bauen', async () => {
-  const layout = await import('../public/utils/page-layout.js');
-  const frame = await import('../public/pages/waste/shell.ts');
-  const { html } = await import('lit-html');
-  const section = (/** @type {string} */ name) => `<h2 class="u-section-title">${name}</h2><div id="${name}-list"></div>`;
-  const sectionTpl = (/** @type {string} */ name) => html`<h2 class="u-section-title">${name}</h2><div id="${name}-list"></div>`;
-  const strings = layout.renderAppPage({
-    mode: 'dashboard', className: 'waste-page app-page--columns', legacyAlias: false,
-    header: layout.renderPageHeader({ narrow: true, titleTools: true, title: layout.renderPageTitle('Titel'), actions: layout.renderPageActions('<button>m</button>') }),
-    body: layout.renderPageBody({ content: layout.renderPageColumns({
-      main: layout.renderListSection({ className: 'a', content: section('a') }),
-      rail: [layout.renderListSection({ className: 'b', content: section('b') }), layout.renderListSection({ className: 'c', content: section('c') })].join('\n'),
-    }) }),
-    trailing: '<button class="page-fab">+</button>',
-  });
-  const twins = (/** @type {unknown} */ actions) => markupOf(frame.appPageFrame({
-    mode: 'dashboard', className: 'waste-page app-page--columns',
-    header: frame.pageHeaderFrame({ title: frame.pageTitleFrame('Titel'), actions }),
-    body: frame.pageBodyFrame(frame.pageColumnsFrame({
-      main: frame.listSectionFrame({ className: 'a', content: sectionTpl('a') }),
-      rail: [frame.listSectionFrame({ className: 'b', content: sectionTpl('b') }), frame.listSectionFrame({ className: 'c', content: sectionTpl('c') })],
-    })),
-    trailing: html`<button class="page-fab">+</button>`,
-  }));
-  assert.equal(canonical(twins(frame.pageActionsFrame(html`<button>m</button>`))), canonical(strings));
-  // Nur lesen: der Kopf ohne Werkzeugleiste, wie renderPageHeader mit leerem `actions`.
-  const { nothing } = await import('lit-html');
-  const readOnlyStrings = strings.replace(/\n?<div class="page-toolbar__actions">\n<button>m<\/button>\n<\/div>/, '');
-  assert.notEqual(readOnlyStrings, strings, 'der Vergleich fuer `read` nimmt wirklich die Werkzeugleiste heraus');
-  assert.equal(canonical(twins(nothing)), canonical(layout.renderAppPage({
-    mode: 'dashboard', className: 'waste-page app-page--columns', legacyAlias: false,
-    header: layout.renderPageHeader({ narrow: true, titleTools: true, title: layout.renderPageTitle('Titel'), actions: '' }),
-    body: readOnlyStrings.slice(readOnlyStrings.indexOf('<div class="app-page__body">'), readOnlyStrings.lastIndexOf('<button class="page-fab">')),
-    trailing: '<button class="page-fab">+</button>',
-  })));
-});
+// The page frame twins of this page moved to the shared utils/page-frame.ts; their parity test
+// with the waste shell's options is test:page-frame.
 
 test('interval sentence twin: der Satz des Termin-Dialogs zeichnet, was intervalSentenceHtml baut', async () => {
   const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');

@@ -13,7 +13,7 @@ import { metricGlanceHtml } from '/utils/metric-glance.js';
 import { housekeepingState, state, housekeepingHooks } from '../state.ts';
 import { formatMonthLabel, currentMonthKey, shiftMonth, amountsHidden, money } from '../common.ts';
 import { reportVisitsPath, applyVisitReport, reportLoadError, loadData } from '../data.ts';
-import { pageColumnsFrame } from '../frames.ts';
+import { pageColumnsFrame } from '/utils/page-columns-frame.ts';
 import { visitRow, wireVisitRows } from './visit-row.ts';
 import type { HousekeepingVisit, VisitTotals } from '../types.ts';
 
