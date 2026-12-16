@@ -16,6 +16,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pageSource } from './page-files.js';
+import { mountedMarkup } from './lit-markup.js';
 
 global.HTMLElement = class HTMLElement {};
 global.customElements = { define() {}, get() { return undefined; } };
@@ -59,7 +60,8 @@ function dialog(entry) {
   } finally {
     if (prev === undefined) delete globalThis.__openModal; else globalThis.__openModal = prev;
   }
-  return last.content;
+  // Seit Budget PR 2c zeichnet der Dialog per mount.
+  return mountedMarkup(last ?? {});
 }
 
 /** Ein Panel aus Attrappen fuer genau die Felder, die der Dialog liest. */

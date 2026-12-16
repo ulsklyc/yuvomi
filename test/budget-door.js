@@ -27,6 +27,7 @@ const RENDERERS = /** @type {const} */ ([
   'monthNavHtml',
   'budgetChipHtml',
   'transferSummaryHtml',
+  'responsiblePickerHtml',
 ]);
 
 const { __test: door } = await import('../public/pages/budget/index.ts');

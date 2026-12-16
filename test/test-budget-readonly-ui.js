@@ -55,6 +55,11 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 const { pathAccess } = await import('../public/utils/module-access.js');
 const { budgetDoor: budget } = await import('./budget-door.js');
 const { __test: plans } = await import('../public/pages/budget/plans.ts');
+// Seit Budget PR 2c liefern die Plan-Renderer Vorlagen: die Suite liest ihr Markup.
+for (const name of ['renderRows', 'renderSavingsCard']) {
+  const draw = plans[name];
+  plans[name] = (/** @type {unknown[]} */ ...args) => markupOf(draw(...args));
+}
 // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: abosPage } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
 // The renderers of the subscriptions page return lit-html templates since PR 2 (Phase 4, 2c): the
@@ -447,7 +452,7 @@ test('Planzeile mit `budget: read`: aus dem Knopf wird ein Kasten, Soll und Ist 
 test('Sparziel: gesetzt bleibt es als Karte, nicht gesetzt faellt die Aufforderung weg', () => {
   mitPlanKontext(() => {
     withAccess({ budget: 'write' }, () => {
-      assert.match(plans.renderSavingsCard(sparziel), /<button type="button" class="budget-plan-savings[^"]*" id="budget-plan-savings"/);
+      assert.match(plans.renderSavingsCard(sparziel), /<button (?=[^>]*type="button")(?=[^>]*class="budget-plan-savings[^"]*")(?=[^>]*id="budget-plan-savings")/);
       assert.match(plans.renderSavingsCard(null), /budget\.planSavingsSetTitle/);
     });
     withAccess({ budget: 'read' }, () => {
@@ -1221,7 +1226,7 @@ test('Buchung: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs', async (
   });
   const werte = {
     'budget.amountLabel': [[/id="bm-amount"[^>]*value="1014,00"/, /id="type-expense"[^>]*aria-checked="true"/], /^-1\.014,00\s€$/],
-    'budget.detailDateLabel': [[/id="bm-date"\s+value="2026-06-03"/], /^[^,\s]+, 2026-06-03$/],
+    'budget.detailDateLabel': [[/<yuvomi-datepicker (?=[^>]*id="bm-date")(?=[^>]*value="2026-06-03")/], /^[^,\s]+, 2026-06-03$/],
     'budget.categoryLabel': [[/<option value="housing" selected>budget\.categoryHousing</], /^budget\.categoryHousing$/],
     'budget.subcategoryLabel': [[/<option value="power" selected>Strom</], /^Strom$/],
     'budget.accountLabel': [[/<option value="4" selected>Girokonto</], /^Girokonto$/],
@@ -1515,32 +1520,32 @@ test('Darlehen: der Bericht zeigt jeden Wert des Darlehens-Dialogs, den Karte un
       interest: { mode: 'fixed', principal: 20000, fixed_rate: 3.2, initial_repayment_rate: 2, monthly_payment: 850 },
     });
     const werte = {
-      'budget.loanAccountLabel': [[/<option value="4" selected>Girokonto</], /^Girokonto$/],
-      'budget.loanDetailStartMonthLabel': [[/id="lm-start" value="2026-01"/], /2026/],
+      'budget.loanAccountLabel': [[/<option\b(?=[^>]*\bvalue="4")(?=[^>]*\bselected>)/], /^Girokonto$/],
+      'budget.loanDetailStartMonthLabel': [[/<input\b(?=[^>]*\bid="lm-start")(?=[^>]*\bvalue="2026-01")/], /2026/],
       // #1631: der Faelligkeitstag steht im Dialog als Feld, im Bericht als Wert.
-      'budget.loanDueDayLabel': [[/id="lm-due-day"[^>]*value="27"/], /^27$/],
-      'budget.loanInitialRepaymentLabel': [[/id="lm-initial-repayment"[^>]*value="2"/], /^2$/],
-      'budget.loanInterestModeLabel': [[/<option value="fixed" selected>/, /id="lm-fixed-rate"[^>]*value="3\.2"/],
+      'budget.loanDueDayLabel': [[/<input\b(?=[^>]*\bid="lm-due-day")(?=[^>]*\bvalue="27")/], /^27$/],
+      'budget.loanInitialRepaymentLabel': [[/<input\b(?=[^>]*\bid="lm-initial-repayment")(?=[^>]*\bvalue="2")/], /^2$/],
+      'budget.loanInterestModeLabel': [[/<option\b(?=[^>]*\bvalue="fixed")(?=[^>]*\bselected>)/, /<input\b(?=[^>]*\bid="lm-fixed-rate")(?=[^>]*\bvalue="3\.2")/],
         /^budget\.loanMonthlyRate\{"amount":"850,00\s€"\} · budget\.loanRateFixed\{"rate":"3,2\s%"\}$/],
       'budget.loanNotesLabel': [[/Sondertilgung &lt;jaehrlich&gt;<\/textarea>/], /^Sondertilgung <jaehrlich>$/],
     };
     const editor = withAccess({ budget: 'write' }, () => modalOptionen(() => budget.openLoanModal(loan)));
     // R17 (E6): achtzehn Felder gehoeren ins 520er-Panel, nicht ins 400er-Blatt.
     assert.equal(editor.size, 'md', 'der Darlehen-Dialog oeffnet im 520px-Panel');
-    const html = budget.loanReportDetails(loan);
+    const html = markupOf(budget.loanReportDetails(loan));
     jederWert(werte, mountedMarkup(editor), berichtKacheln(html), 'Darlehen');
-    assert.match(html, /Sondertilgung &lt;jaehrlich&gt;/, 'die Notiz geht durch esc()');
+    assert.match(html, /Sondertilgung &lt;jaehrlich&gt;/, 'die Notiz wird gebunden und escaped');
     assert.match(html, /class="loan-report__cell--wide"><span>budget\.loanInterestModeLabel/);
     assert.match(html, /class="loan-report__cell--wide"><span>budget\.loanNotesLabel/);
     assert.doesNotMatch(html, /<button/);
     // Der erste Faelligkeitsmonat steht als Monatsname, nicht als Schluessel.
     assert.notEqual(berichtKacheln(html)['budget.loanDetailStartMonthLabel'], '2026-01');
-    assert.equal(budget.loanReportDetails(darlehen()), '', 'ohne Angaben keine leere Kachelreihe');
+    assert.equal(markupOf(budget.loanReportDetails(darlehen())), '', 'ohne Angaben keine leere Kachelreihe');
     // Ohne Faelligkeitstag keine Kachel dafuer - die Antwort folgt dem Datensatz.
-    assert.ok(!('budget.loanDueDayLabel' in berichtKacheln(budget.loanReportDetails({ ...loan, due_day: null }))));
+    assert.ok(!('budget.loanDueDayLabel' in berichtKacheln(markupOf(budget.loanReportDetails({ ...loan, due_day: null })))));
     // Und der Bericht zeigt den Tag mit `budget: read` genauso, ohne Bedienung.
     withAccess({ budget: 'read' }, () => {
-      const lesen = budget.loanReportDetails(loan);
+      const lesen = markupOf(budget.loanReportDetails(loan));
       assert.equal(berichtKacheln(lesen)['budget.loanDueDayLabel'], '27');
       assert.doesNotMatch(lesen, /<input|<button|lm-due-day/);
     });
@@ -1725,8 +1730,8 @@ test('Plan: kein zweites „+ Budget festlegen" im Koerper - der Budget-FAB ruft
     assert.equal(geoeffnet.length, 0, 'bei budget: read oeffnet nichts');
     withAccess({ budget: 'write' }, () => plans.openAddPlan());
     assert.equal(geoeffnet.length, 1, 'der FAB oeffnet den Dialog');
-    assert.match(geoeffnet[0].content, /value="home"/, 'angeboten wird die Kategorie ohne Plan');
-    assert.doesNotMatch(geoeffnet[0].content, /value="food"/, 'nicht die, die schon einen hat');
+    assert.match(mountedMarkup(geoeffnet[0]), /value="home"/, 'angeboten wird die Kategorie ohne Plan');
+    assert.doesNotMatch(mountedMarkup(geoeffnet[0]), /value="food"/, 'nicht die, die schon einen hat');
   } finally {
     delete globalThis.__openModal;
     view.data = vorher.data;

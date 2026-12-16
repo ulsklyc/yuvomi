@@ -6,7 +6,6 @@ import { stagger, vibrate, growBars } from '/utils/ux.js';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateRangeText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { render as renderSplitExpenses, canAddSplitExpense } from '/pages/split-expenses/index.ts';
@@ -302,7 +301,7 @@ function renderSideTab(body: Element): boolean {
     renderPlans(body.querySelector('#budget-plan-panel'), {
       user: budgetMod._user, currency: state.currency, month: state.month,
       budgetMode: state.budgetMode, scope: state.scope,
-      formatAmount, categoryLabel, esc,
+      formatAmount, categoryLabel,
       expenseCategories: expenseCategories(),
       // Identitaetsfarbe je Kategorie wie in Uebersicht und Statistik (D9).
       categoryColor: (category: string) => categoryColor(categoryColors(state.summary?.byCategory), category),

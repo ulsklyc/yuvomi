@@ -152,14 +152,9 @@ export function reportPeriodLabel() {
   return state.reportPeriod;
 }
 
-export function setHtml(element: Element, html: string | Markup): void {
-  if (typeof html === 'string') {
-    element.replaceChildren();
-    element.insertAdjacentHTML('afterbegin', html);
-  } else {
-    // Eine Vorlage zeichnet draw() mit frischen Knoten samt Icons (lit-draw.ts).
-    draw(element, html);
-  }
+export function setHtml(element: Element, markup: Markup): void {
+  // draw() zeichnet mit frischen Knoten samt Icons (lit-draw.ts).
+  draw(element, markup);
   // Leitzahl in fester Stufe, kleiner nur bei Ueberlauf (R23, D12).
   fitMetricLeads(element);
 }

@@ -675,7 +675,7 @@ test('R20: die Schraffur folgt der Kategorie in Ring, Balken und Plan', async ()
   assert.match(budget, /optionalAttr\('data-texture', kind === 'expenses' \? categoryTexture\(colors, r\.category\)/, 'Uebersicht: Kategoriebalken');
   assert.match(budget, /optionalAttr\('data-texture', parentTexture/, 'Uebersicht: Unterkategorien');
   assert.match(budget, /categoryTexture: \(category\) => categoryTexture\(/, 'Plan bekommt die Textur');
-  assert.match(budgetPartSource('plans.ts'), /data-texture="\$\{texture\}"/, 'Planbalken');
+  assert.match(budgetPartSource('plans.ts'), /optionalAttr\('data-texture', texture \?\? ''\)/, 'Planbalken');
   assert.match(stats, /texture: categoryTexture\(colors, c\.category\)/, 'Donut-Segmente');
   assert.match(stats, /stroke="url\(#budget-donut-\$\{e\.texture\}\)"/, 'das Segment malt das Muster');
   assert.match(stats, /<pattern id="budget-donut-hatch"/);
@@ -1289,9 +1289,10 @@ test('gespeicherte Beträge werden beim Öffnen nicht gerundet', () => {
 // in den Stellen der Waehrung, nur mit Nullen aufgefuellt (test:money-utils).
 test('Betragsfelder zeigen den Bestand in den Stellen der Waehrung (200,00 statt 200)', () => {
   const felder = [
-    ['budget.js', budget, 'bm-amount', /amountInputAttrs\(entryCurrency, absAmount\)/], // #2302: Waehrung des Kontos
-    ['budget.js', budget, 'cb-amount', /amountInputAttrs\(currency, absAmount\)/],
-    ['budget-plans.js', plans, 'plan-amount', /amountInputAttrs\(view\.ctx\.currency, value\)/],
+    // Seit Budget PR 2c als lit-Zwilling amountAttrs (utils/amount-attrs.ts), derselbe Bestand.
+    ['budget.js', budget, 'bm-amount', /amountAttrs\(entryCurrency, absAmount\)/], // #2302: Waehrung des Kontos
+    ['budget.js', budget, 'cb-amount', /\$\{amountAttrs\(currency, absAmount\)\}/],
+    ['budget-plans.js', plans, 'plan-amount', /amountAttrs\(view\.ctx\.currency, value\)/],
   ];
   for (const [file, src, id, value] of felder) {
     const field = withoutComments(src).match(new RegExp(`<input[^>]*id="${id}"[^>]*>`));
@@ -2393,7 +2394,10 @@ test('das Intervall-Feld bietet Einheit und Anzahl, ohne half_year', async () =>
   const start = budget.indexOf('id="bm-recurrence-options"');
   const { budgetIntervalFieldsHtml } = await import('../public/components/budget-recurrence-fields.js');
   const modal = budgetIntervalFieldsHtml('bm');
-  assert.ok(budget.slice(start, budget.indexOf('renderDocumentAttachField', start)).includes("budgetIntervalFieldsHtml('bm'"));
+  // Seit Budget PR 2c stehen die Felder des Serienblocks in `recurrenceFields` (#2411).
+  assert.match(budget.slice(start, budget.indexOf('renderDocumentAttachField', start)), /id="bm-recurrence-options"[^>]*>\s*\$\{recurrenceFields\}/);
+  const fields = budget.slice(budget.indexOf('const recurrenceFields'), start);
+  assert.ok(fields.includes("budgetIntervalFieldsHtml('bm'"), 'das Intervall steht im Serienblock');
   for (const key of ['budget.intervalWeekly', 'budget.intervalMonthly', 'budget.intervalYearly']) {
     assert.ok(modal.includes(key), `${key} fehlt im Intervall-Feld`);
   }
@@ -2658,7 +2662,7 @@ test('Bearbeiten eines Vorkommens zeigt den Wiederholungs-Schalter nicht (#1546)
   // erreicht die Serie noch.
   const idx = budget.indexOf("budgetToggleHtml('bm-recurring'");
   const wrap = budget.slice(budget.lastIndexOf('<div class="form-group"', idx), idx);
-  assert.match(wrap, /entry\.recurrence_parent_id \? 'hidden' : ''/);
+  assert.match(wrap, /\?hidden=\$\{Boolean\(isEdit && entry\.recurrence_parent_id\)\}/);
 });
 
 // --------------------------------------------------------
@@ -3265,7 +3269,7 @@ test('Loeschknoepfe nennen, WAS sie loeschen', () => {
   // Seit R14 P8 steht Loeschen einer Buchung nur noch in ihrem Blatt (die
   // Zeile traegt keinen Papierkorb mehr, siehe „EINE Zeilenbedienung" unten);
   // der Name mit Objekt gilt dort.
-  assert.match(budget, /id="bm-delete" aria-label="\$\{esc\(t\('budget\.deleteLabel', \{ title: entry\.title \}\)\)\}"/);
+  assert.match(budget, /id="bm-delete" aria-label="\$\{t\('budget\.deleteLabel', \{ title: entry\.title \}\)\}"/);
   const de = JSON.parse(read('../public/locales/de.json'));
   assert.match(de.budget.deleteLabel, /\{\{title\}\}/);
 });
@@ -3286,8 +3290,8 @@ test('Buchungsdialog: Betrag zuerst und gross, Seltenes hinter „Weitere Angabe
   assert.ok(pos('id="bm-amount"') < pos('id="bm-title"'), 'der Betrag steht vor dem Titel - und bekommt als erstes Feld den Erstfokus');
   assert.ok(pos('id="bm-title"') < pos('id="bm-category"'));
   assert.ok(pos('id="bm-category"') < pos('id="bm-date"'));
-  assert.match(modal, /class="form-input budget-amount-input" id="bm-amount"\$\{amountInputAttrs\(entryCurrency, absAmount\)\}/, 'der Betrag ist der D1-Baustein');
-  const adv = pos('${advancedSection(`');
+  assert.match(modal, /class="form-input budget-amount-input" id="bm-amount" \$\{amountAttrs\(entryCurrency, absAmount\)\}/, 'der Betrag ist der D1-Baustein (lit-Zwilling amountAttrs)');
+  const adv = pos('${advancedSectionMarkup(html`');
   for (const rare of ['id="bm-visibility"', 'responsiblePickerHtml(', "budgetToggleHtml('bm-recurring'", 'renderDocumentAttachField(']) {
     assert.ok(pos(rare) > adv, `${rare} gehoert hinter „Weitere Angaben"`);
   }
@@ -3297,7 +3301,7 @@ test('Buchungsdialog: Betrag zuerst und gross, Seltenes hinter „Weitere Angabe
   // folgt dem Datum, vor dem Aufklapper - und schaltet mit dem Buchungstyp.
   assert.ok(pos('id="bm-date"') < pos('      ${accountField}') && pos('      ${accountField}') < adv, 'das Konto steht zwischen Datum und „Weitere Angaben"');
   // Seit R22 (D9) teilen Datum und Konto eine Zeile; die Zeile schaltet der Buchungstyp.
-  assert.match(modal, /const accountField = hasAccounts \? `\s*<div class="form-group">/, 'ohne Konten kein Feld, mit Konten eines');
+  assert.match(modal, /const accountField = hasAccounts \? html`\s*<div class="form-group">/, 'ohne Konten kein Feld, mit Konten eines');
   assert.match(modal, /<div class="budget-entry-pair js-entry-field">[\s\S]*?id="bm-date"[\s\S]*?\$\{accountField\}\s*<\/div>/, 'die Zeile aus Datum und Konto schaltet der Buchungstyp');
   assert.doesNotMatch(modal, /entry\.account_id != null\s*\|\|/, 'ein gesetztes Konto oeffnet den Riegel nicht mehr - es steht davor');
   // Der Aufklapper traegt den Namen des Bausteins ("Weitere Angaben", D15) -
@@ -3593,7 +3597,8 @@ function buchungsDialog(opts, extraState = {}) {
   const vorher = globalThis.__openModal;
   const vorherState = { ...budgetUi.state };
   let letzte = null;
-  globalThis.__openModal = (o) => { letzte = o; };
+  // Seit Budget PR 2c zeichnet der Dialog per mount: `content` ist der gezeichnete Rumpf.
+  globalThis.__openModal = (o) => { letzte = { ...o, content: mountedMarkup(o) }; };
   Object.assign(budgetUi.state, {
     month: '2026-06', accounts: [], members: [], budgetMode: 'shared',
     meta: {
@@ -3666,7 +3671,8 @@ test('ein neuer Eintrag hat keine vorbelegte Kategorie, und Speichern verlangt e
   const select = neu.match(/<select[^>]*id="bm-category"[^>]*>([\s\S]*?)<\/select>/);
   assert.ok(select, 'Kategorie-Auswahl fehlt');
   const options = [...select[1].matchAll(/<option\b([^>]*)>/g)].map((m) => m[1]);
-  assert.match(options[0] ?? '', /value=""/, 'die erste Option ist kein leerer Platzhalter');
+  // fake-dom schreibt ein leeres Attribut nackt (`value` statt `value=""`).
+  assert.match(options[0] ?? '', /\bvalue(?:="")?(?=[\s>]|$)/, 'die erste Option ist kein leerer Platzhalter');
   assert.match(options[0], /\bselected\b/, 'neu steht die Auswahl nicht auf dem Platzhalter');
   assert.equal(options.slice(1).filter((o) => /\bselected\b/.test(o)).length, 0,
     'neu ist eine echte Kategorie vorbelegt - wer nur Betrag und Titel tippt, bucht sie still');
@@ -3712,7 +3718,7 @@ test('die Unterkategorie steht nach der Kategoriewahl leer, ausser es gibt genau
   };
   const dialog = (entry) => {
     const vorherState = { ...budgetUi.state };
-    globalThis.__openModal = (o) => { letzte = o; };
+    globalThis.__openModal = (o) => { letzte = { ...o, content: mountedMarkup(o) }; };
     Object.assign(budgetUi.state, { month: '2026-06', accounts: [], members: [], budgetMode: 'shared', meta });
     try { budgetUi.openBudgetModal({ mode: 'edit', entry }); } finally { Object.assign(budgetUi.state, vorherState); }
     return letzte.content.match(/<select[^>]*id="bm-subcategory"[^>]*>([\s\S]*?)<\/select>/);
@@ -3736,7 +3742,7 @@ test('die Unterkategorie steht nach der Kategoriewahl leer, ausser es gibt genau
     assert.match(bestand[0], /\brequired\b/, 'bei mehreren Unterkategorien ist die Wahl Pflicht');
     const ohne = dialog({ id: 4, title: 'REWE', amount: -40, category: 'food', subcategory: '', date: '2026-06-03' });
     const opts = [...ohne[1].matchAll(/<option\b([^>]*)>/g)].map((m) => m[1]);
-    assert.match(opts[0] ?? '', /value="" disabled selected/, 'ohne Bestandswert steht der Platzhalter, nicht die erste Unterkategorie');
+    assert.match(opts[0] ?? '', /value(?:="")? disabled selected/, 'ohne Bestandswert steht der Platzhalter, nicht die erste Unterkategorie');
     assert.equal(opts.filter((o) => /\bselected\b/.test(o)).length, 1);
     const eine = dialog({ id: 5, title: 'Miete', amount: -900, category: 'housing', subcategory: '', date: '2026-06-03' });
     assert.match(eine[1], /^<option value="rent" selected>/, 'genau eine Unterkategorie: ohne Platzhalter vorgewaehlt');
@@ -3946,15 +3952,16 @@ test('Loeschen der ersten Serienbuchung sagt, dass "nur dieser" die Serie beende
 
     const amAnfang = await dialogFuer(10);
     assert.ok(amAnfang, 'die erste Buchung einer laufenden Serie fragt nach dem Umfang');
-    assert.match(amAnfang.content, /budget\.recurringDeleteFirstHint/, 'der Hinweis fehlt an der ersten Buchung');
+    const anfangMarkup = mountedMarkup(amAnfang);
+    assert.match(anfangMarkup, /budget\.recurringDeleteFirstHint/, 'der Hinweis fehlt an der ersten Buchung');
     assert.ok(
-      amAnfang.content.indexOf('budget.recurringDeleteFirstHint') < amAnfang.content.indexOf('id="rcs-this"'),
+      anfangMarkup.indexOf('budget.recurringDeleteFirstHint') < anfangMarkup.indexOf('id="rcs-this"'),
       'der Hinweis steht vor den Knoepfen',
     );
 
     const mittendrin = await dialogFuer(11);
     assert.ok(mittendrin, 'ein Vorkommen fragt nach dem Umfang');
-    assert.doesNotMatch(mittendrin.content, /recurringDeleteFirstHint/, 'ein Vorkommen beendet die Serie nicht - kein Hinweis');
+    assert.doesNotMatch(mountedMarkup(mittendrin), /recurringDeleteFirstHint/, 'ein Vorkommen beendet die Serie nicht - kein Hinweis');
 
     assert.deepEqual(s.entries.map((e) => e.id), [10, 11, 12], 'abgebrochen bleibt jede Buchung');
 
@@ -4493,19 +4500,19 @@ test('#1648: jedes Darlehensfeld steht genau einmal im Quelltext, und beide Dial
 });
 
 test('#1648: die Feldliste traegt "Bereits gezahlte Raten" bei der Neuanlage, nicht beim Bearbeiten', () => {
-  const neu = budgetUi.loanFormFieldsHtml(null, { startMonth: '2026-03' });
+  const neu = markupOf(budgetUi.loanFormFieldsHtml(null, { startMonth: '2026-03' }));
   const ids = [...neu.matchAll(/<(?:input|select|textarea)[^>]*\sid="(lm-[a-z-]+)"/g)].map((m) => m[1]);
   // Dazwischen steht nur der Faelligkeitstag (#1631), der zum Monat gehoert.
   assert.deepEqual(ids.slice(ids.indexOf('lm-start') + 1, ids.indexOf('lm-paid') + 1), ['lm-due-day', 'lm-paid'],
     'unter dem ersten Faelligkeitsmonat und seinem Tag');
-  assert.match(neu, /id="lm-start" value="2026-03"/, 'der Aufrufer bestimmt die Vorbelegung des Startmonats');
+  assert.match(neu, /<input\b(?=[^>]*\bid="lm-start")(?=[^>]*\bvalue="2026-03")/, 'der Aufrufer bestimmt die Vorbelegung des Startmonats');
 
-  const bestehend = budgetUi.loanFormFieldsHtml(
+  const bestehend = markupOf(budgetUi.loanFormFieldsHtml(
     { id: 1, title: 'Auto', borrower: 'Bank', total_amount: 1200, installment_count: 12, start_month: '2025-01' },
     { startMonth: '2026-03' },
-  );
+  ));
   assert.doesNotMatch(bestehend, /id="lm-paid"/, 'ein bestehendes Darlehen traegt keine Raten nach');
-  assert.match(bestehend, /id="lm-start" value="2025-01"/, 'und behaelt seinen eigenen Startmonat');
+  assert.match(bestehend, /<input\b(?=[^>]*\bid="lm-start")(?=[^>]*\bvalue="2025-01")/, 'und behaelt seinen eigenen Startmonat');
 });
 
 test('#1648: die Verdrahtung schlaegt die gezahlten Raten wirklich vor', () => {
@@ -4705,8 +4712,8 @@ test('#1656: jeder Grund des Servers ist eingeordnet, jedes Feld gibt es, jeder 
   assert.doesNotMatch(form, /status\(400\)/, 'eine 400 des Formulars geht am Grund vorbei');
 
   // Jedes genannte Feld steht im Formular - sonst landete die Absage still im Toast.
-  const html = budgetUi.loanFormFieldsHtml(null, { startMonth: '2026-01' })
-    + budgetUi.loanFormFieldsHtml({ id: 1, title: 'T', borrower: 'B', total_amount: 100, installment_count: 2, start_month: '2026-01' }, { startMonth: '2026-01' });
+  const html = markupOf(budgetUi.loanFormFieldsHtml(null, { startMonth: '2026-01' }))
+    + markupOf(budgetUi.loanFormFieldsHtml({ id: 1, title: 'T', borrower: 'B', total_amount: 100, installment_count: 2, start_month: '2026-01' }, { startMonth: '2026-01' }));
   const dir = new URL('../public/locales/', import.meta.url);
   const files = readdirSync(dir).filter((name) => name.endsWith('.json'));
   assert.ok(files.length >= 26, `zu wenige Sprachdateien gelesen (${files.length})`);
@@ -4743,7 +4750,7 @@ test('#1656: jeder Grund des Servers ist eingeordnet, jedes Feld gibt es, jeder 
 });
 
 test('#1656: die Textfelder des Darlehens lassen nicht mehr zu, als der Server annimmt', () => {
-  const html = budgetUi.loanFormFieldsHtml(null, { startMonth: '2026-01' });
+  const html = markupOf(budgetUi.loanFormFieldsHtml(null, { startMonth: '2026-01' }));
   for (const [id, max] of [['lm-borrower', 100], ['lm-title', 200], ['lm-notes', 1000]]) {
     const tag = html.match(new RegExp(`<(?:input|textarea)[^>]*id="${id}"[^>]*>`))?.[0] ?? '';
     assert.match(tag, new RegExp(`maxlength="${max}"`), `${id}: ${tag}`);
@@ -5556,22 +5563,22 @@ async function speichere(werte, { loan = null } = {}) {
 }
 
 test('#1631: der Dialog hat EIN optionales Feld fuer den Faelligkeitstag, 1 bis 31', () => {
-  const neu = budgetUi.loanFormFieldsHtml(null, { startMonth: '2026-03' });
+  const neu = markupOf(budgetUi.loanFormFieldsHtml(null, { startMonth: '2026-03' }));
   const feld = neu.match(/<input[^>]*id="lm-due-day"[^>]*>/)?.[0] ?? '';
   assert.equal([...neu.matchAll(/id="lm-due-day"/g)].length, 1, 'genau ein Feld');
   assert.match(feld, /type="number"/);
   assert.match(feld, /min="1" max="31"/);
   assert.match(feld, /step="1"/);
-  assert.match(feld, /value=""/, 'neu: leer, also kein Tag');
+  assert.match(feld, /\svalue(?=[\s>])/, 'neu: leer, also kein Tag');
   assert.match(neu, /<label class="form-label" for="lm-due-day">budget\.loanDueDayLabel<\/label>/,
     'beschriftet und ohne Pflichtzeichen');
   assert.match(feld, /aria-describedby="lm-due-day-hint"/);
   assert.match(neu, /id="lm-due-day-hint">budget\.loanDueDayHint</);
 
-  const bestehend = budgetUi.loanFormFieldsHtml(
+  const bestehend = markupOf(budgetUi.loanFormFieldsHtml(
     { id: 1, title: 'Auto', borrower: 'Bank', total_amount: 1200, installment_count: 12, start_month: '2025-01', due_day: 27 },
     { startMonth: '2026-03' },
-  );
+  ));
   assert.match(bestehend, /id="lm-due-day"[^>]*value="27"/, 'Bearbeiten zeigt den gespeicherten Tag');
 });
 
@@ -6275,8 +6282,9 @@ test('transfer category changes replace subcategory options and deletion delegat
     addEventListener(type, listener) { listeners.set(`${id}:${type}`, listener); } });
   const category = element('category', 'financial_other');
   const select = element('subcategory');
-  select.replaceChildren = () => { clears++; optionHtml = ''; };
-  select.insertAdjacentHTML = (_position, html) => { optionHtml += html; };
+  // Seit Budget PR 2c zeichnet draw() die Optionen: ein replaceChildren mit dem fertigen Fragment.
+  Object.assign(select, { ownerDocument: litDocument });
+  select.replaceChildren = (/** @type {unknown[]} */ ...n) => { clears++; optionHtml = nodesMarkup(n); };
   const elements = {
     '#bt-category': category, '#bt-subcategory': select, '#bt-subcategory-group': {},
     '#bt-recurring': element('recurring'), '#bt-delete': element('delete'),
@@ -7075,7 +7083,7 @@ test('Critique 2026-10-16: Kurzzeile einzeilig bis aufgeklappt, Startsaldo beim 
   // Plan: der Balken traegt die Kategoriefarbe, nicht den Zustand.
   const plans = budgetPartSource('plans.ts');
   assert.match(plans, /const fill = view\.ctx\.categoryColor\?\.\(p\.category\);/);
-  assert.match(plans, /style="--plan-fill:\$\{fill\}"/);
+  assert.match(plans, /optionalAttr\('style', fill \? `--plan-fill:\$\{fill\}` : ''\)/);
   assert.match(budgetJs, /categoryColor: \(category\) => categoryColor\(categoryColors\(state\.summary\?\.byCategory\), category\)/,
     'der Plan bekommt dieselbe Zuordnung wie die Uebersicht');
   const fillRule = css.find((r) => r.selector.trim() === '.budget-plan-row__fill');
@@ -7391,6 +7399,7 @@ function attrappenPanel(werte = {}) {
         removeEventListener() {},
         querySelector: (inner) => el(`${sel} ${inner}`), querySelectorAll: () => [],
         replaceChildren() {}, append() {}, prepend() {}, appendChild() {}, insertAdjacentHTML() {}, focus() {},
+        ownerDocument: litDocument,
         closest: () => null, contains: () => false, getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }),
       }, werte[sel] ?? {});
     }
@@ -7726,9 +7735,9 @@ test('D8: eine Schuld in der Aufteilung ist Textfarbe', () => {
 // Kategorien. Breit setzt das Raster sie in die Seitenspalte (`dense`).
 test('R21 S7: der Plan beginnt mit den Kategorien, die Sparziel-Aufforderung steht dahinter', () => {
   const body = plans.slice(plans.indexOf('function renderBody('), plans.indexOf('function renderSavingsCard('));
-  const goal = body.indexOf("${d.savings ? renderSavingsCard(d.savings) : ''}");
+  const goal = body.indexOf('${d.savings ? renderSavingsCard(d.savings) : nothing}');
   const section = body.indexOf('<div class="budget-plan__section">');
-  const prompt = body.indexOf("${d.savings ? '' : renderSavingsCard(d.savings)}");
+  const prompt = body.indexOf('${d.savings ? nothing : renderSavingsCard(d.savings)}');
   assert.ok(goal >= 0 && goal < section, 'ein gesetztes Sparziel steht vor den Kategorien');
   assert.ok(prompt > body.indexOf('id="budget-plan-rows"'), 'die Aufforderung steht hinter den Kategorien');
   const dense = [...eachRule(budgetCss)].find((r) => r.selector.trim() === '#budget-plan-body' && /grid-auto-flow:\s*row dense/.test(r.body));
@@ -8000,7 +8009,8 @@ test('R22 D9: der Buchungsbetrag traegt seine Waehrung, Datum und Konto teilen e
   assert.equal(currencySymbol('XYZ'), 'XYZ', 'unbekannt: der Code');
   const html = buchungsDialog({ mode: 'edit', entry: { id: 4, title: 'REWE', amount: -40, category: 'food', subcategory: 'groceries', date: '2026-06-03', account_id: 1 } },
     { currency: 'EUR', accounts: [{ id: 1, name: 'Giro' }] }).content;
-  assert.match(html, /<div class="budget-amount-field">\s*<input class="form-input budget-amount-input" id="bm-amount" type="text" inputmode="decimal"[^>]*aria-describedby="bm-amount-unit"[^>]*>\s*<span class="budget-amount-field__unit" id="bm-amount-unit">€<\/span>/);
+  // Reihenfolge frei: lit setzt die Attribute von amountAttrs hinter die statischen.
+  assert.match(html, /<div class="budget-amount-field">\s*<input (?=[^>]*class="form-input budget-amount-input")(?=[^>]*id="bm-amount")(?=[^>]*type="text")(?=[^>]*inputmode="decimal")(?=[^>]*aria-describedby="bm-amount-unit")[^>]*>\s*<span class="budget-amount-field__unit" id="bm-amount-unit">€<\/span>/);
   const pair = /<div class="budget-entry-pair js-entry-field">([\s\S]*?)<div class="js-entry-field">/.exec(html)?.[1] ?? '';
   assert.match(pair, /id="bm-date"/, 'das Datum steht in der Zeile');
   assert.match(pair, /id="bm-account"/, 'das Konto daneben');
@@ -8047,9 +8057,8 @@ test('F4.4: der Buchungstyp ist nie schmaler als sein Wort, im schmalen Dialog g
 test('Umbuchung: ein leerer Dialog meldet Kategorie, Betrag und Konten zugleich (reportFieldErrors); der Titel darf leer bleiben (R24)', async () => {
   const { wireTransferForm } = await import('../public/pages/budget/dialogs/transfer.ts');
   const element = (value = '') => ({ value, checked: false, dataset: {}, addEventListener() {}, setAttribute() {}, removeAttribute() {} });
-  const select = element();
+  const select = Object.assign(element(), { ownerDocument: litDocument });
   select.replaceChildren = () => {};
-  select.insertAdjacentHTML = () => {};
   const elements = {
     '#bt-category': element(''), '#bt-subcategory': select, '#bt-subcategory-group': {},
     '#bt-title': element('  '), '#bt-amount': element(''), '#bt-date': element('2026-10-24'),
@@ -8122,26 +8131,23 @@ test('R24: die Plan-Pille nennt das Kategoriebudget, nicht das Modul', async () 
 test('R24: die Umbuchung - Betrag mit Waehrungszeichen, Von -> Auf in einer Zeile, Seltenes hinter "Weitere Angaben", Titel darf leer bleiben', async () => {
   const { transferFieldsHtml, wireTransferForm } = await import('../public/pages/budget/dialogs/transfer.ts');
   const accounts = [{ id: 1, name: 'Giro', currency: 'EUR' }, { id: 2, name: 'Spar', currency: 'EUR' }];
-  const aufrufe = [];
-  globalThis.__advancedSection = (inner, options) => { aufrufe.push({ inner, options }); return `<details>${inner}</details>`; };
-  let html;
-  try {
-    html = transferFieldsHtml({ accounts, categories: [{ key: 'financial_other', name: 'F' }], month: '2026-10', currency: 'EUR', budgetMode: 'shared' });
-  } finally { delete globalThis.__advancedSection; }
+  const html = markupOf(transferFieldsHtml({ accounts, categories: [{ key: 'financial_other', name: 'F' }], month: '2026-10', currency: 'EUR', budgetMode: 'shared' }));
   assert.match(html, /<div class="budget-amount-field">\s*<input class="form-input budget-amount-input" id="bt-amount"/, 'derselbe Betragsbaustein wie die Buchung');
   assert.match(html, /<span class="budget-amount-field__unit" id="bt-amount-unit">/, 'mit dem Zeichen der Waehrung im Feld');
   assert.match(html, /<div class="budget-transfer-route">[\s\S]*id="bt-from"[\s\S]*budget-transfer-route__arrow[\s\S]*id="bt-to"/, 'Von -> Auf in einer Zeile');
   assert.doesNotMatch(html, /for="bt-title">budget\.titleLabel<span class="required-marker"/, 'der Titel traegt keinen Stern mehr');
-  assert.equal(aufrufe.length, 1);
-  assert.match(aufrufe[0].inner, /id="bt-category"[\s\S]*id="bt-recurring"/, 'Kategorie und Wiederholung hinter "Weitere Angaben"');
-  assert.equal(aufrufe[0].options.hint, 'budget.transferMoreDetailsHint');
-  assert.equal(aufrufe[0].options.open, false);
+  // Seit Budget PR 2c die lit-Faltung advancedSectionMarkup (utils/fold-markup.ts): genau eine.
+  const folds = [...html.matchAll(/<details\b[^>]*class="form-advanced"[^>]*>/g)];
+  assert.equal(folds.length, 1);
+  assert.doesNotMatch(folds[0][0], /\bopen\b/, 'eine neue Umbuchung klappt "Weitere Angaben" nicht auf');
+  const fold = html.slice(folds[0].index);
+  assert.match(fold, /form-advanced__hint">budget\.transferMoreDetailsHint</);
+  assert.match(fold, /id="bt-category"[\s\S]*id="bt-recurring"/, 'Kategorie und Wiederholung hinter "Weitere Angaben"');
 
   // Speichern ohne Titel: die Umbuchung heisst nach ihren Konten.
   const element = (value = '') => ({ value, checked: false, dataset: {}, placeholder: '', addEventListener() {}, setAttribute() {}, removeAttribute() {}, parentElement: null });
-  const select = element('');
+  const select = Object.assign(element(''), { ownerDocument: litDocument });
   select.replaceChildren = () => {};
-  select.insertAdjacentHTML = () => {};
   const elements = {
     '#bt-category': element('financial_other'), '#bt-subcategory': select, '#bt-subcategory-group': {},
     '#bt-title': element(''), '#bt-amount': element('25'), '#bt-date': element('2026-10-24'),
@@ -8172,7 +8178,7 @@ test('R24: der Typwechsel im Buchungsdialog haelt die Hoehe (kein Oberkantenspru
   assert.match(src, /const setType = \(type\) => \{\n\s*if \(type !== currentType\) holdHeight\(\);/);
   assert.match(src, /sheet\.style\.minBlockSize = `\$\{Math\.round\(height\)\}px`/);
   const loan = src.slice(src.indexOf('function loanFormFieldsHtml('), src.indexOf('function wireLoanFormFields('));
-  const more = loan.slice(loan.indexOf('${advancedSection(`'));
+  const more = loan.slice(loan.indexOf('${advancedSectionMarkup(html`'));
   for (const teil of ['loanTitleFieldHtml(loan)', 'loanAccountFieldHtml(loan)', 'loanCurrencyFieldsHtml(loan)', 'id="lm-notes"']) {
     assert.ok(more.includes(teil), `${teil} steht hinter "Weitere Angaben"`);
   }

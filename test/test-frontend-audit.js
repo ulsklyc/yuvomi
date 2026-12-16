@@ -21486,10 +21486,11 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   mit('recipes.js', /t\('common\.nameLabel'\)\}\$\{REQUIRED_MARK\}/);
   mit('contacts.js', /t\('contacts\.nameGroupLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   for (const key of ['loanPrincipalLabel', 'loanAmountLabel', 'loanInstallmentsLabel', 'loanStartMonthLabel']) {
-    mit('budget.js', new RegExp(`t\\('budget\\.${key}'\\)\\}\\$\\{REQUIRED_MARK\\}`));
+    mit('budget.js', new RegExp(`t\\('budget\\.${key}'\\)\\}\\$\\{foreign\\(REQUIRED_MARK\\)\\}`));
   }
-  assert.equal((read('../public/pages/budget.js').match(/t\('budget\.dateLabel'\)\}\$\{REQUIRED_MARK\}/g) ?? []).length, 2);
-  mit('budget.js', /<span id="lm-borrower-label">[\s\S]{0,120}<\/span>\$\{REQUIRED_MARK\}<\/label>/);
+  // Buchung und Umbuchung zeichnen seit Budget PR 2c mit lit-html: der Stern geht als fremdes Markup hinein.
+  assert.equal((read('../public/pages/budget.js').match(/t\('budget\.dateLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/g) ?? []).length, 2);
+  mit('budget.js', /<span id="lm-borrower-label">[\s\S]{0,120}<\/span>\$\{foreign\(REQUIRED_MARK\)\}<\/label>/);
   // Die Abos zeichnen mit lit-html (PR 2): der Stern geht als fremdes Markup hinein.
   for (const key of ['nameLabel', 'amountLabel', 'nextPaymentLabel']) {
     mit('subscriptions.js', new RegExp(`t\\('subscriptions\\.${key}'\\)\\}\\$\\{foreign\\(REQUIRED_MARK\\)\\}`));
@@ -23656,7 +23657,9 @@ test('a starred label marks a required field, and a required field in a mixed fo
       // Nur bedingt Pflicht (`${isEdit ? 'required' : ''}`), aber der Stern steht
       // immer: das Kannfeld beim Anlegen sah aus wie Pflicht (Codex-Review zu #2059).
       const conditionalReq = (/[?:]\s*'required'/.test(attrs) || litRequired) && !/\srequired\b/.test(attrs.replace(/'required'/g, ''));
-      const conditionalStar = /[?:]\s*(?:foreign\()?REQUIRED_MARK\b/.test(text);
+      // In lit traegt der schaltbare Stern seine Bedingung als `?hidden=${...}` (Budget-Unterkategorie, PR 2c).
+      const conditionalStar = /[?:]\s*(?:foreign\()?REQUIRED_MARK\b/.test(text)
+        || /<span class="required-marker"[^>]*\s\?hidden=\$\{/.test(text);
       if (starred && conditionalReq && !conditionalStar) starNoReq.push(`${rel} #${id}: Stern immer, Pflicht nur bedingt`);
       if (!starred && required && !/type="(?:checkbox|radio|hidden)"/.test(attrs) && !SINGLE_FIELD.has(`${rel} #${id}`)) reqNoStar.push(`${rel} #${id}`);
     }
