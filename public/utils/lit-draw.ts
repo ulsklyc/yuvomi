@@ -92,8 +92,11 @@ export interface DrawOptions {
 
 /**
  * The markup as a fresh fragment of `doc`, its Lucide icons materialised
- * unless told otherwise: the one path behind `draw()`, `elementsOf()` and
- * `deferredReveal()` (utils/swipe-reveal.ts, the one caller outside this file).
+ * unless told otherwise: the one path behind `draw()` and `elementsOf()`.
+ * Exported for directives that own the moment their icons appear, such as
+ * `deferredReveal()` (utils/swipe-reveal.ts, the one caller outside this
+ * file). It is not a second draw path for pages: a page draws through
+ * `draw()` or `elementsOf()`.
  */
 export function fragmentOf(value: Markup, doc: Document, { icons = true }: DrawOptions = {}): DocumentFragment {
   // lit's own fragment: nothing else writes into it before it is inserted.
