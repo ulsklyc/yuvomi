@@ -135,7 +135,6 @@ export function renderTabs(container: HTMLElement) {
       <i data-lucide="plus" class="icon-md" aria-hidden="true"></i>
     </button>`}
   `);
-  if (window.lucide) window.lucide.createIcons({ el: bar });
   // Die gewaehlte Liste steht im Bild, auch wenn sie weiter rechts liegt -
   // nur wenn sie WECHSELT: ein Zaehlerstand baut die Leiste auch neu, und der
   // Daumen, der sie gerade quer geschoben hat, soll sie dort finden.
@@ -158,7 +157,6 @@ export function renderTabs(container: HTMLElement) {
   const tools = container.querySelector<HTMLElement>('#shopping-tools');
   if (tools) {
     draw(tools, actions);
-    if (window.lucide) window.lucide.createIcons({ el: tools });
   }
 }
 

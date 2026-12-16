@@ -303,7 +303,6 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   // Initiales Skeleton (all values are from i18n keys or hardcoded constants, no user data)
   draw(container, pageSkeleton({ isKanban, isHistory }));
 
-  if (window.lucide) window.lucide.createIcons({ el: container });
   // Schon das Skelett steht in der Spaltenform, nicht erst die Liste.
   syncSplitHeight(container);
 

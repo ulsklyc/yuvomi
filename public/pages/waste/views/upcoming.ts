@@ -170,7 +170,6 @@ function drawUpcoming(host: HTMLElement) {
       title: t('waste.emptyUpcomingTitle'),
       description: t('waste.emptyUpcomingDescription'),
     }))}`);
-    if (window.lucide) window.lucide.createIcons({ el: host });
     return;
   }
   const { primary, rest } = splitUpcomingByType(state.occurrences);
@@ -185,5 +184,4 @@ function drawUpcoming(host: HTMLElement) {
         ${rest.map(occurrenceRowHtml)}
       </div>
     ` : nothing}`);
-  if (window.lucide) window.lucide.createIcons({ el: host });
 }

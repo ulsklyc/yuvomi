@@ -207,14 +207,12 @@ export function renderKanban(container: HTMLElement) {
   const totalVisible = cols.reduce((n, c) => n + grouped[c.status].length, 0);
   if (isFiltered && totalVisible === 0) {
     draw(listEl, html`${foreign(searchEmptyHTML({ query: state.searchQuery, resetAttrs: { 'data-tasks-reset-search': '' } }))}`);
-    if (window.lucide) window.lucide.createIcons({ el: listEl });
     wireTaskSearchReset(container, listEl);
     return;
   }
 
   draw(listEl, html`${kanbanPager(cols, grouped)}${kanbanBoard(cols, grouped)}`);
 
-  if (window.lucide) window.lucide.createIcons({ el: listEl });
   wireKanbanSortable(container);
   wireKanbanClicks(container);
   wireKanbanPager(container);

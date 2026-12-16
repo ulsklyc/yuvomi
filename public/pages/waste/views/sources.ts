@@ -108,11 +108,9 @@ function drawSources(host: HTMLElement) {
       action: readOnly() ? null : { label: t('waste.importFileAction'), icon: 'upload', tone: 'secondary', attrs: { id: 'waste-empty-add-source' } },
     }))}`);
     host.querySelector('#waste-empty-add-source')?.addEventListener('click', () => wasteHooks.openImportWizard());
-    if (window.lucide) window.lucide.createIcons({ el: host });
     return;
   }
   draw(host, html`${state.sources.map(sourceRowHtml)}`);
-  if (window.lucide) window.lucide.createIcons({ el: host });
 }
 
 /**

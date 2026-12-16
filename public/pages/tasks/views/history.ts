@@ -210,7 +210,6 @@ function renderHistory(container: HTMLElement, { afterWrite = false, quiet = fal
       <button type="button" class="btn btn--secondary" id="history-more">${t('tasks.historyLoadMore')}</button>
     </div>` : nothing}
   `);
-  if (window.lucide) window.lucide.createIcons({ el: listEl });
   stagger(listEl.querySelectorAll('.history-row'), { host: listEl });
 
   wireHistoryPeople(listEl, container);

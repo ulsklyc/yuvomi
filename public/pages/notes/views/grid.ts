@@ -88,7 +88,6 @@ function drawGrid(grid: HTMLElement) {
   if (!visible.length) {
     const isFiltered = q.length > 0 || !!state.filterCreator || state.filterCategoryIds.length > 0;
     draw(grid, notesEmptyStateHtml(isFiltered));
-    if (window.lucide) window.lucide.createIcons({ el: grid });
     grid.querySelector('#empty-cta-notes')?.addEventListener('click', () => {
       document.querySelector<HTMLElement>('.page-fab')?.click();
     });
@@ -104,7 +103,6 @@ function drawGrid(grid: HTMLElement) {
   }
 
   draw(grid, gridMarkup(visible));
-  if (window.lucide) window.lucide.createIcons({ el: grid });
 }
 
 /**

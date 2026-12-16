@@ -139,7 +139,6 @@ export function renderWeekGrid() {
   draw(grid, html`${gutter}${days}`);
 
   grid.removeAttribute('aria-busy');
-  if (window.lucide) lucide.createIcons({ el: grid });
   // Vorschaubilder brauchen ihren Platzhalter-Ruecksturz per Listener (#1059) -
   // ein `onerror` im Markup waere ein Inline-Handler und CSP-verboten.
   wireRecipeThumbs(grid);

@@ -171,7 +171,6 @@ export function wireCategoryPicker(panel: HTMLElement, { editorIsCurrent, savePe
     );
 
     draw(categoryList, categoryOptionsMarkup(suggestions));
-    window.lucide?.createIcons({ el: categoryList });
     activeCategoryOption = activeCategoryOption >= suggestions.length ? -1 : activeCategoryOption;
     paintActiveCategoryOption([...categoryList.querySelectorAll<HTMLElement>('[role="option"]')]);
 
