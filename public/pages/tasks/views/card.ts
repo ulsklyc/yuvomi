@@ -3,14 +3,12 @@
  */
 
 import { collapseOut, expandIn } from '/utils/ux.js';
-import { REVEAL_ATTR } from '/utils/swipe-row.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { html, nothing, render } from 'lit-html';
-import { Directive, PartType, directive } from 'lit-html/directive.js';
-import type { ChildPart, PartInfo } from 'lit-html/directive.js';
+import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
+import { deferredReveal } from '/utils/swipe-reveal.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { isSoloHousehold } from '/utils/household.js';
@@ -83,34 +81,6 @@ function renderStartDateBadge(startDateStr: string | null | undefined): Markup {
     <i data-lucide="calendar-clock" class="icon-sm" aria-hidden="true"></i> <span class="due-date__label">${t('tasks.startsOn', { date: dateText(startKey) })}</span>
   </span>`;
 }
-
-class DeferredReveal extends Directive {
-  constructor(part: PartInfo) {
-    super(part);
-    if (part.type !== PartType.CHILD) throw new Error('deferredReveal() belongs in child position');
-  }
-
-  render(_content: Markup): unknown {
-    return nothing;
-  }
-
-  override update(part: ChildPart, [content]: [Markup]) {
-    const scope = part.options?.creationScope as Document | undefined;
-    const doc = typeof scope?.createElement === 'function' ? scope : document;
-    const tpl = doc.createElement('template');
-    tpl.setAttribute(REVEAL_ATTR, '');
-    render(content, tpl.content, { creationScope: doc });
-    return tpl;
-  }
-}
-
-/**
- * The content of a swipe panel, held back in a `<template>` until the first
- * swipe (`deferredRevealHtml` in utils/swipe-row.js, the same element and
- * attribute): lit keeps no part inside `<template>` content (LIT-BINDING), so
- * the template is built as a node and its content drawn into it.
- */
-const deferredReveal = directive(DeferredReveal);
 
 export function renderSwipeRow(task: Task, inner: Markup): Markup {
   const isDone = task.status === 'done';

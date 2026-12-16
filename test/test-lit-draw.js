@@ -34,6 +34,8 @@ import assert from 'node:assert/strict';
 import { html } from 'lit-html';
 import { FakeDocument, FakeElement } from './fake-dom.js';
 import { draw, elementsOf } from '../public/utils/lit-draw.ts';
+import { deferredReveal } from '../public/utils/swipe-reveal.ts';
+import { REVEAL_ATTR, deferredRevealHtml } from '../public/utils/swipe-row.js';
 
 /** @type {any[]} */
 let scopes = [];
@@ -149,6 +151,43 @@ test('draw(..., { icons: false }) and elementsOf(..., { icons: false }) leave th
   assert.equal(scopes.length, 0, 'createIcons ran although the caller owns its icons');
   assert.deepEqual(icons(host), ['i:check']);
   assert.deepEqual(icons(row), ['i:grip-vertical']);
+});
+
+// deferredReveal() (public/utils/swipe-reveal.ts, #3338): the lit twin of
+// deferredRevealHtml() in utils/swipe-row.js. A swipe panel's content waits in
+// a <template data-swipe-reveal> until the first swipe; expandSwipeReveals()
+// materialises its icons then (R22), so the draw must leave them alone.
+
+/** @param {any} tpl the children of a template's content, without lit's comment markers */
+const contentOf = (tpl) => tpl.content.childNodes.filter((/** @type {any} */ n) => n.nodeType !== 8).map((/** @type {any} */ n) => n.outerHTML);
+
+test('deferredReveal(): the content waits in a <template data-swipe-reveal>, its icons stay placeholders', () => {
+  const host = stage();
+  draw(host, html`<div class="swipe-reveal"><i data-lucide="grip-vertical"></i>${deferredReveal(html`<i data-lucide="check" class="icon-xl" aria-hidden="true"></i><span>Done</span>`)}</div>`);
+  const tpl = host.querySelector('template');
+  assert.ok(tpl, 'no <template> drawn');
+  assert.ok(tpl.hasAttribute(REVEAL_ATTR), `the template lacks ${REVEAL_ATTR}: expandSwipeReveals() would never find it`);
+  assert.deepEqual(icons(host), ['svg:grip-vertical'], 'the icons outside the template arrive materialised, nothing inside it is in the tree');
+  assert.equal(placeholders(tpl.content), 1, 'the held-back icon was materialised at draw time; expandSwipeReveals() owns it');
+  assert.ok(!scopes.includes(tpl.content), 'createIcons ran on the held-back content');
+});
+
+test('deferredReveal() draws what deferredRevealHtml() parses: the same element, attribute and content', () => {
+  const inner = '<i data-lucide="check" class="icon-xl" aria-hidden="true"></i><span>Done</span>';
+  const fromString = stage();
+  fromString.insertAdjacentHTML('afterbegin', deferredRevealHtml(inner));
+  const fromLit = stage();
+  draw(fromLit, html`${deferredReveal(html`<i data-lucide="check" class="icon-xl" aria-hidden="true"></i><span>Done</span>`)}`);
+  const a = fromString.querySelector('template');
+  const b = fromLit.querySelector('template');
+  assert.ok(a && b, 'one of the two ways drew no <template>');
+  assert.deepEqual(b.getAttributeNames(), a.getAttributeNames());
+  assert.equal(b.getAttribute(REVEAL_ATTR), a.getAttribute(REVEAL_ATTR));
+  assert.deepEqual(contentOf(b), contentOf(a));
+});
+
+test('deferredReveal() belongs in child position', () => {
+  assert.throws(() => draw(stage(), html`<div ${deferredReveal(html`<span>x</span>`)}></div>`), /child position/);
 });
 
 test('the real public/lucide-scope.js marks its createIcons `scoped`, and draw() materialises through it', async () => {

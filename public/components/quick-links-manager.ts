@@ -297,6 +297,12 @@ function mountDialog(body: HTMLElement, { signal }: DialogLifecycle, view: Dialo
   const parts: RootPart[] = [];
   const draw = () => {
     if (signal.aborted) return;
+    // lit's own render(), not draw() from utils/lit-draw.ts (#3338): this
+    // dialog draws into the SAME containers again on every input, and
+    // `repeat()`/`live()`/`guard()` keep the rows, the typed value and the
+    // focus across those draws. draw() makes fresh nodes each time, which
+    // would drop all three. The icons need no createIcons: `icon()` above
+    // hands them over as SVG nodes (iconElement), without data-lucide.
     parts[0] = render(view.body(), host);
     parts[1] = render(view.footer(), footer);
   };

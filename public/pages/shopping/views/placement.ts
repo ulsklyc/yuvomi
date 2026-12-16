@@ -15,7 +15,7 @@ import { placementOf } from '../model.ts';
 import { readOnly, shown } from '../access.ts';
 import { renderShoppingSummary } from './summary.ts';
 import { renderItemMeta, renderItemTags, itemStateLabel, renderItemDetailsMeta, doneRevealContent } from './item-row.ts';
-import { deferredReveal } from './reveal.ts';
+import { deferredReveal } from '/utils/swipe-reveal.ts';
 import { destroyItemSortables, refreshHandleLabels, wireItemReorder, wireSwipeGestures } from './reorder.ts';
 import { updateCheckedActions } from '../bulk.ts';
 import { toggleCategoryCollapse, toggleTickedSection, mountItems, applyLaneFreeze } from './list.ts';

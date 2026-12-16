@@ -13,7 +13,7 @@ import { checkedOf } from '../sync.ts';
 import { priceReadText, itemPriceCents } from '../prices.ts';
 import { readOnly } from '../access.ts';
 import { estimatedPrice } from './summary.ts';
-import { deferredReveal } from './reveal.ts';
+import { deferredReveal } from '/utils/swipe-reveal.ts';
 import type { ShoppingPriceItem, ShoppingItem } from '../types.ts';
 
 /**
