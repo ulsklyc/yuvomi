@@ -6,9 +6,11 @@ import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender } from '/components/modal.js';
 import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import { amountAttrs } from '/utils/amount-attrs.ts';
 import { parseAmountInput } from '/utils/money.js';
-import { amountInputAttrs } from '/utils/amount-field.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { state, budgetHooks } from './state.ts';
 import { readOnly } from './read-only.ts';
@@ -38,17 +40,17 @@ export async function openConfirmBookingModal(id: number | string) {
 
   const absAmount = Math.abs(entry.amount);
   const currency = entry.transfer_entry_id ? (state.accounts.find(account => account.id === entry.account_id)?.currency || state.currency) : state.currency;
-  const content = `
+  const body = html`
     <div class="form-group">
-      <p class="form-hint">${esc(t('budget.confirmHint'))}</p>
+      <p class="form-hint">${t('budget.confirmHint')}</p>
     </div>
     <div class="form-group">
-      <label class="form-label" for="cb-amount">${t('budget.amountLabel')}${REQUIRED_MARK}</label>
-      <input class="form-input" id="cb-amount"${amountInputAttrs(currency, absAmount)} required>
+      <label class="form-label" for="cb-amount">${t('budget.amountLabel')}${foreign(REQUIRED_MARK)}</label>
+      <input class="form-input" id="cb-amount" ${amountAttrs(currency, absAmount)} required>
     </div>
     <div class="form-group">
-      <label class="form-label" for="cb-date">${t('budget.dateLabel')}${REQUIRED_MARK}</label>
-      <yuvomi-datepicker type="date" id="cb-date" required value="${esc(entry.date)}"></yuvomi-datepicker>
+      <label class="form-label" for="cb-date">${t('budget.dateLabel')}${foreign(REQUIRED_MARK)}</label>
+      <yuvomi-datepicker type="date" id="cb-date" required value="${entry.date}"></yuvomi-datepicker>
     </div>
     <div class="modal-panel__footer modal-panel__footer--plain">
       <button class="btn btn--secondary" id="cb-cancel">${t('common.cancel')}</button>
@@ -57,7 +59,7 @@ export async function openConfirmBookingModal(id: number | string) {
 
   openSharedModal({
     title: t('budget.confirmTitle'),
-    content,
+    mount: (el: HTMLElement) => draw(el, body),
     size: 'sm',
     onSave(panel) {
       panel.querySelector('#cb-cancel').addEventListener('click', closeModal);

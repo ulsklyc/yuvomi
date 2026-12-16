@@ -7,7 +7,9 @@ import { openModal as openSharedModal, closeModal, captureModalContext, confirmO
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
+import { REQUIRED_MARK } from '/utils/html.js';
 import { parseAmountInput } from '/utils/money.js';
 import { amountFieldError, amountFieldHtml } from '/utils/amount-field.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
@@ -99,8 +101,8 @@ export function openAccountModal(account: BudgetAccount | null = null) {
   // JPY-Konto im EUR-Haushalt liesse Bruchteile von Yen zu.
   const accountCurrency = account?.currency || state.currency;
   const typeOpts = ACCOUNT_TYPES.map((key) =>
-    `<option value="${key}" ${isEdit && account!.type === key ? 'selected' : ''}>${esc(accountTypeLabel(key))}</option>`
-  ).join('');
+    html`<option value="${key}" ?selected=${isEdit && account!.type === key}>${accountTypeLabel(key)}</option>`
+  );
 
   const currentColor = isEdit ? (account!.color || '') : '';
   const activeType = isEdit ? account!.type : 'checking';
@@ -115,11 +117,11 @@ export function openAccountModal(account: BudgetAccount | null = null) {
     ...ACCOUNT_COLORS.map((c) => ({ value: c.value, label: t(c.nameKey) })),
   ];
 
-  const content = `
+  const content = html`
     <div class="form-group">
-      <label class="form-label" for="am-name">${t('budget.accountNameLabel')}${REQUIRED_MARK}</label>
+      <label class="form-label" for="am-name">${t('budget.accountNameLabel')}${foreign(REQUIRED_MARK)}</label>
       <input type="text" class="form-input" id="am-name" maxlength="100"
-             placeholder="${t('budget.accountNamePlaceholder')}" value="${esc(isEdit ? account!.name : '')}" required>
+             placeholder="${t('budget.accountNamePlaceholder')}" ${fieldDefault(isEdit ? account!.name : '')} required>
     </div>
     <div class="form-group">
       <label class="form-label" for="am-type">${t('budget.accountTypeLabel')}</label>
@@ -127,39 +129,39 @@ export function openAccountModal(account: BudgetAccount | null = null) {
     </div>
     <div class="form-group">
       <label class="form-label" for="am-balance">${t('budget.startingBalanceLabel')}</label>
-      ${amountFieldHtml({ id: 'am-balance', currency: accountCurrency, value: isEdit ? account!.starting_balance : '', required: false })}
+      ${foreign(amountFieldHtml({ id: 'am-balance', currency: accountCurrency, value: isEdit ? account!.starting_balance : '', required: false }))}
       <p class="form-hint">${t('budget.startingBalanceHint')}</p>
     </div>
-    <div id="am-credit-fields" ${activeType === 'credit' ? '' : 'hidden'}>
+    <div id="am-credit-fields" ?hidden=${activeType !== 'credit'}>
       <div class="form-group">
         <label class="form-label" for="am-credit-bank">${t('budget.creditBankLabel')}</label>
         <input type="text" class="form-input" id="am-credit-bank" maxlength="100"
-               placeholder="${t('budget.creditBankPlaceholder')}" value="${esc(isEdit ? (account!.credit_bank ?? '') : '')}">
+               placeholder="${t('budget.creditBankPlaceholder')}" ${fieldDefault(isEdit ? (account!.credit_bank ?? '') : '')}>
       </div>
       <div class="form-group">
         <label class="form-label" for="am-credit-limit">${t('budget.creditLimitLabel')}</label>
         <!-- Platzhalter aus der Kontowährung: bei JPY ist ein Hundertstel keine
              Einheit, die es gibt. Ein Rahmen ist nie negativ, 0 ist erlaubt, und
              leer heisst "kein Rahmen gepflegt". -->
-        ${amountFieldHtml({ id: 'am-credit-limit', currency: accountCurrency, value: isEdit ? (account!.credit_limit ?? '') : '', required: false })}
+        ${foreign(amountFieldHtml({ id: 'am-credit-limit', currency: accountCurrency, value: isEdit ? (account!.credit_limit ?? '') : '', required: false }))}
         <p class="form-hint">${t('budget.creditLimitHint')}</p>
       </div>
     </div>
     <div class="form-group">
       <span class="form-label" id="am-color-label">${t('budget.accountColorLabel')}</span>
-      ${colorPickerHtml({ id: 'am-color', value: currentColor, labelledBy: 'am-color-label', options: colorOptions, custom: false })}
+      ${foreign(colorPickerHtml({ id: 'am-color', value: currentColor, labelledBy: 'am-color-label', options: colorOptions, custom: false }))}
     </div>
 
     <div class="modal-panel__footer modal-panel__footer--plain">
       <div class="modal-panel__footer-group modal-panel__footer-group--tight">
-      ${isEdit ? `<button type="button" class="btn btn--danger-outline" id="am-delete">
+      ${isEdit ? html`<button type="button" class="btn btn--danger-outline" id="am-delete">
         <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
       </button>
       <button class="btn btn--secondary btn--icon" id="am-archive"
               aria-label="${account!.archived ? t('budget.unarchiveAccount') : t('budget.archiveAccount')}"
               title="${account!.archived ? t('budget.unarchiveAccount') : t('budget.archiveAccount')}">
         <i data-lucide="${account!.archived ? 'archive-restore' : 'archive'}" class="icon-md" aria-hidden="true"></i>
-      </button>` : '<div></div>'}
+      </button>` : html`<div></div>`}
       </div>
       <div class="modal-panel__footer-group">
         <button class="btn btn--secondary" id="am-cancel">${t('common.cancel')}</button>
@@ -171,7 +173,7 @@ export function openAccountModal(account: BudgetAccount | null = null) {
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('budget.editAccount') : t('budget.newAccount'),
     initialFocus: isEdit ? 'edit' : 'first-field',
-    content,
+    mount: (el: HTMLElement) => draw(el, content),
     size: 'sm',
     onSave(panel) {
       wireColorPicker(panel);

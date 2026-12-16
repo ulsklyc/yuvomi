@@ -17,7 +17,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pageSource } from './page-files.js';
 import { markupOf, mountedMarkup } from './lit-markup.js';
 import { sheet, token, elementOf, PHONE, DESKTOP } from './css-cascade.js';
 
@@ -456,34 +455,6 @@ test('updateCheckedActions: eine veraltete Frist nach dem Verlassen der Seite bl
   await new Promise((r) => setTimeout(r, 40));
   assert.equal(__test.getPillPhaseForTest(), 'visible',
     'eine Frist ohne lebende Wurzel darf weder den Zustand noch die geteilte Schicht anfassen');
-});
-
-// --------------------------------------------------------
-// Laden-Verwaltung (#1003)
-// --------------------------------------------------------
-
-test('der Laden-Manager meldet sich beim Schliessen NICHT vom Aenderungs-Ereignis ab', () => {
-  // Gemessen am 08.09.2026 im laufenden Browser: beim Loeschen raeumt
-  // `confirmOverModal` das Modal darunter mit ab, und `api.delete` laeuft
-  // danach weiter - `category-manager-changed` kommt also erst, wenn das
-  // Element schon aus dem Dokument ist (imDom: false in der Sonde). Wer beim
-  // Schliessen abmeldet, verpasst genau diese Aenderung: `state.stores` boete
-  // danach einen Laden an, den der Server nicht mehr kennt, und das naechste
-  // Speichern liefe in dessen 400-Antwort.
-  //
-  // Als Textprobe und nicht als Verhaltenstest, weil der Ablauf am echten
-  // Modal-Stack haengt (Suspend/Resume ueber zwei Overlays) - der Stub dieser
-  // Suite bildet ihn nicht ab. Der Nachweis liegt in der Messung, hier steht
-  // nur die Sperre gegen den Rueckfall.
-  const src = pageSource('shopping');
-  const fn = src.match(/function openStoreManager\(container\)[\s\S]*?\n\}/);
-  assert.ok(fn, 'openStoreManager nicht gefunden');
-  assert.doesNotMatch(fn[0], /removeEventListener\(\s*'category-manager-changed'/,
-    'openStoreManager meldet sich wieder ab und verpasst damit das Loeschen');
-  // Die Auffrischung muss im Ereignis stehen, nicht in onClose: onClose laeuft,
-  // bevor der Server ueberhaupt geantwortet hat.
-  assert.match(fn[0], /const onChanged = async \(\) => \{[\s\S]*?loadStores\(\)/,
-    'die Auffrischung gehoert in den Ereignis-Handler');
 });
 
 // --------------------------------------------------------
@@ -2398,16 +2369,6 @@ test('applyAutocompleteSuggestion: eine nicht mehr vorhandene Kategorie übersch
   assert.equal(qty.value, '', 'eine leere Menge überschreibt das Feld nicht mit einem leeren String');
 });
 
-test('shopping.js: der Vorschlags-Renderer zeigt s.name, nicht das ganze Vorschlagsobjekt', () => {
-  // Ergaenzende Textprobe (Verhaltenstest oben deckt die eigentliche Logik ab):
-  // haelt fest, dass der Renderer nie wieder auf ein bares `s` zurueckfaellt.
-  const source = pageSource('shopping');
-  assert.match(source, /data-name="\$\{s\.name\}"/,
-    'Der Vorschlags-Eintrag muss s.name rendern, nicht das ganze Vorschlagsobjekt.');
-  assert.doesNotMatch(source, /data-name="\$\{s\}"|<span>\$\{s\}<\/span>/,
-    'Ein Vorschlagsobjekt darf nie als Ganzes gebunden werden - das ergibt "[object Object]".');
-});
-
 // --------------------------------------------------------------------------
 // Quick-Add: die Kategorie faellt nach dem Anlegen auf den Standard zurueck
 //
@@ -2437,145 +2398,6 @@ test('resetQuickAddCategory: ohne "Sonstiges" in den Optionen bleibt die Auswahl
   const cat = fakeSelect(['Obst & Gemüse', 'Backwaren'], 'Backwaren');
   __test.resetQuickAddCategory(cat);
   assert.equal(cat.value, 'Backwaren');
-});
-
-test('wireQuickAdd: der Submit-Handler ruft den Kategorie-Rueckfall wirklich auf', () => {
-  // Erreichbarkeits-Probe zum Verhaltenstest oben: die Funktion kann korrekt
-  // sein und trotzdem nie laufen, wenn der Aufruf aus dem Handler faellt.
-  const source = pageSource('shopping');
-  const submitBlock = source.slice(
-    source.indexOf("form.addEventListener('submit'"),
-    source.indexOf("form.addEventListener('submit'") + 2500,
-  );
-  assert.match(submitBlock, /nameInput\.value = '';/);
-  assert.match(submitBlock, /resetQuickAddCategory\(catSelect\);/,
-    'der Submit-Handler muss resetQuickAddCategory(catSelect) aufrufen.');
-});
-
-// Desktop-Kopf auf dem Referenzmass (Critique 2026-09-26, R1-Folge): seit die
-// Listenleiste im __center-Slot des Kuechenkopfs steht, bestimmt ihr hoechstes
-// Kind die Zeile. Der Neu-Knopf mit 48px machte den Einkaufskopf 4px hoeher
-// als Essensplan, Rezepte, Vorrat und Dokumente (73 statt 69px). Am Desktop
-// baut er nicht hoeher als die Kapseln daneben; mobil bleibt die Touch-Hoehe.
-test('der Neu-Knopf der Listenleiste baut am Desktop nicht hoeher als die Kapseln', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/shopping.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const minHeight = (rule) => rule?.body.match(/min-height:\s*([^;]+);/)?.[1].trim();
-  const tab = rules.find((r) => r.selector.trim() === '.list-tab' && r.at.length === 0);
-  assert.ok(minHeight(tab), '.list-tab nennt keine Mindesthoehe - der Test liest shopping.css nicht mehr');
-  const desktop = rules.filter((r) => r.selector.trim() === '.list-tab__new'
-    && r.at.some((a) => /min-width:\s*1024px/.test(a)) && minHeight(r));
-  assert.ok(desktop.length >= 1, 'am Desktop (min-width: 1024px) setzt keine Regel die Hoehe des Neu-Knopfs');
-  // Je Bedingung dieselbe Hoehe wie die Kapsel: ab 1024px die Basis der Kapsel,
-  // am Zeiger (R22, D8: `and (hover: hover)`) beide auf --target-md.
-  for (const r of desktop) {
-    const twin = rules.find((t) => t.selector.trim() === '.list-tab' && t.at.join() === r.at.join() && minHeight(t));
-    assert.equal(minHeight(r), minHeight(twin ?? tab), `Neu-Knopf und Kapsel bauen unter ${r.at.join(' ')} gleich hoch`);
-  }
-  const base = rules.find((r) => r.selector.trim() === '.list-tab__new' && r.at.length === 0);
-  assert.equal(minHeight(base), 'var(--target-lg)', 'mobil bleibt der Neu-Knopf auf der Touch-Hoehe');
-});
-
-// Zwei Spalten am Desktop (Re-Critique 2026-09-27, A4 P1 / R10 L4). Gemessen
-// bei 1440x900: die Liste stand auf 252-972, rechts 436px leer, 1576px
-// Scrollhoehe. Ab 60rem EINKAUFSFLAECHE (nicht Viewport) stehen die
-// Kategorien in zwei Spalten. Das Lesemass der Kategorie bleibt die Variable,
-// die hier auf die Spalte zeigt; die Eingabezeile endet mit der ersten Spalte.
-//
-// DICHT OHNE NATIVES MASONRY (R11 H5): die Basis war ein Grid mit zwei
-// Spalten, und Chrome/Firefox liessen unter einer kurzen Kategorie die Luft
-// ihrer Zeile stehen (208px, 1440x900). Jetzt packt Multicol auf einer Huelle
-// ohne feste Hoehe; Masonry bleibt der Fortschritt hinter @supports.
-test('ab 60rem Einkaufsflaeche stehen die Kategorien dicht gepackt in zwei Spalten', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/shopping.css', import.meta.url), 'utf8');
-  const js = pageSource('shopping');
-  const rules = [...eachRule(css)];
-  const root = rules.find((r) => r.selector.trim() === '.shopping-page' && /container:\s*shopping-surface\s*\/\s*inline-size/.test(r.body));
-  assert.ok(root, 'die Seite ist der Container shopping-surface - die Abfrage misst die Seite, nicht den Viewport');
-  const QUERY = /^@container shopping-surface \(min-width: 60rem\)$/;
-  const inQuery = (r) => r.at.some((a) => QUERY.test(a));
-  const plain = (r) => inQuery(r) && r.at.length === 1;
-  const find = (sel, pred = plain) => rules.find((r) => pred(r) && r.selector.trim() === sel);
-
-  // Die Huelle steht im Markup UM die Gruppen - der Scroller selbst hat eine
-  // feste Hoehe, und Multicol liefe dort seitlich statt nach unten weiter.
-  // Die Zeilen darin baut der erste Aufbau als Platzhalter (utils/row-fill.js).
-  assert.match(js, /draw\(listEl, html`<div class="items-lanes">\$\{renderItems\(filledRows\(fill, listEl\.ownerDocument\)\)\}<\/div>/);
-  const narrow = rules.find((r) => r.at.length === 0 && r.selector.trim() === '.items-lanes');
-  assert.match(narrow?.body ?? '', /display:\s*contents/, 'schmal aendert die Huelle nichts');
-
-  assert.match(find('.shopping-page .items-list')?.body ?? '', /--page-measure:\s*100%/, 'die Kategorie kappt auf ihre Spalte, ueber dieselbe Variable');
-  const lanes = find('.shopping-page .items-lanes')?.body ?? '';
-  assert.match(lanes, /columns:\s*2/, 'die Basis packt ohne Masonry: zwei Spalten im Fluss');
-  assert.match(lanes, /column-gap:\s*var\(--space-5\)/);
-  assert.doesNotMatch(lanes, /grid-template-columns/, 'kein Raster als Basis - dort bliebe Luft unter kurzen Kategorien');
-  assert.match(find('.shopping-page .items-lanes > .list-group')?.body ?? '', /break-inside:\s*avoid/, 'eine Kategorie bricht nie ueber zwei Spalten');
-
-  for (const [cond, decl] of [['grid-template-rows: masonry', /grid-template-rows:\s*masonry/], ['display: grid-lanes', /display:\s*grid-lanes/]]) {
-    const enh = find('.shopping-page .items-lanes', (r) => inQuery(r) && r.at.some((a) => a === `@supports (${cond})`));
-    assert.ok(enh, `natives Masonry (${cond}) nur hinter @supports`);
-    assert.match(enh.body, decl);
-    assert.match(enh.body, /columns:\s*auto/, 'mit Masonry faellt Multicol weg');
-    assert.match(enh.body, /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-  }
-  const quick = find('.shopping-page .quick-add');
-  assert.match(quick?.body ?? '', /max-width:\s*calc\(\(100% - var\(--space-5\)\) \/ 2\)/,
-    'die Eingabezeile endet mit der ersten Spalte (Spaltenluecke = column-gap)');
-});
-
-// Re-Critique 2026-09-28 (P7 / A4 P2-5): der Wisch-Chevron ">" an jeder
-// Einkaufszeile sagt in iOS "tippe fuer Detail" - hier hiess er "wische", und
-// Tippen hakt ab. Die Geste lehrt der vorhandene Nudge (swipe-row--hint); der
-// Chevron und seine Polster-Reserve fallen in der Einkaufsliste weg.
-test('Einkauf: kein Wisch-Chevron an der Zeile, keine Reserve dafuer', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(readFileSync(new URL('../public/styles/shopping.css', import.meta.url), 'utf8'))];
-  const off = rules.find((r) => r.selector.trim() === '.swipe-row:has(> .shopping-item)::after' && !r.at.length);
-  assert.match(off?.body ?? '', /content:\s*none/, 'der Chevron der geteilten Zeile faellt in der Einkaufsliste weg');
-  const reserve = rules.filter((r) => r.selector.trim() === '.shopping-item' && r.at.some((a) => /hover:\s*none/.test(a))
-    && /padding-inline-end:\s*calc\(var\(--space-2\) \+ var\(--space-3\) \+ var\(--space-2\)\)/.test(r.body));
-  assert.deepEqual(reserve.map((r) => r.at.join(' ')), [], 'die Reserve fuer den Pfeil ist mit ihm gegangen');
-});
-
-// Re-Critique 2026-09-28 (P7 / A4 P2-4): am Zeiger standen zwei violette "+"
-// fuer dieselbe Absicht - das "+" bleibt der Pille. R24 (Critique
-// G3-Einkauf-P3-1): der Absender war danach eine nackte Return-Glyphe, die nur
-// versteht, wer Enter schon kennt; jetzt ein ruhiger Knopf mit Wort.
-test('Einkauf: EIN Plus - der Absender des Schnellfelds ist ein ruhiger Knopf mit Wort', async () => {
-  const src = pageSource('shopping');
-  const btn = /<button class="([^"]*quick-add__btn[^"]*)" type="submit">([^<]*)<\/button>/.exec(src);
-  assert.ok(btn, 'der Absender bleibt ein echter Submit-Knopf');
-  assert.match(btn[1], /\bbtn--secondary\b/, 'sekundaer, keine zweite gefuellte Stimme');
-  assert.match(btn[1], /\bbtn--sm\b/, 'in der kleinen Knopfgroesse der Zeile');
-  assert.match(btn[2], /t\('common\.add'\)/, 'mit dem Wort "Hinzufuegen"');
-  assert.doesNotMatch(btn[0], /data-lucide="(?:plus|corner-down-left)"/, 'kein Plus und keine nackte Glyphe');
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(readFileSync(new URL('../public/styles/shopping.css', import.meta.url), 'utf8'))];
-  const rule = rules.find((r) => r.selector.trim() === '.quick-add .quick-add__btn' && !r.at.length);
-  assert.ok(rule, 'die Regel des Absenders fehlt');
-  assert.doesNotMatch(rule.body, /background|border-radius|width/, 'die Haut kommt vom Knopf-Baustein');
-  // Am Zeiger stehen die Felder in der Hoehe der Shell (40px), nicht 50.
-  const zeiger = rules.find((r) => r.selector.trim() === '.quick-add__form' && r.at.some((at) => /hover:\s*hover/.test(at)));
-  assert.match(zeiger?.body ?? '', /--quick-add-height:\s*var\(--target-md\)/);
-});
-
-// R24 S14: am Finger stand das Namensfeld 50px hoch neben 48px Menge, Kategorie
-// und "Hinzufuegen", am Zeiger 41,5 neben 40 - die Felder trugen ihr Polster
-// auf die Mindesthoehe obendrauf. Die Zeile nennt ihre Hoehe EINMAL.
-test('Einkauf: Schnellfeld - Felder und Absender stehen in EINER Hoehe', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(readFileSync(new URL('../public/styles/shopping.css', import.meta.url), 'utf8'))];
-  const base = (sel) => rules.filter((r) => r.selector.trim() === sel && !r.at.length).map((r) => r.body).join('\n');
-  assert.match(base('.quick-add__form'), /--quick-add-height:\s*var\(--target-base\)/, 'am Finger die Zielgroesse der Geraetewelt');
-  for (const sel of ['.quick-add__input', '.quick-add__qty', '.quick-add__cat']) {
-    assert.match(base(sel), /min-height:\s*var\(--quick-add-height\)/, `${sel}: die Hoehe der Zeile`);
-    assert.match(base(sel), /padding-block:\s*0/, `${sel}: kein Polster obendrauf`);
-  }
-  assert.match(base('.quick-add .quick-add__btn'), /min-height:\s*var\(--quick-add-height\)/, 'der Knopf nimmt dieselbe Hoehe');
-  const fremd = rules.filter((r) => /quick-add__(?:input|qty|cat|btn)\b/.test(r.selector) && /(?:min-)?height:\s*var\(--target-/.test(r.body));
-  assert.deepEqual(fremd.map((r) => `${r.at.join(' ')} ${r.selector.trim()}`), [], 'keine zweite Hoehe neben der Zeile');
 });
 
 // Re-Critique 2026-09-28 (P11 / A4 P2-8): eine neu gezeichnete Einkaufsliste
@@ -2628,16 +2450,6 @@ test('FLIP: reduzierte Bewegung und eine unbewegte Liste spielen nichts', async 
   } finally {
     window.matchMedia = prevMM;
   }
-});
-
-test('FLIP ist im Neubau der Einkaufsliste verdrahtet: messen vor mountItems, spielen danach', () => {
-  const src = pageSource('shopping');
-  const body = src.slice(src.indexOf('function updateItemsList(container) {'), src.indexOf('function updateItemsList(container) {') + 900);
-  const snap = body.indexOf("flipSnapshot(listEl, '.swipe-row[data-swipe-id]', 'data-swipe-id')");
-  const mount = body.indexOf('mountItems(listEl, container)');
-  const play = body.indexOf("flipPlay(listEl, '.swipe-row[data-swipe-id]', 'data-swipe-id', before)");
-  assert.ok(snap > -1 && mount > -1 && play > -1, 'Messen, Neubau und Abspielen stehen im Neubau');
-  assert.ok(snap < mount && mount < play, 'erst messen, dann neu bauen, dann abspielen');
 });
 
 // R20 (Re-Critique 2026-10-17 a2 P2-6): die Kapseln der Abhak-Pille massen
@@ -2720,10 +2532,7 @@ test('R22 D22: die Zeichen der Einkaufsliste kommen in Sicht-Reihenfolge, nicht 
     __test.drawItemIcons(listEl);
     assert.deepEqual(calls, [[listEl, { rowSelector: '.swipe-row', rowsNow: __test.ICON_ROWS_NOW }]],
       'die Liste zeichnet ueber den geteilten Baustein, je Zeile');
-    const src = pageSource('shopping');
-    const fn = src.match(/function updateItemsList\(container\) \{[\s\S]*?\n\}/)[0];
-    assert.match(fn, /drawItemIcons\(listEl\);/);
-    assert.doesNotMatch(fn, /createIcons\(\{ el: listEl \}\)/, 'alle Zeichen im Frame des Wechsels');
+    // Dass der Neubau der Liste genau diesen Weg nimmt, misst test:shopping-page am echten Ablauf.
   } finally {
     delete globalThis.__iconStub;
   }

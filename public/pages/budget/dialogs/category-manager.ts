@@ -4,6 +4,8 @@
 
 import { openModal as openSharedModal, refocusAfterRender } from '/components/modal.js';
 import { t } from '/i18n.js';
+import { html } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { budgetCategoryLabel } from '/utils/category-labels.js';
 import '/components/category-manager.js';
 import { budgetHooks } from '../state.ts';
@@ -29,9 +31,10 @@ export function openCategoryManager() {
     budgetHooks.renderBody!();
     refocusAfterRender();
   };
+  const body = html`<yuvomi-category-manager></yuvomi-category-manager>`;
   openSharedModal({
     title: t('budget.manageCategories'),
-    content: '<yuvomi-category-manager></yuvomi-category-manager>',
+    mount: (el: HTMLElement) => draw(el, body),
     size: 'lg',
     onSave: (panel) => {
       const manager = panel.querySelector('yuvomi-category-manager');

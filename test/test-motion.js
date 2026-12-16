@@ -1699,9 +1699,7 @@ test('D3 (R21): der Zaehler wechselt im Frame des Austritts, nicht nach ihm - Au
   assert.match(reload, /previewGroupCounts\(container\);\s*await collapseOut\(lastInGroup \? group : row\)/, 'Aufgaben: die Zaehler stehen erst nach dem Austritt');
   const preview = tasks.slice(tasks.indexOf('function previewGroupCounts('), tasks.indexOf('function patchRowRemoval('));
   assert.match(preview, /groupBy\(filteredTasks\(\), state\.groupMode\)/, 'Aufgaben: die Vorschau rechnet aus dem neuen Bestand, wie patchRowRemoval');
-  const shopping = pageSource('shopping');
-  const settle = shopping.slice(shopping.indexOf('function settleItemPlacements('), shopping.indexOf('function updateItemRow('));
-  assert.match(settle, /if \(closingRows\.length\) previewGroupCounts\(listEl, first\);\s*const closing = closingRows\.map\(\(row\) => collapseOut\(row\)\);/, 'Einkauf: die Zaehler stehen erst nach dem Umzug');
+  // Einkauf: den Zaehler im Frame des Austritts misst test:shopping-page am Abhaken.
 });
 
 /* R17, Bewegung: "das System steht, die Abdeckung fehlt". Acht Seiten bauten
@@ -1745,7 +1743,8 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
     ['contacts', /contact-item" data-id=\$\{c\.id\}/],
     // Die erwartete Abo-Zeile (#1844) hat keine Buchung und damit keine id;
     // jede Zeile MIT Buchung traegt sie weiter.
-    ['budget', /const rowInteraction = masked \? ''\s*: fromSubscription \? `data-open-subscription="[^`]+`\s*: `data-id="\$\{e\.id\}"`;/],
+    // Seit Budget PR 2c eine lit-Vorlage: das Attribut setzt die Direktive optionalAttr.
+    ['budget', /const rowInteraction = masked \? optionalAttr\('', ''\)\s*: fromSubscription \? optionalAttr\('data-open-subscription', [^\n]+\)\s*: optionalAttr\('data-id', String\(e\.id\)\);/],
     // Seit Inventar PR 2 eine lit-Vorlage: das Attribut ist gebunden, ohne Anfuehrungszeichen.
     ['inventory', /<div class="list-row" data-id=\$\{item\.id\} data-md-id=/],
     ['subscriptions', /data-swipe-id="\$\{subscription\.id\}"/],
@@ -1870,7 +1869,8 @@ test('Diagramme: Kurven und Ring der Berichte zeichnen sich einmal ein (drawChar
   assert.match(stats, /drawChartOnce\('budget-stats-donut', \{ arcs: host\.querySelectorAll\('\.budget-stats__donut circle'\) \}\);/);
   // Das Ringsegment traegt "Laenge Umfang" - daraus liest der Helfer den Startwert.
   // R19: je Segment 2 Einheiten Fuge (DONUT_GAP), der Strich bleibt ein Bogen.
-  assert.match(stats, /stroke-dasharray="\$\{Math\.max\(frac \* C - gap, 0\.5\)\.toFixed\(2\)\} \$\{C\.toFixed\(2\)\}"/);
+  assert.match(stats, /const dasharray = `\$\{Math\.max\(frac \* C - gap, 0\.5\)\.toFixed\(2\)\} \$\{C\.toFixed\(2\)\}`;/);
+  assert.match(stats, /stroke-dasharray="\$\{dasharray\}"/);
   // Der Helfer selbst: ohne fill (Endzustand = Markup), einmal je Sitzung.
   const ux = publicSource('utils/ux.js');
   const fn = ux.slice(ux.indexOf('export function drawChartOnce('), ux.indexOf('function settleAnimation('));
@@ -2052,14 +2052,7 @@ test('acknowledgeCheck: reduzierte Bewegung und verdeckter Tab bewegen nichts un
 });
 
 test('R18: jeder Abhak-Handler quittiert selbst - die Zeilen-Auffrischung nicht', () => {
-  const shopping = pageSource('shopping');
-  const toggle = shopping.slice(shopping.indexOf('async function toggleShoppingItem('), shopping.indexOf('async function toggleShoppingItem(') + 2600);
-  assert.match(toggle, /updateItemRow\(container, item\);[\s\S]{0,400}acknowledgeCheck\(checkOf\(container, id\), \{ checked: newVal === 1 \}\);/, 'Einkauf: Quittung im Tipp');
-  // updateItemRow laeuft auch fuer fremde Aenderungen (Live-Auffrischung) und
-  // beim Zuruecksetzen nach einem Fehler: dort hat niemand etwas beruehrt.
-  const refresh = shopping.slice(shopping.indexOf('function updateItemRow('), shopping.indexOf('function refreshItemName('));
-  assert.doesNotMatch(stripComments(refresh), /acknowledgeCheck/);
-
+  // Einkauf: Quittung im Tipp, keine in der Zeilen-Auffrischung - misst test:shopping-page am Verhalten.
   const tasks = pageSource('tasks');
   assert.match(tasks, /const settled = acknowledgeCheck\(target, \{ checked: nextStatus === 'done' \}\);/, 'Aufgabe: Quittung laeuft neben dem Roundtrip');
   // Seit R24 laeuft die Anfrage neben der Quittung (`pending`), das Neuzeichnen wartet auf beide.
