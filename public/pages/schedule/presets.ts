@@ -2,8 +2,10 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { USER_COLOR_DEFAULT } from '/utils/color.js';
 import { setColorPickerValue } from '/utils/color-picker.js';
 import { scheduleMod } from './state.ts';
@@ -177,17 +179,14 @@ function shiftPresetOptgroups() {
   return groups;
 }
 
-export function shiftPresetOptions(): string {
-  const groupsHtml = shiftPresetOptgroups().map((group) => '<optgroup label="' + esc(group.label) + '">'
-    + group.presets.map((preset) => option(preset.key, shiftPresetLabel(preset.key))).join('')
-    + '</optgroup>').join('');
-  return option('', t('schedule.presetCustom'), true) + groupsHtml;
+export function shiftPresetOptions(): Markup {
+  const groups = shiftPresetOptgroups().map((group) => html`<optgroup label="${group.label}">${group.presets.map((preset) => option(preset.key, shiftPresetLabel(preset.key)))}</optgroup>`);
+  return html`${option('', t('schedule.presetCustom'), true)}${groups}`;
 }
 
 export function setShiftIconButtonIcon(button: Element, iconName: string | null | undefined): void {
   button.querySelectorAll('i[data-lucide], svg.lucide').forEach((el) => el.remove());
-  button.insertAdjacentHTML('afterbegin', '<i data-lucide="' + esc(iconName || 'plus') + '" aria-hidden="true"></i>');
-  window.lucide?.createIcons({ el: button });
+  draw(button, html`<i data-lucide="${iconName || 'plus'}" aria-hidden="true"></i>`, 'afterbegin');
 }
 
 export function applyShiftPreset(form: HTMLFormElement): void {

@@ -2,8 +2,10 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { foreign, fieldDefault } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.js';
 import { memberRanks, memberRankOf } from '/utils/member-order.js';
 import { emptyStateHTML } from '/utils/empty-state.js';
@@ -34,22 +36,17 @@ type CycleWindow = { anchor: string; cycleLength: number; validFrom: string | nu
 // diese Zeile rein lesend, und ein aktives <select>/<input> ohne Speicherpfad
 // (save-days schreibt ohnehin nur nach einem Klick auf den - hier fehlenden -
 // Speichern-Knopf) waere eine Eingabe, die niemals ankommt.
-export function dayRowFieldsHtml(shiftTypeId: number | string | null, fieldValues: Record<string, string> = {}, writable: boolean = true): string {
+export function dayRowFieldsHtml(shiftTypeId: number | string | null, fieldValues: Record<string, string> = {}, writable: boolean = true): Markup {
   const type = scheduleMod.state.types.find((t) => Number(t.id) === Number(shiftTypeId));
-  if (!type?.fields!.length) return '';
-  const disabledAttr = writable ? '' : ' disabled';
-  return '<div class="schedule-day-row-fields" data-day-row-fields>' + type.fields!.map((field) =>
-    formField(field.name, '<input class="form-input" data-field-value="' + field.id + '" maxlength="500" value="' + esc(fieldValues[field.id] ?? '') + '"' + disabledAttr + '>')
-  ).join('') + '</div>';
+  if (!type?.fields!.length) return nothing;
+  return html`<div class="schedule-day-row-fields" data-day-row-fields>${type.fields!.map((field) =>
+    formField(field.name, (id) => html`<input id="${id}" class="form-input" data-field-value="${field.id}" maxlength="500" ${fieldDefault(fieldValues[field.id] ?? '')} ?disabled=${!writable}>`)
+  )}</div>`;
 }
 
-export function dayRowHtml(position: number, shiftTypeId: number | string | null, writable: boolean, fieldValues: Record<string, string> = {}): string {
-  const remove = writable ? rowActionHtml({ icon: 'x', action: 'remove-pattern-day-row', label: t('schedule.removeCycleDayShift', { day: position + 1 }) }) : '';
-  const disabledAttr = writable ? '' : ' disabled';
-  return '<div class="schedule-day-row" data-day-row>'
-    + '<div class="schedule-day-row__main"><select class="form-input" data-day="' + position + '"' + disabledAttr + '>' + typeOptions(shiftTypeId) + '</select>' + remove + '</div>'
-    + dayRowFieldsHtml(shiftTypeId, fieldValues, writable)
-    + '</div>';
+export function dayRowHtml(position: number, shiftTypeId: number | string | null, writable: boolean, fieldValues: Record<string, string> = {}): Markup {
+  const remove = writable ? html`${foreign(rowActionHtml({ icon: 'x', action: 'remove-pattern-day-row', label: t('schedule.removeCycleDayShift', { day: position + 1 }) }))}` : nothing;
+  return html`<div class="schedule-day-row" data-day-row><div class="schedule-day-row__main"><select class="form-input" data-day="${position}" ?disabled=${!writable}>${typeOptions(shiftTypeId)}</select>${remove}</div>${dayRowFieldsHtml(shiftTypeId, fieldValues, writable)}</div>`;
 }
 
 /** Die Zeilen eines Zyklustags aus den gespeicherten Tagen, je Position. */
@@ -68,18 +65,18 @@ function patternDaysByPosition(pattern: SchedulePattern): Map<number, PatternCla
  * ("1 · Do 10.09."), nicht nur eine nackte Nummer - `data-day-group-label` ist
  * der Anker, an dem updateCycleDayHeadersFor() den Text austauscht, sobald
  * Start oder Zykluslaenge sich aendern, ohne die Zeilen neu zu bauen. */
-export function dayGroupHtml(position: number, classes: PatternClass[] | null | undefined, writable: boolean, { anchor, cycleLength, validFrom, validUntil }: CycleWindow): string {
-  const rows = (classes ?? [{ shiftTypeId: null, fieldValues: {} }]).map((day) => dayRowHtml(position, day.shiftTypeId, writable, day.fieldValues)).join('');
-  const add = writable ? '<button type="button" class="btn btn--secondary" data-action="add-pattern-day-row" data-position="' + position + '">' + esc(t('common.add')) + '</button>' : '';
+export function dayGroupHtml(position: number, classes: PatternClass[] | null | undefined, writable: boolean, { anchor, cycleLength, validFrom, validUntil }: CycleWindow): Markup {
+  const rows = (classes ?? [{ shiftTypeId: null, fieldValues: {} }]).map((day) => dayRowHtml(position, day.shiftTypeId, writable, day.fieldValues));
+  const add = writable ? html`<button type="button" class="btn btn--secondary" data-action="add-pattern-day-row" data-position="${position}">${t('common.add')}</button>` : nothing;
   const label = cycleDayHeaderLabel(anchor, cycleLength, validFrom, validUntil, position + 1);
-  return '<div class="form-field schedule-day-group" data-day-group="' + position + '"><span class="form-label" data-day-group-label>' + esc(label) + '</span><div class="schedule-day-rows">' + rows + '</div>' + add + '</div>';
+  return html`<div class="form-field schedule-day-group" data-day-group="${position}"><span class="form-label" data-day-group-label>${label}</span><div class="schedule-day-rows">${rows}</div>${add}</div>`;
 }
 
-export function patternDaysEditorHtml(pattern: SchedulePattern, writable: boolean): string {
+export function patternDaysEditorHtml(pattern: SchedulePattern, writable: boolean): Markup {
   const assigned = patternDaysByPosition(pattern);
   const window_ = { anchor: pattern.anchor_date, cycleLength: pattern.cycle_length, validFrom: pattern.valid_from, validUntil: pattern.valid_until };
-  const days = Array.from({ length: pattern.cycle_length }, (_, position) => dayGroupHtml(position, assigned.get(position), writable, window_)).join('');
-  return `<h3 class="u-card-title">${esc(t('schedule.cycleDays'))}</h3><p class="u-meta schedule-cycle-hint" data-cycle-hint>${esc(t('schedule.cycleDaysHint', { count: pattern.cycle_length }))}</p><div class="schedule-days" data-pattern-days>${days}</div>`;
+  const days = Array.from({ length: pattern.cycle_length }, (_, position) => dayGroupHtml(position, assigned.get(position), writable, window_));
+  return html`<h3 class="u-card-title">${t('schedule.cycleDays')}</h3><p class="u-meta schedule-cycle-hint" data-cycle-hint>${t('schedule.cycleDaysHint', { count: pattern.cycle_length })}</p><div class="schedule-days" data-pattern-days>${days}</div>`;
 }
 
 /* EINE ZEILE JE SCHICHTPLAN, BEARBEITEN IM DIALOG (Entscheidung R17, E1). Bis
@@ -87,20 +84,20 @@ export function patternDaysEditorHtml(pattern: SchedulePattern, writable: boolea
  * "Speichern"; sieben Zyklustage waren mobil 964px Karte. Jetzt dieselbe Zeile
  * wie Ausnahmen und Zusatzschichten. Ein fremder Plan bleibt lesbar: "Details
  * anzeigen" oeffnet denselben Dialog ohne Schreibweg. */
-export function patternRow(pattern: SchedulePattern): string {
+export function patternRow(pattern: SchedulePattern): Markup {
   const writable = canWrite(pattern.user_id);
   // S-05: nur sichtbar, wenn dieser Plan HEUTE tatsaechlich gegen einen anderen
   // aktiven Plan derselben Person konkurriert (resolveWinningPatternId()
   // liefert sonst null) - ein einzelner aktiver Plan traegt kein Abzeichen.
   const winningId = resolveWinningPatternId(scheduleMod.state.patterns, pattern.user_id, todayKey());
   const winsBadge = winningId != null && Number(winningId) === Number(pattern.id)
-    ? '<span class="schedule-wins-badge">' + esc(t('schedule.patternWinsBadge')) + '</span>'
-    : '';
+    ? html`<span class="schedule-wins-badge">${t('schedule.patternWinsBadge')}</span>`
+    : nothing;
   const meta = userName(pattern.user_id);
   const actions = writable
     ? editDeleteMenu({ key: `pattern-${pattern.id}`, name: pattern.name, edit: { action: 'edit-pattern', id: pattern.id }, remove: { action: 'delete-pattern', id: pattern.id } })
-    : '<span class="row-actions schedule-row-actions">' + rowActionHtml({ icon: 'eye', action: 'edit-pattern', label: t('common.showDetails') + ': ' + pattern.name, attrs: { 'data-id': pattern.id } }) + '</span>';
-  return `<div class="list-row schedule-pattern-row" data-pattern-row="${pattern.id}"><div class="list-row__main"><span class="list-row__name">${esc(pattern.name)}${winsBadge}</span><span class="list-row__meta">${esc(meta)}</span></div>${actions}</div>`;
+    : html`<span class="row-actions schedule-row-actions">${foreign(rowActionHtml({ icon: 'eye', action: 'edit-pattern', label: t('common.showDetails') + ': ' + pattern.name, attrs: { 'data-id': pattern.id } }))}</span>`;
+  return html`<div class="list-row schedule-pattern-row" data-pattern-row="${pattern.id}"><div class="list-row__main"><span class="list-row__name">${pattern.name}${winsBadge}</span><span class="list-row__meta">${meta}</span></div>${actions}</div>`;
 }
 
 /**
@@ -132,16 +129,16 @@ export function patternsInMemberOrder(patterns: SchedulePattern[] = scheduleMod.
 // (typeOptions() liefert nur "Freier Tag") - derselbe Hinweistext wie im
 // Anlege-Formular (schedule.noShiftTypesHint, S-02/S-07), hier an die
 // Beschreibung angehaengt statt eines zweiten, aehnlich klingenden Schluessels.
-export function emptyPatternState() {
+export function emptyPatternState(): Markup {
   const description = scheduleMod.state.types.length
     ? t('schedule.emptyPatternsDescription')
     : `${t('schedule.emptyPatternsDescription')} ${t('schedule.noShiftTypesHint')}`;
-  return emptyStateHTML({
+  return html`${foreign(emptyStateHTML({
     icon: 'calendar-clock',
     title: t('schedule.emptyPatternsTitle'),
     description,
     action: readOnly() ? null : { label: t('schedule.addPattern'), icon: 'plus', tone: 'secondary', attrs: { 'data-action': 'open-create', 'data-view': 'patterns' } },
-  });
+  }))}`;
 }
 
 /**

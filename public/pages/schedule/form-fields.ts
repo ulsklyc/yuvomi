@@ -2,12 +2,15 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { foreign, fieldDefault } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { todayKey } from '/shared/date.js';
-import { advancedSection } from '/components/modal.js';
+import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { colorPickerHtml } from '/utils/color-picker.js';
@@ -27,10 +30,9 @@ import type { ShiftType, SchedulePattern, SchedulePerson, ScheduleOverride, Sche
 // (settings/pages/personal-schedule.js),
 // damit sich beide Stellen gleich bedienen, auch wenn diese hier in einem
 // Formular statt einer Karte lebt.
-export function reminderOffsetField(selectedMinutes: number | null | undefined): string {
+export function reminderOffsetField(selectedMinutes: number | null | undefined): Markup {
   const active = selectedMinutes != null;
-  return formSwitchRowHtml({ label: t('schedule.extraReminderOffset'), checked: active, attrs: { name: 'reminder_enabled' } })
-    + '<select class="form-input" name="reminder_offset_minutes" aria-label="' + esc(t('schedule.extraReminderOffset')) + '"' + (active ? '' : ' disabled') + '>' + reminderOffsetOptions(selectedMinutes) + '</select>';
+  return html`${foreign(formSwitchRowHtml({ label: t('schedule.extraReminderOffset'), checked: active, attrs: { name: 'reminder_enabled' } }))}<select class="form-input" name="reminder_offset_minutes" aria-label="${t('schedule.extraReminderOffset')}" ?disabled=${!active}>${foreign(reminderOffsetOptions(selectedMinutes))}</select>`;
 }
 
 /**
@@ -54,13 +56,13 @@ export function reminderOffsetField(selectedMinutes: number | null | undefined):
  * fuer Screenreader (`role="status"`), sichtbar ist das geteilte Skelett:
  * eine Zeile je gewaehlter Person in der Uebersicht, drei Bloecke in der
  * Auswertung. */
-export function scheduleLoadingHtml({ rows, lines }: { rows?: number; lines?: number }): string {
-  return `<div class="schedule-stat-loading" role="status" aria-live="polite"><span class="sr-only">${esc(t('common.loading'))}</span>${renderSkeletonList({ rows, lines })}</div>`;
+export function scheduleLoadingHtml({ rows, lines }: { rows?: number; lines?: number }): Markup {
+  return html`<div class="schedule-stat-loading" role="status" aria-live="polite"><span class="sr-only">${t('common.loading')}</span>${foreign(renderSkeletonList({ rows, lines }))}</div>`;
 }
 
-export function typeOptions(selected: number | string | null | undefined, includeFree = true): string {
-  const free = includeFree ? option('', t('schedule.freeDay'), selected == null || selected === '') : '';
-  return `${free}${scheduleMod.state.types.map((type) => option(type.id, shiftTypeLabel(type), Number(selected) === Number(type.id))).join('')}`;
+export function typeOptions(selected: number | string | null | undefined, includeFree = true): Markup {
+  const free = includeFree ? option('', t('schedule.freeDay'), selected == null || selected === '') : nothing;
+  return html`${free}${scheduleMod.state.types.map((type) => option(type.id, shiftTypeLabel(type), Number(selected) === Number(type.id)))}`;
 }
 /**
  * Wer als Besitzer:in angeboten wird (#1207): die Haushaltsmitglieder aus
@@ -75,9 +77,9 @@ function ownerIds() {
   for (const row of [...scheduleMod.state.patterns, ...scheduleMod.state.overrides, ...scheduleMod.state.extras]) ids.add(Number(row.user_id));
   return ids;
 }
-export function userOptions(selected: number | string | null | undefined): string {
+export function userOptions(selected: number | string | null | undefined): Markup {
   const eligible = ownerIds();
-  return scheduleMod.state.users.filter((user) => eligible.has(Number(user.id)) && (scheduleMod.canManageOthers || Number(user.id) === Number(scheduleMod.currentUserId))).map((user) => option(user.id, user.display_name || user.username, Number(selected) === Number(user.id))).join('');
+  return html`${scheduleMod.state.users.filter((user) => eligible.has(Number(user.id)) && (scheduleMod.canManageOthers || Number(user.id) === Number(scheduleMod.currentUserId))).map((user) => option(user.id, user.display_name || user.username, Number(selected) === Number(user.id)))}`;
 }
 
 /** Nur fuer Tests: den Zustand setzen, aus dem die Besitzer-Auswahl liest. */
@@ -95,55 +97,55 @@ export function setOwnerContext({ users = [], people = [], patterns = [], overri
   scheduleMod.currentUserId = me;
   scheduleMod.canManageOthers = mayManageOthers;
 }
-const LABELABLE_CONTROL = /<(input|select|textarea)\b(?![^>]*\stype="hidden")([^>]*)>/;
 // DER STERN FOLGT DER PFLICHT (R23, D8, Q1): traegt das Feld `required`, steht
 // hinter seinem Label `REQUIRED_MARK` - die Dialoge mischen Pflicht- und
 // Kannfelder. Filterzeilen (Statistik-Zeitraum) fragen nichts ab, was man
 // vergessen koennte, und schalten ihn mit `{ star: false }` ab.
-const REQUIRED_CONTROL = /^\s*<(?:input|select|textarea|yuvomi-datepicker)\b(?![^>]*type="color")[^>]*\srequired\b/;
-export function formField(label: string, control: string, className = '', { star = true }: { star?: boolean } = {}): string {
-  let html = control;
-  let forAttr = '';
-  const match = LABELABLE_CONTROL.exec(control);
-  if (match) {
-    const own = /\sid="([^"]+)"/.exec(match[2]);
-    const id = own ? own[1] : 'schedule-field-' + (++scheduleMod.formFieldSeq);
-    if (!own) html = control.slice(0, match.index) + '<' + match[1] + ' id="' + id + '"' + control.slice(match.index + 1 + match[1].length);
-    forAttr = ' for="' + id + '"';
-  }
-  const mark = star && REQUIRED_CONTROL.test(control) ? REQUIRED_MARK : '';
-  return '<div class="form-field ' + className + '"><label class="form-label"' + forAttr + '>' + esc(label) + mark + '</label>' + html + '</div>';
+//
+// SEIT DER LIT-SEITE (Schichtplan PR 2c) LIEST formField() SEIN FELD NICHT
+// MEHR AUS DEM MARKUP: bis dahin suchte ein Muster im String das erste
+// beschriftbare Feld (input, select, textarea, nie `type="hidden"`), spleisste
+// ihm eine id ein und sah nach `required`. Ein Template ist kein String; der
+// Aufrufer sagt es jetzt selbst. Ein beschriftbares Feld kommt als Funktion,
+// die die id bekommt, die das Label nennt (`(id) => html\`<input id="${id}" ...>\``);
+// alles andere (Datumswaehler, Knopf) als Markup ohne `for`. `required` sagt,
+// ob das Feld Pflicht ist - der Stern haengt daran wie vorher am Attribut.
+// Die id wird in derselben Reihenfolge vergeben wie zuvor: beim Aufruf.
+/** The control of a form field: a labelable one gets the id its label points at. */
+export type FieldControl = Markup | ((id: string) => Markup);
+
+export function formField(label: string, control: FieldControl, className = '', { star = true, required = false }: { star?: boolean; required?: boolean } = {}): Markup {
+  const id = typeof control === 'function' ? 'schedule-field-' + (++scheduleMod.formFieldSeq) : null;
+  const drawn = typeof control === 'function' ? control(id as string) : control;
+  const mark = star && required ? foreign(REQUIRED_MARK) : nothing;
+  const labelEl = id
+    ? html`<label class="form-label" for="${id}">${label}${mark}</label>`
+    : html`<label class="form-label">${label}${mark}</label>`;
+  return html`<div class="form-field ${className}">${labelEl}${drawn}</div>`;
 }
 
 // Die Farbe ist der geteilte Waehler (utils/color-picker.js, Critique R24
 // E6): eine radiogroup, also eine Gruppe mit sichtbarem Namen statt eines
 // `<label for>` - formField() wuerde sonst das "Eigene"-Feld darin benennen.
-function colorField(value: string | null | undefined) {
+function colorField(value: string | null | undefined): Markup {
   const labelId = 'schedule-color-label-' + (++scheduleMod.formFieldSeq);
-  return '<div class="form-field schedule-color-field"><span class="form-label" id="' + labelId + '">' + esc(t('schedule.color')) + '</span>'
-    + colorPickerHtml({ name: 'color', value: value ?? SHIFT_COLOR_FALLBACK, labelledBy: labelId }) + '</div>';
+  return html`<div class="form-field schedule-color-field"><span class="form-label" id="${labelId}">${t('schedule.color')}</span>${foreign(colorPickerHtml({ name: 'color', value: value ?? SHIFT_COLOR_FALLBACK, labelledBy: labelId }))}</div>`;
 }
 
-export function shiftFields(type: Partial<ShiftType> = {}): string {
-  return [
-    formField(t('schedule.name'), '<input class="form-input" required name="name" maxlength="200" value="' + esc(type.name ?? '') + '">'),
-    formField(t('schedule.shortCode'), '<input class="form-input" name="short_code" maxlength="12" value="' + esc(type.short_code ?? '') + '">'),
+export function shiftFields(type: Partial<ShiftType> = {}): Markup {
+  return html`${[
+    formField(t('schedule.name'), (id) => html`<input id="${id}" class="form-input" required name="name" maxlength="200" ${fieldDefault(type.name ?? '')}>`, '', { required: true }),
+    formField(t('schedule.shortCode'), (id) => html`<input id="${id}" class="form-input" name="short_code" maxlength="12" ${fieldDefault(type.short_code ?? '')}>`),
     colorField(type.color),
     // EIN Bedienelement fuer das Symbol (Critique R24 G1-Schichtplan-P2-3):
     // ohne Symbol steht kein durchgestrichenes Bild ("image-off" las sich wie
     // ein Fehler), sondern das Plus der Auswahl, die man gleich oeffnet.
-    formField(t('schedule.icon'), '<button type="button" class="btn btn--secondary schedule-icon-picker" data-action="pick-shift-icon">'
-      + '<i data-lucide="' + esc(type.icon || 'plus') + '" aria-hidden="true"></i>'
-      + '<span>' + esc(t('schedule.chooseIcon')) + '</span></button>'
-      + '<input type="hidden" name="icon" value="' + esc(type.icon ?? '') + '">'),
+    formField(t('schedule.icon'), html`<button type="button" class="btn btn--secondary schedule-icon-picker" data-action="pick-shift-icon"><i data-lucide="${type.icon || 'plus'}" aria-hidden="true"></i><span>${t('schedule.chooseIcon')}</span></button><input type="hidden" name="icon" ${fieldDefault(type.icon ?? '')}>`),
     // Beginn und Ende in EINER Zeile (`.form-pair`, Critique R24
     // G1-Schichtplan-P2-3) - die Zeitspanne liest sich wie im Termin-Dialog
     // als ein Paar; im schmalen Blatt faellt sie von selbst untereinander.
-    '<div class="form-pair schedule-time-pair">'
-      + formField(t('schedule.startTime'), '<yuvomi-datepicker name="start_time" type="time" label="' + esc(t('schedule.startTime')) + '" value="' + esc(type.start_time ?? '') + '"></yuvomi-datepicker>')
-      + formField(t('schedule.endTime'), '<yuvomi-datepicker name="end_time" type="time" label="' + esc(t('schedule.endTime')) + '" value="' + esc(type.end_time ?? '') + '"></yuvomi-datepicker>')
-      + '</div>',
-  ].join('');
+    html`<div class="form-pair schedule-time-pair">${formField(t('schedule.startTime'), html`<yuvomi-datepicker name="start_time" type="time" label="${t('schedule.startTime')}" value="${type.start_time ?? ''}"></yuvomi-datepicker>`)}${formField(t('schedule.endTime'), html`<yuvomi-datepicker name="end_time" type="time" label="${t('schedule.endTime')}" value="${type.end_time ?? ''}"></yuvomi-datepicker>`)}</div>`,
+  ]}`;
 }
 
 // "Zyklus beginnt am" und "Gueltig ab" standen als zwei Datumsfelder direkt
@@ -153,19 +155,19 @@ export function shiftFields(type: Partial<ShiftType> = {}): string {
 // aufgeklappt, sobald eine Grenze gesetzt ist, damit nichts Gesetztes
 // verschwindet. Die Felder bleiben im DOM (advancedSection), die Vorschau der
 // Zyklustage liest sie weiter ueber das Formular.
-export function patternFields(pattern: Partial<SchedulePattern> = {}): string {
+export function patternFields(pattern: Partial<SchedulePattern> = {}): Markup {
   const active = pattern.is_active === false || pattern.is_active === 0 ? '' : ' checked';
   const hasWindow = Boolean(pattern.valid_from || pattern.valid_until);
-  return [
-    formField(t('schedule.name'), '<input class="form-input" required name="name" maxlength="200" value="' + esc(pattern.name ?? '') + '">'),
-    formField(t('schedule.anchorDate'), '<yuvomi-datepicker required name="anchor_date" type="date" label="' + esc(t('schedule.anchorDate')) + '" value="' + esc(pattern.anchor_date ?? todayKey()) + '"></yuvomi-datepicker>'),
-    formField(t('schedule.cycleLength'), '<input class="form-input" required name="cycle_length" type="number" min="1" max="366" value="' + esc(String(pattern.cycle_length ?? 7)) + '">'),
-    formSwitchRowHtml({ label: t('schedule.active'), checked: Boolean(active), attrs: { name: 'is_active' } }),
-    advancedSection([
-      formField(t('schedule.validFrom'), '<yuvomi-datepicker name="valid_from" type="date" label="' + esc(t('schedule.validFrom')) + '" value="' + esc(pattern.valid_from ?? '') + '"></yuvomi-datepicker>'),
-      formField(t('schedule.validUntil'), '<yuvomi-datepicker name="valid_until" type="date" label="' + esc(t('schedule.validUntil')) + '" value="' + esc(pattern.valid_until ?? '') + '"></yuvomi-datepicker>'),
-    ].join(''), { open: hasWindow, hint: `${t('schedule.validFrom')}, ${t('schedule.validUntil')}` }),
-  ].join('');
+  return html`${[
+    formField(t('schedule.name'), (id) => html`<input id="${id}" class="form-input" required name="name" maxlength="200" ${fieldDefault(pattern.name ?? '')}>`, '', { required: true }),
+    formField(t('schedule.anchorDate'), html`<yuvomi-datepicker required name="anchor_date" type="date" label="${t('schedule.anchorDate')}" value="${pattern.anchor_date ?? todayKey()}"></yuvomi-datepicker>`, '', { required: true }),
+    formField(t('schedule.cycleLength'), (id) => html`<input id="${id}" class="form-input" required name="cycle_length" type="number" min="1" max="366" ${fieldDefault(String(pattern.cycle_length ?? 7))}>`, '', { required: true }),
+    foreign(formSwitchRowHtml({ label: t('schedule.active'), checked: Boolean(active), attrs: { name: 'is_active' } })),
+    advancedSectionMarkup([
+      formField(t('schedule.validFrom'), html`<yuvomi-datepicker name="valid_from" type="date" label="${t('schedule.validFrom')}" value="${pattern.valid_from ?? ''}"></yuvomi-datepicker>`),
+      formField(t('schedule.validUntil'), html`<yuvomi-datepicker name="valid_until" type="date" label="${t('schedule.validUntil')}" value="${pattern.valid_until ?? ''}"></yuvomi-datepicker>`),
+    ], { open: hasWindow, hint: `${t('schedule.validFrom')}, ${t('schedule.validUntil')}` }),
+  ]}`;
 }
 
 /* EINE ZEILE JE SCHICHTART, BEARBEITEN IM DIALOG (Entscheidung R17, E1). Bis
@@ -187,13 +189,13 @@ export function editDeleteMenu({ key, name, edit, remove }: {
   name: string;
   edit: { action: string; id?: number | string; attrs?: Record<string, string | number | boolean | null | undefined> };
   remove: { action: string; id?: number | string; attrs?: Record<string, string | number | boolean | null | undefined> };
-}): string {
-  return '<span class="row-actions schedule-row-actions">' + rowMenuHtml({
+}): Markup {
+  return html`<span class="row-actions schedule-row-actions">${foreign(rowMenuHtml({
     id: `schedule-menu-${key}`,
     label: t('common.moreActionsNamed', { name }),
     items: [
       { ...edit, icon: 'pencil', label: t('common.edit') },
       { ...remove, icon: 'trash-2', label: t('schedule.delete'), danger: true },
     ],
-  }) + '</span>';
+  }))}</span>`;
 }
