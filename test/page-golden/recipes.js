@@ -87,6 +87,8 @@ const PEAS = { id: 3, name: 'golden.pantry.peas', batch: 14 };
  * filter shows, the recipe reads only), with rice and peas matched to the pantry, so the
  * take button stands; a risotto of the household with one match and one open ingredient;
  * the stew of the meals seed as it is.
+ *
+ * @type {Array<[string, string, unknown, number]>}
  */
 const RICH = [['GET', '/api/v1/recipes', {
   data: [
