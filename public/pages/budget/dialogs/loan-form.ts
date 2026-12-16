@@ -28,7 +28,7 @@ interface LoanPreviewBody {
   followup_rate?: number;
 }
 
-function loanCurrencyFieldsHtml(loan: BudgetLoan | null): Markup {
+function loanCurrencyFields(loan: BudgetLoan | null): Markup {
   const currency = loan?.currency || state.currency;
   const isForeign = currency !== state.currency;
   const rate = Number(loan?.exchange_rate ?? 1);
@@ -88,7 +88,7 @@ function wireLoanCurrencyFields(panel: HTMLElement): void {
 // der Loan-Tab im Eintrags-Dialog und der eigene Darlehens-Dialog - teilen sich
 // diesen Baustein: die Richtung (#638) doppelt zu pflegen hieße, dass ein über
 // den einen Weg angelegter Kredit stumm wieder als Einnahme gebucht wird.
-function loanIdentityFieldsHtml(loan: BudgetLoan | null): Markup {
+function loanIdentityFields(loan: BudgetLoan | null): Markup {
   const borrowed = isBorrowedLoan(loan);
   return html`
     <div class="form-grid-2">
@@ -111,7 +111,7 @@ function loanIdentityFieldsHtml(loan: BudgetLoan | null): Markup {
 }
 
 /** Titel des Darlehens - selten gesetzt, er steht hinter "Weitere Angaben" (R24). */
-function loanTitleFieldHtml(loan: BudgetLoan | null): Markup {
+function loanTitleField(loan: BudgetLoan | null): Markup {
   return html`
     <div class="form-group">
       <label class="form-label" for="lm-title">${t('budget.loanTitleLabel')}</label>
@@ -123,7 +123,7 @@ function loanTitleFieldHtml(loan: BudgetLoan | null): Markup {
 // Konto für die Raten (#638): Bis dahin hatte der Raten-Eintrag nie eine
 // Kontozuordnung. Der Block entfällt komplett, solange kein Konto angelegt ist -
 // genau wie im Eintrags-Dialog.
-function loanAccountFieldHtml(loan: BudgetLoan | null): Markup {
+function loanAccountField(loan: BudgetLoan | null): Markup {
   if (!(state.accounts?.length)) return nothing;
   const opts = html`<option value="">${t('budget.noAccount')}</option>${state.accounts.map((a) =>
     html`<option value="${a.id}" ?selected=${loan?.account_id === a.id}>${a.name}</option>`
@@ -154,7 +154,7 @@ function wireLoanDirectionField(panel: HTMLElement): void {
 // != 'none' werden Betrag/Ratenanzahl ausgeblendet (der Server leitet sie aus
 // Kreditsumme + Sollzins + Anfangstilgung ab) und stattdessen die Zinsfelder
 // gezeigt. Wird von beiden Dialogen (Neuanlage via + und Bearbeiten) genutzt.
-function loanInterestFieldsHtml(loan: BudgetLoan | null): Markup {
+function loanInterestFields(loan: BudgetLoan | null): Markup {
   const it = loan?.interest ?? null;
   const mode = it?.mode ?? 'none';
   // Die Kreditsumme ist ein Geldbetrag in der Darlehenswährung, nicht in der
@@ -382,7 +382,7 @@ function wireLoanPaidInstallmentsField(panel: HTMLElement): { setTerm: (months: 
  *                                  bei der Neuanlage; der Aufrufer kennt seinen Kontext
  *                                  (angezeigter Monat der Übersicht bzw. heute).
  */
-export function loanFormFieldsHtml(loan: BudgetLoan | null, { startMonth }: { startMonth: string }): TemplateResult {
+export function loanFormFields(loan: BudgetLoan | null, { startMonth }: { startMonth: string }): TemplateResult {
   const isEdit = Boolean(loan);
   const loanCurrency = loan?.currency || state.currency;
   /* DAS DARLEHEN IM GELDGERUEST (Critique R24 G4-Budget-P1-1): zwoelf Felder
@@ -394,7 +394,7 @@ export function loanFormFieldsHtml(loan: BudgetLoan | null, { startMonth }: { st
   const isForeign = loanCurrency !== state.currency;
   const more = Boolean(loan?.title || loan?.notes || loan?.account_id) || isForeign;
   return html`
-    ${loanIdentityFieldsHtml(loan)}
+    ${loanIdentityFields(loan)}
     <div class="form-grid-2" id="lm-manual-fields">
       <div class="form-group">
         <label class="form-label" for="lm-amount">${t('budget.loanAmountLabel')}${foreign(REQUIRED_MARK)}</label>
@@ -406,7 +406,7 @@ export function loanFormFieldsHtml(loan: BudgetLoan | null, { startMonth }: { st
                inputmode="numeric" ${fieldDefault(loan?.installment_count != null ? String(loan.installment_count) : '')} required>
       </div>
     </div>
-    ${loanInterestFieldsHtml(loan)}
+    ${loanInterestFields(loan)}
     <div class="form-grid-2">
     <div class="form-group">
       <label class="form-label" for="lm-start">${t('budget.loanStartMonthLabel')}${foreign(REQUIRED_MARK)}</label>
@@ -429,16 +429,16 @@ export function loanFormFieldsHtml(loan: BudgetLoan | null, { startMonth }: { st
       <p class="form-hint budget-loan-hint">${t('budget.loanPaidInstallmentsHint')}</p>
     </div>`}
     ${advancedSectionMarkup(html`
-    ${loanTitleFieldHtml(loan)}
-    ${loanAccountFieldHtml(loan)}
-    ${loanCurrencyFieldsHtml(loan)}
+    ${loanTitleField(loan)}
+    ${loanAccountField(loan)}
+    ${loanCurrencyFields(loan)}
     <div class="form-group">
       <label class="form-label" for="lm-notes">${t('budget.loanNotesLabel')}</label>
       <textarea class="form-input" id="lm-notes" rows="3" maxlength="1000" .defaultValue=${loan?.notes ?? ''}></textarea>
     </div>`, { hint: t('budget.loanMoreDetailsHint'), open: more })}`;
 }
 
-/** Verhalten zu loanFormFieldsHtml() - ebenfalls die eine Stelle für beide Dialoge. */
+/** Verhalten zu loanFormFields() - ebenfalls die eine Stelle für beide Dialoge. */
 export function wireLoanFormFields(panel: HTMLElement): void {
   wireLoanDirectionField(panel);
   wireLoanCurrencyFields(panel);

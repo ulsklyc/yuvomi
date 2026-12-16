@@ -174,7 +174,7 @@
 }
 
 /* DER BEREICH DER STATISTIK AM WERT DES STEPPERS (Critique R24
- * G4-Budget-P2-5; budget.js statsRangeHtml): "Oktober 2026 | Monat ⌄" - die
+ * G4-Budget-P2-5; budget.js statsRangeMenu): "Oktober 2026 | Monat ⌄" - die
  * Wahl steht unmittelbar hinter dem Zeitraum, den sie aufloest, als ruhiger
  * Knopf in Kopfhoehe. */
 .budget-nav__range {
@@ -1359,7 +1359,7 @@
 
 /* --------------------------------------------------------
  * Mobil: EINE Kopfzeile statt Bilanz und Diagramm vor dem Hauptbuch
- * (Re-Critique 2026-09-27, A5 P2-5; budget.js `balanceGlanceHtml`)
+ * (Re-Critique 2026-09-27, A5 P2-5; budget.js `balanceGlance`)
  *
  * Unter 640px standen Bilanz-Titel, drei Kennzahl-Karten und das Diagramm vor
  * den Buchungen - erste Buchung bei y=634 von 844. Jetzt: ein Zeilentraeger
@@ -2135,7 +2135,7 @@ button.budget-bar-row:focus-visible {
   display: none;
 }
 
-/* Kopf-Menue der Buchungsliste (listToolsMenuHtml in budget.js). Die Groesse
+/* Kopf-Menue der Buchungsliste (listToolsMenu in budget.js). Die Groesse
  * des Icon-Knopfs gehoert der Shell (.btn--icon); hier steht nur, dass er neben
  * dem Titel nicht schrumpft. Die Eintraege sind das geteilte popover-menu. */
 .budget-list-tools {

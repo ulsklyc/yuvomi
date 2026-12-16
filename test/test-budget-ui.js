@@ -156,7 +156,7 @@ function fakeResetButton() {
 // Vergessen von `inert`) faellt hier durch.
 test('Zeitraum-Kopf: zurueck, Wert, vor - dahinter „Aktuell", per .is-current+inert verborgen im aktuellen Zeitraum (#1164, #1200)', () => {
   // (a) Reihenfolge im gerenderten Markup: der Reset steht HINTER dem Stepper.
-  const ids = [...budgetUi.monthNavHtml().matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  const ids = [...budgetUi.monthNav().matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(
     ids,
     ['budget-prev', 'budget-label', 'budget-next', 'budget-today', 'budget-range-slot', 'budget-range-trigger', 'budget-range-value', 'budget-range-menu', 'budget-period-note'],
@@ -318,7 +318,7 @@ test('updateTabs() verdrahtet syncCurrentButton() wirklich in den Render-Pfad', 
   }
 });
 
-// PR #1200 Review, Befund 5: monthNavHtml() rendert den Reset ohne
+// PR #1200 Review, Befund 5: monthNav() rendert den Reset ohne
 // .is-current/inert, und ohne diese Gegenmassnahme blitzt er bei jedem
 // frischen Laden von /budget sichtbar auf, bevor renderBody() ihn nach dem
 // ersten Laden wieder korrekt einstellt.
@@ -522,7 +522,7 @@ test('das Touch-Maß der Umschalter kommt aus dem Token, nicht aus der Leiste', 
 });
 
 test('R24 G4-Budget-P2-5: der Bereich der Statistik ist eine Wahl am Zeitraum im Kopf, ein Menue mit Haken', () => {
-  const nav = budgetUi.monthNavHtml();
+  const nav = budgetUi.monthNav();
   const label = nav.indexOf('id="budget-label"');
   const trigger = nav.indexOf('id="budget-range-trigger"');
   assert.ok(label > 0 && trigger > label, 'die Wahl steht hinter dem Wert des Steppers');
@@ -1897,7 +1897,7 @@ test('Einzelkategorie- und Unterkategoriefilter stimmen mit Liste und Status üb
 
     assert.deepEqual(budgetUi.visibleEntries().map((entry) => entry.id), [1]);
     assert.match(budgetUi.renderEntries(), /Fuel/);
-    assert.match(budgetUi.budgetChipHtml(), /budget\.catTransport › budget\.subcatFuel/);
+    assert.match(budgetUi.budgetChip(), /budget\.catTransport › budget\.subcatFuel/);
     assert.doesNotMatch(budgetUi.renderEntries(), /Groceries|Private details/);
 
     state.subcategoryFilter = null;
@@ -2019,7 +2019,7 @@ test('Chip und Leerzustand benennen "Ohne Unterkategorie"', () => {
       },
       entries: [{ id: 1, title: 'Fuel', amount: -40, date: '2026-06-03', category: 'transport', subcategory: 'fuel' }],
     });
-    const chip = budgetUi.budgetChipHtml();
+    const chip = budgetUi.budgetChip();
     assert.equal((chip.match(/budget\.catTransport › budget\.withoutSubcategory/g) ?? []).length, 2, 'Beschriftung und aria-label');
     assert.doesNotMatch(chip, /› ["<]/);
     assert.match(budgetUi.renderEntries(), /budget\.withoutSubcategory/);
@@ -2032,7 +2032,7 @@ test('Chip und Leerzustand benennen "Ohne Unterkategorie"', () => {
 test('Filter-Delegation haengt einmal am Seitenaufbau, nicht an jedem Body-Render', () => {
   assert.equal([...budget.matchAll(/budgetBody\?\.addEventListener\('click'/g)].length, 1);
   const renderBodyStart = budget.indexOf('function renderBody()');
-  const renderBodyEnd = budget.indexOf('\nfunction budgetChipHtml()', renderBodyStart);
+  const renderBodyEnd = budget.indexOf('\nfunction budgetChip()', renderBodyStart);
   assert.ok(renderBodyStart >= 0 && renderBodyEnd > renderBodyStart);
   assert.doesNotMatch(budget.slice(renderBodyStart, renderBodyEnd), /budgetBody\?\.addEventListener\('click'/);
 });
@@ -2912,7 +2912,7 @@ test('Listenkopf: Kategorien verwalten und CSV stehen in EINEM Menue, nicht als 
       month: '2026-09', budgetMode: 'shared', groupByResponsible: true,
       entries: [{ id: 1, total: -5, responsible_users: [{ id: 3, display_name: 'Linda' }] }],
     });
-    const html = budgetUi.listToolsMenuHtml();
+    const html = budgetUi.listToolsMenu();
     assert.equal((html.match(/popovertarget="budget-list-tools-menu"/g) ?? []).length, 1, 'genau ein Ausloeser');
     // Ohne die Einfachauswahlen fuer Sortierung und Konto (R19, test:budget-ledger-order).
     assert.equal((html.match(/<button\b(?![^>]*role="menuitemradio")/g) ?? []).length, 3, 'Ausloeser + Gruppierung + Kategorien, nichts sonst als Knopf');
@@ -2927,13 +2927,13 @@ test('Listenkopf: Kategorien verwalten und CSV stehen in EINEM Menue, nicht als 
       'kein beschrifteter Einzelknopf mehr im Listenkopf');
 
     Object.assign(budgetUi.state, { entries: [] });
-    const leer = budgetUi.listToolsMenuHtml();
+    const leer = budgetUi.listToolsMenu();
     assert.doesNotMatch(leer, /budget-csv-export|budget-group-responsible/, 'leerer Monat: kein Export, keine Gruppierung');
   } finally {
     Object.assign(budgetUi.state, vorher);
   }
   const src = withoutHtmlComments(budget);
-  assert.match(src, /<div class="budget-list-header__actions">\$\{listToolsMenuHtml\(\)\}<\/div>/,
+  assert.match(src, /<div class="budget-list-header__actions">\$\{listToolsMenu\(\)\}<\/div>/,
     'der Listenkopf rendert nur das Menue');
   assert.match(src, /installPopoverMenus\(container\)/, 'Position, Schliessen und Pfeiltasten an der stabilen Wurzel');
 });
@@ -3274,7 +3274,7 @@ test('Buchungsdialog: Betrag zuerst und gross, Seltenes hinter „Weitere Angabe
   assert.ok(pos('id="bm-category"') < pos('id="bm-date"'));
   assert.match(modal, /class="form-input budget-amount-input" id="bm-amount" \$\{amountAttrs\(entryCurrency, absAmount\)\}/, 'der Betrag ist der D1-Baustein (lit-Zwilling amountAttrs)');
   const adv = pos('${advancedSectionMarkup(html`');
-  for (const rare of ['id="bm-visibility"', 'responsiblePickerHtml(', "budgetToggleHtml('bm-recurring'", 'renderDocumentAttachField(']) {
+  for (const rare of ['id="bm-visibility"', 'responsiblePicker(', "budgetToggleHtml('bm-recurring'", 'renderDocumentAttachField(']) {
     assert.ok(pos(rare) > adv, `${rare} gehoert hinter „Weitere Angaben"`);
   }
   assert.ok(pos('id="bm-date"') < adv);
@@ -4143,7 +4143,7 @@ test('Darlehen tragen eine Flaeche wie jede Karte, ohne Hover-Sprung (Re-Critiqu
 /* MOBIL: EINE ZEILE STATT KENNZAHL-WAND (Re-Critique 2026-09-28, A5 P1-3).
  * Gemessen 390x844: erste Abo-Zeile y=478, erste Darlehenskarte y=413, erste
  * Gruppe der Aufteilung y=436 - hinter vier, drei (plus Summenzeile) und drei
- * Kennzahl-Karten. Die Uebersicht hatte die Loesung (balanceGlanceHtml): EINE
+ * Kennzahl-Karten. Die Uebersicht hatte die Loesung (balanceGlance): EINE
  * Zeile, die die Karten aufklappt. Dieselbe Zeile jetzt fuer Abos, Darlehen,
  * Aufteilung; die Darlehen-Summenzeile („2 aktiv · 175.444,93 € offen")
  * wiederholte die Karte RESTSCHULD und entfaellt. */
@@ -4474,7 +4474,7 @@ test('#1648: jedes Darlehensfeld steht genau einmal im Quelltext, und beide Dial
 
   for (const dialog of ['openBudgetModal', 'openLoanModal']) {
     const body = budgetFunction(dialog);
-    assert.match(body, /\$\{loanFormFieldsHtml\(/, `${dialog} baut die Darlehensfelder aus loanFormFieldsHtml()`);
+    assert.match(body, /\$\{loanFormFields\(/, `${dialog} baut die Darlehensfelder aus loanFormFields()`);
     assert.match(body, /wireLoanFormFields\(panel\)/, `${dialog} verdrahtet sie ueber wireLoanFormFields()`);
     assert.doesNotMatch(body, /wireLoan(?:Direction|Currency|Interest|PaidInstallments)Fields?\(/,
       `${dialog} verdrahtet keinen Teil der Liste an wireLoanFormFields() vorbei`);
@@ -4482,14 +4482,14 @@ test('#1648: jedes Darlehensfeld steht genau einmal im Quelltext, und beide Dial
 });
 
 test('#1648: die Feldliste traegt "Bereits gezahlte Raten" bei der Neuanlage, nicht beim Bearbeiten', () => {
-  const neu = markupOf(budgetUi.loanFormFieldsHtml(null, { startMonth: '2026-03' }));
+  const neu = markupOf(budgetUi.loanFormFields(null, { startMonth: '2026-03' }));
   const ids = [...neu.matchAll(/<(?:input|select|textarea)[^>]*\sid="(lm-[a-z-]+)"/g)].map((m) => m[1]);
   // Dazwischen steht nur der Faelligkeitstag (#1631), der zum Monat gehoert.
   assert.deepEqual(ids.slice(ids.indexOf('lm-start') + 1, ids.indexOf('lm-paid') + 1), ['lm-due-day', 'lm-paid'],
     'unter dem ersten Faelligkeitsmonat und seinem Tag');
   assert.match(neu, /<input\b(?=[^>]*\bid="lm-start")(?=[^>]*\bvalue="2026-03")/, 'der Aufrufer bestimmt die Vorbelegung des Startmonats');
 
-  const bestehend = markupOf(budgetUi.loanFormFieldsHtml(
+  const bestehend = markupOf(budgetUi.loanFormFields(
     { id: 1, title: 'Auto', borrower: 'Bank', total_amount: 1200, installment_count: 12, start_month: '2025-01' },
     { startMonth: '2026-03' },
   ));
@@ -4694,8 +4694,8 @@ test('#1656: jeder Grund des Servers ist eingeordnet, jedes Feld gibt es, jeder 
   assert.doesNotMatch(form, /status\(400\)/, 'eine 400 des Formulars geht am Grund vorbei');
 
   // Jedes genannte Feld steht im Formular - sonst landete die Absage still im Toast.
-  const html = markupOf(budgetUi.loanFormFieldsHtml(null, { startMonth: '2026-01' }))
-    + markupOf(budgetUi.loanFormFieldsHtml({ id: 1, title: 'T', borrower: 'B', total_amount: 100, installment_count: 2, start_month: '2026-01' }, { startMonth: '2026-01' }));
+  const html = markupOf(budgetUi.loanFormFields(null, { startMonth: '2026-01' }))
+    + markupOf(budgetUi.loanFormFields({ id: 1, title: 'T', borrower: 'B', total_amount: 100, installment_count: 2, start_month: '2026-01' }, { startMonth: '2026-01' }));
   const dir = new URL('../public/locales/', import.meta.url);
   const files = readdirSync(dir).filter((name) => name.endsWith('.json'));
   assert.ok(files.length >= 26, `zu wenige Sprachdateien gelesen (${files.length})`);
@@ -4732,7 +4732,7 @@ test('#1656: jeder Grund des Servers ist eingeordnet, jedes Feld gibt es, jeder 
 });
 
 test('#1656: die Textfelder des Darlehens lassen nicht mehr zu, als der Server annimmt', () => {
-  const html = markupOf(budgetUi.loanFormFieldsHtml(null, { startMonth: '2026-01' }));
+  const html = markupOf(budgetUi.loanFormFields(null, { startMonth: '2026-01' }));
   for (const [id, max] of [['lm-borrower', 100], ['lm-title', 200], ['lm-notes', 1000]]) {
     const tag = html.match(new RegExp(`<(?:input|textarea)[^>]*id="${id}"[^>]*>`))?.[0] ?? '';
     assert.match(tag, new RegExp(`maxlength="${max}"`), `${id}: ${tag}`);
@@ -5545,7 +5545,7 @@ async function speichere(werte, { loan = null } = {}) {
 }
 
 test('#1631: der Dialog hat EIN optionales Feld fuer den Faelligkeitstag, 1 bis 31', () => {
-  const neu = markupOf(budgetUi.loanFormFieldsHtml(null, { startMonth: '2026-03' }));
+  const neu = markupOf(budgetUi.loanFormFields(null, { startMonth: '2026-03' }));
   const feld = neu.match(/<input[^>]*id="lm-due-day"[^>]*>/)?.[0] ?? '';
   assert.equal([...neu.matchAll(/id="lm-due-day"/g)].length, 1, 'genau ein Feld');
   assert.match(feld, /type="number"/);
@@ -5557,7 +5557,7 @@ test('#1631: der Dialog hat EIN optionales Feld fuer den Faelligkeitstag, 1 bis 
   assert.match(feld, /aria-describedby="lm-due-day-hint"/);
   assert.match(neu, /id="lm-due-day-hint">budget\.loanDueDayHint</);
 
-  const bestehend = markupOf(budgetUi.loanFormFieldsHtml(
+  const bestehend = markupOf(budgetUi.loanFormFields(
     { id: 1, title: 'Auto', borrower: 'Bank', total_amount: 1200, installment_count: 12, start_month: '2025-01', due_day: 27 },
     { startMonth: '2026-03' },
   ));
@@ -5565,7 +5565,7 @@ test('#1631: der Dialog hat EIN optionales Feld fuer den Faelligkeitstag, 1 bis 
 });
 
 test('Budget 2c: Bearbeiten zeigt Richtung und Gegenueber des gespeicherten Darlehens', () => {
-  const geliehen = markupOf(budgetUi.loanFormFieldsHtml(
+  const geliehen = markupOf(budgetUi.loanFormFields(
     { id: 2, title: 'Auto', borrower: 'Hausbank', direction: 'borrowed', total_amount: 1200, installment_count: 12, start_month: '2025-01' },
     { startMonth: '2026-03' },
   ));
@@ -5573,7 +5573,7 @@ test('Budget 2c: Bearbeiten zeigt Richtung und Gegenueber des gespeicherten Darl
   assert.match(geliehen, /<option value="borrowed" selected>/, 'die Richtung "geliehen" ist gewaehlt');
   assert.doesNotMatch(geliehen, /<option value="lent" selected>/);
 
-  const verliehen = markupOf(budgetUi.loanFormFieldsHtml(
+  const verliehen = markupOf(budgetUi.loanFormFields(
     { id: 3, title: 'Rad', borrower: 'Mia', direction: 'lent', total_amount: 300, installment_count: 3, start_month: '2025-01' },
     { startMonth: '2026-03' },
   ));
@@ -8145,9 +8145,9 @@ test('R24: die Plan-Pille nennt das Kategoriebudget, nicht das Modul', async () 
 
 // Critique R24 G4-Budget-P2-1: die Umbuchung im Geldgeruest.
 test('R24: die Umbuchung - Betrag mit Waehrungszeichen, Von -> Auf in einer Zeile, Seltenes hinter "Weitere Angaben", Titel darf leer bleiben', async () => {
-  const { transferFieldsHtml, wireTransferForm } = await import('../public/pages/budget/dialogs/transfer.ts');
+  const { transferFields, wireTransferForm } = await import('../public/pages/budget/dialogs/transfer.ts');
   const accounts = [{ id: 1, name: 'Giro', currency: 'EUR' }, { id: 2, name: 'Spar', currency: 'EUR' }];
-  const html = markupOf(transferFieldsHtml({ accounts, categories: [{ key: 'financial_other', name: 'F' }], month: '2026-10', currency: 'EUR', budgetMode: 'shared' }));
+  const html = markupOf(transferFields({ accounts, categories: [{ key: 'financial_other', name: 'F' }], month: '2026-10', currency: 'EUR', budgetMode: 'shared' }));
   assert.match(html, /<div class="budget-amount-field">\s*<input class="form-input budget-amount-input" id="bt-amount"/, 'derselbe Betragsbaustein wie die Buchung');
   assert.match(html, /<span class="budget-amount-field__unit" id="bt-amount-unit">/, 'mit dem Zeichen der Waehrung im Feld');
   assert.match(html, /<div class="budget-transfer-route">[\s\S]*id="bt-from"[\s\S]*budget-transfer-route__arrow[\s\S]*id="bt-to"/, 'Von -> Auf in einer Zeile');
@@ -8193,13 +8193,13 @@ test('R24: der Typwechsel im Buchungsdialog haelt die Hoehe (kein Oberkantenspru
   const src = withoutComments(budget);
   assert.match(src, /const setType = \(type\) => \{\n\s*if \(type !== currentType\) holdHeight\(\);/);
   assert.match(src, /sheet\.style\.minBlockSize = `\$\{Math\.round\(height\)\}px`/);
-  const loan = src.slice(src.indexOf('function loanFormFieldsHtml('), src.indexOf('function wireLoanFormFields('));
+  const loan = src.slice(src.indexOf('function loanFormFields('), src.indexOf('function wireLoanFormFields('));
   const more = loan.slice(loan.indexOf('${advancedSectionMarkup(html`'));
-  for (const teil of ['loanTitleFieldHtml(loan)', 'loanAccountFieldHtml(loan)', 'loanCurrencyFieldsHtml(loan)', 'id="lm-notes"']) {
+  for (const teil of ['loanTitleField(loan)', 'loanAccountField(loan)', 'loanCurrencyFields(loan)', 'id="lm-notes"']) {
     assert.ok(more.includes(teil), `${teil} steht hinter "Weitere Angaben"`);
   }
   assert.match(more, /hint: t\('budget\.loanMoreDetailsHint'\), open: more/);
-  assert.ok(loan.indexOf('loanIdentityFieldsHtml(loan)') < loan.indexOf('id="lm-manual-fields"'), 'Richtung und Person zuerst');
+  assert.ok(loan.indexOf('loanIdentityFields(loan)') < loan.indexOf('id="lm-manual-fields"'), 'Richtung und Person zuerst');
 });
 
 // DER FOKUS KOMMT NACH DEM SCHLIESSEN ZURUECK (Stufe C, Budget PR 2b): ein Dialog,
