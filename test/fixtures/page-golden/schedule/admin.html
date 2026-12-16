@@ -1,0 +1,706 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/auth/users 200
+# GET /api/v1/calendar/holidays?from=2026-03-09&to=2026-03-15 200
+# GET /api/v1/preferences 200
+# GET /api/v1/schedule/custom-fields 200
+# GET /api/v1/schedule/entries?from=2026-03-08&to=2026-03-15 200
+# GET /api/v1/schedule/entries?from=2026-03-11&to=2026-03-11 200
+# GET /api/v1/schedule/extras 200
+# GET /api/v1/schedule/household-members 200
+# GET /api/v1/schedule/overrides 200
+# GET /api/v1/schedule/patterns 200
+# GET /api/v1/schedule/patterns/1/days 200
+# GET /api/v1/schedule/patterns/2/days 200
+# GET /api/v1/schedule/preferences 200
+# GET /api/v1/schedule/shift-types 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--full schedule-page" data-composition="full">
+    <header class="page-toolbar page-toolbar--period page-toolbar--period-inline page-toolbar--wrap schedule-toolbar">
+      <h1 class="page-toolbar__title">
+        Schichtplan
+      </h1>
+      <div class="page-toolbar__center schedule-nav" data-period-keys="1">
+        <div aria-label="09.03. - 15.03." class="schedule-overview__stepper" role="group">
+          <button aria-keyshortcuts="ArrowLeft" aria-label="Vorherige Woche" class="btn btn--icon period-stepper__prev" data-action="overview-week" data-direction="prev" type="button">
+            <i aria-hidden="true" data-lucide="chevron-left">
+            </i>
+          </button>
+          <span aria-live="polite" class="period-stepper__value schedule-overview__week-label">
+            09.03. - 15.03.
+          </span>
+          <button aria-keyshortcuts="ArrowRight" aria-label="Nächste Woche" class="btn btn--icon period-stepper__next" data-action="overview-week" data-direction="next" type="button">
+            <i aria-hidden="true" data-lucide="chevron-right">
+            </i>
+          </button>
+          <button class="btn btn--secondary is-current period-stepper__reset" data-action="overview-week" data-direction="today" inert type="button">
+            Heute
+          </button>
+        </div>
+        <div aria-label="Woche/Tag" class="has-seg-indicator schedule-overview__mode segmented" role="group">
+          <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+          </span>
+          <button aria-pressed="true" class="is-active segmented__item" data-action="overview-view-mode" data-mode="week" data-seg-active type="button">
+            Woche
+          </button>
+          <button aria-pressed="false" class="segmented__item" data-action="overview-view-mode" data-mode="day" type="button">
+            Tag
+          </button>
+        </div>
+        <button aria-haspopup="dialog" aria-label="Personen vergleichen (1)" class="btn btn--secondary schedule-overview__people" data-action="overview-people" title="Personen vergleichen" type="button">
+          <span class="avatar-stack">
+            <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);" title="Admin">
+              A
+            </span>
+          </span>
+        </button>
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+      <div aria-label="Schichtplan" class="has-seg-indicator page-toolbar__bar schedule-tabs sub-tabs-bar u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="schedule-body" aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="overview" id="schedule-tab-overview" role="tab" tabindex="0" type="button">
+          Übersicht
+        </button>
+        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="shifts" id="schedule-tab-shifts" role="tab" tabindex="-1" type="button">
+          Schichtarten
+        </button>
+        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="patterns" id="schedule-tab-patterns" role="tab" tabindex="-1" type="button">
+          Planung
+        </button>
+        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="statistics" id="schedule-tab-statistics" role="tab" tabindex="-1" type="button">
+          Auswertung
+        </button>
+      </div>
+    </header>
+    <div class="schedule-today-slot">
+    </div>
+    <div class="schedule-body" id="schedule-body" role="tabpanel" tabindex="0">
+      <div class="schedule-content schedule-content--grid">
+        <section class="schedule-overview schedule-overview--grid" style="--schedule-days: 7; --schedule-lanes: 1;">
+          <div class="schedule-overview__head">
+            <div class="schedule-overview__head-row">
+              <div aria-hidden="true" class="schedule-overview__corner">
+              </div>
+              <div class="schedule-overview__day-head">
+                <div aria-label="Tagesansicht für 09.03. öffnen" class="week-view__day-header" data-action="overview-open-day" data-date="2026-03-09" role="button" tabindex="0">
+                  <div class="week-view__day-name">
+                    Mo
+                  </div>
+                  <div class="week-view__day-num">
+                    9
+                  </div>
+                </div>
+                <div class="schedule-overview__lane-cells">
+                  <div class="schedule-overview__lane-cell" data-user="1">
+                  </div>
+                </div>
+              </div>
+              <div class="schedule-overview__day-head">
+                <div aria-label="Tagesansicht für 10.03. öffnen" class="week-view__day-header" data-action="overview-open-day" data-date="2026-03-10" role="button" tabindex="0">
+                  <div class="week-view__day-name">
+                    Di
+                  </div>
+                  <div class="week-view__day-num">
+                    10
+                  </div>
+                </div>
+                <div class="schedule-overview__lane-cells">
+                  <div class="schedule-overview__lane-cell" data-user="1">
+                  </div>
+                </div>
+              </div>
+              <div class="schedule-overview__day-head">
+                <div aria-current="date" aria-label="Tagesansicht für 11.03. öffnen" class="week-view__day-header" data-action="overview-open-day" data-date="2026-03-11" role="button" tabindex="0">
+                  <div class="week-view__day-name">
+                    Mi
+                  </div>
+                  <div class="week-view__day-num week-view__day-num--today">
+                    11
+                  </div>
+                </div>
+                <div class="schedule-overview__lane-cells">
+                  <div class="schedule-overview__lane-cell" data-user="1">
+                  </div>
+                </div>
+              </div>
+              <div class="schedule-overview__day-head">
+                <div aria-label="Tagesansicht für 12.03. öffnen" class="week-view__day-header" data-action="overview-open-day" data-date="2026-03-12" role="button" tabindex="0">
+                  <div class="week-view__day-name">
+                    Do
+                  </div>
+                  <div class="week-view__day-num">
+                    12
+                  </div>
+                </div>
+                <div class="schedule-overview__lane-cells">
+                  <div class="schedule-overview__lane-cell" data-user="1">
+                  </div>
+                </div>
+              </div>
+              <div class="schedule-overview__day-head">
+                <div aria-label="Tagesansicht für 13.03. öffnen" class="week-view__day-header" data-action="overview-open-day" data-date="2026-03-13" role="button" tabindex="0">
+                  <div class="week-view__day-name">
+                    Fr
+                  </div>
+                  <div class="week-view__day-num">
+                    13
+                  </div>
+                </div>
+                <div class="schedule-overview__lane-cells">
+                  <div class="schedule-overview__lane-cell" data-user="1">
+                  </div>
+                </div>
+              </div>
+              <div class="schedule-overview__day-head">
+                <div aria-label="Tagesansicht für 14.03. öffnen" class="week-view__day-header" data-action="overview-open-day" data-date="2026-03-14" role="button" tabindex="0">
+                  <div class="week-view__day-name">
+                    Sa
+                  </div>
+                  <div class="week-view__day-num">
+                    14
+                  </div>
+                </div>
+                <div class="schedule-overview__lane-cells">
+                  <div class="schedule-overview__lane-cell" data-user="1">
+                  </div>
+                </div>
+              </div>
+              <div class="schedule-overview__day-head">
+                <div aria-label="Tagesansicht für 15.03. öffnen" class="week-view__day-header" data-action="overview-open-day" data-date="2026-03-15" role="button" tabindex="0">
+                  <div class="week-view__day-name">
+                    So
+                  </div>
+                  <div class="week-view__day-num">
+                    15
+                  </div>
+                </div>
+                <div class="schedule-overview__lane-cells">
+                  <div class="schedule-overview__lane-cell" data-user="1">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="page-scrollport schedule-overview__scroll u-scroll-fade" data-scroll-port="schedule-overview" id="schedule-week-scroll">
+            <div class="schedule-overview__grid">
+              <div aria-hidden="true" class="schedule-overview__times week-view__times">
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    01:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    02:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    03:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    04:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    05:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    06:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    07:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    08:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    09:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    10:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    11:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    12:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    13:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    14:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    15:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    16:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    17:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    18:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    19:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    20:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    21:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    22:00
+                  </span>
+                </div>
+                <div class="week-view__time-slot">
+                  <span class="week-view__time-label">
+                    23:00
+                  </span>
+                </div>
+              </div>
+              <div class="schedule-overview__day" data-date="2026-03-09">
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 0);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 1);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 2);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 3);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 4);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 5);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 6);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 7);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 8);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 9);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 10);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 11);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 12);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 13);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 14);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 15);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 16);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 17);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 18);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 19);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 20);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 21);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 22);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 23);">
+                </div>
+                <div class="schedule-overview__lanes">
+                  <div class="schedule-overview__lane" data-user="1">
+                  </div>
+                </div>
+              </div>
+              <div class="schedule-overview__day" data-date="2026-03-10">
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 0);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 1);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 2);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 3);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 4);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 5);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 6);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 7);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 8);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 9);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 10);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 11);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 12);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 13);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 14);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 15);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 16);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 17);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 18);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 19);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 20);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 21);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 22);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 23);">
+                </div>
+                <div class="schedule-overview__lanes">
+                  <div class="schedule-overview__lane" data-user="1">
+                  </div>
+                </div>
+              </div>
+              <div class="schedule-overview__day" data-date="2026-03-11">
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 0);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 1);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 2);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 3);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 4);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 5);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 6);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 7);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 8);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 9);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 10);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 11);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 12);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 13);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 14);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 15);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 16);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 17);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 18);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 19);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 20);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 21);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 22);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 23);">
+                </div>
+                <div class="schedule-overview__lanes">
+                  <div class="schedule-overview__lane" data-user="1">
+                    <div aria-label="E · golden.shift.early · Admin" class="schedule-overview__block" data-action="view-schedule-entry" data-schedule-key="2026-03-11:1:override:1" data-start="360" role="button" style="top: calc(var(--cal-hour-height) * 6); height: calc(calc(var(--cal-hour-height) * 8) - 2px); --schedule-color: #0EA5E9;" tabindex="0" title="E · golden.shift.early · Admin">
+                      <span class="schedule-overview__block-title">
+                        E · golden.shift.early
+                      </span>
+                      <small class="schedule-overview__block-time">
+                        06:00 - 14:00
+                      </small>
+                    </div>
+                  </div>
+                </div>
+                <div aria-hidden="true" class="week-view__now-line" style="top: calc(var(--cal-hour-height) * 10.5);">
+                </div>
+              </div>
+              <div class="schedule-overview__day" data-date="2026-03-12">
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 0);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 1);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 2);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 3);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 4);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 5);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 6);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 7);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 8);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 9);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 10);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 11);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 12);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 13);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 14);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 15);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 16);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 17);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 18);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 19);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 20);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 21);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 22);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 23);">
+                </div>
+                <div class="schedule-overview__lanes">
+                  <div class="schedule-overview__lane" data-user="1">
+                  </div>
+                </div>
+              </div>
+              <div class="schedule-overview__day" data-date="2026-03-13">
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 0);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 1);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 2);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 3);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 4);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 5);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 6);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 7);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 8);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 9);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 10);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 11);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 12);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 13);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 14);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 15);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 16);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 17);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 18);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 19);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 20);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 21);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 22);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 23);">
+                </div>
+                <div class="schedule-overview__lanes">
+                  <div class="schedule-overview__lane" data-user="1">
+                  </div>
+                </div>
+              </div>
+              <div class="schedule-overview__day" data-date="2026-03-14">
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 0);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 1);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 2);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 3);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 4);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 5);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 6);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 7);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 8);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 9);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 10);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 11);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 12);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 13);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 14);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 15);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 16);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 17);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 18);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 19);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 20);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 21);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 22);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 23);">
+                </div>
+                <div class="schedule-overview__lanes">
+                  <div class="schedule-overview__lane" data-user="1">
+                  </div>
+                </div>
+              </div>
+              <div class="schedule-overview__day" data-date="2026-03-15">
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 0);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 1);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 2);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 3);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 4);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 5);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 6);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 7);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 8);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 9);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 10);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 11);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 12);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 13);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 14);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 15);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 16);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 17);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 18);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 19);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 20);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 21);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 22);">
+                </div>
+                <div class="week-view__hour-line" style="top: calc(var(--cal-hour-height) * 23);">
+                </div>
+                <div class="schedule-overview__lanes">
+                  <div class="schedule-overview__lane" data-user="1">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <button aria-label="Schichtplan hinzufügen" class="page-fab" data-dock-label="Schichtplan" id="schedule-fab" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

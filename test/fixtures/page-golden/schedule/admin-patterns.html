@@ -1,0 +1,281 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/auth/users 200
+# GET /api/v1/preferences 200
+# GET /api/v1/schedule/custom-fields 200
+# GET /api/v1/schedule/entries?from=2026-03-11&to=2026-03-11 200
+# GET /api/v1/schedule/extras 200
+# GET /api/v1/schedule/household-members 200
+# GET /api/v1/schedule/overrides 200
+# GET /api/v1/schedule/patterns 200
+# GET /api/v1/schedule/patterns/1/days 200
+# GET /api/v1/schedule/patterns/2/days 200
+# GET /api/v1/schedule/preferences 200
+# GET /api/v1/schedule/shift-types 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--full schedule-page" data-composition="full">
+    <header class="page-toolbar page-toolbar--period page-toolbar--period-inline page-toolbar--wrap schedule-toolbar">
+      <h1 class="page-toolbar__title">
+        Schichtplan
+      </h1>
+      <div class="page-toolbar__center schedule-nav" data-period-keys="1">
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+      <div aria-label="Schichtplan" class="has-seg-indicator page-toolbar__bar schedule-tabs sub-tabs-bar u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="overview" id="schedule-tab-overview" role="tab" tabindex="-1" type="button">
+          Übersicht
+        </button>
+        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="shifts" id="schedule-tab-shifts" role="tab" tabindex="-1" type="button">
+          Schichtarten
+        </button>
+        <button aria-controls="schedule-body" aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="patterns" id="schedule-tab-patterns" role="tab" tabindex="0" type="button">
+          Planung
+        </button>
+        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="statistics" id="schedule-tab-statistics" role="tab" tabindex="-1" type="button">
+          Auswertung
+        </button>
+      </div>
+    </header>
+    <div class="schedule-today-slot">
+    </div>
+    <div class="schedule-body" id="schedule-body" role="tabpanel" tabindex="0">
+      <div class="page-scrollport schedule-content" data-scroll-port="schedule">
+        <section class="schedule-library schedule-library--patterns">
+          <h2 class="u-section-title">
+            Schichtpläne
+          </h2>
+          <div class="row-carrier">
+            <div class="list-row schedule-pattern-row" data-pattern-row="1">
+              <div class="list-row__main">
+                <span class="list-row__name">
+                  golden.schedule.rotation
+                </span>
+                <span class="list-row__meta">
+                  Admin
+                </span>
+              </div>
+              <span class="row-actions schedule-row-actions">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.schedule.rotation" class="popover-menu__trigger row-action row-action--more" popovertarget="schedule-menu-pattern-1" title="Weitere Aktionen für golden.schedule.rotation" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="schedule-menu-pattern-1" popover role="menu">
+                  <button class="popover-menu__item" data-action="edit-pattern" data-id="1" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                    </i>
+                    <span>
+                      Bearbeiten
+                    </span>
+                  </button>
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="delete-pattern" data-id="1" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
+              </span>
+            </div>
+            <div class="list-row schedule-pattern-row" data-pattern-row="2">
+              <div class="list-row__main">
+                <span class="list-row__name">
+                  golden.schedule.weekly
+                </span>
+                <span class="list-row__meta">
+                  member
+                </span>
+              </div>
+              <span class="row-actions schedule-row-actions">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.schedule.weekly" class="popover-menu__trigger row-action row-action--more" popovertarget="schedule-menu-pattern-2" title="Weitere Aktionen für golden.schedule.weekly" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="schedule-menu-pattern-2" popover role="menu">
+                  <button class="popover-menu__item" data-action="edit-pattern" data-id="2" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                    </i>
+                    <span>
+                      Bearbeiten
+                    </span>
+                  </button>
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="delete-pattern" data-id="2" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
+              </span>
+            </div>
+          </div>
+        </section>
+        <section class="schedule-library schedule-library--overrides">
+          <h2 class="u-section-title">
+            Ausnahmen
+          </h2>
+          <div class="row-carrier">
+            <div class="list-row schedule-override">
+              <span class="schedule-swatch" style="--schedule-color: #0EA5E9;">
+              </span>
+              <i aria-hidden="true" class="schedule-type-icon" data-lucide="sunrise">
+              </i>
+              <div class="list-row__main">
+                <span class="list-row__name">
+                  E · golden.shift.early
+                </span>
+                <span class="list-row__meta">
+                  11.03. · Admin
+                </span>
+              </div>
+              <span class="row-actions schedule-row-actions">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für E · golden.shift.early, 11.03." class="popover-menu__trigger row-action row-action--more" popovertarget="schedule-menu-override-1-2026-03-11" title="Weitere Aktionen für E · golden.shift.early, 11.03." type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="schedule-menu-override-1-2026-03-11" popover role="menu">
+                  <button class="popover-menu__item" data-action="edit-override" data-from="2026-03-11" data-user-id="1" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                    </i>
+                    <span>
+                      Bearbeiten
+                    </span>
+                  </button>
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="delete-override-range" data-from="2026-03-11" data-to="2026-03-11" data-user-id="1" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
+              </span>
+            </div>
+            <div class="list-row schedule-override">
+              <span class="schedule-swatch" style="--schedule-color: #10B981;">
+              </span>
+              <i aria-hidden="true" class="schedule-type-icon" data-lucide="palmtree">
+              </i>
+              <div class="list-row__main">
+                <span class="list-row__name">
+                  U · golden.schedule.vacation
+                </span>
+                <span class="list-row__meta">
+                  15.06. - 17.06. · Admin
+                </span>
+              </div>
+              <span class="row-actions schedule-row-actions">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für U · golden.schedule.vacation, 15.06. - 17.06." class="popover-menu__trigger row-action row-action--more" popovertarget="schedule-menu-override-1-2026-06-15" title="Weitere Aktionen für U · golden.schedule.vacation, 15.06. - 17.06." type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="schedule-menu-override-1-2026-06-15" popover role="menu">
+                  <button class="popover-menu__item" data-action="edit-override" data-from="2026-06-15" data-user-id="1" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                    </i>
+                    <span>
+                      Bearbeiten
+                    </span>
+                  </button>
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="delete-override-range" data-from="2026-06-15" data-to="2026-06-17" data-user-id="1" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
+              </span>
+            </div>
+            <div class="list-row schedule-override">
+              <span class="schedule-swatch" style="--schedule-color: var(--color-border);">
+              </span>
+              <div class="list-row__main">
+                <span class="list-row__name">
+                  Freier Tag
+                </span>
+                <span class="list-row__meta">
+                  22.06. · member · golden.schedule.free.note
+                </span>
+              </div>
+              <span class="row-actions schedule-row-actions">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Freier Tag, 22.06." class="popover-menu__trigger row-action row-action--more" popovertarget="schedule-menu-override-2-2026-06-22" title="Weitere Aktionen für Freier Tag, 22.06." type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="schedule-menu-override-2-2026-06-22" popover role="menu">
+                  <button class="popover-menu__item" data-action="edit-override" data-from="2026-06-22" data-user-id="2" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                    </i>
+                    <span>
+                      Bearbeiten
+                    </span>
+                  </button>
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="delete-override-range" data-from="2026-06-22" data-to="2026-06-22" data-user-id="2" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
+              </span>
+            </div>
+          </div>
+        </section>
+        <section class="schedule-library schedule-library--extras">
+          <h2 class="u-section-title">
+            Zusatzschichten
+          </h2>
+          <div class="row-carrier">
+            <div class="list-row schedule-override">
+              <span class="schedule-swatch" style="--schedule-color: #EF4444;">
+              </span>
+              <i aria-hidden="true" class="schedule-type-icon" data-lucide="phone">
+              </i>
+              <i aria-label="Zusatz" class="schedule-extra-badge" data-lucide="layers">
+              </i>
+              <div class="list-row__main">
+                <span class="list-row__name">
+                  B · golden.schedule.oncall
+                </span>
+                <span class="list-row__meta">
+                  10.06. · Admin · golden.schedule.oncall.note
+                </span>
+              </div>
+              <span class="row-actions schedule-row-actions">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für B · golden.schedule.oncall, 10.06." class="popover-menu__trigger row-action row-action--more" popovertarget="schedule-menu-extra-1" title="Weitere Aktionen für B · golden.schedule.oncall, 10.06." type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="schedule-menu-extra-1" popover role="menu">
+                  <button class="popover-menu__item" data-action="edit-extra-range" data-ids="1" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                    </i>
+                    <span>
+                      Bearbeiten
+                    </span>
+                  </button>
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="delete-extra-range" data-from="2026-06-10" data-ids="1" data-to="2026-06-10" data-user-id="1" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
+              </span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <button aria-label="Schichtplan hinzufügen" class="page-fab" data-dock-label="Schichtplan" id="schedule-fab" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
