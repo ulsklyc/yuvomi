@@ -1,0 +1,2922 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.app-page.app-page--full.schedule-page
+    display: flex
+    box-sizing: border-box
+    overflow-x: hidden
+    overflow-y: hidden
+    flex-direction: column
+    flex-grow: 1
+    flex-basis: 0%
+    header.page-toolbar.page-toolbar--period.page-toolbar--period-inline.page-toolbar--wrap.schedule-toolbar
+      display: flex
+      position: sticky
+      box-sizing: border-box
+      z-index: 10
+      min-width: auto
+      min-height: 69px
+      padding-top: 12px
+      padding-right: max(32px, 50% - 640px)
+      padding-bottom: 12px
+      padding-left: max(32px, 50% - 640px)
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(228, 224, 215)
+      background-color: rgb(245, 243, 237)
+      flex-wrap: wrap
+      flex-shrink: 0
+      align-items: center
+      row-gap: 8px
+      column-gap: 8px
+      user-select: none
+      h1.page-toolbar__title
+        box-sizing: border-box
+        min-height: auto
+        margin-top: 0px
+        margin-bottom: 0px
+        overflow-x: hidden
+        overflow-y: hidden
+        text-overflow: ellipsis
+        flex-shrink: 0
+        user-select: none
+        font-size: 22px
+        font-weight: 700
+        line-height: 26.62px
+        letter-spacing: -0.33px
+      div.page-toolbar__center.schedule-nav
+        display: flex
+        box-sizing: border-box
+        min-height: auto
+        flex-grow: 1
+        flex-basis: 0px
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+        div.schedule-overview__stepper
+          display: flex
+          box-sizing: border-box
+          min-height: auto
+          margin-right: auto
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          button.btn.btn--icon.period-stepper__prev
+            display: flex
+            min-width: 40px
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 8px
+            padding-bottom: 8px
+            padding-left: 8px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+            i
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              pointer-events: none
+              user-select: none
+              font-style: italic
+          span.period-stepper__value.schedule-overview__week-label
+            display: block
+            box-sizing: border-box
+            min-width: 128px
+            min-height: auto
+            user-select: none
+            font-weight: 600
+            text-align: center
+            white-space: nowrap
+          button.btn.btn--icon.period-stepper__next
+            display: flex
+            min-width: 40px
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 8px
+            padding-bottom: 8px
+            padding-left: 8px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+            i
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              pointer-events: none
+              user-select: none
+              font-style: italic
+          button.btn.btn--secondary.is-current.period-stepper__reset
+            display: flex
+            min-width: auto
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 16px
+            padding-bottom: 8px
+            padding-left: 16px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(108, 58, 237)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            visibility: hidden
+            cursor: pointer
+        div.has-seg-indicator.schedule-overview__mode.segmented
+          display: flex
+          position: relative
+          box-sizing: border-box
+          isolation: isolate
+          min-width: auto
+          min-height: auto
+          padding-top: 1px
+          padding-right: 1px
+          padding-bottom: 1px
+          padding-left: 1px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 12px
+          border-top-right-radius: 12px
+          border-bottom-right-radius: 12px
+          border-bottom-left-radius: 12px
+          background-color: rgb(237, 234, 227)
+          flex-shrink: 0
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          span.seg-indicator
+            display: block
+            position: absolute
+            box-sizing: border-box
+            z-index: -1
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgb(133, 127, 118) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
+            pointer-events: none
+            user-select: none
+          button.is-active.segmented__item
+            display: flex
+            min-width: auto
+            min-height: 36px
+            padding-top: 0px
+            padding-right: 12px
+            padding-bottom: 0px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            color: color(srgb 0.0341177 0.311765 0.419608)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+          button.segmented__item
+            display: flex
+            min-width: auto
+            min-height: 36px
+            padding-top: 0px
+            padding-right: 12px
+            padding-bottom: 0px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+        button.btn.btn--secondary.schedule-overview__people
+          display: flex
+          min-width: 40px
+          min-height: 40px
+          padding-top: 0px
+          padding-right: 8px
+          padding-bottom: 0px
+          padding-left: 8px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          user-select: none
+          color: rgb(108, 58, 237)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.avatar-stack
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            align-items: center
+            row-gap: 2px
+            column-gap: 2px
+            user-select: none
+            span.avatar-stack__item
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              border-top-width: 2px
+              border-right-width: 2px
+              border-bottom-width: 2px
+              border-left-width: 2px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgb(219, 39, 119)
+              overflow-x: hidden
+              overflow-y: hidden
+              flex-shrink: 0
+              justify-content: center
+              align-items: center
+              user-select: none
+              color: rgb(255, 255, 255)
+              font-size: 11px
+              font-weight: 700
+              line-height: 16.17px
+      div.page-toolbar__actions
+        display: flex
+        box-sizing: border-box
+        min-height: 44px
+        margin-left: auto
+        flex-shrink: 0
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+      div.has-seg-indicator.page-toolbar__bar.schedule-tabs.sub-tabs-bar.u-scroll-fade
+        display: flex
+        position: relative
+        box-sizing: border-box
+        isolation: isolate
+        min-height: auto
+        overflow-x: auto
+        overflow-y: auto
+        flex-shrink: 0
+        flex-basis: 100%
+        order: 4
+        align-items: center
+        row-gap: 4px
+        column-gap: 4px
+        user-select: none
+        span.seg-indicator
+          display: block
+          position: absolute
+          box-sizing: border-box
+          z-index: -1
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+          pointer-events: none
+          user-select: none
+        button#schedule-tab-overview.sub-tab.sub-tab--active
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: color(srgb 0.330588 0.19098 0.677647)
+          font-size: 14px
+          font-weight: 600
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+        button#schedule-tab-shifts.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+        button#schedule-tab-patterns.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+        button#schedule-tab-statistics.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+    div.schedule-today-slot
+      display: none
+      box-sizing: border-box
+    div#schedule-body.schedule-body
+      display: flex
+      box-sizing: border-box
+      flex-direction: column
+      flex-grow: 1
+      div.schedule-content.schedule-content--grid
+        display: flex
+        box-sizing: border-box
+        padding-right: max(32px, 50% - 640px)
+        padding-left: max(32px, 50% - 640px)
+        flex-direction: column
+        flex-grow: 1
+        row-gap: 12px
+        column-gap: 12px
+        section.schedule-overview.schedule-overview--grid
+          display: grid
+          box-sizing: border-box
+          flex-direction: column
+          flex-grow: 1
+          row-gap: 0px
+          column-gap: 0px
+          grid-template-columns: minmax(0px, 1fr)
+          div.schedule-overview__head
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-bottom-width: 1px
+            border-bottom-style: solid
+            border-bottom-color: rgb(228, 224, 215)
+            overflow-x: auto
+            overflow-y: auto
+            flex-shrink: 0
+            div.schedule-overview__head-row
+              display: grid
+              box-sizing: border-box
+              min-width: min-content
+              grid-template-columns: 64px repeat(7, 164.571px)
+              div.schedule-overview__corner
+                position: sticky
+                box-sizing: border-box
+                z-index: 2
+                min-width: auto
+                min-height: auto
+                background-color: rgb(245, 243, 237)
+              div.schedule-overview__day-head
+                display: flex
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                flex-direction: column
+                div.week-view__day-header
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 6px
+                  padding-right: 4px
+                  padding-bottom: 6px
+                  padding-left: 4px
+                  justify-content: center
+                  align-items: center
+                  row-gap: 6px
+                  column-gap: 6px
+                  text-align: center
+                  cursor: pointer
+                  div.week-view__day-name
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 600
+                    line-height: 17.64px
+                    letter-spacing: 0.6px
+                    text-transform: uppercase
+                  div.week-view__day-num
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    justify-content: center
+                    align-items: center
+                    font-size: 18px
+                    font-weight: 700
+                    font-variant-numeric: tabular-nums
+                    line-height: 26.46px
+                div.schedule-overview__lane-cells
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-right: 2px
+                  padding-bottom: 4px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane-cell
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    align-content: start
+                    row-gap: 2px
+                    column-gap: 2px
+              div.schedule-overview__day-head
+                display: flex
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                flex-direction: column
+                div.week-view__day-header
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 6px
+                  padding-right: 4px
+                  padding-bottom: 6px
+                  padding-left: 4px
+                  justify-content: center
+                  align-items: center
+                  row-gap: 6px
+                  column-gap: 6px
+                  text-align: center
+                  cursor: pointer
+                  div.week-view__day-name
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 600
+                    line-height: 17.64px
+                    letter-spacing: 0.6px
+                    text-transform: uppercase
+                  div.week-view__day-num
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    justify-content: center
+                    align-items: center
+                    font-size: 18px
+                    font-weight: 700
+                    font-variant-numeric: tabular-nums
+                    line-height: 26.46px
+                div.schedule-overview__lane-cells
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-right: 2px
+                  padding-bottom: 4px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane-cell
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    align-content: start
+                    row-gap: 2px
+                    column-gap: 2px
+              div.schedule-overview__day-head
+                display: flex
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                flex-direction: column
+                div.week-view__day-header
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 6px
+                  padding-right: 4px
+                  padding-bottom: 6px
+                  padding-left: 4px
+                  justify-content: center
+                  align-items: center
+                  row-gap: 6px
+                  column-gap: 6px
+                  text-align: center
+                  cursor: pointer
+                  div.week-view__day-name
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 600
+                    line-height: 17.64px
+                    letter-spacing: 0.6px
+                    text-transform: uppercase
+                  div.week-view__day-num.week-view__day-num--today
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(108, 58, 237)
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    font-size: 18px
+                    font-weight: 700
+                    font-variant-numeric: tabular-nums
+                    line-height: 26.46px
+                div.schedule-overview__lane-cells
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-right: 2px
+                  padding-bottom: 4px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane-cell
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    align-content: start
+                    row-gap: 2px
+                    column-gap: 2px
+              div.schedule-overview__day-head
+                display: flex
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                flex-direction: column
+                div.week-view__day-header
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 6px
+                  padding-right: 4px
+                  padding-bottom: 6px
+                  padding-left: 4px
+                  justify-content: center
+                  align-items: center
+                  row-gap: 6px
+                  column-gap: 6px
+                  text-align: center
+                  cursor: pointer
+                  div.week-view__day-name
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 600
+                    line-height: 17.64px
+                    letter-spacing: 0.6px
+                    text-transform: uppercase
+                  div.week-view__day-num
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    justify-content: center
+                    align-items: center
+                    font-size: 18px
+                    font-weight: 700
+                    font-variant-numeric: tabular-nums
+                    line-height: 26.46px
+                div.schedule-overview__lane-cells
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-right: 2px
+                  padding-bottom: 4px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane-cell
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    align-content: start
+                    row-gap: 2px
+                    column-gap: 2px
+                    div.schedule-overview__block.schedule-overview__block--allday
+                      position: relative
+                      box-sizing: border-box
+                      z-index: 1
+                      min-width: auto
+                      min-height: auto
+                      padding-top: 2px
+                      padding-right: 4px
+                      padding-bottom: 2px
+                      padding-left: 4px
+                      border-top-left-radius: 4px
+                      border-top-right-radius: 4px
+                      border-bottom-right-radius: 4px
+                      border-bottom-left-radius: 4px
+                      background-color: color(srgb 0.907137 0.904627 0.899608)
+                      overflow-x: clip
+                      overflow-y: clip
+                      font-size: 12px
+                      line-height: 15.6px
+                      cursor: pointer
+                      span.schedule-overview__block-title
+                        display: block
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        white-space: nowrap
+                        ::before content: ""
+                          display: inline-block
+                          box-sizing: border-box
+                          margin-right: 4px
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgb(107, 103, 95)
+                          vertical-align: middle
+              div.schedule-overview__day-head
+                display: flex
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                flex-direction: column
+                div.week-view__day-header
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 6px
+                  padding-right: 4px
+                  padding-bottom: 6px
+                  padding-left: 4px
+                  justify-content: center
+                  align-items: center
+                  row-gap: 6px
+                  column-gap: 6px
+                  text-align: center
+                  cursor: pointer
+                  div.week-view__day-name
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 600
+                    line-height: 17.64px
+                    letter-spacing: 0.6px
+                    text-transform: uppercase
+                  div.week-view__day-num
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    justify-content: center
+                    align-items: center
+                    font-size: 18px
+                    font-weight: 700
+                    font-variant-numeric: tabular-nums
+                    line-height: 26.46px
+                div.schedule-overview__lane-cells
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-right: 2px
+                  padding-bottom: 4px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane-cell
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    align-content: start
+                    row-gap: 2px
+                    column-gap: 2px
+              div.schedule-overview__day-head
+                display: flex
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                flex-direction: column
+                div.week-view__day-header
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 6px
+                  padding-right: 4px
+                  padding-bottom: 6px
+                  padding-left: 4px
+                  justify-content: center
+                  align-items: center
+                  row-gap: 6px
+                  column-gap: 6px
+                  text-align: center
+                  cursor: pointer
+                  div.week-view__day-name
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 600
+                    line-height: 17.64px
+                    letter-spacing: 0.6px
+                    text-transform: uppercase
+                  div.week-view__day-num
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    justify-content: center
+                    align-items: center
+                    font-size: 18px
+                    font-weight: 700
+                    font-variant-numeric: tabular-nums
+                    line-height: 26.46px
+                div.schedule-overview__lane-cells
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-right: 2px
+                  padding-bottom: 4px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane-cell
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    align-content: start
+                    row-gap: 2px
+                    column-gap: 2px
+                    div.schedule-overview__block.schedule-overview__block--allday
+                      position: relative
+                      box-sizing: border-box
+                      z-index: 1
+                      min-width: auto
+                      min-height: auto
+                      padding-top: 2px
+                      padding-right: 4px
+                      padding-bottom: 2px
+                      padding-left: 4px
+                      border-top-left-radius: 4px
+                      border-top-right-radius: 4px
+                      border-bottom-right-radius: 4px
+                      border-bottom-left-radius: 4px
+                      background-color: color(srgb 0.850039 0.956078 0.920941)
+                      overflow-x: clip
+                      overflow-y: clip
+                      font-size: 12px
+                      line-height: 15.6px
+                      cursor: pointer
+                      span.schedule-overview__block-title
+                        display: block
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        white-space: nowrap
+                        ::before content: ""
+                          display: inline-block
+                          box-sizing: border-box
+                          margin-right: 4px
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgb(16, 185, 129)
+                          vertical-align: middle
+              div.schedule-overview__day-head
+                display: flex
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                flex-direction: column
+                div.week-view__day-header
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 6px
+                  padding-right: 4px
+                  padding-bottom: 6px
+                  padding-left: 4px
+                  justify-content: center
+                  align-items: center
+                  row-gap: 6px
+                  column-gap: 6px
+                  text-align: center
+                  cursor: pointer
+                  div.week-view__day-name
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    font-weight: 600
+                    line-height: 17.64px
+                    letter-spacing: 0.6px
+                    text-transform: uppercase
+                  div.week-view__day-num
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    justify-content: center
+                    align-items: center
+                    font-size: 18px
+                    font-weight: 700
+                    font-variant-numeric: tabular-nums
+                    line-height: 26.46px
+                div.schedule-overview__lane-cells
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-right: 2px
+                  padding-bottom: 4px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane-cell
+                    display: grid
+                    box-sizing: border-box
+                    min-height: auto
+                    align-content: start
+                    row-gap: 2px
+                    column-gap: 2px
+          div#schedule-week-scroll.page-scrollport.schedule-overview__scroll.u-scroll-fade
+            position: relative
+            box-sizing: border-box
+            min-width: auto
+            overflow-x: auto
+            overflow-y: auto
+            flex-grow: 1
+            div.schedule-overview__grid
+              display: grid
+              box-sizing: border-box
+              min-width: min-content
+              grid-template-columns: 64px repeat(7, 164.571px)
+              div.schedule-overview__times.week-view__times
+                position: sticky
+                box-sizing: border-box
+                z-index: 2
+                min-width: auto
+                min-height: auto
+                background-color: rgb(245, 243, 237)
+                flex-shrink: 0
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+                div.week-view__time-slot
+                  display: flex
+                  box-sizing: border-box
+                  padding-top: 4px
+                  padding-right: 8px
+                  justify-content: flex-end
+                  align-items: flex-start
+                  span.week-view__time-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    font-variant-numeric: tabular-nums
+                    line-height: 17.64px
+                    white-space: nowrap
+              div.schedule-overview__day
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.schedule-overview__lanes
+                  display: grid
+                  position: absolute
+                  box-sizing: border-box
+                  padding-right: 2px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane
+                    position: relative
+                    box-sizing: border-box
+                    min-height: auto
+                    div.schedule-overview__block
+                      position: absolute
+                      box-sizing: border-box
+                      z-index: 1
+                      padding-top: 2px
+                      padding-right: 4px
+                      padding-bottom: 2px
+                      padding-left: 4px
+                      border-left-width: 3px
+                      border-left-style: solid
+                      border-left-color: rgb(99, 102, 241)
+                      border-top-left-radius: 4px
+                      border-top-right-radius: 4px
+                      border-bottom-right-radius: 4px
+                      border-bottom-left-radius: 4px
+                      background-color: color(srgb 0.902118 0.904 0.991216)
+                      overflow-x: clip
+                      overflow-y: clip
+                      color: color(srgb 0.209804 0.208824 0.389412)
+                      font-size: 12px
+                      font-weight: 500
+                      line-height: 15.6px
+                      cursor: pointer
+                      span.schedule-overview__block-title
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        font-weight: 600
+                        white-space: nowrap
+                      small.schedule-overview__block-time
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        font-weight: 400
+                        line-height: 13px
+                        white-space: nowrap
+                    div.schedule-overview__block
+                      position: absolute
+                      box-sizing: border-box
+                      z-index: 1
+                      padding-top: 2px
+                      padding-right: 4px
+                      padding-bottom: 2px
+                      padding-left: 4px
+                      border-left-width: 3px
+                      border-left-style: solid
+                      border-left-color: rgb(14, 165, 233)
+                      border-top-left-radius: 4px
+                      border-top-right-radius: 4px
+                      border-bottom-right-radius: 4px
+                      border-bottom-left-radius: 4px
+                      background-color: color(srgb 0.848784 0.943529 0.986196)
+                      overflow-x: clip
+                      overflow-y: clip
+                      color: color(srgb 0.0931373 0.295294 0.378431)
+                      font-size: 12px
+                      font-weight: 500
+                      line-height: 15.6px
+                      cursor: pointer
+                      span.schedule-overview__block-title
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        font-weight: 600
+                        white-space: nowrap
+                      small.schedule-overview__block-time
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        font-weight: 400
+                        line-height: 13px
+                        white-space: nowrap
+              div.schedule-overview__day
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.schedule-overview__lanes
+                  display: grid
+                  position: absolute
+                  box-sizing: border-box
+                  padding-right: 2px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane
+                    position: relative
+                    box-sizing: border-box
+                    min-height: auto
+                    div.schedule-overview__block
+                      position: absolute
+                      box-sizing: border-box
+                      z-index: 1
+                      padding-top: 2px
+                      padding-right: 4px
+                      padding-bottom: 2px
+                      padding-left: 4px
+                      border-left-width: 3px
+                      border-left-style: solid
+                      border-left-color: rgb(245, 158, 11)
+                      border-top-left-radius: 4px
+                      border-top-right-radius: 4px
+                      border-bottom-right-radius: 4px
+                      border-bottom-left-radius: 4px
+                      background-color: color(srgb 0.993725 0.939137 0.846902)
+                      overflow-x: clip
+                      overflow-y: clip
+                      color: color(srgb 0.410196 0.285686 0.0737255)
+                      font-size: 12px
+                      font-weight: 500
+                      line-height: 15.6px
+                      cursor: pointer
+                      span.schedule-overview__block-title
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        font-weight: 600
+                        white-space: nowrap
+                      small.schedule-overview__block-time
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        font-weight: 400
+                        line-height: 13px
+                        white-space: nowrap
+              div.schedule-overview__day
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.schedule-overview__lanes
+                  display: grid
+                  position: absolute
+                  box-sizing: border-box
+                  padding-right: 2px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane
+                    position: relative
+                    box-sizing: border-box
+                    min-height: auto
+                    div.schedule-overview__block
+                      position: absolute
+                      box-sizing: border-box
+                      z-index: 1
+                      padding-top: 2px
+                      padding-right: 4px
+                      padding-bottom: 2px
+                      padding-left: 4px
+                      border-left-width: 3px
+                      border-left-style: solid
+                      border-left-color: rgb(14, 165, 233)
+                      border-top-left-radius: 4px
+                      border-top-right-radius: 4px
+                      border-bottom-right-radius: 4px
+                      border-bottom-left-radius: 4px
+                      background-color: color(srgb 0.848784 0.943529 0.986196)
+                      overflow-x: clip
+                      overflow-y: clip
+                      color: color(srgb 0.0931373 0.295294 0.378431)
+                      font-size: 12px
+                      font-weight: 500
+                      line-height: 15.6px
+                      cursor: pointer
+                      span.schedule-overview__block-title
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        font-weight: 600
+                        white-space: nowrap
+                      small.schedule-overview__block-time
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        font-weight: 400
+                        line-height: 13px
+                        white-space: nowrap
+                    div.schedule-overview__block
+                      position: absolute
+                      box-sizing: border-box
+                      z-index: 1
+                      padding-top: 2px
+                      padding-right: 4px
+                      padding-bottom: 2px
+                      padding-left: 4px
+                      border-left-width: 3px
+                      border-left-style: solid
+                      border-left-color: rgb(239, 68, 68)
+                      border-top-left-radius: 4px
+                      border-top-right-radius: 4px
+                      border-bottom-right-radius: 4px
+                      border-bottom-left-radius: 4px
+                      background-color: color(srgb 0.989961 0.882667 0.882667)
+                      overflow-x: clip
+                      overflow-y: clip
+                      color: color(srgb 0.401961 0.162157 0.151961)
+                      font-size: 12px
+                      font-weight: 500
+                      line-height: 15.6px
+                      cursor: pointer
+                      span.schedule-overview__block-title
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        font-weight: 600
+                        white-space: nowrap
+                      small.schedule-overview__block-time
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        font-weight: 400
+                        line-height: 13px
+                        white-space: nowrap
+                div.week-view__now-line
+                  position: absolute
+                  box-sizing: border-box
+                  z-index: 2
+                  background-color: rgb(215, 0, 21)
+                  pointer-events: none
+                  ::before content: ""
+                    position: absolute
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(215, 0, 21)
+              div.schedule-overview__day
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.schedule-overview__lanes
+                  display: grid
+                  position: absolute
+                  box-sizing: border-box
+                  padding-right: 2px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane
+                    position: relative
+                    box-sizing: border-box
+                    min-height: auto
+              div.schedule-overview__day
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.schedule-overview__lanes
+                  display: grid
+                  position: absolute
+                  box-sizing: border-box
+                  padding-right: 2px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane
+                    position: relative
+                    box-sizing: border-box
+                    min-height: auto
+                    div.schedule-overview__block
+                      position: absolute
+                      box-sizing: border-box
+                      z-index: 1
+                      padding-top: 2px
+                      padding-right: 4px
+                      padding-bottom: 2px
+                      padding-left: 4px
+                      border-left-width: 3px
+                      border-left-style: solid
+                      border-left-color: rgb(99, 102, 241)
+                      border-top-left-radius: 4px
+                      border-top-right-radius: 4px
+                      border-bottom-right-radius: 4px
+                      border-bottom-left-radius: 4px
+                      background-color: color(srgb 0.902118 0.904 0.991216)
+                      overflow-x: clip
+                      overflow-y: clip
+                      color: color(srgb 0.209804 0.208824 0.389412)
+                      font-size: 12px
+                      font-weight: 500
+                      line-height: 15.6px
+                      cursor: pointer
+                      span.schedule-overview__block-title
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        font-weight: 600
+                        white-space: nowrap
+                      small.schedule-overview__block-time
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        font-weight: 400
+                        line-height: 13px
+                        white-space: nowrap
+              div.schedule-overview__day
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.schedule-overview__lanes
+                  display: grid
+                  position: absolute
+                  box-sizing: border-box
+                  padding-right: 2px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane
+                    position: relative
+                    box-sizing: border-box
+                    min-height: auto
+                    div.schedule-overview__block
+                      position: absolute
+                      box-sizing: border-box
+                      z-index: 1
+                      padding-top: 2px
+                      padding-right: 4px
+                      padding-bottom: 2px
+                      padding-left: 4px
+                      border-left-width: 3px
+                      border-left-style: solid
+                      border-left-color: rgb(99, 102, 241)
+                      border-top-left-radius: 4px
+                      border-top-right-radius: 4px
+                      border-bottom-right-radius: 4px
+                      border-bottom-left-radius: 4px
+                      background-color: color(srgb 0.902118 0.904 0.991216)
+                      overflow-x: clip
+                      overflow-y: clip
+                      color: color(srgb 0.209804 0.208824 0.389412)
+                      font-size: 12px
+                      font-weight: 500
+                      line-height: 15.6px
+                      cursor: pointer
+                      span.schedule-overview__block-title
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        font-weight: 600
+                        white-space: nowrap
+                      small.schedule-overview__block-time
+                        display: block
+                        position: sticky
+                        box-sizing: border-box
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        font-weight: 400
+                        line-height: 13px
+                        white-space: nowrap
+              div.schedule-overview__day
+                position: relative
+                box-sizing: border-box
+                min-height: auto
+                border-left-width: 1px
+                border-left-style: solid
+                border-left-color: rgb(237, 234, 227)
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.week-view__hour-line
+                  position: absolute
+                  box-sizing: border-box
+                  background-color: rgb(237, 234, 227)
+                  pointer-events: none
+                div.schedule-overview__lanes
+                  display: grid
+                  position: absolute
+                  box-sizing: border-box
+                  padding-right: 2px
+                  padding-left: 2px
+                  row-gap: 2px
+                  column-gap: 2px
+                  grid-template-columns: repeat(1, minmax(0px, 1fr))
+                  div.schedule-overview__lane
+                    position: relative
+                    box-sizing: border-box
+                    min-height: auto
+    button#schedule-fab.page-fab
+      display: flex
+      position: fixed
+      z-index: 99
+      padding-top: 0px
+      padding-right: 0px
+      padding-bottom: 0px
+      padding-left: 0px
+      border-top-width: 0px
+      border-right-width: 0px
+      border-bottom-width: 0px
+      border-left-width: 0px
+      border-top-style: none
+      border-right-style: none
+      border-bottom-style: none
+      border-left-style: none
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
+      backdrop-filter: blur(20px) saturate(2)
+      justify-content: center
+      align-items: center
+      color: rgb(255, 255, 255)
+      text-align: center
+      cursor: pointer
+      ::before content: ""
+        display: block
+        position: absolute
+        padding-top: 0px
+        padding-right: 0px
+        padding-bottom: 0px
+        padding-left: 0px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgba(0, 0, 0, 0)
+        background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%)
+        appearance: none
+      i
+        display: block
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        pointer-events: none
+        font-style: italic

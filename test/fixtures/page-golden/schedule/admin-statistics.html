@@ -1,0 +1,329 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/auth/users 200
+# GET /api/v1/preferences 200
+# GET /api/v1/schedule/custom-fields 200
+# GET /api/v1/schedule/entries?from=2026-03-01&to=2026-03-31&user_id=1 200
+# GET /api/v1/schedule/entries?from=2026-03-11&to=2026-03-11 200
+# GET /api/v1/schedule/extras 200
+# GET /api/v1/schedule/household-members 200
+# GET /api/v1/schedule/overrides 200
+# GET /api/v1/schedule/patterns 200
+# GET /api/v1/schedule/patterns/1/days 200
+# GET /api/v1/schedule/patterns/2/days 200
+# GET /api/v1/schedule/preferences 200
+# GET /api/v1/schedule/shift-types 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--full schedule-page" data-composition="full">
+    <header class="page-toolbar page-toolbar--period page-toolbar--period-inline page-toolbar--wrap schedule-toolbar">
+      <h1 class="page-toolbar__title">
+        Schichtplan
+      </h1>
+      <div class="page-toolbar__center schedule-nav" data-period-keys="1">
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+      <div aria-label="Schichtplan" class="has-seg-indicator page-toolbar__bar schedule-tabs sub-tabs-bar u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="overview" id="schedule-tab-overview" role="tab" tabindex="-1" type="button">
+          Übersicht
+        </button>
+        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="shifts" id="schedule-tab-shifts" role="tab" tabindex="-1" type="button">
+          Schichtarten
+        </button>
+        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="patterns" id="schedule-tab-patterns" role="tab" tabindex="-1" type="button">
+          Planung
+        </button>
+        <button aria-controls="schedule-body" aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="statistics" id="schedule-tab-statistics" role="tab" tabindex="0" type="button">
+          Auswertung
+        </button>
+      </div>
+    </header>
+    <div class="schedule-today-slot">
+    </div>
+    <div class="schedule-body" id="schedule-body" role="tabpanel" tabindex="0">
+      <div class="page-scrollport schedule-content" data-scroll-port="schedule">
+        <section class="schedule-statistics">
+          <form class="card card--padded schedule-stat-filters" data-form="statistics" novalidate>
+            <div class="form-field">
+              <label class="form-label" for="schedule-field-2">
+                Person
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </label>
+              <select class="form-input" id="schedule-field-2" name="user_id" required>
+                <option :selected value="1">
+                  Admin
+                </option>
+                <option value="4">
+                  caregiver
+                </option>
+                <option value="3">
+                  child
+                </option>
+                <option value="2">
+                  member
+                </option>
+                <option value="5">
+                  member_none
+                </option>
+                <option value="6">
+                  member_read
+                </option>
+              </select>
+            </div>
+            <div class="form-field schedule-stat-range">
+              <span class="form-label">
+                Zeitraum
+              </span>
+              <div aria-label="Zeitraum" class="has-seg-indicator schedule-stat-range__choices segmented" role="group">
+                <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+                </span>
+                <button aria-pressed="true" class="is-active segmented__item" data-action="statistics-range" data-range="current" data-seg-active type="button">
+                  Aktueller Monat
+                </button>
+                <button aria-pressed="false" class="segmented__item" data-action="statistics-range" data-range="months" type="button">
+                  Volle Monate
+                </button>
+                <button aria-pressed="false" class="segmented__item" data-action="statistics-range" data-range="custom" type="button">
+                  Eigener Zeitraum
+                </button>
+              </div>
+              <select aria-label="Zeitraum" class="form-input schedule-stat-range__select" name="statistics_range">
+                <option :selected value="current">
+                  Aktueller Monat
+                </option>
+                <option value="months">
+                  Volle Monate
+                </option>
+                <option value="custom">
+                  Eigener Zeitraum
+                </option>
+              </select>
+            </div>
+            <div class="schedule-stat-filter-actions">
+              <button class="btn btn--secondary" data-action="print-statistics" type="button">
+                <i aria-hidden="true" data-lucide="printer">
+                </i>
+                Drucken
+              </button>
+            </div>
+          </form>
+          <p class="schedule-stat-period u-meta">
+            Admin · 01.03. bis 31.03.
+          </p>
+          <div class="metric-grid schedule-stat-metrics schedule-stat-metrics--with-overtime">
+            <article class="metric-card">
+              <div class="metric-card__label">
+                Schichtanzahl
+              </div>
+              <div class="metric-card__value">
+                7
+              </div>
+              <div class="metric-card__note">
+                Schichten · Freie Tage: 1
+              </div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-card__label">
+                Stunden gesamt
+              </div>
+              <div class="metric-card__value">
+                52 h
+              </div>
+              <div class="metric-card__note">
+                geplant
+              </div>
+            </article>
+            <article class="metric-card metric-card--warning">
+              <div class="metric-card__label">
+                Überstunden
+              </div>
+              <div class="metric-card__value">
+                +12 h
+              </div>
+              <div class="metric-card__note">
+                Über 40 Std. in 7 aufeinanderfolgenden Tagen dieses Zeitraums
+              </div>
+            </article>
+          </div>
+          <div class="schedule-stat-sections">
+            <section class="card card--padded schedule-stat-card">
+              <div>
+                <h2 class="u-section-title">
+                  Schichtanzahl
+                </h2>
+                <p class="u-meta">
+                  Anzahl der geplanten Schichten nach Schichtart.
+                </p>
+              </div>
+              <div class="schedule-stat-list">
+                <div class="schedule-stat-row">
+                  <div class="schedule-stat-row__head">
+                    <span class="schedule-swatch" style="--schedule-color: #6366F1;">
+                    </span>
+                    <span class="schedule-stat-row__name">
+                      N · golden.schedule.night
+                    </span>
+                    <strong>
+                      2
+                    </strong>
+                  </div>
+                  <div class="schedule-stat-row__track">
+                    <div class="schedule-stat-row__fill" style="--schedule-color: #6366F1; --bar-scale: 1.000;">
+                    </div>
+                  </div>
+                </div>
+                <div class="schedule-stat-row">
+                  <div class="schedule-stat-row__head">
+                    <span class="schedule-swatch" style="--schedule-color: #0EA5E9;">
+                    </span>
+                    <span class="schedule-stat-row__name">
+                      E · golden.shift.early
+                    </span>
+                    <strong>
+                      2
+                    </strong>
+                  </div>
+                  <div class="schedule-stat-row__track">
+                    <div class="schedule-stat-row__fill" style="--schedule-color: #0EA5E9; --bar-scale: 1.000;">
+                    </div>
+                  </div>
+                </div>
+                <div class="schedule-stat-row">
+                  <div class="schedule-stat-row__head">
+                    <span class="schedule-swatch" style="--schedule-color: #F59E0B;">
+                    </span>
+                    <span class="schedule-stat-row__name">
+                      L · golden.schedule.late
+                    </span>
+                    <strong>
+                      1
+                    </strong>
+                  </div>
+                  <div class="schedule-stat-row__track">
+                    <div class="schedule-stat-row__fill" style="--schedule-color: #F59E0B; --bar-scale: 0.500;">
+                    </div>
+                  </div>
+                </div>
+                <div class="schedule-stat-row">
+                  <div class="schedule-stat-row__head">
+                    <span class="schedule-swatch" style="--schedule-color: #EF4444;">
+                    </span>
+                    <span class="schedule-stat-row__name">
+                      B · golden.schedule.oncall
+                    </span>
+                    <strong>
+                      1
+                    </strong>
+                  </div>
+                  <div class="schedule-stat-row__track">
+                    <div class="schedule-stat-row__fill" style="--schedule-color: #EF4444; --bar-scale: 0.500;">
+                    </div>
+                  </div>
+                </div>
+                <div class="schedule-stat-row">
+                  <div class="schedule-stat-row__head">
+                    <span class="schedule-swatch" style="--schedule-color: #10B981;">
+                    </span>
+                    <span class="schedule-stat-row__name">
+                      U · golden.schedule.vacation
+                    </span>
+                    <strong>
+                      1
+                    </strong>
+                  </div>
+                  <div class="schedule-stat-row__track">
+                    <div class="schedule-stat-row__fill" style="--schedule-color: #10B981; --bar-scale: 0.500;">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="card card--padded schedule-stat-card">
+              <div>
+                <h2 class="u-section-title">
+                  Stunden je Schichtart
+                </h2>
+                <p class="u-meta">
+                  Geplante Stunden nach Schichtart.
+                </p>
+              </div>
+              <div class="schedule-stat-list">
+                <div class="schedule-stat-row">
+                  <div class="schedule-stat-row__head">
+                    <span class="schedule-swatch" style="--schedule-color: #6366F1;">
+                    </span>
+                    <span class="schedule-stat-row__name">
+                      N · golden.schedule.night
+                    </span>
+                    <strong>
+                      16 h
+                    </strong>
+                  </div>
+                  <div class="schedule-stat-row__track">
+                    <div class="schedule-stat-row__fill" style="--schedule-color: #6366F1; --bar-scale: 1.000;">
+                    </div>
+                  </div>
+                </div>
+                <div class="schedule-stat-row">
+                  <div class="schedule-stat-row__head">
+                    <span class="schedule-swatch" style="--schedule-color: #0EA5E9;">
+                    </span>
+                    <span class="schedule-stat-row__name">
+                      E · golden.shift.early
+                    </span>
+                    <strong>
+                      16 h
+                    </strong>
+                  </div>
+                  <div class="schedule-stat-row__track">
+                    <div class="schedule-stat-row__fill" style="--schedule-color: #0EA5E9; --bar-scale: 1.000;">
+                    </div>
+                  </div>
+                </div>
+                <div class="schedule-stat-row">
+                  <div class="schedule-stat-row__head">
+                    <span class="schedule-swatch" style="--schedule-color: #F59E0B;">
+                    </span>
+                    <span class="schedule-stat-row__name">
+                      L · golden.schedule.late
+                    </span>
+                    <strong>
+                      8 h
+                    </strong>
+                  </div>
+                  <div class="schedule-stat-row__track">
+                    <div class="schedule-stat-row__fill" style="--schedule-color: #F59E0B; --bar-scale: 0.500;">
+                    </div>
+                  </div>
+                </div>
+                <div class="schedule-stat-row">
+                  <div class="schedule-stat-row__head">
+                    <span class="schedule-swatch" style="--schedule-color: #EF4444;">
+                    </span>
+                    <span class="schedule-stat-row__name">
+                      B · golden.schedule.oncall
+                    </span>
+                    <strong>
+                      12 h
+                    </strong>
+                  </div>
+                  <div class="schedule-stat-row__track">
+                    <div class="schedule-stat-row__fill" style="--schedule-color: #EF4444; --bar-scale: 0.750;">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+      </div>
+    </div>
+    <button class="page-fab" data-dock-label="Schichtart" hidden id="schedule-fab" style="display: none;" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

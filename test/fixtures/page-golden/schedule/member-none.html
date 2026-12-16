@@ -1,0 +1,65 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/auth/users 200
+# GET /api/v1/preferences 200
+# GET /api/v1/schedule/custom-fields 403
+# GET /api/v1/schedule/entries?from=2026-03-11&to=2026-03-11 403
+# GET /api/v1/schedule/extras 403
+# GET /api/v1/schedule/household-members 403
+# GET /api/v1/schedule/overrides 403
+# GET /api/v1/schedule/patterns 403
+# GET /api/v1/schedule/preferences 403
+# GET /api/v1/schedule/shift-types 403
+<main id="component-root">
+  <div class="app-page app-page--full schedule-page" data-composition="full">
+    <header class="page-toolbar page-toolbar--period page-toolbar--period-inline page-toolbar--wrap schedule-toolbar">
+      <h1 class="page-toolbar__title">
+        Schichtplan
+      </h1>
+      <div class="page-toolbar__center schedule-nav">
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+      <div aria-label="Schichtplan" class="has-seg-indicator page-toolbar__bar schedule-tabs sub-tabs-bar u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="schedule-body" aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="overview" id="schedule-tab-overview" role="tab" tabindex="0" type="button">
+          Übersicht
+        </button>
+        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="shifts" id="schedule-tab-shifts" role="tab" tabindex="-1" type="button">
+          Schichtarten
+        </button>
+        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="patterns" id="schedule-tab-patterns" role="tab" tabindex="-1" type="button">
+          Planung
+        </button>
+        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="statistics" id="schedule-tab-statistics" role="tab" tabindex="-1" type="button">
+          Auswertung
+        </button>
+      </div>
+    </header>
+    <div class="schedule-body" id="schedule-body" role="tabpanel" tabindex="0">
+      <div class="empty-state" role="alert">
+        <i aria-hidden="true" class="empty-state__icon" data-lucide="triangle-alert">
+        </i>
+        <h2 class="empty-state__title">
+          Etwas ist schiefgelaufen.
+        </h2>
+        <p class="empty-state__description">
+          Du hast keinen Zugriff auf dieses Modul.
+        </p>
+        <details class="empty-state__details">
+          <summary>
+            Technische Details
+          </summary>
+          <pre>
+            HTTP 403
+          </pre>
+        </details>
+        <button class="btn btn--primary empty-state__cta" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="refresh-cw">
+          </i>
+          Erneut versuchen
+        </button>
+      </div>
+    </div>
+  </div>
+</main>
