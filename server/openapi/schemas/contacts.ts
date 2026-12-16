@@ -69,12 +69,12 @@ const CONTACT_PROPERTIES = {
   family_avatar_color: { type: ['string', 'null'], description: 'Identity colour of `family_user_id`, null without one.' },
   family_avatar_data: { type: ['string', 'null'], description: 'Picture of `family_user_id` as stored (a data URL, or null without one or without a picture).' },
   carddav_account_id: { type: ['integer', 'null'], description: 'The CardDAV account this contact syncs with, null for one that does not (including a contact whose account was later removed).' },
-  carddav_uid: { type: ['string', 'null'], description: 'Set by the sync, and kept as-is if the account is later removed.' },
-  carddav_addressbook_url: { type: ['string', 'null'], description: 'Set by the sync, and kept as-is if the account is later removed.' },
+  carddav_uid: { type: ['string', 'null'], description: 'Set by the sync, and kept as-is if the account is later removed. Cleared when the contact disappears from the server and the sync keeps it as a local contact.' },
+  carddav_addressbook_url: { type: ['string', 'null'], description: 'Set by the sync, and kept as-is if the account is later removed. Cleared when the contact disappears from the server and the sync keeps it as a local contact.' },
   carddav_origin: {
     type: ['string', 'null'],
     enum: ['remote', 'merged', null],
-    description: '`remote`/`merged` as written by the sync; stays set when the account is later removed. Null for a contact that never synced.',
+    description: '`remote`/`merged` as written by the sync; stays set when the account is later removed. Null for a contact that never synced, and cleared when the contact disappears from the server and the sync keeps it as a local contact (a `remote` one is deleted instead).',
   },
   birthday_id: {
     type: ['integer', 'null'],
