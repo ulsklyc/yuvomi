@@ -176,7 +176,8 @@ export const spec = {
     },
     // The desktop picks the mirrored curry: its source, its matches, the take button. The
     // take itself is stubbed (the trail holds the POST); its receipt and the undo are a
-    // toast, which the harness does not draw (no toast surface: window.yuvomi is a stand-in).
+    // toast, which the harness does not draw: it has no toast region, toastSurface() gives
+    // null and showToast() draws nothing (#3354).
     'admin-take': { role: 'admin', stubs: [...RICH, ...TAKE], actions: [`${PANE} [data-action="take-from-pantry"]`] },
     'admin-to-shopping': { role: 'admin', actions: [STEW, `${PANE} [data-action="to-shopping"]`] },
     'admin-plan': { role: 'admin', actions: [STEW, `${PANE} [data-action="add-to-meals"]`] },
