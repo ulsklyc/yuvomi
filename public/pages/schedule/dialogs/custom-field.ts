@@ -2,9 +2,10 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
+import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, dialogInitialFocus } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { scheduleHooks } from '../state.ts';
@@ -20,13 +21,12 @@ import { showToast } from '/utils/toast-show.js';
 // schon grosse Funktion weiter aufgeblaeht.
 export function openCustomFieldModal(field: CustomField | null = null) {
   const isEdit = Boolean(field);
+  const view = html`<form id="schedule-custom-field-form" novalidate class="form-stack schedule-modal-form">${formField(t('schedule.fieldName'), (id) => html`<input id="${id}" class="form-input" required name="name" maxlength="100" ${fieldDefault(field?.name ?? '')}>`, '', { required: true })}<div class="modal-panel__footer modal-panel__footer--plain"><button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button><button type="submit" class="btn btn--primary">${t(isEdit ? 'schedule.save' : 'common.add')}</button></div></form>`;
   openModal({
     title: isEdit ? t('schedule.editCustomField') : t('schedule.createCustomField'),
     size: 'sm',
     initialFocus: dialogInitialFocus(isEdit),
-    content: '<form id="schedule-custom-field-form" novalidate class="form-stack schedule-modal-form">'
-      + formField(t('schedule.fieldName'), '<input class="form-input" required name="name" maxlength="100" value="' + esc(field?.name ?? '') + '">')
-      + '<div class="modal-panel__footer modal-panel__footer--plain"><button type="button" class="btn btn--secondary" data-action="close-modal">' + esc(t('common.cancel')) + '</button><button type="submit" class="btn btn--primary">' + esc(t(isEdit ? 'schedule.save' : 'common.add')) + '</button></div></form>',
+    mount: (body: HTMLElement) => draw(body, view),
     onSave: (modal) => {
       modal.querySelector('#schedule-custom-field-form')?.addEventListener('submit', (event: Event) => saveCustomField(event, field?.id ?? null));
     },
