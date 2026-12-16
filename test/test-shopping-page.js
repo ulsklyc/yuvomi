@@ -224,6 +224,20 @@ test('Artikel-Dialog: Bearbeiten oeffnet den Dialog, Nutzertext bleibt Text, der
   });
 });
 
+test('Artikel-Lesesicht (nur lesen): der Link oeffnet sicher wie im Bearbeiten-Dialog', async () => {
+  const link = itemRow({ id: 6, name: 'Milch', category: 'Milchprodukte', url: 'https://example.org/milch' });
+  await withShopping({ access: 'read', items: [link, BROT] }, async (page) => {
+    // Bei `read` gibt es kein Mehr-Menue, nur den Knopf zur Leseansicht in der Zeile.
+    await page.tap('.shopping-item[data-item-id="6"] .row-action[data-action="item-details"]');
+    const { panel } = await page.openDialog();
+    assert.equal(panel.querySelector('#item-details-form'), null, 'Reichweite: die Lesesicht, nicht das Formular');
+    const a = panel.querySelector('.detail-row .item-details__link');
+    assert.ok(a, 'die Link-Zeile steht');
+    assert.equal(a?.getAttribute('target'), '_blank');
+    assert.equal(a?.getAttribute('rel'), 'noopener noreferrer');
+  });
+});
+
 test('Artikel-Dialog: ein Kategoriewechsel gruppiert die Liste neu', async () => {
   await withShopping({
     items: [BROT, MILCH],
@@ -740,13 +754,18 @@ test('Schnellfeld: Name, Menge und Kategorie fallen nirgends unter 16px (sonst z
 });
 
 test('Liste duplizieren, Liste senden, Vorrats-Uebernahme: Abbrechen laeuft ueber die geteilte API (data-action="close-modal", #738)', async () => {
-  await withShopping({ items: [BROT, SALZ], answers: { '/pantry': { data: [], locations: [] } } }, async (page) => {
-    for (const action of ['duplicate-list', 'send-list', 'checked-to-pantry']) {
+  await withShopping({
+    items: [BROT, SALZ],
+    // Ohne Empfaenger geht der Senden-Dialog gar nicht auf (Toast statt Modal).
+    answers: { '/pantry': { data: [], locations: [] }, '/shopping/send-recipients': { data: [{ id: 2, display_name: 'Ada' }] } },
+  }, async (page) => {
+    for (const [action, confirm] of [['duplicate-list', '#duplicate-list-confirm'], ['send-list', '#send-list-confirm'], ['checked-to-pantry', '#pantry-transfer-confirm']]) {
       page.menu('list-actions-menu');
       await page.tap(`[data-action="${action}"]`);
       /** @type {FakeEl | null} */
       let cancel = null;
-      await page.openDialog((panel) => { cancel = panel.querySelector('button[data-action="close-modal"]'); });
+      const { panel } = await page.openDialog((panel) => { cancel = panel.querySelector('button[data-action="close-modal"]'); });
+      assert.ok(panel.querySelector(confirm), `${action}: Reichweite - genau dieser Dialog steht`);
       assert.ok(cancel, `${action}: Abbrechen ist der delegierte Knopf des Modals`);
       assert.equal(/** @type {any} */ (cancel).textContent, 'common.cancel');
       page.doc.querySelectorAll('.modal-overlay').forEach((/** @type {FakeEl} */ o) => o.remove());
