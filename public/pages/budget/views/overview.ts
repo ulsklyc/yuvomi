@@ -4,17 +4,14 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { sharePercent, roundToCurrency } from '/utils/money.js';
-import { trendMarkup } from '/utils/metric-card.js';
 import { categoryColor, categoryTexture } from '/utils/budget-category-colors.js';
 import { glanceLeadClass } from '/utils/metric-glance.js';
 import { state, budgetMod } from '../state.ts';
 import { categoryLabel, categoryColors, subcategoryLabel, getSubcategories, expenseCategories } from '../categories.ts';
 import { viewCurrency } from '../accounts.ts';
-import { amountByRole } from '../format.ts';
+import { amountByRole, trendTemplate } from '../format.ts';
 import { visibleEntries } from './ledger.ts';
 import { optionalAttr } from '../attrs.ts';
 import type { BudgetEntry, BudgetSummary } from '../types.ts';
@@ -411,16 +408,11 @@ export function renderTrend(current: number, prev: number, prevLabel: string): M
   // Der Vergleich steht in derselben Waehrung wie die Karte darueber (#2302).
   const delta = roundToCurrency(current - prev, viewCurrency());
   if (delta === 0) {
-    return html`${foreign(trendMarkup({
-      delta: 0, text: esc(t('budget.trendNeutral', { month: prevLabel })), icon: false,
-    }))}`;
+    return trendTemplate({ delta: 0, text: t('budget.trendNeutral', { month: prevLabel }), icon: false });
   }
   // Rolle `flow`: eine Veränderung gegenüber dem Vormonat trägt immer ein
   // Vorzeichen, aus demselben Zahlformat wie die Buchungen selbst. Den Pfeil
   // setzt utils/metric-card.js; ohne `betterWhen` bleibt die Farbe neutral.
   const deltaText = amountByRole(delta, 'flow', { currency: viewCurrency() }).text;
-  return html`${foreign(trendMarkup({
-    delta,
-    text: esc(t('budget.trendDelta', { amount: deltaText, month: prevLabel })),
-  }))}`;
+  return trendTemplate({ delta, text: t('budget.trendDelta', { amount: deltaText, month: prevLabel }) });
 }

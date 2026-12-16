@@ -559,7 +559,7 @@ test('Trendkurve und Donut haben eine Textalternative mit Werten', () => {
   assert.match(budget, /class="sr-only">\$\{chartSummary\(/);
   assert.match(stats, /statsTrendSummary/);
   assert.match(stats, /statsDonutSummary/);
-  assert.match(stats, /<p class="sr-only">\$\{view\.ctx\.esc\(summary\)\}<\/p>/);
+  assert.match(stats, /<p class="sr-only">\$\{summary\}<\/p>/);
   // Die SVGs selbst sind dann dekorativ und dürfen nicht doppelt angesagt werden.
   // Die Klassenliste darf wachsen (`chart` seit 2026-09-26), geprueft wird aria-hidden.
   assert.match(stats, /class="(?:[^"]*\s)?budget-stats__trend"[\s\S]{0,120}aria-hidden="true"/);
@@ -679,7 +679,7 @@ test('R20: die Schraffur folgt der Kategorie in Ring, Balken und Plan', async ()
   assert.match(stats, /texture: categoryTexture\(colors, c\.category\)/, 'Donut-Segmente');
   assert.match(stats, /stroke="url\(#budget-donut-\$\{e\.texture\}\)"/, 'das Segment malt das Muster');
   assert.match(stats, /<pattern id="budget-donut-hatch"/);
-  assert.match(stats, /data-texture="\$\{texture\}"/, 'Statistik: Kategoriebalken');
+  assert.match(stats, /optionalAttr\('data-texture', texture \?\? ''\)/, 'Statistik: Kategoriebalken');
   // Das CSS malt sie - in Balken und Plan, mit Ausgleich der scaleX-Stauchung.
   const css = read('../public/styles/budget.css');
   const rules = [...eachRule(css)];
@@ -867,7 +867,7 @@ test('die Trendkurve macht Einzelwerte ohne Zeigegerät ablesbar', () => {
   // Eine Kurve ohne Werte sagt nur "irgendwann war es viel". Der Wert muss im
   // aria-label des Punktes stehen, nicht bloß in einem Hover-Tooltip.
   assert.match(stats, /class="budget-stats__point"/);
-  assert.match(stats, /aria-label="\$\{view\.ctx\.esc\(label\)\}"/);
+  assert.match(stats, /aria-label="\$\{label\}"/);
   assert.match(stats, /statsPointLabel/);
   assert.match(stats, /role="group" aria-label="\$\{t\('budget\.statsPointsLabel'\)\}"/);
   // Ein Tabstopp für die ganze Kurve statt einem pro Tag: Roving-Tabindex.
@@ -1734,7 +1734,10 @@ test('Trendpfeile sind Icons, keine Textglyphen', () => {
   assert.doesNotMatch(metricCard, /'▼'/);
   assert.match(metricCard, /trending-up/);
   assert.match(metricCard, /trending-down/);
-  assert.match(budget, /trendMarkup\(/);
+  // Seit Budget PR 2c zeichnet die Seite die Trendzeile als Vorlage (format.ts
+  // trendTemplate), Pfeil und Valenz aus metric-card.js.
+  assert.match(withoutCommentsKeepingLines(budget), /trendTemplate\(\{/);
+  assert.match(budgetPartSource('format.ts'), /data-lucide="\$\{trendIcon\(delta\)\}"/);
 });
 
 test('Konto-Farben kommen aus Tokens und tragen sprechende Labels', () => {
@@ -3332,7 +3335,7 @@ test('Statistik wiederholt die Uebersicht nicht: Vergleich je Kategorie und aufs
     'die drei Kennzahl-Karten der Uebersicht standen hier 1:1 noch einmal');
   assert.match(src, /api\.get\(`\/budget\/stats\?range=\$\{view\.range\}&anchor=\$\{addLocalDays\(data\.from, -1\)\}/,
     'der Vorzeitraum kommt vom selben Endpunkt, verankert am Tag davor');
-  assert.match(src, /trendMarkup\(\{ delta, text/, 'die Veraenderung spricht die Trend-Sprache der Karten');
+  assert.match(src, /trendTemplate\(\{ delta, text/, 'die Veraenderung spricht die Trend-Sprache der Karten');
   assert.match(src, /budgetMaxOwn|const max = Math\.max\(\.\.\.rows\.map/, 'jeder Block nach seinem eigenen Maximum');
   assert.match(src, /const cumulative = s\.length > 0 && /);
   assert.match(src, /cumulative \? running\(rawIncomes\) : rawIncomes/);
@@ -3565,7 +3568,7 @@ test('R16: der Anteilsring ist der Kopf der Kategorieliste - keine leere Leiste,
   // Der Satz zum Ring stand seit R16 sichtbar daneben. Seit R18 traegt der Ring
   // seine Summe in der Mitte, der Satz ist wieder die zugaengliche Beschreibung
   // (eigener Test unten: "R18: der Ring traegt seine Summe").
-  assert.match(stats, /<p class="sr-only">\$\{view\.ctx\.esc\(summary\)\}<\/p>\s*<div class="budget-stats__card budget-stats__donut-wrap">/);
+  assert.match(stats, /<p class="sr-only">\$\{summary\}<\/p>\s*<div class="budget-stats__card budget-stats__donut-wrap">/);
   // Die Marke erscheint erst auf Zeigen, Tippen oder Tastatur.
   assert.match(stats, /show\(initial, \{ mark: false \}\);/);
   assert.match(stats, /classList\.toggle\('is-active', mark && i === index\)/);
@@ -6058,7 +6061,7 @@ test('R17: die Kurve teilt sich am heutigen Tag - nur wenn der Zeitraum eine Zuk
   assert.match(fn, /points\(incomes, 0, lastPast\)[\s\S]*points\(expenses, 0, lastPast\)/, 'die gebuchte Kurve endet heute');
   assert.match(fn, /points\(incomes, todayIndex\)/, 'die Zukunft beginnt am selben Punkt - keine Luecke in der Linie');
   assert.match(fn, /todayMarkerMarkup\(/);
-  assert.match(stats, /class="chart__axis budget-stats__today-label"[^>]*>\$\{view\.ctx\.esc\(t\('common\.today'\)\)\}/, 'die Marke nennt den Tag');
+  assert.match(stats, /class="chart__axis budget-stats__today-label"[^>]*>\$\{t\('common\.today'\)\}/, 'die Marke nennt den Tag');
   // Schritt 2 hat das Einzeichnen eingebaut: die Zukunft steht IN der Gruppe, die sich einzeichnet.
   const group = fn.slice(fn.indexOf('<g class="budget-stats__lines">'), fn.indexOf('</g>'));
   assert.match(group, /budget-stats__future/);
@@ -6116,9 +6119,9 @@ test('R17: mobil rechnet der Verlauf auf einer hoeheren Flaeche (mindestens 160p
   assert.ok(height >= 160, `das Diagramm stuende bei ${Math.round(height)}px (vorher 108)`);
   assert.match(stats, /matchMedia\?\.\('\(max-width: 639px\)'\)\?\.matches === true \? TREND_CHART_NARROW : CHART/);
   const fn = stats.slice(stats.indexOf('function renderTrendChart()'), stats.indexOf('/** Die Flaeche des Verlaufs'));
-  assert.match(fn, /const ratio = H === CHART\.H \? '' : ` style="aspect-ratio: \$\{W\} \/ \$\{H\}"`;/,
+  assert.match(fn, /const ratio = H === CHART\.H \? '' : `aspect-ratio: \$\{W\} \/ \$\{H\}`;/,
     '`.chart` traegt 600/200 als Seitenverhaeltnis - die hoehere Flaeche sagt ihres selbst an');
-  assert.match(fn, /viewBox="0 0 \$\{W\} \$\{H\}"\$\{ratio\}/);
+  assert.match(fn, /viewBox="0 0 \$\{W\} \$\{H\}" \$\{optionalAttr\('style', ratio\)\}/);
   assert.doesNotMatch(fn.replace(/H === CHART\.H/g, ''), /CHART\.(W|H)|chartX\(i, s\.length\)|chartXLabelsMarkup\([^;]*\)\)\)\}/,
     'Kurve, Raster, Achse und Punkte rechnen mit derselben Geometrie');
   // Seit R18 kurze Achsenlabels (`axisLabels`) - weiter in der Geometrie der Flaeche.
@@ -6510,7 +6513,7 @@ test('R18 Verlauf: drei Gitterlinien, kurze Zeitachse, EIN Strichmuster, Punkt m
   assert.doesNotMatch(fn, /stroke-dasharray=|stroke="var\(/, 'Strichmuster und Farbe stehen im Stylesheet, nicht im Markup');
   assert.match(fn, /\$\{markMarkup\(\{ x: chartX\(markIndex, s\.length, geo\)/, 'der Punkt mit Wert steht in der Gruppe, die sich einzeichnet');
   assert.ok(fn.indexOf('markMarkup(') < fn.indexOf('</g>'), 'IN der Gruppe');
-  assert.match(fn, /<p class="sr-only">\$\{view\.ctx\.esc\(summary\)\}<\/p>/, 'die Zusammenfassung fuer Screenreader bleibt');
+  assert.match(fn, /<p class="sr-only">\$\{summary\}<\/p>/, 'die Zusammenfassung fuer Screenreader bleibt');
   assert.match(fn, /<div class="budget-stats__card">\s*<div class="budget-stats__trend-wrap">/, 'das Diagramm steht auf einem Traeger');
 
   const rules = [...eachRule(budgetCss)];
@@ -6545,9 +6548,9 @@ test('R18 Verlauf: drei Gitterlinien, kurze Zeitachse, EIN Strichmuster, Punkt m
 test('R18: der Ring traegt seine Summe in der Mitte, der Satz bleibt zugaenglich', () => {
   const fn = stats.slice(stats.indexOf('function renderDonut()'), stats.indexOf('function renderExport()'));
   assert.match(fn, /<svg viewBox="0 0 160 160" class="budget-stats__donut" aria-hidden="true">/, 'das Bild bleibt stumm - der Satz spricht');
-  assert.match(fn, /<text class="budget-stats__donut-total"[^>]*text-anchor="middle">\$\{view\.ctx\.esc\(formatMoneyAxis\(total, view\.ctx\.currency\)\)\}<\/text>/);
-  assert.match(fn, /<text class="budget-stats__donut-label"[^>]*>\$\{view\.ctx\.esc\(t\('budget\.statsExpenses'\)\)\}<\/text>/, 'zweite Zeile: was der Ring teilt');
-  assert.match(fn, /<p class="sr-only">\$\{view\.ctx\.esc\(summary\)\}<\/p>/, 'Segmente, groesstes und die genaue Summe stehen weiter im Baum');
+  assert.match(fn, /<text class="budget-stats__donut-total"[^>]*text-anchor="middle">\$\{formatMoneyAxis\(total, view\.ctx\.currency\)\}<\/text>/);
+  assert.match(fn, /<text class="budget-stats__donut-label"[^>]*>\$\{t\('budget\.statsExpenses'\)\}<\/text>/, 'zweite Zeile: was der Ring teilt');
+  assert.match(fn, /<p class="sr-only">\$\{summary\}<\/p>/, 'Segmente, groesstes und die genaue Summe stehen weiter im Baum');
   assert.doesNotMatch(stats, /budget-stats__donut-note/, 'kein sichtbarer Fliesstext mehr neben dem Ring');
   assert.match(fn, /drawChartOnce\('budget-stats-donut', \{ arcs: host\.querySelectorAll\('\.budget-stats__donut circle'\) \}\)/);
   const rules = [...eachRule(budgetCss)];
@@ -7188,7 +7191,7 @@ test('Statistik: das Ziel steht als Text, und seine Marke klemmt nicht an der Ka
     plans: { food: 1700 },
   });
   // Skala ueber max(Betrag, Ziel): das Ziel 1700 ist der Rand, 1200 bleibt darunter.
-  assert.match(html, /budget-bar-row__target" style="--target-pos:1\.0000" aria-hidden="true"/);
+  assert.match(html, /<div (?=[^>]*class="budget-bar-row__target")(?=[^>]*style="--target-pos:1\.0000")(?=[^>]*aria-hidden="true")/);
   assert.match(html, /--bar-scale:0\.7059/, 'der Betrag skaliert gegen das Ziel, nicht gegen sich selbst');
   assert.match(html, /<span aria-hidden="true">budget\.planTargetOf\{"amount":"1700 €"\}<\/span>/);
   assert.match(html, /class="sr-only">budget\.planTargetSr\{"amount":"1700 €","percent":"[^"]+"\}/);
@@ -7664,9 +7667,12 @@ test('wer eine bestaetigungspflichtige Serie beendet, laesst die erste Buchung g
  * traegt erst ein ueberschrittener Plan, und der steht dann am "von 80 €". */
 test('D8: Veraenderungen im Budget sind Sekundaerfarbe, Rot erst am ueberschrittenen Plan', () => {
   const src = withoutCommentsKeepingLines(stats);
-  const calls = [...src.matchAll(/trendMarkup\(\{[^}]*\}\)/g)].map((m) => m[0]);
-  assert.ok(calls.length >= 2, `die Statistik ruft trendMarkup nicht mehr: ${calls.length}`);
+  const calls = [...src.matchAll(/trendTemplate\(\{[^}]*\}\)/g)].map((m) => m[0]);
+  assert.ok(calls.length >= 2, `die Statistik ruft trendTemplate nicht mehr: ${calls.length}`);
   for (const call of calls) assert.doesNotMatch(call, /betterWhen/, `${call}: ein Delta traegt keine Valenzfarbe`);
+  // Die Vorlage selbst (budget/format.ts) faerbt ohne Valenz: betterWhen ist fest null.
+  assert.match(budgetPartSource('format.ts'), /metric-card__trend--\$\{trendValence\(delta, null\)\}/,
+    'trendTemplate faerbt das Delta nicht nach Valenz');
   const own = withoutCommentsKeepingLines(budget);
   // Bis zur naechsten Funktion: seit dem Schnitt (budget/) steht formatEntryDate in einem anderen Teil.
   const from = own.indexOf('function renderTrend(');
@@ -8189,4 +8195,21 @@ test('Budget-Dialoge und Listenmenue geben den Fokus nach dem Neuaufbau zurueck'
   const listTools = body.match(/renderBody\(\);\s*budgetMod\._container!?\.querySelector(?:<HTMLElement>)?\('\.budget-list-tools'\)\?\.focus\(\);/g) ?? [];
   assert.equal(listTools.length, 2, 'Sortierung/Konto und Gruppierung fokussieren das Werkzeug-Menue');
   assert.match(body, /renderBody\(\);\s*if \(from === 'accounts'\) budgetMod\._container!?\.querySelector(?:<HTMLElement>)?\('#budget-body'\)\?\.focus\(\);/, 'Kontofilter zurueck in die Konten');
+});
+
+test('Budget-Trendzeile: trendTemplate zeichnet dasselbe Markup wie trendMarkup (Paritaet)', async () => {
+  const { trendTemplate } = await import('../public/pages/budget/format.ts');
+  const { trendMarkup } = await import('../public/utils/metric-card.js');
+  const { esc } = await import('../public/utils/html.js');
+  // Attribute in fester Reihenfolge: lit setzt gebundene Attribute hinter die statischen.
+  const sorted = (/** @type {string} */ markup) => markup.replace(/<(\w+)((?:\s+[\w-]+="[^"]*")+)\s*>/g, (/** @type {string} */ _m, /** @type {string} */ tag, /** @type {string} */ attrs) =>
+    `<${tag} ${[...attrs.matchAll(/[\w-]+="[^"]*"/g)].map((a) => a[0]).sort().join(' ')}>`);
+  const text = '+5,00 € <b & c';
+  for (const { delta, icon } of [{ delta: -3, icon: true }, { delta: 0, icon: true }, { delta: 5, icon: true }, { delta: 0, icon: false }]) {
+    assert.equal(
+      sorted(markupOf(trendTemplate({ delta, text, icon }))),
+      sorted(trendMarkup({ delta, text: esc(text), icon })),
+      `delta ${delta}, icon ${icon}`,
+    );
+  }
 });

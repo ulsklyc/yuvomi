@@ -270,7 +270,7 @@ function renderSideTab(body: Element): boolean {
     renderStats(body.querySelector('#budget-reports-panel'), {
       user: budgetMod._user, currency: state.currency,
       budgetMode: state.budgetMode, scope: state.scope,
-      formatAmount, categoryLabel, esc,
+      formatAmount, categoryLabel,
       // Die Katalog-Reihenfolge traegt die Farbe der Kategorie (R19).
       expenseCategoryKeys: expenseCategories().map((c: any) => c.key),
       // Zeitraum und Auflösung gehören dem Modul, nicht dem Panel: der Stepper
