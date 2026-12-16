@@ -10,6 +10,7 @@ import { get } from '../server/db.js';
 import scheduleRouter, { isStillReferenced, validateFieldValues, fieldValuesFor } from '../server/routes/schedule.js';
 import { cyclePosition, resolveEntries } from '../server/services/schedule.js';
 import { pageSource } from './page-files.js';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 /**
  * One top-level function of the schedule folder read as a whole: from its signature to the next
  * top-level function. The parts of the cut page stand in file order, not in the order the old
@@ -1144,12 +1145,13 @@ test('#1775: ein entferntes eigenes Feld kehrt in die Auswahl des Schichtart-Dia
 
     // Das Formular: drei Zeilen, leere verborgene Auswahl.
     const wrapper = { hidden: true, toggleAttribute(name, on) { if (name === 'hidden') this.hidden = on; } };
+    // Die Seite zeichnet mit lit-html (draw): die Attrappen gehoeren dessen
+    // Dokument und lesen, was ein Fragment an ihnen ablegt.
     const picker = {
-      html: '', value: '',
-      replaceChildren() { this.html = ''; },
-      insertAdjacentHTML(_pos, html) {
-        this.html += html;
-        const options = [...html.matchAll(/<option value="(\d+)"( selected)?>/g)];
+      html: '', value: '', ownerDocument: litDocument,
+      replaceChildren(/** @type {unknown[]} */ ...nodes) {
+        this.html = nodesMarkup(nodes);
+        const options = [...this.html.matchAll(/<option value="(\d+)"( selected(?:="")?)?>/g)];
         this.value = (options.find((m) => m[2]) ?? options[0])?.[1] ?? '';
       },
       closest: (sel) => (sel === '[data-field-add]' ? wrapper : null),
@@ -1160,7 +1162,9 @@ test('#1775: ein entferntes eigenes Feld kehrt in die Auswahl des Schichtart-Dia
       get children() { return rows.length ? rows : this.inserted.filter((html) => html.includes('u-meta')); },
       get lastElementChild() { return rows.at(-1) ?? null; },
       querySelector: () => null,
-      insertAdjacentHTML(_pos, html) {
+      ownerDocument: litDocument,
+      append(/** @type {unknown[]} */ ...nodes) {
+        const html = nodesMarkup(nodes);
         this.inserted.push(html);
         const id = /data-custom-field-id="(\d+)"/.exec(html)?.[1];
         if (id) rows.push(makeRow(id, /data-show-in-overlay checked/.test(html)));
@@ -1450,7 +1454,7 @@ test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten 
     assert.doesNotMatch(html, /schedule-overview__dock|schedule-overview__stepper|data-action="overview-people"/, 'der Inhalt traegt keine Werkzeugzeile mehr');
     assert.match(html, /<div class="schedule-overview__scroll page-scrollport" data-scroll-port="schedule-overview" id="schedule-week-scroll">/, 'das Raster rollt in seinem eigenen Port, wie #week-scroll');
     let nav = '';
-    const slot = { replaceChildren() { nav = ''; }, insertAdjacentHTML(_, h) { nav += h; }, querySelector: () => null };
+    const slot = { ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { nav = nodesMarkup(n); }, querySelector: () => null };
     __test.setRootForTest({ querySelector: (sel) => (sel === '.schedule-nav' ? slot : null) });
     const priorWindow = globalThis.window;
     globalThis.window ??= {};
@@ -1675,7 +1679,7 @@ test('quickstart offers three templates and only skips presets already present, 
   assert.match(schedulePage, /university: Object\.freeze\(\[/);
   assert.match(schedulePage, /const QUICKSTART_TEMPLATES = \[\['work', 'schedule\.templateWork'\], \['school', 'schedule\.templateSchool'\], \['university', 'schedule\.templateUniversity'\]\];/);
   assert.match(schedulePage, /'data-action': 'quick-start-shifts', 'data-template': key/, 'the empty state builds one quickstart action per still-visible template');
-  assert.match(schedulePage, /data-action="quick-start-shifts" data-template="' \+ template \+ '"/, 'the persistent header picker offers the same still-visible templates, not just the empty state');
+  assert.match(schedulePage, /data-action="quick-start-shifts" data-template="\$\{template\}"/, 'the persistent header picker offers the same still-visible templates, not just the empty state');
 
   const handler = actionBranch(schedulePage, 'quick-start-shifts');
   assert.doesNotMatch(handler, /if \(state\.types\.length\) return;/, 'a second template must not be blocked just because a first one already ran');
@@ -1697,7 +1701,7 @@ test('the quickstart template list is filtered by the household schedule_hidden_
   // wechselte von `.segmented` (Umschalter-Optik fuer einmalige Aktionen, ein
   // Missbrauch des Idioms) auf eine schlichte Knopfreihe - die Bedingung
   // ("kein leerer Wrapper, sobald jede Vorlage ausgeblendet ist") gilt unveraendert.
-  assert.match(schedulePage, /state\.types\.length && visibleQuickstartTemplates\(\)\.length \? '<div class="schedule-quickstart-actions schedule-quickstart-actions--more"/, 'the picker below the list must not render an empty wrapper once every template is hidden');
+  assert.match(schedulePage, /state\.types\.length && visibleQuickstartTemplates\(\)\.length\s*\? html`<div class="schedule-quickstart-actions schedule-quickstart-actions--more"/, 'the picker below the list must not render an empty wrapper once every template is hidden');
   assert.match(schedulePage, /hiddenTemplates: Array\.isArray\(householdPrefs\.data\?\.schedule_hidden_templates\)/, 'load() must read the household preference, not just default to showing everything');
 });
 
@@ -1752,14 +1756,14 @@ test('the Patterns tab folds patterns, overrides, and extras into one tab and on
   const modalFn = schedulePage.slice(schedulePage.indexOf("function openScheduleCreateModal"), schedulePage.indexOf('async function saveCreatedSchedule'));
   assert.match(modalFn, /name="mode"/, 'a hidden field must carry the active mode');
   assert.match(modalFn, /\[\['pattern', 'schedule\.pattern'\], \['replace', 'schedule\.override'\], \['add', 'schedule\.extraBadgeLabel'\]\]/, 'the 3-way mode picker must offer pattern/replace/add');
-  assert.match(modalFn, /data-mode="'\s*\+\s*value\s*\+\s*'"/, 'each segmented button must carry its own mode via data-mode');
+  assert.match(modalFn, /data-mode="\$\{value\}"/, 'each segmented button must carry its own mode via data-mode');
   assert.match(modalFn, /data-field="mode-pattern"/);
   assert.match(modalFn, /data-field="one-time-shared"/);
   assert.match(modalFn, /data-field="mode-replace"/);
   assert.match(modalFn, /data-field="mode-add"/);
   // Every non-active fieldset must ship `disabled` in its initial markup too,
   // not just `hidden` - `hidden` alone is exactly the bug that shipped.
-  assert.match(modalFn, /data-field="mode-pattern"'\s*\+\s*\(mode === 'pattern' \? '' : ' hidden disabled'\)/);
+  assert.match(modalFn, /data-field="mode-pattern" \?hidden=\$\{mode !== 'pattern'\} \?disabled=\$\{mode !== 'pattern'\}/);
   assert.match(modalFn, /setGroup\('mode-pattern', mode === 'pattern'\)/, 'the mode-switch handler must toggle disabled, not just hidden');
   assert.match(modalFn, /typeOptions\(null\)/, 'the replace-mode type select must include the free-day option (default includeFree=true)');
   assert.match(modalFn, /typeOptions\(null, false\)/, 'the add-mode type select must exclude the free-day option - an extra always names a real shift');
@@ -1788,11 +1792,11 @@ function makeFakeIconButton() {
         || (wantsSvg && node.tag === 'svg' && (node.attrs.class || '').split(' ').includes('lucide')))
         .map((node) => ({ remove: () => { button.children = button.children.filter((other) => other !== node); } }));
     },
-    insertAdjacentHTML(position, html) {
-      const match = html.match(/data-lucide="([^"]+)"/);
-      const node = { tag: 'i', attrs: { 'data-lucide': match ? match[1] : '' } };
-      if (position === 'afterbegin') button.children.unshift(node);
-      else button.children.push(node);
+    // draw(button, ..., 'afterbegin') legt ein Fragment aus dem Dokument von lit-html vorn ab.
+    ownerDocument: litDocument,
+    prepend(/** @type {unknown[]} */ ...nodes) {
+      const match = nodesMarkup(nodes).match(/data-lucide="([^"]+)"/);
+      button.children.unshift({ tag: 'i', attrs: { 'data-lucide': match ? match[1] : '' } });
     },
   };
   return button;
@@ -1812,10 +1816,11 @@ test('setShiftIconButtonIcon replaces the previous icon even after lucide has co
   try {
     const { scheduleDoor: __test } = await import('./schedule-door.js');
     const button = makeFakeIconButton();
-    __test.setShiftIconButtonIcon(button, 'shield');
-    __test.setShiftIconButtonIcon(button, 'key');
-    __test.setShiftIconButtonIcon(button, 'mail');
-    __test.setShiftIconButtonIcon(button, 'clock');
+    // Zwischen zwei Wahlen hat Lucide das Symbol schon zu einem <svg> gemacht.
+    for (const icon of ['shield', 'key', 'mail', 'clock']) {
+      __test.setShiftIconButtonIcon(button, icon);
+      globalThis.window.lucide.createIcons({ el: button });
+    }
     assert.equal(button.children.length, 1, 'only the most recently picked icon should remain, not one per pick');
     assert.equal(button.children[0].attrs.class, 'lucide lucide-clock');
   } finally {
@@ -1838,7 +1843,7 @@ test('renderPage() preserves the tab port scroll position across its own DOM reb
   assert.match(body, /port\.scrollTop = keep\.top;/, 'must restore the scroll position after the DOM rebuild completes');
   assert.doesNotMatch(body, /getElementById\('main-content'\)/, 'the page itself no longer scrolls');
   const saveIndex = body.indexOf('const keep = ');
-  const rebuildIndex = body.indexOf('body.replaceChildren()');
+  const rebuildIndex = body.indexOf('body.replaceChildren(content)');
   const restoreIndex = body.indexOf('port.scrollTop = keep.top;');
   assert.ok(saveIndex < rebuildIndex && rebuildIndex < restoreIndex, 'save must happen before the rebuild and restore must happen after it, not interleaved');
 });
@@ -2056,7 +2061,7 @@ test('delete-shift now confirms before deleting, naming the type, like the other
 
 test('a mode-only switch in the Add-entry modal is excluded from the dirty comparison (S-14)', () => {
   const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /name="mode" value="'\s*\+\s*esc\(mode\)\s*\+\s*'" data-dirty-ignore>/,
+  assert.match(schedulePage, /name="mode" \$\{fieldDefault\(mode\)\} data-dirty-ignore>/,
     'the mode hidden field must opt out of the dirty comparison, otherwise a bare segment switch reads as unsaved input');
 
   const modalPage = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
@@ -2071,8 +2076,8 @@ test('an inverted or incomplete custom statistics range never fetches and never 
   assert.doesNotMatch(fn.slice(0, fn.indexOf('const userId')), /api\.get/, 'no fetch must happen before the bounds check passes');
   assert.doesNotMatch(fn, /throw new Error/, 'an invalid range is no longer reported as a thrown error (that surfaced as the generic connection-error tile)');
 
-  assert.match(schedulePage, /formField\(t\('schedule\.rangeFrom'\), '<yuvomi-datepicker required name="from"/, 'the custom-range field must use rangeFrom/rangeTo, not the pattern-vocabulary validFrom/validUntil');
-  assert.match(schedulePage, /formField\(t\('schedule\.rangeTo'\), '<yuvomi-datepicker required name="to"/);
+  assert.match(schedulePage, /formField\(t\('schedule\.rangeFrom'\), html`<yuvomi-datepicker required name="from"/, 'the custom-range field must use rangeFrom/rangeTo, not the pattern-vocabulary validFrom/validUntil');
+  assert.match(schedulePage, /formField\(t\('schedule\.rangeTo'\), html`<yuvomi-datepicker required name="to"/);
 });
 
 // Review of #1099, finding 5: switching the statistics-range preset reset
@@ -2386,7 +2391,7 @@ test('R17/E1: without anything to compare the start tab leads to the first actio
     // R24 S7b: Zeitraum, Woche/Tag und Personen stehen im Kopf - und nur dort,
     // wo es etwas zu vergleichen gibt.
     let nav = '';
-    const slot = { replaceChildren() { nav = ''; }, insertAdjacentHTML(_, h) { nav += h; }, querySelector: () => null };
+    const slot = { ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { nav = nodesMarkup(n); }, querySelector: () => null };
     __test.setRootForTest({ querySelector: (sel) => (sel === '.schedule-nav' ? slot : null) });
     try {
       __test.renderOverviewNav();
@@ -2411,7 +2416,7 @@ test('R24 G1-Schichtplan-P2-2: keine Heute-Zeile ueber den Reitern, der Slot tra
   const schedulePage = pageSource('schedule');
   assert.doesNotMatch(schedulePage, /schedule-today__|function renderToday\(/, 'keine Heute-Zeile mehr');
   const cardFn = topFunction(schedulePage, 'function renderTodayCard()');
-  assert.match(cardFn, /slot\.insertAdjacentHTML\('beforeend', renderScheduleWarnings\(\)\)/, 'der Slot traegt die Ueberschneidungs-Warnung');
+  assert.match(cardFn, /draw\(slot, renderScheduleWarnings\(\)\)/, 'der Slot traegt die Ueberschneidungs-Warnung');
   const { eachRule } = await import('./css-rules.js');
   const rules = [...eachRule(readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8'))];
   assert.ok(!rules.some((r) => /\.schedule-today(?![-\w])/.test(r.selector)), 'keine Regel fuer die alte Zeile');
@@ -2527,7 +2532,7 @@ test('view-schedule-entry is a read action, reachable by a read-only member (S-1
   const setStart = schedulePage.indexOf('const READ_SAFE_ACTIONS = new Set([');
   const setBody = schedulePage.slice(setStart, schedulePage.indexOf(']);', setStart));
   assert.match(setBody, /'view-schedule-entry'/);
-  assert.match(schedulePage, /openModal\(\{ title: t\('schedule\.entryDetailTitle'\), size: 'sm', content: renderScheduleEntryDetailContent\(entry\), dirtyGuard: false \}\)/);
+  assert.match(schedulePage, /openModal\(\{ title: t\('schedule\.entryDetailTitle'\), size: 'sm', mount: \(body\) => draw\(body, renderScheduleEntryDetailContent\(entry\)\), dirtyGuard: false \}\)/);
 });
 
 test('a read-only Schedule member can still save their own reminder offset and weekly hours (S-12)', async () => {
@@ -2577,9 +2582,9 @@ test('a read-only Schedule member can still save their own reminder offset and w
 
 test('the Statistics owner select is self-only for non-admins, full list for admins (S-13)', () => {
   const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /formField\(t\('schedule\.owner'\), '<select class="form-input" required name="user_id">' \+ userOptions\(canManageOthers \? selectedUser : currentUserId\) \+ '<\/select>'\)/);
+  assert.match(schedulePage, /formField\(t\('schedule\.owner'\), \(id\) => html`<select id="\$\{id\}" class="form-input" required name="user_id">\$\{userOptions\(canManageOthers \? selectedUser : currentUserId\)\}<\/select>`/);
   // Must NOT be the raw, unfiltered state.users list anymore (the original finding).
-  assert.ok(!schedulePage.includes("formField(t('schedule.owner'), '<select class=\"form-input\" required name=\"user_id\">' + state.users.map"));
+  assert.ok(!/formField\(t\('schedule\.owner'\)[^\n]*state\.users\.map/.test(schedulePage));
 });
 
 test('the shift-type preset picker groups presets by template, respecting the household template toggles (S-22)', () => {
@@ -2665,8 +2670,8 @@ test('Planning tab: Override/Extra no longer duplicate their "add" affordance in
   // The section head must be a bare title (same shape as the Patterns section
   // right above it) - no unconditional header button competing with the
   // section's own empty-state CTA and with the page FAB.
-  assert.match(renderPageFn, /<section class="schedule-library schedule-library--overrides"><h2 class="u-section-title">' \+ esc\(t\('schedule\.overrides'\)\) \+ '<\/h2>' \+ overrideRows\(\) \+ '<\/section>'/);
-  assert.match(renderPageFn, /<section class="schedule-library schedule-library--extras"><h2 class="u-section-title">' \+ esc\(t\('schedule\.extraShifts'\)\) \+ '<\/h2>' \+ extraRows\(\) \+ '<\/section>'/);
+  assert.match(renderPageFn, /<section class="schedule-library schedule-library--overrides"><h2 class="u-section-title">\$\{t\('schedule\.overrides'\)\}<\/h2>\$\{overrideRows\(\)\}<\/section>/);
+  assert.match(renderPageFn, /<section class="schedule-library schedule-library--extras"><h2 class="u-section-title">\$\{t\('schedule\.extraShifts'\)\}<\/h2>\$\{extraRows\(\)\}<\/section>/);
   assert.doesNotMatch(renderPageFn, /data-action="open-create-override"/, 'the header must not carry its own always-visible "create override" button anymore');
   assert.doesNotMatch(renderPageFn, /data-action="open-create-extra"/, 'the header must not carry its own always-visible "add extra shift" button anymore');
   // The action itself must still exist - only reachable via the FAB and each
@@ -2682,17 +2687,21 @@ test('Planning tab: Override/Extra no longer duplicate their "add" affordance in
 
 test('Shift types quick-start: plain buttons replace the misused `.segmented` control (one-shot actions, not exclusive state)', () => {
   const schedulePage = pageSource('schedule');
-  const shiftsPanel = schedulePage.slice(schedulePage.indexOf("activeView === 'shifts'"), schedulePage.indexOf(": activeView === 'patterns'"));
+  // Seit Schichtplan PR 2c zeichnet der Reiter in einer eigenen Funktion.
+  const shiftsPanel = topFunction(schedulePage, 'function shiftsPanel(');
   assert.doesNotMatch(shiftsPanel, /class="segmented"/, 'the quick-start template triggers must not be styled as a segmented/exclusive-state control');
   assert.match(shiftsPanel, /class="schedule-quickstart-actions schedule-quickstart-actions--more"/, 'a plain button row replaces it');
   // R20: below the list once types exist; the empty state keeps them as its action.
   // R24 (G1-Schichtplan-P3-2): small secondary buttons like the waste templates,
   // behind a label that says what they do - not sparkle ghost links.
   assert.match(shiftsPanel, /class="btn btn--secondary btn--sm" data-action="quick-start-shifts"/, 'each template is a small secondary button');
-  assert.match(shiftsPanel, /class="schedule-quickstart-actions__label u-meta" id="schedule-quickstart-label">' \+ esc\(t\('schedule\.quickStartShiftTypes'\)\)/, 'the label explains the row');
+  assert.match(shiftsPanel, /class="schedule-quickstart-actions__label u-meta" id="schedule-quickstart-label">\$\{t\('schedule\.quickStartShiftTypes'\)\}/, 'the label explains the row');
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   assert.equal(de.schedule.quickStartShiftTypes, 'Typische Schichtarten anlegen:', 'the label names the action, not "Schnellstart"');
-  assert.ok(shiftsPanel.indexOf('shiftTypeListHtml()') < shiftsPanel.indexOf('schedule-quickstart-actions--more'), 'the quick start follows the list, it no longer sits in the header');
+  // Die Zeile entsteht als Konstante vor dem Template; die Reihenfolge
+  // entscheidet, wo sie im Template steht.
+  const drawn = shiftsPanel.slice(shiftsPanel.indexOf('return html`'));
+  assert.ok(drawn.indexOf('shiftTypeListHtml()') > 0 && drawn.indexOf('shiftTypeListHtml()') < drawn.indexOf('${quickstart}'), 'the quick start follows the list, it no longer sits in the header');
   // The household template visibility filter must be respected unchanged.
   assert.match(shiftsPanel, /visibleQuickstartTemplates\(\)\.map\(\(\[template, key\]\)/);
 });
@@ -2782,7 +2791,7 @@ test('statistics range: a narrow field shows a select with the same choices inst
 
   // Both forms render from ONE list and switch through ONE setter.
   const render = topFunction(schedulePage, 'function renderStatistics(');
-  assert.match(render, /class="form-input schedule-stat-range__select"[^>]*aria-label="' \+ esc\(t\('schedule\.statisticsRange'\)\)/);
+  assert.match(render, /class="form-input schedule-stat-range__select"[^>]*aria-label="\$\{t\('schedule\.statisticsRange'\)\}"/);
   assert.equal((render.match(/STATISTICS_RANGES\.map\(/g) ?? []).length, 2, 'segment and select must both be built from STATISTICS_RANGES');
 });
 
@@ -2947,26 +2956,20 @@ test('das Gueltigkeitsfenster eines Musters steht hinter "Weitere Einstellungen"
   // "Zyklus beginnt am" und "Gueltig ab" standen als zwei Datumsfelder
   // untereinander - woertlich gelesen zweimal dasselbe. Das Fenster ist die
   // seltene Einstellung; gesetzt darf es trotzdem nicht verschwinden.
-  // Der Loader stubt advancedSection - eigener Stub, der Inhalt UND Optionen
-  // sichtbar macht (und hinterher wieder weg ist).
+  // Gemessen am gezeichneten Markup: der Aufklapper ist das <details> von
+  // advancedSectionMarkup() (utils/fold-markup.ts), offen heisst `open`.
   const { scheduleDoor: __test } = await import('./schedule-door.js');
-  const vorher = globalThis.__advancedSection;
-  globalThis.__advancedSection = (inner, options) => `<ADV open=${Boolean(options.open)}>${inner}</ADV>`;
-  try {
-    const leer = __test.patternFields({});
-    const advanced = leer.indexOf('<ADV ');
-    assert.ok(advanced > 0, 'ohne Aufklapper stehen beide Datumsfelder offen im Formular');
-    assert.ok(leer.indexOf('name="anchor_date"') < advanced, 'der Zyklusbeginn bleibt vorn');
-    for (const name of ['valid_from', 'valid_until']) {
-      assert.ok(leer.indexOf(`name="${name}"`) > advanced, `${name} steht hinter dem Aufklapper`);
-    }
-    assert.match(leer, /<ADV open=false>/, 'ohne gesetzte Grenze zugeklappt');
-    const gesetzt = __test.patternFields({ valid_until: '2027-06-30' });
-    assert.match(gesetzt, /<ADV open=true>/, 'eine gesetzte Grenze bleibt sichtbar');
-    assert.match(gesetzt, /name="valid_until"[^>]*value="2027-06-30"/);
-  } finally {
-    if (vorher === undefined) delete globalThis.__advancedSection; else globalThis.__advancedSection = vorher;
+  const leer = __test.patternFields({});
+  const advanced = leer.indexOf('<details class="form-advanced"');
+  assert.ok(advanced > 0, 'ohne Aufklapper stehen beide Datumsfelder offen im Formular');
+  assert.ok(leer.indexOf('name="anchor_date"') < advanced, 'der Zyklusbeginn bleibt vorn');
+  for (const name of ['valid_from', 'valid_until']) {
+    assert.ok(leer.indexOf(`name="${name}"`) > advanced, `${name} steht hinter dem Aufklapper`);
   }
+  assert.match(leer, /<details class="form-advanced">/, 'ohne gesetzte Grenze zugeklappt');
+  const gesetzt = __test.patternFields({ valid_until: '2027-06-30' });
+  assert.match(gesetzt, /<details class="form-advanced" open(="")?>/, 'eine gesetzte Grenze bleibt sichtbar');
+  assert.match(gesetzt, /name="valid_until"[^>]*value="2027-06-30"/);
 });
 
 test('jedes Feld der Schichtplan-Dialoge hat einen zugaenglichen Namen (A2 P1-1)', async () => {
@@ -2976,17 +2979,18 @@ test('jedes Feld der Schichtplan-Dialoge hat einen zugaenglichen Namen (A2 P1-1)
   // Label, das nur die Spur umschloss. Gemessen wird das gebaute Markup:
   // jedes beschriftbare Feld braucht ein <label for>, aria-label oder
   // aria-labelledby auf eine vorhandene id; die Datumsauswahl ihr label-Attribut.
+  // Ein beschriftbares Feld reicht formField() als Funktion, die die id des
+  // Labels bekommt (Schichtplan PR 2c) - so wie es die Dialoge tun.
   const { scheduleDoor: __test } = await import('./schedule-door.js');
-  const vorher = globalThis.__advancedSection;
-  globalThis.__advancedSection = (inner) => inner;
-  try {
+  const { html: lit } = await import('lit-html');
+  {
     const html = [
-      __test.formField('Vorlage', '<select class="form-input" name="shift_preset"><option>x</option></select>'),
+      __test.formField('Vorlage', (id) => lit`<select id="${id}" class="form-input" name="shift_preset"><option>x</option></select>`),
       __test.shiftFields({}),
       __test.patternFields({}),
       __test.reminderOffsetField(null),
-      __test.formField('Raum', '<input class="form-input" data-field-value="3" data-id="9" maxlength="500" value="">'),
-      __test.formField('Notiz', '<textarea class="form-input" name="note"></textarea>'),
+      __test.formField('Raum', (id) => lit`<input id="${id}" class="form-input" data-field-value="3" data-id="9" maxlength="500" value="">`),
+      __test.formField('Notiz', (id) => lit`<textarea id="${id}" class="form-input" name="note"></textarea>`),
     ].join('');
     const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
     const labelled = new Set([...html.matchAll(/<label\b[^>]*\sfor="([^"]+)"/g)].map((m) => m[1]));
@@ -3010,8 +3014,6 @@ test('jedes Feld der Schichtplan-Dialoge hat einen zugaenglichen Namen (A2 P1-1)
       assert.match(picker, /\slabel="[^"]+"/, 'die Datumsauswahl benennt ihr inneres Feld selbst');
     }
     assert.equal(ids.size, [...html.matchAll(/\sid="([^"]+)"/g)].length, 'keine id doppelt');
-  } finally {
-    if (vorher === undefined) delete globalThis.__advancedSection; else globalThis.__advancedSection = vorher;
   }
 });
 
@@ -3178,7 +3180,7 @@ test('R16/R22: Uebersicht mobil EINE Werkzeugzeile, Auswertung zwei Bedienzeilen
   // Reihenfolge des Zeitraum-Kopfs steht im Markup (zurueck, Wert, vor, dahinter
   // der Reset; utils/period-stepper.js), "Heute" verbirgt sich, wenn heute zu
   // sehen ist, und liegt mobil AUF dem Wert wie im Kalender.
-  assert.match(src, /<div class="schedule-overview__stepper" role="group"[^>]*>\$\{periodStepperHtml\(\{[\s\S]*?'data-direction': 'prev'[\s\S]*?schedule-overview__week-label[\s\S]*?'data-direction': 'next'[\s\S]*?current: showsToday[\s\S]*?'data-direction': 'today'[\s\S]*?<\/div>/);
+  assert.match(src, /<div class="schedule-overview__stepper" role="group"[^>]*>\$\{foreign\(periodStepperHtml\(\{[\s\S]*?'data-direction': 'prev'[\s\S]*?schedule-overview__week-label[\s\S]*?'data-direction': 'next'[\s\S]*?current: showsToday[\s\S]*?'data-direction': 'today'[\s\S]*?<\/div>/);
   assert.match(src, /const showsToday = weekDays\.includes\(todayKey\(\)\);/);
   const stepper = src.match(/<div class="schedule-overview__stepper"[\s\S]*?<\/div>/)[0];
   assert.doesNotMatch(stepper, /calendar\.back|calendar\.forward/, 'die Pfeile nennen ihr Objekt (Woche/Tag), nicht nur die Richtung');
@@ -3471,7 +3473,8 @@ test('R19: ein Ladefehler (429) bleibt in der Seite - Ladefehler mit Wiederholen
   };
   try {
     const page = await import('../public/pages/schedule/index.ts');
-    const container = document.createElement('div');
+    // Die Seite zeichnet mit lit-html: der Container gehoert dessen Dokument.
+    const container = litDocument.createElement('div');
     await assert.doesNotReject(() => page.render(container, { user: { id: 1, role: 'admin' } }), 'render wirft nicht in den Router');
     assert.ok(calls > 0, 'geladen wurde');
     const html = container.innerHTML ?? container.outerHTML ?? '';
@@ -3624,7 +3627,8 @@ test('#1997: Erfolg nach Dialogwechsel - jeder Speichern-Weg schliesst nur mit d
   // Das Mini-DOM kennt keine Selektoren: die Wurzel reicht den Inhaltsbereich
   // selbst heraus, alles andere fehlt. Eine Reiterleiste aus einem frueheren
   // Test der Suite faellt dabei mit weg.
-  const inhalt = document.createElement('div');
+  // Gezeichnet wird mit lit-html: der Inhaltsbereich gehoert dessen Dokument.
+  const inhalt = litDocument.createElement('div');
   __test.setRootForTest({
     isConnected: true, querySelector: (selector) => (selector === '.schedule-body' ? inhalt : null),
     querySelectorAll: () => [], addEventListener() {},
@@ -3735,7 +3739,7 @@ test('R21: der erste Reiter heisst Uebersicht, fehlt solange nichts geplant ist,
     assert.equal(loc.schedule.overview, loc.health.tabs.overview, `${file}: der erste Reiter heisst wie die Uebersicht der Gesundheit`);
   }
   assert.match(src, /overviewTab\.hidden = planningNeedsShiftTypes\(\) && activeView !== 'overview';/, 'ohne Schichtart steht kein leerer Reiter vorn');
-  assert.match(src, /<h2 class="u-section-title sr-only">' \+ esc\(t\('schedule\.shiftTypes'\)\)/, 'der Titel unter dem gleichnamigen Reiter steht nur im Baum');
+  assert.match(src, /<h2 class="u-section-title sr-only">\$\{t\('schedule\.shiftTypes'\)\}/, 'der Titel unter dem gleichnamigen Reiter steht nur im Baum');
   const tablist = readFileSync(new URL('../public/utils/tablist.js', import.meta.url), 'utf8');
   assert.match(tablist, /const buttons = \(\) => \[\.\.\.container\.querySelectorAll\('\[data-tab-id\]'\)\]\.filter\(\(b\) => !b\.hidden\);/,
     'ein ausgeblendeter Reiter ist kein Ziel der Pfeiltasten');
@@ -4007,7 +4011,8 @@ test('action(): a handler that finished ends there, a confirmed delete runs the 
   const schreibe = (/** @type {string} */ verb) => async (/** @type {string} */ path) => { geschrieben.push(`${verb} ${path}`); return { data: {} }; };
   g.__apiStub = { get: async () => ({ data: [] }), post: schreibe('POST'), put: schreibe('PUT'), delete: schreibe('DELETE') };
   g.__refocusAfterRender = () => { zurueck += 1; };
-  const inhalt = document.createElement('div');
+  // Gezeichnet wird mit lit-html: der Inhaltsbereich gehoert dessen Dokument.
+  const inhalt = litDocument.createElement('div');
   __test.setRootForTest({
     isConnected: true, querySelector: (/** @type {string} */ selector) => (selector === '.schedule-body' ? inhalt : null),
     querySelectorAll: () => [], addEventListener() {},

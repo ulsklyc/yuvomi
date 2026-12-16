@@ -100,7 +100,7 @@ function renderPage() {
   // Uebersicht - scrollt im Inhaltsport. Welcher Port, entscheidet der
   // gezeichnete Inhalt: der Rahmen entsteht leer, der Inhalt kommt hinein,
   // und erst dann bekommt der Rahmen seine Rolle.
-  const content = document.createElement('div');
+  const content = body.ownerDocument.createElement('div');
   draw(content, panel);
   const grid = scheduleMod.activeView === 'overview' && Boolean(content.querySelector('.schedule-overview--grid'));
   if (grid) content.className = 'schedule-content schedule-content--grid';
