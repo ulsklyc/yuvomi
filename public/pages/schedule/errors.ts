@@ -5,6 +5,7 @@
 import { api } from '/api.js';
 import { errorSentence, isAlreadyDeleted, isGone } from '/utils/friendly-error.js';
 import { scheduleHooks } from './state.ts';
+import { showToast } from '/utils/toast-show.js';
 
 // DER SATZ DER APP, NIE DER DES SERVERS (#1909). Bis dahin ordnete diese
 // Seite drei Texte des Servers an ihrem WORTLAUT einem Satz zu (S-02) und
@@ -25,7 +26,7 @@ export function scheduleErrorMessage(error: unknown): string {
  * Versuch genauso.
  */
 export async function reportScheduleError(error: unknown): Promise<void> {
-  window.yuvomi?.showToast(scheduleErrorMessage(error), 'danger');
+  showToast(scheduleErrorMessage(error), 'danger');
   if (!isGone(error)) return;
   try { await scheduleHooks.reloadAfterWrite!(); scheduleHooks.renderPage!(); } catch { /* der Toast oben nennt den Fehler */ }
 }
