@@ -10227,7 +10227,7 @@ test('Budget places Subscriptions between Budget and Loans with secure rendering
   assert.match(budget, /renderSubscriptions/);
   assert.doesNotMatch(subscriptions, /\.innerHTML\s*=|insertAdjacentHTML\(|\besc\(/);
   // Since PR 2 the page draws with lit-html: fresh nodes through draw() (utils/lit-draw.ts).
-  assert.match(subscriptions, /import \{ ElementAttributes, draw \} from '\/utils\/lit-draw\.ts';/);
+  assert.match(subscriptions, /import \{ draw \} from '\/utils\/lit-draw\.ts';/);
   assert.match(subscriptions, /\bdraw\(element, markup\);/);
 });
 
@@ -10739,7 +10739,8 @@ test('birthday and navigation headings keep a sequential hierarchy', () => {
   const birthdays = read('../public/pages/birthdays.js');
   const navigation = read('../public/settings/pages/modules-navigation.js');
 
-  assert.match(birthdays, /<h1 class="page-toolbar__title">|renderPageTitle\s*\(/);
+  // pageTitleFrame(): the lit twin of renderPageTitle (utils/page-frame.ts).
+  assert.match(birthdays, /<h1 class="page-toolbar__title">|renderPageTitle\s*\(|pageTitleFrame\s*\(/);
   assert.doesNotMatch(birthdays, /<h3>/);
   assert.match(navigation, /<h2 class="settings-navigation-panel__title"/);
   assert.match(navigation, /<h3 class="settings-navigation-group__title"/);
@@ -18953,12 +18954,13 @@ test('PAGE-016: a page whose header runs full width puts nothing on the measure'
     const mode = COMPOSITION_MODES.find((m) =>
       new RegExp(`app-page--${m}|data-composition="${m}"|mode:\\s*'${m}'`).test(src));
     if (!mode || mode === 'full' || mode === 'split') continue;
-    const ownHeader = /page-toolbar/.test(src) || /renderPageHeader\(/.test(src);
+    // pageHeaderFrame(): the lit twin of renderPageHeader (utils/page-frame.ts), same default.
+    const ownHeader = /page-toolbar/.test(src) || /renderPageHeader\(|pageHeaderFrame\(/.test(src);
     // Ohne eigenen Kopf ist die Datei ein Panel; PAGE-015 bindet es an den Kopf
     // seiner Seite.
     if (!ownHeader) continue;
     const narrow = /page-toolbar--narrow/.test(src)
-      || (/renderPageHeader\(/.test(src) && !/narrow:\s*false/.test(src));
+      || (/renderPageHeader\(|pageHeaderFrame\(/.test(src) && !/narrow:\s*false/.test(src));
     if (narrow) continue;
     measuredWithFullHeader += 1;
     for (const [cls, rule] of consumers) {
@@ -19245,7 +19247,7 @@ test('PAGE-020: eine Aussenkante je Modul - kein Reiter schaltet das Mass oder d
   let users = 0;
   for (const name of pagesBehindAppShell()) {
     const src = withoutBlockComments(withoutHtmlComments(read(`../public/pages/${name}`)));
-    // pageColumnsFrame(): der lit-html-Zwilling der Entsorgung (waste/shell.ts).
+    // pageColumnsFrame(): der geteilte lit-html-Zwilling (utils/page-columns-frame.ts).
     if (!/renderPageColumns\(|pageColumnsFrame\(/.test(src)) continue;
     users += 1;
     assert.match(src, /app-page--columns/,
@@ -19343,19 +19345,21 @@ test('PAGE composition: no page marks itself as the reference implementation', (
 test('PAGE composition: birthdays stays free of page geometry in module CSS', () => {
   const src = read('../public/pages/birthdays.js');
   const css = withoutBlockComments(read('../public/styles/birthdays.css'));
-  assert.match(src, /from ['"]\/utils\/page-layout\.js['"]/,
-    'birthdays.js must import page-layout helpers');
-  for (const name of [
-    'renderAppPage',
-    'renderPageHeader',
-    'renderPageTitle',
-    'renderPageActions',
-    'renderPageBody',
+  // Seit Buendel B (#3260) zeichnet die Schale mit den lit-Zwillingen der
+  // Helfer (utils/page-frame.ts, Paritaet: test:page-frame).
+  assert.match(src, /from ['"]\/utils\/page-(?:layout\.js|frame\.ts)['"]/,
+    'birthdays.js must import the page-layout helpers or their lit twins');
+  for (const [name, twin] of [
+    ['renderAppPage', 'appPageFrame'],
+    ['renderPageHeader', 'pageHeaderFrame'],
+    ['renderPageTitle', 'pageTitleFrame'],
+    ['renderPageActions', 'pageActionsFrame'],
+    ['renderPageBody', 'pageBodyFrame'],
     // `renderPageSection` trug nur den Dauerhinweis ueber der Liste; der ist
     // mit R16 entfallen (er steht im Dialog). Die Liste ist die eine Sektion.
-    'renderListSection',
+    ['renderListSection', 'listSectionFrame'],
   ]) {
-    assert.match(src, new RegExp(name), `birthdays.js must call ${name}`);
+    assert.match(src, new RegExp(`${name}|${twin}`), `birthdays.js must call ${name} or ${twin}`);
   }
   assert.match(src, /mode:\s*'reading'/, 'birthdays.js must declare reading mode');
   assert.match(src, /legacyAlias:\s*false/,

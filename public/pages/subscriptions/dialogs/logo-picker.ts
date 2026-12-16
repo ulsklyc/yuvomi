@@ -6,12 +6,12 @@
 import { api } from '/api.js';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { draw, fieldDefault } from '/utils/lit-draw.ts';
+import { draw, fieldDefault, imageSource } from '/utils/lit-draw.ts';
 import { attachOverlay } from '/utils/overlay-history.js';
 import { inertOutside } from '/utils/background-inert.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
-import { imageSource, setHtml } from '../common.ts';
+import { setHtml } from '../common.ts';
 
 /** Ein Treffer der Logo-Suche (`/budget/subscriptions/logo-search`). */
 interface LogoOption {
