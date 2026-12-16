@@ -282,10 +282,16 @@ test('Aus dem Kontoauszug zurueck zu den Konten: der Fokus landet auf dem Panel,
 
 test('Die Filter-Delegation haengt einmal an der Seite: nach Reiterwechseln schaltet ein Tipp genau einmal', async () => {
   await withBudget({ entries: [MIETE, GEHALT] }, async (page) => {
+    // `#budget-body` ueberlebt jeden Neuaufbau; was dort beim Zeichnen haengt, haengt mehrfach.
+    const body = /** @type {any} */ (page.container.querySelector('#budget-body'));
+    const clickListeners = () => (body.listeners.get('click') ?? []).length;
+    const atStart = clickListeners();
+    assert.ok(atStart >= 1, 'Vorbedingung: die Delegation haengt am Panel');
     for (const id of ['accounts', 'budget', 'plan', 'budget']) {
       await page.tap(`#budget-tab-${id}`);
       await page.quiet();
     }
+    assert.equal(clickListeners(), atStart, 'jeder Neuaufbau haengt einen Lauscher dazu');
     const bar = page.container.querySelector('#budget-body button[data-category-filter="housing"]');
     assert.ok(bar, 'Vorbedingung: der Balken der Wohnkosten steht');
     await page.tap('#budget-body button[data-category-filter="housing"]');
