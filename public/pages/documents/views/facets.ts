@@ -126,7 +126,6 @@ export function renderCategoryChips(): void {
       <i data-lucide="${CATEGORY_ICONS[category] || 'folder'}" class="icon-md" aria-hidden="true"></i>${labels[category]}<span class="filter-chip__count">${counts.get(category) || 0}</span>
     </button>`)}
   `);
-  if (window.lucide) lucide.createIcons({ el: host });
 }
 
 /**
@@ -162,7 +161,6 @@ export function renderCategoryBrowser(): void {
       </button>
     </li>`;
   })}`);
-  if (window.lucide) lucide.createIcons({ el: host });
   // Der Chip nennt am Telefon auch die gewaehlte Kategorie - die Chips, die
   // es sonst sagten, stehen dort nicht. Ohne gewaehlten Ordner steht sie
   // allein ("Schule" statt "Alle Dokumente · Schule"), sonst hinter dem Ordner.
@@ -173,7 +171,6 @@ export function renderCategoryBrowser(): void {
     facet.replaceChildren();
     if (name) {
       draw(facet, html`${state.folderId ? html`<span aria-hidden="true">·</span>` : nothing}<i data-lucide="${CATEGORY_ICONS[state.category] || 'folder'}" class="icon-md" aria-hidden="true"></i><span class="documents-folder-chip__facet-name">${name}</span>`);
-      if (window.lucide) lucide.createIcons({ el: facet });
     }
   }
   const toggle = docState._container!.querySelector('#documents-folder-toggle');
@@ -201,7 +198,6 @@ export function renderExpiringChip(): void {
       <i data-lucide="calendar-clock" class="icon-md" aria-hidden="true"></i>${t('documents.expiringFilterLabel')}<span class="filter-chip__count">${count}</span>
     </button>
   `);
-  if (window.lucide) lucide.createIcons({ el: host });
 }
 
 /**
@@ -273,7 +269,6 @@ export function renderPersonChip(): void {
       ${people.map((person) => item(person.id, person.display_name, person.id === state.personId))}
     </div>
   `);
-  if (window.lucide) lucide.createIcons({ el: host });
 }
 
 export function renderFolderBrowser(): void {
@@ -347,7 +342,6 @@ export function renderFolderBrowser(): void {
       ${foreign(rowActionHtml({ icon: 'ellipsis', className: 'documents-folder-item__menu', label: t('documents.folderActionsFor', { name: item.name }), attrs: { 'data-folder-menu': item.id, title: t('documents.folderActionsFor', { name: item.name }), 'aria-haspopup': 'menu', 'aria-expanded': 'false' } }))}` : nothing}
     </li>`;
   })}`);
-  if (window.lucide) lucide.createIcons({ el: browser });
 
   // Der Auslöser trägt den Ordner, in dem man steht - unterhalb Tablet ist er
   // die einzige sichtbare Zeile der Auswahl.

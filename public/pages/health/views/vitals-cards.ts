@@ -62,7 +62,6 @@ export function renderCards() {
     : vitalsEmptyRowMarkup();
   draw(host, html`${cards}`);
   host.querySelector('[data-action="vitals-add-first"]')?.addEventListener('click', () => openVitalModal());
-  if (window.lucide) window.lucide.createIcons({ el: host });
   // Die Mini-Trendlinien zeichnen sich wie das Detail-Diagramm EINMAL je
   // Messgroesse und Sitzung ein (Critique 2026-10-16, A5: sie standen ohne
   // jede Einblendung da). Ohne Achse beschneidet der Helfer das ganze Bild.
@@ -109,7 +108,6 @@ function renderMoreMetrics(empty: VitalMetric[]) {
   if (!host) return;
   if (!empty.length) { host.replaceChildren(); return; }
   draw(host, moreMetricsMarkup(empty));
-  if (window.lucide) window.lucide.createIcons({ el: host });
   const toggle = host.querySelector('.health-vitals__more-toggle');
   const items = host.querySelector<HTMLElement>('#health-vitals-more-items');
   toggle?.addEventListener('click', () => {
@@ -326,7 +324,6 @@ export function renderDetail() {
     : foreign(emptyHintHTML(t('health.vitals.noData'), { className: 'health-chart-empty' }))}
     </div>
     ${recentMeasurementsMarkup(metric)}`);
-  if (window.lucide) window.lucide.createIcons({ el: host });
   // DIE KURVE ZEICHNET SICH EINMAL EIN (Critique R18): die Vitaldiagramme
   // standen fertig da, waehrend die Berichte im Budget sich einzeichnen. Einmal
   // je Messgroesse und Sitzung - wer den Zeitraum blaettert, vergleicht und

@@ -143,7 +143,6 @@ export function renderMedsShell() {
         { menuId: 'health-person-menu-meds', label: t('health.meds.personsLabel') }))}
       ${readOnlyBannerMarkup(meds.members, meds.personId, canEditFor(meds.personId, meds.meId), meds.meId)}
       ${areaEmptyHtml('/health/meds', { action: canAdd ? { id: 'meds-add-first', label: t('health.meds.add') } : null })}`);
-    if (window.lucide) window.lucide.createIcons({ el: meds.root });
     wireMeds();
     meds.root.querySelector('[data-action="meds-add-first"]')?.addEventListener('click', () => openMedModal(null));
     refreshHealthFab();
@@ -169,7 +168,6 @@ export function renderMedsShell() {
     <h3 class="health-meds__section-title u-section-title">${t('health.meds.allTitle')}</h3>
     <div class="health-meds__list" id="health-meds-list">${medListMarkup()}</div>
   `);
-  if (window.lucide) window.lucide.createIcons({ el: meds.root });
   wireMeds();
   refreshHealthFab();
 }

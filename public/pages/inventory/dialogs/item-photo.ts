@@ -74,7 +74,6 @@ export function wirePhoto(panel: HTMLElement, initial: string | null) {
   const renderPhotoPreview = () => {
     if (!photoButton) return;
     draw(photoButton, photoPreview(photoData));
-    if (window.lucide) window.lucide.createIcons({ el: photoButton });
   };
   photoButton?.addEventListener('click', () => photoInput?.click());
   panel.querySelector('#inv-photo-edit')?.addEventListener('click', () => photoInput?.click());

@@ -125,7 +125,6 @@ export function renderNutritionShell() {
         action: own && !readOnly() ? { id: 'nutrition-add-first', label: t('health.nutrition.add') } : null,
       })}
   `);
-  if (window.lucide) window.lucide.createIcons({ el: nutrition.root });
   wireNutrition();
   nutrition.root.querySelector('[data-action="nutrition-add-first"]')?.addEventListener('click', () => openNutritionModal(null));
   refreshHealthFab();

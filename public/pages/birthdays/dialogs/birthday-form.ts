@@ -130,7 +130,6 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
       const removePhoto = panel.querySelector('#bd-remove-photo') as HTMLButtonElement;
       const renderPreview = () => {
         draw(preview, birthdayPreviewHtml(nameInput.value.trim(), photoData));
-        window.lucide?.createIcons({ el: preview });
         removePhoto.hidden = !photoData;
       };
       nameInput.addEventListener('input', renderPreview);

@@ -249,7 +249,6 @@ export function renderDashboard(content: HTMLElement) {
     </section>`}
     </div>
   `);
-  if (window.lucide) window.lucide.createIcons({ el: content });
   content.querySelector('[data-show-reports]')?.addEventListener('click', () => {
     (content.closest<HTMLElement>('.housekeeping-page') || document).querySelector<HTMLElement>('.housekeeping-tab[data-tab-id="reports"]')?.click();
   });

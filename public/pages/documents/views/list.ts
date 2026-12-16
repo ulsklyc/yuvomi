@@ -241,7 +241,6 @@ function drawDocuments(): void {
     return;
   }
   draw(list, html`${docs.map((doc) => state.view === 'list' ? renderListItem(doc) : renderGridCard(doc))}`);
-  if (window.lucide) lucide.createIcons({ el: list });
   wireRovingToolbars(list);
   repairRovingStops(list);
   wireThumbnails(list);

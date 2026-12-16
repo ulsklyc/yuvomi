@@ -171,7 +171,6 @@ function syncCaptureMenu(items: CaptureItem[] | null) {
       <i data-lucide="${item.icon}" class="icon-md" aria-hidden="true"></i>
       <span>${item.label}</span>
     </button>`)}`);
-  if (window.lucide) window.lucide.createIcons({ el: panel });
   healthState._fab.setAttribute('popovertarget', CAPTURE_MENU_ID);
   healthState._fab.setAttribute('aria-haspopup', 'menu');
   if (!healthState._fab.hasAttribute('aria-expanded')) healthState._fab.setAttribute('aria-expanded', 'false');
