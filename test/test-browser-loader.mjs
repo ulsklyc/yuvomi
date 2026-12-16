@@ -602,7 +602,8 @@ const STUBS = {
   `,
   '/utils/shopping-categories.js': `
     export const DEFAULT_CATEGORY_NAME = 'Sonstiges';
-    export const categoryLabel = (category) => category?.name ?? String(category ?? '');
+    // __categoryLabel: ein Test sieht so, dass die Seite den Namen hierher reicht (test-shopping-page.js).
+    export const categoryLabel = (category) => globalThis.__categoryLabel?.(category) ?? category?.name ?? String(category ?? '');
   `,
   // renderKitchenTabsBar: der Essensplan-Harness (test/meals-harness.js) haengt
   // ueber __renderKitchenTabsBar die ECHTE Funktion ein; sonst bleibt sie still.

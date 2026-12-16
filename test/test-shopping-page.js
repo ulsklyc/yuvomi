@@ -103,7 +103,9 @@ test('Loeschen: Artikel, Abgehakte, Liste und Vorrats-Uebernahme laufen ueber da
 });
 
 test('Kategorien verwalten: der geteilte Verwalter auf /shopping/categories, lokalisierte Namen, Auffrischen im Ereignis (auch nach dem Schliessen)', async () => {
-  await withShopping({ items: [BROT] }, async (page) => {
+  // Die Uebersetzung selbst gehoert `categoryLabel`; hier zaehlt, dass der Verwalter sie fragt.
+  const label = (/** @type {unknown} */ name) => `label:${String(name)}`;
+  await withShopping({ items: [BROT], globals: { __categoryLabel: label } }, async (page) => {
     page.menu('list-actions-menu');
     await page.tap('[data-action="manage-categories"]');
     /** @type {Record<string, any>[]} */
@@ -112,8 +114,7 @@ test('Kategorien verwalten: der geteilte Verwalter auf /shopping/categories, lok
     assert.equal(configs.length, 1);
     assert.equal(configs[0].basePath, '/shopping/categories');
     assert.equal(configs[0].errorFallbackKey, 'common.errorGeneric', 'nie der Satz des Servers (#1909)');
-    assert.equal(configs[0].labelResolver({ name: 'Obst & Gemüse' }), configs[0].labelResolver({ name: 'Obst & Gemüse' }));
-    assert.notEqual(configs[0].labelResolver({ name: 'Obst & Gemüse' }), undefined, 'Vorgabe-Kategorien werden lokalisiert');
+    assert.equal(configs[0].labelResolver({ name: 'Obst & Gemüse' }), 'label:Obst & Gemüse', 'Vorgabe-Kategorien laufen durch categoryLabel');
     // Schliessen meldet nichts ab: das Ereignis des Loeschens kommt erst danach.
     config.onClose?.();
     const asked = page.asked.length;

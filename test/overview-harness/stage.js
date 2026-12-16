@@ -56,7 +56,6 @@ export async function withGlobals(values, fn) {
   }
 }
 
-/** Ein paar Takte warten, bis Antworten und Folgeaufrufe der Seite durch sind. */
 /** Ein Ereignis als schlichtes Objekt: `type` und die Angaben aus `init` (die Buehne kennt kein `Event`). */
 export class PlainEvent {
   /** @param {string} type @param {Record<string, unknown>} [init] */
@@ -87,6 +86,7 @@ export function frozenDate(now) {
   return /** @type {DateConstructor} */ (/** @type {unknown} */ (FrozenDate));
 }
 
+/** Ein paar Takte warten, bis Antworten und Folgeaufrufe der Seite durch sind. */
 export const settle = async (rounds = 20) => { for (let i = 0; i < rounds; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
 
 /**
