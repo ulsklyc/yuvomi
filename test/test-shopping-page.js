@@ -1,0 +1,814 @@
+/**
+ * Tests: die Einkaufsseite als Verhalten (Einkauf PR 3, Phase 4).
+ * Modul: public/pages/shopping/ (die echte render() ueber test/shopping-harness.js)
+ *
+ * WARUM: Hier standen Text-Leser auf den Einkaufsquelltext (pageSource('shopping')
+ * in test-shopping.js und Nachbarn). Sie fragten, WIE eine Stelle geschrieben
+ * ist; diese Faelle fragen die gezeichnete Seite, was ein Tipp tut.
+ *
+ * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-shopping-page.js
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { withShopping, itemRow, listRow } from './shopping-harness.js';
+import { stylesheet, token, elementOf, hasState, px, at, PHONE, DESKTOP } from './css-cascade.js';
+
+/** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
+
+const BROT = itemRow({ id: 5, name: 'Brot', category: 'Backwaren', quantity: '2' });
+const MILCH = itemRow({ id: 6, name: 'Milch', category: 'Milchprodukte' });
+const SALZ = itemRow({ id: 7, name: 'Salz', is_checked: 1 });
+
+/** Ein Blatt unter public/styles/ als Text (fuer eine Kaskade in Ladereihenfolge). @param {string} name */
+const blatt = (name) => readFileSync(new URL(`../public/styles/${name}`, import.meta.url), 'utf8');
+// Die geteilte Zeile steht in list-row.css, die Einkaufs-Abweichungen in shopping.css:
+// gemessen wird die Kaskade in Ladereihenfolge (list-row.css vor dem Seitenblatt).
+const KASKADE = stylesheet('../public/styles/shopping.css', `${blatt('list-row.css')}\n${blatt('shopping.css')}`);
+/**
+ * Wert aus der Kaskade fuer ein Element der Seite; eine fehlende Fundstelle soll als
+ * Zusicherung scheitern, nicht als Typfehler.
+ * @param {any} el
+ * @param {string} prop
+ * @param {Parameters<typeof KASKADE.value>[2]} [opts]
+ */
+const css = (el, prop, opts) => KASKADE.value(el, prop, opts);
+const NUR_ZEILE = stylesheet('../public/styles/list-row.css');
+
+/** Ein Submit, wie der Browser es fuehrt. @param {any} form */
+const submit = (form) => form.dispatchEvent({ type: 'submit' });
+
+/** @param {Array<[string, string, unknown]>} bodies @param {string} method @param {string} path */
+const sent = (bodies, method, path) => bodies.filter(([m, p]) => m === method && p === path).map(([, , b]) => b);
+
+test('Zeile: der Tipp auf den Zeilenkoerper hakt ab, ein Knopf in der Zeile nicht; Bearbeiten steht als Stift im Mehr-Knopf', async () => {
+  await withShopping({ items: [BROT, MILCH] }, async (page) => {
+    const row = /** @type {FakeEl} */ (page.container.querySelector('.shopping-item[data-item-id="5"]'));
+    assert.ok(!row.querySelector('.list-row__main--interactive'), 'der Zeilenkoerper ist kein Oeffnen-Knopf');
+    await page.tap('.shopping-item[data-item-id="6"] .row-action--more');
+    assert.deepEqual(sent(page.bodies, 'PATCH', '/shopping/items/6'), [], 'der Mehr-Knopf hakt nicht ab');
+    const edit = page.menu('shopping-item-menu-5').querySelector('[data-action="item-details"]');
+    assert.ok(edit, 'Bearbeiten steht im Mehr-Knopf der Zeile');
+    assert.equal(edit.querySelector('[data-lucide]')?.getAttribute('data-lucide'), 'pencil');
+    await page.tap('.shopping-item[data-item-id="5"] .list-row__name');
+    assert.deepEqual(sent(page.bodies, 'PATCH', '/shopping/items/5').map((b) => /** @type {any} */ (b).is_checked), [1], 'der Tipp auf die Zeile hakt ab');
+  });
+});
+
+/**
+ * Ruestet den Verwalter im Dialog mit einem `configure` aus, das seine Angaben festhaelt
+ * (die Buehne kennt kein Custom Element).
+ * @param {Record<string, any>[]} into
+ */
+const managerProbe = (into) => (/** @type {FakeEl} */ panel) => {
+  const el = /** @type {any} */ (panel.querySelector('yuvomi-category-manager'));
+  assert.ok(el, 'der Dialog traegt den geteilten Verwalter <yuvomi-category-manager>');
+  el.configure = (/** @type {Record<string, any>} */ cfg) => { into.push(cfg); };
+};
+
+test('Loeschen: Artikel, Abgehakte, Liste und Vorrats-Uebernahme laufen ueber das geteilte Rueckgaengig; die Liste fragt vorher mit der Artikelzahl', async () => {
+  await withShopping({ items: [BROT, MILCH, SALZ], lists: [listRow({ id: 1, item_total: 3, item_checked: 1 }), listRow({ id: 2, name: 'Drogerie' })] }, async (page) => {
+    const before = () => page.undos.length;
+    let n = before();
+    page.menu('shopping-item-menu-5');
+    await page.tap('#shopping-item-menu-5 [data-action="delete-item"]');
+    assert.equal(page.undos.length, n + 1, 'der einzelne Artikel');
+    assert.deepEqual(sent(page.bodies, 'DELETE', '/shopping/items/5'), [], 'geloescht wird erst, wenn das Fenster verstreicht');
+    n = page.undos.length;
+    await page.tap('[data-action="clear-checked"]');
+    assert.equal(page.undos.length, n + 1, '„Abgehakt loeschen"');
+    n = page.undos.length;
+    const asked = page.confirms.length;
+    await page.tap('[data-action="delete-list"]');
+    assert.equal(page.confirms.length, asked + 1, 'die Liste fragt zusaetzlich nach - eine Rueckfrage schuetzt vor dem Fehlgriff, ein Undo vor dem falschen Entschluss');
+    assert.match(page.confirms.at(-1) ?? '', /^shopping\.deleteListConfirm\{.*"count":\d/, 'die Rueckfrage nennt die Artikelzahl');
+    assert.equal(page.undos.length, n + 1, 'die ganze Liste');
+  });
+  // Die Uebernahme in den Vorrat ohne Abraeumen der Liste: eigenes Rueckgaengig (R23 D3).
+  await withShopping({
+    items: [BROT, SALZ], answers: { '/pantry': { data: [], locations: [] } },
+    write: (method, path) => (path === '/pantry/import-shopping' ? { data: { added: 1, merged: 0, changes: [{ id: 1 }] } } : { data: {} }),
+  }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="checked-to-pantry"]');
+    const { panel } = await page.openDialog();
+    const clear = /** @type {any} */ (panel.querySelector('#pantry-transfer-clear'));
+    assert.ok(clear, 'der Schalter zum Abraeumen steht');
+    clear.checked = false;
+    /** @type {any} */ (panel.querySelector('#pantry-transfer-confirm')).click();
+    await page.quiet();
+    assert.equal(sent(page.bodies, 'POST', '/pantry/import-shopping').length, 1);
+    assert.equal(page.undos.length, 1, 'die Uebernahme ohne Abraeumen traegt ihr Rueckgaengig');
+  });
+});
+
+test('Kategorien verwalten: der geteilte Verwalter auf /shopping/categories, lokalisierte Namen, Auffrischen im Ereignis (auch nach dem Schliessen)', async () => {
+  // Die Uebersetzung selbst gehoert `categoryLabel`; hier zaehlt, dass der Verwalter sie fragt.
+  const label = (/** @type {unknown} */ name) => `label:${String(name)}`;
+  await withShopping({ items: [BROT], globals: { __categoryLabel: label } }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="manage-categories"]');
+    /** @type {Record<string, any>[]} */
+    const configs = [];
+    const { panel, config } = await page.openDialog(managerProbe(configs));
+    assert.equal(configs.length, 1);
+    assert.equal(configs[0].basePath, '/shopping/categories');
+    assert.equal(configs[0].errorFallbackKey, 'common.errorGeneric', 'nie der Satz des Servers (#1909)');
+    assert.equal(configs[0].labelResolver({ name: 'Obst & Gemüse' }), 'label:Obst & Gemüse', 'Vorgabe-Kategorien laufen durch categoryLabel');
+    // Schliessen meldet nichts ab: das Ereignis des Loeschens kommt erst danach.
+    config.onClose?.();
+    const asked = page.asked.length;
+    /** @type {any} */ (panel.querySelector('yuvomi-category-manager')).dispatchEvent(new (/** @type {any} */ (globalThis).Event)('category-manager-changed'));
+    await page.quiet();
+    const after = page.asked.slice(asked);
+    assert.ok(after.includes('/shopping/categories'), 'die Kategorien werden neu geladen');
+    assert.ok(after.includes('/shopping/1/items'), 'und die Artikel - sie tragen die Kategorie als Namen');
+  });
+});
+
+test('Laeden verwalten: derselbe Verwalter auf /shopping/stores, Fehler im eigenen Satz', async () => {
+  await withShopping({ items: [BROT] }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="manage-stores"]');
+    /** @type {Record<string, any>[]} */
+    const configs = [];
+    const { panel, config } = await page.openDialog(managerProbe(configs));
+    assert.equal(configs[0].basePath, '/shopping/stores');
+    assert.equal(configs[0].errorFallbackKey, 'common.errorGeneric');
+    config.onClose?.();
+    const asked = page.asked.length;
+    /** @type {any} */ (panel.querySelector('yuvomi-category-manager')).dispatchEvent(new (/** @type {any} */ (globalThis).Event)('category-manager-changed'));
+    await page.quiet();
+    assert.ok(page.asked.slice(asked).includes('/shopping/stores'), 'nach dem Schliessen noch gehoert');
+  });
+});
+
+test('Deep-Link ?manage=categories oeffnet den Kategorie-Verwalter, das Schliessen nimmt die Query wieder weg', async () => {
+  await withShopping({ search: '?manage=categories' }, async (page) => {
+    for (let i = 0; i < 50 && !page.opened.length; i += 1) await new Promise((r) => { setTimeout(r, 10); });
+    assert.equal(page.opened.length, 1);
+    /** @type {Record<string, any>[]} */
+    const configs = [];
+    await page.openDialog(managerProbe(configs));
+    assert.equal(configs[0].basePath, '/shopping/categories');
+  });
+});
+
+test('Import aus dem Essensplan: ein Menueeintrag, Von heute bis heute+6, die Vorschau fragt dieselbe Route', async () => {
+  await withShopping({ items: [BROT] }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="import-meals"]');
+    const { panel } = await page.openDialog();
+    assert.equal(panel.querySelector('#shopping-import-from')?.getAttribute('value'), '2026-10-08');
+    assert.equal(panel.querySelector('#shopping-import-to')?.getAttribute('value'), '2026-10-14', 'sieben Tage, heute + 6');
+    await page.quiet();
+    assert.deepEqual(sent(page.bodies, 'POST', '/shopping/1/import-meal-plan'), [{ from: '2026-10-08', to: '2026-10-14', preview: true }]);
+    assert.equal(panel.querySelector('#shopping-import-preview')?.textContent, 'shopping.importMealsEmpty', 'leerer Zeitraum: der eigene Satz');
+  });
+});
+
+test('Abhaken zeichnet nur die eigene Zeile: die Nachbarzeile bleibt derselbe Knoten (#276)', async () => {
+  await withShopping({ items: [BROT, MILCH], write: (m, path, body) => (m === 'PATCH' ? { data: { ...BROT, ...(/** @type {any} */ (body)) } } : { data: {} }) }, async (page) => {
+    const list = /** @type {any} */ (page.container.querySelector('#items-list'));
+    const neighbour = page.container.querySelector('.shopping-item[data-item-id="6"]');
+    const lanes = page.container.querySelector('.items-lanes');
+    await page.tap('.shopping-item[data-item-id="5"] [data-action="toggle-item"]');
+    await page.quiet();
+    assert.equal(sent(page.bodies, 'PATCH', '/shopping/items/5').length, 1, 'Vorbedingung: abgehakt');
+    assert.equal(page.container.querySelector('.shopping-item[data-item-id="6"]'), neighbour, 'die Nachbarzeile wurde nicht neu gezeichnet');
+    assert.equal(page.container.querySelector('.items-lanes'), lanes, 'der Listentraeger bleibt stehen');
+    assert.ok(list.isConnected);
+  });
+});
+
+test('Die Klick-Delegation haengt einmal am Inhalt, auch nach Listenwechsel hin und zurueck (#398); Umbenennen ist ein echter Knopf', async () => {
+  await withShopping({ items: [BROT, itemRow({ id: 9, list_id: 2, name: 'Seife' })], lists: [listRow({ id: 1 }), listRow({ id: 2, name: 'Drogerie' })] }, async (page) => {
+    await page.tap('[data-action="switch-list"][data-id="2"]');
+    await page.quiet();
+    await page.tap('[data-action="switch-list"][data-id="1"]');
+    await page.quiet();
+    await page.tap('.shopping-item[data-item-id="5"] .list-row__name');
+    await page.quiet();
+    assert.equal(sent(page.bodies, 'PATCH', '/shopping/items/5').length, 1, 'ein Tipp, ein Abhaken - ein doppelter Zuhoerer hoebe ihn wieder auf');
+    const rename = page.menu('list-actions-menu').querySelector('[data-action="rename-list"]');
+    assert.equal(rename?.tagName, 'BUTTON', 'Umbenennen ist ein <button>, Enter und Leertaste bringt der Browser mit');
+    assert.equal(rename?.getAttribute('role'), 'menuitem');
+  });
+});
+
+test('Artikel-Dialog: Bearbeiten oeffnet den Dialog, Nutzertext bleibt Text, der Link oeffnet sicher, Speichern schickt PATCH', async () => {
+  const link = itemRow({ id: 6, name: '<b>Milch</b>', category: 'Milchprodukte', url: 'https://example.org/milch', quantity: '1 l' });
+  await withShopping({
+    items: [link, BROT],
+    write: (m, path, body) => (m === 'PATCH' ? { data: { ...link, .../** @type {any} */ (body) } } : { data: {} }),
+  }, async (page) => {
+    page.menu('shopping-item-menu-6');
+    const row = page.container.querySelector('.shopping-item[data-item-id="6"]');
+    await page.tap('#shopping-item-menu-6 [data-action="item-details"]');
+    const { panel } = await page.openDialog();
+    const name = /** @type {any} */ (panel.querySelector('#item-details-name'));
+    assert.equal(name.value, '<b>Milch</b>', 'der Name steht als Wert, nicht als Markup');
+    assert.equal(panel.querySelector('b'), null, 'kein Nutzer-Markup im Dialog');
+    const a = panel.querySelector('.item-details__link');
+    assert.equal(a?.getAttribute('target'), '_blank');
+    assert.equal(a?.getAttribute('rel'), 'noopener noreferrer');
+    name.value = 'Hafermilch';
+    /** @type {any} */ (panel.querySelector('#item-details-qty')).value = '';
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    const [body] = sent(page.bodies, 'PATCH', '/shopping/items/6');
+    assert.equal(/** @type {any} */ (body).name, 'Hafermilch');
+    // Die Zeile zieht Name und Menge nach, ohne ersetzt zu werden: ihre Wisch-Zuhoerer bleiben.
+    assert.equal(page.container.querySelector('.shopping-item[data-item-id="6"]'), row, 'dieselbe Zeile');
+    assert.match(String(row?.querySelector('.list-row__name')?.textContent), /^Hafermilch/);
+    assert.equal(row?.querySelector('.shopping-item__quantity'), null, 'die geloeschte Menge faellt aus der Metazeile');
+  });
+});
+
+test('Artikel-Lesesicht (nur lesen): der Link oeffnet sicher wie im Bearbeiten-Dialog', async () => {
+  const link = itemRow({ id: 6, name: 'Milch', category: 'Milchprodukte', url: 'https://example.org/milch' });
+  await withShopping({ access: 'read', items: [link, BROT] }, async (page) => {
+    // Bei `read` gibt es kein Mehr-Menue, nur den Knopf zur Leseansicht in der Zeile.
+    await page.tap('.shopping-item[data-item-id="6"] .row-action[data-action="item-details"]');
+    const { panel } = await page.openDialog();
+    assert.equal(panel.querySelector('#item-details-form'), null, 'Reichweite: die Lesesicht, nicht das Formular');
+    const a = panel.querySelector('.detail-row .item-details__link');
+    assert.ok(a, 'die Link-Zeile steht');
+    assert.equal(a?.getAttribute('target'), '_blank');
+    assert.equal(a?.getAttribute('rel'), 'noopener noreferrer');
+  });
+});
+
+test('Artikel-Dialog: ein Kategoriewechsel gruppiert die Liste neu', async () => {
+  await withShopping({
+    items: [BROT, MILCH],
+    write: (m, path, body) => (m === 'PATCH' ? { data: { ...MILCH, .../** @type {any} */ (body) } } : { data: {} }),
+  }, async (page) => {
+    page.menu('shopping-item-menu-6');
+    await page.tap('#shopping-item-menu-6 [data-action="item-details"]');
+    const { panel } = await page.openDialog();
+    /** @type {any} */ (panel.querySelector('#item-details-cat')).value = 'Backwaren';
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    const group = page.container.querySelector('.shopping-item[data-item-id="6"]')?.closest('.list-group');
+    assert.equal(group?.getAttribute('data-category'), 'Backwaren', 'die Zeile steht unter ihrer neuen Kategorie');
+  });
+});
+
+test('Gruppenkopf: h2 mit echtem Umschaltknopf, aria-expanded/-controls; Zuklappen faltet die Zeilen per hidden, ohne sie neu zu zeichnen', async () => {
+  await withShopping({ items: [BROT, MILCH] }, async (page) => {
+    const group = /** @type {FakeEl} */ (page.container.querySelector('.list-group[data-category="Backwaren"]'));
+    const toggle = /** @type {FakeEl} */ (group.querySelector('h2.list-group__title > button.list-group__toggle'));
+    assert.ok(toggle, 'h2 > button');
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    const carrier = /** @type {any} */ (page.container.querySelector(`#${toggle.getAttribute('aria-controls')}`));
+    assert.ok(carrier?.classList.contains('row-carrier'), 'aria-controls zeigt auf den Zeilentraeger');
+    const row = carrier.querySelector('.shopping-item');
+    toggle.click();
+    await page.quiet();
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(carrier.hidden, true, 'gefaltet per [hidden]');
+    assert.equal(carrier.querySelector('.shopping-item'), row, 'die Zeile bleibt im DOM');
+  });
+});
+
+test('Kompakte Zeile und engerer Gruppen-Rhythmus gelten nur im Einkauf, die geteilte Zeile behaelt ihre Masse', async () => {
+  await withShopping({ items: [BROT, MILCH] }, (page) => {
+    const c = page.container;
+    for (const env of [PHONE, DESKTOP]) {
+      const item = /** @type {FakeEl} */ (c.querySelector('.shopping-item'));
+      assert.equal(css(item, 'padding-top', { env }), '0', `${env.viewport}px: keine Blockpolsterung`);
+      assert.equal(css(item, 'padding-bottom', { env }), '0');
+      assert.equal(css(c.querySelector('.list-scroller'), 'gap', { env }), token('--space-3'), 'Gruppenabstand im Einkauf');
+      assert.equal(css(c.querySelector('.list-group'), 'gap', { env }), token('--space-1'), 'Kopf zu Flaeche im Einkauf');
+    }
+    // Dieselbe Gruppe ausserhalb der Seite: die geteilte Regel bleibt, wie sie ist.
+    const plain = elementOf('<div class="list-scroller"><div class="list-group"><div class="list-row"></div></div></div>', '.list-group');
+    assert.notEqual(css(plain, 'gap', { env: PHONE }), token('--space-1'), 'die Verengung haengt an .shopping-page');
+    assert.equal(css(plain, 'gap', { env: PHONE }), NUR_ZEILE.value(plain, 'gap', { env: PHONE }), 'shopping.css aendert die geteilte Gruppe nicht');
+  });
+});
+
+test('Metazeile: Menge vor Preis in Lesereihenfolge, die Gruppe als letztes Glied, Trenner ohne Deckung (#1003)', async () => {
+  await withShopping({
+    items: [itemRow({ id: 5, name: 'Kaffee', quantity: '2', price_cents: 899, tags: ['bio'] })],
+  }, (page) => {
+    const c = page.container;
+    for (const env of [PHONE, DESKTOP]) {
+      const qty = c.querySelector('.shopping-item__quantity');
+      const group = c.querySelector('.shopping-item__subtotal-group');
+      assert.ok(qty && group, 'Reichweite: Menge und Preisgruppe stehen');
+      assert.ok([null, '0'].includes(css(qty, 'order', { env })), 'die Menge rueckt nicht hinter den Preis');
+      assert.equal(css(group, 'order', { env }), '1', 'die Gruppe bleibt letztes Glied, das Etikett steht davor');
+      const dots = [...c.querySelectorAll('.shopping-item__dot')];
+      assert.ok(dots.length, 'Reichweite: ein Trenner steht');
+      for (const dot of dots) assert.equal(css(dot, 'opacity', { env }), null, 'Zuruecknahme ueber die Token-Rolle, nie ueber opacity');
+    }
+  });
+});
+
+/** Wartet `ms` echte Millisekunden (Entprellung der Seite). @param {number} ms */
+const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+test('Schnellfeld: der Vorschlag zeigt den Namen des Vorschlags, nicht das Objekt, und fuellt beim Waehlen die Felder', async () => {
+  await withShopping({
+    items: [BROT],
+    answers: { '/shopping/suggestions': { data: [{ name: 'Milch', category: 'Milchprodukte', quantity: '1 l' }] } },
+  }, async (page) => {
+    const input = /** @type {any} */ (page.container.querySelector('#item-name-input'));
+    input.value = 'Mi';
+    input.dispatchEvent({ type: 'input' });
+    await wait(260);
+    await page.quiet();
+    assert.ok(page.asked.includes('/shopping/suggestions?q=Mi'));
+    const entry = /** @type {any} */ (page.container.querySelector('#autocomplete-dropdown .autocomplete-item'));
+    assert.equal(entry?.getAttribute('data-name'), 'Milch');
+    assert.equal(entry?.textContent, 'Milch', 'kein [object Object]');
+    entry.dispatchEvent({ type: 'mousedown' });
+    assert.equal(input.value, 'Milch');
+    assert.equal(/** @type {any} */ (page.container.querySelector('#item-cat-select')).value, 'Milchprodukte');
+    assert.equal(/** @type {any} */ (page.container.querySelector('#item-qty-input')).value, '1 l');
+  });
+});
+
+test('Schnellfeld: nach dem Anlegen fallen Name, Menge und Kategorie auf den Anfang zurueck (#548)', async () => {
+  await withShopping({
+    items: [BROT],
+    write: (m, path, body) => (m === 'POST' && path === '/shopping/1/items' ? { data: itemRow({ id: 30, .../** @type {any} */ (body) }) } : { data: {} }),
+  }, async (page) => {
+    const c = page.container;
+    const input = /** @type {any} */ (c.querySelector('#item-name-input'));
+    const cat = /** @type {any} */ (c.querySelector('#item-cat-select'));
+    input.value = 'Joghurt';
+    /** @type {any} */ (c.querySelector('#item-qty-input')).value = '2';
+    cat.value = 'Milchprodukte';
+    cat.dispatchEvent({ type: 'change' });
+    submit(c.querySelector('#quick-add-form'));
+    await page.quiet();
+    assert.deepEqual(sent(page.bodies, 'POST', '/shopping/1/items'), [{ name: 'Joghurt', quantity: '2', category: 'Milchprodukte' }]);
+    assert.equal(input.value, '');
+    assert.equal(/** @type {any} */ (c.querySelector('#item-qty-input')).value, '');
+    assert.equal(cat.value, 'Sonstiges', 'die naechste Eingabe landet nicht in der Kategorie des Vorschlags');
+  });
+});
+
+test('Listenleiste: der Neu-Knopf baut nie hoeher als die Kapseln daneben, am Finger auf Touch-Hoehe', async () => {
+  await withShopping({ items: [BROT], lists: [listRow({ id: 1 }), listRow({ id: 2, name: 'Drogerie' })] }, (page) => {
+    const tab = page.container.querySelector('.list-tab');
+    const add = page.container.querySelector('.list-tab__new');
+    assert.ok(tab && add, 'Reichweite: Kapsel und Neu-Knopf stehen');
+    const touchLaptop = at(DESKTOP, { pointer: 'coarse', hover: 'none' });
+    for (const env of [DESKTOP, touchLaptop, at(DESKTOP, { width: 1024 })]) {
+      const h = css(add, 'min-height', { env });
+      assert.ok(h, `${env.viewport}px ${env.media.pointer}: der Neu-Knopf nennt eine Hoehe`);
+      assert.equal(px(h), px(css(tab, 'min-height', { env })), `${env.viewport}px ${env.media.pointer}: gleich hoch wie die Kapsel`);
+    }
+    assert.equal(css(add, 'min-height', { env: PHONE }), token('--target-lg'), 'mobil bleibt die Touch-Hoehe');
+  });
+});
+
+test('Ab 60rem Einkaufsflaeche: zwei Spalten im Fluss, natives Masonry nur als Fortschritt, die Eingabezeile endet mit der ersten Spalte', async () => {
+  await withShopping({ items: [BROT, MILCH] }, (page) => {
+    const c = page.container;
+    const pageEl = c.querySelector('.shopping-page');
+    const lanes = c.querySelector('#items-list > .items-lanes');
+    const group = c.querySelector('.items-lanes > .list-group');
+    const quick = c.querySelector('.quick-add');
+    assert.ok(lanes && group, 'die Huelle steht im Markup um die Gruppen, im Scroller');
+    assert.equal(css(pageEl, 'container-name', { env: DESKTOP }), 'shopping-surface', 'die Abfrage misst die Seite, nicht den Viewport');
+    const narrow = { ...DESKTOP, containers: { 'shopping-surface': 900 } };
+    const wide = { ...DESKTOP, containers: { 'shopping-surface': 1000 }, supports: false };
+    assert.equal(css(lanes, 'display', { env: narrow }), 'contents', 'schmal aendert die Huelle nichts');
+    assert.notEqual(css(lanes, 'columns', { env: narrow }), '2');
+    assert.equal(css(lanes, 'columns', { env: wide }), '2', 'zwei Spalten im Fluss');
+    assert.equal(css(lanes, 'column-gap', { env: wide }), token('--space-5'));
+    assert.equal(css(lanes, 'grid-template-columns', { env: wide }), null, 'kein Raster als Basis');
+    assert.equal(css(group, 'break-inside', { env: wide }), 'avoid', 'eine Kategorie bricht nie ueber zwei Spalten');
+    assert.equal(css(c.querySelector('.items-list'), '--page-measure', { env: wide }), '100%', 'die Kategorie kappt auf ihre Spalte');
+    const masonry = { ...wide, supports: true };
+    assert.equal(css(lanes, 'columns', { env: masonry }), 'auto', 'mit Masonry faellt Multicol weg');
+    assert.match(String(css(lanes, 'grid-template-columns', { env: masonry })), /^repeat\(2, ?minmax\(0, ?1fr\)\)$/);
+    assert.match(String(css(quick, 'max-width', { env: wide })), /^calc\(\(100% - .+\) \/ 2\)$/, 'die Eingabezeile endet mit der ersten Spalte');
+    assert.doesNotMatch(String(css(quick, 'max-width', { env: narrow })), /\/ 2\)$/, 'schmal: die Eingabezeile behaelt ihr Mass');
+  });
+});
+
+test('Einkaufszeile: kein Wisch-Chevron und keine Reserve dafuer (Re-Critique 2026-09-28 P7)', async () => {
+  await withShopping({ items: [BROT] }, (page) => {
+    const row = page.container.querySelector('.swipe-row');
+    const item = page.container.querySelector('.shopping-item');
+    for (const env of [PHONE, DESKTOP]) {
+      assert.equal(css(row, 'content', { env, pseudo: 'after', state: hasState() }), 'none', `${env.viewport}px: der Chevron faellt weg`);
+    }
+    // Der Gegenpol: dieselbe geteilte Zeile ohne Einkaufsposten traegt ihn.
+    const plain = elementOf('<div class="swipe-row"><div class="list-row"></div></div>', '.swipe-row');
+    assert.notEqual(css(plain, 'content', { env: PHONE, pseudo: 'after', state: hasState() }), 'none', 'Gegenprobe: die geteilte Zeile traegt den Chevron');
+    const reserve = px(token('--space-2')) * 2 + px(token('--space-3'));
+    const end = css(item, 'padding-right', { env: PHONE });
+    assert.notEqual(end == null ? null : px(end), reserve, 'die Reserve fuer den Pfeil ist mit ihm gegangen');
+  });
+});
+
+test('Schnellfeld: EIN Plus - der Absender ist ein ruhiger Knopf mit Wort, Felder und Knopf stehen in EINER Hoehe', async () => {
+  await withShopping({ items: [BROT] }, (page) => {
+    const c = page.container;
+    const btn = /** @type {FakeEl} */ (c.querySelector('#quick-add-form button[type="submit"]'));
+    assert.ok(btn?.classList.contains('quick-add__btn'), 'der Absender bleibt ein echter Submit-Knopf');
+    assert.ok(btn.classList.contains('btn--secondary'), 'sekundaer, keine zweite gefuellte Stimme');
+    assert.ok(btn.classList.contains('btn--sm'));
+    assert.equal(btn.textContent, 'common.add', 'mit dem Wort "Hinzufuegen"');
+    assert.equal(btn.querySelector('[data-lucide]'), null, 'kein Plus und keine nackte Glyphe');
+    const form = c.querySelector('#quick-add-form');
+    const fields = ['#item-name-input', '#item-qty-input', '#item-cat-select'].map((sel) => c.querySelector(sel));
+    /** @type {Array<[typeof PHONE, string]>} */
+    const heights = [[PHONE, '--target-base'], [DESKTOP, '--target-md']];
+    for (const [env, height] of heights) {
+      assert.equal(css(form, '--quick-add-height', { env }), token(height), `${env.viewport}px: die Zeile nennt ihre Hoehe einmal`);
+      for (const el of [...fields, btn]) {
+        assert.equal(css(el, 'min-height', { env }), token(height), `${env.viewport}px ${el?.getAttribute('id') ?? 'Knopf'}: die Hoehe der Zeile`);
+      }
+      for (const el of fields) {
+        assert.equal(px(css(el, 'padding-top', { env }) ?? '0'), 0, 'kein Polster obendrauf');
+        assert.equal(css(el, 'height', { env }), null, 'keine zweite Hoehe');
+      }
+      for (const prop of ['background-color', 'border-top-left-radius', 'width']) {
+        assert.equal(css(btn, prop, { env }), null, `${prop}: die Haut kommt vom Knopf-Baustein`);
+      }
+    }
+  });
+});
+
+/**
+ * Legt die Zeilen untereinander (50px je Zeile in Dokumentreihenfolge): genug Layout, damit
+ * FLIP eine alte und eine neue Lage hat.
+ * @param {any} page
+ */
+const stackRows = (page) => {
+  page.doc.rectOf = (/** @type {FakeEl} */ el) => {
+    if (!el.classList?.contains('swipe-row')) return null;
+    const i = [...page.container.querySelectorAll('.swipe-row')].indexOf(el);
+    return { left: 0, top: i * 50, width: 300, height: 48 };
+  };
+};
+
+test('Neubau der Liste: eine verschobene Zeile gleitet von ihrer alten Lage (FLIP), die Zeichen kommen in Sicht-Reihenfolge', async () => {
+  /** @type {unknown[][]} */
+  const iconCalls = [];
+  /** @type {unknown[]} */
+  const wholeList = [];
+  await withShopping({
+    items: [BROT, MILCH],
+    globals: {
+      __iconStub: (/** @type {unknown} */ el, /** @type {unknown} */ opts) => { iconCalls.push([el, opts]); },
+    },
+    write: (m, path, body) => (m === 'PATCH' ? { data: { ...BROT, .../** @type {any} */ (body) } } : { data: {} }),
+  }, async (page) => {
+    stackRows(page);
+    /** @type {any} */ (globalThis).window.lucide = { createIcons: (/** @type {any} */ o) => { if (o?.el?.id === 'items-list') wholeList.push(o.el); } };
+    page.menu('shopping-item-menu-5');
+    await page.tap('#shopping-item-menu-5 [data-action="item-details"]');
+    const { panel } = await page.openDialog();
+    /** @type {any} */ (panel.querySelector('#item-details-cat')).value = 'Getränke';
+    page.doc.animations.length = 0;
+    iconCalls.length = 0;
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    const glides = page.doc.animations.filter((/** @type {any} */ a) => a.el.getAttribute('data-swipe-id') === '5');
+    assert.equal(glides.length, 1, 'das Brot wechselt hinter die Milch und gleitet');
+    assert.match(JSON.stringify(/** @type {any} */ (glides[0]).keyframes[0]), /translate\(0px, -50px\)/, 'von der alten Lage (erste Zeile) an die neue (zweite)');
+    assert.equal(iconCalls.filter(([el]) => el === page.container.querySelector('#items-list')).length, 1, 'die Zeichen der Liste ueber den geteilten Baustein');
+    assert.equal(wholeList.length, 0, 'nie alle Zeichen im Frame des Wechsels');
+  });
+});
+
+/**
+ * Legt die Gruppen in zwei Spalten: `rechts` nennt die Kategorien, die in der zweiten stehen.
+ * @param {any} page
+ * @param {string[]} rechts
+ */
+const laneLayout = (page, rechts) => {
+  page.doc.rectOf = (/** @type {FakeEl} */ el) => {
+    if (el.classList?.contains('items-lanes')) return { left: 0, top: 0, width: 1000, height: 600 };
+    if (!el.classList?.contains('list-group')) return null;
+    const left = rechts.includes(String(el.getAttribute('data-category'))) ? 520 : 0;
+    return { left, top: 0, width: 480, height: 100 };
+  };
+};
+
+/** Die Kategorie der Gruppe, die die zweite Spalte eroeffnet (oder null). @param {any} page */
+const laneBreakAt = (page) => page.container.querySelector('.items-lanes.is-frozen > .list-group[data-lane-break]')?.getAttribute('data-category') ?? null;
+
+test('Zwei Spalten: die Zuordnung friert nach dem ersten Bild ein, folgt beim Neubau nicht dem Ausgleich, eine geleerte Kategorie gibt den Umbruch weiter, ein Listenwechsel verteilt neu (R23 D13)', async () => {
+  const OBST = itemRow({ id: 11, name: 'Apfel', category: 'Obst & Gemüse' });
+  const MILCH2 = itemRow({ id: 12, name: 'Butter', category: 'Milchprodukte' });
+  const WASSER = itemRow({ id: 13, name: 'Wasser', category: 'Getränke' });
+  await withShopping({
+    items: [OBST, BROT, MILCH2, WASSER, itemRow({ id: 9, list_id: 2, name: 'Seife', category: 'Drogerie' })],
+    lists: [listRow({ id: 1 }), listRow({ id: 2, name: 'Drogerie' })],
+    computed: (/** @type {any} */ el) => (el.classList?.contains('items-lanes') ? { columnCount: '2', direction: 'ltr' } : {}),
+    write: (m, path, body) => {
+      const id = Number(path.split('/').pop());
+      const item = [OBST, BROT, MILCH2, WASSER].find((i) => i.id === id);
+      return m === 'PATCH' && item ? { data: { ...item, .../** @type {any} */ (body) } } : { data: {} };
+    },
+  }, async (page) => {
+    // Die CSS-Seite: nur in den Spalten, nur eingefroren, nur an der markierten Gruppe.
+    const probe = elementOf('<div class="shopping-page"><div class="items-lanes is-frozen"><section class="list-group" data-lane-break></section></div></div>', '.list-group');
+    assert.equal(css(probe, 'break-before', { env: { ...DESKTOP, containers: { 'shopping-surface': 1000 } } }), 'column', 'der eingefrorene Umbruch');
+    assert.notEqual(css(probe, 'break-before', { env: { ...DESKTOP, containers: { 'shopping-surface': 900 } } }), 'column', 'nur in den Spalten');
+
+    laneLayout(page, ['Milchprodukte', 'Getränke']);
+    // Der erste Aufbau hat schon gemessen (ohne Lage: nichts eingefroren); ein Listenwechsel misst neu.
+    await page.tap('[data-action="switch-list"][data-id="2"]');
+    await page.quiet();
+    await page.tap('[data-action="switch-list"][data-id="1"]');
+    await page.quiet();
+    assert.equal(laneBreakAt(page), 'Milchprodukte', 'die erste Gruppe rechts der Mitte eroeffnet die zweite Spalte');
+    assert.ok(page.container.querySelector('.items-lanes')?.classList.contains('is-sized'));
+
+    // Neubau (Kategoriewechsel) mit anderer Lage: der gemerkte Umbruch bleibt.
+    laneLayout(page, ['Getränke']);
+    page.menu('shopping-item-menu-11');
+    await page.tap('#shopping-item-menu-11 [data-action="item-details"]');
+    const { panel } = await page.openDialog();
+    /** @type {any} */ (panel.querySelector('#item-details-cat')).value = 'Sonstiges';
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    assert.equal(laneBreakAt(page), 'Milchprodukte', 'beim Neubau folgt die Zuordnung nicht dem Ausgleich');
+
+    // Die Kategorie leert sich (abgehakt): der Umbruch geht an die naechste sichtbare.
+    await page.tap('.shopping-item[data-item-id="12"] [data-action="toggle-item"]');
+    await page.quiet();
+    await new Promise((resolve) => { setTimeout(resolve, 2500); });
+    await page.quiet();
+    assert.equal(page.container.querySelector('.list-group[data-category="Milchprodukte"]')?.hidden, true, 'Vorbedingung: die Kategorie ist leer');
+    assert.equal(laneBreakAt(page), 'Getränke', 'eine geleerte Kategorie gibt den Umbruch weiter');
+
+    // Ein Listenwechsel verteilt neu: jetzt misst die Seite die neue Lage.
+    // (Der Rueckweg laedt die Artikel neu vom Server, wie sie dort stehen.)
+    laneLayout(page, ['Backwaren']);
+    await page.tap('[data-action="switch-list"][data-id="2"]');
+    await page.quiet();
+    await page.tap('[data-action="switch-list"][data-id="1"]');
+    await page.quiet();
+    assert.equal(laneBreakAt(page), 'Backwaren', 'der Listenwechsel misst neu');
+  });
+});
+
+test('Sortiermodus am Finger: ein Schalter im Listenmenue, er setzt .is-sorting auf die Seite und zeigt seinen Stand (R23 D13)', async () => {
+  await withShopping({ items: [BROT] }, async (page) => {
+    const entry = page.menu('list-actions-menu').querySelector('[data-action="sort-mode"]');
+    assert.ok(entry, 'der Eintrag steht im Listenmenue');
+    assert.equal(entry?.getAttribute('aria-checked'), 'false');
+    const pageEl = page.container.querySelector('.shopping-page');
+    assert.equal(pageEl?.classList.contains('is-sorting'), false);
+    await page.tap('[data-action="sort-mode"]');
+    assert.equal(pageEl?.classList.contains('is-sorting'), true, 'die Griffe kommen zurueck');
+    assert.equal(page.menu('list-actions-menu').querySelector('[data-action="sort-mode"]')?.getAttribute('aria-checked'), 'true', 'das Menue zeigt den Stand');
+    await page.tap('[data-action="sort-mode"]');
+    assert.equal(pageEl?.classList.contains('is-sorting'), false, 'und wieder aus');
+  });
+});
+
+test('Schnellfeld: ein Artikel ausserhalb des Bilds meldet sich per Toast, einer im Bild nicht; die Listenleiste traegt den Anriss, einmal verdrahtet (R23 D13)', async () => {
+  /** @type {unknown[]} */
+  const faded = [];
+  let next = 40;
+  await withShopping({
+    items: [BROT],
+    globals: { __scrollFadeStub: (/** @type {unknown} */ el) => { faded.push(el); } },
+    write: (m, path, body) => (m === 'POST' && path === '/shopping/1/items' ? { data: itemRow({ id: next++, .../** @type {any} */ (body) }) } : { data: {} }),
+  }, async (page) => {
+    const c = page.container;
+    const bar = c.querySelector('#list-tabs-bar');
+    const name = (/** @type {any} */ el) => `${el?.tagName}#${el?.id ?? ''}.${el?.className ?? ''}`;
+    // Elemente nie per deepEqual: ein Fehlschlag diffte den ganzen Baum und hielt die Suite an.
+    // Die Kuechen-Leiste verdrahtet ihren eigenen Anriss; gezaehlt wird die Listenleiste.
+    const listBar = () => faded.filter((el) => el === bar).length;
+    assert.equal(listBar(), 1, `die Leiste traegt den Anriss (${faded.map(name).join(', ')})`);
+    page.doc.rectOf = (/** @type {FakeEl} */ el) => {
+      if (el.id === 'items-list') return { left: 0, top: 100, width: 600, height: 500 };
+      if (el.getAttribute?.('data-swipe-id') === '41') return { left: 0, top: 1400, width: 600, height: 48 };
+      if (el.classList?.contains('swipe-row')) return { left: 0, top: 120, width: 600, height: 48 };
+      return null;
+    };
+    const add = async (/** @type {string} */ name) => {
+      /** @type {any} */ (c.querySelector('#item-name-input')).value = name;
+      submit(c.querySelector('#quick-add-form'));
+      await page.quiet();
+    };
+    const toasts = () => page.toasts.filter(([msg]) => String(msg).startsWith('shopping.itemAddedToast'));
+    await add('Kaese');
+    assert.equal(toasts().length, 0, 'im Bild: die Zeile selbst ist die Rueckmeldung');
+    await add('Senf');
+    assert.equal(toasts().length, 1, 'ausser Sicht: ein Toast nennt Artikel und Kategorie');
+    assert.match(String(toasts()[0][0]), /"name":"Senf"/);
+    assert.equal(listBar(), 1, 'die Leiste wird bei jedem Neuzeichnen nicht noch einmal verdrahtet');
+  });
+});
+
+test('Etiketten einer Einkaufszeile sind das geteilte `.tag`', async () => {
+  await withShopping({ items: [itemRow({ id: 5, name: 'Kaffee', tags: ['bio'] })] }, (page) => {
+    const tag = page.container.querySelector('.shopping-item[data-item-id="5"] .list-row__tag');
+    assert.ok(tag?.classList.contains('tag'), 'das eine Etikett, keine eigene Pillenform');
+    assert.equal(tag?.textContent, 'bio');
+  });
+});
+
+test('Artikel-Dialog: holt keine Tastatur, faltet Preis/Laden/Link/Notiz mit Hinweis, offen sobald eines einen Wert traegt; die Kategorie steht in der breiten Zeile (R24 S9)', async () => {
+  await withShopping({ items: [BROT, itemRow({ id: 6, name: 'Milch', category: 'Milchprodukte', notes: 'laktosefrei' })] }, async (page) => {
+    for (const [id, open] of [[5, false], [6, true]]) {
+      page.menu(`shopping-item-menu-${id}`);
+      await page.tap(`#shopping-item-menu-${id} [data-action="item-details"]`);
+      const { panel, config } = await page.openDialog();
+      assert.equal(config.initialFocus, 'edit', 'Bearbeiten holt am Finger keine Tastatur');
+      const fold = panel.querySelector('#item-details-form details.form-advanced');
+      assert.ok(fold, '"Weitere Angaben" steht als Falte');
+      assert.equal(fold?.hasAttribute('open'), open, `Artikel ${id}: ${open ? 'offen mit Wert' : 'zu ohne Wert'}`);
+      assert.equal(fold?.querySelector('.form-advanced__hint')?.textContent, 'shopping.moreDetailsHint', 'die Falte nennt, was dahinter liegt');
+      assert.ok(fold?.querySelector('#item-details-notes'), 'die Notiz liegt in der Falte');
+      assert.ok(panel.querySelector('.form-pair.form-pair--wide #item-details-cat'), 'die Kategorie steht am Telefon nicht in der halben Zeile');
+      panel.closest('.modal-overlay')?.remove();
+    }
+  });
+});
+
+test('Vorrats-Uebernahme: "Alle nach" steht auf einem Platzhalter, bis jemand waehlt (R24 G3-Einkauf-P3-4)', async () => {
+  await withShopping({ items: [SALZ], answers: { '/pantry': { data: [], locations: [] } } }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="checked-to-pantry"]');
+    /** @type {any} */
+    let all;
+    await page.openDialog((panel) => { all = panel.querySelector('#pantry-transfer-location'); });
+    assert.equal(all?.value, '__pick', 'kein Ort vorgewaehlt');
+    const first = all?.querySelector('option');
+    assert.ok(first?.hasAttribute('disabled') && first?.hasAttribute('selected'), 'der Platzhalter ist gewaehlt und nicht waehlbar');
+    assert.equal(first?.textContent, 'shopping.toPantryAllToPlaceholder');
+  });
+});
+
+test('Artikel-Dialog: der Preis laeuft durch die gemeinsame Betrags-Umschrift der Region, keine eigene Komma-Ersetzung (#1003)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  const vorher = g.__formatLocale;
+  try {
+    for (const [locale, roh, cents] of [['de', '2,49', 249], ['en-US', '12.50', 1250], ['de', '1.234,56', null], ['ar-EG', '٢٫٥٠', 250]]) {
+      g.__formatLocale = locale;
+      await withShopping({
+        items: [BROT],
+        write: (m, path, body) => (m === 'PATCH' ? { data: { ...BROT, .../** @type {any} */ (body) } } : { data: {} }),
+      }, async (page) => {
+        page.menu('shopping-item-menu-5');
+        await page.tap('#shopping-item-menu-5 [data-action="item-details"]');
+        const { panel } = await page.openDialog();
+        /** @type {any} */ (panel.querySelector('#item-details-price')).value = roh;
+        submit(panel.querySelector('#item-details-form'));
+        await page.quiet();
+        const [body] = sent(page.bodies, 'PATCH', '/shopping/items/5');
+        // null: ein gruppierter Betrag kommt nicht als Preis an (eine Komma-Ersetzung machte 1,23 daraus);
+        // oestliche Ziffern kommen an (eine Komma-Ersetzung liesse NaN stehen).
+        assert.equal(/** @type {any} */ (body)?.price_cents ?? null, cents, `${locale} "${roh}"`);
+      });
+    }
+  } finally {
+    g.__formatLocale = vorher;
+  }
+});
+
+test('Kuechen-Leiste: der Einkauf leert die Trailing-Zone (kein Suchschalter), die aktive Listen-Kapsel traegt die Reiterflaeche ohne Ring', async () => {
+  await withShopping({ items: [BROT], lists: [listRow({ id: 1 }), listRow({ id: 2, name: 'Drogerie' })] }, (page) => {
+    assert.deepEqual(page.trailing, [null], 'die Seite leert die Zone, die Rezepte oder Vorrat gefuellt haben koennen');
+    assert.equal(page.container.querySelector('.kitchen-tabs-bar__trailing')?.children.length, 0);
+    const active = page.container.querySelector('.list-tab--active');
+    assert.ok(active, 'Reichweite: die aktive Kapsel steht');
+    for (const env of [PHONE, DESKTOP]) {
+      /** @type {string} */
+      const accent = css(active, '--module-accent', { env }) ?? token('--color-accent');
+      assert.equal(css(active, 'background-color', { env }), `color-mix(in srgb, ${accent} ${token('--tint-state')}, transparent)`,
+        `${env.viewport}px: dieselbe Flaeche wie die Reiter der Kuechen-Leiste`);
+      assert.equal(css(active, 'box-shadow', { env }), 'none', 'kein Ring');
+    }
+  });
+});
+
+test('Abhaken: der Zaehler der Gruppe wechselt im Frame, in dem die Zeile auszublenden beginnt, nicht nach dem Austritt (R21 D3)', async () => {
+  const BROETCHEN = itemRow({ id: 8, name: 'Broetchen', category: 'Backwaren' });
+  await withShopping({
+    items: [BROT, BROETCHEN, MILCH, SALZ], // SALZ: die Abgehakt-Gruppe steht, die Zeile zieht um statt Neubau
+    write: (m, path, body) => (m === 'PATCH' && path === '/shopping/items/5' ? { data: { ...BROT, .../** @type {any} */ (body) } } : { data: {} }),
+  }, async (page) => {
+    const count = () => page.container.querySelector('.list-group[data-category="Backwaren"] .list-group__count')?.textContent;
+    assert.equal(count(), '2', 'Vorbedingung');
+    /** @type {(string | undefined)[]} */
+    const atExit = [];
+    /** @type {any} */ (globalThis).__collapseOutStub = (/** @type {FakeEl} */ el) => {
+      if (el.getAttribute?.('data-swipe-id') === '5' && el.closest('.list-group[data-category="Backwaren"]')) atExit.push(count());
+    };
+    await page.tap('.shopping-item[data-item-id="5"] [data-action="toggle-item"]');
+    await page.quiet();
+    await new Promise((resolve) => { setTimeout(resolve, 2500); });
+    await page.quiet();
+    assert.ok(atExit.length, 'Reichweite: die Zeile blendet aus ihrer Gruppe aus');
+    assert.equal(atExit[0], '1', 'der neue Stand steht schon, wenn die Zeile zu gehen beginnt');
+  }).finally(() => { delete /** @type {any} */ (globalThis).__collapseOutStub; });
+});
+
+test('Abhaken quittiert der Tipp selbst, am Haken der Zeile; die Zeilen-Auffrischung (Dialog, Live) quittiert nichts (R18)', async () => {
+  /** @type {[FakeEl, unknown][]} */
+  const acks = [];
+  await withShopping({
+    items: [BROT, MILCH],
+    globals: { __acknowledgeCheckStub: (/** @type {FakeEl} */ el, /** @type {unknown} */ opts) => { acks.push([el, opts]); } },
+    write: (m, path, body) => {
+      const item = path.endsWith('/5') ? BROT : MILCH;
+      return m === 'PATCH' ? { data: { ...item, .../** @type {any} */ (body) } } : { data: {} };
+    },
+  }, async (page) => {
+    await page.tap('.shopping-item[data-item-id="5"] [data-action="toggle-item"]');
+    await page.quiet();
+    assert.equal(acks.length, 1, 'eine Quittung je Tipp');
+    assert.ok(acks[0][0]?.closest('.shopping-item[data-item-id="5"]'), 'am Haken der angetippten Zeile');
+    assert.deepEqual(acks[0][1], { checked: true });
+    // Dieselbe Zeile frischt der Dialog auf (ohne Kategoriewechsel): niemand hat einen Haken beruehrt.
+    page.menu('shopping-item-menu-6');
+    await page.tap('#shopping-item-menu-6 [data-action="item-details"]');
+    const { panel } = await page.openDialog();
+    /** @type {any} */ (panel.querySelector('#item-details-name')).value = 'Hafermilch';
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    assert.equal(sent(page.bodies, 'PATCH', '/shopping/items/6').length, 1, 'Vorbedingung: gespeichert');
+    assert.equal(acks.length, 1, 'die Auffrischung quittiert nichts');
+  });
+});
+
+test('Schnellfeld: Name, Menge und Kategorie fallen nirgends unter 16px (sonst zoomt iOS beim Fokus)', async () => {
+  await withShopping({ items: [BROT] }, (page) => {
+    for (const sel of ['#item-name-input', '#item-qty-input', '#item-cat-select']) {
+      const el = page.container.querySelector(sel);
+      assert.ok(el, `Reichweite: ${sel}`);
+      for (const env of [PHONE, DESKTOP]) {
+        const size = css(el, 'font-size', { env });
+        // null: das Blatt des Einkaufs setzt keine eigene Groesse, es gilt die 16px-Rolle des Formularfelds.
+        if (size != null) assert.ok(px(size) >= 16, `${sel} bei ${env.viewport}px: ${size}`);
+      }
+    }
+  });
+});
+
+test('Liste duplizieren, Liste senden, Vorrats-Uebernahme: Abbrechen laeuft ueber die geteilte API (data-action="close-modal", #738)', async () => {
+  await withShopping({
+    items: [BROT, SALZ],
+    // Ohne Empfaenger geht der Senden-Dialog gar nicht auf (Toast statt Modal).
+    answers: { '/pantry': { data: [], locations: [] }, '/shopping/send-recipients': { data: [{ id: 2, display_name: 'Ada' }] } },
+  }, async (page) => {
+    for (const [action, confirm] of [['duplicate-list', '#duplicate-list-confirm'], ['send-list', '#send-list-confirm'], ['checked-to-pantry', '#pantry-transfer-confirm']]) {
+      page.menu('list-actions-menu');
+      await page.tap(`[data-action="${action}"]`);
+      /** @type {FakeEl | null} */
+      let cancel = null;
+      const { panel } = await page.openDialog((panel) => { cancel = panel.querySelector('button[data-action="close-modal"]'); });
+      assert.ok(panel.querySelector(confirm), `${action}: Reichweite - genau dieser Dialog steht`);
+      assert.ok(cancel, `${action}: Abbrechen ist der delegierte Knopf des Modals`);
+      assert.equal(/** @type {any} */ (cancel).textContent, 'common.cancel');
+      page.doc.querySelectorAll('.modal-overlay').forEach((/** @type {FakeEl} */ o) => o.remove());
+    }
+  });
+});
+
+test('Verlassen der Seite: jede Zieh-Instanz der Liste wird abgeraeumt (R20, Heap-Snapshot)', async () => {
+  /** @type {{ el: FakeEl }[]} */
+  const made = [];
+  /** @type {FakeEl[]} */
+  const destroyed = [];
+  await withShopping({
+    items: [BROT, MILCH],
+    globals: { __sortableCalls: made, __sortableDestroyed: destroyed },
+  }, async (page) => {
+    await page.quiet();
+    assert.ok(made.length > 0, 'Reichweite: die Liste haengt das Ziehen ein');
+    assert.equal(destroyed.length, 0, 'solange die Seite steht, lebt es');
+  });
+  // withShopping bricht beim Aufraeumen das Seitensignal ab - wie der Router beim Verlassen.
+  assert.equal(destroyed.length, made.length, 'die Zieh-Instanzen ueberleben das Verlassen der Seite nicht');
+});
+
+test('Nur lesen: der Haken ist ein Zeichen - kein Hover-Rahmen, neutraler Zeiger, kein Pop; die Zeile verspricht kein Antippen (#1265)', async () => {
+  await withShopping({ access: 'read', items: [BROT, SALZ] }, (page) => {
+    const check = /** @type {FakeEl} */ (page.container.querySelector('.shopping-item[data-item-id="5"] .item-check'));
+    const ticked = /** @type {FakeEl} */ (page.container.querySelector('.shopping-item[data-item-id="7"] .item-check'));
+    const row = page.container.querySelector('.shopping-item[data-item-id="5"]');
+    assert.ok(check?.classList.contains('item-check--static') && ticked?.classList.contains('item-check--static'), 'Reichweite: die Zeichen stehen');
+    const hover = (/** @type {FakeEl} */ el) => hasState(new Map([[el, new Set(['hover'])]]));
+    // Gegenpol: derselbe Haken als Knopf traegt unter dem Zeiger den Rahmen im Modulton.
+    const knopf = elementOf('<div class="shopping-page"><button class="item-check"></button></div>', '.item-check');
+    const ring = css(knopf, 'border-top-color', { env: DESKTOP, pseudo: 'before', state: hover(knopf) });
+    assert.notEqual(ring, css(knopf, 'border-top-color', { env: DESKTOP, pseudo: 'before' }), 'Gegenprobe: der Knopf lockt');
+    assert.notEqual(css(check, 'border-top-color', { env: DESKTOP, pseudo: 'before', state: hover(check) }), ring, 'das Zeichen lockt nicht');
+    assert.equal(css(check, 'cursor', { env: DESKTOP }), 'default');
+    assert.equal(css(ticked, 'cursor', { env: DESKTOP }), 'default', 'auch abgehakt (schlaegt `.item-check--checked`)');
+    assert.equal(css(row, 'cursor', { env: DESKTOP }), 'default', 'die Zeile verspraeche sonst ein Antippen');
+    for (const el of [check, ticked]) {
+      assert.ok([null, 'none'].includes(css(el, 'animation-name', { env: DESKTOP })), 'kein Haken animiert aus dem Stylesheet');
+      assert.ok([null, 'none'].includes(css(el, 'animation-name', { env: DESKTOP, pseudo: 'before' })));
+    }
+  });
+});

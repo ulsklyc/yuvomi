@@ -2743,19 +2743,6 @@ test('R23 D13: der Kalender bleibt ab 1600px auf der Inhaltsspalte (Titelkante w
     'Kopf und Rahmen rueckten auf den Seitenrand: Titel bei 1920 auf x 252 statt 430');
 });
 
-test('R23 D13: Einkauf - die Spaltenzuordnung friert beim Laden ein und folgt beim Abhaken nicht dem Ausgleich', () => {
-  const css = rulesOf('styles/shopping.css').find((r) => r.selector.includes('.items-lanes.is-frozen > .list-group[data-lane-break]'));
-  assert.ok(css && /break-before:\s*column/.test(css.body), 'der eingefrorene Umbruch fehlt');
-  assert.ok(css.at.some((a) => /shopping-surface \(min-width: 60rem\)/.test(a)), 'nur in den Spalten');
-  const js = pageSource('shopping');
-  const mount = fnBody(js, 'function mountItems(', '\n}\n');
-  assert.match(mount, /applyLaneFreeze\(lanes\)/, 'jeder Neubau setzt den gemerkten Umbruch wieder');
-  assert.match(mount, /afterNextPaint\(\)\.then\(\(\) => \{[\s\S]*freezeLanes\(lanes\)/, 'gemessen wird nach dem ersten Bild');
-  assert.match(fnBody(js, 'function syncGroupChrome(', '\n}\n'), /applyLaneFreeze\(/, 'eine geleerte Kategorie gibt den Umbruch weiter');
-  assert.match(fnBody(js, 'async function switchList(', '\n}\n'), /laneBreak = \{ listId: null, key: null \}/, 'Listenwechsel verteilt neu');
-  assert.match(fnBody(js, 'export async function render(', '\n}\n'), /laneBreak = \{ listId: null, key: null \}/, 'Seitenaufbau verteilt neu');
-});
-
 test('R23 D13: am Finger steht der Griff nur im Sortiermodus (Aufgaben, Einkauf)', () => {
   const r = rulesOf('styles/list-row.css').find((x) => /:is\(\.tasks-page, \.shopping-page\):not\(\.is-sorting\) \.list-row__drag/.test(x.selector));
   assert.ok(r, 'die Sortiermodus-Regel fehlt');
@@ -2764,8 +2751,7 @@ test('R23 D13: am Finger steht der Griff nur im Sortiermodus (Aufgaben, Einkauf)
   const item = rulesOf('styles/layout.css').find((x) => x.selector.includes('[data-action="sort-mode"]'));
   assert.ok(item && item.at.some((a) => /hover:\s*hover/.test(a)), 'am Zeiger hat der Menueeintrag keine Wirkung und fehlt');
   assert.match(pageSource('tasks'), /action: 'sort-mode'/);
-  assert.match(pageSource('shopping'), /action: 'sort-mode'/);
-  assert.match(pageSource('shopping'), /action === 'sort-mode'/);
+  // Einkauf: der Schalter im Listenmenue misst test:shopping-page am Verhalten.
   assert.match(pageSource('tasks'), /case 'sort-mode':/);
 });
 
@@ -2826,13 +2812,6 @@ test('R23 D13: Aufteilung mobil - die offene Gruppensuche nimmt die zweite Zeile
   assert.ok(rules.some((r) => r.selector.includes(':focus-within')), 'mit Fokus');
   assert.ok(rules.some((r) => r.selector.includes(':has(input:not(:placeholder-shown))')), 'mit Begriff');
   for (const r of rules) assert.match(r.body, /flex:\s*1 0 100%/);
-});
-
-test('R23 D13: Einkauf - Quick-Add meldet einen Artikel ausserhalb des Bilds, die Listenleiste traegt den Anriss', () => {
-  const js = pageSource('shopping');
-  assert.match(fnBody(js, 'function announceAddedOutOfSight(', '\n}\n'), /if \(inSight\) return;/, 'kein Toast je Artikel, wenn die Zeile im Bild steht');
-  assert.match(js, /announceAddedOutOfSight\(container, data\.data\)/);
-  assert.match(fnBody(js, 'function renderTabs(', '\n}\n'), /wireScrollFade\(bar\)/);
 });
 
 /*
@@ -2959,7 +2938,6 @@ test('R24 G0-Shell-P3-3: EIN Etikett (`.tag`) fuer Aufgaben-Tags, Einkaufs-Etike
   assert.match(tag[0].body, /border-radius:\s*var\(--radius-full\)/);
   const uses = [
     ['public/pages/tasks/views/card.ts', /class="tag task-tag task-tag--filter"/],
-    ['public/pages/shopping/views/item-row.ts', /class="tag list-row__tag"/],
     ['public/pages/notes/views/read.ts', /class="tag note-category-badge/],
     ['public/pages/dashboard/tiles/notes.ts', /class="tag note-item__category"/],
     ['public/pages/health/views/meds.ts', /<span class="tag">/],
@@ -3000,17 +2978,4 @@ test('R24 S9: "Diese Woche geplant" steht nur, wenn nicht alle Rezepte geplant s
   const recipes = readPub('pages/recipes.js');
   assert.match(recipes, /const allPlanned = listedRecipes\(\)\.every\(\(r\) => state\.plannedRecipeIds\.has\(r\.id\)\);/);
   assert.match(recipes, /if \(state\.plannedRecipeIds\.has\(recipe\.id\) && !allPlanned\)/);
-});
-
-test('R24 S9: der Artikel-Dialog des Einkaufs faltet Preis, Laden, Link, Notiz und holt keine Tastatur', () => {
-  const shopping = pageSource('shopping');
-  // Seit Phase 4 (2c): das Formular (itemEditMarkup) und das Oeffnen stehen nacheinander.
-  const start = shopping.indexOf('function itemEditMarkup(');
-  const body = shopping.slice(start, shopping.indexOf('\nfunction ', shopping.indexOf('function openItemDetails(', start) + 10));
-  assert.match(body, /initialFocus: 'edit'/, 'Bearbeiten holt am Finger keine Tastatur');
-  assert.match(body, /advancedSectionMarkup\(itemMoreDetailsMarkup\(item\), \{[\s\S]*?hint: t\('shopping\.moreDetailsHint'\)/, '"Weitere Angaben" nennt, was dahinter liegt');
-  assert.match(body, /open: item\.price_cents != null \|\| item\.store_id != null \|\| !!item\.url \|\| !!item\.notes/, 'offen, sobald eines einen Wert traegt');
-  assert.match(body, /class="form-pair form-pair--wide"/, 'die Kategorie steht am Telefon nicht in der halben Zeile');
-  assert.match(shopping, /<option value="\$\{PICK_PLACE\}" disabled selected>\$\{t\('shopping\.toPantryAllToPlaceholder'\)\}<\/option>/,
-    '"Alle nach" steht auf einem Platzhalter, bis jemand waehlt');
 });
