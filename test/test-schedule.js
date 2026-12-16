@@ -4035,6 +4035,12 @@ test('action(): a handler that finished ends there, a confirmed delete runs the 
     const druck = await lauf({ action: 'print-statistics' }, true);
     assert.equal(gedruckt, 1, 'der Handler druckt');
     assert.deepEqual(druck, { toasts: [], geschrieben: [], zurueck: 0 }, 'ein fertiger Handler laeuft nicht in den Abschluss (kein "Gespeichert.")');
+
+    // Lehnt der Server das Loeschen ab, meldet reportScheduleError() den Fehler: ein
+    // Fehler-Toast, keine Quittung (die Aktionen der Seite kennen keinen zweiten Weg).
+    g.__apiStub = { ...g.__apiStub, delete: async () => { throw Object.assign(new Error('nope'), { status: 500 }); } };
+    const abgelehnt = await lauf({ action: 'delete-pattern', id: '5' }, true);
+    assert.deepEqual(abgelehnt.toasts.map(([, kind]) => kind), ['danger'], `eine Ablehnung meldet genau einen Fehler (${JSON.stringify(abgelehnt.toasts)})`);
   } finally {
     deinstalliere();
     __test.setRootForTest(undefined);
