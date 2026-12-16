@@ -729,7 +729,7 @@ test('the own callers: every override PUT of the two pages sends every required 
     ['public/pages/schedule.js', '/api/v1/schedule/overrides/{dateKey}', 1],
   ];
   for (const [file, path, count] of /** @type {Array<[string, string, number]>} */ (pages)) {
-    const calls = overridePuts(file === 'waste' ? pageSource('waste') : readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
+    const calls = overridePuts(file === 'waste' ? pageSource('waste') : file === 'public/pages/schedule.js' ? pageSource('schedule') : readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
     assert.equal(calls.length, count, `${file}: the override PUTs found ${JSON.stringify(calls)}`);
     const required = requiredOf(path);
     for (const call of calls) {
