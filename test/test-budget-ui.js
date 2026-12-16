@@ -5582,6 +5582,34 @@ test('#1631: der Dialog hat EIN optionales Feld fuer den Faelligkeitstag, 1 bis 
   assert.match(bestehend, /id="lm-due-day"[^>]*value="27"/, 'Bearbeiten zeigt den gespeicherten Tag');
 });
 
+test('Budget 2c: Bearbeiten zeigt Richtung und Gegenueber des gespeicherten Darlehens', () => {
+  const geliehen = markupOf(budgetUi.loanFormFieldsHtml(
+    { id: 2, title: 'Auto', borrower: 'Hausbank', direction: 'borrowed', total_amount: 1200, installment_count: 12, start_month: '2025-01' },
+    { startMonth: '2026-03' },
+  ));
+  assert.match(geliehen, /<input [^>]*id="lm-borrower"[^>]*value="Hausbank"/, 'das Gegenueber steht im Feld');
+  assert.match(geliehen, /<option value="borrowed" selected>/, 'die Richtung "geliehen" ist gewaehlt');
+  assert.doesNotMatch(geliehen, /<option value="lent" selected>/);
+
+  const verliehen = markupOf(budgetUi.loanFormFieldsHtml(
+    { id: 3, title: 'Rad', borrower: 'Mia', direction: 'lent', total_amount: 300, installment_count: 3, start_month: '2025-01' },
+    { startMonth: '2026-03' },
+  ));
+  assert.match(verliehen, /<option value="lent" selected>/);
+  assert.doesNotMatch(verliehen, /<option value="borrowed" selected>/);
+});
+
+test('Budget 2c: der Kategorie-Manager zeichnet sein Element in den Dialog', async () => {
+  const { openCategoryManager } = await import('../public/pages/budget/dialogs/category-manager.ts');
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any} */
+  let opts = null;
+  g.__openModal = (/** @type {any} */ o) => { opts = o; };
+  try { openCategoryManager(); } finally { delete g.__openModal; }
+  assert.ok(opts, 'der Dialog wurde geoeffnet');
+  assert.match(mountedMarkup(opts), /<yuvomi-category-manager><\/yuvomi-category-manager>/);
+});
+
 test('#1631: Speichern schickt den Tag als Zahl, ein leeres Feld als null', async () => {
   const mit = await speichere({ 'lm-due-day': '27' });
   assert.equal(mit.sent.length, 1);
@@ -5888,6 +5916,12 @@ test('R17/E4: zwei Abschnitte mit Titel, "Geplant" eingeklappt auf drei Zeilen',
     budgetUi.state.entries = [...geplant.slice(0, 3), ...gebucht];
     const wenig = budgetUi.renderEntries();
     assert.doesNotMatch(wenig, /toggle-planned|budget-entry--more/);
+
+    // Einer mehr als die Vorschau: schon EIN versteckter Eintrag braucht den Knopf.
+    budgetUi.state.entries = [...geplant.slice(0, budgetUi.PLANNED_PREVIEW_ROWS + 1), ...gebucht];
+    const einer = budgetUi.renderEntries();
+    assert.match(einer, /data-action="toggle-planned"/, 'ein versteckter Eintrag hat einen Knopf');
+    assert.equal((einer.match(/budget-entry--more/g) ?? []).length, 1);
 
     // Ohne Geplantes bleibt es EINE Liste ohne Zwischentitel.
     budgetUi.state.entries = gebucht;
