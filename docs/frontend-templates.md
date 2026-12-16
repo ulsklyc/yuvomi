@@ -65,6 +65,10 @@ A `style` binding takes only values the schema already restricts (the quick-link
 
 Code that only exists as a markup string (the shared colour picker, `utils/color-picker.js`) enters a template as one node: the string is parsed into a holder with `insertAdjacentHTML` - the same escaping rules as any string markup - and the node is bound as a child value. lit owns the slot, the helper owns its subtree. Icons are nodes as well, bound inside `guard()` so they are created once.
 
+## Icons arrive with the draw
+
+`draw()` and `elementsOf()` (`public/utils/lit-draw.ts`) turn the Lucide placeholders of the nodes they draw into SVGs (#3319). A page calls no `createIcons` for what a draw put in. `DRAW-ICONS` (`scripts/oxlint-rules/draw-icons.mjs`, hard, `public/**`) reports a `createIcons({ el: x })` whose previous statement is `draw(x, ...)` (replacing) or `const x = elementsOf(...)` (#3337). A call stays where it also covers nodes made another way: `insertAdjacentHTML`, `createElement` plus `data-lucide`, an insertAdjacent position of `draw()`, or a list that passes `{ icons: false }` because it draws its icons in sight order. The rule does not follow a container into its descendants or past a statement in between.
+
 ## The dialog: `mount` and the signal
 
 A dialog drawn by lit opens with `openModal({ mount(body, lifecycle) { ... } })` instead of `content`. `mount` runs once per open with the empty body in the document, before the dialog lifts the footer, draws the icons, plans the first focus and takes the dirty base, so all of them see the drawn body.
