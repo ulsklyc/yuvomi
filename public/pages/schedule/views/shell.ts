@@ -19,6 +19,7 @@ import { planningNeedsShiftTypes } from './planning.ts';
 import { setStatisticsRange, applyStatistics } from './statistics.ts';
 import { openScheduleCreateModal } from '../dialogs/create.ts';
 import { submitForm } from '../forms.ts';
+import { navigate } from '/shell/navigation.ts';
 
 /**
  * `step` setzt nur das Blaettern in der Uebersicht: dann bleibt der gezeigte
@@ -88,7 +89,7 @@ export function navigateToView(id: string): void {
   // registriert ist (router.js) und dieses Modul schon gerendert ist, nimmt
   // der Router den Soft-Nav-Pfad (update() unten fuehrt dieselbe
   // activateView() dann aus) statt eines vollen Neu-Renderns.
-  window.yuvomi?.navigate(scheduleRouteForView(id));
+  navigate(scheduleRouteForView(id));
 }
 
 /**
@@ -146,7 +147,7 @@ export function renderShell(): void {
   // Scroll-Fade-Affordanz gleich mit - eine zusaetzliche wireScrollFade()-Zeile
   // hier waere seither doppelt verdrahtet.
   // manualActivation (Review zu #1099): onChange() hier navigiert echt
-  // (window.yuvomi?.navigate) und fetcht Statistik/Uebersicht neu -
+  // (navigate()) und fetcht Statistik/Uebersicht neu -
   // ohne manualActivation loeste JEDER Pfeiltastendruck beim blossen
   // Durchblaettern der Tableiste jeweils einen davon aus. Mit
   // manualActivation bewegen Pfeiltasten/Home/End nur den Fokus; erst

@@ -16,6 +16,7 @@ import { formField, patternFields } from '../form-fields.ts';
 import { patternDaysEditorHtml, updateCycleDayHeadersFor, dayRowFieldsHtml } from '../views/patterns.ts';
 import { wireEditorActions, syncPatternDayGroups, collectPatternDays } from './editor.ts';
 import type { SchedulePattern } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 type PatternForm = HTMLFormElement & { elements: HTMLFormControlsCollection & { is_active: HTMLInputElement } };
 
@@ -132,12 +133,12 @@ export async function savePatternEdit(event: Event) {
     await reloadAfterSave(() => scheduleHooks.reloadAfterWrite!());
     scheduleHooks.renderPage!();
     refocusAfterRender();
-    window.yuvomi?.showToast(t('schedule.saved'), 'success');
+    showToast(t('schedule.saved'), 'success');
   } catch (error) {
     // Zwei Schreibvorgaenge, kein gemeinsamer Abschluss: scheitert der zweite,
     // steht der erste schon. Der Dialog bleibt offen (die Eingabe ist nicht
     // verloren), die Seite dahinter zeigt den Stand des Servers.
-    window.yuvomi?.showToast(scheduleErrorMessage(error), 'danger');
+    showToast(scheduleErrorMessage(error), 'danger');
     try { await scheduleHooks.reloadAfterWrite!(); scheduleHooks.renderPage!(); } catch { /* der Toast oben nennt den Fehler */ }
   }
 }

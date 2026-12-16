@@ -7,6 +7,7 @@ import { scheduleMod, scheduleHooks } from './state.ts';
 import { scheduleErrorMessage } from './errors.ts';
 import { formData, formValue } from './form-values.ts';
 import { refreshStatistics } from './data.ts';
+import { showToast } from '/utils/toast-show.js';
 
 export async function submitForm(event: Event) {
   event.preventDefault();
@@ -57,6 +58,6 @@ export async function submitForm(event: Event) {
       }
       return;
     }
-    window.yuvomi?.showToast(scheduleErrorMessage(error), 'danger');
+    showToast(scheduleErrorMessage(error), 'danger');
   }
 }

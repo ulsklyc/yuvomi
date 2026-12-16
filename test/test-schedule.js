@@ -23,6 +23,24 @@ const topFunction = (src, signature) => {
   const next = src.slice(start + signature.length).search(/\n(?:export )?(?:async )?function /);
   return src.slice(start, next < 0 ? undefined : start + signature.length + next);
 };
+/**
+ * The handler of one `data-action` in the action table of the schedule page: its entry in
+ * ACTION_HANDLERS, or the function the entry names, up to its closing brace.
+ * @param {string} src
+ * @param {string} name
+ */
+const actionBranch = (src, name) => {
+  const table = src.slice(src.indexOf('const ACTION_HANDLERS'));
+  const entry = table.indexOf(`\n  '${name}': `);
+  assert.ok(entry > -1, `${name}: no entry in ACTION_HANDLERS`);
+  const named = /^: (\w+),$/.exec(table.slice(entry + name.length + 5, table.indexOf('\n', entry + 1)));
+  if (named) {
+    const start = src.search(new RegExp(`\\nasync function ${named[1]}\\(|\\nfunction ${named[1]}\\(`));
+    assert.ok(start > -1, `${named[1]} not found`);
+    return src.slice(start, src.indexOf('\n}\n', start) + 3);
+  }
+  return table.slice(entry, table.indexOf('\n  },', entry) + 5);
+};
 
 // Fuer die Verhaltenstests von overrideGroups()/rangeDifference() unten - laedt
 // public/pages/schedule.js als echtes Modul statt nur seinen Quelltext zu lesen.
@@ -1052,8 +1070,9 @@ test('the Overrides section groups consecutive same-type days and edits/deletes 
   // shared success path at the end of saveCreatedSchedule().
   assert.match(editBranch, /confirmOverModal\([\s\S]*closeOnConfirm:\s*false/, 'a failed save must find the form still parked, not already closed by the confirmation itself');
   assert.match(editBranch, /rangeDifference\(/, 'shrinking a range removes what fell outside it, not just fills the new span');
-  const deleteBranch = schedulePage.slice(schedulePage.indexOf("button.dataset.action === 'delete-override-range'"), schedulePage.indexOf("button.dataset.action === 'open-create-extra'"));
-  assert.match(deleteBranch, /confirmModal\(/, 'deleting a range confirms first, unlike the old single-day delete');
+  const deleteBranch = actionBranch(schedulePage, 'delete-override-range');
+  assert.match(deleteBranch, /if \(!await confirmRangeDelete\(button\)\) return 'finished';[\s\S]*api\.delete\(/, 'deleting a range confirms first, unlike the old single-day delete');
+  assert.match(topFunction(schedulePage, 'function confirmRangeDelete('), /confirmModal\(/);
 });
 
 // Review of #1099: the "replace" branch's own fill-range confirmation has the
@@ -1582,8 +1601,8 @@ test('the Extra shifts section groups consecutive same-type days and edits/delet
   const deleteIndex = editBranch.indexOf('api.delete');
   assert.ok(postIndex < deleteIndex, 'the new rows must be created before the old ones are deleted, so a failed create never loses data');
 
-  const deleteBranch = schedulePage.slice(schedulePage.indexOf("button.dataset.action === 'delete-extra-range'"), schedulePage.indexOf('await reloadAfterWrite();\n    renderPage();\n    if (gefragt)'));
-  assert.match(deleteBranch, /confirmModal\(/, 'deleting a range confirms first, matching the override range delete');
+  const deleteBranch = actionBranch(schedulePage, 'delete-extra-range');
+  assert.match(deleteBranch, /if \(!await confirmRangeDelete\(button\)\) return 'finished';[\s\S]*deleteUnlessGone\(/, 'deleting a range confirms first, matching the override range delete');
 });
 
 // extraGroups() was only ever pinned by source-text greps; now that it takes
@@ -1658,7 +1677,7 @@ test('quickstart offers three templates and only skips presets already present, 
   assert.match(schedulePage, /'data-action': 'quick-start-shifts', 'data-template': key/, 'the empty state builds one quickstart action per still-visible template');
   assert.match(schedulePage, /data-action="quick-start-shifts" data-template="' \+ template \+ '"/, 'the persistent header picker offers the same still-visible templates, not just the empty state');
 
-  const handler = schedulePage.slice(schedulePage.indexOf("button.dataset.action === 'quick-start-shifts'"), schedulePage.indexOf("if (button.dataset.action === 'pick-shift-icon'"));
+  const handler = actionBranch(schedulePage, 'quick-start-shifts');
   assert.doesNotMatch(handler, /if \(state\.types\.length\) return;/, 'a second template must not be blocked just because a first one already ran');
   assert.match(handler, /if \(presetAlreadyThere\(preset, existing\)\) continue;/, 're-running (or a second) template must skip what already exists, not error or duplicate');
 });
@@ -1692,7 +1711,7 @@ test('the shift-type icon picker is wired for both the create modal and inline e
   assert.match(schedulePage, /async function pickShiftIcon\(button\)/);
   assert.match(schedulePage, /data-action="pick-shift-icon"/);
   assert.match(schedulePage, /querySelector\('\[data-action="pick-shift-icon"\]'\)\?\.addEventListener\('click'/, 'the create modal must attach its own listener - root\'s delegate cannot reach it');
-  assert.match(schedulePage, /button\.dataset\.action === 'pick-shift-icon'/, 'the inline edit form relies on the action() delegate');
+  assert.match(actionBranch(schedulePage, 'pick-shift-icon'), /await pickShiftIcon\(button\)/, 'the inline edit form relies on the action() delegate');
   assert.match(schedulePage, /import\('\/components\/icon-picker\.js'\)/, 'reuses the shared icon picker rather than a new dialog');
 });
 
@@ -2023,19 +2042,16 @@ test('scheduleErrorMessage() says the sentence of the case the server names, nev
 
 test('delete-shift now confirms before deleting, naming the type, like the other destructive actions', () => {
   const schedulePage = pageSource('schedule');
-  const branch = schedulePage.slice(
-    schedulePage.indexOf("if (button.dataset.action === 'delete-shift')"),
-    schedulePage.indexOf("if (button.dataset.action === 'open-create-custom-field')"),
-  );
+  const branch = actionBranch(schedulePage, 'delete-shift');
   assert.match(branch, /confirmModal\(/, 'must gate through the shared confirm dialog like delete-pattern/delete-custom-field');
   assert.match(branch, /danger:\s*true/);
   assert.match(branch, /detail:\s*t\('schedule\.deleteShiftTypeDetail'/);
-  assert.match(branch, /if \(!confirmed\) return;/);
+  assert.match(branch, /if \(!confirmed\) return 'finished';/);
   // Das Loeschen darf erst NACH der Rueckfrage stehen (seit #1909 ueber
   // deleteUnlessGone: schon geloescht zaehlt als geloescht).
   const deleting = branch.indexOf('await deleteUnlessGone(`/schedule/shift-types/');
   assert.ok(deleting > -1, 'der Loeschaufruf steht nicht mehr da');
-  assert.ok(branch.indexOf('if (!confirmed) return;') < deleting);
+  assert.ok(branch.indexOf("if (!confirmed) return 'finished';") < deleting);
 });
 
 test('a mode-only switch in the Add-entry modal is excluded from the dirty comparison (S-14)', () => {
@@ -2071,10 +2087,7 @@ test('an inverted or incomplete custom statistics range never fetches and never 
 // regressing independently.
 test('switching the statistics range outdates any request in flight, matching the Overview week-flip race (S-06/S-14, #1099 finding 5)', () => {
   const schedulePage = pageSource('schedule');
-  const rangeBranch = schedulePage.slice(
-    schedulePage.indexOf("if (button.dataset.action === 'statistics-range')"),
-    schedulePage.indexOf("if (button.dataset.action === 'retry-statistics')"),
-  );
+  const rangeBranch = actionBranch(schedulePage, 'statistics-range');
   // Comments stripped before matching - this test's own explanatory comment
   // right above the code (added alongside the fix) uses the words
   // "++overviewRequestId" and "error: false" in prose, which would otherwise
@@ -2098,10 +2111,7 @@ test('switching the statistics range outdates any request in flight, matching th
   assert.match(rangeCode, /\+\+statisticsRequestId/, 'the range switch must bump the request generation counter, exactly like overview-week bumps ++overviewRequestId');
   assert.match(rangeCode, /error:\s*false/, 'a stale error state from before the switch must not survive it');
 
-  const overviewBranch = schedulePage.slice(
-    schedulePage.indexOf("if (button.dataset.action === 'overview-week')"),
-    schedulePage.indexOf("if (button.dataset.action === 'overview-view-mode')"),
-  );
+  const overviewBranch = actionBranch(schedulePage, 'overview-week');
   assert.match(overviewBranch, /await activateView\('overview'(?:, \{[^}]*\})?\)/, 'overview-week must route back through activateView(), which itself owns ++overviewRequestId - unlike statistics-range it does not need its own bump here');
 });
 
@@ -2435,7 +2445,8 @@ test('an explicit tab deep link (URL path) always wins over the remembered tab, 
 test('switching tabs navigates through the router (URL + history entry), and the router registers one exact route per tab (S-10)', () => {
   const schedulePage = pageSource('schedule');
   const guardedFn = schedulePage.slice(schedulePage.indexOf('function navigateToView(id) {'), schedulePage.indexOf('/**\n * Builds the toolbar'));
-  assert.match(guardedFn, /window\.yuvomi\?\.navigate\(scheduleRouteForView\(id\)\)/, 'a tab click must go through navigate(), not a bare activateView() call, or the URL never updates');
+  assert.match(guardedFn, /\bnavigate\(scheduleRouteForView\(id\)\)/, 'a tab click must go through navigate(), not a bare activateView() call, or the URL never updates');
+  assert.match(schedulePage, /import \{ navigate \} from '\/shell\/navigation\.ts';/, 'navigate() is the shell\'s, not a global');
 
   const routerJs = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
   assert.match(routerJs, /import \{ SCHEDULE_ROUTES \} from '\/utils\/schedule-tabs\.js';/);
@@ -2665,8 +2676,8 @@ test('Planning tab: Override/Extra no longer duplicate their "add" affordance in
   assert.match(schedulePage, /attrs: \{ 'data-action': 'open-create-extra' \}/, 'the action must still be reachable, e.g. from the empty state');
   // And the click handler that both the FAB-opened modal and the empty-state
   // CTA ultimately share must still be wired.
-  assert.match(schedulePage, /if \(button\.dataset\.action === 'open-create-override'\) \{/);
-  assert.match(schedulePage, /if \(button\.dataset\.action === 'open-create-extra'\) \{/);
+  assert.match(actionBranch(schedulePage, 'open-create-override'), /openScheduleCreateModal\('patterns', \{ mode: 'replace' \}\)/);
+  assert.match(actionBranch(schedulePage, 'open-create-extra'), /openScheduleCreateModal\('patterns', \{ mode: 'add' \}\)/);
 });
 
 test('Shift types quick-start: plain buttons replace the misused `.segmented` control (one-shot actions, not exclusive state)', () => {
@@ -3574,7 +3585,7 @@ test('R20: eine Vorlage aus einer anderen Sprache gilt als vorhanden (Symbol und
     byLook.set(look, preset.key);
   }
   const src = pageSource('schedule');
-  const handler = src.slice(src.indexOf("button.dataset.action === 'quick-start-shifts'"), src.indexOf("if (button.dataset.action === 'pick-shift-icon'"));
+  const handler = actionBranch(src, 'quick-start-shifts');
   assert.match(handler, /presetAlreadyThere\(preset, existing\)/, 'der Schnellstart fragt genau diese Regel');
 });
 
@@ -3600,6 +3611,7 @@ test('#1997: Erfolg nach Dialogwechsel - jeder Speichern-Weg schliesst nur mit d
     constructor(form) { this.form = form; }
     * [Symbol.iterator]() { for (const field of this.form.fields) yield [field.name, field.value]; }
   };
+  /** @type {Array<[string, string]>} */
   const toasts = [];
   globalThis.window = {
     ...(saved.window ?? {}), location: { pathname: '/schedule', search: '', hash: '' },
@@ -3669,10 +3681,32 @@ test('#1997: Erfolg nach Dialogwechsel - jeder Speichern-Weg schliesst nur mit d
       assert.equal(gefragt, mitRueckfrage ? 1 : 0, `${name}: die Rueckfrage kam ${gefragt}-mal`);
       assert.ok(geschrieben.length > 0, `${name}: der Weg schreibt`);
       assert.equal(toasts.some(([, kind]) => kind === 'danger'), false, `${name}: der Erfolg ist kein Fehler (${JSON.stringify(toasts)})`);
+      // Die Quittung kommt an: ohne sie bliebe jeder dieser Wege stumm gruen.
+      assert.deepEqual(toasts.filter(([, kind]) => kind === 'success').map(([text]) => text), ['schedule.saved'],
+        `${name}: genau eine Erfolgsmeldung (${JSON.stringify(toasts)})`);
       assert.equal(geschlossen.length, 1, `${name}: genau ein Schliessen (${JSON.stringify(geschlossen)})`);
       assert.equal(geschlossen[0].force, true, `${name}: force wie bisher`);
       assert.equal(geschlossen[0].context, 'eigener-dialog',
         `${name}: geschlossen wird mit ${JSON.stringify(geschlossen[0].context)} statt mit dem Kontext von vor Rueckfrage und Anfrage - die spaete Antwort traefe den Dialog, der jetzt offen ist`);
+    }
+    // Und der Fehler meldet sich: lehnt der Server ab, steht ein Fehler-Toast da, keine Quittung.
+    for (const [name, handler, baue] of WEGE) {
+      __test.setOwnerContext({
+        users: [{ id: 7, display_name: 'Ada' }], me: 7, mayManageOthers: true,
+        patterns: [
+          { id: 5, user_id: 7, name: 'Woche', is_active: 0, cycle_length: 7, valid_from: null, valid_until: null },
+          { id: 6, user_id: 7, name: 'Alt', is_active: 1, cycle_length: 7, valid_from: null, valid_until: null },
+        ],
+      });
+      toasts.length = 0;
+      const g = /** @type {any} */ (globalThis);
+      g.__confirmOverModal = async () => true;
+      const lehneAb = async () => { throw Object.assign(new Error('nope'), { status: 500 }); };
+      g.__apiStub = { get: async () => ({ data: [] }), post: lehneAb, put: lehneAb, delete: lehneAb };
+      const ausloesen = /** @type {(event: object) => Promise<void>} */ (handler);
+      await ausloesen({ preventDefault() {}, currentTarget: /** @type {() => object} */ (baue)() });
+      assert.equal(toasts.filter(([, kind]) => kind === 'danger').length, 1, `${name}: genau ein Fehler-Toast (${JSON.stringify(toasts)})`);
+      assert.equal(toasts.some(([, kind]) => kind === 'success'), false, `${name}: keine Quittung nach einer Ablehnung`);
     }
   } finally {
     deinstalliere();
@@ -3940,5 +3974,80 @@ test('#3130: die Feldzeile bleibt im Desktop-Dialog bei 16px Grundschrift einzei
     assert.equal(at(486, 24), 'grid', '24px, Desktop-Dialog: einzeilig blieben 43px, ohne rem-Teil liefe der Name in den Schalter');
   } finally {
     state.customFields = savedFields;
+  }
+});
+
+// -------------------------------------------------------------------------
+// action(): die Tabelle der Aktionen und ihr gemeinsamer Abschluss
+// -------------------------------------------------------------------------
+
+// Seit 2b steht jede `data-action` als Eintrag in ACTION_HANDLERS. Ein Eintrag
+// meldet `finished` (er hat alles selbst getan oder der Nutzer sagte nein) oder
+// `deleted` (nach einer Rueckfrage geloescht: der Abschluss laedt neu, zeichnet,
+// holt den Fokus zurueck und quittiert). Gemessen wird am echten action().
+test('action(): a handler that finished ends there, a confirmed delete runs the shared tail, a declined one writes nothing', async () => {
+  const { __test } = await import('../public/pages/schedule/index.ts');
+  const { installMiniDom } = await import('./mini-dom.js');
+  const deinstalliere = installMiniDom();
+  const g = /** @type {any} */ (globalThis);
+  const saved = {
+    window: g.window, api: g.__apiStub, confirm: g.__confirmModal, refocus: g.__refocusAfterRender,
+  };
+  /** @type {Array<[string, string]>} */
+  const toasts = [];
+  /** @type {string[]} */
+  const geschrieben = [];
+  let gedruckt = 0;
+  let zurueck = 0;
+  g.window = {
+    ...(saved.window ?? {}), location: { pathname: '/schedule', search: '', hash: '' },
+    yuvomi: { showToast: (/** @type {string} */ text, /** @type {string} */ kind) => toasts.push([text, kind]) },
+    print: () => { gedruckt += 1; },
+  };
+  const schreibe = (/** @type {string} */ verb) => async (/** @type {string} */ path) => { geschrieben.push(`${verb} ${path}`); return { data: {} }; };
+  g.__apiStub = { get: async () => ({ data: [] }), post: schreibe('POST'), put: schreibe('PUT'), delete: schreibe('DELETE') };
+  g.__refocusAfterRender = () => { zurueck += 1; };
+  const inhalt = document.createElement('div');
+  __test.setRootForTest({
+    isConnected: true, querySelector: (/** @type {string} */ selector) => (selector === '.schedule-body' ? inhalt : null),
+    querySelectorAll: () => [], addEventListener() {},
+  });
+  const knopf = (/** @type {Record<string, string>} */ dataset) => ({ currentTarget: /** @type {any} */ ({ dataset, closest: () => null }) });
+  const lauf = async (/** @type {Record<string, string>} */ dataset, /** @type {boolean} */ antwort) => {
+    __test.setOwnerContext({
+      users: [{ id: 7, display_name: 'Ada' }], me: 7, mayManageOthers: true,
+      patterns: [{ id: 5, user_id: 7, name: 'Woche', is_active: 1, cycle_length: 7, valid_from: null, valid_until: null }],
+    });
+    toasts.length = 0; geschrieben.length = 0; zurueck = 0;
+    g.__confirmModal = async () => antwort;
+    await __test.action(knopf(dataset));
+    return { toasts: [...toasts], geschrieben: [...geschrieben], zurueck };
+  };
+  try {
+    const nein = await lauf({ action: 'delete-pattern', id: '5' }, false);
+    assert.deepEqual(nein, { toasts: [], geschrieben: [], zurueck: 0 }, 'ein abgelehntes Loeschen schreibt nichts, quittiert nichts und holt keinen Fokus');
+
+    const ja = await lauf({ action: 'delete-pattern', id: '5' }, true);
+    assert.deepEqual(ja.geschrieben, ['DELETE /schedule/patterns/5'], 'erst nach dem Ja wird geloescht');
+    assert.deepEqual(ja.toasts, [['schedule.deleted', 'success']], 'der Abschluss quittiert das Loeschen');
+    assert.equal(ja.zurueck, 1, 'nach der Rueckfrage zieht der Abschluss den Fokus nach (#1083)');
+
+    const druck = await lauf({ action: 'print-statistics' }, true);
+    assert.equal(gedruckt, 1, 'der Handler druckt');
+    assert.deepEqual(druck, { toasts: [], geschrieben: [], zurueck: 0 }, 'ein fertiger Handler laeuft nicht in den Abschluss (kein "Gespeichert.")');
+
+    // Lehnt der Server das Loeschen ab, meldet reportScheduleError() den Fehler: ein
+    // Fehler-Toast, keine Quittung (die Aktionen der Seite kennen keinen zweiten Weg).
+    g.__apiStub = { ...g.__apiStub, delete: async () => { throw Object.assign(new Error('nope'), { status: 500 }); } };
+    const abgelehnt = await lauf({ action: 'delete-pattern', id: '5' }, true);
+    assert.deepEqual(abgelehnt.toasts.map(([, kind]) => kind), ['danger'], `eine Ablehnung meldet genau einen Fehler (${JSON.stringify(abgelehnt.toasts)})`);
+  } finally {
+    deinstalliere();
+    __test.setRootForTest(undefined);
+    __test.setOwnerContext({});
+    g.window = saved.window;
+    g.__apiStub = saved.api;
+    g.__confirmModal = saved.confirm;
+    g.__refocusAfterRender = saved.refocus;
   }
 });
