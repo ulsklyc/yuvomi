@@ -1,0 +1,288 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/kitchen/summary?today=2026-03-11 200
+# GET /api/v1/meals 200
+# GET /api/v1/preferences 200
+# GET /api/v1/recipes 200
+# GET /api/v1/shopping 200
+# GET /api/v1/shopping/categories 200
+<main class="has-kitchen-tabs" id="component-root">
+  <nav aria-label="Küche" class="has-seg-indicator kitchen-tabs-bar sub-tabs-bar u-scroll-fade">
+    <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+    </span>
+    <span aria-hidden="true" class="module-seal module-seal--head">
+      <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+        <path d="M7.5 3.5v8a2 2 0 0 1-2 2h-.5v7">
+        </path>
+        <path d="M5.5 3.5v6M7.5 3.5v6M9.5 3.5v6">
+        </path>
+        <path d="M17 3.5c-1.8 0-3 1.5-3 3.5v5h2.2v8.5h1.6V3.5z">
+        </path>
+      </svg>
+    </span>
+    <span aria-hidden="true" class="sub-tabs-bar__title">
+      Küche
+    </span>
+    <a class="sub-tab" data-tab-id="/meals" href="/meals" id="sub-tabs-1-tab-meals">
+      <span class="sub-tab__label">
+        Mahlzeiten
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a aria-current="page" class="sub-tab sub-tab--active" data-seg-active data-tab-id="/recipes" href="/recipes" id="sub-tabs-1-tab-recipes">
+      <span class="sub-tab__label">
+        Rezepte
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a aria-label="Einkauf: 12 offene Artikel" class="sub-tab" data-tab-id="/shopping" href="/shopping" id="sub-tabs-1-tab-shopping">
+      <span class="sub-tab__label">
+        Einkauf
+      </span>
+      <span aria-hidden="true" class="sub-tab__badge">
+        12
+      </span>
+    </a>
+    <a class="sub-tab" data-tab-id="/pantry" href="/pantry" id="sub-tabs-1-tab-pantry">
+      <span class="sub-tab__label">
+        Vorrat
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <div class="kitchen-tabs-bar__trailing">
+      <button aria-label="Rezepte durchsuchen" class="btn btn--ghost btn--icon btn--icon-tight recipes-search-toggle" type="button">
+        <i aria-hidden="true" data-lucide="search">
+        </i>
+      </button>
+    </div>
+  </nav>
+  <div class="app-page app-page--list-detail app-page--reading page-measure--narrow recipes-page" data-composition="reading" data-popover-menus="true">
+    <h1 class="sr-only">
+      Rezepte
+    </h1>
+    <div class="page-toolbar page-toolbar--in-group">
+      <label class="page-search page-search--field page-toolbar__center recipes-search" for="recipes-search">
+        <span class="page-search__label sr-only">
+          Rezepte durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="recipes-search" placeholder="Rezepte durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <div class="recipes-source-filter" id="recipes-source-filter">
+          <button aria-expanded="false" aria-haspopup="menu" aria-label="Nach Quelle filtern: Alle" class="btn btn--ghost btn--icon popover-menu__trigger" popovertarget="recipes-source-filter-menu" title="Nach Quelle filtern: Alle" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="filter">
+            </i>
+          </button>
+          <div aria-label="Nach Quelle filtern" class="popover-menu recipes-source-filter-menu" id="recipes-source-filter-menu" popover role="menu">
+            <button aria-checked="true" class="popover-menu__item" data-source-value="all" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+              </i>
+              <span>
+                Alle
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-source-value="native" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Nativ
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-source-value="mealie" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Mealie
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="split-view">
+      <div class="list-scroller page-scrollport recipes-list recipes-list--split split-view__list" data-scroll-port="recipes" id="recipes-list">
+        <ul class="row-carrier">
+          <li class="is-selected recipe-row-item" data-id="21" data-md-id="21">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" aria-current="true" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="21" data-md-focus type="button">
+                  <span class="recipe-row__thumb recipe-row__thumb--placeholder">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="utensils">
+                    </i>
+                  </span>
+                  <span class="list-row__name">
+                    golden.recipe.curry
+                  </span>
+                  <span class="recipe-row__badge-slot">
+                    <span class="source-badge source-badge--mealie" title="golden.mealie">
+                      Mealie
+                    </span>
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      3 Zutaten
+                    </span>
+                  </span>
+                </button>
+              </h2>
+            </div>
+          </li>
+          <li class="recipe-row-item" data-id="22" data-md-id="22">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="22" data-md-focus type="button">
+                  <span class="list-row__name">
+                    golden.recipe.risotto
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      3 Zutaten
+                    </span>
+                  </span>
+                </button>
+              </h2>
+            </div>
+          </li>
+          <li class="recipe-row-item" data-id="10" data-md-id="10">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="10" data-md-focus type="button">
+                  <span class="list-row__name">
+                    golden.recipe.stew
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      3 Zutaten
+                    </span>
+                    <span class="recipe-row__planned">
+                      Diese Woche geplant
+                    </span>
+                  </span>
+                </button>
+              </h2>
+            </div>
+          </li>
+        </ul>
+      </div>
+      <section aria-label="Rezeptdetails" class="split-view__detail" id="recipes-detail" tabindex="-1">
+        <div class="split-view__empty" data-md-empty hidden>
+          <div class="empty-state split-view__empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="book-text">
+            </i>
+            <h2 class="empty-state__title">
+              Wähle ein Rezept
+            </h2>
+            <p class="empty-state__description">
+              Zutaten, Notizen und Einplanen erscheinen hier.
+            </p>
+          </div>
+        </div>
+        <div class="split-view__detail-body" data-md-body>
+          <header class="split-view__detail-head">
+            <h2 class="split-view__detail-title">
+              golden.recipe.curry
+            </h2>
+          </header>
+          <div class="recipe-detail recipe-detail--pane">
+            <div class="recipe-card__meal-types">
+              <span class="meal-type-badge meal-type-badge--dinner">
+                Abendessen
+              </span>
+            </div>
+            <section class="recipe-detail__ingredients-section recipe-detail__section" data-recipe-id="21">
+              <div class="recipe-detail__section-head">
+                <h3 class="recipe-detail__section-title u-compact u-section-title">
+                  Zutaten
+                </h3>
+                <div aria-labelledby="recipe-servings-21-1-label" class="servings-stepper" data-base="4" data-servings-stepper data-value="4" role="group">
+                  <span class="servings-stepper__label" id="recipe-servings-21-1-label">
+                    Portionen
+                  </span>
+                  <button aria-label="Weniger Portionen" class="servings-stepper__btn" data-servings-step="-1" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                    </i>
+                  </button>
+                  <output aria-live="polite" class="servings-stepper__value">
+                    4
+                  </output>
+                  <button aria-label="Mehr Portionen" class="servings-stepper__btn" data-servings-step="1" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <ul class="recipe-detail__ingredients">
+                <li class="recipe-detail__ingredient">
+                  <span class="recipe-detail__ingredient-quantity" data-quantity="300 g">
+                    300 g
+                  </span>
+                  <span class="recipe-detail__ingredient-name">
+                    golden.ingredient.rice
+                    <span class="recipe-detail__ingredient-category">
+                      Sonstiges
+                    </span>
+                  </span>
+                  <span class="recipe-detail__ingredient-match">
+                    golden.pantry.rice
+                  </span>
+                </li>
+                <li class="recipe-detail__ingredient">
+                  <span class="recipe-detail__ingredient-quantity" data-quantity="1">
+                    1
+                  </span>
+                  <span class="recipe-detail__ingredient-name">
+                    golden.ingredient.peas
+                    <span class="recipe-detail__ingredient-category">
+                      Tiefkühl
+                    </span>
+                  </span>
+                  <span class="recipe-detail__ingredient-match">
+                    golden.pantry.peas
+                  </span>
+                </li>
+                <li class="recipe-detail__ingredient">
+                  <span class="recipe-detail__ingredient-quantity" data-quantity="400 ml">
+                    400 ml
+                  </span>
+                  <span class="recipe-detail__ingredient-name">
+                    golden.ingredient.coconut
+                    <span class="recipe-detail__ingredient-category">
+                      Sonstiges
+                    </span>
+                  </span>
+                </li>
+              </ul>
+            </section>
+            <section class="recipe-detail__section">
+              <h3 class="recipe-detail__section-title u-compact u-section-title">
+                Notizen
+              </h3>
+              <p class="recipe-detail__notes">
+                golden.recipe.curry.notes
+              </p>
+            </section>
+            <div class="recipe-detail__actions" data-recipe-id="21">
+              <a class="btn btn--ghost" href="https://example.org/golden-curry" rel="noopener noreferrer" target="_blank">
+                <i aria-hidden="true" class="icon-md" data-lucide="external-link">
+                </i>
+                <span>
+                  Rezept-Link öffnen
+                </span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
