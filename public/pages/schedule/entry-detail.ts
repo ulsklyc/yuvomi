@@ -2,8 +2,10 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { openModal } from '/components/modal.js';
 import { scheduleMod } from './state.ts';
@@ -36,28 +38,20 @@ function scheduleEntryOriginLabel(entry: ScheduleEntry): string {
  * Detailansicht ist ein bewusster Klick, keine beilaeufige Kachel, jedes
  * gepflegte Feld darf hier stehen.
  */
-function renderScheduleEntryDetailContent(entry: ScheduleEntry): string {
+function renderScheduleEntryDetailContent(entry: ScheduleEntry): Markup {
   const type = entry.shift_type;
   const swatchColor = type ? type.color : 'var(--color-border)';
-  const icon = type?.icon ? '<i data-lucide="' + esc(type.icon) + '" class="schedule-type-icon" aria-hidden="true"></i>' : '';
-  const label = type ? esc(shiftTypeLabel(type)) : esc(t('schedule.freeDay'));
-  const time = type ? esc(clockLabel(type)) : '';
+  const icon = type?.icon ? html`<i data-lucide="${type.icon}" class="schedule-type-icon" aria-hidden="true"></i>` : nothing;
+  const label = type ? shiftTypeLabel(type) : t('schedule.freeDay');
+  const time = type ? clockLabel(type) : '';
   const fieldRows = (type?.fields ?? [])
     .filter((field) => entry.field_values?.[field.id])
-    .map((field) => '<div class="schedule-entry-detail__row"><dt>' + esc(field.name) + '</dt><dd>' + esc(entry.field_values![field.id]) + '</dd></div>')
-    .join('');
-  return '<div class="schedule-entry-detail">'
-    + '<div class="schedule-entry-detail__head"><span class="schedule-swatch" style="--schedule-color:' + esc(swatchColor) + '"></span>' + icon + '<span class="u-card-title u-compact">' + label + '</span>' + (time ? '<small>' + time + '</small>' : '') + '</div>'
-    + '<dl class="schedule-entry-detail__rows">'
-    + '<div class="schedule-entry-detail__row"><dt>' + esc(t('schedule.owner')) + '</dt><dd>' + esc(userName(entry.user_id)) + '</dd></div>'
-    + (entry.note ? '<div class="schedule-entry-detail__row"><dt>' + esc(t('schedule.note')) + '</dt><dd>' + esc(entry.note) + '</dd></div>' : '')
-    + fieldRows
-    + '<div class="schedule-entry-detail__row"><dt>' + esc(t('schedule.origin')) + '</dt><dd>' + esc(scheduleEntryOriginLabel(entry)) + '</dd></div>'
-    + '</dl></div>';
+    .map((field) => html`<div class="schedule-entry-detail__row"><dt>${field.name}</dt><dd>${entry.field_values![field.id]}</dd></div>`);
+  return html`<div class="schedule-entry-detail"><div class="schedule-entry-detail__head"><span class="schedule-swatch" style="--schedule-color:${swatchColor}"></span>${icon}<span class="u-card-title u-compact">${label}</span>${time ? html`<small>${time}</small>` : nothing}</div><dl class="schedule-entry-detail__rows"><div class="schedule-entry-detail__row"><dt>${t('schedule.owner')}</dt><dd>${userName(entry.user_id)}</dd></div>${entry.note ? html`<div class="schedule-entry-detail__row"><dt>${t('schedule.note')}</dt><dd>${entry.note}</dd></div>` : nothing}${fieldRows}<div class="schedule-entry-detail__row"><dt>${t('schedule.origin')}</dt><dd>${scheduleEntryOriginLabel(entry)}</dd></div></dl></div>`;
 }
 
 export function openScheduleEntryDetailModal(entry: ScheduleEntry): void {
   // dirtyGuard:false - reine Leseansicht ohne Formularfelder, es gibt nichts
   // zu verwerfen.
-  openModal({ title: t('schedule.entryDetailTitle'), size: 'sm', content: renderScheduleEntryDetailContent(entry), dirtyGuard: false });
+  openModal({ title: t('schedule.entryDetailTitle'), size: 'sm', mount: (body: HTMLElement) => draw(body, renderScheduleEntryDetailContent(entry)), dirtyGuard: false });
 }
