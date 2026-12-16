@@ -123,6 +123,9 @@ export const REVEAL_ATTR = 'data-swipe-reveal';
  * liegt als `<template>` darin, bis `touchstart` ihn einhaengt. Der Hinweis
  * auf der ersten Zeile (`maybeShowSwipeHint`) haengt ihn ebenso vorher ein.
  *
+ * Lit-Zwilling: `deferredReveal()` in utils/swipe-reveal.ts (gleiches Element,
+ * gleiches Attribut; test:lit-draw haelt beide gleich).
+ *
  * @param {string} html  Zeichen und Wort der Flaeche
  * @returns {string}
  */
