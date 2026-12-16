@@ -13,17 +13,20 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withShopping, itemRow, listRow } from './shopping-harness.js';
 import { settle } from './overview-harness/stage.js';
+import { stylesheet, token, elementOf, hasState, px, at, PHONE, DESKTOP } from './css-cascade.js';
 
-/** Wartet runde um runde, bis `ok()` gilt - unter Last braucht ein Neuaufbau mehr als eine feste Rundenzahl. */
+/**
+ * Wartet runde um runde, bis `ok()` gilt - unter Last braucht ein Neuaufbau mehr als eine feste Rundenzahl.
+ * Die Frist misst `performance.now()`: `withShopping()` friert `Date` ein, eine Frist ueber `Date.now()` liefe nie ab.
+ */
 async function until(/** @type {() => unknown} */ ok, /** @type {string} */ what, limit = 2000) {
-  const end = Date.now() + limit;
+  const end = performance.now() + limit;
   while (!ok()) {
-    if (Date.now() > end) throw new Error(`zeitueberschreitung: ${what}`);
+    if (performance.now() > end) throw new Error(`zeitueberschreitung: ${what}`);
     await settle(5);
     await new Promise((resolve) => setTimeout(resolve, 1));
   }
 }
-import { stylesheet, token, elementOf, hasState, px, at, PHONE, DESKTOP } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 
