@@ -455,3 +455,165 @@ test('Neubau der Liste: eine verschobene Zeile gleitet von ihrer alten Lage (FLI
     assert.deepEqual(wholeList, [], 'nie alle Zeichen im Frame des Wechsels');
   });
 });
+
+/**
+ * Legt die Gruppen in zwei Spalten: `rechts` nennt die Kategorien, die in der zweiten stehen.
+ * @param {any} page
+ * @param {string[]} rechts
+ */
+const laneLayout = (page, rechts) => {
+  page.doc.rectOf = (/** @type {FakeEl} */ el) => {
+    if (el.classList?.contains('items-lanes')) return { left: 0, top: 0, width: 1000, height: 600 };
+    if (!el.classList?.contains('list-group')) return null;
+    const left = rechts.includes(String(el.getAttribute('data-category'))) ? 520 : 0;
+    return { left, top: 0, width: 480, height: 100 };
+  };
+};
+
+/** Die Kategorie der Gruppe, die die zweite Spalte eroeffnet (oder null). @param {any} page */
+const laneBreakAt = (page) => page.container.querySelector('.items-lanes.is-frozen > .list-group[data-lane-break]')?.getAttribute('data-category') ?? null;
+
+test('Zwei Spalten: die Zuordnung friert nach dem ersten Bild ein, folgt beim Neubau nicht dem Ausgleich, eine geleerte Kategorie gibt den Umbruch weiter, ein Listenwechsel verteilt neu (R23 D13)', async () => {
+  const OBST = itemRow({ id: 11, name: 'Apfel', category: 'Obst & Gemüse' });
+  const MILCH2 = itemRow({ id: 12, name: 'Butter', category: 'Milchprodukte' });
+  const WASSER = itemRow({ id: 13, name: 'Wasser', category: 'Getränke' });
+  await withShopping({
+    items: [OBST, BROT, MILCH2, WASSER, itemRow({ id: 9, list_id: 2, name: 'Seife', category: 'Drogerie' })],
+    lists: [listRow({ id: 1 }), listRow({ id: 2, name: 'Drogerie' })],
+    computed: (/** @type {any} */ el) => (el.classList?.contains('items-lanes') ? { columnCount: '2', direction: 'ltr' } : {}),
+    write: (m, path, body) => {
+      const id = Number(path.split('/').pop());
+      const item = [OBST, BROT, MILCH2, WASSER].find((i) => i.id === id);
+      return m === 'PATCH' && item ? { data: { ...item, .../** @type {any} */ (body) } } : { data: {} };
+    },
+  }, async (page) => {
+    // Die CSS-Seite: nur in den Spalten, nur eingefroren, nur an der markierten Gruppe.
+    const probe = elementOf('<div class="shopping-page"><div class="items-lanes is-frozen"><section class="list-group" data-lane-break></section></div></div>', '.list-group');
+    assert.equal(KASKADE.value(probe, 'break-before', { env: { ...DESKTOP, containers: { 'shopping-surface': 1000 } } }), 'column', 'der eingefrorene Umbruch');
+    assert.notEqual(KASKADE.value(probe, 'break-before', { env: { ...DESKTOP, containers: { 'shopping-surface': 900 } } }), 'column', 'nur in den Spalten');
+
+    laneLayout(page, ['Milchprodukte', 'Getränke']);
+    // Der erste Aufbau hat schon gemessen (ohne Lage: nichts eingefroren); ein Listenwechsel misst neu.
+    await page.tap('[data-action="switch-list"][data-id="2"]');
+    await page.quiet();
+    await page.tap('[data-action="switch-list"][data-id="1"]');
+    await page.quiet();
+    assert.equal(laneBreakAt(page), 'Milchprodukte', 'die erste Gruppe rechts der Mitte eroeffnet die zweite Spalte');
+    assert.ok(page.container.querySelector('.items-lanes')?.classList.contains('is-sized'));
+
+    // Neubau (Kategoriewechsel) mit anderer Lage: der gemerkte Umbruch bleibt.
+    laneLayout(page, ['Getränke']);
+    page.menu('shopping-item-menu-11');
+    await page.tap('#shopping-item-menu-11 [data-action="item-details"]');
+    const { panel } = await page.openDialog();
+    /** @type {any} */ (panel.querySelector('#item-details-cat')).value = 'Sonstiges';
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    assert.equal(laneBreakAt(page), 'Milchprodukte', 'beim Neubau folgt die Zuordnung nicht dem Ausgleich');
+
+    // Die Kategorie leert sich (abgehakt): der Umbruch geht an die naechste sichtbare.
+    await page.tap('.shopping-item[data-item-id="12"] [data-action="toggle-item"]');
+    await page.quiet();
+    await new Promise((resolve) => { setTimeout(resolve, 2500); });
+    await page.quiet();
+    assert.equal(page.container.querySelector('.list-group[data-category="Milchprodukte"]')?.hidden, true, 'Vorbedingung: die Kategorie ist leer');
+    assert.equal(laneBreakAt(page), 'Getränke', 'eine geleerte Kategorie gibt den Umbruch weiter');
+
+    // Ein Listenwechsel verteilt neu: jetzt misst die Seite die neue Lage.
+    // (Der Rueckweg laedt die Artikel neu vom Server, wie sie dort stehen.)
+    laneLayout(page, ['Backwaren']);
+    await page.tap('[data-action="switch-list"][data-id="2"]');
+    await page.quiet();
+    await page.tap('[data-action="switch-list"][data-id="1"]');
+    await page.quiet();
+    assert.equal(laneBreakAt(page), 'Backwaren', 'der Listenwechsel misst neu');
+  });
+});
+
+test('Sortiermodus am Finger: ein Schalter im Listenmenue, er setzt .is-sorting auf die Seite und zeigt seinen Stand (R23 D13)', async () => {
+  await withShopping({ items: [BROT] }, async (page) => {
+    const entry = page.menu('list-actions-menu').querySelector('[data-action="sort-mode"]');
+    assert.ok(entry, 'der Eintrag steht im Listenmenue');
+    assert.equal(entry?.getAttribute('aria-checked'), 'false');
+    const pageEl = page.container.querySelector('.shopping-page');
+    assert.equal(pageEl?.classList.contains('is-sorting'), false);
+    await page.tap('[data-action="sort-mode"]');
+    assert.equal(pageEl?.classList.contains('is-sorting'), true, 'die Griffe kommen zurueck');
+    assert.equal(page.menu('list-actions-menu').querySelector('[data-action="sort-mode"]')?.getAttribute('aria-checked'), 'true', 'das Menue zeigt den Stand');
+    await page.tap('[data-action="sort-mode"]');
+    assert.equal(pageEl?.classList.contains('is-sorting'), false, 'und wieder aus');
+  });
+});
+
+test('Schnellfeld: ein Artikel ausserhalb des Bilds meldet sich per Toast, einer im Bild nicht; die Listenleiste traegt den Anriss, einmal verdrahtet (R23 D13)', async () => {
+  /** @type {unknown[]} */
+  const faded = [];
+  let next = 40;
+  await withShopping({
+    items: [BROT],
+    globals: { __scrollFadeStub: (/** @type {unknown} */ el) => { faded.push(el); } },
+    write: (m, path, body) => (m === 'POST' && path === '/shopping/1/items' ? { data: itemRow({ id: next++, .../** @type {any} */ (body) }) } : { data: {} }),
+  }, async (page) => {
+    const c = page.container;
+    const bar = c.querySelector('#list-tabs-bar');
+    assert.deepEqual(faded, [bar], 'die Leiste traegt den Anriss');
+    page.doc.rectOf = (/** @type {FakeEl} */ el) => {
+      if (el.id === 'items-list') return { left: 0, top: 100, width: 600, height: 500 };
+      if (el.getAttribute?.('data-swipe-id') === '41') return { left: 0, top: 1400, width: 600, height: 48 };
+      if (el.classList?.contains('swipe-row')) return { left: 0, top: 120, width: 600, height: 48 };
+      return null;
+    };
+    const add = async (/** @type {string} */ name) => {
+      /** @type {any} */ (c.querySelector('#item-name-input')).value = name;
+      submit(c.querySelector('#quick-add-form'));
+      await page.quiet();
+    };
+    const toasts = () => page.toasts.filter(([msg]) => String(msg).startsWith('shopping.itemAddedToast'));
+    await add('Kaese');
+    assert.equal(toasts().length, 0, 'im Bild: die Zeile selbst ist die Rueckmeldung');
+    await add('Senf');
+    assert.equal(toasts().length, 1, 'ausser Sicht: ein Toast nennt Artikel und Kategorie');
+    assert.match(String(toasts()[0][0]), /"name":"Senf"/);
+    assert.deepEqual(faded, [bar], 'die Leiste wird bei jedem Neuzeichnen nicht noch einmal verdrahtet');
+  });
+});
+
+test('Etiketten einer Einkaufszeile sind das geteilte `.tag`', async () => {
+  await withShopping({ items: [itemRow({ id: 5, name: 'Kaffee', tags: ['bio'] })] }, (page) => {
+    const tag = page.container.querySelector('.shopping-item[data-item-id="5"] .list-row__tag');
+    assert.ok(tag?.classList.contains('tag'), 'das eine Etikett, keine eigene Pillenform');
+    assert.equal(tag?.textContent, 'bio');
+  });
+});
+
+test('Artikel-Dialog: holt keine Tastatur, faltet Preis/Laden/Link/Notiz mit Hinweis, offen sobald eines einen Wert traegt; die Kategorie steht in der breiten Zeile (R24 S9)', async () => {
+  await withShopping({ items: [BROT, itemRow({ id: 6, name: 'Milch', category: 'Milchprodukte', notes: 'laktosefrei' })] }, async (page) => {
+    for (const [id, open] of [[5, false], [6, true]]) {
+      page.menu(`shopping-item-menu-${id}`);
+      await page.tap(`#shopping-item-menu-${id} [data-action="item-details"]`);
+      const { panel, config } = await page.openDialog();
+      assert.equal(config.initialFocus, 'edit', 'Bearbeiten holt am Finger keine Tastatur');
+      const fold = panel.querySelector('#item-details-form details.form-advanced');
+      assert.ok(fold, '"Weitere Angaben" steht als Falte');
+      assert.equal(fold?.hasAttribute('open'), open, `Artikel ${id}: ${open ? 'offen mit Wert' : 'zu ohne Wert'}`);
+      assert.equal(fold?.querySelector('.form-advanced__hint')?.textContent, 'shopping.moreDetailsHint', 'die Falte nennt, was dahinter liegt');
+      assert.ok(fold?.querySelector('#item-details-notes'), 'die Notiz liegt in der Falte');
+      assert.ok(panel.querySelector('.form-pair.form-pair--wide #item-details-cat'), 'die Kategorie steht am Telefon nicht in der halben Zeile');
+      panel.closest('.modal-overlay')?.remove();
+    }
+  });
+});
+
+test('Vorrats-Uebernahme: "Alle nach" steht auf einem Platzhalter, bis jemand waehlt (R24 G3-Einkauf-P3-4)', async () => {
+  await withShopping({ items: [SALZ], answers: { '/pantry': { data: [], locations: [] } } }, async (page) => {
+    page.menu('list-actions-menu');
+    await page.tap('[data-action="checked-to-pantry"]');
+    /** @type {any} */
+    let all;
+    await page.openDialog((panel) => { all = panel.querySelector('#pantry-transfer-location'); });
+    assert.equal(all?.value, '__pick', 'kein Ort vorgewaehlt');
+    const first = all?.querySelector('option');
+    assert.ok(first?.hasAttribute('disabled') && first?.hasAttribute('selected'), 'der Platzhalter ist gewaehlt und nicht waehlbar');
+    assert.equal(first?.textContent, 'shopping.toPantryAllToPlaceholder');
+  });
+});
