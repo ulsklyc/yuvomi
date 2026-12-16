@@ -9,6 +9,20 @@
 import { toDecimalString, breaksOffAtSeparator, toStoredNumber } from '/utils/money.js';
 
 /**
+ * Die Unicode-Bruchzeichen aus dem Block "Number Forms" (U+00BC-00BE,
+ * U+2150-215E), die eine Zutatenmenge ueberhaupt enthalten kann (#3310).
+ * `½`, `¼`, `¾` liegen in Latin-1, der Rest im Number-Forms-Block.
+ * @type {Record<string, [number, number]>}
+ */
+const VULGAR_FRACTIONS = {
+  '½': [1, 2], '⅓': [1, 3], '⅔': [2, 3], '¼': [1, 4], '¾': [3, 4],
+  '⅕': [1, 5], '⅖': [2, 5], '⅗': [3, 5], '⅘': [4, 5],
+  '⅙': [1, 6], '⅚': [5, 6], '⅐': [1, 7],
+  '⅛': [1, 8], '⅜': [3, 8], '⅝': [5, 8], '⅞': [7, 8],
+  '⅑': [1, 9], '⅒': [1, 10],
+};
+
+/**
  * Eine skalierte Zutatenmenge, in der Schreibweise der eingestellten Region.
  *
  * Die Menge ist Freitext („250 g", „1 1/2 Tassen", „eine Prise"), also wird nur
@@ -65,6 +79,18 @@ export function scaleQuantityText(quantity, factor) {
   // Zutatenzeile geschrieben.
   const zeichen = [...original];
   const restOf = (match, tailGroup) => zeichen.slice([...match[0]].length - [...match[tailGroup]].length).join('');
+
+  // Ein Unicode-Bruchzeichen ist ein einzelnes Symbol, kein fortgesetzter
+  // Zahlenteil - anders als bei einer ASCII-Zahl kann der Rest dahinter das
+  // Zeichen nie versehentlich ergaenzen. Darum braucht diese Form keinen
+  // Abbruch-im-Trenner-Guard. Die fuehrende Ganzzahl steht ohne ODER mit
+  // Leerzeichen davor: „1½" und „1 ½" sind beide gaengig (#3310).
+  const vulgar = text.match(/^(\d+)?\s*([¼-¾⅐-⅞])(.*)$/);
+  if (vulgar) {
+    const [num, den] = VULGAR_FRACTIONS[vulgar[2]];
+    const whole = vulgar[1] ? Number(vulgar[1]) : 0;
+    return `${formatScaledQuantity((whole + num / den) * factor)}${restOf(vulgar, 3)}`;
+  }
 
   // Der Abbruch-im-Trenner gilt fuer ALLE drei Formen, nicht nur fuer die
   // Dezimalzahl unten. Bricht ein Nenner in einem Trenner ab, ist der Bruch nicht

@@ -6,19 +6,24 @@ import { api } from '/api.js';
 import { openTransferDialog, transferFieldsHtml, wireTransferForm } from './transfer.ts';
 import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.js';
 import { MAX_INTERVAL_COUNT } from '/shared/budget-recurrence.js';
-import { openModal as openSharedModal, closeModal, captureModalContext, advancedSection, reportFieldErrors, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext, reportFieldErrors, refocusAfterRender } from '/components/modal.js';
+import { html, nothing } from 'lit-html';
+import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
+import { advancedSectionMarkup } from '/utils/fold-markup.ts';
+import { amountAttrs } from '/utils/amount-attrs.ts';
 import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.js';
 import { isImeComposing } from '/utils/ux.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { prefillSplitExpense } from '/pages/split-expenses/index.ts';
 import { monthPeriodKeys, defaultDateInPeriod, todayKey } from '/shared/date.js';
 import { currencySymbol, parseAmountInput } from '/utils/money.js';
-import { amountInputAttrs, setAmountCurrency, amountFieldError } from '/utils/amount-field.js';
+import { setAmountCurrency, amountFieldError } from '/utils/amount-field.js';
 import { attachOverlay } from '/utils/overlay-history.js';
 import { inertOutside } from '/utils/background-inert.js';
 import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
@@ -36,6 +41,7 @@ import { redrawEntries } from '../views/ledger.ts';
 import { loanFormFieldsHtml, wireLoanFormFields } from './loan-form.ts';
 import { recurringChoiceModal, occurrenceSeriesBody, anchorSeriesBody } from './series.ts';
 import { deleteEntry } from '../entry-actions.ts';
+import { optionalAttr } from '../attrs.ts';
 import { saveLoanFromPanel } from './loan-save.ts';
 import { showToast } from '/utils/toast-show.js';
 
@@ -118,37 +124,48 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
   // Eine Bestandskategorie, die es nicht mehr gibt, faellt ebenfalls auf den
   // Platzhalter - sonst waehlte der Browser still die erste Option.
   const initialCategory = isEdit && initialCats.some((c: any) => c.key === entry!.category) ? entry!.category : '';
-  const catOpts     = categoryPlaceholderOption(!initialCategory) + initialCats.map((c: any) =>
-    `<option value="${esc(c.key)}" ${initialCategory === c.key ? 'selected' : ''}>${esc(categoryLabel(c))}</option>`
-  ).join('');
+  const catOpts = html`${categoryPlaceholderOption(!initialCategory)}${initialCats.map((c: any) =>
+    html`<option value="${c.key}" ?selected=${initialCategory === c.key}>${categoryLabel(c)}</option>`
+  )}`;
   const initialSub = subcategoryChoice(initialCategory, isEdit ? entry!.subcategory as string : '');
-  const subcatOpts = (initialSub.placeholder ? subcategoryPlaceholderOption(!initialSub.value) : '')
-    + getSubcategories(initialCategory).map((s: any) =>
-      `<option value="${esc(s.key)}" ${initialSub.value === s.key ? 'selected' : ''}>${esc(subcategoryLabel(s))}</option>`
-    ).join('');
+  const subcatOpts = html`${initialSub.placeholder ? subcategoryPlaceholderOption(!initialSub.value) : nothing}${getSubcategories(initialCategory).map((s: any) =>
+      html`<option value="${s.key}" ?selected=${initialSub.value === s.key}>${subcategoryLabel(s)}</option>`
+    )}`;
 
   const hasAccounts = (state.accounts?.length ?? 0) > 0;
-  const accountOpts = `<option value="">${t('budget.noAccount')}</option>` + (state.accounts ?? []).map((a) =>
-    `<option value="${a.id}" ${isEdit && entry!.account_id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`
-  ).join('');
+  const accountOpts = html`<option value="">${t('budget.noAccount')}</option>${(state.accounts ?? []).map((a) =>
+    html`<option value="${a.id}" ?selected=${isEdit && entry!.account_id === a.id}>${a.name}</option>`
+  )}`;
   // DAS KONTO STEHT VORNE, SOBALD ES KONTEN GIBT (Critique R21, a4). Hinter
   // „Weitere Angaben" klappte es am Telefon unter den Fuss, und wer Konten
   // fuehrt, bucht jede Ausgabe auf eines - selten ist es dann nicht mehr. Ohne
   // Konten gibt es das Feld gar nicht.
-  const accountField = hasAccounts ? `
+  const accountField = hasAccounts ? html`
         <div class="form-group">
           <label class="form-label" for="bm-account">${t('budget.accountLabel')}</label>
           <select class="form-input" id="bm-account">${accountOpts}</select>
-        </div>` : '';
+        </div>` : nothing;
 
-  const content = `
+  /* DER SERIENBLOCK ALS LISTE (#2411): jedes Feld der Wiederholung ist ein
+   * Eintrag. Ein weiteres Feld (etwa ein Enddatum der Serie) kommt als
+   * weiterer Eintrag dazu, ohne den Dialog umzubauen; das Speichern liest die
+   * Felder ueber ihre ids. */
+  const recurrenceFields: Markup[] = [
+    html`${foreign(budgetIntervalFieldsHtml('bm', curInterval, curCount))}`,
+    html`${foreign(formSwitchRowHtml({
+      label: t('budget.virtualBudgetLabel'), checked: Boolean(isEdit && entry!.recurrence_virtual),
+      hint: t('budget.virtualBudgetHint'), hintId: 'bm-virtual-hint', attrs: { id: 'bm-virtual' },
+    }))}`,
+  ];
+
+  const content = html`
     ${/* BUCHUNGSTYP ALS KANON-SEGMENT (Re-Critique 2026-09-27, A5 P1-1). Drei
         * Knoepfe ohne Rolle und ohne Zustand, das Vorzeichen stand nur in der
         * Farbe einer roten Vollflaeche - fuer Screenreader unsichtbar, fuer
         * alle anderen ein Alarm. Jetzt `.segmented` mit radiogroup, der Zustand
         * steht in aria-checked und als Pille im Well (Form, nicht Farbe);
         * Pfeiltasten, Roving-Tabindex und die gleitende Kapsel kommen aus den
-        * geteilten Bausteinen (onSave: wireTablist + attachSegmentIndicator). */ ''}
+        * geteilten Bausteinen (onSave: wireTablist + attachSegmentIndicator). */ nothing}
     <div class="segmented budget-type-toggle" role="radiogroup" aria-label="${t('budget.typeGroupLabel')}">
       ${[
         ['expense', 'budget.typeExpense'],
@@ -156,11 +173,11 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         ...(isEdit ? [] : [['loan', 'budget.typeLoan'], ...(canTransfer ? [['transfer', 'budget.typeTransfer']] : [])]),
       ].map(([id, key]) => {
         const on = id === initialTypeId;
-        return `<button class="segmented__item${on ? ' is-active' : ''}" id="type-${id}" type="button" role="radio"
-              data-tab-id="${id}" aria-checked="${on}" tabindex="${on ? '0' : '-1'}" ${isLoanPayment ? 'disabled' : ''}>${t(key)}</button>`;
-      }).join('')}
+        return html`<button class="segmented__item${on ? ' is-active' : ''}" id="type-${id}" type="button" role="radio"
+              data-tab-id="${id}" aria-checked="${on}" tabindex="${on ? '0' : '-1'}" ?disabled=${isLoanPayment}>${t(key)}</button>`;
+      })}
     </div>
-    ${isLoanPayment ? `<p class="budget-type-locked-hint">${t('budget.loanPaymentTypeLocked')}</p>` : ''}
+    ${isLoanPayment ? html`<p class="budget-type-locked-hint">${t('budget.loanPaymentTypeLocked')}</p>` : nothing}
 
     ${/* REIHENFOLGE NACH HAEUFIGKEIT (Critique 2026-09-25). Zehn Felder
         * standen sofort offen, 36 % unter dem Falz, und der Fokus begann beim
@@ -169,49 +186,49 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         * Feld des Dialogs, components/modal.js). Dann Titel, Kategorie, Datum
         * und - wo es Konten gibt - das Konto (R21). Was selten gesetzt wird
         * (Sichtbarkeit, Zustaendige, Serie, Belege), steht hinter „Weitere
-        * Angaben" - beim Bearbeiten offen, sobald eines davon einen Wert traegt. */ ''}
+        * Angaben" - beim Bearbeiten offen, sobald eines davon einen Wert traegt. */ nothing}
     <div class="form-group js-entry-field">
-      <label class="form-label" for="bm-amount">${t('budget.amountLabel')}${REQUIRED_MARK}</label>
+      <label class="form-label" for="bm-amount">${t('budget.amountLabel')}${foreign(REQUIRED_MARK)}</label>
       ${/* DIE WAEHRUNG STEHT AM BETRAG (R22, D9): "200,00" ohne Einheit
            war die einzige Zahl des Moduls ohne Waehrung. Sie steht als Suffix
-           im Feld, in Sekundaerfarbe; die Ziffern tragen das Gewicht. */ ''}
+           im Feld, in Sekundaerfarbe; die Ziffern tragen das Gewicht. */ nothing}
       <div class="budget-amount-field">
-        <input class="form-input budget-amount-input" id="bm-amount"${amountInputAttrs(entryCurrency, absAmount)}
+        <input class="form-input budget-amount-input" id="bm-amount" ${amountAttrs(entryCurrency, absAmount)}
                aria-describedby="bm-amount-unit" required>
-        <span class="budget-amount-field__unit" id="bm-amount-unit">${esc(currencySymbol(entryCurrency))}</span>
+        <span class="budget-amount-field__unit" id="bm-amount-unit">${currencySymbol(entryCurrency)}</span>
       </div>
     </div>
 
     <div class="form-group js-entry-field">
       <label class="form-label" for="bm-title">${t('budget.titleLabel')}</label>
       <input type="text" class="form-input" id="bm-title"
-             placeholder="${t('budget.titlePlaceholder')}" value="${esc(isEdit ? entry!.title : '')}">
+             placeholder="${t('budget.titlePlaceholder')}" ${fieldDefault(isEdit ? entry!.title : '')}>
     </div>
 
     <div class="form-group js-entry-field">
       <div class="budget-field-header">
-        <label class="form-label" for="bm-category">${t('budget.categoryLabel')}${REQUIRED_MARK}</label>
+        <label class="form-label" for="bm-category">${t('budget.categoryLabel')}${foreign(REQUIRED_MARK)}</label>
         <button class="btn btn--secondary budget-inline-add" type="button" id="bm-add-category">${t('budget.addCategory')}</button>
       </div>
       <select class="form-input" id="bm-category" required aria-required="true">${catOpts}</select>
     </div>
 
-    <div class="form-group js-entry-field" id="bm-subcategory-group"${initialCategory ? '' : ' hidden'}>
+    <div class="form-group js-entry-field" id="bm-subcategory-group" ?hidden=${!initialCategory}>
       <div class="budget-field-header">
-        <label class="form-label" for="bm-subcategory">${t('budget.subcategoryLabel')}<span class="required-marker" aria-hidden="true"${initialSub.required ? '' : ' hidden'}> *</span></label>
+        <label class="form-label" for="bm-subcategory">${t('budget.subcategoryLabel')}<span class="required-marker" aria-hidden="true" ?hidden=${!initialSub.required}> *</span></label>
         <button class="btn btn--secondary budget-inline-add" type="button" id="bm-add-subcategory">${t('budget.addSubcategory')}</button>
       </div>
-      <select class="form-input" id="bm-subcategory"${initialSub.required ? ' required aria-required="true"' : ''}>${subcatOpts}</select>
+      <select class="form-input" id="bm-subcategory" ?required=${initialSub.required} ${optionalAttr('aria-required', initialSub.required ? 'true' : '')}>${subcatOpts}</select>
     </div>
 
     ${/* DATUM UND KONTO TEILEN EINE ZEILE (R22, D9): untereinander lag das
          Konto am Telefon unter dem Fuss (390x844: Feld bei y 798, Fuss bei
          758), obwohl es seit R21 vorne steht, weil fast jede Buchung eines
          traegt. Zwei kurze Felder, eine Zeile; ohne Konten nimmt das Datum
-         sie allein. */ ''}
+         sie allein. */ nothing}
     <div class="budget-entry-pair js-entry-field">
       <div class="form-group">
-        <label class="form-label" for="bm-date">${t('budget.dateLabel')}${REQUIRED_MARK}</label>
+        <label class="form-label" for="bm-date">${t('budget.dateLabel')}${foreign(REQUIRED_MARK)}</label>
         <yuvomi-datepicker type="date" id="bm-date"
                value="${isEdit ? entry!.date : defaultDate}" required></yuvomi-datepicker>
       </div>
@@ -219,18 +236,18 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
     </div>
 
     <div class="js-entry-field">
-      ${advancedSection(`
-        ${state.budgetMode === 'personal' ? `
+      ${advancedSectionMarkup(html`
+        ${state.budgetMode === 'personal' ? html`
         <div class="form-group">
           <label class="form-label" for="bm-visibility">${t('budget.visibilityLabel')}</label>
           <select class="form-input" id="bm-visibility">
-            ${VISIBILITY_LEVELS.map((level) => `
-              <option value="${level}" ${(isEdit ? entry!.visibility : 'shared') === level ? 'selected' : ''}>
-                ${esc(t(`budget.visibility_${level}`))}
-              </option>`).join('')}
+            ${VISIBILITY_LEVELS.map((level) => html`
+              <option value="${level}" ?selected=${(isEdit ? entry!.visibility : 'shared') === level}>
+                ${t(`budget.visibility_${level}`)}
+              </option>`)}
           </select>
-          <p class="form-hint" id="bm-visibility-hint">${esc(t(`budget.visibilityHint_${isEdit ? entry!.visibility : 'shared'}`))}</p>
-        </div>` : ''}
+          <p class="form-hint" id="bm-visibility-hint">${t(`budget.visibilityHint_${isEdit ? entry!.visibility : 'shared'}`)}</p>
+        </div>` : nothing}
         ${/* ZUSTAENDIG (#1057) - ein Etikett, das kein Geld bewegt.
             *
             * Steht bewusst NEBEN der Sichtbarkeit und nicht in ihr: `owner_id` ist
@@ -241,7 +258,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
             *
             * Verschwindet im Solo-Haushalt: eine Zustaendigkeitsfrage mit genau
             * einer moeglichen Antwort ist ein Formularfeld ohne Frage (dieselbe
-            * Regel wie in utils/household.js). */ ''}
+            * Regel wie in utils/household.js). */ nothing}
         ${responsiblePickerHtml({ members: state.members, entry, isEdit })}
 
         ${/* Ein erzeugtes Vorkommen traegt den Rhythmus seiner Serie NICHT
@@ -250,43 +267,39 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
             * monatlich" - und genau das ging mit "alle kuenftigen" an die Serie
             * und beendete sie. Der Rhythmus wird an der ersten Buchung geaendert;
             * am Vorkommen bleibt das Feld weg (im DOM, versteckt, weil der
-            * Speichern-Pfad es liest). */ ''}
+            * Speichern-Pfad es liest). */ nothing}
         ${/* ERST NACH BESTAETIGUNG (#637, #2534) steht hinter "Weitere Angaben",
             * nicht im Hauptbereich: die meisten Buchungen brauchen ihn nicht, und
             * im Hauptbereich schob er bei 375x812 den Riegel unter den Fuss
             * (Impeccable-Entscheidung zu #2986). Eigene Zeile VOR "Wiederkehrend"
             * und ausserhalb des Serienblocks, weil er auch fuer Einzelbuchungen
             * gilt; der Hinweis folgt dem Schalter "Wiederkehrend" (Einzelbuchung:
-            * diese Buchung wartet, Serie: jede erzeugte Buchung wartet). */ ''}
-        <div class="form-group"${isLoanPayment ? ' hidden' : ''}>
-          ${formSwitchRowHtml({
+            * diese Buchung wartet, Serie: jede erzeugte Buchung wartet). */ nothing}
+        <div class="form-group" ?hidden=${isLoanPayment}>
+          ${foreign(formSwitchRowHtml({
             label: t('budget.confirmFirstLabel'),
             checked: Boolean(isEdit && (/** @type {any} */ (entry!).is_recurring ? /** @type {any} */ (entry!).recurrence_confirm : /** @type {any} */ (entry)?.is_pending)),
             disabled: isLoanPayment,
             hint: confirmFirstHint(Boolean(isEdit && /** @type {any} */ (entry)?.is_recurring)),
             hintId: 'bm-confirm-first-hint',
             attrs: { id: 'bm-confirm-first' },
-          })}
+          }))}
         </div>
 
-        <div class="form-group" ${isEdit && entry!.recurrence_parent_id ? 'hidden' : ''}>
-          ${budgetToggleHtml('bm-recurring', 'budget.recurringLabel', { checked: Boolean(isEdit && entry!.is_recurring) })}
+        <div class="form-group" ?hidden=${Boolean(isEdit && entry!.recurrence_parent_id)}>
+          ${foreign(budgetToggleHtml('bm-recurring', 'budget.recurringLabel', { checked: Boolean(isEdit && entry!.is_recurring) }))}
         </div>
 
-        <div class="form-group" id="bm-recurrence-options" ${isEdit && entry!.is_recurring ? '' : 'hidden'}>
-          ${budgetIntervalFieldsHtml('bm', curInterval, curCount)}
-          ${formSwitchRowHtml({
-            label: t('budget.virtualBudgetLabel'), checked: Boolean(isEdit && entry!.recurrence_virtual),
-            hint: t('budget.virtualBudgetHint'), hintId: 'bm-virtual-hint', attrs: { id: 'bm-virtual' },
-          })}
+        <div class="form-group" id="bm-recurrence-options" ?hidden=${!(isEdit && entry!.is_recurring)}>
+          ${recurrenceFields}
         </div>
 
-        ${renderDocumentAttachField({
+        ${foreign(renderDocumentAttachField({
           attachments: isEdit ? (entry!.attachments || []) : [],
           label: t('budget.receiptsLabel'),
           hint: t('budget.receiptsHint'),
           icon: 'receipt',
-        })}`,
+        }))}`,
         {
           hint: t('budget.entryMoreDetailsHint'),
           // Beim Bearbeiten offen, sobald eine der Angaben gesetzt ist - ein
@@ -299,16 +312,16 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         })}
     </div>
 
-    <div id="bm-transfer-fields" hidden>${isEdit ? '' : transferFieldsHtml(transferDialogOptions())}</div>
+    <div id="bm-transfer-fields" hidden>${isEdit ? nothing : transferFieldsHtml(transferDialogOptions())}</div>
 
     <div id="bm-loan-fields" hidden>
       ${loanFormFieldsHtml(null, { startMonth: defaultDate.slice(0, 7) })}
     </div>
 
     <div class="modal-panel__footer modal-panel__footer--plain">
-      ${isEdit ? `<button type="button" class="btn btn--danger-outline" id="bm-delete" aria-label="${esc(t('budget.deleteLabel', { title: entry!.title }))}">
+      ${isEdit ? html`<button type="button" class="btn btn--danger-outline" id="bm-delete" aria-label="${t('budget.deleteLabel', { title: entry!.title })}">
         <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
-      </button>` : '<div></div>'}
+      </button>` : html`<div></div>`}
       <div class="modal-panel__footer-group">
         <button class="btn btn--secondary" id="bm-cancel">${t('common.cancel')}</button>
         <button class="btn btn--primary" id="bm-save">${isEdit ? t('common.save') : t('common.add')}</button>
@@ -326,7 +339,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
   openSharedModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('budget.editEntry') : t('budget.newEntry'),
-    content,
+    mount: (body: HTMLElement) => draw(body, content),
     // Dieselbe Breite wie die anderen Formulardialoge (Kalender, Kontakte):
     // 400px liessen Kategorie und Unterkategorie nicht nebeneinander stehen.
     size: 'md',
@@ -731,17 +744,17 @@ function requestNameInPanel(panel: HTMLElement, { title, label, placeholder }: {
   return new Promise<string>((resolve) => {
     const overlay = document.createElement('div');
     overlay.className = 'budget-inline-modal';
-    setHtml(overlay, `
-      <div class="budget-inline-modal__panel" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    setHtml(overlay, html`
+      <div class="budget-inline-modal__panel" role="dialog" aria-modal="true" aria-label="${title}">
         <div class="budget-inline-modal__header" data-dialog-actions>
-          <strong>${esc(title)}</strong>
+          <strong>${title}</strong>
           <button class="btn btn--icon" type="button" data-action="inline-cancel" aria-label="${t('common.cancel')}">
             <i data-lucide="x" aria-hidden="true"></i>
           </button>
         </div>
         <div class="form-group">
-          <label class="form-label" for="budget-inline-name">${esc(label)}</label>
-          <input class="form-input" id="budget-inline-name" type="text" placeholder="${esc(placeholder)}">
+          <label class="form-label" for="budget-inline-name">${label}</label>
+          <input class="form-input" id="budget-inline-name" type="text" placeholder="${placeholder}">
         </div>
         <div class="budget-inline-modal__footer" data-dialog-actions>
           <button class="btn btn--secondary" type="button" data-action="inline-cancel">${t('common.cancel')}</button>
@@ -750,7 +763,6 @@ function requestNameInPanel(panel: HTMLElement, { title, label, placeholder }: {
       </div>
     `);
     panel.append(overlay);
-    if (window.lucide) lucide.createIcons({ el: overlay });
     const input = overlay.querySelector<HTMLInputElement>('#budget-inline-name')!;
     // Der Auslöser bekommt den Fokus zurück, sonst fällt er beim Schließen auf
     // <body> — das Overlay liegt über einem offenen Modal.

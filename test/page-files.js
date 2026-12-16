@@ -322,7 +322,7 @@ export const BUDGET_PART_ORDER = [
   'views/ledger-tools.ts', 'views/filters.ts', 'views/entry-rows.ts', 'views/accounts.ts', 'dialogs/account.ts',
   'views/loans.ts', 'dialogs/loan-report.ts', 'views/loan-card.ts', 'dialogs/category-manager.ts', 'responsible.ts',
   'dialogs/entry-read.ts', 'dialogs/entry-form.ts', 'refusals.ts', 'dialogs/loan-form.ts', 'dialogs/loan-save.ts',
-  'entry-actions.ts', 'dialogs/series.ts', 'test-hooks.ts',
+  'entry-actions.ts', 'dialogs/series.ts', 'attrs.ts', 'test-hooks.ts',
 ];
 
 /**

@@ -40,7 +40,6 @@ import { dirname, resolve } from 'node:path';
 import { dictBlock, dictKeysMatching, dictValue, stripTags, unescapeJs } from './docs-dict.js';
 import { TOGGLEABLE_MODULES } from '../server/settings/values.ts';
 import { probeAuth } from './helpers/auth-probe.js';
-import { pageSource } from './page-files.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const READMES = { en: 'README.md', de: 'README.de.md' };
@@ -618,10 +617,10 @@ for (const lang of Object.keys(READMES)) {
 const README_FACTS = [
   { says: { en: /One import turns the week's meal plan into a shopping list/, de: /Ein Import macht aus dem Wochenplan eine Einkaufsliste/ },
     holds: (s) => /\/import-meal-plan`/.test(s.shoppingPage) && /addLocalDays\(today, 6\)/.test(s.shoppingPage) && /mealPlanSource\(db\.get\(\), range\)/.test(s.shoppingRoutes) && /\bcategory FROM meal_ingredients/.test(s.kitchenHandover),
-    what: 'Import-Dialog mit vorausgewaehlten sieben Tagen, Kategorie der Zutat (public/pages/shopping.js, server/routes/shopping/handover.ts import-meal-plan)' },
+    what: 'Import-Dialog mit vorausgewaehlten sieben Tagen, Kategorie der Zutat (public/pages/shopping/dialogs/meal-import.ts, server/routes/shopping/handover.ts import-meal-plan)' },
   { says: { en: /one button books what you ticked off back into the pantry, with amount and unit/, de: /bucht ein Knopf, was ihr abgehakt habt, mit Menge und Einheit zur[uü]ck in den Vorrat/ },
     holds: (s) => /async function openPantryTransfer/.test(s.shoppingPage) && /pantry-transfer__qty/.test(s.shoppingPage) && /pantry-transfer__unit/.test(s.shoppingPage),
-    what: 'Uebernahme-Dialog Einkauf -> Vorrat mit Menge und Einheit (public/pages/shopping.js openPantryTransfer)' },
+    what: 'Uebernahme-Dialog Einkauf -> Vorrat mit Menge und Einheit (public/pages/shopping/dialogs/pantry-transfer.ts openPantryTransfer)' },
   { says: { en: /Inventory,\s+Waste collection and Schedule start switched off/, de: /Inventar,\s+Entsorgung und Schichtplan sind anfangs aus/ },
     holds: (s) => ['inventory', 'waste', 'schedule'].every((m) => new RegExp(`disabled\\.push\\('${m}'\\)`).test(s.migrations) && s.toggleable.includes(m)),
     what: 'Migrationen in server/migrations/ schalten die drei ab, TOGGLEABLE_MODULES (server/settings/values.ts, seit Phase 2 C3 importiert) kennt sie' },
@@ -730,7 +729,8 @@ function factSources() {
   const src = (p) => read(p);
   return {
     readmes: { en: readme('en'), de: readme('de') },
-    shoppingPage: pageSource('shopping'),
+    // Die Zusagen haengen an den beiden Dialogen selbst (Kopplung); ihr Verhalten misst test:shopping-page.
+    shoppingPage: [src('public/pages/shopping/dialogs/meal-import.ts'), src('public/pages/shopping/dialogs/pantry-transfer.ts')].join('\n'),
     shoppingRoutes: src('server/routes/shopping/handover.ts'),
     // Seit R23 (D2) liest der Import den Essensplan ueber die geteilte Quelle.
     kitchenHandover: src('server/services/kitchen-handover.js'),

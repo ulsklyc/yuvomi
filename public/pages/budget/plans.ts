@@ -12,10 +12,15 @@ import { vibrate, isImeComposing } from '/utils/ux.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.js';
 import { parseAmountInput } from '/utils/money.js';
-import { amountInputAttrs, amountFieldError } from '/utils/amount-field.js';
+import { amountFieldError } from '/utils/amount-field.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
+import { amountAttrs } from '/utils/amount-attrs.ts';
 import { isNavModuleReadOnly } from '/permissions.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';
+import { optionalAttr } from './attrs.ts';
 
 interface BudgetCategoryOption {
   key: string;
@@ -58,7 +63,6 @@ interface PlansCtx {
   scope: string;
   formatAmount: (n: number, currency?: string) => string;
   categoryLabel: (category: any) => string;
-  esc: (value: any) => string;
   expenseCategories: BudgetCategoryOption[];
   categoryColor?: (category: string) => string | null;
   categoryTexture?: (category: string) => string | null;
@@ -100,8 +104,7 @@ async function load(): Promise<void> {
   const body = view.root.querySelector<HTMLElement>('#budget-plan-body')!;
   // Gleiche Ladewahrnehmung wie im Budget-Tab statt leerer Fläche.
   if (body) {
-    body.replaceChildren();
-    body.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 4, lines: 2 }));
+    draw(body, html`${foreign(renderSkeletonList({ rows: 4, lines: 2 }))}`);
   }
   try {
     // Im personal-Modus rechnet der Plan gegen die gewaehlte Ansicht (Mein
@@ -121,8 +124,7 @@ async function load(): Promise<void> {
 }
 
 function renderShell(): void {
-  view.root.replaceChildren();
-  view.root.insertAdjacentHTML('beforeend', `
+  draw(view.root, html`
     <div class="budget-plan app-page app-page--reading page-measure--narrow" data-composition="reading">
       <div id="budget-plan-body"></div>
     </div>
@@ -155,9 +157,8 @@ function renderBody(body: HTMLElement): void {
   }
 
   const d = view.data!;
-  body.replaceChildren();
-  body.insertAdjacentHTML('beforeend', `
-    ${d.isCurrentMonth ? '' : `
+  draw(body, html`
+    ${d.isCurrentMonth ? nothing : html`
       <p class="budget-plan__historic-note">
         <i data-lucide="info" class="icon-md" aria-hidden="true"></i>${t('budget.planHistoricNote')}
       </p>`}
@@ -165,8 +166,8 @@ function renderBody(body: HTMLElement): void {
           stand mobil zuerst die Aufforderung, eines zu setzen - eine 117px-
           Karte vor dem ersten Kategorie-Budget. Ein gesetztes Ziel ist Zustand
           und steht vorn; die Aufforderung steht hinter den Kategorien. Breit
-          setzt das Raster sie ohnehin in die Seitenspalte (`dense`). */ ''}
-    ${d.savings ? renderSavingsCard(d.savings) : ''}
+          setzt das Raster sie ohnehin in die Seitenspalte (`dense`). */ nothing}
+    ${d.savings ? renderSavingsCard(d.savings) : nothing}
     <div class="budget-plan__section">
       <!-- KEIN ZWEITES „+ BUDGET FESTLEGEN" IM KOERPER (Re-Critique
            2026-09-27, A5 / R10 L11): der Budget-FAB nennt auf diesem Reiter
@@ -177,20 +178,19 @@ function renderBody(body: HTMLElement): void {
       </div>
       <div id="budget-plan-rows" class="row-carrier">${renderRows(d.plans)}</div>
     </div>
-    ${d.savings ? '' : renderSavingsCard(d.savings)}
+    ${d.savings ? nothing : renderSavingsCard(d.savings)}
   `);
-  if (window.lucide) lucide.createIcons({ el: body });
   wire(body);
 }
 
-function renderSavingsCard(savings: PlanSavings | null): string {
+function renderSavingsCard(savings: PlanSavings | null): Markup {
   // DIE ANTWORT FOLGT DEM DATENSATZ (#1253): ein gesetztes Sparziel ist Zustand
   // und bleibt - als Karte, nicht als Knopf. Ein nicht gesetztes ist nur die
   // Aufforderung, eines zu setzen, und die faellt bei `budget: read` weg.
   const ro = readOnly();
   if (!savings) {
-    if (ro) return '';
-    return `
+    if (ro) return nothing;
+    return html`
       <button type="button" class="budget-plan-savings budget-plan-savings--empty" id="budget-plan-savings">
         <div class="budget-plan-savings__prompt">
           <i data-lucide="piggy-bank" aria-hidden="true"></i>
@@ -220,9 +220,8 @@ function renderSavingsCard(savings: PlanSavings | null): string {
         ? t('budget.planSavingsNegative')
         : t('budget.planSavingsShort', { amount: fmt(Math.max(0, savings.remaining)) });
 
-  const Tag = ro ? 'div' : 'button';
-  return `
-    <${Tag} ${ro ? '' : 'type="button" '}class="budget-plan-savings budget-plan-savings--tone-${tone}${ro ? ' budget-plan-savings--static' : ''}"${ro ? '' : ' id="budget-plan-savings"'}>
+  // lit bindet keinen Tag-Namen: Kasten (`read`) und Knopf teilen den Inhalt.
+  const inner = html`
       <div class="budget-plan-savings__ring">
         <svg viewBox="0 0 120 120" aria-hidden="true">
           <circle class="budget-plan-savings__ring-track" cx="60" cy="60" r="${R}" fill="none" stroke-width="10" />
@@ -238,28 +237,29 @@ function renderSavingsCard(savings: PlanSavings | null): string {
           <strong>${fmt(savings.actual)}</strong>
           <span>/ ${fmt(savings.planned)}</span>
         </div>
-        ${status ? `<div class="budget-plan-savings__status budget-plan-savings__status--${tone}">${status}</div>` : ''}
+        ${status ? html`<div class="budget-plan-savings__status budget-plan-savings__status--${tone}">${status}</div>` : nothing}
       </div>
-      ${ro ? '' : `<i data-lucide="pencil" class="budget-plan-savings__edit" aria-hidden="true"></i>
-      <span class="sr-only">${t('budget.planEditAction')}</span>`}
-    </${Tag}>`;
+      ${ro ? nothing : html`<i data-lucide="pencil" class="budget-plan-savings__edit" aria-hidden="true"></i>
+      <span class="sr-only">${t('budget.planEditAction')}</span>`}`;
+  return ro
+    ? html`<div class="budget-plan-savings budget-plan-savings--tone-${tone} budget-plan-savings--static">${inner}</div>`
+    : html`<button type="button" class="budget-plan-savings budget-plan-savings--tone-${tone}" id="budget-plan-savings">${inner}</button>`;
 }
 
-function renderRows(plans: PlanRow[]): string {
+function renderRows(plans: PlanRow[]): Markup | Markup[] {
   const ro = readOnly();
   if (!plans.length) {
     // „Lege pro Kategorie ein Budget fest" ist eine Anleitung zu einem Weg,
     // den es bei `budget: read` nicht gibt - der Titel allein ist die Auskunft.
-    return emptyStateHTML({
+    return html`${foreign(emptyStateHTML({
       className: 'budget-plan__empty',
       icon: 'target',
       title: t('budget.planEmptyTitle'),
       description: ro ? '' : t('budget.planEmptyDesc'),
-    });
+    }))}`;
   }
   // Die Zeile wird bei `budget: read` vom Knopf zum Kasten: Soll, Ist und Rest
   // sind die Auskunft, das „Bearbeiten" dahinter ist der Schreibweg.
-  const Tag = ro ? 'div' : 'button';
   return plans.map((p: PlanRow) => {
     const tone = toneForRatio(p.ratio, p.over);
     const pct = Math.max(0, Math.min(100, Math.round(p.ratio * 100)));
@@ -277,19 +277,22 @@ function renderRows(plans: PlanRow[]): string {
     const fill = view.ctx!.categoryColor?.(p.category);
     const texture = view.ctx!.categoryTexture?.(p.category) ?? null;
     const stateIcon = p.over === null ? '' : p.over ? 'circle-alert' : tone === 'near' ? 'triangle-alert' : '';
-    return `
-      <${Tag} ${ro ? '' : 'type="button" '}class="budget-plan-row budget-plan-row--tone-${tone}${ro ? ' budget-plan-row--static' : ''}" data-category="${view.ctx!.esc(p.category)}"${fill ? ` style="--plan-fill:${fill}"` : ''}${texture ? ` data-texture="${texture}"` : ''}>
+    // lit bindet keinen Tag-Namen: Kasten (`read`) und Knopf teilen den Inhalt.
+    const inner = html`
         <div class="budget-plan-row__top">
-          <span class="budget-plan-row__label">${view.ctx!.esc(view.ctx!.categoryLabel(p.category))}</span>
+          <span class="budget-plan-row__label">${view.ctx!.categoryLabel(p.category)}</span>
           <span class="budget-plan-row__amounts"><strong>${fmt(p.actual)}</strong> / ${fmt(p.planned)}</span>
         </div>
         <div class="budget-plan-row__track">
           <div class="budget-plan-row__fill" style="--plan-scale:${pct / 100}"></div>
         </div>
-        ${foot ? `<div class="budget-plan-row__foot">${stateIcon ? `<i data-lucide="${stateIcon}" class="icon-sm" aria-hidden="true"></i>` : ''}<span>${foot}</span></div>` : ''}
-        ${ro ? '' : `<span class="sr-only">${t('budget.planEditAction')}</span>`}
-      </${Tag}>`;
-  }).join('');
+        ${foot ? html`<div class="budget-plan-row__foot">${stateIcon ? html`<i data-lucide="${stateIcon}" class="icon-sm" aria-hidden="true"></i>` : nothing}<span>${foot}</span></div>` : nothing}
+        ${ro ? nothing : html`<span class="sr-only">${t('budget.planEditAction')}</span>`}`;
+    const paint = [optionalAttr('style', fill ? `--plan-fill:${fill}` : ''), optionalAttr('data-texture', texture ?? '')];
+    return ro
+      ? html`<div class="budget-plan-row budget-plan-row--tone-${tone} budget-plan-row--static" data-category="${p.category}" ${paint[0]} ${paint[1]}>${inner}</div>`
+      : html`<button type="button" class="budget-plan-row budget-plan-row--tone-${tone}" data-category="${p.category}" ${paint[0]} ${paint[1]}>${inner}</button>`;
+  });
 }
 
 function wire(body: Element): void {
@@ -319,11 +322,8 @@ export function openAddPlan(): void {
     return;
   }
   const optHtml = options.map((c) =>
-    `<option value="${view.ctx!.esc(c.key)}">${view.ctx!.esc(view.ctx!.categoryLabel(c))}</option>`).join('');
-  openModal({
-    staged: true, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
-    title: t('budget.planAddBudget'),
-    content: `
+    html`<option value="${c.key}">${view.ctx!.categoryLabel(c)}</option>`);
+  const content = html`
       <div class="form-group">
         <label class="form-label" for="plan-category">${t('budget.categoryLabel')}</label>
         <select class="form-input" id="plan-category">${optHtml}</select>
@@ -335,7 +335,11 @@ export function openAddPlan(): void {
           <button class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
           <button class="btn btn--primary" id="plan-save">${t('common.add')}</button>
         </div>
-      </div>`,
+      </div>`;
+  openModal({
+    staged: true, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
+    title: t('budget.planAddBudget'),
+    mount: (body: HTMLElement) => draw(body, content),
     onSave: (panel: HTMLElement) => {
       panel.querySelector<HTMLInputElement>('#plan-amount')?.focus();
       panel.querySelector('#plan-save')!.addEventListener('click', () =>
@@ -353,20 +357,21 @@ function openPlanEditor({ category, savings = false }: { category: string; savin
     : view.data?.plans?.find((p) => p.category === category)?.planned;
   const title = savings ? t('budget.planSavingsGoal') : view.ctx!.categoryLabel(category);
   const hasCurrent = current != null;
-  openModal({
-    title,
-    content: `
-      ${savings ? `<p class="form-hint" style="margin-bottom:var(--space-3)">${t('budget.planSavingsHint')}</p>` : ''}
+  const content = html`
+      ${savings ? html`<p class="form-hint" style="margin-bottom:var(--space-3)">${t('budget.planSavingsHint')}</p>` : nothing}
       ${amountFieldHtml(hasCurrent ? current : '')}
       <div class="modal-panel__footer modal-panel__footer--plain">
-        ${hasCurrent ? `<button type="button" class="btn btn--danger-outline" id="plan-delete">
+        ${hasCurrent ? html`<button type="button" class="btn btn--danger-outline" id="plan-delete">
           <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
-        </button>` : '<div></div>'}
+        </button>` : html`<div></div>`}
         <div class="modal-panel__footer-group">
           <button class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
           <button class="btn btn--primary" id="plan-save">${t('common.save')}</button>
         </div>
-      </div>`,
+      </div>`;
+  openModal({
+    title,
+    mount: (body: HTMLElement) => draw(body, content),
     onSave: (panel: HTMLElement) => {
       const input = panel.querySelector<HTMLInputElement>('#plan-amount');
       input?.focus();
@@ -383,11 +388,11 @@ function openPlanEditor({ category, savings = false }: { category: string; savin
   });
 }
 
-function amountFieldHtml(value: number | string): string {
-  return `
+function amountFieldHtml(value: number | string): Markup {
+  return html`
     <div class="form-group">
-      <label class="form-label" for="plan-amount">${t('budget.planMonthlyAmount')}${REQUIRED_MARK}</label>
-      <input id="plan-amount" class="form-input"${amountInputAttrs(view.ctx!.currency, value)} required />
+      <label class="form-label" for="plan-amount">${t('budget.planMonthlyAmount')}${foreign(REQUIRED_MARK)}</label>
+      <input id="plan-amount" class="form-input" ${amountAttrs(view.ctx!.currency, value)} required />
     </div>`;
 }
 

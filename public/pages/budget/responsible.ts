@@ -3,7 +3,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { renderUserMultiSelect } from '/components/user-multi-select.js';
 import { withChosenPeople } from '/utils/people-picker.js';
 import type { BudgetEntry, BudgetMember, BudgetPageState } from './types.ts';
@@ -12,22 +14,22 @@ import type { BudgetEntry, BudgetMember, BudgetPageState } from './types.ts';
  * Der Zustaendigen-Picker einer Buchung (#1057), als eigene Funktion, damit
  * sich pruefen laesst, wann er erscheint und wen er anbietet.
  */
-export function responsiblePickerHtml({ members, entry, isEdit }: { members: BudgetMember[]; entry: BudgetEntry | null; isEdit: boolean }) {
+export function responsiblePickerHtml({ members, entry, isEdit }: { members: BudgetMember[]; entry: BudgetEntry | null; isEdit: boolean }): Markup {
   // Gezaehlt wird die ERGAENZTE Liste: nennt eine Buchung schon Personal oder
   // einen Gast, gibt es auch mit einem Mitglied etwas zu sehen und zu entfernen.
   const people = withChosenPeople(members, isEdit ? entry!.responsible_users : []);
-  return people.length > 1 ? `<div class="form-group js-entry-field">
-      ${renderUserMultiSelect(people as Array<{ id: number; display_name: string | null | undefined; avatar_color?: string | null }>, isEdit ? (entry!.responsible_users ?? []).map((u) => u.id) : [], 'bm-responsible', 'budget.responsibleLabel')}
-      <p class="form-hint">${esc(t('budget.responsibleHint'))}</p>
+  return people.length > 1 ? html`<div class="form-group js-entry-field">
+      ${foreign(renderUserMultiSelect(people as Array<{ id: number; display_name: string | null | undefined; avatar_color?: string | null }>, isEdit ? (entry!.responsible_users ?? []).map((u) => u.id) : [], 'bm-responsible', 'budget.responsibleLabel'))}
+      <p class="form-hint">${t('budget.responsibleHint')}</p>
       ${/* Der Weg von der Zuschreibung zur Forderung (#1057) - und er ist
           * ausdruecklich ein Weg und keine Verschmelzung: hier entsteht nichts,
           * dort bestaetigt die Person, was entsteht. Nur beim Bearbeiten, weil
-          * eine noch nicht gespeicherte Buchung nichts zu uebergeben hat. */ ''}
-      ${isEdit && (entry!.responsible_users ?? []).length ? `
+          * eine noch nicht gespeicherte Buchung nichts zu uebergeben hat. */ nothing}
+      ${isEdit && (entry!.responsible_users ?? []).length ? html`
       <button type="button" class="btn btn--secondary btn--sm" id="bm-to-split">
-        <i data-lucide="arrow-right-left" class="icon-sm" aria-hidden="true"></i>${esc(t('budget.handoverToSplit'))}
-      </button>` : ''}
-    </div>` : '';
+        <i data-lucide="arrow-right-left" class="icon-sm" aria-hidden="true"></i>${t('budget.handoverToSplit')}
+      </button>` : nothing}
+    </div>` : nothing;
 }
 
 /**

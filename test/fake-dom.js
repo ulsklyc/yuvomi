@@ -459,6 +459,10 @@ export class FakeElement {
   set href(v) { this.setAttribute('href', v); }
   get rel() { return this.getAttribute('rel') ?? ''; }
   set rel(v) { this.setAttribute('rel', v); }
+  /** Die Optionen einer Auswahl in Baumreihenfolge, wie `HTMLSelectElement.options`. */
+  get options() {
+    return this.tag === 'select' ? [...this.descendants()].filter((n) => n.tag === 'option') : undefined;
+  }
   get value() {
     // Eine Auswahl ohne gesetzten Wert hat den der gewaehlten Option, sonst den
     // der ersten - wie im Browser; ein gesetzter Wert steht als Attribut.

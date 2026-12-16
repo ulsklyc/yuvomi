@@ -6,7 +6,10 @@ import { t, formatMonthYear } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
 import { toLocalDateKey, parseLocalDateKey, addLocalDays, todayKey } from '/shared/date.js';
 import { formatMoney, formatSignedAmount } from '/utils/money.js';
-import { fitMetricLeads } from '/utils/metric-card.js';
+import { fitMetricLeads, trendValence, trendIcon } from '/utils/metric-card.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
 import { viewCurrency } from './accounts.ts';
 import type { BudgetEntry, BudgetLoan, BudgetSummary } from './types.ts';
@@ -39,19 +42,31 @@ export function formatAmount(n: number, currency = state.currency): string {
  * Kontostand, aber in keiner Karte. Dann zwei Zeilen, Eingang und Ausgang,
  * mit Vorzeichen und bewusst ohne Netto - die Bilanz bleibt Einnahmen minus
  * Ausgaben. Der Server liefert `transfers_in` nur im Kontofilter. */
-export function transferSummaryHtml(s: BudgetSummary): string {
+export function transferSummaryHtml(s: BudgetSummary): Markup {
   const out = Number(s?.transfers) || 0;
   const filtered = state.accountFilterId && s?.transfers_in !== undefined;
   if (!filtered) {
-    return out > 0 ? `<div class="metric-card budget-transfer-summary"><div class="metric-card__label">${t('budget.summaryTransfers')}</div><div class="metric-card__value">${amountByRole(out, 'total', { currency: viewCurrency() }).text}</div></div>` : '';
+    return out > 0 ? html`<div class="metric-card budget-transfer-summary"><div class="metric-card__label">${t('budget.summaryTransfers')}</div><div class="metric-card__value">${amountByRole(out, 'total', { currency: viewCurrency() }).text}</div></div>` : nothing;
   }
   const incoming = Number(s.transfers_in) || 0;
-  if (!(incoming > 0) && !(out > 0)) return '';
-  const flow = (key: string, n: number) => `<div class="budget-transfer-summary__flow"><dt class="budget-transfer-summary__flow-label">${t(key)}</dt><dd class="budget-transfer-summary__flow-value">${amountByRole(n, 'flow', { currency: viewCurrency() }).text}</dd></div>`;
-  return `<div class="metric-card budget-transfer-summary budget-transfer-summary--split">
+  if (!(incoming > 0) && !(out > 0)) return nothing;
+  const flow = (key: string, n: number) => html`<div class="budget-transfer-summary__flow"><dt class="budget-transfer-summary__flow-label">${t(key)}</dt><dd class="budget-transfer-summary__flow-value">${amountByRole(n, 'flow', { currency: viewCurrency() }).text}</dd></div>`;
+  return html`<div class="metric-card budget-transfer-summary budget-transfer-summary--split">
       <div class="metric-card__label" id="budget-transfer-summary-label">${t('budget.summaryTransfers')}</div>
       <dl class="budget-transfer-summary__flows" aria-labelledby="budget-transfer-summary-label">${flow('budget.summaryTransfersIn', incoming)}${flow('budget.summaryTransfersOut', -out)}</dl>
     </div>`;
+}
+
+/**
+ * Die Trend-Zeile einer Kennzahl als Vorlage: dasselbe Markup wie
+ * `trendMarkup()` (utils/metric-card.js), Valenz und Pfeil aus denselben
+ * Funktionen, der Text gebunden statt escaped. Budget setzt kein `betterWhen`
+ * (die Farbe bleibt neutral); ein Paritaetstest (test:budget-ui) haelt beide gleich.
+ */
+export function trendTemplate({ delta, text, icon = true }: { delta: number; text: string; icon?: boolean }): Markup {
+  return html`<span class="metric-card__trend metric-card__trend--${trendValence(delta, null)}">${icon
+    ? html`<i data-lucide="${trendIcon(delta)}" class="icon-sm" aria-hidden="true"></i>`
+    : nothing}${text}</span>`;
 }
 
 // Betrag mit Rolle: die Rolle entscheidet Vorzeichen und Farbe gemeinsam.
@@ -137,9 +152,9 @@ export function reportPeriodLabel() {
   return state.reportPeriod;
 }
 
-export function setHtml(element: Element, html: string): void {
-  element.replaceChildren();
-  element.insertAdjacentHTML('afterbegin', html);
+export function setHtml(element: Element, markup: Markup): void {
+  // draw() zeichnet mit frischen Knoten samt Icons (lit-draw.ts).
+  draw(element, markup);
   // Leitzahl in fester Stufe, kleiner nur bei Ueberlauf (R23, D12).
   fitMetricLeads(element);
 }

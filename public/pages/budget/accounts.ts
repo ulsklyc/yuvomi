@@ -3,7 +3,6 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { state } from './state.ts';
 
 // --------------------------------------------------------
@@ -42,7 +41,7 @@ export function accountTypeLabel(type: string) {
 
 // Akzentfarbe eines Kontos für die Kachel; Fallback auf den Modul-Akzent.
 export function accountAccent(color: string | null | undefined) {
-  return esc(color) || 'var(--module-accent)';
+  return color || 'var(--module-accent)';
 }
 
 export function accountName(id: number | string | null | undefined) {
