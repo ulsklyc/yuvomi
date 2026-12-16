@@ -398,7 +398,7 @@ export function budgetSource() {
  * finds them in this order. A part that is missing here throws in scheduleSource().
  */
 export const SCHEDULE_PART_ORDER = [
-  'state.ts', 'presets.ts', 'form-values.ts', 'access.ts', 'model.ts', 'errors.ts', 'range-fields.ts', 'data.ts',
+  'state.ts', 'types.ts', 'presets.ts', 'form-values.ts', 'access.ts', 'model.ts', 'errors.ts', 'range-fields.ts', 'data.ts',
   'form-fields.ts', 'views/statistics.ts', 'views/shell.ts', 'views/shift-types.ts', 'views/patterns.ts',
   'views/occurrences.ts', 'views/planning.ts', 'entry-detail.ts', 'views/overview.ts', 'index.ts', 'dialogs/editor.ts',
   'dialogs/occurrence-edit.ts', 'dialogs/create.ts', 'dialogs/custom-field.ts', 'dialogs/shift-type.ts',

@@ -3,6 +3,7 @@
  */
 
 import { todayKey } from '/shared/date.js';
+import type { ScheduleModuleState, ScheduleHooks } from './types.ts';
 // Die drei Berichtszeitraeume der Auswertung - EINE Liste fuer Segment und
 // Auswahlfeld (R9 M11), damit beide nie verschiedene Wahlen anbieten.
 export const STATISTICS_RANGES = [['current', 'schedule.currentMonth'], ['months', 'schedule.selectedMonths'], ['custom', 'schedule.customRange']];
@@ -76,7 +77,7 @@ export function saveOverviewSelection(ids) {
 // --------------------------------------------------------
 
 /** Die frueheren Modul-`let`s von schedule.js, als Felder EINES Objekts: ein Import ist nur lesbar. */
-export const scheduleMod = {
+export const scheduleMod: ScheduleModuleState = {
 
   // ZWEISPALTIG: Schedule is a full-width responsive library and statistics view;
   // constraining its row lists to the narrow reading measure would recreate the
@@ -134,7 +135,7 @@ export const scheduleMod = {
 };
 
 /** Die Aufrufe aus einem tieferen Teil hinauf in einen hoeheren (schedule/index.ts setzt sie). */
-export const scheduleHooks = {
+export const scheduleHooks: ScheduleHooks = {
   renderPage: null,
   reloadAfterWrite: null,
   action: null,
