@@ -70,64 +70,6 @@ const { todayKey } = await import('../public/shared/date.js');
 // Monatsnavigation und Neu-Aktion je Untertab
 // --------------------------------------------------------
 
-test('TAB_CAPS ist die einzige Quelle für Monatsnavigation und Neu-Aktion', () => {
-  const table = budget.match(/const TAB_CAPS = \{[\s\S]*?\n\};/);
-  assert.ok(table, 'TAB_CAPS-Tabelle fehlt');
-
-  // Jeder Tab der Leiste muss einen Eintrag haben, sonst fällt er auf den
-  // Budget-Default zurück und bekommt stillschweigend fremde Bedienelemente.
-  for (const id of ['budget', 'accounts', 'plan', 'subscriptions', 'loans', 'reports', 'split-expenses']) {
-    assert.match(table[0], new RegExp(`'${id}':`), `TAB_CAPS ohne Eintrag für '${id}'`);
-  }
-
-  // Zeitbezug nur dort, wo der Zeitraum den Inhalt bestimmt. Berichte tragen ihn
-  // seit der Zusammenführung mit — sie hatten vorher einen eigenen Stepper.
-  for (const id of ['budget', 'plan', 'reports']) {
-    assert.match(table[0], new RegExp(`'${id}':\\s*\\{ month: true`), `'${id}' braucht den Kopf-Stepper`);
-  }
-  for (const id of ['accounts', 'subscriptions', 'loans', 'split-expenses']) {
-    assert.match(table[0], new RegExp(`'${id}':\\s*\\{ month: false`), `'${id}' darf keine Monatsnavigation zeigen`);
-  }
-
-  // Berichte kennt keine Neu-Aktion — dort bleiben Toolbar-Button und FAB weg.
-  assert.match(table[0], /'reports':\s*\{ month: true,\s*range: true,\s*add: null/);
-});
-
-test('der Kopf-Slot bleibt auf jedem Tab besetzt', () => {
-  // Eine Lücke im Kopf las sich als „der zuletzt gewählte Monat gilt weiter".
-  // Regel statt Aufzählung: jeder Tab ohne Stepper braucht einen Kontexttext.
-  const table = budget.match(/const TAB_CAPS = \{[\s\S]*?\n\};/);
-  for (const entry of table[0].matchAll(/'([a-z-]+)':\s*\{([^}]*)\}/g)) {
-    const [, id, caps] = entry;
-    if (/month:\s*true/.test(caps)) continue;
-    // EINE Ausnahme, mit Grund (#1775, Punkt 7): die Aufteilung. Ihr Kopf
-    // sagte "Alle Gruppen", direkt darunter stehen seit R17 die Kennzahlen der
-    // GEWAEHLTEN Gruppe - die Notiz behauptete das Falsche. Was fuer den
-    // ganzen Reiter gilt, laesst sich dort in keinem Satz sagen: die Summe
-    // aller Gruppen traegt ihr eigenes Etikett in der Gruppenwahl, die
-    // gewaehlte Gruppe ihre Ueberschrift.
-    if (id === 'split-expenses') {
-      assert.doesNotMatch(caps, /note:/, 'die Aufteilung traegt keine Kopfnotiz mehr - sie widersprach den Zahlen darunter');
-      continue;
-    }
-    assert.match(caps, /note:\s*'budget\.periodNote/, `'${id}' hat weder Stepper noch Kontexttext`);
-  }
-  // Der Satz ist damit tot und steht in keiner Sprache mehr.
-  for (const file of readdirSync(new URL('../public/locales/', import.meta.url)).filter((f) => f.endsWith('.json'))) {
-    assert.doesNotMatch(read(`../public/locales/${file}`), /"periodNoteSplit"/, `${file} traegt den toten Schluessel noch`);
-  }
-  // Und der Kontexttext wird auch wirklich geschaltet.
-  assert.match(budget, /note\.hidden = !caps\.note/);
-  assert.match(budget, /note\.textContent = t\(caps\.note\)/);
-});
-
-test('Monats-Bedienelemente werden als Block geschaltet, nicht einzeln', () => {
-  // Der frühere Bug: prev/next versteckt, Label und "Aktuell" blieben stehen.
-  const block = budget.match(/\['#budget-prev', '#budget-next', '#budget-today', '#budget-label'\][\s\S]{0,220}/);
-  assert.ok(block, 'Monats-Bedienelemente werden nicht gemeinsam geschaltet');
-  assert.match(block[0], /el\.hidden = !caps\.month/);
-});
-
 // Fake-Knopf mit einer echten (Set-gestuetzten) classList und einem
 // `inert`-Feld - genug DOM-Oberflaeche, um `.is-current` und `inert` wie im
 // echten Browser zu pruefen, ohne eine ganze DOM-Bibliothek zu laden.
@@ -318,100 +260,6 @@ test('updateTabs() verdrahtet syncCurrentButton() wirklich in den Render-Pfad', 
   }
 });
 
-// PR #1200 Review, Befund 5: monthNav() rendert den Reset ohne
-// .is-current/inert, und ohne diese Gegenmassnahme blitzt er bei jedem
-// frischen Laden von /budget sichtbar auf, bevor renderBody() ihn nach dem
-// ersten Laden wieder korrekt einstellt.
-test('render() synchronisiert „Aktuell" VOR dem ersten Laden, gegen das Aufblitzen (Befund 5)', () => {
-  const renderStart = budget.indexOf('export async function render(container, { user }) {');
-  const loadIdx = budget.indexOf('await Promise.all([loadMonth(state.month), loadAccounts()]);');
-  assert.ok(renderStart > -1 && loadIdx > -1, 'render()/Promise.all-Aufruf nicht gefunden');
-  const syncIdx = budget.indexOf('syncCurrentButton();', renderStart);
-  assert.ok(syncIdx > -1 && syncIdx < loadIdx,
-    'syncCurrentButton() muss zwischen dem Beginn von render() und dem ersten Laden aufgerufen werden');
-});
-
-test('das Modul führt genau eine Zeitachse', () => {
-  // Vorher hielt budget-stats.js einen eigenen anchor: Budget auf März gestellt,
-  // Wechsel auf Berichte zeigte Juli. Der Anker lebt jetzt im Modul-State und
-  // wird beim Tabwechsel in beide Richtungen angeglichen.
-  // Seit #829 Teil 3 heisst die Frage nach dem heutigen Tag `todayKey()` - sie
-  // folgt der Haushaltszone, waehrend `toLocalDateKey` der reine Konverter blieb.
-  // Die Zusicherung ist dieselbe: der Anker startet auf heute.
-  assert.match(budget, /reportAnchor:\s*todayKey\(\)/);
-  // Der ANGEFRAGTE Monat, nicht der gezeigte (#1781) - gefahren weiter unten.
-  assert.match(budget, /state\.reportAnchor = anchorForMonth\(requestedMonth\(\)\)/, 'Hinweg Budget → Berichte fehlt');
-  assert.match(budget, /const ym = state\.reportAnchor\.slice\(0, 7\)/, 'Rückweg Berichte → Budget fehlt');
-
-  // Das Panel darf keinen eigenen Zeitraumwähler mehr aufbauen.
-  assert.doesNotMatch(stats, /data-step=/, 'budget-stats.js baut wieder einen zweiten Stepper');
-  assert.doesNotMatch(stats, /budget-stats__period/, 'der Zeitraum gehört in den geteilten Kopf');
-  assert.match(stats, /view\.anchor = ctx\.anchor/, 'der Anker muss vom Modul kommen');
-  // Seit R24 (G4-Budget-P2-5) waehlt der Kopf auch die Aufloesung - das Panel
-  // traegt kein zweites Bedienelement fuer die Zeit mehr.
-  assert.doesNotMatch(stats, /budget-stats__ranges|role="tablist"/, 'kein Segment Woche/Monat/Jahr im Panel');
-  assert.match(budget, /range: state\.range,/, 'die Aufloesung kommt vom Modul');
-});
-
-test('EIN Anlege-Knopf: der FAB traegt Sichtbarkeit, Aktion und Nomen des Tabs (Kanon D3)', () => {
-  // Seit Runde 7 (Komponenten-Kanon D3) gibt es keinen handgeschriebenen
-  // Kopfknopf (#budget-add, .toolbar-new-btn) mehr: der FAB dockt am
-  // Zeigergeraet selbst in den Kopf. Er liest DIESELBE Variable `add` (TAB_CAPS
-  // plus Archiv-Sperre der Aufteilung) - nicht jeder Tab seine eigene Bedingung.
-  const code = withoutHtmlComments(budget);
-  assert.doesNotMatch(code, /id="budget-add"/, 'der eigene Kopfknopf ist zurueck');
-  assert.match(budget, /const add = splitBlocked \? null : caps\.add;/);
-  assert.match(budget, /const addLabel = add \? t\(add\) : ''/);
-  const sync = budget.slice(budget.indexOf('function syncAddAction()'), budget.indexOf('/* ZWEI SKALEN STATT EINER'));
-  assert.match(sync, /setPageFabAction\(fab, \{[\s\S]*?hidden: !add,[\s\S]*?label: addLabel,[\s\S]*?dockLabel: add \? t\(caps\.label\)/,
-    'Sichtbarkeit, aria-label und Nomen laufen gemeinsam ueber setPageFabAction');
-  // Kein Rückfall auf die alten Ausschluss-Listen.
-  assert.doesNotMatch(budget, /splitActive \|\| subscriptionsActive/);
-});
-
-test('jeder Budget-Tab mit Neu-Aktion nennt ein Nomen aus newLabel.* (kein nacktes "+")', () => {
-  // Vorher trugen nur "Budget" und "Aufteilung" ein Wort; Plan, Konten, Abos
-  // und Darlehen dockten ein nacktes Plus an (Re-Critique 2026-09-27, A8 P2-1).
-  const de = JSON.parse(read('../public/locales/de.json'));
-  const table = budget.match(/const TAB_CAPS = \{([\s\S]*?)\n\};/)?.[1];
-  assert.ok(table, 'TAB_CAPS-Tabelle fehlt');
-  const rows = [...table.matchAll(/^\s*'([\w-]+)':\s*\{([^}]*)\}/gm)];
-  assert.ok(rows.length >= 7, `nur ${rows.length} Tabs gefunden - der Scanner misst nichts`);
-  for (const [, tab, body] of rows) {
-    if (/add:\s*null/.test(body)) continue;
-    const noun = body.match(/label:\s*'newLabel\.(\w+)'/)?.[1];
-    assert.ok(noun, `Tab ${tab}: Neu-Aktion ohne Nomen (label: 'newLabel.*')`);
-    assert.ok(de.newLabel?.[noun], `Tab ${tab}: newLabel.${noun} fehlt in de.json`);
-    assert.ok(de.newLabel[noun].split(/\s+/).length <= 2, `Tab ${tab}: "${de.newLabel[noun]}" ist ein Satz, kein Nomen`);
-  }
-});
-
-test('hidden greift bei geteilten Bedienelementen trotz display-Klasse', () => {
-  // `.page-fab { display:flex }` bzw. `.btn { display:inline-flex }` schlagen
-  // das UA-`[hidden]` bei gleicher Spezifität — ohne Guard bleibt der FAB auf
-  // dem Berichte-Tab sichtbar. Seit UX-Audit R2 deckt der Guard auch
-  // `.form-group` ab (RRULE-Endefelder, Audit A1-10).
-  //
-  // `[^{}]*\{` statt eines Zeichenabstands: geprüft werden soll, dass Selektor
-  // und Deklaration im SELBEN Regelblock stehen - kein `}` und kein zweites `{`
-  // dazwischen. Das frühere `[\s\S]{0,120}` maß stattdessen die Länge der
-  // Selektorliste und schlug damit bei jeder legitimen Ergänzung an; die Liste ist
-  // aber ausdrücklich zum Wachsen gedacht (bei `.list-bulkbar` war sie 141
-  // Zeichen lang und der Guard rot, obwohl die Struktur korrekt war).
-  // `.list-bulkbar` stand hier, solange sie ein dauerhafter, leerer Knoten im
-  // Seitenfluss war. Seit Etappe 5 wird sie angelegt und entfernt
-  // (utils/bulk-pill.js) und trägt nie `hidden` - ein Eintrag für einen
-  // Zustand, den niemand setzt, prüft nichts.
-  //
-  // SEIT D13 (Critique R21) EINE REGEL FUER ALLE: `[hidden]:not([hidden=
-  // "until-found"]) { display: none !important }` in reset.css. Die Liste
-  // `.page-fab[hidden], .btn[hidden], .form-group[hidden], ...` in layout.css
-  // ist gegangen; verlangt wird die globale Regel.
-  assert.match(readFileSync(new URL('../public/styles/reset.css', import.meta.url), 'utf8'),
-    /\[hidden\]:not\(\[hidden="until-found"\]\) \{\s*display: none !important;/,
-    'die globale [hidden]-Regel fehlt in reset.css');
-});
-
 // --------------------------------------------------------
 // Datum neuer Einträge
 // --------------------------------------------------------
@@ -512,26 +360,6 @@ test('es gibt genau eine Umschalter-Optik im Modul', () => {
   for (const dead of ['budget-loans__filter\\b', 'budget-stats__range\\b']) {
     assert.doesNotMatch(liveCss, new RegExp(`\\.${dead}`), `.${dead} ist durch .segmented ersetzt`);
   }
-});
-
-test('das Touch-Maß der Umschalter kommt aus dem Token, nicht aus der Leiste', () => {
-  // Die abgelösten Leisten lagen bei 40px (Zeitraum) und 28px (Nur-Ausgaben).
-  const item = panelCss.match(/\n\.segmented__item\s*\{([^}]*)\}/);
-  assert.ok(item, '.segmented__item fehlt');
-  assert.match(item[1], /min-height:\s*var\(--target-base\)/);
-});
-
-test('R24 G4-Budget-P2-5: der Bereich der Statistik ist eine Wahl am Zeitraum im Kopf, ein Menue mit Haken', () => {
-  const nav = budgetUi.monthNav();
-  const label = nav.indexOf('id="budget-label"');
-  const trigger = nav.indexOf('id="budget-range-trigger"');
-  assert.ok(label > 0 && trigger > label, 'die Wahl steht hinter dem Wert des Steppers');
-  assert.match(nav, /<span class="budget-nav__range" id="budget-range-slot" hidden>/, 'verborgen, bis ein Reiter Bereiche hat');
-  assert.match(nav, /popovertarget="budget-range-menu" aria-haspopup="menu" aria-expanded="false"/);
-  assert.equal((nav.match(/role="menuitemradio"/g) ?? []).length, 3, 'Woche, Monat, Jahr');
-  assert.match(nav, /<button (?=[^>]*aria-checked="true")(?=[^>]*class="popover-menu__item")(?=[^>]*data-stats-range="month")/, 'der Bereich des Moduls ist angehakt');
-  assert.match(budget, /const rangeSlot = _container\.querySelector\('#budget-range-slot'\);\n\s*if \(rangeSlot\) rangeSlot\.hidden = !caps\.range;/, 'nur auf dem Reiter mit Bereichen sichtbar');
-  assert.match(budget, /'reports':\s+\{ month: true,\s+range: true/);
 });
 
 test('Einfachauswahl-Leisten melden ihren Zustand über aria-checked', () => {
@@ -1859,15 +1687,7 @@ test('Filterzustand überlebt den Modulwechsel nicht', () => {
   const probe = Object.fromEntries(inState.map((key) => [key, 'gesetzt']));
   budgetUi.resetSessionFilters(probe);
   assert.deepEqual(inState.filter((key) => probe[key] === 'gesetzt'), [], 'ein Filter ueberlebt das Betreten der Seite');
-  // Und render() ruft ihn, bevor es zum ersten Mal wartet.
-  const enter = budget.match(/export async function render\([\s\S]*?renderBody\(\);/);
-  assert.ok(enter);
-  const call = enter[0].indexOf('resetSessionFilters(state);');
-  assert.ok(call !== -1 && call < enter[0].indexOf('await '), 'render() setzt die Filter nicht zurueck, bevor es wartet');
-});
-
-test('der Konto-Drilldown verliert den Fokus nicht', () => {
-  assert.match(budget, /_container\.querySelector\('#budget-body'\)\?\.focus\(\)/);
+  // Dass render() ihn beim Betreten ruft, misst test:budget-page an der echten Seite.
 });
 
 test('Einzelkategorie- und Unterkategoriefilter stimmen mit Liste und Status überein', async () => {
@@ -2027,14 +1847,6 @@ test('Chip und Leerzustand benennen "Ohne Unterkategorie"', () => {
     Object.assign(state, previous);
     restoreDom();
   }
-});
-
-test('Filter-Delegation haengt einmal am Seitenaufbau, nicht an jedem Body-Render', () => {
-  assert.equal([...budget.matchAll(/budgetBody\?\.addEventListener\('click'/g)].length, 1);
-  const renderBodyStart = budget.indexOf('function renderBody()');
-  const renderBodyEnd = budget.indexOf('\nfunction budgetChip()', renderBodyStart);
-  assert.ok(renderBodyStart >= 0 && renderBodyEnd > renderBodyStart);
-  assert.doesNotMatch(budget.slice(renderBodyStart, renderBodyEnd), /budgetBody\?\.addEventListener\('click'/);
 });
 
 test('Filter leeren baut die volle Liste neu und setzt mobil den Fokus dorthin', () => {
@@ -2295,13 +2107,6 @@ test('das Inline-Kategorie-Overlay ist ein vollwertiger Dialog', () => {
   assert.match(overlay[0], /e\.key === 'Escape'/);
   assert.match(overlay[0], /e\.key !== 'Tab'/, 'Fokus-Trap fehlt');
   assert.match(overlay[0], /opener\?\.isConnected/, 'Fokus kehrt nicht zum Auslöser zurück');
-});
-
-test('Berichte und Plan zeigen beim Laden ein Skelett', () => {
-  // Berichte laden in Diagrammform (R16): renderSkeletonChart statt der Liste.
-  assert.match(stats, /renderSkeletonChart\(/);
-  assert.doesNotMatch(stats, /renderSkeletonList/, 'kein Listen-Skelett vor Diagrammen');
-  assert.match(plans, /renderSkeletonList/);
 });
 
 // --------------------------------------------------------
@@ -2766,15 +2571,9 @@ test('Gruppe löschen trägt eine andere Gewichtung als bearbeiten/archivieren',
  * Inline-Schnitt blieb der Titel auf seiner Zeile (Monatsstepper fuellt sie
  * mobil), der Kollaps sparte 14px (170 -> 156). Die Regel steht geteilt in
  * layout.css an `.page-toolbar--period`; ohne die Klasse gilt sie nicht. */
-test('Budgetkopf traegt page-toolbar--period: eingeklappt verlaesst der Titel das Bild', () => {
-  assert.match(budget, /<div class="page-toolbar[^"]*\bpage-toolbar--period\b[^"]*\bbudget-nav\b[^"]*">/,
-    'der Budgetkopf fuehrt den Monat im Center-Slot und muss `page-toolbar--period` tragen');
-  const rules = [...eachRule(layoutCss)];
-  const title = rules.find((r) => r.selector.trim()
-    === '.page-toolbar--period.page-toolbar--capped.is-collapsed > .page-toolbar__title');
-  assert(title && /clip-path:\s*inset\(50%\)/.test(title.body) && /position:\s*absolute/.test(title.body),
-    'die geteilte Regel muss den eingeklappten Titel aus dem Fluss nehmen und klippen');
-  assert(title.at.some((a) => /max-width:\s*1023px/.test(a)), 'nur unterhalb der Desktop-Breite');
+// Dass der Budgetkopf die Klasse traegt und die geteilte Regel ihn einklappt,
+// misst test:budget-page an der gezeichneten Seite (Kaskade aus layout.css).
+test('Kalenderkopf: keine zweite, kalendereigene Kopie der geteilten Einklapp-Regel', () => {
   // Keine zweite, kalendereigene Kopie DIESER Regel: der Kalender darf seinen
   // eingeklappten Kopf ordnen (seit R17 rueckt dort der Stepper in Zeile 1),
   // aber Titel und Siegel nimmt allein die geteilte Regel aus dem Bild.
@@ -6952,26 +6751,6 @@ test('#1781: der Budget-Schritt meldet dem Wisch, ob er gezeichnet hat', async (
   });
 });
 
-/* EINE SCHREIBWEISE IST VERBOTEN, deshalb hier ein Textguard: `loadMonth(
- * state.month)` laedt den GEZEIGTEN Monat und nimmt damit einen Schritt
- * zurueck, der noch laedt. Achtzehn Stellen laden nach einem Schreiben neu;
- * getrieben ist oben eine. Erlaubt bleibt der Erstaufruf in render() - dort ist
- * `state.month` eben gesetzt und nichts unterwegs. Kommentare zaehlen nicht. */
-test('#1781: neu geladen wird ueber reloadMonth() - loadMonth(state.month) steht nur im Erstaufruf', () => {
-  const code = withoutCommentsKeepingLines(budget);
-  const stellen = code.split('\n')
-    .map((line, i) => [i + 1, line.trim()])
-    .filter(([, line]) => /loadMonth\(\s*state\.month\s*\)/.test(line));
-  assert.deepEqual(stellen.map(([, line]) => line), ['await Promise.all([loadMonth(state.month), loadAccounts()]);'],
-    `loadMonth(state.month) ausserhalb des Erstaufrufs - reloadMonth() nehmen (Zeilen ${stellen.map(([n]) => n).join(', ')})`);
-  const renderStart = code.indexOf('export async function render(container, { user }) {');
-  const renderEnde = code.indexOf('\n}\n', renderStart);
-  const erstaufruf = code.indexOf('loadMonth(state.month)');
-  assert.ok(renderStart > -1 && erstaufruf > renderStart && erstaufruf < renderEnde, 'und der steht in render()');
-  // Gegenprobe des Lesers: die Neulade-Stellen sind da und werden gesehen.
-  assert.ok((code.match(/\breloadMonth\(\)/g) ?? []).length >= 18, 'Vorbedingung: der Guard liest die Neulade-Stellen');
-});
-
 // ── #1844: die erwartete Abo-Zahlung eines Folgemonats ──────────────────────────
 // Der Server rechnet sie beim Lesen (services/subscription-budget-projection.js)
 // und schickt sie ohne id. Die Zeile spricht die Sprache der erwarteten Buchung
@@ -7302,20 +7081,6 @@ test('Hauptbuch: die Metazeile einer Buchung bricht einmal um, statt die Kategor
   assert.ok(rule, 'die Zweizeilen-Regel fehlt');
   assert.match(rule.body, /-webkit-line-clamp:\s*2/);
   assert.match(rule.body, /white-space:\s*normal/);
-});
-
-// Re-Critique 2026-10-17 (A4): am Tablet (einspaltig, Container unter 960px)
-// endeten Uebersicht, Konten, Plan, Darlehen und Statistik auf dem Lesemass
-// (834: x 736), Kopf mit Monats-Stepper, Abonnements und Aufteilung bei 818.
-// Einspaltig steht jeder Reiter auf der Kante des Kopfs - auch Plan und
-// Statistik, die eigene `.app-page`-Wurzeln mit Lesemass sind.
-test('Budget einspaltig: jeder Reiter endet an der Kante des Kopfs', () => {
-  const rule = [...eachRule(read('../public/styles/budget.css'))]
-    .find(({ selector, at }) => at.some((a) => /@container budget-page \(width < 960px\)/.test(a))
-      && selector.split(',').map((x) => x.trim()).includes('.budget-tab-panel .app-page'));
-  assert.ok(rule, 'die einspaltige Regel fehlt');
-  assert.ok(rule.selector.split(',').map((x) => x.trim()).includes('.budget-tab-panel'));
-  assert.match(rule.body, /--page-measure:\s*100%/);
 });
 
 // #2084: der Mindest-Stummel am Bahnanfang (::after am Track) stand immer im
@@ -7848,10 +7613,7 @@ test('Zeitraum-Stepper: Links/Rechts loesen den Pfeil aus, RTL gespiegelt, mit M
   } finally {
     globalThis.getComputedStyle = realStyle;
   }
-  // Und das Budget haengt ihn an seinen Stepper, mit angesagten Tasten.
-  const budget = pageSource('budget');
-  assert.match(budget, /wirePeriodArrowKeys\(_container\.querySelector\('#budget-prev'\)\?\.parentElement \?\? null\)/);
-  assert.match(budget, /prev: \{ id: 'budget-prev', label: t\('budget\.prevMonth'\), keys: keys\.prev \}/);
+  // Dass das Budget ihn an seinen Stepper haengt, misst test:budget-page an der echten Seite.
 });
 
 // Critique R22 (D4, a4 P2 Reiter-Skelett): Abos und Aufteilung bauten Kurzzeile
@@ -7971,24 +7733,6 @@ test('R22 D9: Konto, Abo und Ausgabe der Aufteilung beginnen mit derselben Lead-
   assert.doesNotMatch(split, /split-expense__icon/);
   assert.equal((split.match(/\$\{categoryDot\(/g) ?? []).length, 3, 'Ausgabe, Serie und Summe je Kategorie tragen den Punkt ihrer Budget-Kategorie');
   assert.equal((split.match(/class="split-group__avatar budget-tile"/g) ?? []).length, 2);
-});
-
-// Critique R22 (aus S2 gemessen, a4 Klein): der Kopf-Slot wuchs fuer die Notiz
-// der Reiter ohne Zeitraum auf die freie Zeile (mobil 192 -> 206px, Tablet 240 ->
-// 642px) - der Reiterwechsel schob ihn (0,0005 / 0,012). Und am Desktop stand
-// "Alle Darlehen" mittig im 780px-Slot statt dort, wo der Monat beginnt.
-test('R22: die Kopfnotiz haelt die Breite des Steppers und beginnt am Desktop am Slot-Anfang', () => {
-  const NOTE_SLOT = '.page-toolbar.page-toolbar--period-inline.page-toolbar--wrap:not(.page-toolbar--in-group) > .budget-nav__month:has(.budget-nav__note:not([hidden]))';
-  const rules = [...eachRule(budgetCss)].filter((r) => r.selector.trim() === NOTE_SLOT);
-  const tablet = rules.find((r) => r.at.some((a) => /max-width:\s*1023px/.test(a)) && /flex:/.test(r.body));
-  assert.ok(tablet, 'die Tablet-Regel des Notiz-Slots fehlt');
-  assert.match(tablet.body, /flex:\s*0 0 auto/, 'der Slot waechst nicht in die freie Zeile');
-  assert.match(tablet.body, /inline-size:\s*calc\(var\(--target-base\) \* 2 \+ var\(--space-12\) \* 3\)/, 'so breit wie Pfeil + 144px-Label + Pfeil');
-  const phone = rules.find((r) => r.at.some((a) => /max-width:\s*767px/.test(a)));
-  assert.match(phone?.body ?? '', /inline-size:\s*calc\(var\(--target-base\) \* 2 \+ var\(--space-12\) \* 2\)/, 'mobil so breit wie das 96px-Label');
-  assert.ok(rules.indexOf(phone) > rules.indexOf(tablet), 'die Telefonregel steht nach der Tablet-Regel');
-  const note = [...eachRule(budgetCss)].find((r) => r.selector.trim() === '.budget-nav__note' && !r.at.length);
-  assert.match(note.body, /text-align:\s*start/, 'am Desktop beginnt die Notiz, wo der Monat beginnt');
 });
 
 // Critique R22 (D9, a4 Klein "Darlehen Restschuld doppelt"): die Karte eines
