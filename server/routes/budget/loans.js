@@ -628,7 +628,7 @@ router.post('/loans/:id/payments', validateRequest(), (req, res) => {
   // budget_entries ist das, was REST-API, CSV-Export, FTS-Suchindex und MCP zu
   // sehen bekommen - keiner dieser Kanäle durchläuft die Client-Übersetzung.
   // Vorher stand hier ein fest englischer Titel; der übersetzte Fallback in
-  // public/pages/budget.js kam nie zum Zug, weil er nur bei LEEREM Titel greift.
+  // public/pages/budget/views/loans.ts kam nie zum Zug, weil er nur bei LEEREM Titel greift.
   // Er bleibt trotzdem, denn nachgetragene Raten (#813) haben gar keinen
   // Budget-Eintrag - genau dort trägt er.
   const title = translate(resolveHouseholdLocale(db.get()), 'budget.loanPaymentTitle', { borrower: loan.borrower }) + foreign;

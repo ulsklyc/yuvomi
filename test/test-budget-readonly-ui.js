@@ -960,7 +960,8 @@ test('der Riegel haengt in der ERFASSUNGSPHASE am Panel', () => {
 });
 
 test('der delegierte Listen-Handler fragt VOR der ersten Aktion, und der Zeilen-Klick fuehrt ueber den Einstieg', () => {
-  const body = fn(BUDGET_CODE, 'renderBody');
+  // Seit Stufe C verdrahtet wireOverview() die Monatsuebersicht, die renderBody() zeichnet.
+  const body = fn(BUDGET_CODE, 'wireOverview');
   const start = body.indexOf("querySelector('#budget-list')?.addEventListener('click'");
   assert.ok(start > 0, 'der Listen-Handler ist nicht mehr da');
   const handler = body.slice(start);

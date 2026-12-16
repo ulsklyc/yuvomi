@@ -156,7 +156,7 @@ function updateFilterChips() {
 
 /**
  * Kennzahlen fuer die drei Karten oben auf der Liste - immer aus der
- * UNGEFILTERTEN Menge berechnet (wie budget-stats.js: eine Kennzahlzeile
+ * UNGEFILTERTEN Menge berechnet (wie budget/stats.ts: eine Kennzahlzeile
  * bezieht sich auf den ganzen Bestand, nicht auf einen aktiven Filter).
  */
 function computeMetrics(items: InventoryItem[]) {

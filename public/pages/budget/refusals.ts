@@ -6,6 +6,7 @@ import { reportFieldError } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
 import { amountFieldError } from '/utils/amount-field.js';
+import { showToast } from '/utils/toast-show.js';
 
 /**
  * Weist einen Betrag zurueck, den der Server nicht annaehme, und nennt den
@@ -231,7 +232,7 @@ export function showBudgetError(err: any, { panel = null, fallback = BUDGET_FAIL
   const { fields, message } = budgetError(err, fallback);
   const input = refusalField(panel, fields);
   if (input) reportFieldError(input, message);
-  else window.yuvomi?.showToast(message, 'danger');
+  else showToast(message, 'danger');
 }
 
 /** Zeigt die Absage am Feld, wenn es eines gibt und es sichtbar ist - sonst als Toast. */
@@ -239,5 +240,5 @@ export function showLoanSaveError(panel: ParentNode | null, err: any) {
   const { fields, message } = loanSaveError(err);
   const input = refusalField(panel, fields);
   if (input) reportFieldError(input, message);
-  else window.yuvomi?.showToast(message, 'danger');
+  else showToast(message, 'danger');
 }

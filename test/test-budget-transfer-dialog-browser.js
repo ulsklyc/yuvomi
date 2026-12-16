@@ -119,14 +119,19 @@ async function openTransferEditor(page, entry) {
   await page.waitForFunction(() => document.querySelectorAll('#bt-title').length === 1 && document.querySelector('#bt-save'));
 }
 
+/** Die Probeseite, fertig gerendert. @param {any} page */
+async function openProbe(page) {
+  await page.goto(`${baseUrl}/__budget-probe.html`);
+  await page.waitForFunction(() => window.__ready === true);
+}
+
 test('a transfer save finishing after another dialog opens leaves that dialog open', async () => {
   const created = await request('POST', '/transfers', { title: 'Delayed save', amount: 10, date: '2045-01-10',
     from_account_id: accounts[0], to_account_id: accounts[1] });
   assert.equal(created.status, 201);
   const page = await newPage();
   try {
-    await page.goto(`${baseUrl}/__budget-probe.html`);
-    await page.waitForFunction(() => window.__ready === true);
+    await openProbe(page);
     await openTransferEditor(page, created.body.data);
     await page.evaluate(async () => {
       const { api } = await import('/api.js');
@@ -151,6 +156,50 @@ test('a transfer save finishing after another dialog opens leaves that dialog op
     assert.equal(await page.$eval('#replacement-dialog', el => el.closest('dialog').open), true,
       'the replacement stays open rather than beginning its closing animation');
     assert.equal(db.prepare('SELECT title FROM budget_entries WHERE id = ?').get(created.body.data.id).title, 'Saved while replaced');
+  } finally {
+    await page.close();
+    await request('DELETE', `/${created.body.data.id}`);
+  }
+});
+
+// Codex an #3349: bis Stufe C fing der Token-Vergleich (isModalContextCurrent) den
+// Reiterwechsel ab, weil writeTabToUrl die Adresse per replaceState aendert. Der
+// Oeffnungswunsch (beginModalOpen) sieht kein replaceState - der Wechsel muss ihn
+// selbst beenden, sonst geht die Umbuchung ueber dem neuen Reiter auf.
+test('a transfer answer arriving after a budget tab change opens no dialog', async () => {
+  const created = await request('POST', '/transfers', { title: 'Slow load', amount: 10, date: '2045-01-10',
+    from_account_id: accounts[0], to_account_id: accounts[1] });
+  assert.equal(created.status, 201);
+  const page = await newPage();
+  try {
+    await openProbe(page);
+    await page.evaluate(async (/** @type {any} */ entry) => {
+      // Pfade als Werte: tsc loest die App-Pfade des Browsers nicht auf.
+      const paths = { api: '/api.js', transfer: '/pages/budget/dialogs/transfer.ts' };
+      const w = /** @type {any} */ (window);
+      const { api } = await import(paths.api);
+      const get = api.get.bind(api);
+      api.get = async (/** @type {string} */ path, /** @type {any[]} */ ...rest) => {
+        const result = await get(path, ...rest);
+        if (path.startsWith('/budget/transfers/')) await new Promise((resolve) => { w.__releaseTransferLoad = resolve; });
+        return result;
+      };
+      const { openTransferDialog } = await import(paths.transfer);
+      const accounts = (await (await fetch('/api/v1/budget/accounts')).json()).data.accounts;
+      w.__transferOpening = openTransferDialog({ entry, accounts, categories: [], subcategories: {},
+        month: '2045-01', currency: 'EUR', budgetMode: 'shared', readOnly: () => false,
+        onSaved() {}, onDelete() {}, onError(/** @type {unknown} */ err) { throw err; } });
+    }, created.body.data);
+    await page.waitForFunction(() => Boolean(/** @type {any} */ (window).__releaseTransferLoad));
+    await page.$eval('#budget-tab-accounts', (/** @type {HTMLElement} */ el) => el.click());
+    await page.waitForFunction(() => new URL(location.href).searchParams.get('tab') === 'accounts');
+    await page.evaluate(async () => {
+      const w = /** @type {any} */ (window);
+      w.__releaseTransferLoad();
+      await w.__transferOpening;
+    });
+    assert.equal(await page.$('#bt-save'), null, 'the transfer dialog does not open over the tab the user moved to');
+    assert.equal(await page.$('dialog[open]'), null, 'no dialog is open');
   } finally {
     await page.close();
     await request('DELETE', `/${created.body.data.id}`);

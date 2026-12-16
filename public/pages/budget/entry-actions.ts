@@ -18,6 +18,7 @@ import { reloadMonth, findEntry } from './data.ts';
 import { collapseEntryThenRedraw, redrawEntries } from './views/ledger.ts';
 import { recurringChoiceModal, deleteEntrySeries } from './dialogs/series.ts';
 import type { BudgetEntry } from './types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 // --------------------------------------------------------
 // Eintrag löschen
@@ -73,7 +74,7 @@ export async function openConfirmBookingModal(id: number | string) {
           await reloadAfterSave(() => reloadMonth());
           budgetHooks.renderBody!();
           refocusAfterRender();
-          window.yuvomi?.showToast(t('budget.confirmSaved'), 'success');
+          showToast(t('budget.confirmSaved'), 'success');
         } catch (err) {
           showBudgetError(err, { panel, fallback: BUDGET_SAVE_FAILED });
         }

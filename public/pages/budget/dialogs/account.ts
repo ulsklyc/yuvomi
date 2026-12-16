@@ -19,6 +19,7 @@ import { formatAmount } from '../format.ts';
 import { showBudgetError, BUDGET_SAVE_FAILED } from '../refusals.ts';
 import { reloadMonth, loadAccounts, deleteEmptyAccountWithUndo } from '../data.ts';
 import type { BudgetAccount } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /**
  * Der Kontoauszug eines Kontos (Drilldown-Filter in der Buchungsliste). Kommt
@@ -194,7 +195,7 @@ export function openAccountModal(account: BudgetAccount | null = null) {
           await reloadAfterSave(() => loadAccounts());
           budgetHooks.renderBody!();
           refocusAfterRender();
-          window.yuvomi?.showToast(nextArchived ? t('budget.accountArchivedToast') : t('budget.accountRestoredToast'), 'success');
+          showToast(nextArchived ? t('budget.accountArchivedToast') : t('budget.accountRestoredToast'), 'success');
         } catch (err) {
           showBudgetError(err);
         }
@@ -228,7 +229,7 @@ export function openAccountModal(account: BudgetAccount | null = null) {
           await reloadMonth();
           budgetHooks.renderBody!();
           refocusAfterRender();
-          window.yuvomi?.showToast(t('common.deletedNamed', { name: account!.name }), 'success');
+          showToast(t('common.deletedNamed', { name: account!.name }), 'success');
         } catch (err) {
           showBudgetError(err);
         }
@@ -272,7 +273,7 @@ export function openAccountModal(account: BudgetAccount | null = null) {
           await reloadAfterSave(() => loadAccounts());
           budgetHooks.renderBody!();
           refocusAfterRender();
-          window.yuvomi?.showToast(isEdit ? t('budget.accountSavedToast') : t('budget.accountAddedToast'), 'success');
+          showToast(isEdit ? t('budget.accountSavedToast') : t('budget.accountAddedToast'), 'success');
         } catch (err) {
           saveBtn.disabled = false;
           saveBtn.textContent = isEdit ? t('common.save') : t('common.add');

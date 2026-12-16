@@ -7453,6 +7453,29 @@ const BUDGET_ERFOLGSWEGE = [
     });
     return () => klick('#cb-save');
   }],
+  // Stufe C (PR 2b): die Umbuchung und der Plan schliessen ebenso nur ihren eigenen Dialog.
+  ['Umbuchung anlegen', async () => {
+    const { openTransferDialog } = await import('../public/pages/budget/dialogs/transfer.ts');
+    const konten = [{ ...BUDGET_KONTO(), id: 3 }, { ...BUDGET_KONTO(), id: 4, name: 'Tagesgeld' }];
+    const klick = await budgetDialog(() => openTransferDialog(/** @type {any} */ ({
+      accounts: konten, categories: [{ key: 'misc', name: 'Sonstiges' }], subcategories: {}, month: '2026-06',
+      currency: 'EUR', budgetMode: 'shared', readOnly: () => false, onSaved: async () => {}, onDelete: async () => {},
+      onError: (/** @type {any} */ err) => { throw err; },
+    })), {
+      '#bt-title': { value: 'Sparen' }, '#bt-amount': { value: '50' }, '#bt-category': { value: 'misc' },
+      '#bt-subcategory': { value: '' }, '#bt-date': { value: '2026-06-03' }, '#bt-from': { value: '3' }, '#bt-to': { value: '4' },
+      '#bt-recurring': { checked: false }, '#bt-confirm': { checked: false },
+      '#bt-interval': { value: 'monthly' }, '#bt-interval-count': { value: '1' },
+    });
+    return () => klick('#bt-save');
+  }],
+  ['Plan speichern', async () => {
+    const { __test: plaene } = await import('../public/pages/budget/plans.ts');
+    plaene.view.ctx = { currency: 'EUR', month: '2026-06', categoryLabel: (/** @type {string} */ c) => c, formatAmount: String };
+    plaene.view.data = { plans: [] };
+    const klick = await budgetDialog(() => plaene.openPlanEditor({ category: 'misc' }), { '#plan-amount': { value: '100', select() {}, focus() {} } });
+    return () => klick('#plan-save');
+  }],
 ];
 
 test('Erfolg nach Dialogwechsel - jeder Weg schliesst nur mit dem Kontext von VOR der Anfrage (#1997)', async () => {
@@ -8137,4 +8160,21 @@ test('R24: der Typwechsel im Buchungsdialog haelt die Hoehe (kein Oberkantenspru
   }
   assert.match(more, /hint: t\('budget\.loanMoreDetailsHint'\), open: more/);
   assert.ok(loan.indexOf('loanIdentityFieldsHtml(loan)') < loan.indexOf('id="lm-manual-fields"'), 'Richtung und Person zuerst');
+});
+
+// DER FOKUS KOMMT NACH DEM SCHLIESSEN ZURUECK (Stufe C, Budget PR 2b): ein Dialog,
+// der nach dem Speichern oder Loeschen zugeht, laesst den Fokus sonst auf <body>
+// fallen, und ein Neuaufbau aus dem Werkzeug-Menue nimmt den Knopf mit, der ihn
+// trug. Der Audit-Guard sieht nur, ob die Datei refocusAfterRender() ueberhaupt
+// ruft - ein einzelner fehlender Ruf fiel dort durch (Mutanten zu #3343).
+test('Budget-Dialoge und Listenmenue geben den Fokus nach dem Neuaufbau zurueck', () => {
+  const transfer = withoutCommentsKeepingLines(budgetPartSource('dialogs/transfer.ts'));
+  assert.match(transfer, /await closeModal\(\{ force: true, context \}\); await onSaved\(\); refocusAfterRender\(\);/, 'Umbuchung speichern');
+  assert.match(transfer, /await onDelete\(transfer!?\.id\); refocusAfterRender\(\);/, 'Umbuchung loeschen');
+  const entryForm = withoutCommentsKeepingLines(budgetPartSource('dialogs/entry-form.ts'));
+  assert.match(entryForm, /await deleteEntry\(entry!?\.id\);\s*refocusAfterRender\(\);/, 'Eintrag loeschen');
+  const body = withoutCommentsKeepingLines(budgetPartSource('views/body.ts'));
+  const listTools = body.match(/renderBody\(\);\s*budgetMod\._container!?\.querySelector(?:<HTMLElement>)?\('\.budget-list-tools'\)\?\.focus\(\);/g) ?? [];
+  assert.equal(listTools.length, 2, 'Sortierung/Konto und Gruppierung fokussieren das Werkzeug-Menue');
+  assert.match(body, /renderBody\(\);\s*if \(from === 'accounts'\) budgetMod\._container!?\.querySelector(?:<HTMLElement>)?\('#budget-body'\)\?\.focus\(\);/, 'Kontofilter zurueck in die Konten');
 });

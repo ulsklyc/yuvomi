@@ -2822,7 +2822,7 @@ button.budget-entry__title {
 .budget-stats__trend { width:100%; height:auto; display:block; }
 
 /* Oben haelt der Traeger eine Zeile frei: dort steht "Heute" ueber der
- * obersten Gitterlinie (budget-stats.js `todayMarkerMarkup`), als Ueberlauf des
+ * obersten Gitterlinie (budget/stats.ts `todayMarkerMarkup`), als Ueberlauf des
  * SVG - die Geometrie skaliert, die Achsenschrift nicht, und PAD_T ist bei
  * 324px Breite nur 8px hoch. */
 .budget-stats__trend-wrap { position:relative; width:100%; padding-block-start:var(--space-3); }
@@ -2953,11 +2953,11 @@ button.budget-entry__title {
  * Betrags - die geteilte Trend-Zeile ist sonst ein Block. */
 .budget-stats__legend .metric-card__trend { display:inline-flex; margin-inline-start:var(--space-1); }
 .budget-stats__legend { flex-wrap:wrap; row-gap:var(--space-1); }
-/* Was nach heute noch eingetragen ist (budget-stats.js trendLegendFigures):
+/* Was nach heute noch eingetragen ist (budget/stats.ts trendLegendFigures):
  * eine Stufe leiser als der Stand von heute, den der Punkt der Kurve zeigt. */
 .budget-stats__legend-planned { color:var(--color-text-tertiary); }
 
-/* Kategorievergleich (budget-stats.js renderCatBars): der Satz nennt den
+/* Kategorievergleich (budget/stats.ts renderCatBars): der Satz nennt den
  * Vorzeitraum EINMAL, die Zeilen tragen nur noch die Differenz. */
 .budget-stats__compare-note {
   margin: calc(-1 * var(--space-1)) 0 var(--space-3);
@@ -3115,7 +3115,7 @@ button.budget-entry__title {
   }
 }
 
-/* Der Verlauf ab heute (budget-stats.js, renderTrendChart): punktiert, also
+/* Der Verlauf ab heute (budget/stats.ts, renderTrendChart): punktiert, also
  * leiser als die Linie davor - was noch kommt, steht dort nur, soweit es schon eingetragen ist.
  * Die Serien bleiben an ihrer Farbe erkennbar. Das ist das EINE Strichmuster
  * des Diagramms (R18): durchgezogen ist gebucht, punktiert kommt noch. */
@@ -3392,7 +3392,7 @@ button.budget-entry__title {
   border-radius: var(--radius-full);
   overflow: hidden;
 }
-/* Der Balken traegt die Farbe der KATEGORIE (`--plan-fill`, budget-plans.js;
+/* Der Balken traegt die Farbe der KATEGORIE (`--plan-fill`, budget/plans.ts;
  * Critique 2026-10-16, D9), der Zustand steht in der Fusszeile. Ohne Ausgaben
  * im Monat hat die Kategorie keine Farbe - der Balken ist dann leer. */
 .budget-plan-row__fill {

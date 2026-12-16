@@ -24,6 +24,7 @@ import { markLoanPayment, deleteLoanPayment } from '../dialogs/loan-save.ts';
 import { openBudgetModal } from '../dialogs/entry-form.ts';
 import { openLoanReport } from '../dialogs/loan-report.ts';
 import type { BudgetEntry, BudgetLoan, LoanPayment } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 type TargetEvent = Event & { target: any; currentTarget: any };
 
@@ -150,7 +151,7 @@ function filteredLoans(): BudgetLoan[] {
 function loanSort(): string {
   if (state.loanSort == null) {
     let stored = null;
-    try { stored = localStorage.getItem(LOAN_SORT_KEY); } catch (_) { /* Private-Mode: Voreinstellung */ }
+    try { stored = localStorage.getItem(LOAN_SORT_KEY); } catch { /* Private-Mode: Voreinstellung */ }
     state.loanSort = normalizeLoanSort(stored);
   }
   return state.loanSort;
@@ -361,9 +362,6 @@ export function renderLoanPaymentEntry(loan: BudgetLoan, payment: LoanPayment, {
   // Zeile und ist abgeschnitten.
   const meta = `<span class="budget-entry__date">${formatEntryDate(payment.paid_date)}</span><span class="budget-entry__installment"><span class="budget-entry__sep" aria-hidden="true">·</span>${esc(installment)}</span>`;
   const rowTitle = loanRowTitle(loan);
-  // Alle Raten tragen denselben Titel - der Name des Loeschknopfs nennt die Rate mit.
-  const deleteName = t('budget.deleteLabel', { title: `${rowTitle} · ${installment}` });
-  const editName = t('common.editNamed', { name: `${rowTitle} · ${installment}` });
   const borrowed = isBorrowedLoan(loan);
   const flow = borrowed ? 'expenses' : 'income';
   // Rolle `flow` wie in der Einträge-Liste: das Vorzeichen kommt aus dem Zahlformat,
@@ -478,7 +476,7 @@ export function wireLoansPage() {
     const item = e.target.closest('[data-loan-sort]');
     if (!item) return;
     state.loanSort = normalizeLoanSort(item.dataset.loanSort);
-    try { localStorage.setItem(LOAN_SORT_KEY, state.loanSort); } catch (_) { /* Private-Mode: nur diese Sitzung */ }
+    try { localStorage.setItem(LOAN_SORT_KEY, state.loanSort); } catch { /* Private-Mode: nur diese Sitzung */ }
     budgetHooks.renderBody!();
     // Der Eintrag lag im Menue, das mit dem Neuaufbau verschwindet - der Fokus
     // geht an dessen Knopf zurueck statt auf <body>.
@@ -527,7 +525,7 @@ async function openLoanPaymentEntry(loanId: number, paymentId: number) {
     const res = await api.get(`/budget?loan_id=${loanId}`);
     const entry = (res.data ?? []).find((e: BudgetEntry) => e.loan_payment_id === paymentId);
     if (!entry) {
-      window.yuvomi?.showToast(t('common.unknownError'), 'danger');
+      showToast(t('common.unknownError'), 'danger');
       return;
     }
     openBudgetModal({ mode: 'edit', entry });

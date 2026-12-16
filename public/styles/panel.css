@@ -615,7 +615,7 @@
   transition: transform var(--transition-base);
 }
 
-/* Dieselben Stufen wie der Budgetplan (budget-plans.js `toneForRatio`): ab
+/* Dieselben Stufen wie der Budgetplan (budget/plans.ts `toneForRatio`): ab
  * 85 % der Warnton, ueber 100 % Danger - eine Ueberschreitung ist eine
  * Tatsache, kein Hinweis - und sie steht einmal: am Balken (R21 S7). */
 .metric-card__progress--near > span { background: var(--color-warning); }

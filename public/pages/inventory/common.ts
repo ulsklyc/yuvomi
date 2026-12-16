@@ -118,9 +118,9 @@ export function roleLabel(role: string) {
   return t(`inventory.role${role.charAt(0).toUpperCase()}${role.slice(1)}`);
 }
 
-// Lokale Kopien der gleichnamigen (nicht exportierten) Helfer aus
-// public/pages/budget.js - keine gemeinsame Datei, da nur diese beiden
-// Module Monatsnavigation brauchen und ein Export-Refactor von budget.js
+// Lokale Kopien der gleichnamigen Helfer aus
+// public/pages/budget/ (categories.ts, format.ts) - keine gemeinsame Datei, da
+// nur diese beiden Module Monatsnavigation brauchen und ein Export-Refactor
 // ausserhalb dieses Plans liegt.
 function getMonthName(monthIndex: number) {
   const monthDate = new Date(2000, monthIndex, 1);

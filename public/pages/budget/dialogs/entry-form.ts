@@ -37,6 +37,7 @@ import { loanFormFieldsHtml, wireLoanFormFields } from './loan-form.ts';
 import { recurringChoiceModal, occurrenceSeriesBody, anchorSeriesBody } from './series.ts';
 import { deleteEntry } from '../entry-actions.ts';
 import { saveLoanFromPanel } from './loan-save.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /**
  * Hinweis unter "Erst nach Bestaetigung buchen" (#2534): an einer Serie wartet
@@ -451,7 +452,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
           const res = await api.post('/budget/categories', { name: name.trim(), type: currentType });
           await reloadAfterSave(() => loadBudgetMeta());
           updateCategoryOptions(res.data.key);
-          window.yuvomi?.showToast(t('budget.categoryAddedToast'), 'success');
+          showToast(t('budget.categoryAddedToast'), 'success');
         } catch (err) {
           showBudgetError(err, { fallback: BUDGET_SAVE_FAILED });
         }
@@ -471,7 +472,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
           const res = await api.post(`/budget/categories/${encodeURIComponent(category)}/subcategories`, { name: name.trim() });
           await reloadAfterSave(() => loadBudgetMeta());
           updateSubcategoryOptions(res.data.key);
-          window.yuvomi?.showToast(t('budget.subcategoryAddedToast'), 'success');
+          showToast(t('budget.subcategoryAddedToast'), 'success');
         } catch (err) {
           showBudgetError(err, { fallback: BUDGET_SAVE_FAILED });
         }
@@ -636,7 +637,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
             await reloadAfterSave(() => reloadMonth());
             closeModal({ force: true, context: modalContext });
             redrawEntries();
-            window.yuvomi?.showToast(t('budget.addedToast'), 'success');
+            showToast(t('budget.addedToast'), 'success');
           } else if (entry!.recurrence_parent_id || (entry!.is_recurring && recurring)) {
             // Buchung einer Serie - eine Instanz ODER die erste Buchung selbst:
             // Nutzer fragen, ob nur diese oder alle zukünftigen. Seit #1035 ist
@@ -685,12 +686,12 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
               await api.put(`/budget/${entry!.id}/series`, entry!.recurrence_parent_id
                 ? occurrenceSeriesBody(seriesBody, entry!)
                 : anchorSeriesBody(seriesBody, entry!));
-              window.yuvomi?.showToast(t('budget.recurringSeriesSaved'), 'success');
+              showToast(t('budget.recurringSeriesSaved'), 'success');
             } else {
               const res = await api.put(`/budget/${entry!.id}`, await withReceipts());
               const idx = state.entries.findIndex((e) => e.id === entry!.id);
               if (idx !== -1) state.entries[idx] = res.data;
-              window.yuvomi?.showToast(t('budget.savedToast'), 'success');
+              showToast(t('budget.savedToast'), 'success');
             }
             await reloadAfterSave(() => reloadMonth());
             budgetHooks.renderBody!();
@@ -702,7 +703,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
             await reloadAfterSave(() => reloadMonth());
             closeModal({ force: true, context: modalContext });
             budgetHooks.renderBody!();
-            window.yuvomi?.showToast(t('budget.savedToast'), 'success');
+            showToast(t('budget.savedToast'), 'success');
           }
         } catch (err) {
           showBudgetError(err, { panel, fallback: BUDGET_SAVE_FAILED });
@@ -718,7 +719,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
 function transferDialogOptions() {
   return { accounts: state.accounts ?? [], categories: expenseCategories(), subcategories: state.meta.subcategories,
     month: state.month, currency: state.currency, budgetMode: state.budgetMode, readOnly,
-    onSaved: async () => { await reloadMonth(); budgetHooks.renderBody!(); window.yuvomi?.showToast(t('budget.savedToast'), 'success'); },
+    onSaved: async () => { await reloadMonth(); budgetHooks.renderBody!(); showToast(t('budget.savedToast'), 'success'); },
     onDelete: deleteEntry, onError: (err: any, panel: Element | null = null) => showBudgetError(err, { panel, fallback: BUDGET_SAVE_FAILED }) };
 }
 

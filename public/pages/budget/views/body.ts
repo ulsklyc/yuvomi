@@ -66,97 +66,7 @@ export function renderBody() {
   const s    = state.summary!;
   const p    = state.prevSummary;
   updateTabs();
-  if (state.activeTab === 'reports') {
-    setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--reports" data-scroll-port="budget" id="budget-reports-panel"></div>');
-    renderStats(body.querySelector('#budget-reports-panel'), {
-      user: budgetMod._user, currency: state.currency,
-      budgetMode: state.budgetMode, scope: state.scope,
-      formatAmount, categoryLabel, esc,
-      // Die Katalog-Reihenfolge traegt die Farbe der Kategorie (R19).
-      expenseCategoryKeys: expenseCategories().map((c: any) => c.key),
-      // Zeitraum und Auflösung gehören dem Modul, nicht dem Panel: der Stepper
-      // sitzt im geteilten Kopf, das Panel wählt nur noch die Auflösung.
-      range: state.range,
-      anchor: state.reportAnchor,
-      // Der Leerzustand der Statistik legt von dort einen Eintrag an (R17);
-      // bei `read` gibt es die Handlung nicht. Das Panel reicht den Zeitraum
-      // mit, den es zeigt - der Dialog datiert den Eintrag dort hinein.
-      onAddEntry: readOnly() ? null : (period: any) => openBudgetModal({ mode: 'create', period }),
-      // Die Wochengrenzen kennt der Server; das Kopf-Label holt sie sich von dort
-      // nach, statt die Wochenlogik ein zweites Mal im Client zu führen. Die
-      // rohen Grenzen (reportRangeFrom/To) braucht reportShowsToday() für die
-      // Containment-Prüfung von „Aktuell" bei Auflösung „Woche".
-      onPeriod: ({ from, to }: { from: string; to: string }) => {
-        state.reportPeriod = dateRangeText(from, to);
-        state.reportRangeFrom = from;
-        state.reportRangeTo   = to;
-        if (state.activeTab === 'reports' && state.range === 'week') {
-          updateLabel();
-          syncCurrentButton();
-        }
-      },
-    }).catch((err) => console.error('[Budget] stats render error:', err));
-    return;
-  }
-  if (state.activeTab === 'plan') {
-    setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--reading budget-tab-panel--plan" data-scroll-port="budget" id="budget-plan-panel"></div>');
-    renderPlans(body.querySelector('#budget-plan-panel'), {
-      user: budgetMod._user, currency: state.currency, month: state.month,
-      budgetMode: state.budgetMode, scope: state.scope,
-      formatAmount, categoryLabel, esc,
-      expenseCategories: expenseCategories(),
-      // Identitaetsfarbe je Kategorie wie in Uebersicht und Statistik (D9).
-      categoryColor: (category: string) => categoryColor(categoryColors(state.summary?.byCategory), category),
-      categoryTexture: (category: string) => categoryTexture(categoryColors(state.summary?.byCategory), category),
-    }).catch((err) => console.error('[Budget] plans render error:', err));
-    return;
-  }
-  if (state.activeTab === 'loans') {
-    setHtml(body, renderLoansPage());
-    wireLoansPage();
-    if (window.lucide) lucide.createIcons({ el: body });
-    growBars(body, { selector: '.budget-loan-card__progress span', memo: 'budget-loans' });
-    return;
-  }
-  if (state.activeTab === 'accounts') {
-    const paint = () => {
-      setHtml(body, renderAccountsPage());
-      wireAccountsPage();
-      if (window.lucide) lucide.createIcons({ el: body });
-    };
-    paint(); // sofort aus dem State (beim Mount geladen)
-    // Salden nach zwischenzeitlichen Einträgen frisch ziehen, ohne den Wechsel zu blockieren.
-    loadAccounts().then(() => { if (state.activeTab === 'accounts') paint(); });
-    return;
-  }
-  if (state.activeTab === 'subscriptions') {
-    setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--subscriptions" data-scroll-port="budget" id="budget-subscriptions-panel"></div>');
-    renderSubscriptions(body.querySelector<HTMLElement>('#budget-subscriptions-panel')!, { user: budgetMod._user }).catch((err) => {
-      console.error('[Budget] subscriptions render error:', err);
-    });
-    return;
-  }
-  if (state.activeTab === 'split-expenses') {
-    setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--split-expenses" data-scroll-port="budget" id="budget-split-expenses-panel"></div>');
-    const panel = body.querySelector<HTMLElement>('#budget-split-expenses-panel')!;
-    // Der Titel war bisher der Modulname („Geteilte Ausgaben") und die
-    // Fehlermeldung stand darunter als Beschreibung - ein Leerzustand, der
-    // aussieht, als sei nichts angelegt. Titel ist jetzt der Fehler selbst,
-    // und es gibt einen Weg zurueck.
-    const loadSplitExpenses = () => renderSplitExpenses(panel, { embedded: true, user: budgetMod._user, onAddableChange: syncAddAction })
-      .catch((err) => {
-        console.error('[Budget] split expenses render error:', err);
-        mountLoadError(panel, {
-          title: t('splitExpenses.loadError'),
-          description: t('common.loadErrorDescription'),
-          error: err,
-          retryLabel: t('common.retry'),
-          onRetry: loadSplitExpenses,
-        });
-      });
-    loadSplitExpenses();
-    return;
-  }
+  if (renderSideTab(body)) return;
 
   // Reines Ausgaben-Tracking (keine Einnahmen im Monat): balance = -Ausgaben ist eine
   // Tautologie, die prominente rote Zahl liest sich als „ich bin im Minus" (#504).
@@ -347,6 +257,107 @@ export function renderBody() {
     </div>
   `);
 
+  wireOverview(body);
+}
+
+/** Die Reiter neben der Monatsuebersicht: jeder zeichnet sein eigenes Panel. */
+function renderSideTab(body: Element): boolean {
+  if (state.activeTab === 'reports') {
+    setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--reports" data-scroll-port="budget" id="budget-reports-panel"></div>');
+    renderStats(body.querySelector('#budget-reports-panel'), {
+      user: budgetMod._user, currency: state.currency,
+      budgetMode: state.budgetMode, scope: state.scope,
+      formatAmount, categoryLabel, esc,
+      // Die Katalog-Reihenfolge traegt die Farbe der Kategorie (R19).
+      expenseCategoryKeys: expenseCategories().map((c: any) => c.key),
+      // Zeitraum und Auflösung gehören dem Modul, nicht dem Panel: der Stepper
+      // sitzt im geteilten Kopf, das Panel wählt nur noch die Auflösung.
+      range: state.range,
+      anchor: state.reportAnchor,
+      // Der Leerzustand der Statistik legt von dort einen Eintrag an (R17);
+      // bei `read` gibt es die Handlung nicht. Das Panel reicht den Zeitraum
+      // mit, den es zeigt - der Dialog datiert den Eintrag dort hinein.
+      onAddEntry: readOnly() ? null : (period: any) => openBudgetModal({ mode: 'create', period }),
+      // Die Wochengrenzen kennt der Server; das Kopf-Label holt sie sich von dort
+      // nach, statt die Wochenlogik ein zweites Mal im Client zu führen. Die
+      // rohen Grenzen (reportRangeFrom/To) braucht reportShowsToday() für die
+      // Containment-Prüfung von „Aktuell" bei Auflösung „Woche".
+      onPeriod: ({ from, to }: { from: string; to: string }) => {
+        state.reportPeriod = dateRangeText(from, to);
+        state.reportRangeFrom = from;
+        state.reportRangeTo   = to;
+        if (state.activeTab === 'reports' && state.range === 'week') {
+          updateLabel();
+          syncCurrentButton();
+        }
+      },
+    }).catch((err) => console.error('[Budget] stats render error:', err));
+    return true;
+  }
+  if (state.activeTab === 'plan') {
+    setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--reading budget-tab-panel--plan" data-scroll-port="budget" id="budget-plan-panel"></div>');
+    renderPlans(body.querySelector('#budget-plan-panel'), {
+      user: budgetMod._user, currency: state.currency, month: state.month,
+      budgetMode: state.budgetMode, scope: state.scope,
+      formatAmount, categoryLabel, esc,
+      expenseCategories: expenseCategories(),
+      // Identitaetsfarbe je Kategorie wie in Uebersicht und Statistik (D9).
+      categoryColor: (category: string) => categoryColor(categoryColors(state.summary?.byCategory), category),
+      categoryTexture: (category: string) => categoryTexture(categoryColors(state.summary?.byCategory), category),
+    }).catch((err) => console.error('[Budget] plans render error:', err));
+    return true;
+  }
+  if (state.activeTab === 'loans') {
+    setHtml(body, renderLoansPage());
+    wireLoansPage();
+    if (window.lucide) lucide.createIcons({ el: body });
+    growBars(body, { selector: '.budget-loan-card__progress span', memo: 'budget-loans' });
+    return true;
+  }
+  if (state.activeTab === 'accounts') {
+    const paint = () => {
+      setHtml(body, renderAccountsPage());
+      wireAccountsPage();
+      if (window.lucide) lucide.createIcons({ el: body });
+    };
+    paint(); // sofort aus dem State (beim Mount geladen)
+    // Salden nach zwischenzeitlichen Einträgen frisch ziehen, ohne den Wechsel zu blockieren.
+    loadAccounts().then(() => { if (state.activeTab === 'accounts') paint(); });
+    return true;
+  }
+  if (state.activeTab === 'subscriptions') {
+    setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--subscriptions" data-scroll-port="budget" id="budget-subscriptions-panel"></div>');
+    renderSubscriptions(body.querySelector<HTMLElement>('#budget-subscriptions-panel')!, { user: budgetMod._user }).catch((err) => {
+      console.error('[Budget] subscriptions render error:', err);
+    });
+    return true;
+  }
+  if (state.activeTab === 'split-expenses') {
+    setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--split-expenses" data-scroll-port="budget" id="budget-split-expenses-panel"></div>');
+    const panel = body.querySelector<HTMLElement>('#budget-split-expenses-panel')!;
+    // Der Titel war bisher der Modulname („Geteilte Ausgaben") und die
+    // Fehlermeldung stand darunter als Beschreibung - ein Leerzustand, der
+    // aussieht, als sei nichts angelegt. Titel ist jetzt der Fehler selbst,
+    // und es gibt einen Weg zurueck.
+    const loadSplitExpenses = () => renderSplitExpenses(panel, { embedded: true, user: budgetMod._user, onAddableChange: syncAddAction })
+      .catch((err) => {
+        console.error('[Budget] split expenses render error:', err);
+        mountLoadError(panel, {
+          title: t('splitExpenses.loadError'),
+          description: t('common.loadErrorDescription'),
+          error: err,
+          retryLabel: t('common.retry'),
+          onRetry: loadSplitExpenses,
+        });
+      });
+    loadSplitExpenses();
+    return true;
+  }
+  return false;
+}
+
+/** Die Bedienung der Monatsuebersicht, nachdem renderBody() sie gezeichnet hat. */
+function wireOverview(body: Element) {
   if (window.lucide) lucide.createIcons({ el: body });
   // Die Kategorie-Balken wachsen an ihren Wert (vom letzten gezeigten aus) -
   // ihre Transition lief nie, weil der Endwert schon im Markup steht (ux.js).
@@ -365,7 +376,7 @@ export function renderBody() {
   });
   budgetMod._container!.querySelector('#budget-expenses-only')?.addEventListener('click', () => {
     state.expensesOnly = !state.expensesOnly;
-    try { localStorage.setItem(EXPENSES_ONLY_KEY, state.expensesOnly ? '1' : '0'); } catch (_) { /* Private-Mode: nur diese Sitzung */ }
+    try { localStorage.setItem(EXPENSES_ONLY_KEY, state.expensesOnly ? '1' : '0'); } catch { /* Private-Mode: nur diese Sitzung */ }
     vibrate(10);
     renderBody();
   });
@@ -400,7 +411,7 @@ export function renderBody() {
     if (!sortItem && !accountItem) return;
     if (sortItem) {
       state.ledgerSort = normalizeLedgerSort(sortItem.dataset.ledgerSort);
-      try { localStorage.setItem(LEDGER_SORT_KEY, state.ledgerSort); } catch (_) { /* Private-Mode: nur diese Sitzung */ }
+      try { localStorage.setItem(LEDGER_SORT_KEY, state.ledgerSort); } catch { /* Private-Mode: nur diese Sitzung */ }
     } else {
       const id = accountItem.dataset.ledgerAccount ? parseInt(accountItem.dataset.ledgerAccount, 10) : null;
       if (id === state.accountFilterId) return;
@@ -424,7 +435,7 @@ export function renderBody() {
   });
   budgetMod._container!.querySelector('#budget-group-responsible')?.addEventListener('click', () => {
     state.groupByResponsible = !state.groupByResponsible;
-    try { localStorage.setItem(GROUP_RESPONSIBLE_KEY, state.groupByResponsible ? '1' : '0'); } catch (_) { /* Private-Mode */ }
+    try { localStorage.setItem(GROUP_RESPONSIBLE_KEY, state.groupByResponsible ? '1' : '0'); } catch { /* Private-Mode */ }
     vibrate(10);
     renderBody();
     // Der Eintrag lag im Menue, das mit dem Neuaufbau verschwindet - der Fokus

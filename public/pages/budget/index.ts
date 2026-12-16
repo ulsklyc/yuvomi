@@ -2,7 +2,7 @@
  * Modul: Budget-Tracker (Budget)
  * Zweck: Monatsübersicht, Kategorie-Balkendiagramm (Canvas), Transaktionsliste,
  *        CRUD, CSV-Export
- * Abhängigkeiten: /api.js, /router.js (window.yuvomi)
+ * Abhängigkeiten: /api.js, /utils/toast-show.js
  */
 
 import { api } from '/api.js';
@@ -57,7 +57,7 @@ export async function render(container: HTMLElement, { user }: { user?: { access
       setFallbackCurrency(state.currency);
       state.budgetMode = prefsRes.data?.budget_mode === 'personal' ? 'personal' : 'shared';
       state.members = Array.isArray(usersRes.data) ? usersRes.data : (usersRes.data?.users ?? []);
-    } catch (_) { /* Fallback auf EUR */ }
+    } catch { /* Fallback auf EUR */ }
   }
   state.expensesOnly = localStorage.getItem(EXPENSES_ONLY_KEY) === '1';
   state.groupByResponsible = localStorage.getItem(GROUP_RESPONSIBLE_KEY) === '1';

@@ -9,6 +9,7 @@ import { state, applyLatestMonth, budgetMod, budgetHooks } from './state.ts';
 import { addMonths } from './format.ts';
 import { showBudgetError } from './refusals.ts';
 import type { BudgetAccount, BudgetEntry, BudgetLoans, BudgetSummary } from './types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 type MonthFlight = { month: string };
 
@@ -198,5 +199,5 @@ export async function loadBudgetMeta() {
  * "Erneut versuchen" holt die Kategorien mit (renderBody, Zweig loadError).
  */
 export function reportMetaError() {
-  if (state.metaError && !state.loadError) window.yuvomi?.showToast(t('budget.metaLoadError'), 'danger');
+  if (state.metaError && !state.loadError) showToast(t('budget.metaLoadError'), 'danger');
 }
