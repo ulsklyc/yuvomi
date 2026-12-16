@@ -145,7 +145,6 @@ import { dictBlock, dictValue, decodeEntities, stripTags, unescapeJs } from './d
 import { eachRule } from './css-rules.js';
 import { probeAuth } from './helpers/auth-probe.js';
 import { PLACEHOLDER_PREFIX } from '../tools/installer/field-checks.js';
-import { pageSource } from './page-files.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = resolve(ROOT, 'docs');
@@ -3060,7 +3059,7 @@ const R2_CLAIMS = [
   // week-to-shopping-list hat keinen UI-Aufrufer.
   { where: 'ho_1_d', says: { en: /^One import sends every ingredient from the week's plan to the shared list, sorted by aisle, with the next seven days pre-selected\./, de: /^Ein Import schickt alle Zutaten der Wochenplanung nach Gang sortiert auf die geteilte Liste; die nächsten sieben Tage sind schon ausgewählt\./ },
     holds: (s) => /\/import-meal-plan`/.test(s.shoppingPage) && /addLocalDays\(today, 6\)/.test(s.shoppingPage),
-    what: 'Import-Dialog mit vorausgewaehlten sieben Tagen (public/pages/shopping.js openMealPlanImport)' },
+    what: 'Import-Dialog mit vorausgewaehlten sieben Tagen (public/pages/shopping/dialogs/meal-import.ts openMealPlanImport)' },
   // Vorrat
   { where: 'ho_4_b', says: { en: /^One tap puts it on the shopping list$/, de: /^Ein Tipp setzt es auf die Einkaufsliste$/ },
     holds: (s) => /dataset\.action = 'to-shopping'/.test(s.pantryPage) && /\/import-pantry/.test(s.pantryPage),
@@ -3110,7 +3109,8 @@ function r2Sources() {
   const src = (p) => readFileSync(resolve(ROOT, p), 'utf8');
   return {
     pantryPage: src('public/pages/pantry.js'),
-    shoppingPage: pageSource('shopping'),
+    // Die Zusage haengt am Import-Dialog selbst (Kopplung); sein Verhalten misst test:shopping-page.
+    shoppingPage: src('public/pages/shopping/dialogs/meal-import.ts'),
     pantryReminders: src('server/services/pantry-reminders.js'),
     rewards: src('server/services/rewards.js'),
     twoFactor: src('server/services/two-factor.js'),

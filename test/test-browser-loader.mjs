@@ -575,7 +575,9 @@ const STUBS = {
       if (Array.isArray(globalThis.__sortableCalls)) {
         globalThis.__sortableCalls.push({ el: listEl, opts });
       }
-      return { destroy() {} };
+      // Wer sehen will, ob eine Seite ihre Instanzen wieder abraeumt, setzt
+      // globalThis.__sortableDestroyed auf ein Array und bekommt je destroy() das Element.
+      return { destroy() { if (Array.isArray(globalThis.__sortableDestroyed)) globalThis.__sortableDestroyed.push(listEl); } };
     };
   `,
   '/reminders.js': `

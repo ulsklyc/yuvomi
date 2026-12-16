@@ -680,7 +680,6 @@ test('globale Toolbar- und Kartentitel folgen den semantischen Rollen', () => {
 test('Such- und Schnellformular-Eingaben bleiben bei 16px', () => {
   const notes = readFileSync(new URL('../public/styles/notes.css', import.meta.url), 'utf8');
   const contacts = readFileSync(new URL('../public/styles/contacts.css', import.meta.url), 'utf8');
-  const shopping = readFileSync(new URL('../public/styles/shopping.css', import.meta.url), 'utf8');
 
   // Hier standen zwei doesNotMatch auf .notes-toolbar__search-input und
   // .contacts-toolbar__search-input. Beide Klassen existieren in keinem der 37
@@ -691,13 +690,7 @@ test('Such- und Schnellformular-Eingaben bleiben bei 16px', () => {
   const pageSearch = readFileSync(new URL('../public/styles/page-search.css', import.meta.url), 'utf8');
   assertTypeRole(pageSearch, 'page-search.css', '.page-search__input', '--text-base',
     'die geteilte Seitensuche darf nicht unter 16px fallen (sonst zoomt iOS beim Fokus)');
-  for (const selector of ['quick-add__qty', 'quick-add__cat']) {
-    assert.doesNotMatch(
-      shopping,
-      new RegExp(`\\.${selector}\\s*\\{\\s*font-size:\\s*var\\(--text-sm\\)`),
-      `${selector} darf auf Desktop nicht unter 16px fallen`,
-    );
-  }
+  // Das Schnellfeld des Einkaufs misst test:shopping-page an den gezeichneten Feldern.
 });
 
 // ---------------------------------------------------------------------------

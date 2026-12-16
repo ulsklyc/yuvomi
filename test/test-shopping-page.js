@@ -709,3 +709,71 @@ test('Abhaken quittiert der Tipp selbst, am Haken der Zeile; die Zeilen-Auffrisc
     assert.equal(acks.length, 1, 'die Auffrischung quittiert nichts');
   });
 });
+
+test('Schnellfeld: Name, Menge und Kategorie fallen nirgends unter 16px (sonst zoomt iOS beim Fokus)', async () => {
+  await withShopping({ items: [BROT] }, (page) => {
+    for (const sel of ['#item-name-input', '#item-qty-input', '#item-cat-select']) {
+      const el = page.container.querySelector(sel);
+      assert.ok(el, `Reichweite: ${sel}`);
+      for (const env of [PHONE, DESKTOP]) {
+        const size = KASKADE.value(el, 'font-size', { env });
+        // null: das Blatt des Einkaufs setzt keine eigene Groesse, es gilt die 16px-Rolle des Formularfelds.
+        if (size != null) assert.ok(px(size) >= 16, `${sel} bei ${env.viewport}px: ${size}`);
+      }
+    }
+  });
+});
+
+test('Liste duplizieren, Liste senden, Vorrats-Uebernahme: Abbrechen laeuft ueber die geteilte API (data-action="close-modal", #738)', async () => {
+  await withShopping({ items: [BROT, SALZ], answers: { '/pantry': { data: [], locations: [] } } }, async (page) => {
+    for (const action of ['duplicate-list', 'send-list', 'checked-to-pantry']) {
+      page.menu('list-actions-menu');
+      await page.tap(`[data-action="${action}"]`);
+      /** @type {FakeEl | null} */
+      let cancel = null;
+      await page.openDialog((panel) => { cancel = panel.querySelector('button[data-action="close-modal"]'); });
+      assert.ok(cancel, `${action}: Abbrechen ist der delegierte Knopf des Modals`);
+      assert.equal(/** @type {any} */ (cancel).textContent, 'common.cancel');
+      page.doc.querySelectorAll('.modal-overlay').forEach((/** @type {FakeEl} */ o) => o.remove());
+    }
+  });
+});
+
+test('Verlassen der Seite: jede Zieh-Instanz der Liste wird abgeraeumt (R20, Heap-Snapshot)', async () => {
+  /** @type {{ el: FakeEl }[]} */
+  const made = [];
+  /** @type {FakeEl[]} */
+  const destroyed = [];
+  await withShopping({
+    items: [BROT, MILCH],
+    globals: { __sortableCalls: made, __sortableDestroyed: destroyed },
+  }, async (page) => {
+    await page.quiet();
+    assert.ok(made.length > 0, 'Reichweite: die Liste haengt das Ziehen ein');
+    assert.equal(destroyed.length, 0, 'solange die Seite steht, lebt es');
+  });
+  // withShopping bricht beim Aufraeumen das Seitensignal ab - wie der Router beim Verlassen.
+  assert.equal(destroyed.length, made.length, 'die Zieh-Instanzen ueberleben das Verlassen der Seite nicht');
+});
+
+test('Nur lesen: der Haken ist ein Zeichen - kein Hover-Rahmen, neutraler Zeiger, kein Pop; die Zeile verspricht kein Antippen (#1265)', async () => {
+  await withShopping({ access: 'read', items: [BROT, SALZ] }, (page) => {
+    const check = /** @type {FakeEl} */ (page.container.querySelector('.shopping-item[data-item-id="5"] .item-check'));
+    const ticked = /** @type {FakeEl} */ (page.container.querySelector('.shopping-item[data-item-id="7"] .item-check'));
+    const row = page.container.querySelector('.shopping-item[data-item-id="5"]');
+    assert.ok(check?.classList.contains('item-check--static') && ticked?.classList.contains('item-check--static'), 'Reichweite: die Zeichen stehen');
+    const hover = (/** @type {FakeEl} */ el) => hasState(new Map([[el, new Set(['hover'])]]));
+    // Gegenpol: derselbe Haken als Knopf traegt unter dem Zeiger den Rahmen im Modulton.
+    const knopf = elementOf('<div class="shopping-page"><button class="item-check"></button></div>', '.item-check');
+    const ring = KASKADE.value(knopf, 'border-top-color', { env: DESKTOP, pseudo: 'before', state: hover(knopf) });
+    assert.notEqual(ring, KASKADE.value(knopf, 'border-top-color', { env: DESKTOP, pseudo: 'before' }), 'Gegenprobe: der Knopf lockt');
+    assert.notEqual(KASKADE.value(check, 'border-top-color', { env: DESKTOP, pseudo: 'before', state: hover(check) }), ring, 'das Zeichen lockt nicht');
+    assert.equal(KASKADE.value(check, 'cursor', { env: DESKTOP }), 'default');
+    assert.equal(KASKADE.value(ticked, 'cursor', { env: DESKTOP }), 'default', 'auch abgehakt (schlaegt `.item-check--checked`)');
+    assert.equal(KASKADE.value(row, 'cursor', { env: DESKTOP }), 'default', 'die Zeile verspraeche sonst ein Antippen');
+    for (const el of [check, ticked]) {
+      assert.ok([null, 'none'].includes(KASKADE.value(el, 'animation-name', { env: DESKTOP })), 'kein Haken animiert aus dem Stylesheet');
+      assert.ok([null, 'none'].includes(KASKADE.value(el, 'animation-name', { env: DESKTOP, pseudo: 'before' })));
+    }
+  });
+});
