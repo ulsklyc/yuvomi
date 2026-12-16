@@ -82,6 +82,7 @@ const entry = (userId, dateKey, { source, type, id = 0, position = 0, note = nul
  * early, late and night shifts, a free day, today's override as the overview seed holds it
  * and an extra on top, a vacation on Saturday.
  */
+/** @type {Array<[string, string, unknown, number]>} */
 const WEEK = [['GET', '/api/v1/schedule/entries', {
   data: {
     entries: [
@@ -157,6 +158,7 @@ const rowId = (result) => Number(/** @type {{ lastInsertRowid: number | bigint }
  */
 export function seed({ db, ids, shift, dates }) {
   const { admin, member } = ids;
+  /** @param {number} days */
   const june = (days) => shift(dates.today, 82 + days);
 
   const type = db.prepare(`
