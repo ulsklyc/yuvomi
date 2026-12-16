@@ -40,7 +40,7 @@ import { shoppingEntry } from './product.ts';
  * Die Zahl ist dieselbe, die das Subjekt nennt: `visibleItems()` ist der
  * gefilterte UND gesuchte Satz, und `sendToShopping` bekommt genau ihn.
  */
-export function renderBulkBar() {
+export function renderBulkBar(): void {
   const products = state.filter === 'low' ? lowProducts() : [];
   // Die Pille traegt genau EINE Aktion, und die schreibt in den EINKAUF
   // (#1265): ohne Schreibrecht dort endete sie im 403 - also keine Pille.
@@ -55,7 +55,7 @@ export function renderBulkBar() {
     actions: [{
       label: t('pantry.toShoppingAll'),
       count: products.length,
-      onClick: (btn) => {
+      onClick: (btn: HTMLButtonElement) => {
         const now = lowProducts();
         sendToShopping(now, btn, now.map(shoppingEntry));
       },

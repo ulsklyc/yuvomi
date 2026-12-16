@@ -9,6 +9,7 @@ import { errorSentence } from '/utils/friendly-error.js';
 import { normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.js';
 import { formatQuantity } from './format.ts';
 import { ensureLists } from './data.ts';
+import type { PantryItem, PantryProductEntry, PantryProductItem, PantryShortfallItem, PantryTransferEntry } from './types.ts';
 
 // --------------------------------------------------------
 // Einkaufsliste
@@ -19,19 +20,19 @@ import { ensureLists } from './data.ts';
  * Mindestbestand bleibt die Menge offen - im Laden entscheidet man selbst.
  * Takes a batch, or a product's total as `{ quantity, min_quantity, unit }`.
  */
-export function shortfallText(item) {
+export function shortfallText(item: PantryShortfallItem): string | null {
   if (item.min_quantity == null) return null;
   const missing = normalizePantryQuantity(Number(item.min_quantity) - Number(item.quantity), { fallback: 0 });
   if (missing <= 0) return null;
   // Derselbe Helfer wie die Zeile: auch auf dem Einkaufszettel „2 Dosen".
-  return pantryQuantityLabel(missing, item.unit, { t, formatNumber: formatQuantity });
+  return pantryQuantityLabel(missing, item.unit as string, { t, formatNumber: formatQuantity });
 }
 
 /**
  * `entries` overrides what goes over: a product is handed over by its product
  * id (`pantry_product_id`) with its shortfall (shoppingEntry).
  */
-export async function sendToShopping(items, btn, entries = null) {
+export async function sendToShopping(items: Array<PantryItem | PantryProductEntry | PantryProductItem>, btn: HTMLButtonElement | null, entries: PantryTransferEntry[] | null = null): Promise<void> {
   if (!items.length) return;
   // Zweite Linie hinter Warenkorb und Pille - auch fuer einen Knoten, den ein
   // Rechtewechsel ueberholt hat.
@@ -57,7 +58,7 @@ export async function sendToShopping(items, btn, entries = null) {
   if (btn) btn.disabled = true;
   try {
     const res = await api.post(`/shopping/${target.id}/import-pantry`, {
-      items: entries ?? items.map((item) => ({ pantry_item_id: item.id, quantity: shortfallText(item) })),
+      items: entries ?? items.map((item) => ({ pantry_item_id: item.id, quantity: shortfallText(item as PantryItem) })),
     });
     const { added = 0, skipped = 0, added_ids: addedIds = [] } = res.data ?? {};
     if (!added) {

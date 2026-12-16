@@ -4,11 +4,12 @@
 
 import { api } from '/api.js';
 import { pantryMod, state, settledAt } from './state.ts';
+import type { PantryShoppingList } from './types.ts';
 
 // --------------------------------------------------------
 // Laden
 // --------------------------------------------------------
-export async function loadPantry() {
+export async function loadPantry(): Promise<void> {
   const startedAt = ++pantryMod._pantryLoadSeq;
   const res = await api.get('/pantry');
   // Wer aelter ist als das, was schon steht, fasst den Stand nicht mehr an.
@@ -36,9 +37,9 @@ export async function loadPantry() {
 }
 
 /** Einkaufslisten nachladen (erst wenn eine Übergabe ansteht). */
-export async function ensureLists() {
+export async function ensureLists(): Promise<PantryShoppingList[]> {
   if (state.lists) return state.lists;
   const res = await api.get('/shopping');
   state.lists = res.data ?? [];
-  return state.lists;
+  return state.lists as PantryShoppingList[];
 }

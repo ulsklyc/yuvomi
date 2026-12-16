@@ -6,9 +6,10 @@ import { t, getNumberFormat } from '/i18n.js';
 import { pantryQuantityLabel } from '/shared/pantry-units.js';
 import { daysUntil, pantryExpiryPhrase, pantryItemStatus } from '/utils/pantry-status.js';
 import { state, intents } from './state.ts';
+import type { PantryItem, PantryBadge, PantryQuantity, PantryStock } from './types.ts';
 
 /** Die Menge, die die Zeile ZEIGT: die Absicht, sonst der Serverstand. */
-export function quantityOf(item) {
+export function quantityOf(item: PantryItem): number {
   const intent = intents.get(item?.id);
   return intent ? intent.quantity : Number(item?.quantity ?? 0);
 }
@@ -21,7 +22,7 @@ export function quantityOf(item) {
  * `pantryItemStatus` und `shortfallText` unveraendert und bekommen einfach den
  * ueberlagerten Artikel.
  */
-export function withIntent(item) {
+export function withIntent(item: PantryItem): PantryItem {
   const intent = intents.get(item?.id);
   return intent ? { ...item, quantity: intent.quantity } : item;
 }
@@ -35,7 +36,7 @@ export function withIntent(item) {
  * getNumberFormat() formatiert in der Format-Locale der Region - die
  * Zahlenformat-Präferenz ist von der UI-Sprache entkoppelt (#521).
  */
-export function formatQuantity(value) {
+export function formatQuantity(value: number | string): string {
   return getNumberFormat({ maximumFractionDigits: 2 }).format(Number(value) || 0);
 }
 
@@ -48,15 +49,15 @@ export function formatQuantity(value) {
  * dann der nackte Schlüssel in der Zeile („1 pantry.units.Stk"), und zwar an
  * der Stelle, an der die Menge steht. Der Rohwert ist immer noch lesbar.
  */
-export function unitLabel(unit) {
+export function unitLabel(unit: string | null | undefined): string {
   const key = `pantry.units.${unit}`;
   const label = t(key);
   return label === key ? String(unit ?? '') : label;
 }
 
 /** „6 Dosen", nicht „6 Dose": die Einheit flektiert mit der Menge (W2). */
-export function quantityText(item) {
-  return pantryQuantityLabel(item.quantity, item.unit, { t, formatNumber: formatQuantity });
+export function quantityText(item: PantryQuantity): string {
+  return pantryQuantityLabel(item.quantity as number | string, item.unit as string, { t, formatNumber: formatQuantity });
 }
 
 /**
@@ -64,7 +65,7 @@ export function quantityText(item) {
  * ein Badge auf jeder Zeile wäre Ornament und würde genau die Zeilen entwerten,
  * die wirklich Aufmerksamkeit brauchen.
  */
-export function expiryBadge(item) {
+export function expiryBadge(item: PantryItem): PantryBadge | null {
   const { expiry } = pantryItemStatus(item, state.todayKey);
   if (!expiry) return null;
 
@@ -83,7 +84,7 @@ export function expiryBadge(item) {
  * badge stands on the row that stands for the product, never on a batch row
  * under it.
  */
-export function stockBadge(stock) {
+export function stockBadge(stock: PantryStock | null | undefined): PantryBadge | null {
   if (!stock) return null;
   if (stock.out) return { tone: 'danger', text: t('pantry.badgeOut') };
   if (stock.low) return { tone: 'warning', text: t('pantry.badgeLow') };

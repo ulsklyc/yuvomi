@@ -13,6 +13,7 @@ import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { queueWrite, settleUnknownStock } from './stock.ts';
+import type { PantryIntent, PantryItem } from './types.ts';
 
 /**
  * Optimistischer ±-Schritt. Der PATCH wird entprellt, damit mehrfaches Tippen
@@ -23,11 +24,11 @@ import { queueWrite, settleUnknownStock } from './stock.ts';
  * dem Finger, sobald er den aktiven Filter verlässt, wäre der nächste Tap ein
  * Fehltap. Die Auswahl aktualisiert sich beim nächsten vollen Render.
  */
-export function adjustQuantity(item, direction, row) {
+export function adjustQuantity(item: PantryItem, direction: number, row: HTMLElement): void {
   // Zweite Linie hinter dem fehlenden Stepper: ohne Schreibrecht keine
   // optimistische Menge und kein PATCH.
   if (readOnly()) return;
-  const step = Number(row.querySelector('.pantry-stepper')?.dataset.step) || 1;
+  const step = Number(row.querySelector<HTMLElement>('.pantry-stepper')?.dataset.step) || 1;
   // Der Ausgangspunkt ist, was die Zeile ZEIGT - eine schon laufende Absicht
   // eingeschlossen, sonst zaehlte jeder Schritt vom Serverstand aus neu.
   const previous = quantityOf(item);
@@ -98,7 +99,7 @@ export function adjustQuantity(item, direction, row) {
   });
   const timer = setTimeout(send, pantryMod.QUANTITY_DEBOUNCE_MS_OVERRIDE ?? QUANTITY_DEBOUNCE_MS);
 
-  const intent = {
+  const intent: PantryIntent = {
     quantity: next,
     seq,
     timer,

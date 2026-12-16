@@ -14,6 +14,7 @@ import { state } from '../state.ts';
 import { quantityText, expiryBadge, stockBadge } from '../format.ts';
 import { productStock, placeFilterId, productKeyOf, batchesByProduct, productTotal, productTotalText, placeText } from '../products.ts';
 import { readOnly } from '../common.ts';
+import type { PantryItem, PantryRowOptions, PantryBadge, PantryStock } from '../types.ts';
 
 /**
  * How a batch row is drawn, from the state alone, so a row rebuilt after a step
@@ -29,7 +30,7 @@ import { readOnly } from '../common.ts';
  * once (as productEl() gets `product.stock`); a single row rebuilt after a
  * step builds them itself.
  */
-export function rowOptions(item, byProduct = batchesByProduct(), stock = productStock()) {
+export function rowOptions(item: PantryItem, byProduct: Map<string, PantryItem[]> = batchesByProduct(), stock: Map<string, PantryStock> = productStock()): PantryRowOptions {
   const siblings = byProduct.get(productKeyOf(item)) ?? [item];
   const several = siblings.length > 1;
   const batch = several && (state.filter === 'all' || state.filter === 'low');
@@ -37,12 +38,12 @@ export function rowOptions(item, byProduct = batchesByProduct(), stock = product
     batch,
     byDate: batch && new Set(siblings.map((b) => b.location_id ?? 'none')).size === 1,
     total: several ? productTotal(siblings) : null,
-    stock: several ? null : (stock.get(productKeyOf(item)) ?? pantryStockStatus(item.quantity, item.min_quantity)),
+    stock: several ? null : (stock.get(productKeyOf(item)) ?? pantryStockStatus(item.quantity, item.min_quantity)) as PantryStock,
   };
 }
 
 /** The title of a batch under its product: its date when the place is the same for all. */
-function batchTitle(item, opts) {
+function batchTitle(item: PantryItem, opts: PantryRowOptions) {
   if (!opts.byDate) return placeText(item);
   return item.expires_on
     ? t('pantry.bestBefore', { date: dateText(item.expires_on) })
@@ -57,7 +58,7 @@ function batchTitle(item, opts) {
  * mit „· MHD" beginnt. Jeder Teil traegt sein „ · " vorn im Text; beim ersten
  * wandert es in den eigenen Knoten.
  */
-export function whereEl(parts) {
+export function whereEl(parts: HTMLElement[]) {
   const where = document.createElement('span');
   where.className = 'pantry-row__where';
   const [first] = parts;
@@ -81,7 +82,7 @@ export function whereEl(parts) {
  * Neuzeichnen spielte sie sonst an unberuehrten Zeilen (test:motion R18).
  * Unter reduzierter Bewegung und im verborgenen Tab nichts.
  */
-export function acknowledgeQuantity(el) {
+export function acknowledgeQuantity(el: Element | null) {
   if (!el || typeof el.animate !== 'function') return;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
   const tint = getComputedStyle(el).getPropertyValue('--pantry-step-tint').trim();
@@ -93,7 +94,7 @@ export function acknowledgeQuantity(el) {
 }
 
 /** Die Status-Etiketten einer Zeile als EIN Knoten (Metazeile, R24). */
-function badgesEl(badges) {
+function badgesEl(badges: PantryBadge[]) {
   const wrap = document.createElement('span');
   wrap.className = 'pantry-row__badges';
   for (const badge of badges) {
@@ -105,7 +106,7 @@ function badgesEl(badges) {
   return wrap;
 }
 
-export function rowEl(item, opts = rowOptions(item)) {
+export function rowEl(item: PantryItem, opts: PantryRowOptions = rowOptions(item)) {
   const stock = opts.stock ?? null;
   const place = placeText(item);
   // Under its product a batch is told apart by its place; the controls name
@@ -222,13 +223,13 @@ export function rowEl(item, opts = rowOptions(item)) {
   // DER STATUS FOLGT DER MENGE (R24): „1 Stück · Fast leer". Die beiden
   // Etiketten bleiben EIN Knoten (Critique 2026-08-13: was zusammen gelesen
   // wird, steht zusammen), den Mittelpunkt davor setzt CSS.
-  const badges = [expiryBadge(item), stockBadge(stock)].filter(Boolean);
+  const badges = [expiryBadge(item), stockBadge(stock)].filter(Boolean) as PantryBadge[];
   if (badges.length) meta.appendChild(badgesEl(badges));
 
   // MHD, Ort und Summe bilden die zweite Haelfte der Metazeile. Als EIN Knoten,
   // damit sie auf einer schmalen Zeile mit Status gemeinsam in eine eigene
   // Zeile ruecken (pantry.css) - weggelassen wird das MHD dort nicht mehr.
-  const whereParts = [];
+  const whereParts: HTMLElement[] = [];
 
   /* MHD und Lagerort sind EIGENE Knoten, keine zusammengefügte Zeichenkette.
    *
@@ -389,7 +390,7 @@ export function rowEl(item, opts = rowOptions(item)) {
 }
 
 /** Kontextuelle Einkaufs-Aktion einer Zeile; nur bei leeren/knappen Artikeln. */
-export function cartEl(item, label = item.name) {
+export function cartEl(item: Pick<PantryItem, 'name'>, label: string = item.name) {
   const cart = document.createElement('button');
   cart.type = 'button';
   cart.className = 'row-action pantry-row__cart';

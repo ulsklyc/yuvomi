@@ -5,7 +5,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
-import { openModal as openSharedModal, closeModal as closeSharedModal, reportFieldError, reportFieldErrors, constraintErrors, whenModalClosed, beginModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal as closeSharedModal, reportFieldError, reportFieldErrors, constraintErrors, whenModalClosed, beginModalOpen, type DialogHandle } from '/components/modal.js';
 /** @typedef {import('/components/modal.js').DialogHandle} DialogHandle */
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
 import { errorSentence } from '/utils/friendly-error.js';
@@ -20,6 +20,7 @@ import { MAX_PANTRY_QUANTITY, normalizePantryQuantity } from '/shared/pantry-uni
 import { quantityOf, withIntent, formatQuantity, quantityText } from '../format.ts';
 import { readOnly, stateItem } from '../common.ts';
 import { queueWrite, applyServerQuantity, reloadList, stockOutcomeOpen, markStockUnknown } from '../stock.ts';
+import type { PantryItem } from '../types.ts';
 
 /**
  * From the item dialog to the take dialog. The item dialog closes first, with
@@ -34,7 +35,7 @@ import { queueWrite, applyServerQuantity, reloadList, stockOutcomeOpen, markStoc
  * newer dialog, and openModal() closed that one.
  * @param {any} item
  */
-export async function switchToTake(item) {
+export async function switchToTake(item: PantryItem) {
   if (readOnly()) return;
   const closed = await closeSharedModal();
   if (closed === false) return;
@@ -51,7 +52,7 @@ export async function switchToTake(item) {
  * @param {number} value
  * @returns {string}
  */
-function takeUnitText(unit, value) {
+function takeUnitText(unit: string, value: number) {
   const key = `pantry.units.${unit}`;
   const label = t(key, { count: Number.isFinite(value) ? value : 0 });
   return label === key ? String(unit ?? '') : label;
@@ -61,22 +62,22 @@ function takeUnitText(unit, value) {
  * The take dialog: one amount in the unit of the batch.
  * @param {any} item
  */
-export function openTakeModal(item) {
+export function openTakeModal(item: PantryItem) {
   if (readOnly()) return;
-  const current = withIntent(stateItem(item.id) ?? item);
+  const current: PantryItem = withIntent(stateItem(item.id) ?? item);
   // One Idempotency-Key per dialog (#2069, the rule of a dose): a second tap
   // after an answer that never came sends the same key, and the server answers
   // with the first take instead of taking a second time.
   // `openKey`: the key of the last try whose outcome stayed open, so that the
   // answer to its retry is known to be maybe a replay (submitTake).
-  const attempt = { key: randomIdempotencyKey(), amount: /** @type {number | null} */ (null), openKey: /** @type {string | null} */ (null) };
+  const attempt: { key: string; amount: number | null; openKey: string | null } = { key: randomIdempotencyKey(), amount: /** @type {number | null} */ (null), openKey: /** @type {string | null} */ (null) };
   /**
    * This dialog's own handle from openModal() (#3059): the answer closes this
    * dialog and no other, the successor of captureModalContext(). Set before the
    * first submit can come, which needs the dialog on screen.
    * @type {DialogHandle | null}
    */
-  let handle = null;
+  let handle: DialogHandle | null = null;
   const dialog = {
     title: t('pantry.takeTitle', { name: current.name }),
     size: 'sm',
@@ -111,10 +112,10 @@ export function openTakeModal(item) {
         </div>
       </form>`,
     /** @param {HTMLElement} panel */
-    onSave(panel) {
-      const input = /** @type {HTMLInputElement | null} */ (panel.querySelector('#pantry-take-amount'));
+    onSave(panel: HTMLElement) {
+      const input = panel.querySelector<HTMLInputElement>('#pantry-take-amount');
       const suffix = panel.querySelector('#pantry-take-amount-suffix');
-      const more = /** @type {HTMLElement | null} */ (panel.querySelector('#pantry-take-more'));
+      const more = panel.querySelector<HTMLElement>('#pantry-take-more');
       // More than is in stock is allowed (the batch goes to 0), but said
       // before the tap: a warning, not a refusal (DESIGN.md, "Nachfragen ohne
       // Sperre").
@@ -127,7 +128,7 @@ export function openTakeModal(item) {
           more.textContent = over ? t('pantry.takeMoreThanStock') : '';
         }
       });
-      panel.querySelector('#pantry-take-form')?.addEventListener('submit', (e) => {
+      panel.querySelector('#pantry-take-form')?.addEventListener('submit', (e: Event) => {
         e.preventDefault();
         submitTake(panel, current, attempt, handle);
       });
@@ -142,7 +143,7 @@ export function openTakeModal(item) {
  * @param {HTMLInputElement | null} input
  * @returns {number | null}
  */
-function takeAmountOf(input) {
+function takeAmountOf(input: HTMLInputElement | null) {
   return parseAmountInput(input?.value ?? '');
 }
 
@@ -153,12 +154,12 @@ function takeAmountOf(input) {
  * @param {{ key: string, amount: number | null, openKey?: string | null }} [attempt] the dialog's key (openTakeModal)
  * @param {DialogHandle | null} [dialog] the take dialog's handle (openTakeModal)
  */
-export async function submitTake(panel, item, attempt = { key: randomIdempotencyKey(), amount: null }, dialog = null) {
+export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: { key: string; amount: number | null; openKey?: string | null } = { key: randomIdempotencyKey(), amount: null }, dialog: DialogHandle | null = null) {
   // A dialog overtaken by a change of rights: the POST would end in a 403.
   if (readOnly()) return;
-  const form = /** @type {HTMLFormElement | null} */ (panel.querySelector('#pantry-take-form'));
-  const input = /** @type {HTMLInputElement | null} */ (panel.querySelector('#pantry-take-amount'));
-  const submit = /** @type {HTMLButtonElement | null} */ (panel.querySelector('#pantry-take-submit'));
+  const form = panel.querySelector<HTMLFormElement>('#pantry-take-form');
+  const input = panel.querySelector<HTMLInputElement>('#pantry-take-amount');
+  const submit = panel.querySelector<HTMLButtonElement>('#pantry-take-submit');
   if (reportFieldErrors(constraintErrors(form))) return;
   const value = takeAmountOf(input);
   const problem = value === null ? t('common.required')
@@ -236,18 +237,18 @@ export async function submitTake(panel, item, attempt = { key: randomIdempotency
           throw err;
         }
       }),
-      onError: (err) => showToast(errorSentence(err), 'danger'),
+      onError: (err: unknown) => showToast(errorSentence(err), 'danger'),
     });
   } catch (err) {
     if (submit) submit.disabled = false;
     // An answer that never came (network, 5xx, still running): the take may
     // have been booked, so a second tap keeps the key. Any other refusal
     // booked nothing, and a new tap is a new take.
-    if (!outcomeUnknown(/** @type {any} */ (err))) attempt.key = randomIdempotencyKey();
+    if (!outcomeUnknown(err as { status?: number })) attempt.key = randomIdempotencyKey();
     else attempt.openKey = attempt.key;
     showToast(errorSentence(err), 'danger');
     // The batch is gone (deleted elsewhere): the list shows what is there.
-    if (/** @type {any} */ (err)?.status === 404) {
+    if ((err as { status?: number })?.status === 404) {
       dialog?.close({ force: true });
       reloadList();
     }

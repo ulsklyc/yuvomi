@@ -19,7 +19,7 @@ import { refreshRowQuantity } from './views/product.ts';
  * @param {() => Promise<T>} write
  * @returns {Promise<T>}
  */
-export function queueWrite(id, write) {
+export function queueWrite<T>(id: number, write: () => Promise<T>): Promise<T> {
   const run = (writeQueues.get(id) ?? Promise.resolve()).then(write);
   const end = run.then(() => {}, () => {});
   writeQueues.set(id, end);
@@ -44,7 +44,7 @@ export function queueWrite(id, write) {
  * @param {any} data
  * @param {number} shift - what the take (negative) or undo (positive) moved
  */
-export function applyServerQuantity(id, data, shift) {
+export function applyServerQuantity(id: number, data: { quantity?: number | string | null } | null | undefined, shift: number): void {
   const current = stateItem(id);
   if (!current) return;
   current.quantity = normalizePantryQuantity(data?.quantity, { fallback: Number(current.quantity) });
@@ -80,7 +80,7 @@ export function reloadList() {
  * the one it was counted from, and the batch is known.
  * @param {number} id
  */
-export function settleUnknownStock(id) {
+export function settleUnknownStock(id: number): void {
   if (!unknownStock.delete(id)) return;
   const current = stateItem(id);
   const waiting = intents.get(id);
@@ -98,7 +98,7 @@ export function settleUnknownStock(id) {
  * booked. The Idempotency-Key still follows outcomeUnknown (submitTake).
  * @param {any} err
  */
-export function stockOutcomeOpen(err) {
+export function stockOutcomeOpen(err: any): boolean {
   return outcomeUnknown(err) && err?.status !== 429;
 }
 
@@ -107,7 +107,7 @@ export function stockOutcomeOpen(err) {
  * batch is unknown until its stock is read again, and the list asks the server.
  * @param {number} id
  */
-export function markStockUnknown(id) {
+export function markStockUnknown(id: number): void {
   dropWaitingStep(id);
   unknownStock.add(id);
   reloadList();
@@ -121,7 +121,7 @@ export function markStockUnknown(id) {
  * and the row shows the last stock the server confirmed.
  * @param {number} id
  */
-function dropWaitingStep(id) {
+function dropWaitingStep(id: number): void {
   const waiting = intents.get(id);
   if (!waiting) return;
   clearTimeout(waiting.timer);

@@ -47,7 +47,7 @@ export interface PantryLocation {
 }
 
 /** A shopping category, as the pantry reads them for its sections. */
-export interface PantryCategory {
+interface PantryCategory {
   id: number;
   name: string;
   icon?: string | null;
@@ -103,7 +103,7 @@ export interface PantryIntent {
 }
 
 /** The handle of the shared search field (utils/page-search.js). */
-export interface PantrySearchHandle {
+interface PantrySearchHandle {
   input: HTMLInputElement;
   setValue: (value: string) => void;
   clear: () => void;
@@ -124,4 +124,77 @@ export interface PantryModuleState {
 /** The calls from a lower part up into a higher one (state.ts, pantryHooks). */
 export interface PantryHooks {
   renderList: typeof renderList | null;
+}
+
+/** An expiry or stock badge of a row (expiryBadge, stockBadge). */
+export interface PantryBadge {
+  tone: string;
+  text: string;
+}
+
+/** Quantity and unit as a row or a product total carries them. */
+export interface PantryQuantity {
+  quantity: number | string | null;
+  unit: string | undefined;
+}
+
+/** What a shortfall needs: a batch, or a product's total as an object. */
+export interface PantryShortfallItem {
+  quantity: number | string;
+  min_quantity: number | string | null | undefined;
+  unit: string | undefined;
+}
+
+/** One entry of a pantry-to-shopping transfer, as the API takes it. */
+export interface PantryTransferEntry {
+  pantry_item_id?: number | null;
+  pantry_product_id?: number | null;
+  quantity?: string | null;
+  [key: string]: any;
+}
+
+/** One category section of the product list (productSections). */
+export interface PantryProductSection {
+  key: string;
+  label: string;
+  products: PantryProductEntry[];
+}
+
+/** The payload POST/PUT /pantry takes (saveItem). */
+export interface PantryItemPayload {
+  name: string;
+  quantity: number;
+  unit: string;
+  location_id: number | null;
+  category: string;
+  expires_on: string | null;
+  notes: string | null;
+  min_quantity?: number | null;
+}
+
+/** The options rowEl() takes; rowOptions() fills all four, other callers fewer. */
+export interface PantryRowOptions {
+  batch: boolean;
+  byDate?: boolean;
+  total: number | null;
+  stock?: PantryStock | null;
+}
+
+/** A product as productEntryOf() finds it after a step (no category, no search flag). */
+export interface PantryProductItem {
+  key: string;
+  id: number | null;
+  name: string;
+  unit: string | undefined;
+  minQuantity: number | null;
+  batches: PantryItem[];
+  stock: PantryStock;
+}
+
+/** A section of the pantry list: products in a category, products for "low", or flat batches. */
+export interface PantryListSection {
+  key: string;
+  label: string | null;
+  products?: PantryProductEntry[];
+  items?: PantryItem[];
 }

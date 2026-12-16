@@ -9,6 +9,7 @@ import { locationLabel } from '/utils/pantry-locations.js';
 import { PANTRY_FILTERS, pantryFilterCounts } from '/utils/pantry-status.js';
 import { pantryMod, state, pendingDeletes } from '../state.ts';
 import { withIntent } from '../format.ts';
+import type { PantryItem } from '../types.ts';
 
 /**
  * Filter-Chips. Ein Zustand ohne Treffer bekommt keine Chip: eine Chip, die
@@ -21,8 +22,8 @@ import { withIntent } from '../format.ts';
  * dann muss der Aufrufer auch die Liste neu zeichnen, sonst zeigen die Chips
  * „Alle" und die Liste weiter die alte gefilterte Teilmenge.
  */
-export function renderFilters() {
-  const bar = pantryMod._container?.querySelector('#pantry-filters');
+export function renderFilters(): { wasReset: boolean } {
+  const bar = pantryMod._container?.querySelector<HTMLElement>('#pantry-filters');
   if (!bar) return { wasReset: false };
 
   // Kanten-Anriss der Chip-Leiste. Sie scrollt horizontal (gemessen 135px
@@ -40,7 +41,7 @@ export function renderFilters() {
 
   const shown = state.items.map(withIntent);
   const counts = filterCounts();
-  const active = PANTRY_FILTERS.filter((key) => counts[key] > 0);
+  const active = PANTRY_FILTERS.filter((key: string) => counts[key] > 0);
   const places = placeChips(shown);
   const ids = [...active, ...places.map((chip) => chip.id)];
 
@@ -60,13 +61,13 @@ export function renderFilters() {
   }
   bar.hidden = false;
 
-  const labels = {
+  const labels: Record<string, { key: string; icon: string }> = {
     expired: { key: 'pantry.filterExpired', icon: 'circle-alert' },
     soon: { key: 'pantry.filterSoon', icon: 'clock' },
     low: { key: 'pantry.filterLow', icon: 'package-open' },
   };
 
-  const chips = [{ id: 'all', label: t('pantry.filterAll'), icon: 'boxes', count: null }];
+  const chips: Array<{ id: string; label: string; icon: string; count: number | null }> = [{ id: 'all', label: t('pantry.filterAll'), icon: 'boxes', count: null }];
   for (const key of active) {
     chips.push({ id: key, label: t(labels[key].key), icon: labels[key].icon, count: counts[key] });
   }
@@ -82,7 +83,7 @@ export function renderFilters() {
 
   if (window.lucide) window.lucide.createIcons({ el: bar });
 
-  const activeChip = bar.querySelector('.filter-chip--active');
+  const activeChip = bar.querySelector<HTMLElement>('.filter-chip--active');
   if (hadFocus) activeChip?.focus({ preventScroll: true });
 
   // Die Chip-Leiste scrollt horizontal; ein aktiver Chip außerhalb des
@@ -108,14 +109,14 @@ export function renderFilters() {
  * chip for a place without a batch (a dead end), and batches without a place
  * get none either.
  */
-export function placeChips(items) {
-  const counts = new Map();
+export function placeChips(items: PantryItem[]): Array<{ id: string; label: string; icon: string; count: number }> {
+  const counts = new Map<number, number>();
   for (const item of items) {
     if (item.location_id != null) counts.set(item.location_id, (counts.get(item.location_id) ?? 0) + 1);
   }
   return state.locations
     .filter((loc) => counts.has(loc.id))
-    .map((loc) => ({ id: `place:${loc.id}`, label: locationLabel(loc.name), icon: loc.icon || 'map-pin', count: counts.get(loc.id) }));
+    .map((loc) => ({ id: `place:${loc.id}`, label: locationLabel(loc.name), icon: loc.icon || 'map-pin', count: counts.get(loc.id)! }));
 }
 
 /**
@@ -123,6 +124,6 @@ export function placeChips(items) {
  * "Running low" per product, a product without batches included when it has a
  * minimum (#1448, step 3; #2118).
  */
-export function filterCounts() {
+export function filterCounts(): Record<string, number> {
   return pantryFilterCounts(state.items.filter((i) => !pendingDeletes.has(i.id)).map(withIntent), state.todayKey, state.products);
 }

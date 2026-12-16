@@ -10,6 +10,7 @@ import { pantryHooks } from '../state.ts';
 import { readOnly } from '../common.ts';
 import { loadPantry } from '../data.ts';
 import { renderFilters } from '../views/filters.ts';
+import type { PantryLocation } from '../types.ts';
 
 // --------------------------------------------------------
 // Lagerort-Verwaltung
@@ -47,8 +48,8 @@ export async function openLocationManager() {
   openSharedModal({
     title: t('pantry.manageLocations'),
     content: '<yuvomi-category-manager></yuvomi-category-manager>',
-    onSave: (panel) => {
-      const manager = panel.querySelector('yuvomi-category-manager');
+    onSave: (panel: HTMLElement) => {
+      const manager = panel.querySelector<HTMLElement & { configure(opts: Record<string, unknown>): void }>('yuvomi-category-manager');
       if (!manager) return;
       manager.addEventListener('category-manager-changed', onChanged);
       // Dieselbe geteilte Komponente wie Einkaufskategorien: die Lagerort-API
@@ -56,7 +57,7 @@ export async function openLocationManager() {
       // PATCH /reorder).
       manager.configure({
         basePath: '/pantry/locations',
-        labelResolver: (loc) => locationLabel(loc.name),
+        labelResolver: (loc: PantryLocation) => locationLabel(loc.name),
         titleKey: 'pantry.manageLocations',
         hintKey: 'pantry.manageLocationsHint',
         addPlaceholderKey: 'pantry.addLocation',

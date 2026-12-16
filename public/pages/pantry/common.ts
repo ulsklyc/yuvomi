@@ -4,6 +4,7 @@
 
 import { mayWritePath } from '/utils/module-access.js';
 import { pantryMod, state } from './state.ts';
+import type { PantryItem } from './types.ts';
 
 /**
  * Darf dieses Konto in den Vorrat schreiben? Regel 1 in utils/module-access.js.
@@ -37,7 +38,7 @@ export const READ_SAFE_ACTIONS = new Set(['details', 'to-shopping', 'toggle-prod
 export const PANTRY_ROW = '.pantry-swipe[data-swipe-id]';
 
 /** Sagt eine Bestandsänderung über die eine geteilte Live-Region der Seite an. */
-export function announce(message) {
+export function announce(message: string): void {
   const region = pantryMod._container?.querySelector('#pantry-live');
   if (region) region.textContent = message;
 }
@@ -51,8 +52,8 @@ export function announce(message) {
  * Zurueckzeichnen darauf waere unsichtbar. Findet sich keine angehaengte
  * Zeile, ist die Seite verlassen - dann bleibt es beim State.
  */
-export function liveRow(id, fallback) {
-  const el = pantryMod._container?.querySelector(`.pantry-row[data-id="${id}"]`);
+export function liveRow(id: number, fallback: HTMLElement | null): HTMLElement | null {
+  const el = pantryMod._container?.querySelector<HTMLElement>(`.pantry-row[data-id="${id}"]`);
   if (el?.isConnected) return el;
   return fallback?.isConnected ? fallback : null;
 }
@@ -82,8 +83,8 @@ export function liveRow(id, fallback) {
  * A batch of the state by its id, or undefined. The state is filled from the
  * API, so its rows are plain objects.
  * @param {number} id
- * @returns {any}
+ * @returns {PantryItem | undefined}
  */
-export function stateItem(id) {
-  return /** @type {any[]} */ (state.items).find((i) => i.id === id);
+export function stateItem(id: number): PantryItem | undefined {
+  return state.items.find((i) => i.id === id);
 }

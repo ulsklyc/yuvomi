@@ -29,7 +29,7 @@ import { renderList } from './views/list.ts';
 // --------------------------------------------------------
 // Render
 // --------------------------------------------------------
-export async function render(container) {
+export async function render(container: HTMLElement) {
   pantryMod._container = container;
   state.todayKey = todayKey();
   // Frische Seite: die Chip-Leiste darf beim ersten Zeichnen wieder scrollen.
@@ -167,7 +167,7 @@ export async function render(container) {
   // braucht `clear()`, nicht nur `input.value = ''`.
   pantryMod._search = wirePageSearch(toolbar, {
     id: 'pantry-search',
-    onQuery: (value) => {
+    onQuery: (value: string) => {
       state.query = value.trim();
       renderList();
     },
@@ -178,9 +178,9 @@ export async function render(container) {
   fab.addEventListener('click', () => openItemModal('create'));
 
   filters.addEventListener('click', (e) => {
-    const chip = e.target.closest('[data-filter]');
+    const chip = (e.target as Element).closest<HTMLElement>('[data-filter]');
     if (!chip) return;
-    state.filter = chip.dataset.filter;
+    state.filter = chip.dataset.filter!;
     renderFilters();
     renderList();
   });
@@ -206,14 +206,14 @@ export async function render(container) {
  * durchreichte (Critique P0, 2026-07-30). `mountLoadError()` nimmt jetzt das
  * Fehlerobjekt selbst entgegen und liest daraus nur den Statuscode.
  */
-function renderLoadError(list, err) {
+function renderLoadError(list: HTMLElement, err: unknown) {
   list.removeAttribute('aria-busy');
   mountLoadError(list, {
     title: t('pantry.loadErrorTitle'),
     description: t('common.loadErrorDescription'),
     error: err,
     retryLabel: t('common.retry'),
-    onRetry: () => render(pantryMod._container),
+    onRetry: () => render(pantryMod._container!),
   });
 }
 

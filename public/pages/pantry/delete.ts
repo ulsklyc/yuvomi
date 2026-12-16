@@ -11,15 +11,16 @@ import { readOnly } from './common.ts';
 import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshProductTotals } from './views/product.ts';
+import type { PantryItem, PantryProduct } from './types.ts';
 
-export async function removeItem(item) {
+export async function removeItem(item: PantryItem): Promise<void> {
   // VOR dem Ausklappen: sonst verschwaende die Zeile, das DELETE endete im
   // 403, und sie kaeme mit Fehlermeldung zurueck.
   if (readOnly()) return;
   // Die Buehne (`li.swipe-row`), nicht nur die Zeile darin: sonst bliebe ein
   // leeres Listenelement samt Trennlinie stehen.
-  const inner = pantryMod._container?.querySelector(`.pantry-row[data-id="${item.id}"]`);
-  const rowEl_ = inner?.closest('.swipe-row') ?? inner;
+  const inner = pantryMod._container?.querySelector<HTMLElement>(`.pantry-row[data-id="${item.id}"]`);
+  const rowEl_ = inner?.closest<HTMLElement>('.swipe-row') ?? inner;
   // Die Zeile klappt aus, die Nachbarn ruecken nach (vorher `display: none`:
   // sie war weg, der Rest sprang). `display: none` folgt erst DANACH und bleibt
   // das Netz fuer alles, was nicht animiert (reduzierte Bewegung, kein
@@ -32,7 +33,7 @@ export async function removeItem(item) {
 
   scheduleUndoableDelete({
     message: t('pantry.deleted'),
-    commit: async ({ keepalive }) => {
+    commit: async ({ keepalive }: { keepalive: boolean }) => {
       await api.delete(`/pantry/${item.id}`, { keepalive });
       if (keepalive) return;
       state.items = state.items.filter((i) => i.id !== item.id);
@@ -40,7 +41,7 @@ export async function removeItem(item) {
       renderFilters();
       pantryHooks.renderList!();
     },
-    restore: (err) => {
+    restore: (err?: Error) => {
       restored = true;
       pendingDeletes.delete(item.id);
       refreshProductTotals(item, { speak: false });
@@ -64,9 +65,9 @@ export async function removeItem(item) {
  * meanwhile): then the row comes back, the toast says why, and the page reloads
  * to show the new batch.
  */
-export function removeProduct(product) {
+export function removeProduct(product: PantryProduct): void {
   if (readOnly()) return;
-  const stage = pantryMod._container?.querySelector(`.pantry-product[data-product-key="p${product.id}"]`);
+  const stage = pantryMod._container?.querySelector<HTMLElement>(`.pantry-product[data-product-key="p${product.id}"]`);
   let restored = false;
   if (stage) collapseOut(stage).then(() => { if (!restored) stage.style.display = 'none'; });
   pendingProductDeletes.add(product.id);
@@ -79,7 +80,7 @@ export function removeProduct(product) {
     message: links > 0
       ? t('pantry.productDeletedWithLinks', { name: product.name, count: links })
       : t('pantry.deleted'),
-    commit: async ({ keepalive }) => {
+    commit: async ({ keepalive }: { keepalive: boolean }) => {
       await api.delete(`/pantry/products/${product.id}`, { keepalive });
       if (keepalive) return;
       state.products = state.products.filter((p) => p.id !== product.id);
@@ -87,7 +88,7 @@ export function removeProduct(product) {
       renderFilters();
       pantryHooks.renderList!();
     },
-    restore: (err) => {
+    restore: (err?: Error) => {
       restored = true;
       pendingProductDeletes.delete(product.id);
       if (stage?.isConnected) {
@@ -102,7 +103,7 @@ export function removeProduct(product) {
       if (!err) return;
       // The sentence of the app, not the server's (#1909, CASE_MESSAGES).
       window.yuvomi?.showToast(errorSentence(err, 'common.unknownError'), 'danger');
-      if (err.data?.reason === 'pantry_product_has_batches') {
+      if ((err as Error & { data?: { reason?: string } }).data?.reason === 'pantry_product_has_batches') {
         loadPantry().then(() => { renderFilters(); pantryHooks.renderList!(); }).catch(() => {});
       }
     },

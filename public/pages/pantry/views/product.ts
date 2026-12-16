@@ -14,6 +14,7 @@ import { productStock, productKeyOf, batchesByProduct, productTotal, productTota
 import { readOnly, announce } from '../common.ts';
 import { shortfallText } from '../to-shopping.ts';
 import { whereEl, acknowledgeQuantity, rowEl, cartEl } from './row.ts';
+import type { PantryItem, PantryProductEntry, PantryProductItem, PantryStock, PantryTransferEntry } from '../types.ts';
 
 /**
  * A product of the stock list (#1448, step 2), in one of three shapes:
@@ -38,7 +39,7 @@ import { whereEl, acknowledgeQuantity, rowEl, cartEl } from './row.ts';
  *   out of stock, with its minimum and the cart that hands it to Shopping;
  *   without one it is listed plainly (emptyProductEl).
  */
-export function productEl(product) {
+export function productEl(product: PantryProductEntry): HTMLLIElement {
   if (!product.batches.length) return emptyProductEl(product);
   if (product.batches.length === 1) {
     return rowEl(product.batches[0], { batch: false, total: null, stock: product.stock });
@@ -126,7 +127,7 @@ export function productEl(product) {
  * "Delete" (component canon: destructive actions sit behind it). Both with
  * the undo toast of a batch (removeProduct).
  */
-export function emptyProductEl(product) {
+export function emptyProductEl(product: PantryProductEntry): HTMLLIElement {
   const deletable = !readOnly() && product.id != null;
   const li = document.createElement('li');
   li.className = deletable
@@ -206,7 +207,7 @@ export function emptyProductEl(product) {
  * with its shortfall over all batches. `cart: false` keeps the slot empty (no
  * right to write Shopping), for a row that still needs the zone for its menu.
  */
-function productCartActions(product, { cart: withCart = true } = {}) {
+function productCartActions(product: PantryProductItem, { cart: withCart = true }: { cart?: boolean } = {}): HTMLElement {
   const actions = document.createElement('div');
   actions.className = 'list-row__actions pantry-product__actions';
   const cartSlot = document.createElement('div');
@@ -226,7 +227,7 @@ function productCartActions(product, { cart: withCart = true } = {}) {
  * row's own cart does the same), the product otherwise, each with the
  * shortfall of the product's total to its minimum.
  */
-export function shoppingEntry(product) {
+export function shoppingEntry(product: PantryProductItem): PantryTransferEntry {
   const quantity = shortfallText({ quantity: product.stock.total, min_quantity: product.minQuantity, unit: product.unit });
   if (product.batches.length === 1 || product.id == null) {
     return { pantry_item_id: product.batches[0].id, quantity };
@@ -235,24 +236,24 @@ export function shoppingEntry(product) {
 }
 
 /** Opens or closes a product's batches in place; the button keeps the focus. */
-export function toggleProduct(btn) {
-  const li = btn.closest('.pantry-product');
-  const region = li?.querySelector(':scope > .pantry-batches');
+export function toggleProduct(btn: HTMLElement) {
+  const li = btn.closest<HTMLElement>('.pantry-product');
+  const region = li?.querySelector<HTMLElement>(':scope > .pantry-batches');
   if (!li || !region) return;
   const open = btn.getAttribute('aria-expanded') !== 'true';
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   btn.querySelector('.list-group__chevron')?.classList.toggle('list-group__chevron--collapsed', !open);
-  if (open) expandedProducts.add(li.dataset.productKey);
-  else expandedProducts.delete(li.dataset.productKey);
+  if (open) expandedProducts.add(li.dataset.productKey!);
+  else expandedProducts.delete(li.dataset.productKey!);
   toggleRegion(region, open);
 }
 
 /** A product as productEl draws it, found by its key (after a step). */
-export function productEntryOf(key) {
+export function productEntryOf(key: string): PantryProductItem | null {
   const byProduct = batchesByProduct();
-  const batches = (byProduct.get(key) ?? []).filter((b) => !pendingDeletes.has(b.id));
+  const batches: PantryItem[] = (byProduct.get(key) ?? []).filter((b: PantryItem) => !pendingDeletes.has(b.id));
   const product = state.products.find((p) => `p${p.id}` === key);
-  const stock = productStock().get(key);
+  const stock = productStock().get(key) as PantryStock | undefined;
   if (!stock) return null;
   return {
     key,
@@ -270,10 +271,10 @@ export function productEntryOf(key) {
  * "Running low" and cart) and, in the flat filter list, on every batch row of
  * that product that names it.
  */
-export function refreshProductTotals(item, { speak = true } = {}) {
+export function refreshProductTotals(item: PantryItem, { speak = true }: { speak?: boolean } = {}) {
   const key = productKeyOf(item);
   // What the user sees: a batch in its undo window is gone from the list.
-  const batches = (batchesByProduct().get(key) ?? []).filter((b) => !pendingDeletes.has(b.id));
+  const batches: PantryItem[] = (batchesByProduct().get(key) ?? []).filter((b: PantryItem) => !pendingDeletes.has(b.id));
   if (!batches.length || !pantryMod._container) return;
   const text = productTotalText(productTotal(batches), item.unit);
   const head = `.pantry-product[data-product-key="${key}"] > .pantry-product__row`;
@@ -291,19 +292,19 @@ export function refreshProductTotals(item, { speak = true } = {}) {
   if (speak && batches.length > 1) announce(`${item.name}: ${quantityText(item)}, ${text}`);
 }
 
-export function refreshRowQuantity(row, item, { stepped = false } = {}) {
+export function refreshRowQuantity(row: HTMLElement, item: PantryItem, { stepped = false }: { stepped?: boolean } = {}) {
   const value = row.querySelector('.pantry-row__quantity');
   if (value) value.textContent = quantityText(item);
   announce(`${item.name}: ${quantityText(item)}`);
 
-  const minus = row.querySelector('[data-action="decrease"]');
+  const minus = row.querySelector<HTMLButtonElement>('[data-action="decrease"]');
   if (minus) {
     const willDisable = Number(item.quantity) <= 0;
     // Einen fokussierten Button zu deaktivieren wirft den Fokus auf <body>.
     // Vorher auf „+" ausweichen - das ist ohnehin die einzige Aktion, die auf
     // einem leeren Artikel noch sinnvoll ist.
     if (willDisable && !minus.disabled && document.activeElement === minus) {
-      row.querySelector('[data-action="increase"]')?.focus();
+      row.querySelector<HTMLButtonElement>('[data-action="increase"]')?.focus();
     }
     minus.disabled = willDisable;
   }
@@ -314,8 +315,8 @@ export function refreshRowQuantity(row, item, { stepped = false } = {}) {
   // Der Warenkorb-Slot wird als GANZES getauscht, nicht der Knopf darin: der Slot
   // hält die Breite der Bedienzone konstant, auch wenn er leer ist.
   const fresh = rowEl(item);
-  row.querySelector('.pantry-row__main')?.replaceWith(fresh.querySelector('.pantry-row__main'));
-  row.querySelector('.pantry-row__cart-slot')?.replaceWith(fresh.querySelector('.pantry-row__cart-slot'));
+  row.querySelector('.pantry-row__main')?.replaceWith(fresh.querySelector<HTMLElement>('.pantry-row__main')!);
+  row.querySelector('.pantry-row__cart-slot')?.replaceWith(fresh.querySelector<HTMLElement>('.pantry-row__cart-slot')!);
   refreshProductTotals(item);
   // DER SCHRITT QUITTIERT SICH AN DER MENGE (R24, G3-Vorrat-P3-1). Der Wert
   // steht seit 2026-08-12 bewusst in der Metazeile statt zwischen den Knoepfen

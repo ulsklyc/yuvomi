@@ -18,20 +18,21 @@ import { productEl } from './product.ts';
 import { renderBulkBar } from './bulk-bar.ts';
 import { openItemModal } from '../dialogs/item.ts';
 import { wirePantrySwipe } from '../events.ts';
+import type { PantryListSection, PantryProductEntry } from '../types.ts';
 
 /* `motion: true` setzt, wer die DATEN geaendert hat (Artikel angelegt,
  * gespeichert, geloescht): dann zieht die neue Zeile auf, und was dadurch die
  * Stelle wechselt, gleitet (utils/list-motion.js). Filter und Suche zeichnen
  * ohne Bewegung neu - dort wechselt die Frage, nicht die Liste, und jede
  * hinzukommende Zeile einzeln aufzuziehen waere Unruhe. */
-export function renderList({ motion = false } = {}) {
-  const list = pantryMod._container?.querySelector('#pantry-list');
+export function renderList({ motion = false }: { motion?: boolean } = {}): void {
+  const list = pantryMod._container?.querySelector<HTMLElement>('#pantry-list');
   if (!list) return;
   if (motion) redrawList(list, () => drawList(list), { selector: PANTRY_ROW, keyAttr: 'data-swipe-id' });
   else drawList(list);
 }
 
-function drawList(list) {
+function drawList(list: HTMLElement) {
   list.removeAttribute('aria-busy');
   // Die Chipreihe ist das erste Kind des Ports und ueberlebt den Neuaufbau.
   const chipRow = list.querySelector(':scope > #pantry-filters');
@@ -53,10 +54,10 @@ function drawList(list) {
 
   const items = state.filter === 'low' ? [] : visibleItems();
   // "Running low" lists products, as one flat group without a heading.
-  const sections = state.filter === 'all'
-    ? productSections(items)
-    : (state.filter === 'low' ? [{ key: 'flat', label: null, products: lowProducts() }] : null);
-  const shown = sections ? sections.reduce((n, s) => n + s.products.length, 0) : items.length;
+  const sections: PantryListSection[] | null = state.filter === 'all'
+    ? productSections(items) as PantryListSection[]
+    : (state.filter === 'low' ? [{ key: 'flat', label: null, products: lowProducts() as PantryProductEntry[] }] : null);
+  const shown = sections ? sections.reduce((n, s) => n + s.products!.length, 0) : items.length;
   // Filtern und Suchen ändern die Liste, ohne dass sich der Fokus bewegt -
   // ohne Ansage bleibt die neue Trefferzahl für Screenreader unsichtbar.
   if (state.filter !== 'all' || state.query) {
@@ -76,7 +77,7 @@ function drawList(list) {
   // (renderBulkBar oben), nicht mehr als erstes Kind der Liste - dort scrollte
   // sie weg, obwohl sie die ganze gefilterte Liste betrifft.
 
-  const groups = sections ?? [{ key: 'flat', label: null, items: flatItems(items) }];
+  const groups: PantryListSection[] = sections ?? [{ key: 'flat', label: null, items: flatItems(items) }];
   for (const group of groups) {
     const section = document.createElement('section');
     // Geteilte Gruppen-Grammatik (styles/list-row.css): die Gruppe trägt die
@@ -90,7 +91,7 @@ function drawList(list) {
       name.textContent = group.label;
       const count = document.createElement('span');
       count.className = 'list-group__count';
-      count.textContent = String(group.products.length);
+      count.textContent = String(group.products!.length);
       heading.append(name, count);
       section.appendChild(heading);
     }
@@ -103,7 +104,7 @@ function drawList(list) {
       // Both maps once per render, not once per row (#2118).
       const byProduct = batchesByProduct();
       const stock = productStock();
-      for (const item of group.items) rows.appendChild(rowEl(withIntent(item), rowOptions(item, byProduct, stock)));
+      for (const item of group.items!) rows.appendChild(rowEl(withIntent(item), rowOptions(item, byProduct, stock)));
     }
     section.appendChild(rows);
     list.appendChild(section);
@@ -152,7 +153,7 @@ export function emptyStateEl() {
     title: t('pantry.emptyTitle'),
     description: ro ? undefined : t('pantry.emptyDescription'),
     hint: ro ? undefined : t('emptyHint.pantry'),
-    action: ro ? null : {
+    action: ro ? undefined : {
       label: t('pantry.emptyAction'),
       icon: 'plus',
       onClick: () => openItemModal('create'),

@@ -23,7 +23,7 @@ import { renderList, noResultsEl, emptyStateEl } from './views/list.ts';
 // Fehler steckt in der REIHENFOLGE von Schritt und Auffrischung, nicht im
 // Vorhandensein einer Wache. `state` bleibt ERREICHBAR, nicht ERSETZBAR
 // (dasselbe Muster wie in shopping.js).
-export const __test = {
+const testDoor = {
   state,
   adjustQuantity,
   // Kopfregel mobil: die Chipreihe ist das erste Kind des Ports und muss den
@@ -33,10 +33,10 @@ export const __test = {
   intents,
   quantityOf,
   withIntent,
-  setContainerForTest: (el) => { pantryMod._container = el; },
+  setContainerForTest: (el: HTMLElement | null) => { pantryMod._container = el; },
   // Eine echte, aber knapp bemessene Frist statt eines Uhr-Objekts - wie beim
   // Sammelaktions-Automaten des Einkaufs.
-  setQuantityDebounceMsForTest: (ms) => { pantryMod.QUANTITY_DEBOUNCE_MS_OVERRIDE = ms; },
+  setQuantityDebounceMsForTest: (ms: number | null) => { pantryMod.QUANTITY_DEBOUNCE_MS_OVERRIDE = ms; },
   // Aufraeumen am ANFANG: `_pantryLoadSeq` waechst global weiter, und eine
   // Bestaetigung aus einem frueheren Fall schuetzt sonst den Artikel des
   // naechsten vor seiner eigenen Auffrischung.
@@ -89,3 +89,19 @@ export const __test = {
   emptyStateEl,
   openLocationManager,
 };
+
+/**
+ * The suites hand the door stand-ins - fake containers, half rows - as they did
+ * while the page was untyped. So the door takes any arguments but keeps what a
+ * function returns, and the fields of `state` stay open. Swipe options, row
+ * options and the shopping entry come back open too: the suites read them half.
+ */
+type LooseState<T> = { [K in keyof T]: T[K] extends readonly unknown[] ? any[] : any };
+type LooseDoor<T> = {
+  [K in keyof T]: K extends 'state' ? LooseState<T[K]>
+    : K extends 'wirePantrySwipe' | 'rowOptions' | 'shoppingEntry' ? (...args: any[]) => any
+    : T[K] extends (...args: any[]) => infer R ? (...args: any[]) => R
+    : T[K] extends string | number | boolean ? T[K] : any;
+};
+
+export const __test: LooseDoor<typeof testDoor> = testDoor;

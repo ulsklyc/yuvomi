@@ -20,6 +20,7 @@ import { loadPantry } from '../data.ts';
 import { renderFilters } from '../views/filters.ts';
 import { removeItem } from '../delete.ts';
 import { switchToTake } from './take.ts';
+import type { PantryItem, PantryItemPayload } from '../types.ts';
 
 // --------------------------------------------------------
 // Artikel-Formular
@@ -33,8 +34,8 @@ import { switchToTake } from './take.ts';
  * steht im Titel. Kategorie, Mindestbestand und Notiz stehen NUR im Editor, die
  * Zeile zeigt sie nie. Kein Fusszeilen-Knopf, das X schliesst.
  */
-export function itemReadHtml(item) {
-  const amount = (value) => pantryQuantityLabel(Number(value) || 0, item.unit, { t, formatNumber: formatQuantity });
+export function itemReadHtml(item: PantryItem) {
+  const amount = (value: number | string) => pantryQuantityLabel(Number(value) || 0, item.unit, { t, formatNumber: formatQuantity });
   return `
     <div class="pantry-item-read detail-view" data-view="read" data-item-id="${esc(String(item.id))}">
       <div class="detail-view__rows">
@@ -48,18 +49,18 @@ export function itemReadHtml(item) {
     </div>`;
 }
 
-export function openItemReadModal(item) {
+export function openItemReadModal(item: PantryItem) {
   openSharedModal({
     title: item.name,
     size: 'md',
     content: itemReadHtml(item),
-    onSave(panel) {
+    onSave(panel: HTMLElement) {
       if (window.lucide) window.lucide.createIcons({ el: panel });
     },
   });
 }
 
-export function openItemModal(mode, item = null) {
+export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null = null) {
   const isEdit = mode === 'edit';
   // Der Riegel steht VOR jeder Vorbereitung, und er steht HIER, weil Liste,
   // FAB und Leerzustand alle diesen Weg nehmen: bei `read` geht
@@ -76,12 +77,12 @@ export function openItemModal(mode, item = null) {
   // ein anderes Feld speichert, schriebe sie per PUT zurueck - der Schritt
   // waere still verloren. Hier statt beim Aufrufer, damit jeder Weg in den
   // Dialog es mitnimmt.
-  if (isEdit) item = withIntent(item);
+  if (isEdit) item = withIntent(item!);
   const locations = state.locations;
   const categories = state.categories;
 
   const unitOptions = PANTRY_UNITS
-    .map((unit) => `<option value="${esc(unit)}">${esc(unitLabel(unit))}</option>`)
+    .map((unit: string) => `<option value="${esc(unit)}">${esc(unitLabel(unit))}</option>`)
     .join('');
   const locationOptions = [
     `<option value="">${esc(t('pantry.unlocated'))}</option>`,
@@ -129,7 +130,7 @@ export function openItemModal(mode, item = null) {
       <div class="form-group">
         <label class="form-label" for="pantry-expires">${esc(t('pantry.expiresLabel'))}</label>
         <yuvomi-datepicker id="pantry-expires" type="date"
-                           value="${esc(isEdit && item.expires_on ? item.expires_on : '')}"></yuvomi-datepicker>
+                           value="${esc(isEdit && item!.expires_on ? item!.expires_on : '')}"></yuvomi-datepicker>
         <p class="form-hint">${esc(t('pantry.expiresHint'))}</p>
       </div>
       ${advancedSection(`
@@ -144,34 +145,34 @@ export function openItemModal(mode, item = null) {
           <textarea id="pantry-notes" class="form-input" rows="3"
                     placeholder="${esc(t('pantry.notesPlaceholder'))}"></textarea>
         </div>`,
-      { open: isEdit && (item.min_quantity != null || !!item.notes), hint: t('pantry.moreDetailsHint') })}
+      { open: isEdit && (item!.min_quantity != null || !!item!.notes), hint: t('pantry.moreDetailsHint') })}
       <div class="modal-panel__footer modal-panel__footer--plain">
         ${isEdit ? `<button type="button" class="btn btn--danger-outline pantry-form__delete" id="pantry-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
         <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
         <button type="button" class="btn btn--primary" id="pantry-save">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
       </div>`,
-    onSave(panel) {
-      panel.querySelector('#pantry-name').value = isEdit ? item.name : '';
-      panel.querySelector('#pantry-quantity').value = isEdit ? String(item.quantity) : '1';
-      panel.querySelector('#pantry-unit').value = isEdit ? item.unit : 'pcs';
-      panel.querySelector('#pantry-location').value = isEdit && item.location_id ? String(item.location_id) : '';
-      panel.querySelector('#pantry-category').value = isEdit
-        ? item.category
+    onSave(panel: HTMLElement) {
+      panel.querySelector<HTMLInputElement>('#pantry-name')!.value = isEdit ? item!.name : '';
+      panel.querySelector<HTMLInputElement>('#pantry-quantity')!.value = isEdit ? String(item!.quantity) : '1';
+      panel.querySelector<HTMLSelectElement>('#pantry-unit')!.value = isEdit ? item!.unit : 'pcs';
+      panel.querySelector<HTMLSelectElement>('#pantry-location')!.value = isEdit && item!.location_id ? String(item!.location_id) : '';
+      panel.querySelector<HTMLSelectElement>('#pantry-category')!.value = isEdit
+        ? item!.category
         : (categories.find((c) => c.name === DEFAULT_CATEGORY_NAME)?.name ?? categories[0]?.name ?? DEFAULT_CATEGORY_NAME);
       // The product's minimum (the API returns it on the batch). Remembered as
       // shown, so a save sends it only when it was changed (saveItem).
-      const minInput = panel.querySelector('#pantry-min');
-      minInput.value = isEdit && item.min_quantity != null ? String(item.min_quantity) : '';
+      const minInput = panel.querySelector<HTMLInputElement>('#pantry-min')!;
+      minInput.value = isEdit && item!.min_quantity != null ? String(item!.min_quantity) : '';
       minInput.dataset.initial = minInput.value;
-      panel.querySelector('#pantry-notes').value = isEdit && item.notes ? item.notes : '';
+      panel.querySelector<HTMLTextAreaElement>('#pantry-notes')!.value = isEdit && item!.notes ? item!.notes : '';
 
-      panel.querySelector('#pantry-save').addEventListener('click', () => saveItem(panel, mode, item));
+      panel.querySelector('#pantry-save')!.addEventListener('click', () => saveItem(panel, mode, item));
       panel.querySelector('#pantry-delete')?.addEventListener('click', async () => {
         closeSharedModal({ force: true });
-        await removeItem(item);
+        await removeItem(item!);
         refocusAfterRender();
       });
-      panel.querySelector('#pantry-take')?.addEventListener('click', () => switchToTake(item));
+      panel.querySelector('#pantry-take')?.addEventListener('click', () => switchToTake(item!));
 
       wireBlurValidation(panel);
       if (window.lucide) window.lucide.createIcons({ el: panel });
@@ -179,11 +180,11 @@ export function openItemModal(mode, item = null) {
   });
 }
 
-export async function saveItem(panel, mode, item) {
+export async function saveItem(panel: HTMLElement, mode: 'create' | 'edit', item: PantryItem | null) {
   // Ein Dialog, den ein Rechtewechsel ueberholt hat: POST und PUT endeten im 403.
   if (readOnly()) return;
-  const saveBtn = panel.querySelector('#pantry-save');
-  const nameInput = panel.querySelector('#pantry-name');
+  const saveBtn = panel.querySelector<HTMLButtonElement>('#pantry-save')!;
+  const nameInput = panel.querySelector<HTMLInputElement>('#pantry-name')!;
   const name = nameInput.value.trim();
 
   if (!name) {
@@ -191,17 +192,17 @@ export async function saveItem(panel, mode, item) {
     return;
   }
 
-  const minInput = panel.querySelector('#pantry-min');
+  const minInput = panel.querySelector<HTMLInputElement>('#pantry-min')!;
   const minRaw = minInput.value.trim();
-  const payload = {
+  const payload: PantryItemPayload = {
     name,
-    quantity: normalizePantryQuantity(panel.querySelector('#pantry-quantity').value, { fallback: 1 }),
-    unit: panel.querySelector('#pantry-unit').value,
+    quantity: normalizePantryQuantity(panel.querySelector<HTMLInputElement>('#pantry-quantity')!.value, { fallback: 1 }),
+    unit: panel.querySelector<HTMLSelectElement>('#pantry-unit')!.value,
     // A number, not the option's digit text: the API takes digit text only as a legacy form (#2810).
-    location_id: Number(panel.querySelector('#pantry-location').value) || null,
-    category: panel.querySelector('#pantry-category').value,
-    expires_on: panel.querySelector('#pantry-expires').value || null,
-    notes: panel.querySelector('#pantry-notes').value.trim() || null,
+    location_id: Number(panel.querySelector<HTMLSelectElement>('#pantry-location')!.value) || null,
+    category: panel.querySelector<HTMLSelectElement>('#pantry-category')!.value,
+    expires_on: panel.querySelector<HTMLElement & { value: string }>('#pantry-expires')!.value || null,
+    notes: panel.querySelector<HTMLTextAreaElement>('#pantry-notes')!.value.trim() || null,
   };
   // THE MINIMUM IS THE PRODUCT'S (#1448, step 3): sent only when the field was
   // changed. A new batch of a product, or an edit that moves a batch to
@@ -220,8 +221,8 @@ export async function saveItem(panel, mode, item) {
       const res = await api.post('/pantry', payload);
       state.items.push(res.data);
     } else {
-      const res = await api.put(`/pantry/${item.id}`, payload);
-      const idx = state.items.findIndex((i) => i.id === item.id);
+      const res = await api.put(`/pantry/${item!.id}`, payload);
+      const idx = state.items.findIndex((i) => i.id === item!.id);
       if (idx >= 0) state.items[idx] = res.data;
     }
     // location_name/location_icon kommen aus dem JOIN der Liste, nicht aus der

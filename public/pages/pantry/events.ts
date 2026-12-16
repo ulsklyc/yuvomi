@@ -16,7 +16,7 @@ import { openItemReadModal, openItemModal } from './dialogs/item.ts';
  * (Undo-Toast). Die Karte federt zurueck statt hinauszufliegen: removeItem()
  * blendet die Zeile selbst aus und holt sie bei "Rueckgaengig" wieder.
  */
-export function wirePantrySwipe(list) {
+export function wirePantrySwipe(list: HTMLElement) {
   // Regel 3 in utils/module-access.js: bei Nur-lesen bleibt die VERDRAHTUNG
   // aus, samt Wisch-Hinweis. Ein Riegel in `run` kaeme zu spaet - die Zeile
   // waere schon weggewischt, bevor jemand fragt.
@@ -26,7 +26,7 @@ export function wirePantrySwipe(list) {
     ignore: '.pantry-stepper, .pantry-row__cart, .popover-menu__trigger',
     trailing: {
       reveal: '.swipe-reveal--delete',
-      run: (row) => {
+      run: (row: HTMLElement) => {
         // A product without batches carries `product-<id>` (emptyProductEl).
         const product = state.products.find((p) => `product-${p.id}` === row.dataset.swipeId);
         if (product) { removeProduct(product); return; }
@@ -43,14 +43,14 @@ export function wirePantrySwipe(list) {
 // --------------------------------------------------------
 // Interaktion
 // --------------------------------------------------------
-export function onListClick(e) {
-  const btn = e.target.closest('[data-action]');
+export function onListClick(e: MouseEvent) {
+  const btn = (e.target as Element).closest<HTMLButtonElement>('[data-action]');
   if (!btn) return;
 
   // Der eine Riegel fuer alle Aktionen darunter (siehe READ_SAFE_ACTIONS): das
   // Markup nimmt die Affordanz, diese Zeile den Effekt eines Knotens, den ein
   // Rechtewechsel ueberholt hat.
-  if (readOnly() && !READ_SAFE_ACTIONS.has(btn.dataset.action)) return;
+  if (readOnly() && !READ_SAFE_ACTIONS.has(btn.dataset.action!)) return;
 
   // The product row and the cart of a product without batches carry no batch.
   if (btn.dataset.action === 'toggle-product') { toggleProduct(btn); return; }
@@ -65,7 +65,7 @@ export function onListClick(e) {
     return;
   }
 
-  const row = btn.closest('.pantry-row[data-id]');
+  const row = btn.closest<HTMLElement>('.pantry-row[data-id]');
   if (!row) return;
   const item = state.items.find((i) => i.id === Number(row.dataset.id));
   if (!item) return;
