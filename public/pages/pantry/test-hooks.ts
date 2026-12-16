@@ -1,0 +1,91 @@
+/**
+ * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
+ */
+
+import { pantryMod, state, intents, unknownStock, expandedProducts, pendingDeletes, pendingProductDeletes, settledAt } from './state.ts';
+import { quantityOf, withIntent } from './format.ts';
+import { visibleItems, flatItems, productSections, lowProducts } from './products.ts';
+import { READ_SAFE_ACTIONS } from './common.ts';
+import { loadPantry } from './data.ts';
+import { renderFilters, placeChips, filterCounts } from './views/filters.ts';
+import { sendToShopping } from './to-shopping.ts';
+import { rowOptions, rowEl } from './views/row.ts';
+import { productEl, emptyProductEl, shoppingEntry, toggleProduct, refreshProductTotals, refreshRowQuantity } from './views/product.ts';
+import { adjustQuantity } from './quantity.ts';
+import { removeItem, removeProduct } from './delete.ts';
+import { switchToTake, openTakeModal, submitTake } from './dialogs/take.ts';
+import { itemReadHtml, openItemModal, saveItem } from './dialogs/item.ts';
+import { openLocationManager } from './dialogs/locations.ts';
+import { wirePantrySwipe, onListClick } from './events.ts';
+import { renderList, noResultsEl, emptyStateEl } from './views/list.ts';
+
+// Testfläche: die Mengen-Entprellung ist nur verhaltensgetrieben pruefbar - der
+// Fehler steckt in der REIHENFOLGE von Schritt und Auffrischung, nicht im
+// Vorhandensein einer Wache. `state` bleibt ERREICHBAR, nicht ERSETZBAR
+// (dasselbe Muster wie in shopping.js).
+export const __test = {
+  state,
+  adjustQuantity,
+  // Kopfregel mobil: die Chipreihe ist das erste Kind des Ports und muss den
+  // Neuaufbau der Liste ueberleben (test-pantry-ux.js).
+  renderList,
+  loadPantry,
+  intents,
+  quantityOf,
+  withIntent,
+  setContainerForTest: (el) => { pantryMod._container = el; },
+  // Eine echte, aber knapp bemessene Frist statt eines Uhr-Objekts - wie beim
+  // Sammelaktions-Automaten des Einkaufs.
+  setQuantityDebounceMsForTest: (ms) => { pantryMod.QUANTITY_DEBOUNCE_MS_OVERRIDE = ms; },
+  // Aufraeumen am ANFANG: `_pantryLoadSeq` waechst global weiter, und eine
+  // Bestaetigung aus einem frueheren Fall schuetzt sonst den Artikel des
+  // naechsten vor seiner eigenen Auffrischung.
+  resetLoadOrderForTest: () => { pantryMod._pantryAppliedLoad = 0; settledAt.clear(); unknownStock.clear(); },
+  // #1265 P4: der Warenkorb der Zeile und sein Handler schreiben in den
+  // Einkauf - gemessen am echten Knoten und als Programm
+  // (test-shopping-readonly-ui.js).
+  rowEl,
+  sendToShopping,
+  // #1448 step 2: products in sections by category, the product row and the
+  // product without batches (test-pantry-ux.js).
+  productSections,
+  productEl,
+  rowOptions,
+  // #1448 step 3: the minimum on the product, low and out over its total.
+  lowProducts,
+  shoppingEntry,
+  filterCounts,
+  saveItem,
+  toggleProduct,
+  expandedProducts,
+  pendingDeletes,
+  refreshProductTotals,
+  // Review of #2085: the product without batches can be deleted, a step
+  // refreshes the product total, and one chip per place.
+  removeProduct,
+  pendingProductDeletes,
+  emptyProductEl,
+  renderFilters,
+  visibleItems,
+  flatItems,
+  placeChips,
+  noResultsEl,
+  refreshRowQuantity,
+  // Der Weg in den Bearbeiten-Dialog (test-pantry-ux.js).
+  onListClick,
+  // R16 2b: der Lösch-Wisch der Vorratszeile (test-pantry-ux.js).
+  wirePantrySwipe,
+  removeItem,
+  // Nur-lesen im Vorrat: Leseansicht, Anlegen, Leerzustand und
+  // Lagerort-Verwaltung (test-shopping-readonly-ui.js).
+  READ_SAFE_ACTIONS,
+  openItemModal,
+  // #1891: take an amount, from the item dialog (test-pantry-ux.js, and the
+  // read-only lines in test-shopping-readonly-ui.js).
+  switchToTake,
+  openTakeModal,
+  submitTake,
+  itemReadHtml,
+  emptyStateEl,
+  openLocationManager,
+};

@@ -1,0 +1,239 @@
+/**
+ * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { dateText } from '/utils/date-format.js';
+import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { readRowHtml } from '/utils/read-row.js';
+import { openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext, advancedSection, wireBlurValidation, reportFieldError, refocusAfterRender } from '/components/modal.js';
+import { errorSentence } from '/utils/friendly-error.js';
+import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
+import { locationLabel } from '/utils/pantry-locations.js';
+import { PANTRY_UNITS, normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { pantryHooks, state } from '../state.ts';
+import { withIntent, formatQuantity, unitLabel } from '../format.ts';
+import { readOnly } from '../common.ts';
+import { loadPantry } from '../data.ts';
+import { renderFilters } from '../views/filters.ts';
+import { removeItem } from '../delete.ts';
+import { switchToTake } from './take.ts';
+
+// --------------------------------------------------------
+// Artikel-Formular
+// --------------------------------------------------------
+
+/**
+ * Der Artikel bei `pantry: read`: Leseansicht, sonst nichts (Regel 9, Bauart
+ * `openItemReadModal()` in shopping.js und `openNoteReadModal()` in notes.js).
+ * Alles, was der Bearbeiten-Dialog zeigt - Menge mit Einheit, Lagerort,
+ * Kategorie, MHD, Mindestbestand, Notiz -, als Wert statt als Eingabe; der Name
+ * steht im Titel. Kategorie, Mindestbestand und Notiz stehen NUR im Editor, die
+ * Zeile zeigt sie nie. Kein Fusszeilen-Knopf, das X schliesst.
+ */
+export function itemReadHtml(item) {
+  const amount = (value) => pantryQuantityLabel(Number(value) || 0, item.unit, { t, formatNumber: formatQuantity });
+  return `
+    <div class="pantry-item-read detail-view" data-view="read" data-item-id="${esc(String(item.id))}">
+      <div class="detail-view__rows">
+        ${readRowHtml({ icon: 'hash', label: t('pantry.quantityLabel'), value: amount(item.quantity) })}
+        ${readRowHtml({ icon: 'map-pin', label: t('pantry.locationLabel'), value: item.location_name ? locationLabel(item.location_name) : t('pantry.unlocated') })}
+        ${readRowHtml({ icon: 'tag', label: t('pantry.categoryLabel'), value: item.category ? categoryLabel(item.category) : '' })}
+        ${readRowHtml({ icon: 'calendar', label: t('pantry.expiresLabel'), value: item.expires_on ? dateText(item.expires_on) : '' })}
+        ${readRowHtml({ icon: 'triangle-alert', label: t('pantry.minQuantityLabel'), value: item.min_quantity != null ? amount(item.min_quantity) : '' })}
+        ${readRowHtml({ icon: 'align-left', label: t('pantry.notesLabel'), value: item.notes || '', multiline: true })}
+      </div>
+    </div>`;
+}
+
+export function openItemReadModal(item) {
+  openSharedModal({
+    title: item.name,
+    size: 'md',
+    content: itemReadHtml(item),
+    onSave(panel) {
+      if (window.lucide) window.lucide.createIcons({ el: panel });
+    },
+  });
+}
+
+export function openItemModal(mode, item = null) {
+  const isEdit = mode === 'edit';
+  // Der Riegel steht VOR jeder Vorbereitung, und er steht HIER, weil Liste,
+  // FAB und Leerzustand alle diesen Weg nehmen: bei `read` geht
+  // fuer einen Artikel die Leseansicht auf, und Anlegen gibt es nicht. Den FAB
+  // blendet CSS aus (html[data-module-readonly]) - ausgeblendet ist nicht
+  // unerreichbar.
+  if (readOnly()) {
+    if (isEdit && item) openItemReadModal(withIntent(item));
+    return;
+  }
+  // Der Dialog zeigt den Artikel, wie ihn die Zeile zeigt: mit der Absicht
+  // eines Stepper-Schritts, dessen PATCH noch im Entprell-Fenster steht. Aus
+  // dem nackten Serverstand gefuellt stuende dort die alte Menge, und wer dann
+  // ein anderes Feld speichert, schriebe sie per PUT zurueck - der Schritt
+  // waere still verloren. Hier statt beim Aufrufer, damit jeder Weg in den
+  // Dialog es mitnimmt.
+  if (isEdit) item = withIntent(item);
+  const locations = state.locations;
+  const categories = state.categories;
+
+  const unitOptions = PANTRY_UNITS
+    .map((unit) => `<option value="${esc(unit)}">${esc(unitLabel(unit))}</option>`)
+    .join('');
+  const locationOptions = [
+    `<option value="">${esc(t('pantry.unlocated'))}</option>`,
+    ...locations.map((loc) => `<option value="${loc.id}">${esc(locationLabel(loc.name))}</option>`),
+  ].join('');
+  const categoryOptions = categories
+    .map((cat) => `<option value="${esc(cat.name)}">${esc(categoryLabel(cat.name))}</option>`)
+    .join('');
+
+  openSharedModal({
+    staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
+    title: isEdit ? t('common.editItem') : t('pantry.addItem'),
+    size: 'md',
+    // Die Zeile antippen holt am Finger keine Tastatur (R23 D13, R24 S9).
+    initialFocus: isEdit ? 'edit' : 'first-field',
+    content: `
+      <div class="form-group">
+        <label class="form-label" for="pantry-name">${esc(t('common.nameLabel'))}${REQUIRED_MARK}</label>
+        <input id="pantry-name" class="form-input" type="text" required
+               placeholder="${esc(t('pantry.namePlaceholder'))}">
+      </div>
+      <div class="form-pair">
+        <div class="form-group">
+          <label class="form-label" for="pantry-quantity">${esc(t('pantry.quantityLabel'))}</label>
+          <input id="pantry-quantity" class="form-input" type="number" min="0" step="any" inputmode="decimal">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="pantry-unit">${esc(t('pantry.unitLabel'))}</label>
+          <select id="pantry-unit" class="form-input">${unitOptions}</select>
+        </div>
+      </div>
+      ${isEdit && Number(/** @type {any} */ (item)?.quantity) > 0 ? `<button type="button" class="btn btn--secondary btn--sm pantry-form__take" id="pantry-take">
+        <i data-lucide="circle-minus" class="icon-sm" aria-hidden="true"></i>${esc(t('pantry.takeAmount'))}
+      </button>` : ''}
+      <div class="form-pair">
+        <div class="form-group">
+          <label class="form-label" for="pantry-location">${esc(t('pantry.locationLabel'))}</label>
+          <select id="pantry-location" class="form-input">${locationOptions}</select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="pantry-category">${esc(t('pantry.categoryLabel'))}</label>
+          <select id="pantry-category" class="form-input">${categoryOptions}</select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pantry-expires">${esc(t('pantry.expiresLabel'))}</label>
+        <yuvomi-datepicker id="pantry-expires" type="date"
+                           value="${esc(isEdit && item.expires_on ? item.expires_on : '')}"></yuvomi-datepicker>
+        <p class="form-hint">${esc(t('pantry.expiresHint'))}</p>
+      </div>
+      ${advancedSection(`
+        <div class="form-group">
+          <label class="form-label" for="pantry-min">${esc(t('pantry.minQuantityLabel'))}</label>
+          <input id="pantry-min" class="form-input" type="number" min="0" step="any" inputmode="decimal"
+                 aria-describedby="pantry-min-hint">
+          <p class="form-hint" id="pantry-min-hint">${esc(t('pantry.minQuantityHint'))}</p>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="pantry-notes">${esc(t('pantry.notesLabel'))}</label>
+          <textarea id="pantry-notes" class="form-input" rows="3"
+                    placeholder="${esc(t('pantry.notesPlaceholder'))}"></textarea>
+        </div>`,
+      { open: isEdit && (item.min_quantity != null || !!item.notes), hint: t('pantry.moreDetailsHint') })}
+      <div class="modal-panel__footer modal-panel__footer--plain">
+        ${isEdit ? `<button type="button" class="btn btn--danger-outline pantry-form__delete" id="pantry-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
+        <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
+        <button type="button" class="btn btn--primary" id="pantry-save">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
+      </div>`,
+    onSave(panel) {
+      panel.querySelector('#pantry-name').value = isEdit ? item.name : '';
+      panel.querySelector('#pantry-quantity').value = isEdit ? String(item.quantity) : '1';
+      panel.querySelector('#pantry-unit').value = isEdit ? item.unit : 'pcs';
+      panel.querySelector('#pantry-location').value = isEdit && item.location_id ? String(item.location_id) : '';
+      panel.querySelector('#pantry-category').value = isEdit
+        ? item.category
+        : (categories.find((c) => c.name === DEFAULT_CATEGORY_NAME)?.name ?? categories[0]?.name ?? DEFAULT_CATEGORY_NAME);
+      // The product's minimum (the API returns it on the batch). Remembered as
+      // shown, so a save sends it only when it was changed (saveItem).
+      const minInput = panel.querySelector('#pantry-min');
+      minInput.value = isEdit && item.min_quantity != null ? String(item.min_quantity) : '';
+      minInput.dataset.initial = minInput.value;
+      panel.querySelector('#pantry-notes').value = isEdit && item.notes ? item.notes : '';
+
+      panel.querySelector('#pantry-save').addEventListener('click', () => saveItem(panel, mode, item));
+      panel.querySelector('#pantry-delete')?.addEventListener('click', async () => {
+        closeSharedModal({ force: true });
+        await removeItem(item);
+        refocusAfterRender();
+      });
+      panel.querySelector('#pantry-take')?.addEventListener('click', () => switchToTake(item));
+
+      wireBlurValidation(panel);
+      if (window.lucide) window.lucide.createIcons({ el: panel });
+    },
+  });
+}
+
+export async function saveItem(panel, mode, item) {
+  // Ein Dialog, den ein Rechtewechsel ueberholt hat: POST und PUT endeten im 403.
+  if (readOnly()) return;
+  const saveBtn = panel.querySelector('#pantry-save');
+  const nameInput = panel.querySelector('#pantry-name');
+  const name = nameInput.value.trim();
+
+  if (!name) {
+    reportFieldError(nameInput, t('common.nameRequired'));
+    return;
+  }
+
+  const minInput = panel.querySelector('#pantry-min');
+  const minRaw = minInput.value.trim();
+  const payload = {
+    name,
+    quantity: normalizePantryQuantity(panel.querySelector('#pantry-quantity').value, { fallback: 1 }),
+    unit: panel.querySelector('#pantry-unit').value,
+    // A number, not the option's digit text: the API takes digit text only as a legacy form (#2810).
+    location_id: Number(panel.querySelector('#pantry-location').value) || null,
+    category: panel.querySelector('#pantry-category').value,
+    expires_on: panel.querySelector('#pantry-expires').value || null,
+    notes: panel.querySelector('#pantry-notes').value.trim() || null,
+  };
+  // THE MINIMUM IS THE PRODUCT'S (#1448, step 3): sent only when the field was
+  // changed. A new batch of a product, or an edit that moves a batch to
+  // another product by its name, must not overwrite that product's minimum
+  // with what the field happened to show.
+  if (minRaw !== (minInput.dataset.initial ?? '').trim()) {
+    payload.min_quantity = minRaw === '' ? null : normalizePantryQuantity(minRaw, { fallback: 0 });
+  }
+
+  saveBtn.disabled = true;
+  try {
+    // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
+    // aufgegangen ist (#1997).
+    const dialog = captureModalContext();
+    if (mode === 'create') {
+      const res = await api.post('/pantry', payload);
+      state.items.push(res.data);
+    } else {
+      const res = await api.put(`/pantry/${item.id}`, payload);
+      const idx = state.items.findIndex((i) => i.id === item.id);
+      if (idx >= 0) state.items[idx] = res.data;
+    }
+    // location_name/location_icon kommen aus dem JOIN der Liste, nicht aus der
+    // Einzel-Antwort - deshalb nach dem Speichern einmal frisch laden, damit
+    // Gruppierung und Meta-Zeile stimmen.
+    await reloadAfterSave(() => loadPantry());
+    closeSharedModal({ force: true, context: dialog });
+    renderFilters();
+    pantryHooks.renderList({ motion: true });
+    window.yuvomi?.showToast(mode === 'create' ? t('pantry.created') : t('pantry.updated'), 'success');
+  } catch (err) {
+    saveBtn.disabled = false;
+    window.yuvomi?.showToast(errorSentence(err), 'danger');
+  }
+}

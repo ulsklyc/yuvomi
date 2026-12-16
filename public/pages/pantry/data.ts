@@ -1,0 +1,44 @@
+/**
+ * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
+ */
+
+import { api } from '/api.js';
+import { pantryMod, state, settledAt } from './state.ts';
+
+// --------------------------------------------------------
+// Laden
+// --------------------------------------------------------
+export async function loadPantry() {
+  const startedAt = ++pantryMod._pantryLoadSeq;
+  const res = await api.get('/pantry');
+  // Wer aelter ist als das, was schon steht, fasst den Stand nicht mehr an.
+  if (startedAt < pantryMod._pantryAppliedLoad) return;
+  pantryMod._pantryAppliedLoad = startedAt;
+  // Anders als der Einkauf liest der Vorrat mit `api.get`: `/pantry` steht
+  // NICHT in `API_CACHE_WHITELIST` (sw.js), es gibt hier also keine Antwort aus
+  // dem Cache. Haelt der Guard in `test-frontend-audit.js` fest.
+
+  // EIN BESTAETIGTER ARTIKEL WIRD VON EINER AELTEREN ANTWORT NICHT
+  // ZURUECKGEDREHT - alles andere an ihr wird gebraucht und landet.
+  const vorherige = new Map(state.items.map((i) => [i.id, i]));
+  const frisch = res.data ?? [];
+  for (const item of frisch) {
+    const bestaetigt = settledAt.get(item.id);
+    if (bestaetigt != null && bestaetigt >= startedAt) {
+      const alt = vorherige.get(item.id);
+      if (alt) item.quantity = alt.quantity;
+    }
+  }
+  state.items = frisch;
+  state.products = res.products ?? [];
+  state.locations = res.locations ?? [];
+  state.categories = res.categories ?? [];
+}
+
+/** Einkaufslisten nachladen (erst wenn eine Übergabe ansteht). */
+export async function ensureLists() {
+  if (state.lists) return state.lists;
+  const res = await api.get('/shopping');
+  state.lists = res.data ?? [];
+  return state.lists;
+}
