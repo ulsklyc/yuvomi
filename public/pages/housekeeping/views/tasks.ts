@@ -13,7 +13,7 @@ import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.js';
 import { state, housekeepingHooks } from '../state.ts';
 import { urgencyLabel, TASK_ROW } from '../common.ts';
 import { readOnly } from '../access.ts';
-import { pageColumnsFrame } from '../frames.ts';
+import { pageColumnsFrame } from '/utils/page-columns-frame.ts';
 import { completeTask, deleteTask } from '../task-actions.ts';
 import type { HousekeepingTask } from '../types.ts';
 

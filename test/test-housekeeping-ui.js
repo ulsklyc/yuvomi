@@ -1152,23 +1152,8 @@ function canonical(markup) {
     .replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 }
 
-test('Spaltenrahmen-Zwilling: pageColumnsFrame zeichnet, was renderPageColumns baut', async () => {
-  const { renderPageColumns } = await import('../public/utils/page-layout.js');
-  const { pageColumnsFrame } = await import('../public/pages/housekeeping/frames.ts');
-  const { html, nothing } = await import('lit-html');
-  assert.equal(
-    canonical(markupOf(pageColumnsFrame({ main: html`<section id="a">A &amp; B</section>` }))),
-    canonical(renderPageColumns({ main: '<section id="a">A &amp; B</section>' })),
-    'ohne Spur',
-  );
-  assert.equal(
-    canonical(markupOf(pageColumnsFrame({ main: html`<section id="a"></section>`, rail: html`<section id="b"></section>` }))),
-    canonical(renderPageColumns({ main: '<section id="a"></section>', rail: '<section id="b"></section>' })),
-    'mit Spur',
-  );
-  assert.doesNotMatch(markupOf(pageColumnsFrame({ main: html`<p></p>`, rail: nothing })), /page-columns__rail/,
-    'eine leere Spur zeichnet keine Spalte - wie der Helfer mit `rail: \'\'`');
-});
+// Der Spaltenrahmen ist der geteilte utils/page-columns-frame.ts; seine Paritaet mit
+// renderPageColumns() (ohne Spur, `rail: nothing`, mit Spur) haelt test:page-columns-frame.
 
 test('Intervall-Satz-Zwilling: intervalSentenceFrame zeichnet, was intervalSentenceHtml baut', async () => {
   const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');

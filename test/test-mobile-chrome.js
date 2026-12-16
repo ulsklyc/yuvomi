@@ -424,7 +424,8 @@ test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben eine
     // pages/ also holds folder pages (pages/calendar/index.ts and its parts).
     const names = dir === 'pages' ? pageSourceFiles() : readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n));
     for (const f of names) {
-      if (`${dir}/${f}` === 'utils/page-layout.js') continue;
+      // The helpers themselves and their lit twins carry every option, no page.
+      if (`${dir}/${f}` === 'utils/page-layout.js' || `${dir}/${f}` === 'utils/page-frame.ts') continue;
       const src = readFileSync(new URL(`${dir}/${f}`, pub), 'utf8');
       if (!src.includes(TITLE_TOOLS) && !/\btitleTools:\s*true\b/.test(src)) continue;
       carriers.push(`${dir}/${f}`);

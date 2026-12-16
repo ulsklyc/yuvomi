@@ -6,8 +6,8 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import type { Markup } from '/utils/lit-draw.ts';
-import { compositionModeClass } from '/utils/page-layout.js';
+import { appPageFrame, listSectionFrame, pageActionsFrame, pageBodyFrame, pageHeaderFrame, pageTitleFrame } from '/utils/page-frame.ts';
+import { pageColumnsFrame } from '/utils/page-columns-frame.ts';
 import { pageToolsMenuHtml, installPopoverMenus } from '/utils/popover-menu.js';
 import { state, wasteState } from './state.ts';
 import { READ_SAFE_ACTIONS, readOnly, typeById } from './common.ts';
@@ -29,57 +29,6 @@ import { moveOccurrence, restoreOccurrence, skipOccurrence } from './occurrence-
 // Page shell
 // -------------------------------------------------------------------------
 
-/* DER SEITENRAHMEN ALS LIT-ZWILLING der String-Helfer aus utils/page-layout.js
- * (renderAppPage, renderPageHeader, renderPageTitle, renderPageActions,
- * renderPageBody, renderListSection, renderPageColumns), nur mit den Optionen,
- * die diese Seite nutzt. Die Helfer nehmen und geben Strings; ihre Kinder
- * muessten dafuer wieder maskiert werden. Ein Paritaetstest (test-waste-ui,
- * "page frame twins") zeichnet beide Seiten und vergleicht das Markup. */
-export function appPageFrame({ mode, className, header, body, trailing }: { mode: string; className: string; header: Markup; body: Markup; trailing: Markup }): Markup {
-  return html`<div class="${compositionModeClass(mode, { legacyAlias: false })} ${className}" data-composition=${mode}>
-${header}${body}${trailing}
-</div>`;
-}
-
-export function pageHeaderFrame({ title, actions }: { title: Markup; actions: Markup }): Markup {
-  return html`<div class="page-toolbar page-toolbar--title-tools page-toolbar--narrow">
-${title}${actions === nothing ? nothing : html`
-${actions}`}
-</div>`;
-}
-
-export function pageTitleFrame(text: string): Markup {
-  return html`<h1 class="page-toolbar__title">${text}</h1>`;
-}
-
-export function pageActionsFrame(content: Markup): Markup {
-  return html`<div class="page-toolbar__actions">
-${content}
-</div>`;
-}
-
-export function pageBodyFrame(content: Markup): Markup {
-  return html`<div class="app-page__body">
-${content}
-</div>`;
-}
-
-export function listSectionFrame({ className, content }: { className: string; content: Markup }): Markup {
-  return html`<section class="page-section page-measure page-section--list ${className}">
-${content}
-</section>`;
-}
-
-export function pageColumnsFrame({ main, rail }: { main: Markup; rail: Markup[] }): Markup {
-  return html`<div class="page-columns">
-<div class="page-columns__main">
-${main}
-</div><div class="page-columns__rail">
-${rail}
-</div>
-</div>`;
-}
-
 export function renderPage() {
   draw(wasteState._container!, appPageFrame({
     // Flaeche mit Spalten (DESIGN.md, Breitenregel, R16): der Kopf endet an
@@ -87,7 +36,9 @@ export function renderPage() {
     // und Quellen ab der Split-Schwelle rechts daneben.
     mode: 'dashboard',
     className: 'waste-page app-page--columns',
+    legacyAlias: false,
     header: pageHeaderFrame({
+      titleTools: true,
       // Mobil stehen die Werkzeuge am Ende der Titelzeile (Kopfregel mobil 1a):
       // dort traegt der Kopf nur das „..." - siehe den Menue-Eintrag unten.
       title: pageTitleFrame(t('waste.title')),
@@ -176,13 +127,15 @@ export function renderPage() {
         })),
       ]}`),
     }),
-    body: pageBodyFrame(
-      pageColumnsFrame({
+    body: pageBodyFrame({
+      content: pageColumnsFrame({
         main: listSectionFrame({
           className: 'waste-upcoming-section',
           content: html`<h2 class="waste-section-title u-section-title">${t('waste.upcomingSectionTitle')}</h2><div class="row-carrier" id="waste-upcoming-list"></div>`,
         }),
-        rail: [
+        // The two rail sections stand side by side, without the line break
+        // renderPageColumns' callers join with (the golden master holds it).
+        rail: html`${[
           listSectionFrame({
             className: 'waste-types-section',
             content: html`<h2 class="waste-section-title u-section-title">${t('waste.typesSectionTitle')}</h2><div id="waste-types-list"></div>`,
@@ -191,9 +144,9 @@ export function renderPage() {
             className: 'waste-sources-section',
             content: html`<h2 class="waste-section-title u-section-title">${t('waste.sourcesSectionTitle')}</h2><div class="row-carrier" id="waste-sources-list"></div>`,
           }),
-        ],
+        ]}`,
       }),
-    ),
+    }),
     trailing: html`
       <button class="page-fab" id="waste-fab-new-pickup" aria-label="${t('waste.addSchedule')}" data-dock-label="${t('newLabel.wasteSchedule')}">
         <i data-lucide="plus" class="icon-xl" aria-hidden="true"></i>
