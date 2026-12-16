@@ -13,6 +13,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withShopping, itemRow, listRow } from './shopping-harness.js';
 import { settle } from './overview-harness/stage.js';
+
+/** Wartet runde um runde, bis `ok()` gilt - unter Last braucht ein Neuaufbau mehr als eine feste Rundenzahl. */
+async function until(/** @type {() => unknown} */ ok, /** @type {string} */ what, limit = 2000) {
+  const end = Date.now() + limit;
+  while (!ok()) {
+    if (Date.now() > end) throw new Error(`zeitueberschreitung: ${what}`);
+    await settle(5);
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  }
+}
 import { stylesheet, token, elementOf, hasState, px, at, PHONE, DESKTOP } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -869,7 +879,7 @@ test('Handsortierung: Ziehen und Pfeiltaste sichern ueber EINEN Pfad, je Kategor
     key(5, 'ArrowDown');
     assert.equal(reorders().length, 3);
     await page.tap('[data-action="switch-list"][data-id="2"]');
-    await settle();
+    await until(() => c.querySelector('.swipe-row[data-swipe-id="9"]'), 'Liste 2 steht');
     fail = true;
     const before = errors();
     held.shift()?.();
@@ -880,12 +890,13 @@ test('Handsortierung: Ziehen und Pfeiltaste sichern ueber EINEN Pfad, je Kategor
 
     // Rollback: ein Fehler der offenen Liste baut sie aus dem unveraenderten Stand neu.
     await page.tap('[data-action="switch-list"][data-id="1"]');
-    await settle();
+    await until(() => order().length === 2, 'Liste 1 steht wieder');
     assert.deepEqual(order(), [5, 14]);
     key(5, 'ArrowDown');
     assert.deepEqual(order(), [14, 5]);
     held.shift()?.();
-    await settle();
+    await until(() => errors() === before + 1, 'der Fehler kommt an');
+    await until(() => order()[0] === 5, 'die Liste baut neu');
     assert.equal(errors(), before + 1, 'der Fehler wird gemeldet');
     assert.deepEqual(order(), [5, 14], 'und die Liste steht wieder wie der Stand');
   });
