@@ -35,7 +35,7 @@ const RENDERERS = /** @type {const} */ ([
 ]);
 
 const { __test: door } = await import('../public/pages/schedule/index.ts');
-const loose = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (door));
+const loose = /** @type {Record<string | symbol, unknown>} */ (/** @type {unknown} */ (door));
 // Einmal je Prozess: eine zweite Suite, die diese Tuer laedt, wickelt nicht doppelt.
 const WRAPPED = Symbol.for('yuvomi.test.scheduleDoorWrapped');
 if (!loose[WRAPPED]) {
