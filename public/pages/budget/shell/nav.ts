@@ -5,7 +5,9 @@
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { t, formatMonthYear } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { periodStepperHtml, syncPeriodReset, swapPeriod, periodArrowKeys, wirePeriodArrowKeys } from '/utils/period-stepper.js';
 import { swapContent } from '/utils/content-swap.js';
 import { wirePeriodSwipe } from '/utils/period-swipe.js';
@@ -39,16 +41,16 @@ type TargetEvent = Event & { target: any; currentTarget: any };
  * Verhaltenstest die GERENDERTE Reihenfolge prueft (test-budget-ui.js),
  * statt Quelltext zu lesen.
  */
-export function monthNavHtml() {
+export function monthNavHtml(): Markup {
   // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.js).
   // Links/Rechts blaettern am Stepper (wirePeriodArrowKeys); die Knoepfe sagen es an.
   const keys = periodArrowKeys();
-  return `${periodStepperHtml({
+  return html`${foreign(periodStepperHtml({
     prev: { id: 'budget-prev', label: t('budget.prevMonth'), keys: keys.prev },
     value: { id: 'budget-label', className: 'budget-nav__label', live: true },
     next: { id: 'budget-next', label: t('budget.nextMonth'), keys: keys.next },
     reset: { id: 'budget-today', className: 'budget-nav__today', label: t('budget.currentMonth') },
-  })}
+  }))}
           ${statsRangeHtml()}
           <span class="budget-nav__note" id="budget-period-note" hidden></span>
   `;
@@ -70,18 +72,18 @@ const STATS_RANGE_LABELS: Record<string, string> = { week: 'budget.statsRangeWee
  * Breite steht genau einer - dasselbe Muster wie das Gruppenmenue der
  * Aufteilung (popover-menu.js richtet sich am sichtbaren aus).
  */
-function statsRangeHtml() {
+function statsRangeHtml(): Markup {
   const range = state.range ?? 'month';
-  return `
+  return html`
           <span class="budget-nav__range" id="budget-range-slot" hidden>
             <button type="button" class="btn btn--secondary btn--sm budget-nav__range-trigger popover-menu__trigger" id="budget-range-trigger"
                     popovertarget="budget-range-menu" aria-haspopup="menu" aria-expanded="false"
-                    aria-label="${esc(t('budget.statsRangeLabel'))}: ${esc(t(STATS_RANGE_LABELS[range]))}">
-              <span class="budget-range-value" id="budget-range-value">${esc(t(STATS_RANGE_LABELS[range]))}</span>
+                    aria-label="${t('budget.statsRangeLabel')}: ${t(STATS_RANGE_LABELS[range])}">
+              <span class="budget-range-value" id="budget-range-value">${t(STATS_RANGE_LABELS[range])}</span>
               <i data-lucide="chevron-down" class="icon-sm" aria-hidden="true"></i>
             </button>
-            <div class="popover-menu budget-range-menu" id="budget-range-menu" popover role="menu" aria-label="${esc(t('budget.statsRangeLabel'))}">
-              ${STATS_RANGES.map((id) => menuRadioHtml({ on: range === id, attr: 'data-stats-range', value: id, label: t(STATS_RANGE_LABELS[id]) })).join('')}
+            <div class="popover-menu budget-range-menu" id="budget-range-menu" popover role="menu" aria-label="${t('budget.statsRangeLabel')}">
+              ${STATS_RANGES.map((id) => menuRadioHtml({ on: range === id, attr: 'data-stats-range', value: id, label: t(STATS_RANGE_LABELS[id]) }))}
             </div>
           </span>`;
 }

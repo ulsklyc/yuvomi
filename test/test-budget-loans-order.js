@@ -13,6 +13,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { litDocument, nodesMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -22,7 +23,7 @@ const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { __test: budget } = await import('../public/pages/budget/index.ts');
+const { budgetDoor: budget } = await import('./budget-door.js');
 const {
   LOAN_SORTS, DEFAULT_LOAN_SORT, normalizeLoanSort, sortLoans, groupLoans, loanGroup, loanSortRate, loanSortBalance,
 } = await import('../public/utils/loan-order.js');
@@ -246,9 +247,14 @@ test('das Menue nennt jede Sortierung und hakt genau die gewaehlte', () => {
   withAccess({ budget: 'write' }, () => {
     for (const wahl of LOAN_SORTS) {
       const { html } = seite(wahl);
-      const eintraege = [...html.matchAll(/role="menuitemradio" aria-checked="(true|false)" class="popover-menu__item" data-loan-sort="([a-z]+)"/g)];
-      assert.deepEqual(eintraege.map((m) => m[2]), LOAN_SORTS);
-      assert.deepEqual(eintraege.filter((m) => m[1] === 'true').map((m) => m[2]), [wahl]);
+      const eintraege = [...html.matchAll(/<button\b[^>]*\brole="menuitemradio"[^>]*>/g)].map(([tag]) => ({
+        sort: /data-loan-sort="([a-z]+)"/.exec(tag)?.[1],
+        checked: /aria-checked="(true|false)"/.exec(tag)?.[1],
+        cls: /class="popover-menu__item"/.test(tag),
+      }));
+      assert.ok(eintraege.every((m) => m.cls), 'jeder Eintrag traegt seine Klasse');
+      assert.deepEqual(eintraege.map((m) => m.sort), LOAN_SORTS);
+      assert.deepEqual(eintraege.filter((m) => m.checked === 'true').map((m) => m.sort), [wahl]);
     }
   });
 });
@@ -295,7 +301,8 @@ function mitSpeicher(inhalt, fn) {
 function reiter() {
   const lauf = { html: '', klick: null, zeilenKlick: null, fokus: 0, geoeffnet: 0 };
   const body = {
-    replaceChildren() { lauf.html = ''; },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {unknown[]} */ ...nodes) { lauf.html = nodesMarkup(nodes); },
     insertAdjacentHTML(_pos, markup) { lauf.html += markup; },
     setAttribute() {}, querySelector: () => null, querySelectorAll: () => [],
   };
@@ -344,7 +351,7 @@ test('ein Klick auf den Menue-Eintrag ordnet um, merkt die Wahl und gibt den Fok
     const eintrag = { dataset: { loanSort: 'rate' } };
     lauf.klick({ target: { closest: (sel) => (sel === '[data-loan-sort]' ? eintrag : null) } });
     assert.deepEqual(lauf.karten(), [2, 1, 3], 'die Liste ist neu gezeichnet, in der neuen Reihenfolge');
-    assert.match(lauf.html, /aria-checked="true" class="popover-menu__item" data-loan-sort="rate"/);
+    assert.match(lauf.html, /<button\b[^>]*class="popover-menu__item"(?=[^>]*aria-checked="true")(?=[^>]*data-loan-sort="rate")[^>]*>/);
     assert.deepEqual(geschrieben, [['yuvomi:budget:loan-sort', 'rate']]);
     assert.equal(lauf.fokus, 1, 'der Fokus geht an den Mehr-Knopf zurueck');
     assert.equal(budget.state.loanSort, 'rate');
@@ -376,7 +383,7 @@ test('ein gemerkter Wert bestimmt die Reihenfolge beim ersten Zeichnen', () => {
     const lauf = reiter();
     lauf.zeichnen();
     assert.deepEqual(lauf.karten(), [2, 1, 3]);
-    assert.match(lauf.html, /aria-checked="true" class="popover-menu__item" data-loan-sort="balance"/);
+    assert.match(lauf.html, /<button\b[^>]*class="popover-menu__item"(?=[^>]*aria-checked="true")(?=[^>]*data-loan-sort="balance")[^>]*>/);
     assert.match(lauf.html, /id="budget-loan-sort-note"/, 'und die Statuszeile sagt es');
   }));
   // Gegenstueck: ohne Wert und mit einem fremden Wert gilt die Voreinstellung.

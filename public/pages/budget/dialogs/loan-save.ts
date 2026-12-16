@@ -6,6 +6,8 @@ import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, captureModalContext, reportFieldError } from '/components/modal.js';
 import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
+import { html } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { dateText } from '/utils/date-format.js';
 import { todayKey } from '/shared/date.js';
 import { parseAmountInput } from '/utils/money.js';
@@ -217,7 +219,7 @@ export async function saveLoanFromPanel(panel: HTMLElement, saveBtn: HTMLButtonE
 export function openLoanModal(loan: BudgetLoan | null = null) {
   if (readOnly()) return;
   const isEdit = Boolean(loan);
-  const content = `
+  const content = html`
     ${loanFormFieldsHtml(loan, { startMonth: todayKey().slice(0, 7) })}
     <div class="modal-panel__footer modal-panel__footer--plain">
       <div></div>
@@ -231,7 +233,7 @@ export function openLoanModal(loan: BudgetLoan | null = null) {
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('budget.editLoan') : t('budget.newLoan'),
     initialFocus: isEdit ? 'edit' : 'first-field',
-    content,
+    mount: (el: HTMLElement) => draw(el, content),
     // 520 statt 400 (R17, E6): achtzehn Felder, darunter Zweierreihen - im
     // 400er-Blatt (innen 366) fielen die Paare einspaltig und der Dialog
     // wurde ein Formularstapel.
