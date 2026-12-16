@@ -3064,7 +3064,7 @@ const R2_CLAIMS = [
   // Vorrat
   { where: 'ho_4_b', says: { en: /^One tap puts it on the shopping list$/, de: /^Ein Tipp setzt es auf die Einkaufsliste$/ },
     holds: (s) => /dataset\.action = 'to-shopping'/.test(s.pantryPage) && /\/import-pantry/.test(s.pantryPage),
-    what: 'Warenkorb-Knopf der Vorratszeile (public/pages/pantry.js, to-shopping -> import-pantry)' },
+    what: 'Warenkorb-Knopf der Vorratszeile (public/pages/pantry/views/row.ts, to-shopping -> import-pantry)' },
   { where: 'ho_4_d', says: { en: /reminds you before something expires/, de: /erinnert euch, bevor etwas abläuft/ },
     holds: (s) => /expires_on/.test(s.pantryReminders) && !/min_quantity/.test(s.pantryReminders),
     what: 'Erinnerungen nur an Ablaufdaten (server/services/pantry-reminders.js liest expires_on, nie min_quantity)' },
@@ -3109,7 +3109,7 @@ const R2_NEVER = [
 function r2Sources() {
   const src = (p) => readFileSync(resolve(ROOT, p), 'utf8');
   return {
-    pantryPage: src('public/pages/pantry.js'),
+    pantryPage: pageSource('pantry'),
     shoppingPage: pageSource('shopping'),
     pantryReminders: src('server/services/pantry-reminders.js'),
     rewards: src('server/services/rewards.js'),

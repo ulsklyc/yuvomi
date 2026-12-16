@@ -62,6 +62,7 @@ export function pagesInBothForms(dir = PAGES_DIR) {
 export function pageSource(module, dir = PAGES_DIR) {
   if (module === 'shopping' && dir === PAGES_DIR) return shoppingSource();
   if (module === 'budget' && dir === PAGES_DIR) return budgetSource();
+  if (module === 'pantry' && dir === PAGES_DIR) return pantrySource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
@@ -387,6 +388,47 @@ export function budgetSource() {
     .replace(/^const state = \{$/m, 'let state = {')
     // The fields of budgetMod were the module lets of budget.js.
     .replace(/^const budgetMod = \{\n([\s\S]*?)^\};$/m, (block, body) => body
+      .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( +\/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => `let ${name} = ${init};${comment}`)
+      .replace(/^ {2}/gm, ''));
+}
+
+/**
+ * The parts of the pantry page in the order their code first stood in pantry.js before the cut
+ * (phase 4 C, pantry PR 2). A part that is missing here throws in pantrySource().
+ */
+export const PANTRY_PART_ORDER = [
+  'state.ts', 'types.ts', 'stock.ts', 'format.ts', 'products.ts', 'data.ts', 'index.ts', 'views/filters.ts',
+  'views/bulk-bar.ts', 'common.ts', 'views/list.ts', 'views/row.ts', 'views/product.ts', 'events.ts', 'quantity.ts',
+  'to-shopping.ts', 'dialogs/item.ts', 'dialogs/take.ts', 'delete.ts', 'dialogs/locations.ts', 'test-hooks.ts',
+];
+
+/**
+ * TRANSITIONAL: the pantry page as the suites that read pantry.js as text knew it, before it was
+ * cut into public/pages/pantry/ (phase 4 C, pantry PR 2). The parts in PANTRY_PART_ORDER, the
+ * heads of all parts (comment, imports) first, typed code with the room of the types closed up,
+ * the module lets read through `pantryMod.` and the calls up through `pantryHooks.` written bare
+ * again, the fields of pantryMod written as the lets they were, and the `export ` the cut put
+ * before a shared name dropped. Goes with the pantry text readers (pantry PR 3).
+ * @returns {string}
+ */
+export function pantrySource() {
+  const dir = join(PAGES_DIR, 'pantry');
+  const missing = pageSourceFiles(dir).filter((file) => !PANTRY_PART_ORDER.includes(file));
+  if (missing.length) throw new Error(`pantrySource: parts without a place in PANTRY_PART_ORDER: ${missing.join(', ')}`);
+  const parts = PANTRY_PART_ORDER.filter((file) => existsSync(join(dir, file)))
+    .map((file) => partHeadAndBody(typesClosedUp(readFileSync(join(dir, file), 'utf8'))));
+  return [...parts.map((p) => p.head), ...parts.map((p) => p.body)]
+    .join('\n')
+    // The hooks object and its installation are the cut's own wiring.
+    .replace(/^export const pantryHooks(?:: [\w<>]+)? = \{\n[\s\S]*?^\};\n/m, '')
+    .replace(/^pantryHooks\.([A-Za-z_$][\w$]*) = \1;\n/gm, '')
+    // The door was the exported object itself before it got its loose type.
+    .replace(/^const testDoor = \{$/m, 'export const __test = {')
+    .replace(/^export const __test: LooseDoor<typeof testDoor> = testDoor;\n/m, '')
+    .replace(/\bpantry(Mod|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!async function render\b|const __test\b)/gm, '')
+    // The fields of pantryMod were the module lets of pantry.js.
+    .replace(/^const pantryMod(?:: [\w<>]+)? = \{\n([\s\S]*?)^\};$/m, (block, body) => body
       .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( +\/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => `let ${name} = ${init};${comment}`)
       .replace(/^ {2}/gm, ''));
 }

@@ -1,6 +1,6 @@
 /**
  * Tests: taking an amount from a pantry batch, its undo and the stepper beside it (#3307)
- * Modul: /public/pages/pantry.js
+ * Modul: /public/pages/pantry/
  *
  * Three edge cases Codex found on #2850, each driven through the real page
  * code against a stub server that keeps a quantity of its own:
@@ -78,7 +78,7 @@ G.document = {
 };
 
 /** The page's test handle, untyped: its state holds plain API rows. */
-const P = /** @type {any} */ ((await import('../public/pages/pantry.js')).__test);
+const P = /** @type {any} */ ((await import('../public/pages/pantry/index.ts')).__test);
 
 const BUTTER_ID = 7;
 

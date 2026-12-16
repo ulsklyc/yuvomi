@@ -789,10 +789,10 @@ function publicSources(dir = PUBLIC, prefix = '') {
     if (entry.isDirectory()) {
       return SKIP_DIRS.has(entry.name) ? [] : publicSources(new URL(`${entry.name}/`, dir), `${prefix}${entry.name}/`);
     }
-    // The shopping and budget folder pages (phase 4, E1) were shopping.js and budget.js before the
-    // cut: their .ts parts stay in the tree. Opening .ts for every folder page is a measurement
+    // The shopping, budget and pantry folder pages (phase 4, E1) were shopping.js, budget.js and
+    // pantry.js before the cut: their .ts parts stay in the tree. Opening .ts for every folder page is a measurement
     // change of its own (#3305).
-    const cutPart = /^pages\/(?:shopping|budget)\//.test(prefix) && entry.name.endsWith('.ts');
+    const cutPart = /^pages\/(?:shopping|budget|pantry)\//.test(prefix) && entry.name.endsWith('.ts');
     if ((!/\.(?:js|html)$/.test(entry.name) && !cutPart) || entry.name === 'lucide.min.js') return [];
     const raw = readFileSync(new URL(entry.name, dir), 'utf8');
     const html = entry.name.endsWith('.html');
