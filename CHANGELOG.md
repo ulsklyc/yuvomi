@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   time field now says when the reminder will arrive. A message about the due date (a reminder
   without a date, a date or time it cannot read) stands under that field, and the dialog moves
   there, instead of at the bottom below the fold; the other messages at the bottom scroll into view.
+- **`GET /api/v1/contacts` and `GET /api/v1/contacts/{id}` document their 200 answer with a
+  schema** (#3283). Both only promised "Successful response" before, so clients (the MCP bridge,
+  the iOS app) and test stubs could not be validated against the document - building the contacts
+  golden master (#3282) found two stub errors this way (`postal_code` instead of `postalCode` in
+  an address, a `carddav_origin` value the server never writes) that a schema would have caught.
 - **A module installed from GitHub shows the commit that was installed, and a replace links the
   changes** (#2064). Settings > Modules > Active modules: the Details of a module from GitHub
   name the commit in its short form, linked to that commit on GitHub, with a button that copies

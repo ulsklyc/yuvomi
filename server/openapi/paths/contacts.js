@@ -167,6 +167,11 @@ export function contactsPaths() {
           { name: 'category', in: 'query', required: false, schema: { type: 'string' }, description: `Only contacts of this category key; a key that does not exist lists all. ${QUERY_NOTE}` },
           { name: 'q', in: 'query', required: false, schema: { type: 'string' }, description: `Text contained in the name, phone or email. ${QUERY_NOTE}` },
         ],
+        responses: {
+          200: { description: 'Contacts, filtered and searched', content: { 'application/json': { schema: { $ref: '#/components/schemas/ContactsResponse' } } } },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
       })),
       post: withValidationRefusal(op({
         summary: 'Create contact with multi-value fields',
@@ -288,7 +293,17 @@ export function contactsPaths() {
       post: withValidationRefusal(op({ summary: 'Sync CardDAV account', tag: 'Contacts', admin: true, description: CARDDAV_ORDER_NOTE, params: [accountId()], stateChanging: true })),
     },
     '/api/v1/contacts/{id}': {
-      get: withValidationRefusal(op({ summary: 'Get contact with multi-value fields', tag: 'Contacts', params: [contactId()] })),
+      get: withValidationRefusal(op({
+        summary: 'Get contact with multi-value fields',
+        tag: 'Contacts',
+        params: [contactId()],
+        responses: {
+          200: { description: 'Contact with multi-value fields', content: { 'application/json': { schema: { $ref: '#/components/schemas/ContactResponse' } } } },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          404: { description: 'The contact does not exist (`reason: "contacts_contact_not_found"`)' },
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
+      })),
       put: withValidationRefusal(op({
         summary: 'Update contact with multi-value fields',
         tag: 'Contacts',
