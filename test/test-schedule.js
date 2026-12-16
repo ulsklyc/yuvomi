@@ -10,7 +10,7 @@ import { get } from '../server/db.js';
 import scheduleRouter, { isStillReferenced, validateFieldValues, fieldValuesFor } from '../server/routes/schedule.js';
 import { cyclePosition, resolveEntries } from '../server/services/schedule.js';
 import { pageSource } from './page-files.js';
-import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
+import { litDocument, nodesMarkup } from './lit-markup.js';
 /**
  * One top-level function of the schedule folder read as a whole: from its signature to the next
  * top-level function. The parts of the cut page stand in file order, not in the order the old
@@ -3474,7 +3474,7 @@ test('R19: ein Ladefehler (429) bleibt in der Seite - Ladefehler mit Wiederholen
   try {
     const page = await import('../public/pages/schedule/index.ts');
     // Die Seite zeichnet mit lit-html: der Container gehoert dessen Dokument.
-    const container = litDocument.createElement('div');
+    const container = /** @type {HTMLElement} */ (/** @type {unknown} */ (litDocument.createElement('div')));
     await assert.doesNotReject(() => page.render(container, { user: { id: 1, role: 'admin' } }), 'render wirft nicht in den Router');
     assert.ok(calls > 0, 'geladen wurde');
     const html = container.innerHTML ?? container.outerHTML ?? '';
