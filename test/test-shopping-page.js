@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withShopping, itemRow, listRow } from './shopping-harness.js';
+import { settle } from './overview-harness/stage.js';
 import { stylesheet, token, elementOf, hasState, px, at, PHONE, DESKTOP } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -810,5 +811,82 @@ test('Nur lesen: der Haken ist ein Zeichen - kein Hover-Rahmen, neutraler Zeiger
       assert.ok([null, 'none'].includes(css(el, 'animation-name', { env: DESKTOP })), 'kein Haken animiert aus dem Stylesheet');
       assert.ok([null, 'none'].includes(css(el, 'animation-name', { env: DESKTOP, pseudo: 'before' })));
     }
+  });
+});
+
+test('Handsortierung: Ziehen und Pfeiltaste sichern ueber EINEN Pfad, je Kategorie eine Anfrage, an die gezogene Liste gebunden, ein Fehler baut aus dem Stand neu', async () => {
+  const ROLL = itemRow({ id: 14, name: 'Broetchen', category: 'Backwaren' });
+  /** @type {{ el: FakeEl, opts: any }[]} */
+  const made = [];
+  /** @type {Array<() => void>} */
+  const held = [];
+  let fail = false;
+  await withShopping({
+    items: [BROT, ROLL, itemRow({ id: 9, list_id: 2, name: 'Seife', category: 'Drogerie' })],
+    lists: [listRow({ id: 1 }), listRow({ id: 2, name: 'Drogerie' })],
+    globals: { __sortableCalls: made },
+    write: (m, path) => (path.endsWith('/items/reorder')
+      ? new Promise((resolve, reject) => {
+        held.push(() => (fail ? reject(Object.assign(new Error('nein'), { status: 500, data: {} })) : resolve({})));
+      })
+      : { data: {} }),
+  }, async (page) => {
+    const c = page.container;
+    const carrier = () => /** @type {FakeEl} */ (c.querySelector('.list-group[data-category="Backwaren"] .row-carrier'));
+    const order = () => [...carrier().querySelectorAll(':scope > .swipe-row')].map((/** @type {FakeEl} */ r) => Number(r.dataset.swipeId));
+    const row = (/** @type {number} */ id) => /** @type {FakeEl} */ (c.querySelector(`.swipe-row[data-swipe-id="${id}"]`));
+    const key = (/** @type {number} */ id, /** @type {string} */ k) => row(id).querySelector('.list-row__drag')?.dispatchEvent({ type: 'keydown', key: k });
+    const reorders = () => sent(page.bodies, 'PATCH', '/shopping/1/items/reorder');
+    const errors = () => page.toasts.filter(([, kind]) => kind === 'danger').length;
+
+    // Ziehen: das Drag-Ende liest die Reihenfolge frisch aus dem DOM.
+    const sortable = made.find((call) => call.el === carrier());
+    assert.ok(sortable, 'Reichweite: die Kategorie traegt ihre Zieh-Instanz');
+    carrier().insertBefore(row(14), row(5));
+    sortable?.opts.onEnd({ item: row(14) });
+    assert.deepEqual(reorders(), [{ category: 'Backwaren', order: [14, 5] }]);
+    const announce = c.querySelector('#items-reorder-announce');
+    assert.equal(announce?.getAttribute('role'), 'status');
+    assert.equal(announce?.getAttribute('aria-live'), 'polite');
+    assert.match(String(announce?.textContent), /^category\.reorderAnnounce/, 'die Ansage nutzt den geteilten Satz');
+
+    // Waehrend der Lauf steht: Pfeiltaste und ein zweites Ziehen werden zu EINER Nachfolge.
+    key(5, 'ArrowUp');
+    assert.deepEqual(order(), [5, 14], 'die Pfeiltaste stellt die Zeile um');
+    carrier().insertBefore(row(14), row(5));
+    sortable?.opts.onEnd({ item: row(14) });
+    carrier().insertBefore(row(5), row(14));
+    assert.equal(reorders().length, 1, 'je Kategorie nur eine Anfrage gleichzeitig');
+    held.shift()?.();
+    await settle();
+    assert.equal(reorders().length, 2, 'die vorgemerkte Nachfolge geht los');
+    assert.deepEqual(reorders()[1], { category: 'Backwaren', order: [5, 14] }, 'mit dem Stand beim Senden');
+    held.shift()?.();
+    await settle();
+    assert.equal(reorders().length, 2, 'und nur eine, so viele Zuege es auch waren');
+
+    // An die Liste gebunden: der Fehler einer nicht mehr offenen Liste bleibt still.
+    key(5, 'ArrowDown');
+    assert.equal(reorders().length, 3);
+    await page.tap('[data-action="switch-list"][data-id="2"]');
+    await settle();
+    fail = true;
+    const before = errors();
+    held.shift()?.();
+    await settle();
+    assert.equal(errors(), before, 'kein Toast fuer eine Liste, die nicht mehr offen ist');
+    assert.ok(c.querySelector('.swipe-row[data-swipe-id="9"]'), 'die sichtbare Liste bleibt die gewaehlte');
+    assert.equal(sent(page.bodies, 'PATCH', '/shopping/2/items/reorder').length, 0, 'nichts geht an die neue Liste');
+
+    // Rollback: ein Fehler der offenen Liste baut sie aus dem unveraenderten Stand neu.
+    await page.tap('[data-action="switch-list"][data-id="1"]');
+    await settle();
+    assert.deepEqual(order(), [5, 14]);
+    key(5, 'ArrowDown');
+    assert.deepEqual(order(), [14, 5]);
+    held.shift()?.();
+    await settle();
+    assert.equal(errors(), before + 1, 'der Fehler wird gemeldet');
+    assert.deepEqual(order(), [5, 14], 'und die Liste steht wieder wie der Stand');
   });
 });
