@@ -57,6 +57,36 @@ export async function withGlobals(values, fn) {
 }
 
 /** Ein paar Takte warten, bis Antworten und Folgeaufrufe der Seite durch sind. */
+/** Ein Ereignis als schlichtes Objekt: `type` und die Angaben aus `init` (die Buehne kennt kein `Event`). */
+export class PlainEvent {
+  /** @param {string} type @param {Record<string, unknown>} [init] */
+  constructor(type, init = {}) {
+    this.type = type;
+    Object.assign(this, init);
+  }
+}
+
+/**
+ * Eine Uhr, die auf `now` steht (Ortszeit): `new Date()` und `Date.now()`
+ * nennen diesen Zeitpunkt, jedes andere `new Date(x)` rechnet wie sonst.
+ * Wer darauf wartet, misst mit `performance.now()` - die eingefrorene Uhr laeuft nicht.
+ * @param {string} now
+ * @returns {DateConstructor}
+ */
+export function frozenDate(now) {
+  const RealDate = Date;
+  const at = new RealDate(now).getTime();
+  class FrozenDate extends RealDate {
+    /** @param {any[]} args */
+    constructor(...args) {
+      if (args.length) super(.../** @type {[any]} */ (args));
+      else super(at);
+    }
+    static now() { return at; }
+  }
+  return /** @type {DateConstructor} */ (/** @type {unknown} */ (FrozenDate));
+}
+
 export const settle = async (rounds = 20) => { for (let i = 0; i < rounds; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
 
 /**

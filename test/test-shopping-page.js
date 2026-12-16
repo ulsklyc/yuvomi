@@ -452,7 +452,7 @@ test('Neubau der Liste: eine verschobene Zeile gleitet von ihrer alten Lage (FLI
     assert.equal(glides.length, 1, 'das Brot wechselt hinter die Milch und gleitet');
     assert.match(JSON.stringify(glides[0].keyframes[0]), /translate\(0px, -50px\)/, 'von der alten Lage (erste Zeile) an die neue (zweite)');
     assert.equal(iconCalls.filter(([el]) => el === page.container.querySelector('#items-list')).length, 1, 'die Zeichen der Liste ueber den geteilten Baustein');
-    assert.deepEqual(wholeList, [], 'nie alle Zeichen im Frame des Wechsels');
+    assert.equal(wholeList.length, 0, 'nie alle Zeichen im Frame des Wechsels');
   });
 });
 
@@ -556,7 +556,11 @@ test('Schnellfeld: ein Artikel ausserhalb des Bilds meldet sich per Toast, einer
   }, async (page) => {
     const c = page.container;
     const bar = c.querySelector('#list-tabs-bar');
-    assert.deepEqual(faded, [bar], 'die Leiste traegt den Anriss');
+    const name = (/** @type {any} */ el) => `${el?.tagName}#${el?.id ?? ''}.${el?.className ?? ''}`;
+    // Elemente nie per deepEqual: ein Fehlschlag diffte den ganzen Baum und hielt die Suite an.
+    // Die Kuechen-Leiste verdrahtet ihren eigenen Anriss; gezaehlt wird die Listenleiste.
+    const listBar = () => faded.filter((el) => el === bar).length;
+    assert.equal(listBar(), 1, `die Leiste traegt den Anriss (${faded.map(name).join(', ')})`);
     page.doc.rectOf = (/** @type {FakeEl} */ el) => {
       if (el.id === 'items-list') return { left: 0, top: 100, width: 600, height: 500 };
       if (el.getAttribute?.('data-swipe-id') === '41') return { left: 0, top: 1400, width: 600, height: 48 };
@@ -574,7 +578,7 @@ test('Schnellfeld: ein Artikel ausserhalb des Bilds meldet sich per Toast, einer
     await add('Senf');
     assert.equal(toasts().length, 1, 'ausser Sicht: ein Toast nennt Artikel und Kategorie');
     assert.match(String(toasts()[0][0]), /"name":"Senf"/);
-    assert.deepEqual(faded, [bar], 'die Leiste wird bei jedem Neuzeichnen nicht noch einmal verdrahtet');
+    assert.equal(listBar(), 1, 'die Leiste wird bei jedem Neuzeichnen nicht noch einmal verdrahtet');
   });
 });
 

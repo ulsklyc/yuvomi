@@ -25,7 +25,7 @@
  * registrieren test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.js';
-import { installGlobals, settle, stage } from './overview-harness/stage.js';
+import { installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {import('./overview-harness/stage.js').StageOptions} StageOptions */
@@ -270,34 +270,6 @@ export async function rowsDrawn(container) {
     if (performance.now() > until) throw new Error('die Liste zeichnet ihre Zeilen nicht');
     await new Promise((resolve) => { setTimeout(resolve, 10); });
   }
-}
-
-/** Ein Ereignis als schlichtes Objekt: `type` und die Angaben aus `init`. */
-class PlainEvent {
-  /** @param {string} type @param {Record<string, unknown>} [init] */
-  constructor(type, init = {}) {
-    this.type = type;
-    Object.assign(this, init);
-  }
-}
-
-/**
- * Eine Uhr, die auf `now` steht (Ortszeit).
- * @param {string} now
- * @returns {DateConstructor}
- */
-function frozenDate(now) {
-  const RealDate = Date;
-  const at = new RealDate(now).getTime();
-  class FrozenDate extends RealDate {
-    /** @param {any[]} args */
-    constructor(...args) {
-      if (args.length) super(.../** @type {[any]} */ (args));
-      else super(at);
-    }
-    static now() { return at; }
-  }
-  return /** @type {DateConstructor} */ (/** @type {unknown} */ (FrozenDate));
 }
 
 /**
