@@ -2,7 +2,7 @@
  * Kalender, siehe time-grid.css. */
 @import url('/styles/time-grid.css');
 
-@layer legacy {
+@layer pages {
 
 .schedule-page {
   --module-accent: var(--module-schedule);
@@ -817,8 +817,24 @@
 .schedule-nav {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
+}
+
+/* Abstand und Mindestbreite nur in den Breiten, in denen layout.css sie dem
+ * Center-Slot des Kopfs nicht selbst setzt: unter 1024px nimmt es dem
+ * Zeitraum-Kopf den Abstand (`gap: 0`), unter 768px gibt es dem Slot
+ * `min-width: min-content`. Aus `@layer legacy` gewannen jene Regeln ueber
+ * die Spezifitaet; aus `@layer pages` gewaennen diese hier - deshalb stehen
+ * sie in denselben Grenzen (Schichtplan PR 2c, Muster Budget PR 2c). */
+@media (min-width: 768px) {
+  .schedule-nav {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .schedule-nav {
+    gap: var(--space-2);
+  }
 }
 
 .schedule-nav:empty {
@@ -1397,4 +1413,4 @@
 .schedule-library--extras > .empty-state--compact .empty-state__cta {
   margin: 0;
 }
-} /* @layer legacy */
+} /* @layer pages */
