@@ -2879,6 +2879,46 @@ test('#1003: Eingetippter Preis sticht den Schätzpreis', () => {
   assert.match(metaEstHtml, /~/, 'Tilde-Präfix vorhanden');
 });
 
+test('#3295: a price of 0 cents is a known price and shows as 0.00 in the meta line', () => {
+  resetShoppingState();
+  const item = { id: 50, name: 'Probe', quantity: '1', price_cents: 0, estimated_price_cents: null };
+  assert.equal(__test.itemPriceCents(item), 0, '0 is a price, not "no price"');
+  const html = markupOf(__test.renderItemDetailsMeta(item));
+  assert.match(html, /<span class="shopping-item__price">[^<]*0[,.]00[^<]*<\/span>/, 'the meta line shows the amount');
+  assert.doesNotMatch(html, /shopping-item__price--estimated/, 'a stored 0 is not an estimate');
+});
+
+test('#3295: an estimated price of 0 cents shows as an estimate, not as nothing', () => {
+  resetShoppingState();
+  const g = /** @type {any} */ (globalThis);
+  g.__tDict = {
+    ...(g.__tDict || {}),
+    'shopping.estimatedPrice': '~ {{price}}',
+    'shopping.estimatedPriceAria': 'about {{price}}',
+  };
+  const item = { id: 51, name: 'Probe', quantity: '1', price_cents: null, estimated_price_cents: 0 };
+  assert.equal(__test.itemPriceCents(item), 0, 'an estimate of 0 is kept');
+  const html = markupOf(__test.renderItemDetailsMeta(item));
+  assert.match(html, /shopping-item__price--estimated/, 'the estimate is shown');
+});
+
+test('#3295: a list of only free items shows the summary row with 0.00', () => {
+  resetShoppingState();
+  const c = makeSummaryContainer();
+  c.summaryRoot.hidden = true;
+  summaryState.items = [
+    { id: 52, name: 'Probe', quantity: '1', price_cents: 0, estimated_price_cents: null, is_checked: 0 },
+    { id: 53, name: 'Flyer', quantity: '1', price_cents: null, estimated_price_cents: 0, is_checked: 1 },
+  ];
+  __test.renderShoppingSummary(c);
+  assert.equal(c.summaryRoot.hidden, false, 'known prices of 0 show the summary');
+  assert.match(c.pendingEl.spoken.textContent, /0[,.]00/);
+  // The cart holds an estimate of 0: the value is an estimate, not empty. (The
+  // test translation does not fill in {{price}}, so only the prefix.)
+  assert.match(c.purchasedEl.spoken.textContent, /^about /);
+  assert.match(c.totalEl.spoken.textContent, /^about /);
+});
+
 test('#1003: Schätzpreis trägt kein aria-label auf einem rollenlosen span, der Screenreader liest den Wortlaut', () => {
   resetShoppingState();
   const g = /** @type {any} */ (globalThis);

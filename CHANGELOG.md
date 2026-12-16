@@ -124,6 +124,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **A shopping item priced at 0 shows its price** (#3295). A free item showed no amount, as if
+  it had no price, an estimate of 0 from an earlier purchase was dropped, and a list of only free
+  items hid the price summary. It now shows 0.00, "~ 0.00" for an estimate, and the summary.
 - **Rows can be dragged again in the category manager, the shift-type field list and the
   subscription category and payment-method lists** (#3325). Dragging a row never started there;
   the up and down buttons kept working.

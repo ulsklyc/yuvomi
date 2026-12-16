@@ -69,11 +69,13 @@ export function renderShoppingSummary(container: Element) {
   let purchased = 0;
   let pendingEstimated = false;
   let purchasedEstimated = false;
+  let anyPriced = false;
   /** @type {ShoppingPriceItem[]} */
   const items = state.items;
   for (const item of items) {
     const price = itemPriceCents(item);
     if (price == null) continue;
+    anyPriced = true;
     const estimated = item.price_cents == null && item.estimated_price_cents != null;
     if (checkedOf(item)) {
       purchased += price;
@@ -83,7 +85,9 @@ export function renderShoppingSummary(container: Element) {
       pendingEstimated ||= estimated;
     }
   }
-  if (pending === 0 && purchased === 0) {
+  // Haengt an "ein Artikel hat einen Preis", nicht an einer Summe ungleich 0:
+  // eine Liste nur aus Gratis-Artikeln hat bekannte Preise (#3295).
+  if (!anyPriced) {
     root.hidden = true;
     return;
   }
