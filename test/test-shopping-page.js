@@ -25,6 +25,14 @@ const blatt = (name) => readFileSync(new URL(`../public/styles/${name}`, import.
 // Die geteilte Zeile steht in list-row.css, die Einkaufs-Abweichungen in shopping.css:
 // gemessen wird die Kaskade in Ladereihenfolge (list-row.css vor dem Seitenblatt).
 const KASKADE = stylesheet('../public/styles/shopping.css', `${blatt('list-row.css')}\n${blatt('shopping.css')}`);
+/**
+ * Wert aus der Kaskade fuer ein Element der Seite; eine fehlende Fundstelle soll als
+ * Zusicherung scheitern, nicht als Typfehler.
+ * @param {any} el
+ * @param {string} prop
+ * @param {Parameters<typeof KASKADE.value>[2]} [opts]
+ */
+const css = (el, prop, opts) => KASKADE.value(el, prop, opts);
 const NUR_ZEILE = stylesheet('../public/styles/list-row.css');
 
 /** Ein Submit, wie der Browser es fuehrt. @param {any} form */
@@ -109,7 +117,7 @@ test('Kategorien verwalten: der geteilte Verwalter auf /shopping/categories, lok
     // Schliessen meldet nichts ab: das Ereignis des Loeschens kommt erst danach.
     config.onClose?.();
     const asked = page.asked.length;
-    panel.querySelector('yuvomi-category-manager').dispatchEvent(new (/** @type {any} */ (globalThis).Event)('category-manager-changed'));
+    /** @type {any} */ (panel.querySelector('yuvomi-category-manager')).dispatchEvent(new (/** @type {any} */ (globalThis).Event)('category-manager-changed'));
     await page.quiet();
     const after = page.asked.slice(asked);
     assert.ok(after.includes('/shopping/categories'), 'die Kategorien werden neu geladen');
@@ -128,7 +136,7 @@ test('Laeden verwalten: derselbe Verwalter auf /shopping/stores, Fehler im eigen
     assert.equal(configs[0].errorFallbackKey, 'common.errorGeneric');
     config.onClose?.();
     const asked = page.asked.length;
-    panel.querySelector('yuvomi-category-manager').dispatchEvent(new (/** @type {any} */ (globalThis).Event)('category-manager-changed'));
+    /** @type {any} */ (panel.querySelector('yuvomi-category-manager')).dispatchEvent(new (/** @type {any} */ (globalThis).Event)('category-manager-changed'));
     await page.quiet();
     assert.ok(page.asked.slice(asked).includes('/shopping/stores'), 'nach dem Schliessen noch gehoert');
   });
@@ -254,15 +262,15 @@ test('Kompakte Zeile und engerer Gruppen-Rhythmus gelten nur im Einkauf, die get
     const c = page.container;
     for (const env of [PHONE, DESKTOP]) {
       const item = /** @type {FakeEl} */ (c.querySelector('.shopping-item'));
-      assert.equal(KASKADE.value(item, 'padding-top', { env }), '0', `${env.viewport}px: keine Blockpolsterung`);
-      assert.equal(KASKADE.value(item, 'padding-bottom', { env }), '0');
-      assert.equal(KASKADE.value(c.querySelector('.list-scroller'), 'gap', { env }), token('--space-3'), 'Gruppenabstand im Einkauf');
-      assert.equal(KASKADE.value(c.querySelector('.list-group'), 'gap', { env }), token('--space-1'), 'Kopf zu Flaeche im Einkauf');
+      assert.equal(css(item, 'padding-top', { env }), '0', `${env.viewport}px: keine Blockpolsterung`);
+      assert.equal(css(item, 'padding-bottom', { env }), '0');
+      assert.equal(css(c.querySelector('.list-scroller'), 'gap', { env }), token('--space-3'), 'Gruppenabstand im Einkauf');
+      assert.equal(css(c.querySelector('.list-group'), 'gap', { env }), token('--space-1'), 'Kopf zu Flaeche im Einkauf');
     }
     // Dieselbe Gruppe ausserhalb der Seite: die geteilte Regel bleibt, wie sie ist.
     const plain = elementOf('<div class="list-scroller"><div class="list-group"><div class="list-row"></div></div></div>', '.list-group');
-    assert.notEqual(KASKADE.value(plain, 'gap', { env: PHONE }), token('--space-1'), 'die Verengung haengt an .shopping-page');
-    assert.equal(KASKADE.value(plain, 'gap', { env: PHONE }), NUR_ZEILE.value(plain, 'gap', { env: PHONE }), 'shopping.css aendert die geteilte Gruppe nicht');
+    assert.notEqual(css(plain, 'gap', { env: PHONE }), token('--space-1'), 'die Verengung haengt an .shopping-page');
+    assert.equal(css(plain, 'gap', { env: PHONE }), NUR_ZEILE.value(plain, 'gap', { env: PHONE }), 'shopping.css aendert die geteilte Gruppe nicht');
   });
 });
 
@@ -275,11 +283,11 @@ test('Metazeile: Menge vor Preis in Lesereihenfolge, die Gruppe als letztes Glie
       const qty = c.querySelector('.shopping-item__quantity');
       const group = c.querySelector('.shopping-item__subtotal-group');
       assert.ok(qty && group, 'Reichweite: Menge und Preisgruppe stehen');
-      assert.ok([null, '0'].includes(KASKADE.value(qty, 'order', { env })), 'die Menge rueckt nicht hinter den Preis');
-      assert.equal(KASKADE.value(group, 'order', { env }), '1', 'die Gruppe bleibt letztes Glied, das Etikett steht davor');
+      assert.ok([null, '0'].includes(css(qty, 'order', { env })), 'die Menge rueckt nicht hinter den Preis');
+      assert.equal(css(group, 'order', { env }), '1', 'die Gruppe bleibt letztes Glied, das Etikett steht davor');
       const dots = [...c.querySelectorAll('.shopping-item__dot')];
       assert.ok(dots.length, 'Reichweite: ein Trenner steht');
-      for (const dot of dots) assert.equal(KASKADE.value(dot, 'opacity', { env }), null, 'Zuruecknahme ueber die Token-Rolle, nie ueber opacity');
+      for (const dot of dots) assert.equal(css(dot, 'opacity', { env }), null, 'Zuruecknahme ueber die Token-Rolle, nie ueber opacity');
     }
   });
 });
@@ -336,11 +344,11 @@ test('Listenleiste: der Neu-Knopf baut nie hoeher als die Kapseln daneben, am Fi
     assert.ok(tab && add, 'Reichweite: Kapsel und Neu-Knopf stehen');
     const touchLaptop = at(DESKTOP, { pointer: 'coarse', hover: 'none' });
     for (const env of [DESKTOP, touchLaptop, at(DESKTOP, { width: 1024 })]) {
-      const h = KASKADE.value(add, 'min-height', { env });
+      const h = css(add, 'min-height', { env });
       assert.ok(h, `${env.viewport}px ${env.media.pointer}: der Neu-Knopf nennt eine Hoehe`);
-      assert.equal(px(h), px(KASKADE.value(tab, 'min-height', { env })), `${env.viewport}px ${env.media.pointer}: gleich hoch wie die Kapsel`);
+      assert.equal(px(h), px(css(tab, 'min-height', { env })), `${env.viewport}px ${env.media.pointer}: gleich hoch wie die Kapsel`);
     }
-    assert.equal(KASKADE.value(add, 'min-height', { env: PHONE }), token('--target-lg'), 'mobil bleibt die Touch-Hoehe');
+    assert.equal(css(add, 'min-height', { env: PHONE }), token('--target-lg'), 'mobil bleibt die Touch-Hoehe');
   });
 });
 
@@ -352,21 +360,21 @@ test('Ab 60rem Einkaufsflaeche: zwei Spalten im Fluss, natives Masonry nur als F
     const group = c.querySelector('.items-lanes > .list-group');
     const quick = c.querySelector('.quick-add');
     assert.ok(lanes && group, 'die Huelle steht im Markup um die Gruppen, im Scroller');
-    assert.equal(KASKADE.value(pageEl, 'container-name', { env: DESKTOP }), 'shopping-surface', 'die Abfrage misst die Seite, nicht den Viewport');
+    assert.equal(css(pageEl, 'container-name', { env: DESKTOP }), 'shopping-surface', 'die Abfrage misst die Seite, nicht den Viewport');
     const narrow = { ...DESKTOP, containers: { 'shopping-surface': 900 } };
     const wide = { ...DESKTOP, containers: { 'shopping-surface': 1000 }, supports: false };
-    assert.equal(KASKADE.value(lanes, 'display', { env: narrow }), 'contents', 'schmal aendert die Huelle nichts');
-    assert.notEqual(KASKADE.value(lanes, 'columns', { env: narrow }), '2');
-    assert.equal(KASKADE.value(lanes, 'columns', { env: wide }), '2', 'zwei Spalten im Fluss');
-    assert.equal(KASKADE.value(lanes, 'column-gap', { env: wide }), token('--space-5'));
-    assert.equal(KASKADE.value(lanes, 'grid-template-columns', { env: wide }), null, 'kein Raster als Basis');
-    assert.equal(KASKADE.value(group, 'break-inside', { env: wide }), 'avoid', 'eine Kategorie bricht nie ueber zwei Spalten');
-    assert.equal(KASKADE.value(c.querySelector('.items-list'), '--page-measure', { env: wide }), '100%', 'die Kategorie kappt auf ihre Spalte');
+    assert.equal(css(lanes, 'display', { env: narrow }), 'contents', 'schmal aendert die Huelle nichts');
+    assert.notEqual(css(lanes, 'columns', { env: narrow }), '2');
+    assert.equal(css(lanes, 'columns', { env: wide }), '2', 'zwei Spalten im Fluss');
+    assert.equal(css(lanes, 'column-gap', { env: wide }), token('--space-5'));
+    assert.equal(css(lanes, 'grid-template-columns', { env: wide }), null, 'kein Raster als Basis');
+    assert.equal(css(group, 'break-inside', { env: wide }), 'avoid', 'eine Kategorie bricht nie ueber zwei Spalten');
+    assert.equal(css(c.querySelector('.items-list'), '--page-measure', { env: wide }), '100%', 'die Kategorie kappt auf ihre Spalte');
     const masonry = { ...wide, supports: true };
-    assert.equal(KASKADE.value(lanes, 'columns', { env: masonry }), 'auto', 'mit Masonry faellt Multicol weg');
-    assert.match(String(KASKADE.value(lanes, 'grid-template-columns', { env: masonry })), /^repeat\(2, ?minmax\(0, ?1fr\)\)$/);
-    assert.match(String(KASKADE.value(quick, 'max-width', { env: wide })), /^calc\(\(100% - .+\) \/ 2\)$/, 'die Eingabezeile endet mit der ersten Spalte');
-    assert.doesNotMatch(String(KASKADE.value(quick, 'max-width', { env: narrow })), /\/ 2\)$/, 'schmal: die Eingabezeile behaelt ihr Mass');
+    assert.equal(css(lanes, 'columns', { env: masonry }), 'auto', 'mit Masonry faellt Multicol weg');
+    assert.match(String(css(lanes, 'grid-template-columns', { env: masonry })), /^repeat\(2, ?minmax\(0, ?1fr\)\)$/);
+    assert.match(String(css(quick, 'max-width', { env: wide })), /^calc\(\(100% - .+\) \/ 2\)$/, 'die Eingabezeile endet mit der ersten Spalte');
+    assert.doesNotMatch(String(css(quick, 'max-width', { env: narrow })), /\/ 2\)$/, 'schmal: die Eingabezeile behaelt ihr Mass');
   });
 });
 
@@ -375,13 +383,13 @@ test('Einkaufszeile: kein Wisch-Chevron und keine Reserve dafuer (Re-Critique 20
     const row = page.container.querySelector('.swipe-row');
     const item = page.container.querySelector('.shopping-item');
     for (const env of [PHONE, DESKTOP]) {
-      assert.equal(KASKADE.value(row, 'content', { env, pseudo: 'after', state: hasState() }), 'none', `${env.viewport}px: der Chevron faellt weg`);
+      assert.equal(css(row, 'content', { env, pseudo: 'after', state: hasState() }), 'none', `${env.viewport}px: der Chevron faellt weg`);
     }
     // Der Gegenpol: dieselbe geteilte Zeile ohne Einkaufsposten traegt ihn.
     const plain = elementOf('<div class="swipe-row"><div class="list-row"></div></div>', '.swipe-row');
-    assert.notEqual(KASKADE.value(plain, 'content', { env: PHONE, pseudo: 'after', state: hasState() }), 'none', 'Gegenprobe: die geteilte Zeile traegt den Chevron');
+    assert.notEqual(css(plain, 'content', { env: PHONE, pseudo: 'after', state: hasState() }), 'none', 'Gegenprobe: die geteilte Zeile traegt den Chevron');
     const reserve = px(token('--space-2')) * 2 + px(token('--space-3'));
-    const end = KASKADE.value(item, 'padding-right', { env: PHONE });
+    const end = css(item, 'padding-right', { env: PHONE });
     assert.notEqual(end == null ? null : px(end), reserve, 'die Reserve fuer den Pfeil ist mit ihm gegangen');
   });
 });
@@ -397,17 +405,19 @@ test('Schnellfeld: EIN Plus - der Absender ist ein ruhiger Knopf mit Wort, Felde
     assert.equal(btn.querySelector('[data-lucide]'), null, 'kein Plus und keine nackte Glyphe');
     const form = c.querySelector('#quick-add-form');
     const fields = ['#item-name-input', '#item-qty-input', '#item-cat-select'].map((sel) => c.querySelector(sel));
-    for (const [env, height] of [[PHONE, '--target-base'], [DESKTOP, '--target-md']]) {
-      assert.equal(KASKADE.value(form, '--quick-add-height', { env }), token(height), `${env.viewport}px: die Zeile nennt ihre Hoehe einmal`);
+    /** @type {Array<[typeof PHONE, string]>} */
+    const heights = [[PHONE, '--target-base'], [DESKTOP, '--target-md']];
+    for (const [env, height] of heights) {
+      assert.equal(css(form, '--quick-add-height', { env }), token(height), `${env.viewport}px: die Zeile nennt ihre Hoehe einmal`);
       for (const el of [...fields, btn]) {
-        assert.equal(KASKADE.value(el, 'min-height', { env }), token(height), `${env.viewport}px ${el?.getAttribute('id') ?? 'Knopf'}: die Hoehe der Zeile`);
+        assert.equal(css(el, 'min-height', { env }), token(height), `${env.viewport}px ${el?.getAttribute('id') ?? 'Knopf'}: die Hoehe der Zeile`);
       }
       for (const el of fields) {
-        assert.equal(px(KASKADE.value(el, 'padding-top', { env }) ?? '0'), 0, 'kein Polster obendrauf');
-        assert.equal(KASKADE.value(el, 'height', { env }), null, 'keine zweite Hoehe');
+        assert.equal(px(css(el, 'padding-top', { env }) ?? '0'), 0, 'kein Polster obendrauf');
+        assert.equal(css(el, 'height', { env }), null, 'keine zweite Hoehe');
       }
       for (const prop of ['background-color', 'border-top-left-radius', 'width']) {
-        assert.equal(KASKADE.value(btn, prop, { env }), null, `${prop}: die Haut kommt vom Knopf-Baustein`);
+        assert.equal(css(btn, prop, { env }), null, `${prop}: die Haut kommt vom Knopf-Baustein`);
       }
     }
   });
@@ -450,7 +460,7 @@ test('Neubau der Liste: eine verschobene Zeile gleitet von ihrer alten Lage (FLI
     await page.quiet();
     const glides = page.doc.animations.filter((/** @type {any} */ a) => a.el.getAttribute('data-swipe-id') === '5');
     assert.equal(glides.length, 1, 'das Brot wechselt hinter die Milch und gleitet');
-    assert.match(JSON.stringify(glides[0].keyframes[0]), /translate\(0px, -50px\)/, 'von der alten Lage (erste Zeile) an die neue (zweite)');
+    assert.match(JSON.stringify(/** @type {any} */ (glides[0]).keyframes[0]), /translate\(0px, -50px\)/, 'von der alten Lage (erste Zeile) an die neue (zweite)');
     assert.equal(iconCalls.filter(([el]) => el === page.container.querySelector('#items-list')).length, 1, 'die Zeichen der Liste ueber den geteilten Baustein');
     assert.equal(wholeList.length, 0, 'nie alle Zeichen im Frame des Wechsels');
   });
@@ -489,8 +499,8 @@ test('Zwei Spalten: die Zuordnung friert nach dem ersten Bild ein, folgt beim Ne
   }, async (page) => {
     // Die CSS-Seite: nur in den Spalten, nur eingefroren, nur an der markierten Gruppe.
     const probe = elementOf('<div class="shopping-page"><div class="items-lanes is-frozen"><section class="list-group" data-lane-break></section></div></div>', '.list-group');
-    assert.equal(KASKADE.value(probe, 'break-before', { env: { ...DESKTOP, containers: { 'shopping-surface': 1000 } } }), 'column', 'der eingefrorene Umbruch');
-    assert.notEqual(KASKADE.value(probe, 'break-before', { env: { ...DESKTOP, containers: { 'shopping-surface': 900 } } }), 'column', 'nur in den Spalten');
+    assert.equal(css(probe, 'break-before', { env: { ...DESKTOP, containers: { 'shopping-surface': 1000 } } }), 'column', 'der eingefrorene Umbruch');
+    assert.notEqual(css(probe, 'break-before', { env: { ...DESKTOP, containers: { 'shopping-surface': 900 } } }), 'column', 'nur in den Spalten');
 
     laneLayout(page, ['Milchprodukte', 'Getränke']);
     // Der erste Aufbau hat schon gemessen (ohne Lage: nichts eingefroren); ein Listenwechsel misst neu.
@@ -656,10 +666,11 @@ test('Kuechen-Leiste: der Einkauf leert die Trailing-Zone (kein Suchschalter), d
     const active = page.container.querySelector('.list-tab--active');
     assert.ok(active, 'Reichweite: die aktive Kapsel steht');
     for (const env of [PHONE, DESKTOP]) {
-      const accent = KASKADE.value(active, '--module-accent', { env }) ?? token('--color-accent');
-      assert.equal(KASKADE.value(active, 'background-color', { env }), `color-mix(in srgb, ${accent} ${token('--tint-state')}, transparent)`,
+      /** @type {string} */
+      const accent = css(active, '--module-accent', { env }) ?? token('--color-accent');
+      assert.equal(css(active, 'background-color', { env }), `color-mix(in srgb, ${accent} ${token('--tint-state')}, transparent)`,
         `${env.viewport}px: dieselbe Flaeche wie die Reiter der Kuechen-Leiste`);
-      assert.equal(KASKADE.value(active, 'box-shadow', { env }), 'none', 'kein Ring');
+      assert.equal(css(active, 'box-shadow', { env }), 'none', 'kein Ring');
     }
   });
 });
@@ -720,7 +731,7 @@ test('Schnellfeld: Name, Menge und Kategorie fallen nirgends unter 16px (sonst z
       const el = page.container.querySelector(sel);
       assert.ok(el, `Reichweite: ${sel}`);
       for (const env of [PHONE, DESKTOP]) {
-        const size = KASKADE.value(el, 'font-size', { env });
+        const size = css(el, 'font-size', { env });
         // null: das Blatt des Einkaufs setzt keine eigene Groesse, es gilt die 16px-Rolle des Formularfelds.
         if (size != null) assert.ok(px(size) >= 16, `${sel} bei ${env.viewport}px: ${size}`);
       }
@@ -769,15 +780,15 @@ test('Nur lesen: der Haken ist ein Zeichen - kein Hover-Rahmen, neutraler Zeiger
     const hover = (/** @type {FakeEl} */ el) => hasState(new Map([[el, new Set(['hover'])]]));
     // Gegenpol: derselbe Haken als Knopf traegt unter dem Zeiger den Rahmen im Modulton.
     const knopf = elementOf('<div class="shopping-page"><button class="item-check"></button></div>', '.item-check');
-    const ring = KASKADE.value(knopf, 'border-top-color', { env: DESKTOP, pseudo: 'before', state: hover(knopf) });
-    assert.notEqual(ring, KASKADE.value(knopf, 'border-top-color', { env: DESKTOP, pseudo: 'before' }), 'Gegenprobe: der Knopf lockt');
-    assert.notEqual(KASKADE.value(check, 'border-top-color', { env: DESKTOP, pseudo: 'before', state: hover(check) }), ring, 'das Zeichen lockt nicht');
-    assert.equal(KASKADE.value(check, 'cursor', { env: DESKTOP }), 'default');
-    assert.equal(KASKADE.value(ticked, 'cursor', { env: DESKTOP }), 'default', 'auch abgehakt (schlaegt `.item-check--checked`)');
-    assert.equal(KASKADE.value(row, 'cursor', { env: DESKTOP }), 'default', 'die Zeile verspraeche sonst ein Antippen');
+    const ring = css(knopf, 'border-top-color', { env: DESKTOP, pseudo: 'before', state: hover(knopf) });
+    assert.notEqual(ring, css(knopf, 'border-top-color', { env: DESKTOP, pseudo: 'before' }), 'Gegenprobe: der Knopf lockt');
+    assert.notEqual(css(check, 'border-top-color', { env: DESKTOP, pseudo: 'before', state: hover(check) }), ring, 'das Zeichen lockt nicht');
+    assert.equal(css(check, 'cursor', { env: DESKTOP }), 'default');
+    assert.equal(css(ticked, 'cursor', { env: DESKTOP }), 'default', 'auch abgehakt (schlaegt `.item-check--checked`)');
+    assert.equal(css(row, 'cursor', { env: DESKTOP }), 'default', 'die Zeile verspraeche sonst ein Antippen');
     for (const el of [check, ticked]) {
-      assert.ok([null, 'none'].includes(KASKADE.value(el, 'animation-name', { env: DESKTOP })), 'kein Haken animiert aus dem Stylesheet');
-      assert.ok([null, 'none'].includes(KASKADE.value(el, 'animation-name', { env: DESKTOP, pseudo: 'before' })));
+      assert.ok([null, 'none'].includes(css(el, 'animation-name', { env: DESKTOP })), 'kein Haken animiert aus dem Stylesheet');
+      assert.ok([null, 'none'].includes(css(el, 'animation-name', { env: DESKTOP, pseudo: 'before' })));
     }
   });
 });

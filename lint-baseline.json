@@ -391,7 +391,6 @@
  "test/test-budget-readonly-ui.js\toxlint/no-unused-vars": 1,
  "test/test-budget-transfer-migration.js\toxlint/no-unused-vars": 1,
  "test/test-budget-ui.js\toxlint/max-lines": 1,
- "test/test-budget-ui.js\toxlint/no-unused-vars": 1,
  "test/test-caldav-event-account.js\toxlint/no-control-regex": 1,
  "test/test-caldav-foreign-series.js\toxlint/no-restricted-syntax/UTC-DAY-KEY": 2,
  "test/test-caldav-http-refusals.js\toxlint/max-lines": 1,
