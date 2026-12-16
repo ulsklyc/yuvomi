@@ -230,7 +230,7 @@ export async function saveItem(panel, mode, item) {
     await reloadAfterSave(() => loadPantry());
     closeSharedModal({ force: true, context: dialog });
     renderFilters();
-    pantryHooks.renderList({ motion: true });
+    pantryHooks.renderList!({ motion: true });
     window.yuvomi?.showToast(mode === 'create' ? t('pantry.created') : t('pantry.updated'), 'success');
   } catch (err) {
     saveBtn.disabled = false;

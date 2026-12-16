@@ -38,7 +38,7 @@ export async function removeItem(item) {
       state.items = state.items.filter((i) => i.id !== item.id);
       pendingDeletes.delete(item.id);
       renderFilters();
-      pantryHooks.renderList();
+      pantryHooks.renderList!();
     },
     restore: (err) => {
       restored = true;
@@ -85,7 +85,7 @@ export function removeProduct(product) {
       state.products = state.products.filter((p) => p.id !== product.id);
       pendingProductDeletes.delete(product.id);
       renderFilters();
-      pantryHooks.renderList();
+      pantryHooks.renderList!();
     },
     restore: (err) => {
       restored = true;
@@ -97,13 +97,13 @@ export function removeProduct(product) {
         expandIn(stage);
       } else {
         // Redrawn in the window (search, chip): the row is drawn anew.
-        pantryHooks.renderList();
+        pantryHooks.renderList!();
       }
       if (!err) return;
       // The sentence of the app, not the server's (#1909, CASE_MESSAGES).
       window.yuvomi?.showToast(errorSentence(err, 'common.unknownError'), 'danger');
       if (err.data?.reason === 'pantry_product_has_batches') {
-        loadPantry().then(() => { renderFilters(); pantryHooks.renderList(); }).catch(() => {});
+        loadPantry().then(() => { renderFilters(); pantryHooks.renderList!(); }).catch(() => {});
       }
     },
   });

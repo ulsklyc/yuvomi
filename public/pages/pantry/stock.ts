@@ -58,7 +58,7 @@ export function applyServerQuantity(id, data, shift) {
   settledAt.set(id, pantryMod._pantryLoadSeq);
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current), { stepped: true });
-  if (renderFilters().wasReset) pantryHooks.renderList();
+  if (renderFilters().wasReset) pantryHooks.renderList!();
 }
 
 /**
@@ -70,7 +70,7 @@ export function reloadList() {
   loadPantry().then(() => {
     for (const id of [...unknownStock]) settleUnknownStock(id);
     renderFilters();
-    pantryHooks.renderList();
+    pantryHooks.renderList!();
   }).catch(() => {});
 }
 

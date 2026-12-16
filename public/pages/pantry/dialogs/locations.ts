@@ -32,7 +32,7 @@ export async function openLocationManager() {
     try {
       await loadPantry();
       renderFilters();
-      pantryHooks.renderList();
+      pantryHooks.renderList!();
       refocusAfterRender();
     } catch (err) {
       // NICHT „meldet der Manager selbst": der quittiert nur seine eigene

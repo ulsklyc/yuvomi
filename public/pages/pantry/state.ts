@@ -3,8 +3,9 @@
  */
 
 import { todayKey } from '/shared/date.js';
+import type { PantryPageState, PantryIntent, PantryModuleState, PantryHooks } from './types.ts';
 
-export const state = {
+export const state: PantryPageState = {
   items: [],
   /** Die Haushaltsprodukte ueber den Chargen (#1448), auch die ohne Charge. */
   products: [],
@@ -40,7 +41,7 @@ export const state = {
  *     Absicht faellt - geschuetzt von `settledAt`, damit eine Antwort, die
  *     vorher losgeschickt wurde, ihn nicht zurueckdreht.
  */
-export const intents = new Map();
+export const intents = new Map<number, PantryIntent>();
 
 /**
  * ONE WRITE AT A TIME PER BATCH (#3307): the stepper's PATCH, a take and its
@@ -56,7 +57,7 @@ export const intents = new Map();
  * timeout), the pagehide flush included (see `flush` in adjustQuantity).
  * @type {Map<number, Promise<void>>}
  */
-export const writeQueues = new Map();
+export const writeQueues = new Map<number, Promise<void>>();
 
 /**
  * Batches whose stock is unknown since a take or undo whose outcome stayed
@@ -67,36 +68,36 @@ export const writeQueues = new Map();
  * (offline), the step falls like a failed write and the batch stays unknown.
  * @type {Set<number>}
  */
-export const unknownStock = new Set();
+export const unknownStock = new Set<number>();
 
 /**
  * Products whose batches are open (product keys, see productKeyOf). Held for
  * the visit of the page only, like the open overdue group on the dashboard:
  * a redraw after a step or a save keeps it, a new visit starts collapsed.
  */
-export const expandedProducts = new Set();
+export const expandedProducts = new Set<string>();
 
 /**
  * Batches deleted but still inside the undo window (removeItem). They stay in
  * `state.items` until the delete commits, so a product row would otherwise go
  * on counting the batch the user has just swiped away.
  */
-export const pendingDeletes = new Set();
+export const pendingDeletes = new Set<number>();
 
 /**
  * Products without batches deleted but still inside the undo window
  * (removeProduct). productSections() leaves them out, so a redraw in the window
  * (a search, a chip) does not bring the row back before the delete commits.
  */
-export const pendingProductDeletes = new Set();
+export const pendingProductDeletes = new Set<number>();
 
  // nur fuer Tests, siehe __test unten
 export const QUANTITY_DEBOUNCE_MS = 450;
 
-export const settledAt = new Map();
+export const settledAt = new Map<number, number>();
 
 /** The former module lets of pantry.js, as fields of ONE object: an import is read-only. */
-export const pantryMod = {
+export const pantryMod: PantryModuleState = {
   _container: null,
   /** Handle des geteilten Suchfelds (setValue/clear), gesetzt in render(). */
   _search: null,
@@ -117,6 +118,6 @@ export const pantryMod = {
 };
 
 /** The calls from a lower part up into a higher one, installed by index.ts. */
-export const pantryHooks = {
+export const pantryHooks: PantryHooks = {
   renderList: null,
 };

@@ -92,7 +92,7 @@ export function adjustQuantity(item, direction, row) {
       const rowNow = liveRow(item.id, row);
       if (!rowNow) return;
       if (current) refreshRowQuantity(rowNow, withIntent(current));
-      if (renderFilters().wasReset) pantryHooks.renderList();
+      if (renderFilters().wasReset) pantryHooks.renderList!();
       window.yuvomi?.showToast(errorSentence(err), 'danger');
     }
   });
@@ -124,7 +124,7 @@ export function adjustQuantity(item, direction, row) {
 
   vibrate(8);
   refreshRowQuantity(row, withIntent(item), { stepped: true });
-  if (renderFilters().wasReset) pantryHooks.renderList();
+  if (renderFilters().wasReset) pantryHooks.renderList!();
   bindQuantityFlush();
 }
 
