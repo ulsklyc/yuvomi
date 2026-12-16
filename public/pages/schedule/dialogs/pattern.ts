@@ -1,0 +1,140 @@
+/**
+ * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, reportFieldError, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { scheduleMod, scheduleHooks } from '../state.ts';
+import { patternDaysExceedingCycleLength, findOverlappingActivePattern } from '../model.ts';
+import { canWrite, userName } from '../access.ts';
+import { scheduleErrorMessage } from '../errors.ts';
+import { formData } from '../form-values.ts';
+import { formField, patternFields } from '../form-fields.ts';
+import { patternDaysEditorHtml, updateCycleDayHeadersFor, dayRowFieldsHtml } from '../views/patterns.ts';
+import { wireEditorActions, syncPatternDayGroups, collectPatternDays } from './editor.ts';
+
+/**
+ * Bearbeiten eines Schichtplans: DERSELBE Dialog wie das Anlegen (Entscheidung
+ * R17, E1), dazu die Zyklustage - und EIN "Speichern" fuer beides. Ohne
+ * Schreibrecht ist er eine Leseansicht: alle Felder gesperrt, im Fuss nur
+ * "Schliessen".
+ */
+export function openPatternEditModal(pattern) {
+  const writable = canWrite(pattern.user_id);
+  const content = '<form id="schedule-edit-form" novalidate class="form-stack schedule-modal-form" data-form="pattern-update" data-id="' + pattern.id + '">'
+    + formField(t('schedule.owner'), '<input class="form-input" readonly value="' + esc(userName(pattern.user_id)) + '">')
+    + '<fieldset class="schedule-pattern-fields" data-field="pattern-fields"' + (writable ? '' : ' disabled') + '>' + patternFields(pattern) + '</fieldset>'
+    + patternDaysEditorHtml(pattern, writable)
+    + '<div class="modal-panel__footer modal-panel__footer--plain"><button type="button" class="btn btn--secondary" data-action="close-modal">' + esc(t(writable ? 'common.cancel' : 'common.close')) + '</button>'
+    + (writable ? '<button type="submit" class="btn btn--primary">' + esc(t('schedule.save')) + '</button>' : '')
+    + '</div></form>';
+  openModal({
+    title: writable ? t('schedule.editPattern') : pattern.name,
+    size: 'md',
+    content,
+    dirtyGuard: writable,
+    onSave: (modal) => {
+      const form = modal.querySelector('#schedule-edit-form');
+      if (!writable) return;
+      wireEditorActions(form);
+      const onFieldEdit = (event) => {
+        const name = event.target?.getAttribute?.('name');
+        if (name === 'cycle_length') syncPatternDayGroups(form);
+        updateCycleDayHeadersFor(event.target);
+      };
+      form?.addEventListener('input', onFieldEdit);
+      form?.addEventListener('change', (event) => {
+        onFieldEdit(event);
+        // Der gewaehlte Schichttyp entscheidet, welche Felder die Zeile zeigt -
+        // ein Wechsel baut den Unterblock neu aus dem NEUEN Typ, ohne die
+        // bereits getippten Werte anderer Zeilen anzufassen.
+        if (!event.target.matches?.('[data-day]')) return;
+        const row = event.target.closest('[data-day-row]');
+        const existing = row?.querySelector('[data-day-row-fields]');
+        const html = dayRowFieldsHtml(event.target.value);
+        if (existing) {
+          existing.insertAdjacentHTML('afterend', html);
+          existing.remove();
+        } else if (html) row.insertAdjacentHTML('beforeend', html);
+        window.lucide?.createIcons({ el: row });
+      });
+      form?.addEventListener('submit', savePatternEdit);
+    },
+  });
+}
+
+/**
+ * In welcher Reihenfolge Angaben und Tage geschrieben werden. Der Server
+ * weist eine Zykluslaenge ab, die belegte Tage ausschliesst, und Tage jenseits
+ * der gespeicherten Laenge: wird der Zyklus KUERZER, gehen deshalb zuerst die
+ * Tage (alle innerhalb der neuen UND der alten Laenge), sonst zuerst die Angaben.
+ */
+export function patternSaveOrder(oldCycleLength, newCycleLength) {
+  return Number(newCycleLength) < Number(oldCycleLength) ? ['days', 'pattern'] : ['pattern', 'days'];
+}
+
+export async function savePatternEdit(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  // KEINE BROWSER-BLASEN (Critique R21, Muster der Gesundheit): das Formular
+  // traegt `novalidate`, die Regeln des Markups melden sich am Feld.
+  if (reportFieldErrors(constraintErrors(form))) return;
+  const id = form.dataset.id;
+  const pattern = scheduleMod.state.patterns.find((item) => Number(item.id) === Number(id));
+  if (!pattern || !canWrite(pattern.user_id)) return;
+  const data = formData(form);
+  data.cycle_length = Number(data.cycle_length);
+  data.is_active = form.elements.is_active.checked;
+  const days = collectPatternDays(form);
+  // S-02/S-37: vorab pruefen statt den Rohtext des Servers abzuwarten -
+  // dieselbe Bedingung, die der Server durchsetzt (siehe
+  // patternDaysExceedingCycleLength()), jetzt gegen die Tage IM DIALOG:
+  // syncPatternDayGroups() haelt sie zur Laenge passend, die Pruefung faengt
+  // den Rest (eine Laenge ausserhalb der Feldgrenzen laesst den Editor stehen).
+  const conflict = patternDaysExceedingCycleLength(days.filter((day) => day.shift_type_id != null), data.cycle_length);
+  if (conflict) {
+    reportFieldError(form.querySelector('[name="cycle_length"]'), t('schedule.cycleLengthTooShort', conflict));
+    return;
+  }
+  // VOR der Rueckfrage: confirmOverModal parkt diesen Dialog, und geschlossen
+  // wird am Ende nur er (#1997).
+  const modalContext = captureModalContext();
+  try {
+    // S-05: ein Umschalten von aus -> an kann denselben stillen
+    // Ueberlappungs-Sieg ausloesen wie ein neu angelegter aktiver Plan.
+    // confirmOverModal: dieser Dialog ist noch offen, "Abbrechen" soll die
+    // getippten Felder nicht loeschen; closeOnConfirm: false, weil erst der
+    // Erfolgspfad unten schliesst (siehe saveCreatedSchedule()).
+    if (data.is_active && !pattern.is_active) {
+      const overlap = findOverlappingActivePattern(scheduleMod.state.patterns, pattern.user_id, data.valid_from || null, data.valid_until || null, pattern.id);
+      if (overlap) {
+        const confirmed = await confirmOverModal(
+          t('schedule.patternOverlapConfirmTitle', { user: userName(pattern.user_id) }),
+          { confirmLabel: t('schedule.patternOverlapConfirmAction'), detail: t('schedule.patternOverlapConfirmDetail', { name: overlap.name }), closeOnConfirm: false },
+        );
+        if (!confirmed) return;
+      }
+    }
+    for (const step of patternSaveOrder(pattern.cycle_length, data.cycle_length)) {
+      if (step === 'pattern') await api.put(`/schedule/patterns/${id}`, data);
+      else await api.put(`/schedule/patterns/${id}/days`, { days });
+    }
+    // Geschrieben ist: erst schliessen, dann neu bauen. Die Zeile mit dem
+    // ausloesenden "Bearbeiten" entsteht dabei neu - refocusAfterRender()
+    // zieht den Fokus dorthin nach statt ihn auf <body> fallen zu lassen.
+    await closeModal({ force: true, context: modalContext });
+    await reloadAfterSave(() => scheduleHooks.reloadAfterWrite());
+    scheduleHooks.renderPage();
+    refocusAfterRender();
+    window.yuvomi?.showToast(t('schedule.saved'), 'success');
+  } catch (error) {
+    // Zwei Schreibvorgaenge, kein gemeinsamer Abschluss: scheitert der zweite,
+    // steht der erste schon. Der Dialog bleibt offen (die Eingabe ist nicht
+    // verloren), die Seite dahinter zeigt den Stand des Servers.
+    window.yuvomi?.showToast(scheduleErrorMessage(error), 'danger');
+    try { await scheduleHooks.reloadAfterWrite(); scheduleHooks.renderPage(); } catch { /* der Toast oben nennt den Fehler */ }
+  }
+}
