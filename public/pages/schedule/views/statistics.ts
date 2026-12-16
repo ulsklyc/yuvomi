@@ -107,16 +107,16 @@ export function renderStatistics(): Markup {
   // catch-Zweig rendert genau hierher zurueck. Vorher stand da `bounds.from` -
   // ein TypeError, noch bevor der Fehler-Toast lief. Die Seite blieb auf dem
   // vorigen Ergebnis stehen und sagte nichts.
+  // Re-Critique 2026-09-28 (A2 P2-4): die Kachel zeigt die SUMME und heisst
+  // so - vorher "Stunden je Schichtart" ueber einer Gesamtzahl. Die Summen
+  // stehen nur hier; die Karten darunter tragen keine "Gesamt"-Zeile mehr.
+  const totalHoursCard = html`<article class="metric-card"><div class="metric-card__label">${t('schedule.totalHours')}</div><div class="metric-card__value">${formatHours(summary.totalMinutes)}</div><div class="metric-card__note">${t('schedule.plannedNote')}</div></article>`;
   // Ein fehlgeschlagener Ladevorgang darf NIE als "0 Schichten - 0 h" landen -
   // das ist von einem echten leeren Monat nicht zu unterscheiden und ohne den
   // (laengst verschwundenen) Fehler-Toast bliebe der Nutzer bei einer stillen
   // Falschaussage. Eigener Zweig, denselben Fehlerzustand wie andere Module
   // (mountLoadError/emptyStateHTML variant:'error') statt erfundener Zahlen.
   const printable = !scheduleMod.statistics.loading && !scheduleMod.statistics.error && Boolean(bounds) && scheduleMod.statistics.entries.length > 0;
-  // Re-Critique 2026-09-28 (A2 P2-4): die Kachel zeigt die SUMME und heisst
-  // so - vorher "Stunden je Schichtart" ueber einer Gesamtzahl. Die Summen
-  // stehen nur hier; die Karten darunter tragen keine "Gesamt"-Zeile mehr.
-  const totalHoursCard = html`<article class="metric-card"><div class="metric-card__label">${t('schedule.totalHours')}</div><div class="metric-card__value">${formatHours(summary.totalMinutes)}</div><div class="metric-card__note">${t('schedule.plannedNote')}</div></article>`;
   const results = scheduleMod.statistics.loading
     ? scheduleLoadingHtml({ rows: 3, lines: 2 })
     : scheduleMod.statistics.error
