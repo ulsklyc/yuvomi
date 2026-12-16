@@ -43,11 +43,12 @@ export function priceReadText(cents: number | string | null | undefined) {
 /**
  * Liefert den maßgeblichen Zeilenpreis eines Artikels in Cents (#1003):
  * der tatsächliche Preis oder der Schätzpreis aus vorherigen Käufen, wie er ist.
+ * 0 ist ein bekannter Preis (Gratis-Artikel, #3295); nur `null` heisst "kein Preis".
  * @param {ShoppingPriceItem} item
  */
 export function itemPriceCents(item: ShoppingPriceItem) {
   const price = item.price_cents ?? item.estimated_price_cents;
-  if (price == null) return null;
+  if (price == null || price === '') return null;
   const cents = Number(price);
-  return Number.isFinite(cents) && cents > 0 ? cents : null;
+  return Number.isFinite(cents) && cents >= 0 ? cents : null;
 }
