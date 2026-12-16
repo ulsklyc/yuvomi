@@ -1,0 +1,811 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/kitchen/summary?today=2026-03-11 200
+# GET /api/v1/meals 200
+# GET /api/v1/preferences 200
+# GET /api/v1/recipes 200
+# GET /api/v1/shopping 200
+# GET /api/v1/shopping/categories 200
+<main class="has-kitchen-tabs" id="component-root">
+  <nav aria-label="Küche" class="has-seg-indicator kitchen-tabs-bar sub-tabs-bar u-scroll-fade">
+    <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+    </span>
+    <span aria-hidden="true" class="module-seal module-seal--head">
+      <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+        <path d="M7.5 3.5v8a2 2 0 0 1-2 2h-.5v7">
+        </path>
+        <path d="M5.5 3.5v6M7.5 3.5v6M9.5 3.5v6">
+        </path>
+        <path d="M17 3.5c-1.8 0-3 1.5-3 3.5v5h2.2v8.5h1.6V3.5z">
+        </path>
+      </svg>
+    </span>
+    <span aria-hidden="true" class="sub-tabs-bar__title">
+      Küche
+    </span>
+    <a class="sub-tab" data-tab-id="/meals" href="/meals" id="sub-tabs-1-tab-meals">
+      <span class="sub-tab__label">
+        Mahlzeiten
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a aria-current="page" class="sub-tab sub-tab--active" data-seg-active data-tab-id="/recipes" href="/recipes" id="sub-tabs-1-tab-recipes">
+      <span class="sub-tab__label">
+        Rezepte
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a aria-label="Einkauf: 12 offene Artikel" class="sub-tab" data-tab-id="/shopping" href="/shopping" id="sub-tabs-1-tab-shopping">
+      <span class="sub-tab__label">
+        Einkauf
+      </span>
+      <span aria-hidden="true" class="sub-tab__badge">
+        12
+      </span>
+    </a>
+    <a class="sub-tab" data-tab-id="/pantry" href="/pantry" id="sub-tabs-1-tab-pantry">
+      <span class="sub-tab__label">
+        Vorrat
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <div class="kitchen-tabs-bar__trailing">
+      <button aria-label="Rezepte durchsuchen" class="btn btn--ghost btn--icon btn--icon-tight recipes-search-toggle" type="button">
+        <i aria-hidden="true" data-lucide="search">
+        </i>
+      </button>
+    </div>
+  </nav>
+  <div class="app-page app-page--list-detail app-page--reading page-measure--narrow recipes-page" data-composition="reading" data-popover-menus="true">
+    <h1 class="sr-only">
+      Rezepte
+    </h1>
+    <div class="page-toolbar page-toolbar--in-group">
+      <label class="page-search page-search--field page-toolbar__center recipes-search" for="recipes-search">
+        <span class="page-search__label sr-only">
+          Rezepte durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="recipes-search" placeholder="Rezepte durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <div class="recipes-source-filter" hidden id="recipes-source-filter">
+        </div>
+      </div>
+    </div>
+    <div class="split-view">
+      <div class="list-scroller page-scrollport recipes-list recipes-list--split split-view__list" data-scroll-port="recipes" id="recipes-list">
+        <ul class="row-carrier">
+          <li class="recipe-row-item" data-id="11" data-md-id="11">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="11" data-md-focus type="button">
+                  <span class="list-row__name">
+                    golden.recipe.porridge
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      2 Zutaten
+                    </span>
+                    <span class="recipe-row__planned">
+                      Diese Woche geplant
+                    </span>
+                  </span>
+                </button>
+              </h2>
+              <div class="list-row__actions">
+                <div class="recipe-row__more">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="popover-menu__trigger row-action" popovertarget="recipe-menu-11" title="Weitere Aktionen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="recipe-menu-11" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit" data-id="11" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="duplicate" data-id="11" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                      </i>
+                      <span>
+                        Duplizieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="11" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="is-selected recipe-row-item" data-id="10" data-md-id="10">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" aria-current="true" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="10" data-md-focus type="button">
+                  <span class="list-row__name">
+                    golden.recipe.stew
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      3 Zutaten
+                    </span>
+                    <span class="recipe-row__planned">
+                      Diese Woche geplant
+                    </span>
+                  </span>
+                </button>
+              </h2>
+              <div class="list-row__actions">
+                <div class="recipe-row__more">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="popover-menu__trigger row-action" popovertarget="recipe-menu-10" title="Weitere Aktionen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="recipe-menu-10" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit" data-id="10" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="duplicate" data-id="10" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                      </i>
+                      <span>
+                        Duplizieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="10" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-row-item" data-id="8" data-md-id="8">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="8" data-md-focus type="button">
+                  <span class="list-row__name">
+                    goldkiwi recipe 0
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      0 Zutaten
+                    </span>
+                  </span>
+                </button>
+              </h2>
+              <div class="list-row__actions">
+                <div class="recipe-row__more">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="popover-menu__trigger row-action" popovertarget="recipe-menu-8" title="Weitere Aktionen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="recipe-menu-8" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit" data-id="8" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="duplicate" data-id="8" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                      </i>
+                      <span>
+                        Duplizieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="8" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-row-item" data-id="9" data-md-id="9">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="9" data-md-focus type="button">
+                  <span class="list-row__name">
+                    goldkiwi recipe 0
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      0 Zutaten
+                    </span>
+                  </span>
+                </button>
+              </h2>
+              <div class="list-row__actions">
+                <div class="recipe-row__more">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="popover-menu__trigger row-action" popovertarget="recipe-menu-9" title="Weitere Aktionen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="recipe-menu-9" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit" data-id="9" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="duplicate" data-id="9" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                      </i>
+                      <span>
+                        Duplizieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="9" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-row-item" data-id="1" data-md-id="1">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="1" data-md-focus type="button">
+                  <span class="list-row__name">
+                    goldkiwi recipe a
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      0 Zutaten
+                    </span>
+                    <span class="recipe-row__planned">
+                      Diese Woche geplant
+                    </span>
+                  </span>
+                </button>
+              </h2>
+              <div class="list-row__actions">
+                <div class="recipe-row__more">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="popover-menu__trigger row-action" popovertarget="recipe-menu-1" title="Weitere Aktionen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="recipe-menu-1" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit" data-id="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="duplicate" data-id="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                      </i>
+                      <span>
+                        Duplizieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-row-item" data-id="2" data-md-id="2">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="2" data-md-focus type="button">
+                  <span class="list-row__name">
+                    goldkiwi recipe b
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      0 Zutaten
+                    </span>
+                  </span>
+                </button>
+              </h2>
+              <div class="list-row__actions">
+                <div class="recipe-row__more">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="popover-menu__trigger row-action" popovertarget="recipe-menu-2" title="Weitere Aktionen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="recipe-menu-2" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit" data-id="2" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="duplicate" data-id="2" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                      </i>
+                      <span>
+                        Duplizieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="2" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-row-item" data-id="3" data-md-id="3">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="3" data-md-focus type="button">
+                  <span class="list-row__name">
+                    goldkiwi recipe c
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      0 Zutaten
+                    </span>
+                  </span>
+                </button>
+              </h2>
+              <div class="list-row__actions">
+                <div class="recipe-row__more">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="popover-menu__trigger row-action" popovertarget="recipe-menu-3" title="Weitere Aktionen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="recipe-menu-3" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit" data-id="3" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="duplicate" data-id="3" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                      </i>
+                      <span>
+                        Duplizieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="3" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-row-item" data-id="4" data-md-id="4">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="4" data-md-focus type="button">
+                  <span class="list-row__name">
+                    goldkiwi recipe d
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      0 Zutaten
+                    </span>
+                  </span>
+                </button>
+              </h2>
+              <div class="list-row__actions">
+                <div class="recipe-row__more">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="popover-menu__trigger row-action" popovertarget="recipe-menu-4" title="Weitere Aktionen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="recipe-menu-4" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit" data-id="4" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="duplicate" data-id="4" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                      </i>
+                      <span>
+                        Duplizieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="4" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-row-item" data-id="5" data-md-id="5">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="5" data-md-focus type="button">
+                  <span class="list-row__name">
+                    goldkiwi recipe e
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      0 Zutaten
+                    </span>
+                  </span>
+                </button>
+              </h2>
+              <div class="list-row__actions">
+                <div class="recipe-row__more">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="popover-menu__trigger row-action" popovertarget="recipe-menu-5" title="Weitere Aktionen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="recipe-menu-5" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit" data-id="5" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="duplicate" data-id="5" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                      </i>
+                      <span>
+                        Duplizieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="5" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-row-item" data-id="6" data-md-id="6">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="6" data-md-focus type="button">
+                  <span class="list-row__name">
+                    goldkiwi recipe f
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      0 Zutaten
+                    </span>
+                  </span>
+                </button>
+              </h2>
+              <div class="list-row__actions">
+                <div class="recipe-row__more">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="popover-menu__trigger row-action" popovertarget="recipe-menu-6" title="Weitere Aktionen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="recipe-menu-6" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit" data-id="6" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="duplicate" data-id="6" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                      </i>
+                      <span>
+                        Duplizieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="6" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="recipe-row-item" data-id="7" data-md-id="7">
+            <div class="list-row recipe-row">
+              <h2 class="list-row__main recipe-row__heading">
+                <button aria-controls="recipes-detail" class="list-row__main--interactive recipe-row__toggle" data-action="open-detail" data-id="7" data-md-focus type="button">
+                  <span class="list-row__name">
+                    goldkiwi recipe g
+                  </span>
+                  <span class="recipe-row__sub">
+                    <span class="list-row__meta">
+                      0 Zutaten
+                    </span>
+                  </span>
+                </button>
+              </h2>
+              <div class="list-row__actions">
+                <div class="recipe-row__more">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="popover-menu__trigger row-action" popovertarget="recipe-menu-7" title="Weitere Aktionen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="recipe-menu-7" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit" data-id="7" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="duplicate" data-id="7" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                      </i>
+                      <span>
+                        Duplizieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="7" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+      <section aria-label="Rezeptdetails" class="split-view__detail" id="recipes-detail" tabindex="-1">
+        <div class="split-view__empty" data-md-empty hidden>
+          <div class="empty-state split-view__empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="book-text">
+            </i>
+            <h2 class="empty-state__title">
+              Wähle ein Rezept
+            </h2>
+            <p class="empty-state__description">
+              Zutaten, Notizen und Einplanen erscheinen hier.
+            </p>
+          </div>
+        </div>
+        <div class="split-view__detail-body" data-md-body>
+          <header class="split-view__detail-head">
+            <h2 class="split-view__detail-title">
+              golden.recipe.stew
+            </h2>
+          </header>
+          <div class="recipe-detail recipe-detail--pane">
+            <div class="recipe-card__meal-types">
+              <span class="meal-type-badge meal-type-badge--dinner">
+                Abendessen
+              </span>
+            </div>
+            <section class="recipe-detail__ingredients-section recipe-detail__section" data-recipe-id="10">
+              <div class="recipe-detail__section-head">
+                <h3 class="recipe-detail__section-title u-compact u-section-title">
+                  Zutaten
+                </h3>
+                <div aria-labelledby="recipe-servings-10-2-label" class="servings-stepper" data-base="4" data-servings-stepper data-value="4" role="group">
+                  <span class="servings-stepper__label" id="recipe-servings-10-2-label">
+                    Portionen
+                  </span>
+                  <button aria-label="Weniger Portionen" class="servings-stepper__btn" data-servings-step="-1" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="minus">
+                    </i>
+                  </button>
+                  <output aria-live="polite" class="servings-stepper__value">
+                    4
+                  </output>
+                  <button aria-label="Mehr Portionen" class="servings-stepper__btn" data-servings-step="1" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <ul class="recipe-detail__ingredients">
+                <li class="recipe-detail__ingredient">
+                  <span class="recipe-detail__ingredient-quantity" data-quantity="500 g">
+                    500 g
+                  </span>
+                  <span class="recipe-detail__ingredient-name">
+                    golden.ingredient.beef
+                  </span>
+                </li>
+                <li class="recipe-detail__ingredient">
+                  <span class="recipe-detail__ingredient-quantity" data-quantity="3">
+                    3
+                  </span>
+                  <span class="recipe-detail__ingredient-name">
+                    golden.ingredient.carrot
+                  </span>
+                </li>
+                <li class="recipe-detail__ingredient">
+                  <span class="recipe-detail__ingredient-quantity" data-quantity="2">
+                    2
+                  </span>
+                  <span class="recipe-detail__ingredient-name">
+                    golden.ingredient.onion
+                  </span>
+                </li>
+              </ul>
+              <button class="btn btn--ghost recipe-detail__match-open" data-action="match-ingredients" data-id="10" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="link">
+                </i>
+                <span>
+                  3 Zutaten mit dem Vorrat verknüpfen
+                </span>
+              </button>
+            </section>
+            <section class="recipe-detail__section">
+              <h3 class="recipe-detail__section-title u-compact u-section-title">
+                Notizen
+              </h3>
+              <p class="recipe-detail__notes">
+                golden.recipe.stew.notes
+              </p>
+            </section>
+            <div class="recipe-detail__actions" data-recipe-id="10">
+              <button class="btn btn--secondary" data-action="add-to-meals" data-id="10" type="button">
+                In den Essensplan
+              </button>
+              <button class="btn btn--secondary" data-action="to-shopping" data-id="10" type="button">
+                Auf die Einkaufsliste
+              </button>
+            </div>
+          </div>
+          <div class="detail-view__footer split-view__detail-footer" data-popover-menus="true">
+            <button class="btn btn--danger-outline detail-view__action--start" id="recipe-detail-delete" title="Löschen" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+              </i>
+              <span class="btn__label">
+                Löschen
+              </span>
+            </button>
+            <div class="detail-view__more">
+              <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--ghost btn--icon detail-view__more-btn popover-menu__trigger" popovertarget="detail-view-more-rid-1" title="Weitere Aktionen" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                </i>
+              </button>
+              <div class="popover-menu" id="detail-view-more-rid-1" popover role="menu">
+                <button class="popover-menu__item" id="recipe-detail-duplicate" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="copy">
+                  </i>
+                  <span>
+                    Duplizieren
+                  </span>
+                </button>
+              </div>
+            </div>
+            <button class="btn btn--primary" id="recipes-detail-edit" title="Bearbeiten" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+              </i>
+              <span class="btn__label">
+                Bearbeiten
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <button aria-label="Rezept hinzufügen" class="page-fab" data-dock-label="Rezept" id="fab-new-recipe" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel modal-panel--sm">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        golden.recipe.stew einplanen
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <div class="form-group">
+        <label class="form-label" for="plan-date">
+          Datum
+        </label>
+        <yuvomi-datepicker class="ydp" id="plan-date" type="date" value="11.03.2026">
+          <div class="ydp__fields">
+            <div class="ydp__sub ydp__sub--date">
+              <input :value="11.03.2026" aria-invalid="false" aria-label="Datum" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+              <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+              <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                  <rect height="18" rx="2" width="18" x="3" y="4">
+                  </rect>
+                  <path d="M16 2v4M8 2v4M3 10h18">
+                  </path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </yuvomi-datepicker>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="plan-type">
+          Mahlzeit
+        </label>
+        <select class="form-input" id="plan-type">
+          <option :selected value="dinner">
+            Abendessen
+          </option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <button class="btn btn--secondary" data-action="close-modal" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--primary" id="plan-confirm" type="button">
+        Übernehmen
+      </button>
+    </div>
+  </div>
+</dialog>
