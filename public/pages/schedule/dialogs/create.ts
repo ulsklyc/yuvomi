@@ -22,6 +22,7 @@ import { shiftPresetOptions, applyShiftPreset, pickShiftIcon } from '../presets.
 import { formField, shiftFields, userOptions, patternFields, typeOptions, reminderOffsetField } from '../form-fields.ts';
 import { dayRowFieldsHtml } from '../views/patterns.ts';
 import { wireOccurrenceFieldReactivity, collectFieldValues } from './editor.ts';
+import { showToast } from '/utils/toast-show.js';
 
 type ScheduleForm = HTMLFormElement & { elements: HTMLFormControlsCollection & { is_active: HTMLInputElement; reminder_enabled: HTMLInputElement; reminder_offset_minutes: HTMLSelectElement } };
 
@@ -324,9 +325,9 @@ export async function saveCreatedSchedule(event: Event) {
     await reloadAfterSave(() => scheduleHooks.reloadAfterWrite!());
     scheduleHooks.renderPage!();
     await closeModal({ force: true, context: modalContext });
-    window.yuvomi?.showToast(t('schedule.saved'), 'success');
+    showToast(t('schedule.saved'), 'success');
   } catch (error) {
     // Der Dialog bleibt offen mit der Eingabe; nur der Satz.
-    window.yuvomi?.showToast(scheduleErrorMessage(error), 'danger');
+    showToast(scheduleErrorMessage(error), 'danger');
   }
 }

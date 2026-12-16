@@ -15,6 +15,7 @@ import { shiftFields } from '../form-fields.ts';
 import { shiftTypeFieldsEditor } from '../views/shift-types.ts';
 import { wireEditorActions, wireShiftTypeFieldSortables, collectShiftTypeFields } from './editor.ts';
 import type { ShiftType } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /**
  * Bearbeiten einer Schichtart: DERSELBE Dialog wie das Anlegen (Entscheidung
@@ -66,9 +67,9 @@ export async function saveShiftTypeEdit(event: Event) {
     await reloadAfterSave(() => scheduleHooks.reloadAfterWrite!());
     scheduleHooks.renderPage!();
     refocusAfterRender();
-    window.yuvomi?.showToast(t('schedule.saved'), 'success');
+    showToast(t('schedule.saved'), 'success');
   } catch (error) {
-    window.yuvomi?.showToast(scheduleErrorMessage(error), 'danger');
+    showToast(scheduleErrorMessage(error), 'danger');
     // Halb geschrieben: die Seite unter dem Dialog zeigt den Stand des
     // Servers, nicht den von vor dem Speichern - sonst blieben Name, Zeit und
     // Farbe bis zum Neuladen verborgen geaendert. Der Dialog bleibt offen.

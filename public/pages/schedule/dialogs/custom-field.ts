@@ -12,6 +12,7 @@ import { scheduleErrorMessage } from '../errors.ts';
 import { formData } from '../form-values.ts';
 import { formField } from '../form-fields.ts';
 import type { CustomField } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 // Eigenes, kleines Modal statt eines vierten Zweigs in saveCreatedSchedule():
 // die Registrierung eines Feldes ist ein Ein-Feld-Formular ohne Beruehrung mit
@@ -46,9 +47,9 @@ export async function saveCustomField(event: Event, fieldId: number | null) {
     await reloadAfterSave(() => scheduleHooks.reloadAfterWrite!());
     scheduleHooks.renderPage!();
     await closeModal({ force: true, context: modalContext });
-    window.yuvomi?.showToast(t('schedule.saved'), 'success');
+    showToast(t('schedule.saved'), 'success');
   } catch (error) {
     // Der Dialog bleibt offen mit der Eingabe; nur der Satz.
-    window.yuvomi?.showToast(scheduleErrorMessage(error), 'danger');
+    showToast(scheduleErrorMessage(error), 'danger');
   }
 }
