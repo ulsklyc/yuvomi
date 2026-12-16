@@ -25,7 +25,7 @@ import { submitForm } from '../forms.ts';
  * Zeitraum stehen, bis die Antwort da ist, und der neue kommt gerichtet herein
  * (swapPeriod) - vorher leerte jeder Schritt die Flaeche in eine Ladekarte.
  */
-export async function activateView(view, { step = null } = {}) {
+export async function activateView(view: string, { step = null }: { step?: number | null } = {}): Promise<void> {
   const direction = scheduleMod.pendingTabDirection;
   scheduleMod.pendingTabDirection = null;
   scheduleMod.activeView = view;
@@ -33,7 +33,7 @@ export async function activateView(view, { step = null } = {}) {
   // Erster Aufbau dieser Aktivierung: beim Reiterwechsel als Blende in
   // Schrittrichtung der Leiste, sonst ein schlichtes Neuzeichnen.
   const paint = () => {
-    if (direction === null) scheduleHooks.renderPage();
+    if (direction === null) scheduleHooks.renderPage!();
     else swapContent(bodyEl(), scheduleHooks.renderPage, { direction });
   };
   if (view === 'overview') {
@@ -55,8 +55,8 @@ export async function activateView(view, { step = null } = {}) {
       scheduleMod.overview = { ...scheduleMod.overview, loading: false, error };
     }
     if (requestId === scheduleMod.overviewRequestId) {
-      if (hold) swapPeriod(bodyEl(), step, scheduleHooks.renderPage);
-      else scheduleHooks.renderPage();
+      if (hold) swapPeriod(bodyEl(), step as number, scheduleHooks.renderPage);
+      else scheduleHooks.renderPage!();
     }
     return;
   }
@@ -69,7 +69,7 @@ export async function activateView(view, { step = null } = {}) {
     if (requestId !== scheduleMod.statisticsRequestId) return;
     scheduleMod.statistics = { ...scheduleMod.statistics, loading: false, error };
   }
-  if (requestId === scheduleMod.statisticsRequestId) scheduleHooks.renderPage();
+  if (requestId === scheduleMod.statisticsRequestId) scheduleHooks.renderPage!();
 }
 
 function renderScheduleWarnings() {
@@ -81,7 +81,7 @@ function renderScheduleWarnings() {
 // fragte er vorher nach ungespeicherten Zyklustagen einer offenen Karte
 // (S-03); seit das Bearbeiten im Dialog laeuft, haelt dessen eigener
 // Verwerfen-Schutz die Eingabe, und hinter einem Dialog wechselt niemand den Reiter.
-export function navigateToView(id) {
+export function navigateToView(id: string): void {
 
   // S-10: navigate() statt eines blossen activateView() - haengt Adresse UND
   // Verlaufseintrag an. Da /schedule/<tab> bereits als eigene Route
@@ -103,7 +103,7 @@ export function navigateToView(id) {
  * Titel - der Kopf nennt den Ort (R21, D7). Auch der Ladefehler in render()
  * baut diesen Kopf, statt die Seite ohne ihn zu zeigen.
  */
-export function scheduleHeadHtml(current = scheduleMod.activeView) {
+export function scheduleHeadHtml(current: string = scheduleMod.activeView): string {
   // DER PLAN ZUERST (Entscheidung R17, E1). Die Uebersicht - die Woche als Raster,
   // bis R21 "Vergleich" (Critique a3: anders benannt als der erste Reiter jedes
   // anderen Moduls) - ist das, wofuer jemand den Schichtplan oeffnet; bis R17 stand er als
@@ -131,9 +131,9 @@ export function scheduleHeadHtml(current = scheduleMod.activeView) {
     </header>`;
 }
 
-export function renderShell() {
-  scheduleMod.root.replaceChildren();
-  scheduleMod.root.insertAdjacentHTML('beforeend', `<div class="schedule-page app-page app-page--full" data-composition="full">
+export function renderShell(): void {
+  scheduleMod.root!.replaceChildren();
+  scheduleMod.root!.insertAdjacentHTML('beforeend', `<div class="schedule-page app-page app-page--full" data-composition="full">
     ${scheduleHeadHtml()}
     <div class="schedule-today-slot"></div>
     <div class="schedule-body" id="schedule-body" role="tabpanel" tabindex="0"></div>
@@ -151,30 +151,30 @@ export function renderShell() {
   // Durchblaettern der Tableiste jeweils einen davon aus. Mit
   // manualActivation bewegen Pfeiltasten/Home/End nur den Fokus; erst
   // Enter/Leertaste (oder ein Klick) aktiviert den Tab wirklich.
-  scheduleMod.scheduleTablist = wireTablist(scheduleMod.root.querySelector('.schedule-tabs'), {
+  scheduleMod.scheduleTablist = wireTablist(scheduleMod.root!.querySelector('.schedule-tabs'), {
     activeId: scheduleMod.activeView,
     manualActivation: true,
     onChange: (id, { direction = 0 } = {}) => { scheduleMod.pendingTabDirection = direction; navigateToView(id); },
-  });
+  }) as typeof scheduleMod.scheduleTablist;
   // Gleitende Auswahl-Kapsel (utils/segment-indicator.js), dieselbe Bewegung
   // wie die Gesundheit auf derselben `.sub-tabs-bar` (Kanon, Runde 7 D8). Die
   // Leiste wird hier EINMAL gebaut; die Kapsel folgt sync()/Klick selbst.
-  attachSegmentIndicator(scheduleMod.root.querySelector('.schedule-tabs'));
+  attachSegmentIndicator(scheduleMod.root!.querySelector<HTMLElement>('.schedule-tabs') as HTMLElement);
   // Links/Rechts blaettern am Stepper im Kopf (utils/period-stepper.js,
   // Critique R21) - einmal am Slot, der den Neuaufbau des Steppers ueberlebt.
-  wirePeriodArrowKeys(scheduleMod.root.querySelector('.schedule-nav'));
-  scheduleMod.root.addEventListener('submit', submitForm);
+  wirePeriodArrowKeys(scheduleMod.root!.querySelector('.schedule-nav'));
+  scheduleMod.root!.addEventListener('submit', submitForm);
   // Die Mehr-Knoepfe der Listenzeilen (editDeleteMenu) - idempotent.
-  installPopoverMenus(scheduleMod.root);
-  scheduleMod.root.addEventListener('click', (event) => {
-    const actionButton = event.target.closest('[data-action]');
-    if (actionButton) scheduleHooks.action({ currentTarget: actionButton });
+  installPopoverMenus(scheduleMod.root as HTMLElement);
+  scheduleMod.root!.addEventListener('click', (event) => {
+    const actionButton = (event.target as HTMLElement).closest<HTMLElement>('[data-action]');
+    if (actionButton) scheduleHooks.action!({ currentTarget: actionButton });
   });
-  scheduleMod.root.addEventListener('change', async (event) => {
-    if (event.target.matches('.schedule-stat-range__select')) {
+  scheduleMod.root!.addEventListener('change', async (event) => {
+    if ((event.target as HTMLElement).matches('.schedule-stat-range__select')) {
       // Das schmale Gegenstueck zum Segment (R9 M11) - derselbe Wechsel.
-      setStatisticsRange(event.target.value);
-    } else if (event.target.closest('form[data-form="statistics"]')) {
+      setStatisticsRange((event.target as HTMLSelectElement).value);
+    } else if ((event.target as HTMLElement).closest('form[data-form="statistics"]')) {
       // Person, Monate oder Tage: sofort neu rechnen (applyStatistics).
       applyStatistics();
     }
@@ -182,13 +182,13 @@ export function renderShell() {
   // S-17: Tastaturaktivierung der als role="button" ausgezeichneten
   // Heute-Zeilen/Uebersicht-Bloecke (Enter/Space) - dasselbe Muster wie
   // calendar.js' Agenda-Ansicht fuer ihre eigenen role="button"-Zeilen.
-  scheduleMod.root.addEventListener('keydown', (event) => {
+  scheduleMod.root!.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     // Der Tageskopf der Woche ist ein Knopf in den Tag (wie im Kalender).
-    const target = event.target.closest('[data-action="view-schedule-entry"], [data-action="overview-open-day"]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action="view-schedule-entry"], [data-action="overview-open-day"]');
     if (!target || target !== event.target) return;
     event.preventDefault();
-    scheduleHooks.action({ currentTarget: target });
+    scheduleHooks.action!({ currentTarget: target });
   });
 }
 
@@ -216,7 +216,7 @@ export function renderTodayCard() {
  * Eintrag-Formular zu fuehren, das nichts zum Waehlen hat. Dieselbe Regel wie
  * die Entsorgung ohne Abfallart.
  */
-export function scheduleFabIntent(view = scheduleMod.activeView) {
+export function scheduleFabIntent(view: string = scheduleMod.activeView): { view: string } {
   // DIE UEBERSICHT HAT EINEN ANLEGEWEG (R23 S10, Critique G1 P3): sie ist der
   // Startreiter, und wer dort eine Luecke sieht, legt den Plan von hier an -
   // derselbe Dialog wie in der Planung, kein Umweg ueber den Reiter.
@@ -225,7 +225,7 @@ export function scheduleFabIntent(view = scheduleMod.activeView) {
   return { view: target };
 }
 
-export function updateScheduleFab() {
+export function updateScheduleFab(): void {
   if (!scheduleMod.scheduleFab) return;
   const intent = scheduleFabIntent(scheduleMod.activeView);
   // `aria-label` nennt die AKTION ("Schichtart erstellen", "Eintrag
@@ -237,11 +237,11 @@ export function updateScheduleFab() {
   // R23 D14: „Eintrag" sagte nicht, was entsteht - die Planung legt
   // Schichtplaene an (Muster, Ausnahme, Zusatzschicht); das Nomen ist dasselbe
   // Wort, das die Ueberlappungswarnung schon benutzt.
-  const labels = {
+  const labels: Record<string, string> = {
     shifts: t('schedule.createShiftType'),
     patterns: t('schedule.addPlan'),
   };
-  const nouns = {
+  const nouns: Record<string, string> = {
     shifts: t('newLabel.scheduleShiftType'),
     patterns: t('newLabel.schedulePlan'),
   };

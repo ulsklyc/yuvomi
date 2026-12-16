@@ -20,6 +20,12 @@ import { overlayMeta, scheduleEntryMatchKey, clockLabel } from '../model.ts';
 import { userName } from '../access.ts';
 import { emptyPatternState } from './patterns.ts';
 import { planningNeedsShiftTypes, emptyPlanningNeedsTypesState } from './planning.ts';
+import type { ScheduleEntry } from '../types.ts';
+
+type OverviewHoliday = { start_date: string; end_date: string; color?: string | null; name?: string | null };
+type OverviewPerson = { id: number | string; display_name: string; color: string | null; avatar_data: string | null };
+type OverviewLane = { userId: number; laneIndex: number; entries: ScheduleEntry[] };
+type OverviewDay = { dateKey: string; lanes: OverviewLane[] };
 
 // Uebersicht-Tab: mehrere Personen nebeneinander vergleichen.
 //
@@ -39,17 +45,17 @@ import { planningNeedsShiftTypes, emptyPlanningNeedsTypesState } from './plannin
 // leerem entries-Array - eine ausgelassene Spur wuerde jede spaetere Spur an
 // diesem Tag verschieben und genau das Scan-Muster zerstoeren, fuer das die
 // Ansicht existiert.
-export function isOvernightEntry(entry) {
+export function isOvernightEntry(entry: ScheduleEntry): boolean {
   const type = entry.shift_type;
   return !!(type?.start_time && type?.end_time && type.end_time <= type.start_time);
 }
 
-export function buildOverviewLanes(days, selectedUserIds, entries) {
-  const byDayAndUser = new Map();
+export function buildOverviewLanes(days: string[], selectedUserIds: number[], entries: ScheduleEntry[]): OverviewDay[] {
+  const byDayAndUser = new Map<string, ScheduleEntry[]>();
   for (const entry of entries) {
     const key = `${entry.date_key}:${entry.user_id}`;
     if (!byDayAndUser.has(key)) byDayAndUser.set(key, []);
-    byDayAndUser.get(key).push(entry);
+    byDayAndUser.get(key)!.push(entry);
   }
   // Eine Nachtschicht (Ende <= Beginn, ueber Mitternacht) bekommt eine ZWEITE
   // Zeile auf dem FOLGETag - 00:00 bis zum echten Ende - sonst verschwindet
@@ -72,7 +78,7 @@ export function buildOverviewLanes(days, selectedUserIds, entries) {
   // IST der Tagesanfang), dann untimed (frei), dann nach Beginn. Wichtig,
   // weil GET /entries keine Sortiergarantie ueber mehrere Bloecke desselben
   // Tages gibt (Migration 188, mehrere Bloecke je Zyklustag).
-  const startMinutes = (entry) => {
+  const startMinutes = (entry: ScheduleEntry): number => {
     if (entry.__continuation) return -1;
     const start = entry.shift_type?.start_time;
     if (!start) return -1;
@@ -90,7 +96,7 @@ export function buildOverviewLanes(days, selectedUserIds, entries) {
   }));
 }
 
-function overviewVisibleDays() {
+function overviewVisibleDays(): string[] {
   if (scheduleMod.overview.viewMode === 'day') return [scheduleMod.overview.weekCursor];
   const weekStart = weekStartIndex(scheduleMod.state.weekStartPref);
   const from = startOfLocalWeekKey(scheduleMod.overview.weekCursor, weekStart);
@@ -98,7 +104,7 @@ function overviewVisibleDays() {
 }
 
 /** Haushaltsweite Ferien-/Feiertagsbanner ueber dem Wochenraster - kein user_id, also keine eigene Spur. */
-function overviewHolidaysOnDay(dateKey) {
+function overviewHolidaysOnDay(dateKey: string): OverviewHoliday[] {
   return scheduleMod.overview.holidays.filter((holiday) => holiday.start_date <= dateKey && holiday.end_date >= dateKey);
 }
 
@@ -134,7 +140,7 @@ function overviewHolidaysOnDay(dateKey) {
 // Tage) rollt derselbe Port; die Kopfzeile folgt ihm (wireOverviewScroll()).
 const OVERVIEW_DAY_KEYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-function overviewPerson(userId) {
+function overviewPerson(userId: number | string): OverviewPerson {
   const person = scheduleMod.overview.people.find((p) => Number(p.id) === Number(userId));
   const name = person?.display_name ?? userName(userId) ?? '';
   return { id: userId, display_name: name, color: person?.avatar_color ?? null, avatar_data: person?.avatar_data ?? null };
@@ -144,7 +150,7 @@ function overviewPerson(userId) {
 // nicht (sharedSurname, dieselbe Regel wie die Personen-Chips): sieben Tage
 // mal "Alex Johnson · Linda Johnson" waren vierzehnmal "Johnson". Der volle
 // Name bleibt der zugaengliche Name.
-export function overviewLaneHeader(userId, surname = sharedSurname(scheduleMod.overview.people)) {
+export function overviewLaneHeader(userId: number | string, surname: string = sharedSurname(scheduleMod.overview.people)): string {
   const person = scheduleMod.overview.people.find((p) => Number(p.id) === Number(userId));
   const name = String(person?.display_name ?? userName(userId) ?? '').trim();
   const short = surname && name.endsWith(` ${surname}`) ? name.slice(0, -(surname.length + 1)) : name;
@@ -152,12 +158,12 @@ export function overviewLaneHeader(userId, surname = sharedSurname(scheduleMod.o
   return `<div class="schedule-overview__lane-head" title="${esc(name)}"><span class="schedule-overview__lane-avatar" aria-hidden="true" style="background-color:${esc(person?.avatar_color ?? 'var(--color-border)')}">${inner}</span><span class="schedule-overview__lane-name">${esc(short)}${short !== name ? `<span class="sr-only"> ${esc(surname)}</span>` : ''}</span></div>`;
 }
 
-function overviewMinutes(time) {
+function overviewMinutes(time: string): number {
   const [h, m] = String(time).split(':').map(Number);
   return h * 60 + m;
 }
 
-export function overviewEntryBlock(entry) {
+export function overviewEntryBlock(entry: ScheduleEntry): string {
   const type = entry.shift_type;
   const overlay = overlayMeta(entry);
   const label = type ? shiftTypeLabel(type) : t('schedule.freeDay');
@@ -186,7 +192,7 @@ export function overviewEntryBlock(entry) {
   return `<div class="schedule-overview__block"${entry.__continuation ? '' : ` data-start="${startMin}"`} style="top:${hourOffset(startMin)};height:calc(${hourOffset(duration)} - 2px);--schedule-color:${esc(type.color)}" title="${esc(scheduleOverviewEntryTitle(entry))}"${detailAttrs}><span class="schedule-overview__block-title">${esc(label)}</span><small class="schedule-overview__block-time">${esc(timeLine)}</small></div>`;
 }
 
-function scheduleOverviewEntryTitle(entry) {
+function scheduleOverviewEntryTitle(entry: ScheduleEntry): string {
   const type = entry.shift_type;
   const base = type ? shiftTypeLabel(type) : t('schedule.freeDay');
   const overlay = overlayMeta(entry);
@@ -194,18 +200,18 @@ function scheduleOverviewEntryTitle(entry) {
   return [base, who, overlay].filter(Boolean).join(' · ');
 }
 
-function overviewIsTimed(entry) {
+function overviewIsTimed(entry: ScheduleEntry): boolean {
   return Boolean(entry.shift_type?.start_time && entry.shift_type?.end_time);
 }
 
 /** Der Knopf der Personenwahl: die Gesichter der Gewaehlten, ihre Zahl im Namen. */
-function overviewPeopleButtonHtml() {
+function overviewPeopleButtonHtml(): string {
   const chosen = scheduleMod.overview.selectedIds.map(overviewPerson);
   const label = chosen.length ? t('schedule.overviewPeopleCount', { count: chosen.length }) : t('schedule.overviewPeopleLabel');
   return `<button type="button" class="btn btn--secondary schedule-overview__people" data-action="overview-people" aria-haspopup="dialog" aria-label="${esc(label)}" title="${esc(t('schedule.overviewPeopleLabel'))}">${chosen.length ? renderAvatarStack(chosen, { size: 24, maxVisible: 3 }) : '<i data-lucide="users" aria-hidden="true"></i>'}</button>`;
 }
 
-function overviewToolbarHtml(weekDays) {
+function overviewToolbarHtml(weekDays: string[]): string {
   const showsToday = weekDays.includes(todayKey());
   const weekLabel = scheduleMod.overview.viewMode === 'day'
     ? dateText(weekDays[0])
@@ -232,7 +238,7 @@ function overviewToolbarHtml(weekDays) {
     ${overviewPeopleButtonHtml()}`;
 }
 
-export function renderOverview() {
+export function renderOverview(): string {
   // DER STARTREITER FUEHRT ZUR ERSTEN HANDLUNG (Entscheidung R17, E1). Ohne
   // Schichtart und ohne Plan gibt es nichts zu vergleichen - Personenwahl,
   // Wochenstepper und ein leeres Raster waeren Verwaltung vor dem Inhalt. Der
@@ -308,7 +314,7 @@ function overviewIsStart() {
 }
 
 /** Der Center-Slot des Kopfs: auf der Uebersicht ihre Werkzeuge, sonst leer. */
-export function renderOverviewNav() {
+export function renderOverviewNav(): void {
   const slot = scheduleMod.root?.querySelector('.schedule-nav');
   if (!slot) return;
   const shows = scheduleMod.activeView === 'overview' && !planningNeedsShiftTypes() && !overviewIsStart();
@@ -319,7 +325,7 @@ export function renderOverviewNav() {
   // Woche/Tag entsteht mit jedem Neuaufbau neu: der Schluessel laesst die
   // neue Kapsel von der Stelle der alten gleiten.
   const mode = slot.querySelector('.schedule-overview__mode');
-  if (mode) attachSegmentIndicator(mode, { key: 'schedule-overview-mode' });
+  if (mode) attachSegmentIndicator(mode as HTMLElement, { key: 'schedule-overview-mode' });
 }
 
 /**
@@ -327,12 +333,12 @@ export function renderOverviewNav() {
  * Die Tageskoepfe stehen ueber dem Port (wie im Kalender), der Port rollt in
  * beiden Achsen; die Kopfzeile folgt ihm ohne eigene Leiste.
  */
-export function wireOverviewScroll(body) {
+export function wireOverviewScroll(body: Element): void {
   const grid = body.querySelector('.schedule-overview__scroll');
   const head = body.querySelector('.schedule-overview__head');
   if (!grid || !head) return;
-  let leader = null;
-  const follow = (from, to) => () => {
+  let leader: Element | null = null;
+  const follow = (from: Element, to: Element) => () => {
     if (leader && leader !== from) return;
     leader = from;
     to.scrollLeft = from.scrollLeft;
@@ -355,7 +361,7 @@ export function wireOverviewScroll(body) {
  * einer laufenden Schicht wurde per Rechnung unter die Kante gerueckt. Im
  * eigenen Port steht der Kopf darueber, und das alles entfaellt.
  */
-export function alignOverviewToNow() {
+export function alignOverviewToNow(): void {
   const section = scheduleMod.root?.querySelector('.schedule-overview');
   const port = section?.querySelector('.schedule-overview__scroll');
   const grid = port?.querySelector('.schedule-overview__grid');
@@ -368,7 +374,7 @@ export function alignOverviewToNow() {
   // Tage ins Bild, die Woche stand auf Montag und heute lag rechts ausserhalb.
   // Heute steht gleich hinter der klebenden Stundenachse; die Kopfzeile wird
   // hier gleich mitgesetzt (wireOverviewScroll).
-  const head = section.querySelector('.schedule-overview__head');
+  const head = section!.querySelector('.schedule-overview__head');
   const todayColumn = grid.querySelector(`.schedule-overview__day[data-date="${todayKey()}"]`);
   if (todayColumn && port.scrollWidth > port.clientWidth) {
     const left = todayColumn.getBoundingClientRect().left - port.getBoundingClientRect().left
@@ -378,7 +384,7 @@ export function alignOverviewToNow() {
   }
 }
 
-export function openOverviewPeople() {
+export function openOverviewPeople(): void {
   const people = scheduleMod.overview.people;
   const items = people.map((u) => ({
     value: String(u.id),
@@ -396,7 +402,7 @@ export function openOverviewPeople() {
     anchor: () => scheduleMod.root?.querySelector('[data-action="overview-people"]') ?? null,
   });
   panel?.addEventListener('click', (e) => {
-    const chip = e.target.closest?.('[data-filter="overview-person"]');
+    const chip = (e.target as HTMLElement).closest?.('[data-filter="overview-person"]') as HTMLElement | null;
     if (!chip) return;
     const id = Number(chip.dataset.value);
     const chosen = new Set(scheduleMod.overview.selectedIds.map(Number));
@@ -407,10 +413,10 @@ export function openOverviewPeople() {
     scheduleMod.overview = { ...scheduleMod.overview, selectedIds: people.map((p) => Number(p.id)).filter((pid) => chosen.has(pid)) };
     saveOverviewSelection(scheduleMod.overview.selectedIds);
     panel.querySelectorAll('[data-filter="overview-person"]').forEach((el) => {
-      const on = chosen.has(Number(el.dataset.value));
+      const on = chosen.has(Number((el as HTMLElement).dataset.value));
       el.classList.toggle('filter-chip--active', on);
       el.setAttribute('aria-pressed', String(on));
     });
-    scheduleHooks.renderPage();
+    scheduleHooks.renderPage!();
   });
 }

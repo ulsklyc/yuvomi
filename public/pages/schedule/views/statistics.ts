@@ -12,9 +12,12 @@ import { STATISTICS_RANGES, scheduleMod, scheduleHooks } from '../state.ts';
 import { shiftMinutes, statisticBounds, DEFAULT_WEEKLY_HOURS, overtimeInfo, monthKey, formatHours } from '../model.ts';
 import { userName } from '../access.ts';
 import { formField, scheduleLoadingHtml, userOptions } from '../form-fields.ts';
+import type { ShiftType } from '../types.ts';
+
+type StatItem = { type: ShiftType; count: number; minutes: number; hasHours: boolean };
 
 function statisticsSummary() {
-  const types = new Map();
+  const types = new Map<number, StatItem>();
   let freeDays = 0;
   for (const entry of scheduleMod.statistics.entries) {
     if (!entry.shift_type) { freeDays += 1; continue; }
@@ -35,7 +38,7 @@ function statisticsSummary() {
  * scales relative to the largest item in THIS list, not a fixed axis - a
  * floor keeps the smallest bar visible instead of collapsing to a hairline.
  */
-function statisticsRows(items, valueFor, magnitudeOf, emptyLabel) {
+function statisticsRows(items: StatItem[], valueFor: (item: StatItem) => string, magnitudeOf: (item: StatItem) => number, emptyLabel: string): string {
   if (!items.length) return '<p class="schedule-stat-empty">' + esc(emptyLabel) + '</p>';
   const max = Math.max(...items.map(magnitudeOf), 1);
   return '<div class="schedule-stat-list">' + items.map((item) => {
@@ -65,11 +68,11 @@ function statisticsRows(items, valueFor, magnitudeOf, emptyLabel) {
  * `error: false` daneben, sonst ueberlebt ein Fehlerzustand vom vorigen
  * Bereich den Wechsel.
  */
-export function setStatisticsRange(range) {
+export function setStatisticsRange(range: string): void {
   if (!STATISTICS_RANGES.some(([value]) => value === range)) return;
   scheduleMod.statistics = { ...scheduleMod.statistics, range, entries: [], bounds: null, loading: false, error: false };
   ++scheduleMod.statisticsRequestId;
-  scheduleHooks.renderPage();
+  scheduleHooks.renderPage!();
   applyStatistics();
 }
 
@@ -79,8 +82,8 @@ export function setStatisticsRange(range) {
  * keine Zahlen. Jede Aenderung im Filter rechnet jetzt sofort neu - ueber
  * denselben Weg wie vorher das Absenden (submitForm, Generationszaehler).
  */
-export function applyStatistics() {
-  scheduleMod.root?.querySelector('form[data-form="statistics"]')?.requestSubmit?.();
+export function applyStatistics(): void {
+  scheduleMod.root?.querySelector<HTMLFormElement>('form[data-form="statistics"]')?.requestSubmit?.();
 }
 
 export function renderStatistics() {

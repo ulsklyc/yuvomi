@@ -18,6 +18,7 @@ import { renderStatistics } from './views/statistics.ts';
 import { renderOverview, renderOverviewNav, wireOverviewScroll, alignOverviewToNow } from './views/overview.ts';
 import { renderTodayCard, updateScheduleFab, scheduleHeadHtml, navigateToView, renderShell, activateView } from './views/shell.ts';
 import { action } from './actions.ts';
+import type { ScheduleModuleState } from './types.ts';
 
 function renderPage() {
   // JEDER REITER SCROLLT IN SEINEM EIGENEN PORT (R24 S7b, Bauart der
@@ -43,7 +44,7 @@ function renderPage() {
   // zu ueberblicken, und der Start liegt auf "Schichtarten" (render()). Die
   // Uebersicht erscheint, sobald etwas angelegt ist - und bleibt sichtbar,
   // solange sie selbst gewaehlt ist (eine Adresse /schedule/overview).
-  const overviewTab = scheduleMod.root.querySelector('#schedule-tab-overview');
+  const overviewTab = scheduleMod.root!.querySelector<HTMLElement>('#schedule-tab-overview');
   if (overviewTab) overviewTab.hidden = planningNeedsShiftTypes() && scheduleMod.activeView !== 'overview';
   const locked = readOnly();
   const panel = scheduleMod.activeView === 'shifts'
@@ -87,7 +88,7 @@ function renderPage() {
       : scheduleMod.activeView === 'overview'
         ? renderOverview()
         : renderStatistics();
-  const body = scheduleMod.root.querySelector('.schedule-body');
+  const body = scheduleMod.root!.querySelector('.schedule-body') as HTMLElement;
   body.replaceChildren();
   // Das Raster der Uebersicht bringt seinen Port selbst mit (renderOverview);
   // jeder andere Inhalt - auch Leer-, Start- und Fehlerzustand der
@@ -101,12 +102,12 @@ function renderPage() {
   updateScheduleFab();
   window.lucide?.createIcons({ el: body });
   if (grid) {
-    wireScrollFade(body.querySelector('.schedule-overview__scroll'));
+    wireScrollFade(body.querySelector<HTMLElement>('.schedule-overview__scroll'));
     wireOverviewScroll(body);
   }
   // Der Statistik-Zeitraum entsteht mit jedem renderPage() neu: der Schluessel
   // laesst die neue Kapsel von der Stelle der alten gleiten.
-  const statRange = body.querySelector('.schedule-stat-range__choices');
+  const statRange = body.querySelector<HTMLElement>('.schedule-stat-range__choices');
   if (statRange) attachSegmentIndicator(statRange, { key: 'schedule-stat-range' });
   const port = body.querySelector('.page-scrollport');
   if (port && keep) {
@@ -139,7 +140,7 @@ async function reloadAfterWrite() {
   }
 }
 
-export async function render(container, { user } = {}) {
+export async function render(container: HTMLElement, { user }: { user?: { id?: number | null; role?: string } | null } = {}) {
   scheduleMod.root = container;
   scheduleMod.currentUserId = user?.id ?? null;
   scheduleMod.canManageOthers = user?.role === 'admin';
@@ -168,14 +169,14 @@ export async function render(container, { user } = {}) {
     ${scheduleHeadHtml(shownView)}
     <div class="schedule-body" id="schedule-body" role="tabpanel" tabindex="0"></div>
   </div>`);
-    const tabsEl = container.querySelector('.schedule-tabs');
+    const tabsEl = container.querySelector<HTMLElement>('.schedule-tabs');
     scheduleMod.scheduleTablist = wireTablist(tabsEl, {
       activeId: shownView,
       manualActivation: true,
       onChange: (id) => navigateToView(id),
-    });
-    attachSegmentIndicator(tabsEl);
-    mountLoadError(container.querySelector('.schedule-body'), {
+    }) as NonNullable<ScheduleModuleState['scheduleTablist']>;
+    attachSegmentIndicator(tabsEl as HTMLElement);
+    mountLoadError(container.querySelector<HTMLElement>('.schedule-body') as HTMLElement, {
       title: t('common.errorOccurred'),
       error,
       retryLabel: t('common.retry'),
@@ -224,7 +225,7 @@ export async function render(container, { user } = {}) {
   scheduleMod.overview = { ...scheduleMod.overview, weekCursor: todayKey(), entries: [], holidays: [], error: false };
   renderShell();
   scheduleMod.scheduleFab = createPageFab({ id: 'schedule-fab', dockLabel: t('newLabel.scheduleShiftType') });
-  scheduleMod.root.querySelector('.schedule-page')?.appendChild(scheduleMod.scheduleFab);
+  scheduleMod.root!.querySelector('.schedule-page')?.appendChild(scheduleMod.scheduleFab);
   // activateView() statt eines blossen renderPage(): fuer 'statistics'/
   // 'overview' raeumt sie den obigen Reset ins Bild UND laedt frisch nach
   // (genau das, was ein Tab-Wechsel ohnehin tut); fuer 'shifts'/'patterns'
@@ -248,7 +249,7 @@ export async function render(container, { user } = {}) {
  * wie ein Tab-Klick), kein Full-Reload. Rueckgabe false erzwingt volles
  * Rendern (hier nur, wenn der Container bereits verschwunden ist).
  */
-export async function update({ path } = {}) {
+export async function update({ path }: { path?: string } = {}) {
   if (!scheduleMod.root?.isConnected || scheduleMod.loadFailed) return false;
   const requestedView = scheduleViewFromPath(path || window.location.pathname);
   const nextView = requestedView ?? scheduleMod.activeView;

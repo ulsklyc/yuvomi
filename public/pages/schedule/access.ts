@@ -4,10 +4,11 @@
 
 import { isNavModuleReadOnly } from '/permissions.js';
 import { scheduleMod } from './state.ts';
-export const userName = (id) => scheduleMod.state.users.find((user) => Number(user.id) === Number(id))?.display_name
+import type { ShiftType } from './types.ts';
+export const userName = (id: number | string | null | undefined): string => scheduleMod.state.users.find((user) => Number(user.id) === Number(id))?.display_name
   || scheduleMod.state.users.find((user) => Number(user.id) === Number(id))?.username
   || String(id);
-export const selectedOwner = () => scheduleMod.currentUserId ?? scheduleMod.state.users[0]?.id ?? '';
+export const selectedOwner = (): number | string => scheduleMod.currentUserId ?? scheduleMod.state.users[0]?.id ?? '';
 
 /**
  * Nur-lesen-Mitglied fuer das Schedule-Modul (Modulrecht 'read'): der Server
@@ -27,12 +28,12 @@ export function readOnly() {
 // Stelle statt eines Extra-`&& !readOnly()` an jeder Aufrufstelle - patternCard(),
 // shiftTypeCard(), customFieldRow(), overrideRows() und extraRows() lesen
 // beide Funktionen ohnehin schon fuer ihre "gehoert es mir"-Frage.
-export const canWrite = (userId) => !readOnly() && (scheduleMod.canManageOthers || Number(userId) === Number(scheduleMod.currentUserId));
+export const canWrite = (userId: number | string | null | undefined): boolean => !readOnly() && (scheduleMod.canManageOthers || Number(userId) === Number(scheduleMod.currentUserId));
 
 // Ein Schichttyp gehoert dem Haushalt und nicht einer Person: jeder darf einen
 // anlegen, aendern und loeschen nur der Ersteller oder ein Admin. Ein Typ, dessen
 // Ersteller nicht mehr da ist, traegt `created_by = null` und liegt bei den Admins.
 // Ohne diese Pruefung stuenden Formular und Loeschknopf bei jedem - und endeten
 // verlaesslich in 403.
-export const canEditType = (type) => !readOnly() && (scheduleMod.canManageOthers
+export const canEditType = (type: ShiftType | null | undefined): boolean => !readOnly() && (scheduleMod.canManageOthers
   || (type?.created_by != null && Number(type.created_by) === Number(scheduleMod.currentUserId)));

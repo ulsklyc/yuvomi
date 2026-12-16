@@ -14,7 +14,8 @@ import { pageSource } from './page-files.js';
  * One top-level function of the schedule folder read as a whole: from its signature to the next
  * top-level function. The parts of the cut page stand in file order, not in the order the old
  * single file had, so a slice between two named functions can run backwards (as test-frontend-audit).
- * @param {string} src @param {string} signature
+ * @param {string} src
+ * @param {string} signature
  */
 const topFunction = (src, signature) => {
   const start = src.indexOf(signature);
@@ -3856,7 +3857,7 @@ test('R24 S12: Extra ohne Schichttyp meldet sich beim Absenden am Hinweis, statt
     mode = 'replace';
     assert.equal(__test.reportMissingShiftTypes(form), false, 'andere Modi brauchen keinen Typ an dieser Stelle');
     mode = 'add';
-    __test.scheduleState().types = [{ id: 1 }];
+    __test.scheduleState().types = [{ id: 1, name: 'Frueh' }];
     assert.equal(__test.reportMissingShiftTypes(form), false, 'mit Schichttyp gilt die Auswahl');
   } finally {
     __test.scheduleState().types = typesBefore;

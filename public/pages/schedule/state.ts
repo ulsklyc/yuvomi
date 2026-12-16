@@ -19,7 +19,7 @@ function loadSavedOverviewViewMode() {
   try { return localStorage.getItem(OVERVIEW_VIEW_KEY) === 'day' ? 'day' : 'week'; } catch { return 'week'; }
 }
 
-export function saveOverviewViewMode(mode) {
+export function saveOverviewViewMode(mode: string) {
   try { localStorage.setItem(OVERVIEW_VIEW_KEY, mode); } catch {}
 }
 
@@ -30,7 +30,7 @@ export function saveOverviewViewMode(mode) {
  * einen Fehler zu werfen - dieselbe Toleranz wie calendar.js'
  * normalizeCalendarView() gegenueber einem unbekannten gespeicherten Wert.
  */
-export function normalizeOverviewSelection(rawIds, eligibleIds) {
+export function normalizeOverviewSelection(rawIds: unknown, eligibleIds: readonly number[]) {
   if (!Array.isArray(rawIds)) return [];
   // IN DER REIHENFOLGE DER WAEHLBAREN, NICHT DER GESPEICHERTEN (#1644). Die
   // Spuren stehen in der Haushaltsreihenfolge, in der `eligibleIds` vom Server
@@ -63,12 +63,17 @@ export function hasSavedOverviewSelection() {
  * selbst nicht waehlbar ist (kein Haushaltsmitglied in der Liste), startet
  * leer wie bisher. Rein: Eingaben als Parameter, damit ein Test sie belegt.
  */
-export function initialOverviewSelection({ saved, hasSaved, eligibleIds, ownId }) {
+export function initialOverviewSelection({ saved, hasSaved, eligibleIds, ownId }: {
+  saved: number[] | null | undefined;
+  hasSaved: boolean;
+  eligibleIds: number[];
+  ownId: number | string | null | undefined;
+}) {
   if (hasSaved) return normalizeOverviewSelection(saved, eligibleIds);
   return normalizeOverviewSelection(ownId == null ? [] : [Number(ownId)], eligibleIds.map(Number));
 }
 
-export function saveOverviewSelection(ids) {
+export function saveOverviewSelection(ids: number[]) {
   try { localStorage.setItem(OVERVIEW_SELECTION_KEY, JSON.stringify(ids)); } catch {}
 }
 

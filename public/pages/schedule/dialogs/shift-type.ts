@@ -14,6 +14,7 @@ import { formData } from '../form-values.ts';
 import { shiftFields } from '../form-fields.ts';
 import { shiftTypeFieldsEditor } from '../views/shift-types.ts';
 import { wireEditorActions, wireShiftTypeFieldSortables, collectShiftTypeFields } from './editor.ts';
+import type { ShiftType } from '../types.ts';
 
 /**
  * Bearbeiten einer Schichtart: DERSELBE Dialog wie das Anlegen (Entscheidung
@@ -21,7 +22,7 @@ import { wireEditorActions, wireShiftTypeFieldSortables, collectShiftTypeFields 
  * eigenen Felder stehen als aufklappbarer Abschnitt darunter und gehen mit
  * demselben Knopf mit.
  */
-export function openShiftTypeEditModal(type) {
+export function openShiftTypeEditModal(type: ShiftType) {
   const fieldsEditor = scheduleMod.state.customFields.length ? shiftTypeFieldsEditor(type) : '';
   const content = '<form id="schedule-edit-form" novalidate class="form-stack schedule-modal-form" data-form="shift-update" data-id="' + type.id + '">'
     + shiftFields(type)
@@ -40,9 +41,9 @@ export function openShiftTypeEditModal(type) {
   });
 }
 
-export async function saveShiftTypeEdit(event) {
+export async function saveShiftTypeEdit(event: Event) {
   event.preventDefault();
-  const form = event.currentTarget;
+  const form = event.currentTarget as HTMLFormElement;
   if (readOnly()) return;
   // KEINE BROWSER-BLASEN (Critique R21, Muster der Gesundheit): das Formular
   // traegt `novalidate`, die Regeln des Markups melden sich am Feld.
@@ -62,8 +63,8 @@ export async function saveShiftTypeEdit(event) {
     // ausloesenden "Bearbeiten" entsteht dabei neu - refocusAfterRender()
     // zieht den Fokus dorthin nach statt ihn auf <body> fallen zu lassen.
     await closeModal({ force: true, context: modalContext });
-    await reloadAfterSave(() => scheduleHooks.reloadAfterWrite());
-    scheduleHooks.renderPage();
+    await reloadAfterSave(() => scheduleHooks.reloadAfterWrite!());
+    scheduleHooks.renderPage!();
     refocusAfterRender();
     window.yuvomi?.showToast(t('schedule.saved'), 'success');
   } catch (error) {
@@ -72,7 +73,7 @@ export async function saveShiftTypeEdit(event) {
     // Servers, nicht den von vor dem Speichern - sonst blieben Name, Zeit und
     // Farbe bis zum Neuladen verborgen geaendert. Der Dialog bleibt offen.
     if (typeSaved) {
-      try { await scheduleHooks.reloadAfterWrite(); scheduleHooks.renderPage(); } catch { /* die Meldung oben steht schon */ }
+      try { await scheduleHooks.reloadAfterWrite!(); scheduleHooks.renderPage!(); } catch { /* die Meldung oben steht schon */ }
     }
   }
 }

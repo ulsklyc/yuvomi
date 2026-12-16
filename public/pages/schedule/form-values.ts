@@ -4,12 +4,12 @@
 
 import { esc } from '/utils/html.js';
 
-export const option = (value, label, selected = false) => `<option value="${esc(String(value ?? ''))}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
+export const option = (value: string | number | null | undefined, label: string, selected = false): string => `<option value="${esc(String(value ?? ''))}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
 
-export function formData(form) {
+export function formData(form: HTMLFormElement) {
   return Object.fromEntries(new FormData(form));
 }
 
-export function formValue(form, name, fallback = '') {
-  return form.elements?.namedItem(name)?.value || form.querySelector('[name="' + name + '"]')?.value || fallback;
+export function formValue(form: HTMLFormElement, name: string, fallback = '') {
+  return (form.elements?.namedItem(name) as HTMLInputElement | RadioNodeList | null | undefined)?.value || form.querySelector<HTMLInputElement>('[name="' + name + '"]')?.value || fallback;
 }

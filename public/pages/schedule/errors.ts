@@ -14,7 +14,7 @@ import { scheduleHooks } from './state.ts';
 // (#1777), Schichtart noch in Benutzung, Zyklus zu kurz, keine Schichtart
 // gewaehlt, und was es inzwischen nicht mehr gibt. Alles andere bekommt den
 // allgemeinen Satz.
-export function scheduleErrorMessage(error) {
+export function scheduleErrorMessage(error: unknown): string {
   return errorSentence(error);
 }
 
@@ -24,17 +24,17 @@ export function scheduleErrorMessage(error) {
  * die Seite frisch - sonst stuende es weiter da und scheiterte beim naechsten
  * Versuch genauso.
  */
-export async function reportScheduleError(error) {
+export async function reportScheduleError(error: unknown): Promise<void> {
   window.yuvomi?.showToast(scheduleErrorMessage(error), 'danger');
   if (!isGone(error)) return;
-  try { await scheduleHooks.reloadAfterWrite(); scheduleHooks.renderPage(); } catch { /* der Toast oben nennt den Fehler */ }
+  try { await scheduleHooks.reloadAfterWrite!(); scheduleHooks.renderPage!(); } catch { /* der Toast oben nennt den Fehler */ }
 }
 
 /**
  * Loeschen, das schon erledigt ist (jemand anderes war schneller), ist kein
  * Fehler: `reason` nennt, was hier geloescht werden sollte.
  */
-export async function deleteUnlessGone(path, reason) {
+export async function deleteUnlessGone(path: string, reason: string): Promise<void> {
   try {
     await api.delete(path);
   } catch (error) {

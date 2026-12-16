@@ -8,13 +8,13 @@ import { scheduleErrorMessage } from './errors.ts';
 import { formData, formValue } from './form-values.ts';
 import { refreshStatistics } from './data.ts';
 
-export async function submitForm(event) {
+export async function submitForm(event: Event) {
   event.preventDefault();
-  const form = event.target;
+  const form = event.target as HTMLFormElement;
   // KEINE BROWSER-BLASEN (Critique R21, Muster der Gesundheit): das Formular
   // traegt `novalidate`, die Regeln des Markups melden sich am Feld.
   if (reportFieldErrors(constraintErrors(form))) return;
-  const data = formData(form);
+  const data: Record<string, any> = formData(form);
   // Reserviert die Generation dieses Statistik-Ladevorgangs (siehe
   // refreshStatistics()/activateView()) - nur fuer den 'statistics'-Zweig
   // gesetzt, aber ausserhalb von try/catch deklariert, damit der catch-Zweig
@@ -35,12 +35,12 @@ export async function submitForm(event) {
         loading: true,
         error: false,
       };
-      scheduleHooks.renderPage();
+      scheduleHooks.renderPage!();
       await refreshStatistics();
       // Ueberholt? Eine juengere Anfrage (Tab-Wechsel, erneutes Absenden) hat
       // den Zaehler inzwischen weitergedreht - ihr Ergebnis zaehlt, nicht
       // dieses.
-      if (statisticsRequest === scheduleMod.statisticsRequestId) scheduleHooks.renderPage();
+      if (statisticsRequest === scheduleMod.statisticsRequestId) scheduleHooks.renderPage!();
       return;
     }
     // Kein weiterer Zweig: Anlegen und Bearbeiten laufen in Dialogen (an
@@ -53,7 +53,7 @@ export async function submitForm(event) {
       // Eine ueberholte Anfrage schweigt: die juengere entscheidet.
       if (statisticsRequest === scheduleMod.statisticsRequestId) {
         scheduleMod.statistics = { ...scheduleMod.statistics, loading: false, error };
-        scheduleHooks.renderPage();
+        scheduleHooks.renderPage!();
       }
       return;
     }

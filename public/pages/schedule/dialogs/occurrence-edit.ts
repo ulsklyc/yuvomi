@@ -13,6 +13,26 @@ import { dayRowFieldsHtml } from '../views/patterns.ts';
 import { wireOccurrenceFieldReactivity } from './editor.ts';
 import { saveCreatedSchedule } from './create.ts';
 
+type OverrideGroup = {
+  user_id: number;
+  shift_type_id: number | null;
+  note?: string | null;
+  field_values?: Record<string, string>;
+  from: string;
+  to: string;
+};
+
+type ExtraGroup = {
+  user_id: number;
+  shift_type_id: number;
+  note?: string | null;
+  reminder_offset_minutes?: number | null;
+  field_values?: Record<string, string>;
+  from: string;
+  to: string;
+  ids: number[];
+};
+
 /**
  * Bearbeitet eine ganze Gruppe (siehe overrideGroups()) statt eines einzelnen
  * Tages - auch ein Einzeltag ist nur eine Gruppe der Groesse 1. Von/Bis sind
@@ -22,7 +42,7 @@ import { saveCreatedSchedule } from './create.ts';
  * Live-Test verlangt hat. `saveCreatedSchedule()` gleicht Erweiterung und
  * Verkuerzung der Spanne beim Speichern automatisch ab (fill + Rest-Deltas).
  */
-export function openOverrideEditModal(group) {
+export function openOverrideEditModal(group: OverrideGroup) {
   const type = scheduleMod.state.types.find((item) => Number(item.id) === Number(group.shift_type_id));
   const content = '<form id="schedule-create-form" novalidate class="form-stack schedule-modal-form" data-form="override-edit">'
     + '<input type="hidden" name="user_id" value="' + esc(String(group.user_id)) + '">'
@@ -57,7 +77,7 @@ export function openOverrideEditModal(group) {
  * zuerst frische Zeilen an und loescht die alten IDs erst danach - schlaegt
  * das Anlegen fehl, bleiben hoechstens Duplikate statt eines Datenverlusts.
  */
-export function openExtraGroupEditModal(group) {
+export function openExtraGroupEditModal(group: ExtraGroup) {
   const content = '<form id="schedule-create-form" novalidate class="form-stack schedule-modal-form" data-form="extra-edit-range">'
     + '<input type="hidden" name="ids" value="' + esc(group.ids.join(',')) + '">'
     + '<input type="hidden" name="user_id" value="' + esc(String(group.user_id)) + '">'
@@ -75,8 +95,8 @@ export function openExtraGroupEditModal(group) {
     content,
     onSave: (modal) => {
       const form = modal.querySelector('#schedule-create-form');
-      form?.querySelector('[name="reminder_enabled"]')?.addEventListener('change', (event) => {
-        form.querySelector('[name="reminder_offset_minutes"]').disabled = !event.currentTarget.checked;
+      form?.querySelector('[name="reminder_enabled"]')?.addEventListener('change', (event: Event) => {
+        form.querySelector('[name="reminder_offset_minutes"]').disabled = !(event.currentTarget as HTMLInputElement).checked;
       });
       wireOccurrenceFieldReactivity(form);
       wireRangeFollow(form);

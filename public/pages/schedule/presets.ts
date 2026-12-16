@@ -8,6 +8,15 @@ import { USER_COLOR_DEFAULT } from '/utils/color.js';
 import { setColorPickerValue } from '/utils/color-picker.js';
 import { scheduleMod } from './state.ts';
 import { option } from './form-values.ts';
+import type { ShiftType } from './types.ts';
+type Preset = {
+  key: string;
+  shortCode: string;
+  startTime: string | null;
+  endTime: string | null;
+  color: string;
+  icon: string;
+};
 // Schichtfarben sind NUTZERFARBEN (freier Waehler im Formular); die Presets
 // sind nur Startwerte. Eine Grenze gilt trotzdem: keine davon darf die STIMME
 // imitieren. „Spaet" trug #7C3AED - eine Ziffer neben der Marke #6C3AED - und
@@ -33,7 +42,7 @@ import { option } from './form-values.ts';
 // Absenz ist kontextunabhaengig - ob Arbeit, Schule oder Uni, es braucht immer
 // einen Weg, einen Tag als "nicht da" zu kennzeichnen. Deshalb an jede
 // Vorlage angehaengt statt dreifach dupliziert.
-const SHARED_PRESETS = Object.freeze([
+const SHARED_PRESETS: readonly Preset[] = Object.freeze([
   { key: 'vacation', shortCode: 'V', startTime: null, endTime: null, color: '#78808C', icon: 'tree-palm' },
   { key: 'sick', shortCode: 'S', startTime: null, endTime: null, color: '#EF4444', icon: 'thermometer' },
 ]);
@@ -42,7 +51,7 @@ const SHARED_PRESETS = Object.freeze([
 // Die Zeiten sind Startwerte zum Anpassen, keine Behauptung universeller
 // Richtigkeit - dieselbe Haltung wie die bestehenden Arbeits-Presets schon
 // immer hatten ("Fruehschicht" 06-14 Uhr passt auch nicht jedem Betrieb).
-export const PRESET_TEMPLATES = Object.freeze({
+export const PRESET_TEMPLATES: Readonly<Record<string, readonly Preset[]>> = Object.freeze({
   work: Object.freeze([
     { key: 'early', shortCode: 'E', startTime: '06:00', endTime: '14:00', color: '#0891B2', icon: 'sunrise' },
     { key: 'late', shortCode: 'L', startTime: '14:00', endTime: '22:00', color: '#D946EF', icon: 'sunset' },
@@ -72,8 +81,8 @@ export const PRESET_TEMPLATES = Object.freeze({
 // Vorlage waehlen, nicht nur aus Arbeit, unabhaengig davon, welche Vorlage
 // zuletzt per Quickstart lief. Ein Map-Umweg entdoppelt exam/vacation/sick,
 // die in mehreren Vorlagen mit identischen Werten auftauchen.
-const ALL_PRESETS = Object.freeze([...new Map(
-  [...PRESET_TEMPLATES.work, ...PRESET_TEMPLATES.school, ...PRESET_TEMPLATES.university].map((preset) => [preset.key, preset]),
+const ALL_PRESETS: readonly Preset[] = Object.freeze([...new Map(
+  [...PRESET_TEMPLATES.work, ...PRESET_TEMPLATES.school, ...PRESET_TEMPLATES.university].map((preset): [string, Preset] => [preset.key, preset]),
 ).values()]);
 export const SHIFT_COLOR_FALLBACK = USER_COLOR_DEFAULT;
 
@@ -84,8 +93,8 @@ export const SHIFT_COLOR_FALLBACK = USER_COLOR_DEFAULT;
 // test:schedule prueft das je Locale); Stunden heissen ueberall 1-4 und die
 // 24-Stunden-Schicht "24" - Ziffern brauchen keine Uebersetzung. Gespeichert
 // wird der Code beim Anlegen; bestehende Schichtarten behalten ihren.
-export const NUMERIC_PRESET_CODES = Object.freeze({ period1: '1', period2: '2', period3: '3', period4: '4', fullDay: '24' });
-export function presetShortCode(preset) {
+export const NUMERIC_PRESET_CODES: Readonly<Record<string, string>> = Object.freeze({ period1: '1', period2: '2', period3: '3', period4: '4', fullDay: '24' });
+export function presetShortCode(preset: Preset): string {
   if (NUMERIC_PRESET_CODES[preset.key]) return NUMERIC_PRESET_CODES[preset.key];
   const key = `schedule.presetCodes.${preset.key}`;
   const code = t(key);
@@ -103,7 +112,7 @@ export function presetShortCode(preset) {
  * und Farbe schreibt die Vorlage in jeder Sprache gleich, und kein Paar steht
  * in zwei Vorlagen (test:schedule).
  */
-export function presetAlreadyThere(preset, types = scheduleMod.state.types) {
+export function presetAlreadyThere(preset: Preset, types: ShiftType[] = scheduleMod.state.types): boolean {
   const codes = new Set(types.map((type) => type.short_code));
   const names = new Set(types.map((type) => String(type.name ?? '').trim().toLowerCase()));
   const looks = new Set(types.map((type) => `${type.icon ?? ''}|${String(type.color ?? '').toUpperCase()}`));
@@ -124,8 +133,8 @@ export function visibleQuickstartTemplates() {
   return QUICKSTART_TEMPLATES.filter(([key]) => !hidden.has(key));
 }
 
-export function shiftPresetLabel(key) {
-  const labels = {
+export function shiftPresetLabel(key: string): string {
+  const labels: Record<string, string> = {
     early: t('schedule.presets.early'),
     late: t('schedule.presets.late'),
     night: t('schedule.presets.night'),
@@ -157,7 +166,7 @@ function shiftPresetOptgroups() {
   const shared = new Set(SHARED_PRESETS.map((preset) => preset.key));
   shared.add('exam'); // identisch in Schule/Uni, eine gemeinsame Gruppe statt zwei Dopplungen.
   const visible = new Set(visibleQuickstartTemplates().map(([key]) => key));
-  const groups = [];
+  const groups: { label: string; presets: Preset[] }[] = [];
   for (const [templateKey, labelKey] of QUICKSTART_TEMPLATES) {
     if (!visible.has(templateKey)) continue;
     const presets = PRESET_TEMPLATES[templateKey].filter((preset) => !shared.has(preset.key));
@@ -168,28 +177,28 @@ function shiftPresetOptgroups() {
   return groups;
 }
 
-export function shiftPresetOptions() {
+export function shiftPresetOptions(): string {
   const groupsHtml = shiftPresetOptgroups().map((group) => '<optgroup label="' + esc(group.label) + '">'
     + group.presets.map((preset) => option(preset.key, shiftPresetLabel(preset.key))).join('')
     + '</optgroup>').join('');
   return option('', t('schedule.presetCustom'), true) + groupsHtml;
 }
 
-export function setShiftIconButtonIcon(button, iconName) {
+export function setShiftIconButtonIcon(button: Element, iconName: string | null | undefined): void {
   button.querySelectorAll('i[data-lucide], svg.lucide').forEach((el) => el.remove());
   button.insertAdjacentHTML('afterbegin', '<i data-lucide="' + esc(iconName || 'plus') + '" aria-hidden="true"></i>');
   window.lucide?.createIcons({ el: button });
 }
 
-export function applyShiftPreset(form) {
-  const selected = ALL_PRESETS.find((preset) => preset.key === form.elements.shift_preset?.value);
+export function applyShiftPreset(form: HTMLFormElement): void {
+  const selected = ALL_PRESETS.find((preset) => preset.key === (form.elements as unknown as Record<string, HTMLInputElement>).shift_preset?.value);
   if (!selected) return;
-  form.elements.name.value = shiftPresetLabel(selected.key);
-  form.elements.short_code.value = presetShortCode(selected);
-  form.elements.start_time.value = selected.startTime;
-  form.elements.end_time.value = selected.endTime;
-  setColorPickerValue(form.querySelector('[data-color-picker]'), selected.color);
-  form.elements.icon.value = selected.icon ?? '';
+  (form.elements as unknown as Record<string, HTMLInputElement>).name.value = shiftPresetLabel(selected.key);
+  (form.elements as unknown as Record<string, HTMLInputElement>).short_code.value = presetShortCode(selected);
+  (form.elements as unknown as Record<string, HTMLInputElement>).start_time.value = selected.startTime as string;
+  (form.elements as unknown as Record<string, HTMLInputElement>).end_time.value = selected.endTime as string;
+  setColorPickerValue(form.querySelector('[data-color-picker]')!, selected.color);
+  (form.elements as unknown as Record<string, HTMLInputElement>).icon.value = selected.icon ?? '';
   const iconButton = form.querySelector('[data-action="pick-shift-icon"]');
   if (iconButton) setShiftIconButtonIcon(iconButton, selected.icon);
 }
@@ -202,8 +211,8 @@ export function applyShiftPreset(form) {
  * openScheduleCreateModal()'s onSave (das Modal haengt an document.body,
  * ausserhalb von `root`, der Delegierte erreicht es nicht).
  */
-export async function pickShiftIcon(button) {
-  const form = button.closest('form');
+export async function pickShiftIcon(button: Element): Promise<void> {
+  const form = button.closest('form') as (HTMLFormElement & { elements: Record<string, HTMLInputElement> }) | null;
   const hidden = form?.elements?.icon;
   if (!hidden) return;
   const { openIconPicker } = await import('/components/icon-picker.js');

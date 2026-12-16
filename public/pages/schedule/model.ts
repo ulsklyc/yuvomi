@@ -6,14 +6,15 @@ import { t, formatDayMonth, getNumberFormat } from '/i18n.js';
 import { shiftTimeText } from '/utils/date-format.js';
 import { todayKey, addLocalDays, parseLocalDateKey } from '/shared/date.js';
 import { scheduleMod } from './state.ts';
+import type { ShiftType, SchedulePattern, ScheduleEntry, PatternDay } from './types.ts';
 // Die Spanne im Zeitformat des Nutzers (R23, D11): hier stand sie roh als
 // "22:00-06:00", auch wer 12 Stunden eingestellt hat, und anders als dieselbe
 // Schicht im Kalender. Jetzt fragen beide utils/date-format.js.
-export const clockLabel = (shiftType) => shiftTimeText(shiftType) || t('schedule.allDay');
+export const clockLabel = (shiftType: ShiftType | null | undefined): string => shiftTimeText(shiftType) || t('schedule.allDay');
 
-export function monthKey(dateKey = todayKey()) { return dateKey.slice(0, 7); }
+export function monthKey(dateKey: string = todayKey()): string { return dateKey.slice(0, 7); }
 
-function monthBounds(month) {
+function monthBounds(month: string): { from: string; to: string } | null {
   if (!/^\d{4}-\d{2}$/.test(month || '')) return null;
   const [year, value] = month.split('-').map(Number);
   if (value < 1 || value > 12) return null;
@@ -21,7 +22,7 @@ function monthBounds(month) {
   return { from: month + '-01', to: month + '-' + String(lastDay).padStart(2, '0') };
 }
 
-export function statisticBounds() {
+export function statisticBounds(): { from: string; to: string } | null {
   const current = monthBounds(monthKey());
   if (scheduleMod.statistics.range === 'current') return current;
   if (scheduleMod.statistics.range === 'months') {
@@ -34,9 +35,9 @@ export function statisticBounds() {
   return { from: scheduleMod.statistics.from, to: scheduleMod.statistics.to };
 }
 
-export function shiftMinutes(shiftType) {
+export function shiftMinutes(shiftType: ShiftType | null | undefined): number | null {
   if (!shiftType?.start_time || !shiftType?.end_time) return null;
-  const toMinutes = (value) => {
+  const toMinutes = (value: string): number => {
     const [hours, minutes] = value.split(':').map(Number);
     return hours * 60 + minutes;
   };
@@ -46,7 +47,7 @@ export function shiftMinutes(shiftType) {
   return end - start;
 }
 
-export function formatHours(minutes) {
+export function formatHours(minutes: number): string {
   const hours = minutes / 60;
   // Locale-abhaengiges Dezimaltrennzeichen (Komma im Deutschen) statt eines
   // festen toFixed(1) - der geteilte Zahlenformatierer (i18n.js) traegt
@@ -86,7 +87,7 @@ export const DEFAULT_WEEKLY_HOURS = 40;
 // `pattern.days`-Array (ein Eintrag je tatsaechlich in der Tabelle
 // vorhandenen Zyklustag), 1-indexierte Position im Rueckgabewert, weil die
 // Kartenansicht Positionen selbst auch 1-indexiert beschriftet (`position + 1`).
-export function patternDaysExceedingCycleLength(days, cycleLength) {
+export function patternDaysExceedingCycleLength(days: PatternDay[] | null | undefined, cycleLength: number): { from: number; to: number } | null {
   const excludedPositions = (days ?? [])
     .map((day) => Number(day.position))
     .filter((position) => position >= cycleLength);
@@ -100,7 +101,7 @@ export function patternDaysExceedingCycleLength(days, cycleLength) {
 // eine Zeitzone mit Sommerzeit-Umstellung zwischen den beiden Tagen liefert
 // sonst 23h/25h-Differenzen, die knapp unter/ueber einem vollen Tag landen -
 // derselbe Rundungs-Kommentar wie overtimeInfo()'s sixDaysMs-Fenster oben.
-function daysBetweenKeys(fromKey, toKey) {
+function daysBetweenKeys(fromKey: string, toKey: string): number {
   return Math.round((parseLocalDateKey(toKey).getTime() - parseLocalDateKey(fromKey).getTime()) / 86400000);
 }
 
@@ -113,10 +114,10 @@ function daysBetweenKeys(fromKey, toKey) {
  * (kein state-Zugriff) mit Vorgabewert fuer `todayKeyValue`, damit ein Test
  * ein festes "heute" hineingeben kann, ohne die Systemuhr zu faelschen.
  */
-export function cycleDayNextDate(anchor, cycleLength, position, todayKeyValue = todayKey()) {
+export function cycleDayNextDate(anchor: string, cycleLength: number, position: number, todayKeyValue: string = todayKey()): string {
   const length = Number(cycleLength);
   if (!anchor || !Number.isInteger(length) || length < 1) return anchor;
-  const normalize = (value) => ((value % length) + length) % length;
+  const normalize = (value: number): number => ((value % length) + length) % length;
   const target = normalize(position - 1);
   const diff = daysBetweenKeys(anchor, todayKeyValue);
   const delta = normalize(target - normalize(diff));
@@ -133,7 +134,7 @@ export function cycleDayNextDate(anchor, cycleLength, position, todayKeyValue = 
  * nie ein Datum, das das Muster laut seinem eigenen Fenster gar nicht zeigen
  * wuerde.
  */
-export function cycleDayHeaderLabel(anchor, cycleLength, validFrom, validUntil, position, todayKeyValue = todayKey()) {
+export function cycleDayHeaderLabel(anchor: string, cycleLength: number, validFrom: string | null | undefined, validUntil: string | null | undefined, position: number, todayKeyValue: string = todayKey()): string {
   if (!anchor || !cycleLength) return String(position);
   let date = cycleDayNextDate(anchor, cycleLength, position, todayKeyValue);
   if ((validFrom && date < validFrom) || (validUntil && date > validUntil)) {
@@ -150,7 +151,7 @@ export function cycleDayHeaderLabel(anchor, cycleLength, validFrom, validUntil, 
 // Intervall-Vergleich statt Tag-fuer-Tag. String-Vergleich reicht wieder
 // (YYYY-MM-DD sortiert lexikographisch identisch zur Kalenderordnung, siehe
 // rangeDifference() oben).
-export function windowsOverlap(aFrom, aUntil, bFrom, bUntil) {
+export function windowsOverlap(aFrom: string | null | undefined, aUntil: string | null | undefined, bFrom: string | null | undefined, bUntil: string | null | undefined): boolean {
   const aStart = aFrom || '0000-01-01';
   const aEnd = aUntil || '9999-12-31';
   const bStart = bFrom || '0000-01-01';
@@ -162,7 +163,7 @@ export function windowsOverlap(aFrom, aUntil, bFrom, bUntil) {
 // das neue/gerade bearbeitete ueberschneidet - Grundlage sowohl fuer die
 // Rueckfrage vor dem Anlegen (saveCreatedSchedule()) als auch fuer die
 // Reaktivieren-Rueckfrage (submitForm()' pattern-update-Zweig).
-export function findOverlappingActivePattern(patterns, userId, validFrom, validUntil, excludeId = null) {
+export function findOverlappingActivePattern(patterns: SchedulePattern[], userId: number | string | null | undefined, validFrom: string | null | undefined, validUntil: string | null | undefined, excludeId: number | string | null = null) {
   return patterns.find((pattern) => pattern.is_active
     && Number(pattern.user_id) === Number(userId)
     && (excludeId == null || Number(pattern.id) !== Number(excludeId))
@@ -173,7 +174,7 @@ export function findOverlappingActivePattern(patterns, userId, validFrom, validU
 // scheduleData: "ORDER BY user_id, valid_from DESC, id DESC") - SQLite sortiert
 // NULL in DESC zuletzt, ein unbegrenztes valid_from verliert also gegen jedes
 // gesetzte Datum.
-function comparePatternPriority(a, b) {
+function comparePatternPriority(a: SchedulePattern, b: SchedulePattern): number {
   const aFrom = a.valid_from ?? null;
   const bFrom = b.valid_from ?? null;
   if (aFrom !== bFrom) {
@@ -189,7 +190,7 @@ function comparePatternPriority(a, b) {
  * keine zwei aktiven Muster ueberhaupt ueberschneiden (eine einzelne aktive
  * Karte braucht kein "gewinnt"-Abzeichen, siehe patternCard()).
  */
-export function resolveWinningPatternId(patterns, userId, dateKey) {
+export function resolveWinningPatternId(patterns: SchedulePattern[], userId: number | string | null | undefined, dateKey: string): number | null {
   const candidates = patterns.filter((pattern) => pattern.is_active
     && Number(pattern.user_id) === Number(userId)
     && (!pattern.valid_from || pattern.valid_from <= dateKey)
@@ -198,7 +199,7 @@ export function resolveWinningPatternId(patterns, userId, dateKey) {
   return [...candidates].sort(comparePatternPriority)[0].id;
 }
 
-export function overtimeInfo(entries, weeklyHours = DEFAULT_WEEKLY_HOURS) {
+export function overtimeInfo(entries: ScheduleEntry[], weeklyHours = DEFAULT_WEEKLY_HOURS): { over: boolean; excessMinutes: number } {
   const days = entries
     .map((entry) => ({ day: parseLocalDateKey(entry.date_key).getTime(), minutes: entry.shift_type ? (shiftMinutes(entry.shift_type) ?? 0) : 0 }))
     .sort((a, b) => a.day - b.day);
@@ -229,7 +230,7 @@ export function overtimeInfo(entries, weeklyHours = DEFAULT_WEEKLY_HOURS) {
 // Zwei field_values-Objekte gelten als gleich, wenn sie dieselben Schluessel
 // UND Werte tragen - Schluesselreihenfolge ist bei einem aus JSON geparsten
 // Objekt kein verlaessliches Merkmal, deshalb kein blosser JSON.stringify()-Vergleich.
-export function sameFieldValues(a = {}, b = {}) {
+export function sameFieldValues(a: Record<string, string> = {}, b: Record<string, string> = {}): boolean {
   const keysA = Object.keys(a);
   const keysB = Object.keys(b);
   if (keysA.length !== keysB.length) return false;
@@ -243,8 +244,8 @@ export function sameFieldValues(a = {}, b = {}) {
  * Kalenderordnung, dieselbe Eigenschaft, auf der `date_key >= ?` in den Routen
  * schon beruht.
  */
-export function rangeDifference(oldFrom, oldTo, newFrom, newTo) {
-  const spans = [];
+export function rangeDifference(oldFrom: string, oldTo: string, newFrom: string, newTo: string): { from: string; to: string }[] {
+  const spans: { from: string; to: string }[] = [];
   if (oldFrom < newFrom) {
     const end = addLocalDays(newFrom, -1) < oldTo ? addLocalDays(newFrom, -1) : oldTo;
     if (oldFrom <= end) spans.push({ from: oldFrom, to: end });
@@ -262,9 +263,9 @@ export function rangeDifference(oldFrom, oldTo, newFrom, newTo) {
 // Stelle definiert ist statt zweimal (leicht) verschieden nachgebaut zu werden.
 // Bewusst NUR die Felder, deren show_in_overlay gesetzt ist - ein Feld ohne
 // diesen Haken ist im Editor pflegbar, aber hier absichtlich unsichtbar.
-export function overlayMeta(entry) {
+export function overlayMeta(entry: ScheduleEntry): string {
   const overlayFields = (entry.shift_type?.fields ?? []).filter((field) => field.show_in_overlay && entry.field_values?.[field.id]);
-  return [entry.note, ...overlayFields.map((field) => `${field.name}: ${entry.field_values[field.id]}`)].filter(Boolean).join(' · ');
+  return [entry.note, ...overlayFields.map((field) => `${field.name}: ${entry.field_values![field.id]}`)].filter(Boolean).join(' · ');
 }
 
 // S-17: Eintraege selbst tragen keine einzelne durchgehende Id - welche Spalte
@@ -274,7 +275,7 @@ export function overlayMeta(entry) {
 // gerenderte Zeile/einen Block (Heute-Karte, Uebersicht-Bloecke) wieder auf
 // genau dieses Objekt zurueckzufuehren, ohne den Eintrag selbst als
 // Data-Attribut zu serialisieren.
-export function scheduleEntryMatchKey(entry) {
+export function scheduleEntryMatchKey(entry: ScheduleEntry): string {
   const sourceId = entry.source === 'pattern' ? (entry.pattern_day_id ?? `p${entry.pattern_id}`)
     : entry.source === 'override' ? entry.override_id : entry.extra_id;
   return [entry.date_key, entry.user_id, entry.source, sourceId].join(':');

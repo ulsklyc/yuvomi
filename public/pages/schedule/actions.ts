@@ -44,9 +44,9 @@ const READ_SAFE_ACTIONS = new Set([
   'edit-pattern',
 ]);
 
-export async function action(event) {
+export async function action(event: { currentTarget: HTMLElement }) {
   const button = event.currentTarget;
-  if (readOnly() && !READ_SAFE_ACTIONS.has(button.dataset.action)) return;
+  if (readOnly() && !READ_SAFE_ACTIONS.has(button.dataset.action as string)) return;
   try {
     if (button.dataset.action === 'open-create') {
       openScheduleCreateModal(button.dataset.view || scheduleMod.activeView);
@@ -57,7 +57,7 @@ export async function action(event) {
       return;
     }
     if (button.dataset.action === 'view-schedule-entry') {
-      const entry = findScheduleEntry(button.dataset.scheduleKey);
+      const entry = findScheduleEntry(button.dataset.scheduleKey as string);
       if (entry) openScheduleEntryDetailModal(entry);
       return;
     }
@@ -72,8 +72,8 @@ export async function action(event) {
     // (Netzwerk, doppelter Kurzcode einer eigenen Anlage), sollen die bereits
     // angelegten trotzdem sichtbar werden.
     if (button.dataset.action === 'quick-start-shifts') {
-      button.disabled = true;
-      const template = PRESET_TEMPLATES[button.dataset.template] ?? [];
+      (button as HTMLButtonElement).disabled = true;
+      const template = PRESET_TEMPLATES[button.dataset.template as keyof typeof PRESET_TEMPLATES] ?? [];
       const existing = [...scheduleMod.state.types];
       let createdCount = 0;
       try {
@@ -92,8 +92,8 @@ export async function action(event) {
           createdCount += 1;
         }
       } finally {
-        await reloadAfterSave(() => scheduleHooks.reloadAfterWrite());
-        scheduleHooks.renderPage();
+        await reloadAfterSave(() => scheduleHooks.reloadAfterWrite!());
+        scheduleHooks.renderPage!();
       }
       // Zaehlend statt "Gespeichert." fuer beide Faelle (S-11): ein erneuter
       // Klick auf dieselbe Vorlage legt nichts mehr an (siehe Kommentar oben,
@@ -115,7 +115,7 @@ export async function action(event) {
     }
     if (button.dataset.action === 'statistics-range') {
       // Zaehler und Zuruecksetzen stehen in setStatisticsRange() (Review zu #1099).
-      setStatisticsRange(button.dataset.range);
+      setStatisticsRange(button.dataset.range as string);
       return;
     }
     // Wiederholen-CTA des Fehlerzustands (renderStatistics()/renderOverview()) -
@@ -146,10 +146,10 @@ export async function action(event) {
       // Pfeiltasten (wirePeriodArrowKeys) loesen den anderen Pfeil aus, waehrend
       // der Fokus bleibt, wo er war - mit dem Ausloeser verglichen fiel er nach
       // Links auf "weiter" auf <body> (gemessen R24 S7b).
-      const focused = document.activeElement?.closest?.('[data-action="overview-week"]');
+      const focused = document.activeElement?.closest?.('[data-action="overview-week"]') as HTMLElement | null | undefined;
       const keepFocus = focused && focused.dataset.direction !== 'today' ? focused.dataset.direction : null;
       await activateView('overview', { step: towards });
-      if (keepFocus) scheduleMod.root?.querySelector(`[data-action="overview-week"][data-direction="${keepFocus}"]`)?.focus();
+      if (keepFocus) scheduleMod.root?.querySelector<HTMLElement>(`[data-action="overview-week"][data-direction="${keepFocus}"]`)?.focus();
       return;
     }
     if (button.dataset.action === 'overview-people') {
@@ -157,20 +157,20 @@ export async function action(event) {
       return;
     }
     if (button.dataset.action === 'overview-open-day') {
-      scheduleMod.overview = { ...scheduleMod.overview, viewMode: 'day', weekCursor: button.dataset.date };
+      scheduleMod.overview = { ...scheduleMod.overview, viewMode: 'day', weekCursor: button.dataset.date as string };
       saveOverviewViewMode(scheduleMod.overview.viewMode);
-      scheduleHooks.renderPage();
-      scheduleMod.root?.querySelector('[data-action="overview-view-mode"][data-mode="day"]')?.focus();
+      scheduleHooks.renderPage!();
+      scheduleMod.root?.querySelector<HTMLElement>('[data-action="overview-view-mode"][data-mode="day"]')?.focus();
       return;
     }
     if (button.dataset.action === 'overview-view-mode') {
       // Das Segment entsteht im Kopf neu: der Fokus geht auf den neuen Knopf,
       // statt auf <body> zu fallen (R24 S7b).
       const hadFocus = document.activeElement === button;
-      scheduleMod.overview = { ...scheduleMod.overview, viewMode: button.dataset.mode };
+      scheduleMod.overview = { ...scheduleMod.overview, viewMode: button.dataset.mode as string };
       saveOverviewViewMode(scheduleMod.overview.viewMode);
-      scheduleHooks.renderPage();
-      if (hadFocus) scheduleMod.root?.querySelector(`[data-action="overview-view-mode"][data-mode="${scheduleMod.overview.viewMode}"]`)?.focus();
+      scheduleHooks.renderPage!();
+      if (hadFocus) scheduleMod.root?.querySelector<HTMLElement>(`[data-action="overview-view-mode"][data-mode="${scheduleMod.overview.viewMode}"]`)?.focus();
       return;
     }
     if (button.dataset.action === 'edit-shift-type') {
@@ -254,7 +254,7 @@ export async function action(event) {
     // Groesse 1 ist und denselben Weg nimmt - eine Rueckfrage fuer einen Tag
     // ist kein Verlust, eine fehlende fuer vierzehn waere einer).
     if (button.dataset.action === 'delete-override-range') {
-      const { from, to, userId } = button.dataset;
+      const { from, to, userId } = button.dataset as { from: string; to: string; userId: string };
       const confirmed = await confirmModal(
         t('schedule.deleteOverrideRangeTitle'),
         { danger: true, confirmLabel: t('schedule.delete'), detail: t('schedule.deleteOverrideRangeDetail', { from: dateText(from), to: dateText(to), user: userName(userId) }) },
@@ -280,7 +280,7 @@ export async function action(event) {
     // Tage tragen, darum fragt das Loeschen hier nach - ein Extra-Tag ist
     // seitdem selbst nur eine Gruppe der Groesse 1 und nimmt denselben Weg.
     if (button.dataset.action === 'delete-extra-range') {
-      const { from, to, userId } = button.dataset;
+      const { from, to, userId } = button.dataset as { from: string; to: string; userId: string };
       const confirmed = await confirmModal(
         t('schedule.deleteOverrideRangeTitle'),
         { danger: true, confirmLabel: t('schedule.delete'), detail: t('schedule.deleteOverrideRangeDetail', { from: dateText(from), to: dateText(to), user: userName(userId) }) },
@@ -288,7 +288,7 @@ export async function action(event) {
       if (!confirmed) return;
       gefragt = true;
       try {
-        for (const id of button.dataset.ids.split(',')) {
+        for (const id of button.dataset.ids!.split(',')) {
           await deleteUnlessGone(`/schedule/extras/${id}`, 'schedule_extra_shift_not_found');
         }
       } catch (error) {
@@ -296,17 +296,17 @@ export async function action(event) {
         // fuer Zeile, und ein Fehlschlag in der Mitte hat bereits einige davon
         // entfernt, bevor der Fehler auftrat. Ohne Neuladen bliebe die alte
         // (jetzt falsche) Liste stehen und taeuschte vor, nichts sei passiert.
-        await scheduleHooks.reloadAfterWrite();
-        scheduleHooks.renderPage();
+        await scheduleHooks.reloadAfterWrite!();
+        scheduleHooks.renderPage!();
         refocusAfterRender();
         window.yuvomi?.showToast(scheduleErrorMessage(error), 'danger');
         return;
       }
     }
-    await reloadAfterSave(() => scheduleHooks.reloadAfterWrite());
-    scheduleHooks.renderPage();
+    await reloadAfterSave(() => scheduleHooks.reloadAfterWrite!());
+    scheduleHooks.renderPage!();
     if (gefragt) refocusAfterRender();
-    window.yuvomi?.showToast(button.dataset.action.startsWith('delete') ? t('schedule.deleted') : t('schedule.saved'), 'success');
+    window.yuvomi?.showToast(button.dataset.action!.startsWith('delete') ? t('schedule.deleted') : t('schedule.saved'), 'success');
   } catch (error) {
     await reportScheduleError(error);
   }

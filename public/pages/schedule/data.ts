@@ -7,6 +7,7 @@ import { setWeekStart } from '/i18n.js';
 import { todayKey, addLocalDays, weekStartIndex, startOfLocalWeekKey } from '/shared/date.js';
 import { initialOverviewSelection, loadSavedOverviewSelection, hasSavedOverviewSelection, scheduleMod } from './state.ts';
 import { statisticBounds } from './model.ts';
+import type { SchedulePattern, SchedulePerson } from './types.ts';
 
 export async function load() {
   const day = todayKey();
@@ -27,7 +28,7 @@ export async function load() {
     // und Split-Expense-Gaeste sollen dort nie eine eigene Spur bekommen.
     api.get('/schedule/household-members').catch(() => ({ data: [] })),
   ]);
-  const patterns = patternResult.data ?? [];
+  const patterns: SchedulePattern[] = patternResult.data ?? [];
   const days = await Promise.all(patterns.map((pattern) => api.get(`/schedule/patterns/${pattern.id}/days`)));
   scheduleMod.state = {
     users: users.data ?? [],
@@ -52,7 +53,7 @@ export async function load() {
     selectedIds: initialOverviewSelection({
       saved: loadSavedOverviewSelection(),
       hasSaved: hasSavedOverviewSelection(),
-      eligibleIds: (householdMembers.data ?? []).map((person) => person.id),
+      eligibleIds: (householdMembers.data ?? []).map((person: SchedulePerson) => person.id),
       ownId: scheduleMod.currentUserId,
     }),
   };
@@ -82,7 +83,7 @@ export async function refreshStatistics() {
     return;
   }
   const userId = scheduleMod.statistics.userId || scheduleMod.currentUserId;
-  const result = await api.get('/schedule/entries?from=' + encodeURIComponent(bounds.from) + '&to=' + encodeURIComponent(bounds.to) + '&user_id=' + encodeURIComponent(userId));
+  const result = await api.get('/schedule/entries?from=' + encodeURIComponent(bounds.from) + '&to=' + encodeURIComponent(bounds.to) + '&user_id=' + encodeURIComponent(userId!));
   if (requestId !== scheduleMod.statisticsRequestId) return; // ueberholt - eine juengere Anfrage laeuft/liegt bereits vor
   scheduleMod.statistics = { ...scheduleMod.statistics, userId: Number(userId), entries: result.data?.entries ?? [], bounds, loading: false };
 }
@@ -96,7 +97,7 @@ export async function refreshStatistics() {
  * fuer eine Fortsetzung, die auf einen Tag aus `weekDays` faellt. Die
  * Feiertage brauchen das nicht, sie kennen keine Fortsetzung ueber Mitternacht.
  */
-export function overviewFetchRange(weekCursor, weekStartPref) {
+export function overviewFetchRange(weekCursor: string, weekStartPref: string | null | undefined) {
   const weekStart = weekStartIndex(weekStartPref);
   const from = startOfLocalWeekKey(weekCursor, weekStart);
   return { entriesFrom: addLocalDays(from, -1), from, to: addLocalDays(from, 6) };

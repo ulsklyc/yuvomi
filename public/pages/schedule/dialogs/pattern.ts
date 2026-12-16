@@ -15,6 +15,9 @@ import { formData } from '../form-values.ts';
 import { formField, patternFields } from '../form-fields.ts';
 import { patternDaysEditorHtml, updateCycleDayHeadersFor, dayRowFieldsHtml } from '../views/patterns.ts';
 import { wireEditorActions, syncPatternDayGroups, collectPatternDays } from './editor.ts';
+import type { SchedulePattern } from '../types.ts';
+
+type PatternForm = HTMLFormElement & { elements: HTMLFormControlsCollection & { is_active: HTMLInputElement } };
 
 /**
  * Bearbeiten eines Schichtplans: DERSELBE Dialog wie das Anlegen (Entscheidung
@@ -22,7 +25,7 @@ import { wireEditorActions, syncPatternDayGroups, collectPatternDays } from './e
  * Schreibrecht ist er eine Leseansicht: alle Felder gesperrt, im Fuss nur
  * "Schliessen".
  */
-export function openPatternEditModal(pattern) {
+export function openPatternEditModal(pattern: SchedulePattern) {
   const writable = canWrite(pattern.user_id);
   const content = '<form id="schedule-edit-form" novalidate class="form-stack schedule-modal-form" data-form="pattern-update" data-id="' + pattern.id + '">'
     + formField(t('schedule.owner'), '<input class="form-input" readonly value="' + esc(userName(pattern.user_id)) + '">')
@@ -37,13 +40,13 @@ export function openPatternEditModal(pattern) {
     content,
     dirtyGuard: writable,
     onSave: (modal) => {
-      const form = modal.querySelector('#schedule-edit-form');
+      const form = modal.querySelector('#schedule-edit-form') as HTMLFormElement | null;
       if (!writable) return;
       wireEditorActions(form);
-      const onFieldEdit = (event) => {
-        const name = event.target?.getAttribute?.('name');
-        if (name === 'cycle_length') syncPatternDayGroups(form);
-        updateCycleDayHeadersFor(event.target);
+      const onFieldEdit = (event: Event) => {
+        const name = (event.target as Element)?.getAttribute?.('name');
+        if (name === 'cycle_length') syncPatternDayGroups(form as HTMLFormElement);
+        updateCycleDayHeadersFor(event.target as HTMLElement);
       };
       form?.addEventListener('input', onFieldEdit);
       form?.addEventListener('change', (event) => {
@@ -51,14 +54,14 @@ export function openPatternEditModal(pattern) {
         // Der gewaehlte Schichttyp entscheidet, welche Felder die Zeile zeigt -
         // ein Wechsel baut den Unterblock neu aus dem NEUEN Typ, ohne die
         // bereits getippten Werte anderer Zeilen anzufassen.
-        if (!event.target.matches?.('[data-day]')) return;
-        const row = event.target.closest('[data-day-row]');
+        if (!(event.target as Element).matches?.('[data-day]')) return;
+        const row = (event.target as HTMLElement).closest('[data-day-row]');
         const existing = row?.querySelector('[data-day-row-fields]');
-        const html = dayRowFieldsHtml(event.target.value);
+        const html = dayRowFieldsHtml((event.target as HTMLSelectElement).value);
         if (existing) {
           existing.insertAdjacentHTML('afterend', html);
           existing.remove();
-        } else if (html) row.insertAdjacentHTML('beforeend', html);
+        } else if (html) row!.insertAdjacentHTML('beforeend', html);
         window.lucide?.createIcons({ el: row });
       });
       form?.addEventListener('submit', savePatternEdit);
@@ -72,20 +75,20 @@ export function openPatternEditModal(pattern) {
  * der gespeicherten Laenge: wird der Zyklus KUERZER, gehen deshalb zuerst die
  * Tage (alle innerhalb der neuen UND der alten Laenge), sonst zuerst die Angaben.
  */
-export function patternSaveOrder(oldCycleLength, newCycleLength) {
+export function patternSaveOrder(oldCycleLength: number, newCycleLength: number) {
   return Number(newCycleLength) < Number(oldCycleLength) ? ['days', 'pattern'] : ['pattern', 'days'];
 }
 
-export async function savePatternEdit(event) {
+export async function savePatternEdit(event: Event) {
   event.preventDefault();
-  const form = event.currentTarget;
+  const form = event.currentTarget as PatternForm;
   // KEINE BROWSER-BLASEN (Critique R21, Muster der Gesundheit): das Formular
   // traegt `novalidate`, die Regeln des Markups melden sich am Feld.
   if (reportFieldErrors(constraintErrors(form))) return;
   const id = form.dataset.id;
   const pattern = scheduleMod.state.patterns.find((item) => Number(item.id) === Number(id));
   if (!pattern || !canWrite(pattern.user_id)) return;
-  const data = formData(form);
+  const data: Record<string, any> = formData(form);
   data.cycle_length = Number(data.cycle_length);
   data.is_active = form.elements.is_active.checked;
   const days = collectPatternDays(form);
@@ -109,7 +112,7 @@ export async function savePatternEdit(event) {
     // getippten Felder nicht loeschen; closeOnConfirm: false, weil erst der
     // Erfolgspfad unten schliesst (siehe saveCreatedSchedule()).
     if (data.is_active && !pattern.is_active) {
-      const overlap = findOverlappingActivePattern(scheduleMod.state.patterns, pattern.user_id, data.valid_from || null, data.valid_until || null, pattern.id);
+      const overlap = findOverlappingActivePattern(scheduleMod.state.patterns, pattern.user_id, data.valid_from || null, data.valid_until || null, pattern.id as any);
       if (overlap) {
         const confirmed = await confirmOverModal(
           t('schedule.patternOverlapConfirmTitle', { user: userName(pattern.user_id) }),
@@ -126,8 +129,8 @@ export async function savePatternEdit(event) {
     // ausloesenden "Bearbeiten" entsteht dabei neu - refocusAfterRender()
     // zieht den Fokus dorthin nach statt ihn auf <body> fallen zu lassen.
     await closeModal({ force: true, context: modalContext });
-    await reloadAfterSave(() => scheduleHooks.reloadAfterWrite());
-    scheduleHooks.renderPage();
+    await reloadAfterSave(() => scheduleHooks.reloadAfterWrite!());
+    scheduleHooks.renderPage!();
     refocusAfterRender();
     window.yuvomi?.showToast(t('schedule.saved'), 'success');
   } catch (error) {
@@ -135,6 +138,6 @@ export async function savePatternEdit(event) {
     // steht der erste schon. Der Dialog bleibt offen (die Eingabe ist nicht
     // verloren), die Seite dahinter zeigt den Stand des Servers.
     window.yuvomi?.showToast(scheduleErrorMessage(error), 'danger');
-    try { await scheduleHooks.reloadAfterWrite(); scheduleHooks.renderPage(); } catch { /* der Toast oben nennt den Fehler */ }
+    try { await scheduleHooks.reloadAfterWrite!(); scheduleHooks.renderPage!(); } catch { /* der Toast oben nennt den Fehler */ }
   }
 }

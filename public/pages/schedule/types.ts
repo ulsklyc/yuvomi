@@ -7,6 +7,13 @@
  */
 
 import type { action } from './actions.ts';
+import type { makeSortable } from '/utils/sortable.js';
+
+/** The options of `makeSortable`: the JSDoc there hangs on the parameter `opts`, not on the pattern (as tasks/types.ts). */
+export type SortableOptions = Parameters<typeof makeSortable>[1] & {
+  handle?: string;
+  onEnd?: (evt: any) => unknown;
+};
 
 /** A household member as GET /auth/users and GET /schedule/household-members answer. */
 export interface SchedulePerson {
@@ -111,7 +118,7 @@ export interface ScheduleEntry {
 }
 
 /** The data of the page as load() sets it. */
-export interface SchedulePageState {
+interface SchedulePageState {
   users: SchedulePerson[];
   types: ShiftType[];
   customFields: CustomField[];
@@ -128,7 +135,7 @@ export interface SchedulePageState {
 }
 
 /** The statistics tab: owner, range and the entries it last fetched. */
-export interface ScheduleStatistics {
+interface ScheduleStatistics {
   userId: number | null;
   range: string;
   monthFrom: string;
@@ -168,7 +175,7 @@ export interface ScheduleModuleState {
   statisticsRequestId: number;
   overviewRequestId: number;
   overview: ScheduleOverview;
-  pendingTabDirection: number | string | null;
+  pendingTabDirection: number | null;
   overviewAlignPending: boolean;
   renderedView: string | null;
   formFieldSeq: number;

@@ -13,6 +13,10 @@ import { cycleDayHeaderLabel, resolveWinningPatternId } from '../model.ts';
 import { canWrite, userName, readOnly } from '../access.ts';
 import { formValue } from '../form-values.ts';
 import { formField, typeOptions, editDeleteMenu } from '../form-fields.ts';
+import type { SchedulePattern, SchedulePerson } from '../types.ts';
+
+type PatternClass = { shiftTypeId: number | string | null; fieldValues: Record<string, string> };
+type CycleWindow = { anchor: string; cycleLength: number; validFrom: string | null | undefined; validUntil: string | null | undefined };
 
 // EIN <select> je Zyklustag reichte, solange ein Tag hoechstens eine Klasse
 // trug. Fuer einen Stundenplan (mehrere Klassen zu verschiedenen Zeiten am
@@ -30,16 +34,16 @@ import { formField, typeOptions, editDeleteMenu } from '../form-fields.ts';
 // diese Zeile rein lesend, und ein aktives <select>/<input> ohne Speicherpfad
 // (save-days schreibt ohnehin nur nach einem Klick auf den - hier fehlenden -
 // Speichern-Knopf) waere eine Eingabe, die niemals ankommt.
-export function dayRowFieldsHtml(shiftTypeId, fieldValues = {}, writable = true) {
+export function dayRowFieldsHtml(shiftTypeId: number | string | null, fieldValues: Record<string, string> = {}, writable: boolean = true): string {
   const type = scheduleMod.state.types.find((t) => Number(t.id) === Number(shiftTypeId));
-  if (!type?.fields.length) return '';
+  if (!type?.fields!.length) return '';
   const disabledAttr = writable ? '' : ' disabled';
-  return '<div class="schedule-day-row-fields" data-day-row-fields>' + type.fields.map((field) =>
+  return '<div class="schedule-day-row-fields" data-day-row-fields>' + type.fields!.map((field) =>
     formField(field.name, '<input class="form-input" data-field-value="' + field.id + '" maxlength="500" value="' + esc(fieldValues[field.id] ?? '') + '"' + disabledAttr + '>')
   ).join('') + '</div>';
 }
 
-export function dayRowHtml(position, shiftTypeId, writable, fieldValues = {}) {
+export function dayRowHtml(position: number, shiftTypeId: number | string | null, writable: boolean, fieldValues: Record<string, string> = {}): string {
   const remove = writable ? rowActionHtml({ icon: 'x', action: 'remove-pattern-day-row', label: t('schedule.removeCycleDayShift', { day: position + 1 }) }) : '';
   const disabledAttr = writable ? '' : ' disabled';
   return '<div class="schedule-day-row" data-day-row>'
@@ -49,12 +53,12 @@ export function dayRowHtml(position, shiftTypeId, writable, fieldValues = {}) {
 }
 
 /** Die Zeilen eines Zyklustags aus den gespeicherten Tagen, je Position. */
-function patternDaysByPosition(pattern) {
-  const assigned = new Map();
+function patternDaysByPosition(pattern: SchedulePattern): Map<number, PatternClass[]> {
+  const assigned = new Map<number, PatternClass[]>();
   for (const day of pattern.days ?? []) {
     const position = Number(day.position);
     if (!assigned.has(position)) assigned.set(position, []);
-    assigned.get(position).push({ shiftTypeId: day.shift_type_id, fieldValues: day.field_values ?? {} });
+    assigned.get(position)!.push({ shiftTypeId: day.shift_type_id, fieldValues: day.field_values ?? {} });
   }
   return assigned;
 }
@@ -64,14 +68,14 @@ function patternDaysByPosition(pattern) {
  * ("1 · Do 10.09."), nicht nur eine nackte Nummer - `data-day-group-label` ist
  * der Anker, an dem updateCycleDayHeadersFor() den Text austauscht, sobald
  * Start oder Zykluslaenge sich aendern, ohne die Zeilen neu zu bauen. */
-export function dayGroupHtml(position, classes, writable, { anchor, cycleLength, validFrom, validUntil }) {
+export function dayGroupHtml(position: number, classes: PatternClass[] | null | undefined, writable: boolean, { anchor, cycleLength, validFrom, validUntil }: CycleWindow): string {
   const rows = (classes ?? [{ shiftTypeId: null, fieldValues: {} }]).map((day) => dayRowHtml(position, day.shiftTypeId, writable, day.fieldValues)).join('');
   const add = writable ? '<button type="button" class="btn btn--secondary" data-action="add-pattern-day-row" data-position="' + position + '">' + esc(t('common.add')) + '</button>' : '';
   const label = cycleDayHeaderLabel(anchor, cycleLength, validFrom, validUntil, position + 1);
   return '<div class="form-field schedule-day-group" data-day-group="' + position + '"><span class="form-label" data-day-group-label>' + esc(label) + '</span><div class="schedule-day-rows">' + rows + '</div>' + add + '</div>';
 }
 
-export function patternDaysEditorHtml(pattern, writable) {
+export function patternDaysEditorHtml(pattern: SchedulePattern, writable: boolean): string {
   const assigned = patternDaysByPosition(pattern);
   const window_ = { anchor: pattern.anchor_date, cycleLength: pattern.cycle_length, validFrom: pattern.valid_from, validUntil: pattern.valid_until };
   const days = Array.from({ length: pattern.cycle_length }, (_, position) => dayGroupHtml(position, assigned.get(position), writable, window_)).join('');
@@ -83,7 +87,7 @@ export function patternDaysEditorHtml(pattern, writable) {
  * "Speichern"; sieben Zyklustage waren mobil 964px Karte. Jetzt dieselbe Zeile
  * wie Ausnahmen und Zusatzschichten. Ein fremder Plan bleibt lesbar: "Details
  * anzeigen" oeffnet denselben Dialog ohne Schreibweg. */
-export function patternRow(pattern) {
+export function patternRow(pattern: SchedulePattern): string {
   const writable = canWrite(pattern.user_id);
   // S-05: nur sichtbar, wenn dieser Plan HEUTE tatsaechlich gegen einen anderen
   // aktiven Plan derselben Person konkurriert (resolveWinningPatternId()
@@ -106,7 +110,7 @@ export function patternRow(pattern) {
  * als letzter Schluessel, damit die Zeilen EINER Person zusammenstehen - das
  * Verschmelzen aufeinanderfolgender Tage darunter verlaesst sich darauf.
  */
-export function byPersonThenDate(people = scheduleMod.state.users) {
+export function byPersonThenDate(people: SchedulePerson[] = scheduleMod.state.users): (a: { user_id: number | string; date_key: string }, b: { user_id: number | string; date_key: string }) => number {
   const ranks = memberRanks(people);
   return (a, b) => memberRankOf(ranks, a.user_id) - memberRankOf(ranks, b.user_id)
     || Number(a.user_id) - Number(b.user_id) || a.date_key.localeCompare(b.date_key);
@@ -117,7 +121,7 @@ export function byPersonThenDate(people = scheduleMod.state.users) {
  * liefert sie nach user_id und darin das juengste zuerst; `sort` ist stabil,
  * die Folge je Person bleibt also, wie sie kam.
  */
-export function patternsInMemberOrder(patterns = scheduleMod.state.patterns, people = scheduleMod.state.users) {
+export function patternsInMemberOrder(patterns: SchedulePattern[] = scheduleMod.state.patterns, people: SchedulePerson[] = scheduleMod.state.users): SchedulePattern[] {
   const ranks = memberRanks(people);
   return [...patterns].sort((a, b) => memberRankOf(ranks, a.user_id) - memberRankOf(ranks, b.user_id)
     || Number(a.user_id) - Number(b.user_id));
@@ -146,10 +150,10 @@ export function emptyPatternState() {
  * den LIVE-Formularwerten (noch ungespeichert), ohne die Zeilen selbst
  * anzufassen. Kein Server-Roundtrip, reine Datumsrechnung (cycleDayHeaderLabel()).
  */
-export function updateCycleDayHeadersFor(target) {
+export function updateCycleDayHeadersFor(target: (Element & { name?: string }) | null | undefined): void {
   const name = target?.name || target?.getAttribute?.('name');
   if (name !== 'anchor_date' && name !== 'cycle_length' && name !== 'valid_from' && name !== 'valid_until') return;
-  const form = target.closest('[data-form="pattern-update"]');
+  const form = target!.closest<HTMLFormElement>('[data-form="pattern-update"]');
   if (!form) return;
   const anchor = formValue(form, 'anchor_date');
   const cycleLength = Number(formValue(form, 'cycle_length'));
@@ -157,7 +161,7 @@ export function updateCycleDayHeadersFor(target) {
   const validUntil = formValue(form, 'valid_until') || null;
   if (!anchor || !cycleLength) return;
   form.querySelectorAll('[data-day-group]').forEach((group) => {
-    const position = Number(group.dataset.dayGroup) + 1;
+    const position = Number((group as HTMLElement).dataset.dayGroup) + 1;
     const label = group.querySelector('[data-day-group-label]');
     if (label) label.textContent = cycleDayHeaderLabel(anchor, cycleLength, validFrom, validUntil, position);
   });

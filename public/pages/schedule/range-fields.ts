@@ -20,16 +20,16 @@ import { reportFieldError } from '/components/modal.js';
  * vergleichen sich als Text richtig. */
 const RANGE_FIELD_PAIRS = [['range_from', 'range_to'], ['from', 'to']];
 
-function rangeFields(form) {
+function rangeFields(form: Element | null | undefined) {
   for (const [fromName, toName] of RANGE_FIELD_PAIRS) {
-    const from = form?.querySelector('[name="' + fromName + '"]');
-    const to = form?.querySelector('[name="' + toName + '"]');
+    const from = form?.querySelector<HTMLInputElement>('[name="' + fromName + '"]');
+    const to = form?.querySelector<HTMLInputElement>('[name="' + toName + '"]');
     if (from && to) return { from, to, fromName, toName };
   }
   return null;
 }
 
-const rangeReversed = (from, to) => Boolean(from && to && from > to);
+const rangeReversed = (from: string | null | undefined, to: string | null | undefined): boolean => Boolean(from && to && from > to);
 
 /**
  * "Bis" folgt "Von". Der Datepicker meldet `change` an sich selbst.
@@ -42,7 +42,7 @@ const rangeReversed = (from, to) => Boolean(from && to && from > to);
  * Wert durch das Mitziehen geaendert hat oder seine Meldung nicht mehr stimmt -
  * dasselbe Ereignis, das der Datepicker nach einer Eingabe schickt.
  */
-export function wireRangeFollow(form) {
+export function wireRangeFollow(form: Element | null | undefined): void {
   const fields = rangeFields(form);
   if (!fields) return;
   fields.from.addEventListener('change', () => {
@@ -59,9 +59,9 @@ export function wireRangeFollow(form) {
  * wird, was das Formular SENDEN wuerde (`data`): im Modus "Muster" ist das
  * Feldpaar `disabled` und fehlt dort.
  */
-export function reportReversedRange(form, data) {
+export function reportReversedRange(form: Element | null | undefined, data: Record<string, unknown> | null | undefined): boolean {
   const fields = rangeFields(form);
-  if (!fields || !rangeReversed(data?.[fields.fromName], data?.[fields.toName])) return false;
+  if (!fields || !rangeReversed(data?.[fields.fromName] as string | null | undefined, data?.[fields.toName] as string | null | undefined)) return false;
   reportFieldError(fields.to, t('schedule.rangeOrderError'));
   return true;
 }

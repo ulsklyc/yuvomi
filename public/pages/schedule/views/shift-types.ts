@@ -14,6 +14,7 @@ import { canEditType, readOnly, userName } from '../access.ts';
 import { option } from '../form-values.ts';
 import { visibleQuickstartTemplates } from '../presets.ts';
 import { editDeleteMenu } from '../form-fields.ts';
+import type { ShiftType, ShiftTypeField, CustomField } from '../types.ts';
 
 /**
  * SCHICHTARTEN NACH TAGESZEIT, GANZTAEGIGES FUER SICH (R20, Re-Critique
@@ -23,10 +24,10 @@ import { editDeleteMenu } from '../form-fields.ts';
  * nach Beginn sortiert (dann Name), und ganztaegig (Urlaub, Krank) nach Name.
  * Pure, damit test:schedule die Ordnung ohne DOM prueft.
  */
-export function shiftTypeGroups(types = scheduleMod.state.types) {
-  const byName = (a, b) => String(a.name ?? '').localeCompare(String(b.name ?? ''));
+export function shiftTypeGroups(types: ShiftType[] = scheduleMod.state.types) {
+  const byName = (a: ShiftType, b: ShiftType) => String(a.name ?? '').localeCompare(String(b.name ?? ''));
   const timed = types.filter((type) => type.start_time && type.end_time)
-    .sort((a, b) => a.start_time.localeCompare(b.start_time) || byName(a, b));
+    .sort((a, b) => a.start_time!.localeCompare(b.start_time!) || byName(a, b));
   const allDay = types.filter((type) => !(type.start_time && type.end_time)).sort(byName);
   return [
     { key: 'timed', label: t('schedule.typesWithTime'), types: timed },
@@ -34,7 +35,7 @@ export function shiftTypeGroups(types = scheduleMod.state.types) {
   ].filter((group) => group.types.length);
 }
 
-export function shiftTypeListHtml(types = scheduleMod.state.types) {
+export function shiftTypeListHtml(types: ShiftType[] = scheduleMod.state.types): string {
   const groups = shiftTypeGroups(types);
   // Eine Gruppe allein braucht keinen Titel - die Liste heisst schon "Schichtarten".
   if (groups.length === 1) return '<div class="row-carrier">' + groups[0].types.map(shiftTypeRow).join('') + '</div>';
@@ -43,7 +44,7 @@ export function shiftTypeListHtml(types = scheduleMod.state.types) {
     + '<div class="row-carrier">' + group.types.map(shiftTypeRow).join('') + '</div></div>').join('');
 }
 
-export function shiftTypeRow(type) {
+export function shiftTypeRow(type: ShiftType): string {
   const editable = canEditType(type);
   const icon = type.icon ? `<i data-lucide="${esc(type.icon)}" class="schedule-type-icon" aria-hidden="true"></i>` : '';
   const name = shiftTypeLabel(type);
@@ -57,7 +58,7 @@ export function shiftTypeRow(type) {
   return `<div class="list-row schedule-type-row" data-shift-type="${type.id}"><span class="schedule-swatch" style="--schedule-color:${esc(type.color)}"></span>${icon}<div class="list-row__main"><span class="list-row__name">${esc(name)}</span><span class="list-row__meta">${esc(meta)}</span></div>${actions}</div>`;
 }
 
-export function shiftTypeFieldRow(field) {
+export function shiftTypeFieldRow(field: ShiftTypeField): string {
   return '<div class="schedule-type-field-row" data-type-field-row data-custom-field-id="' + field.id + '">'
     + '<button type="button" class="schedule-type-field-row__handle" aria-hidden="true" tabindex="-1"><i data-lucide="grip-vertical" aria-hidden="true"></i></button>'
     + '<span class="schedule-type-field-row__name">' + esc(field.name) + '</span>'
@@ -73,14 +74,14 @@ export function shiftTypeFieldRow(field) {
 // das EINE "Speichern" des Dialogs mitschreibt (saveShiftTypeEdit()). Bis R17
 // trug der Abschnitt einen zweiten Speichern-Knopf neben dem der Angaben.
 /** Pure: die Felder des Haushalts, die an dieser Schichtart (noch) nicht haengen. */
-export function availableTypeFields(customFields, attachedIds) {
+export function availableTypeFields(customFields: CustomField[], attachedIds: Iterable<number | string | undefined>): CustomField[] {
   const taken = new Set([...attachedIds].map(Number));
   return customFields.filter((field) => !taken.has(Number(field.id)));
 }
 
-export function shiftTypeFieldsEditor(type) {
-  const available = availableTypeFields(scheduleMod.state.customFields, type.fields.map((field) => field.id));
-  const rows = type.fields.map(shiftTypeFieldRow).join('');
+export function shiftTypeFieldsEditor(type: ShiftType): string {
+  const available = availableTypeFields(scheduleMod.state.customFields, type.fields!.map((field) => field.id));
+  const rows = type.fields!.map(shiftTypeFieldRow).join('');
   // DIE AUSWAHL STEHT IMMER IM MARKUP (#1775), ohne waehlbares Feld nur
   // `hidden`. Vorher fehlte sie ganz, wenn alle Felder angehaengt waren - ein
   // versehentlich entferntes Feld liess sich im selben Dialog nicht wieder
@@ -96,7 +97,7 @@ export function shiftTypeFieldsEditor(type) {
   const body = '<div class="schedule-type-fields-rows" data-type-fields-rows="' + type.id + '">'
     + (rows || '<p class="u-meta">' + esc(t('schedule.noFieldsAttached')) + '</p>') + '</div>'
     + picker;
-  return advancedSection(body, { label: t('schedule.attachedFields'), open: type.fields.length > 0 });
+  return advancedSection(body, { label: t('schedule.attachedFields'), open: type.fields!.length > 0 });
 }
 
 /* WAS "ENTFERNEN" MITNAHM, BRINGT "HINZUFUEGEN" ZURUECK (#1775, Review). Die
@@ -114,10 +115,10 @@ export const removedOverlayState = new WeakMap();
  * (#1775: vorher loeschte "Entfernen" nur die Zeile). Ohne waehlbares Feld
  * ist die Auswahl `hidden`.
  */
-export function syncTypeFieldPicker(scope) {
-  const picker = scope?.querySelector('[data-field-picker]');
+export function syncTypeFieldPicker(scope: Element | null | undefined): void {
+  const picker = scope?.querySelector('[data-field-picker]') as HTMLSelectElement | null | undefined;
   if (!picker) return;
-  const attached = [...scope.querySelectorAll('[data-type-field-row]')].map((row) => row.dataset.customFieldId);
+  const attached = [...scope!.querySelectorAll('[data-type-field-row]')].map((row) => (row as HTMLElement).dataset.customFieldId);
   const available = availableTypeFields(scheduleMod.state.customFields, attached);
   const keep = String(picker.value ?? '');
   picker.replaceChildren();
@@ -131,7 +132,7 @@ export function syncTypeFieldPicker(scope) {
 // nur wer es angelegt hat oder ein Admin - derselbe Massstab wie bei
 // Schichttypen (canEditType() liest ohnehin nur created_by/canManageOthers,
 // unabhaengig von der Tabelle).
-function customFieldRow(field) {
+function customFieldRow(field: CustomField): string {
   const editable = canEditType(field);
   const actions = editable
     ? editDeleteMenu({ key: `field-${field.id}`, name: field.name, edit: { action: 'edit-custom-field', id: field.id }, remove: { action: 'delete-custom-field', id: field.id } })

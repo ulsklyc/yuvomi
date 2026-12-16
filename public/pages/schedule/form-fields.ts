@@ -15,6 +15,7 @@ import { reminderOffsetOptions } from '/utils/schedule-reminder-offset.js';
 import { scheduleMod } from './state.ts';
 import { option } from './form-values.ts';
 import { SHIFT_COLOR_FALLBACK } from './presets.ts';
+import type { ShiftType, SchedulePattern, SchedulePerson, ScheduleOverride, ScheduleExtra } from './types.ts';
 
 // Vorlauf-Auswahl (Presets, eigene Eingabe): utils/schedule-reminder-offset.js,
 // geteilt mit dem Einstellungsblatt des Moduls (settings/pages/personal-schedule.js).
@@ -26,7 +27,7 @@ import { SHIFT_COLOR_FALLBACK } from './presets.ts';
 // (settings/pages/personal-schedule.js),
 // damit sich beide Stellen gleich bedienen, auch wenn diese hier in einem
 // Formular statt einer Karte lebt.
-export function reminderOffsetField(selectedMinutes) {
+export function reminderOffsetField(selectedMinutes: number | null | undefined): string {
   const active = selectedMinutes != null;
   return formSwitchRowHtml({ label: t('schedule.extraReminderOffset'), checked: active, attrs: { name: 'reminder_enabled' } })
     + '<select class="form-input" name="reminder_offset_minutes" aria-label="' + esc(t('schedule.extraReminderOffset')) + '"' + (active ? '' : ' disabled') + '>' + reminderOffsetOptions(selectedMinutes) + '</select>';
@@ -53,11 +54,11 @@ export function reminderOffsetField(selectedMinutes) {
  * fuer Screenreader (`role="status"`), sichtbar ist das geteilte Skelett:
  * eine Zeile je gewaehlter Person in der Uebersicht, drei Bloecke in der
  * Auswertung. */
-export function scheduleLoadingHtml({ rows, lines }) {
+export function scheduleLoadingHtml({ rows, lines }: { rows?: number; lines?: number }): string {
   return `<div class="schedule-stat-loading" role="status" aria-live="polite"><span class="sr-only">${esc(t('common.loading'))}</span>${renderSkeletonList({ rows, lines })}</div>`;
 }
 
-export function typeOptions(selected, includeFree = true) {
+export function typeOptions(selected: number | string | null | undefined, includeFree = true): string {
   const free = includeFree ? option('', t('schedule.freeDay'), selected == null || selected === '') : '';
   return `${free}${scheduleMod.state.types.map((type) => option(type.id, shiftTypeLabel(type), Number(selected) === Number(type.id))).join('')}`;
 }
@@ -74,13 +75,21 @@ function ownerIds() {
   for (const row of [...scheduleMod.state.patterns, ...scheduleMod.state.overrides, ...scheduleMod.state.extras]) ids.add(Number(row.user_id));
   return ids;
 }
-export function userOptions(selected) {
+export function userOptions(selected: number | string | null | undefined): string {
   const eligible = ownerIds();
   return scheduleMod.state.users.filter((user) => eligible.has(Number(user.id)) && (scheduleMod.canManageOthers || Number(user.id) === Number(scheduleMod.currentUserId))).map((user) => option(user.id, user.display_name || user.username, Number(selected) === Number(user.id))).join('');
 }
 
 /** Nur fuer Tests: den Zustand setzen, aus dem die Besitzer-Auswahl liest. */
-export function setOwnerContext({ users = [], people = [], patterns = [], overrides = [], extras = [], me = null, mayManageOthers = false } = {}) {
+export function setOwnerContext({ users = [], people = [], patterns = [], overrides = [], extras = [], me = null, mayManageOthers = false }: {
+  users?: SchedulePerson[];
+  people?: SchedulePerson[];
+  patterns?: SchedulePattern[];
+  overrides?: ScheduleOverride[];
+  extras?: ScheduleExtra[];
+  me?: number | null;
+  mayManageOthers?: boolean;
+} = {}) {
   scheduleMod.state = { ...scheduleMod.state, users, patterns, overrides, extras };
   scheduleMod.overview = { ...scheduleMod.overview, people };
   scheduleMod.currentUserId = me;
@@ -92,7 +101,7 @@ const LABELABLE_CONTROL = /<(input|select|textarea)\b(?![^>]*\stype="hidden")([^
 // Kannfelder. Filterzeilen (Statistik-Zeitraum) fragen nichts ab, was man
 // vergessen koennte, und schalten ihn mit `{ star: false }` ab.
 const REQUIRED_CONTROL = /^\s*<(?:input|select|textarea|yuvomi-datepicker)\b(?![^>]*type="color")[^>]*\srequired\b/;
-export function formField(label, control, className = '', { star = true } = {}) {
+export function formField(label: string, control: string, className = '', { star = true }: { star?: boolean } = {}): string {
   let html = control;
   let forAttr = '';
   const match = LABELABLE_CONTROL.exec(control);
@@ -109,13 +118,13 @@ export function formField(label, control, className = '', { star = true } = {}) 
 // Die Farbe ist der geteilte Waehler (utils/color-picker.js, Critique R24
 // E6): eine radiogroup, also eine Gruppe mit sichtbarem Namen statt eines
 // `<label for>` - formField() wuerde sonst das "Eigene"-Feld darin benennen.
-function colorField(value) {
+function colorField(value: string | null | undefined) {
   const labelId = 'schedule-color-label-' + (++scheduleMod.formFieldSeq);
   return '<div class="form-field schedule-color-field"><span class="form-label" id="' + labelId + '">' + esc(t('schedule.color')) + '</span>'
     + colorPickerHtml({ name: 'color', value: value ?? SHIFT_COLOR_FALLBACK, labelledBy: labelId }) + '</div>';
 }
 
-export function shiftFields(type = {}) {
+export function shiftFields(type: Partial<ShiftType> = {}): string {
   return [
     formField(t('schedule.name'), '<input class="form-input" required name="name" maxlength="200" value="' + esc(type.name ?? '') + '">'),
     formField(t('schedule.shortCode'), '<input class="form-input" name="short_code" maxlength="12" value="' + esc(type.short_code ?? '') + '">'),
@@ -144,7 +153,7 @@ export function shiftFields(type = {}) {
 // aufgeklappt, sobald eine Grenze gesetzt ist, damit nichts Gesetztes
 // verschwindet. Die Felder bleiben im DOM (advancedSection), die Vorschau der
 // Zyklustage liest sie weiter ueber das Formular.
-export function patternFields(pattern = {}) {
+export function patternFields(pattern: Partial<SchedulePattern> = {}): string {
   const active = pattern.is_active === false || pattern.is_active === 0 ? '' : ' checked';
   const hasWindow = Boolean(pattern.valid_from || pattern.valid_until);
   return [
@@ -173,7 +182,12 @@ export function patternFields(pattern = {}) {
  * Zeile nur fuer die zwei Knoepfe. Die Eintraege tragen dieselben
  * data-Attribute wie die Knoepfe vorher; action() liest sie unveraendert.
  */
-export function editDeleteMenu({ key, name, edit, remove }) {
+export function editDeleteMenu({ key, name, edit, remove }: {
+  key: string;
+  name: string;
+  edit: { action: string; id?: number | string; attrs?: Record<string, string | number | boolean | null | undefined> };
+  remove: { action: string; id?: number | string; attrs?: Record<string, string | number | boolean | null | undefined> };
+}): string {
   return '<span class="row-actions schedule-row-actions">' + rowMenuHtml({
     id: `schedule-menu-${key}`,
     label: t('common.moreActionsNamed', { name }),

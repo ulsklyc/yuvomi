@@ -23,7 +23,9 @@ import { formField, shiftFields, userOptions, patternFields, typeOptions, remind
 import { dayRowFieldsHtml } from '../views/patterns.ts';
 import { wireOccurrenceFieldReactivity, collectFieldValues } from './editor.ts';
 
-export function openScheduleCreateModal(view, { mode = 'pattern' } = {}) {
+type ScheduleForm = HTMLFormElement & { elements: HTMLFormControlsCollection & { is_active: HTMLInputElement; reminder_enabled: HTMLInputElement; reminder_offset_minutes: HTMLSelectElement } };
+
+export function openScheduleCreateModal(view: string, { mode = 'pattern' }: { mode?: string } = {}) {
   let title;
   let content;
   if (view === 'shifts') {
@@ -111,32 +113,32 @@ export function openScheduleCreateModal(view, { mode = 'pattern' } = {}) {
     size: 'md',
     content,
     onSave: (modal) => {
-      const form = modal.querySelector('#schedule-create-form');
-      form?.querySelector('[name="shift_preset"]')?.addEventListener('change', () => applyShiftPreset(form));
-      wireColorPicker(form);
+      const form = modal.querySelector('#schedule-create-form') as HTMLFormElement | null;
+      form?.querySelector('[name="shift_preset"]')?.addEventListener('change', () => applyShiftPreset(form as HTMLFormElement));
+      wireColorPicker(form as HTMLFormElement);
       // Wie der Fuell-Umschalter direkt darunter: das Modal haengt an
       // document.body, ausserhalb von `root` - der Klick-Delegierte in
       // action() erreicht es nicht, also eigens verdrahten.
-      form?.querySelector('[data-action="pick-shift-icon"]')?.addEventListener('click', (event) => pickShiftIcon(event.currentTarget));
+      form?.querySelector('[data-action="pick-shift-icon"]')?.addEventListener('click', (event) => pickShiftIcon(event.currentTarget as HTMLElement));
       // Ein dreiteiliger Umschalter statt zweier verschachtelter Kippschalter:
       // jeder Klick setzt `hidden` UND `disabled` gemeinsam auf jedem
       // <fieldset> - `disabled` ist der eigentliche Fix, nicht nur Kosmetik,
       // siehe Kommentar oben an der Formularerzeugung.
       // Die Kapsel des Umschalters gleitet wie jede Segmentleiste (Kanon,
       // Runde 7 D8) und folgt dem Klassenwechsel unten selbst.
-      const modeBar = form?.querySelector('.schedule-create-mode');
+      const modeBar = form?.querySelector<HTMLElement>('.schedule-create-mode');
       if (modeBar) attachSegmentIndicator(modeBar);
-      form?.querySelectorAll('[data-mode]').forEach((button) => {
+      form?.querySelectorAll<HTMLElement>('[data-mode]').forEach((button) => {
         button.addEventListener('click', () => {
-          const mode = button.dataset.mode;
-          form.querySelector('[name="mode"]').value = mode;
-          form.querySelectorAll('[data-mode]').forEach((item) => {
+          const mode = button.dataset.mode as string;
+          form!.querySelector<HTMLInputElement>('[name="mode"]')!.value = mode;
+          form!.querySelectorAll<HTMLElement>('[data-mode]').forEach((item) => {
             const active = item.dataset.mode === mode;
             item.classList.toggle('is-active', active);
             item.setAttribute('aria-pressed', String(active));
           });
-          const setGroup = (field, enabled) => {
-            const fieldset = form.querySelector('[data-field="' + field + '"]');
+          const setGroup = (field: string, enabled: boolean) => {
+            const fieldset = form!.querySelector<HTMLFieldSetElement>('[data-field="' + field + '"]')!;
             fieldset.hidden = !enabled;
             fieldset.disabled = !enabled;
           };
@@ -147,7 +149,7 @@ export function openScheduleCreateModal(view, { mode = 'pattern' } = {}) {
         });
       });
       form?.querySelector('[name="reminder_enabled"]')?.addEventListener('change', (event) => {
-        form.querySelector('[name="reminder_offset_minutes"]').disabled = !event.currentTarget.checked;
+        form!.querySelector<HTMLSelectElement>('[name="reminder_offset_minutes"]')!.disabled = !(event.currentTarget as HTMLInputElement).checked;
       });
       wireOccurrenceFieldReactivity(form);
       wireRangeFollow(form);
@@ -162,10 +164,10 @@ export function openScheduleCreateModal(view, { mode = 'pattern' } = {}) {
  * Typ-Auswahl stuende - der Hinweis wird zur Meldung und nimmt den Fokus.
  * @returns {boolean} true, wenn nichts gesendet werden darf
  */
-export function reportMissingShiftTypes(form) {
+export function reportMissingShiftTypes(form: HTMLFormElement | null) {
   if (form?.dataset.form !== 'pattern-create') return false;
-  if (form.querySelector('[name="mode"]')?.value !== 'add' || scheduleMod.state.types.length) return false;
-  const hint = form.querySelector('.schedule-no-types-hint');
+  if (form.querySelector<HTMLInputElement>('[name="mode"]')?.value !== 'add' || scheduleMod.state.types.length) return false;
+  const hint = form.querySelector<HTMLElement>('.schedule-no-types-hint');
   if (!hint) return false;
   hint.classList.add('form-hint--danger');
   hint.setAttribute('role', 'alert');
@@ -174,14 +176,14 @@ export function reportMissingShiftTypes(form) {
   return true;
 }
 
-export async function saveCreatedSchedule(event) {
+export async function saveCreatedSchedule(event: Event) {
   event.preventDefault();
-  const form = event.currentTarget;
+  const form = event.currentTarget as ScheduleForm;
   // KEINE BROWSER-BLASEN (Critique R21, Muster der Gesundheit): das Formular
   // traegt `novalidate`, die Regeln des Markups melden sich am Feld.
   if (reportFieldErrors(constraintErrors(form))) return;
   if (reportMissingShiftTypes(form)) return;
-  const data = formData(form);
+  const data: Record<string, any> = formData(form);
   if (reportReversedRange(form, data)) return;
   // Der Dialog, aus dem gesendet wird - VOR der ersten Rueckfrage und Anfrage
   // festgehalten: geschlossen wird am Ende nur er, nicht einer, der waehrend
@@ -319,8 +321,8 @@ export async function saveCreatedSchedule(event) {
         await api.delete(`/schedule/extras/${id}`);
       }
     }
-    await reloadAfterSave(() => scheduleHooks.reloadAfterWrite());
-    scheduleHooks.renderPage();
+    await reloadAfterSave(() => scheduleHooks.reloadAfterWrite!());
+    scheduleHooks.renderPage!();
     await closeModal({ force: true, context: modalContext });
     window.yuvomi?.showToast(t('schedule.saved'), 'success');
   } catch (error) {
