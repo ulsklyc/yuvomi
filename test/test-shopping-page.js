@@ -617,3 +617,95 @@ test('Vorrats-Uebernahme: "Alle nach" steht auf einem Platzhalter, bis jemand wa
     assert.equal(first?.textContent, 'shopping.toPantryAllToPlaceholder');
   });
 });
+
+test('Artikel-Dialog: der Preis laeuft durch die gemeinsame Betrags-Umschrift der Region, keine eigene Komma-Ersetzung (#1003)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  const vorher = g.__formatLocale;
+  try {
+    for (const [locale, roh, cents] of [['de', '2,49', 249], ['en-US', '12.50', 1250], ['de', '1.234,56', null], ['ar-EG', '٢٫٥٠', 250]]) {
+      g.__formatLocale = locale;
+      await withShopping({
+        items: [BROT],
+        write: (m, path, body) => (m === 'PATCH' ? { data: { ...BROT, .../** @type {any} */ (body) } } : { data: {} }),
+      }, async (page) => {
+        page.menu('shopping-item-menu-5');
+        await page.tap('#shopping-item-menu-5 [data-action="item-details"]');
+        const { panel } = await page.openDialog();
+        /** @type {any} */ (panel.querySelector('#item-details-price')).value = roh;
+        submit(panel.querySelector('#item-details-form'));
+        await page.quiet();
+        const [body] = sent(page.bodies, 'PATCH', '/shopping/items/5');
+        // null: ein gruppierter Betrag kommt nicht als Preis an (eine Komma-Ersetzung machte 1,23 daraus);
+        // oestliche Ziffern kommen an (eine Komma-Ersetzung liesse NaN stehen).
+        assert.equal(/** @type {any} */ (body)?.price_cents ?? null, cents, `${locale} "${roh}"`);
+      });
+    }
+  } finally {
+    g.__formatLocale = vorher;
+  }
+});
+
+test('Kuechen-Leiste: der Einkauf leert die Trailing-Zone (kein Suchschalter), die aktive Listen-Kapsel traegt die Reiterflaeche ohne Ring', async () => {
+  await withShopping({ items: [BROT], lists: [listRow({ id: 1 }), listRow({ id: 2, name: 'Drogerie' })] }, (page) => {
+    assert.deepEqual(page.trailing, [null], 'die Seite leert die Zone, die Rezepte oder Vorrat gefuellt haben koennen');
+    assert.equal(page.container.querySelector('.kitchen-tabs-bar__trailing')?.children.length, 0);
+    const active = page.container.querySelector('.list-tab--active');
+    assert.ok(active, 'Reichweite: die aktive Kapsel steht');
+    for (const env of [PHONE, DESKTOP]) {
+      const accent = KASKADE.value(active, '--module-accent', { env }) ?? token('--color-accent');
+      assert.equal(KASKADE.value(active, 'background-color', { env }), `color-mix(in srgb, ${accent} ${token('--tint-state')}, transparent)`,
+        `${env.viewport}px: dieselbe Flaeche wie die Reiter der Kuechen-Leiste`);
+      assert.equal(KASKADE.value(active, 'box-shadow', { env }), 'none', 'kein Ring');
+    }
+  });
+});
+
+test('Abhaken: der Zaehler der Gruppe wechselt im Frame, in dem die Zeile auszublenden beginnt, nicht nach dem Austritt (R21 D3)', async () => {
+  const BROETCHEN = itemRow({ id: 8, name: 'Broetchen', category: 'Backwaren' });
+  await withShopping({
+    items: [BROT, BROETCHEN, MILCH, SALZ], // SALZ: die Abgehakt-Gruppe steht, die Zeile zieht um statt Neubau
+    write: (m, path, body) => (m === 'PATCH' && path === '/shopping/items/5' ? { data: { ...BROT, .../** @type {any} */ (body) } } : { data: {} }),
+  }, async (page) => {
+    const count = () => page.container.querySelector('.list-group[data-category="Backwaren"] .list-group__count')?.textContent;
+    assert.equal(count(), '2', 'Vorbedingung');
+    /** @type {(string | undefined)[]} */
+    const atExit = [];
+    /** @type {any} */ (globalThis).__collapseOutStub = (/** @type {FakeEl} */ el) => {
+      if (el.getAttribute?.('data-swipe-id') === '5' && el.closest('.list-group[data-category="Backwaren"]')) atExit.push(count());
+    };
+    await page.tap('.shopping-item[data-item-id="5"] [data-action="toggle-item"]');
+    await page.quiet();
+    await new Promise((resolve) => { setTimeout(resolve, 2500); });
+    await page.quiet();
+    assert.ok(atExit.length, 'Reichweite: die Zeile blendet aus ihrer Gruppe aus');
+    assert.equal(atExit[0], '1', 'der neue Stand steht schon, wenn die Zeile zu gehen beginnt');
+  }).finally(() => { delete /** @type {any} */ (globalThis).__collapseOutStub; });
+});
+
+test('Abhaken quittiert der Tipp selbst, am Haken der Zeile; die Zeilen-Auffrischung (Dialog, Live) quittiert nichts (R18)', async () => {
+  /** @type {[FakeEl, unknown][]} */
+  const acks = [];
+  await withShopping({
+    items: [BROT, MILCH],
+    globals: { __acknowledgeCheckStub: (/** @type {FakeEl} */ el, /** @type {unknown} */ opts) => { acks.push([el, opts]); } },
+    write: (m, path, body) => {
+      const item = path.endsWith('/5') ? BROT : MILCH;
+      return m === 'PATCH' ? { data: { ...item, .../** @type {any} */ (body) } } : { data: {} };
+    },
+  }, async (page) => {
+    await page.tap('.shopping-item[data-item-id="5"] [data-action="toggle-item"]');
+    await page.quiet();
+    assert.equal(acks.length, 1, 'eine Quittung je Tipp');
+    assert.ok(acks[0][0]?.closest('.shopping-item[data-item-id="5"]'), 'am Haken der angetippten Zeile');
+    assert.deepEqual(acks[0][1], { checked: true });
+    // Dieselbe Zeile frischt der Dialog auf (ohne Kategoriewechsel): niemand hat einen Haken beruehrt.
+    page.menu('shopping-item-menu-6');
+    await page.tap('#shopping-item-menu-6 [data-action="item-details"]');
+    const { panel } = await page.openDialog();
+    /** @type {any} */ (panel.querySelector('#item-details-name')).value = 'Hafermilch';
+    submit(panel.querySelector('#item-details-form'));
+    await page.quiet();
+    assert.equal(sent(page.bodies, 'PATCH', '/shopping/items/6').length, 1, 'Vorbedingung: gespeichert');
+    assert.equal(acks.length, 1, 'die Auffrischung quittiert nichts');
+  });
+});

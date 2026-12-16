@@ -984,7 +984,6 @@ const withoutComments = (src) => {
 // Waehrung gibt es auch ausserhalb von Budget (Hauspflege rechnet Tages- und
 // Stundensaetze ab, das Inventar fuehrt Kaufpreise, der Einkauf Preise).
 const inventory = pageSource('inventory');
-const shoppingPage = pageSource('shopping');
 const transferDialog = budgetPartSource('dialogs/transfer.ts');
 const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], ['inventory.js', inventory],
   ['dialogs/transfer.ts', transferDialog]];
@@ -1173,27 +1172,9 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   const feld = clean.match(/export function amountToInput[\s\S]*?\n\}/)[0];
   assert.match(feld, /useGrouping:\s*false/, 'der Ausgabewert darf nicht gruppiert sein');
 
-  // Gemessen wird die GANZE Datei, nicht mehr nur der Preispfad. Die Einschraenkung
-  // stand bis 09.09.2026 hier, weil shopping.js daneben Mengenangaben zerlegt
-  // ("1,5 kg") und das kein Geldbetrag ist - aber der Trenner haengt an der Region
-  // und nicht daran, wofuer die Zahl steht. Die Mengenzeile hatte denselben Fehler,
-  // nur ungesehen: unter en-US wurde "1,000 g" zur Menge 1 (Faktor 1000), unter ar-EG
-  // oder fa kam eine Eingabe in oestlichen Ziffern gar nicht erst an, weil `\d` ASCII
-  // ist. Ein Guard, der eine bekannte Fundstelle ausnimmt, haelt genau sie offen.
-  const einkauf = withoutComments(pageSource('shopping'));
-  assert.doesNotMatch(einkauf, /function (centsToInput|inputToCents)\b/,
-    'shopping.js rechnet Preise wieder selbst um');
-  assert.match(einkauf, /amountInputToCents\(priceRoh/,
-    'der Preis muss durch amountInputToCents laufen');
-
-  // Und die Mengenangabe laeuft positiv durch dieselbe Umschrift. Das Verhalten
-  // dahinter (de "1.000 g", en-US "1,000 g", fa/ar-EG in oestlichen Ziffern) misst
-  // test-shopping-ux.js an der echten Funktion - hier steht nur die Sperre gegen
-  // den Rueckfall.
-  const menge = einkauf.match(/function parseShoppingQuantity[\s\S]*?\n\}/);
-  assert.ok(menge, 'parseShoppingQuantity nicht gefunden');
-  assert.match(menge[0], /toDecimalString\(/,
-    'die Mengenangabe muss durch dieselbe Umschrift laufen wie der Preis');
+  // Der Einkauf: Preis und Menge misst sein Verhalten unter mehreren Regionen -
+  // der Preis im Artikel-Dialog test:shopping-page (gruppiert, oestliche Ziffern),
+  // die Mengenangabe test:shopping-ux an parseShoppingQuantity.
 
   // Dasselbe fuer das Skalieren einer Zutatenmenge (utils/scale-quantity.js, bis
   // R24 in pages/meals.js - seitdem rechnen Rezept und Mahlzeit damit): es LIEST eine
@@ -1242,7 +1223,8 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   // `\d` waere hier ASCII - genau die Falle, gegen die diese Datei angelegt ist.
   assert.match(abbruch[0], /\\p\{Nd\}/u,
     'die Ziffernpruefung muss Unicode-Ziffern kennen, nicht nur ASCII');
-  for (const [datei, quelle] of [['shopping.js', einkauf], ['meals.js', rezept]]) {
+  // Der Einkauf ("2x500 g", Gruppierung, oestliche Ziffern) steht als Verhalten in test:shopping-ux.
+  for (const [datei, quelle] of [['meals.js', rezept]]) {
     assert.match(quelle, /breaksOffAtSeparator\(/,
       `pages/${datei} muss die geteilte Abschneide-Pruefung nutzen`);
     assert.doesNotMatch(quelle, /\[\^\\s\\d\]\\d/,

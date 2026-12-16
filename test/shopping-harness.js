@@ -16,7 +16,7 @@
  * antwortet ueber `write(method, path, body)`, sonst mit `{ data: {} }`.
  * `asked` schreibt jeden Abruf mit (GET als Pfad, sonst `METHODE pfad`),
  * `bodies` die Koerper der Schreibwege. Ein Dialog oeffnet nicht von selbst:
- * `opened` sammelt, was openModal() bekam, `openDialog()` zeichnet den
+ * `trailing` sammelt, was die Seite in die Zone der Kuechen-Leiste legt, `opened`, was openModal() bekam, `openDialog()` zeichnet den
  * letzten in ein Panel und ruft `onSave`. `toasts` sammelt showToast,
  * `undos` scheduleUndoableDelete, `confirms` die Rueckfragen (Antwort
  * `confirm`). Layout gibt es nicht (Breite nur fuer matchMedia).
@@ -159,6 +159,8 @@ export async function renderShopping({
   const undos = [];
   /** @type {string[]} */
   const confirms = [];
+  /** @type {unknown[]} */
+  const trailing = [];
   const kitchenTabs = await import('../public/utils/kitchen-tabs.js');
   const restoreHooks = installGlobals({
     __apiStub: apiStub,
@@ -166,6 +168,7 @@ export async function renderShopping({
     __confirmModal: async (/** @type {string} */ question) => { confirms.push(question); return confirm; },
     __undoStub: (/** @type {unknown} */ opts) => { undos.push(opts); },
     __renderKitchenTabsBar: kitchenTabs.renderKitchenTabsBar,
+    __setKitchenTabsTrailing: (/** @type {unknown} */ content) => { trailing.push(content); kitchenTabs.setKitchenTabsTrailing(/** @type {any} */ (content)); },
     Event: PlainEvent,
   });
   setPermissions({ admin: false, modules: { shopping: access, meals: access, pantry: access }, widgets: {}, capabilities: {} });
@@ -204,7 +207,7 @@ export async function renderShopping({
     throw err;
   }
   return {
-    container, doc: s.doc, asked, bodies, opened, toasts, undos, confirms, stage: s, state: pageState, shop: page.__test,
+    container, doc: s.doc, asked, bodies, opened, toasts, undos, confirms, trailing, stage: s, state: pageState, shop: page.__test,
     /**
      * Tippt auf das erste Element, das `selector` in der Seite trifft (Pflicht), und laesst die Seite nachziehen.
      * @param {string} selector

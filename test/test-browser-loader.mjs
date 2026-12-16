@@ -452,7 +452,8 @@ const STUBS = {
     export const acknowledgeCheck = (el, opts) => { globalThis.__acknowledgeCheckStub?.(el, opts); return Promise.resolve(); };
     // Austritt und Aufziehen (Abhaken, Gruppen) - ohne Layout gibt es nichts
     // zu bewegen, der Aufrufer wartet nur auf das Ende.
-    export const collapseOut = () => Promise.resolve();
+    // Wer sehen will, WANN eine Zeile zu gehen beginnt, setzt globalThis.__collapseOutStub = (el) => {}.
+    export const collapseOut = (el) => { globalThis.__collapseOutStub?.(el); return Promise.resolve(); };
     // Wer sehen will, WELCHE Zeile einzieht, setzt globalThis.__expandIn.
     export const expandIn = (el) => { globalThis.__expandIn?.(el); return Promise.resolve(); };
     // Token-Leser ohne Stylesheet: der Rueckfall ist der Wert (utils/flip.js).
@@ -603,10 +604,11 @@ const STUBS = {
   `,
   // renderKitchenTabsBar: der Essensplan-Harness (test/meals-harness.js) haengt
   // ueber __renderKitchenTabsBar die ECHTE Funktion ein; sonst bleibt sie still.
+  // __setKitchenTabsTrailing ebenso (der Einkauf-Harness zeichnet mit, was die Seite in die Zone legt).
   '/utils/kitchen-tabs.js': `
     export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
     export const refreshKitchenBadges = () => {};
-    export const setKitchenTabsTrailing = () => {};
+    export const setKitchenTabsTrailing = (...args) => globalThis.__setKitchenTabsTrailing?.(...args);
     export const mountKitchenSearchTrailing = () => {};
   `,
   '/utils/pwa-install.js': `
