@@ -6685,7 +6685,7 @@ test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup),
     /** @type {string[]} */
     const filled = [];
     for (const id of ids) {
-      const r = __test.dashboardTileRenderers(/** @type {WidgetConfig[]} */ (cfgFor(id)), /** @type {any} */ (data), null, 'EUR')[id];
+      const r = __test.dashboardTileRenderers(/** @type {WidgetConfig[]} */ (cfgFor(id)), /** @type {any} */ (data), null, 'EUR', { now: fixedDate })[id];
       for (const size of ['1x1', '1x2', '2x1']) {
         nodeAssert.ok(sameMarkup(r(size, {}), r(size, {})), `${id} ${size}: zwei Aufrufe, dieselbe Vorlage`);
       }
