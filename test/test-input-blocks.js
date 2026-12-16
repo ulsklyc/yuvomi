@@ -105,13 +105,13 @@ test('Intervall-Satz: Abos und Haushaltshilfe benutzen ihn (Critique R24)', () =
 });
 
 test('Schichtart: Beginn und Ende in EINER Zeile, das Symbol ohne durchgestrichenes Bild', async () => {
-  const { __test: schedule } = await import('../public/pages/schedule.js');
+  const { __test: schedule } = await import('../public/pages/schedule/index.ts');
   const html = schedule.shiftFields({});
   assert.match(html, /<div class="form-pair schedule-time-pair"><div class="form-field[^"]*">[^]*?name="start_time"[^]*?<\/div><div class="form-field[^"]*">[^]*?name="end_time"[^]*?<\/div><\/div>$/, 'Beginn und Ende stehen als Paar');
   assert.doesNotMatch(html, /image-off/);
   assert.match(html, /data-action="pick-shift-icon"><i data-lucide="plus"/, 'ohne Symbol das Plus der Auswahl');
   assert.match(schedule.shiftFields({ icon: 'moon' }), /data-action="pick-shift-icon"><i data-lucide="moon"/);
-  assert.doesNotMatch(read('pages/schedule.js'), /'image-off'/);
+  assert.doesNotMatch(pageSource('schedule'), /'image-off'/);
 });
 
 // R24, Critique G1-Geburtstage-P3-1 (Hinweis-Ort): „Jeder Geburtstag wird

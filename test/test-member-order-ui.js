@@ -129,7 +129,7 @@ test('movedOrder: one step up or down, and the same array back at an edge', () =
 });
 
 test('timetable: patterns, overrides and extra shifts are grouped in the household order, not by user id', async () => {
-  const { __test: schedule } = await import('../public/pages/schedule.js');
+  const { __test: schedule } = await import('../public/pages/schedule/index.ts');
   const state = schedule.scheduleState();
   const saved = state.users;
   // Person 9 steht im Haushalt vor Person 2.

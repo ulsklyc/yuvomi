@@ -59,7 +59,7 @@ export const OFFLINE_EXCLUDED: readonly string[] = [
   'pages/reset-password.js',
   'pages/setup.js',
   'pages/waste/index.ts',
-  'pages/schedule.js',
+  'pages/schedule/index.ts',
   'pages/housekeeping/index.ts',
   'styles/waste.css',
   'styles/housekeeping.css',
@@ -89,6 +89,7 @@ export const NOT_COPIED: readonly { path: string; why: string }[] = [
   { path: 'pages/notes/types.ts', why: 'types only (rows and state of the notes page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/budget/types.ts', why: 'types only (rows and state of the budget page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/shopping/types.ts', why: 'types only (rows and state of the shopping page); the parts import it with `import type`, which leaves nothing at run time' },
+  { path: 'pages/schedule/types.ts', why: 'types only (rows and state of the schedule page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'utils/safe-url.ts', why: 'the gate for URL bindings of lit-html templates (Phase 3, E5); no template binds a URL yet, it is bundled with its first importer' },
 ];
 

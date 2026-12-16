@@ -14588,7 +14588,9 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
 
   const sourcesOf = (pagePath) => {
     let pageSrc;
-    try { pageSrc = read(`../public${pagePath}`); } catch { return []; }
+    // A folder page (`/pages/x/index.ts`) is read as a whole, not just its entry file.
+    const folder = /^\/pages\/([\w-]+)\/index\.ts$/.exec(pagePath);
+    try { pageSrc = folder ? pageSource(folder[1]) : read(`../public${pagePath}`); } catch { return []; }
     const out = [pageSrc];
     for (const m of pageSrc.matchAll(/from\s+'(\/(?:utils|settings)\/[\w./-]+\.js)'/g)) {
       try { out.push(read(`../public${m[1]}`)); } catch { /* nicht aufloesbar - ueberspringen */ }
@@ -22159,7 +22161,7 @@ test('R18: ein voller Leerzustand je Seite - Nebenabschnitte tragen die kompakte
     assert.doesNotMatch(body, /\bicon:\s*'calendar-clock'/, `${fn}: kein zweites Zeichen`);
   }
   // Der Hauptabschnitt der Planung behaelt den vollen Leerzustand.
-  const pattern = schedule.slice(schedule.indexOf('function emptyPatternState('), schedule.indexOf('function emptyShiftTypesState('));
+  const pattern = topFunction(schedule, 'function emptyPatternState(');
   assert.match(pattern, /title: t\('schedule\.emptyPatternsTitle'\)/);
   assert.doesNotMatch(pattern, /compact:\s*true/);
   const waste = read('../public/pages/waste.js');
