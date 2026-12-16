@@ -7,7 +7,7 @@
 @import url('/styles/split-expenses.css');
 @import url('/styles/subscriptions.css');
 
-@layer legacy {
+@layer pages {
 
 /* --------------------------------------------------------
  * Modul-Akzent
@@ -126,8 +126,15 @@
  * Klassennamen umgefaerbt, also genau die Bauart, an der die Eine-Buttonform-
  * Regel schon einmal blind war. Der Knopf nimmt jetzt die Farbe seiner
  * Variante, und die ist die Stimme (Eine-Stimme-Regel). */
-.budget-nav__today {
-  padding: var(--space-1) var(--space-3);
+/* Nur breit: unter 1024px legt layout.css den Knopf zwischen die Pfeile des
+ * Steppers und nimmt ihm das Polster (`.page-toolbar--period-inline >
+ * .page-toolbar__center > .period-stepper__reset`). Aus `@layer legacy`
+ * gewann jene Regel ueber die Spezifitaet; aus `@layer pages` gewaenne diese
+ * hier - deshalb steht sie in derselben Grenze wie dort (Budget PR 2c). */
+@media (min-width: 1024px) {
+  .budget-nav__today {
+    padding: var(--space-1) var(--space-3);
+  }
 }
 
 /* Kontexttext für Tabs ohne Zeitbezug: hält den Kopf-Slot besetzt, ohne sich als
@@ -2819,7 +2826,10 @@ button.budget-entry__title {
 /* .budget-stats__range* und __stepper/__period sind entfallen: die Auflösung
  * läuft über .segmented (aus genau dieser Leiste extrahiert), der
  * Zeitraum über den geteilten Kopf-Stepper des Moduls. */
-.budget-stats__trend { width:100%; height:auto; display:block; }
+.budget-stats__trend { height:auto; display:block; }
+/* Die Breite gehoert `svg.chart` (panel.css, calc(100% - var(--chart-inset))):
+ * aus `@layer legacy` schlug sie ein `width:100%` hier ueber die Spezifitaet,
+ * aus `@layer pages` gewaenne es und naehme der Y-Achse ihr Polster. */
 
 /* Oben haelt der Traeger eine Zeile frei: dort steht "Heute" ueber der
  * obersten Gitterlinie (budget/stats.ts `todayMarkerMarkup`), als Ueberlauf des
@@ -3532,4 +3542,4 @@ button.budget-entry__title {
 .budget-entry__amount--transfer { color: var(--color-text-primary); }
 .budget-entry__indicator--transfer { background-color: var(--color-text-secondary); }
 .budget-entry--upcoming .budget-entry__indicator--transfer { color: var(--color-text-secondary); }
-} /* @layer legacy */
+} /* @layer pages */
