@@ -293,8 +293,7 @@ class ImageSource extends ElementAttributes {
  * picture is a `data:` URL, which `safeUrl()` refuses for a URL binding
  * (LIT-URL); for an image it is no script. `namedImage()`/`lazyImage()` build
  * the whole node and set no class. The argument is a string, so `sameMarkup`
- * compares it. (subscriptions/common.ts keeps a local copy until its next
- * window.)
+ * compares it. Also the `src` of a subscription logo.
  */
 export const imageSource = directive(ImageSource);
 
