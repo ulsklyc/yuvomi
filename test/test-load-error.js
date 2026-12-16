@@ -79,7 +79,7 @@ test('loadErrorHTML verdrahtet ueber attrs und lehnt onRetry ab', () => {
 // taten. Am Quelltext, weil die Seiten im Node-Test nicht laufen - der Lauf im
 // Browser steht im Handoff der Runde.
 test('Schichtplan und Budget melden einen Ladefehler nicht zusaetzlich per Toast', () => {
-  const schedule = readFileSync(new URL('../public/pages/schedule.js', import.meta.url), 'utf8');
+  const schedule = pageSource('schedule');
   for (const field of ['overview', 'statistics']) {
     const hits = [...schedule.matchAll(new RegExp(`${field} = \\{ \\.\\.\\.${field}, loading: false, error[^}]*\\};([^\\n]*\\n){0,3}`, 'g'))];
     assert.ok(hits.length > 0, `${field}: Fehlerzweig nicht gefunden`);

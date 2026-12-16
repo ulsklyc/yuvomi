@@ -46,7 +46,7 @@ globalThis.__renderUserMultiSelect = renderUserMultiSelect;
 const { setHouseholdSize } = await import('../public/utils/household.js');
 const { __test: budget } = await import('../public/pages/budget/index.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-const { __test: schedule } = await import('../public/pages/schedule.js');
+const { __test: schedule } = await import('../public/pages/schedule/index.ts');
 
 // Anna ist das einzige Mitglied; Clara ist Hauspersonal und steht nur an
 // einem gespeicherten Datensatz (die Datensaetze nennen die Farbe `color`).
@@ -707,7 +707,7 @@ test('R21: die Mehrfachwahl fuehrt keinen Niemand-Chip, nur die Einzelwahl', asy
   const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
   assert.match(pageSource('meals'), /renderUserMultiSelect\(people(?: as [^,]+)?, cook \? \[cook\.id\] : \[\], COOK_INPUT, 'meals\.cookLabel', 'userMultiSelect\.nobody'\)/,
     'der Koch ist eine Einzelwahl und behaelt "Niemand"');
-  assert.doesNotMatch(src('../public/pages/schedule.js'), /overviewClearSelection/, 'der Vergleich leert die Auswahl ohne eigenen Chip');
+  assert.doesNotMatch(pageSource('schedule'), /overviewClearSelection/, 'der Vergleich leert die Auswahl ohne eigenen Chip');
 });
 
 // --------------------------------------------------------------------------
