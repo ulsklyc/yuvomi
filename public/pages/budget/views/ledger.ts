@@ -3,8 +3,10 @@
  */
 
 import { budgetChartCategory } from '/shared/budget-chart-category.js';
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { redrawList, collapseRow } from '/utils/list-motion.js';
 import { todayKey } from '/shared/date.js';
 import { sortLedger } from '/utils/ledger-order.js';
@@ -40,11 +42,7 @@ export async function runLedgerSearch(value: string | null | undefined): Promise
 /** Nur die Liste und die Statuszeile neu - Kopf, Bilanz und Suchfeld bleiben stehen. */
 function paintLedger(): void {
   const list = budgetMod._container?.querySelector('#budget-list');
-  if (list) {
-    list.replaceChildren();
-    list.insertAdjacentHTML('beforeend', renderEntries());
-    if (window.lucide) lucide.createIcons({ el: list });
-  }
+  if (list) draw(list, renderEntries());
   const status = budgetMod._container?.querySelector('#budget-ledger-status');
   if (status) status.textContent = ledgerStatusText();
 }
@@ -155,18 +153,18 @@ export function visibleEntries({ ignoreSubcategory = false }: { ignoreSubcategor
   });
 }
 
-export function renderEntries(): string {
+export function renderEntries(): Markup {
   if (state.ledgerQuery && state.ledgerResults) {
     if (state.ledgerError) {
-      return emptyStateHTML({ icon: 'cloud-off', title: t('budget.ledgerSearchError') });
+      return html`${foreign(emptyStateHTML({ icon: 'cloud-off', title: t('budget.ledgerSearchError') }))}`;
     }
     if (!state.ledgerResults.length) {
       // Der geteilte Leerzustand der Suche (Critique R23, Q4): Begriff als
       // Chip und "Suche zuruecksetzen", wie in jeder anderen Liste.
-      return searchEmptyHTML({ query: state.ledgerQuery, resetAttrs: { 'data-budget-reset-search': '' } });
+      return html`${foreign(searchEmptyHTML({ query: state.ledgerQuery, resetAttrs: { 'data-budget-reset-search': '' } }))}`;
     }
     // Treffer aus vielen Monaten: die Zeile nennt das volle Datum.
-    return entryRows(sortLedger(state.ledgerResults, ledgerSort()) as BudgetEntry[], { fullDate: true });
+    return html`${entryRows(sortLedger(state.ledgerResults, ledgerSort()) as BudgetEntry[], { fullDate: true })}`;
   }
   if (!state.entries.length) {
     // BEI `budget: read` BLEIBT NUR DER TITEL. Beschreibung und Hinweis sind
@@ -179,11 +177,11 @@ export function renderEntries(): string {
     // verwies auf ein Bedienelement, das auf dem Desktop anders aussieht und
     // unter dem Satz ohnehin als Knopf steht.
     const ro = readOnly();
-    return emptyStateHTML({
+    return html`${foreign(emptyStateHTML({
       icon: 'dollar-sign',
       title: t('budget.emptyTitle'),
       action: ro ? null : { tone: 'secondary', label: t('budget.emptyAction'), icon: 'plus', attrs: { id: 'empty-cta-budget' } },
-    });
+    }))}`;
   }
 
   const rows = sortLedger(visibleEntries(), ledgerSort()) as BudgetEntry[];
@@ -203,7 +201,7 @@ export function renderEntries(): string {
     // Gefiltert und nichts uebrig: der Leerzustand muss den FILTER benennen,
     // nicht "noch keine Buchungen" behaupten - sonst sieht es aus, als waere
     // der Monat leer.
-    return emptyStateHTML({
+    return html`${foreign(emptyStateHTML({
       variant: 'no-results',
       icon: 'filter-x',
       title: t('budget.filterEmptyTitle', { filter: filterLabel }),
@@ -212,20 +210,20 @@ export function renderEntries(): string {
         icon: 'x',
         attrs: { 'data-clear-budget-filters': '' },
       },
-    });
+    }))}`;
   }
 
   if (state.groupByResponsible) {
-    return groupEntriesByResponsible(rows).map((group) => `
+    return html`${groupEntriesByResponsible(rows).map((group) => html`
       <div class="budget-responsible-group">
         <div class="budget-responsible-group__head">
           ${group.person
-            ? `${renderAvatarStack([group.person], { size: 20, maxVisible: 1 })}<span>${esc(group.person.display_name ?? '')}</span>`
-            : `<span>${esc(t('budget.responsibleNobody'))}</span>`}
+            ? html`${foreign(renderAvatarStack([group.person], { size: 20, maxVisible: 1 }))}<span>${group.person.display_name ?? ''}</span>`
+            : html`<span>${t('budget.responsibleNobody')}</span>`}
           <span class="budget-responsible-group__count">${group.entries.length}</span>
         </div>
         ${entryRows(group.entries)}
-      </div>`).join('');
+      </div>`)}`;
   }
 
   return ledgerSectionsHtml(rows);
@@ -283,12 +281,12 @@ export function plannedToggleLabel(expanded: boolean, count: number): string {
  * Der Aufklapp-Zustand gilt fuer den Monat, in dem er gesetzt wurde
  * (`plannedExpandedMonth`), und wird nicht gespeichert.
  */
-export function ledgerSectionsHtml(rows: BudgetEntry[]): string {
+export function ledgerSectionsHtml(rows: BudgetEntry[]): Markup {
   // „Geplant" und „Gebucht" sind UNTERTITEL von „Transaktionen" (R17): beide
   // standen als 20px-Abschnittstitel 17px unter einem 20px-Abschnittstitel -
   // zwei gleich grosse Ueberschriften uebereinander. `u-compact` ist die Stufe
   // darunter (typography.css, Kartentitel).
-  if (isForecastMonth(state.month)) return entryRows(rows);
+  if (isForecastMonth(state.month)) return html`${entryRows(rows)}`;
   // Auch nach Betrag bleiben Geplant und Gebucht getrennt (Re-Critique
   // 2026-10-17): sortLedger() hat die Zeilen schon geordnet, und splitLedger()
   // behaelt sie fuer "Gebucht"; "Geplant" ordnet es nach Datum und wird
@@ -296,30 +294,30 @@ export function ledgerSectionsHtml(rows: BudgetEntry[]): string {
   const split = splitLedger(rows);
   const booked = split.booked;
   const planned = ledgerSort() === 'amount' ? sortLedger(split.planned, 'amount') as BudgetEntry[] : split.planned;
-  if (!planned.length) return entryRows(rows);
+  if (!planned.length) return html`${entryRows(rows)}`;
   const expanded = state.plannedExpandedMonth === state.month;
   const more = planned.length - PLANNED_PREVIEW_ROWS;
-  const toggle = more > 0 ? `
+  const toggle = more > 0 ? html`
         <button type="button" class="budget-planned-toggle" data-action="toggle-planned"
                 aria-expanded="${expanded ? 'true' : 'false'}" aria-controls="budget-planned-rows">
           <i data-lucide="chevron-down" class="icon-sm budget-planned-toggle__icon" aria-hidden="true"></i>
-          <span class="budget-planned-toggle__label">${esc(plannedToggleLabel(expanded, planned.length))}</span>
-        </button>` : '';
-  return `
+          <span class="budget-planned-toggle__label">${plannedToggleLabel(expanded, planned.length)}</span>
+        </button>` : nothing;
+  return html`
       <section class="budget-ledger-section budget-ledger-section--planned${expanded ? ' is-expanded' : ''}" aria-labelledby="budget-planned-title">
-        <h3 class="u-section-title u-compact budget-ledger-section__title" id="budget-planned-title">${esc(t('budget.plannedTitle'))} <span class="budget-ledger-section__count">· ${planned.length}</span></h3>
+        <h3 class="u-section-title u-compact budget-ledger-section__title" id="budget-planned-title">${t('budget.plannedTitle')} <span class="budget-ledger-section__count">· ${planned.length}</span></h3>
         <div class="budget-ledger-section__rows" id="budget-planned-rows">
           ${entryRows(planned.slice(0, PLANNED_PREVIEW_ROWS))}
           ${entryRows(planned.slice(PLANNED_PREVIEW_ROWS), { rowClass: 'budget-entry--more' })}${toggle}
         </div>
       </section>
-      ${booked.length ? `
+      ${booked.length ? html`
       <section class="budget-ledger-section budget-ledger-section--booked" aria-labelledby="budget-booked-title">
-        <h3 class="u-section-title u-compact budget-ledger-section__title" id="budget-booked-title">${esc(t('budget.bookedTitle'))}</h3>
+        <h3 class="u-section-title u-compact budget-ledger-section__title" id="budget-booked-title">${t('budget.bookedTitle')}</h3>
         <div class="budget-ledger-section__rows">
           ${entryRows(booked)}
         </div>
-      </section>` : ''}`;
+      </section>` : nothing}`;
 }
 
 /* Auf- und Zuklappen ohne Neuaufbau (wie toggleCategoryChart()): der Knopf
@@ -349,13 +347,13 @@ export function togglePlanned(button: Element): void {
  * ueber dasselbe Konto. Nur fuer Kreditkarten: der Dialog zeigt und speichert das
  * Feld nur dort (am-credit-fields).
  */
-export function statementCreditLimitHtml() {
+export function statementCreditLimitHtml(): Markup {
   const account = (state.accounts ?? []).find((a) => a.id === state.accountFilterId);
-  if (!account) return '';
+  if (!account) return nothing;
   const currency = account.currency || state.currency;
   // Der Startsaldo stand bis R24 in jeder Kontozeile; im Auszug des Kontos
   // gehoert er an den Anfang (Critique G4-Budget-P3-1).
-  const start = `<div class="budget-list-header__filter">${esc(t('budget.startingBalanceShort'))} ${esc(formatAmount(account.starting_balance ?? 0, currency))}</div>`;
+  const start = html`<div class="budget-list-header__filter">${`${t('budget.startingBalanceShort')} ${formatAmount(account.starting_balance ?? 0, currency)}`}</div>`;
   if (account.type !== 'credit' || account.credit_limit == null) return start;
-  return `${start}<div class="budget-list-header__filter">${esc(t('budget.creditLimitLabel'))} ${esc(formatAmount(account.credit_limit, currency))}</div>`;
+  return html`${start}<div class="budget-list-header__filter">${`${t('budget.creditLimitLabel')} ${formatAmount(account.credit_limit, currency)}`}</div>`;
 }

@@ -3,9 +3,12 @@
  */
 
 import { stagger, vibrate, growBars } from '/utils/ux.js';
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateRangeText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { render as renderSplitExpenses, canAddSplitExpense } from '/pages/split-expenses/index.ts';
 import { clearSubscriptionFilters, render as renderSubscriptions } from '/pages/subscriptions/index.ts';
 import { renderStats } from '../stats.ts';
@@ -48,7 +51,7 @@ export function renderBody() {
   // den Monat neu und rendert danach denselben Tab.
   if (state.loadError) {
     updateTabs();
-    setHtml(body, '<div class="budget-tab-panel page-scrollport" data-scroll-port="budget" id="budget-error-panel"></div>');
+    setHtml(body, html`<div class="budget-tab-panel page-scrollport" data-scroll-port="budget" id="budget-error-panel"></div>`);
     mountLoadError(body.querySelector<HTMLElement>('#budget-error-panel')!, {
       title: t('budget.loadError'),
       description: t('common.loadErrorDescription'),
@@ -98,14 +101,14 @@ export function renderBody() {
   // um wie viel die Uebersicht deshalb daneben liegt.
   const pendingTotal = (s.pending?.income || 0) + (s.pending?.expenses || 0);
   const pendingNote = s.pending?.count
-    ? `<p class="budget-pending-note">
+    ? html`<p class="budget-pending-note">
          <i data-lucide="clock" class="icon-sm" aria-hidden="true"></i>
-         <span>${esc(t('budget.pendingSummary', {
+         <span>${t('budget.pendingSummary', {
            count: s.pending.count,
            amount: amountByRole(pendingTotal, 'flow', { currency: viewCurrency() }).text,
-         }))}</span>
+         })}</span>
        </p>`
-    : '';
+    : nothing;
 
   // „Nur Ausgaben" (#504): Einnahmen- und Saldo-Karte entfallen ganz, die Ausgaben-
   // Karte trägt die Zeile allein. Wer ausschließlich Ausgaben erfasst, sieht so keinen
@@ -115,29 +118,29 @@ export function renderBody() {
   // Rolle `total`: die Richtung steht im Label („Einnahmen", „Ausgaben"), nicht
   // im Vorzeichen. Das frühere Math.abs stand nur bei den Ausgaben und war damit
   // eine stille Ausnahme - jetzt ist es die Rolle, die für beide Karten gilt.
-  const incomeCard = `
+  const incomeCard = html`
       <div class="metric-card metric-card--income">
         <div class="metric-card__label">${t('budget.income')}</div>
         <div class="metric-card__value">${amountByRole(s.income, 'total', { currency: viewCurrency() }).text}</div>
-        ${p ? renderTrend(s.income, p.income, prevLabel) : ''}
+        ${p ? renderTrend(s.income, p.income, prevLabel) : nothing}
       </div>`;
   // Ausgaben-Trend im Betragsraum (Math.abs), wie die Zahl auf der Karte:
   // die API liefert expenses signiert negativ, aber „+954 € ggü. Jul" muss
   // hier „954 € mehr ausgegeben" heißen.
-  const expensesCard = `
+  const expensesCard = html`
       <div class="metric-card metric-card--expenses">
         <div class="metric-card__label">${t('budget.expenses')}</div>
         <div class="metric-card__value">${amountByRole(s.expenses, 'total', { currency: viewCurrency() }).text}</div>
-        ${p ? renderTrend(Math.abs(s.expenses), Math.abs(p.expenses), prevLabel) : ''}
+        ${p ? renderTrend(Math.abs(s.expenses), Math.abs(p.expenses), prevLabel) : nothing}
       </div>`;
   // Rolle `balance`: hier trägt die Zahl selbst die Richtung.
   // DER SALDO FUEHRT (Critique R18): eine Display-Stufe in der Seitenleiste,
   // Einnahmen und Ausgaben eine Stufe leiser (panel.css `.metric-card--lead`).
-  const balanceCard = `
+  const balanceCard = html`
       <div class="metric-card budget-balance-card ${balanceTone} ${(leadCardClass as (value: string) => string)(amountByRole(s.balance, 'balance', { currency: viewCurrency() }).text)}">
         <div class="metric-card__label">${t('budget.balance')}</div>
         <div class="metric-card__value">${amountByRole(s.balance, 'balance', { currency: viewCurrency() }).text}</div>
-        ${p && !balanceNeutral ? renderTrend(s.balance, p.balance, prevLabel) : ''}
+        ${p && !balanceNeutral ? renderTrend(s.balance, p.balance, prevLabel) : nothing}
       </div>`;
 
   const chartBlocks = categoryBlocks(s.byCategory);
@@ -146,14 +149,14 @@ export function renderBody() {
    * Teil einer Seite ohne Inhalt. Ohne Buchung und ohne erwartete Buchung
    * entfaellt die Seitenleiste ganz; der Leerzustand spricht allein. */
   const monthEmpty = !state.entries.length && !s.income && !s.expenses && !s.pending?.count;
-  setHtml(body, `
+  setHtml(body, html`
     <div class="budget-tab-panel page-scrollport budget-tab-panel--budget" data-scroll-port="budget">
     <!-- EIN Scrollport (das Panel). Ab ~960px Container zwei Spalten: links die
          Buchungen als Hauptinhalt, rechts Bilanz und Kategorien, sticky. Die
          Seitenleiste steht im Markup VORN, damit Lese- und Tab-Reihenfolge
          einspaltig dieselbe bleibt (Bilanz, Kategorien, Buchungen). -->
     <div class="budget-overview">
-    ${monthEmpty ? '' : `<div class="budget-overview__aside">
+    ${monthEmpty ? nothing : html`<div class="budget-overview__aside">
     ${balanceGlanceHtml(s, { expensesOnly, forecast, balanceTone })}
     <div class="budget-balance-details${state.balanceExpanded ? ' is-expanded' : ''}" id="budget-balance-details">
     <!-- Kopfzeile der Bilanz: Titel links, "Nur Ausgaben" rechts - der
@@ -165,7 +168,7 @@ export function renderBody() {
            12px-Schrift neben der 40px hohen Werkzeugzeile des Journals
            (Suche, Mehr). `.filter-chip--sm` ist am Zeiger 40, am Finger 48px
            hoch - eine Hoehe je Zeile (D8) - und traegt den Aktivzustand der
-           Chipreihen. */ ''}
+           Chipreihen. */ nothing}
       <button class="filter-chip filter-chip--sm budget-expenses-toggle${expensesOnly ? ' filter-chip--active' : ''}"
               id="budget-expenses-only" type="button" role="switch"
               aria-checked="${expensesOnly ? 'true' : 'false'}"
@@ -176,14 +179,14 @@ export function renderBody() {
     </div>
     <!-- Zusammenfassung -->
     <div class="metric-grid${expensesOnly ? ' metric-grid--expenses-only' : ' metric-grid--led'}">
-      ${expensesOnly ? expensesCard : incomeCard + expensesCard + balanceCard}
+      ${expensesOnly ? expensesCard : [incomeCard, expensesCard, balanceCard]}
     </div>
     ${transferSummaryHtml(s)}
     </div>
     ${pendingNote}
 
     <!-- Kategorie-Balken -->
-    ${s.byCategory.length ? `
+    ${s.byCategory.length ? html`
     <div class="budget-chart-section${state.categoriesExpanded ? ' is-expanded' : ''}">
       <!-- Kopfzeile wie die der Bilanz: Titel links, das Aufklappen rechts -
            in der Zeile, die der Titel ohnehin belegt, statt als eigene
@@ -194,18 +197,18 @@ export function renderBody() {
           <h2 class="budget-chart-section__title u-section-title">${t('budget.byCategory')}</h2>
           ${chartIncomeLine(chartBlocks)}
         </div>
-        ${chartHasMore(chartBlocks) ? `
+        ${chartHasMore(chartBlocks) ? html`
         <button type="button" class="budget-chart-more" id="budget-chart-more"
                 aria-expanded="${state.categoriesExpanded ? 'true' : 'false'}" aria-controls="budget-chart">
-          <span class="budget-chart-more__label">${esc(chartMoreLabel(s.byCategory.length))}</span>
+          <span class="budget-chart-more__label">${chartMoreLabel(s.byCategory.length)}</span>
           <i data-lucide="chevron-down" class="icon-sm budget-chart-more__icon" aria-hidden="true"></i>
-        </button>` : ''}
+        </button>` : nothing}
       </div>
-      <p class="sr-only">${esc(chartSummary(s.byCategory))}</p>
+      <p class="sr-only">${chartSummary(s.byCategory)}</p>
       <div class="budget-chart" id="budget-chart">
         ${renderCategoryBars(s.byCategory)}
       </div>
-    </div>` : ''}
+    </div>` : nothing}
     </div>`}
 
     <!-- Transaktionsliste -->
@@ -213,21 +216,21 @@ export function renderBody() {
       <div class="budget-list-header section-toolbar">
         <div class="budget-list-header__lead">
           <h2 class="budget-list-header__title u-section-title" tabindex="-1">${t('budget.transactions')}</h2>
-          ${state.accountFilterId ? `
+          ${state.accountFilterId ? html`
           <button class="budget-account-chip" id="budget-clear-account-filter" type="button"
                   aria-label="${t('budget.clearAccountFilter')}">
             <i data-lucide="wallet" class="icon-sm" aria-hidden="true"></i>
-            <span>${esc(accountName(state.accountFilterId))}</span>
+            <span>${accountName(state.accountFilterId)}</span>
             <i data-lucide="x" class="icon-sm" aria-hidden="true"></i>
           </button>
-          ${statementCreditLimitHtml()}` : ''}
-          ${state.responsibleFilterId != null ? `
+          ${statementCreditLimitHtml()}` : nothing}
+          ${state.responsibleFilterId != null ? html`
           <button class="budget-account-chip" id="budget-clear-responsible-filter" type="button"
-                  aria-label="${esc(t('budget.clearResponsibleFilter'))}">
+                  aria-label="${t('budget.clearResponsibleFilter')}">
             <i data-lucide="user-round" class="icon-sm" aria-hidden="true"></i>
-            <span>${esc(responsibleFilterLabel(state))}</span>
+            <span>${responsibleFilterLabel(state)}</span>
             <i data-lucide="x" class="icon-sm" aria-hidden="true"></i>
-          </button>` : ''}
+          </button>` : nothing}
           ${budgetChipHtml()}
           ${ledgerSortNoteHtml()}
         </div>
@@ -235,20 +238,20 @@ export function renderBody() {
              filtert - mobil in seiner Icon-Form (layout.css, .section-toolbar),
              damit die erste Buchung nicht um eine Feldzeile nach unten rutscht.
              Es sucht in allen Monaten; die Statuszeile darunter sagt, wie viele. -->
-        ${renderPageSearch({
+        ${foreign(renderPageSearch({
     id: 'budget-ledger-search',
     label: t('budget.ledgerSearchLabel'),
     placeholder: t('budget.ledgerSearchPlaceholder'),
     value: state.ledgerQuery,
     clearLabel: t('common.searchClear'),
     className: 'budget-list-header__search',
-  })}
+  }))}
         <div class="budget-list-header__actions">${listToolsMenuHtml()}</div>
       </div>
       <div class="budget-subcategory-breakdown">
         ${renderSubcategoryBreakdowns()}
       </div>
-      <p class="budget-list-search__status" id="budget-ledger-status" role="status">${esc(ledgerStatusText())}</p>
+      <p class="budget-list-search__status" id="budget-ledger-status" role="status">${ledgerStatusText()}</p>
       <div class="budget-list" id="budget-list">
         ${renderEntries()}
       </div>
@@ -263,7 +266,7 @@ export function renderBody() {
 /** Die Reiter neben der Monatsuebersicht: jeder zeichnet sein eigenes Panel. */
 function renderSideTab(body: Element): boolean {
   if (state.activeTab === 'reports') {
-    setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--reports" data-scroll-port="budget" id="budget-reports-panel"></div>');
+    setHtml(body, html`<div class="budget-tab-panel page-scrollport budget-tab-panel--reports" data-scroll-port="budget" id="budget-reports-panel"></div>`);
     renderStats(body.querySelector('#budget-reports-panel'), {
       user: budgetMod._user, currency: state.currency,
       budgetMode: state.budgetMode, scope: state.scope,
@@ -295,7 +298,7 @@ function renderSideTab(body: Element): boolean {
     return true;
   }
   if (state.activeTab === 'plan') {
-    setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--reading budget-tab-panel--plan" data-scroll-port="budget" id="budget-plan-panel"></div>');
+    setHtml(body, html`<div class="budget-tab-panel page-scrollport budget-tab-panel--reading budget-tab-panel--plan" data-scroll-port="budget" id="budget-plan-panel"></div>`);
     renderPlans(body.querySelector('#budget-plan-panel'), {
       user: budgetMod._user, currency: state.currency, month: state.month,
       budgetMode: state.budgetMode, scope: state.scope,
@@ -310,7 +313,6 @@ function renderSideTab(body: Element): boolean {
   if (state.activeTab === 'loans') {
     setHtml(body, renderLoansPage());
     wireLoansPage();
-    if (window.lucide) lucide.createIcons({ el: body });
     growBars(body, { selector: '.budget-loan-card__progress span', memo: 'budget-loans' });
     return true;
   }
@@ -318,7 +320,6 @@ function renderSideTab(body: Element): boolean {
     const paint = () => {
       setHtml(body, renderAccountsPage());
       wireAccountsPage();
-      if (window.lucide) lucide.createIcons({ el: body });
     };
     paint(); // sofort aus dem State (beim Mount geladen)
     // Salden nach zwischenzeitlichen Einträgen frisch ziehen, ohne den Wechsel zu blockieren.
@@ -326,14 +327,14 @@ function renderSideTab(body: Element): boolean {
     return true;
   }
   if (state.activeTab === 'subscriptions') {
-    setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--subscriptions" data-scroll-port="budget" id="budget-subscriptions-panel"></div>');
+    setHtml(body, html`<div class="budget-tab-panel page-scrollport budget-tab-panel--subscriptions" data-scroll-port="budget" id="budget-subscriptions-panel"></div>`);
     renderSubscriptions(body.querySelector<HTMLElement>('#budget-subscriptions-panel')!, { user: budgetMod._user }).catch((err) => {
       console.error('[Budget] subscriptions render error:', err);
     });
     return true;
   }
   if (state.activeTab === 'split-expenses') {
-    setHtml(body, '<div class="budget-tab-panel page-scrollport budget-tab-panel--split-expenses" data-scroll-port="budget" id="budget-split-expenses-panel"></div>');
+    setHtml(body, html`<div class="budget-tab-panel page-scrollport budget-tab-panel--split-expenses" data-scroll-port="budget" id="budget-split-expenses-panel"></div>`);
     const panel = body.querySelector<HTMLElement>('#budget-split-expenses-panel')!;
     // Der Titel war bisher der Modulname („Geteilte Ausgaben") und die
     // Fehlermeldung stand darunter als Beschreibung - ein Leerzustand, der
@@ -358,7 +359,6 @@ function renderSideTab(body: Element): boolean {
 
 /** Die Bedienung der Monatsuebersicht, nachdem renderBody() sie gezeichnet hat. */
 function wireOverview(body: Element) {
-  if (window.lucide) lucide.createIcons({ el: body });
   // Die Kategorie-Balken wachsen an ihren Wert (vom letzten gezeigten aus) -
   // ihre Transition lief nie, weil der Endwert schon im Markup steht (ux.js).
   growBars(body, { selector: '.budget-bar-row__fill', memo: 'budget-categories' });
@@ -500,28 +500,28 @@ function wireOverview(body: Element) {
   // nativen click, der ueber die Delegation oben im Edit-Modal landet.
 }
 
-export function budgetChipHtml() {
-  let chip = '';
+export function budgetChipHtml(): Markup {
+  let chip: Markup = nothing;
   if (state.categoryFilter != null) {
     if (state.subcategoryFilter != null) {
-      chip = `<button class="budget-account-chip" type="button"
-                    data-clear-subcategory-category="${esc(state.categoryFilter)}"
-                    data-clear-subcategory-key="${esc(state.subcategoryFilter.key)}"
-                    aria-label="${esc(t('budget.clearCategoryFilter', {
+      chip = html`<button class="budget-account-chip" type="button"
+                    data-clear-subcategory-category="${state.categoryFilter}"
+                    data-clear-subcategory-key="${state.subcategoryFilter.key}"
+                    aria-label="${t('budget.clearCategoryFilter', {
                       name: categoryFilterLabel(),
-                    }))}">
+                    })}">
               <i data-lucide="tag" class="icon-sm" aria-hidden="true"></i>
-              <span>${esc(categoryFilterLabel())}</span>
+              <span>${categoryFilterLabel()}</span>
               <i data-lucide="x" class="icon-sm" aria-hidden="true"></i>
             </button>`;
     } else {
-      chip = `<button class="budget-account-chip" type="button"
-                    data-clear-category-filter="${esc(state.categoryFilter)}"
-                    aria-label="${esc(t('budget.clearCategoryFilter', {
+      chip = html`<button class="budget-account-chip" type="button"
+                    data-clear-category-filter="${state.categoryFilter}"
+                    aria-label="${t('budget.clearCategoryFilter', {
                       name: categoryLabel(state.categoryFilter),
-                    }))}">
+                    })}">
               <i data-lucide="tag" class="icon-sm" aria-hidden="true"></i>
-              <span>${esc(categoryLabel(state.categoryFilter))}</span>
+              <span>${categoryLabel(state.categoryFilter)}</span>
               <i data-lucide="x" class="icon-sm" aria-hidden="true"></i>
             </button>`;
     }

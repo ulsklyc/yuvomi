@@ -2,11 +2,13 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { LOAN_SORTS, DEFAULT_LOAN_SORT, normalizeLoanSort, sortLoans, groupLoans } from '/utils/loan-order.js';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { metricGlanceHtml } from '/utils/metric-glance.js';
@@ -17,12 +19,13 @@ import { readOnly } from '../read-only.ts';
 import { amountByRole, isBorrowedLoan, formatEntryDate } from '../format.ts';
 import { showBudgetError } from '../refusals.ts';
 import { refocusSegmented } from '../shell/fit.ts';
-import { entryPaint } from './entry-rows.ts';
+import { entryPaint, paintAttrs } from './entry-rows.ts';
 import { renderLoanCard } from './loan-card.ts';
 import { plannedToggleLabel } from './ledger.ts';
 import { markLoanPayment, deleteLoanPayment } from '../dialogs/loan-save.ts';
 import { openBudgetModal } from '../dialogs/entry-form.ts';
 import { openLoanReport } from '../dialogs/loan-report.ts';
+import { optionalAttr } from '../attrs.ts';
 import type { BudgetEntry, BudgetLoan, LoanPayment } from '../types.ts';
 import { showToast } from '/utils/toast-show.js';
 
@@ -63,9 +66,9 @@ function loanSummaryCards(summary: Record<string, any>): Array<{ label: string; 
   return cards;
 }
 
-function renderLoansDashboard() {
+function renderLoansDashboard(): Markup {
   const loans = state.loans?.loans ?? [];
-  if (!loans.length) return '';
+  if (!loans.length) return nothing;
 
   const summary = state.loans?.summary ?? {};
   const visibleLoans = filteredLoans();
@@ -84,15 +87,15 @@ function renderLoansDashboard() {
    * leer. Jetzt steht es vorn wie ein Abschnittskopf (`section-toolbar`), die
    * Werkzeuge am Ende; ein sichtbarer Titel "Darlehen" wiederholte nur den
    * Reiter (test:typography), er bleibt fuer die Gliederung unsichtbar. */
-  return `
+  return html`
     <section class="budget-loans">
-      ${metricGlanceHtml({
+      ${foreign(metricGlanceHtml({
     label: leadCard.label,
     value: leadCard.value,
     lead: true,
     everywhere: true,
     flows: restCards.map((card) => ({ label: card.label, amount: card.value })),
-  })}
+  }))}
       <div class="budget-loans__header section-toolbar">
         <!-- Unsichtbar wie bei den Konten: sichtbar wiederholte der Titel nur
              den Reiter "Darlehen" (test:typography). -->
@@ -104,29 +107,29 @@ function renderLoansDashboard() {
           ${[['active', 'budget.loanStatusActive'], ['paid', 'budget.loanStatusPaid'], ['all', 'budget.loanStatusAll']]
             .map(([id, key]) => {
               const on = state.loanStatusFilter === id;
-              return `<button class="segmented__item${on ? ' is-active' : ''}"
+              return html`<button class="segmented__item${on ? ' is-active' : ''}"
                   type="button" role="radio" data-tab-id="${id}" aria-checked="${on}"
                   tabindex="${on ? '0' : '-1'}">${t(key)}</button>`;
-            }).join('')}
+            })}
         </div>
-        ${state.loanFilterId ? `<span class="budget-list-header__filter">${esc(activeLoanLabel())}</span>` : ''}
+        ${state.loanFilterId ? html`<span class="budget-list-header__filter">${activeLoanLabel()}</span>` : nothing}
         ${loanSortNoteHtml()}
         <div class="panel-head__actions">
-          ${state.loanFilterId ? `
+          ${state.loanFilterId ? html`
           <button class="btn btn--secondary btn--sm" type="button" id="budget-clear-loan-filter">
             <i data-lucide="x" aria-hidden="true"></i>${t('budget.clearLoanFilter')}
-          </button>` : ''}
+          </button>` : nothing}
           ${loanToolsMenuHtml()}
         </div>
       </div>
-      ${summary.has_foreign_currency ? `<p class="form-hint budget-loan-hint">${t('budget.loanSummaryConverted', {
-        currency: esc(summary.currency || state.currency),
-      })}</p>` : ''}
-      ${visibleLoans.length ? `
+      ${summary.has_foreign_currency ? html`<p class="form-hint budget-loan-hint">${t('budget.loanSummaryConverted', {
+        currency: summary.currency || state.currency,
+      })}</p>` : nothing}
+      ${visibleLoans.length ? html`
         <div class="budget-loans__list">
           ${loanListHtml(visibleLoans)}
         </div>
-      ` : `
+      ` : html`
         <div class="budget-loans__empty">${t('budget.loansEmpty')}</div>
       `}
       ${renderLoanTransactions(visibleLoans)}
@@ -171,12 +174,12 @@ const LOAN_GROUP_LABELS: Record<string, string> = {
  * (`.list-group__title`, DESIGN.md "Ueberschrift ueber Inhalt"); sonst ohne.
  * `visibleLoans` ist schon sortiert, gruppiert wird dieselbe Menge.
  */
-function loanListHtml(visibleLoans: BudgetLoan[]) {
+function loanListHtml(visibleLoans: BudgetLoan[]): Markup[] {
   const groups = groupLoans(visibleLoans, loanSort());
-  if (!groups) return visibleLoans.map(renderLoanCard).join('');
-  return groups.map((group) => `
-          <h3 class="list-group__title budget-loans__group" data-loan-group="${group.id}">${esc(t(LOAN_GROUP_LABELS[group.id]))}</h3>
-          ${(group.loans as BudgetLoan[]).map(renderLoanCard).join('')}`).join('');
+  if (!groups) return visibleLoans.map(renderLoanCard);
+  return groups.map((group) => html`
+          <h3 class="list-group__title budget-loans__group" data-loan-group="${group.id}">${t(LOAN_GROUP_LABELS[group.id])}</h3>
+          ${(group.loans as BudgetLoan[]).map(renderLoanCard)}`);
 }
 
 /**
@@ -186,11 +189,11 @@ function loanListHtml(visibleLoans: BudgetLoan[]) {
  * Dieselbe leise Zeile wie der Darlehens-Filter darueber, als echter Knopf:
  * ein Tipp oeffnet das Sortiermenue (wireLoansPage).
  */
-function loanSortNoteHtml() {
+function loanSortNoteHtml(): Markup {
   const sort = loanSort();
-  if (sort === DEFAULT_LOAN_SORT) return '';
-  return `<button type="button" class="budget-list-header__filter budget-loans__sort-note" id="budget-loan-sort-note"
-                  aria-haspopup="menu" aria-controls="budget-loan-tools-menu">${esc(t('budget.loanSortActive', { sort: t(LOAN_SORT_LABELS[sort]) }))}</button>`;
+  if (sort === DEFAULT_LOAN_SORT) return nothing;
+  return html`<button type="button" class="budget-list-header__filter budget-loans__sort-note" id="budget-loan-sort-note"
+                  aria-haspopup="menu" aria-controls="budget-loan-tools-menu">${t('budget.loanSortActive', { sort: t(LOAN_SORT_LABELS[sort]) })}</button>`;
 }
 
 const LOAN_SORT_LABELS: Record<string, string> = {
@@ -208,24 +211,24 @@ const LOAN_SORT_LABELS: Record<string, string> = {
  * Welches Darlehen zuerst getilgt wird, entscheidet, wer seine Vertraege
  * kennt (#935).
  */
-function loanToolsMenuHtml() {
+function loanToolsMenuHtml(): Markup {
   const label = t('common.moreActions');
-  return `
+  return html`
     <button type="button" class="btn btn--secondary btn--icon budget-loan-tools popover-menu__trigger"
             popovertarget="budget-loan-tools-menu" aria-haspopup="menu" aria-expanded="false"
-            aria-label="${esc(label)}" title="${esc(label)}">
+            aria-label="${label}" title="${label}">
       <i data-lucide="ellipsis" class="icon-md" aria-hidden="true"></i>
     </button>
-    <div class="popover-menu budget-loan-tools-menu" id="budget-loan-tools-menu" popover role="menu" aria-label="${esc(label)}">
+    <div class="popover-menu budget-loan-tools-menu" id="budget-loan-tools-menu" popover role="menu" aria-label="${label}">
       <div class="popover-menu__group" role="group" aria-labelledby="budget-loan-tools-sort-label">
-        <div class="popover-menu__label" id="budget-loan-tools-sort-label">${esc(t('budget.loanSortLabel'))}</div>
+        <div class="popover-menu__label" id="budget-loan-tools-sort-label">${t('budget.loanSortLabel')}</div>
         ${LOAN_SORTS.map((id) => {
     const on = loanSort() === id;
-    return `
+    return html`
         <button type="button" role="menuitemradio" aria-checked="${on}" class="popover-menu__item" data-loan-sort="${id}">
-          <i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i><span>${esc(t(LOAN_SORT_LABELS[id]))}</span>
+          <i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i><span>${t(LOAN_SORT_LABELS[id])}</span>
         </button>`;
-  }).join('')}
+  })}
       </div>
     </div>`;
 }
@@ -258,25 +261,25 @@ function loanPaymentsFor(loans: BudgetLoan[]): Array<LoanPayment & { loan: Budge
  */
 const LOAN_PAYMENTS_PREVIEW_ROWS = 6;
 
-export function renderLoanTransactions(loans: BudgetLoan[]): string {
+export function renderLoanTransactions(loans: BudgetLoan[]): Markup {
   const payments = loanPaymentsFor(loans);
-  if (!payments.length) return '';
+  if (!payments.length) return nothing;
   const expanded = Boolean(state.loanPaymentsExpanded);
   const more = payments.length - LOAN_PAYMENTS_PREVIEW_ROWS;
   const row = ({ loan, ...payment }: LoanPayment & { loan: BudgetLoan }, i: number) => renderLoanPaymentEntry(loan, payment, { more: i >= LOAN_PAYMENTS_PREVIEW_ROWS });
-  const toggle = more > 0 ? `
+  const toggle = more > 0 ? html`
       <button type="button" class="budget-planned-toggle" data-action="toggle-loan-payments"
               aria-expanded="${expanded ? 'true' : 'false'}" aria-controls="budget-loan-transactions-list">
         <i data-lucide="chevron-down" class="icon-sm budget-planned-toggle__icon" aria-hidden="true"></i>
-        <span class="budget-planned-toggle__label">${esc(plannedToggleLabel(expanded, payments.length))}</span>
-      </button>` : '';
+        <span class="budget-planned-toggle__label">${plannedToggleLabel(expanded, payments.length)}</span>
+      </button>` : nothing;
 
-  return `<div class="budget-loan-transactions${expanded ? ' is-expanded' : ''}">
+  return html`<div class="budget-loan-transactions${expanded ? ' is-expanded' : ''}">
     <h2 class="budget-loan-transactions__title u-section-title">${t('budget.loanTransactions')}</h2>
     ${/* Traeger wie das Hauptbuch (Re-Critique 2026-09-28 P1-1): vorher lagen
-        * die Raten nackt auf der Buehne, der einzige Tab ohne Flaeche. */ ''}
+        * die Raten nackt auf der Buehne, der einzige Tab ohne Flaeche. */ nothing}
     <div class="row-carrier budget-loan-transactions__list" id="budget-loan-transactions-list">
-      ${payments.map(row).join('')}${toggle}
+      ${payments.map(row)}${toggle}
     </div>
   </div>`;
 }
@@ -340,7 +343,7 @@ export function loanRowTitle(loan: BudgetLoan, loans: BudgetLoan[] = state.loans
   return shared ? (loan.title || partner) : partner;
 }
 
-export function renderLoanPaymentEntry(loan: BudgetLoan, payment: LoanPayment, { more = false }: { more?: boolean } = {}): string {
+export function renderLoanPaymentEntry(loan: BudgetLoan, payment: LoanPayment, { more = false }: { more?: boolean } = {}): Markup {
   const entry = loanPaymentToEntry(loan, payment);
   const installment = t('budget.loanInstallmentNumber', {
     number: payment.installment_number,
@@ -360,7 +363,7 @@ export function renderLoanPaymentEntry(loan: BudgetLoan, payment: LoanPayment, {
   // gehoert zur Rate (budget.css `.budget-entry__sep`) und steht links neben
   // ihr; faellt die Rate in die zweite Zeile, liegt er links ausserhalb der
   // Zeile und ist abgeschnitten.
-  const meta = `<span class="budget-entry__date">${formatEntryDate(payment.paid_date)}</span><span class="budget-entry__installment"><span class="budget-entry__sep" aria-hidden="true">·</span>${esc(installment)}</span>`;
+  const meta = html`<span class="budget-entry__date">${formatEntryDate(payment.paid_date)}</span><span class="budget-entry__installment"><span class="budget-entry__sep" aria-hidden="true">·</span>${installment}</span>`;
   const rowTitle = loanRowTitle(loan);
   const borrowed = isBorrowedLoan(loan);
   const flow = borrowed ? 'expenses' : 'income';
@@ -372,19 +375,19 @@ export function renderLoanPaymentEntry(loan: BudgetLoan, payment: LoanPayment, {
     { currency: loan?.currency || state.currency }
   ).text;
 
-  return `
-    <div class="list-row budget-entry budget-entry--loan${more ? ' budget-entry--more' : ''}" data-loan-payment-id="${payment.id}" data-loan-id="${loan.id}" ${entry ? `data-entry-id="${entry.id}"` : ''}>
-      <div class="budget-entry__indicator budget-entry__indicator--${flow}"${flow === 'expenses' && entry ? entryPaint()(entry.category) : ''}></div>
+  return html`
+    <div class="list-row budget-entry budget-entry--loan${more ? ' budget-entry--more' : ''}" data-loan-payment-id="${payment.id}" data-loan-id="${loan.id}" ${optionalAttr('data-entry-id', entry ? String(entry.id) : '')}>
+      <div class="budget-entry__indicator budget-entry__indicator--${flow}" ${flow === 'expenses' && entry ? entryPaint()(entry.category) : paintAttrs('', '')}></div>
       <div class="list-row__main">
-        <div class="list-row__name budget-entry__title">${esc(rowTitle)}</div>
+        <div class="list-row__name budget-entry__title">${rowTitle}</div>
         <div class="list-row__meta budget-entry__meta">${meta}</div>
       </div>
       <div class="budget-entry__amount budget-entry__amount--${flow}">${amountText}</div>
-      ${readOnly() ? '' : `<div class="list-row__actions">
+      ${readOnly() ? nothing : html`<div class="list-row__actions">
         ${/* EIN MEHR-KNOPF (Entscheidung 2026-10-07): je Tilgungszeile standen
              Stift und Papierkorb. Die Eintraege tragen dieselben data-Attribute
-             wie die Knoepfe vorher - wireLoanPaymentActions bindet sie unveraendert. */ ''}
-        ${rowMenuHtml({
+             wie die Knoepfe vorher - wireLoanPaymentActions bindet sie unveraendert. */ nothing}
+        ${foreign(rowMenuHtml({
           id: `loan-payment-menu-${payment.id}`,
           label: t('common.moreActionsNamed', { name: `${rowTitle} · ${installment}` }),
           items: [
@@ -393,28 +396,28 @@ export function renderLoanPaymentEntry(loan: BudgetLoan, payment: LoanPayment, {
             { action: 'loan-payment-delete', icon: 'trash-2', label: t('common.delete'), danger: true,
               attrs: { 'data-loan-id': loan.id, 'data-payment-id': payment.id, 'data-entry-id': entry?.id ?? '' } },
           ],
-        })}
+        }))}
       </div>`}
     </div>
   `;
 }
 
-export function renderLoansPage() {
+export function renderLoansPage(): Markup {
   const loans = state.loans?.loans ?? [];
   if (!loans.length) {
     // Ohne Beschreibung: sie schickte „ueber die +-Schaltflaeche" zu einem
     // Weg, den der Knopf darunter selbst ist (Critique 2026-09-25).
     const ro = readOnly();
-    return `<div class="budget-tab-panel page-scrollport budget-tab-panel--loans" data-scroll-port="budget">
-      ${emptyStateHTML({
+    return html`<div class="budget-tab-panel page-scrollport budget-tab-panel--loans" data-scroll-port="budget">
+      ${foreign(emptyStateHTML({
     icon: 'hand-coins',
     title: t('budget.loansEmpty'),
     action: ro ? null : { tone: 'secondary', label: t('budget.newLoan'), icon: 'plus', attrs: { id: 'budget-empty-loan' } },
-  })}
+  }))}
     </div>`;
   }
 
-  return `<div class="budget-tab-panel page-scrollport budget-tab-panel--loans" data-scroll-port="budget">
+  return html`<div class="budget-tab-panel page-scrollport budget-tab-panel--loans" data-scroll-port="budget">
     ${renderLoansDashboard()}
   </div>`;
 }

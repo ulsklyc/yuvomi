@@ -2,8 +2,11 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
+import { directive } from 'lit-html/directive.js';
 import { t, formatDayMonth } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { ElementAttributes, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { categoryPaint } from '/utils/budget-category-colors.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { state } from '../state.ts';
@@ -11,6 +14,7 @@ import { readOnly } from '../read-only.ts';
 import { categoryColors, expenseCategories, subcategoryLabel, categoryLabel } from '../categories.ts';
 import { accountCurrency, accountName } from '../accounts.ts';
 import { isForecastMonth, amountByRole, formatEntryDate, isUpcomingEntry } from '../format.ts';
+import { optionalAttr } from '../attrs.ts';
 import type { BudgetEntry } from '../types.ts';
 
 /** Die Buchungszeilen selbst - einmal gebaut, von Liste und Gruppen benutzt. */
@@ -22,17 +26,34 @@ import type { BudgetEntry } from '../types.ts';
  * je Liste einmal entsteht, nicht je Zeile.
  * @returns {(category: string) => string} Attribute fuer den Punkt
  */
-export function entryPaint(): (category: string) => string {
+export function entryPaint(): (category: string) => ReturnType<typeof paintAttrs> {
   const index = categoryColors(state.summary?.byCategory);
   const catalog = (expenseCategories() as unknown as Array<{ key: string }>).map((c) => c.key);
   return (category: string) => {
     const { color, texture } = categoryPaint(index, category, catalog);
-    if (!color) return '';
-    return ` style="--entry-color:${color}"${texture ? ` data-texture="${texture}"` : ''}`;
+    return paintAttrs(color || '', texture || '');
   };
 }
 
-export function entryRows(list: BudgetEntry[], { fullDate = false, rowClass = '' }: { fullDate?: boolean; rowClass?: string } = {}) {
+class PaintAttributes extends ElementAttributes {
+  override render(_color: string, _texture: string): unknown {
+    return nothing;
+  }
+
+  protected attributes([color, texture]: unknown[]) {
+    // Ohne Farbe kein Attribut, auch keine Textur (wie zuvor der leere String).
+    return {
+      style: color ? `--entry-color:${color}` : null,
+      'data-texture': color && texture ? String(texture) : null,
+    };
+  }
+}
+
+/** Farbe und Textur des Punkts als Attribute (`<div ${paintAttrs(color, texture)}>`); leer setzt nichts. */
+export const paintAttrs = directive(PaintAttributes);
+
+
+export function entryRows(list: BudgetEntry[], { fullDate = false, rowClass = '' }: { fullDate?: boolean; rowClass?: string } = {}): Markup[] {
   const ro = readOnly();
   // In einem Prognose-Monat liegt JEDE Zeile nach heute - dort sagt es der
   // Titel der Bilanz, und ein Symbol in jeder Metazeile waere Wiederholung.
@@ -43,7 +64,7 @@ export function entryRows(list: BudgetEntry[], { fullDate = false, rowClass = ''
     const isTransfer = Boolean(e.transfer_entry_id);
     const amtClass  = isTransfer ? 'budget-entry__amount--transfer' : isIncome ? 'budget-entry__amount--income' : 'budget-entry__amount--expenses';
     const indClass  = isTransfer ? 'budget-entry__indicator--transfer' : isIncome ? 'budget-entry__indicator--income' : 'budget-entry__indicator--expenses';
-    const indPaint  = isTransfer || isIncome ? '' : paint(e.category);
+    const indPaint  = isTransfer || isIncome ? paintAttrs('', '') : paint(e.category);
     // Rolle `flow`: eine einzelne Kontobewegung trägt immer ein Vorzeichen, und
     // das Vorzeichen kommt aus dem Zahlformat (signDisplay), nicht aus einem
     // vorangestellten '+' - sonst steht es in RTL-Locales auf der falschen Seite.
@@ -64,8 +85,8 @@ export function entryRows(list: BudgetEntry[], { fullDate = false, rowClass = ''
      * stehen in KEINER Monatsansicht, dort trägt die Zeile das volle Datum. */
     const date      = fullDate ? formatEntryDate(e.date) : formatDayMonth(e.date);
     const recurTag  = e.is_recurring
-      ? ` <span class="budget-recur-mark" role="img" aria-label="${t('budget.recurringLabel')}"><i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i></span>${e.recurrence_virtual ? ' ' + t('budget.virtualBudgetBadge') : ''}`
-      : (e.recurrence_parent_id ? ` <span class="budget-recur-mark" role="img" aria-label="${t('budget.recurringInstanceLabel')}"><i data-lucide="corner-down-left" class="icon-sm" aria-hidden="true"></i></span>` : '');
+      ? html` <span class="budget-recur-mark" role="img" aria-label="${t('budget.recurringLabel')}"><i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i></span>${e.recurrence_virtual ? ' ' + t('budget.virtualBudgetBadge') : ''}`
+      : (e.recurrence_parent_id ? html` <span class="budget-recur-mark" role="img" aria-label="${t('budget.recurringInstanceLabel')}"><i data-lucide="corner-down-left" class="icon-sm" aria-hidden="true"></i></span>` : nothing);
     /* DIE UNTERKATEGORIE STEHT IN DER DETAILFLÄCHE.
      *
      * Sie war das vierte Element einer Zeile, die bei 390px 156px Textspalte
@@ -78,18 +99,18 @@ export function entryRows(list: BudgetEntry[], { fullDate = false, rowClass = ''
     const categoryMeta = state.categoryFilter != null
       ? (e.details_hidden || !e.subcategory ? '' : subcategoryLabel(e.subcategory))
       : categoryLabel(e.category);
-    const categoryMetaText = categoryMeta ? ` · ${esc(categoryMeta)}` : '';
+    const categoryMetaText = categoryMeta ? ` · ${categoryMeta}` : '';
     const acctName = accountName(e.account_id);
     /* Das Trennzeichen gehört IN den Span, nicht davor: das Konto fällt unter
      * 480px Containerbreite weg (budget.css), und ein Separator davor bliebe
      * als „·" am Zeilenende stehen. */
     const acctMeta = acctName
-      ? `<span class="budget-entry__account"> · <i data-lucide="wallet" class="icon-sm" aria-hidden="true"></i>${esc(acctName)}</span>`
-      : '';
+      ? html`<span class="budget-entry__account"> · <i data-lucide="wallet" class="icon-sm" aria-hidden="true"></i>${acctName}</span>`
+      : nothing;
     // Im personal-Modus geteilte Einträge klar als Haushalts-Topf kennzeichnen (#476/#505).
     const sharedBadge = (state.budgetMode === 'personal' && e.visibility === 'shared')
-      ? ` <span class="budget-badge budget-badge--shared">${esc(t('budget.householdBadge'))}</span>`
-      : '';
+      ? html` <span class="budget-badge budget-badge--shared">${t('budget.householdBadge')}</span>`
+      : nothing;
     // Fremde Buchung, die nur ihren Betrag teilt (#659). Die Zeile bleibt
     // stehen, damit die Summe der Liste den Kontostand ergibt - ohne sie fehlte
     // im Saldo ein Betrag, den nichts erklaert. Was fehlt, ist der Zweck, und
@@ -97,22 +118,22 @@ export function entryRows(list: BudgetEntry[], { fullDate = false, rowClass = ''
     // sonst laese sich die Maske als Datenfehler.
     const masked = !!e.details_hidden;
     const maskedBadge = masked
-      ? ` <span class="budget-badge budget-badge--masked">${esc(t('budget.amountOnlyBadge'))}</span>`
-      : '';
+      ? html` <span class="budget-badge budget-badge--masked">${t('budget.amountOnlyBadge')}</span>`
+      : nothing;
     const displayTitle = masked ? t('budget.maskedEntryTitle') : e.title;
     const partnerAccount = e.transfer_account_id ?? state.entries.find(row => row.id === e.transfer_entry_id)?.account_id;
     const sourceName = accountName(isIncome ? partnerAccount : e.account_id);
     const targetName = accountName(isIncome ? e.account_id : partnerAccount);
-    const transferMark = isTransfer ? ` <span class="budget-badge budget-badge--transfer"><i data-lucide="arrow-left-right" class="icon-sm" aria-hidden="true"></i>${esc(t('budget.typeTransfer'))}</span>` : '';
+    const transferMark = isTransfer ? html` <span class="budget-badge budget-badge--transfer"><i data-lucide="arrow-left-right" class="icon-sm" aria-hidden="true"></i>${t('budget.typeTransfer')}</span>` : nothing;
     const transferRoute = isTransfer && !masked && sourceName && targetName
-      ? ` · <span class="budget-transfer-route"><bdi>${esc(sourceName)}</bdi> <span class="budget-transfer-route__arrow" aria-hidden="true">→</span> <bdi>${esc(targetName)}</bdi></span>` : '';
+      ? html` · <span class="budget-transfer-route"><bdi>${sourceName}</bdi> <span class="budget-transfer-route__arrow" aria-hidden="true">→</span> <bdi>${targetName}</bdi></span>` : nothing;
     // Beleg-Marke (#583): zeigt an, dass zu dieser Buchung ein Nachweis liegt.
     // Zählt bewusst nicht mit - die Zahl beantwortet keine Frage, die man vor
     // dem Öffnen der Buchung hat.
     const receiptCount = masked ? 0 : (e.attachments?.length ?? 0);
     const receiptMark = receiptCount
-      ? ` <span class="budget-recur-mark" role="img" aria-label="${esc(t('budget.receiptsAttachedLabel', { count: receiptCount }))}"><i data-lucide="paperclip" class="icon-sm" aria-hidden="true"></i></span>`
-      : '';
+      ? html` <span class="budget-recur-mark" role="img" aria-label="${t('budget.receiptsAttachedLabel', { count: receiptCount })}"><i data-lucide="paperclip" class="icon-sm" aria-hidden="true"></i></span>`
+      : nothing;
 
     // Erwartete Buchung (#637): sichtbar, aber erkennbar noch nicht passiert -
     // sie zaehlt in keiner Summe mit, und das muss die Zeile sagen, sonst wirkt
@@ -125,11 +146,11 @@ export function entryRows(list: BudgetEntry[], { fullDate = false, rowClass = ''
      * laufenden Monat sagt ein Symbol mit Namen, was der Ring bedeutet. */
     const upcoming = isUpcomingEntry(e);
     const upcomingMark = upcoming && markUpcoming
-      ? ` <span class="budget-recur-mark" role="img" aria-label="${esc(t('budget.upcomingLabel'))}"><i data-lucide="calendar-clock" class="icon-sm" aria-hidden="true"></i></span>`
-      : '';
+      ? html` <span class="budget-recur-mark" role="img" aria-label="${t('budget.upcomingLabel')}"><i data-lucide="calendar-clock" class="icon-sm" aria-hidden="true"></i></span>`
+      : nothing;
     const pendingBadge = pending
-      ? ` <span class="budget-badge budget-badge--pending">${esc(t('budget.pendingBadge'))}</span>`
-      : '';
+      ? html` <span class="budget-badge budget-badge--pending">${t('budget.pendingBadge')}</span>`
+      : nothing;
     // Das Verbuchen ist die Handlung, „erwartet" der Zustand: bei `budget:
     // read` geht der Knopf, die Plakette daneben bleibt und sagt es weiter.
     /* ERWARTETE ABO-ZAHLUNG EINES FOLGEMONATS (#1844). Der Server rechnet sie
@@ -142,10 +163,10 @@ export function entryRows(list: BudgetEntry[], { fullDate = false, rowClass = ''
      * oeffnen, in dem sich nichts aendern liesse. */
     const fromSubscription = e.expected === true && e.subscription_id != null;
     const confirmBtn = pending && !ro && !fromSubscription
-      ? `<button class="row-action" data-action="confirm" data-id="${e.id}" aria-label="${esc(t('budget.confirmAction'))}: ${esc(e.title)}">
+      ? html`<button class="row-action" data-action="confirm" data-id="${e.id}" aria-label="${t('budget.confirmAction')}: ${e.title}">
           <i data-lucide="check" class="icon-md" aria-hidden="true"></i>
         </button>`
-      : '';
+      : nothing;
 
     /* Tastatur- und Screenreader-Zugang zur Edit-Flaeche haengt am TITEL-
      * Button, nicht an der Zeile: role=button auf der Zeile machte Loeschen/
@@ -159,27 +180,28 @@ export function entryRows(list: BudgetEntry[], { fullDate = false, rowClass = ''
      * Bei `budget: read` bleibt die Zeile ein Knopf, oeffnet aber die
      * LESEANSICHT (openBudgetModal verzweigt, P1-Muster). Deshalb verspricht
      * sein Name dort kein „bearbeiten": Titel und Betrag, nichts weiter. */
-    const rowInteraction = masked ? ''
-      : fromSubscription ? `data-open-subscription="${Number(e.subscription_id)}"`
-        : `data-id="${e.id}"`;
+    const rowInteraction = masked ? optionalAttr('', '')
+      : fromSubscription ? optionalAttr('data-open-subscription', String(Number(e.subscription_id)))
+        : optionalAttr('data-id', String(e.id));
     // Seit R24 (E1) oeffnet der Tipp auch mit Schreibrecht das Leseblatt -
     // der Name verspricht deshalb in keinem Fall mehr "bearbeiten".
     const titleAction = fromSubscription
-      ? `${esc(t('budget.expectedSubscriptionOpen'))}: `
+      ? `${t('budget.expectedSubscriptionOpen')}: `
       : '';
+    const titleLabel = `${titleAction}${isTransfer ? `${t('budget.typeTransfer')}, ` : ''}${e.title}, ${amountText}`;
     const titleCell = masked
-      ? `<div class="list-row__name budget-entry__title">${esc(displayTitle)}${sharedBadge}${maskedBadge}${pendingBadge}${transferMark}</div>`
-      : `<button class="list-row__name budget-entry__title" type="button"
-           aria-label="${titleAction}${isTransfer ? `${esc(t('budget.typeTransfer'))}, ` : ''}${esc(e.title)}, ${amountText}">${esc(displayTitle)}${sharedBadge}${maskedBadge}${pendingBadge}${transferMark}</button>`;
+      ? html`<div class="list-row__name budget-entry__title">${displayTitle}${sharedBadge}${maskedBadge}${pendingBadge}${transferMark}</div>`
+      : html`<button class="list-row__name budget-entry__title" type="button"
+           aria-label="${titleLabel}">${displayTitle}${sharedBadge}${maskedBadge}${pendingBadge}${transferMark}</button>`;
     // ZUSTAENDIGE (#1057) als Avatar-Stapel in der Metazeile - dieselbe Sprache,
     // die Kalender und Aufgaben fuer "wer gehoert dazu" schon sprechen. Bei
     // einer maskierten Buchung faellt er weg: deren Zweck bleibt verborgen, und
     // wer sich darum kuemmert, gehoert dazu (#659).
     const responsibleMark = (!masked && (e.responsible_users?.length))
-      ? ` · <button type="button" class="budget-responsible-chip" data-responsible="${e.responsible_users[0].id}"
-             aria-label="${esc(t('budget.responsibleFilterTo', { name: e.responsible_users[0].display_name ?? '' }))}"
-           >${renderAvatarStack(e.responsible_users, { size: 16, maxVisible: 3 })}</button>`
-      : '';
+      ? html` · <button type="button" class="budget-responsible-chip" data-responsible="${e.responsible_users[0].id}"
+             aria-label="${t('budget.responsibleFilterTo', { name: e.responsible_users[0].display_name ?? '' })}"
+           >${foreign(renderAvatarStack(e.responsible_users, { size: 16, maxVisible: 3 }))}</button>`
+      : nothing;
     // EINE ZEILENBEDIENUNG (R14 P8, A5 P2-6): die Zeile oeffnet die Buchung,
     // Loeschen steht in deren Blatt (#bm-delete) - an der Zeile bleibt nur die
     // Folgeaktion „Verbuchen". Der dauerhafte Papierkorb neben dem Betrag war
@@ -189,12 +211,12 @@ export function entryRows(list: BudgetEntry[], { fullDate = false, rowClass = ''
      * Mehr-Knopf nur fuer "Loeschen" kostete mobil 34px Textspalte, und die
      * Metazeile brach in 6 von 9 sichtbaren Zeilen um (390px, gemessen). D10
      * verlangt "hoechstens EINE Handlung, dann Mehr" - nicht einen leeren Mehr. */
-    const rowActions = (masked || ro) ? '' : `
+    const rowActions = (masked || ro) ? nothing : html`
           ${confirmBtn}`;
 
-    return `
+    return html`
       <div class="list-row budget-entry${pending ? ' budget-entry--pending' : ''}${upcoming ? ' budget-entry--upcoming' : ''}${masked ? ' budget-entry--masked' : ''}${rowClass ? ` ${rowClass}` : ''}" ${rowInteraction}>
-        <div class="budget-entry__indicator ${indClass}"${indPaint}></div>
+        <div class="budget-entry__indicator ${indClass}" ${indPaint}></div>
         <div class="list-row__main">
           ${titleCell}
           ${/* DIE ZEICHEN STEHEN AM DATUM (R21 S9b, Critique a4). Am Ende der
@@ -202,7 +224,7 @@ export function entryRows(list: BudgetEntry[], { fullDate = false, rowClass = ''
                Wiederkehr-Zeichen stand allein in Zeile 3 (Krankenversicherung).
                Ein geschuetztes Leerzeichen hilft nicht: Chrome bricht vor
                jedem atomaren Inline-Element. Neben dem kurzen Datum steht es
-               immer in der ersten Zeile und sagt, wann und wie oft. */ ''}
+               immer in der ersten Zeile und sagt, wann und wie oft. */ nothing}
           <div class="list-row__meta budget-entry__meta">${date}${upcomingMark}${recurTag}${receiptMark}${categoryMetaText}${isTransfer ? transferRoute : acctMeta}${responsibleMark}</div>
         </div>
         <div class="budget-entry__amount ${amtClass}">${amountText}</div>
@@ -210,5 +232,5 @@ export function entryRows(list: BudgetEntry[], { fullDate = false, rowClass = ''
         </div>
       </div>
     `;
-  }).join('');
+  });
 }

@@ -2,8 +2,11 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { sharePercent, roundToCurrency } from '/utils/money.js';
 import { trendMarkup } from '/utils/metric-card.js';
 import { categoryColor, categoryTexture } from '/utils/budget-category-colors.js';
@@ -13,6 +16,7 @@ import { categoryLabel, categoryColors, subcategoryLabel, getSubcategories, expe
 import { viewCurrency } from '../accounts.ts';
 import { amountByRole } from '../format.ts';
 import { visibleEntries } from './ledger.ts';
+import { optionalAttr } from '../attrs.ts';
 import type { BudgetEntry, BudgetSummary } from '../types.ts';
 
 type BlockKind = 'expenses' | 'income' | 'transfers';
@@ -87,8 +91,8 @@ function blockAmountText(amount: number, kind: BlockKind): string {
 }
 
 /* Wie in der Statistik: der Anteil steht nur bei Ausgaben, leise hinter dem Betrag. */
-function shareHtml(part: number, total: number): string {
-  return ` <span class="budget-bar-row__share">${esc(sharePercent(part, total))}</span>`;
+function shareHtml(part: number, total: number): Markup {
+  return html` <span class="budget-bar-row__share">${sharePercent(part, total)}</span>`;
 }
 
 // Screenreader-Zusammenfassung des Kategorie-Diagramms (Audit 1.7): je Block
@@ -142,11 +146,11 @@ export function chartHasMore(blocks: ChartBlocks): boolean {
 /* Die Summe des eingeklappten Einnahmen-Blocks, als zweite Zeile unter dem
  * Titel „Nach Kategorie". Sie steht nur, solange der Block selbst verborgen
  * ist (einspaltig, eingeklappt) - budget.css blendet sie sonst aus. */
-export function chartIncomeLine(blocks: ChartBlocks): string {
-  if (chartLeadKind(blocks) !== 'expenses' || !blocks.income.length) return '';
-  return `
+export function chartIncomeLine(blocks: ChartBlocks): Markup {
+  if (chartLeadKind(blocks) !== 'expenses' || !blocks.income.length) return nothing;
+  return html`
           <p class="budget-chart-head__income">
-            <span>${esc(t('budget.income'))}</span>
+            <span>${t('budget.income')}</span>
             <span class="budget-chart-head__income-amount">${amountByRole(blockTotal(blocks.income), 'flow', { currency: viewCurrency() }).text}</span>
           </p>`;
 }
@@ -195,35 +199,35 @@ export function toggleCategoryChart(): void {
  * Buchung bei y=354. `budget-glance--fold` stellt Etikett und Saldo in EINE
  * Zeile; Ein/Aus und die Kategorien-Zeile erscheinen erst, wenn die Bilanz
  * aufgeklappt ist (panel.css). Die Zahl fuehrt weiter, eine Stufe kleiner. */
-export function balanceGlanceHtml(s: BudgetSummary, { expensesOnly, forecast, balanceTone }: { expensesOnly: boolean; forecast: boolean; balanceTone: string }): string {
+export function balanceGlanceHtml(s: BudgetSummary, { expensesOnly, forecast, balanceTone }: { expensesOnly: boolean; forecast: boolean; balanceTone: string }): Markup {
   const tone = forecast ? 'forecast'
     : balanceTone === 'metric-card--balance-positive' ? 'positive'
       : balanceTone === 'metric-card--balance-negative' ? 'negative' : 'neutral';
   const lead = expensesOnly
     ? { label: t('budget.expenses'), value: amountByRole(s.expenses, 'total', { currency: viewCurrency() }).text, tone: 'neutral' }
     : { label: t(forecast ? 'budget.summaryTitleForecast' : 'budget.balance'), value: amountByRole(s.balance, 'balance', { currency: viewCurrency() }).text, tone };
-  const flows = expensesOnly ? '' : `
+  const flows = expensesOnly ? nothing : html`
         <span class="budget-glance__flows">
-          <span class="budget-glance__flow">${esc(t('budget.income'))} <span class="budget-glance__amount">${amountByRole(s.income, 'total', { currency: viewCurrency() }).text}</span></span>
-          <span class="budget-glance__flow">${esc(t('budget.expenses'))} <span class="budget-glance__amount">${amountByRole(s.expenses, 'total', { currency: viewCurrency() }).text}</span></span>
+          <span class="budget-glance__flow">${t('budget.income')} <span class="budget-glance__amount">${amountByRole(s.income, 'total', { currency: viewCurrency() }).text}</span></span>
+          <span class="budget-glance__flow">${t('budget.expenses')} <span class="budget-glance__amount">${amountByRole(s.expenses, 'total', { currency: viewCurrency() }).text}</span></span>
         </span>`;
   const count = s.byCategory?.length ?? 0;
-  return `
+  return html`
     <div class="row-carrier budget-glance budget-glance--fold ${(glanceLeadClass as (value?: string) => string)(lead.value)}">
       <button type="button" class="budget-glance__row budget-glance__balance" id="budget-balance-more"
               aria-expanded="${state.balanceExpanded ? 'true' : 'false'}" aria-controls="budget-balance-details">
         <span class="budget-glance__lead">
-          <span class="budget-glance__label">${esc(lead.label)}</span>
+          <span class="budget-glance__label">${lead.label}</span>
           <span class="budget-glance__value budget-glance__value--${lead.tone}">${lead.value}</span>
         </span>${flows}
         <i data-lucide="chevron-down" class="icon-sm budget-glance__chevron" aria-hidden="true"></i>
       </button>
-      ${count ? `
+      ${count ? html`
       <button type="button" class="budget-glance__row budget-glance__categories" id="budget-categories-more"
               aria-expanded="${state.categoriesExpanded ? 'true' : 'false'}" aria-controls="budget-chart">
-        <span class="budget-glance__title">${esc(t('budget.showAllCategories', { count }))}</span>
+        <span class="budget-glance__title">${t('budget.showAllCategories', { count })}</span>
         <i data-lucide="chevron-down" class="icon-sm budget-glance__chevron" aria-hidden="true"></i>
-      </button>` : ''}
+      </button>` : nothing}
     </div>`;
 }
 
@@ -234,7 +238,7 @@ export function toggleBalanceDetails(): void {
   budgetMod._container?.querySelector('#budget-balance-more')?.setAttribute('aria-expanded', state.balanceExpanded ? 'true' : 'false');
 }
 
-export function renderCategoryBars(byCategory: CategoryRow[]): string {
+export function renderCategoryBars(byCategory: CategoryRow[]): Markup[] {
   const blocks = categoryBlocks(byCategory);
   const leadKind = chartLeadKind(blocks);
   // DIE KATEGORIE TRAEGT IHRE FARBE (Critique 2026-10-16, D9): dieselbe wie
@@ -249,10 +253,10 @@ export function renderCategoryBars(byCategory: CategoryRow[]): string {
     const total = blockTotal(rows);
     const titleId = `budget-chart-${kind}-title`;
     const lead = kind === leadKind;
-    return `
+    return html`
       <section class="budget-chart-block budget-chart-block--${kind}${lead ? ' budget-chart-block--lead' : ''}" aria-labelledby="${titleId}">
         <h3 class="budget-chart-block__title" id="${titleId}">
-          <span>${esc(t(labelKey))}</span>
+          <span>${t(labelKey)}</span>
           <span class="budget-chart-block__total">${blockAmountText(blockTotal(rows), kind)}</span>
         </h3>
         <div class="budget-chart-block__rows">
@@ -263,7 +267,7 @@ export function renderCategoryBars(byCategory: CategoryRow[]): string {
              * zeichnete (Critique 2026-08-13). Sichtbar bleibt der Zwerg als
              * LAENGE im CSS (der Stummel am Bahnanfang), nicht als Anteil. */
             const scale = Math.abs(r.amount) / max;
-            const label = esc(categoryLabel(r.category));
+            const label = categoryLabel(r.category);
 
             /* GEDRUECKT HEISST: DANACH WIRD GEFILTERT. Der Filter kennt nur die
              * Kategorie, nicht die Richtung (visibleEntries) - eine Kategorie
@@ -272,27 +276,27 @@ export function renderCategoryBars(byCategory: CategoryRow[]): string {
              * dann die Wahrheit, kein Versehen. `data-category-kind` sagt nur,
              * WELCHER der beiden getippt wurde: dort bleibt der Fokus. */
             const selected = state.categoryFilter === r.category;
-            return `
+            return html`
             <button
               type="button"
               class="budget-bar-row${lead && i < CHART_LEAD ? ' budget-bar-row--lead' : ''}${selected ? ' is-category-selected' : ''}"
-              data-category-filter="${esc(r.category)}"
+              data-category-filter="${r.category}"
               data-category-kind="${kind}"
               aria-pressed="${selected ? 'true' : 'false'}"
               >
               <span class="budget-bar-row__label" title="${label}">${label}</span>
               <span class="budget-bar-row__track" style="--bar-visible:${r.amount !== 0 ? 1 : 0}${kind === 'expenses' && categoryColor(colors, r.category) ? `;--bar-fill:${categoryColor(colors, r.category)}` : ''}">
-                <span class="budget-bar-row__fill budget-bar-row__fill--${kind}" style="--bar-scale:${scale.toFixed(4)}"${kind === 'expenses' && categoryTexture(colors, r.category) ? ` data-texture="${categoryTexture(colors, r.category)}"` : ''} data-bar-key="${kind}:${esc(String(r.category))}"></span>
+                <span class="budget-bar-row__fill budget-bar-row__fill--${kind}" style="--bar-scale:${scale.toFixed(4)}" ${optionalAttr('data-texture', kind === 'expenses' ? categoryTexture(colors, r.category) || '' : '')} data-bar-key="${kind}:${String(r.category)}"></span>
               </span>
-              <span class="budget-bar-row__amount">${blockAmountText(r.amount, kind)}${kind === 'expenses' ? shareHtml(r.amount, total) : ''}</span>
+              <span class="budget-bar-row__amount">${blockAmountText(r.amount, kind)}${kind === 'expenses' ? shareHtml(r.amount, total) : nothing}</span>
             </button>`;
-          }).join('')}
+          })}
         </div>
       </section>`;
-  }).join('');
+  });
 }
 
-function subcategoryRows(category: string, entries: BudgetEntry[]): string {
+function subcategoryRows(category: string, entries: BudgetEntry[]): Markup[] | null {
   const groups = new Map<string, BudgetEntry[]>();
 
   for (const entry of entries) {
@@ -304,7 +308,7 @@ function subcategoryRows(category: string, entries: BudgetEntry[]): string {
     groups.get(key)!.push(entry);
   }
 
-  if (groups.size < 2) return '';
+  if (groups.size < 2) return null;
 
   const rows = [...groups.entries()].map(([key, items]) => {
     const amount = items.reduce(
@@ -339,26 +343,26 @@ function subcategoryRows(category: string, entries: BudgetEntry[]): string {
     const selected = state.subcategoryFilter?.category === category
       && state.subcategoryFilter!.key === row.key;
     const scale = (Math.abs(row.amount) / (categoryTotal || 1)).toFixed(4);
-    return `
+    return html`
       <button type="button"
               class="budget-bar-row${selected ? ' is-category-selected' : ''}"
-              data-subcategory-category="${esc(category)}"
-              data-subcategory-filter="${esc(row.key)}"
+              data-subcategory-category="${category}"
+              data-subcategory-filter="${row.key}"
               aria-pressed="${selected ? 'true' : 'false'}">
-        <span class="budget-bar-row__label">${esc(row.label)}</span>
-        <span class="budget-bar-row__track"${parentFill ? ` style="--bar-fill:${parentFill}"` : ''}>
+        <span class="budget-bar-row__label">${row.label}</span>
+        <span class="budget-bar-row__track" ${optionalAttr('style', parentFill ? `--bar-fill:${parentFill}` : '')}>
           <span class="budget-bar-row__fill budget-bar-row__fill--${kind}"
-                style="--bar-scale:${scale}"${parentTexture ? ` data-texture="${parentTexture}"` : ''}></span>
+                style="--bar-scale:${scale}" ${optionalAttr('data-texture', parentTexture || '')}></span>
         </span>
         <span class="budget-bar-row__amount">
-          ${amountByRole(row.amount, 'flow', { currency: viewCurrency() }).text}${kind === 'expenses' && row.amount !== 0 ? shareHtml(row.amount, categoryTotal) : ''}
+          ${amountByRole(row.amount, 'flow', { currency: viewCurrency() }).text}${kind === 'expenses' && row.amount !== 0 ? shareHtml(row.amount, categoryTotal) : nothing}
         </span>
       </button>`;
-  }).join('');
+  });
 }
 
-export function renderSubcategoryBreakdowns(): string {
-  if (!state.categoryFilter) return '';
+export function renderSubcategoryBreakdowns(): Markup {
+  if (!state.categoryFilter) return nothing;
 
   const entries = visibleEntries({ ignoreSubcategory: true });
 
@@ -370,17 +374,17 @@ export function renderSubcategoryBreakdowns(): string {
   const titleId = `budget-subcategory-${category}`;
 
   return rows
-    ? `<section class="budget-subcategory-breakdown-row"
-                aria-labelledby="${esc(titleId)}">
-          <h3 class="budget-chart-block__title" id="${esc(titleId)}">
-            <span>${esc(categoryLabel(category))}</span>
+    ? html`<section class="budget-subcategory-breakdown-row"
+                aria-labelledby="${titleId}">
+          <h3 class="budget-chart-block__title" id="${titleId}">
+            <span>${categoryLabel(category)}</span>
             <span class="budget-chart-block__total">${amountByRole(total, 'total', { currency: viewCurrency() }).text}</span>
           </h3>
           <div class="budget-chart-block__rows">
             ${rows}
           </div>
         </section>`
-    : '';
+    : nothing;
 }
 
 /**
@@ -401,22 +405,22 @@ export function renderSubcategoryBreakdowns(): string {
  * @param {number} prev      Vormonatswert (im selben Raum)
  * @param {string} prevLabel Kurzname des Vormonats (z.B. "Mär")
  */
-export function renderTrend(current: number, prev: number, prevLabel: string): string {
+export function renderTrend(current: number, prev: number, prevLabel: string): Markup {
   // Auf die Waehrung gerundet (Critique R19, roundToCurrency): die feste
   // Schwelle 0,005 kannte nur Waehrungen mit zwei Nachkommastellen.
   // Der Vergleich steht in derselben Waehrung wie die Karte darueber (#2302).
   const delta = roundToCurrency(current - prev, viewCurrency());
   if (delta === 0) {
-    return trendMarkup({
+    return html`${foreign(trendMarkup({
       delta: 0, text: esc(t('budget.trendNeutral', { month: prevLabel })), icon: false,
-    });
+    }))}`;
   }
   // Rolle `flow`: eine Veränderung gegenüber dem Vormonat trägt immer ein
   // Vorzeichen, aus demselben Zahlformat wie die Buchungen selbst. Den Pfeil
   // setzt utils/metric-card.js; ohne `betterWhen` bleibt die Farbe neutral.
   const deltaText = amountByRole(delta, 'flow', { currency: viewCurrency() }).text;
-  return trendMarkup({
+  return html`${foreign(trendMarkup({
     delta,
     text: esc(t('budget.trendDelta', { amount: deltaText, month: prevLabel })),
-  });
+  }))}`;
 }

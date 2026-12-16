@@ -53,7 +53,7 @@ const miniDomAbraeumen = installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { pathAccess } = await import('../public/utils/module-access.js');
-const { __test: budget } = await import('../public/pages/budget/index.ts');
+const { budgetDoor: budget } = await import('./budget-door.js');
 const { __test: plans } = await import('../public/pages/budget/plans.ts');
 // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: abosPage } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
@@ -1565,7 +1565,7 @@ test('Kontoauszug: der Kreditrahmen aus dem Konto-Dialog steht im Kopf - in beid
   for (const modus of ['read', 'write']) {
     const html = kopf(modus, karte);
     assert.match(html, /id="budget-clear-account-filter"/, `${modus}: der Auszug ist offen`);
-    assert.match(html, /<div class="budget-list-header__filter">budget\.creditLimitLabel 2\.000,00\s€<\/div>/,
+    assert.match(html, /<div class="budget-list-header__filter">budget\.creditLimitLabel 2\.000,00(?:\s|&nbsp;)€<\/div>/,
       `${modus}: der Rahmen steht im Kopf des Auszugs`);
   }
   // Die Antwort folgt dem Datensatz: kein Rahmen gesetzt, oder gar keine Kreditkarte - keine Zeile.

@@ -1745,7 +1745,8 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
     ['contacts', /contact-item" data-id=\$\{c\.id\}/],
     // Die erwartete Abo-Zeile (#1844) hat keine Buchung und damit keine id;
     // jede Zeile MIT Buchung traegt sie weiter.
-    ['budget', /const rowInteraction = masked \? ''\s*: fromSubscription \? `data-open-subscription="[^`]+`\s*: `data-id="\$\{e\.id\}"`;/],
+    // Seit Budget PR 2c eine lit-Vorlage: das Attribut setzt die Direktive optionalAttr.
+    ['budget', /const rowInteraction = masked \? optionalAttr\('', ''\)\s*: fromSubscription \? optionalAttr\('data-open-subscription', [^\n]+\)\s*: optionalAttr\('data-id', String\(e\.id\)\);/],
     // Seit Inventar PR 2 eine lit-Vorlage: das Attribut ist gebunden, ohne Anfuehrungszeichen.
     ['inventory', /<div class="list-row" data-id=\$\{item\.id\} data-md-id=/],
     ['subscriptions', /data-swipe-id="\$\{subscription\.id\}"/],

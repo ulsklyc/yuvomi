@@ -6,7 +6,9 @@
  */
 
 import { api } from '/api.js';
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
+import { foreign } from '/utils/lit-draw.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { setFallbackCurrency } from '/utils/money.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
@@ -62,7 +64,7 @@ export async function render(container: HTMLElement, { user }: { user?: { access
   state.expensesOnly = localStorage.getItem(EXPENSES_ONLY_KEY) === '1';
   state.groupByResponsible = localStorage.getItem(GROUP_RESPONSIBLE_KEY) === '1';
 
-  setHtml(container, `
+  setHtml(container, html`
     <div class="budget-page app-page app-page--reading page-measure--narrow" data-composition="reading">
       <div class="page-toolbar page-toolbar--wrap page-toolbar--narrow page-toolbar--period page-toolbar--period-inline budget-nav">
         <h1 class="page-toolbar__title">${t('budget.title')}</h1>
@@ -70,13 +72,13 @@ export async function render(container: HTMLElement, { user }: { user?: { access
              ein ruhiger Kontexttext. Eine Lücke machte jeden Tabwechsel zur
              Neuorientierung (Critique 2026-07-30, P1). -->
         <div class="page-toolbar__center budget-nav__month">${monthNavHtml()}</div>
-        ${state.budgetMode === 'personal' ? `
+        ${state.budgetMode === 'personal' ? html`
         <div class="budget-scope" role="tablist" aria-label="${t('budget.scopeLabel')}">
           ${[['mine', t('budget.scopeMine')], ['household', t('budget.scopeHousehold')]].map(([id, label]) => {
             const on = id === state.scope;
-            return `<button class="sub-tab${on ? ' sub-tab--active' : ''}" type="button" role="tab" data-tab-id="${id}" aria-selected="${on ? 'true' : 'false'}" tabindex="${on ? '0' : '-1'}"><span class="sub-tab__label">${label}</span></button>`;
-          }).join('')}
-        </div>` : ''}
+            return html`<button class="sub-tab${on ? ' sub-tab--active' : ''}" type="button" role="tab" data-tab-id="${id}" aria-selected="${on ? 'true' : 'false'}" tabindex="${on ? '0' : '-1'}"><span class="sub-tab__label">${label}</span></button>`;
+          })}
+        </div>` : nothing}
         <!-- Slot fuer die Primaeraktion: am Zeigergeraet dockt der Router den
              FAB (#fab-new-budget) hier an, mit dem Nomen des aktiven Tabs
              (TAB_CAPS.label, syncAddAction). Kein eigener Kopfknopf mehr
@@ -98,12 +100,12 @@ export async function render(container: HTMLElement, { user }: { user?: { access
             ['split-expenses',  t('splitExpenses.tabLabel')],
           ].map(([id, label]) => {
             const on = id === state.activeTab;
-            return `<button class="sub-tab${on ? ' sub-tab--active' : ''}" id="budget-tab-${id}" type="button" role="tab" data-tab-id="${id}" aria-controls="budget-body" aria-selected="${on ? 'true' : 'false'}" tabindex="${on ? '0' : '-1'}"><span class="sub-tab__label">${label}</span></button>`;
-          }).join('')}
+            return html`<button class="sub-tab${on ? ' sub-tab--active' : ''}" id="budget-tab-${id}" type="button" role="tab" data-tab-id="${id}" aria-controls="budget-body" aria-selected="${on ? 'true' : 'false'}" tabindex="${on ? '0' : '-1'}"><span class="sub-tab__label">${label}</span></button>`;
+          })}
         </div>
       </div>
       <div id="budget-body" role="tabpanel" tabindex="0" style="flex:1;display:flex;flex-direction:column;overflow:hidden;">
-        ${renderSkeletonList({ rows: 6, lines: 2 })}
+        ${foreign(renderSkeletonList({ rows: 6, lines: 2 }))}
       </div>
       <button class="page-fab" id="fab-new-budget" aria-label="${t('budget.newEntryFabLabel')}" data-dock-label="${t('newLabel.budget')}">
         <i data-lucide="plus" class="icon-xl" aria-hidden="true"></i>
@@ -111,7 +113,6 @@ export async function render(container: HTMLElement, { user }: { user?: { access
     </div>
   `);
 
-  if (window.lucide) lucide.createIcons({ el: container });
   watchHeadFit(container.querySelector('.budget-nav'));
   // `#budget-body` bleibt ueber jeden renderBody() hinweg dasselbe Element -
   // nur seine Kinder werden ersetzt -, also genuegt EIN Riegel pro Seitenaufbau.

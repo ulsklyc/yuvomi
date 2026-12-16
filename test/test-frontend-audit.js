@@ -10200,7 +10200,7 @@ test('modal lifecycle uses an explicit state machine, not the old _isClosing fla
 
 test('budget chart exposes a screen-reader summary (audit 1.7)', () => {
   const src = read('../public/pages/budget.js');
-  assert.match(src, /<p class="sr-only">\$\{esc\(chartSummary\(/, 'chart must render an .sr-only summary');
+  assert.match(src, /<p class="sr-only">\$\{chartSummary\(/, 'chart must render an .sr-only summary');
   assert.match(src, /function chartSummary\(byCategory\)/, 'expected a chartSummary helper');
 
   for (const file of LOCALES) {
@@ -15863,6 +15863,11 @@ test('kein var() auf ein Token, das nirgends entsteht', () => {
       // uebersieht jedes weitere - und meldet es als Waise.
       for (const attr of src.matchAll(/style\s*=\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`)/g)) {
         for (const m of (attr[1] ?? attr[2] ?? attr[3] ?? '').matchAll(/(--[\w-]+)\s*:/g)) runtime.add(m[1]);
+      }
+      // Eine lit-Direktive setzt das style-Attribut aus einem Objekt
+      // (`{ style: color ? `--entry-color:${color}` : null }`, budget/views/entry-rows.ts).
+      for (const attr of src.matchAll(/\bstyle:\s*[^`\n]*`([^`]*)`/g)) {
+        for (const m of attr[1].matchAll(/(--[\w-]+)\s*:/g)) runtime.add(m[1]);
       }
     }
   };
