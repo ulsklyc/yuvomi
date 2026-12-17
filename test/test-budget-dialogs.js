@@ -114,8 +114,8 @@ test('#637: eine erwartete Buchung traegt Marke, eigenen Zeilenzustand und Buche
     assert.equal(badge?.textContent, 'budget.pendingBadge');
     assert.ok(row.querySelector('[data-action="confirm"]'), 'buchbar an der Zeile');
     assert.ok(css.value(badge, 'color', { env: DESKTOP }), 'die Marke hat ihren Stil');
-    assert.ok(css.value(/** @type {FakeEl} */ (row.querySelector('.budget-entry__indicator')), 'background-image', { env: DESKTOP })
-      ?? css.value(/** @type {FakeEl} */ (row.querySelector('.budget-entry__indicator')), 'background', { env: DESKTOP }), 'der Zeilenzustand hat seinen Stil');
+    const indicator = /** @type {FakeEl} */ (row.querySelector('.budget-entry__indicator'));
+    assert.match(String(css.value(indicator, 'background-image', { env: DESKTOP }) ?? css.value(indicator, 'background', { env: DESKTOP })), /repeating-linear-gradient/, 'der Zeilenzustand hat seinen Stil');
     const booked = page.container.querySelector('#budget-list .budget-entry[data-id="2"]');
     assert.ok(!booked?.classList.contains('budget-entry--pending') && !booked?.querySelector('[data-action="confirm"]'), 'eine gebuchte Zeile nicht');
   });
@@ -507,13 +507,15 @@ test('R16: der Ruecksprung liegt durchsichtig ueber dem Wert, zwischen den Pfeil
     assert.ok(reset && !reset.classList.contains('is-current'), 'Vorbedingung: neben dem laufenden Monat steht der Ruecksprung');
     const at = (/** @type {string} */ prop) => layout.value(reset, prop, { env: PHONE });
     assert.deepEqual([at('position'), at('color')], ['absolute', 'transparent']);
-    assert.equal(layout.value(reset, 'inset-inline-start', { env: PHONE }) ?? at('inset-inline'), layout.value(reset, 'inset-inline-end', { env: PHONE }) ?? at('inset-inline'), 'zwischen den Pfeilen, beidseits gleich');
+    assert.equal(at('inset-inline'), token('--target-base'), 'zwischen den Pfeilen (je ein volles Ziel breit), beidseits gleich');
     assert.ok(![at('display'), at('visibility'), at('opacity')].some((v) => v === 'none' || v === 'hidden' || v === '0'), 'der Knopf bleibt fokussierbar samt Ring');
     const away = /** @type {FakeEl} */ (center.querySelector('.period-stepper__value--away'));
     assert.ok(away, 'Vorbedingung: der Wert sagt, dass man neben dem laufenden Monat steht');
     assert.equal(layout.value(away, 'color', { env: PHONE }), 'var(--module-accent)', 'im Modulton (die Seite setzt ihn)');
     reset.classList.add('is-current');
     assert.equal(stylesheet('../public/styles/layout.css').value(reset, 'display', { env: PHONE }), 'none', 'am laufenden Monat kein Ruecksprung');
+    assert.ok(!layout.rules.some((/** @type {any} */ r) => r.at.some((/** @type {string} */ a) => /max-width/.test(a)) && /:has\(> \.page-toolbar__center > \.btn--secondary/.test(r.selector)),
+      'der Titel verlaesst das Bild nicht mehr, solange der Ruecksprung steht');
   });
 });
 
@@ -563,6 +565,11 @@ test('#2440/#2443: steht der Titel neben dem Stepper nicht ganz, bekommt der Zei
       assert.notEqual(flex(fresh, center, { ...PHONE, viewport }, hasShown), '1 1 100%', `${viewport}px: ohne Messung keine eigene Zeile - EIN Ausloeser`);
       bar.classList.add('budget-nav--period-own-row');
     }
+    // Die Viewport-Schleife sieht @container-Regeln nie (kein env.containers): darum der Regel-Scan.
+    for (const sheet of ['../public/styles/budget.css', '../public/styles/layout.css']) {
+      assert.ok(!stylesheet(sheet).rules.some((/** @type {any} */ r) => r.at.some((/** @type {string} */ a) => /^@container\b/.test(a)) && /budget-nav__month|budget-nav__label/.test(r.selector)),
+        `${sheet}: eine feste Containerbreite setzt die eigene Zeile ein zweites Mal`);
+    }
   });
 });
 
@@ -600,7 +607,7 @@ test('#1593: die Kategoriezeile ist ein Knopf mit Zielgroesse; eine Vergleichsze
     page.container.insertAdjacentHTML('beforeend', '<div class="budget-bar-row"></div>');
     const plain = /** @type {FakeEl} */ ([...page.container.querySelectorAll('div.budget-bar-row')].at(-1));
     const fresh = stylesheet('../public/styles/budget.css');
-    for (const prop of ['min-block-size', 'background-color', 'transition-property']) {
+    for (const prop of ['min-block-size', 'background-color', 'transition-property', 'transition']) {
       assert.ok([null, undefined, 'auto', 'transparent', 'none', 'all', 'initial'].includes(fresh.value(plain, prop, { env: DESKTOP })), `eine Vergleichszeile ist kein Knopf (${prop}: ${fresh.value(plain, prop, { env: DESKTOP })})`);
     }
   });
@@ -640,7 +647,7 @@ test('Kontoauszug: jede Karte der Bilanz und das Ausstehende rechnen in der Waeh
     await statementOf(page, 2);
     const amounts = [...page.container.querySelectorAll('.metric-card__value, .budget-glance__value, .budget-glance__amount, .budget-pending-note')]
       .map((el) => String(el.textContent)).filter((text) => /\d/.test(text));
-    assert.ok(amounts.length >= 3, `Vorbedingung: Bilanzbetraege gefunden (${amounts.length})`);
+    assert.equal(amounts.length, 7, `Vorbedingung: drei Kennzahlkarten, drei Werte des Blicks, die Ausstehend-Zeile: ${JSON.stringify(amounts)}`);
     for (const text of amounts) {
       assert.match(text, /¥/, `in Yen: ${text}`);
       assert.doesNotMatch(text, /€/, `kein Euro-Zeichen im Kontofilter: ${text}`);
@@ -659,6 +666,7 @@ test('Kategorien fehlen, die Seite steht: genau ein Toast; zeigt die Seite ihren
   });
   await withBudget({ entries: () => { throw Object.assign(new Error('429'), { status: 429 }); }, answers: { '/budget/meta': metaDown } }, async (page) => {
     assert.ok(page.container.querySelector('.load-error, [data-load-error], .empty-state'), 'Vorbedingung: die Seite zeigt ihren Ladefehler');
+    assert.ok(page.state.loadError, 'Vorbedingung: der Zustand traegt den Ladefehler');
     assert.deepEqual(page.toasts, [], 'kein Toast neben dem Fehlerzustand');
   });
 });

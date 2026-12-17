@@ -306,6 +306,8 @@ export async function renderBudget({
       const config = opened.at(-1);
       if (!config) throw new Error('kein Dialog geoeffnet');
       const content = typeof config.mount === 'function' ? '' : String(config.content ?? '');
+      // Ein Overlay wie das echte Modal: ein zweiter Aufruf ersetzt das vorige.
+      s.doc.querySelector('#shared-modal-overlay')?.remove();
       s.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay" id="shared-modal-overlay"><div class="modal-panel"><div class="modal-panel__body">${content}</div></div></div>`);
       const panel = /** @type {FakeElement} */ ([...s.doc.querySelectorAll('.modal-panel')].at(-1));
       if (typeof config.mount === 'function') config.mount(panel.querySelector('.modal-panel__body'), { signal: new AbortController().signal });
