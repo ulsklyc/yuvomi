@@ -121,7 +121,13 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       if (signal.aborted) throw err;
       fail(err);
     }
-  }, running).catch((err) => { if (writeTimedOut(err)) fail(err); });
+  }, running).catch((err) => {
+    // The queue gave the write up: the body never got to its own catch.
+    // Anything else is a fault and surfaces; the body handled every failure
+    // of the request itself (fail).
+    if (!writeTimedOut(err)) throw err;
+    fail(err);
+  });
   const timer = setTimeout(send, pantryMod.QUANTITY_DEBOUNCE_MS_OVERRIDE ?? QUANTITY_DEBOUNCE_MS);
 
   const intent: PantryIntent = {

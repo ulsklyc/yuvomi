@@ -220,6 +220,11 @@ function stubServer(quantity) {
       server.open += 1;
       try {
         await transit('patch');
+        if (server.refuse.patch) {
+          const status = server.refuse.patch;
+          delete server.refuse.patch;
+          throw Object.assign(new Error('refused'), { status, data: {} });
+        }
         server.quantity = body.quantity;
         server.log.push(`patch ${body.quantity}${opts?.keepalive ? ' keepalive' : ''}`);
         return { data: row() };
@@ -1285,6 +1290,37 @@ test('#3339/7: a reload that holds a take still waiting for its answer does not 
     assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'take -30 -> 220', 'patch 120'],
       '220 after take B, one step of 100 down: the take counts once');
   } finally {
+    cleanup();
+  }
+});
+
+test('#3339/2: an error of the step\'s write that is no timeout is not swallowed', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  /** @type {unknown[]} */
+  const surfaced = [];
+  /** @param {unknown} reason */
+  const onUnhandled = (reason) => { surfaced.push(reason); };
+  // The runner listens itself and would fail the case on the rejection it is about.
+  const runners = process.listeners('unhandledRejection');
+  process.removeAllListeners('unhandledRejection');
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    server.refuse.patch = 500;
+    const held = gate();
+    server.hold.patch = held;
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    // A fault in the failure path itself (here: the row lookup throws) must surface, not vanish.
+    const boom = new Error('row lookup broke');
+    P.setContainerForTest({ querySelector: () => { throw boom; }, querySelectorAll: () => [], isConnected: true });
+    held.release();
+    await until(() => surfaced.length === 1, 'the fault to surface as an unhandled rejection');
+    assert.equal(surfaced[0], boom);
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+    for (const listener of runners) process.on('unhandledRejection', listener);
     cleanup();
   }
 });
