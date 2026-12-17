@@ -73,7 +73,7 @@ export function mountRecipeDetail(root: HTMLElement, signal?: AbortSignal | null
  * mehr auf (#1997, Review an #3390). Das naechste Rezept in der Spalte ist
  * danach wieder ein anderes.
  */
-export function endPaneWish() {
+function endPaneWish() {
   beginModalOpen();
   recipesMod._paneId = null;
 }
