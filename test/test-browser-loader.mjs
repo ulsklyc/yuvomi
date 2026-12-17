@@ -427,8 +427,12 @@ const STUBS = {
     // Tipps, nicht nach der Serverantwort), setzen globalThis.__vibrateStub.
     export const vibrate = (pattern) => { globalThis.__vibrateStub?.(pattern); };
     // Wer pruefen will, WELCHE Leiste den Scroll-Fade bekommt, setzt
-    // globalThis.__scrollFadeStub = (el, opts) => {}.
-    export const wireScrollFade = (el, opts) => { globalThis.__scrollFadeStub?.(el, opts); return { update: () => {}, destroy: () => {} }; };
+    // globalThis.__scrollFadeStub = (el, opts) => {}; gibt er ein Objekt zurueck,
+    // bekommt die Seite dieses als Griff (wer das Abraeumen messen will).
+    export const wireScrollFade = (el, opts) => {
+      const own = globalThis.__scrollFadeStub?.(el, opts);
+      return own && typeof own === 'object' ? own : { update: () => {}, destroy: () => {} };
+    };
     // Tests, die das Undo-Fenster selbst schliessen oder zuruecknehmen wollen,
     // setzen globalThis.__undoStub = (opts) => {} und bekommen commit/restore
     // in die Hand - dasselbe Muster wie __apiStub in /api.js.

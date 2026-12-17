@@ -105,6 +105,16 @@ export const spec = {
       actions: ['.note-card[data-id="102"] .note-card__open'],
     },
     'admin-categories': { role: 'admin', actions: ['.popover-menu__item[data-action="manage-categories"]'] },
+    // 16 states: member-category (#3300) covers the household category in the selection,
+    // no existing state draws it.
+    // The member's own note with a household category opens: the editor pane (hidden
+    // behind the read view, in the master all the same) carries the chosen category as
+    // a chip with its name and its remove button (#3300; no other state showed one).
+    'member-category': {
+      role: 'member',
+      stubs: [['GET', '/api/v1/notes', KINDS, 200]],
+      actions: ['.note-card[data-id="101"] .note-card__open'],
+    },
     // Not drawn (the cap of 15 states): the delete confirmation from a card's menu (the
     // shared confirm dialog) and the address `/notes?open=<id>`, which opens the same
     // dialog as a click on the card (admin-edit).
