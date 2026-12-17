@@ -193,5 +193,4 @@ export function renderLinkedEntries(panel: ParentNode, item: InventoryItem) {
       <span>${formatMoney(item.linked_entries_total, inventoryState._householdCurrency)}</span>
     </div>`);
 
-  if (window.lucide) window.lucide.createIcons({ el: container });
 }

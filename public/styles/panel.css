@@ -1291,7 +1291,7 @@ svg.chart {
 }
 
 /* EINZEILIG BIS AUFGEKLAPPT (Critique 2026-10-16, P2 mobil; budget.js
- * `balanceGlanceHtml`). Die Budget-Uebersicht stellte Saldo, Ein/Aus und
+ * `balanceGlance`). Die Budget-Uebersicht stellte Saldo, Ein/Aus und
  * „Alle Kategorien" in drei Zeilen vor die erste Buchung (y=354). Eingeklappt
  * stehen jetzt Etikett und Saldo in EINER Zeile, auf der Grundlinie; Ein/Aus
  * und die Kategorien-Zeile kommen mit dem Aufklappen. Die Zahl fuehrt in

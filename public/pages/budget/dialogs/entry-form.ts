@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { openTransferDialog, transferFieldsHtml, wireTransferForm } from './transfer.ts';
+import { openTransferDialog, transferFields, wireTransferForm } from './transfer.ts';
 import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.js';
 import { MAX_INTERVAL_COUNT } from '/shared/budget-recurrence.js';
 import { openModal as openSharedModal, closeModal, captureModalContext, reportFieldErrors, refocusAfterRender } from '/components/modal.js';
@@ -35,10 +35,10 @@ import { expenseCategories, incomeCategories, categoryPlaceholderOption, categor
 import { accountCurrency } from '../accounts.ts';
 import { setHtml } from '../format.ts';
 import { showBudgetError, BUDGET_SAVE_FAILED } from '../refusals.ts';
-import { responsiblePickerHtml } from '../responsible.ts';
+import { responsiblePicker } from '../responsible.ts';
 import { loadBudgetMeta, reloadMonth } from '../data.ts';
 import { redrawEntries } from '../views/ledger.ts';
-import { loanFormFieldsHtml, wireLoanFormFields } from './loan-form.ts';
+import { loanFormFields, wireLoanFormFields } from './loan-form.ts';
 import { recurringChoiceModal, occurrenceSeriesBody, anchorSeriesBody } from './series.ts';
 import { deleteEntry } from '../entry-actions.ts';
 import { optionalAttr } from '../attrs.ts';
@@ -259,7 +259,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
             * Verschwindet im Solo-Haushalt: eine Zustaendigkeitsfrage mit genau
             * einer moeglichen Antwort ist ein Formularfeld ohne Frage (dieselbe
             * Regel wie in utils/household.js). */ nothing}
-        ${responsiblePickerHtml({ members: state.members, entry, isEdit })}
+        ${responsiblePicker({ members: state.members, entry, isEdit })}
 
         ${/* Ein erzeugtes Vorkommen traegt den Rhythmus seiner Serie NICHT
             * (#1546): is_recurring ist 0, Intervall und Schalter sind
@@ -312,10 +312,10 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         })}
     </div>
 
-    <div id="bm-transfer-fields" hidden>${isEdit ? nothing : transferFieldsHtml(transferDialogOptions())}</div>
+    <div id="bm-transfer-fields" hidden>${isEdit ? nothing : transferFields(transferDialogOptions())}</div>
 
     <div id="bm-loan-fields" hidden>
-      ${loanFormFieldsHtml(null, { startMonth: defaultDate.slice(0, 7) })}
+      ${loanFormFields(null, { startMonth: defaultDate.slice(0, 7) })}
     </div>
 
     <div class="modal-panel__footer modal-panel__footer--plain">

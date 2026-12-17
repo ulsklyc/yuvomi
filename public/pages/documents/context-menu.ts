@@ -33,7 +33,6 @@ export function openContextMenu(anchorBtn: HTMLElement, items: Markup, onAction:
   menu.setAttribute('popover', 'auto');
   draw(menu, items);
   document.body.appendChild(menu);
-  if (window.lucide) lucide.createIcons({ el: menu });
 
   const menuItems = () => Array.from(menu.querySelectorAll<HTMLElement>('[data-menu-action]'));
 

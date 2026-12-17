@@ -210,7 +210,6 @@ export function buildContactForm({ mode, contact = null }: { mode: 'create' | 'e
       const catIcon = panel.querySelector<HTMLElement>('#cm-cat-icon');
       catSel?.addEventListener('change', () => {
         draw(catIcon!, categoryIcon(catSel.value, 'icon-lg'));
-        if (window.lucide) window.lucide.createIcons({ el: catIcon });
       });
 
       // Die gewaehlte Kategorie wurde inzwischen geloescht (#1909): das

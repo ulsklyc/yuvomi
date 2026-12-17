@@ -134,7 +134,6 @@ export function renderPreventionShell() {
         action: own && !readOnly() ? { id: 'prevention-add-first', label: t('health.prevention.add') } : null,
       })}
   `);
-  if (window.lucide) window.lucide.createIcons({ el: prevention.root });
   wirePrevention();
   prevention.root.querySelector('[data-action="prevention-add-first"]')?.addEventListener('click', () => openPreventionModal(null));
   refreshHealthFab();

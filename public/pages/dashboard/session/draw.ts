@@ -74,7 +74,6 @@ export function installDraw(ses: OverviewSession): void {
         ${renderDashboardOverview(ses.user, false, null, { offerNew: false })}
         ${renderDashboardError(ses.loadErrorStatus)}
       `);
-      if (window.lucide) window.lucide.createIcons({ el: shell });
       ses.container.querySelector('#dashboard-retry')?.addEventListener('click', ses.rerender, { signal: ses.signal });
       return;
     }

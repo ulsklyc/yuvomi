@@ -61,14 +61,14 @@ const optionIds = (html) => [...html.matchAll(/<option value="(\d+)"/g)].map((m)
 // --------------------------------------------------------------------------
 
 test('budget: one member and a stored staff responsible still show the picker and the handover', () => {
-  const html = budget.responsiblePickerHtml({ members: [ANNA], entry: { responsible_users: [CLARA] }, isEdit: true });
+  const html = budget.responsiblePicker({ members: [ANNA], entry: { responsible_users: [CLARA] }, isEdit: true });
   assert.deepEqual(checkboxIds(html), [ANNA.id, CLARA.id], 'the stored reference can be seen and removed');
   assert.match(html, /id="bm-to-split"/, 'the handover to split expenses is offered for the stored responsible');
 });
 
 test('budget: one member and a new entry still ask no question', () => {
-  assert.equal(budget.responsiblePickerHtml({ members: [ANNA], entry: null, isEdit: false }), '');
-  assert.equal(budget.responsiblePickerHtml({ members: [ANNA], entry: { responsible_users: [] }, isEdit: true }), '');
+  assert.equal(budget.responsiblePicker({ members: [ANNA], entry: null, isEdit: false }), '');
+  assert.equal(budget.responsiblePicker({ members: [ANNA], entry: { responsible_users: [] }, isEdit: true }), '');
 });
 
 // --------------------------------------------------------------------------

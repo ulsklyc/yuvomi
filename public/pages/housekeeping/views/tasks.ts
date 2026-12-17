@@ -120,7 +120,6 @@ function drawTasks(content: HTMLElement) {
       ${taskRows.length ? taskRows : foreign(empty)}
     </section>`,
   }));
-  if (window.lucide) window.lucide.createIcons({ el: content });
   // Jede Verdrahtung darunter schreibt - bei `read` haengt keine.
   if (readOnly()) return;
 

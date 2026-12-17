@@ -193,7 +193,6 @@ function drawList(host: Element, { repaint = false } = {}) {
 
   draw(host, birthdayListHtml(list));
 
-  if (window.lucide) window.lucide.createIcons({ el: host });
   // Der Nudge-Hinweis gehoert zur GESTE und steht deshalb in deren Verdrahtung:
   // bei `calendar: read` gibt es keine Geste, und der Hinweis wuerde eine
   // Bedienung ankuendigen, die es nicht gibt - dazu einen der drei Hinweis-

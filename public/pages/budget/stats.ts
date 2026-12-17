@@ -189,7 +189,7 @@ function renderShell(): void {
     <div class="budget-stats app-page app-page--reading page-measure--narrow" data-composition="reading">
       <!-- Zeitraum UND Aufloesung stehen seit R24 (Critique G4-Budget-P2-5)
            im geteilten Kopf: der Bereich ist eine Wahl am Wert des Steppers
-           (budget.js statsRangeHtml), kein Segment hier. Am Telefon ist die
+           (budget.js statsRangeMenu), kein Segment hier. Am Telefon ist die
            Kopfzeile voll; dort oeffnet dieser zweite Ausloeser dasselbe Menue
            (je Breite steht genau einer, budget.css). -->
       <div class="budget-stats__resolution">
@@ -398,7 +398,7 @@ function renderCatBars(): void {
       // KEINE VALENZFARBE (Critique R21, D8): "+25,00 €" bei 25 von 80 € Plan
       // stand rot - siebenmal auf einer Seite. Das Delta ist Sekundaerfarbe mit
       // Vorzeichen und Pfeil; Rot traegt der ueberschrittene Plan (oben).
-      const deltaHtml = hasPrev ? trendTemplate({ delta, text: signed(delta) }) : nothing;
+      const deltaTrend = hasPrev ? trendTemplate({ delta, text: signed(delta) }) : nothing;
       // Ausgaben: Farbe des Donut-Segments und der Anteil als Text - die Farbe
       // ist Zuordnung, der Anteil die Aussage (auch ohne Farbsehen lesbar).
       // Die Farbe steht am Track, damit der Stummel sie mitliest (#2084).
@@ -416,7 +416,7 @@ function renderCatBars(): void {
             ${targetMarker}
           </div>
           <div class="budget-bar-row__amount">${fmtAmount(Math.abs(r.amount))}${share}</div>
-          ${hasPrev || target != null ? html`<div class="budget-bar-row__delta">${targetText}${deltaHtml}</div>` : nothing}
+          ${hasPrev || target != null ? html`<div class="budget-bar-row__delta">${targetText}${deltaTrend}</div>` : nothing}
         </div>`;
     });
     return html`
@@ -679,8 +679,8 @@ function renderTrendChart(): void {
       </div>
       <div class="budget-stats__readout" id="budget-stats-readout" aria-hidden="true"></div>
       <div class="budget-stats__legend">
-        ${legendItemHtml('income', 'budget.statsIncome', trendLegendFigures(incomes, rawIncomes, markIndex, todayIndex >= 0), comparison?.income)}
-        ${legendItemHtml('expense', 'budget.statsExpenses', trendLegendFigures(expenses, rawExpenses, markIndex, todayIndex >= 0), comparison && Math.abs(comparison.expenses))}
+        ${legendItem('income', 'budget.statsIncome', trendLegendFigures(incomes, rawIncomes, markIndex, todayIndex >= 0), comparison?.income)}
+        ${legendItem('expense', 'budget.statsExpenses', trendLegendFigures(expenses, rawExpenses, markIndex, todayIndex >= 0), comparison && Math.abs(comparison.expenses))}
       </div>
       </div>
     </div>`);
@@ -910,11 +910,11 @@ function trendLegendFigures(shownArr: number[], rawArr: number[], markIndex: num
   return { total, value, planned: planned > 0 ? planned : 0 };
 }
 
-function legendItemHtml(kind: string, labelKey: string, { total, value, planned }: { total: number; value: number; planned: number }, previous: number | null | undefined): Markup {
-  const plannedHtml = planned > 0
+function legendItem(kind: string, labelKey: string, { total, value, planned }: { total: number; value: number; planned: number }, previous: number | null | undefined): Markup {
+  const plannedRest = planned > 0
     ? html` <span class="budget-stats__legend-planned">${t('budget.statsPlannedRest', { amount: fmtAmount(planned) })}</span>`
     : nothing;
-  return html`<span class="budget-stats__legend-item"><i class="budget-stats__swatch budget-stats__swatch--${kind}"></i>${`${t(labelKey)} · ${fmtAmount(value)}`}${plannedHtml}${totalTrend(total, previous)}</span>`;
+  return html`<span class="budget-stats__legend-item"><i class="budget-stats__swatch budget-stats__swatch--${kind}"></i>${`${t(labelKey)} · ${fmtAmount(value)}`}${plannedRest}${totalTrend(total, previous)}</span>`;
 }
 
 function totalTrend(current: number, previous: number | null | undefined): Markup {
