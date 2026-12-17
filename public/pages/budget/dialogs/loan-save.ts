@@ -18,7 +18,7 @@ import { readOnly } from '../read-only.ts';
 import { rejectAmount, showLoanSaveError, showBudgetError } from '../refusals.ts';
 import { reloadMonth } from '../data.ts';
 import { loanPaymentDate } from '../views/loan-card.ts';
-import { loanFormFieldsHtml, wireLoanFormFields } from './loan-form.ts';
+import { loanFormFields, wireLoanFormFields } from './loan-form.ts';
 import { showToast } from '/utils/toast-show.js';
 
 /**
@@ -220,7 +220,7 @@ export function openLoanModal(loan: BudgetLoan | null = null) {
   if (readOnly()) return;
   const isEdit = Boolean(loan);
   const content = html`
-    ${loanFormFieldsHtml(loan, { startMonth: todayKey().slice(0, 7) })}
+    ${loanFormFields(loan, { startMonth: todayKey().slice(0, 7) })}
     <div class="modal-panel__footer modal-panel__footer--plain">
       <div></div>
       <div class="modal-panel__footer-group">

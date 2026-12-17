@@ -68,7 +68,7 @@ interface TransferDialogOptions {
   onError: (err: unknown, panel?: HTMLElement | null) => void;
 }
 
-export function transferFieldsHtml({ transfer = null, accounts, categories, month, currency, budgetMode }: {
+export function transferFields({ transfer = null, accounts, categories, month, currency, budgetMode }: {
   transfer?: TransferRecord | null;
   accounts: BudgetAccount[];
   categories: CategoryOption[];
@@ -262,7 +262,7 @@ export async function openTransferDialog(options: TransferDialogOptions): Promis
   try { if (entry) transfer = (await api.get(`/budget/transfers/${entry.id}`)).data; }
   catch (err) { onError(err); return; }
   if (wish.aborted) return;
-  const content = html`${transferFieldsHtml({ ...options, transfer })}
+  const content = html`${transferFields({ ...options, transfer })}
     <div class="modal-panel__footer">
       ${transfer ? html`<button class="btn btn--danger-outline" id="bt-delete">${t('common.delete')}</button>` : nothing}
       <button class="btn btn--secondary" id="bt-cancel">${t('common.cancel')}</button>

@@ -5,7 +5,7 @@
  *        1. `sortLedger()` als Rechnung - erst Ausgaben, dann Einnahmen, je
  *           nach Betrag; Gleichstand in der Reihenfolge des Servers, die
  *           Voreinstellung aendert nichts.
- *        2. der ECHTE Render-Pfad (`renderEntries()`, `listToolsMenuHtml()`):
+ *        2. der ECHTE Render-Pfad (`renderEntries()`, `listToolsMenu()`):
  *           die Zeilen stehen in der gewaehlten Reihenfolge, auch nach Betrag
  *           in den Abschnitten Geplant/Gebucht (Re-Critique 2026-10-17; R19
  *           hatte sie fuer EINE Rangfolge aufgeloest), das Menue hakt
@@ -73,7 +73,7 @@ function liste(sort, over = {}) {
       categoryFilter: null, subcategoryFilter: null, responsibleFilterId: null, accountFilterId: null,
       groupByResponsible: false, ledgerSort: sort, accounts: [], ...over,
     });
-    return { html: budget.renderEntries(), menu: budget.listToolsMenuHtml() };
+    return { html: budget.renderEntries(), menu: budget.listToolsMenu() };
   } finally {
     Object.assign(budget.state, vorher);
   }
@@ -115,7 +115,7 @@ test('das Menue hakt die Sortierung und das Konto - auch bei budget: read', () =
 
 test('Verdrahtung: die Sortierzeile nennt die Wahl, das Menue merkt sie und laedt den Kontoauszug nach', () => {
   const src = pageSource('budget');
-  assert.match(src, /\$\{budgetChipHtml\(\)\}\s*\$\{ledgerSortNoteHtml\(\)\}/, 'die Sortierzeile steht im Kopf der Liste');
+  assert.match(src, /\$\{budgetChip\(\)\}\s*\$\{ledgerSortNote\(\)\}/, 'die Sortierzeile steht im Kopf der Liste');
   const wiring = src.slice(src.indexOf("querySelector('#budget-list-tools-menu')?.addEventListener('click'"));
   const body = wiring.slice(0, wiring.indexOf('\n  });') + 6);
   assert.match(body, /localStorage\.setItem\(LEDGER_SORT_KEY, state\.ledgerSort\)/, 'die Sortierung wird je Geraet gemerkt');
