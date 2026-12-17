@@ -24,37 +24,46 @@ import {
 /**
  * Butter after a take of 30 (220), its undo of 30 held in transit, and one step
  * of 100 down whose write waits behind the undo; then the page goes (pagehide).
+ * @param {{ debounceOpen?: boolean, user?: number | null }} [opts]
  * @returns {Promise<{ page: ReturnType<typeof stage>, server: ReturnType<typeof stubServer>, back: { release: () => void } }>}
  */
-async function parkBehindUndo() {
+async function parkBehindUndo({ debounceOpen = false, user = /** @type {number | null} */ (4) } = {}) {
   const page = stage(250);
   const server = stubServer(250);
-  P.setUserForTest(4);
+  P.setUserForTest(user);
   const undo = await take(page, '30');
   const back = gate();
   server.hold.undo = back;
   undo();
   await until(() => server.open === 1, 'the undo to be sent');
-  P.setQuantityDebounceMsForTest(0);
+  // The step's debounce has run (its write waits in the queue), or it is still open.
+  P.setQuantityDebounceMsForTest(debounceOpen ? 200 : 0);
   P.adjustQuantity(butter(), -1, page.row);
-  await drain();
+  if (!debounceOpen) await drain();
   P.intents.get(BUTTER_ID).flush();
   return { page, server, back };
 }
 
-test('#3339/3: pagehide with an undo in front of the step parks it, with ids and amounts only', async () => {
-  try {
-    const { server } = await parkBehindUndo();
-    const list = parked();
-    assert.equal(list.length, 1, 'one step parked');
-    const { at, ...entry } = list[0];
-    assert.equal(typeof at, 'number');
-    assert.deepEqual(entry, { batch: BUTTER_ID, base: 220, net: -100, booking: { kind: 'undo', amount: 30 }, user: 4 });
-    assert.deepEqual(server.log, ['take -30 -> 220'], 'nothing overtakes the undo');
-  } finally {
-    cleanup();
+/** The entry a step parked behind the undo of 30 leaves, without its time. */
+const PARKED_BEHIND_UNDO = { batch: BUTTER_ID, base: 220, net: -100, booking: { kind: 'undo', amount: 30 }, unit: 'g', user: 4 };
+
+test('#3339/3: pagehide with an undo in front of the step parks it, with ids, amounts and the unit only', async () => {
+  for (const debounceOpen of [false, true]) {
+    try {
+      const { server } = await parkBehindUndo({ debounceOpen });
+      const list = parked();
+      assert.equal(list.length, 1, 'one step parked');
+      const { at, ...entry } = list[0];
+      assert.equal(typeof at, 'number');
+      assert.deepEqual(entry, { ...PARKED_BEHIND_UNDO, page: P.pageInstance },
+        debounceOpen ? 'the debounce still open: nothing of the step in the queue yet' : 'the step waits in the queue');
+      assert.deepEqual(server.log, ['take -30 -> 220'], 'nothing overtakes the undo');
+    } finally {
+      cleanup();
+    }
   }
 });
+
 
 test('#3339/3: the page lives on (back from the background): the step goes out as before and the parked one is void', async () => {
   try {
@@ -78,7 +87,7 @@ async function nextLoad(quantity, over = {}) {
   const page = stage(220);
   const server = stubServer(quantity);
   P.setUserForTest(4);
-  storage.set(OUTBOX, JSON.stringify([{ batch: BUTTER_ID, base: 220, net: -100, booking: { kind: 'undo', amount: 30 }, at: 1_000_000, user: 4, ...over }]));
+  storage.set(OUTBOX, JSON.stringify([{ ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'an-earlier-load', ...over }]));
   await P.loadPantry();
   return { page, server };
 }
@@ -125,23 +134,68 @@ test('#3339/3: next load, another device changed the batch: nothing is written, 
   }
 });
 
-test('#3339/3: next load, a step parked by another user or more than a day ago is dropped without a word', async () => {
+test('#3339/3: next load, a step parked by another user is dropped without a word', async () => {
   try {
-    for (const [over, now] of /** @type {const} */ ([[{ user: 5 }, 1_000_000 + 60_000], [{}, 1_000_000 + 24 * 60 * 60 * 1000 + 1]])) {
-      const { page, server } = await nextLoad(250, over);
-      P.replayParkedSteps(now);
-      await drain();
-      assert.deepEqual(server.log, [], JSON.stringify(over));
-      assert.deepEqual(page.toasts, []);
-      assert.deepEqual(parked(), [], 'and it is gone');
-      cleanup();
-    }
+    const { page, server } = await nextLoad(250, { user: 5 });
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await drain();
+    assert.deepEqual(server.log, [], 'not written for somebody else');
+    assert.deepEqual(page.toasts, [], 'and not told to somebody else either');
+    assert.deepEqual(parked(), [], 'it is gone');
   } finally {
     cleanup();
   }
 });
 
-test('#3339/3: several writes in front of the step, or a stock unknown: a notice is parked, and the next load says so without writing', async () => {
+test('#3339/3: next load, a step older than two hours, or one in another unit now, is not written: the user hears it', async () => {
+  const twoHours = 2 * 60 * 60 * 1000;
+  for (const [over, now, why] of /** @type {const} */ ([
+    [{}, 1_000_000 + twoHours + 1, 'older than two hours: another change may have left the same stock'],
+    [{ unit: 'kg' }, 1_000_000 + 60_000, 'parked in kg, the batch is in g now: -100 means something else'],
+  ])) {
+    try {
+      const { page, server } = await nextLoad(250, over);
+      P.replayParkedSteps(now);
+      await drain();
+      assert.deepEqual(server.log, [], why);
+      assert.equal(page.toasts.length, 1, `${why}: never dropped without a word`);
+      assert.equal(page.toasts[0].msg, 'pantry.parkedStepDropped{"name":"Butter"}');
+      assert.deepEqual(parked(), []);
+    } finally {
+      cleanup();
+    }
+  }
+  try {
+    const { server } = await nextLoad(250);
+    P.replayParkedSteps(1_000_000 + twoHours);
+    await until(() => server.log.length === 1 && quiet(server)(), 'the step at the edge of the window');
+    assert.deepEqual(server.log, ['patch 150'], 'two hours to the millisecond is still written');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/3: nobody signed in: nothing is parked, and nothing parked is decided', async () => {
+  try {
+    await parkBehindUndo({ user: null });
+    assert.deepEqual(parked(), [], 'nobody could have it decided');
+  } finally {
+    cleanup();
+  }
+  try {
+    const { page, server } = await nextLoad(250);
+    P.setUserForTest(null);
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await drain();
+    assert.deepEqual(server.log, []);
+    assert.deepEqual(page.toasts, []);
+    assert.equal(parked().length, 1, 'it stays for its user');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/3: a stock unknown in front of the step: a notice is parked, and the next load says so without writing', async () => {
   try {
     const page = stage(250);
     const server = stubServer(250);
@@ -169,14 +223,14 @@ test('#3339/3: several writes in front of the step, or a stock unknown: a notice
     assert.equal(list.length, 1, 'the step is not lost without a word');
     const { at, ...entry } = list[0];
     assert.equal(typeof at, 'number');
-    assert.deepEqual(entry, { batch: BUTTER_ID, notice: true, user: 4 }, 'no amounts: it is never written');
+    assert.deepEqual(entry, { batch: BUTTER_ID, notice: true, user: 4, page: P.pageInstance }, 'no amounts: it is never written');
     // The page lives on after all: take B and the step settle, and the notice is void.
     answer.release();
     await until(quiet(server), 'take B and the step to settle');
     assert.deepEqual(parked(), []);
     cleanup();
 
-    const next = await nextLoad(250, { notice: true, base: undefined, net: undefined, booking: undefined });
+    const next = await nextLoad(250, { notice: true, base: undefined, net: undefined, booking: undefined, unit: undefined });
     P.replayParkedSteps(1_000_000 + 60_000);
     await drain();
     assert.deepEqual(next.server.log, [], 'a notice writes nothing, even where the stock would fit');
@@ -195,7 +249,7 @@ test('#3339/3: render() takes the signed-in user from the router: a step parked 
   const openAs = async (userId) => {
     stage(220);
     const server = stubServer(250);
-    storage.set(OUTBOX, JSON.stringify([{ batch: BUTTER_ID, base: 220, net: -100, booking: { kind: 'undo', amount: 30 }, at: 1_000_000, user: 4 }]));
+    storage.set(OUTBOX, JSON.stringify([{ ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'an-earlier-load' }]));
     mock.timers.enable({ apis: ['Date'], now: 1_000_000 + 60_000 });
     const restore = installMiniDom();
     const prevWindow = G.window;
@@ -235,5 +289,108 @@ test('#3339/3: a tap while the replayed step is on its way counts from what the 
     assert.deepEqual(server.log, ['patch 150', 'patch 50'], 'the tap moves the rescued 150 by one step, it does not write 150 over it');
   } finally {
     cleanup();
+  }
+});
+
+/**
+ * Butter whose stock nobody knows: the undo of a take is booked, its answer
+ * lost, and the reload fails offline. Back online afterwards.
+ */
+async function unknownBatch() {
+  const page = stage(250);
+  const server = stubServer(250);
+  P.setUserForTest(4);
+  const undo = await take(page, '30');
+  server.lose.undo = true;
+  server.offline = true;
+  await undo();
+  await drain();
+  server.offline = false;
+  return { page, server };
+}
+
+test('#3339/3: the entry of this page stays until its step really goes out, also while the step reads an unknown stock first', async () => {
+  try {
+    const { page, server } = await unknownBatch();
+    storage.set(OUTBOX, JSON.stringify([{ ...PARKED_BEHIND_UNDO, at: 1_000_000, page: P.pageInstance }]));
+    const read = gate();
+    server.hold.get = read;
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.reads.length === 1, 'the step to read the unknown stock');
+    assert.equal(parked().length, 1, 'a page that dies while the step reads keeps its entry: it is not lost without a word');
+    read.release();
+    await until(() => server.log.length === 3 && quiet(server)(), 'the step to go out');
+    assert.deepEqual(parked(), [], 'the step went out: the entry is void');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/3: the next render of a page that still lives leaves what it parked itself, and a batch it is writing, to a later load', async () => {
+  try {
+    const { page, server } = await nextLoad(250, { page: P.pageInstance });
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await drain();
+    assert.deepEqual(server.log, [], 'back on the pantry in the same tab: its own step decides, not the replay');
+    assert.deepEqual(page.toasts, []);
+    assert.equal(parked().length, 1, 'the entry stays');
+  } finally {
+    cleanup();
+  }
+  try {
+    const { page, server } = await nextLoad(250);
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await drain();
+    assert.deepEqual(server.log, [], 'a step of this page waits on the batch: no replay beside it');
+    assert.equal(parked().length, 1, 'the entry stays for a later load');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/3: a step going out in this tab does not clear what another tab parked for the batch', async () => {
+  try {
+    const page = stage(250);
+    const server = stubServer(250);
+    P.setUserForTest(4);
+    storage.set(OUTBOX, JSON.stringify([{ ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'another-tab' }]));
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.log.length === 1 && quiet(server)(), 'the step to go out');
+    assert.deepEqual(parked().map((/** @type {any} */ e) => e.page), ['another-tab'], 'that tab decides its own entry');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/3: a take in front of the step and a second take behind it: a notice is parked, also with the debounce still open', async () => {
+  for (const debounceOpen of [false, true]) {
+    try {
+      const page = stage(250);
+      const server = stubServer(250);
+      P.setUserForTest(4);
+      // Take A held in transit, take B queued behind it.
+      server.hold.take = gate();
+      for (const amount of ['30', '20']) {
+        const { panel, on } = takePanel({ '#pantry-take-amount': amount });
+        P.openTakeModal(butter());
+        page.opened.at(-1).onSave(panel);
+        on['#pantry-take-form submit']({ preventDefault() {} });
+      }
+      await until(() => server.open === 1, 'take A to be sent');
+      P.setQuantityDebounceMsForTest(debounceOpen ? 200 : 0);
+      P.adjustQuantity(butter(), -1, page.row);
+      if (!debounceOpen) await drain();
+      P.intents.get(BUTTER_ID).flush();
+      const list = parked();
+      assert.equal(list.length, 1);
+      assert.equal(list[0].notice, true,
+        `two writes in front (debounce ${debounceOpen ? 'open' : 'run'}): where the step belongs cannot be told, only said`);
+    } finally {
+      cleanup();
+    }
   }
 });

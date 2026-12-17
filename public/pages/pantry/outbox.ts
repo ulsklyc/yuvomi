@@ -15,18 +15,36 @@
  * booking did not land, another device changed the batch, the batch is gone -
  * writes nothing, and the user hears that the change was not taken over.
  *
- * Only ids and amounts are kept, never a token. An entry belongs to the user
- * who parked it (another user on the same device drops it) and to the
- * household of this origin (localStorage is per origin, an instance is one
- * household). It expires after a day: a step older than that is no longer
- * what anybody means.
+ * Only ids, amounts and the unit are kept, never a token. An entry belongs
+ * to the user who parked it (another user on the same device drops it, and
+ * nobody signed in parks nothing) and to the household of this origin
+ * (localStorage is per origin, an instance is one household).
+ *
+ * An entry also names the page that parked it (PAGE_INSTANCE, one per load
+ * of the document, not per render): a page that went to the background or
+ * left the pantry and came back still lives and sends its own step, so it
+ * neither decides nor clears what it parked itself, and another tab never
+ * clears an entry of this one.
+ *
+ * The next load compares numbers only, so another change that happens to
+ * leave the same stock looks like the booking (ABA). The window is kept
+ * short for that, two hours: an older entry is not written, the user hears
+ * about it. A version check on the server (#3388) would let it grow again.
  */
 
 import { normalizePantryQuantity } from '/shared/pantry-units.js';
 import { PANTRY_OUTBOX_KEY as OUTBOX_KEY } from '/utils/pantry-outbox.js';
 
-/** How long a parked step is worth deciding on the next load. */
-const OUTBOX_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** How long a parked step may be written on the next load; older ones are only told. */
+const OUTBOX_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * This load of the page: a random id per document, so an entry tells the page
+ * that parked it from any other (another tab, a later load). Not
+ * crypto.randomUUID: a self-hosted instance on a plain LAN address is no
+ * secure context.
+ */
+export const PAGE_INSTANCE = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 /** A step parked on pagehide behind a take or an undo of its batch, to be written on top of it. */
 interface PantryParkedReplay {
@@ -38,10 +56,14 @@ interface PantryParkedReplay {
   net: number;
   /** The booking that was on its way in front of the step. */
   booking: { kind: 'take' | 'undo'; amount: number };
+  /** The unit the amounts are in: a batch now in another unit is not written. */
+  unit: string;
   /** When it was parked (ms since the epoch). */
   at: number;
   /** The user who parked it. */
-  user: number | null;
+  user: number;
+  /** The page load that parked it (PAGE_INSTANCE). */
+  page: string;
 }
 
 /**
@@ -54,7 +76,8 @@ interface PantryParkedNotice {
   batch: number;
   notice: true;
   at: number;
-  user: number | null;
+  user: number;
+  page: string;
 }
 
 type PantryParkedStep = PantryParkedReplay | PantryParkedNotice;
@@ -62,9 +85,9 @@ type PantryParkedStep = PantryParkedReplay | PantryParkedNotice;
 function isParkedStep(entry: unknown): entry is PantryParkedStep {
   const e = entry as (PantryParkedReplay & { notice?: unknown }) | null;
   if (!e || !Number.isInteger(e.batch) || e.batch <= 0 || !Number.isFinite(e.at)) return false;
-  if (!(e.user === null || Number.isInteger(e.user))) return false;
+  if (!Number.isInteger(e.user) || typeof e.page !== 'string') return false;
   if (e.notice === true) return true;
-  return Number.isFinite(e.base) && Number.isFinite(e.net)
+  return Number.isFinite(e.base) && Number.isFinite(e.net) && typeof e.unit === 'string'
     && (e.booking?.kind === 'take' || e.booking?.kind === 'undo') && Number.isFinite(e.booking.amount);
 }
 
@@ -92,26 +115,52 @@ function writeAll(list: PantryParkedStep[]): void {
   }
 }
 
-/** Parks the step of a batch; a step parked before for the same batch is replaced. */
-export function parkStep(entry: PantryParkedStep): void {
-  writeAll([...readAll().filter((e) => e.batch !== entry.batch), entry]);
-}
+/** What a caller hands to parkStep: the page that parks it is this one. */
+type PantryParkedInput = DistributiveOmit<PantryParkedStep, 'page' | 'user'> & { user: number | null };
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
-/** The page lives on and the step's own write runs: what was parked for the batch is void. */
-export function unparkStep(batch: number): void {
-  const list = readAll();
-  if (list.some((e) => e.batch === batch)) writeAll(list.filter((e) => e.batch !== batch));
+/**
+ * Parks the step of a batch for this page; a step this page parked before for
+ * the same batch is replaced. Nobody signed in: nothing is parked, nobody
+ * could have it decided.
+ */
+export function parkStep(entry: PantryParkedInput): void {
+  if (entry.user === null) return;
+  const parked = { ...entry, user: entry.user, page: PAGE_INSTANCE } as PantryParkedStep;
+  writeAll([...readAll().filter((e) => !(e.batch === entry.batch && e.page === PAGE_INSTANCE)), parked]);
 }
 
 /**
- * Every parked step, taken out of storage: the ones of `user` not older than
- * a day are returned to be decided, the rest is dropped without a word.
+ * The page lives on and the step's own write goes out: what this page parked
+ * for the batch is void. An entry of another tab stays; that tab decides it.
  */
-export function takeParkedSteps(user: number | null, now: number): PantryParkedStep[] {
+export function unparkStep(batch: number): void {
+  const list = readAll();
+  if (list.some((e) => e.batch === batch && e.page === PAGE_INSTANCE)) {
+    writeAll(list.filter((e) => !(e.batch === batch && e.page === PAGE_INSTANCE)));
+  }
+}
+
+/**
+ * The parked steps to decide on this load, taken out of storage. An entry
+ * `stays` stays in storage untouched (one this page parked itself, or a
+ * batch this page is writing right now). Of the rest, the ones of `user` are
+ * returned; another user's are dropped without a word. Nobody signed in:
+ * nothing is taken.
+ */
+export function takeParkedSteps(user: number | null, stays: (entry: PantryParkedStep) => boolean): PantryParkedStep[] {
+  if (user === null) return [];
   const list = readAll();
   if (!list.length) return [];
-  writeAll([]);
-  return list.filter((e) => e.user === user && now - e.at >= 0 && now - e.at <= OUTBOX_MAX_AGE_MS);
+  const kept = list.filter(stays);
+  if (kept.length === list.length) return [];
+  writeAll(kept);
+  return list.filter((e) => !kept.includes(e) && e.user === user);
+}
+
+/** Whether a parked step is too old (or from a clock ahead) to be written; it is only told then. */
+export function parkedTooOld(entry: PantryParkedStep, now: number): boolean {
+  return now - entry.at < 0 || now - entry.at > OUTBOX_MAX_AGE_MS;
 }
 
 /**

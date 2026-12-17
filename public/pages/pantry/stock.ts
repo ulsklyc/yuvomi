@@ -16,7 +16,7 @@ import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
-import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice } from './outbox.ts';
+import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE } from './outbox.ts';
 
 /**
  * The quantity the server answered a take or its undo with, into the state
@@ -183,15 +183,23 @@ function dropWaitingStep(id: number): void {
  * step leaves the stock the step was counted from, the booking landed and
  * nothing else moved the batch: the step goes out on top of it, as it would
  * have if the page had lived. Anything else writes nothing - the step was
- * counted from a stock that is not there - and the user hears that the change
- * was not taken over. A batch that is gone takes its step with it.
+ * counted from a stock that is not there, in another unit, or too long ago -
+ * and the user hears that the change could not be sent. A batch that is gone
+ * takes its step with it.
+ *
+ * Not decided here: what this page parked itself (it lives and sends its own
+ * step: back from the background, or back on the pantry in the same tab), and
+ * a batch this page is writing right now. Those entries stay for a later load.
  * @param {number} [now]
  */
 export function replayParkedSteps(now: number = Date.now()): void {
-  for (const entry of takeParkedSteps(pantryMod._userId, now)) {
+  const stays = (entry: { batch: number; page: string }) =>
+    entry.page === PAGE_INSTANCE || hasQueuedWrite(entry.batch) || intents.has(entry.batch);
+  for (const entry of takeParkedSteps(pantryMod._userId, stays)) {
     const current = stateItem(entry.batch);
     if (!current) continue;
-    if (isNotice(entry) || !bookingLanded(entry, current.quantity)) {
+    if (isNotice(entry) || parkedTooOld(entry, now) || entry.unit !== String(current.unit ?? '')
+      || !bookingLanded(entry, current.quantity)) {
       showToast(t('pantry.parkedStepDropped', { name: current.name }), 'warning');
       continue;
     }

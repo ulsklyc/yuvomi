@@ -76,9 +76,6 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     return enqueue();
   };
   const enqueue = () => queueWrite(item.id, async (signal) => {
-    // The write runs, so the page lives: a step parked for this batch on a
-    // pagehide (outbox.ts) is void, this one decides.
-    unparkStep(item.id);
     // A later step replaced this one while it waited behind a take or an
     // undo, or this step was already sent: that one writes.
     if (intents.get(item.id)?.seq !== seq) return;
@@ -108,6 +105,10 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       running.quantity = sending;
       running.keepalive = own.keepalive;
       sentWithKeepalive = own.keepalive;
+      // The step goes out, so the page lives: what it parked for this batch on
+      // a pagehide (outbox.ts) is void, this write decides. Not before: a page
+      // that dies in a return above, or while it reads, keeps the entry.
+      unparkStep(item.id);
       // keepalive once the page is going (flush): the request has to outlive
       // the document, the browser would end it with the page otherwise.
       const res = await api.patch(`/pantry/${item.id}`, { quantity: sending }, own.keepalive ? { keepalive: true, signal } : { signal });
@@ -204,6 +205,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
           base: intent.base,
           net: Math.round((intent.quantity - intent.base) * 100) / 100,
           booking: { kind: ahead.kind, amount: ahead.amount },
+          unit: String(stateItem(item.id)?.unit ?? item.unit ?? ''),
           at: Date.now(),
           user: pantryMod._userId,
         });
