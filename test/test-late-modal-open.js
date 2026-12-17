@@ -47,7 +47,7 @@ const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../public/pages/contacts/index.ts'));
 const { __test: inventory } = await import('../public/pages/inventory/index.ts');
 const { __test: pantry } = await import('../public/pages/pantry.js');
-const { __test: recipes } = await import('../public/pages/recipes.js');
+const { __test: recipes } = await import('../public/pages/recipes/index.ts');
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
 const { __test: shopping } = await import('../public/pages/shopping/index.ts');

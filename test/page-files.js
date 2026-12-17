@@ -62,6 +62,7 @@ export function pagesInBothForms(dir = PAGES_DIR) {
 export function pageSource(module, dir = PAGES_DIR) {
   if (module === 'budget' && dir === PAGES_DIR) return budgetSource();
   if (module === 'schedule' && dir === PAGES_DIR) return scheduleSource();
+  if (module === 'recipes' && dir === PAGES_DIR) return recipesSource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
@@ -386,6 +387,51 @@ export function scheduleSource() {
     .replace(/^export (?!async function render\b|async function update\b|const __test\b)/gm, '')
     // The fields of scheduleMod were the module lets of schedule.js.
     .replace(/^const scheduleMod(?:: [A-Za-z]+)? = \{\n([\s\S]*?)^\};$/m, (block, body) => body
+      .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( +\/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => init === 'undefined' ? `let ${name};${comment}` : `let ${name} = ${init};${comment}`)
+      .replace(/^ {2}/gm, ''));
+}
+
+/**
+ * The parts of the recipes page in the order their code first stood in recipes.js before the cut
+ * (phase 4 C, recipes PR 2): a reader that slices between two neighbouring functions still finds
+ * them in this order. A part that is missing here throws in recipesSource().
+ */
+export const RECIPES_PART_ORDER = [
+  'state.ts', 'types.ts', 'access.ts', 'errors.ts', 'data.ts', 'views/list.ts', 'index.ts', 'actions.ts',
+  'views/source-filter.ts', 'views/master-detail.ts', 'views/detail.ts', 'views/pantry-match.ts', 'pantry-choices.ts',
+  'dialogs/pantry-match.ts', 'dialogs/recipe-form.ts', 'dialogs/plan.ts', 'transfer.ts', 'take.ts',
+  'recipe-actions.ts', 'views/select.ts', 'test-hooks.ts',
+];
+
+/**
+ * TRANSITIONAL: the recipes page as the suites that read recipes.js as text knew it, before it
+ * was cut into public/pages/recipes/ (phase 4 C, recipes PR 2). The parts in RECIPES_PART_ORDER
+ * (types.ts only once it exists), the heads of all parts (comment, imports) first, typed code
+ * with the room of the types closed up, the module lets read through `recipesMod.` and the calls
+ * up through `recipesHooks.` written bare again, the fields of recipesMod written as the lets
+ * they were, and the `export ` the cut put before a shared name dropped. Goes with the recipes
+ * text readers (recipes PR 3).
+ * @returns {string}
+ */
+export function recipesSource() {
+  const dir = join(PAGES_DIR, 'recipes');
+  const files = pageSourceFiles(dir);
+  const missing = files.filter((file) => !RECIPES_PART_ORDER.includes(file));
+  if (missing.length) throw new Error(`recipesSource: parts without a place in RECIPES_PART_ORDER: ${missing.join(', ')}`);
+  const parts = RECIPES_PART_ORDER.filter((file) => files.includes(file))
+    .map((file) => partHeadAndBody(typesClosedUp(readFileSync(join(dir, file), 'utf8'))));
+  return [...parts.map((p) => p.head), ...parts.map((p) => p.body)]
+    .join('\n')
+    // The hooks object and its installation are the cut's own wiring.
+    .replace(/^export const recipesHooks(?:: [A-Za-z]+)? = \{\n[\s\S]*?^\};\n/m, '')
+    .replace(/^recipesHooks\.([A-Za-z_$][\w$]*) = \1;\n/gm, '')
+    // The door was the exported object itself before it got its loose type.
+    .replace(/^const testDoor = \{$/m, 'export const __test = {')
+    .replace(/^export const __test(?:: LooseDoor<typeof testDoor>)? = testDoor;\n/m, '')
+    .replace(/\brecipes(Mod|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!async function render\b|const __test\b)/gm, '')
+    // The fields of recipesMod were the module lets of recipes.js.
+    .replace(/^const recipesMod(?:: [A-Za-z]+)? = \{\n([\s\S]*?)^\};$/m, (block, body) => body
       .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( +\/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => init === 'undefined' ? `let ${name};${comment}` : `let ${name} = ${init};${comment}`)
       .replace(/^ {2}/gm, ''));
 }

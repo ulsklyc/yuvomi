@@ -224,7 +224,7 @@ test('Portionen: der Stepper nennt Portionen oder Menge, steht im Wert und sperr
 });
 
 test('Portionen: Rezept-Leseblatt und Mahlzeit-Dialog tragen den Stepper, das Faktorfeld ist weg', () => {
-  const recipes = read('pages/recipes.js');
+  const recipes = pageSource('recipes');
   const meals = pageSource('meals');
   assert.match(recipes, /headExtraHtml: servingsStepperHtml\(\{/, 'der Stepper steht im Kopf der Zutaten');
   assert.match(recipes, /scaleQuantityText\(ing\.quantity \?\? '', factor\)/, 'die Mengen werden mit der Wahl gezeigt');

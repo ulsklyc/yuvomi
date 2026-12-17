@@ -32,6 +32,7 @@ import express from 'express';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { freshTestDbPath } from './tmp-db.js';
+import { pageSource } from './page-files.js';
 
 // EINE DATEI, KEIN :memory:. Ein Test fragt, ob die Zuordnung einen Neustart
 // ueberlebt, und das laesst sich nur an einer Datenbank messen, die es nach dem
@@ -553,7 +554,7 @@ test('das Loesen einer Zuordnung braucht dasselbe Recht wie das Setzen', async (
  * Pfad sagt `/recipes` und loest auf das Scope-Modul `meals` auf, der Inhalt
  * nennt ein Produkt des VORRATS. Der Riegel in server/index.js urteilt am
  * ersten Pfadsegment und fragt nie nach `pantry`. Das Verstecken in
- * `pantryMatchEl()` (public/pages/recipes.js) ist eine Darstellungsentscheidung,
+ * `pantryMatchEl()` (public/pages/recipes/views/pantry-match.ts) ist eine Darstellungsentscheidung,
  * keine Zugriffskontrolle: GET /api/v1/recipes beantwortet die Frage direkt.
  * Gesperrt sind alle VIER Felder, die neuen und die abgekuendigten.
  */
@@ -726,9 +727,9 @@ test('die Oberflaeche nennt den unzugeordneten Zustand unbekannt, nicht fehlend'
   assert.doesNotMatch(text, /fehlt|fehlend|nicht vorhanden|nicht da/i,
     `"${text}" liest sich wie eine Auskunft ueber den Bestand - die Zuordnung gibt keine`);
 
-  const seite = readFileSync(new URL('../public/pages/recipes.js', import.meta.url), 'utf8');
+  const seite = pageSource('recipes');
   assert.match(seite, /recipes\.ingredientMatchNone/,
-    'public/pages/recipes.js zeigt den unzugeordneten Zustand nicht an');
+    'public/pages/recipes/ zeigt den unzugeordneten Zustand nicht an');
 });
 
 // =========================================================================
@@ -741,7 +742,7 @@ test('die Oberflaeche nennt den unzugeordneten Zustand unbekannt, nicht fehlend'
 // Liste, nur fuer Konten mit Schreibrecht am Vorrat. Und das Detail traegt echte
 // Abschnittskoepfe, eine Stufe unter dem Rezepttitel (<h2>).
 test('die Zeile nennt nur bestehende Zuordnungen, der Weg zu den offenen steht einmal', () => {
-  let seite = readFileSync(new URL('../public/pages/recipes.js', import.meta.url), 'utf8');
+  let seite = pageSource('recipes');
   for (let prev = ''; prev !== seite;) {
     prev = seite;
     seite = seite.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');

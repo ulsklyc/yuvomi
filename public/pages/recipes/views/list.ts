@@ -95,6 +95,25 @@ export function syncRowMode() {
 }
 
 /**
+ * Der Anlegeknopf - oder `null` bei `read`: der Knopf steht dann nicht im
+ * Markup, statt per CSS (html[data-module-readonly]) nur ausgeblendet zu sein.
+ */
+export function fabEl() {
+  if (readOnly()) return null;
+  const fab = document.createElement('button');
+  fab.className = 'page-fab';
+  fab.type = 'button';
+  fab.id = 'fab-new-recipe';
+  fab.setAttribute('aria-label', t('recipes.addRecipe'));
+  fab.dataset.dockLabel = t('newLabel.recipes');
+  const fabIcon = document.createElement('i');
+  fabIcon.dataset.lucide = 'plus';
+  fabIcon.setAttribute('aria-hidden', 'true');
+  fab.appendChild(fabIcon);
+  return fab;
+}
+
+/**
  * Der Leerzustand der Rezeptliste. Bei `read` nur der ZUSTAND (Regel 9): Knopf,
  * Beschreibung („Speichere ...") und Hinweis laden alle zu einer Handlung ein,
  * die es dann nicht gibt.

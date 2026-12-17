@@ -1,7 +1,7 @@
 /**
  * Tests: die Fehler der Rezepte (#1909)
  * Module: server/routes/recipes.js, server/routes/meals.js (Rezept einplanen),
- *         public/pages/recipes.js, public/utils/avatar-crop.js
+ *         public/pages/recipes/, public/utils/avatar-crop.js
  *
  * Der Server nennt den Fall (`reason`), die Seite sagt den Satz der App - nie
  * den des Servers. Sagt der Grund, dass es das Ziel der Handlung nicht mehr
@@ -71,7 +71,7 @@ const { default: recipesRouter } = await import('../server/routes/recipes.js');
 const { default: mealsRouter } = await import('../server/routes/meals.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { setPermissions } = await import('../public/permissions.js');
-const { __test: page } = await import('../public/pages/recipes.js');
+const { __test: page } = await import('../public/pages/recipes/index.ts');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 const crop = await import('../public/utils/avatar-crop.js');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');

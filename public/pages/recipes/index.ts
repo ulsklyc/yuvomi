@@ -15,7 +15,7 @@ import { openRecipeSheet, mountRecipeDetail } from './views/master-detail.ts';
 import { readOnly } from './access.ts';
 import { loadRecipes, loadCategories, loadShoppingLists, loadPlannedRecipes } from './data.ts';
 import { renderSourceFilter } from './views/source-filter.ts';
-import { renderRecipeList } from './views/list.ts';
+import { renderRecipeList, fabEl } from './views/list.ts';
 import { openRecipeModal } from './dialogs/recipe-form.ts';
 import { onSplitClick } from './actions.ts';
 
@@ -51,25 +51,6 @@ export function openRecipeFromQuery() {
     // Das Leseblatt schliesst - `?open=` geht mit ihm (R22, D2).
     releaseAddressOnClose('open', raw);
   }
-}
-
-/**
- * Der Anlegeknopf - oder `null` bei `read`: der Knopf steht dann nicht im
- * Markup, statt per CSS (html[data-module-readonly]) nur ausgeblendet zu sein.
- */
-export function fabEl() {
-  if (readOnly()) return null;
-  const fab = document.createElement('button');
-  fab.className = 'page-fab';
-  fab.type = 'button';
-  fab.id = 'fab-new-recipe';
-  fab.setAttribute('aria-label', t('recipes.addRecipe'));
-  fab.dataset.dockLabel = t('newLabel.recipes');
-  const fabIcon = document.createElement('i');
-  fabIcon.dataset.lucide = 'plus';
-  fabIcon.setAttribute('aria-hidden', 'true');
-  fab.appendChild(fabIcon);
-  return fab;
 }
 
 export async function render(container, { signal } = {}) {
@@ -252,3 +233,5 @@ export async function render(container, { signal } = {}) {
 
 recipesHooks.onSplitClick = onSplitClick;
 recipesHooks.openRecipeFromQuery = openRecipeFromQuery;
+
+export { __test } from './test-hooks.ts';

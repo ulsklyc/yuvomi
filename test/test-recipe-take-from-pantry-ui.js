@@ -28,7 +28,7 @@ const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { __test: recipes } = await import('../public/pages/recipes.js');
+const { __test: recipes } = await import('../public/pages/recipes/index.ts');
 
 const RECIPE = {
   id: 7,
