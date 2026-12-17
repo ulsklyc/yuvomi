@@ -2,7 +2,7 @@
  * Kalender, siehe time-grid.css. */
 @import url('/styles/time-grid.css');
 
-@layer legacy {
+@layer pages {
 
 .schedule-page {
   --module-accent: var(--module-schedule);
@@ -1397,4 +1397,4 @@
 .schedule-library--extras > .empty-state--compact .empty-state__cta {
   margin: 0;
 }
-} /* @layer legacy */
+} /* @layer pages */

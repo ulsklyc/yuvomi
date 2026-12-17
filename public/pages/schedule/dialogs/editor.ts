@@ -2,8 +2,9 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, isEmptyMarkup } from '/utils/lit-draw.ts';
 import { makeSortable } from '/utils/sortable.js';
 import { wireColorPicker } from '/utils/color-picker.js';
 import { scheduleMod } from '../state.ts';
@@ -40,12 +41,14 @@ export function wireOccurrenceFieldReactivity(scope: HTMLElement | null) {
     select.addEventListener('change', () => {
       const container = select.closest('fieldset') ?? select.closest('form');
       const existing = container?.querySelector('[data-day-row-fields]');
-      const html = dayRowFieldsHtml(select.value);
+      const fields = dayRowFieldsHtml(select.value);
       if (existing) {
-        existing.insertAdjacentHTML('afterend', html);
+        draw(existing, fields, 'afterend');
         existing.remove();
-      } else if (html) select.closest('.form-field')?.insertAdjacentHTML('afterend', html);
-      window.lucide?.createIcons({ el: container });
+      } else if (!isEmptyMarkup(fields)) {
+        const field = select.closest('.form-field');
+        if (field) draw(field, fields, 'afterend');
+      }
     });
   });
 }
@@ -78,8 +81,7 @@ export function editorAction(button: HTMLElement) {
   if (kind === 'pick-shift-icon') { pickShiftIcon(button); return; }
   if (kind === 'add-pattern-day-row') {
     const rows = button.closest('[data-day-group]')?.querySelector('.schedule-day-rows');
-    rows?.insertAdjacentHTML('beforeend', dayRowHtml(Number(button.dataset.position), null, true));
-    if (rows) window.lucide?.createIcons({ el: rows });
+    if (rows) draw(rows, dayRowHtml(Number(button.dataset.position), null, true), 'beforeend');
     return;
   }
   if (kind === 'remove-pattern-day-row') {
@@ -97,9 +99,8 @@ export function editorAction(button: HTMLElement) {
     // Ein Feld, das in DIESEM Dialog entfernt wurde, kommt mit seinem Haken
     // zurueck (removedOverlayState); ein neues beginnt ohne.
     const overlay = removedOverlayState.get(scope as Element)?.get(String(field.id)) ?? false;
-    container.insertAdjacentHTML('beforeend', shiftTypeFieldRow({ ...field, show_in_overlay: overlay }));
+    draw(container, shiftTypeFieldRow({ ...field, show_in_overlay: overlay }), 'beforeend');
     syncTypeFieldPicker(scope);
-    window.lucide?.createIcons({ el: container.parentElement });
     // War das das letzte waehlbare Feld, ist die Auswahl samt diesem Knopf
     // jetzt verborgen - der Fokus geht auf die neue Zeile statt ins Leere.
     if (button.closest('[hidden]')) container.lastElementChild?.querySelector<HTMLElement>('[data-action="remove-type-field"]')?.focus();
@@ -114,7 +115,7 @@ export function editorAction(button: HTMLElement) {
       removedOverlayState.get(scope)!.set(String(row.dataset.customFieldId), Boolean(row.querySelector<HTMLInputElement>('[data-show-in-overlay]')?.checked));
     }
     row?.remove();
-    if (container && !container.children.length) container.insertAdjacentHTML('beforeend', '<p class="u-meta">' + esc(t('schedule.noFieldsAttached')) + '</p>');
+    if (container && !container.children.length) draw(container, html`<p class="u-meta">${t('schedule.noFieldsAttached')}</p>`, 'beforeend');
     // Das entfernte Feld kehrt in die Auswahl zurueck (#1775).
     syncTypeFieldPicker(scope);
     return;
@@ -181,9 +182,8 @@ export function syncPatternDayGroups(form: HTMLFormElement) {
   for (const group of groups) group.hidden = Number(group.dataset.dayGroup) >= cycleLength;
   const window_ = { anchor: formValue(form, 'anchor_date'), cycleLength, validFrom: formValue(form, 'valid_from') || null, validUntil: formValue(form, 'valid_until') || null };
   for (let position = groups.length; position < cycleLength; position += 1) {
-    host.insertAdjacentHTML('beforeend', dayGroupHtml(position, null, true, window_));
+    draw(host, dayGroupHtml(position, null, true, window_), 'beforeend');
   }
   const hint = form.querySelector('[data-cycle-hint]');
   if (hint) hint.textContent = t('schedule.cycleDaysHint', { count: cycleLength });
-  window.lucide?.createIcons({ el: host });
 }
