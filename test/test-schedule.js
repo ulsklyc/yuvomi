@@ -2333,31 +2333,6 @@ test('every write reloads through reloadAfterWrite(), which also refreshes the c
   assert.ok((schedulePage.match(/await (?:reloadAfterSave\(\(\) => )?reloadAfterWrite\(\)\)?;/g) || []).length >= 6, 'the save, delete and quick-start paths all go through it');
 });
 
-test('R17/E1 + D3: the first visit lands on the comparison view - an empty household on "Shift types" (Critique 2026-10-16)', () => {
-  const schedulePage = pageSource('schedule');
-  const renderFn = schedulePage.slice(schedulePage.indexOf('export async function render'), schedulePage.indexOf('export async function update'));
-  const branchStart = renderFn.indexOf('} else if (!initialViewDecided) {');
-  assert.ok(branchStart !== -1, 'the fallback branch must exist for a bare-root visit with no explicit deep link');
-  const fallbackBranch = renderFn.slice(branchStart, renderFn.indexOf('initialViewDecided = true;', branchStart) + 30);
-  // An empty household (nothing to compare, nothing planned) starts where the
-  // FAB "+ Shift type" is the one way forward - the comparison view is a
-  // read-only tab without a FAB, and landed a first-time user on four equal
-  // buttons (Critique 2026-10-16, Jordan).
-  assert.match(fallbackBranch, /\n\s*activeView = planningNeedsShiftTypes\(\) \? 'shifts' : 'overview';\n/);
-  assert.match(fallbackBranch, /initialViewDecided = true;/);
-
-  // The comparison view is the first tab; the tab addresses stay. The tabs
-  // live in scheduleHeadHtml() since the load error builds the same head
-  // (re-critique 2026-10-17), so the slice starts there.
-  const shellFn = schedulePage.slice(schedulePage.indexOf('function scheduleHeadHtml('), schedulePage.indexOf('scheduleTablist = wireTablist('));
-  const order = [...shellFn.matchAll(/^\s*\['(\w+)', t\('schedule\.\w+'\)\],$/gm)].map((m) => m[1]);
-  assert.deepEqual(order, ['overview', 'shifts', 'patterns', 'statistics']);
-  const tabsJs = readFileSync(new URL('../public/utils/schedule-tabs.js', import.meta.url), 'utf8');
-  for (const route of ['/schedule', '/schedule/shifts', '/schedule/patterns', '/schedule/statistics', '/schedule/overview']) {
-    assert.ok(tabsJs.includes(`'${route}',`), `${route} stays a route`);
-  }
-});
-
 test('R17/E1: the comparison view opens with your own lane, unless you chose yourself', async () => {
   const { scheduleDoor: __test } = await import('./schedule-door.js');
   const pick = __test.initialOverviewSelection;
@@ -2412,11 +2387,8 @@ test('R17/E1: without anything to compare the start tab leads to the first actio
 // Schichtarten, Planung und Auswertung ohne Abstand unter der Reiterlinie und
 // lag auf der Uebersicht ueber dem Bild (die Seite rollt zur laufenden Stunde).
 // Heute steht im Raster der Uebersicht; die Konfigurations-Reiter sind ruhig.
-test('R24 G1-Schichtplan-P2-2: keine Heute-Zeile ueber den Reitern, der Slot traegt nur die Warnung', async () => {
-  const schedulePage = pageSource('schedule');
-  assert.doesNotMatch(schedulePage, /schedule-today__|function renderToday\(/, 'keine Heute-Zeile mehr');
-  const cardFn = topFunction(schedulePage, 'function renderTodayCard()');
-  assert.match(cardFn, /draw\(slot, renderScheduleWarnings\(\)\)/, 'der Slot traegt die Ueberschneidungs-Warnung');
+test('R24 G1-Schichtplan-P2-2: schedule.css traegt keine Heute-Zeile mehr, ein leerer Slot nimmt keinen Platz', async () => {
+  // Was der Slot traegt, misst test-schedule-page.js an der gezeichneten Seite.
   const { eachRule } = await import('./css-rules.js');
   const rules = [...eachRule(readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8'))];
   assert.ok(!rules.some((r) => /\.schedule-today(?![-\w])/.test(r.selector)), 'keine Regel fuer die alte Zeile');
@@ -2438,21 +2410,9 @@ test('R17/E1: seven day columns fit the 996px stage for one person', async () =>
   assert.ok(rem * 16 + 3 <= perDay, `a day needs ${rem * 16 + 3}px, the stage gives ${perDay.toFixed(1)}px`);
 });
 
-test('an explicit tab deep link (URL path) always wins over the remembered tab, but the bare root still falls back to it (S-10)', () => {
-  const schedulePage = pageSource('schedule');
-  const renderFn = schedulePage.slice(schedulePage.indexOf('export async function render'), schedulePage.indexOf('export async function update'));
-  assert.match(renderFn, /const requestedView = scheduleViewFromPath\(window\.location\.pathname\);\s*\n\s*if \(requestedView\) \{\s*\n\s*activeView = requestedView;\s*\n\s*initialViewDecided = true;\s*\n\s*\} else if \(!initialViewDecided\)/);
-  // The address bar is normalized to the resolved tab's own route afterwards,
-  // so a bare '/schedule' visit becomes a reloadable, back-button-able link.
-  assert.match(renderFn, /history\.replaceState\(\{ path: resolvedRoute \}, '', resolvedRoute\)/);
-});
-
-test('switching tabs navigates through the router (URL + history entry), and the router registers one exact route per tab (S-10)', () => {
-  const schedulePage = pageSource('schedule');
-  const guardedFn = schedulePage.slice(schedulePage.indexOf('function navigateToView(id) {'), schedulePage.indexOf('/**\n * Builds the toolbar'));
-  assert.match(guardedFn, /\bnavigate\(scheduleRouteForView\(id\)\)/, 'a tab click must go through navigate(), not a bare activateView() call, or the URL never updates');
-  assert.match(schedulePage, /import \{ navigate \} from '\/shell\/navigation\.ts';/, 'navigate() is the shell\'s, not a global');
-
+// Der Reiterklick selbst (navigate() statt activateView()) ist Verhalten in
+// test-schedule-page.js; hier steht nur, was der Router dafuer registriert.
+test('the router registers one exact route per schedule tab (S-10)', () => {
   const routerJs = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
   assert.match(routerJs, /import \{ SCHEDULE_ROUTES \} from '\/utils\/schedule-tabs\.js';/);
   assert.match(routerJs, /const SCHEDULE_PAGE_ROUTES = SCHEDULE_ROUTES\.map\(\(path\) => \(\{\s*\n\s*path, page: '\/pages\/schedule\/index\.ts', requiresAuth: true, module: 'schedule', titleKey: 'nav\.schedule',\s*\n\s*\}\)\);/);
@@ -2470,17 +2430,6 @@ test('switching tabs navigates through the router (URL + history entry), and the
   assert.ok(!/\(typeof path === 'string' && path\.startsWith\('\/schedule'\)\) return '\/schedule'/.test(routerJs), 'must not regress to a bare startsWith, which also matches /schedules...');
 });
 
-// Review of #1099, nice-to-have: budget.js's equivalent tab-content container
-// (#budget-body) carries role="tabpanel" - .schedule-body did not.
-test('.schedule-body carries the same tabpanel ARIA wiring as budget.js\'s #budget-body', () => {
-  const schedulePage = pageSource('schedule');
-  // scheduleHeadHtml() (tabs) + renderShell() (panel): the head is shared
-  // with the load error since the re-critique 2026-10-17.
-  const shellFn = schedulePage.slice(schedulePage.indexOf('function scheduleHeadHtml('), schedulePage.indexOf('scheduleTablist = wireTablist'));
-  assert.match(shellFn, /<div class="schedule-body" id="schedule-body" role="tabpanel" tabindex="0"><\/div>/);
-  assert.match(shellFn, /id="schedule-tab-\$\{id\}"[\s\S]{0,80}aria-controls="schedule-body"/, 'each tab button must point at the panel it controls, like budget.js\'s tab buttons do at #budget-body');
-});
-
 test('the schedule-tabs helper resolves a path to exactly one of the four known tab ids, and back again (S-10)', async () => {
   const { scheduleViewFromPath, scheduleRouteForView, SCHEDULE_ROUTES } = await import('../public/utils/schedule-tabs.js');
   assert.strictEqual(scheduleViewFromPath('/schedule'), null, 'the bare root has no specific tab - the caller decides the default');
@@ -2492,6 +2441,7 @@ test('the schedule-tabs helper resolves a path to exactly one of the four known 
   assert.strictEqual(scheduleViewFromPath('/other'), null);
   assert.strictEqual(scheduleViewFromPath(null), null);
   assert.strictEqual(scheduleRouteForView('statistics'), '/schedule/statistics');
+  assert.deepEqual([...SCHEDULE_ROUTES].sort(), ['/schedule', '/schedule/overview', '/schedule/patterns', '/schedule/shifts', '/schedule/statistics'], 'die Adressen der Reiter bleiben');
   for (const route of SCHEDULE_ROUTES.filter((r) => r !== '/schedule')) {
     assert.strictEqual(scheduleRouteForView(scheduleViewFromPath(route)), route, `${route} must round-trip through scheduleViewFromPath/scheduleRouteForView`);
   }
@@ -2648,19 +2598,6 @@ test('weeklyHours: 0 stays rejected server-side - S-24 was answered with a separ
 });
 
 // App-weite UX-Durchsicht 2026-09-12 (Batch 4): "Schedule: hierarchy + actions".
-
-test('the warnings slot lives above `.schedule-body` and no longer depends on the active tab', () => {
-  const schedulePage = pageSource('schedule');
-  // renderShell() builds the slot exactly once, as a sibling of `.schedule-body`
-  // - never inside it, so a tab switch (which only rebuilds `.schedule-body`)
-  // cannot make it appear/disappear inside the tab content.
-  const shellFn = schedulePage.slice(schedulePage.indexOf('function renderShell()'), schedulePage.indexOf('function renderTodayCard()'));
-  assert.match(shellFn, /<div class="schedule-today-slot"><\/div>\s*\n\s*<div class="schedule-body"[^>]*><\/div>/, 'the slot must be a sibling that precedes .schedule-body, built once in renderShell()');
-  const todayCardFn = schedulePage.slice(schedulePage.indexOf('function renderTodayCard()'), schedulePage.indexOf('function renderTodayCard()') + 400);
-  assert.doesNotMatch(todayCardFn, /activeView/, 'the slot must not be gated on which tab is active');
-  const renderPageFn = topFunction(schedulePage, 'function renderPage()');
-  assert.match(renderPageFn, /renderTodayCard\(\);/);
-});
 
 test('Planning tab: Override/Extra no longer duplicate their "add" affordance in the section head (consolidated add affordances)', () => {
   const schedulePage = pageSource('schedule');
@@ -3455,51 +3392,6 @@ test('#1777: die Meldung an "Bis" faellt, wenn "Von" den Zeitraum richtigstellt'
   assert.deepEqual(heard, ['2026-10-10'], 'ein frueheres "Von" ohne Meldung meldet an "Bis" nichts');
 });
 
-// R19 (Critique 2026-10-16): unter 429 warf load() durch render() in den
-// Fehlerbildschirm des Routers. Jetzt fangt die Seite den Ladefehler selbst und
-// zeigt den geteilten Ladefehler mit "Erneut versuchen" (mountLoadError).
-test('R19: ein Ladefehler (429) bleibt in der Seite - Ladefehler mit Wiederholen, kein Wurf', async () => {
-  const { installMiniDom } = await import('./mini-dom.js');
-  const restore = installMiniDom();
-  const prevStub = globalThis.__apiStub;
-  let calls = 0;
-  globalThis.__apiStub = {
-    get: async () => {
-      calls += 1;
-      const err = /** @type {Error & { status?: number }} */ (new Error('Too many requests'));
-      err.status = 429;
-      throw err;
-    },
-  };
-  try {
-    const page = await import('../public/pages/schedule/index.ts');
-    // Die Seite zeichnet mit lit-html: der Container gehoert dessen Dokument.
-    const container = /** @type {HTMLElement} */ (/** @type {unknown} */ (litDocument.createElement('div')));
-    await assert.doesNotReject(() => page.render(container, { user: { id: 1, role: 'admin' } }), 'render wirft nicht in den Router');
-    assert.ok(calls > 0, 'geladen wurde');
-    const html = container.innerHTML ?? container.outerHTML ?? '';
-    assert.ok(container.querySelector?.('.schedule-page') || /schedule-page/.test(html), 'die Seite traegt den Fehler selbst');
-    // Re-Kritik 2026-10-17: unter 1024px SIND die Reiter der Titel. Der Fehler
-    // ersetzte die ganze Seite, auf dem Telefon stand nur "Etwas ist
-    // schiefgelaufen". Kopf und Reiter bleiben, der Fehler steht im Inhalt.
-    // Die Mini-DOM kennt keine Selektoren (test/mini-dom.js) - gemessen wird
-    // das ausgegebene Markup, der Mount-Ort im Quelltext.
-    const out = container.outerHTML;
-    assert.match(out, /class="page-toolbar page-toolbar--wrap page-toolbar--period page-toolbar--period-inline schedule-toolbar"[\s\S]*class="schedule-body"/,
-      'der Kopf mit Titel und Reitern steht ueber dem Inhalt');
-    assert.equal((out.match(/role="tab"/g) ?? []).length, 4, 'alle vier Reiter');
-    const src = pageSource('schedule');
-    const catchBlock = src.slice(src.indexOf('loadFailed = true;'), src.indexOf('return;', src.indexOf('loadFailed = true;')));
-    assert.match(catchBlock, /mountLoadError\(container\.querySelector\('\.schedule-body'\)/,
-      'der Ladefehler steht im Inhalt, nicht anstelle der Seite');
-    assert.equal(await page.update({ path: '/schedule/shifts' }), false,
-      'nach einem Ladefehler rendert ein Reiterwechsel die Seite neu (laedt erneut), statt leere Daten zu zeigen');
-  } finally {
-    if (prevStub === undefined) delete globalThis.__apiStub; else globalThis.__apiStub = prevStub;
-    restore();
-  }
-});
-
 // R20 (Re-Critique 2026-10-17 a3 P3): "Drucken" stand ueber dem Leerzustand
 // und druckte eine leere Seite.
 test('R20: die Auswertung bietet Drucken nur an, wenn es Eintraege gibt', async () => {
@@ -3732,14 +3624,12 @@ test('#1997: Erfolg nach Dialogwechsel - jeder Speichern-Weg schliesst nur mit d
 // Er heisst jetzt wie die Uebersicht der anderen Module und erscheint erst,
 // wenn es etwas zu ueberblicken gibt. Der Abschnittstitel "Schichtarten"
 // unter dem Reiter "Schichtarten" steht nur noch im Baum.
-test('R21: der erste Reiter heisst Uebersicht, fehlt solange nichts geplant ist, und kein Titel wiederholt den Reiter', () => {
-  const src = pageSource('schedule');
+test('R21: der erste Reiter heisst Uebersicht, und ein ausgeblendeter Reiter ist kein Ziel der Pfeiltasten', () => {
   for (const file of ['de', 'en', 'fr', 'ja']) {
     const loc = JSON.parse(readFileSync(new URL(`../public/locales/${file}.json`, import.meta.url), 'utf8'));
     assert.equal(loc.schedule.overview, loc.health.tabs.overview, `${file}: der erste Reiter heisst wie die Uebersicht der Gesundheit`);
   }
-  assert.match(src, /overviewTab\.hidden = planningNeedsShiftTypes\(\) && activeView !== 'overview';/, 'ohne Schichtart steht kein leerer Reiter vorn');
-  assert.match(src, /<h2 class="u-section-title sr-only">\$\{t\('schedule\.shiftTypes'\)\}/, 'der Titel unter dem gleichnamigen Reiter steht nur im Baum');
+  // Der versteckte Reiter und der Titel nur im Baum: test-schedule-page.js.
   const tablist = readFileSync(new URL('../public/utils/tablist.js', import.meta.url), 'utf8');
   assert.match(tablist, /const buttons = \(\) => \[\.\.\.container\.querySelectorAll\('\[data-tab-id\]'\)\]\.filter\(\(b\) => !b\.hidden\);/,
     'ein ausgeblendeter Reiter ist kein Ziel der Pfeiltasten');
@@ -3853,12 +3743,9 @@ test('R24 G1-Schichtplan-P2-1: das Ausrichten rollt nur den Port, der Kopf bleib
 
 // R23 S10 (Critique G1 P3, D14): der FAB nennt den Plan, nicht "Eintrag", und
 // steht auch auf der Uebersicht; freie Tage sind kein Balken unter den Schichten.
-test('FAB nennt den Schichtplan und fehlt nur in der Auswertung; freie Tage stehen in der Notiz', () => {
+// Der FAB je Reiter ist Verhalten in test-schedule-page.js.
+test('freie Tage stehen in der Notiz der Auswertung, nicht als Balken', () => {
   const js = pageSource('schedule');
-  const fab = js.slice(js.indexOf('function updateScheduleFab()'), js.indexOf('function updateScheduleFab()') + 2600);
-  assert.match(fab, /patterns: t\('schedule\.addPlan'\)/);
-  assert.match(fab, /patterns: t\('newLabel\.schedulePlan'\)/);
-  assert.match(fab, /hidden: readOnly\(\) \|\| activeView === 'statistics',/, 'die Uebersicht behaelt ihren Anlegeweg');
   const stats = js.slice(js.indexOf('function renderStatistics()'), js.indexOf('function renderStatistics()') + 6000);
   assert.doesNotMatch(stats, /countItems\.push/, 'kein Balken fuer freie Tage');
   assert.match(stats, /t\('schedule\.freeDaysCount', \{ count: summary\.freeDays \}\)/);

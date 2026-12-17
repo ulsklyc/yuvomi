@@ -15,7 +15,9 @@
  * `write(method, path, body)`, sonst mit `{ data: {} }`. `asked` schreibt jeden
  * Abruf mit (GET als Pfad, sonst `METHODE pfad`). `opened` sammelt, was
  * openModal() bekam, `toasts` showToast, `confirms` die Rueckfragen,
- * `fieldErrors` jede Meldung am Feld.
+ * `fieldErrors` jede Meldung am Feld. `navigated` haelt jede Navigation, die
+ * die Seite beim Router bestellt (shell/navigation.ts); gefolgt wird ihr nicht -
+ * ein Fall reicht sie selbst an `update({ path })` weiter, wie der Router.
  *
  * LUCIDE: die Buehne bringt eine Attrappe des GESCOPTEN `createIcons` mit
  * (public/lucide-scope.js: `scoped`, wirkt nur unter `el`). Sie ersetzt jedes
@@ -26,6 +28,7 @@
  * mit test/test-browser-loader.mjs.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { registerNavigation } from '../public/shell/navigation.ts';
 import { installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
@@ -156,6 +159,12 @@ export async function renderSchedule({
     Event: PlainEvent,
   });
   setPermissions({ admin: false, modules: { schedule: access }, widgets: {}, capabilities: {} });
+  /** @type {string[]} */
+  const navigated = [];
+  registerNavigation({
+    navigate: async (/** @type {string} */ p) => { navigated.push(p); },
+    openSearch() {}, replacePageFab: () => null, clearSession() {}, takeStartPreferences: () => null,
+  });
   /** @type {any} */
   let page;
   /** @type {any} */
@@ -191,7 +200,7 @@ export async function renderSchedule({
     throw err;
   }
   return {
-    container, doc: s.doc, asked, bodies, opened, toasts, confirms, fieldErrors, lucide, stage: s, mod: scheduleMod, door: page.__test,
+    container, doc: s.doc, asked, bodies, navigated, opened, toasts, confirms, fieldErrors, lucide, stage: s, mod: scheduleMod, door: page.__test,
     /** Der Aufbau der Seite (mit `waitForRender: false` noch unterwegs). */
     rendered,
     /**
