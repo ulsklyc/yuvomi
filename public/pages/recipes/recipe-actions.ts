@@ -12,12 +12,13 @@ import { _pendingDeleteIds, state, recipesMod } from './state.ts';
 import { renderRecipeList } from './views/list.ts';
 import { stillShown, reportError } from './errors.ts';
 import { selectOwnRecipe } from './views/select.ts';
+import type { Recipe } from './types.ts';
 
-export async function removeRecipe(recipe) {
+export async function removeRecipe(recipe: Recipe) {
   // Vor dem Ausblenden der Zeile: sonst verschwaende sie, und das
   // Rueckgaengig-Fenster endete im 403.
   if (readOnly()) return;
-  const itemEl = recipesMod._container.querySelector(`.recipe-row-item[data-id="${recipe.id}"]`);
+  const itemEl = recipesMod._container!.querySelector<HTMLElement>(`.recipe-row-item[data-id="${recipe.id}"]`);
   if (itemEl) itemEl.style.display = 'none';
   // Auch jedes Neuzeichnen im Ruecknahme-Fenster laesst das Rezept weg.
   _pendingDeleteIds.add(recipe.id);
@@ -26,8 +27,8 @@ export async function removeRecipe(recipe) {
   // Rueckgaengig waehlt es wieder aus.
   const wasSelected = recipesMod._md?.selectedId() === String(recipe.id);
   if (wasSelected) {
-    recipesMod._md.clear({ history: 'replace' });
-    recipesMod._container?.querySelector('#recipes-detail')?.focus();
+    recipesMod._md!.clear({ history: 'replace' });
+    recipesMod._container?.querySelector<HTMLElement>('#recipes-detail')?.focus();
   }
 
   scheduleUndoableDelete({
@@ -61,7 +62,7 @@ export async function removeRecipe(recipe) {
   });
 }
 
-export async function duplicateRecipe(recipe) {
+export async function duplicateRecipe(recipe: Recipe) {
   if (readOnly()) return;
   const copySuffix = t('recipes.copySuffix');
   const title = `${recipe.title} (${copySuffix})`;

@@ -16,6 +16,7 @@ import { state, recipesMod } from '../state.ts';
 import { renderRecipeList } from '../views/list.ts';
 import { selectOwnRecipe } from '../views/select.ts';
 import { reportError } from '../errors.ts';
+import type { Recipe, RecipeIngredient } from '../types.ts';
 
 /* ENTFERNT: openRecipeReadModal (Nur-Lese-Modal fürs Kochen, Audit A1-21).
  *
@@ -36,7 +37,7 @@ import { reportError } from '../errors.ts';
  * Zeilenmenue. Gespiegelte Rezepte bleiben ohne: sie gehoeren dem Provider,
  * dieselbe Regel wie in `ROW_ACTIONS`.
  */
-export function recipeModalFooterHtml(isEdit, recipe) {
+export function recipeModalFooterHtml(isEdit: boolean, recipe: Recipe | null) {
   const canDelete = isEdit && recipe?.source === 'native';
   return `
       <div class="modal-panel__footer modal-panel__footer--plain">
@@ -46,7 +47,7 @@ export function recipeModalFooterHtml(isEdit, recipe) {
       </div>`;
 }
 
-export function openRecipeModal(mode, recipe = null) {
+export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
   // Der Riegel steht VOR jeder Vorbereitung, und er steht HIER, weil FAB,
   // Leerzustand, Zeile, Ueberlaufmenue und Detailkopf alle diesen Weg nehmen.
   // Eine eigene Leseansicht geht nicht auf: die ist der Aufklapper der Zeile
@@ -113,14 +114,14 @@ export function openRecipeModal(mode, recipe = null) {
           <label class="form-label" for="recipe-url">${t('recipes.urlLabel')}</label>
           <input id="recipe-url" class="form-input" type="url" placeholder="${t('recipes.urlPlaceholder')}">
         </div>`,
-        { open: isEdit && (!!recipe.notes || !!recipe.recipe_url), hint: t('recipes.moreDetailsHint') })}
+        { open: isEdit && (!!recipe!.notes || !!recipe!.recipe_url), hint: t('recipes.moreDetailsHint') })}
       ${recipeModalFooterHtml(isEdit, recipe)}
     `,
     onSave(panel) {
-      panel.querySelector('#recipe-title').value = isEdit ? recipe.title : '';
-      panel.querySelector('#recipe-notes').value = isEdit && recipe.notes ? recipe.notes : '';
-      panel.querySelector('#recipe-url').value = isEdit && recipe.recipe_url ? recipe.recipe_url : '';
-      panel.querySelector('#recipe-servings').value = isEdit && recipe.servings ? String(recipe.servings) : '';
+      panel.querySelector('#recipe-title').value = isEdit ? recipe!.title : '';
+      panel.querySelector('#recipe-notes').value = isEdit && recipe!.notes ? recipe!.notes : '';
+      panel.querySelector('#recipe-url').value = isEdit && recipe!.recipe_url ? recipe!.recipe_url : '';
+      panel.querySelector('#recipe-servings').value = isEdit && recipe!.servings ? String(recipe!.servings) : '';
 
       /* BILD (#1059, Schritt 2) - dasselbe Vorgehen wie beim Gegenstandsfoto:
        * Auswahl, Zuschnitt und Groessenpruefung macht `pickCroppedImage`.
@@ -131,7 +132,7 @@ export function openRecipeModal(mode, recipe = null) {
        * eine Data-URL heisst "das hier". Ohne den Unterschied schickte jedes
        * Speichern eines bebilderten Rezepts entweder null (Bild weg) oder muesste
        * die ganze Data-URL erneut hochladen. */
-      let bildStand;
+      let bildStand: string | null | undefined;
       const bildVorschau = panel.querySelector('#recipe-image-preview');
       const bildInput = panel.querySelector('#recipe-image');
       const zeigeBild = () => {
@@ -156,11 +157,11 @@ export function openRecipeModal(mode, recipe = null) {
       zeigeBild();
       bildVorschau?.addEventListener('click', () => bildInput?.click());
       panel.querySelector('#recipe-image-pick')?.addEventListener('click', () => bildInput?.click());
-      bildInput?.addEventListener('change', async (e) => {
-        const datei = e.target.files?.[0];
+      bildInput?.addEventListener('change', async (e: Event) => {
+        const datei = (e.target as HTMLInputElement).files?.[0];
         // Sofort zuruecksetzen: sonst feuert dieselbe Datei nach einem
         // abgebrochenen Zuschnitt kein zweites `change`.
-        e.target.value = '';
+        (e.target as HTMLInputElement).value = '';
         let ImageProblemType = null;
         try {
           const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.js');
@@ -187,7 +188,7 @@ export function openRecipeModal(mode, recipe = null) {
       });
       panel.dataset.bildGesetzt = '';
       panel._bildStand = () => bildStand;
-      const selectedMealTypes = normalizeRecipeMealTypes(isEdit ? recipe.meal_types : RECIPE_MEAL_TYPE_KEYS);
+      const selectedMealTypes = normalizeRecipeMealTypes((isEdit ? recipe!.meal_types : RECIPE_MEAL_TYPE_KEYS) as string | string[] | null | undefined);
       // Der Dialog vergleicht fuer "Aenderungen verwerfen?" die Werte seiner
       // Felder (modal.js); ein Knopf hat keinen. Das versteckte Feld traegt die
       // Auswahl als Wert - ohne es verwarf Schliessen eine geaenderte Auswahl still.
@@ -196,12 +197,12 @@ export function openRecipeModal(mode, recipe = null) {
         typesValue.value = [...panel.querySelectorAll('#recipe-meal-types [aria-pressed="true"]')]
           .map((chip) => chip.dataset.mealType).join(',');
       };
-      panel.querySelectorAll('#recipe-meal-types [data-meal-type]').forEach((chip) => {
-        const setPressed = (on) => {
+      panel.querySelectorAll('#recipe-meal-types [data-meal-type]').forEach((chip: HTMLElement) => {
+        const setPressed = (on: boolean) => {
           chip.setAttribute('aria-pressed', String(on));
           chip.classList.toggle('filter-chip--active', on);
         };
-        setPressed(selectedMealTypes.includes(chip.dataset.mealType));
+        setPressed(selectedMealTypes.includes(chip.dataset.mealType as string));
         chip.addEventListener('click', () => {
           setPressed(chip.getAttribute('aria-pressed') !== 'true');
           syncTypesValue();
@@ -210,8 +211,8 @@ export function openRecipeModal(mode, recipe = null) {
       syncTypesValue();
 
       const ingList = panel.querySelector('#recipe-ingredient-list');
-      if (isEdit && recipe.ingredients?.length) {
-        ingList.insertAdjacentHTML('beforeend', recipe.ingredients.map((i) => ingredientRowHTML({
+      if (isEdit && recipe!.ingredients?.length) {
+        ingList.insertAdjacentHTML('beforeend', recipe!.ingredients.map((i: RecipeIngredient) => ingredientRowHTML({
           name: i.name,
           quantity: i.quantity ?? '',
           category: i.category ?? DEFAULT_CATEGORY_NAME,
@@ -224,8 +225,8 @@ export function openRecipeModal(mode, recipe = null) {
         if (window.lucide) window.lucide.createIcons({ el: ingList });
       });
 
-      ingList.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-action="remove-ingredient"]');
+      ingList.addEventListener('click', (e: Event) => {
+        const btn = (e.target as Element).closest('[data-action="remove-ingredient"]');
         if (!btn) return;
         btn.closest('.ingredient-row')?.remove();
       });
@@ -233,7 +234,7 @@ export function openRecipeModal(mode, recipe = null) {
       panel.querySelector('#recipe-cancel')?.addEventListener('click', closeModal);
       panel.querySelector('#recipe-delete')?.addEventListener('click', () => {
         closeModal({ force: true });
-        removeRecipe(recipe);
+        removeRecipe(recipe!);
       });
       panel.querySelector('#recipe-save')?.addEventListener('click', () => saveRecipe(panel, mode, recipe));
       // Pflichtfelder melden sich beim Verlassen inline (geteiltes Muster).
@@ -246,18 +247,18 @@ export function openRecipeModal(mode, recipe = null) {
 
 // Reicht `context` durch (#1997): ein Wrapper, der nur `force` weitergibt,
 // schloesse nach einer spaeten Antwort wieder den Dialog, der gerade offen ist.
-function closeModal({ force = false, context = null } = {}) {
+function closeModal({ force = false, context = null }: { force?: boolean; context?: ReturnType<typeof captureModalContext> | null } = {}) {
   return closeSharedModal({ force, context });
 }
 
-export async function saveRecipe(panel, mode, recipe) {
+export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => string | null | undefined }, mode: string, recipe: Recipe | null) {
   // Die Rechte koennen sich aendern, waehrend der Dialog offen steht.
   if (readOnly()) return;
-  const saveBtn = panel.querySelector('#recipe-save');
-  const title = panel.querySelector('#recipe-title')?.value.trim() || '';
-  const notes = panel.querySelector('#recipe-notes')?.value.trim() || null;
-  const recipe_url = panel.querySelector('#recipe-url')?.value.trim() || null;
-  const meal_types = [...panel.querySelectorAll('#recipe-meal-types [aria-pressed="true"]')].map((chip) => chip.dataset.mealType);
+  const saveBtn = panel.querySelector<HTMLButtonElement>('#recipe-save')!;
+  const title = panel.querySelector<HTMLInputElement>('#recipe-title')?.value.trim() || '';
+  const notes = panel.querySelector<HTMLTextAreaElement>('#recipe-notes')?.value.trim() || null;
+  const recipe_url = panel.querySelector<HTMLInputElement>('#recipe-url')?.value.trim() || null;
+  const meal_types = [...panel.querySelectorAll<HTMLElement>('#recipe-meal-types [aria-pressed="true"]')].map((chip) => chip.dataset.mealType);
 
   if (!title) {
     // Fehler am Feld statt als ortloser Toast (geteiltes Muster, Critique P1).
@@ -266,7 +267,7 @@ export async function saveRecipe(panel, mode, recipe) {
   }
 
   // Portionen (R24, E12): leer heisst „nicht angegeben", sonst 1 bis 99.
-  const servingsField = panel.querySelector('#recipe-servings');
+  const servingsField = panel.querySelector<HTMLInputElement>('#recipe-servings');
   const servingsRaw = servingsField?.value.trim() ?? '';
   const servings = servingsRaw === '' ? null : Number(servingsRaw);
   if (servings !== null && (!Number.isInteger(servings) || servings < 1 || servings > 99)) {
@@ -274,11 +275,11 @@ export async function saveRecipe(panel, mode, recipe) {
     return;
   }
 
-  const ingredients = [];
-  panel.querySelectorAll('.ingredient-row').forEach((row) => {
-    const name = row.querySelector('.ingredient-row__name')?.value.trim() || '';
-    const quantity = row.querySelector('.ingredient-row__qty')?.value.trim() || null;
-    const category = row.querySelector('.ingredient-row__cat')?.value || DEFAULT_CATEGORY_NAME;
+  const ingredients: RecipeIngredient[] = [];
+  panel.querySelectorAll<HTMLElement>('.ingredient-row').forEach((row) => {
+    const name = row.querySelector<HTMLInputElement>('.ingredient-row__name')?.value.trim() || '';
+    const quantity = row.querySelector<HTMLInputElement>('.ingredient-row__qty')?.value.trim() || null;
+    const category = row.querySelector<HTMLSelectElement>('.ingredient-row__cat')?.value || DEFAULT_CATEGORY_NAME;
     if (name) ingredients.push({ name, quantity, category });
   });
 
@@ -292,16 +293,16 @@ export async function saveRecipe(panel, mode, recipe) {
   const owner = recipesMod._container;
 
   try {
-    let createdId = null;
+    let createdId: number | null = null;
     if (mode === 'create') {
       const res = await api.post('/recipes', { title, notes, recipe_url, meal_types, servings, ingredients, ...bildFeld });
       state.recipes.push(res.data);
       createdId = res.data?.id ?? null;
     } else {
-      const res = await api.put(`/recipes/${recipe.id}`, { title, notes, recipe_url, meal_types, servings, ingredients, ...bildFeld });
+      const res = await api.put(`/recipes/${recipe!.id}`, { title, notes, recipe_url, meal_types, servings, ingredients, ...bildFeld });
       // Neue Portionen: die Wahl des Steppers beginnt wieder bei der gespeicherten Zahl.
-      state.servingsChoice.delete(recipe.id);
-      const idx = state.recipes.findIndex((r) => r.id === recipe.id);
+      state.servingsChoice.delete(recipe!.id);
+      const idx = state.recipes.findIndex((r) => r.id === recipe!.id);
       if (idx >= 0) state.recipes[idx] = res.data;
     }
 
@@ -315,6 +316,6 @@ export async function saveRecipe(panel, mode, recipe) {
     window.yuvomi?.showToast(mode === 'create' ? t('recipes.created') : t('recipes.updated'), 'success');
   } catch (err) {
     saveBtn.disabled = false;
-    reportError(err, { owner, dialog, recipeId: mode === 'create' ? null : recipe.id });
+    reportError(err, { owner, dialog, recipeId: mode === 'create' ? null : recipe!.id });
   }
 }

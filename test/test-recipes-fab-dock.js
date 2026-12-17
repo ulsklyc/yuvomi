@@ -475,7 +475,7 @@ async function renderRecipesPage(recipes, { split = false, path = '/recipes', me
 
   const { render } = await import('../public/pages/recipes/index.ts');
   const { adoptPageFab } = routerFabFunctions(doc, win);
-  const pending = render(wrapper);
+  const pending = render(/** @type {any} */ (wrapper));
   adoptPageFab();
   await pending;
   adoptPageFab();

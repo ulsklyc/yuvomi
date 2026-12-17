@@ -9,8 +9,9 @@ import { scaledIngredients } from '/utils/scale-quantity.js';
 import { state, chosenFactor, recipesMod } from './state.ts';
 import { reportError, stillShown } from './errors.ts';
 import { renderRecipeList } from './views/list.ts';
+import type { Recipe, RecipeIngredient } from './types.ts';
 
-export async function transferRecipe(recipe, btn) {
+export async function transferRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
   // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.js).
   if (!mayTransferRecipeToShopping(recipe.id)) return;
   // Vorprüfung, Listenwahl und die Antwort auf „es gibt keine Liste" liegen im
@@ -29,10 +30,10 @@ export async function transferRecipe(recipe, btn) {
     // jemand das Rezept seit dem Laden gespeichert, antwortet der Server 409,
     // statt die Mengen positionsweise auf andere Zutaten zu legen.
     const factor = chosenFactor(recipe);
-    const body = { listId: target.id };
+    const body: { listId: number; quantities?: Array<string | null>; ingredientIds?: Array<number | undefined> } = { listId: target.id };
     if (factor !== 1) {
-      body.quantities = scaledIngredients(recipe.ingredients, factor).map((ing) => ing.quantity);
-      body.ingredientIds = recipe.ingredients.map((ing) => ing.id);
+      body.quantities = scaledIngredients(recipe.ingredients, factor).map((ing: RecipeIngredient) => ing.quantity);
+      body.ingredientIds = recipe.ingredients!.map((ing) => ing.id);
     }
     const res = await api.post(`/recipes/${recipe.id}/to-shopping-list`, body);
     const added = res.data?.transferred ?? 0;
@@ -58,7 +59,7 @@ export async function transferRecipe(recipe, btn) {
     } else {
       window.yuvomi?.showToast(t('recipes.toShoppingNoIngredients'), 'info');
     }
-  } catch (err) {
+  } catch (err: any) {
     reportError(err, { owner, recipeId: recipe.id, listId: target.id });
     if (err?.data?.reason === 'recipes_ingredients_changed') showChangedRecipe(err.data.recipe, owner);
   } finally {
@@ -72,7 +73,7 @@ export async function transferRecipe(recipe, btn) {
  * kein Nachladen der ganzen Liste. Die Portionswahl bleibt; der Nutzer sieht
  * die neuen Zutaten und uebernimmt noch einmal.
  */
-export function showChangedRecipe(fresh, owner) {
+export function showChangedRecipe(fresh: Recipe | null, owner: HTMLElement | null) {
   if (!fresh || fresh.id == null || !stillShown(owner)) return;
   const idx = state.recipes.findIndex((r) => r.id === fresh.id);
   if (idx < 0) return;

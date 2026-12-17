@@ -14,7 +14,7 @@ import { renderRecipeList } from './list.ts';
 // Kopf-Zeile kostete. Bleibt versteckt, solange kein Provider-Account
 // gespiegelte Rezepte liefert - der Filter wäre sonst leere Ornamentik.
 export function renderSourceFilter() {
-  const el = recipesMod._container.querySelector('#recipes-source-filter');
+  const el = recipesMod._container!.querySelector<HTMLElement>('#recipes-source-filter');
   if (!el) return;
 
   const hasMirrored = state.recipes.some((r) => r.source !== 'native');
@@ -55,9 +55,9 @@ export function renderSourceFilter() {
       }).join('')}
     </div>`);
 
-  for (const btn of el.querySelectorAll('[data-source-value]')) {
+  for (const btn of el.querySelectorAll<HTMLElement>('[data-source-value]')) {
     btn.addEventListener('click', () => {
-      const value = btn.dataset.sourceValue;
+      const value = btn.dataset.sourceValue as string;
       if (state.sourceFilter === value) return;
       state.sourceFilter = value;
       renderSourceFilter();

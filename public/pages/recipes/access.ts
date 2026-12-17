@@ -84,7 +84,7 @@ export function pantryAccess() {
  *
  * @param {number|string} recipeId
  */
-export function mayMatchIngredient(recipeId) {
+export function mayMatchIngredient(recipeId: number | string) {
   return pantryAccess() === 'write' && mayWritePath(`/recipes/${recipeId}/ingredient-match`);
 }
 
@@ -108,6 +108,6 @@ export function mayMatchIngredient(recipeId) {
  * `pantry: write`.
  * @param {number|string} recipeId
  */
-export function mayTakeFromPantry(recipeId) {
+export function mayTakeFromPantry(recipeId: number | string) {
   return pantryAccess() === 'write' && mayWritePath(`/recipes/${recipeId}/take-from-pantry`);
 }

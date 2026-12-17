@@ -5,6 +5,7 @@
 import { t } from '/i18n.js';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
 import { pantryAccess, mayMatchIngredient } from '../access.ts';
+import type { Recipe, RecipeIngredient } from '../types.ts';
 
 /**
  * Der Zuordnungs-Zustand einer Zutat als Element.
@@ -22,13 +23,13 @@ import { pantryAccess, mayMatchIngredient } from '../access.ts';
  * (`pantryMatchBulkEl`). Das Wort „fehlt" bleibt weiter ausgeschlossen (Kopf
  * dieses Abschnitts): wo nichts steht, behauptet die Zeile auch nichts.
  */
-export function pantryMatchEl(recipe, ing) {
+export function pantryMatchEl(recipe: Recipe, ing: RecipeIngredient) {
   const access = pantryAccess();
   if (access === 'none') return document.createDocumentFragment();
 
   const matched = Boolean(ing.pantry_product_id);
   if (!matched) return document.createDocumentFragment();
-  const text = ing.pantry_product_name;
+  const text = ing.pantry_product_name as string | null;
 
   if (!mayMatchIngredient(recipe.id)) {
     const span = document.createElement('span');
@@ -65,7 +66,7 @@ export function pantryMatchEl(recipe, ing) {
  * still. Die erste in der Liste steht fuer sie.
  * @param {{ ingredients?: any[] }} recipe
  */
-export function openMatchIngredients(recipe) {
+export function openMatchIngredients(recipe: Recipe) {
   const seen = new Set();
   return (recipe.ingredients ?? []).filter((ing) => {
     if (ing.pantry_product_id) return false;
@@ -76,7 +77,7 @@ export function openMatchIngredients(recipe) {
   });
 }
 
-export function pantryMatchBulkEl(recipe) {
+export function pantryMatchBulkEl(recipe: Recipe) {
   if (!mayMatchIngredient(recipe.id)) return null;
   const open = openMatchIngredients(recipe);
   if (!open.length) return null;

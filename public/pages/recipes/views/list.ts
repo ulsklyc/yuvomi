@@ -9,11 +9,12 @@ import { recipeThumbEl } from '/utils/recipe-thumb.js';
 import { readOnly } from '../access.ts';
 import { state, recipesMod } from '../state.ts';
 import { loadRecipes, listedRecipes, filteredRecipes } from '../data.ts';
+import type { Recipe } from '../types.ts';
 
 // Kleines Badge für gespiegelte Rezepte (source: 'mealie'/'tandoor'/...). Der
 // Account-Name als Tooltip hilft bei mehreren Accounts desselben Providers zu
 // unterscheiden.
-function sourceBadge(recipe) {
+function sourceBadge(recipe: Recipe) {
   const badge = document.createElement('span');
   badge.className = `source-badge source-badge--${recipe.source}`;
   badge.textContent = t(`recipes.source${recipe.source[0].toUpperCase()}${recipe.source.slice(1)}`);
@@ -25,7 +26,7 @@ function sourceBadge(recipe) {
 // Provider, Bild seit dem letzten Sync verschwunden - stehen samt Begruendung in
 // utils/recipe-thumb.js; seit #1059 zeigen auch Planer und Uebersichtskachel
 // dasselbe Bild und teilen sich denselben Ruecksturz.
-function recipeThumb(recipe) {
+function recipeThumb(recipe: Recipe) {
   return recipeThumbEl({
     recipeId: recipe.id,
     hasImage: recipe.provider_has_image,
@@ -44,7 +45,7 @@ function recipeThumb(recipe) {
  * behalten ihre Regel aus #1059 (Bild oder Platzhalter - die Herkunft ist Teil
  * der Zeile); ein eigenes Rezept ohne Bild bleibt eine Textzeile.
  */
-export function rowShowsThumb(recipe) {
+export function rowShowsThumb(recipe: Recipe) {
   return recipe.source !== 'native' || Boolean(recipe.has_own_image);
 }
 
@@ -69,7 +70,7 @@ export function renderRecipeList({ repaint = false } = {}) {
  * und die Auswahl traegt der Baustein als `aria-current`.
  */
 export function syncRowMode() {
-  const list = recipesMod._container?.querySelector('#recipes-list');
+  const list = recipesMod._container?.querySelector<HTMLElement>('#recipes-list');
   if (!list) return;
   const split = recipesMod._md?.isSplit() ?? false;
   // Die Klasse traegt die Darstellung ins Stylesheet (Aufklapper und Chevron
@@ -77,7 +78,7 @@ export function syncRowMode() {
   // einer eigenen Abfrage: eine zweite `@container`-Schwelle hier liefe der in
   // layout.css davon, und PAGE-019 bewacht nur die eine.
   list.classList.toggle('recipes-list--split', split);
-  for (const btn of list.querySelectorAll('.recipe-row__toggle')) {
+  for (const btn of list.querySelectorAll<HTMLElement>('.recipe-row__toggle')) {
     // In der Spalte steuert der Knopf die Detailspalte; darunter oeffnet er
     // ein Blatt (aria-haspopup) oder das Formular.
     if (split) {
@@ -128,13 +129,13 @@ export function emptyListOptions() {
     action: {
       label: t('recipes.emptyAction'),
       icon: 'plus',
-      onClick: () => document.querySelector('.page-fab')?.click(),
+      onClick: () => document.querySelector<HTMLElement>('.page-fab')?.click(),
     },
   };
 }
 
 export function buildRecipeList() {
-  const list = recipesMod._container.querySelector('#recipes-list');
+  const list = recipesMod._container!.querySelector<HTMLElement>('#recipes-list');
   if (!list) return;
   list.removeAttribute('aria-busy');
 

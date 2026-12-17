@@ -90,7 +90,7 @@ export async function loadPlannedRecipes() {
   }
   try {
     const res = await api.get('/meals');
-    state.plannedRecipeIds = new Set((res.data ?? []).map((m) => m.recipe_id).filter(Boolean));
+    state.plannedRecipeIds = new Set((res.data ?? []).map((m: { recipe_id?: number | null }) => m.recipe_id).filter(Boolean));
   } catch {
     state.plannedRecipeIds = new Set();
   }

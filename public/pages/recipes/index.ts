@@ -12,7 +12,6 @@ import { ensureMealTypeNames } from '/utils/meal-types.js';
 import { releaseAddressOnClose, splitViewDetailHtml } from '/utils/master-detail.js';
 import { state, recipesMod, recipesHooks } from './state.ts';
 import { openRecipeSheet, mountRecipeDetail } from './views/master-detail.ts';
-import { readOnly } from './access.ts';
 import { loadRecipes, loadCategories, loadShoppingLists, loadPlannedRecipes } from './data.ts';
 import { renderSourceFilter } from './views/source-filter.ts';
 import { renderRecipeList, fabEl } from './views/list.ts';
@@ -49,11 +48,11 @@ export function openRecipeFromQuery() {
   if (recipe && row.querySelector('[data-action="open-detail"]')) {
     openRecipeSheet(recipe);
     // Das Leseblatt schliesst - `?open=` geht mit ihm (R22, D2).
-    releaseAddressOnClose('open', raw);
+    releaseAddressOnClose('open', raw!);
   }
 }
 
-export async function render(container, { signal } = {}) {
+export async function render(container: HTMLElement, { signal }: { signal?: AbortSignal | null } = {}) {
   recipesMod._container = container;
   recipesMod._md = null;
 
@@ -167,7 +166,7 @@ export async function render(container, { signal } = {}) {
     empty: { icon: 'book-text', title: t('recipes.pickOne'), hint: t('recipes.pickOneHint') },
   }));
 
-  page.append(...[title, toolbar, split, fab].filter(Boolean));
+  page.append(...[title, toolbar, split, fab].filter(Boolean) as HTMLElement[]);
   container.replaceChildren(page);
   renderKitchenTabsBar(container, '/recipes');
 

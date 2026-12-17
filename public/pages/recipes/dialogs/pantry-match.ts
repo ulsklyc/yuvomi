@@ -13,14 +13,15 @@ import { reportError, stillShown, isSelectedPantryItemGone } from '../errors.ts'
 import { renderIngredientSections } from '../views/detail.ts';
 import { openMatchIngredients } from '../views/pantry-match.ts';
 import { recipesMod } from '../state.ts';
+import type { PantryChoice, Recipe, RecipeIngredient } from '../types.ts';
 
-export async function openPantryMatchModal(recipe, ingredientName) {
+export async function openPantryMatchModal(recipe: Recipe, ingredientName: string) {
   // Zweite Linie hinter dem Markup, VOR dem Laden des Vorrats.
   if (!mayMatchIngredient(recipe.id)) return;
   const ing = (recipe.ingredients ?? []).find((i) => i.name === ingredientName);
   if (!ing) return;
 
-  let items = [];
+  let items: PantryChoice[] = [];
   const owner = recipesMod._container;
   // Kommt der Vorrat erst, nachdem der Nutzer einen anderen Dialog geoeffnet
   // oder die Seite verlassen hat, geht die Zuordnung nicht mehr auf (#1997).
@@ -127,12 +128,12 @@ export async function openPantryMatchModal(recipe, ingredientName) {
  * Einzeldialog - er kennt keine Sammelform, und eine eigene waere eine zweite
  * Fassung derselben Regel (Yuvomi raet nichts, es gilt nur Bestaetigtes).
  */
-export async function openPantryBulkMatchModal(recipe) {
+export async function openPantryBulkMatchModal(recipe: Recipe) {
   if (!mayMatchIngredient(recipe.id)) return;
   const open = openMatchIngredients(recipe);
   if (!open.length) return;
 
-  let items = [];
+  let items: PantryChoice[] = [];
   const owner = recipesMod._container;
   // Kommt der Vorrat erst, nachdem der Nutzer einen anderen Dialog geoeffnet
   // oder die Seite verlassen hat, geht die Zuordnung nicht mehr auf (#1997).
@@ -144,7 +145,7 @@ export async function openPantryBulkMatchModal(recipe) {
     return;
   }
   if (!isModalContextCurrent(context)) return;
-  const fields = open.map((ing, i) => `
+  const fields = open.map((ing: RecipeIngredient, i: number) => `
         <div class="form-group">
           <label class="form-label" for="pantry-bulk-match-${i}">${esc(ing.quantity ? `${ing.quantity} · ${ing.name}` : ing.name)}</label>
           <select id="pantry-bulk-match-${i}" class="form-input" data-ingredient-index="${i}">
@@ -182,9 +183,9 @@ export async function openPantryBulkMatchModal(recipe) {
         let saved = 0;
         // Die Zutat, an der ein Fehler haengt: "gibt es nicht mehr" nimmt sie
         // aus dem Stand (reportError).
-        let current = null;
+        let current: RecipeIngredient | null = null;
         // Andere Rezepte mit derselben Schreibweise ziehen mit (#1448, Teil 4).
-        const touched = new Set();
+        const touched = new Set<Recipe>();
         const dialog = captureModalContext();
         const owner = recipesMod._container;
         try {

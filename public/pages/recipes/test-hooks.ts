@@ -17,7 +17,7 @@ import { pantryMatchEl, pantryMatchBulkEl } from './views/pantry-match.ts';
 import { pantryChoices, pantrySelectOptionsHtml, applyHouseholdMatch } from './pantry-choices.ts';
 import { takeRecipeFromPantry } from './take.ts';
 
-export const __test = {
+const testDoor = {
   // #1290: der Transfer in den Einkauf braucht BEIDE Schreibrechte - Knopf und
   // Handler werden als Programm gefahren (test-kitchen-transfer-ui.js).
   state,
@@ -34,7 +34,7 @@ export const __test = {
   fabEl,
   emptyListOptions,
   buildRecipeList,
-  setContainerForTest(container) { recipesMod._container = container; },
+  setContainerForTest(container: HTMLElement | null) { recipesMod._container = container; },
   renderRecipePane,
   onSplitClick,
   openRecipeModal,
@@ -56,3 +56,14 @@ export const __test = {
   takeRecipeFromPantry,
   renderIngredientSections,
 };
+
+/**
+ * The test door, loosened like the budget, shopping and schedule doors: the suites call the
+ * functions with plain objects and read back what they return, so the parameters stay open (any);
+ * the return values and the constants keep their types.
+ */
+type LooseDoor<T> = {
+  [K in keyof T]: T[K] extends (...args: any[]) => infer R ? (...args: any[]) => R : T[K];
+};
+
+export const __test: LooseDoor<typeof testDoor> = testDoor;

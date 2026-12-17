@@ -19,7 +19,7 @@ import { renderRecipeList } from './list.ts';
  * dann, wenn das Rezept sonst fehlte: wer unter "Suppe" eine Suppe anlegt,
  * behaelt seine Suche.
  */
-export function selectOwnRecipe(id) {
+export function selectOwnRecipe(id: string | number) {
   if (!recipesMod._md?.isSplit()) return;
   if (!filteredRecipes().some((r) => String(r.id) === String(id))) {
     state.query = '';

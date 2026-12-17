@@ -769,6 +769,7 @@ test('Seite: ein offener Zuordnungsdialog speichert nach "gibt es nicht mehr" an
       await panel.querySelector('#pantry-match-save').handlers.click();
     });
     const mehl = page.state.recipes.find((r) => r.id === 5).ingredients.find((i) => i.name === 'Mehl');
+    assert.ok(mehl, 'Mehl steht im Eintopf');
     assert.equal(mehl.pantry_product_id, 7, 'die Zuordnung steht im Stand, den die Liste zeichnet');
   });
 });

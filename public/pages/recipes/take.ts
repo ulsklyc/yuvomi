@@ -14,12 +14,12 @@ import { mayTakeFromPantry } from './access.ts';
 import { chosenFactor, recipesMod } from './state.ts';
 import { reportError } from './errors.ts';
 import { showChangedRecipe } from './transfer.ts';
+import type { PantrySkipped, PantryTaken, Recipe, RecipeIngredient, TakeAttempt } from './types.ts';
 
 /**
  * Namen als Aufzaehlung der Oberflaechensprache („Mehl, Eier und Milch").
- * @param {string[]} names
  */
-function listOfNames(names) {
+function listOfNames(names: string[]) {
   const unique = [...new Set(names)];
   try {
     return new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(unique);
@@ -29,21 +29,15 @@ function listOfNames(names) {
 }
 
 /**
- * @typedef {{ name: string, pantry_product_name: string, quantity_taken: number, short: boolean }} PantryTaken
- * @typedef {{ name: string, reason: string }} PantrySkipped
- */
-
-/**
  * Was der Toast nach dem Abbuchen sagt - und ob er warnen muss.
- * @param {{ taken?: PantryTaken[], skipped?: PantrySkipped[] }} result
  */
-function takeFromPantryMessage({ taken = [], skipped = [] }) {
+function takeFromPantryMessage({ taken = [], skipped = [] }: { taken?: PantryTaken[]; skipped?: PantrySkipped[] }) {
   const done = taken.filter((entry) => entry.quantity_taken > 0 && !entry.short);
   const short = taken.filter((entry) => entry.short);
   // „Nicht zugeordnet" ist der Normalfall (pantryMatchEl) und braucht kein
   // Wort; genannt wird nur, was zugeordnet ist und trotzdem stehen blieb.
   const unclear = skipped.filter((entry) => entry.reason !== 'not_matched');
-  const parts = [];
+  const parts: string[] = [];
   if (done.length) parts.push(t('recipes.takeFromPantryDone', { items: listOfNames(done.map((e) => e.pantry_product_name)) }));
   if (short.length) parts.push(t('recipes.takeFromPantryShort', { items: listOfNames(short.map((e) => e.pantry_product_name)) }));
   if (unclear.length) parts.push(t('recipes.takeFromPantrySkipped', { items: listOfNames(unclear.map((e) => e.name)) }));
@@ -64,15 +58,10 @@ function takeFromPantryMessage({ taken = [], skipped = [] }) {
  * Fenster beginnt beim LETZTEN offenen Ausgang, nicht beim Absenden (wie
  * `failedAt` in createDoseAttempts()): eine Abbuchung, die drei Minuten haengt
  * und dann abreisst, ist beim sofortigen naechsten Tipp noch dieselbe.
- * @type {Map<number, { key: string, body: string, failedAt: number | null }>}
  */
-const takeAttempts = new Map();
+const takeAttempts = new Map<number, TakeAttempt>();
 
-/**
- * @param {any} recipe
- * @param {HTMLButtonElement | null} btn
- */
-export async function takeRecipeFromPantry(recipe, btn) {
+export async function takeRecipeFromPantry(recipe: Recipe, btn: HTMLButtonElement | null) {
   // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.js).
   if (!mayTakeFromPantry(recipe.id)) return;
   if (btn) btn.disabled = true;
@@ -81,14 +70,12 @@ export async function takeRecipeFromPantry(recipe, btn) {
   // Abbuchungen desselben Rezepts mit verschiedenen Mengen gleichzeitig, darf
   // die Absage der ersten nicht den Schluessel der zweiten loeschen, die noch
   // offen enden kann.
-  /** @type {{ key: string, body: string, failedAt: number | null } | undefined} */
-  let attempt;
+  let attempt: TakeAttempt | undefined;
   try {
     // Die gewaehlten Portionen gehen mit, samt der Zeile je Menge - wie bei
     // transferRecipe(), und aus demselben Grund (409 statt falscher Zutat).
     const factor = chosenFactor(recipe);
-    /** @type {{ quantities?: (string | null)[], ingredientIds?: number[] }} */
-    const body = {};
+    const body: { quantities?: (string | null)[]; ingredientIds?: Array<number | undefined> } = {};
     if (factor !== 1) {
       // Was der Skalierer nicht umrechnen konnte („½ l", „1,000 g", „eine
       // Prise"), bleibt bei ihm unveraendert stehen. Als Menge hinausgeschickt
@@ -96,15 +83,15 @@ export async function takeRecipeFromPantry(recipe, btn) {
       // einen halben statt einen Liter. Solche Zutaten gehen als null hinaus,
       // der Server ueberspringt sie (`no_amount`): nichts wird geraten.
       const scaled = scaledIngredients(recipe.ingredients, factor);
-      body.quantities = scaled.map((/** @type {any} */ ing, /** @type {number} */ i) => (
-        ing.quantity && ing.quantity !== (recipe.ingredients[i]?.quantity ?? null) ? ing.quantity : null));
-      body.ingredientIds = recipe.ingredients.map((/** @type {any} */ ing) => ing.id);
+      body.quantities = scaled.map((ing: RecipeIngredient, i: number) => (
+        ing.quantity && ing.quantity !== (recipe.ingredients![i]?.quantity ?? null) ? ing.quantity : null));
+      body.ingredientIds = recipe.ingredients!.map((ing) => ing.id);
     }
     // Dieselbe Abbuchung heisst: derselbe Rumpf UND dieselben Zutaten. Bei
     // Faktor 1 ist der Rumpf immer `{}`, auch nachdem das Rezept bearbeitet
     // wurde - der Server saehe dann denselben Fingerabdruck und spielte die
     // alte Antwort zurueck, statt die neuen Mengen abzuziehen.
-    const sameRequest = JSON.stringify([body, (recipe.ingredients ?? []).map((/** @type {any} */ ing) => [ing.id, ing.quantity])]);
+    const sameRequest = JSON.stringify([body, (recipe.ingredients ?? []).map((ing) => [ing.id, ing.quantity])]);
     attempt = takeAttempts.get(recipe.id);
     if (!attempt || attempt.body !== sameRequest
       || (attempt.failedAt !== null && Date.now() - attempt.failedAt > DOSE_RETRY_WINDOW_MS)) {
@@ -138,7 +125,7 @@ export async function takeRecipeFromPantry(recipe, btn) {
     // Mit Hinweis laenger: wer liest, welche Zutaten fehlen, braucht mehr als
     // die fuenf Sekunden einer Quittung.
     showToast(message, warn ? 'warning' : (changes.length ? 'success' : 'info'), warn ? 10000 : 5000, undo);
-  } catch (/** @type {any} */ err) {
+  } catch (err: any) {
     // Nur ein offener Ausgang (Netz, 5xx, 408/429, „laeuft noch") haelt den
     // Schluessel; jede andere Absage hat nichts gebucht.
     if (attempt && takeAttempts.get(recipe.id) === attempt) {

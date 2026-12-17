@@ -16,6 +16,7 @@ import { mayPlanRecipe } from '../access.ts';
 import { mealTypeOptions } from '../data.ts';
 import { chosenFactor, recipesMod } from '../state.ts';
 import { reportError } from '../errors.ts';
+import type { Recipe } from '../types.ts';
 
 // --------------------------------------------------------
 // Zutaten → Einkaufsliste
@@ -44,9 +45,9 @@ import { reportError } from '../errors.ts';
  * nicht per `replaceState` kaschiert. Details lassen sich danach im Essensplan
  * bearbeiten, wie bei jeder anderen Mahlzeit.
  */
-export async function planRecipe(recipe, btn) {
+export async function planRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
   if (!mayPlanRecipe()) return;
-  const declared = normalizeRecipeMealTypes(recipe.meal_types);
+  const declared = normalizeRecipeMealTypes(recipe.meal_types as string | string[] | null | undefined);
   // Erklärt das Rezept keine Mahlzeit, stehen hier trotzdem alle zur Wahl: Der
   // leere Zustand hält es aus der Zufallsauswahl heraus (#750), nicht aus dem
   // Menüplan. Ohne diesen Rückgriff bliebe das Auswahlfeld leer und der Dialog
@@ -87,8 +88,8 @@ export async function planRecipe(recipe, btn) {
         <button type="button" class="btn btn--primary" id="plan-confirm">${esc(t('common.apply'))}</button>
       </div>`,
     onSave(panel) {
-      panel.querySelector('#plan-confirm').addEventListener('click', async (e) => {
-        const confirmBtn = e.currentTarget;
+      panel.querySelector('#plan-confirm').addEventListener('click', async (e: Event) => {
+        const confirmBtn = e.currentTarget as HTMLButtonElement;
         const dateField = panel.querySelector('#plan-date');
         if (!isDateInputValid(dateField.value)) {
           reportFieldError(dateField, t('calendar.invalidDate'));

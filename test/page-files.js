@@ -405,8 +405,8 @@ export const RECIPES_PART_ORDER = [
 
 /**
  * TRANSITIONAL: the recipes page as the suites that read recipes.js as text knew it, before it
- * was cut into public/pages/recipes/ (phase 4 C, recipes PR 2). The parts in RECIPES_PART_ORDER
- * (types.ts only once it exists), the heads of all parts (comment, imports) first, typed code
+ * was cut into public/pages/recipes/ (phase 4 C, recipes PR 2). The parts in RECIPES_PART_ORDER,
+ * the heads of all parts (comment, imports) first, typed code
  * with the room of the types closed up, the module lets read through `recipesMod.` and the calls
  * up through `recipesHooks.` written bare again, the fields of recipesMod written as the lets
  * they were, and the `export ` the cut put before a shared name dropped. Goes with the recipes
@@ -415,11 +415,9 @@ export const RECIPES_PART_ORDER = [
  */
 export function recipesSource() {
   const dir = join(PAGES_DIR, 'recipes');
-  const files = pageSourceFiles(dir);
-  const missing = files.filter((file) => !RECIPES_PART_ORDER.includes(file));
+  const missing = pageSourceFiles(dir).filter((file) => !RECIPES_PART_ORDER.includes(file));
   if (missing.length) throw new Error(`recipesSource: parts without a place in RECIPES_PART_ORDER: ${missing.join(', ')}`);
-  const parts = RECIPES_PART_ORDER.filter((file) => files.includes(file))
-    .map((file) => partHeadAndBody(typesClosedUp(readFileSync(join(dir, file), 'utf8'))));
+  const parts = RECIPES_PART_ORDER.map((file) => partHeadAndBody(typesClosedUp(readFileSync(join(dir, file), 'utf8'))));
   return [...parts.map((p) => p.head), ...parts.map((p) => p.body)]
     .join('\n')
     // The hooks object and its installation are the cut's own wiring.

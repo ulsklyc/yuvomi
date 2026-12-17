@@ -14,6 +14,7 @@ import { readOnly, mayPlanRecipe, mayTakeFromPantry } from '../access.ts';
 import { mealTypeOptions } from '../data.ts';
 import { state, chosenFactor, chosenServings, recipesMod } from '../state.ts';
 import { pantryMatchEl, pantryMatchBulkEl } from './pantry-match.ts';
+import type { Recipe, RecipeIngredient } from '../types.ts';
 
 /**
  * Der Inhalt eines Rezeptdetails: Mahlzeit-Chips, Zutaten samt Vorrats-
@@ -21,16 +22,16 @@ import { pantryMatchEl, pantryMatchBulkEl } from './pantry-match.ts';
  * zwei Orte - den Aufklapper der Zeile (unter der Schwelle) und die
  * Detailspalte (Liste + Detail), damit beide nie auseinanderlaufen.
  */
-export function fillRecipeDetail(detail, recipe) {
+export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
   const ingredients = recipe.ingredients ?? [];
-  const mealTypes = normalizeRecipeMealTypes(recipe.meal_types);
+  const mealTypes = normalizeRecipeMealTypes(recipe.meal_types as string[] | string | null | undefined);
   // Das eigene Bild als Kopf des Details (R16) - ohne Bild kein Platzhalterblock
   // (utils/recipe-thumb.js). OHNE BILD BEGINNT DAS DETAIL MIT SEINEM INHALT
   // (R20, Entscheidung Ulas 2026-10-17): das flache Band im Kuechenton aus R18
   // ist weg - am Desktop stand es als 480px breiter Stummel ueber den Zutaten,
   // und den Titel traegt der Kopf des Rahmens ohnehin. Scheitert ein Bild beim
   // Laden, nimmt es seinen Rahmen mit (keine Luecke, kein Ersatz).
-  const hero = recipeHeroEl({ recipeId: recipe.id, hasOwnImage: recipe.has_own_image });
+  const hero = recipeHeroEl({ recipeId: recipe.id, hasOwnImage: recipe.has_own_image as boolean });
   if (hero) detail.appendChild(hero);
 
   // Chips nur, wenn sie unterscheiden: gilt ein Rezept für alle Mahlzeiten,
@@ -73,7 +74,7 @@ export function fillRecipeDetail(detail, recipe) {
   // keinen Grund, etwas zu verschweigen.
   if (ingredients.length) {
     detail.appendChild(ingredientsSectionEl(recipe));
-    wireServingsSteppers(detail, (stepper, value, factor) => {
+    wireServingsSteppers(detail, (stepper: HTMLElement, value: number, factor: number) => {
       state.servingsChoice.set(recipe.id, value);
       rescaleIngredientSections(recipe, value, factor);
     });
@@ -150,7 +151,7 @@ export function fillRecipeDetail(detail, recipe) {
  * dem Rezepttitel: der ist im Aufklapper wie in der Detailspalte ein <h2>
  * (`recipe-row__heading`, `detailPaneHeaderEl`). Die Worte sind die Feldnamen
  * des Formulars - dieselbe Sache heisst an beiden Stellen gleich. */
-function detailSectionEl(title, { headExtraHtml = '' } = {}) {
+function detailSectionEl(title: string, { headExtraHtml = '' }: { headExtraHtml?: string } = {}) {
   const section = document.createElement('section');
   section.className = 'recipe-detail__section';
   const heading = document.createElement('h3');
@@ -174,7 +175,7 @@ function detailSectionEl(title, { headExtraHtml = '' } = {}) {
  * Zuordnung ihn an beiden Orten (Aufklapper und Detailspalte) als Ganzes neu
  * bauen kann - samt Sammelknopf, dessen Zahl sich mitaendert.
  */
-function ingredientsSectionEl(recipe) {
+function ingredientsSectionEl(recipe: Recipe) {
   const ingredients = recipe.ingredients ?? [];
   // PORTIONEN NEBEN DER UEBERSCHRIFT (R24, E12): „Zutaten ... Portionen − 4 +".
   // Der Stepper rechnet die Mengen darunter live um; ohne gespeicherte
@@ -231,19 +232,19 @@ function ingredientsSectionEl(recipe) {
  * Rechnet die Mengen jedes Zutaten-Abschnitts dieses Rezepts um (Spalte und
  * offenes Blatt) - im Platz, ohne Neubau: der Fokus bleibt auf dem Stepper.
  */
-function rescaleIngredientSections(recipe, value, factor) {
+function rescaleIngredientSections(recipe: Recipe, value: number, factor: number) {
   const sel = `.recipe-detail__ingredients-section[data-recipe-id="${CSS.escape(String(recipe.id))}"]`;
   for (const section of document.querySelectorAll(sel)) {
-    const stepper = section.querySelector('[data-servings-stepper]');
+    const stepper = section.querySelector<HTMLElement>('[data-servings-stepper]');
     if (stepper && Number(stepper.dataset.value) !== value) setServingsValue(stepper, value);
-    for (const cell of section.querySelectorAll('.recipe-detail__ingredient-quantity')) {
+    for (const cell of section.querySelectorAll<HTMLElement>('.recipe-detail__ingredient-quantity')) {
       cell.textContent = scaleQuantityText(cell.dataset.quantity ?? '', factor) ?? '';
     }
   }
 }
 
 /** Baut jeden Zutaten-Abschnitt dieses Rezepts neu (Aufklapper + Spalte). */
-export function renderIngredientSections(recipe) {
+export function renderIngredientSections(recipe: Recipe) {
   const sections = recipesMod._container?.querySelectorAll(
     `.recipe-detail__ingredients-section[data-recipe-id="${CSS.escape(String(recipe.id))}"]`) ?? [];
   for (const el of sections) el.replaceWith(ingredientsSectionEl(recipe));
@@ -259,7 +260,7 @@ export function renderIngredientSections(recipe) {
  * letzten nicht weg). Ein Knopf, der schon steht, bleibt (samt `disabled`).
  * @param {any} recipe
  */
-function syncPantryTakeButton(recipe) {
+function syncPantryTakeButton(recipe: Recipe) {
   const bars = recipesMod._container?.querySelectorAll(
     `.recipe-detail__actions[data-recipe-id="${CSS.escape(String(recipe.id))}"]`) ?? [];
   for (const bar of bars) {
@@ -281,7 +282,7 @@ function syncPantryTakeButton(recipe) {
  * `meals`, die Route verlangt dazu `shopping`. Mit `shopping: read` laedt
  * `state.lists` trotzdem - die Liste allein ist also keine Erlaubnis.
  */
-export function shoppingTransferButton(recipe, ingredients) {
+export function shoppingTransferButton(recipe: Recipe, ingredients: RecipeIngredient[]) {
   if (!state.lists.length || !ingredients.length) return null;
   if (!mayTransferRecipeToShopping(recipe.id)) return null;
   const btn = document.createElement('button');
@@ -300,7 +301,7 @@ export function shoppingTransferButton(recipe, ingredients) {
  * @param {{ id: number }} recipe
  * @param {{ pantry_product_id?: number | null }[]} ingredients
  */
-function pantryTakeButton(recipe, ingredients) {
+function pantryTakeButton(recipe: Recipe, ingredients: RecipeIngredient[]) {
   if (!ingredients.some((ing) => ing.pantry_product_id)) return null;
   if (!mayTakeFromPantry(recipe.id)) return null;
   const btn = document.createElement('button');

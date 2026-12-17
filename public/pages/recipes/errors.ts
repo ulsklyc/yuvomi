@@ -8,6 +8,7 @@ import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
 import { state, recipesMod } from './state.ts';
 import { renderSourceFilter } from './views/source-filter.ts';
 import { renderRecipeList } from './views/list.ts';
+import type { Recipe } from './types.ts';
 
 /**
  * EIN WEG FUER DIE FEHLER-TOASTS DER SEITE (#1909). Der Toast sagt den Satz der
@@ -38,9 +39,17 @@ import { renderRecipeList } from './views/list.ts';
  * @param {{ owner?: object|null, fallbackKey?: string, dialog?: object|null, recipeId?: number|null,
  *   recipeRef?: object|null, ingredientName?: string|null, listId?: number|null }} [options]
  */
-export async function reportError(err, {
+export async function reportError(err: unknown, {
   owner = null, fallbackKey = 'common.errorGeneric', dialog = null, recipeId = null, recipeRef = null,
   ingredientName = null, listId = null,
+}: {
+  owner?: HTMLElement | null;
+  fallbackKey?: string;
+  dialog?: { overlay?: Element | null; signal?: AbortSignal; route?: string; pageRoot?: Element | null; _controller?: AbortController } | null;
+  recipeId?: number | null;
+  recipeRef?: Recipe | null;
+  ingredientName?: string | null;
+  listId?: number | null;
 } = {}) {
   window.yuvomi?.showToast(errorSentence(err, fallbackKey), 'danger');
   if (!isGone(err)) return;
@@ -48,7 +57,7 @@ export async function reportError(err, {
   // Wer die Seite inzwischen verlassen hat (oder neu betreten), bekommt weder
   // seinen Stand angefasst noch etwas gezeichnet.
   if (!stillShown(owner)) return;
-  if (!dropGone(err.data.reason, { recipeId, recipeRef, ingredientName, listId })) return;
+  if (!dropGone((err as { data: { reason: string } }).data.reason, { recipeId, recipeRef, ingredientName, listId })) return;
   // War das das letzte Rezept der gewaehlten Quelle, gibt es die Quelle im
   // Filter nicht mehr: sonst stuende eine leere Liste unter einem leeren Label.
   if (state.sourceFilter !== 'all' && !state.recipes.some((r) => r.source === state.sourceFilter)) {
@@ -79,7 +88,12 @@ export async function reportError(err, {
  *
  * @returns {boolean} ob sich der Stand geaendert hat
  */
-function dropGone(reason, { recipeId, recipeRef, ingredientName, listId }) {
+function dropGone(reason: string, { recipeId, recipeRef, ingredientName, listId }: {
+  recipeId?: number | null;
+  recipeRef?: Recipe | null;
+  ingredientName?: string | null;
+  listId?: number | null;
+}) {
   if (reason === 'recipes_recipe_not_found' || reason === 'meals_selected_recipe_not_found') {
     if (recipeId == null) return false;
     const before = state.recipes.length;
@@ -117,8 +131,8 @@ function dropGone(reason, { recipeId, recipeRef, ingredientName, listId }) {
  * Nachladen in eine Seite, die niemand mehr sieht, und zoege den Fokus auf
  * der neuen Seite weg.
  */
-export function stillShown(owner) {
-  return Boolean(owner) && recipesMod._container === owner && owner.isConnected === true;
+export function stillShown(owner: HTMLElement | null) {
+  return Boolean(owner) && recipesMod._container === owner && owner!.isConnected === true;
 }
 
-export const isSelectedPantryItemGone = (err) => isGone(err) && err.data.reason === 'recipes_selected_pantry_item_not_found';
+export const isSelectedPantryItemGone = (err: unknown) => isGone(err) && (err as { data: { reason?: string } }).data.reason === 'recipes_selected_pantry_item_not_found';

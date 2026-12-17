@@ -3,9 +3,10 @@
  */
 
 import { servingsFactor } from '/utils/scale-quantity.js';
+import type { Recipe, RecipesHooks, RecipesModuleState, RecipesPageState } from './types.ts';
+
 /** The module lets of recipes.js, as fields: the parts read and write them here. */
-export const recipesMod = {
-  /** @type {any} */
+export const recipesMod: RecipesModuleState = {
   _container: null,
   /** Laufende Nummer fuer die Label-IDs der Portionen-Stepper (Spalte + Blatt). */
   _stepperSeq: 0,
@@ -16,9 +17,9 @@ export const recipesMod = {
 };
 
 /** Calls from a lower part into a higher one; index.ts fills them on import. */
-export const recipesHooks = {
-  onSplitClick: /** @type {any} */ (null),
-  openRecipeFromQuery: /** @type {any} */ (null),
+export const recipesHooks: RecipesHooks = {
+  onSplitClick: null,
+  openRecipeFromQuery: null,
 };
 
 /**
@@ -27,9 +28,9 @@ export const recipesHooks = {
  * Liste. Ein Neuzeichnen in diesem Fenster - etwa nach "gibt es nicht mehr"
  * an einem ANDEREN Rezept - baut die Liste ohne sie (Codex an #2001).
  */
-export const _pendingDeleteIds = new Set();
+export const _pendingDeleteIds = new Set<number>();
 
-export const state = {
+export const state: RecipesPageState = {
   recipes: [],
   categories: [],
   // Einkaufslisten für „Auf die Einkaufsliste": nur die Auswahl, keine Artikel.
@@ -50,11 +51,11 @@ export const state = {
 };
 
 /** Die gewaehlten Portionen eines Rezepts (sonst seine eigenen bzw. 1). */
-export function chosenServings(recipe) {
+export function chosenServings(recipe: Recipe) {
   return state.servingsChoice.get(recipe.id) ?? recipe.servings ?? 1;
 }
 
 /** Der Faktor der aktuellen Wahl gegenueber den gespeicherten Mengen. */
-export function chosenFactor(recipe) {
+export function chosenFactor(recipe: Recipe) {
   return servingsFactor(recipe.servings ?? null, chosenServings(recipe));
 }

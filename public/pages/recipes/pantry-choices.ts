@@ -9,18 +9,19 @@ import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
 import { pantryQuantityLabel } from '/shared/pantry-units.js';
 import { locationLabel } from '/utils/pantry-locations.js';
 import { state } from './state.ts';
+import type { IngredientMatchAnswer, PantryChoice, Recipe, RecipeIngredient } from './types.ts';
 
 /**
  * Die Produkte des Haushalts aus der Antwort von GET /pantry, fuer die Auswahl
  * (#1448, Teil 4): je Produkt Name, Einheit, Summe und die Orte seiner Chargen.
  * Ein Produkt ohne Charge steht mit 0 darin - es ueberlebt seine letzte
  * Packung, und eine Zuordnung darauf bleibt richtig.
- * @param {{ data?: Array<{ product_id?: number|null, location_id?: number|null, location_name?: string|null }>, products?: Array<{ id: number, name: string, unit: string, total_quantity?: number }> }} body
- * @returns {Array<{ id: number, name: string, unit: string, total: number, places: Array<string|null> }>}
  */
-export function pantryChoices(body) {
-  /** @type {Map<number, Map<string, string|null>>} */
-  const places = new Map();
+export function pantryChoices(body: {
+  data?: Array<{ product_id?: number | null; location_id?: number | null; location_name?: string | null }>;
+  products?: Array<{ id: number; name: string; unit: string; total_quantity?: number }>;
+}): PantryChoice[] {
+  const places = new Map<number, Map<string, string | null>>();
   for (const batch of body?.data ?? []) {
     if (batch.product_id == null) continue;
     if (!places.has(batch.product_id)) places.set(batch.product_id, new Map());
@@ -39,9 +40,8 @@ export function pantryChoices(body) {
  * Ein Produkt im Auswahlfeld, wie die Produktzeile im Vorrat es sagt:
  * "Milch · 2 l insgesamt · 2 Orte", mit einem Ort "Milch · 1 l · Kühlschrank",
  * ohne Charge "Zahnpasta · 0 Stück".
- * @param {{ name: string, unit: string, total: number, places: Array<string|null> }} product
  */
-function pantryOptionLabel(product) {
+function pantryOptionLabel(product: PantryChoice) {
   const quantity = pantryQuantityLabel(product.total, product.unit, {
     t, formatNumber: (/** @type {number} */ n) => getNumberFormat({ maximumFractionDigits: 2 }).format(n),
   });
@@ -63,10 +63,8 @@ function pantryOptionLabel(product) {
  * Name samt Menge und Ort. Ein Helfer fuer jede Auswahl - Einzel- und
  * Sammeldialog und den Neuaufbau nach "das gewaehlte Produkt gibt es nicht
  * mehr", damit sie nicht auseinanderlaufen.
- * @param {Array<{ id: number, name: string, unit: string, total: number, places: Array<string|null> }>} products
- * @param {number|null} [selectedId]
  */
-export function pantrySelectOptionsHtml(products, selectedId = null) {
+export function pantrySelectOptionsHtml(products: PantryChoice[], selectedId: number | null = null) {
   return `<option value="">${esc(t('recipes.ingredientMatchNone'))}</option>${products.map((product) => `<option value="${esc(String(product.id))}"${
     product.id === selectedId ? ' selected' : ''
   }>${esc(pantryOptionLabel(product))}</option>`).join('')}`;
@@ -78,10 +76,8 @@ export function pantrySelectOptionsHtml(products, selectedId = null) {
  * gilt fuer den Haushalt, und die Seite soll das zeigen, ohne die Liste neu
  * zu laden. `own` ist die Zutat des Dialogs, falls der Stand sie inzwischen
  * durch ein frisches Objekt ersetzt hat. Gibt die betroffenen Rezepte zurueck.
- * @param {{ ingredient_key?: string, pantry_product_id: number|null, pantry_product_name: string|null, pantry_item_id?: number|null, pantry_item_name?: string|null }} data
- * @param {any} own
  */
-export function applyHouseholdMatch(data, own) {
+export function applyHouseholdMatch(data: IngredientMatchAnswer, own: RecipeIngredient | null | undefined): Recipe[] {
   const key = data.ingredient_key ?? ingredientMatchKey(own?.name ?? '');
   const fields = {
     pantry_product_id: data.pantry_product_id ?? null,
@@ -90,9 +86,8 @@ export function applyHouseholdMatch(data, own) {
     pantry_item_name: data.pantry_item_name ?? null,
   };
   if (own) Object.assign(own, fields);
-  /** @type {any[]} */
-  const touched = [];
-  for (const recipe of /** @type {any[]} */ (state.recipes)) {
+  const touched: Recipe[] = [];
+  for (const recipe of state.recipes) {
     let hit = false;
     for (const ing of recipe.ingredients ?? []) {
       if (ingredientMatchKey(ing.name) !== key) continue;
@@ -110,11 +105,9 @@ export function applyHouseholdMatch(data, own) {
  * die es noch gibt, bleibt stehen; eine weggefallene steht danach auf "nicht
  * zugeordnet", und die erste davon traegt den Fokus. Scheitert das Nachladen,
  * bleibt die Auswahl, wie sie war - der Satz steht schon da.
- *
- * @param {HTMLSelectElement[]} selects
  */
-export async function offerCurrentPantryItems(selects) {
-  let items;
+export async function offerCurrentPantryItems(selects: HTMLSelectElement[]) {
+  let items: PantryChoice[];
   try {
     items = pantryChoices(await api.get('/pantry'));
   } catch (err) {
@@ -122,7 +115,7 @@ export async function offerCurrentPantryItems(selects) {
     return;
   }
   const present = new Set(items.map((item) => String(item.id)));
-  let focusTarget = null;
+  let focusTarget: HTMLSelectElement | null = null;
   for (const select of selects) {
     const chosen = String(select.value ?? '');
     select.replaceChildren();

@@ -11,6 +11,7 @@ import { readOnly } from '../access.ts';
 import { openRecipeModal } from '../dialogs/recipe-form.ts';
 import { duplicateRecipe, removeRecipe } from '../recipe-actions.ts';
 import { fillRecipeDetail } from './detail.ts';
+import type { Recipe } from '../types.ts';
 
 /* LISTE + DETAIL (Breitenregel, Regime 2 - DESIGN.md)
  *
@@ -27,7 +28,7 @@ import { fillRecipeDetail } from './detail.ts';
  * zweiter Parameter hiesse zwei Adressen fuer dieselbe Sache und einen Link
  * aus dem Essensplan, der rechts nichts auswaehlt.
  */
-export function mountRecipeDetail(root, signal) {
+export function mountRecipeDetail(root: HTMLElement, signal?: AbortSignal | null) {
   const md = mountMasterDetail({
     root,
     param: 'open',
@@ -43,7 +44,7 @@ export function mountRecipeDetail(root, signal) {
     narrow: 'sheet',
     // Und bei Zurueck/Vor auf `?open=` (Eintraege aus der Spalte, Fenster
     // inzwischen schmal) dieselbe Einloesung (Codex an #1477).
-    onNarrowSync: () => recipesHooks.openRecipeFromQuery(),
+    onNarrowSync: () => recipesHooks.openRecipeFromQuery!(),
   });
   // Der Moduswechsel (Fenster, Seitenleiste) aendert, was der Hauptknopf der
   // Zeile IST: Aufklapper darunter, Auswahl in der Spalte. Seine ARIA-Angaben
@@ -66,12 +67,9 @@ export function mountRecipeDetail(root, signal) {
  * Das ausgewaehlte Rezept in der Detailspalte. `false` heisst: diese ID gibt es
  * (nicht mehr) - der Baustein faellt dann auf den Leerzustand zurueck.
  */
-export function renderRecipePane(id, body) {
+export function renderRecipePane(id: string | number, body: HTMLElement) {
   const recipe = state.recipes.find((r) => String(r.id) === String(id));
   if (!recipe) return false;
-  // Dieselbe Regel wie die Zeilenaktionen: gespiegelte Rezepte sind
-  // schreibgeschuetzt, Duplizieren legt eine eigene Kopie an.
-  const isMirrored = recipe.source !== 'native';
   // Bei `read` gibt es keinen Fuss: alle drei Knoepfe schreiben.
   // BEARBEITEN IST DER PRIMAERKNOPF AM ENDE DES FUSSES (R19, withPrimaryEdit) -
   // wie in jeder anderen Detailspalte; vorher stand es umrandet im Kopf.
@@ -86,7 +84,7 @@ export function renderRecipePane(id, body) {
   const detail = document.createElement('div');
   detail.className = 'recipe-detail recipe-detail--pane';
   fillRecipeDetail(detail, recipe);
-  body.replaceChildren(...[detailPaneHeaderEl({ title: recipe.title }), detail, footer].filter(Boolean));
+  body.replaceChildren(...[detailPaneHeaderEl({ title: recipe.title }), detail, footer].filter(Boolean) as HTMLElement[]);
   return undefined;
 }
 
@@ -96,7 +94,11 @@ export function renderRecipePane(id, body) {
  * am Ende (withPrimaryEdit). Ein gespiegeltes Rezept ist schreibgeschuetzt:
  * nur Duplizieren (legt eine eigene Kopie an).
  */
-function recipeActions(recipe, { edit, duplicate, remove }) {
+function recipeActions(recipe: Recipe, { edit, duplicate, remove }: {
+  edit: { id: string; dock?: boolean; onClick: () => unknown };
+  duplicate: () => unknown;
+  remove: () => unknown;
+}) {
   const isMirrored = recipe.source !== 'native';
   return withPrimaryEdit([
     !isMirrored && {
@@ -115,14 +117,14 @@ function recipeActions(recipe, { edit, duplicate, remove }) {
  * (Einplanen, Einkauf, Vorrat zuordnen) laufen ueber dieselbe Tabelle wie in
  * der Liste (SPLIT_ACTIONS) samt Nur-lesen-Riegel.
  */
-export function openRecipeSheet(recipe) {
+export function openRecipeSheet(recipe: Recipe) {
   const detail = document.createElement('div');
   detail.className = 'recipe-detail recipe-detail--sheet';
   fillRecipeDetail(detail, recipe);
-  detail.addEventListener('click', (e) => recipesHooks.onSplitClick(e, detail));
+  detail.addEventListener('click', (e) => recipesHooks.onSplitClick!(e, detail));
   // Erst das Blatt schliessen, dann das naechste Fenster: das geteilte Modal
   // kennt kein Stapeln (closeDetailView).
-  const leave = (next) => async ({ close } = {}) => {
+  const leave = (next: () => unknown) => async ({ close }: { close?: typeof closeDetailView } = {}) => {
     await (close ?? closeDetailView)({ force: true });
     next();
   };
@@ -143,9 +145,9 @@ export function openRecipeSheet(recipe) {
  * Formular - ein gespiegeltes Rezept ohne Detail tut nichts (siehe
  * buildRecipeList).
  */
-export function openRecipeNarrow(id, trigger) {
+export function openRecipeNarrow(id: string | number | undefined, trigger?: HTMLElement | null) {
   const btn = trigger
-    ?? recipesMod._container?.querySelector(`.recipe-row__toggle[data-id="${CSS.escape(String(id))}"]`);
+    ?? recipesMod._container?.querySelector<HTMLElement>(`.recipe-row__toggle[data-id="${CSS.escape(String(id))}"]`);
   if (!btn) return;
   const recipe = state.recipes.find((r) => String(r.id) === String(id));
   if (!recipe) return;

@@ -11,28 +11,29 @@ import { removeRecipe, duplicateRecipe } from './recipe-actions.ts';
 import { transferRecipe } from './transfer.ts';
 import { planRecipe } from './dialogs/plan.ts';
 import { takeRecipeFromPantry } from './take.ts';
+import type { Recipe } from './types.ts';
 
-export async function onSplitClick(e, list) {
+export async function onSplitClick(e: MouseEvent, list: HTMLElement) {
   // Der Hauptknopf der Zeile: in der Spalte waehlt er aus, darunter oeffnet
   // er das Leseblatt oder das Formular - der Baustein entscheidet ueber open().
   // Auswaehlen und Oeffnen sind Lesen; den Weg ins Formular schliesst
   // openRecipeModal() selbst.
-  const main = e.target.closest('.recipe-row__toggle');
+  const main = (e.target as HTMLElement).closest<HTMLElement>('.recipe-row__toggle');
   if (main && list.contains(main)) {
     if (recipesMod._md) recipesMod._md.open(main.dataset.id, main);
     else openRecipeNarrow(main.dataset.id, main);
     return;
   }
 
-  const actionBtn = e.target.closest('[data-action]');
+  const actionBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-action]');
   if (!actionBtn) return;
 
   // Der eine Riegel fuer alle Aktionen darunter (siehe READ_SAFE_ACTIONS): das
   // Markup nimmt die Affordanz, die Positivliste den Effekt - auch fuer einen
   // Knoten, der einen Rechtewechsel ueberlebt hat.
-  if (readOnly() && !READ_SAFE_ACTIONS.has(actionBtn.dataset.action)) return;
+  if (readOnly() && !READ_SAFE_ACTIONS.has(actionBtn.dataset.action!)) return;
 
-  const run = SPLIT_ACTIONS[actionBtn.dataset.action];
+  const run = SPLIT_ACTIONS[actionBtn.dataset.action as keyof typeof SPLIT_ACTIONS];
   if (!run) return;
 
   const recipeId = Number(actionBtn.dataset.id);
@@ -50,12 +51,12 @@ export async function onSplitClick(e, list) {
  * Hauptknopf der Zeile ist vorher abgezweigt.
  */
 export const SPLIT_ACTIONS = {
-  edit: (recipe) => openRecipeModal('edit', recipe),
-  'match-ingredient': (recipe, btn) => openPantryMatchModal(recipe, btn.dataset.ingredient),
-  'match-ingredients': (recipe) => openPantryBulkMatchModal(recipe),
-  delete: (recipe) => removeRecipe(recipe),
-  duplicate: (recipe) => duplicateRecipe(recipe),
-  'to-shopping': (recipe, btn) => transferRecipe(recipe, btn),
-  'add-to-meals': (recipe, btn) => planRecipe(recipe, btn),
-  'take-from-pantry': (/** @type {any} */ recipe, /** @type {any} */ btn) => takeRecipeFromPantry(recipe, btn),
+  edit: (recipe: Recipe) => openRecipeModal('edit', recipe),
+  'match-ingredient': (recipe: Recipe, btn: HTMLElement) => openPantryMatchModal(recipe, btn.dataset.ingredient!),
+  'match-ingredients': (recipe: Recipe) => openPantryBulkMatchModal(recipe),
+  delete: (recipe: Recipe) => removeRecipe(recipe),
+  duplicate: (recipe: Recipe) => duplicateRecipe(recipe),
+  'to-shopping': (recipe: Recipe, btn: HTMLButtonElement) => transferRecipe(recipe, btn),
+  'add-to-meals': (recipe: Recipe, btn: HTMLButtonElement) => planRecipe(recipe, btn),
+  'take-from-pantry': (recipe: Recipe, btn: HTMLButtonElement) => takeRecipeFromPantry(recipe, btn),
 };
