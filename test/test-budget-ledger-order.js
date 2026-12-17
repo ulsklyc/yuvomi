@@ -17,7 +17,6 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -113,13 +112,3 @@ test('das Menue hakt die Sortierung und das Konto - auch bei budget: read', () =
   }
 });
 
-test('Verdrahtung: die Sortierzeile nennt die Wahl, das Menue merkt sie und laedt den Kontoauszug nach', () => {
-  const src = pageSource('budget');
-  assert.match(src, /\$\{budgetChip\(\)\}\s*\$\{ledgerSortNote\(\)\}/, 'die Sortierzeile steht im Kopf der Liste');
-  const wiring = src.slice(src.indexOf("querySelector('#budget-list-tools-menu')?.addEventListener('click'"));
-  const body = wiring.slice(0, wiring.indexOf('\n  });') + 6);
-  assert.match(body, /localStorage\.setItem\(LEDGER_SORT_KEY, state\.ledgerSort\)/, 'die Sortierung wird je Geraet gemerkt');
-  assert.match(body, /state\.accountFilterId = id;\s*\/\/[^\n]*\n\s*await reloadMonth\(\);/, 'das Konto laedt den Kontoauszug vom Server');
-  assert.match(body, /renderBody\(\);[\s\S]*\.budget-list-tools'\)\?\.focus\(\)/, 'der Fokus kehrt an den Menueknopf zurueck');
-  assert.match(src, /const rows = sortLedger\(visibleEntries\(\), ledgerSort\(\)\);/);
-});

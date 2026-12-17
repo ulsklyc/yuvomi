@@ -4,7 +4,7 @@
  *        verloren, weiss der Browser nicht, ob abgebucht wurde. Ein zweiter
  *        Tipp darf dann nicht noch einmal abziehen. Darum geht jeder Versuch
  *        mit einem `Idempotency-Key` raus (server/middleware/idempotency.js),
- *        nach der Regel der Einzelabbuchung in public/pages/pantry.js (#1891):
+ *        nach der Regel der Einzelabbuchung in public/pages/pantry/ (#1891):
  *          - derselbe Schluessel, solange der Ausgang offen ist (Netz, 5xx,
  *            408/429, 409 `idempotency_in_progress`);
  *          - ein neuer nach bekanntem Ergebnis (Erfolg oder klare Absage)

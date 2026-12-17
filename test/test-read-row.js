@@ -43,7 +43,7 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 const { readRowHtml, readRowHintHtml, readRowHintEl, readDetailsLabel } = await import('../public/utils/read-row.js');
 const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 const { __test: shopping } = await import('../public/pages/shopping/index.ts');
-const { __test: pantry } = await import('../public/pages/pantry.js');
+const { __test: pantry } = await import('../public/pages/pantry/index.ts');
 
 function withAccess(modules, fn) {
   setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });

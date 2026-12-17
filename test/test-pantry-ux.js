@@ -1,6 +1,6 @@
 /**
  * Tests: Mengen-Stepper des Vorrats gegen eine ueberholende Auffrischung
- * Modul: /public/pages/pantry.js
+ * Modul: /public/pages/pantry/
  *
  * WARUM ALS REIHENFOLGE-TEST: der Fehler ist nicht „es fehlt eine Wache",
  * sondern „die Auffrischung faellt MITTEN in das Entprell-Fenster". Eine
@@ -15,6 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 global.HTMLElement = class HTMLElement {};
 global.customElements = { define() {}, get() { return undefined; } };
@@ -60,7 +61,7 @@ global.document = {
   activeElement: null,
 };
 
-const { __test } = await import('../public/pages/pantry.js');
+const { __test } = await import('../public/pages/pantry/index.ts');
 
 /** Zeile mit genau den zwei Stellen, die `refreshRowQuantity` wirklich anfasst. */
 function makeRow(step = 1) {
@@ -473,7 +474,7 @@ test('R24 E2: der Vorrat hat keine Seitenspalte mehr - weder Markup noch Regel',
   assert.ok(!rules.some((r) => /pantry-watch/.test(r.selector)), 'keine Regel fuer ein Nebenpanel');
   assert.ok(!rules.some((r) => r.at.some?.((at) => /pantry-surface/.test(at)) || /pantry-surface/.test(String(r.at))),
     'keine Container-Abfrage, die Liste und Spalte nebeneinander stellt');
-  const src = readFileSync(new URL('../public/pages/pantry.js', import.meta.url), 'utf8');
+  const src = pageSource('pantry');
   assert.doesNotMatch(src, /pantry-watch|renderWatch|onWatchClick/, 'kein Panel im Code');
   assert.match(src, /body\.append\(list\)/, 'der Koerper traegt nur die Liste');
 });
@@ -561,7 +562,7 @@ test('Vorrats-Sheet: Menge und Einheit stehen mobil nebeneinander', async () => 
   const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
   const row = [...eachRule(css)].find((r) => r.selector.trim() === '.form-pair' && !r.at.length);
   const min = /minmax\(var\(--form-pair-min,\s*(\d+(?:\.\d+)?)rem\),\s*1fr\)/.exec(row?.body ?? '');
-  const page = readFileSync(new URL('../public/pages/pantry.js', import.meta.url), 'utf8');
+  const page = pageSource('pantry');
   assert.match(page, /<div class="form-pair">/, 'das Vorrats-Formular nutzt die geteilte Zeile');
   assert.ok(min, 'die Zeile bleibt ein auto-fit-Raster mit rem-Untergrenze');
   // Sheet 364px, Innenabstand 2x16, Luecke 12: zwei Spalten brauchen 2*min*16 + 12 <= 332.
@@ -590,7 +591,7 @@ test('R16: die Vorratszeile liegt auf einer Wisch-Buehne - Zeilenende loescht, S
   for (const zone of ['.pantry-stepper', '.pantry-row__cart']) {
     assert.ok(optionen.ignore.split(',').map((s) => s.trim()).includes(zone), `${zone} ist Ausnahmezone`);
   }
-  const src = readFileSync(new URL('../public/pages/pantry.js', import.meta.url), 'utf8');
+  const src = pageSource('pantry');
   assert.match(src, /wrap\.insertAdjacentHTML\('beforeend', `\s*<div class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing" aria-hidden="true">/);
   assert.match(src, /wirePantrySwipe\(list\);/, 'renderList verdrahtet die Geste nach jedem Aufbau');
   assert.match(src, /inner\?\.closest\('\.swipe-row'\) \?\? inner/, 'ausgeblendet wird die Buehne, nicht nur die Zeile darin');
@@ -625,7 +626,7 @@ test('Vorrat: der Mengen-Stepper ist ruhig wie die Zeilenaktion, Trefferflaeche 
 
 // R20 (Re-Critique 2026-10-17 a2 P3): "Vorrat -/+ als 12px-Glyphe in 48px".
 test('Vorrat: die Stepper-Zeichen haben Knopfmass (--icon-md), keine Inline-Marker', () => {
-  const src = readFileSync(new URL('../public/pages/pantry.js', import.meta.url), 'utf8');
+  const src = pageSource('pantry');
   assert.match(src, /data-lucide="minus" class="icon-md"/);
   assert.match(src, /data-lucide="plus" class="icon-md"/);
   assert.doesNotMatch(src, /data-lucide="(minus|plus)" class="icon-sm"/);
@@ -1160,7 +1161,7 @@ test('#1448: im Rueckgaengig-Fenster zaehlt die Produktzeile die geloeschte Char
   }
 
   // removeItem traegt die Charge ein und das Rueckgaengig nimmt sie wieder heraus.
-  const src = readFileSync(new URL('../public/pages/pantry.js', import.meta.url), 'utf8');
+  const src = pageSource('pantry');
   const remove = src.slice(src.indexOf('async function removeItem'), src.indexOf('// Lagerort-Verwaltung'));
   assert.match(remove, /pendingDeletes\.add\(item\.id\);\s*refreshProductTotals\(item, \{ speak: false \}\);/);
   assert.match(remove, /restore: \(err\) => \{\s*restored = true;\s*pendingDeletes\.delete\(item\.id\);\s*refreshProductTotals\(item, \{ speak: false \}\);/);
