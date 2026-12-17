@@ -775,3 +775,15 @@ test('#3342: zwei Raten am selben Tag mit derselben Nummer stehen in der Reihenf
     });
   }
 });
+
+test('#3342: ein gefiltertes Darlehen zeigt in der Ratenliste nur seine eigenen Raten', async () => {
+  const A = { ...LOAN, id: 1, title: 'Autokredit', borrower: 'Bank A', payments: [{ id: 71, installment_number: 1, paid_date: '2026-09-01', amount: 100 }] };
+  const B = { ...LOAN, id: 2, title: 'Kueche', borrower: 'Bank B', payments: [{ id: 72, installment_number: 1, paid_date: '2026-10-01', amount: 100 }] };
+  await withBudget({ tab: 'loans', answers: { '/budget/loans': loansAnswer([A, B]) } }, async (page) => {
+    const payments = () => [...page.container.querySelectorAll('.budget-entry--loan')].map((row) => Number(row.getAttribute('data-loan-id')));
+    assert.deepEqual(payments(), [2, 1], 'Vorbedingung: ungefiltert beide, die neuere zuerst');
+    await page.tap('[data-action="loan-filter"][data-id="1"]');
+    assert.equal(page.state.loanFilterId, 1);
+    assert.deepEqual(payments(), [1], 'nur die Raten des gefilterten Darlehens');
+  });
+});
