@@ -17,6 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBudgetApp } from './budget-app.js';
 import { readFileSync } from 'node:fs';
+import { budgetMeta } from './budget-meta.js';
 
 const dbmod = await import('../server/db.js');
 const db = dbmod.get();
@@ -62,6 +63,15 @@ function useEntry(categoryKey, subcategoryKey = '') {
 // --------------------------------------------------------------------------
 // Lese-Endpunkte
 // --------------------------------------------------------------------------
+test('GET /meta: die Kategorien der Seiten-Harnesse sind genau die Antwort des Servers', async () => {
+  // test/budget-meta.js baut META fuer test/budget-harness.js mit derselben
+  // Abfrage, ohne server/db.js zu laden; dieser Abgleich haelt die Kopie an
+  // der Route (#3369 Review). Er steht vor den schreibenden Faellen dieser Suite.
+  const r = await call('GET', '/meta');
+  assert.equal(r.status, 200);
+  assert.deepEqual(budgetMeta(), r.body.data);
+});
+
 test('GET /meta: liefert Kategorie-Buckets', async () => {
   const r = await call('GET', '/meta');
   assert.equal(r.status, 200);

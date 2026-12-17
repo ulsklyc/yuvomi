@@ -6,16 +6,15 @@
  *        die Detailspalte, aber keine Zeile ist waehlbar. Die Spalte zeigt
  *        ueber den Zeilen eine Karte mit Schnellaktionen (A5 P1-1), die nur
  *        anbietet, was der Kontakt hat, und Kontaktdaten nur als Text setzt;
- *        unter der Schwelle bleibt die Leseansicht, wie sie war. Die Suche im
- *        Kopf ist ab der Schwelle auf die Breite der Listenzeilen gedeckelt -
- *        ihre Container-Abfrage muss dieselbe Schwelle nennen wie layout.css.
+ *        unter der Schwelle bleibt die Leseansicht, wie sie war. Was die
+ *        gezeichnete Seite tut (Auswahl, Deep-Link, Chipreihe, Dialog, die
+ *        Regeln aus contacts.css), misst test:contacts-page.
  *        Geprueft wird das Verhalten der echten Funktionen, wo es eines gibt.
  * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-contacts-list-detail.js
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
 
 // Die Seite zieht Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten (Muster aus test-module-readonly-ui.js).
@@ -43,12 +42,6 @@ const withLitDocument = (fn) => {
   try { return fn(); } finally { Object.defineProperty(globalThis, 'document', /** @type {PropertyDescriptor} */ (own)); }
 };
 
-/**
- * The body of one function of the page, wherever in the folder it stands.
- * @param {string} src
- * @param {string} head
- */
-const fnOf = (src, head) => { const at = src.indexOf(head); assert.ok(at > -1, `${head} not found`); return src.slice(at, src.indexOf('\n}\n', at) + 2); };
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 const KONTAKT = {
@@ -160,111 +153,6 @@ test('das mobile Blatt bekommt dieselbe Karte mit Schnellaktionen wie die Spalte
     'ohne offenes Blatt haengt sie nirgends');
 }));
 
-test('die Seite haengt Liste + Detail ein: Klick ueber den Baustein, Signal des Routers, Leerzustand', () => {
-  const src = pageSource('contacts');
-  assert.match(src, /app-page--list-detail/, 'die Wurzel ist der Container der Schwelle');
-  assert.match(src, /class="split-view contacts-split">\s*<div id="contacts-list" class="[^"]*\bsplit-view__list\b/,
-    'der bisherige Scrollport ist die linke Spalte');
-  assert.match(src, /splitViewDetailHtml\(\{[\s\S]*?label: t\('contacts\.detailPaneLabel'\)[\s\S]*?t\('contacts\.pickOne'\)/,
-    'die Spalte hat einen Namen und einen Leerzustand');
-  assert.match(src, /mountMasterDetail\(\{[\s\S]*?signal,/, 'der Baustein baut mit der Seite ab');
-  assert.match(src, /if \(state\._md\) state\._md\.open\(open\.dataset\.open, open\)/,
-    'der Zeilen-Klick geht ueber den Baustein: in der Spalte auswaehlen, darunter oeffnen');
-  // Jeder Neuaufbau der Liste meldet sich beim Baustein - sonst stuende rechts
-  // ein geloeschter oder weggefilterter Kontakt.
-  // Gezeichnet wird in drawList(); renderList() entscheidet nur, ob mit
-  // Listenbewegung (utils/list-motion.js) oder ohne.
-  assert.match(src, /function renderList\([^)]*\) \{[\s\S]{0,500}?redrawList\(container, \(\) => drawList\(container, \{ animate \}\),[\s\S]{0,120}?else drawList\(container, \{ animate \}\);\n\}/,
-    'renderList zeichnet auf beiden Wegen ueber drawList');
-  const renderList = src.slice(src.indexOf('function drawList('));
-  const body = renderList.slice(0, renderList.indexOf('\n}\n'));
-  assert.equal((body.match(/md\?\.refresh\(\)/g) ?? []).length, 2,
-    'beide Ausgaenge von renderList (leer und gefuellt) melden sich beim Baustein');
-});
-
-test('Deep-Link ?open= (globale Suche): EIN Leser, der Baustein, in beiden Regimen', () => {
-  const src = pageSource('contacts');
-  const mount = src.slice(src.indexOf('mountMasterDetail({'));
-  const opts = mount.slice(0, mount.indexOf('\n    });'));
-  // Kein eigener Parameter: `open` ist der Standard des Bausteins und die
-  // Adresse, die die globale Suche setzt. Ein `param: 'id'` hiesse zwei
-  // Adressen fuer denselben Kontakt.
-  assert.doesNotMatch(opts, /\bparam:/, 'Kontakte nutzen den Standard-Parameter des Bausteins (open)');
-  // Unter der Schwelle oeffnet der Link die Leseansicht wie auf main.
-  assert.match(opts, /deepLinkNarrow:\s*true/, 'unter der Schwelle loest der Baustein den Link ein (Leseansicht)');
-  // Kein zweiter Leser neben dem Baustein, der `?open=` umschreibt oder ein
-  // Modal zusaetzlich zur Spalte oeffnet.
-  assert.doesNotMatch(src, /searchParams\)?\.get\('open'\)|search\)\.get\('open'\)/,
-    'contacts.js liest ?open= nicht selbst');
-});
-
-test('Deep-Link gegen gemerkten Filter: ein benanntes Ziel schlaegt Suche und Kategorie, vor dem Suchfeld', () => {
-  // `state` ueberlebt den Seitenwechsel. Kommt die globale Suche mit
-  // `?open=42`, waehrend noch "Weber" gesucht oder eine andere Kategorie
-  // gewaehlt ist, stuende links eine Liste ohne den Kontakt und rechts sein
-  // Detail ohne Zeile - bis der naechste Listenaufbau beides abraeumt.
-  const saved = globalThis.location;
-  try {
-    contacts.state.searchQuery = 'Weber';
-    contacts.state.activeCategory = 'family';
-    globalThis.location = { search: '?open=42' };
-    contacts.dropFiltersForDeepLink();
-    assert.equal(contacts.state.searchQuery, '', 'die alte Suche faellt weg');
-    assert.equal(contacts.state.activeCategory, null, 'die alte Kategorie faellt weg');
-
-    contacts.state.searchQuery = 'Weber';
-    contacts.state.activeCategory = 'family';
-    globalThis.location = { search: '' };
-    contacts.dropFiltersForDeepLink();
-    assert.equal(contacts.state.searchQuery, 'Weber', 'ohne Ziel bleibt der Filter, den man sich gemerkt hat');
-    assert.equal(contacts.state.activeCategory, 'family');
-  } finally {
-    globalThis.location = saved;
-    contacts.state.searchQuery = '';
-    contacts.state.activeCategory = null;
-  }
-  // Der Aufrufer: vor dem Bau des Suchfelds, das `state.searchQuery` als Wert
-  // uebernimmt - sonst zeigte das Feld einen Begriff, nach dem nicht gefiltert wird.
-  const src = pageSource('contacts');
-  const render = src.slice(src.indexOf('export async function render('));
-  const call = render.indexOf('dropFiltersForDeepLink();');
-  assert.ok(call > 0, 'render() setzt den Filter bei einem Deep-Link zurueck');
-  assert.ok(call < render.indexOf('renderPageSearch('), 'und zwar vor dem Suchfeld');
-});
-
-/*
- * DIE SUCHE LAEUFT NICHT QUER UEBER DAS DETAIL - seit der Re-Critique
- * 2026-09-27 (D4) haelt das die EINE Kopfbreite der Shell (page-search.css,
- * `--page-search-width`), nicht mehr eine Kappung der Kontakte. Geprueft wird
- * die Regel dahinter: die Kopfsuche ist hoechstens so breit wie die
- * schmalste Listenbahn (`--layout-list-min` minus zweimal das Seitenpolster
- * von 32px), und die Kontakte geben ihr keine eigene Breite mehr.
- */
-test('die Suche bleibt in der Listenbahn: Shell-Breite <= schmalste Bahn, keine Modulbreite', () => {
-  const tokens = read('../public/styles/tokens.css');
-  const threshold = Number(tokens.match(/--layout-split-threshold:\s*([0-9.]+)rem/)?.[1]);
-  assert.ok(threshold > 0, 'tokens.css: --layout-split-threshold fehlt');
-  const listMinRem = Number(tokens.match(/--layout-list-min:\s*([0-9.]+)rem/)?.[1]);
-  assert.ok(listMinRem > 0, 'tokens.css: --layout-list-min fehlt');
-  const search = Number(read('../public/styles/page-search.css').match(/--page-search-width:\s*([0-9.]+)px/)?.[1]);
-  assert.ok(search > 0, 'page-search.css: --page-search-width fehlt');
-  assert.ok(search <= listMinRem * 16 - 2 * 32,
-    `Kopfsuche ${search}px ist breiter als die schmalste Listenbahn (${listMinRem * 16 - 64}px) - sie liefe ueber das Detail`);
-
-  for (const { selector, body, at } of eachRule(read('../public/styles/contacts.css'))) {
-    const chain = at.join(' ');
-    if (/@container\s+module-surface/.test(chain)) {
-      const width = Number(chain.match(/min-width:\s*([0-9.]+)rem/)?.[1]);
-      assert.equal(width, threshold,
-        `contacts.css: @container module-surface ${width}rem, tokens.css ${threshold}rem - @container kann keine Variable lesen`);
-    }
-    if (/\.contacts-toolbar__search(?![\w-])/.test(selector)) {
-      assert.doesNotMatch(body, /(?:^|[;\s])(?:max-)?(?:width|inline-size|flex(?:-basis)?)\s*:/,
-        `contacts.css: ${selector.trim()} gibt der Kopfsuche wieder eine eigene Breite`);
-    }
-  }
-});
-
 test('in die Spalte befoerdert: das offene Blatt DIESES Eintrags geht zu, ein fremdes bleibt', async () => {
   // Deep-Link unter der Schwelle oeffnet das Blatt; wird das Fenster breiter,
   // zeichnet der Baustein dieselbe Auswahl in die Spalte. Ohne Abgleich stand
@@ -300,13 +188,13 @@ test('in die Spalte befoerdert: das offene Blatt DIESES Eintrags geht zu, ein fr
     delete globalThis.__openModal;
     delete globalThis.__closeModal;
   }
-  // Die drei Leseansichten mit Blatt UND Spalte nennen ihren Schluessel.
+  // Die Leseansichten mit Blatt UND Spalte nennen ihren Schluessel; die der
+  // Kontakte misst test:contacts-page am Tipp auf die Zeile.
   for (const [file, pattern] of [
-    ['contacts', /openDetailView\(\{[\s\S]{0,200}?key: `contact:\$\{contact\.id\}`/],
     ['../public/components/task-detail.js', /openDetailView\(\{[\s\S]{0,200}?key: `task:\$\{task\.id\}`/],
     ['inventory', /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/],
   ]) {
-    assert.match(file === 'inventory' || file === 'contacts' ? pageSource(file) : read(file), pattern, `${file}: die Leseansicht nennt ihren Eintrag (key)`);
+    assert.match(file === 'inventory' ? pageSource(file) : read(file), pattern, `${file}: die Leseansicht nennt ihren Eintrag (key)`);
   }
 });
 
@@ -367,19 +255,6 @@ test('Kontaktfilter: nur belegte Kategorien, die aktive bleibt, und mit einer Ka
     contacts.state.contacts = saved.contacts;
     contacts.state.activeCategory = saved.active;
   }
-});
-
-test('Kontaktfilter: die Gruppe heisst nach ihrer Frage, und die Reihe bleibt EINE Reihe - auch am Zeigergeraet (R22 D20)', () => {
-  const js = pageSource('contacts');
-  assert.match(js, /id="contacts-filters" role="group" aria-label="\$\{t\('contacts\.categoryLabel'\)\}"/,
-    'die Gruppe hiess „Alle" - der Name des ersten Chips, nicht der Frage');
-  const css = read('../public/styles/contacts.css');
-  const wrap = [...eachRule(css)].filter((r) => /\.contacts-filters\b/.test(r.selector)
-    && (/flex-wrap:\s*wrap/.test(r.body) || /overflow-x:\s*visible/.test(r.body)));
-  assert.deepEqual(wrap.map((r) => r.selector), [],
-    'am Desktop brach die Reihe in zwei um (1280: rund 48px mehr Kopf) - sie scrollt jetzt mit Fade wie mobil');
-  assert.match(js, /const filters = root\.querySelector<HTMLElement>\('#contacts-filters'\)!;\s*wireScrollFade\(filters\);\s*wireWheelToRow\(filters\)/,
-    'Fade an der Kante und das Mausrad bewegt die Reihe');
 });
 
 test('R22 D20: das Mausrad bewegt die Chipreihe waagerecht, bis sie am Ende ist - dann scrollt die Seite', () => {
@@ -712,22 +587,6 @@ test('#2149: Hinzufuegen ruft den Import mit genau diesem Kontakt und liest die 
   }
 });
 
-// R21 S7 (Critique a3): zwei Kanten im Kontakt. Im Leseblatt stand der erste
-// antippbare Wert mit dem halben Ueberstand seines 44px-Ziels unter dem Label
-// (Label -> Wert 15px, bei Kategorie 3px); im Formular endete der Platzhalter
-// des Labelfelds mobil als "Label (z. B. A" (122 von 162px).
-test('R21 S7: Label und Wert stehen dicht, das Labelfeld steht schmal unter dem Wert', () => {
-  const css = readFileSync(new URL('../public/styles/contacts.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const pull = rules.find((r) => r.selector.trim() === '.contact-detail__value:first-child > .contact-detail__link');
-  assert.match(pull?.body ?? '', /margin-block-start:\s*calc\(\(var\(--line-height-base\) \* 1em - var\(--target-base\)\) \/ 2\)/,
-    'der erste Wert zieht den Ueberstand seines Ziels zurueck');
-  const list = rules.find((r) => r.selector.trim() === '.contact-mv-list');
-  assert.match(list?.body ?? '', /container:\s*contact-mv \/ inline-size/);
-  const label = rules.find((r) => r.selector.trim() === '.contact-mv-row > .contact-mv-row__label' && r.at.some((a) => /@container contact-mv \(max-width:/.test(a)));
-  assert.match(label?.body ?? '', /grid-row:\s*2/, 'schmal steht das Label in einer eigenen Zeile');
-});
-
 // R21 S9b (Critique a3): Liste und Detail zeigten dieselbe Nummer verschieden -
 // die Zeile formatiert (enhancePhones), der Link der Detailansicht behielt den
 // Rohwert, weil der A-Zweig nur das Ziel setzte. Jetzt bekommt ein Link, der die
@@ -768,76 +627,6 @@ test('Liste und Detail zeigen eine Telefonnummer in derselben Form', async () =>
   } finally {
     __primePhoneLib(null);
   }
-});
-
-// R23 (Critique G5 P2/P3): im Auswahlmodus kuerzte der Titel auf "Kont..."
-// (390px: Suche, "Abbrechen" und "..." daneben), und "Name noetig" kam als
-// Toast statt am Feld.
-test('R23: im Auswahlmodus tritt das Menue ab, der Name meldet sich am Feld', () => {
-  const css = read('../public/styles/contacts.css');
-  const hide = [...eachRule(css)].find((r) => r.selector.trim() === '.contacts-page.is-selecting .contacts-toolbar .page-tools-btn');
-  assert.ok(hide && /display:\s*none/.test(hide.body), 'das Menue weicht im Auswahlmodus');
-  const js = pageSource('contacts');
-  const exit = js.slice(js.indexOf('function exitSelectMode()'), js.indexOf('function syncSelectChrome()'));
-  assert.ok(exit.indexOf("classList.remove('is-selecting')") > -1
-    && exit.indexOf("classList.remove('is-selecting')") < exit.indexOf(".page-tools-btn')?.focus()"),
-    'erst die Klasse, dann der Fokus - ein ausgeblendeter Knopf nimmt keinen');
-  assert.match(js, /if \(!name && reportFieldErrors\(\[\[panel\.querySelector\('#cm-first-name'\), t\('contacts\.nameRequiredHint'\)\]\]\)\) return;/);
-  assert.doesNotMatch(js, /showToast\(t\('contacts\.nameRequiredHint'\)/, 'kein Toast mehr fuer ein Feld');
-});
-
-// R23: die Chipreihe erschien erst mit den Daten, und die Liste rutschte um
-// ihre Hoehe nach unten (390x844 Layout-Shift 0,068 bei 4x CPU).
-test('R23: die Chipreihe haelt ihren Platz, bis die Kontakte geladen sind', () => {
-  const css = read('../public/styles/contacts.css');
-  const rules = [...eachRule(css)];
-  assert.ok(!rules.some((r) => r.selector.trim() === '.contacts-filters:empty' && /display:\s*none/.test(r.body)), 'leer heisst nicht weg, solange geladen wird');
-  const hide = rules.find((r) => r.selector.trim() === '.contacts-filters:empty:not([data-pending])');
-  assert.ok(hide && /display:\s*none/.test(hide.body), 'erst nach dem Laden faellt eine leere Reihe weg');
-  const js = pageSource('contacts');
-  assert.match(js, /id="contacts-filters" role="group" aria-label="\$\{t\('contacts\.categoryLabel'\)\}" data-pending><\/div>/, 'die Marke steht im ersten Bild');
-  const fn = fnOf(js, 'function renderCategoryFilters(');
-  assert.match(fn, /bar\.removeAttribute\('data-pending'\);/, 'und faellt beim ersten Zeichnen mit Daten');
-});
-
-// R23 S11b (Critique G5 P3): "Kontakt bearbeiten" hatte mobil drei Ausgaenge
-// (Zurueck, x, Abbrechen), und Abbrechen schloss das ganze Blatt. Die
-// Detailansicht erkennt ein Abbrechen nur an `data-action="close-modal"` (R19,
-// detail-view.js) - dann ist es der Weg zurueck in die Leseansicht, und das
-// Kopf-"Zurueck" faellt weg, wie in Rezepten, Notizen und Inventar.
-test('Kontakt bearbeiten: Abbrechen ist der eine Rueckweg in die Leseansicht', () => {
-  const js = pageSource('contacts');
-  assert.match(js, /<button type="button" class="btn btn--secondary" id="cm-cancel" data-action="close-modal">/);
-  const dv = read('../public/components/detail-view.js');
-  assert.match(dv, /state\.formCancel = state\.formFooter\?\.querySelector\('\[data-action="close-modal"\]'\)/, 'daran erkennt die Detailansicht das Abbrechen');
-});
-
-// R24 (Critique G5 Kontakte-P3-2): die Kategorie-Chips liefen am Desktop in
-// der 424px-Spalte aus dem Bild („Dienstleistungen" nur per Querscroll), am
-// Telefon schon ab „Familie". Gemessen nachher: 1440 und 390 ein Filterknopf
-// „Filter", Blatt/Popover mit 5 Chips, Wahl „Arzt" -> 2 Zeilen, „1 Filter
-// aktiv"; 1024 (Lesemass, Reihe passt) bleiben die Chips.
-test('R24 Kontakte-P3-2: passt die Kategoriereihe nicht oder sind es mehr als vier, steht ein Filterknopf', () => {
-  const src = pageSource('contacts');
-  const fn = fnOf(src, 'function renderCategoryFilters(');
-  assert.match(src, /const CONTACT_CHIP_MAX = 4;/);
-  assert.match(fn, /const asButton = keys\.length > CONTACT_CHIP_MAX \|\| state\._chipOverflowWidth != null;/, 'Zahl ODER gemessene Enge');
-  assert.match(fn, /filterButtonHtml\(\{ id: 'contacts-category-filter', count: active \? 1 : 0, showLabel: true \}\)/, 'der geteilte Filterknopf mit Zaehler');
-  assert.match(fn, /if \(bar\.clientWidth > 0 && bar\.scrollWidth > bar\.clientWidth \+ 1\) \{\s*state\._chipOverflowWidth = bar\.clientWidth;/, 'schneidet die Reihe, wird sie zum Knopf');
-  const sheet = fnOf(src, 'function openContactCategoryFilter(');
-  assert.match(sheet, /openFilterSheet\(\{/, 'die Kategorien im geteilten Filterblatt');
-  assert.match(sheet, /filterChipHtml\(\{ filter: 'contacts-category', value: '', label: t\('contacts\.filterAll'\)/);
-  assert.match(src, /if \(target\.closest\('#contacts-category-filter'\)\) \{ openContactCategoryFilter\(\); return; \}/);
-});
-
-// R24 D4: der vCard-Import sperrt seinen Primaerknopf nicht mehr; ohne Wahl
-// sagt er am Dialog, was fehlt. Weitere Angaben nennt, was dahinter liegt.
-test('R24 D4: Kontakte - Import nie gesperrt, Weitere Angaben benannt', () => {
-  const src = pageSource('contacts');
-  const imp = src.slice(src.indexOf('<div class="vcard-import">'), src.indexOf('importParsedContacts(chosen)'));
-  assert.doesNotMatch(imp, /submitBtn\.disabled = n === 0/);
-  assert.match(imp, /reasonEl\.textContent = t\('birthdays\.importNothingSelected'\)/);
-  assert.match(src, /advancedSectionMarkup\(advancedFieldsMarkup\([^)]*\), \{\s*open: advancedOpen,[\s\S]{0,120}hint: \[t\('contacts\.addressLabel'\)/);
 });
 
 test('vCard-Import: ein vorhandener Name steht abgewaehlt und markiert, ein neuer angehakt', () => {

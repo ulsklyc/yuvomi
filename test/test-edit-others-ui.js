@@ -55,18 +55,13 @@ test('Client-Helfer: Fremdes aendern folgt der Capability, Eigenes bleibt offen'
   perms.clearPermissions();
 });
 
-test('Seiten fragen je Eintrag: Kalender, Notizen, Inventar', () => {
+// Die Notizen misst test:notes-page an der gezeichneten Seite (notes_edit_others).
+test('Seiten fragen je Eintrag: Kalender, Inventar', () => {
   const calendar = pageSource('calendar');
   assert.match(calendar, /function mayChangeEvent\(ev: CalendarEvent \| null \| undefined\): boolean[\s\S]{0,120}canChangeRecord\('calendar', ownsEvent\(ev\)\)/);
   assert.match(calendar, /const locked = !mayChangeEvent\(ev\);/);
   assert.match(calendar, /edit: locked \? undefined :/);
   assert.match(calendar, /async function requestDeleteEvent\(event: DeletableEvent \| null\) \{[\s\S]{0,400}if \(!mayChangeEvent\(event\)\) return;/);
-
-  const notes = pageSource('notes');
-  assert.match(notes, /function mayChange\(note: Note \| null \| undefined\)[\s\S]{0,120}canChangeRecord\('notes'/);
-  assert.match(notes, /function pinMarkup\(note: Note\) \{\s*if \(mayChange\(note\)\)/);
-  assert.match(notes, /\$\{!mayChange\(note\) \? nothing : foreign\(rowMenuHtml\(/);
-  assert.match(notes, /if \(readOnly\(\) \|\| \(mode === 'edit' && note && !mayChange\(note\)\)\)/);
 
   const inventory = pageSource('inventory');
   assert.match(inventory, /const ro = !mayChangeItem\(item\);/);
