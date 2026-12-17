@@ -64,7 +64,8 @@ test('Liste + Detail: die Zeile waehlt ueber den Baustein, die Spalte zeigt den 
     assert.ok(list.classList.contains('split-view__list'), 'der Scrollport ist die linke Spalte');
     const pane = at(container, '.contacts-split .split-view__detail');
     assert.equal(pane.getAttribute('aria-label'), 'contacts.detailPaneLabel', 'die Spalte hat einen Namen');
-    assert.match(pane.textContent, /contacts\.pickOne/, 'und einen Leerzustand');
+    assert.match(pane.textContent, /contacts\.pickOne(?!Hint)/, 'und einen Leerzustand mit Titel');
+    assert.match(pane.textContent, /contacts\.pickOneHint/, 'und Hinweis');
     assert.deepEqual(rowIds(container), ['42', '7', '9'], 'jede Zeile ist fuer den Baustein waehlbar');
 
     sheets.length = 0;
@@ -354,14 +355,14 @@ test('Nach dem Laden sortiert die Seite nach Kategorie und Locale, nicht nach de
 test('vCard-Import: ein umformatierter vorhandener Name steht abgewaehlt, eine fremde Firma nicht', async () => {
   const known = [
     contactRow({ id: 1, name: 'John Doe', first_name: 'John', last_name: 'Doe', category: 'other' }),
-    contactRow({ id: 2, name: 'Mustermann Erika', first_name: 'Erika', last_name: 'Mustermann', category: 'other' }),
+    contactRow({ id: 2, name: 'Mustermann Erika', first_name: null, last_name: null, category: 'other' }),
     contactRow({ id: 3, name: 'AutoHaus König', first_name: null, last_name: null, category: 'other' }),
   ];
   await withContacts({ contacts: known, categories: CATEGORIES }, ({ contacts }) => {
     /** @param {{ name: string, firstName?: string, lastName?: string }} c */
     const exists = (c) => /vcard-import-row--exists/.test(markupOf(contacts.importSelectionRowMarkup(c, 0)));
     assert.equal(exists({ name: 'Doe, John' }), true, '"Doe, John" ist "John Doe"');
-    assert.equal(exists({ name: 'Erika Mustermann', firstName: 'Erika', lastName: 'Mustermann' }), true, 'gleiche Teile, andere Reihenfolge');
+    assert.equal(exists({ name: 'Erika Mustermann', firstName: 'Erika', lastName: 'Mustermann' }), true, 'Vor- und Nachname gegen einen Anzeigenamen in anderer Reihenfolge');
     assert.equal(exists({ name: 'Malerbetrieb Bunt' }), false, 'eine andere Firma ist keine Dublette');
   });
 });
