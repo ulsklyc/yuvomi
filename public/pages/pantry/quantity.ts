@@ -53,6 +53,9 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // ist der Serverstand - der aktuellste, den wir haben. Es gibt keinen
     // gemerkten Ruecksprungwert mehr, der dabei veralten koennte.
     intents.delete(item.id);
+    // What this page parked for the step on a pagehide falls with it (#3339/3):
+    // the user hears it failed, and no later load may write it.
+    unparkStep(item.id);
     // Given up by the queue (#3339/2): written or not, nobody knows; the list
     // asks the server, and the next step counts from what it holds. Also with
     // the row out of view (a filter, a search). Not for a step a later tap

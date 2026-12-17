@@ -23,8 +23,11 @@
  * An entry also names the page that parked it (PAGE_INSTANCE, one per load
  * of the document, not per render): a page that went to the background or
  * left the pantry and came back still lives and sends its own step, so it
- * neither decides nor clears what it parked itself, and another tab never
- * clears an entry of this one.
+ * neither decides nor clears what it parked itself. Its step clears the
+ * entry when it goes out, or when it falls (an open outcome, a timeout): the
+ * user saw it dropped then, and no later load may write it. A step going out
+ * in another tab never clears an entry of this one; the next load of another
+ * tab or document, though, decides it like any entry not its own.
  *
  * The next load compares numbers only, so another change that happens to
  * leave the same stock looks like the booking (ABA). The window is kept
@@ -139,6 +142,14 @@ export function unparkStep(batch: number): void {
   if (list.some((e) => e.batch === batch && e.page === PAGE_INSTANCE)) {
     writeAll(list.filter((e) => !(e.batch === batch && e.page === PAGE_INSTANCE)));
   }
+}
+
+/**
+ * A parked step whose replay the rate limit refused (429, nothing booked):
+ * back into storage as it was, for the next load to decide.
+ */
+export function restoreParkedStep(entry: PantryParkedStep): void {
+  writeAll([...readAll().filter((e) => !(e.batch === entry.batch && e.page === entry.page)), entry]);
 }
 
 /**

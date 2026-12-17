@@ -337,6 +337,8 @@ test('#3339/3: the entry of this page stays until its step really goes out, also
 test('#3339/3: the next render of a page that still lives leaves what it parked itself, and a batch it is writing, to a later load', async () => {
   try {
     const { page, server } = await nextLoad(250, { page: P.pageInstance });
+    assert.equal(WQ.hasQueuedWrite(BUTTER_ID), false, 'nothing writes the batch: kept for being its own, not for being busy');
+    assert.equal(P.intents.has(BUTTER_ID), false);
     P.replayParkedSteps(1_000_000 + 60_000);
     await drain();
     assert.deepEqual(server.log, [], 'back on the pantry in the same tab: its own step decides, not the replay');
@@ -380,7 +382,8 @@ test('#3339/3: a take in front of the step and a second take behind it: a notice
       const server = stubServer(250);
       P.setUserForTest(4);
       // Take A held in transit, take B queued behind it.
-      server.hold.take = gate();
+      const heldA = gate();
+      server.hold.take = heldA;
       for (const amount of ['30', '20']) {
         const { panel, on } = takePanel({ '#pantry-take-amount': amount });
         P.openTakeModal(butter());
@@ -396,8 +399,100 @@ test('#3339/3: a take in front of the step and a second take behind it: a notice
       assert.equal(list.length, 1);
       assert.equal(list[0].notice, true,
         `two writes in front (debounce ${debounceOpen ? 'open' : 'run'}): where the step belongs cannot be told, only said`);
+      // Both takes and the step run out here: the batch's queue outlives cleanup(), and a take left in it would book into the next case.
+      heldA.release();
+      await until(quiet(server), 'both takes and the step to settle');
     } finally {
       cleanup();
     }
+  }
+});
+
+test('#3339/3: a parked step that falls while the page lives (an open outcome in front) takes its entry with it: the next document writes nothing', async () => {
+  try {
+    const { server, back } = await parkBehindUndo();
+    const { at } = parked()[0];
+    // The page lives on (an app switch on iOS): the undo is booked, its answer lost. The step falls, the user sees it.
+    server.lose.undo = true;
+    back.release();
+    await until(quiet(server), 'the undo to settle and the step to fall');
+    await drain();
+    assert.deepEqual(parked(), [], 'the step the page showed as dropped is not left for the next document');
+    // What the next document would decide if it were left: the undo landed (250), so it would write 150.
+    storage.set(OUTBOX, JSON.stringify(parked().map((/** @type {any} */ e) => ({ ...e, page: 'the-document-before' }))));
+    P.replayParkedSteps(at + 60_000);
+    await drain();
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250'], 'no PATCH of the dropped step');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/3: a parked step given up while it reads an unknown stock (the queue timeout) takes its entry with it', async () => {
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    const { page, server } = await unknownBatch();
+    // A step of this page parked on a pagehide, the page lives on, and the step reads the unknown stock, which hangs.
+    server.hold.get = gate();
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    storage.set(OUTBOX, JSON.stringify([{ ...PARKED_BEHIND_UNDO, at: 1_000_000, page: P.pageInstance }]));
+    await until(() => page.toasts.some((/** @type {any} */ t) => t.msg === 'common.errorTimeout'), 'the step to be given up');
+    assert.deepEqual(parked(), [], 'the step fell with a word: its entry goes with it');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3339/3: a take of this page on its way, without any step: a parked entry of the batch waits for a later load', async () => {
+  try {
+    const page = stage(250);
+    const server = stubServer(250);
+    P.setUserForTest(4);
+    storage.set(OUTBOX, JSON.stringify([{ ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'an-earlier-load' }]));
+    const held = gate();
+    server.hold.take = held;
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    P.openTakeModal(butter());
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => server.open === 1, 'the take to be sent');
+    assert.equal(P.intents.has(BUTTER_ID), false, 'no step: only the queue knows the batch is busy');
+    P.replayParkedSteps(1_000_000 + 60_000);
+    held.release();
+    await until(quiet(server), 'the take to settle');
+    await drain();
+    assert.deepEqual(server.log, ['take -30 -> 220'], 'no replay behind the take');
+    assert.equal(parked().length, 1, 'the entry stays');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/3: the replayed PATCH is refused: the user hears the rescued change is gone; refused by the rate limit, the entry stays for the next load', async () => {
+  try {
+    const { page, server } = await nextLoad(250);
+    server.refuse.patch = 500;
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await until(() => page.toasts.length === 1 && quiet(server)(), 'the refusal');
+    assert.equal(page.toasts[0].msg, 'pantry.parkedStepDropped{"name":"Butter"}', 'not only that something failed: that the rescued change is gone');
+    assert.deepEqual(parked(), []);
+  } finally {
+    cleanup();
+  }
+  try {
+    const { page, server } = await nextLoad(250);
+    server.refuse.patch = 429;
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await until(quiet(server), 'the refusal');
+    await drain();
+    assert.deepEqual(page.toasts, [], 'nothing booked, nothing lost');
+    assert.equal(parked().length, 1, 'the entry waits for the next load, as a step waits after a 429');
+    P.replayParkedSteps(1_000_000 + 120_000);
+    await until(() => server.log.length === 1 && quiet(server)(), 'the next load to write it');
+    assert.deepEqual(server.log, ['patch 150']);
+  } finally {
+    cleanup();
   }
 });

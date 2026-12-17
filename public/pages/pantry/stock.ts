@@ -16,7 +16,7 @@ import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
-import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE } from './outbox.ts';
+import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE, unparkStep, restoreParkedStep } from './outbox.ts';
 
 /**
  * The quantity the server answered a take or its undo with, into the state
@@ -169,6 +169,9 @@ function dropWaitingStep(id: number): void {
   if (!waiting) return;
   clearTimeout(waiting.timer);
   intents.delete(id);
+  // What this page parked for the step on a pagehide falls with it: the user
+  // sees it dropped, so no later load may write it (#3307, #3339/3).
+  unparkStep(id);
   const current = stateItem(id);
   const row = liveRow(id, null);
   if (row && current) refreshRowQuantity(row, withIntent(current));
@@ -218,9 +221,16 @@ export function replayParkedSteps(now: number = Date.now()): void {
       if (row) refreshRowQuantity(row, withIntent(item));
       if (renderFilters().wasReset) pantryHooks.renderList!();
     }, { kind: 'step', quantity }).catch((err) => {
+      // Refused by the rate limit in front of every route: nothing booked,
+      // the entry waits for the next load, as a step waits after a 429.
+      if (err?.status === 429) {
+        restoreParkedStep(entry);
+        return;
+      }
       // Written or not, nobody knows after a timeout: the list asks the server.
       if (writeTimedOut(err)) markStockUnknown(entry.batch);
-      showToast(writeErrorSentence(err), 'danger');
+      // Not only that something failed: the rescued change is gone, check the stock.
+      showToast(t('pantry.parkedStepDropped', { name: current.name }), 'warning');
     });
   }
 }
