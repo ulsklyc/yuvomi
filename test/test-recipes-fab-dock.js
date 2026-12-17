@@ -593,38 +593,23 @@ test('Auswahl weg: eine Suche leert die Liste - die Zuordnung geht nicht auf', a
 });
 
 test('Auswahl weg: unter der Schwelle geht das Leseblatt eines Deep-Links zu - die Zuordnung geht nicht auf', async () => {
-  const ov = await import('../public/utils/overlay-history.js');
   const g = /** @type {any} */ (globalThis);
-  /** @type {unknown[]} */
+  /** @type {Array<{ title: string, onClose?: () => void }>} */
   const sheets = [];
-  g.__openDetailView = () => { sheets.push(ov.pushOverlay(() => {})); };
+  g.__openDetailView = (/** @type {{ title: string, onClose?: () => void }} */ opts) => { sheets.push(opts); };
   try {
-    await renderFresh(DISHES, { split: false, path: '/recipes?open=2' });
-    // Das Register gibt seinen Marker per back() zurueck; die Attrappe traegt
-    // den Browser einen Schritt zurueck und meldet das popstate. Den Marker des
-    // Blatts hat das Register schon beim Rendern gesetzt - auf dieselbe Adresse.
-    await settle();
-    assert.equal(history.state?.overlay, true, 'das Blatt hat keinen Marker - der Test misst den Weg nicht');
-    /** @type {string[]} */
-    const stack = [location.href];
-    const push = history.pushState.bind(history);
-    history.pushState = (/** @type {unknown} */ state, /** @type {string} */ title, /** @type {string} */ to) => {
-      stack.push(location.href);
-      push(state, title, to);
-    };
-    history.back = () => setTimeout(() => {
-      const to = stack.pop();
-      assert.ok(to, 'back() ohne Eintrag darunter');
-      history.replaceState(null, '', to);
-      ov.handleBackNavigation();
-    }, 0);
-    await settle();
-    assert.equal(sheets.length, 1, 'der Deep-Link oeffnet kein Leseblatt - der Test misst den Weg nicht');
-    const match = await pendingMatch(2);
-    ov.dropOverlay(sheets[0]);
-    await settle(); await settle(); await settle();
-    assert.equal(location.search, '', 'das Blatt ist zu, die Adresse nennt es noch - der Test misst den Weg nicht');
-    assert.equal(await match.finish(), 0, 'das Blatt ist zu, die Zuordnung ging trotzdem auf');
+    for (const [closes, expected] of [[false, 1], [true, 0]]) {
+      sheets.length = 0;
+      await renderFresh(DISHES, { split: false, path: '/recipes?open=2' });
+      await settle();
+      assert.deepEqual(sheets.map((o) => o.title), ['Gericht 2'], 'der Deep-Link oeffnet kein Leseblatt - der Test misst den Weg nicht');
+      const match = await pendingMatch(2);
+      // Das Blatt geht zu (X, Esc, Wischen): das Modal ruft onClose der Leseansicht.
+      if (closes) sheets[0].onClose?.();
+      assert.equal(await match.finish(), expected, closes
+        ? 'das Blatt ist zu, die Zuordnung ging trotzdem auf'
+        : 'das Blatt ist offen: die Zuordnung geht auf (Gegenprobe)');
+    }
   } finally {
     delete g.__openDetailView;
   }

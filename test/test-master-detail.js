@@ -1419,17 +1419,6 @@ test('onDeselect / onRelease: geht unter der Schwelle das Blatt zu und nimmt `?o
     assert.equal(location.search, '', 'das Blatt nimmt die Adresse nicht mit - der Test misst den Weg nicht');
     assert.equal(ended, 1, 'das Blatt ist zu, die Auswahl endet');
     handle.destroy();
-
-    // Eine Seite, die ihren Link selbst einloest (Rezepte unter der Schwelle).
-    setUrl('/recipes?open=7');
-    let released = 0;
-    md.releaseAddressOnClose('open', '7', { onRelease: () => { released += 1; } });
-    const own = ov.pushOverlay(() => {});
-    await tick();
-    ov.dropOverlay(own);
-    await tick(); await tick(); await tick();
-    assert.equal(location.search, '');
-    assert.equal(released, 1, 'das Blatt ist zu, `?open=` geht - die Seite erfaehrt es');
   } finally {
     Object.assign(global.history, original);
   }

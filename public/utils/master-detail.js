@@ -838,11 +838,9 @@ export function mountMasterDetail({
  * nie in der Spalte (dort ist sie die Auswahl), per `replaceState`.
  * @param {string} param
  * @param {string|number} value
- * @param {{ signal?: AbortSignal|null, onRelease?: () => void }} [options] - das
- *   Seitensignal; `onRelease` meldet, dass `?open=` gegangen ist - die Auswahl
- *   ist zu Ende (wie `onDeselect` im Baustein).
+ * @param {{ signal?: AbortSignal|null }} [options] - das Seitensignal
  */
-export function releaseAddressOnClose(param, value, { signal = null, onRelease } = {}) {
+export function releaseAddressOnClose(param, value, { signal = null } = {}) {
   const pathname = location.pathname;
   const wanted = String(value);
   onceOverlaysClosed(() => {
@@ -850,7 +848,6 @@ export function releaseAddressOnClose(param, value, { signal = null, onRelease }
     if (new URLSearchParams(location.search).get(param) !== wanted) return;
     if (active?._root.isConnected && active._pathname === pathname && active.isSplit()) return;
     writeHistory('replace', (id) => urlWith(param, id), null);
-    onRelease?.();
   }, { signal });
 }
 
