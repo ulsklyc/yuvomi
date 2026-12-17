@@ -20,6 +20,7 @@ export const state: ShoppingPageState = {
   categories:    [],   // { id, name, icon, sort_order }[]
   stores:        [],   // verwaltete Laeden fuer den Preis am Artikel (#1003)
   currency:      'EUR',// Haushaltswaehrung, nur fuer die Preisdarstellung
+  shoppingWebhookConfigured: false,
   /** Zwei getrennte Ladewege, zwei getrennte Fehler - sie haben verschiedene
    *  Wiederholungen: die Listen holt die ganze Seite neu, die Artikel nur die
    *  aktive Liste. Ein gemeinsames Feld hätte den einen Fehler mit der

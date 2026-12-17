@@ -152,7 +152,13 @@ export async function loadStores({ keepOnError = false } = {}) {
   const [stores, prefs] = await Promise.allSettled([api.get('/shopping/stores'), api.get('/preferences')]);
   if (stores.status === 'fulfilled') state.stores = stores.value.data ?? [];
   else if (!keepOnError) state.stores = [];
-  if (prefs.status === 'fulfilled') state.currency = prefs.value.data?.currency ?? 'EUR';
+  if (prefs.status === 'fulfilled') {
+    state.currency = prefs.value.data?.currency ?? 'EUR';
+    // Die ADRESSE bekommt nur die Adminperson (routes/shopping/catalog.ts, GET /webhook). Hier
+    // zaehlt ohnehin nur, OB eine da ist: der Menuepunkt unten haengt an
+    // nichts anderem, und die Route liest die Adresse selbst.
+    state.shoppingWebhookConfigured = prefs.value.data?.shopping_webhook_configured === true;
+  }
 }
 
 /**
