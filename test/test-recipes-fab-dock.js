@@ -506,6 +506,131 @@ test('Liste + Detail, unter der Schwelle: Zurueck/Vor auf ?open= oeffnet das Rez
 });
 
 /*
+ * DIE AUSWAHL WEG -> KEIN DIALOG (#1997, Review an #3390). Die Zuordnung einer
+ * Zutat wartet auf den Vorrat, bevor sie aufgeht. Endet in der Zeit die Auswahl
+ * des Rezepts, geht sie nicht mehr auf: weder fuer ein abgewaehltes Rezept
+ * noch ueber einer Liste, die es nicht mehr zeigt. Der alte Token verglich die
+ * Adresse und fing so jedes Entfernen von `?open=`; der Oeffnungswunsch sieht
+ * die Adresse nicht, also beendet ihn die Seite dort, wo die Auswahl endet.
+ * Jeder Weg einzeln, dazu die Gegenprobe ohne Abwahl.
+ */
+
+/**
+ * Startet die Zuordnung fuer Rezept `id` und haelt den Vorrat zurueck, bis
+ * `answer()` ihn liefert. `opened` zaehlt, was danach aufging.
+ */
+async function pendingMatch(/** @type {number} */ id) {
+  const { __test } = await import('../public/pages/recipes/index.ts');
+  const g = /** @type {any} */ (globalThis);
+  /** @type {unknown[]} */
+  const opened = [];
+  g.__openModal = (/** @type {{ title?: string }} */ opts) => { opened.push(opts?.title); };
+  /** @type {(v: unknown) => void} */
+  let answer = () => {};
+  const before = g.__apiStub.get;
+  g.__apiStub.get = (/** @type {string} */ url) => (url === '/pantry'
+    ? new Promise((resolve) => { answer = resolve; })
+    : before(url));
+  const recipe = __test.state.recipes.find((/** @type {{ id: number }} */ r) => r.id === id);
+  const run = __test.openPantryMatchModal(recipe, `Zutat ${id}`);
+  return {
+    opened,
+    /** Liefert den Vorrat und wartet, bis die Zuordnung entschieden hat. */
+    async finish() {
+      answer({ data: [] });
+      await run;
+      await settle();
+      delete g.__openModal;
+      return opened.length;
+    },
+  };
+}
+
+/** Ein Tastendruck an der Zeile, wie ihn der Browser bis zur Liste reicht. */
+function keyAt(/** @type {any} */ el, /** @type {string} */ key) {
+  el.dispatchEvent({ type: 'keydown', key, altKey: false, ctrlKey: false, metaKey: false });
+}
+
+test('Auswahl weg: ohne Abwahl geht die Zuordnung auf (Gegenprobe)', async () => {
+  await renderFresh(DISHES, { split: true, path: '/recipes?open=2' });
+  await settle();
+  const match = await pendingMatch(2);
+  assert.equal(await match.finish(), 1, 'die Zuordnung geht nicht einmal ohne Abwahl auf - der Test misst nichts');
+});
+
+test('Auswahl weg: Esc auf der Zeile - die Zuordnung des abgewaehlten Rezepts geht nicht auf', async () => {
+  const doc = await renderFresh(DISHES, { split: true, path: '/recipes?open=2' });
+  await settle();
+  const match = await pendingMatch(2);
+  keyAt(toggleOf(doc, 2), 'Escape');
+  assert.equal(location.search, '', 'Esc hat nicht abgewaehlt - der Test misst den Weg nicht');
+  assert.equal(await match.finish(), 0, 'Esc hat das Rezept abgewaehlt, die Zuordnung ging trotzdem auf');
+});
+
+test('Auswahl weg: Zurueck auf einen Eintrag ohne ?open= - die Zuordnung geht nicht auf', async () => {
+  await renderFresh(DISHES, { split: true, path: '/recipes' });
+  await settle();
+  history.pushState(null, '', '/recipes?open=2');
+  const { handleMasterDetailPopstate } = await import('../public/utils/master-detail.js');
+  assert.equal(handleMasterDetailPopstate(), true);
+  await settle();
+  const match = await pendingMatch(2);
+  history.replaceState(null, '', '/recipes');
+  assert.equal(handleMasterDetailPopstate(), true, 'die Geste gehoert dem Baustein - sonst misst der Test den Seitenneubau');
+  assert.equal(await match.finish(), 0, 'Zurueck hat die Auswahl genommen, die Zuordnung ging trotzdem auf');
+});
+
+test('Auswahl weg: eine Suche leert die Liste - die Zuordnung geht nicht auf', async () => {
+  const doc = await renderFresh(DISHES, { split: true, path: '/recipes?open=2' });
+  await settle();
+  const match = await pendingMatch(2);
+  const input = doc.querySelector('#recipes-search');
+  input.value = 'nichts passt';
+  input.dispatchEvent({ type: 'input' });
+  await new Promise((resolve) => setTimeout(resolve, 260));
+  assert.equal(location.search, '', 'die Suche hat die Auswahl nicht genommen - der Test misst den Weg nicht');
+  assert.equal(await match.finish(), 0, 'die Liste zeigt das Rezept nicht mehr, die Zuordnung ging trotzdem auf');
+});
+
+test('Auswahl weg: unter der Schwelle geht das Leseblatt eines Deep-Links zu - die Zuordnung geht nicht auf', async () => {
+  const ov = await import('../public/utils/overlay-history.js');
+  const g = /** @type {any} */ (globalThis);
+  /** @type {unknown[]} */
+  const sheets = [];
+  g.__openDetailView = () => { sheets.push(ov.pushOverlay(() => {})); };
+  try {
+    await renderFresh(DISHES, { split: false, path: '/recipes?open=2' });
+    // Das Register gibt seinen Marker per back() zurueck; die Attrappe traegt
+    // den Browser einen Schritt zurueck und meldet das popstate. Den Marker des
+    // Blatts hat das Register schon beim Rendern gesetzt - auf dieselbe Adresse.
+    await settle();
+    assert.equal(history.state?.overlay, true, 'das Blatt hat keinen Marker - der Test misst den Weg nicht');
+    /** @type {string[]} */
+    const stack = [location.href];
+    const push = history.pushState.bind(history);
+    history.pushState = (/** @type {unknown} */ state, /** @type {string} */ title, /** @type {string} */ to) => {
+      stack.push(location.href);
+      push(state, title, to);
+    };
+    history.back = () => setTimeout(() => {
+      const to = stack.pop();
+      assert.ok(to, 'back() ohne Eintrag darunter');
+      history.replaceState(null, '', to);
+      ov.handleBackNavigation();
+    }, 0);
+    await settle();
+    assert.equal(sheets.length, 1, 'der Deep-Link oeffnet kein Leseblatt - der Test misst den Weg nicht');
+    const match = await pendingMatch(2);
+    ov.dropOverlay(sheets[0]);
+    await settle(); await settle(); await settle();
+    assert.equal(location.search, '', 'das Blatt ist zu, die Adresse nennt es noch - der Test misst den Weg nicht');
+    assert.equal(await match.finish(), 0, 'das Blatt ist zu, die Zuordnung ging trotzdem auf');
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
+/*
  * DER KOPF KOMMT NACH DEM FAB (w7, Kalender 2026-09-27). Eine Seite legt ihren
  * FAB im synchronen Teil an, baut den Kopf aber erst nach ihren awaits. Der
  * erste `adoptPageFab()` findet keinen Slot und hebt den FAB schwebend in die

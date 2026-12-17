@@ -13,7 +13,7 @@ import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { ensureMealTypeNames } from '/utils/meal-types.js';
 import { releaseAddressOnClose, splitViewDetailHtml } from '/utils/master-detail.js';
 import { state, recipesMod, recipesHooks } from './state.ts';
-import { openRecipeSheet, mountRecipeDetail } from './views/master-detail.ts';
+import { openRecipeSheet, mountRecipeDetail, endPaneWish } from './views/master-detail.ts';
 import { loadRecipes, loadCategories, loadShoppingLists, loadPlannedRecipes } from './data.ts';
 import { renderSourceFilter } from './views/source-filter.ts';
 import { renderRecipeList, fabEl } from './views/list.ts';
@@ -49,8 +49,9 @@ export function openRecipeFromQuery() {
   const recipe = state.recipes.find((r) => r.id === id);
   if (recipe && row.querySelector('[data-action="open-detail"]')) {
     openRecipeSheet(recipe);
-    // Das Leseblatt schliesst - `?open=` geht mit ihm (R22, D2).
-    releaseAddressOnClose('open', raw!);
+    // Das Leseblatt schliesst - `?open=` geht mit ihm (R22, D2), und mit der
+    // Adresse die Auswahl: eine wartende Zuordnung geht nicht mehr auf (#1997).
+    releaseAddressOnClose('open', raw!, { onRelease: endPaneWish });
   }
 }
 
