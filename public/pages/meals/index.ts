@@ -60,7 +60,6 @@ export async function render(container: HTMLElement, { user: _user }: { user?: {
     </div>
   `);
 
-  if (window.lucide) lucide.createIcons({ el: container });
   renderKitchenTabsBar(container, '/meals');
   setKitchenTabsTrailing(null);
   installPopoverMenus(container.querySelector<HTMLElement>('.meals-toolbar')!);

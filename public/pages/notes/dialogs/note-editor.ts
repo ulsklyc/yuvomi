@@ -194,7 +194,6 @@ function wireModeSwitch(panel: HTMLElement, { note, isEdit, initialView }: { not
           .map((input) => state.categories.find((category) => Number(category.id) === Number(input.value)))
           .filter((category) => category !== undefined),
       }));
-      window.lucide?.createIcons({ el: readPane });
       animatePane(readPane);
     } else {
       animatePane(editPane);

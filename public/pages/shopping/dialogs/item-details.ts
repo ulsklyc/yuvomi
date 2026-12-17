@@ -341,7 +341,6 @@ function wireItemDetails(panel: HTMLElement, item: ShoppingItem, container: HTML
 
   urlEl?.addEventListener('input', () => {
     draw(preview, linkPreview(urlEl.value));
-    if (preview.childElementCount && window.lucide) window.lucide.createIcons({ el: preview });
   });
 
   form?.addEventListener('submit', async (e: Event) => {

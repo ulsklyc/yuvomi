@@ -1081,6 +1081,14 @@ test('the SHARED-DOM fixture gives exactly its six marked reaches, nothing outsi
   assert.deepEqual(found, marked);
 });
 
+test('the DRAW-ICONS fixture gives exactly its five repeated icon passes, nothing else (#3337)', () => {
+  const { marked, found } = markedFixture('draw-icons', 'icons', 'DRAW-ICONS');
+  assert.equal(marked.length, 5, 'the fixture marks createIcons right after draw() (plain, with replace, optional call, member target with `!`/`as`, block body) and right after an elementsOf() under an alias (index, array pattern)');
+  // Silent: an insertAdjacent position, `{ icons: false }`, a statement in between, another
+  // container, an if with else, a draw that is a parameter, a file whose draw() is its own.
+  assert.deepEqual(found, marked);
+});
+
 test('the SHELL-GLOBAL fixture gives exactly its seven marked reaches, nothing in router.js (phase 4, B2)', () => {
   const { marked, found } = markedFixture('shell-global', 'shell', 'SHELL-GLOBAL');
   assert.equal(marked.length, 7, 'the fixture marks yuvomi and oikos on window, optional, computed, through globalThis and self, and the bare object');
