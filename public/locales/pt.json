@@ -1587,6 +1587,7 @@
         "intervalMonthly": "Mensal",
         "intervalWeekly": "Semanal",
         "intervalYearly": "Anual",
+        "seriesEndDateLabel": "Termina em (opcional)",
         "confirmFirstLabel": "Lançar só após confirmação",
         "confirmFirstHint": "Cada lançamento gerado aguarda a sua confirmação. Até lá aparece na lista mas não conta em nenhum total - pode ajustar o valor e a data ao confirmar.",
         "confirmFirstHintSingle": "Este movimento aguarda a tua confirmação. Até lá, aparece na lista, mas não conta para nenhum total - podes ajustar o montante e a data ao confirmar.",

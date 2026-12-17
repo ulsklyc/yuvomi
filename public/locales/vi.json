@@ -1587,6 +1587,7 @@
         "intervalMonthly": "Hàng tháng",
         "intervalWeekly": "Hàng tuần",
         "intervalYearly": "Hàng năm",
+        "seriesEndDateLabel": "Kết thúc vào (tùy chọn)",
         "confirmFirstLabel": "Chỉ ghi sổ sau khi xác nhận",
         "confirmFirstHint": "Mỗi bút toán được tạo sẽ chờ bạn xác nhận. Đến lúc đó nó vẫn hiện trong danh sách nhưng không tính vào bất kỳ tổng nào - khi xác nhận bạn có thể sửa số tiền và ngày.",
         "confirmFirstHintSingle": "Khoản này chờ bạn xác nhận. Cho đến lúc đó, nó hiển thị trong danh sách nhưng không được tính vào bất kỳ tổng nào - bạn có thể điều chỉnh số tiền và ngày khi xác nhận.",
