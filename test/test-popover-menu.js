@@ -234,7 +234,7 @@ test('zwei Ausloeser fuer ein Panel: beim Schliessen meldet keiner mehr "offen",
   // Wie im Markup: beide starten geschlossen.
   for (const t of [narrow, wide]) t.setAttribute('aria-expanded', 'false');
   const before = global.document;
-  global.document = { querySelector: () => narrow, querySelectorAll: () => [narrow, wide] };
+  global.document = /** @type {any} */ ({ querySelector: () => narrow, querySelectorAll: () => [narrow, wide] });
   try {
     open(root, panel);
     assert.deepEqual([narrow.getAttribute('aria-expanded'), wide.getAttribute('aria-expanded')], ['true', 'false'], 'der sichtbare meldet offen');
