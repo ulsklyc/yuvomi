@@ -110,7 +110,7 @@ function attachPantryMatches(req, ingredients) {
   // derselbe Aufruf schliesst sie: `mayReadModule` prueft beide Achsen,
   // Mitgliedsrecht UND Token-Scope.
   //
-  // Dass `pantryMatchEl()` in public/pages/recipes.js bei `access === 'none'`
+  // Dass `pantryMatchEl()` in public/pages/recipes/views/pantry-match.ts bei `access === 'none'`
   // nichts zeichnet, ist KEIN Ersatz: das ist eine Darstellungsentscheidung,
   // und GET /api/v1/recipes beantwortet die Frage am Browser vorbei.
   //

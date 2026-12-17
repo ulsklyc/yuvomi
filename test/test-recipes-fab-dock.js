@@ -473,9 +473,9 @@ async function renderRecipesPage(recipes, { split = false, path = '/recipes', me
   main.append(wrapper);
   doc.body.append(layer, main);
 
-  const { render } = await import('../public/pages/recipes.js');
+  const { render } = await import('../public/pages/recipes/index.ts');
   const { adoptPageFab } = routerFabFunctions(doc, win);
-  const pending = render(wrapper);
+  const pending = render(/** @type {any} */ (wrapper));
   adoptPageFab();
   await pending;
   adoptPageFab();
@@ -612,7 +612,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
  * die Filterwahl aus dem FAB-Test oben. Jeder Fall hier beginnt ungefiltert.
  */
 async function renderFresh(recipes, opts) {
-  const { __test } = await import('../public/pages/recipes.js');
+  const { __test } = await import('../public/pages/recipes/index.ts');
   __test.state.query = '';
   __test.state.sourceFilter = 'all';
   return renderRecipesPage(recipes, opts);
@@ -766,7 +766,7 @@ test('Liste + Detail: in der schmalen Zeile stehen Zutatenzahl und "Diese Woche 
 test('Liste + Detail: die Kopie eines gespiegelten Rezepts unter dem Quellenfilter steht links UND rechts', async () => {
   const doc = await renderFresh(DISHES, { split: true, path: '/recipes?open=3' });
   await settle();
-  const { __test } = await import('../public/pages/recipes.js');
+  const { __test } = await import('../public/pages/recipes/index.ts');
   clickBubbling(doc.querySelector('[data-source-value="mealie"]'));
   assert.equal(__test.state.sourceFilter, 'mealie');
   assert.deepEqual(doc.querySelectorAll('.recipe-row-item[data-md-id]').map((r) => r.dataset.mdId), ['3'],

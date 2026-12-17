@@ -141,7 +141,7 @@ test('die Module mit Leseansicht nutzen genau diese Abbrechen-API (#738)', async
   // test:shopping-page an seinen gezeichneten Dialogen.
   for (const [name, src] of [
     ['tasks.js', await tasksJs()],
-    ['recipes.js', await read('public/pages/recipes.js')],
+    ['recipes.js', pageSource('recipes')],
   ]) {
     assert.match(src, /data-action="close-modal"/, `${name} baut sein Abbrechen über die geteilte API`);
   }
@@ -1295,7 +1295,7 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
   assert.doesNotMatch(css, /#task-detail-finish > \.btn__label/, 'Erledigen mobil wieder als voller Knopf');
   assert.match(css, /\.detail-view__footer:has\(> \.task-detail__more\) > #detail-view-edit > \.btn__label \{/, 'Bearbeiten mobil als Stift ohne Wort');
   assert.match(task, /keepPrimary: true,/, 'die Aufgabe behaelt ihren Primaerknopf');
-  const recipes = readFileSync(new URL('../public/pages/recipes.js', import.meta.url), 'utf8');
+  const recipes = pageSource('recipes');
   const recipePane = recipes.slice(recipes.indexOf('function renderRecipePane('), recipes.indexOf('function openRecipeNarrow('));
   assert.match(recipePane, /withPrimaryEdit\(/, 'die Rezeptspalte folgt derselben Regel');
 });
@@ -1337,7 +1337,7 @@ test('Kontakt-Website und Rezept-URL laufen durch externalHref', async () => {
   const contacts = await pageSource('contacts');
   assert.match(contacts, /externalHref\(contact\.website\)/, 'contacts.js: Website');
   assert.doesNotMatch(contacts, /href: contact\.website\b/, 'contacts.js: roher Wert als href');
-  const recipes = await read('public/pages/recipes.js');
+  const recipes = pageSource('recipes');
   assert.match(recipes, /externalHref\(recipe\.recipe_url\)/, 'recipes.js: Rezept-Link');
   assert.doesNotMatch(recipes, /link\.href = recipe\.recipe_url/, 'recipes.js: roher Wert als href');
   const meals = pageSource('meals');
