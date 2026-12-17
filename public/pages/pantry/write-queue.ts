@@ -31,6 +31,8 @@ export interface PantryRunningWrite {
   /** For a step: the intent's sequence number and the quantity it sends. */
   seq?: number;
   quantity?: number;
+  /** Whether this write already goes out with keepalive, or has a keepalive resend beside it. */
+  keepalive?: boolean;
 }
 
 /** The queue of one batch: its end, how many writes are queued or running, and the one running. */
@@ -38,6 +40,8 @@ interface PantryBatchWrites {
   tail: Promise<void>;
   pending: number;
   running: PantryRunningWrite | null;
+  /** Writes sent beside the running one (sendAlongside), counted in `pending`. */
+  alongside: number;
 }
 
 export type PantryWritePhase = 'known' | 'step-waiting' | 'write-in-flight' | 'stock-unknown';
@@ -60,7 +64,7 @@ const batches = new Map<number, PantryBatchWrites>();
  * @template T
  */
 export function queueWrite<T>(id: number, write: () => Promise<T>, running: PantryRunningWrite = { kind: 'step' }): Promise<T> {
-  const batch = batches.get(id) ?? { tail: Promise.resolve(), pending: 0, running: null };
+  const batch = batches.get(id) ?? { tail: Promise.resolve(), pending: 0, running: null, alongside: 0 };
   batches.set(id, batch);
   batch.pending += 1;
   const run = batch.tail.then(() => {
@@ -90,7 +94,30 @@ export function runningWrite(id: number): PantryRunningWrite | null {
 export function writesBehind(id: number): number {
   const batch = batches.get(id);
   if (!batch) return 0;
-  return batch.pending - (batch.running ? 1 : 0);
+  return batch.pending - batch.alongside - (batch.running ? 1 : 0);
+}
+
+/**
+ * Sends `write` NOW, beside the write on its way, and makes every later write
+ * of the batch wait for both. Only for a write that carries the same absolute
+ * value as the one running, with nothing queued behind it: the keepalive
+ * resend of a step whose own PATCH is on its way when the page goes (#3339/1).
+ * The resend outlives the document, the PATCH without keepalive may not; two
+ * landings of the same absolute value leave the same stock.
+ */
+export function sendAlongside(id: number, write: () => Promise<unknown>): void {
+  const batch = batches.get(id);
+  if (!batch) return;
+  batch.pending += 1;
+  batch.alongside += 1;
+  const done = write().then(() => {}, () => {});
+  const tail = batch.tail;
+  const end = Promise.all([tail, done]).then(() => {
+    batch.alongside -= 1;
+    batch.pending -= 1;
+    if (batches.get(id) === batch && batch.pending === 0) batches.delete(id);
+  });
+  batch.tail = end;
 }
 
 /** Where the batch stands in the machine (see the head of this file). */

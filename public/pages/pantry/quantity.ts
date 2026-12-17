@@ -14,7 +14,7 @@ import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { settleUnknownStock } from './stock.ts';
-import { queueWrite, type PantryRunningWrite } from './write-queue.ts';
+import { queueWrite, runningWrite, writesBehind, sendAlongside, type PantryRunningWrite } from './write-queue.ts';
 import type { PantryIntent, PantryItem } from './types.ts';
 
 /**
@@ -63,6 +63,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // first has moved it by what it changed (applyServerQuantity).
       sending = own.quantity;
       running.quantity = sending;
+      running.keepalive = own.keepalive;
       // keepalive once the page is going (flush): the request has to outlive
       // the document, the browser would end it with the page otherwise.
       const res = await api.patch(`/pantry/${item.id}`, { quantity: sending }, own.keepalive ? { keepalive: true } : undefined);
@@ -119,9 +120,23 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // selben Ereignis (Mikrotask). Eine Seite, die wirklich endet, solange
     // vor ihm etwas laeuft, verliert den Schritt - ein falscher absoluter
     // Wert waere schlimmer.
+    //
+    // Is the step's OWN PATCH already on its way, without keepalive, and
+    // nothing queued behind it (#3339/1), the same absolute value goes out
+    // once more with keepalive, beside it: the PATCH in flight may die with
+    // the document. Later writes of the batch wait for both. With a write
+    // queued behind the step, a resend could land after it and undo it, so
+    // there is none.
     flush: () => {
       clearTimeout(timer);
       intent.keepalive = true;
+      const own = runningWrite(item.id);
+      if (own === running && !own.keepalive && own.quantity != null && writesBehind(item.id) === 0) {
+        own.keepalive = true;
+        const quantity = own.quantity;
+        sendAlongside(item.id, () => api.patch(`/pantry/${item.id}`, { quantity }, { keepalive: true }));
+        return;
+      }
       send();
     },
   };

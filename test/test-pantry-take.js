@@ -599,7 +599,7 @@ test('#3307: after an open take the list reads the server, and a replayed receip
   }
 });
 
-test('#3307: pagehide while the step\'s own PATCH is on its way sends nothing a second time', async () => {
+test('#3339/1: pagehide while the step\'s own PATCH is on its way sends the same value once more, with keepalive', async () => {
   const page = stage(250);
   const server = stubServer(250);
   try {
@@ -607,12 +607,71 @@ test('#3307: pagehide while the step\'s own PATCH is on its way sends nothing a 
     server.hold.patch = patch;
     P.adjustQuantity(butter(), -1, page.row);
     await until(() => server.open === 1, 'the PATCH to be sent');
+    // The page goes: the PATCH on its way has no keepalive and dies with the
+    // document. The same absolute value again, with keepalive, is safe -
+    // nothing waits behind the step.
     P.intents.get(BUTTER_ID).flush();
+    await until(() => server.log.includes('patch 150 keepalive'), 'the keepalive resend to land');
+    // A second pagehide (or the queued send of the timer) sends nothing a third time.
+    P.intents.get(BUTTER_ID)?.flush();
     patch.release();
-    await until(quiet(server), 'the PATCH to settle');
+    await until(quiet(server), 'both PATCHes to settle');
     await drain();
-    assert.deepEqual(server.log, ['patch 150'], 'one PATCH per step');
+    assert.deepEqual(server.log.sort(), ['patch 150', 'patch 150 keepalive'], 'the step once, and once more with keepalive');
     assert.equal(butter().quantity, 150);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/1: a write queued while the keepalive resend is on its way waits for it as well', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const first = gate();
+    server.hold.patch = first;
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    const resend = gate();
+    // The resend is the next PATCH to reach the stub: it is held as well.
+    server.hold.patch = resend;
+    P.intents.get(BUTTER_ID).flush();
+    await until(() => server.open === 2, 'the keepalive resend to be sent');
+    first.release();
+    await until(() => server.log.length === 1, 'the first PATCH to land');
+    // The page stays after all (back from the background): a take now must
+    // not overtake the resend still on its way, or the resend writes 150 over it.
+    const took = take(page, '30');
+    await drain();
+    assert.deepEqual(server.log, ['patch 150'], 'the take waits for the resend');
+    resend.release();
+    await took;
+    await until(quiet(server), 'everything to settle');
+    assert.deepEqual(server.log, ['patch 150', 'patch 150 keepalive', 'take -30 -> 120']);
+    assert.equal(butter().quantity, 120);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/1: pagehide while the step\'s PATCH runs and a take waits behind it resends nothing', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const patch = gate();
+    server.hold.patch = patch;
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    const took = take(page, '30');
+    await drain();
+    // A resend now could land after the take and write 150 over its 120.
+    P.intents.get(BUTTER_ID)?.flush();
+    await drain();
+    assert.equal(server.open, 1, 'no resend while a write waits behind the step');
+    patch.release();
+    await took;
+    await until(quiet(server), 'everything to settle');
+    assert.deepEqual(server.log, ['patch 150', 'take -30 -> 120']);
   } finally {
     cleanup();
   }
@@ -862,6 +921,54 @@ test('#3307: leaving the page during the closing animation drops the take dialog
     await stayed.clickTake();
     stayed.closing.release();
     await until(() => page.opened.some((/** @type {any} */ o) => /pantry\.takeTitle/.test(o.title)), 'the take dialog');
+  } finally {
+    cleanup();
+  }
+});
+
+// --------------------------------------------------------
+// 4. the edge cases of #3339, on the write queue (write-queue.ts)
+// --------------------------------------------------------
+
+/**
+ * Gives the staged page its filter bar, which `renderFilters` paints as HTML.
+ * @param {ReturnType<typeof stage>} page
+ */
+function withFilterBar(page) {
+  const bar = makeNode();
+  bar.contains = () => false;
+  bar.replaceChildren = () => { bar.html = ''; };
+  const live = makeNode();
+  P.setContainerForTest({
+    /** @param {string} sel */
+    querySelector: (sel) => {
+      if (sel === '#pantry-filters') return bar;
+      if (sel === '#pantry-live') return live;
+      if (sel === `.pantry-row[data-id="${BUTTER_ID}"]`) return page.row;
+      return null;
+    },
+    querySelectorAll: () => [],
+  });
+  return bar;
+}
+
+test('#3339/5: a step that falls after an open undo takes its chip with it, also when the list cannot be read', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  const bar = withFilterBar(page);
+  // Low below 200 g: the step down to 120 makes the butter low.
+  P.state.products[0].min_quantity = 200;
+  try {
+    const undo = await take(page, '30');
+    P.adjustQuantity(butter(), -1, page.row);
+    assert.match(bar.html, /data-filter="low"/, 'the step shows 120 g: the butter is low');
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    assert.equal(P.intents.size, 0, 'the step fell');
+    assert.doesNotMatch(bar.html, /data-filter="low"/,
+      'the row is back on 220 g, and the chip "low" does not count a step that is gone');
   } finally {
     cleanup();
   }

@@ -114,4 +114,7 @@ function dropWaitingStep(id: number): void {
   const current = stateItem(id);
   const row = liveRow(id, null);
   if (row && current) refreshRowQuantity(row, withIntent(current));
+  // The chips counted the step as well (#3339): a "low" it made, or took away,
+  // goes with it, also when the list cannot be read afterwards.
+  if (renderFilters().wasReset) pantryHooks.renderList!();
 }

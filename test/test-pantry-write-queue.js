@@ -97,3 +97,32 @@ test('an unknown stock wins over everything else the batch has going', async () 
   held.release();
   await run;
 });
+
+test('a write sent alongside runs at once, counts as nothing waiting behind, and the next queued write waits for it too', async () => {
+  /** @type {string[]} */
+  const order = [];
+  const step = gate();
+  const resend = gate();
+  const first = Q.queueWrite(ID, async () => { await step.promise; order.push('step'); }, { kind: 'step', seq: 1, quantity: 3 });
+  await drain();
+  Q.sendAlongside(ID, async () => { order.push('resend start'); await resend.promise; order.push('resend end'); });
+  assert.deepEqual(order, ['resend start'], 'beside the step, not behind it');
+  assert.equal(Q.writesBehind(ID), 0);
+  const later = Q.queueWrite(ID, async () => { order.push('take'); }, { kind: 'take' });
+  step.release();
+  await first;
+  await drain();
+  assert.deepEqual(order, ['resend start', 'step'], 'the take waits for the resend as well');
+  resend.release();
+  await later;
+  assert.deepEqual(order, ['resend start', 'step', 'resend end', 'take']);
+  await drain();
+  assert.equal(Q.hasQueuedWrite(ID), false);
+});
+
+test('a write sent alongside a batch with nothing on its way is not sent', async () => {
+  let sent = false;
+  Q.sendAlongside(ID, async () => { sent = true; });
+  assert.equal(sent, false);
+  assert.equal(Q.hasQueuedWrite(ID), false);
+});
