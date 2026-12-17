@@ -583,7 +583,7 @@ test('Trailing-Zone: Desktop-Hide >= 640px via CSS, RTL-sicheres Sticky', async 
 });
 
 test('Trailing-Zone: Rezepte und Vorrat fuellen die Zone, Mahlzeiten und Einkauf leeren sie', () => {
-  const recipes  = readSrc('../public/pages/recipes.js');
+  const recipes  = pageSource('recipes');
   const pantry   = pageSource('pantry');
   const meals    = pageSource('meals');
 

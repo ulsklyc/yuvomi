@@ -77,7 +77,7 @@ test('loadErrorHTML verdrahtet ueber attrs und lehnt onRetry ab', () => {
 // Kein Toast zusaetzlich zum Fehlerzustand: die Stellen, die bis R19 beides
 // taten. Am Quelltext, weil die Seiten im Node-Test nicht laufen - der Lauf im
 // Browser steht im Handoff der Runde.
-test('Schichtplan und Budget melden einen Ladefehler nicht zusaetzlich per Toast', () => {
+test('Der Schichtplan meldet einen Ladefehler nicht zusaetzlich per Toast', () => {
   const schedule = pageSource('schedule');
   for (const field of ['overview', 'statistics']) {
     const hits = [...schedule.matchAll(new RegExp(`${field} = \\{ \\.\\.\\.${field}, loading: false, error[^}]*\\};([^\\n]*\\n){0,3}`, 'g'))];
@@ -87,8 +87,5 @@ test('Schichtplan und Budget melden einen Ladefehler nicht zusaetzlich per Toast
       assert.doesNotMatch(block, /error: true/, `${field}: der Fehler reist als true statt als Objekt`);
     }
   }
-  const budget = pageSource('budget');
-  const meta = budget.slice(budget.indexOf('async function loadBudgetMeta'), budget.indexOf('function reportMetaError'));
-  assert.doesNotMatch(meta, /showToast/, 'loadBudgetMeta meldet per Toast, bevor klar ist, ob die Seite den Fehler zeigt');
-  assert.match(budget, /function reportMetaError\(\) \{\n\s+if \(state\.metaError && !state\.loadError\)/);
+  // Das Budget misst test:budget-dialogs an der gezeichneten Seite (Budget PR 3c).
 });

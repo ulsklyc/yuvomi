@@ -14,10 +14,13 @@
  *   stock-unknown   a take or undo ended with an open outcome: booked or not,
  *                   nobody knows until the stock is read again
  *
- * The module holds no DOM: what a transition means on the page (the row, the
- * filters, a toast) stays with the callers in stock.ts and quantity.ts. Its
- * transitions are tested on the module (test:pantry-write-queue) and, through
- * the page, by test:pantry-take.
+ * The phase (phaseOf) is a view derived from that state, not a machine that
+ * drives itself: the transitions are made by the callers in stock.ts and
+ * quantity.ts (a step queued or settled, a take or undo with an open outcome,
+ * a read that settles), which also say what one means on the page (the row,
+ * the filters, a toast). This module holds no DOM; it owns the queue, its
+ * timeout and the derived phase. Tested on the module
+ * (test:pantry-write-queue) and, through the page, by test:pantry-take.
  */
 
 import { intents, unknownStock } from './state.ts';
@@ -71,6 +74,12 @@ const batches = new Map<number, PantryBatchWrites>();
  * outcome (writeTimedOut, status 408): written or not, nobody knows, so the
  * caller treats it like a lost answer. The next write starts then, also when
  * the request ignored the abort.
+ *
+ * The abort is no guarantee that nothing lands: a request already on its way
+ * (a proxy's buffer, a network that held it) can still reach the server after
+ * a later write, and an absolute PATCH then writes over a take or a newer
+ * step. The client cannot see that; only the server can refuse it (#3388:
+ * optimistic concurrency for PATCH /pantry/:id).
  * @template T
  */
 export function queueWrite<T>(id: number, write: (signal: AbortSignal) => Promise<T>, running: PantryRunningWrite = { kind: 'step' }): Promise<T> {
@@ -79,15 +88,7 @@ export function queueWrite<T>(id: number, write: (signal: AbortSignal) => Promis
   batch.pending += 1;
   const run = batch.tail.then(() => {
     batch.running = running;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const expired = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        controller.abort();
-        reject(writeTimeoutError());
-      }, writeTimeoutOverride ?? WRITE_TIMEOUT_MS);
-    });
-    return Promise.race([write(controller.signal), expired]).finally(() => clearTimeout(timer));
+    return withTimeout(write);
   });
   const end = run.then(() => {}, () => {}).then(() => {
     batch.running = null;
@@ -123,12 +124,16 @@ export function writesBehind(id: number): number {
  * The resend outlives the document, the PATCH without keepalive may not; two
  * landings of the same absolute value leave the same stock.
  */
-export function sendAlongside(id: number, write: () => Promise<unknown>): void {
+export function sendAlongside(id: number, write: (signal: AbortSignal) => Promise<unknown>): Promise<unknown> {
   const batch = batches.get(id);
-  if (!batch) return;
+  if (!batch) return Promise.resolve();
   batch.pending += 1;
   batch.alongside += 1;
-  const done = write().then(() => {}, () => {});
+  // The same timeout as a queued write: a resend that hangs (the page came
+  // back from the bfcache, the app was switched) does not hold the batch for
+  // good. Given up, it is an open outcome like any other (writeTimedOut).
+  const sent = withTimeout(write);
+  const done = sent.then(() => {}, () => {});
   const tail = batch.tail;
   const end = Promise.all([tail, done]).then(() => {
     batch.alongside -= 1;
@@ -136,6 +141,96 @@ export function sendAlongside(id: number, write: () => Promise<unknown>): void {
     if (batches.get(id) === batch && batch.pending === 0) batches.delete(id);
   });
   batch.tail = end;
+  return sent;
+}
+
+/**
+ * Runs `write` with the batch's timeout (#3339/2): after `WRITE_TIMEOUT_MS`
+ * the request is aborted (`signal`) and the promise rejects with an open
+ * outcome (writeTimedOut), also when the request ignored the abort.
+ *
+ * ONLY VISIBLE TIME COUNTS. A step tapped, the phone locked, woken after
+ * more than the timeout: the browser held the request and the timer alike,
+ * and the overdue timer runs at once on waking - before the answer, maybe
+ * before the page hears it is visible again. Restarting it on
+ * visibilitychange would lose that race. So the timer, when it runs, asks how
+ * long the page was visible since the write started (hiddenMs) and waits out
+ * the rest of the timeout if that was less.
+ * @template T
+ */
+function withTimeout<T>(write: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  watchVisibility();
+  const controller = new AbortController();
+  const limit = writeTimeoutOverride ?? WRITE_TIMEOUT_MS;
+  const started = clock();
+  const hiddenAtStart = hiddenMs();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_resolve, reject) => {
+    const check = () => {
+      // Visible again without the event (it can stay out, WebKit standalone):
+      // the hidden span ends now, or it would grow forever and the write
+      // would never be given up.
+      if (hiddenSince != null && typeof document !== 'undefined' && document.visibilityState === 'visible') pageShown();
+      const visible = clock() - started - (hiddenMs() - hiddenAtStart);
+      if (visible < limit) {
+        timer = setTimeout(check, limit - visible);
+        return;
+      }
+      controller.abort();
+      reject(writeTimeoutError());
+    };
+    timer = setTimeout(check, limit);
+  });
+  return Promise.race([write(controller.signal), expired]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * The clock of the timeout: monotonic, so a wall clock set back (a time
+ * sync, a zone change) does not stretch the wait.
+ */
+let clock: () => number = () => performance.now();
+
+/** Test hook: another clock (a mocked Date.now); null restores performance.now. */
+export function setClockForTest(fn: (() => number) | null): void {
+  clock = fn ?? (() => performance.now());
+}
+
+/** How long the page was hidden, in all, since the queue started watching (ms). */
+let hiddenTotal = 0;
+/** Since when the page is hidden (ms since the epoch), or null while it is visible. */
+let hiddenSince: number | null = null;
+let watching = false;
+
+/**
+ * The hidden time so far, the span still running included: a timer that runs
+ * on waking, before visibilitychange arrives, counts the time asleep as hidden.
+ */
+function hiddenMs(): number {
+  return hiddenTotal + (hiddenSince == null ? 0 : clock() - hiddenSince);
+}
+
+/** Follows the page's visibility from the first write on (bfcache included: pagehide/pageshow). */
+function watchVisibility(): void {
+  if (watching || typeof document === 'undefined') return;
+  watching = true;
+  if (document.visibilityState === 'hidden') pageHidden();
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? pageHidden() : pageShown()));
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', pageHidden);
+    window.addEventListener('pageshow', pageShown);
+  }
+}
+
+/** The page went out of view: a hidden span starts, unless one runs. */
+function pageHidden(): void {
+  if (hiddenSince == null) hiddenSince = clock();
+}
+
+/** The page is in view again: the hidden span ends and counts. */
+function pageShown(): void {
+  if (hiddenSince == null) return;
+  hiddenTotal += clock() - hiddenSince;
+  hiddenSince = null;
 }
 
 /** Where the batch stands in the machine (see the head of this file). */
@@ -149,6 +244,8 @@ export function phaseOf(id: number): PantryWritePhase {
 /** Test hook: every queue empty, as on a fresh page. */
 export function resetWriteQueuesForTest(): void {
   batches.clear();
+  hiddenTotal = 0;
+  hiddenSince = null;
 }
 
 /** The error a write ends with when the queue gave it up: an open outcome (408), named TimeoutError. */

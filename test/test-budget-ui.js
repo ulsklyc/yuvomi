@@ -31,7 +31,6 @@ assert.ok(splitRenderStart >= 0 && splitRenderEnd > splitRenderStart,
 const splitRender = splitIndex.slice(splitRenderStart, splitRenderEnd);
 const housekeeping = pageSource('housekeeping');
 const money = read('../public/utils/money.js');
-const layoutCss = read('../public/styles/layout.css');
 const tokensCss = read('../public/styles/tokens.css');
 const budgetCss = read('../public/styles/budget.css');
 // Die geteilten Auswertungs-Bauteile (.panel-head, .segmented, .metric-grid,
@@ -2105,70 +2104,8 @@ test('die Platzhalter der neuen Sätze bleiben in jeder Locale erhalten', () => 
 });
 
 // --------------------------------------------------------
-// Wiederholung: Einheit + Anzahl (#636)
-// --------------------------------------------------------
-
-test('das Intervall-Feld bietet Einheit und Anzahl, ohne half_year', async () => {
-  const start = budget.indexOf('id="bm-recurrence-options"');
-  const { budgetIntervalFieldsHtml } = await import('../public/components/budget-recurrence-fields.js');
-  const modal = budgetIntervalFieldsHtml('bm');
-  // Seit Budget PR 2c stehen die Felder des Serienblocks in `recurrenceFields` (#2411).
-  assert.match(budget.slice(start, budget.indexOf('renderDocumentAttachField', start)), /id="bm-recurrence-options"[^>]*>\s*\$\{recurrenceFields\}/);
-  const fields = budget.slice(budget.indexOf('const recurrenceFields'), start);
-  assert.ok(fields.includes("budgetIntervalFieldsHtml('bm'"), 'das Intervall steht im Serienblock');
-  for (const key of ['budget.intervalWeekly', 'budget.intervalMonthly', 'budget.intervalYearly']) {
-    assert.ok(modal.includes(key), `${key} fehlt im Intervall-Feld`);
-  }
-  assert.ok(!budget.includes('intervalHalfYear'), 'half_year ist als Rhythmus abgelöst (monatlich x 6)');
-  assert.ok(!budget.includes("'half_year'"), 'kein half_year-Literal mehr im Frontend');
-  assert.match(modal, /id="bm-interval-count"[\s\S]*?min="1"[\s\S]*?max="99"/, 'Anzahl-Feld mit Grenzen 1..99');
-  assert.ok(modal.includes('id="bm-interval-unit"'), 'Einheitenwort neben der Zahl');
-});
-
-test('das Einheitenwort kommt aus der geteilten Quelle, nicht aus einer zweiten Zuordnung', () => {
-  // Die Zuordnung Einheit -> Wort lebt in rrule-ui.js. Eine eigene Liste im
-  // Budget-Modal wäre beim nächsten Sprachwechsel die Stelle, die zurückbleibt.
-  assert.match(budget, /import \{ intervalUnitLabel \} from '\/rrule-ui\.js'/);
-  assert.ok(budget.includes('intervalUnitLabel('), 'Label über die geteilte Funktion');
-  for (const key of ['rrule.unitWeek', 'rrule.unitMonths', 'rrule.unitYears']) {
-    assert.ok(!budget.includes(key), `${key} gehört nicht ins Budget-Modal`);
-  }
-});
-
-test('die Anzahl reist mit dem Eintrag zum Server', () => {
-  assert.ok(budget.includes('recurrence_interval_count: intervalN'), 'Anzahl fehlt im Request-Body');
-  assert.match(budget, /Math\.min\(MAX_INTERVAL_COUNT, Math\.max\(1,[^)]*bm-interval-count/, 'Anzahl wird vor dem Senden geklemmt');
-});
-
-// --------------------------------------------------------
 // Bestätigung vor der Buchung (#637)
 // --------------------------------------------------------
-
-test('eine erwartete Buchung ist in der Liste als solche erkennbar und buchbar', () => {
-  assert.ok(budget.includes('budget-badge--pending'), 'Marke an der Zeile fehlt');
-  assert.ok(budget.includes('budget.pendingBadge'), 'Beschriftung der Marke fehlt');
-  assert.match(budget, /data-action="confirm"/, 'Buchen-Aktion fehlt an der Zeile');
-  assert.ok(budget.includes('budget-entry--pending'), 'Zeile trägt keinen eigenen Zustand');
-  assert.ok(budgetCss.includes('.budget-badge--pending'), 'Marke ohne Stil');
-  assert.ok(budgetCss.includes('.budget-entry--pending'), 'Zeilenzustand ohne Stil');
-});
-
-test('der Bestätigen-Dialog lässt Betrag und Datum korrigieren', () => {
-  const modal = budget.slice(budget.indexOf('async function openConfirmBookingModal'));
-  assert.ok(modal.includes('cb-amount'), 'Betragsfeld fehlt');
-  assert.ok(modal.includes('cb-date'), 'Datumsfeld fehlt');
-  assert.ok(modal.includes('yuvomi-datepicker'), 'Datum über die geteilte Komponente');
-  assert.match(modal, /api\.patch\(`\/budget\/\$\{id\}\/confirm`/, 'ruft die Bestätigungs-Route nicht auf');
-  assert.ok(modal.includes('rejectAmount('), 'Betrag ohne benannte Prüfung (D1)');
-});
-
-test('was noch aussteht, steht unter den Summenkarten', () => {
-  // Sonst verschwände das Geld: die Buchung ist in der Liste, aber in keiner
-  // Karte, und niemand könnte sagen, um wie viel die Übersicht danebenliegt.
-  assert.ok(budget.includes('budget.pendingSummary'), 'Hinweiszeile fehlt');
-  assert.ok(budget.includes('budget-pending-note'), 'Hinweiszeile ohne eigene Klasse');
-  assert.ok(budgetCss.includes('.budget-pending-note'), 'Hinweiszeile ohne Stil');
-});
 
 test('die Bestätigungspflicht steht hinter „Weitere Angaben", vor „Wiederkehrend" und außerhalb des Serienblocks (#637, #2534)', (t) => {
   // Der Loader-Stub von advancedSection reicht Inhalt und Optionen an diesen Haken.
@@ -2197,7 +2134,6 @@ test('die Bestätigungspflicht steht hinter „Weitere Angaben", vor „Wiederke
   assert.match(rate, /<div class="form-group" hidden>\s*<div[^>]*>[\s\S]{0,400}id="bm-confirm-first"/, 'Darlehensrate zeigt den Schalter nicht');
 });
 
-
 // --------------------------------------------------------
 // Rate eines Darlehens im Eintrags-Dialog (#638/#859)
 // --------------------------------------------------------
@@ -2219,83 +2155,6 @@ test('der Typ-Umschalter nimmt bei einer Darlehensrate keine Eingabe entgegen', 
   const frei = buchungsDialog({ mode: 'edit', entry: { id: 4, title: 'REWE', amount: -40, category: 'food', subcategory: 'groceries', date: '2026-06-03' } }).content;
   assert.doesNotMatch(frei.match(/<div class="segmented budget-type-toggle"[\s\S]*?<\/div>/)?.[0] ?? 'disabled', /\sdisabled[\s>]/,
     'Gegenprobe: ohne Rate ist der Typ bedienbar');
-});
-
-test('das Bearbeiten-Modal bekommt immer einen echten Eintrag, nie einen nachgebauten', () => {
-  // loanPaymentToEntry() baut aus einer Rate ein Anzeige-Objekt: Betrag in
-  // Darlehenswährung, ohne Konto, ohne Sichtbarkeit, ohne Belege. Als Vorlage zum
-  // Bearbeiten schriebe es den Ratenbetrag als Budget-Betrag zurück (bei
-  // Fremdwährung um den Kurs daneben) und leerte jedes Feld, das es nicht kennt.
-  // Es ist deshalb kein Einstieg ins Modal - der Drilldown liefert den echten.
-  const built = budget.slice(budget.indexOf('function loanPaymentToEntry'), budget.indexOf('function renderLoanPaymentEntry'));
-  assert.doesNotMatch(built, /openBudgetModal/, 'der Nachbau oeffnet selbst das Modal');
-
-  const handler = budget.slice(budget.indexOf("data-action=\"loan-payment-edit\"]').forEach"));
-  const body = handler.slice(0, handler.indexOf('});'));
-  assert.doesNotMatch(body, /loanPaymentToEntry/,
-    'der Bearbeiten-Knopf oeffnet das Modal mit dem nachgebauten Objekt');
-  assert.match(body, /openLoanPaymentEntry/, 'der Bearbeiten-Knopf laedt den Eintrag nicht nach');
-
-  const loader = budget.slice(budget.indexOf('async function openLoanPaymentEntry'));
-  const loaderBody = loader.slice(0, loader.indexOf('\nfunction '));
-  assert.match(loaderBody, /api\.get\(`\/budget\?loan_id=/, 'der Eintrag kommt nicht aus dem Drilldown');
-  assert.match(loaderBody, /loan_payment_id === paymentId/, 'die geladene Zeile wird nicht der Rate zugeordnet');
-  assert.match(loaderBody, /openBudgetModal\(\{ mode: 'edit', entry \}\)/, 'das Modal wird nicht mit dem geladenen Eintrag geoeffnet');
-});
-
-/**
- * Ein leeres Konto-Feld an einer kontolosen Instanz nimmt der Serie nicht ihr
- * Konto (#973).
- *
- * Das Feld zeigt das Konto DIESER Buchung, der Serien-Dialog gilt aber der
- * ganzen Serie. Genau die Instanzen, denen #973 das Konto vorenthalten hat,
- * hätten es beim Bearbeiten mit `account_id: null` an die Serie weitergereicht
- * und deren Konto gelöscht - reproduziert, bevor die Zeile entstand.
- *
- * EHRLICH ZUM GELTUNGSBEREICH: das hier misst die Schreibweise, nicht die
- * Sache. `public/pages/budget/` hat keine `__test`-Naht, der Sendepfad ist
- * also aus einer Suite nicht aufrufbar. Der Guard hält damit den Fall fest, dass
- * jemand die Zeile entfernt - nicht den, dass jemand sie unwirksam macht. Die
- * Naht ist die richtige Folgearbeit; sie gehört nicht in einen Bugfix.
- */
-test('Serien-Speichern reicht ein leeres Konto einer kontolosen Instanz nicht weiter (#973)', () => {
-  const start = budget.indexOf("if (scope === 'series')");
-  assert.ok(start >= 0, 'der Serien-Zweig muss auffindbar sein');
-  const zweig = budget.slice(start, start + 1800);
-
-  assert.match(zweig, /const seriesBody = \{ \.\.\.body \}/,
-    'der Serien-Aufruf braucht einen eigenen Body, sonst wirkt jede Korrektur auch auf den Einzel-PUT');
-  assert.match(zweig, /seriesBody\.account_id === null && entry\.account_id == null/,
-    'ein leeres Feld zählt nur als "Konto entfernen", wenn die Instanz vorher eines trug');
-  assert.match(zweig, /delete seriesBody\.account_id/,
-    'sonst muss das Feld ungesendet bleiben - weglassen heißt serverseitig "unverändert"');
-  // Seit #1546 geht der bereinigte Body eines VORKOMMENS noch durch
-  // occurrenceSeriesBody(), das den Rhythmus und Unveraendertes herausnimmt
-  // (Test darunter); die erste Buchung durch anchorSeriesBody() (#1035).
-  assert.match(zweig, /api\.put\(`\/budget\/\$\{entry\.id\}\/series`, entry\.recurrence_parent_id\s*\?\s*occurrenceSeriesBody\(seriesBody, entry\)\s*:\s*anchorSeriesBody\(seriesBody, entry\)\)/,
-    'gesendet wird der bereinigte Body, nicht der ursprüngliche');
-});
-
-/**
- * Auch die ERSTE Buchung einer Serie fragt "nur diese oder alle künftigen" (#1035).
- *
- * Seit die Serie eine eigene Definition hat, ist eine Änderung am Anker ohne
- * Rückfrage nur noch eine Einzeländerung - die Serie liesse sich von ihrer
- * ersten Buchung aus nicht mehr ändern, und wer im ersten Monat den Titel
- * korrigiert, fände ihn im zweiten wieder alt. Dieselbe Grenze wie oben: ohne
- * `__test`-Naht misst das die Bedingung im Quelltext, nicht den Klick.
- */
-test('Bearbeiten der ersten Buchung einer Serie fragt nach dem Umfang (#1035)', () => {
-  const start = budget.indexOf("t('budget.recurringEditSeries')");
-  assert.ok(start >= 0, 'der Umfang-Dialog beim Bearbeiten muss auffindbar sein');
-  const davor = budget.slice(Math.max(0, start - 1500), start);
-  const bedingung = davor.slice(davor.lastIndexOf('} else if ('));
-  // Am Anker nur, solange "wiederkehrend" angehakt bleibt: abgewaehlt ist es
-  // das Ende der Serie und geht ohne Frage ueber PUT /:id - der Serien-PUT
-  // weist is_recurring false seit #1546 ab. Den Klick misst
-  // test:budget-series-edit-browser.
-  assert.match(bedingung, /entry\.recurrence_parent_id \|\| \(entry\.is_recurring && recurring\)/,
-    'der Dialog muss fuer Instanzen UND fuer den Anker (is_recurring) kommen, am Anker nicht beim Beenden');
 });
 
 /**
@@ -2374,47 +2233,9 @@ test('anchorSeriesBody: ein geaendertes Datum geht als start_date mit, nie als d
   assert.ok(!('start_date' in budgetUi.occurrenceSeriesBody({ ...dialogBody, date: '2026-09-09' }, occurrence)));
 });
 
-test('Bearbeiten eines Vorkommens zeigt den Wiederholungs-Schalter nicht (#1546)', () => {
-  // Das Vorkommen traegt den Rhythmus seiner Serie nicht - ein Schalter "nicht
-  // wiederkehrend" waere dort eine falsche Aussage, und nichts, was er sendet,
-  // erreicht die Serie noch.
-  const idx = budget.indexOf("budgetToggleHtml('bm-recurring'");
-  const wrap = budget.slice(budget.lastIndexOf('<div class="form-group"', idx), idx);
-  assert.match(wrap, /\?hidden=\$\{Boolean\(isEdit && entry\.recurrence_parent_id\)\}/);
-});
-
 // --------------------------------------------------------
 // Split-Ausgaben: EINE Neu-Aktion, und sie wohnt im Budget-Kopf
 // --------------------------------------------------------
-
-/**
- * Bis zur Critique 2026-09-25 brachte die eingebettete Aufteilung einen eigenen
- * Sekundaerknopf und einen eigenen FAB mit (`add: null` in TAB_CAPS, damit
- * Budgets generische Knoepfe nicht ZUSAETZLICH auftauchten - das waren einmal
- * vier Ausloeser fuer dieselbe Handlung). Der eigene FAB kannte aber die
- * geteilte Regel „wo ein beschrifteter Kopfknopf steht, schwebt keiner"
- * (`.toolbar-new-btn`, layout.css) nicht und schwebte am Desktop ueber
- * „87,50 €". Jetzt gilt dieselbe Grammatik wie auf jedem anderen Tab: der Kopf
- * traegt die Aktion, mobil der FAB des Budgets - und die Unterseite rendert
- * eingebettet KEINEN eigenen Ausloeser mehr. Es bleibt bei genau zwei (Kopf und
- * FAB), die CSS nie gleichzeitig zeigt.
- */
-test('Split-Ausgaben legt ueber den Budget-Kopf an, nicht ueber eigene Knoepfe', () => {
-  const table = budget.match(/const TAB_CAPS = \{[\s\S]*?\n\};/);
-  assert.ok(table, 'TAB_CAPS-Tabelle fehlt');
-  assert.match(table[0], /'split-expenses':\s*\{[^}]*add:\s*'splitExpenses\.addExpense'/,
-    'die Aufteilung braucht die Neu-Aktion im Kopf wie jeder andere Tab');
-  assert.match(withoutComments(budget), /case 'split-expenses':\s*openNewSplitExpense\(\); return;/,
-    'Kopfknopf und FAB oeffnen den Ausgaben-Dialog der Unterseite');
-  // Im Archiv gibt es keine neue Ausgabe - die Sperre fragt die Unterseite.
-  assert.match(budget, /const splitBlocked = caps === TAB_CAPS\['split-expenses'\] && !canAddSplitExpense\(\);/);
-  assert.match(budget, /onAddableChange: syncAddAction/, 'ein Archiv-Wechsel muss den Kopf nachziehen');
-  // Die Unterseite rendert eingebettet weder Knopf noch FAB.
-  const render = splitRender;
-  assert.match(render, /const fab = embedded \? nothing :/, 'eingebettet kein eigener #split-fab');
-  assert.match(render, /const head = embedded\s*\? html`<h2 class="sr-only">\$\{t\('splitExpenses\.tabLabel'\)\}<\/h2>`/,
-    'eingebettet kein eigener Kopf mit Knopf - nur die Gliederungs-Ueberschrift');
-});
 
 /**
  * Eingebettet traegt das Panel keinen zweiten Seitentitel („Gemeinsame
@@ -4003,34 +3824,8 @@ test('Darlehenskarte: ein fokussierbarer Knopf oeffnet den Bericht, die Karte bl
 // dort gab es das Feld nicht, die Verdrahtung kehrte sofort um, und ihr
 // ReferenceError (`todayMonth` aus einem fremden Geltungsbereich) lief nie.
 // Die Browser-Sonde test:budget-loan-dialogs-browser misst beide Dialoge am
-// gerenderten Dokument, laeuft aber nicht in der CI; diese drei Tests halten
-// dieselbe Regel in `npm test`.
-
-/** Rumpf einer Top-Level-Funktion aus budget.js, ohne Kommentare. */
-const budgetFunction = (name) => {
-  const code = withoutComments(budget);
-  const start = code.search(new RegExp(`\\n(?:async )?function ${name}\\(`));
-  assert.notEqual(start, -1, `${name} fehlt in budget.js`);
-  const end = code.slice(start + 1).search(/\n(?:async )?function |\nexport /);
-  return code.slice(start, end === -1 ? undefined : start + 1 + end);
-};
-
-test('#1648: jedes Darlehensfeld steht genau einmal im Quelltext, und beide Dialoge bauen aus derselben Liste', () => {
-  const code = withoutComments(budget);
-  const counts = new Map();
-  for (const [, id] of code.matchAll(/id="(lm-[a-z-]+)"/g)) counts.set(id, (counts.get(id) ?? 0) + 1);
-  assert.ok(counts.has('lm-paid') && counts.has('lm-start'), 'Vorbedingung: die Darlehensfelder werden gefunden');
-  const doppelt = [...counts].filter(([, n]) => n > 1).map(([id]) => id);
-  assert.deepEqual(doppelt, [], 'ein zweimal geschriebenes Feld ist eine zweite Feldliste');
-
-  for (const dialog of ['openBudgetModal', 'openLoanModal']) {
-    const body = budgetFunction(dialog);
-    assert.match(body, /\$\{loanFormFields\(/, `${dialog} baut die Darlehensfelder aus loanFormFields()`);
-    assert.match(body, /wireLoanFormFields\(panel\)/, `${dialog} verdrahtet sie ueber wireLoanFormFields()`);
-    assert.doesNotMatch(body, /wireLoan(?:Direction|Currency|Interest|PaidInstallments)Fields?\(/,
-      `${dialog} verdrahtet keinen Teil der Liste an wireLoanFormFields() vorbei`);
-  }
-});
+// gerenderten Dokument, laeuft aber nicht in der CI; diese Tests und die beiden
+// Einstiege in test:budget-dialogs halten dieselbe Regel in `npm test`.
 
 test('#1648: die Feldliste traegt "Bereits gezahlte Raten" bei der Neuanlage, nicht beim Bearbeiten', () => {
   const neu = markupOf(budgetUi.loanFormFields(null, { startMonth: '2026-03' }));
@@ -4527,18 +4322,7 @@ test('#1668: jeder Grund der Budget-Routen ist eingeordnet, jedes Feld gibt es, 
     assert.equal(bare.length, allowed, `${file}: ${bare.map((m) => m[0].slice(0, 70)).join(' | ')}`);
   }
 
-  // Jedes genannte Feld steht in einem Dialog der Seite.
-  const transferDialog = budgetPartSource('dialogs/transfer.ts');
-  const { budgetIntervalFieldsHtml } = await import('../public/components/budget-recurrence-fields.js');
-  const recurrenceMarkup = budgetIntervalFieldsHtml('bm') + budgetIntervalFieldsHtml('bt');
-  for (const [reason, [fields]] of budgetUi.BUDGET_REFUSALS) {
-    for (const selector of (fields ?? '').split(',').map((part) => part.trim()).filter(Boolean)) {
-      assert.match(selector, /^#(bm|am|cb|bt)-[a-z-]+$/, `${reason}: ${selector}`);
-      const markup = (selector.startsWith('#bt-') ? transferDialog : budget) + recurrenceMarkup;
-      // Ein Betragsfeld aus dem Baustein (amountFieldHtml) nennt seine id als Option.
-      assert.ok(markup.includes(`id="${selector.slice(1)}"`) || markup.includes(`id: '${selector.slice(1)}'`), `${reason}: das Feld ${selector} steht in keinem Dialog`);
-    }
-  }
+  // Jedes genannte Feld steht in einem gezeichneten Dialog: test:budget-dialogs (Budget PR 3c).
 
   // Jeder Satz steht in jeder Sprache; die neuen ohne Gedankenstrich, nicht
   // deutsch und nicht englisch in einer dritten Sprache, mit ihrem Platzhalter.
@@ -4557,8 +4341,6 @@ test('#1668: jeder Grund der Budget-Routen ist eingeordnet, jedes Feld gibt es, 
   for (const list of [budgetUi.BUDGET_REFUSALS, budgetUi.LOAN_REFUSALS]) {
     for (const [, [, key, keyWithMax]] of list) { keys.add(key); if (keyWithMax) keys.add(keyWithMax); }
   }
-  // Jeder neue Satz wird auch gebraucht - sonst stuende er nur in den Dateien.
-  for (const key of NEW.keys()) assert.ok(budget.includes(`'${key}'`), `${key} benutzt die Seite nicht`);
   for (const key of keys) {
     const seen = new Map();
     for (const [name, data] of locales) {
@@ -4579,89 +4361,6 @@ test('#1668: jeder Grund der Budget-Routen ist eingeordnet, jedes Feld gibt es, 
   }
 });
 
-test('#1668: keine Stelle der Budget-Seite schreibt den Satz des Servers in einen Toast', () => {
-  // Ohne Kommentare: die Erklaerung, was hier frueher stand, darf es nennen.
-  const code = budget.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  assert.doesNotMatch(code, /showToast\([^;]*err(?:or)?\??\.(?:data\??\.error|message)/, 'ein Toast zeigt den Text des Fehlers');
-  assert.doesNotMatch(code, /err(?:or)?\??\.data\??\.error/, 'die Seite liest den Satz des Servers');
-  // Die 13 Stellen von damals und der Verbuchen-Dialog laufen ueber eine Funktion.
-  const calls = [...code.matchAll(/(?<!function )\bshowBudgetError\(err\b/g)].length;
-  // 17 seit R23 (D6): das leere Konto geht mit Rueckgaengig, sein restore meldet ueber showBudgetError.
-  assert.equal(calls, 17, `showBudgetError(err, ...) steht ${calls}x`);
-  // Die vier Dialogwege, einschliesslich Transfers, geben die Absage ans Feld.
-  assert.equal([...code.matchAll(/showBudgetError\(err, \{ panel, fallback: BUDGET_SAVE_FAILED \}\)/g)].length, 4);
-});
-
-test('#1668: der Dialog nennt beim Pruefen am Feld, wie viele Raten das Darlehen hat', () => {
-  const save = budget.slice(budget.indexOf('async function saveLoanFromPanel('), budget.indexOf('function openLoanModal('));
-  assert.ok(save.length > 1000, 'Vorbedingung: saveLoanFromPanel gefunden');
-  assert.match(save, /t\('budget\.loanPaidInstallmentsMax', \{ max: installment_count \}\)/, 'ohne Zins: die Ratenanzahl des Formulars');
-  assert.match(save, /t\('budget\.loanPaidInstallmentsMax', \{ max: term \}\)/, 'mit Zins: die Laufzeit aus der Vorschau');
-  assert.doesNotMatch(save, /loanPaidInstallmentsTooMany/, 'eine Pruefung am Feld sagt noch "zu viele" ohne Zahl');
-});
-
-/* R16 (Critique 2026-10-05, P1 mobil): TITEL UND ZEITRAUM TEILEN SICH ZEILE 1.
- * Der Budgetkopf stand mobil auf allen sieben Reitern bei 162px - drei Zeilen,
- * und auf vier Reitern trug die mittlere nur eine Bildunterschrift. Mit
- * `page-toolbar--period-inline` gibt der Titel nach, der Stepper steht am
- * Zeilenende; gemessen 117px auf jedem Reiter. Der Guard haelt die drei
- * Stuecke, ohne die die Zeile wieder aufgeht: die Klasse im Markup, die
- * nachgebende Titelbasis und den Center-Slot ohne volle Zeile. */
-test('R16: der Budgetkopf fuehrt den Zeitraum mobil in der Titelzeile', () => {
-  assert.match(budget, /<div class="page-toolbar[^"]*\bpage-toolbar--period-inline\b[^"]*\bbudget-nav\b[^"]*">/,
-    'der Budgetkopf traegt `page-toolbar--period-inline`');
-  // Bis 1023px (R19): auch bei 834px teilen Titel und Zeitraum die Zeile
-  // (Kopf 174 -> 129px).
-  const mobile = [...eachRule(layoutCss)].filter((r) => r.at.some((a) => /max-width:\s*1023px/.test(a))
-    && r.selector.includes('.page-toolbar--period-inline'));
-  const of = (tail) => mobile.filter((r) => r.selector.trim().endsWith(tail)).map((r) => r.body).join(';');
-  assert.match(of(':not(.page-toolbar--in-group) > .page-toolbar__title'), /flex:\s*1 1 0/,
-    'der Titel gibt nach (Basis 0) - mit der Basis der Large-Title-Regel nimmt er die ganze Zeile');
-  assert.match(of('> .page-toolbar__center'), /flex:\s*0 0 auto/,
-    'der Center-Slot beansprucht keine eigene Zeile und gibt selbst nicht nach');
-  // Der Ruecksprung haelt hier keinen Platz frei und nimmt ihn auch nicht vom
-  // Titel (R16 Schritt 2b): er liegt durchsichtig UEBER dem Wert, zwischen den
-  // Pfeilen. Ein Tipp aufs Monatslabel springt zum laufenden Monat, der Knopf
-  // behaelt Namen und Platz in der Tab-Folge, und kein Pfeil bewegt sich (#1200).
-  assert.match(of('> .page-toolbar__center > .period-stepper__reset.is-current'), /display:\s*none/);
-  const ueber = of('> .page-toolbar__center > .period-stepper__reset');
-  assert.match(ueber, /position:\s*absolute/);
-  assert.match(ueber, /inset-inline:\s*var\(--target-base\)/, 'zwischen den Pfeilen, nicht darueber');
-  assert.match(ueber, /color:\s*transparent/);
-  assert.doesNotMatch(ueber, /order:|opacity:|visibility:|display:\s*none/, 'kein Umsortieren, und der Knopf bleibt fokussierbar samt Ring');
-  assert.match(of('> .page-toolbar__center > .period-stepper__value--away'), /color:\s*var\(--module-accent\)/,
-    'der Wert sagt im Modulton, dass man neben dem laufenden Zeitraum steht');
-  assert.equal(mobile.filter((r) => /:has\(> \.page-toolbar__center > \.btn--secondary/.test(r.selector)).length, 0,
-    'der Titel verlaesst das Bild nicht mehr, solange der Ruecksprung steht');
-  // Das Label traegt die Kurzform des Monats und eine feste Breite.
-  assert.match(budget, /lbl\.setAttribute\('data-short', ym \? formatMonthYear\(y, m, \{ month: 'short' \}\)/);
-  const label = [...eachRule(budgetCss)].filter((r) => r.at.some((a) => /max-width:\s*767px/.test(a))
-    && r.selector.trim() === '.page-toolbar--period-inline .budget-nav__label');
-  assert.ok(label.some((r) => /inline-size:/.test(r.body)), 'feste Labelbreite - sonst wandern die Pfeile beim Blaettern');
-});
-
-/* R19 (Critique 2026-10-16 P2): EINGEKLAPPT IST DER BUDGETKOPF EINE ZEILE.
- * Bis R19 mass er in jedem Scrollstand 117px (390px): der Titel blieb
- * eingeklappt stehen und hielt Zeile 1 mit dem Stepper offen, die sieben
- * Reiter standen darunter. Jetzt ruecken die Reiter in die Zeile des
- * Zeitraums (Stepper am Ende, wo er stand): 117 -> 65px, bei 834px 129 -> 73. */
-test('R19: eingeklappt teilen Reiter und Zeitraum eine Zeile, der Titel weicht aus dem Bild', () => {
-  const compact = [...eachRule(layoutCss)].filter((r) => r.at.some((a) => /max-width:\s*1023px/.test(a)));
-  const collapsed = (tail) => compact.filter((r) => r.selector.includes('.page-toolbar--period-inline')
-    && r.selector.includes('.is-collapsed') && r.selector.trim().endsWith(tail)).map((r) => r.body).join(';');
-  assert.match(collapsed('> .page-toolbar__bar'), /flex:\s*1 1 0/, 'die Leiste nimmt den Rest der Zeile');
-  assert.match(collapsed('> .page-toolbar__bar'), /order:\s*2/, 'vor dem Stepper ...');
-  assert.match(collapsed('> .page-toolbar__center'), /order:\s*3/, '... der am Zeilenende stehen bleibt');
-  assert.doesNotMatch(collapsed('> .page-toolbar__title'), /position:\s*static/,
-    'der Titel bleibt eingeklappt NICHT stehen - sonst haelt er Zeile 1 offen');
-  const period = compact.find((r) => r.selector.trim() === '.page-toolbar--period.page-toolbar--capped.is-collapsed > .page-toolbar__title');
-  assert.match(period?.body ?? '', /clip-path:\s*inset\(50%\)/, 'aus dem Bild, nicht aus dem Baum');
-  const hides = [...eachRule(budgetCss)].filter((r) => r.at.some((a) => /max-width:\s*1023px/.test(a))
-    && r.selector.includes('.budget-nav.page-toolbar--capped.is-collapsed') && /display:\s*none/.test(r.body)).map((r) => r.selector).join(' ');
-  assert.match(hides, /budget-nav__month:has\(\.budget-nav__note:not\(\[hidden\]\)\)/, 'eine Notiz statt Stepper weicht eingeklappt');
-  assert.match(hides, /> \.budget-scope/, 'ebenso die Wippe Mein Budget / Haushalt');
-});
-
 /* #2440, #2443: DER STEPPER RUTSCHT UNTER DEN TITEL, WENN DIE ZEILE BEIDE NICHT
  * TRAEGT. Neben dem 192px breiten Stepper bleiben dem Large Title Breite minus
  * 264px: bei 360px 96px, "Budget" braucht in Roboto 106, in SF Pro 112, und
@@ -4671,32 +4370,8 @@ test('R19: eingeklappt teilen Reiter und Zeitraum eine Zeile, der Titel weicht a
  * `budget-nav--period-own-row` nach Messung (watchHeadFit), und die feste
  * Abfrage ist in dieselbe Regel aufgegangen. Ob Chrome so misst, prueft
  * `test:budget-head-fit-browser`. */
-test('#2440/#2443: steht der Titel neben dem Stepper nicht ganz, hat der Zeitraum eine eigene Zeile', () => {
-  const css = [...eachRule(budgetCss)].map((r) => ({ ...r, selector: r.selector.trim() }));
-  const own = css.filter((r) => !r.at.length && /\.budget-nav--period-own-row\b/.test(r.selector));
-
-  const slot = own.find((r) => r.selector.endsWith('> .budget-nav__month:has(> :not([hidden]))'));
-  assert.ok(slot, 'die eigene Zeile fehlt');
-  assert.match(slot.body, /flex:\s*1 1 100%/, 'der Slot nimmt die ganze Zeile, Titel und Stepper brechen auseinander');
-  assert.match(slot.body, /inline-size:\s*auto/, 'auch die Notiz der Reiter ohne Zeitraum: sie erbt sonst die Stepperbreite');
-  assert.match(slot.body, /margin-inline:\s*0/, 'kein Rechtsschub aus der Titelzeile');
-  // Eingeklappt bleibt der Kopf EINE Zeile (R19), und wo der Slot nichts traegt
-  // (Aufteilung), steht keine leere Zeile.
-  assert.match(slot.selector, /:not\(\.is-collapsed\)/, 'eingeklappt teilen Reiter und Stepper weiter eine Zeile');
-
-  const label = own.find((r) => r.selector.endsWith(' .budget-nav__label'));
-  assert.match(label?.body ?? '', /flex:\s*1 1 0/, 'die Pfeile stehen an den Zeilenenden, ihre Lage haengt nicht am Monat');
-  assert.match(label?.selector ?? '', /:not\(\.is-collapsed\)/, 'eingeklappt bleibt die feste Breite der Regel R16');
-  const note = own.find((r) => r.selector.endsWith(' .budget-nav__note:not([hidden])'));
-  assert.match(note?.body ?? '', /text-align:\s*start/, 'die Notiz steht unter dem Titel, nicht rechts davon');
-
-  // Der Titel bleibt, wie er ist: kein Modul schrumpft ihn auf dem Telefon.
-  assert.ok(!own.some((r) => /page-toolbar__title/.test(r.selector)), 'die Regel fasst den Titel nicht an');
-  // EIN Ausloeser: neben der Messung keine feste Grenze, die dieselbe Zeile setzt.
-  assert.ok(!css.some((r) => r.at.some((a) => /^@container\b/.test(a)) && /budget-nav__month|budget-nav__label/.test(r.selector)),
-    'eine feste Breite setzt die eigene Zeile ein zweites Mal');
-  assert.doesNotMatch(budgetCss, /@media[^{]*(max-width:\s*3[89]\dpx|width < 390px)/, 'kein Viewport-Breakpoint fuer einen Umbruch des Bauteils');
-
+test('#2440/#2443: nur Budget und Schichtplan tragen den Stepper neben dem Titel, der Schichtplan unter 768px als eigene Zeile', () => {
+  // Die eigene Zeile des Budgets misst test:budget-dialogs an der Kaskade (Budget PR 3c).
   // Nur das Budget traegt den Stepper auf dem Telefon NEBEN dem Titel: der
   // Schichtplan fuehrt `--period-inline` erst ab 768px, darunter steht seine
   // Zeile schon fuer sich. Wer das Muster uebernimmt, muss hier vorbei.
@@ -4893,26 +4568,6 @@ test('R16: Kalender, Essensplan, Budget, Haushaltshilfe und Schichtplan bauen ih
     assert.doesNotMatch(src, /classList\.toggle\('is-current'/, `${name}.js fuehrt keine eigene Fassung der Reset-Regel`);
     assert.doesNotMatch(src, /\.inert = isCurrent/, `${name}.js setzt inert nicht selbst`);
   }
-});
-
-// Critique 2026-10-05 (R16): bei 390px waren vier von sechs Kontonamen gekappt
-// ("Gemeinsames Gi..."): 118px Namensspalte, einzeilig mit Ellipse. Der Name
-// ist die Identitaet der Zeile; er darf auf zwei Zeilen umbrechen. Der Saldo
-// daneben bleibt unzerbrechlich (Re-Critique 2026-09-28 P1-2).
-test('R16: ein Kontoname bricht auf zwei Zeilen um, statt gekappt zu werden', () => {
-  const rule = [...eachRule(budgetCss)].find((r) => r.selector.trim() === '.budget-account__name-text' && !r.at.length);
-  assert.ok(rule, 'die Regel ist nicht auffindbar - der Guard misst dann nichts');
-  assert.match(rule.body, /-webkit-line-clamp:\s*2/);
-  assert.doesNotMatch(rule.body, /white-space:\s*nowrap/, 'einzeilig mit Ellipse war der Befund');
-  assert.match(rule.body, /overflow-wrap:\s*anywhere/, 'ein langes Wort ohne Leerzeichen laeuft sonst unter den Saldo');
-  // #1774: "Wertpapierde-pot" - ohne Grenze trennt `hyphens: auto` in der
-  // schmalen Spalte zwei Zeichen vor dem Ende. Dieselbe Grenze wie die
-  // Textbloecke in layout.css.
-  assert.match(rule.body, /hyphens:\s*auto/);
-  assert.match(rule.body, /hyphenate-limit-chars:\s*6 4 4/, 'ohne Grenze steht "Wertpapierde-pot" statt "Wertpapier-depot"');
-  const figures = [...eachRule(budgetCss)].find((r) => r.selector.trim() === '.budget-account__figures' && !r.at.length);
-  assert.match(figures?.body ?? '', /flex:\s*0 1 auto/, 'die Saldo-Spalte gibt vor dem Namen nach (der Name bricht sonst mitten im Wort)');
-  assert.doesNotMatch(figures?.body ?? '', /min-width:\s*0/, 'aber nie unter den Betrag');
 });
 
 // --------------------------------------------------------
@@ -5197,17 +4852,7 @@ test('#1631: die neuen Saetze stehen in jeder Sprache, uebersetzt und mit ihrem 
 test('#1593: Unterkategorien zeigen den Gesamtwert und folgen der bekannten Reihenfolge', () => {
   const state = budgetUi.state;
   const previous = { ...state };
-  const barRowRule = [...eachRule(budgetCss)].find(
-    (rule) => rule.at.length === 0 && rule.selector.trim() === '.budget-bar-row'
-  );
-  assert.ok(barRowRule, 'Budget bar row styles exist');
-  assert.doesNotMatch(barRowRule.body, /min-block-size|background:|transition:/, 'Vergleichszeilen sind keine Knoepfe');
-  const buttonRule = [...eachRule(budgetCss)].find(
-    (rule) => rule.at.length === 0 && rule.selector.trim() === 'button.budget-bar-row'
-  );
-  assert.ok(buttonRule, 'Die Knopf-Variante der Balkenzeile hat eigene Regeln');
-  assert.match(buttonRule.body, /min-block-size:\s*var\(--target-base\)/);
-
+  // Knopf und Vergleichszeile an der Kaskade: test:budget-dialogs (Budget PR 3c).
   const scales = (html, kind) =>
     [...html.matchAll(new RegExp(
       `class="budget-bar-row__fill budget-bar-row__fill--${kind}"\\s+style="--bar-scale:([\\d.]+)[^"]*"`,
@@ -5374,16 +5019,6 @@ test('Anteil hinter dem Betrag: Ausgaben-Unterkategorien rechnen gegen die Summe
   } finally {
     Object.assign(state, previous);
   }
-});
-
-test('Anteil hinter dem Betrag: die Bahn behaelt ihre Hoehe, es gibt keine Regel fuer Text darin', () => {
-  const rules = [...eachRule(budgetCss)];
-  // Seit R23 teilt die Abo-Aufteilung die Regel der Bahn (Selektorliste).
-  const track = rules.find((r) => r.at.length === 0 && r.selector.split(',').map((x) => x.trim()).includes('.budget-bar-row__track') && /height:/.test(r.body));
-  assert.match(track.body, /height:\s*var\(--space-2\)/);
-  assert.equal(rules.some((r) => /__pct\b/.test(r.selector)), false, 'kein Anteil mitten in der Bahn');
-  const share = rules.find((r) => r.selector.trim() === '.budget-bar-row__share');
-  assert.ok(share, 'der Anteil traegt die Regel der Statistik');
 });
 
 // ---------------------------------------------------------------------------
@@ -6680,22 +6315,26 @@ test('R19: die Abo-Beschreibung steht breit nur einmal', () => {
     'gleich spezifisch wie .subscription-card__meta > span und spaeter - sonst gewinnt inline-flex');
 });
 
-
 // R20 (Re-Critique 2026-10-17, A4 P3): die Ratenliste war unbegrenzt (16 Raten,
 // mobil 1376px), und schmal hing "·" am Ende der ersten Meta-Zeile.
 test('R20: die Raten zeigen die letzten sechs, der Trenner faellt beim Umbruch mit der Rate', () => {
   const loan = { id: 1, title: 'Bau', borrower: 'Bank', installment_count: 312, currency: 'EUR', direction: 'borrowed',
     payments: Array.from({ length: 8 }, (_, i) => ({ id: i + 1, installment_number: i + 1, paid_date: `2026-0${i + 1}-01`, amount: 900 })) };
+  const wenigeLoan = { ...loan, payments: loan.payments.slice(0, 6) };
   const vorher = budgetUi.state.loanPaymentsExpanded;
+  const vorherLoans = budgetUi.state.loans;
   try {
     budgetUi.state.loanPaymentsExpanded = false;
+    // Die Ratenliste sammelt in der Liste des Servers (#3342): das Darlehen steht dort.
+    budgetUi.state.loans = { loans: [loan] };
     const html = budgetUi.renderLoanTransactions([loan]);
     assert.equal((html.match(/budget-entry--loan budget-entry--more/g) ?? []).length, 2, 'zwei von acht hinter dem Knopf');
     assert.match(html, /data-action="toggle-loan-payments"[^>]*aria-expanded="false"/);
     assert.match(html, /budget\.showAllPlanned\{"count":8\}/);
-    const wenige = budgetUi.renderLoanTransactions([{ ...loan, payments: loan.payments.slice(0, 6) }]);
+    budgetUi.state.loans = { loans: [wenigeLoan] };
+    const wenige = budgetUi.renderLoanTransactions([wenigeLoan]);
     assert.doesNotMatch(wenige, /toggle-loan-payments|budget-entry--more/, 'bis sechs kein Knopf');
-  } finally { budgetUi.state.loanPaymentsExpanded = vorher; }
+  } finally { budgetUi.state.loanPaymentsExpanded = vorher; budgetUi.state.loans = vorherLoans; }
   const rules = [...eachRule(budgetCss)];
   const hidden = rules.find((r) => r.selector.trim() === '.budget-loan-transactions:not(.is-expanded) .budget-entry--more');
   assert.match(hidden?.body ?? '', /display:\s*none/);

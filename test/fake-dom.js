@@ -455,6 +455,10 @@ export class FakeElement {
   set webkitdirectory(v) { this.toggleAttribute('webkitdirectory', Boolean(v)); }
   get checked() { return this.hasAttribute('checked'); }
   set checked(v) { this.toggleAttribute('checked', Boolean(v)); }
+  // Wie im Browser waehlt `option.selected = true` die Option (die Auswahl liest
+  // sie ueber `value`); ohne den Setzer blieb es eine lose Eigenschaft.
+  get selected() { return this.hasAttribute('selected'); }
+  set selected(v) { this.toggleAttribute('selected', Boolean(v)); }
   get href() { return this.getAttribute('href') ?? ''; }
   set href(v) { this.setAttribute('href', v); }
   get rel() { return this.getAttribute('rel') ?? ''; }

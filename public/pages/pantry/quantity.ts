@@ -53,6 +53,13 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // ist der Serverstand - der aktuellste, den wir haben. Es gibt keinen
     // gemerkten Ruecksprungwert mehr, der dabei veralten koennte.
     intents.delete(item.id);
+    // Given up by the queue (#3339/2): written or not, nobody knows; the list
+    // asks the server, and the next step counts from what it holds. Also with
+    // the row out of view (a filter, a search). Not for a step a later tap
+    // replaced (the return above): that one is absolute and holds this one,
+    // and its write settles the batch; a read and a shift by the stock read
+    // would count this step twice where it landed late.
+    if (writeTimedOut(err)) markStockUnknown(item.id);
     const current = state.items.find((i) => i.id === item.id);
     // Die Seite wurde inzwischen verlassen: kein Zurückzeichnen einer
     // abgehängten Zeile und kein Vorrats-Toast auf einer fremden Seite.
@@ -61,9 +68,6 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     if (current) refreshRowQuantity(rowNow, withIntent(current));
     if (renderFilters().wasReset) pantryHooks.renderList!();
     showToast(writeErrorSentence(err), 'danger');
-    // Given up by the queue (#3339/2): written or not, nobody knows; the list
-    // asks the server, and the next step counts from what it holds.
-    if (writeTimedOut(err)) markStockUnknown(item.id);
   };
   // Whether this step's write is in the batch's queue already (the timer ran, or a flush).
   let queued = false;
@@ -79,6 +83,8 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // undo, or this step was already sent: that one writes.
     if (intents.get(item.id)?.seq !== seq) return;
     let sending = next;
+    // Whether this request itself went out with keepalive (a resend beside it is then never sent).
+    let sentWithKeepalive = false;
     try {
       // The stock of this batch is unknown (unknownStock): read it first,
       // and the step moves by what is there.
@@ -87,6 +93,11 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
         // load was there first, the state holds that newer one: it started
         // later still, so it qualifies as well.
         const load = await loadPantry();
+        // Given up by the queue meanwhile (#3339/2): later writes of the batch
+        // ran, and a take among them may have marked it unknown again. A read
+        // from before them settles nothing (it would hide that take) and
+        // writes nothing.
+        if (signal.aborted) return;
         settleUnknownStock(item.id, load ?? pantryMod._pantryAppliedLoad);
       }
       const own = intents.get(item.id);
@@ -96,6 +107,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       sending = own.quantity;
       running.quantity = sending;
       running.keepalive = own.keepalive;
+      sentWithKeepalive = own.keepalive;
       // keepalive once the page is going (flush): the request has to outlive
       // the document, the browser would end it with the page otherwise.
       const res = await api.patch(`/pantry/${item.id}`, { quantity: sending }, own.keepalive ? { keepalive: true, signal } : { signal });
@@ -121,8 +133,19 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // Aborted by the queue's timeout: the queue reports that (below).
       if (signal.aborted) throw err;
       fail(err);
+      // A keepalive resend of the same value went out beside this request
+      // (flush, #3339/1) and may have landed: the step's outcome is open, not
+      // failed. The list reads the batch instead of keeping the stock from
+      // before, or the next step would count from that and lose this one.
+      if (running.keepalive && !sentWithKeepalive) markStockUnknown(item.id);
     }
-  }, running).catch((err) => { if (writeTimedOut(err)) fail(err); });
+  }, running).catch((err) => {
+    // The queue gave the write up: the body never got to its own catch.
+    // Anything else is a fault and surfaces; the body handled every failure
+    // of the request itself (fail).
+    if (!writeTimedOut(err)) throw err;
+    fail(err);
+  });
   const timer = setTimeout(send, pantryMod.QUANTITY_DEBOUNCE_MS_OVERRIDE ?? QUANTITY_DEBOUNCE_MS);
 
   const intent: PantryIntent = {
@@ -159,7 +182,10 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       if (own === running && !own.keepalive && own.quantity != null && writesBehind(item.id) === 0) {
         own.keepalive = true;
         const quantity = own.quantity;
-        sendAlongside(item.id, () => api.patch(`/pantry/${item.id}`, { quantity }, { keepalive: true }));
+        // Given up after the timeout, the resend may have landed or not: the
+        // batch is unknown, like after any open outcome (#3339/2).
+        sendAlongside(item.id, (signal) => api.patch(`/pantry/${item.id}`, { quantity }, { keepalive: true, signal }))
+          .catch((err) => { if (writeTimedOut(err)) markStockUnknown(item.id); });
         return;
       }
       // A take or an undo of the batch is on its way in front of the step

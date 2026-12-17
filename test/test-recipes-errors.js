@@ -1,7 +1,7 @@
 /**
  * Tests: die Fehler der Rezepte (#1909)
  * Module: server/routes/recipes.js, server/routes/meals.js (Rezept einplanen),
- *         public/pages/recipes.js, public/utils/avatar-crop.js
+ *         public/pages/recipes/, public/utils/avatar-crop.js
  *
  * Der Server nennt den Fall (`reason`), die Seite sagt den Satz der App - nie
  * den des Servers. Sagt der Grund, dass es das Ziel der Handlung nicht mehr
@@ -71,7 +71,7 @@ const { default: recipesRouter } = await import('../server/routes/recipes.js');
 const { default: mealsRouter } = await import('../server/routes/meals.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { setPermissions } = await import('../public/permissions.js');
-const { __test: page } = await import('../public/pages/recipes.js');
+const { __test: page } = await import('../public/pages/recipes/index.ts');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 const crop = await import('../public/utils/avatar-crop.js');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
@@ -769,6 +769,7 @@ test('Seite: ein offener Zuordnungsdialog speichert nach "gibt es nicht mehr" an
       await panel.querySelector('#pantry-match-save').handlers.click();
     });
     const mehl = page.state.recipes.find((r) => r.id === 5).ingredients.find((i) => i.name === 'Mehl');
+    assert.ok(mehl, 'Mehl steht im Eintopf');
     assert.equal(mehl.pantry_product_id, 7, 'die Zuordnung steht im Stand, den die Liste zeichnet');
   });
 });
@@ -1144,5 +1145,37 @@ test('Essensplan: Erfolg nach Dialogwechsel - schliesst nur mit dem Kontext von 
         Object.assign(meals.state, zuvor);
       }
     }
+  }
+});
+
+// Die Auswahl der Detailspalte schreibt `?open=` per push/replaceState am Router
+// vorbei. Der alte Token verglich die Adresse und liess die Zuordnung dann nicht
+// mehr aufgehen; der Oeffnungswunsch sieht das nicht, also beendet
+// renderRecipePane ihn, sobald es ein ANDERES Rezept zeichnet (Rezepte PR 2).
+test('#1997: ein anderes Rezept in der Spalte beendet die wartende Zuordnung', async () => {
+  const vorher = page.state.recipes;
+  const zuordnen = { id: 5, title: 'Reispfanne', source: 'native', ingredients: [{ name: 'Reis', quantity: '200 g' }] };
+  const andere = { id: 6, title: 'Suppe', source: 'native', ingredients: [] };
+  page.state.recipes = [zuordnen, andere];
+  const g = /** @type {any} */ (globalThis);
+  g.__apiStub = { get: async () => ({ data: [] }) };
+  try {
+    for (const [gezeichnet, erwartet] of [[zuordnen.id, 1], [andere.id, 0]]) {
+      /** @type {unknown[]} */
+      const geoeffnet = [];
+      g.__openModal = (/** @type {{ title?: string }} */ opts) => { geoeffnet.push(opts?.title); };
+      page.renderRecipePane(zuordnen.id, new MiniElement('div'));
+      const lauf = page.openPantryMatchModal(zuordnen, 'Reis');
+      // Waehrend der Vorrat laedt, zeichnet die Spalte ein Rezept.
+      page.renderRecipePane(gezeichnet, new MiniElement('div'));
+      await lauf;
+      assert.equal(geoeffnet.length, erwartet, gezeichnet === zuordnen.id
+        ? 'dasselbe Rezept neu gezeichnet: die Zuordnung geht auf (Gegenprobe)'
+        : 'ein anderes Rezept gewaehlt: die Zuordnung des alten geht nicht mehr auf');
+    }
+  } finally {
+    page.state.recipes = vorher;
+    delete g.__openModal;
+    delete g.__apiStub;
   }
 });

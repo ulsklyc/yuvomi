@@ -15,7 +15,6 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageSource } from './page-files.js';
 import { mountedMarkup } from './lit-markup.js';
 
 global.HTMLElement = class HTMLElement {};
@@ -119,8 +118,7 @@ test('Kontoseite: Saldo und Rahmen stehen in der Kontowaehrung; der Startsaldo s
   assert.match(html, /class="row-carrier budget-glance budget-glance--lead budget-glance--everywhere"/);
   assert.doesNotMatch(html, /metric-grid--rail/);
   assert.ok(html.indexOf('budget-glance--everywhere') < html.indexOf('budget-accounts__list'), 'die Zahl steht ueber den Konten');
-  const src = pageSource('budget');
-  assert.match(src, /const start = html`<div class="budget-list-header__filter">\$\{`\$\{t\('budget\.startingBalanceShort'\)\}/, 'der Startsaldo steht im Kopf des Kontoauszugs');
+  // Der Startsaldo im Kopf des Kontoauszugs: test:budget-dialogs (Budget PR 3c).
   assert.ok(html.includes(formatMoney(460, 'USD')), 'verfuegbarer Rahmen in Dollar');
   assert.ok(html.includes(formatMoney(100, 'EUR')), 'das Konto ohne eigene Waehrung in der Budget-Waehrung');
   assert.ok(!html.includes(formatMoney(5000, 'EUR')), 'kein Yen-Betrag mit Euro-Zeichen');
@@ -186,18 +184,8 @@ test('Liste: eine Buchung steht in der Waehrung ihres Kontos', () => {
   assert.ok(rows.includes(currencySymbol('EUR')), 'die Giro-Buchung in Euro');
 });
 
-test('Filter: jede Karte der Bilanz rechnet in der Waehrung der Uebersicht', async () => {
-  // Die Bilanzkarten stehen im Rumpf von renderBody, der ein ganzes DOM
-  // braucht; gemessen wird deshalb der Quelltext: jeder Betrag der Summary
-  // (`s.`) und des Ausstehenden geht mit `viewCurrency()` durch.
-  const src = pageSource('budget');
-  // Bis zur naechsten Funktion: seit dem Schnitt (budget/) steht categoryFilterLabel in einem anderen Teil.
-  const from = src.indexOf('function renderBody()');
-  const body = src.slice(from, from + 1 + src.slice(from + 1).search(/\n(?:export )?(?:async )?function /));
-  const calls = [...body.matchAll(/amountByRole\((s\.\w+|pendingTotal)[^)]*\)/g)].map((m) => m[0]);
-  assert.ok(calls.length >= 5, `Bilanzbetraege gefunden: ${calls.length}`);
-  for (const call of calls) assert.match(call, /currency: viewCurrency\(\)/, call);
-});
+// Jede Karte der Bilanz in der Waehrung des Kontos misst test:budget-dialogs an der
+// gezeichneten Seite (Budget PR 3c).
 
 test('Filter: die Vergleichszeile unter einer Karte steht in derselben Waehrung', () => {
   const trend = withState({ accountFilterId: 3 }, () => budgetUi.renderTrend(1100, 1000, 'Mai'));
