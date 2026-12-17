@@ -137,18 +137,68 @@ export function sendAlongside(id: number, write: (signal: AbortSignal) => Promis
  * Runs `write` with the batch's timeout (#3339/2): after `WRITE_TIMEOUT_MS`
  * the request is aborted (`signal`) and the promise rejects with an open
  * outcome (writeTimedOut), also when the request ignored the abort.
+ *
+ * ONLY VISIBLE TIME COUNTS. A step tapped, the phone locked, woken after
+ * more than the timeout: the browser held the request and the timer alike,
+ * and the overdue timer runs at once on waking - before the answer, maybe
+ * before the page hears it is visible again. Restarting it on
+ * visibilitychange would lose that race. So the timer, when it runs, asks how
+ * long the page was visible since the write started (hiddenMs) and waits out
+ * the rest of the timeout if that was less.
  * @template T
  */
 function withTimeout<T>(write: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  watchVisibility();
   const controller = new AbortController();
+  const limit = writeTimeoutOverride ?? WRITE_TIMEOUT_MS;
+  const started = Date.now();
+  const hiddenAtStart = hiddenMs();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
+    const check = () => {
+      const visible = Date.now() - started - (hiddenMs() - hiddenAtStart);
+      if (visible < limit) {
+        timer = setTimeout(check, limit - visible);
+        return;
+      }
       controller.abort();
       reject(writeTimeoutError());
-    }, writeTimeoutOverride ?? WRITE_TIMEOUT_MS);
+    };
+    timer = setTimeout(check, limit);
   });
   return Promise.race([write(controller.signal), expired]).finally(() => clearTimeout(timer));
+}
+
+/** How long the page was hidden, in all, since the queue started watching (ms). */
+let hiddenTotal = 0;
+/** Since when the page is hidden (ms since the epoch), or null while it is visible. */
+let hiddenSince: number | null = null;
+let watching = false;
+
+/**
+ * The hidden time so far, the span still running included: a timer that runs
+ * on waking, before visibilitychange arrives, counts the time asleep as hidden.
+ */
+function hiddenMs(): number {
+  return hiddenTotal + (hiddenSince == null ? 0 : Date.now() - hiddenSince);
+}
+
+/** Follows the page's visibility from the first write on (bfcache included: pagehide/pageshow). */
+function watchVisibility(): void {
+  if (watching || typeof document === 'undefined') return;
+  watching = true;
+  const hide = () => { if (hiddenSince == null) hiddenSince = Date.now(); };
+  const show = () => {
+    if (hiddenSince == null) return;
+    hiddenTotal += Date.now() - hiddenSince;
+    hiddenSince = null;
+  };
+  if (document.visibilityState === 'hidden') hide();
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? hide() : show()));
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', show);
+  }
 }
 
 /** Where the batch stands in the machine (see the head of this file). */

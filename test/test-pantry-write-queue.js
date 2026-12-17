@@ -8,8 +8,20 @@
  *
  * Ausführen: node --loader ./test/test-browser-loader.mjs --test test/test-pantry-write-queue.js
  */
-import { test, beforeEach } from 'node:test';
+import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+
+/** The page's document, as far as the queue reads it: its visibility and that event. */
+const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+Object.defineProperty(globalThis, 'document', { configurable: true, value: doc });
+/** @param {'visible' | 'hidden'} state */
+const show = (state) => {
+  doc.visibilityState = state;
+  doc.dispatchEvent(new Event('visibilitychange'));
+};
+
+/** Every microtask already queued has run (the mocked clock does not move setTimeout(0) drains). */
+const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
 const Q = await import('../public/pages/pantry/write-queue.ts');
 const { intents, unknownStock } = await import('../public/pages/pantry/state.ts');
@@ -146,15 +158,20 @@ test('a write that never settles is aborted after the timeout, ends as an open o
 
 test('a write that settles in time is not aborted, and other errors are no timeout', async () => {
   Q.setWriteTimeoutMsForTest(50);
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
     /** @type {AbortSignal | null} */
     let seen = null;
-    assert.equal(await Q.queueWrite(ID, async (/** @type {AbortSignal} */ signal) => { seen = signal; return 'ok'; }), 'ok');
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    const done = Q.queueWrite(ID, async (/** @type {AbortSignal} */ signal) => { seen = signal; return 'ok'; });
+    await settle();
+    assert.equal(await done, 'ok');
+    mock.timers.tick(80);
+    await settle();
     assert.equal(/** @type {any} */ (seen)?.aborted, false, 'the timer ends with the write');
     const err = await Q.queueWrite(ID, async () => { throw Object.assign(new Error('x'), { status: 0 }); }).catch((/** @type {unknown} */ e) => e);
     assert.equal(Q.writeTimedOut(err), false);
   } finally {
+    mock.timers.reset();
     Q.setWriteTimeoutMsForTest(null);
   }
 });
@@ -176,6 +193,60 @@ test('a write sent alongside that never settles is aborted after the timeout as 
     assert.equal(/** @type {any} */ (seen)?.aborted, true, 'the resend is aborted');
     assert.equal(await next, 'next', 'the batch writes again, although the resend never settled');
   } finally {
+    Q.setWriteTimeoutMsForTest(null);
+  }
+});
+
+test('the time the page was hidden does not count: a write that answers after the phone woke is no timeout', async () => {
+  Q.setWriteTimeoutMsForTest(100);
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    const answer = gate();
+    /** @type {AbortSignal | null} */
+    let seen = null;
+    const done = Q.queueWrite(ID, async (/** @type {AbortSignal} */ signal) => { seen = signal; await answer.promise; return 'ok'; });
+    await settle();
+    mock.timers.tick(10);
+    // The phone is locked: 30 s pass, the timer comes due while the page is hidden.
+    show('hidden');
+    mock.timers.tick(30_000);
+    await settle();
+    // It wakes; the overdue timer may run before the page hears it is visible again.
+    doc.visibilityState = 'visible';
+    mock.timers.tick(1);
+    await settle();
+    doc.dispatchEvent(new Event('visibilitychange'));
+    mock.timers.tick(50);
+    await settle();
+    assert.equal(/** @type {any} */ (seen)?.aborted, false, '60 ms of visible time: not given up');
+    answer.release();
+    assert.equal(await done, 'ok');
+  } finally {
+    mock.timers.reset();
+    Q.setWriteTimeoutMsForTest(null);
+    show('visible');
+  }
+});
+
+test('the visible time after waking still counts: a write that hangs on is given up then', async () => {
+  Q.setWriteTimeoutMsForTest(100);
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    const done = Q.queueWrite(ID, () => new Promise(() => {}));
+    const outcome = done.catch((/** @type {unknown} */ e) => e);
+    await settle();
+    mock.timers.tick(40);
+    show('hidden');
+    mock.timers.tick(30_000);
+    show('visible');
+    await settle();
+    mock.timers.tick(59);
+    await settle();
+    mock.timers.tick(1);
+    await settle();
+    assert.equal(Q.writeTimedOut(await outcome), true, '40 + 60 ms visible: given up');
+  } finally {
+    mock.timers.reset();
     Q.setWriteTimeoutMsForTest(null);
   }
 });
