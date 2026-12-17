@@ -14,7 +14,10 @@
  * Reihenfolge antworten. Ein Schreibweg antwortet ueber
  * `write(method, path, body)`, sonst mit `{ data: {} }`. `asked` schreibt jeden
  * Abruf mit (GET als Pfad, sonst `METHODE pfad`). `opened` sammelt, was
- * openModal() bekam, `toasts` showToast, `confirms` die Rueckfragen,
+ * openModal() bekam (`dialog()` zeichnet den letzten), `closed` jedes
+ * closeModal(), `toasts` showToast, `confirms` die Rueckfragen (`asks` mit
+ * Art: `modal` = confirmModal, das ein offenes Formular schliesst, `over` =
+ * confirmOverModal, das es parkt - und den Optionen),
  * `fieldErrors` jede Meldung am Feld. `navigated` haelt jede Navigation, die
  * die Seite beim Router bestellt (shell/navigation.ts); gefolgt wird ihr nicht -
  * ein Fall reicht sie selbst an `update({ path })` weiter, wie der Router.
@@ -33,6 +36,44 @@ import { installGlobals, settle, stage, frozenDate, PlainEvent } from './overvie
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {import('./overview-harness/stage.js').StageOptions} StageOptions */
+
+/**
+ * FormData, wie der Browser es aus einem Formular liest: benannte Felder, die
+ * nicht `disabled` sind (auch nicht ueber ein gesperrtes fieldset); Schalter
+ * und Radios nur angehakt (Wert `value` oder "on"); Knoepfe und Dateien nicht;
+ * ein benanntes Custom Element (form-assoziiert) mit seinem `value`.
+ */
+export class FormDataOfForm {
+  /** @param {any} [form] */
+  constructor(form) {
+    /** @type {Array<[string, string]>} */
+    this.entries_ = [];
+    if (!form) return;
+    for (const el of form.querySelectorAll('input, select, textarea, [name]')) {
+      const name = el.getAttribute('name');
+      if (!name || el.disabled || el.closest('fieldset[disabled]')) continue;
+      const tag = String(el.tagName).toLowerCase();
+      if (!['input', 'select', 'textarea'].includes(tag)) {
+        // Ein form-assoziiertes Custom Element (yuvomi-datepicker,
+        // `formAssociated` + setFormValue) traegt seinen Wert unter `name`.
+        if (tag.includes('-')) this.entries_.push([name, String(el.value ?? el.getAttribute('value') ?? '')]);
+        continue;
+      }
+      const type = (el.getAttribute('type') ?? '').toLowerCase();
+      if (['button', 'submit', 'reset', 'image', 'file'].includes(type)) continue;
+      if ((type === 'checkbox' || type === 'radio') && !el.checked) continue;
+      this.entries_.push([name, (type === 'checkbox' || type === 'radio') ? (el.getAttribute('value') ?? 'on') : String(el.value ?? '')]);
+    }
+  }
+  /** @param {string} name */
+  get(name) { return this.entries_.find(([n]) => n === name)?.[1] ?? null; }
+  /** @param {string} name */
+  getAll(name) { return this.entries_.filter(([n]) => n === name).map(([, v]) => v); }
+  /** @param {string} name */
+  has(name) { return this.entries_.some(([n]) => n === name); }
+  entries() { return this.entries_[Symbol.iterator](); }
+  [Symbol.iterator]() { return this.entries_[Symbol.iterator](); }
+}
 
 /**
  * Eine Schichtart, wie GET /schedule/shift-types sie liefert.
@@ -149,14 +190,21 @@ export async function renderSchedule({
   const opened = [];
   /** @type {string[]} */
   const confirms = [];
+  /** @type {unknown[]} */
+  const closed = [];
+  /** @type {Array<{ kind: 'modal' | 'over', question: string, opts: Record<string, unknown> }>} */
+  const asks = [];
   /** @type {Array<{ field: string, message: string }>} */
   const fieldErrors = [];
   const restoreHooks = installGlobals({
     __apiStub: apiStub,
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },
-    __confirmModal: async (/** @type {string} */ question) => { confirms.push(question); return confirm; },
+    __closeModal: (/** @type {unknown} */ opts) => { closed.push(opts ?? {}); s.doc.querySelector('#shared-modal-overlay')?.remove(); },
+    __confirmModal: async (/** @type {string} */ question, /** @type {any} */ opts) => { confirms.push(question); asks.push({ kind: 'modal', question, opts: opts ?? {} }); return confirm; },
+    __confirmOverModal: async (/** @type {string} */ question, /** @type {any} */ opts) => { confirms.push(question); asks.push({ kind: 'over', question, opts: opts ?? {} }); return confirm; },
     __reportFieldError: (/** @type {any} */ el, /** @type {string} */ message) => { fieldErrors.push({ field: String(el?.id ?? ''), message }); },
     Event: PlainEvent,
+    FormData: FormDataOfForm,
   });
   setPermissions({ admin: false, modules: { schedule: access }, widgets: {}, capabilities: {} });
   /** @type {string[]} */
@@ -200,7 +248,7 @@ export async function renderSchedule({
     throw err;
   }
   return {
-    container, doc: s.doc, asked, bodies, navigated, opened, toasts, confirms, fieldErrors, lucide, stage: s, mod: scheduleMod, door: page.__test,
+    container, doc: s.doc, asked, bodies, navigated, opened, closed, asks, toasts, confirms, fieldErrors, lucide, stage: s, mod: scheduleMod, door: page.__test,
     /** Der Aufbau der Seite (mit `waitForRender: false` noch unterwegs). */
     rendered,
     /**
@@ -213,6 +261,23 @@ export async function renderSchedule({
       el.click();
       await settle(20);
       return /** @type {FakeElement} */ (el);
+    },
+    /**
+     * Zeichnet den letzten Dialog (openModal) in ein Panel am Dokument, wie das
+     * Modal es tut: `mount(body)` oder `content`, danach `onSave(panel)`.
+     * Getippt wird ueber `tap`, das auch im Dokument sucht. Gibt das Panel zurueck.
+     */
+    async dialog() {
+      const config = opened.at(-1);
+      if (!config) throw new Error('kein Dialog geoeffnet');
+      const content = typeof config.mount === 'function' ? '' : String(config.content ?? '');
+      s.doc.querySelector('#shared-modal-overlay')?.remove();
+      s.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay" id="shared-modal-overlay"><div class="modal-panel"><div class="modal-panel__body">${content}</div></div></div>`);
+      const panel = /** @type {FakeElement} */ ([...s.doc.querySelectorAll('.modal-panel')].at(-1));
+      if (typeof config.mount === 'function') config.mount(panel.querySelector('.modal-panel__body'), { signal: new AbortController().signal });
+      await config.onSave?.(panel);
+      await settle(20);
+      return panel;
     },
     restore: undo,
   };

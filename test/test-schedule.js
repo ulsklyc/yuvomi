@@ -1037,59 +1037,6 @@ test('PUT /api/v1/preferences: a non-admin payload mixing schedule_hidden_templa
   }
 });
 
-// The date arithmetic itself (rangeDifference) is exercised end-to-end by the
-// server test above - deleting the middle of a filled range and asserting the
-// exact remaining days IS the same computation the client runs locally before
-// calling DELETE. This test only pins the wiring: the client groups before
-// rendering, an edit reopens with editable bounds instead of a fixed date, and
-// a range delete asks first (a single day did not, until it became a group of
-// its own - one confirm dialog now covers both, so there is exactly one place
-// that can forget to ask before deleting many days at once).
-test('the Overrides section groups consecutive same-type days and edits/deletes them as a range', () => {
-  const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /function overrideGroups\(overrides = state\.overrides\)/);
-  assert.match(schedulePage, /function rangeDifference\(oldFrom, oldTo, newFrom, newTo\)/);
-  assert.match(schedulePage, /data-form="override-edit"/);
-  // Seit R18 (2026-10-07) ein Eintrag im Mehr-Knopf der Zeile (editDeleteMenu),
-  // mit denselben data-Attributen, die action() liest.
-  assert.match(schedulePage, /remove: \{ action: 'delete-override-range', attrs: \{ 'data-from': group\.from, 'data-to': group\.to, 'data-user-id': group\.user_id \} \}/);
-  assert.match(schedulePage, /overrideGroups\(\)\.find\(/);
-  const editBranch = schedulePage.slice(schedulePage.indexOf("form.dataset.form === 'override-edit'"), schedulePage.indexOf('await reloadAfterWrite();', schedulePage.indexOf("form.dataset.form === 'override-edit'")));
-  // confirmOverModal(), not confirmModal(): the create/edit form is still open
-  // behind this confirm, and confirmModal() force-closes whatever modal is
-  // already open (no stacking) before opening its own - it would have silently
-  // destroyed every typed field on "Cancel", the only reason to ask at all
-  // (see the confirmOverModal comment a few lines above this branch in
-  // schedule.js). A loose confirm(Over)?Modal( alternation would stay green
-  // even if this regressed back to the destructive variant.
-  assert.match(editBranch, /confirmOverModal\(/, 'saving an edited range confirms before writing and deleting, via the non-destructive confirmOverModal (confirmModal would force-close the open form)');
-  assert.doesNotMatch(editBranch, /confirmModal\(/, 'must not regress to the destructive confirmModal, which force-closes the still-open form ("confirmOverModal(" itself does not match this literal, so this is a real, separate check)');
-  // Review of #1099: confirmOverModal's own default (closeOnConfirm: true)
-  // closes the parked form as soon as the user confirms - BEFORE the write
-  // below runs. A failed POST would then toast over an already-closed modal,
-  // discarding everything typed. closeOnConfirm: false leaves that to the
-  // shared success path at the end of saveCreatedSchedule().
-  assert.match(editBranch, /confirmOverModal\([\s\S]*closeOnConfirm:\s*false/, 'a failed save must find the form still parked, not already closed by the confirmation itself');
-  assert.match(editBranch, /rangeDifference\(/, 'shrinking a range removes what fell outside it, not just fills the new span');
-  const deleteBranch = actionBranch(schedulePage, 'delete-override-range');
-  assert.match(deleteBranch, /if \(!await confirmRangeDelete\(button\)\) return 'finished';[\s\S]*api\.delete\(/, 'deleting a range confirms first, unlike the old single-day delete');
-  assert.match(topFunction(schedulePage, 'function confirmRangeDelete('), /confirmModal\(/);
-});
-
-// Review of #1099: the "replace" branch's own fill-range confirmation has the
-// identical hazard as the override-edit one above - the POST that can fail
-// runs after the user confirms, and confirmOverModal's default would already
-// have closed the parked form by then.
-test('saving a multi-day "replace" range parks the form through the confirmation, closing only on success', () => {
-  const schedulePage = pageSource('schedule');
-  const replaceBranch = schedulePage.slice(
-    schedulePage.indexOf("} else if (data.mode === 'replace') {"),
-    schedulePage.indexOf('\n      } else {', schedulePage.indexOf("} else if (data.mode === 'replace') {")),
-  );
-  assert.match(replaceBranch, /confirmOverModal\(/, 'a multi-day replace confirms before writing, via the non-destructive confirmOverModal');
-  assert.match(replaceBranch, /confirmOverModal\([\s\S]*closeOnConfirm:\s*false/, 'a failed /schedule/overrides/fill must find the form still parked, not already closed by the confirmation itself');
-});
-
 /* #1782: die Feld-Auswahl im Schichtart-Dialog hatte keinen Namen - kein Label,
  * kein aria-label, kein aria-labelledby. Ein Screenreader sagte
  * "Kombinationsfeld" und den Namen des ersten Feldes. Gelesen wird das Markup,
@@ -1574,39 +1521,6 @@ test('rangeDifference() finds exactly what fell outside a shrunk range, and noth
   // Nur erweitert, nicht verkuerzt: keine Reststuecke - eine Erweiterung darf
   // nichts loeschen, das ist der Unterschied zwischen "editieren" und "fuellen".
   assert.deepEqual(__test.rangeDifference('2027-04-03', '2027-04-07', '2027-04-01', '2027-04-10'), []);
-});
-
-// Extras used to render one row per day even for a range created via
-// /extras/fill - the same "nice summary" overrides already had was missing
-// here (user feedback). Extras have no ON CONFLICT like overrides though (no
-// unique (user_id, date_key) to upsert against), so editing a group can't
-// reuse rangeDifference()/fill-in-place - it creates fresh rows for the new
-// range first and only deletes the old ids afterwards, so a failed second
-// step leaves a duplicate rather than losing data.
-test('the Extra shifts section groups consecutive same-type days and edits/deletes them as a range', () => {
-  const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /function extraGroups\(extras = state\.extras\)/);
-  assert.match(schedulePage, /data-form="extra-edit-range"/);
-  // Seit R18 (2026-10-07) Eintraege im Mehr-Knopf der Zeile (editDeleteMenu).
-  assert.match(schedulePage, /edit: \{ action: 'edit-extra-range', attrs: \{ 'data-ids': group\.ids\.join\(','\) \} \}/);
-  assert.match(schedulePage, /remove: \{ action: 'delete-extra-range', attrs: \{ 'data-ids': group\.ids\.join\(','\), 'data-user-id': group\.user_id, 'data-from': group\.from, 'data-to': group\.to \} \}/);
-  assert.match(schedulePage, /extraGroups\(\)\.find\(/);
-  assert.doesNotMatch(schedulePage, /function openExtraEditModal\(/, 'the single-row edit modal is fully replaced by the group modal');
-  assert.doesNotMatch(schedulePage, /data-action="edit-extra"/, 'no single-row edit action should remain');
-
-  const groupsFn = schedulePage.slice(schedulePage.indexOf('function extraGroups('), schedulePage.indexOf('function extraRows()'));
-  assert.match(groupsFn, /reminder_offset_minutes/, 'grouping must not merge extras with different reminder offsets into one row');
-
-  const editBranch = schedulePage.slice(schedulePage.indexOf("form.dataset.form === 'extra-edit-range'"), schedulePage.indexOf('await load();', schedulePage.indexOf("form.dataset.form === 'extra-edit-range'")));
-  assert.match(editBranch, /api\.post\('\/schedule\/extras'/, 'a single-day edit still uses the plain create endpoint');
-  assert.match(editBranch, /api\.post\('\/schedule\/extras\/fill'/, 'a multi-day edit still uses the fill endpoint');
-  assert.match(editBranch, /data\.ids\.split\(','\)/, 'the old ids are deleted individually, extras have no range-delete endpoint');
-  const postIndex = editBranch.indexOf("api.post('/schedule/extras");
-  const deleteIndex = editBranch.indexOf('api.delete');
-  assert.ok(postIndex < deleteIndex, 'the new rows must be created before the old ones are deleted, so a failed create never loses data');
-
-  const deleteBranch = actionBranch(schedulePage, 'delete-extra-range');
-  assert.match(deleteBranch, /if \(!await confirmRangeDelete\(button\)\) return 'finished';[\s\S]*deleteUnlessGone\(/, 'deleting a range confirms first, matching the override range delete');
 });
 
 // extraGroups() was only ever pinned by source-text greps; now that it takes

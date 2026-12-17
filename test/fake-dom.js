@@ -455,6 +455,25 @@ export class FakeElement {
   set webkitdirectory(v) { this.toggleAttribute('webkitdirectory', Boolean(v)); }
   get checked() { return this.hasAttribute('checked'); }
   set checked(v) { this.toggleAttribute('checked', Boolean(v)); }
+  // Wie HTMLFormElement.elements: die Steuerelemente des Formulars in
+  // Dokumentreihenfolge, dazu Zugriff ueber `name` oder `id` (bei mehreren
+  // Treffern, etwa Radios, eine Liste mit `value` des gewaehlten) und namedItem().
+  get elements() {
+    if (this.tagName !== 'FORM') return undefined;
+    const controls = /** @type {any} */ ([...this.querySelectorAll('input, select, textarea, button, fieldset, output')]);
+    const named = (/** @type {string} */ key) => {
+      const hits = controls.filter((/** @type {FakeElement} */ c) => c.getAttribute('name') === key || c.id === key);
+      if (hits.length < 2) return hits[0] ?? null;
+      return Object.assign(hits, { get value() { return hits.find((/** @type {FakeElement} */ c) => c.checked)?.getAttribute('value') ?? ''; } });
+    };
+    controls.namedItem = named;
+    return new Proxy(controls, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && !(key in target) && !/^\d+$/.test(key)) return named(key) ?? undefined;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+  }
   // Wie im Browser waehlt `option.selected = true` die Option (die Auswahl liest
   // sie ueber `value`); ohne den Setzer blieb es eine lose Eigenschaft.
   get selected() { return this.hasAttribute('selected'); }
