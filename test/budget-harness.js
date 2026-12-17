@@ -20,51 +20,22 @@
  * `write(method, path, body)`, sonst mit `{ data: {} }`. `asked` schreibt jeden
  * Abruf mit (GET als Pfad, sonst `METHODE pfad`). `opened` sammelt, was
  * openModal() bekam, `toasts` showToast, `undos` scheduleUndoableDelete,
- * `confirms` die Rueckfragen. Layout gibt es nicht (Breite nur fuer matchMedia).
+ * `confirms` die Rueckfragen, `details` die Optionen jedes Leseblatts (openDetailView). Layout gibt es nicht (Breite nur fuer matchMedia).
  *
  * Ausfuehren: keine eigene Suite - Helfer der Budget-Suiten; sie registrieren
  * test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.js';
 import { installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
-import { openSchemaDb } from './helpers/schema-db.js';
+import { budgetMeta } from './budget-meta.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {import('./overview-harness/stage.js').StageOptions} StageOptions */
 
 const STAMP = '2026-10-01T08:00:00Z';
 
-/**
- * Die Kategorien des Schemas, wie GET /budget/meta sie liefert: dieselbe
- * Abfrage wie loadBudgetMeta() in server/routes/budget/helpers.js, auf der
- * Baseline samt Migrationen (test/helpers/schema-db.js).
- */
-export const META = (() => {
-  const db = openSchemaDb();
-  try {
-    const categories = db.prepare(`
-      SELECT key, name, type, sort_order
-      FROM budget_categories
-      ORDER BY type DESC, sort_order ASC, name COLLATE NOCASE ASC
-    `).all().map((row) => ({ ...row }));
-    const subs = db.prepare(`
-      SELECT key, category_key, name, sort_order
-      FROM budget_subcategories
-      ORDER BY sort_order ASC, name COLLATE NOCASE ASC
-    `).all().map((row) => ({ ...row }));
-    /** @type {Record<string, unknown[]>} */
-    const subcategories = {};
-    for (const sub of subs) (subcategories[String(sub.category_key)] ??= []).push(sub);
-    return {
-      categories,
-      expenseCategories: categories.filter((c) => c.type === 'expense'),
-      incomeCategories: categories.filter((c) => c.type === 'income'),
-      subcategories,
-    };
-  } finally {
-    db.close();
-  }
-})();
+/** Die Kategorien, wie GET /budget/meta sie liefert (test/budget-meta.js). */
+export const META = budgetMeta();
 
 /**
  * Eine Buchung, wie GET /budget sie liefert (die Spalten aus test/page-golden/budget.js).
@@ -133,6 +104,19 @@ export function summaryOf(month, entries) {
 let pageState = null;
 /** Sein Anfang, wie das Laden des Moduls ihn setzt. @type {Record<string, unknown> | null} */
 let pageStart = null;
+
+/**
+ * Die Modulzaehler aus budget/state.ts (`budgetMod`), wie das Laden des Moduls
+ * sie setzt: aus einer eigenen, nie gezeichneten Instanz desselben Moduls
+ * (Anfrage-Zusatz in der URL), nicht aus einer Liste hier. Ein neuer Zaehler in
+ * state.ts wird damit ohne Zutun zurueckgesetzt; der Guard in
+ * test-budget-page.js ("Abraeumen: jeder Modulzaehler ...") haelt das.
+ * @returns {Promise<Record<string, unknown>>}
+ */
+export async function pristineBudgetMod() {
+  const fresh = await import(/** @type {string} */ (`../public/pages/budget/state.ts?pristine`));
+  return structuredClone({ ...fresh.budgetMod });
+}
 
 /**
  * Zeichnet die Budget-Seite mit Modulrecht `access`. `restore()` raeumt alles ab.
@@ -222,11 +206,14 @@ export async function renderBudget({
   const undos = [];
   /** @type {string[]} */
   const confirms = [];
+  /** @type {any[]} */
+  const details = [];
   const restoreHooks = installGlobals({
     __apiStub: apiStub,
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },
     __confirmModal: async (/** @type {string} */ question) => { confirms.push(question); return confirm; },
     __undoStub: (/** @type {unknown} */ opts) => { undos.push(opts); },
+    __openDetailView: (/** @type {unknown} */ opts) => { details.push(opts); },
     Event: PlainEvent,
   });
   setPermissions({ admin: false, modules: { budget: access }, widgets: {}, capabilities: {} });
@@ -234,11 +221,13 @@ export async function renderBudget({
   let page;
   /** @type {any} */
   let budgetMod = null;
+  /** @type {Record<string, unknown> | null} */
+  let budgetStart = null;
   /** @type {Promise<void>} */
   let rendered = Promise.resolve();
   const undo = () => {
     if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
-    if (budgetMod) Object.assign(budgetMod, { _ledgerSeq: 0, _monthInFlight: null, _container: null, _user: null, _tablist: null, _scopeTablist: null, _asideFit: null, _headFit: null });
+    if (budgetMod && budgetStart) Object.assign(budgetMod, structuredClone(budgetStart));
     clearPermissions();
     restoreHooks();
     s.restore();
@@ -249,6 +238,7 @@ export async function renderBudget({
     g.customElements ??= { define() {}, get() {} };
     page = await import('../public/pages/budget/index.ts');
     ({ budgetMod } = await import('../public/pages/budget/state.ts'));
+    budgetStart = await pristineBudgetMod();
     pageState = page.__test.state;
     pageStart ??= structuredClone(pageState);
     Object.assign(pageState, structuredClone(pageStart), { activeTab: tab });
@@ -262,7 +252,7 @@ export async function renderBudget({
     throw err;
   }
   return {
-    container, doc: s.doc, asked, bodies, opened, toasts, undos, confirms, stage: s, state: pageState, door: page.__test,
+    container, doc: s.doc, asked, bodies, opened, toasts, undos, confirms, details, stage: s, state: pageState, door: page.__test,
     /** Der Aufbau der Seite (mit `waitForRender: false` noch unterwegs). */
     rendered,
     /** Betritt die Seite noch einmal, wie der Router beim Zurueckkommen (render() in denselben Container). */
@@ -333,6 +323,18 @@ export function deferred() {
   let reject = () => {};
   const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
   return { promise, resolve, reject };
+}
+
+/**
+ * Tippt `value` in ein Suchfeld und wartet die Entprellung (250 ms) ab.
+ * @param {FakeElement} input
+ * @param {string} value
+ */
+export async function typeSearch(input, value) {
+  /** @type {any} */ (input).value = value;
+  input.dispatchEvent(new PlainEvent('input', { target: input, bubbles: true }));
+  await new Promise((resolve) => { setTimeout(resolve, 300); });
+  await settle(20);
 }
 
 export { settle };
