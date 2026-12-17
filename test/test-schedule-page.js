@@ -140,6 +140,23 @@ test('der Slot ueber den Reitern traegt die Ueberschneidungs-Warnung und nur sie
   });
 });
 
+// Ersatz fuer den Negativ-Leser "keine Heute-Zeile" (R24 G1-Schichtplan-P2-2):
+// ein Scan ueber das gezeichnete DOM jedes Reiters, mit Eintraegen fuer heute.
+test('kein Reiter zeichnet die alte Heute-Zeile', async () => {
+  const today = { date: '2026-10-14', user_id: 1, shift_type: shiftTypeRow() };
+  for (const view of ['overview', 'shifts', 'patterns', 'statistics']) {
+    await withSchedule({
+      types: [shiftTypeRow()], path: `/schedule/${view}`,
+      answers: { '/schedule/entries': { data: { entries: [today], warnings: [] } } },
+    }, async (page) => {
+      const old = [...page.container.querySelectorAll('*')]
+        .flatMap((el) => [...el.classList].filter((name) => /^schedule-today(__|$)/.test(name)));
+      assert.deepEqual(old, [], `${view}: keine Heute-Zeile`);
+      assert.equal(at(page.container, '.schedule-today-slot').children.length, 0, `${view}: ohne Warnung ist der Slot leer`);
+    });
+  }
+});
+
 // R19 + Re-Kritik 2026-10-17: ein Ladefehler (429) wirft nicht in den Router.
 // Titel und Reiter bleiben stehen, der Fehler steht im Panel mit Wiederholen,
 // und ein Reiterwechsel danach rendert die Seite ganz neu (update() == false).
