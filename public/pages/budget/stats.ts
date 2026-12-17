@@ -2,6 +2,7 @@
  * Modul: Budget-Statistik-View
  * Zweck: Statistik-Tab (Zeitraum-Filter, Summary-Cards, Trendlinie, Donut, CSV-Export).
  */
+import { html, svg, nothing } from 'lit-html';
 import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, categoryColorIndex, categoryColor, categoryTexture } from '/utils/budget-category-colors.js';
 import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
@@ -12,7 +13,11 @@ import { mountEmptyState, mountLoadError } from '/utils/empty-state.js';
 import { CHART, chartX, chartY, chartGridMarkup, chartXLabelsMarkup, calmDomain } from '/utils/chart.js';
 import { formatMoneyAxis, formatSignedAmount, sharePercent, roundToCurrency } from '/utils/money.js';
 import { addLocalDays, todayKey } from '/shared/date.js';
-import { trendMarkup } from '/utils/metric-card.js';
+import { safeUrl } from '/utils/safe-url.ts';
+import { draw, foreign, foreignSvg } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
+import { optionalAttr } from './attrs.ts';
+import { trendTemplate } from './format.ts';
 
 interface ChartGeo {
   readonly W: number;
@@ -58,7 +63,6 @@ interface StatsCtx {
   scope: string;
   formatAmount: (n: number, currency?: string) => string;
   categoryLabel: (category: any) => string;
-  esc: (value: any) => string;
   expenseCategoryKeys: string[];
   range: string;
   anchor: string;
@@ -150,9 +154,8 @@ async function loadStats(): Promise<void> {
   // Ladezustand statt leerer Fläche — der Budget-Tab zeigt beim Monatswechsel
   // ebenfalls ein Skelett; hier blieb das Panel bis zur Antwort einfach leer.
   if (body) {
-    body.replaceChildren();
     // Diagrammfoermig, nicht als Liste: danach stehen hier Verlauf und Anteile.
-    body.insertAdjacentHTML('beforeend', renderSkeletonChart({ charts: 2 }));
+    draw(body, html`${foreign(renderSkeletonChart({ charts: 2 }))}`);
   }
   if (!(await fetchStats())) return;
   renderBodyContent(body);
@@ -176,8 +179,7 @@ async function loadPrevious(data: StatsData | null): Promise<StatsData | null> {
 }
 
 function renderShell(): void {
-  view.root.replaceChildren();
-  view.root.insertAdjacentHTML('beforeend', `
+  draw(view.root, html`
     <!-- reading, wie die Budget-Seite, in der dieses Panel steckt: dashboard
          hier setzte --page-measure fuer den Unterbaum auf --layout-wide, und das
          Kennzahlenband der Berichte lief auf 1200px, waehrend der Budget-Kopf
@@ -201,7 +203,6 @@ function renderShell(): void {
       <div id="budget-stats-body" tabindex="-1"></div>
     </div>
   `);
-  if (window.lucide) lucide.createIcons({ el: view.root });
   wire();
 }
 
@@ -264,15 +265,14 @@ function renderBodyContent(body: HTMLElement): void {
    * Kategorievergleich auf dem Lesemass, rechts die Ausgaben-Anteile als
    * Seitenleiste. Der Verlauf bleibt links, weil sein SVG mit der Breite auch
    * in der Hoehe und in der Schrift waechst. */
-  body.replaceChildren();
-  body.insertAdjacentHTML('beforeend', `
+  draw(body, html`
     ${/* DER RING IST DER KOPF DER KATEGORIELISTE (R16 Schritt 2b). Er stand im
         * Markup HINTER den Balken: mobil 874px von ihnen entfernt, am Desktop in
         * einer Seitenleiste, die unter ihm leer blieb, waehrend links 700px
         * Balken liefen. Jetzt: Verlauf und Ring teilen die erste Zeile (Ring
         * rechts), die Balken nehmen darunter die ganze Bahn; einspaltig steht
         * der Ring zwischen Verlauf und Balken. Keine leere Leiste, kein
-        * Anheften. */ ''}
+        * Anheften. */ nothing}
     <div class="budget-stats__grid">
       <div id="budget-stats-trend" class="budget-stats__main"></div>
       <div id="budget-stats-donut" class="budget-stats__aside"></div>
@@ -360,7 +360,7 @@ function renderCatBars(): void {
   if (!blocks.length) return;
 
   const colors = categoryColorIndex(view.data!.byCategory, view.ctx!.expenseCategoryKeys);
-  const html = blocks.map(({ kind, labelKey, rows }) => {
+  const blocksMarkup = blocks.map(({ kind, labelKey, rows }) => {
     // DAS EIGENE MAXIMUM DES BLOCKS, wie im Monats-Diagramm - samt der Ziele
     // (Critique R19): eine Zielmarke ueber dem groessten Betrag klemmte vorher
     // per Math.min an der Kante und sagte damit "Ziel erreicht", wo noch Luft war.
@@ -377,19 +377,19 @@ function renderCatBars(): void {
       // Die Marke ist nur noch Bild: was sie sagt, steht als Text unter dem
       // Betrag ("von 1.700 €") und fuer Screenreader samt Ausschoepfung.
       const targetMarker = target != null
-        ? `<div class="budget-bar-row__target" style="--target-pos:${(target / max).toFixed(4)}" aria-hidden="true"></div>`
-        : '';
+        ? html`<div class="budget-bar-row__target" style="--target-pos:${(target / max).toFixed(4)}" aria-hidden="true"></div>`
+        : nothing;
       // ROT ERST AM UEBERSCHRITTENEN PLAN (Critique R21, D8): das "von 80 €"
       // traegt die Warnung, nicht das Delta daneben. Der Text sagt es mit
       // (95 € von 80 €, im Screenreader samt Prozent) - nie die Farbe allein.
       const over = target != null && target > 0 && Math.abs(r.amount) > target;
       const targetText = target != null
-        ? `<span class="budget-bar-row__of${over ? ' budget-bar-row__of--over' : ''}"><span aria-hidden="true">${view.ctx!.esc(t('budget.planTargetOf', { amount: view.ctx!.formatAmount(target) }))}</span><span class="sr-only">${view.ctx!.esc(t('budget.planTargetSr', {
+        ? html`<span class="budget-bar-row__of${over ? ' budget-bar-row__of--over' : ''}"><span aria-hidden="true">${t('budget.planTargetOf', { amount: view.ctx!.formatAmount(target) })}</span><span class="sr-only">${t('budget.planTargetSr', {
           amount: view.ctx!.formatAmount(target),
           percent: target > 0 ? sharePercent(Math.abs(r.amount), target) : '-',
-        }))}</span></span>`
-        : '';
-      const catLabel = view.ctx!.esc(view.ctx!.categoryLabel(r.category));
+        })}</span></span>`
+        : nothing;
+      const catLabel = view.ctx!.categoryLabel(r.category);
       // Betragsraum wie auf den Karten: Ausgaben als Betrag, damit „+" mehr
       // ausgegeben heisst und nicht weniger.
       // Auf die Waehrung gerundet (Critique R19): sonst trug eine Differenz
@@ -398,9 +398,7 @@ function renderCatBars(): void {
       // KEINE VALENZFARBE (Critique R21, D8): "+25,00 €" bei 25 von 80 € Plan
       // stand rot - siebenmal auf einer Seite. Das Delta ist Sekundaerfarbe mit
       // Vorzeichen und Pfeil; Rot traegt der ueberschrittene Plan (oben).
-      const deltaHtml = (hasPrev
-        ? trendMarkup({ delta, text: view.ctx!.esc(signed(delta)) })
-        : '');
+      const deltaHtml = hasPrev ? trendTemplate({ delta, text: signed(delta) }) : nothing;
       // Ausgaben: Farbe des Donut-Segments und der Anteil als Text - die Farbe
       // ist Zuordnung, der Anteil die Aussage (auch ohne Farbsehen lesbar).
       // Die Farbe steht am Track, damit der Stummel sie mitliest (#2084).
@@ -408,40 +406,38 @@ function renderCatBars(): void {
       const fillColor = color ? `;--bar-fill:${color}` : '';
       const texture = kind === 'expenses' ? categoryTexture(colors, r.category) : null;
       const share = kind === 'expenses' && absTotal > 0 && r.amount !== 0
-        ? ` <span class="budget-bar-row__share">${view.ctx!.esc(sharePercent(r.amount, absTotal))}</span>`
-        : '';
-      return `
+        ? html` <span class="budget-bar-row__share">${sharePercent(r.amount, absTotal)}</span>`
+        : nothing;
+      return html`
         <div class="budget-bar-row budget-bar-row--compare">
           <div class="budget-bar-row__label" title="${catLabel}">${catLabel}</div>
           <div class="budget-bar-row__track" style="--bar-visible:${r.amount !== 0 ? 1 : 0}${fillColor}">
-            <div class="budget-bar-row__fill budget-bar-row__fill--${kind}" style="--bar-scale:${scale.toFixed(4)}"${texture ? ` data-texture="${texture}"` : ''} data-bar-key="${kind}:${view.ctx!.esc(String(r.category))}"></div>
+            <div class="budget-bar-row__fill budget-bar-row__fill--${kind}" style="--bar-scale:${scale.toFixed(4)}" ${optionalAttr('data-texture', texture ?? '')} data-bar-key="${kind}:${String(r.category)}"></div>
             ${targetMarker}
           </div>
-          <div class="budget-bar-row__amount">${view.ctx!.esc(fmtAmount(Math.abs(r.amount)))}${share}</div>
-          ${deltaHtml || targetText ? `<div class="budget-bar-row__delta">${targetText}${deltaHtml}</div>` : ''}
+          <div class="budget-bar-row__amount">${fmtAmount(Math.abs(r.amount))}${share}</div>
+          ${hasPrev || target != null ? html`<div class="budget-bar-row__delta">${targetText}${deltaHtml}</div>` : nothing}
         </div>`;
-    }).join('');
-    return `
+    });
+    return html`
       <section class="budget-chart-block budget-chart-block--${kind}" aria-labelledby="${titleId}">
         <h3 class="budget-chart-block__title" id="${titleId}">
           <span>${t(labelKey)}</span>
-          <span class="budget-chart-block__total">${view.ctx!.esc(fmtAmount(Math.abs(total)))}</span>
+          <span class="budget-chart-block__total">${fmtAmount(Math.abs(total))}</span>
         </h3>
         <div class="budget-chart-block__rows">${body}</div>
       </section>`;
-  }).join('');
+  });
 
   const note = hasPrev
-    ? `<p class="budget-stats__compare-note">${view.ctx!.esc(t('budget.statsCompareNote', { period: previousPeriodLabel(view.prev) }))}</p>`
-    : '';
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', `
+    ? html`<p class="budget-stats__compare-note">${t('budget.statsCompareNote', { period: previousPeriodLabel(view.prev) })}</p>`
+    : nothing;
+  draw(host, html`
     <div class="budget-chart-section">
       <h2 class="budget-chart-section__title">${t('budget.statsCategoryTitle')}</h2>
       ${note}
-      <div class="budget-chart">${html}</div>
+      <div class="budget-chart">${blocksMarkup}</div>
     </div>`);
-  if (window.lucide) lucide.createIcons({ el: host });
   growBars(host, { selector: '.budget-bar-row__fill', memo: 'budget-stats-categories' });
 }
 
@@ -486,22 +482,24 @@ function renderDonut(): void {
   const gap = exp.length > 1 ? DONUT_GAP : 0;
   const segs = exp.map((e) => {
     const frac = e.value / total;
-    const dash = `stroke-dasharray="${Math.max(frac * C - gap, 0.5).toFixed(2)} ${C.toFixed(2)}"
-        stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 80 80)"`;
+    const dasharray = `${Math.max(frac * C - gap, 0.5).toFixed(2)} ${C.toFixed(2)}`;
+    const dashoffset = (-offset).toFixed(2);
     // Die Schraffur liegt als zweiter Strich auf dem Segment (categoryTexture,
     // Tritanopie): derselbe Bogen, gemalt mit dem Muster aus <defs>.
-    const seg = `
-      <circle r="60" cx="80" cy="80" fill="none" stroke="${e.color}" stroke-width="16" ${dash} />${e.texture ? `
-      <circle r="60" cx="80" cy="80" fill="none" stroke="url(#budget-donut-${e.texture})" stroke-width="16" ${dash} class="budget-stats__donut-texture" />` : ''}`;
+    const seg = svg`
+      <circle r="60" cx="80" cy="80" fill="none" stroke="${e.color}" stroke-width="16" stroke-dasharray="${dasharray}"
+        stroke-dashoffset="${dashoffset}" transform="rotate(-90 80 80)" />${e.texture ? svg`
+      <circle r="60" cx="80" cy="80" fill="none" stroke="url(#budget-donut-${e.texture})" stroke-width="16" stroke-dasharray="${dasharray}"
+        stroke-dashoffset="${dashoffset}" transform="rotate(-90 80 80)" class="budget-stats__donut-texture" />` : nothing}`;
     offset += frac * C;
     return seg;
-  }).join('');
-  const hatch = exp.some((e) => e.texture === 'hatch') ? `
+  });
+  const hatch = exp.some((e) => e.texture === 'hatch') ? svg`
           <defs>
             <pattern id="budget-donut-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <rect width="1.5" height="4" class="budget-stats__hatch-line" />
             </pattern>
-          </defs>` : '';
+          </defs>` : nothing;
   // KEINE ZWEITE LEGENDE (R14 P8): Betrag und Anteil je Kategorie stehen an
   // den Balken, die dieselbe Farbe tragen (categoryColorIndex). Die
   // Donut-Legende zaehlte alles ein zweites Mal auf. Die Zusammenfassung
@@ -524,16 +522,15 @@ function renderDonut(): void {
     total: fmtAmount(total),
   });
 
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', `
+  draw(host, html`
     <div class="budget-chart-section">
       <h2 class="budget-chart-section__title">${t('budget.statsDonutTitle')}</h2>
-      <p class="sr-only">${view.ctx!.esc(summary)}</p>
+      <p class="sr-only">${summary}</p>
       <div class="budget-stats__card budget-stats__donut-wrap">
         <svg viewBox="0 0 160 160" class="budget-stats__donut" aria-hidden="true">${hatch}
           <g class="budget-stats__donut-arcs">${segs}</g>
-          <text class="budget-stats__donut-total" x="80" y="77" text-anchor="middle">${view.ctx!.esc(formatMoneyAxis(total, view.ctx!.currency))}</text>
-          <text class="budget-stats__donut-label" x="80" y="77" dy="1.5em" text-anchor="middle">${view.ctx!.esc(t('budget.statsExpenses'))}</text>
+          <text class="budget-stats__donut-total" x="80" y="77" text-anchor="middle">${formatMoneyAxis(total, view.ctx!.currency)}</text>
+          <text class="budget-stats__donut-label" x="80" y="77" dy="1.5em" text-anchor="middle">${t('budget.statsExpenses')}</text>
         </svg>
       </div>
     </div>`);
@@ -545,12 +542,10 @@ function renderExport(): void {
   const host = view.root.querySelector('.budget-stats__export');
   if (!host) return;
   const { from, to } = view.data!;
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', `
-    <a class="btn btn--secondary" href="/api/v1/budget/export?from=${from}&to=${to}${scopeQuery()}">
+  draw(host, html`
+    <a class="btn btn--secondary" href="${safeUrl(`/api/v1/budget/export?from=${from}&to=${to}${scopeQuery()}`)}">
       <i data-lucide="download" class="icon-md" aria-hidden="true"></i> ${t('budget.statsExport')}
     </a>`);
-  if (window.lucide) lucide.createIcons({ el: host });
 }
 
 function renderTrendChart(): void {
@@ -638,45 +633,44 @@ function renderTrendChart(): void {
       expenses: fmtAmount(p.expenses),
     });
     const frac = chartX(i, s.length, geo) / geo.W;
-    return `<button type="button" class="budget-stats__point" data-index="${i}"
+    return html`<button type="button" class="budget-stats__point" data-index="${i}"
               style="--point-x:${frac.toFixed(4)};--point-slots:${s.length}"
               tabindex="${i === s.length - 1 ? '0' : '-1'}"
-              aria-label="${view.ctx!.esc(label)}"></button>`;
-  }).join('');
+              aria-label="${label}"></button>`;
+  });
 
   // `.chart` traegt 600 / 200 als Seitenverhaeltnis (panel.css); die hoehere
   // Flaeche sagt ihres selbst an (wie die Gesundheits-Diagramme).
   const { W, H } = geo;
-  const ratio = H === CHART.H ? '' : ` style="aspect-ratio: ${W} / ${H}"`;
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', `
+  const ratio = H === CHART.H ? '' : `aspect-ratio: ${W} / ${H}`;
+  draw(host, html`
     <div class="budget-chart-section">
       <h2 class="budget-chart-section__title">${t(cumulative ? 'budget.statsTrendTitleCumulative' : 'budget.statsTrendTitle')}</h2>
-      <p class="sr-only">${view.ctx!.esc(summary)}</p>
+      <p class="sr-only">${summary}</p>
       <div class="budget-stats__card">
       <div class="budget-stats__trend-wrap">
         <div class="budget-stats__plot">
-          <svg class="chart budget-stats__trend" viewBox="0 0 ${W} ${H}"${ratio} aria-hidden="true">
+          <svg class="chart budget-stats__trend" viewBox="0 0 ${W} ${H}" ${optionalAttr('style', ratio)} aria-hidden="true">
             <defs>
               <linearGradient id="budget-stats-area" x1="0" y1="0" x2="0" y2="1">
                 <stop class="budget-stats__area-from" offset="0" />
                 <stop class="budget-stats__area-to" offset="1" />
               </linearGradient>
             </defs>
-            ${chartGridMarkup(0, axis.max, (val) => formatMoneyAxis(val, view.ctx!.currency), geo, axis.steps)}
-            ${chartXLabelsMarkup(axisLabels(s.map((p) => p.period)), geo)}
-            ${todayIndex >= 0 ? todayMarkerMarkup(chartX(todayIndex, s.length, geo), geo) : ''}
+            ${foreignSvg(chartGridMarkup(0, axis.max, (val) => formatMoneyAxis(val, view.ctx!.currency), geo, axis.steps))}
+            ${foreignSvg(chartXLabelsMarkup(axisLabels(s.map((p) => p.period)), geo))}
+            ${todayIndex >= 0 ? todayMarkerMarkup(chartX(todayIndex, s.length, geo), geo) : nothing}
             <g class="budget-stats__lines">
               <polygon class="budget-stats__area" fill="url(#budget-stats-area)" points="${areaPoints}" />
               <polyline class="budget-stats__line budget-stats__line--income" fill="none" stroke-width="2"
                         vector-effect="non-scaling-stroke" points="${points(incomes, 0, lastPast)}" />
               <polyline class="budget-stats__line budget-stats__line--expense" fill="none" stroke-width="2"
                         vector-effect="non-scaling-stroke" points="${points(expenses, 0, lastPast)}" />
-              ${todayIndex >= 0 ? `
+              ${todayIndex >= 0 ? svg`
               <polyline class="budget-stats__line budget-stats__line--income budget-stats__future" fill="none" stroke-width="2"
                         vector-effect="non-scaling-stroke" points="${points(incomes, todayIndex)}" />
               <polyline class="budget-stats__line budget-stats__line--expense budget-stats__future" fill="none" stroke-width="2"
-                        vector-effect="non-scaling-stroke" points="${points(expenses, todayIndex)}" />` : ''}
+                        vector-effect="non-scaling-stroke" points="${points(expenses, todayIndex)}" />` : nothing}
               ${markMarkup({ x: chartX(markIndex, s.length, geo), income: incomes[markIndex], expenses: expenses[markIndex], axisMax: axis.max, geo })}
             </g>
           </svg>
@@ -694,7 +688,6 @@ function renderTrendChart(): void {
   // als die Mindestbreite, die an "5.550 €" bemessen ist. Gemessen wird ohne
   // Aufruf von hier: `watchChartGutters()` (utils/chart.js) sieht das SVG, sobald
   // es im Dokument steht (#1722).
-  if (window.lucide) lucide.createIcons({ el: host });
   // Die Ableselinie startet am beschrifteten Punkt, solange der Zeitraum
   // laeuft: sonst nannte sie den letzten Tag MIT Eintrag (auch einen geplanten
   // nach heute), und unter Punkt und Legende stand eine dritte Zahl.
@@ -777,13 +770,13 @@ function calmAxis(max: number): { max: number; step: number; steps: number } {
  * Ueberlauf (`svg.chart`, panel.css), der Traeger haelt den Platz frei
  * (`.budget-stats__trend-wrap`, budget.css).
  */
-function todayMarkerMarkup(x: number, geo: ChartGeo): string {
+function todayMarkerMarkup(x: number, geo: ChartGeo): Markup {
   const top = geo.PAD_T;
   const bottom = geo.H - geo.PAD_B;
   const anchor = todayAnchor(x, geo);
-  return `
+  return svg`
             <line class="budget-stats__today" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${top}" y2="${bottom}" vector-effect="non-scaling-stroke" />
-            <text class="chart__axis budget-stats__today-label" x="${x.toFixed(1)}" y="${top}" dy="-0.5em" text-anchor="${anchor}">${view.ctx!.esc(t('common.today'))}</text>`;
+            <text class="chart__axis budget-stats__today-label" x="${x.toFixed(1)}" y="${top}" dy="-0.5em" text-anchor="${anchor}">${t('common.today')}</text>`;
 }
 
 /** An den Raendern steht das Wort buendig zur Marke, sonst liefe es aus dem Bild. */
@@ -821,20 +814,20 @@ function markLabelPlan(income: number, expenses: number, axisMax: number): { inc
  * loest. Die Werte tragen Textfarbe, nicht die der Serie, und einen Hof in
  * Flaechenfarbe (`paint-order`), damit keine Linie durch eine Ziffer laeuft.
  */
-function markMarkup({ x, income, expenses, axisMax, geo }: { x: number; income: number; expenses: number; axisMax: number; geo: ChartGeo }): string {
+function markMarkup({ x, income, expenses, axisMax, geo }: { x: number; income: number; expenses: number; axisMax: number; geo: ChartGeo }): Markup[] {
   const plan = markLabelPlan(income, expenses, axisMax);
   // Am rechten Rand stehen die Werte links vom Punkt.
   const flip = x > geo.W - geo.PAD_R - 90;
   const dot = (series: 'income' | 'expenses', value: number) => {
     const y = chartY(value, 0, axisMax, geo).toFixed(1);
-    const at = `x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${y}" y2="${y}" vector-effect="non-scaling-stroke"`;
+    const px = x.toFixed(1);
     const where = plan[series];
     const label = where
-      ? `<text class="chart__axis budget-stats__mark-value" x="${x.toFixed(1)}" y="${y}" dx="${flip ? '-0.7em' : '0.7em'}" dy="${where === 'above' ? '-0.6em' : '1.4em'}" text-anchor="${flip ? 'end' : 'start'}">${view.ctx!.esc(formatMoneyAxis(value, view.ctx!.currency))}</text>`
-      : '';
-    return `<line class="budget-stats__mark-ring" ${at} /><line class="budget-stats__mark budget-stats__mark--${series}" ${at} />${label}`;
+      ? svg`<text class="chart__axis budget-stats__mark-value" x="${px}" y="${y}" dx="${flip ? '-0.7em' : '0.7em'}" dy="${where === 'above' ? '-0.6em' : '1.4em'}" text-anchor="${flip ? 'end' : 'start'}">${formatMoneyAxis(value, view.ctx!.currency)}</text>`
+      : nothing;
+    return svg`<line class="budget-stats__mark-ring" x1="${px}" x2="${px}" y1="${y}" y2="${y}" vector-effect="non-scaling-stroke" /><line class="budget-stats__mark budget-stats__mark--${series}" x1="${px}" x2="${px}" y1="${y}" y2="${y}" vector-effect="non-scaling-stroke" />${label}`;
   };
-  return [['income', income], ['expenses', expenses]].map(([series, value]) => dot(series as 'income' | 'expenses', value as number)).join('');
+  return [['income', income], ['expenses', expenses]].map(([series, value]) => dot(series as 'income' | 'expenses', value as number));
 }
 
 /**
@@ -917,18 +910,18 @@ function trendLegendFigures(shownArr: number[], rawArr: number[], markIndex: num
   return { total, value, planned: planned > 0 ? planned : 0 };
 }
 
-function legendItemHtml(kind: string, labelKey: string, { total, value, planned }: { total: number; value: number; planned: number }, previous: number | null | undefined): string {
+function legendItemHtml(kind: string, labelKey: string, { total, value, planned }: { total: number; value: number; planned: number }, previous: number | null | undefined): Markup {
   const plannedHtml = planned > 0
-    ? ` <span class="budget-stats__legend-planned">${view.ctx!.esc(t('budget.statsPlannedRest', { amount: fmtAmount(planned) }))}</span>`
-    : '';
-  return `<span class="budget-stats__legend-item"><i class="budget-stats__swatch budget-stats__swatch--${kind}"></i>${t(labelKey)} · ${fmtAmount(value)}${plannedHtml}${totalTrend(total, previous)}</span>`;
+    ? html` <span class="budget-stats__legend-planned">${t('budget.statsPlannedRest', { amount: fmtAmount(planned) })}</span>`
+    : nothing;
+  return html`<span class="budget-stats__legend-item"><i class="budget-stats__swatch budget-stats__swatch--${kind}"></i>${`${t(labelKey)} · ${fmtAmount(value)}`}${plannedHtml}${totalTrend(total, previous)}</span>`;
 }
 
-function totalTrend(current: number, previous: number | null | undefined): string {
-  if (previous == null) return '';
+function totalTrend(current: number, previous: number | null | undefined): Markup {
+  if (previous == null) return nothing;
   const delta = roundToCurrency(current - previous, view.ctx!.currency);
   // Sekundaerfarbe mit Vorzeichen und Pfeil, keine Valenz (Critique R21, D8).
-  return ` ${trendMarkup({ delta, text: view.ctx!.esc(signed(delta)) })}`;
+  return html` ${trendTemplate({ delta, text: signed(delta) })}`;
 }
 
 function wireTrendPoints(host: Element, series: StatsSeriesPoint[], labelKey: string, raw: StatsSeriesPoint[] = series, startIndex: number | null = null): void {

@@ -7,8 +7,7 @@ import { t } from '/i18n.js';
 import { formatMoney } from '/utils/money.js';
 import { isNavModuleReadOnly } from '/permissions.js';
 import { fitMetricLeads } from '/utils/metric-card.js';
-import { directive } from 'lit-html/directive.js';
-import { ElementAttributes, draw } from '/utils/lit-draw.ts';
+import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
 import type { Subscription } from './types.ts';
@@ -41,20 +40,6 @@ export function setHtml(element: Element, markup: Markup) {
   // Leitzahl in fester Stufe, kleiner nur bei Ueberlauf (R23, D12).
   fitMetricLeads(element);
 }
-
-class ImageSource extends ElementAttributes {
-  protected attributes([url]: unknown[]) {
-    return { src: String(url) };
-  }
-}
-
-/**
- * The `src` of a logo (`<img ${imageSource(url)} alt="">`): the logo is stored as a `data:image/`
- * URL (the server refuses anything else, routes/subscriptions.js), which `safeUrl()` refuses for a
- * URL binding (LIT-URL); for an image it is no script. `lazyImage()` would add `loading="lazy"`,
- * which the markup strings never wrote.
- */
-export const imageSource = directive(ImageSource);
 
 /** The body of a dialog drawn by lit-html (`openModal({ mount })`). */
 export function dialogBody(markup: Markup) {

@@ -265,7 +265,7 @@ test('#3288: 409 recipes_ingredients_changed - the changed recipe is shown, and 
   }
 });
 
-test('Codex P2: other servings never send a quantity the scaler could not scale ("½ l" stays unscaled)', async () => {
+test('Codex P2: other servings never send a quantity the scaler could not scale ("eine Prise" stays unscaled)', async () => {
   setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });
   /** @type {any[]} */
   const bodies = [];
@@ -286,10 +286,13 @@ test('Codex P2: other servings never send a quantity the scaler could not scale 
   try {
     recipes.state.servingsChoice.set(recipe.id, 4);
     await recipes.takeRecipeFromPantry(recipe, null);
-    // "½ l" bleibt beim Umrechnen stehen; abgezogen wuerde sonst ein halber
-    // Liter statt einem. Was nicht umgerechnet wurde, geht als null hinaus
-    // (der Server ueberspringt es als no_amount) - nichts wird geraten.
-    assert.deepEqual(bodies[0].quantities, [null, '3 kg', null]);
+    // "½ l" rechnet der Skalierer seit #3310 mit (Unicode-Bruchzeichen), "1 1/2
+    // kg" ist der schon laenger erkannte gemischte ASCII-Bruch - beide gehen
+    // als skalierte Menge hinaus. "eine Prise" bleibt unverstanden stehen; als
+    // Menge hinausgeschickt zoege der Server die UNGESKALIERTE Zeile ab, darum
+    // geht sie als null hinaus (der Server ueberspringt sie als no_amount) -
+    // nichts wird geraten.
+    assert.deepEqual(bodies[0].quantities, ['1 l', '3 kg', null]);
   } finally {
     recipes.state.servingsChoice.delete(recipe.id);
     G.__apiStub = before;

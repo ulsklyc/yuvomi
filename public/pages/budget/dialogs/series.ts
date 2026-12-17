@@ -6,7 +6,8 @@ import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal } from '/components/modal.js';
 import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { state, budgetHooks } from '../state.ts';
 import { readOnly } from '../read-only.ts';
 import { summaryWith } from '../format.ts';
@@ -143,16 +144,17 @@ export function recurringChoiceModal({ title, thisLabel, seriesLabel, seriesDang
       closeModal({ force: true });
       resolve(value);
     }
-    openSharedModal({
-      title,
-      size: 'sm',
-      content: `
-        ${note ? `<p class="form-hint">${esc(note)}</p>` : ''}
+    const body = html`
+        ${note ? html`<p class="form-hint">${note}</p>` : nothing}
         <div class="modal-actions modal-actions--stack">
           <button type="button" class="btn btn--secondary" id="rcs-this">${thisLabel}</button>
           <button type="button" class="btn ${seriesDanger ? 'btn--danger' : 'btn--primary'}" id="rcs-series">${seriesLabel}</button>
           <button type="button" class="btn btn--secondary" id="rcs-cancel">${t('common.cancel')}</button>
-        </div>`,
+        </div>`;
+    openSharedModal({
+      title,
+      size: 'sm',
+      mount: (el: HTMLElement) => draw(el, body),
       onClose: () => finish(null),
       onSave(panel) {
         panel.querySelector('#rcs-this')?.addEventListener('click', () => finish('this'));

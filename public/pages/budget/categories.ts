@@ -4,7 +4,8 @@
 
 import { SAVINGS_CHART_CATEGORY } from '/shared/budget-chart-category.js';
 import { t, getLocale } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import type { Markup } from '/utils/lit-draw.ts';
 import { budgetCategoryLabel } from '/utils/category-labels.js';
 import { categoryColorIndex } from '/utils/budget-category-colors.js';
 import { state } from './state.ts';
@@ -122,16 +123,16 @@ export function subcategoryChoice(category: string, selected: string | null | un
   return { value, required: several, placeholder: several };
 }
 
-export function subcategoryPlaceholderOption(selected: boolean | string | null | undefined): string {
-  return `<option value="" disabled${selected ? ' selected' : ''}>${esc(t('budget.subcategoryPlaceholder'))}</option>`;
+export function subcategoryPlaceholderOption(selected: boolean | string | null | undefined): Markup {
+  return html`<option value="" disabled ?selected=${Boolean(selected)}>${t('budget.subcategoryPlaceholder')}</option>`;
 }
 
 /* Leerer Platzhalter der Kategorie-Auswahl im Buchungsdialog (A5 P2-4). Hier
  * stand `defaultCategory()` - die erste Kategorie als Vorgabe, genau die Regel,
  * die still Miete buchte; aufgerufen wurde sie zuletzt nirgends mehr. `disabled`:
  * zurueck auf "keine Wahl" fuehrt kein Weg, nur zu einer anderen Kategorie. */
-export function categoryPlaceholderOption(selected: boolean | string | null | undefined): string {
-  return `<option value="" disabled${selected ? ' selected' : ''}>${esc(t('budget.categoryPlaceholder'))}</option>`;
+export function categoryPlaceholderOption(selected: boolean | string | null | undefined): Markup {
+  return html`<option value="" disabled ?selected=${Boolean(selected)}>${t('budget.categoryPlaceholder')}</option>`;
 }
 
 export function getMonthName(monthIndex: number): string {

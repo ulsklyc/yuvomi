@@ -4,7 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageSourceFiles, pageSource } from './page-files.js';
+import { pageSourceFiles } from './page-files.js';
 
 globalThis.HTMLElement = class HTMLElement extends EventTarget {};
 globalThis.CustomEvent = class CustomEvent extends Event {
@@ -461,13 +461,8 @@ test('ohne errorFallbackKey sagt der Verwalter den allgemeinen Satz, nie den des
   }
 });
 
-test('der Einkauf verlangt den allgemeinen Satz an beiden Verwaltern', async () => {
-  const { withoutCommentsKeepingLines } = await import('./source-text.js');
-  const page = withoutCommentsKeepingLines(pageSource('shopping'));
-  const calls = [...page.matchAll(/manager\.configure\(\{[\s\S]*?\n\s*\}\);/g)].map((m) => m[0]);
-  assert.equal(calls.length, 2, 'Laeden und Kategorien');
-  for (const call of calls) assert.match(call, /errorFallbackKey:\s*'common\.errorGeneric'/);
-});
+// Der Einkauf verlangt den allgemeinen Satz an beiden Verwaltern: test:shopping-page
+// misst errorFallbackKey an dem, was die Seite den beiden Verwaltern uebergibt.
 
 // #1909: sagt der Server, dass es die Zeile nicht mehr gibt (jemand anderes hat
 // sie geloescht, waehrend der Dialog offen war), holt der Manager seine Liste

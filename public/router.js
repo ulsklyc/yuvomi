@@ -188,7 +188,7 @@ ROUTES.push(...HEALTH_PAGE_ROUTES);
 // Seitenmodul; die Soft-Navigation zwischen den Tabs laeuft ueber dessen
 // update()-Funktion.
 const SCHEDULE_PAGE_ROUTES = SCHEDULE_ROUTES.map((path) => ({
-  path, page: '/pages/schedule.js', requiresAuth: true, module: 'schedule', titleKey: 'nav.schedule',
+  path, page: '/pages/schedule/index.ts', requiresAuth: true, module: 'schedule', titleKey: 'nav.schedule',
 }));
 
 ROUTES.push(...SCHEDULE_PAGE_ROUTES);

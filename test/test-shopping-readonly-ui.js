@@ -919,31 +919,10 @@ test('Vorrat: die Sammel-Pille fragt denselben Riegel wie der Warenkorb', () => 
 });
 
 // -------------------------------------------------------------------------
-// Kaskade: das Zeichen lockt nicht
+// Kaskade: das Zeichen lockt nicht (der Haken selbst: test:shopping-page)
 // -------------------------------------------------------------------------
 
 const css = (datei) => [...eachRule(readFileSync(new URL(`../public/styles/${datei}`, import.meta.url), 'utf8'))];
-
-test('CSS: der Hover-Rahmen nimmt das Zeichen aus, Zeiger und Pop sind neutral', () => {
-  const regeln = css('shopping.css');
-  const hover = regeln.filter(({ selector }) => /\.item-check[^,]*:hover::before/.test(selector));
-  assert.ok(hover.length > 0, 'die Hover-Regel des Hakens fehlt');
-  for (const { selector } of hover) {
-    assert.match(selector, /\.item-check:not\(\.item-check--static\):hover::before/,
-      `${selector} traefe auch das Zeichen`);
-  }
-  const statisch = regeln.find(({ selector, at }) => !at.length && selector === '.item-check.item-check--static');
-  assert.ok(statisch, 'die Regel fuer das Zeichen fehlt - (0,2,0), damit sie `.item-check--checked` schlaegt');
-  assert.match(statisch.body, /cursor:\s*default/);
-  // R18: der Pop haengt gar nicht mehr an `.item-check--checked` - die Quittung
-  // startet der Handler (acknowledgeCheck), und das Zeichen hat keinen. Eine
-  // Gegenregel waere tot; dass die Zustandsklasse keine Animation traegt,
-  // haelt test:motion fuer alle Blaetter.
-  assert.ok(!regeln.some(({ selector, body }) => /\.item-check/.test(selector) && /animation(?:-name)?\s*:\s*(?!none)/.test(body)),
-    'kein Haken animiert aus dem Stylesheet heraus');
-  const zeile = regeln.find(({ selector, at }) => !at.length && selector === '.shopping-item.shopping-item--static');
-  assert.match(zeile?.body ?? '', /cursor:\s*default/, 'die Zeile verspraeche sonst ein Antippen');
-});
 
 test('CSS: eine Zeile ohne Geste zeigt keinen Wisch-Chevron', () => {
   const regeln = css('layout.css');

@@ -718,6 +718,26 @@ test('Skalieren: die gewoehnlichen Zutatenmengen rechnen wie bisher', () => {
   scaled('de', '1.5 kg', 1, '1.5 kg');
 });
 
+test('Skalieren: Unicode-Bruchzeichen (½, ¾, ...) werden mitgerechnet (#3310)', () => {
+  // Vorher blieb ein Bruchzeichen wie „½" stehen, waehrend Dezimalzahl und
+  // ASCII-Bruch ("1/2") laengst skaliert wurden - dieselbe Menge zeigte je nach
+  // Schreibweise ein anderes Ergebnis.
+  scaled('de', '½ l', 2, '1 l');
+  scaled('de', '1½ l', 2, '3 l');
+  scaled('de', '1 ½ l', 2, '3 l');
+  scaled('de', '¾ Tasse', 2, '1,5 Tasse');
+  scaled('de', '¼ TL', 4, '1 TL');
+  scaled('de', '⅓ TL', 3, '1 TL');
+  scaled('de', '⅔ Tasse', 3, '2 Tasse');
+  scaled('de', '⅕ l', 5, '1 l');
+  scaled('de', '⅙ TL', 6, '1 TL');
+  scaled('de', '⅛ TL', 8, '1 TL');
+  // Der Rest der Zeile bleibt unangetastet, wie bei den anderen Formen.
+  scaled('de', '2 Dosen à ½ l', 2, '4 Dosen à ½ l');
+  // Ohne Zahl davor bleibt es bei derselben Antwort wie bei einer blossen Zahl.
+  scaled('en-US', '½ cup', 3, '1.5 cup');
+});
+
 test('Skalieren: Trenner und Ziffern der Ausgabe folgen der Region, nicht der Eingabe', () => {
   // Vorher schaute sich die Funktion den Trenner aus der Eingabe ab (`useComma`).
   // Eine aus Mealie gespiegelte "1.5" blieb damit in einer deutschen Oberflaeche

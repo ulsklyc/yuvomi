@@ -3,9 +3,13 @@
  */
 
 import { api } from '/api.js';
-import { advancedSection } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import type { TemplateResult } from 'lit-html';
+import { fieldDefault, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
+import { advancedSectionMarkup } from '/utils/fold-markup.ts';
+import { REQUIRED_MARK } from '/utils/html.js';
 import { todayKey } from '/shared/date.js';
 import { parseAmountInput } from '/utils/money.js';
 import { amountFieldHtml, setAmountUnit } from '/utils/amount-field.js';
@@ -24,23 +28,23 @@ interface LoanPreviewBody {
   followup_rate?: number;
 }
 
-function loanCurrencyFieldsHtml(loan: BudgetLoan | null): string {
+function loanCurrencyFieldsHtml(loan: BudgetLoan | null): Markup {
   const currency = loan?.currency || state.currency;
-  const foreign = currency !== state.currency;
+  const isForeign = currency !== state.currency;
   const rate = Number(loan?.exchange_rate ?? 1);
-  return `
+  return html`
     <div class="form-grid-2">
       <div class="form-group">
         <label class="form-label" for="lm-currency">${t('budget.loanCurrencyLabel')}</label>
-        <select class="form-input" id="lm-currency" data-selected="${esc(currency)}"></select>
+        <select class="form-input" id="lm-currency" data-selected="${currency}"></select>
       </div>
-      <div class="form-group" id="lm-rate-group" ${foreign ? '' : 'hidden'}>
+      <div class="form-group" id="lm-rate-group" ?hidden=${!isForeign}>
         <label class="form-label" for="lm-exchange-rate">${t('budget.loanExchangeRateLabel')}</label>
         <input type="number" class="form-input" id="lm-exchange-rate" step="0.000001" min="0.000001"
-               inputmode="decimal" value="${foreign ? esc(String(rate)) : ''}">
+               inputmode="decimal" ${fieldDefault(isForeign ? String(rate) : '')}>
       </div>
     </div>
-    <p class="form-hint budget-loan-hint" id="lm-rate-hint" ${foreign ? '' : 'hidden'}></p>`;
+    <p class="form-hint budget-loan-hint" id="lm-rate-hint" ?hidden=${!isForeign}></p>`;
 }
 
 // Füllt die Währungsliste und hält den Kurs-Hinweis aktuell. Der Hinweis nennt
@@ -84,47 +88,47 @@ function wireLoanCurrencyFields(panel: HTMLElement): void {
 // der Loan-Tab im Eintrags-Dialog und der eigene Darlehens-Dialog - teilen sich
 // diesen Baustein: die Richtung (#638) doppelt zu pflegen hieße, dass ein über
 // den einen Weg angelegter Kredit stumm wieder als Einnahme gebucht wird.
-function loanIdentityFieldsHtml(loan: BudgetLoan | null): string {
+function loanIdentityFieldsHtml(loan: BudgetLoan | null): Markup {
   const borrowed = isBorrowedLoan(loan);
-  return `
+  return html`
     <div class="form-grid-2">
     <div class="form-group">
       <label class="form-label" for="lm-direction">${t('budget.loanDirectionLabel')}</label>
       <select class="form-input" id="lm-direction">
-        <option value="lent" ${borrowed ? '' : 'selected'}>${t('budget.loanDirectionLent')}</option>
-        <option value="borrowed" ${borrowed ? 'selected' : ''}>${t('budget.loanDirectionBorrowed')}</option>
+        <option value="lent" ?selected=${!borrowed}>${t('budget.loanDirectionLent')}</option>
+        <option value="borrowed" ?selected=${borrowed}>${t('budget.loanDirectionBorrowed')}</option>
       </select>
     </div>
     <div class="form-group">
       <label class="form-label" for="lm-borrower"><span id="lm-borrower-label">${
         t(borrowed ? 'budget.loanLenderLabel' : 'budget.loanBorrowerLabel')
-      }</span>${REQUIRED_MARK}</label>
+      }</span>${foreign(REQUIRED_MARK)}</label>
       <input type="text" class="form-input" id="lm-borrower" maxlength="100"
              placeholder="${t(borrowed ? 'budget.loanLenderPlaceholder' : 'budget.loanBorrowerPlaceholder')}"
-             value="${esc(loan?.borrower ?? '')}" required>
+             ${fieldDefault(loan?.borrower ?? '')} required>
     </div>
     </div>`;
 }
 
 /** Titel des Darlehens - selten gesetzt, er steht hinter "Weitere Angaben" (R24). */
-function loanTitleFieldHtml(loan: BudgetLoan | null): string {
-  return `
+function loanTitleFieldHtml(loan: BudgetLoan | null): Markup {
+  return html`
     <div class="form-group">
       <label class="form-label" for="lm-title">${t('budget.loanTitleLabel')}</label>
       <input type="text" class="form-input" id="lm-title" maxlength="200"
-             placeholder="${t('budget.loanTitlePlaceholder')}" value="${esc(loan?.title ?? '')}">
+             placeholder="${t('budget.loanTitlePlaceholder')}" ${fieldDefault(loan?.title ?? '')}>
     </div>`;
 }
 
 // Konto für die Raten (#638): Bis dahin hatte der Raten-Eintrag nie eine
 // Kontozuordnung. Der Block entfällt komplett, solange kein Konto angelegt ist -
 // genau wie im Eintrags-Dialog.
-function loanAccountFieldHtml(loan: BudgetLoan | null): string {
-  if (!(state.accounts?.length)) return '';
-  const opts = `<option value="">${t('budget.noAccount')}</option>` + state.accounts.map((a) =>
-    `<option value="${a.id}" ${loan?.account_id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`
-  ).join('');
-  return `
+function loanAccountFieldHtml(loan: BudgetLoan | null): Markup {
+  if (!(state.accounts?.length)) return nothing;
+  const opts = html`<option value="">${t('budget.noAccount')}</option>${state.accounts.map((a) =>
+    html`<option value="${a.id}" ?selected=${loan?.account_id === a.id}>${a.name}</option>`
+  )}`;
+  return html`
     <div class="form-group">
       <label class="form-label" for="lm-account">${t('budget.loanAccountLabel')}</label>
       <select class="form-input" id="lm-account">${opts}</select>
@@ -150,15 +154,15 @@ function wireLoanDirectionField(panel: HTMLElement): void {
 // != 'none' werden Betrag/Ratenanzahl ausgeblendet (der Server leitet sie aus
 // Kreditsumme + Sollzins + Anfangstilgung ab) und stattdessen die Zinsfelder
 // gezeigt. Wird von beiden Dialogen (Neuanlage via + und Bearbeiten) genutzt.
-function loanInterestFieldsHtml(loan: BudgetLoan | null): string {
+function loanInterestFieldsHtml(loan: BudgetLoan | null): Markup {
   const it = loan?.interest ?? null;
   const mode = it?.mode ?? 'none';
   // Die Kreditsumme ist ein Geldbetrag in der Darlehenswährung, nicht in der
   // Budget-Währung; wireLoanCurrencyFields zieht sie bei einem Wechsel nach.
   const currency = loan?.currency || state.currency;
-  const v = (x: unknown) => (x != null ? esc(String(x)) : '');
-  const opt = (val: string, key: string) => `<option value="${val}" ${mode === val ? 'selected' : ''}>${t(key)}</option>`;
-  return `
+  const v = (x: unknown) => (x != null ? String(x) : '');
+  const opt = (val: string, key: string) => html`<option value="${val}" ?selected=${mode === val}>${t(key)}</option>`;
+  return html`
     <div class="form-group">
       <label class="form-label" for="lm-interest-mode">${t('budget.loanInterestModeLabel')}</label>
       <select class="form-input" id="lm-interest-mode">
@@ -168,10 +172,10 @@ function loanInterestFieldsHtml(loan: BudgetLoan | null): string {
         ${opt('fixed_then_variable', 'budget.loanInterestFixedThenVariable')}
       </select>
     </div>
-    <div id="lm-interest-fields" ${mode === 'none' ? 'hidden' : ''}>
+    <div id="lm-interest-fields" ?hidden=${mode === 'none'}>
       <div class="form-group">
-        <label class="form-label" for="lm-principal">${t('budget.loanPrincipalLabel')}${REQUIRED_MARK}</label>
-        ${amountFieldHtml({ id: 'lm-principal', currency, value: it?.principal ?? '' })}
+        <label class="form-label" for="lm-principal">${t('budget.loanPrincipalLabel')}${foreign(REQUIRED_MARK)}</label>
+        ${foreign(amountFieldHtml({ id: 'lm-principal', currency, value: it?.principal ?? '' }))}
       </div>
       <div class="form-grid-2">
         <div class="form-group">
@@ -179,27 +183,27 @@ function loanInterestFieldsHtml(loan: BudgetLoan | null): string {
             t(mode === 'variable' ? 'budget.loanVariableRateLabel' : 'budget.loanFixedRateLabel')
           }</label>
           <input type="number" class="form-input" id="lm-fixed-rate" step="0.01" min="0" max="100"
-                 inputmode="decimal" value="${v(it?.fixed_rate)}">
+                 inputmode="decimal" ${fieldDefault(v(it?.fixed_rate))}>
         </div>
         <div class="form-group">
           <label class="form-label" for="lm-initial-repayment">${t('budget.loanInitialRepaymentLabel')}</label>
           <input type="number" class="form-input" id="lm-initial-repayment" step="0.01" min="0.01" max="100"
-                 inputmode="decimal" value="${v(it?.initial_repayment_rate)}">
+                 inputmode="decimal" ${fieldDefault(v(it?.initial_repayment_rate))}>
         </div>
       </div>
-      <div id="lm-variable-fields" class="form-grid-2" ${mode === 'fixed_then_variable' ? '' : 'hidden'}>
+      <div id="lm-variable-fields" class="form-grid-2" ?hidden=${mode !== 'fixed_then_variable'}>
         <div class="form-group">
           <label class="form-label" for="lm-fixed-period">${t('budget.loanFixedPeriodLabel')}</label>
           <input type="number" class="form-input" id="lm-fixed-period" step="1" min="1" max="600"
-                 inputmode="numeric" value="${v(it?.fixed_period_months)}">
+                 inputmode="numeric" ${fieldDefault(v(it?.fixed_period_months))}>
         </div>
         <div class="form-group">
           <label class="form-label" for="lm-followup-rate">${t('budget.loanFollowupRateLabel')}</label>
           <input type="number" class="form-input" id="lm-followup-rate" step="0.01" min="0" max="100"
-                 inputmode="decimal" value="${v(it?.followup_rate)}">
+                 inputmode="decimal" ${fieldDefault(v(it?.followup_rate))}>
         </div>
       </div>
-      <p class="form-hint budget-loan-hint" id="lm-variable-hint" ${mode === 'variable' ? '' : 'hidden'}>${
+      <p class="form-hint budget-loan-hint" id="lm-variable-hint" ?hidden=${mode !== 'variable'}>${
         t('budget.loanVariableHint')
       }</p>
       <p class="form-hint budget-loan-hint" id="lm-interest-preview" aria-live="polite"></p>
@@ -378,7 +382,7 @@ function wireLoanPaidInstallmentsField(panel: HTMLElement): { setTerm: (months: 
  *                                  bei der Neuanlage; der Aufrufer kennt seinen Kontext
  *                                  (angezeigter Monat der Übersicht bzw. heute).
  */
-export function loanFormFieldsHtml(loan: BudgetLoan | null, { startMonth }: { startMonth: string }): string {
+export function loanFormFieldsHtml(loan: BudgetLoan | null, { startMonth }: { startMonth: string }): TemplateResult {
   const isEdit = Boolean(loan);
   const loanCurrency = loan?.currency || state.currency;
   /* DAS DARLEHEN IM GELDGERUEST (Critique R24 G4-Budget-P1-1): zwoelf Felder
@@ -387,50 +391,50 @@ export function loanFormFieldsHtml(loan: BudgetLoan | null, { startMonth }: { st
    * im Feld) und Raten, Start und Faelligkeit -, dahinter "Weitere Angaben"
    * mit Titel, Konto, Waehrung und Notizen. Offen, sobald eines davon einen
    * Wert traegt (auch eine fremde Waehrung). */
-  const foreign = loanCurrency !== state.currency;
-  const more = Boolean(loan?.title || loan?.notes || loan?.account_id) || foreign;
-  return `
+  const isForeign = loanCurrency !== state.currency;
+  const more = Boolean(loan?.title || loan?.notes || loan?.account_id) || isForeign;
+  return html`
     ${loanIdentityFieldsHtml(loan)}
     <div class="form-grid-2" id="lm-manual-fields">
       <div class="form-group">
-        <label class="form-label" for="lm-amount">${t('budget.loanAmountLabel')}${REQUIRED_MARK}</label>
-        ${amountFieldHtml({ id: 'lm-amount', currency: loanCurrency, value: loan ? loan.total_amount : '' })}
+        <label class="form-label" for="lm-amount">${t('budget.loanAmountLabel')}${foreign(REQUIRED_MARK)}</label>
+        ${foreign(amountFieldHtml({ id: 'lm-amount', currency: loanCurrency, value: loan ? loan.total_amount : '' }))}
       </div>
       <div class="form-group">
-        <label class="form-label" for="lm-installments">${t('budget.loanInstallmentsLabel')}${REQUIRED_MARK}</label>
+        <label class="form-label" for="lm-installments">${t('budget.loanInstallmentsLabel')}${foreign(REQUIRED_MARK)}</label>
         <input type="number" class="form-input" id="lm-installments" step="1" min="1" max="360"
-               inputmode="numeric" value="${loan?.installment_count ?? ''}" required>
+               inputmode="numeric" ${fieldDefault(loan?.installment_count != null ? String(loan.installment_count) : '')} required>
       </div>
     </div>
     ${loanInterestFieldsHtml(loan)}
     <div class="form-grid-2">
     <div class="form-group">
-      <label class="form-label" for="lm-start">${t('budget.loanStartMonthLabel')}${REQUIRED_MARK}</label>
-      <input type="month" class="form-input" id="lm-start" value="${esc(loan?.start_month ?? startMonth)}" required>
+      <label class="form-label" for="lm-start">${t('budget.loanStartMonthLabel')}${foreign(REQUIRED_MARK)}</label>
+      <input type="month" class="form-input" id="lm-start" ${fieldDefault(loan?.start_month ?? startMonth)} required>
     </div>
     ${/* Faelligkeitstag (#1631): optional. Leer = kein Tag, die Rate wird wie
-        * bisher auf den Tag des Abhakens gebucht. */ ''}
+        * bisher auf den Tag des Abhakens gebucht. */ nothing}
     <div class="form-group">
       <label class="form-label" for="lm-due-day">${t('budget.loanDueDayLabel')}</label>
       <input type="number" class="form-input" id="lm-due-day" step="1" min="1" max="31"
-             inputmode="numeric" value="${loan?.due_day ?? ''}" aria-describedby="lm-due-day-hint">
+             inputmode="numeric" ${fieldDefault(loan?.due_day ?? '')} aria-describedby="lm-due-day-hint">
       <p class="form-hint budget-loan-hint" id="lm-due-day-hint">${t('budget.loanDueDayHint')}</p>
     </div>
     </div>
-    ${isEdit ? '' : `
+    ${isEdit ? nothing : html`
     <div class="form-group">
       <label class="form-label" for="lm-paid">${t('budget.loanPaidInstallmentsLabel')}</label>
       <input type="number" class="form-input" id="lm-paid" step="1" min="0"
-             inputmode="numeric" value="0">
+             inputmode="numeric" ${fieldDefault('0')}>
       <p class="form-hint budget-loan-hint">${t('budget.loanPaidInstallmentsHint')}</p>
     </div>`}
-    ${advancedSection(`
+    ${advancedSectionMarkup(html`
     ${loanTitleFieldHtml(loan)}
     ${loanAccountFieldHtml(loan)}
     ${loanCurrencyFieldsHtml(loan)}
     <div class="form-group">
       <label class="form-label" for="lm-notes">${t('budget.loanNotesLabel')}</label>
-      <textarea class="form-input" id="lm-notes" rows="3" maxlength="1000">${esc(loan?.notes ?? '')}</textarea>
+      <textarea class="form-input" id="lm-notes" rows="3" maxlength="1000" .defaultValue=${loan?.notes ?? ''}></textarea>
     </div>`, { hint: t('budget.loanMoreDetailsHint'), open: more })}`;
 }
 

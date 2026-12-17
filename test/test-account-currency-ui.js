@@ -16,6 +16,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pageSource } from './page-files.js';
+import { mountedMarkup } from './lit-markup.js';
 
 global.HTMLElement = class HTMLElement {};
 global.customElements = { define() {}, get() { return undefined; } };
@@ -31,7 +32,7 @@ global.document = {
 };
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 
-const { __test: budgetUi } = await import('../public/pages/budget/index.ts');
+const { budgetDoor: budgetUi } = await import('./budget-door.js');
 const { formatMoney, currencySymbol, amountPlaceholder } = await import('../public/utils/money.js');
 
 const ACCOUNTS = [
@@ -59,7 +60,8 @@ function dialog(entry) {
   } finally {
     if (prev === undefined) delete globalThis.__openModal; else globalThis.__openModal = prev;
   }
-  return last.content;
+  // Seit Budget PR 2c zeichnet der Dialog per mount.
+  return mountedMarkup(last ?? {});
 }
 
 /** Ein Panel aus Attrappen fuer genau die Felder, die der Dialog liest. */
@@ -118,7 +120,7 @@ test('Kontoseite: Saldo und Rahmen stehen in der Kontowaehrung; der Startsaldo s
   assert.doesNotMatch(html, /metric-grid--rail/);
   assert.ok(html.indexOf('budget-glance--everywhere') < html.indexOf('budget-accounts__list'), 'die Zahl steht ueber den Konten');
   const src = pageSource('budget');
-  assert.match(src, /const start = `<div class="budget-list-header__filter">\$\{esc\(t\('budget\.startingBalanceShort'\)\)\}/, 'der Startsaldo steht im Kopf des Kontoauszugs');
+  assert.match(src, /const start = html`<div class="budget-list-header__filter">\$\{`\$\{t\('budget\.startingBalanceShort'\)\}/, 'der Startsaldo steht im Kopf des Kontoauszugs');
   assert.ok(html.includes(formatMoney(460, 'USD')), 'verfuegbarer Rahmen in Dollar');
   assert.ok(html.includes(formatMoney(100, 'EUR')), 'das Konto ohne eigene Waehrung in der Budget-Waehrung');
   assert.ok(!html.includes(formatMoney(5000, 'EUR')), 'kein Yen-Betrag mit Euro-Zeichen');

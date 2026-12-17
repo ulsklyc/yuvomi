@@ -8,7 +8,9 @@ import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { moduleAccess } from '/permissions.js';
 import { findPageFab } from '/utils/fab.js';
 import { splitViewDetailHtml } from '/utils/master-detail.js';
-import { renderAppPage, renderPageHeader, renderPageTitle, renderPageBody, renderPageActions, renderListSection } from '/utils/page-layout.js';
+import { html } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import { appPageFrame, listSectionFrame, pageActionsFrame, pageBodyFrame, pageHeaderFrame, pageTitleFrame } from '/utils/page-frame.ts';
 import { state } from './state.ts';
 import { readOnly } from './common.ts';
 import { renderList } from './views/list.ts';
@@ -56,59 +58,57 @@ export function importActionHtml() {
 }
 
 export function renderPage() {
-  // Reference page for PAGE-COMPOSITION.md: geometry only via page-layout helpers.
+  // Reference page for PAGE-COMPOSITION.md: geometry only via the page frame
+  // (utils/page-frame.ts, the lit twin of the page-layout helpers).
   // Header and body sections share --layout-reading (PAGE-002).
-  state._container!.replaceChildren();
   const tools = importActionHtml();
-  state._container!.insertAdjacentHTML('beforeend', renderAppPage({
+  draw(state._container!, appPageFrame({
     mode: 'reading',
     // Liste + Detail (R10 L5, A2): am Desktop liessen die Geburtstage rechts
     // 436px leer. Die Seitenwurzel ist der Container der Schwelle.
     className: 'birthdays-page app-page--list-detail app-page--fold-head',
     legacyAlias: false,
-    header: renderPageHeader({
+    header: pageHeaderFrame({
       wrap: true,
       narrow: true,
       titleTools: true,
       // Ohne Werkzeug gibt es kein "...", die Lupe bleibt dann stehen (#2443).
       foldSearch: Boolean(tools),
       className: 'birthdays-toolbar',
-      title: renderPageTitle(t('birthdays.title')),
-      center: renderPageSearch({
+      title: pageTitleFrame(t('birthdays.title')),
+      center: html`${foreign(renderPageSearch({
         id: 'birthdays-search',
         label: t('birthdays.searchPlaceholder'),
         placeholder: t('birthdays.searchPlaceholder'),
         value: state.query,
         clearLabel: t('common.searchClear'),
         className: 'birthdays-toolbar__search page-toolbar__center',
-      }),
+      }))}`,
       // Actions slot: Import + desktop-docked primary (dockFabIntoToolbar).
       // Welche zwei Rechte der Import-Knopf braucht, steht an
       // `importActionHtml()`; die Durchsetzung bleibt serverseitig.
-      actions: renderPageActions(tools),
+      actions: pageActionsFrame(html`${foreign(tools)}`),
     }),
-    body: renderPageBody({
-      content: [
-        // Der Dauerhinweis „erscheint auch im Kalender" stand hier als 41px
-        // ueber jeder Liste (R16). Er steht wortgleich im Dialog, an der
-        // Stelle, an der die Entscheidung faellt.
-        renderListSection({
-          className: 'birthdays-list-section',
-          content: `
+    body: pageBodyFrame({
+      // Der Dauerhinweis „erscheint auch im Kalender" stand hier als 41px
+      // ueber jeder Liste (R16). Er steht wortgleich im Dialog, an der
+      // Stelle, an der die Entscheidung faellt.
+      content: listSectionFrame({
+        className: 'birthdays-list-section',
+        content: html`
             <div class="split-view birthdays-split">
               <div class="split-view__list birthdays-split__list">
                 <div class="row-carrier birthdays-list" id="birthdays-list"></div>
               </div>
-              ${splitViewDetailHtml({
+              ${foreign(splitViewDetailHtml({
                 id: 'birthdays',
                 label: t('birthdays.detailPaneLabel'),
                 empty: { icon: 'cake', title: t('birthdays.pickOne'), hint: t('birthdays.pickOneHint') },
-              })}
+              }))}
             </div>`,
-        }),
-      ].join('\n'),
+      }),
     }),
-    trailing: `
+    trailing: html`
       <button class="page-fab" id="fab-new-birthday" aria-label="${t('birthdays.addButton')}" data-dock-label="${t('newLabel.birthdays')}">
         <i data-lucide="plus" class="icon-xl" aria-hidden="true"></i>
       </button>`,

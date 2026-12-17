@@ -137,11 +137,11 @@ test('„Abbrechen" wirkt auch in einem nachträglich gebauten Formular (#738)',
 test('die Module mit Leseansicht nutzen genau diese Abbrechen-API (#738)', async () => {
   // Die zweite Hälfte des Nachweises: Der delegierte Listener oben hilft nur,
   // wenn die nachgeladenen Formulare wirklich data-action="close-modal" tragen.
-  // Ohne diese Kopplung liefe der Guard über eine leere Menge.
+  // Ohne diese Kopplung liefe der Guard über eine leere Menge. Den Einkauf misst
+  // test:shopping-page an seinen gezeichneten Dialogen.
   for (const [name, src] of [
     ['tasks.js', await tasksJs()],
     ['recipes.js', await read('public/pages/recipes.js')],
-    ['shopping.js', await pageSource('shopping')],
   ]) {
     assert.match(src, /data-action="close-modal"/, `${name} baut sein Abbrechen über die geteilte API`);
   }

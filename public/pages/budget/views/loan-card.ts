@@ -2,10 +2,12 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t, getNumberFormat } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
 import { todayKey } from '/shared/date.js';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { state } from '../state.ts';
 import { readOnly } from '../read-only.ts';
@@ -85,13 +87,12 @@ export function loanPaymentDate(loan: BudgetLoan) {
   return loan.next_due_date || todayKey();
 }
 
-export function renderLoanCard(loan: BudgetLoan) {
+export function renderLoanCard(loan: BudgetLoan): Markup {
   const paidPct = Math.min(100, Math.round((loan.paid_amount / loan.total_amount) * 100));
   const nextDue = loanNextDueLabel(loan);
   // is_settled statt der Raten-Zaehlung: ein frueh volltilgtes Zins-Darlehen hat
   // noch ungebuchte Plan-Raten, aber nichts mehr zu bezahlen (#954). Der Server
   // wiese die Buchung ohnehin mit 409 ab - der Knopf soll das nicht erst anbieten.
-  const payDisabled = loan.is_settled ? 'disabled' : '';
   // Führende Zahl ist bei verzinsten Darlehen die Restschuld, nicht die Summe der
   // Restraten: Letztere enthält die Zinsen der Restlaufzeit und weicht deshalb von
   // dem ab, was die Bank als offenen Betrag meldet. Bezugsgröße darunter ist dann
@@ -101,7 +102,7 @@ export function renderLoanCard(loan: BudgetLoan) {
   const leadAmount = interest ? loan.remaining_principal : loan.remaining_amount;
   const leadTotal = interest ? interest.principal : loan.total_amount;
 
-  return `
+  return html`
     <article class="budget-loan-card" data-loan-id="${loan.id}">
       <div class="budget-loan-card__main">
         <div class="budget-loan-card__title-row">
@@ -110,18 +111,18 @@ export function renderLoanCard(loan: BudgetLoan) {
               * EIN OEFFNEN-WEG (Critique 2026-10-16, D6): Titel und Karte
               * oeffnen; der Chevron ist weg (er heisst "navigiert", hier geht
               * ein Blatt auf), der Trichter steht als Eintrag im Mehr-Knopf -
-              * ein Umschalter mit Haken, der Zustand bleibt ansagbar. */ ''}
+              * ein Umschalter mit Haken, der Zustand bleibt ansagbar. */ nothing}
           <button type="button" class="budget-loan-card__open" data-loan-id="${loan.id}" aria-haspopup="dialog">
-            <span class="budget-loan-card__title">${esc(loan.title)}</span>
+            <span class="budget-loan-card__title">${loan.title}</span>
           </button>
         </div>
         <div class="budget-loan-card__meta">${t(isBorrowedLoan(loan)
           ? 'budget.loanDirectionBorrowedBadge'
-          : 'budget.loanDirectionLentBadge')} · ${esc(loan.borrower)} · ${t('budget.loanInstallmentMeta', {
+          : 'budget.loanDirectionLentBadge')} · ${loan.borrower} · ${t('budget.loanInstallmentMeta', {
           paid: loan.paid_installments,
           total: loan.installment_count,
         })}</div>
-        ${loan.interest ? `<div class="budget-loan-card__meta budget-loan-card__interest">${esc(loanInterestMeta(loan.interest, loan))}</div>` : ''}
+        ${loan.interest ? html`<div class="budget-loan-card__meta budget-loan-card__interest">${loanInterestMeta(loan.interest, loan)}</div>` : nothing}
       </div>
       <div class="budget-loan-card__amounts">
         ${/* DIE ZAHL ZUERST, DAS ETIKETT IN DER BEZUGSZEILE (R22, D9). Als
@@ -129,12 +130,12 @@ export function renderLoanCard(loan: BudgetLoan) {
              Kennzahl "Restschuld" der Seitenleiste - dasselbe Wort zweimal
              uebereinander, und die Karte begann mit einem Etikett statt mit
              ihrer Zahl. Gesagt werden muss es weiter (Restschuld ist nicht die
-             Summe der Restraten), jetzt leise vor der Bezugsgroesse. */ ''}
+             Summe der Restraten), jetzt leise vor der Bezugsgroesse. */ nothing}
         <strong>${formatLoanAmount(leadAmount, loan)}</strong>
-        <span>${interest ? `<span class="budget-loan-card__amount-label">${t(isBorrowedLoan(loan) ? 'budget.loanRemainingPrincipal' : 'budget.loanOwedToYou')}</span> · ` : ''}${t('budget.loanRemainingOf', { total: formatLoanAmount(leadTotal, loan) })}</span>
+        <span>${interest ? html`<span class="budget-loan-card__amount-label">${t(isBorrowedLoan(loan) ? 'budget.loanRemainingPrincipal' : 'budget.loanOwedToYou')}</span> · ` : nothing}${t('budget.loanRemainingOf', { total: formatLoanAmount(leadTotal, loan) })}</span>
         ${loan.is_foreign_currency
-          ? `<span class="budget-loan-card__converted">${loanBudgetEquivalent(leadAmount, loan)}</span>`
-          : ''}
+          ? html`<span class="budget-loan-card__converted">${loanBudgetEquivalent(leadAmount, loan)}</span>`
+          : nothing}
       </div>
       <div class="budget-loan-card__progress" role="progressbar"
            aria-valuenow="${paidPct}" aria-valuemin="0" aria-valuemax="100"
@@ -145,30 +146,30 @@ export function renderLoanCard(loan: BudgetLoan) {
         ${/* EINE DATUMSZEILE (Critique R24 G4-Budget-P3-7): "Naechste" und
             * "Ende voraussichtlich" standen als zwei Zeilen neben der
             * Endzone. Jetzt ein Satz; der Monat der letzten Rate (#1706)
-            * faellt weg, wenn ihn der Server nicht kennt. */ ''}
+            * faellt weg, wenn ihn der Server nicht kennt. */ nothing}
         <div class="budget-loan-card__dates">
-          <span>${t('budget.loanNextDue', { month: nextDue })}${loan.projected_end_month ? `<span class="budget-loan-card__end"> · ${t('budget.loanProjectedEnd', { month: formatMonthLabel(loan.projected_end_month) })}</span>` : ''}</span>
+          <span>${t('budget.loanNextDue', { month: nextDue })}${loan.projected_end_month ? html`<span class="budget-loan-card__end"> · ${t('budget.loanProjectedEnd', { month: formatMonthLabel(loan.projected_end_month) })}</span>` : nothing}</span>
         </div>
         ${/* Bei `budget: read` gehen alle drei: Bearbeiten, Loeschen und das
             * Buchen einer Rate schreiben. Faelligkeit, Fortschritt und der
-            * Bericht hinter der Karte bleiben - sie sind die Auskunft. */ ''}
+            * Bericht hinter der Karte bleiben - sie sind die Auskunft. */ nothing}
         ${/* EINE ZEILENBEDIENUNG (R14 P8): Bearbeiten und Loeschen stehen im
             * Bericht, den die Karte oeffnet (openLoanReport) - an der Karte
-            * bleibt nur „Rate buchen". */ ''}
+            * bleibt nur „Rate buchen". */ nothing}
         ${/* DIE ENDZONE DER KARTE IST DIE DER ZEILE (R23, Critique G4 "fuenf
             * Endzonen"): [eine Handlung][Mehr], unten rechts. Der Mehr-Knopf
             * stand zwischen Titel und Betrag, mitten in der Karte - an keiner
-            * Kante, an der eine Zeile, ein Konto oder ein Abo ihn fuehrt. */ ''}
+            * Kante, an der eine Zeile, ein Konto oder ein Abo ihn fuehrt. */ nothing}
         <div class="budget-loan-card__endzone">
-        ${readOnly() ? '' : `<div class="budget-loan-card__actions">
+        ${readOnly() ? nothing : html`<div class="budget-loan-card__actions">
           ${/* Sekundaer, nicht primaer (Critique 2026-09-25): drei Darlehen
               * zeigten drei violette Primaerknoepfe nebeneinander, und keiner
-              * war der Weg der Seite. Der steht im Kopf („+ Darlehen"). */ ''}
-          <button class="btn btn--secondary btn--sm" data-action="loan-pay" data-id="${loan.id}" ${payDisabled}>
+              * war der Weg der Seite. Der steht im Kopf („+ Darlehen"). */ nothing}
+          <button class="btn btn--secondary btn--sm" data-action="loan-pay" data-id="${loan.id}" ?disabled=${loan.is_settled}>
             ${t(isBorrowedLoan(loan) ? 'budget.loanBookInstallment' : 'budget.loanReceiveRepayment')}
           </button>
         </div>`}
-          ${rowMenuHtml({
+          ${foreign(rowMenuHtml({
     id: `budget-loan-menu-${loan.id}`,
     label: t('common.moreActionsNamed', { name: loan.title }),
     className: 'budget-loan-card__more',
@@ -176,7 +177,7 @@ export function renderLoanCard(loan: BudgetLoan) {
       { action: 'loan-filter', id: loan.id, icon: 'filter', label: t('budget.filterLoanTransactions'),
         checked: state.loanFilterId === loan.id },
     ],
-  })}
+  }))}
         </div>
       </div>
     </article>

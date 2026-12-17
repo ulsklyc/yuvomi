@@ -60,9 +60,9 @@ export function pagesInBothForms(dir = PAGES_DIR) {
  * @returns {string}
  */
 export function pageSource(module, dir = PAGES_DIR) {
-  if (module === 'shopping' && dir === PAGES_DIR) return shoppingSource();
   if (module === 'budget' && dir === PAGES_DIR) return budgetSource();
   if (module === 'pantry' && dir === PAGES_DIR) return pantrySource();
+  if (module === 'schedule' && dir === PAGES_DIR) return scheduleSource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
@@ -243,52 +243,7 @@ const HEALTH_PART_ORDER = [
 ];
 
 /**
- * The parts of the shopping page in the order their code first stood in shopping.js before the
- * cut (phase 4 C, shopping PR 2): a reader that slices between two neighbouring functions still
- * finds them in this order. A part that is missing here throws in shoppingSource().
- */
-export const SHOPPING_PART_ORDER = [
-  'model.ts', 'state.ts', 'types.ts', 'storage.ts', 'views/list.ts', 'access.ts', 'bulk.ts', 'sync.ts', 'item-actions.ts',
-  'views/tabs.ts', 'dialogs/send.ts', 'dialogs/duplicate.ts', 'views/reveal.ts', 'views/item-row.ts', 'views/quick-add.ts',
-  'views/reorder.ts', 'views/placement.ts', 'prices.ts', 'views/summary.ts', 'dialogs/item-details.ts',
-  'quantity.ts', 'dialogs/pantry-transfer.ts', 'data.ts', 'dialogs/meal-import.ts', 'live.ts', 'errors.ts',
-  'choices.ts', 'events.ts', 'dialogs/managers.ts', 'index.ts', 'test-hooks.ts',
-];
-
-/**
- * TRANSITIONAL: the shopping page as the suites that read shopping.js as text knew it, before it
- * was cut into public/pages/shopping/ (phase 4 C, shopping PR 2). The parts in
- * SHOPPING_PART_ORDER, the heads of all parts (comment, imports) first, typed code as Node runs
- * it with the room of the types closed up (typesClosedUp, as healthSource), the module lets read
- * through `shopState.` and the calls up through `shopHooks.` written bare again, the fields of
- * shopState written as the lets they were, and the `export ` the cut put before a shared name
- * dropped. Goes with the shopping text readers (shopping PR 3).
- * @returns {string}
- */
-export function shoppingSource() {
-  const dir = join(PAGES_DIR, 'shopping');
-  const missing = pageSourceFiles(dir).filter((file) => !SHOPPING_PART_ORDER.includes(file));
-  if (missing.length) throw new Error(`shoppingSource: parts without a place in SHOPPING_PART_ORDER: ${missing.join(', ')}`);
-  const parts = SHOPPING_PART_ORDER.map((file) => partHeadAndBody(typesClosedUp(readFileSync(join(dir, file), 'utf8'))));
-  return [...parts.map((p) => p.head), ...parts.map((p) => p.body)]
-    .join('\n')
-    // The hooks object and its installation are the cut's own wiring.
-    .replace(/^export const shopHooks = \{\n[\s\S]*?^\};\n/m, '')
-    .replace(/^shopHooks\.([A-Za-z_$][\w$]*) = \1;\n/gm, '')
-    .replace(/^ {2}get render\(\) \{ return shopHooks\.render; \},$/m, '  render,')
-    // The door was the exported object itself before it got its loose type.
-    .replace(/^const testDoor = \{$/m, 'export const __test = {')
-    .replace(/^export const __test = testDoor;\n/m, '')
-    .replace(/\bshop(State|Hooks)\.(?=[A-Za-z_$])/g, '')
-    .replace(/^export (?!async function render\b|const __test\b)/gm, '')
-    // The fields of shopState were the module lets of shopping.js.
-    .replace(/^const shopState = \{\n([\s\S]*?)^\};$/m, (block, body) => body
-      .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( \/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => `let ${name} = ${init};${comment}`)
-      .replace(/^ {2}/gm, ''));
-}
-
-/**
- * TRANSITIONAL (goes with shoppingSource): a part split into its head (the leading comment, the
+ * TRANSITIONAL (goes with budgetSource): a part split into its head (the leading comment, the
  * imports and re-exports) and the code after it.
  * @param {string} src
  * @returns {{ head: string, body: string }}
@@ -322,7 +277,7 @@ export const BUDGET_PART_ORDER = [
   'views/ledger-tools.ts', 'views/filters.ts', 'views/entry-rows.ts', 'views/accounts.ts', 'dialogs/account.ts',
   'views/loans.ts', 'dialogs/loan-report.ts', 'views/loan-card.ts', 'dialogs/category-manager.ts', 'responsible.ts',
   'dialogs/entry-read.ts', 'dialogs/entry-form.ts', 'refusals.ts', 'dialogs/loan-form.ts', 'dialogs/loan-save.ts',
-  'entry-actions.ts', 'dialogs/series.ts', 'test-hooks.ts',
+  'entry-actions.ts', 'dialogs/series.ts', 'attrs.ts', 'test-hooks.ts',
 ];
 
 /**
@@ -430,5 +385,49 @@ export function pantrySource() {
     // The fields of pantryMod were the module lets of pantry.js.
     .replace(/^const pantryMod(?:: [\w<>]+)? = \{\n([\s\S]*?)^\};$/m, (block, body) => body
       .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( +\/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => `let ${name} = ${init};${comment}`)
+      .replace(/^ {2}/gm, ''));
+}
+
+/**
+ * The parts of the schedule page in the order their code first stood in schedule.js before the
+ * cut (phase 4 C, schedule PR 2): a reader that slices between two neighbouring functions still
+ * finds them in this order. A part that is missing here throws in scheduleSource().
+ */
+export const SCHEDULE_PART_ORDER = [
+  'state.ts', 'types.ts', 'presets.ts', 'form-values.ts', 'access.ts', 'model.ts', 'errors.ts', 'range-fields.ts', 'data.ts',
+  'form-fields.ts', 'views/statistics.ts', 'views/shell.ts', 'views/shift-types.ts', 'views/patterns.ts',
+  'views/occurrences.ts', 'views/planning.ts', 'entry-detail.ts', 'views/overview.ts', 'index.ts', 'dialogs/editor.ts',
+  'dialogs/occurrence-edit.ts', 'dialogs/create.ts', 'dialogs/custom-field.ts', 'dialogs/shift-type.ts',
+  'dialogs/pattern.ts', 'forms.ts', 'actions.ts', 'test-hooks.ts',
+];
+
+/**
+ * TRANSITIONAL: the schedule page as the suites that read schedule.js as text knew it, before it
+ * was cut into public/pages/schedule/ (phase 4 C, schedule PR 2). The parts in
+ * SCHEDULE_PART_ORDER, the heads of all parts (comment, imports) first, typed code with the room
+ * of the types closed up, the module lets read through `scheduleMod.` and the calls up through
+ * `scheduleHooks.` written bare again, the fields of scheduleMod written as the lets they were,
+ * and the `export ` the cut put before a shared name dropped. Goes with the schedule text readers
+ * (schedule PR 3).
+ * @returns {string}
+ */
+export function scheduleSource() {
+  const dir = join(PAGES_DIR, 'schedule');
+  const missing = pageSourceFiles(dir).filter((file) => !SCHEDULE_PART_ORDER.includes(file));
+  if (missing.length) throw new Error(`scheduleSource: parts without a place in SCHEDULE_PART_ORDER: ${missing.join(', ')}`);
+  const parts = SCHEDULE_PART_ORDER.map((file) => partHeadAndBody(typesClosedUp(readFileSync(join(dir, file), 'utf8'))));
+  return [...parts.map((p) => p.head), ...parts.map((p) => p.body)]
+    .join('\n')
+    // The hooks object and its installation are the cut's own wiring.
+    .replace(/^export const scheduleHooks = \{\n[\s\S]*?^\};\n/m, '')
+    .replace(/^scheduleHooks\.([A-Za-z_$][\w$]*) = \1;\n/gm, '')
+    // The door was the exported object itself before it got its loose type.
+    .replace(/^const testDoor = \{$/m, 'export const __test = {')
+    .replace(/^export const __test(?:: LooseDoor<typeof testDoor>)? = testDoor;\n/m, '')
+    .replace(/\bschedule(Mod|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!async function render\b|async function update\b|const __test\b)/gm, '')
+    // The fields of scheduleMod were the module lets of schedule.js.
+    .replace(/^const scheduleMod(?:: [A-Za-z]+)? = \{\n([\s\S]*?)^\};$/m, (block, body) => body
+      .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( +\/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => init === 'undefined' ? `let ${name};${comment}` : `let ${name} = ${init};${comment}`)
       .replace(/^ {2}/gm, ''));
 }

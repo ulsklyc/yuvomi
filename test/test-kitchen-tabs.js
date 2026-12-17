@@ -557,11 +557,7 @@ test('R24 E3: der aktive Reiter ist eine getoente Kapsel ohne Ring, das Segment 
     assert.match(rule.body, /box-shadow:\s*none/, `${selector}: kein Ring, kein Schatten`);
     assert.doesNotMatch(rule.body, /--seg-active-(?:bg|shadow)/, `${selector}: nicht der Segment-Daumen`);
   }
-  // Die Listen-Kapseln des Einkaufs sind Reiter (welche Liste) direkt unter
-  // der Kuechen-Leiste: dieselbe Flaeche, sonst zwei Zustandsbilder uebereinander.
-  const list = [...eachRule(readSrc('../public/styles/shopping.css'))].find((r) => !r.at.length && r.selector === '.list-tab--active');
-  assert.match(list.body, /background-color:\s*color-mix\(in srgb,\s*var\(--module-accent, var\(--color-accent\)\) var\(--tint-state\),\s*transparent\)/);
-  assert.match(list.body, /box-shadow:\s*none/, 'Listen-Kapsel ohne Ring');
+  // Die Listen-Kapseln des Einkaufs (dieselbe Flaeche, ohne Ring) misst test:shopping-page an der gezeichneten Kapsel.
   const base = rules.find((r) => r.selector === '.seg-indicator');
   assert.match(base.body, /background-color:\s*var\(--seg-active-bg\)/, 'das Segment behaelt den Daumen');
   assert.match(base.body, /box-shadow:\s*var\(--seg-active-shadow\)/, 'und seine 3:1-Kante');
@@ -590,14 +586,12 @@ test('Trailing-Zone: Rezepte und Vorrat fuellen die Zone, Mahlzeiten und Einkauf
   const recipes  = readSrc('../public/pages/recipes.js');
   const pantry   = pageSource('pantry');
   const meals    = pageSource('meals');
-  const shopping = pageSource('shopping');
 
   assert.match(recipes,  /mountKitchenSearchTrailing\b/, 'Rezepte: mountKitchenSearchTrailing setzt den Suchschalter in die Zone');
   assert.match(pantry,   /mountKitchenSearchTrailing\b/, 'Vorrat: mountKitchenSearchTrailing setzt den Suchschalter in die Zone');
   assert.doesNotMatch(meals,    /mountKitchenSearchTrailing\b/, 'Mahlzeiten: kein Suchschalter in der Zone');
-  assert.doesNotMatch(shopping, /mountKitchenSearchTrailing\b/, 'Einkauf: kein Suchschalter in der Zone');
   assert.match(meals,    /setKitchenTabsTrailing\(null\)/, 'Mahlzeiten: leert die Zone explizit');
-  assert.match(shopping, /setKitchenTabsTrailing\(null\)/, 'Einkauf: leert die Zone explizit');
+  // Einkauf: dass die Seite die Zone leert, misst test:shopping-page am Aufruf.
 });
 
 test('Trailing-Zone: der geteilte Helfer steckt den Schalter und klappt Zeile 2 erst beim Laden ein', () => {

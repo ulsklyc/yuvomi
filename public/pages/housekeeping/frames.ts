@@ -1,6 +1,6 @@
 /**
- * The lit-html twins of shared string helpers: the column frame of the tabs, the interval
- * sentence and the attributes of an amount field.
+ * The lit-html twins of shared string helpers: the interval sentence and the attributes of an
+ * amount field. The column frame of the tabs is the shared utils/page-columns-frame.ts.
  * Part of the housekeeping page; the entry and the order of the parts: housekeeping/index.ts.
  */
 
@@ -10,21 +10,6 @@ import { ElementAttributes } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { amountPlaceholder, amountToInput } from '/utils/money.js';
 import { sentenceParts } from '/utils/interval-sentence.js';
-
-/* DER SPALTENRAHMEN ALS LIT-ZWILLING von `renderPageColumns()` aus
- * utils/page-layout.js, nur mit den Optionen, die diese Seite nutzt (Haupt-
- * spalte, Spur). Der Helfer nimmt und gibt Strings; die Spalten muessten
- * dafuer wieder maskiert werden. Ein Paritaetstest (test-housekeeping-ui,
- * "Spaltenrahmen-Zwilling") zeichnet beide Seiten und vergleicht das Markup. */
-export function pageColumnsFrame({ main, rail = nothing }: { main: Markup; rail?: Markup }): Markup {
-  return html`<div class="page-columns">
-<div class="page-columns__main">
-${main}
-</div>${rail === nothing ? nothing : html`<div class="page-columns__rail">
-${rail}
-</div>`}
-</div>`;
-}
 
 /* DER INTERVALL-SATZ ALS LIT-ZWILLING von `intervalSentenceHtml()`
  * (utils/interval-sentence.js) fuer den Fall dieser Seite: ein Satzschluessel,

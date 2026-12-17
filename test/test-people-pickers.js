@@ -44,9 +44,9 @@ const { renderUserMultiSelect } = await import('../public/components/user-multi-
 globalThis.__renderUserMultiSelect = renderUserMultiSelect;
 
 const { setHouseholdSize } = await import('../public/utils/household.js');
-const { __test: budget } = await import('../public/pages/budget/index.ts');
+const { budgetDoor: budget } = await import('./budget-door.js');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-const { __test: schedule } = await import('../public/pages/schedule.js');
+const { __test: schedule } = await import('../public/pages/schedule/index.ts');
 
 // Anna ist das einzige Mitglied; Clara ist Hauspersonal und steht nur an
 // einem gespeicherten Datensatz (die Datensaetze nennen die Farbe `color`).
@@ -697,17 +697,15 @@ test('R19: tragen alle denselben Nachnamen, zeigt der Chip den Vornamen - der vo
 // keinen Chip. Nur die EINZELWAHL (der Koch einer Mahlzeit) behaelt "Niemand":
 // dort ist es eine der Antworten, nicht das Fehlen einer.
 test('R21: die Mehrfachwahl fuehrt keinen Niemand-Chip, nur die Einzelwahl', async () => {
-  const { readFileSync } = await import('node:fs');
   const family = [{ id: 1, display_name: 'Alex Johnson' }, { id: 2, display_name: 'Leo Johnson' }];
   const multi = renderUserMultiSelect(family, [], 'x', 'tasks.assignedLabel');
   assert.doesNotMatch(multi, /user-ms__none/, 'keine Niemand-Option in der Reihe');
   assert.equal((multi.match(/class="user-ms__checkbox"/g) || []).length, 2, 'nur die Personen');
   const single = renderUserMultiSelect(family, [], 'meal_cook', 'meals.cookLabel', 'userMultiSelect.nobody');
   assert.match(single, /user-ms__option--none/, 'wer einen Schluessel fuer "Niemand" uebergibt, bekommt den Chip');
-  const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
   assert.match(pageSource('meals'), /renderUserMultiSelect\(people(?: as [^,]+)?, cook \? \[cook\.id\] : \[\], COOK_INPUT, 'meals\.cookLabel', 'userMultiSelect\.nobody'\)/,
     'der Koch ist eine Einzelwahl und behaelt "Niemand"');
-  assert.doesNotMatch(src('../public/pages/schedule.js'), /overviewClearSelection/, 'der Vergleich leert die Auswahl ohne eigenen Chip');
+  assert.doesNotMatch(pageSource('schedule'), /overviewClearSelection/, 'der Vergleich leert die Auswahl ohne eigenen Chip');
 });
 
 // --------------------------------------------------------------------------
