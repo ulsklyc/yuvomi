@@ -78,7 +78,6 @@ export function rebuildWall(container: Element, shell: HTMLElement, { data, weat
   const doc = globalThis.document;
   const { key: keepFocus } = captureRebuildFocus(shell, doc?.activeElement, doc?.body);
   draw(shell, renderWallSurface(data, weather, { failed, updatedAt, screensaverEnabled, isDisplay }));
-  if (globalThis.window?.lucide) globalThis.window.lucide.createIcons({ el: shell });
   wireWallSurface(container, rerender, signal);
   restoreFocusAfterRebuild(container, [keepFocus, takeWallFocusIntent('enter') ? '#wall-surface' : null]);
   // Die Titel unter den Gesichtern folgen dem Platz: nach jedem Aufbau von der

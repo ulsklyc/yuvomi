@@ -398,7 +398,6 @@ function renderHistory(view: FastingView, writable: boolean) {
   if (!list) return;
   const rows = view.rows!.filter((row) => !pendingDeletes.has(deleteKey(view.self, row.id)));
   draw(list, rows.length ? html`<ul class="fasting-history">${rows.map((row) => html`<li class="fasting-history__row"><div class="fasting-history__dates"><strong>${fastingStamp(row.start_at, row.start_tzid)}</strong><span>${fastingStamp(row.end_at, row.start_tzid)}</span>${row.note ? html`<p>${row.note}</p>` : nothing}</div><div class="fasting-history__summary"><strong>${formatFastingDuration((Date.parse(row.end_at) - Date.parse(row.start_at)) / 60000)}</strong>${row.rating ? html`<span aria-label="${t('health.fasting.ratingValue', { value: row.rating })}">${'★'.repeat(row.rating)}${'☆'.repeat(5 - row.rating)}</span>` : nothing}</div>${writable ? html`<div class="fasting-history__actions">${foreign(historyActionsHtml(row))}</div>` : nothing}</li>`)}</ul>` : html`<p class="empty-hint">${t('health.fasting.noHistory')}</p>`);
-  window.lucide?.createIcons({ el: list });
   list.querySelectorAll<HTMLElement>('[data-fast-edit]').forEach((button) => button.addEventListener('click', () => openFastingEditor(view.rows!.find((row) => row.id === Number(button.dataset.fastEdit)), () => refresh(view, { refreshStats: true }))));
   list.querySelectorAll<HTMLElement>('[data-fast-delete]').forEach((button) => button.addEventListener('click', () => {
     try { requireFastingWrite(); } catch (error) { showToast(fastingError(error), 'danger'); return; }

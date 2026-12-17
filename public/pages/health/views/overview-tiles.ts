@@ -461,5 +461,4 @@ function rerenderExportButtons(root = overview.root) {
   const host = root?.querySelector('#ov-export-buttons');
   if (!host) return;
   draw(host, html`${exportButtonsMarkup()}`);
-  if (window.lucide) window.lucide.createIcons({ el: host });
 }

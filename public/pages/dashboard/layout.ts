@@ -377,7 +377,6 @@ export async function mountExtensionWidgets(shell: Element, cfg: WidgetConfig[],
     } catch (err) {
       console.error(`[dashboard] Extension widget "${id}" konnte nicht gerendert werden`, err);
       draw(mount, renderWidgetError(id));
-      if (window.lucide) window.lucide.createIcons({ el: mount });
     }
   }));
 }

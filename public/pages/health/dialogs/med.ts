@@ -289,7 +289,6 @@ function renderSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft:
         <i data-lucide="plus" aria-hidden="true"></i>${t('health.meds.schedule.add')}
       </button>
     </div>`);
-  if (window.lucide) window.lucide.createIcons({ el: host });
   wireSchedEditor(panel, med, draft);
 }
 

@@ -241,7 +241,6 @@ export function renderReports(content: HTMLElement) {
     : t('housekeeping.noVisitReportsInMonth', { month: formatMonthLabel(shownMonth) })}</p>`}
     </section>`,
   }));
-  if (window.lucide) window.lucide.createIcons({ el: content });
   syncReportPeriod(content);
 
   // Dieselben Wege wie in Uebersicht und Protokoll (wireVisitRows); bei

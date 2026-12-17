@@ -50,7 +50,6 @@ export function renderPdfPages(container: HTMLElement | null, previewUrl: string
     draw(content, docHooks.renderViewerFallback!(doc, {
       hint: t('documents.viewerPdfFallbackHint'), icon: 'alert-triangle', alert: true,
     }));
-    if (window.lucide) window.lucide.createIcons({ el: content });
   };
 
   (async () => {
@@ -162,7 +161,6 @@ export function renderPdfPages(container: HTMLElement | null, previewUrl: string
           if (wrap) {
             wrap.style.aspectRatio = '';
             draw(wrap, html`<div class="document-viewer__pdf-page-error"><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('documents.viewerPdfPageError')}</span></div>`);
-            if (window.lucide) window.lucide.createIcons({ el: wrap });
           }
         } finally {
           inFlight.delete(n);

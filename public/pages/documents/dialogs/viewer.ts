@@ -354,7 +354,6 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
           .catch(() => {
             if (!body) return;
             draw(body, renderViewerUnsupported(doc));
-            if (window.lucide) window.lucide.createIcons({ el: body });
           });
       }
     },

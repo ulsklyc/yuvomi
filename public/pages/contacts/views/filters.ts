@@ -72,7 +72,6 @@ export function renderCategoryFilters() {
     if (bar.dataset.chips === signature && button) { syncFilterButton(button, active ? 1 : 0); return; }
     bar.dataset.chips = signature;
     draw(bar, html`${foreign(filterButtonHtml({ id: 'contacts-category-filter', count: active ? 1 : 0, showLabel: true }))}`);
-    if (window.lucide) window.lucide.createIcons({ el: bar });
     return;
   }
   const chips = () => bar.querySelectorAll<HTMLElement>('[data-cat]');
@@ -95,7 +94,6 @@ export function renderCategoryFilters() {
     return html`<button class="filter-chip filter-chip--sm contact-filter-chip${on ? ' filter-chip--active contact-filter-chip--active' : ''}" data-cat=${c.key} aria-pressed="${on ? 'true' : 'false'}">${categoryIcon(c.key)} ${catLabel(c.key)}</button>`;
   });
   draw(bar, html`${allChip}${catChips}`);
-  if (window.lucide) window.lucide.createIcons({ el: bar });
   // Schneidet die Reihe, wird sie zum Knopf (siehe oben). Ohne Layout (Sonden,
   // verborgene Spalte) ist clientWidth 0 - dann bleibt es bei den Chips.
   if (bar.clientWidth > 0 && bar.scrollWidth > bar.clientWidth + 1) {

@@ -259,7 +259,6 @@ function renderFolderUploadPreview(panel: FolderUploadPanel): FolderUploadPlan |
     <div class="folder-upload-progress" id="folder-upload-progress" aria-live="polite"></div>
     <button class="btn btn--secondary" type="button" data-folder-upload-cancel hidden>${t('common.cancel')}</button>
   `);
-  if (window.lucide) lucide.createIcons({ el: host });
 
   const submit = panel.querySelector('#document-submit');
   if (submit) submit.textContent = t('documents.folderUpload.uploadAction', { count: plan.counts.upload });
