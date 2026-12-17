@@ -1771,8 +1771,20 @@ test('die Feiertage der Schichtplan-Uebersicht behalten ihre Farbe ohne color-mi
   };
 
   assert.ok(dot.length && last(dot, 'content') !== undefined && !/^none$/.test(last(dot, 'content') ?? ''), 'vor dem Namen steht ein Punkt');
-  assert.ok(last(dot, 'display') !== 'none' && !/^0(px)?$/.test(last(dot, 'inline-size') ?? '') && !/^0(px)?$/.test(last(dot, 'block-size') ?? ''), 'der Punkt hat eine Flaeche');
-  const dotChain = resolve(last(dot, 'background') ?? last(dot, 'background-color'));
+  // Eine Flaeche: ein display, das Groessen annimmt (ein inline-Pseudo ist 0x0),
+  // und beide Groessen gesetzt, ueber die Token-Kette zu einer Laenge > 0.
+  assert.ok(['inline-block', 'block', 'inline-flex', 'flex', 'inline-grid', 'grid'].includes(String(last(dot, 'display'))), `der Punkt nimmt eine Groesse an: display ${last(dot, 'display')}`);
+  for (const size of ['inline-size', 'block-size']) {
+    const chain = resolve(last(dot, size));
+    const length = /^([\d.]+)(px|rem|em)$/.exec(String(chain.at(-1)).trim());
+    assert.ok(length && Number(length[1]) > 0, `der Punkt hat eine ${size} > 0: ${chain.join(' -> ')}`);
+  }
+  // Die Farbe traegt die Hintergrund-Deklaration, die in der Kaskade zuletzt
+  // gewinnt (background oder background-color, in Reihenfolge), und nichts
+  // blendet den Punkt aus oder um.
+  const paints = dot.flatMap((r) => declarations(r.body).filter((/** @type {any} */ d) => d.property === 'background' || d.property === 'background-color').map((/** @type {any} */ d) => String(d.value)));
+  for (const fade of ['opacity', 'filter', 'mix-blend-mode']) assert.equal(last(dot, fade), undefined, `der Punkt traegt kein ${fade}`);
+  const dotChain = resolve(paints.at(-1));
   assert.equal(dotChain.at(-1), 'var(--holi-color)', `der Punkt traegt die Farbe des Feiertags: ${dotChain.join(' -> ')}`);
   assert.ok(!dotChain.some((v) => /color-mix\(/.test(v)), `ohne color-mix() bleibt der Punkt Vollton: ${dotChain.join(' -> ')}`);
 
