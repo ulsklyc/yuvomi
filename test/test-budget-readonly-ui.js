@@ -857,8 +857,6 @@ test('Geteilte Ausgaben: Kopfknopf und Gruppe-Anlegen haengen am Recht', () => {
 // Die zweite Linie: der Riegel vor dem Effekt
 // -------------------------------------------------------------------------
 
-
-
 /** Ein Knoten mit Vorfahren und genau so viel `closest()`, wie der Riegel fragt. */
 function knoten(attrs, parent = null) {
   const passt = (sel) => {
@@ -928,8 +926,6 @@ test('der Riegel haengt in der ERFASSUNGSPHASE am Panel', () => {
   assert.match(fn(BUDGET_CODE, 'render'),
     /querySelector\('#budget-body'\)\?\.addEventListener\('click', readOnlyLatch, true\)/);
 });
-
-
 
 // Die zweite Linie bleibt Text: hinter ihr fragt jeder Einstieg noch einmal
 // (dritte Linie, unten), also aendert ihr Fehlen an der Seite nichts

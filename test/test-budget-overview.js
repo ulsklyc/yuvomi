@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import { withBudget, entryRow, accountRow, settle, typeSearch } from './budget-harness.js';
 import { stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
 import { setPermissions } from '../public/permissions.js';
+import { mountedMarkup } from './lit-markup.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 
@@ -85,8 +86,7 @@ test('#504: "Nur Ausgaben" laesst nur die Ausgaben-Karte stehen, der Schalter sa
     assert.equal(toggle.getAttribute('role'), 'switch');
     assert.equal(toggle.getAttribute('aria-checked'), 'false');
     assert.deepEqual(cardKinds(page.container), ['income', 'expenses', 'balance']);
-    page.tap('#budget-expenses-only');
-    await settle(10);
+    await page.tap('#budget-expenses-only');
     assert.deepEqual(cardKinds(page.container), ['expenses'], 'Einnahmen und Saldo entfallen');
     assert.ok(page.container.querySelector('.metric-grid')?.classList.contains('metric-grid--expenses-only'));
     assert.equal(page.container.querySelector('#budget-expenses-only')?.getAttribute('aria-checked'), 'true');
@@ -97,13 +97,11 @@ test('#504: "Nur Ausgaben" laesst nur die Ausgaben-Karte stehen, der Schalter sa
 
 test('#504: "Nur Ausgaben" bleibt auf dem Geraet (localStorage) und gilt beim naechsten Oeffnen ohne Server', async () => {
   await withBudget({ entries: [MIETE, GEHALT] }, async (page) => {
-    page.tap('#budget-expenses-only');
-    await settle(10);
+    await page.tap('#budget-expenses-only');
     assert.equal(page.stage.localStore.map.get(EXPENSES_ONLY_KEY), '1');
     assert.ok(!page.asked.some((path) => /preferences/.test(path) && !path.startsWith('/preferences')) && !page.asked.some((p) => /^(PUT|PATCH|POST) \/preferences/.test(p)),
       'kein Server-Roundtrip fuer die Anzeige-Praeferenz');
-    page.tap('#budget-expenses-only');
-    await settle(10);
+    await page.tap('#budget-expenses-only');
     assert.equal(page.stage.localStore.map.get(EXPENSES_ONLY_KEY), '0');
   });
   await withBudget({ entries: [MIETE, GEHALT], local: [[EXPENSES_ONLY_KEY, '1']] }, async (page) => {
@@ -146,8 +144,7 @@ test('Zukunftsmonat: die Bilanz heisst Prognose, der Saldo verliert den Ton der 
   await withBudget({ entries: [MIETE, GEHALT, NOV_MIETE, NOV_GEHALT] }, async (page) => {
     assert.equal(page.container.querySelector('#budget-summary-title')?.textContent, 'budget.summaryTitle');
     assert.ok(balanceCard(page.container).classList.contains('metric-card--balance-positive'), 'der laufende Monat bleibt eine Bilanz');
-    page.tap('#budget-next');
-    await settle(20);
+    await page.tap('#budget-next');
     assert.ok(page.asked.includes('/budget?month=2026-11'), 'Vorbedingung: der November ist geladen');
     assert.equal(page.container.querySelector('#budget-summary-title')?.textContent, 'budget.summaryTitleForecast', 'der Titel sagt es als Text');
     const card = balanceCard(page.container);
@@ -170,12 +167,13 @@ test('Zeilen nach heute: Ring statt Punkt, im laufenden Monat mit benanntem Symb
     assert.equal(mark?.getAttribute('aria-label'), 'budget.upcomingLabel');
     const dot = /** @type {FakeEl} */ (upcoming[0].querySelector('.budget-entry__indicator'));
     assert.equal(css.value(dot, 'background-color', { env: DESKTOP }), 'transparent', 'Form statt Farbe');
-    assert.ok(css.value(dot, 'box-shadow', { env: DESKTOP }), 'der Ring');
+    const ring = css.value(dot, 'box-shadow', { env: DESKTOP });
+    assert.ok(ring && ring !== 'none', `der Ring: ${ring}`);
     const past = /** @type {FakeEl} */ (page.container.querySelector('#budget-list .budget-entry[data-id="1"] .budget-entry__indicator'));
     assert.notEqual(css.value(past, 'background-color', { env: DESKTOP }), 'transparent', 'gebucht: ein gefuellter Punkt');
 
-    page.tap('#budget-next');
-    await settle(20);
+    await page.tap('#budget-next');
+    assert.ok(page.container.querySelector('#budget-list .budget-entry[data-id="23"]'), 'Vorbedingung: die erwartete Zeile steht im November');
     const nov = page.container.querySelector('#budget-list .budget-entry[data-id="22"]');
     assert.ok(nov?.classList.contains('budget-entry--upcoming'));
     assert.ok(!nov?.querySelector('[aria-label="budget.upcomingLabel"]'), 'im Prognose-Monat sagt es der Titel, nicht jede Zeile');
@@ -244,10 +242,23 @@ test('das Hauptbuch sucht ueber alle Monate beim Server, und ein Monatswechsel l
     assert.deepEqual([...page.container.querySelectorAll('#budget-list .budget-entry')].map((row) => row.getAttribute('data-id')).sort(), ['1', '5'],
       'Treffer aus beiden Monaten');
     const mark = page.asked.length;
-    page.tap('#budget-prev');
-    await settle(20);
+    await page.tap('#budget-prev');
     assert.ok(page.asked.slice(mark).some((path) => path.startsWith('/budget?q=miete')),
       'nach dem Laden eines Monats kommt die Suche mit (loadMonth)');
+  });
+});
+
+test('die Hauptbuch-Suche entprellt: zwei schnelle Eingaben sind EINE Anfrage mit dem letzten Wert', async () => {
+  await withBudget({ entries: [MIETE, MIETE_SEP] }, async (page) => {
+    const input = /** @type {any} */ (page.container.querySelector('#budget-ledger-search'));
+    const before = page.asked.length;
+    input.value = 'mi';
+    input.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('input', { target: input, bubbles: true }));
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    await typeSearch(input, 'miete');
+    const searches = page.asked.slice(before).filter((path) => path.startsWith('/budget?q='));
+    assert.deepEqual(searches.map((path) => new URL(path, 'http://x').searchParams.get('q')), ['miete'],
+      `nach 100 ms ueberholt: ${searches.join(', ')}`);
   });
 });
 
@@ -341,10 +352,13 @@ test('Darlehen: EINE Kurzzeile in jeder Breite, Leitwert Restschuld, keine Karte
     assert.ok(!loans.querySelector('.metric-grid, .budget-loans-more, [aria-controls]'), 'keine Karten, nichts aufzuklappen');
     assert.ok(!loans.querySelector('.budget-loans__summary'), 'die Summenzeile wiederholte die Restschuld und entfaellt');
     assert.equal(glance.querySelector('.budget-glance__label')?.textContent, 'budget.loanRemainingAmount', 'Leitwert ist die Restschuld');
-    for (const el of [glance, ...glance.querySelectorAll('*')]) {
-      assert.equal(budget.value(/** @type {FakeEl} */ (el), 'display', { env: PHONE }), null,
-        'budget.css fuehrt keine zweite Fassung der Kurzzeile (sie steht in panel.css)');
-    }
+    // Jede Regel von budget.css, die ein Element der Kurzzeile trifft, in
+    // jeder Breite und jedem Zustand (Pseudoklassen abgestreift): keine.
+    const bare = (/** @type {string} */ sel) => sel.replace(/::?[a-z-]+(?:\((?:[^()]|\([^()]*\))*\))?/g, '');
+    const hits = budget.rules.filter((rule) => [glance, ...glance.querySelectorAll('*')].some((el) =>
+      rule.selectors.some((sel) => { try { return el.matches(bare(sel)); } catch { return false; } })));
+    assert.deepEqual(hits.map((rule) => rule.selector), [],
+      'budget.css fuehrt keine zweite Fassung der Kurzzeile (sie steht in panel.css)');
   });
 });
 
@@ -399,8 +413,7 @@ test('R17/E4: ohne Knopf bei hoechstens drei geplanten, mit Knopf ab einer verst
   });
   const NOV = [1, 2, 3, 4].map((day) => entryRow({ id: 200 + day, title: `Nov ${day}`, amount: -10, category: 'housing', date: `2026-11-0${day}` }));
   await withBudget({ entries: [...GEBUCHT, ...NOV] }, async (page) => {
-    page.tap('#budget-next');
-    await settle(20);
+    await page.tap('#budget-next');
     assert.equal(page.container.querySelectorAll('#budget-list .budget-entry').length, 4, 'Vorbedingung: der November steht');
     assert.ok(!page.container.querySelector('.budget-ledger-section'), 'Prognose-Monat: der Titel der Bilanz sagt es');
   });
@@ -408,12 +421,13 @@ test('R17/E4: ohne Knopf bei hoechstens drei geplanten, mit Knopf ab einer verst
 
 test('R17/E4: der Aufklapper schaltet ohne Neuaufbau, auch bei Nur-lesen, und gilt nur fuer seinen Monat', async () => {
   for (const access of /** @type {const} */ (['write', 'read'])) {
-    await withBudget({ access, entries: [...GEPLANT, ...GEBUCHT, MIETE_SEP] }, async (page) => {
+    // Im September stehen vier offene Buchungen: auch dort gibt es "Geplant" mit Aufklapper.
+    const SEP_OFFEN = [130, 131, 132, 133].map((id, i) => entryRow({ id, title: `Offen ${i}`, amount: -10 - i, category: 'food', date: `2026-09-0${i + 1}`, is_pending: 1 }));
+    await withBudget({ access, entries: [...GEPLANT, ...GEBUCHT, MIETE_SEP, ...SEP_OFFEN] }, async (page) => {
       const planned = /** @type {FakeEl} */ (page.container.querySelector('.budget-ledger-section--planned'));
       const firstRow = planned.querySelector('.budget-entry');
       const writesBefore = page.asked.filter((path) => / /.test(path)).length;
-      page.tap('[data-action="toggle-planned"]');
-      await settle(5);
+      await page.tap('[data-action="toggle-planned"]');
       assert.ok(planned.classList.contains('is-expanded'), `${access}: aufgeklappt`);
       assert.equal(planned.querySelector('[data-action="toggle-planned"]')?.getAttribute('aria-expanded'), 'true');
       assert.equal(planned.querySelector('[data-action="toggle-planned"]')?.textContent.trim(), 'budget.showFewerCategories');
@@ -421,14 +435,14 @@ test('R17/E4: der Aufklapper schaltet ohne Neuaufbau, auch bei Nur-lesen, und gi
       assert.equal(page.asked.filter((path) => / /.test(path)).length, writesBefore, 'aufklappen liest nur');
       assert.equal(page.confirms.length, 0, `${access}: keine Rueckfrage des Nur-lesen-Riegels`);
 
-      page.tap('#budget-prev');
-      await settle(20);
-      page.tap('#budget-next');
-      await settle(20);
+      await page.tap('#budget-prev');
+      const september = page.container.querySelector('.budget-ledger-section--planned');
+      assert.ok(september?.querySelector('[data-action="toggle-planned"]'), 'Vorbedingung: der September hat seinen eigenen Aufklapper');
+      assert.ok(!september?.classList.contains('is-expanded'), 'der Nachbarmonat bleibt eingeklappt - der Zustand gehoert dem Monat');
+      await page.tap('#budget-next');
       assert.ok(page.container.querySelector('.budget-ledger-section--planned')?.classList.contains('is-expanded'),
         'zurueck im Monat: weiter aufgeklappt');
-      page.tap('[data-action="toggle-planned"]');
-      await settle(5);
+      await page.tap('[data-action="toggle-planned"]');
       assert.ok(!page.container.querySelector('.budget-ledger-section--planned')?.classList.contains('is-expanded'));
       assert.match(page.container.querySelector('[data-action="toggle-planned"]')?.textContent ?? '', /budget\.showAllPlanned\{"count":5\}/);
     });
@@ -451,8 +465,7 @@ test('R17/E4: eingeklappt sind die uebrigen Zeilen weg, geplante Betraege stehen
     assert.equal(css.value(list, 'box-shadow', { env: DESKTOP, state: has }), 'none');
     const rows = /** @type {FakeEl} */ (planned.querySelector('.budget-ledger-section__rows'));
     assert.equal(css.value(rows, 'box-shadow', { env: DESKTOP }), token('--shadow-sm'), 'die Abschnitte tragen sie');
-    page.tap('[data-action="toggle-planned"]');
-    await settle(5);
+    await page.tap('[data-action="toggle-planned"]');
     // Die Kaskade merkt sich ihr Ergebnis je Element: nach dem Umschalten ein frisches Blatt.
     assert.notEqual(stylesheet('../public/styles/budget.css').value(hidden, 'display', { env: DESKTOP }), 'none', 'aufgeklappt stehen alle');
   });
@@ -496,7 +509,13 @@ test('Budget: Reiterwechsel und Blaettern blenden in Schrittrichtung ein, "Aktue
   };
   try {
     await withBudget({ entries: [MIETE] }, async (page) => {
-      const step = async (/** @type {string} */ sel) => { page.tap(sel); await settle(20); return steps.at(-1); };
+      // Genau EIN Tausch je Schritt: ein Schritt ohne Tausch gaebe sonst die Richtung des vorigen zurueck.
+      const step = async (/** @type {string} */ sel) => {
+        const before = steps.length;
+        await page.tap(sel);
+        assert.equal(steps.length, before + 1, `${sel}: genau ein Tausch`);
+        return steps.at(-1);
+      };
       assert.equal(await step('#budget-next'), 1, 'weiter: von rechts');
       await step('#budget-prev');
       assert.equal(await step('#budget-prev'), -1, 'zurueck: von links');
@@ -504,6 +523,19 @@ test('Budget: Reiterwechsel und Blaettern blenden in Schrittrichtung ein, "Aktue
       assert.equal(await step('#budget-tab-accounts'), 1, 'Reiter nach rechts: von rechts');
       assert.equal(await step('#budget-tab-budget'), -1, 'Reiter nach links: von links');
       assert.ok(!page.container.querySelector('.budget-tab-panel--entering'), 'keine eigene Einblend-Klasse neben dem Helfer');
+    });
+    // Die Berichte blaettern ueber ihren eigenen Zweig (stepPeriod/jumpToCurrentPeriod, reports).
+    await withBudget({ tab: 'reports', entries: [MIETE] }, async (page) => {
+      const step = async (/** @type {string} */ sel) => {
+        const before = steps.length;
+        await page.tap(sel);
+        assert.equal(steps.length, before + 1, `Berichte ${sel}: genau ein Tausch`);
+        return steps.at(-1);
+      };
+      assert.equal(await step('#budget-prev'), -1, 'Berichte zurueck: von links');
+      await step('#budget-prev');
+      assert.equal(await step('#budget-next'), 1, 'Berichte weiter: von rechts');
+      assert.equal(await step('#budget-today'), 1, 'Berichte "Aktuell" aus der Vergangenheit: von rechts');
     });
   } finally {
     delete g.__motionStub;
@@ -546,22 +578,18 @@ test('Nur-lesen: der Riegel haelt jede schreibende Aktion der Seite auf, laesst 
   // haelt sie auf.
   await withBudget({ access: 'write', entries: [PENDING, ...GEPLANT] }, async (page) => {
     setPermissions({ admin: false, modules: { budget: 'read' }, widgets: {}, capabilities: {} });
-    page.tap('#budget-list [data-action="confirm"]');
-    await settle(10);
+    await page.tap('#budget-list [data-action="confirm"]');
     assert.deepEqual([page.opened.length, writes(page)], [0, []], 'Verbuchen: kein Dialog, kein Schreiben');
-    page.tap('[data-action="toggle-planned"]');
-    await settle(5);
+    await page.tap('[data-action="toggle-planned"]');
     assert.ok(page.container.querySelector('.budget-ledger-section--planned')?.classList.contains('is-expanded'), 'aufklappen ist lesend');
-    page.tap('#budget-list .budget-entry[data-id="41"] .budget-entry__title');
-    await settle(10);
+    await page.tap('#budget-list .budget-entry[data-id="41"] .budget-entry__title');
     assert.equal(page.details.length, 1, 'die Zeile oeffnet das Leseblatt');
     assert.equal(page.details[0].title, 'Stromabschlag');
     assert.deepEqual(page.details[0].actions ?? [], [], 'ohne Bearbeiten');
     assert.equal(page.opened.length, 0, 'nicht den Editor');
   });
   await withBudget({ access: 'write', entries: [PENDING] }, async (page) => {
-    page.tap('#budget-list .budget-entry[data-id="41"] .budget-entry__title');
-    await settle(10);
+    await page.tap('#budget-list .budget-entry[data-id="41"] .budget-entry__title');
     assert.ok((page.details[0]?.actions ?? []).length > 0, 'das Paar: mit Schreibrecht traegt das Blatt eine Handlung');
   });
 });
@@ -614,6 +642,8 @@ test('Nur-lesen: Konten - Bearbeiten weg und gesperrt, Kontoauszug und Archiv-Fi
 
 test('Nur-lesen: jeder schreibende Bedienhaken ohne data-action (WRITE_HOOKS) steht wirklich auf der Seite - und nur mit Schreibrecht', async () => {
   const hooks = String(/** @type {any} */ ((await import('../public/pages/budget/read-only.ts'))).WRITE_HOOKS).split(',').map((s) => s.trim()).sort();
+  assert.deepEqual(hooks, ['#budget-add-account-empty', '#budget-empty-loan', '#budget-manage-categories', '#empty-cta-budget', '[data-edit]'],
+    'die Liste selbst: ein Haken, der wegfaellt, waere sonst nur auf der Seite unbewacht');
   /** @type {Set<string>} */
   const seen = new Set();
   const states = [
@@ -673,9 +703,11 @@ test('Plan: kein zweites "+ Budget festlegen" im Koerper - der FAB oeffnet den D
     assert.ok(!page.container.querySelector('.budget-plan-add'), 'der Koerper traegt keinen eigenen Anlegen-Knopf');
     await tapFab(page);
     assert.equal(page.opened.length, 1, 'der FAB oeffnet den Dialog direkt');
-    const markup = String(page.opened[0].content ?? '');
-    const offered = [...page.doc.querySelectorAll('option')].map((o) => o.getAttribute('value'));
-    assert.ok(!offered.includes('food') && !/value="food"/.test(markup), 'nicht die Kategorie, die schon einen Plan hat');
+    // openAddPlan() zeichnet ueber `mount`; mountedMarkup fuehrt es aus.
+    const markup = mountedMarkup(page.opened[0]);
+    const offered = [...markup.matchAll(/<option[^>]*value="([^"]*)"/g)].map((m) => m[1]);
+    assert.ok(offered.includes('housing') && offered.includes('transport'), `angeboten werden die Kategorien ohne Plan: ${offered.join(', ')}`);
+    assert.ok(!offered.includes('food'), 'nicht die, die schon einen Plan hat');
   });
   await withBudget({ tab: 'plan', access: 'read', answers: { '/budget/plans': { data: plans } } }, async (page) => {
     await tapFab(page);
@@ -685,8 +717,7 @@ test('Plan: kein zweites "+ Budget festlegen" im Koerper - der FAB oeffnet den D
 
 test('R24 S10-F3: der Tipp auf ein Konto oeffnet sein Leseblatt; das x am Konto-Chip fuehrt in die Konten zurueck', async () => {
   await withBudget({ tab: 'accounts', accounts: [KONTO], entries: [MIETE] }, async (page) => {
-    page.tap('.budget-account__main[data-drill="4"]');
-    await settle(10);
+    await page.tap('.budget-account__main[data-drill="4"]');
     assert.equal(page.details.length, 1, 'das Blatt, nicht der Auszug');
     assert.equal(page.details[0].title, 'Girokonto');
     assert.equal(page.state.activeTab, 'accounts', 'der Reiter bleibt');
@@ -694,8 +725,7 @@ test('R24 S10-F3: der Tipp auf ein Konto oeffnet sein Leseblatt; das x am Konto-
     statement.onClick?.();
     await settle(20);
     assert.equal(page.state.activeTab, 'budget', 'die Nebenhandlung zeigt die Buchungen des Kontos');
-    page.tap('#budget-clear-account-filter');
-    await settle(20);
+    await page.tap('#budget-clear-account-filter');
     assert.equal(page.state.activeTab, 'accounts', 'das x fuehrt dorthin zurueck, woher der Auszug kam');
   });
 });
@@ -708,8 +738,7 @@ test('Listen-Menue: nach Betrag sortiert die Liste, merkt die Wahl je Geraet und
   const KLEIN = entryRow({ id: 51, title: 'Kaffee', amount: -3, category: 'food', date: '2026-10-09' });
   await withBudget({ entries: [MIETE, KLEIN, GEHALT], accounts: [KONTO, accountRow({ id: 9, name: 'Tagesgeld' })] }, async (page) => {
     assert.ok(!page.container.querySelector('#budget-ledger-sort-note'), 'nach Datum (Standard) keine Sortierzeile');
-    page.tap('#budget-list-tools-menu [data-ledger-sort="amount"]');
-    await settle(10);
+    await page.tap('#budget-list-tools-menu [data-ledger-sort="amount"]');
     assert.equal(page.stage.localStore.map.get('yuvomi:budget:ledger-sort'), 'amount', 'gemerkt je Geraet');
     const note = page.container.querySelector('.budget-list-header #budget-ledger-sort-note');
     assert.match(String(note?.textContent), /budget\.ledgerSortActive/, 'die Sortierzeile steht im Kopf der Liste');
@@ -717,8 +746,7 @@ test('Listen-Menue: nach Betrag sortiert die Liste, merkt die Wahl je Geraet und
       'erst Ausgaben, dann Einnahmen, je nach Betrag (sortLedger)');
     assert.ok(page.doc.activeElement?.classList.contains('budget-list-tools'), 'der Fokus kehrt an den Menueknopf zurueck');
     const before = page.asked.length;
-    page.tap('#budget-list-tools-menu [data-ledger-account="9"]');
-    await settle(20);
+    await page.tap('#budget-list-tools-menu [data-ledger-account="9"]');
     assert.ok(page.asked.slice(before).some((path) => /^\/budget\?month=2026-10&.*account_id=9/.test(path) || /^\/budget\?.*account_id=9/.test(path)),
       `das Konto laedt den Kontoauszug vom Server: ${page.asked.slice(before).join(', ')}`);
     assert.equal(page.state.accountFilterId, 9);
@@ -738,8 +766,7 @@ test('#3342: zwei Raten am selben Tag mit derselben Nummer stehen in der Reihenf
       const server = order.map((loan) => loan.id);
       assert.deepEqual(payments(), server, 'Gleichstand: die Reihenfolge des Servers');
       for (const sort of ['balance', 'rate', 'start']) {
-        page.tap(`#budget-loan-tools-menu [data-loan-sort="${sort}"]`);
-        await settle(10);
+        await page.tap(`#budget-loan-tools-menu [data-loan-sort="${sort}"]`);
         assert.deepEqual(payments(), server, `Kartensortierung ${sort}: die Ratenliste tauscht nicht`);
       }
     });
