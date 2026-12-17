@@ -115,7 +115,7 @@ export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null =
           <select id="pantry-unit" class="form-input">${unitOptions}</select>
         </div>
       </div>
-      ${isEdit && Number(/** @type {any} */ (item)?.quantity) > 0 ? `<button type="button" class="btn btn--secondary btn--sm pantry-form__take" id="pantry-take">
+      ${isEdit && Number(item?.quantity) > 0 ? `<button type="button" class="btn btn--secondary btn--sm pantry-form__take" id="pantry-take">
         <i data-lucide="circle-minus" class="icon-sm" aria-hidden="true"></i>${esc(t('pantry.takeAmount'))}
       </button>` : ''}
       <div class="form-pair">
