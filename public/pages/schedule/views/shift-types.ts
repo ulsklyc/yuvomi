@@ -2,10 +2,12 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { shiftTypeLabel } from '/utils/shift-label.js';
-import { advancedSection } from '/components/modal.js';
+import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { emptyStateHTML } from '/utils/empty-state.js';
 import { rowActionHtml } from '/utils/row-action.js';
 import { scheduleMod } from '../state.ts';
@@ -35,18 +37,16 @@ export function shiftTypeGroups(types: ShiftType[] = scheduleMod.state.types) {
   ].filter((group) => group.types.length);
 }
 
-export function shiftTypeListHtml(types: ShiftType[] = scheduleMod.state.types): string {
+export function shiftTypeListHtml(types: ShiftType[] = scheduleMod.state.types): Markup {
   const groups = shiftTypeGroups(types);
   // Eine Gruppe allein braucht keinen Titel - die Liste heisst schon "Schichtarten".
-  if (groups.length === 1) return '<div class="row-carrier">' + groups[0].types.map(shiftTypeRow).join('') + '</div>';
-  return groups.map((group) => '<div class="schedule-type-group" data-type-group="' + group.key + '">'
-    + '<h3 class="schedule-type-group__title">' + esc(group.label) + '</h3>'
-    + '<div class="row-carrier">' + group.types.map(shiftTypeRow).join('') + '</div></div>').join('');
+  if (groups.length === 1) return html`<div class="row-carrier">${groups[0].types.map(shiftTypeRow)}</div>`;
+  return html`${groups.map((group) => html`<div class="schedule-type-group" data-type-group="${group.key}"><h3 class="schedule-type-group__title">${group.label}</h3><div class="row-carrier">${group.types.map(shiftTypeRow)}</div></div>`)}`;
 }
 
-export function shiftTypeRow(type: ShiftType): string {
+export function shiftTypeRow(type: ShiftType): Markup {
   const editable = canEditType(type);
-  const icon = type.icon ? `<i data-lucide="${esc(type.icon)}" class="schedule-type-icon" aria-hidden="true"></i>` : '';
+  const icon = type.icon ? html`<i data-lucide="${type.icon}" class="schedule-type-icon" aria-hidden="true"></i>` : nothing;
   const name = shiftTypeLabel(type);
   const owner = editable || readOnly() ? '' : (type?.created_by == null
     ? t('schedule.typeOrphaned')
@@ -54,19 +54,12 @@ export function shiftTypeRow(type: ShiftType): string {
   const meta = [clockLabel(type), owner].filter(Boolean).join(' · ');
   const actions = editable
     ? editDeleteMenu({ key: `type-${type.id}`, name, edit: { action: 'edit-shift-type', id: type.id }, remove: { action: 'delete-shift', id: type.id } })
-    : '';
-  return `<div class="list-row schedule-type-row" data-shift-type="${type.id}"><span class="schedule-swatch" style="--schedule-color:${esc(type.color)}"></span>${icon}<div class="list-row__main"><span class="list-row__name">${esc(name)}</span><span class="list-row__meta">${esc(meta)}</span></div>${actions}</div>`;
+    : nothing;
+  return html`<div class="list-row schedule-type-row" data-shift-type="${type.id}"><span class="schedule-swatch" style="--schedule-color:${type.color}"></span>${icon}<div class="list-row__main"><span class="list-row__name">${name}</span><span class="list-row__meta">${meta}</span></div>${actions}</div>`;
 }
 
-export function shiftTypeFieldRow(field: ShiftTypeField): string {
-  return '<div class="schedule-type-field-row" data-type-field-row data-custom-field-id="' + field.id + '">'
-    + '<button type="button" class="schedule-type-field-row__handle" aria-hidden="true" tabindex="-1"><i data-lucide="grip-vertical" aria-hidden="true"></i></button>'
-    + '<span class="schedule-type-field-row__name">' + esc(field.name) + '</span>'
-    + '<label class="toggle schedule-type-field-row__overlay"><input type="checkbox" role="switch" data-show-in-overlay' + (field.show_in_overlay ? ' checked' : '') + '><span class="toggle__track" aria-hidden="true"></span>' + esc(t('schedule.showInOverlay')) + '</label>'
-    + '<button type="button" class="btn btn--secondary btn--icon" data-action="move-type-field" data-direction="up" aria-label="' + esc(t('schedule.moveUp')) + '"><i data-lucide="chevron-up" aria-hidden="true"></i></button>'
-    + '<button type="button" class="btn btn--secondary btn--icon" data-action="move-type-field" data-direction="down" aria-label="' + esc(t('schedule.moveDown')) + '"><i data-lucide="chevron-down" aria-hidden="true"></i></button>'
-    + rowActionHtml({ icon: 'x', action: 'remove-type-field', label: t('common.removeNamed', { name: field.name }) })
-    + '</div>';
+export function shiftTypeFieldRow(field: ShiftTypeField): Markup {
+  return html`<div class="schedule-type-field-row" data-type-field-row data-custom-field-id="${field.id}"><button type="button" class="schedule-type-field-row__handle" aria-hidden="true" tabindex="-1"><i data-lucide="grip-vertical" aria-hidden="true"></i></button><span class="schedule-type-field-row__name">${field.name}</span><label class="toggle schedule-type-field-row__overlay"><input type="checkbox" role="switch" data-show-in-overlay ?checked=${Boolean(field.show_in_overlay)}><span class="toggle__track" aria-hidden="true"></span>${t('schedule.showInOverlay')}</label><button type="button" class="btn btn--secondary btn--icon" data-action="move-type-field" data-direction="up" aria-label="${t('schedule.moveUp')}"><i data-lucide="chevron-up" aria-hidden="true"></i></button><button type="button" class="btn btn--secondary btn--icon" data-action="move-type-field" data-direction="down" aria-label="${t('schedule.moveDown')}"><i data-lucide="chevron-down" aria-hidden="true"></i></button>${foreign(rowActionHtml({ icon: 'x', action: 'remove-type-field', label: t('common.removeNamed', { name: field.name }) }))}</div>`;
 }
 
 // Der Abschnitt "Eigene Felder" im Bearbeiten-Dialog einer Schichtart: rein
@@ -79,25 +72,20 @@ export function availableTypeFields(customFields: CustomField[], attachedIds: It
   return customFields.filter((field) => !taken.has(Number(field.id)));
 }
 
-export function shiftTypeFieldsEditor(type: ShiftType): string {
+export function shiftTypeFieldsEditor(type: ShiftType): Markup {
   const available = availableTypeFields(scheduleMod.state.customFields, type.fields!.map((field) => field.id));
-  const rows = type.fields!.map(shiftTypeFieldRow).join('');
+  const rows = type.fields!.map(shiftTypeFieldRow);
   // DIE AUSWAHL STEHT IMMER IM MARKUP (#1775), ohne waehlbares Feld nur
   // `hidden`. Vorher fehlte sie ganz, wenn alle Felder angehaengt waren - ein
   // versehentlich entferntes Feld liess sich im selben Dialog nicht wieder
   // anhaengen, weil es nichts gab, wohin es haette zurueckkehren koennen.
   // syncTypeFieldPicker() fuehrt sie nach jedem Anhaengen und Entfernen nach.
-  const picker = '<div class="schedule-type-field-add" data-field-add' + (available.length ? '' : ' hidden') + '>'
-      // Kein sichtbares Label: die Abschnittsueberschrift steht direkt darueber.
-      // Ohne Namen sagt ein Screenreader nur "Kombinationsfeld" und den Namen
-      // des ersten Feldes als Wert (#1782).
-      + '<select class="form-input" data-field-picker="' + type.id + '" aria-label="' + esc(t('schedule.fieldPickerLabel')) + '">' + available.map((field) => option(field.id, field.name)).join('') + '</select>'
-      + '<button type="button" class="btn btn--secondary" data-action="add-type-field" data-id="' + type.id + '">' + esc(t('common.add')) + '</button>'
-      + '</div>';
-  const body = '<div class="schedule-type-fields-rows" data-type-fields-rows="' + type.id + '">'
-    + (rows || '<p class="u-meta">' + esc(t('schedule.noFieldsAttached')) + '</p>') + '</div>'
-    + picker;
-  return advancedSection(body, { label: t('schedule.attachedFields'), open: type.fields!.length > 0 });
+  // Kein sichtbares Label an der Auswahl: die Abschnittsueberschrift steht
+  // direkt darueber. Ohne Namen sagt ein Screenreader nur "Kombinationsfeld"
+  // und den Namen des ersten Feldes als Wert (#1782).
+  const picker = html`<div class="schedule-type-field-add" data-field-add ?hidden=${!available.length}><select class="form-input" data-field-picker="${type.id}" aria-label="${t('schedule.fieldPickerLabel')}">${available.map((field) => option(field.id, field.name))}</select><button type="button" class="btn btn--secondary" data-action="add-type-field" data-id="${type.id}">${t('common.add')}</button></div>`;
+  const body = html`<div class="schedule-type-fields-rows" data-type-fields-rows="${type.id}">${rows.length ? rows : html`<p class="u-meta">${t('schedule.noFieldsAttached')}</p>`}</div>${picker}`;
+  return advancedSectionMarkup(body, { label: t('schedule.attachedFields'), open: type.fields!.length > 0 });
 }
 
 /* WAS "ENTFERNEN" MITNAHM, BRINGT "HINZUFUEGEN" ZURUECK (#1775, Review). Die
@@ -121,8 +109,7 @@ export function syncTypeFieldPicker(scope: Element | null | undefined): void {
   const attached = [...scope!.querySelectorAll('[data-type-field-row]')].map((row) => (row as HTMLElement).dataset.customFieldId);
   const available = availableTypeFields(scheduleMod.state.customFields, attached);
   const keep = String(picker.value ?? '');
-  picker.replaceChildren();
-  picker.insertAdjacentHTML('beforeend', available.map((field) => option(field.id, field.name, String(field.id) === keep)).join(''));
+  draw(picker, html`${available.map((field) => option(field.id, field.name, String(field.id) === keep))}`);
   picker.closest('[data-field-add]')?.toggleAttribute('hidden', available.length === 0);
 }
 
@@ -132,35 +119,33 @@ export function syncTypeFieldPicker(scope: Element | null | undefined): void {
 // nur wer es angelegt hat oder ein Admin - derselbe Massstab wie bei
 // Schichttypen (canEditType() liest ohnehin nur created_by/canManageOthers,
 // unabhaengig von der Tabelle).
-function customFieldRow(field: CustomField): string {
+function customFieldRow(field: CustomField): Markup {
   const editable = canEditType(field);
   const actions = editable
     ? editDeleteMenu({ key: `field-${field.id}`, name: field.name, edit: { action: 'edit-custom-field', id: field.id }, remove: { action: 'delete-custom-field', id: field.id } })
-    : '';
-  return '<div class="list-row schedule-custom-field-row"><div class="list-row__main"><span class="list-row__name">' + esc(field.name) + '</span></div>' + actions + '</div>';
+    : nothing;
+  return html`<div class="list-row schedule-custom-field-row"><div class="list-row__main"><span class="list-row__name">${field.name}</span></div>${actions}</div>`;
 }
 
 // EIN VOLLER LEERZUSTAND JE SEITE (R18, 2026-10-07). "Eigene Felder" ist ein
 // Nebenabschnitt unter den Schichtarten: sein Kopf nennt den Kontext, also
 // traegt er die kompakte Form (ein Satz, der Anlege-Weg darunter) - nicht ein
 // zweites Zeichen mit zweiter Ueberschrift unter der Liste.
-export function emptyCustomFieldsState() {
-  return emptyStateHTML({
+export function emptyCustomFieldsState(): Markup {
+  return html`${foreign(emptyStateHTML({
     compact: true,
     description: t('schedule.emptyCustomFieldsDescription'),
     actions: readOnly() ? [] : [{ label: t('schedule.createCustomField'), icon: 'plus', tone: 'secondary', attrs: { 'data-action': 'open-create-custom-field' } }],
-  });
+  }))}`;
 }
 
 // Eigene Felder haengen an Schichtarten - ohne eine gibt es nichts, woran ein
 // Feld stuende, und der Abschnitt war nur ein zweiter Leerzustand mit eigenem
 // Anlege-Knopf unter dem ersten (A2 P2).
-export function customFieldsSection() {
-  if (!scheduleMod.state.types.length) return '';
-  return '<section class="schedule-library schedule-library--custom-fields"><div class="schedule-library__head"><h2 class="u-section-title">' + esc(t('schedule.customFields')) + '</h2>'
-    + (scheduleMod.state.customFields.length && !readOnly() ? '<button type="button" class="btn btn--secondary" data-action="open-create-custom-field"><i data-lucide="plus" aria-hidden="true"></i>' + esc(t('schedule.createCustomField')) + '</button>' : '') + '</div>'
-    + (scheduleMod.state.customFields.length ? '<div class="row-carrier">' + scheduleMod.state.customFields.map(customFieldRow).join('') + '</div>' : emptyCustomFieldsState())
-    + '</section>';
+export function customFieldsSection(): Markup {
+  if (!scheduleMod.state.types.length) return nothing;
+  const hasFields = Boolean(scheduleMod.state.customFields.length);
+  return html`<section class="schedule-library schedule-library--custom-fields"><div class="schedule-library__head"><h2 class="u-section-title">${t('schedule.customFields')}</h2>${hasFields && !readOnly() ? html`<button type="button" class="btn btn--secondary" data-action="open-create-custom-field"><i data-lucide="plus" aria-hidden="true"></i>${t('schedule.createCustomField')}</button>` : nothing}</div>${hasFields ? html`<div class="row-carrier">${scheduleMod.state.customFields.map(customFieldRow)}</div>` : emptyCustomFieldsState()}</section>`;
 }
 
 // Eine leere Typenliste zwingt sonst dazu, jeden Preset einzeln ueber das
@@ -170,8 +155,8 @@ export function customFieldsSection() {
 // Bequemlichkeit fuer Schule/Uni genauso gilt wie fuer Arbeit. „Manuell
 // anlegen" bleibt letzte Wahl (Grammatik-Praezedenz), fuer wer lieber sofort
 // einen eigenen Typ benennt.
-export function emptyShiftTypesState() {
-  return emptyStateHTML({
+export function emptyShiftTypesState(): Markup {
+  return html`${foreign(emptyStateHTML({
     icon: 'calendar-clock',
     title: t('schedule.emptyShiftTypesTitle'),
     description: t('schedule.emptyShiftTypesDescription'),
@@ -183,5 +168,5 @@ export function emptyShiftTypesState() {
       label: t(labelKey), icon: 'sparkles', tone: 'secondary', className: 'btn--sm',
       attrs: { 'data-action': 'quick-start-shifts', 'data-template': key },
     })),
-  });
+  }))}`;
 }

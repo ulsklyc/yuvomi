@@ -2,9 +2,11 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateRangeText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { addLocalDays } from '/shared/date.js';
 import { emptyStateHTML } from '/utils/empty-state.js';
@@ -46,18 +48,18 @@ export function overrideGroups(overrides = scheduleMod.state.overrides) {
 // volle gehoert dem Hauptabschnitt (emptyPatternState); Ausnahmen und
 // Zusatzschichten sind Nebenabschnitte und sagen es in einem Satz, mit ihrem
 // Anlege-Weg darunter.
-export function emptyOverrideState() {
-  return emptyStateHTML({
+export function emptyOverrideState(): Markup {
+  return html`${foreign(emptyStateHTML({
     compact: true,
     description: t('schedule.emptyOverridesDescription'),
     action: readOnly() ? null : { label: t('schedule.createOverride'), icon: 'plus', tone: 'secondary', attrs: { 'data-action': 'open-create-override' } },
-  });
+  }))}`;
 }
 
-export function overrideRows() {
+export function overrideRows(): Markup {
   const groups = overrideGroups();
   if (!groups.length) return emptyOverrideState();
-  return '<div class="row-carrier">' + groups.map((group) => {
+  return html`<div class="row-carrier">${groups.map((group) => {
     const type = scheduleMod.state.types.find((item) => Number(item.id) === Number(group.shift_type_id));
     const swatchColor = type ? type.color : 'var(--color-border)';
     // DER ZEILENTITEL IST DAS OBJEKT (R24, Critique G1-Schichtplan-P3-2): was
@@ -74,10 +76,10 @@ export function overrideRows() {
         edit: { action: 'edit-override', attrs: { 'data-from': group.from, 'data-user-id': group.user_id } },
         remove: { action: 'delete-override-range', attrs: { 'data-from': group.from, 'data-to': group.to, 'data-user-id': group.user_id } },
       })
-      : '';
-    const icon = type?.icon ? '<i data-lucide="' + esc(type.icon) + '" class="schedule-type-icon" aria-hidden="true"></i>' : '';
-    return '<div class="list-row schedule-override"><span class="schedule-swatch" style="--schedule-color:' + esc(swatchColor) + '"></span>' + icon + '<div class="list-row__main"><span class="list-row__name">' + esc(label) + '</span><span class="list-row__meta">' + esc(meta) + '</span></div>' + actions + '</div>';
-  }).join('') + '</div>';
+      : nothing;
+    const icon = type?.icon ? html`<i data-lucide="${type.icon}" class="schedule-type-icon" aria-hidden="true"></i>` : nothing;
+    return html`<div class="list-row schedule-override"><span class="schedule-swatch" style="--schedule-color:${swatchColor}"></span>${icon}<div class="list-row__main"><span class="list-row__name">${label}</span><span class="list-row__meta">${meta}</span></div>${actions}</div>`;
+  })}</div>`;
 }
 
 // Additiv zu Muster/Override, nie ein Ersatz - dieselbe Kennzeichnung ueberall,
@@ -85,16 +87,16 @@ export function overrideRows() {
 // Uebersichts-Kachel in dashboard.js, Kalender-Ueberlagerung in calendar.js),
 // damit Bereitschaft neben einer regulaeren Schicht auf den ersten Blick als
 // ZUSAETZLICH erkennbar bleibt, nicht wie ein zweiter Haupttermin.
-function extraBadge() {
-  return '<i data-lucide="layers" class="schedule-extra-badge" aria-label="' + esc(t('schedule.extraBadgeLabel')) + '"></i>';
+function extraBadge(): Markup {
+  return html`<i data-lucide="layers" class="schedule-extra-badge" aria-label="${t('schedule.extraBadgeLabel')}"></i>`;
 }
 
-export function emptyExtraShiftsState() {
-  return emptyStateHTML({
+export function emptyExtraShiftsState(): Markup {
+  return html`${foreign(emptyStateHTML({
     compact: true,
     description: t('schedule.emptyExtraShiftsDescription'),
     action: readOnly() ? null : { label: t('schedule.addExtraShift'), icon: 'plus', tone: 'secondary', attrs: { 'data-action': 'open-create-extra' } },
-  });
+  }))}`;
 }
 
 /**
@@ -129,10 +131,10 @@ export function extraGroups(extras = scheduleMod.state.extras) {
   return groups;
 }
 
-export function extraRows() {
+export function extraRows(): Markup {
   const groups = extraGroups();
   if (!groups.length) return emptyExtraShiftsState();
-  return '<div class="row-carrier">' + groups.map((group) => {
+  return html`<div class="row-carrier">${groups.map((group) => {
     const type = scheduleMod.state.types.find((item) => Number(item.id) === Number(group.shift_type_id));
     const swatchColor = type ? type.color : 'var(--color-border)';
     // Wie die Ausnahme: die Schicht ist der Titel, Datum und Person die Meta.
@@ -140,7 +142,7 @@ export function extraRows() {
     const typeLabel = type ? (shiftTypeLabel(type)) : t('schedule.extraBadgeLabel');
     const meta = [when, userName(group.user_id), group.note].filter(Boolean).join(' · ');
     const label = typeLabel;
-    const icon = type?.icon ? '<i data-lucide="' + esc(type.icon) + '" class="schedule-type-icon" aria-hidden="true"></i>' : '';
+    const icon = type?.icon ? html`<i data-lucide="${type.icon}" class="schedule-type-icon" aria-hidden="true"></i>` : nothing;
     const actions = canWrite(group.user_id)
       ? editDeleteMenu({
         key: `extra-${group.ids.join('-')}`,
@@ -148,7 +150,7 @@ export function extraRows() {
         edit: { action: 'edit-extra-range', attrs: { 'data-ids': group.ids.join(',') } },
         remove: { action: 'delete-extra-range', attrs: { 'data-ids': group.ids.join(','), 'data-user-id': group.user_id, 'data-from': group.from, 'data-to': group.to } },
       })
-      : '';
-    return '<div class="list-row schedule-override"><span class="schedule-swatch" style="--schedule-color:' + esc(swatchColor) + '"></span>' + icon + extraBadge() + '<div class="list-row__main"><span class="list-row__name">' + esc(label) + '</span><span class="list-row__meta">' + esc(meta) + '</span></div>' + actions + '</div>';
-  }).join('') + '</div>';
+      : nothing;
+    return html`<div class="list-row schedule-override"><span class="schedule-swatch" style="--schedule-color:${swatchColor}"></span>${icon}${extraBadge()}<div class="list-row__main"><span class="list-row__name">${label}</span><span class="list-row__meta">${meta}</span></div>${actions}</div>`;
+  })}</div>`;
 }

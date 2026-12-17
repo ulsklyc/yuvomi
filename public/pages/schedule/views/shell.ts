@@ -4,7 +4,9 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { swapPeriod, wirePeriodArrowKeys } from '/utils/period-stepper.js';
 import { swapContent } from '/utils/content-swap.js';
 import { setPageFabAction } from '/utils/fab.js';
@@ -73,9 +75,9 @@ export async function activateView(view: string, { step = null }: { step?: numbe
   if (requestId === scheduleMod.statisticsRequestId) scheduleHooks.renderPage!();
 }
 
-function renderScheduleWarnings() {
-  if (!scheduleMod.state.warnings.length) return '';
-  return '<div class="schedule-warnings" role="status">' + scheduleMod.state.warnings.map((warning) => '<p>' + esc(t('schedule.overlapWarning', { date: dateText(warning.date_key), user: userName(warning.user_id) })) + '</p>').join('') + '</div>';
+function renderScheduleWarnings(): Markup {
+  if (!scheduleMod.state.warnings.length) return nothing;
+  return html`<div class="schedule-warnings" role="status">${scheduleMod.state.warnings.map((warning) => html`<p>${t('schedule.overlapWarning', { date: dateText(warning.date_key), user: userName(warning.user_id) })}</p>`)}</div>`;
 }
 
 // Ein Reiterwechsel ist eine Navigation: Adresse UND Verlaufseintrag. Bis R17
@@ -104,7 +106,7 @@ export function navigateToView(id: string): void {
  * Titel - der Kopf nennt den Ort (R21, D7). Auch der Ladefehler in render()
  * baut diesen Kopf, statt die Seite ohne ihn zu zeigen.
  */
-export function scheduleHeadHtml(current: string = scheduleMod.activeView): string {
+export function scheduleHeadHtml(current: string = scheduleMod.activeView): Markup {
   // DER PLAN ZUERST (Entscheidung R17, E1). Die Uebersicht - die Woche als Raster,
   // bis R21 "Vergleich" (Critique a3: anders benannt als der erste Reiter jedes
   // anderen Moduls) - ist das, wofuer jemand den Schichtplan oeffnet; bis R17 stand er als
@@ -122,19 +124,18 @@ export function scheduleHeadHtml(current: string = scheduleMod.activeView): stri
   // nicht als klebende Inhaltszeile. Die Seite ist gedeckelt (schedule.css),
   // jeder Reiter scrollt in seinem eigenen Port, und der Kopf klappt beim
   // Scrollen per Klasse ein (`--period`, die Kopf-Mechanik der Shell in utils/ux.js).
-  return `<header class="page-toolbar page-toolbar--wrap page-toolbar--period page-toolbar--period-inline schedule-toolbar">
-      <h1 class="page-toolbar__title">${esc(t('schedule.title'))}</h1>
+  return html`<header class="page-toolbar page-toolbar--wrap page-toolbar--period page-toolbar--period-inline schedule-toolbar">
+      <h1 class="page-toolbar__title">${t('schedule.title')}</h1>
       <div class="page-toolbar__center schedule-nav"></div>
       <div class="page-toolbar__actions"></div>
-      <div class="sub-tabs-bar schedule-tabs page-toolbar__bar" role="tablist" aria-label="${esc(t('schedule.title'))}">
-        ${tabs.map(([id, label]) => `<button class="sub-tab${id === current ? ' sub-tab--active' : ''}" id="schedule-tab-${id}" type="button" role="tab" data-tab-id="${id}" aria-controls="schedule-body" aria-selected="${id === current ? 'true' : 'false'}" tabindex="${id === current ? '0' : '-1'}">${esc(label)}</button>`).join('')}
+      <div class="sub-tabs-bar schedule-tabs page-toolbar__bar" role="tablist" aria-label="${t('schedule.title')}">
+        ${tabs.map(([id, label]) => html`<button class="sub-tab${id === current ? ' sub-tab--active' : ''}" id="schedule-tab-${id}" type="button" role="tab" data-tab-id="${id}" aria-controls="schedule-body" aria-selected="${id === current ? 'true' : 'false'}" tabindex="${id === current ? '0' : '-1'}">${label}</button>`)}
       </div>
     </header>`;
 }
 
 export function renderShell(): void {
-  scheduleMod.root!.replaceChildren();
-  scheduleMod.root!.insertAdjacentHTML('beforeend', `<div class="schedule-page app-page app-page--full" data-composition="full">
+  draw(scheduleMod.root!, html`<div class="schedule-page app-page app-page--full" data-composition="full">
     ${scheduleHeadHtml()}
     <div class="schedule-today-slot"></div>
     <div class="schedule-body" id="schedule-body" role="tabpanel" tabindex="0"></div>
@@ -207,8 +208,7 @@ export function renderShell(): void {
 export function renderTodayCard() {
   const slot = scheduleMod.root?.querySelector('.schedule-today-slot');
   if (!slot) return;
-  slot.replaceChildren();
-  slot.insertAdjacentHTML('beforeend', renderScheduleWarnings());
+  draw(slot, renderScheduleWarnings());
 }
 /**
  * Was der FAB auf einem Tab anlegt. Auf der Planung OHNE Schichtart

@@ -2,9 +2,12 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
+import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { t } from '/i18n.js';
 import { clockText, dateRangeText, dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign, lazyImage } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { periodStepperHtml, periodArrowKeys } from '/utils/period-stepper.js';
 import { initials } from '/utils/initials.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
@@ -150,12 +153,12 @@ function overviewPerson(userId: number | string): OverviewPerson {
 // nicht (sharedSurname, dieselbe Regel wie die Personen-Chips): sieben Tage
 // mal "Alex Johnson · Linda Johnson" waren vierzehnmal "Johnson". Der volle
 // Name bleibt der zugaengliche Name.
-export function overviewLaneHeader(userId: number | string, surname: string = sharedSurname(scheduleMod.overview.people)): string {
+export function overviewLaneHeader(userId: number | string, surname: string = sharedSurname(scheduleMod.overview.people)): Markup {
   const person = scheduleMod.overview.people.find((p) => Number(p.id) === Number(userId));
   const name = String(person?.display_name ?? userName(userId) ?? '').trim();
   const short = surname && name.endsWith(` ${surname}`) ? name.slice(0, -(surname.length + 1)) : name;
-  const inner = person?.avatar_data ? `<img src="${esc(person.avatar_data)}" alt="" loading="lazy">` : esc(initials(name));
-  return `<div class="schedule-overview__lane-head" title="${esc(name)}"><span class="schedule-overview__lane-avatar" aria-hidden="true" style="background-color:${esc(person?.avatar_color ?? 'var(--color-border)')}">${inner}</span><span class="schedule-overview__lane-name">${esc(short)}${short !== name ? `<span class="sr-only"> ${esc(surname)}</span>` : ''}</span></div>`;
+  const inner = person?.avatar_data ? lazyImage(person.avatar_data) : initials(name);
+  return html`<div class="schedule-overview__lane-head" title="${name}"><span class="schedule-overview__lane-avatar" aria-hidden="true" style="background-color:${person?.avatar_color ?? 'var(--color-border)'}">${inner}</span><span class="schedule-overview__lane-name">${short}${short !== name ? html`<span class="sr-only">${' ' + surname}</span>` : nothing}</span></div>`;
 }
 
 function overviewMinutes(time: string): number {
@@ -163,7 +166,7 @@ function overviewMinutes(time: string): number {
   return h * 60 + m;
 }
 
-export function overviewEntryBlock(entry: ScheduleEntry): string {
+export function overviewEntryBlock(entry: ScheduleEntry): Markup {
   const type = entry.shift_type;
   const overlay = overlayMeta(entry);
   const label = type ? shiftTypeLabel(type) : t('schedule.freeDay');
@@ -171,9 +174,8 @@ export function overviewEntryBlock(entry: ScheduleEntry): string {
   // der Kalender-Ueberlagerung, derselbe zusammengesetzte Schluessel
   // (scheduleEntryMatchKey()) findet den Eintrag wieder unabhaengig davon, ob
   // dieser Block eine Fortsetzungszeile (`__continuation`) ist oder nicht.
-  const detailAttrs = ` role="button" tabindex="0" data-action="view-schedule-entry" data-schedule-key="${esc(scheduleEntryMatchKey(entry))}" aria-label="${esc(scheduleOverviewEntryTitle(entry))}"`;
   if (!type?.start_time || !type?.end_time) {
-    return `<div class="schedule-overview__block schedule-overview__block--allday"${type ? ` style="--schedule-color:${esc(type.color)}"` : ''} title="${esc(scheduleOverviewEntryTitle(entry))}"${detailAttrs}><span class="schedule-overview__block-title">${esc(overlay ? `${label} · ${overlay}` : label)}</span></div>`;
+    return html`<div class="schedule-overview__block schedule-overview__block--allday" style=${ifDefined(type ? `--schedule-color:${type.color}` : undefined)} title="${scheduleOverviewEntryTitle(entry)}" role="button" tabindex="0" data-action="view-schedule-entry" data-schedule-key="${scheduleEntryMatchKey(entry)}" aria-label="${scheduleOverviewEntryTitle(entry)}"><span class="schedule-overview__block-title">${overlay ? `${label} · ${overlay}` : label}</span></div>`;
   }
   // Eine Fortsetzungszeile (siehe buildOverviewLanes()) IST der Tagesanfang -
   // sie beginnt bei 00:00, nicht beim echten (gestrigen) Beginn der Schicht.
@@ -189,7 +191,7 @@ export function overviewEntryBlock(entry: ScheduleEntry): string {
   const timeLine = entry.__continuation
     ? t('schedule.continuesUntil', { time: clockText(type.end_time, { suffix: false }) })
     : overlay ? `${clockLabel(type)} · ${overlay}` : clockLabel(type);
-  return `<div class="schedule-overview__block"${entry.__continuation ? '' : ` data-start="${startMin}"`} style="top:${hourOffset(startMin)};height:calc(${hourOffset(duration)} - 2px);--schedule-color:${esc(type.color)}" title="${esc(scheduleOverviewEntryTitle(entry))}"${detailAttrs}><span class="schedule-overview__block-title">${esc(label)}</span><small class="schedule-overview__block-time">${esc(timeLine)}</small></div>`;
+  return html`<div class="schedule-overview__block" data-start=${ifDefined(entry.__continuation ? undefined : String(startMin))} style="top:${hourOffset(startMin)};height:calc(${hourOffset(duration)} - 2px);--schedule-color:${type.color}" title="${scheduleOverviewEntryTitle(entry)}" role="button" tabindex="0" data-action="view-schedule-entry" data-schedule-key="${scheduleEntryMatchKey(entry)}" aria-label="${scheduleOverviewEntryTitle(entry)}"><span class="schedule-overview__block-title">${label}</span><small class="schedule-overview__block-time">${timeLine}</small></div>`;
 }
 
 function scheduleOverviewEntryTitle(entry: ScheduleEntry): string {
@@ -205,20 +207,20 @@ function overviewIsTimed(entry: ScheduleEntry): boolean {
 }
 
 /** Der Knopf der Personenwahl: die Gesichter der Gewaehlten, ihre Zahl im Namen. */
-function overviewPeopleButtonHtml(): string {
+function overviewPeopleButtonHtml(): Markup {
   const chosen = scheduleMod.overview.selectedIds.map(overviewPerson);
   const label = chosen.length ? t('schedule.overviewPeopleCount', { count: chosen.length }) : t('schedule.overviewPeopleLabel');
-  return `<button type="button" class="btn btn--secondary schedule-overview__people" data-action="overview-people" aria-haspopup="dialog" aria-label="${esc(label)}" title="${esc(t('schedule.overviewPeopleLabel'))}">${chosen.length ? renderAvatarStack(chosen, { size: 24, maxVisible: 3 }) : '<i data-lucide="users" aria-hidden="true"></i>'}</button>`;
+  return html`<button type="button" class="btn btn--secondary schedule-overview__people" data-action="overview-people" aria-haspopup="dialog" aria-label="${label}" title="${t('schedule.overviewPeopleLabel')}">${chosen.length ? foreign(renderAvatarStack(chosen, { size: 24, maxVisible: 3 })) : html`<i data-lucide="users" aria-hidden="true"></i>`}</button>`;
 }
 
-function overviewToolbarHtml(weekDays: string[]): string {
+function overviewToolbarHtml(weekDays: string[]): Markup {
   const showsToday = weekDays.includes(todayKey());
   const weekLabel = scheduleMod.overview.viewMode === 'day'
     ? dateText(weekDays[0])
     : dateRangeText(weekDays[0], weekDays[weekDays.length - 1]);
-  const viewToggle = `<div class="segmented schedule-overview__mode" role="group" aria-label="${esc(t('calendar.viewWeek'))}/${esc(t('calendar.viewDay'))}">
-    <button type="button" class="segmented__item${scheduleMod.overview.viewMode === 'week' ? ' is-active' : ''}" data-action="overview-view-mode" data-mode="week" aria-pressed="${scheduleMod.overview.viewMode === 'week' ? 'true' : 'false'}">${esc(t('calendar.viewWeek'))}</button>
-    <button type="button" class="segmented__item${scheduleMod.overview.viewMode === 'day' ? ' is-active' : ''}" data-action="overview-view-mode" data-mode="day" aria-pressed="${scheduleMod.overview.viewMode === 'day' ? 'true' : 'false'}">${esc(t('calendar.viewDay'))}</button>
+  const viewToggle = html`<div class="segmented schedule-overview__mode" role="group" aria-label="${t('calendar.viewWeek')}/${t('calendar.viewDay')}">
+    <button type="button" class="segmented__item${scheduleMod.overview.viewMode === 'week' ? ' is-active' : ''}" data-action="overview-view-mode" data-mode="week" aria-pressed="${scheduleMod.overview.viewMode === 'week' ? 'true' : 'false'}">${t('calendar.viewWeek')}</button>
+    <button type="button" class="segmented__item${scheduleMod.overview.viewMode === 'day' ? ' is-active' : ''}" data-action="overview-view-mode" data-mode="day" aria-pressed="${scheduleMod.overview.viewMode === 'day' ? 'true' : 'false'}">${t('calendar.viewDay')}</button>
   </div>`;
   // DER ZEITRAUM-KOPF DER APP (DESIGN.md, R16): zurueck, Wert, vor - und
   // DAHINTER der Reset, wie Kalender, Wochenplan, Budget und die Berichte der
@@ -227,18 +229,18 @@ function overviewToolbarHtml(weekDays: string[]): string {
   // zu sehen ist. Die Reihenfolge steht im MARKUP (= Tab-Folge).
   // Drei Kinder des Center-Slots im Kopf (renderPage): Zeitraum, Woche/Tag,
   // Personen. Bis R24 S7b eine klebende Inhaltszeile (`.schedule-overview__dock`).
-  return `<div class="schedule-overview__stepper" role="group" aria-label="${esc(weekLabel)}">${periodStepperHtml({
+  return html`<div class="schedule-overview__stepper" role="group" aria-label="${weekLabel}">${foreign(periodStepperHtml({
       prev: { label: t(scheduleMod.overview.viewMode === 'day' ? 'calendar.prevDay' : 'calendar.prevWeek'), keys: periodArrowKeys().prev, attrs: { 'data-action': 'overview-week', 'data-direction': 'prev' } },
       value: { className: `schedule-overview__week-label${showsToday ? '' : ' period-stepper__value--away'}`, text: weekLabel, live: true },
       next: { label: t(scheduleMod.overview.viewMode === 'day' ? 'calendar.nextDay' : 'calendar.nextWeek'), keys: periodArrowKeys().next, attrs: { 'data-action': 'overview-week', 'data-direction': 'next' } },
       reset: { label: t('calendar.today'), current: showsToday, attrs: { 'data-action': 'overview-week', 'data-direction': 'today' } },
-    })}
+    }))}
     </div>
     ${viewToggle}
     ${overviewPeopleButtonHtml()}`;
 }
 
-export function renderOverview(): string {
+export function renderOverview(): Markup {
   // DER STARTREITER FUEHRT ZUR ERSTEN HANDLUNG (Entscheidung R17, E1). Ohne
   // Schichtart und ohne Plan gibt es nichts zu vergleichen - Personenwahl,
   // Wochenstepper und ein leeres Raster waeren Verwaltung vor dem Inhalt. Der
@@ -248,16 +250,16 @@ export function renderOverview(): string {
   // man weiter hier (reloadAfterWrite()) und sieht den naechsten Schritt.
   // Der Vergleich ist eine Leseansicht ohne FAB: ohne Schichtart fuehrt EIN
   // Weg dorthin, wo sie entsteht - derselbe Leerzustand wie in der Planung.
-  if (planningNeedsShiftTypes()) return `<section class="schedule-overview schedule-overview--start">${emptyPlanningNeedsTypesState()}</section>`;
+  if (planningNeedsShiftTypes()) return html`<section class="schedule-overview schedule-overview--start">${emptyPlanningNeedsTypesState()}</section>`;
   if (overviewIsStart()) {
-    return `<section class="schedule-overview schedule-overview--start">${emptyPatternState()}</section>`;
+    return html`<section class="schedule-overview schedule-overview--start">${emptyPatternState()}</section>`;
   }
   const weekDays = overviewVisibleDays();
   if (scheduleMod.overview.error) {
-    return `<section class="schedule-overview">${loadErrorHTML({ title: t('common.errorGeneric'), error: scheduleMod.overview.error, attrs: { 'data-action': 'retry-overview' } })}</section>`;
+    return html`<section class="schedule-overview">${foreign(loadErrorHTML({ title: t('common.errorGeneric'), error: scheduleMod.overview.error, attrs: { 'data-action': 'retry-overview' } }))}</section>`;
   }
   if (!scheduleMod.overview.selectedIds.length) {
-    return `<section class="schedule-overview">${emptyStateHTML({ title: t('schedule.overviewEmptyTitle'), description: t('schedule.overviewEmptyDescription') })}</section>`;
+    return html`<section class="schedule-overview">${foreign(emptyStateHTML({ title: t('schedule.overviewEmptyTitle'), description: t('schedule.overviewEmptyDescription') }))}</section>`;
   }
 
   // LADEN ZEIGT DAS RASTER, NICHT EINE LISTE (D4): Kopf, Achse und Spuren
@@ -274,35 +276,35 @@ export function renderOverview(): string {
   const heads = lanesByDay.map(({ dateKey, lanes }) => {
     const date = parseLocalDateKey(dateKey);
     const holidays = overviewHolidaysOnDay(dateKey)
-      .map((h) => `<div class="schedule-overview__holiday" style="--holi-color:${esc(h.color)}" title="${esc(h.name)}"><span>${esc(h.name)}</span></div>`).join('');
+      .map((h) => html`<div class="schedule-overview__holiday" style="--holi-color:${h.color}" title="${h.name}"><span>${h.name}</span></div>`);
     // Der Tageskopf fuehrt in den Tag, wie im Kalender - nur in der Woche.
     const attrs = scheduleMod.overview.viewMode === 'week'
       ? { role: 'button', tabindex: '0', 'data-action': 'overview-open-day', 'data-date': dateKey, 'aria-label': t('calendar.monthOpenDay', { date: dateText(dateKey) }) }
       : { 'data-date': dateKey };
-    const laneCells = lanes.map((lane) => `<div class="schedule-overview__lane-cell" data-user="${lane.userId}">${showLaneHeads ? overviewLaneHeader(lane.userId, surname) : ''}${lane.entries.filter((entry) => !overviewIsTimed(entry)).map(overviewEntryBlock).join('')}</div>`).join('');
-    return `<div class="schedule-overview__day-head">${timeGridDayHeadHtml({
+    const laneCells = lanes.map((lane) => html`<div class="schedule-overview__lane-cell" data-user="${lane.userId}">${showLaneHeads ? overviewLaneHeader(lane.userId, surname) : nothing}${lane.entries.filter((entry) => !overviewIsTimed(entry)).map(overviewEntryBlock)}</div>`);
+    return html`<div class="schedule-overview__day-head">${foreign(timeGridDayHeadHtml({
       dayName: t(`calendar.dayShort${OVERVIEW_DAY_KEYS[date.getDay()]}`),
       dayNum: date.getDate(),
       isToday: dateKey === today,
       attrs,
-    })}${holidays ? `<div class="schedule-overview__holidays">${holidays}</div>` : ''}<div class="schedule-overview__lane-cells">${laneCells}</div></div>`;
-  }).join('');
+    }))}${holidays.length ? html`<div class="schedule-overview__holidays">${holidays}</div>` : nothing}<div class="schedule-overview__lane-cells">${laneCells}</div></div>`;
+  });
 
-  const days = lanesByDay.map(({ dateKey, lanes }) => `<div class="schedule-overview__day" data-date="${dateKey}">${timeGridHourLinesHtml()}
-      <div class="schedule-overview__lanes">${lanes.map((lane) => `<div class="schedule-overview__lane" data-user="${lane.userId}">${lane.entries.filter(overviewIsTimed).map(overviewEntryBlock).join('')}</div>`).join('')}</div>
-      ${dateKey === today ? timeGridNowLineHtml(now.hour * 60 + now.minute) : ''}
-    </div>`).join('');
+  const days = lanesByDay.map(({ dateKey, lanes }) => html`<div class="schedule-overview__day" data-date="${dateKey}">${foreign(timeGridHourLinesHtml())}
+      <div class="schedule-overview__lanes">${lanes.map((lane) => html`<div class="schedule-overview__lane" data-user="${lane.userId}">${lane.entries.filter(overviewIsTimed).map(overviewEntryBlock)}</div>`)}</div>
+      ${dateKey === today ? foreign(timeGridNowLineHtml(now.hour * 60 + now.minute)) : nothing}
+    </div>`);
 
-  const status = scheduleMod.overview.loading ? `<span class="sr-only" role="status" aria-live="polite">${esc(t('common.loading'))}</span>` : '';
+  const status = scheduleMod.overview.loading ? html`<span class="sr-only" role="status" aria-live="polite">${t('common.loading')}</span>` : nothing;
   // DIE BAUART DER KALENDER-WOCHE (R24 S7b, S7-F1): Tageskoepfe ueber einem
   // eigenen Port (`#schedule-week-scroll`, wie `#week-scroll`), der durch die
   // Stunden rollt - der Kopf des Moduls steht darueber und klappt per Klasse
   // ein. Waagerecht rollt derselbe Port, die Kopfzeile folgt ihm
   // (wireOverviewScroll()).
-  return `<section class="schedule-overview schedule-overview--grid" style="${cols}"${scheduleMod.overview.loading ? ' aria-busy="true"' : ''}>${status}
+  return html`<section class="schedule-overview schedule-overview--grid" style="${cols}" aria-busy=${ifDefined(scheduleMod.overview.loading ? 'true' : undefined)}>${status}
     <div class="schedule-overview__head"><div class="schedule-overview__head-row"><div class="schedule-overview__corner" aria-hidden="true"></div>${heads}</div></div>
     <div class="schedule-overview__scroll page-scrollport" data-scroll-port="schedule-overview" id="schedule-week-scroll"><div class="schedule-overview__grid">
-      <div class="week-view__times schedule-overview__times" aria-hidden="true">${timeGridHoursHtml()}</div>
+      <div class="week-view__times schedule-overview__times" aria-hidden="true">${foreign(timeGridHoursHtml())}</div>
       ${days}
     </div></div>
   </section>`;
@@ -320,8 +322,7 @@ export function renderOverviewNav(): void {
   const shows = scheduleMod.activeView === 'overview' && !planningNeedsShiftTypes() && !overviewIsStart();
   slot.replaceChildren();
   if (!shows) return;
-  slot.insertAdjacentHTML('beforeend', overviewToolbarHtml(overviewVisibleDays()));
-  window.lucide?.createIcons({ el: slot });
+  draw(slot, overviewToolbarHtml(overviewVisibleDays()));
   // Woche/Tag entsteht mit jedem Neuaufbau neu: der Schluessel laesst die
   // neue Kapsel von der Stelle der alten gleiten.
   const mode = slot.querySelector('.schedule-overview__mode');

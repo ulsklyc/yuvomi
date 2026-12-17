@@ -2,9 +2,10 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import type { Markup } from '/utils/lit-draw.ts';
 
-export const option = (value: string | number | null | undefined, label: string, selected = false): string => `<option value="${esc(String(value ?? ''))}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
+export const option = (value: string | number | null | undefined, label: string, selected = false): Markup => html`<option value="${String(value ?? '')}" ?selected=${selected}>${label}</option>`;
 
 export function formData(form: HTMLFormElement) {
   return Object.fromEntries(new FormData(form));

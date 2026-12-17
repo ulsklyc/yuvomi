@@ -31,6 +31,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { tempDir } from './tmp-dir.js';
+import { markupOf } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -51,8 +52,14 @@ async function editorMarkup() {
   const saved = state.customFields;
   state.customFields = NAMES.map((name, i) => ({ id: i + 1, name }));
   try {
-    return __test.shiftTypeFieldsEditor({ id: 5, fields: NAMES.map((name, i) => ({ id: i + 1, name, show_in_overlay: 1 })) })
-      .replace(/<i data-lucide="[\w-]+" aria-hidden="true"><\/i>/g, ICON);
+    // Der Editor ist seit Schichtplan PR 2c ein lit-Template: die Sonde
+    // schreibt eine statische Seite, darum erst serialisiert.
+    const html = markupOf(__test.shiftTypeFieldsEditor({ id: 5, fields: NAMES.map((name, i) => ({ id: i + 1, name, show_in_overlay: 1 })) }));
+    const icons = html.match(/<i data-lucide="[\w-]+" aria-hidden="true"><\/i>/g) ?? [];
+    // Griff und drei Knoepfe je Zeile: ein Platzhalter, der nicht zum SVG
+    // wird, hielte die Knoepfe leer und schmal - die Messung luege still.
+    assert.equal(icons.length, NAMES.length * 4, 'jeder Symbol-Platzhalter einer Feldzeile wird zum 24px-SVG');
+    return html.replace(/<i data-lucide="[\w-]+" aria-hidden="true"><\/i>/g, ICON);
   } finally {
     state.customFields = saved;
   }

@@ -2,12 +2,14 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { todayKey } from '/shared/date.js';
+import { draw, fieldDefault } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { wireColorPicker } from '/utils/color-picker.js';
@@ -28,13 +30,10 @@ type ScheduleForm = HTMLFormElement & { elements: HTMLFormControlsCollection & {
 
 export function openScheduleCreateModal(view: string, { mode = 'pattern' }: { mode?: string } = {}) {
   let title;
-  let content;
+  let markup: Markup = nothing;
   if (view === 'shifts') {
     title = t('schedule.createShiftType');
-    content = '<form id="schedule-create-form" novalidate class="form-stack schedule-modal-form" data-form="shift-create">'
-      + formField(t('schedule.preset'), '<select class="form-input" name="shift_preset">' + shiftPresetOptions() + '</select>')
-      + shiftFields()
-      + '<div class="modal-panel__footer modal-panel__footer--plain"><button type="button" class="btn btn--secondary" data-action="close-modal">' + esc(t('common.cancel')) + '</button><button type="submit" class="btn btn--primary">' + esc(t('common.add')) + '</button></div></form>';
+    markup = html`<form id="schedule-create-form" novalidate class="form-stack schedule-modal-form" data-form="shift-create">${formField(t('schedule.preset'), (id) => html`<select id="${id}" class="form-input" name="shift_preset">${shiftPresetOptions()}</select>`)}${shiftFields()}<div class="modal-panel__footer modal-panel__footer--plain"><button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button><button type="submit" class="btn btn--primary">${t('common.add')}</button></div></form>`;
   } else if (view === 'patterns') {
     // EIN Formular fuer drei Faelle statt drei getrennter Modale: eine
     // wiederkehrende Rotation (Muster), eine einmalige ERSETZUNG eines Tages
@@ -51,68 +50,61 @@ export function openScheduleCreateModal(view: string, { mode = 'pattern' }: { mo
     // kann, um den Fehler zu zeigen.
     title = t('schedule.addEntry');
     const modes = [['pattern', 'schedule.pattern'], ['replace', 'schedule.override'], ['add', 'schedule.extraBadgeLabel']];
-    content = '<form id="schedule-create-form" novalidate class="form-stack schedule-modal-form" data-form="pattern-create">'
-      + formField(t('schedule.owner'), '<select class="form-input" required name="user_id">' + userOptions(selectedOwner()) + '</select>')
-      // data-dirty-ignore (S-14): merely switching the segmented Pattern/
-      // Override/Extra control rewrites this hidden value - without the
-      // opt-out, modal.js's dirty guard read that as a real change and
-      // prompted "Discard changes?" on Escape even though nothing was typed.
-      + '<input type="hidden" name="mode" value="' + esc(mode) + '" data-dirty-ignore>'
-      // Kein zweites sichtbares Label hier - der Modaltitel sagt bereits
-      // "Add entry", ein identisches Label direkt darunter war reine
-      // Wiederholung. `aria-label` traegt den Kontext weiterhin fuer
-      // Screenreader, ohne ihn ein zweites Mal sichtbar zu zeigen.
-      + '<div class="segmented schedule-create-mode" role="group" aria-label="' + esc(t('schedule.addEntry')) + '">'
-      + modes.map(([value, key]) => '<button type="button" class="segmented__item' + (mode === value ? ' is-active' : '') + '" data-mode="' + value + '" aria-pressed="' + (mode === value ? 'true' : 'false') + '">' + esc(t(key)) + '</button>').join('')
-      + '</div>'
-      + '<fieldset data-field="mode-pattern"' + (mode === 'pattern' ? '' : ' hidden disabled') + '>' + patternFields() + '</fieldset>'
-      // Kein Einzeltag-/Zeitraum-Umschalter mehr: ein einzelner Tag ist einfach
-      // ein Zeitraum, dessen Von und Bis gleich sind (beide defaulten auf
-      // heute) - dieselbe Sache doppelt abzufragen war die eigentliche
-      // Redundanz. saveCreatedSchedule() entscheidet an einer Stelle
-      // (range_from === range_to), ob der Einzeltag-Endpunkt oder /fill mit
-      // Rueckfrage genommen wird - fuer den haeufigen Einzeltag-Fall aendert
-      // sich am Verhalten nichts.
-      + '<fieldset data-field="one-time-shared"' + (mode === 'pattern' ? ' hidden disabled' : '') + '>'
-      + formField(t('schedule.rangeFrom'), '<yuvomi-datepicker name="range_from" type="date" label="' + esc(t('schedule.rangeFrom')) + '" value="' + esc(todayKey()) + '"></yuvomi-datepicker>')
-      + formField(t('schedule.rangeTo'), '<yuvomi-datepicker name="range_to" type="date" label="' + esc(t('schedule.rangeTo')) + '" value="' + esc(todayKey()) + '"></yuvomi-datepicker>')
-      + formField(t('schedule.note'), '<input class="form-input" name="note" maxlength="5000">')
-      + '</fieldset>'
-      // Zwei Auswahlfelder, nicht eins: ein Override darf frei sein (NULL,
-      // schedule_overrides.shift_type_id ist nullable), ein Extra nicht
-      // (schedule_extra_shifts.shift_type_id ist NOT NULL) - deshalb traegt
-      // nur die Ersetzen-Variante die Option "Freier Tag".
-      + '<fieldset data-field="mode-replace"' + (mode === 'replace' ? '' : ' hidden disabled') + '>' + formField(t('schedule.shiftType'), '<select class="form-input" name="shift_type_id">' + typeOptions(null) + '</select>') + '</fieldset>'
-      // Anders als "Ersetzen" (dessen freier Tag defaultet, also nie eigene
-      // Felder traegt) waehlt ein natives <select> ohne `includeFree` und ohne
-      // explizit markierte Auswahl (typeOptions(null, false)) schon selbst den
-      // ERSTEN echten Schichttyp - der Feld-Unterblock muss also von Anfang an
-      // zu GENAU diesem (impliziten) Typ passen, nicht erst nach dem ersten
-      // manuellen Wechsel (der einzige Moment, in dem
-      // wireOccurrenceFieldReactivity() ihn bisher nachzog). Dieselbe
-      // Reihenfolge wie openExtraGroupEditModal(): Reminder-Feld, dann der
-      // Feld-Unterblock.
-      // S-02/S-07: ohne einen einzigen Schichttyp ist typeOptions(null, false)
-      // ein <select> mit NULL Optionen - ein Klick auf Speichern landete bisher
-      // beim Server, der den rohen Text "shift_type_id must be a positive
-      // number." zurueckgab. `required` laesst den Browser das jetzt selbst
-      // verhindern, der Hinweis ersetzt das leere <select> ganz (ein leerer
-      // Waehler ist kein Formularfeld, das ausfuellbar waere), und der
-      // Speichern-Knopf bleibt bedienbar (Dialogregel D4, R24): wer ohne Typ
-      // absendet, bekommt den Hinweis als Meldung (saveCreatedSchedule,
-      // reportMissingShiftTypes) - kein Absenden ohne Typ, kein grauer Knopf,
-      // der nicht sagt, was fehlt.
-      + '<fieldset data-field="mode-add"' + (mode === 'add' ? '' : ' hidden disabled') + '>' + (scheduleMod.state.types.length
-        ? formField(t('schedule.shiftType'), '<select class="form-input" required name="shift_type_id">' + typeOptions(null, false) + '</select>')
-        : '<p class="form-hint schedule-no-types-hint">' + esc(t('schedule.noShiftTypesHint')) + '</p>')
-      + reminderOffsetField(null) + dayRowFieldsHtml(scheduleMod.state.types[0]?.id ?? null) + '</fieldset>'
-      + '<div class="modal-panel__footer modal-panel__footer--plain"><button type="button" class="btn btn--secondary" data-action="close-modal">' + esc(t('common.cancel')) + '</button><button type="submit" class="btn btn--primary" data-role="save-entry">' + esc(t('common.add')) + '</button></div></form>';
+    const ownerField = formField(t('schedule.owner'), (id) => html`<select id="${id}" class="form-input" required name="user_id">${userOptions(selectedOwner())}</select>`, '', { required: true });
+    // data-dirty-ignore (S-14): merely switching the segmented Pattern/
+    // Override/Extra control rewrites this hidden value - without the
+    // opt-out, modal.js's dirty guard read that as a real change and
+    // prompted "Discard changes?" on Escape even though nothing was typed.
+    const modeField = html`<input type="hidden" name="mode" ${fieldDefault(mode)} data-dirty-ignore>`;
+    // Kein zweites sichtbares Label hier - der Modaltitel sagt bereits
+    // "Add entry", ein identisches Label direkt darunter war reine
+    // Wiederholung. `aria-label` traegt den Kontext weiterhin fuer
+    // Screenreader, ohne ihn ein zweites Mal sichtbar zu zeigen.
+    const modeBar = html`<div class="segmented schedule-create-mode" role="group" aria-label="${t('schedule.addEntry')}">${modes.map(([value, key]) => html`<button type="button" class="segmented__item${mode === value ? ' is-active' : ''}" data-mode="${value}" aria-pressed="${mode === value ? 'true' : 'false'}">${t(key)}</button>`)}</div>`;
+    const patternSection = html`<fieldset data-field="mode-pattern" ?hidden=${mode !== 'pattern'} ?disabled=${mode !== 'pattern'}>${patternFields()}</fieldset>`;
+    // Kein Einzeltag-/Zeitraum-Umschalter mehr: ein einzelner Tag ist einfach
+    // ein Zeitraum, dessen Von und Bis gleich sind (beide defaulten auf
+    // heute) - dieselbe Sache doppelt abzufragen war die eigentliche
+    // Redundanz. saveCreatedSchedule() entscheidet an einer Stelle
+    // (range_from === range_to), ob der Einzeltag-Endpunkt oder /fill mit
+    // Rueckfrage genommen wird - fuer den haeufigen Einzeltag-Fall aendert
+    // sich am Verhalten nichts.
+    const oneTimeSection = html`<fieldset data-field="one-time-shared" ?hidden=${mode === 'pattern'} ?disabled=${mode === 'pattern'}>${formField(t('schedule.rangeFrom'), html`<yuvomi-datepicker name="range_from" type="date" label="${t('schedule.rangeFrom')}" value="${todayKey()}"></yuvomi-datepicker>`)}${formField(t('schedule.rangeTo'), html`<yuvomi-datepicker name="range_to" type="date" label="${t('schedule.rangeTo')}" value="${todayKey()}"></yuvomi-datepicker>`)}${formField(t('schedule.note'), (id) => html`<input id="${id}" class="form-input" name="note" maxlength="5000">`)}</fieldset>`;
+    // Zwei Auswahlfelder, nicht eins: ein Override darf frei sein (NULL,
+    // schedule_overrides.shift_type_id ist nullable), ein Extra nicht
+    // (schedule_extra_shifts.shift_type_id ist NOT NULL) - deshalb traegt
+    // nur die Ersetzen-Variante die Option "Freier Tag".
+    const replaceSection = html`<fieldset data-field="mode-replace" ?hidden=${mode !== 'replace'} ?disabled=${mode !== 'replace'}>${formField(t('schedule.shiftType'), (id) => html`<select id="${id}" class="form-input" name="shift_type_id">${typeOptions(null)}</select>`)}</fieldset>`;
+    // Anders als "Ersetzen" (dessen freier Tag defaultet, also nie eigene
+    // Felder traegt) waehlt ein natives <select> ohne `includeFree` und ohne
+    // explizit markierte Auswahl (typeOptions(null, false)) schon selbst den
+    // ERSTEN echten Schichttyp - der Feld-Unterblock muss also von Anfang an
+    // zu GENAU diesem (impliziten) Typ passen, nicht erst nach dem ersten
+    // manuellen Wechsel (der einzige Moment, in dem
+    // wireOccurrenceFieldReactivity() ihn bisher nachzog). Dieselbe
+    // Reihenfolge wie openExtraGroupEditModal(): Reminder-Feld, dann der
+    // Feld-Unterblock.
+    // S-02/S-07: ohne einen einzigen Schichttyp ist typeOptions(null, false)
+    // ein <select> mit NULL Optionen - ein Klick auf Speichern landete bisher
+    // beim Server, der den rohen Text "shift_type_id must be a positive
+    // number." zurueckgab. `required` laesst den Browser das jetzt selbst
+    // verhindern, der Hinweis ersetzt das leere <select> ganz (ein leerer
+    // Waehler ist kein Formularfeld, das ausfuellbar waere), und der
+    // Speichern-Knopf bleibt bedienbar (Dialogregel D4, R24): wer ohne Typ
+    // absendet, bekommt den Hinweis als Meldung (saveCreatedSchedule,
+    // reportMissingShiftTypes) - kein Absenden ohne Typ, kein grauer Knopf,
+    // der nicht sagt, was fehlt.
+    const addSection = html`<fieldset data-field="mode-add" ?hidden=${mode !== 'add'} ?disabled=${mode !== 'add'}>${scheduleMod.state.types.length
+      ? formField(t('schedule.shiftType'), (id) => html`<select id="${id}" class="form-input" required name="shift_type_id">${typeOptions(null, false)}</select>`, '', { required: true })
+      : html`<p class="form-hint schedule-no-types-hint">${t('schedule.noShiftTypesHint')}</p>`}${reminderOffsetField(null)}${dayRowFieldsHtml(scheduleMod.state.types[0]?.id ?? null)}</fieldset>`;
+    const footer = html`<div class="modal-panel__footer modal-panel__footer--plain"><button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button><button type="submit" class="btn btn--primary" data-role="save-entry">${t('common.add')}</button></div>`;
+    markup = html`<form id="schedule-create-form" novalidate class="form-stack schedule-modal-form" data-form="pattern-create">${ownerField}${modeField}${modeBar}${patternSection}${oneTimeSection}${replaceSection}${addSection}${footer}</form>`;
   }
   openModal({
     staged: true, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title,
     size: 'md',
-    content,
+    mount: (body: HTMLElement) => draw(body, markup),
     onSave: (modal) => {
       const form = modal.querySelector('#schedule-create-form') as HTMLFormElement | null;
       form?.querySelector('[name="shift_preset"]')?.addEventListener('change', () => applyShiftPreset(form as HTMLFormElement));
