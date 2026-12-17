@@ -1109,3 +1109,30 @@ test('#3339/4: back online after the page was left, the list reads nothing', asy
     cleanup();
   }
 });
+
+// --------------------------------------------------------
+// 5. the later edge cases of #3339 (7-12)
+// --------------------------------------------------------
+
+test('#3339/12: the retry after a 429 is no possible replay: the waiting step keeps its place and the list reads nothing', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    server.refuse.take = 429;
+    P.openTakeModal(butter());
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 1, 'the refusal');
+    // A step down while the dialog is still open, waiting for its debounce.
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 2 && quiet(server)(), 'the retry and the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'patch 120'],
+      'the rate limit answered before the route: the retry is the first take, and the step moves by it');
+    assert.deepEqual(server.reads, [], 'nothing was open, nothing to read');
+  } finally {
+    cleanup();
+  }
+});

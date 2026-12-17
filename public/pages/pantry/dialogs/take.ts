@@ -265,9 +265,10 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
     if (writeTimedOut(err)) markStockUnknown(item.id);
     // An answer that never came (network, 5xx, still running): the take may
     // have been booked, so a second tap keeps the key. Any other refusal
-    // booked nothing, and a new tap is a new take.
+    // booked nothing, and a new tap is a new take. A 429 keeps the key but
+    // books nothing either: its retry is no possible replay (#3339/12).
     if (!outcomeUnknown(err as { status?: number })) attempt.key = randomIdempotencyKey();
-    else attempt.openKey = attempt.key;
+    else if (stockOutcomeOpen(err)) attempt.openKey = attempt.key;
     showToast(writeErrorSentence(err), 'danger');
     // The batch is gone (deleted elsewhere): the list shows what is there.
     if ((err as { status?: number })?.status === 404) {
