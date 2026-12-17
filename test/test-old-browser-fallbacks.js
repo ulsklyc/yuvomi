@@ -1741,3 +1741,41 @@ test('der Primaerknopf fuellt sich aus einem Token: Vollton ohne color-mix(), Ab
   assert.equal(decl(wallRule(layout, '.btn--primary'), 'background-color'), 'var(--btn-primary-fill)');
   assert.equal(decl(wallRule(layout, '.btn--primary:hover'), 'background-color'), 'var(--btn-primary-fill-hover)');
 });
+
+// Bewusst ohne Rueckfall, aber nur wegen EINER Spur: die Feiertage der
+// Schichtplan-Uebersicht verlieren ohne color-mix() ihre getoente Flaeche, die
+// Schrift ist neutral (--color-text-primary), und die vom Haushalt gewaehlte
+// Farbe traegt der Vollton-Punkt vor dem Namen (--dot-color ohne color-mix()).
+// Faellt der Punkt weg oder wird er selbst abgetoent, verliert der Feiertag
+// seine Farbe ganz - dann braucht er einen Eintrag in COLOR_MIX_FALLBACKS wie
+// .month-day__holiday (Schichtplan PR 3, Altlast 2).
+test('die Feiertage der Schichtplan-Uebersicht behalten ihre Farbe ohne color-mix(): Vollton-Punkt, Schrift neutral (#2184)', () => {
+  // Gerechnet, nicht abgeschrieben: die Farbe des Punkts wird ueber die
+  // Custom Properties seiner Vorfahren (der Feiertag, dann :root der Tokens)
+  // bis zu ihrem Ursprung aufgeloest; ebenso die Schrift des Feiertags.
+  const unconditional = (css) => [...eachRule(css)].filter((r) => r.at.every((a) => /^@layer\b/.test(a.trim())));
+  const rules = unconditional(read('public/styles/schedule.css'));
+  const root = unconditional(read('public/styles/tokens.css')).filter((r) => r.selector.trim() === ':root');
+  const parts = (r) => r.selector.split(',').map((x) => x.replace(/\s+/g, ' ').trim());
+  const last = (list, property) => list.flatMap((r) => declarations(r.body).filter((d) => d.property === property).map((d) => d.value)).at(-1);
+  const host = rules.filter((r) => parts(r).includes('.schedule-overview__holiday'));
+  const dot = rules.filter((r) => parts(r).some((x) => x.startsWith('.schedule-overview__holiday') && x.endsWith('::before')));
+  // Loest var(--x) ueber die Kette Feiertag -> :root auf. `--holi-color` setzt
+  // die Seite inline am Feiertag (views/overview.ts): dort endet die Kette.
+  const resolve = (value, seen = []) => {
+    const ref = /^var\((--[\w-]+)\)$/.exec(String(value ?? '').trim());
+    if (!ref || ref[1] === '--holi-color') return [...seen, String(value)];
+    const next = last(host, ref[1]) ?? last(root, ref[1]);
+    return next === undefined ? [...seen, String(value)] : resolve(next, [...seen, String(value)]);
+  };
+
+  assert.ok(dot.length && last(dot, 'content') !== undefined && !/^none$/.test(last(dot, 'content')), 'vor dem Namen steht ein Punkt');
+  assert.ok(!['none'].includes(last(dot, 'display')) && !/^0(px)?$/.test(last(dot, 'inline-size') ?? '') && !/^0(px)?$/.test(last(dot, 'block-size') ?? ''), 'der Punkt hat eine Flaeche');
+  const dotChain = resolve(last(dot, 'background') ?? last(dot, 'background-color'));
+  assert.equal(dotChain.at(-1), 'var(--holi-color)', `der Punkt traegt die Farbe des Feiertags: ${dotChain.join(' -> ')}`);
+  assert.ok(!dotChain.some((v) => /color-mix\(/.test(v)), `ohne color-mix() bleibt der Punkt Vollton: ${dotChain.join(' -> ')}`);
+
+  const inkChain = resolve(last(host, 'color'));
+  assert.ok(!inkChain.some((v) => /--holi-(color|ink)\b/.test(v)), `die Schrift haengt nicht an der Feiertagsfarbe (sonst braeuchte sie die Flaeche): ${inkChain.join(' -> ')}`);
+  assert.ok(inkChain.length > 1 && !/color-mix\(|^var\(/.test(inkChain.at(-1)), `die Schrift loest zu einem festen Wert auf: ${inkChain.join(' -> ')}`);
+});
