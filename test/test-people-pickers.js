@@ -740,15 +740,11 @@ test('personChipsHtml: Alle vorn als Text, je Person Scheibe + Vorname, der Nach
   }
 });
 
-test('R24: Kalender und Notizen bauen ihre Personen mit personChipsHtml', () => {
+test('R24: der Kalender baut seine Personen mit personChipsHtml', () => {
   // Aufgaben-Verlauf und Filterblatt misst test:tasks-page, den Verlauf der
-  // Belohnungen test:rewards-page an der gezeichneten Seite.
+  // Belohnungen test:rewards-page, den Verfasserfilter der Notizen (S10,
+  // G4-Notizen-P3-2) test:notes-page an der gezeichneten Seite.
   assert.match(pageSource('calendar'), /personChipsHtml\(\{\s*filter: 'person'/, 'Kalender');
-  // S10 (G4-Notizen-P3-2): der Verfasserfilter der Notizen war die vierte
-  // Form - Namen-Chips ohne Scheibe, von Hand gebaut.
-  const notesSrc = pageSource('notes');
-  assert.match(notesSrc, /personChipsHtml\(\{\s*filter: 'creator'[\s\S]{0,400}className: 'notes-filter-group'/, 'Notizen');
-  assert.doesNotMatch(notesSrc, /dataset\.creator|\[data-creator\]/, 'kein handgebauter Namen-Chip mehr');
 });
 
 test('settings: the calendar import proposes the colour of the chosen calendar (#2303)', () => {
