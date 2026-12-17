@@ -742,7 +742,7 @@ test('Vorrat und Uebersicht setzen die Menge ueber den flektierenden Helfer', ()
     assert.ok(at >= 0, `${name} fehlt`);
     return src.slice(at, src.indexOf('\n}\n', at));
   };
-  const pantry = strip(readFileSync(new URL('../public/pages/pantry.js', import.meta.url), 'utf8'));
+  const pantry = strip(pageSource('pantry'));
   const dashboard = strip(pageSource('dashboard'));
   for (const [src, fn, file] of [[pantry, 'quantityText', 'pantry.js'], [pantry, 'shortfallText', 'pantry.js'],
     [dashboard, 'pantryQuantityText', 'dashboard.js']]) {

@@ -109,7 +109,7 @@ const ATTENTION = [['GET', '/api/v1/pantry', {
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/pantry.js',
+  module: '/pages/pantry/index.js',
   style: '/styles/pantry.css',
   states: {
     // The seed as it is: the overview's batches (one expires today, one in three days)

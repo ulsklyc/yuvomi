@@ -31,6 +31,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -82,7 +83,7 @@ globalThis.document.getElementById = (id) => (id === 'bulk-pill-layer' ? pillenS
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { __test: shopping } = await import('../public/pages/shopping/index.ts');
-const { __test: pantry } = await import('../public/pages/pantry.js');
+const { __test: pantry } = await import('../public/pages/pantry/index.ts');
 
 async function withAccess(modules, fn) {
   setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
@@ -900,7 +901,7 @@ test('Vorrat bei `read`: kein Anlegen, kein einladender Leerzustand, keine Lager
   assert.equal(await verwalter(NUR_VORRAT_LESEN), 0, 'jede Handlung im Verwalter endete im 403');
   assert.equal(await verwalter(VORRAT_VOLL), 1, 'Gegenfall');
 
-  const quelle = readFileSync(new URL('../public/pages/pantry.js', import.meta.url), 'utf8')
+  const quelle = pageSource('pantry')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.match(quelle, /\$\{readOnly\(\) \? '' : `<div class="page-toolbar__actions">\s*\$\{pageToolsMenuHtml\(/,
     'der Ausloeser der Lagerort-Verwaltung steht nur mit Schreibrecht im Kopf (Regel 7)');
@@ -910,7 +911,7 @@ test('Vorrat: die Sammel-Pille fragt denselben Riegel wie der Warenkorb', () => 
   // renderBulkBar() zeichnet in die Shell-Schicht und liest den Seitenzustand;
   // als Fallback die kommentarfreie Quelle (siehe den Kopf von
   // test-module-readonly-ui.js), damit die Begruendung den Test nicht haelt.
-  const quelle = readFileSync(new URL('../public/pages/pantry.js', import.meta.url), 'utf8')
+  const quelle = pageSource('pantry')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const koerper = quelle.slice(quelle.indexOf('function renderBulkBar()'), quelle.indexOf('function renderList()'));
   assert.match(koerper, /if \([^{]*!mayTransferPantryToShopping\(\)\) \{\s*clearBulkPill\(\);\s*return;/,
