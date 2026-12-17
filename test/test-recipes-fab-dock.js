@@ -630,6 +630,32 @@ test('Auswahl weg: unter der Schwelle geht das Leseblatt eines Deep-Links zu - d
   }
 });
 
+test('Auswahl weg: unter der Schwelle geht ein per Zeilentipp geoeffnetes Leseblatt zu - die Zuordnung geht nicht auf', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {Array<{ title: string, onClose?: () => void }>} */
+  const sheets = [];
+  g.__openDetailView = (/** @type {{ title: string, onClose?: () => void }} */ opts) => { sheets.push(opts); };
+  try {
+    const doc = await renderFresh(DISHES, { split: false, path: '/recipes' });
+    await settle();
+    for (const [closes, expected] of [[false, 1], [true, 0]]) {
+      sheets.length = 0;
+      clickBubbling(toggleOf(doc, 2));
+      await settle();
+      assert.deepEqual(sheets.map((o) => o.title), ['Gericht 2'], 'der Tipp oeffnet kein Leseblatt - der Test misst den Weg nicht');
+      assert.equal(location.search, '', 'ohne Deep-Link nennt die Adresse das Blatt nicht');
+      const match = await pendingMatch(2);
+      // Das Blatt geht zu (X, Esc, Wischen): das Modal ruft onClose der Leseansicht.
+      if (closes) sheets[0].onClose?.();
+      assert.equal(await match.finish(), expected, closes
+        ? 'das Blatt ist zu, die Zuordnung ging trotzdem auf'
+        : 'das Blatt ist offen: die Zuordnung geht auf (Gegenprobe)');
+    }
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
 /*
  * DER KOPF KOMMT NACH DEM FAB (w7, Kalender 2026-09-27). Eine Seite legt ihren
  * FAB im synchronen Teil an, baut den Kopf aber erst nach ihren awaits. Der

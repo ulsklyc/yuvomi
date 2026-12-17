@@ -68,7 +68,7 @@ export function mountRecipeDetail(root: HTMLElement, signal?: AbortSignal | null
 
 /**
  * Die Auswahl eines Rezepts ist zu Ende (Esc, Zurueck ohne `?open=`, Suche oder
- * Loeschen leeren die Zeile weg, das Leseblatt eines Deep-Links geht zu): was
+ * Loeschen nehmen die Zeile weg, unter der Schwelle geht das Leseblatt zu): was
  * noch auf eine Antwort wartet, um fuer dieses Rezept aufzugehen, geht nicht
  * mehr auf (#1997, Review an #3390). Das naechste Rezept in der Spalte ist
  * danach wieder ein anderes.
@@ -92,7 +92,8 @@ export function renderRecipePane(id: string | number, body: HTMLElement) {
   // (Lehre Budget 2b, writeTabToUrl). Dasselbe Rezept neu gezeichnet bleibt
   // ein Wunsch. Das ENDE der Auswahl beendet ihn ebenso: endPaneWish() am
   // Haken des Bausteins (onDeselect) und am Schliessen des Leseblatts
-  // (releaseAddressOnClose). Ein Dialog, der zugeht, beendet keinen Wunsch.
+  // (openRecipeSheet, onClose). Sonst beendet ein Dialog, der zugeht, keinen
+  // Wunsch.
   if (recipesMod._paneId !== String(id)) beginModalOpen();
   recipesMod._paneId = String(id);
   // Bei `read` gibt es keinen Fuss: alle drei Knoepfe schreiben.
@@ -157,6 +158,11 @@ export function openRecipeSheet(recipe: Recipe) {
     title: recipe.title,
     key: `recipe:${recipe.id}`,
     sections: [{ node: detail }],
+    // Das Blatt IST unter der Schwelle die Auswahl: geht es zu (X, Esc,
+    // Wischen, ein Dialog an seiner Stelle), endet sie - ob es ein Deep-Link
+    // oder ein Zeilentipp geoeffnet hat. Eine wartende Zuordnung geht dann
+    // nicht mehr auf (#1997).
+    onClose: endPaneWish,
     actions: readOnly() ? [] : recipeActions(recipe, {
       edit: { id: 'recipe-sheet-edit', onClick: leave(() => openRecipeModal('edit', recipe)) },
       duplicate: leave(() => duplicateRecipe(recipe)),
