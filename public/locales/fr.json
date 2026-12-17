@@ -6612,7 +6612,7 @@
         "taken": "{{quantity}} en moins dans « {{name}} ».",
         "takenAll": "« {{name}} » est épuisé : {{quantity}} en moins.",
         "takenNothing": "Il ne restait rien de « {{name}} ».",
-        "parkedStepDropped": "Votre modification de « {{name}} » n’a pas été enregistrée : le stock avait changé entre-temps.",
+        "parkedStepDropped": "Votre modification de « {{name}} » n’a pas pu être envoyée avant la fermeture de la page. Veuillez vérifier le stock.",
         "toShoppingAll": "Tout mettre sur la liste de courses",
         "bulkPillLabel": "{{count}} articles presque épuisés",
         "bulkPillLabel_one": "{{count}} article presque épuisé",

@@ -6921,7 +6921,7 @@
         "taken": "З «{{name}}» взято {{quantity}}.",
         "takenAll": "Запас «{{name}}» закінчився: взято {{quantity}}.",
         "takenNothing": "Від «{{name}}» нічого не залишилося.",
-        "parkedStepDropped": "Вашу зміну в «{{name}}» не збережено: запас за цей час змінився.",
+        "parkedStepDropped": "Вашу зміну в «{{name}}» не вдалося надіслати до закриття сторінки. Перевірте запас.",
         "toShoppingAll": "Усе до списку покупок",
         "bulkPillLabel": "{{count}} товарів майже закінчилося",
         "bulkPillLabel_one": "{{count}} товар майже закінчився",

@@ -6612,7 +6612,7 @@
         "taken": "已从“{{name}}”取用 {{quantity}}。",
         "takenAll": "“{{name}}”已用完：取用了 {{quantity}}。",
         "takenNothing": "“{{name}}”已经没有剩余。",
-        "parkedStepDropped": "你对“{{name}}”的更改未保存：库存在此期间已有变动。",
+        "parkedStepDropped": "你对“{{name}}”的更改未能在页面关闭前发送。请检查库存。",
         "toShoppingAll": "全部加入购物清单",
         "bulkPillLabel": "{{count}} 件商品即将用完",
         "bulkPillLabel_one": "1 件商品即将用完",

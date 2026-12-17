@@ -7077,7 +7077,7 @@
         "taken": "تم أخذ {{quantity}} من «{{name}}».",
         "takenAll": "نفد «{{name}}»: تم أخذ {{quantity}}.",
         "takenNothing": "لم يتبقَّ شيء من «{{name}}».",
-        "parkedStepDropped": "لم يتم حفظ تغييرك على «{{name}}»: تغيّرت الكمية في هذه الأثناء.",
+        "parkedStepDropped": "تعذّر إرسال تغييرك على «{{name}}» قبل إغلاق الصفحة. يُرجى مراجعة المخزون.",
         "toShoppingAll": "الكل إلى قائمة التسوق",
         "bulkPillLabel": "{{count}} عناصر شبه منتهية",
         "bulkPillLabel_one": "عنصر واحد شبه منتهٍ",
