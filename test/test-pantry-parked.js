@@ -17,6 +17,9 @@ import {
   G, storage, OUTBOX, parked, P, BUTTER_ID, until, drain, gate, stubServer, takePanel, stage, cleanup, butter, take, quiet,
 } from './pantry-take-harness.js';
 
+/** The write queue, to tell an entry kept for nobody signed in from one kept for a busy batch. */
+const WQ = /** @type {any} */ (await import('../public/pages/pantry/write-queue.ts'));
+
 // --------------------------------------------------------
 // 6. the step the page could not send before it ended (#3339/3)
 // --------------------------------------------------------
@@ -177,14 +180,18 @@ test('#3339/3: next load, a step older than two hours, or one in another unit no
 
 test('#3339/3: nobody signed in: nothing is parked, and nothing parked is decided', async () => {
   try {
-    await parkBehindUndo({ user: null });
+    const { server, back } = await parkBehindUndo({ user: null });
     assert.deepEqual(parked(), [], 'nobody could have it decided');
+    // Let the undo and the step run out, so that nothing of this batch is in its queue below.
+    back.release();
+    await until(quiet(server), 'the undo and the step to settle');
   } finally {
     cleanup();
   }
   try {
     const { page, server } = await nextLoad(250);
     P.setUserForTest(null);
+    assert.equal(WQ.hasQueuedWrite(BUTTER_ID), false, 'nothing writes the batch: the entry is not kept for that');
     P.replayParkedSteps(1_000_000 + 60_000);
     await drain();
     assert.deepEqual(server.log, []);
