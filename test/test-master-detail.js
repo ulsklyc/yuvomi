@@ -1365,7 +1365,7 @@ test('unter der Schwelle nimmt das Schliessen des Blatts `?open=` per replaceSta
 /* `onDeselect`: DIE AUSWAHL ENDET - JEDER WEG MELDET SICH (#1997, Review an
  * #3390). Rezepte beenden damit eine wartende Zuordnung. Nur das ENDE: ein
  * Wechsel zeichnet den neuen Eintrag, ein Neuzeichnen bleibt eine Auswahl. */
-test('onDeselect: Esc, Zurueck ohne Auswahl, Zeile weg und clear() melden das Ende der Auswahl', () => {
+test('onDeselect: Esc, Zurueck ohne Auswahl, Zeile weg, clear() und eine unbekannte ID melden das Ende der Auswahl', async () => {
   const p = /** @type {any} */ (makePage());
   let ended = 0;
   const handle = p.mount({ onDeselect: () => { ended += 1; } });
@@ -1392,9 +1392,19 @@ test('onDeselect: Esc, Zurueck ohne Auswahl, Zeile weg und clear() melden das En
   handle.clear({ history: 'replace' });
   assert.equal(ended, 4, 'clear() der Seite (Loeschen des gewaehlten Eintrags)');
   handle.destroy();
+
+  // renderDetail meldet `false`: diese ID gibt es nicht (mehr) - auch das endet.
+  const gone = /** @type {any} */ (makePage());
+  let goneEnded = 0;
+  const h2 = gone.mount({ renderDetail: () => false, onDeselect: () => { goneEnded += 1; } });
+  h2.open('2');
+  await tick();
+  assert.equal(h2.selectedId(), null, 'die Auswahl faellt nicht weg - der Test misst den Weg nicht');
+  assert.equal(goneEnded, 1, 'eine ID, die es nicht gibt, beendet die Auswahl');
+  h2.destroy();
 });
 
-test('onDeselect / onRelease: geht unter der Schwelle das Blatt zu und nimmt `?open=` mit, endet die Auswahl', async () => {
+test('onDeselect: geht unter der Schwelle das Blatt zu und nimmt `?open=` mit, endet die Auswahl', async () => {
   const ov = await import('../public/utils/overlay-history.js');
   const original = { ...global.history };
   /** @type {string[]} */
