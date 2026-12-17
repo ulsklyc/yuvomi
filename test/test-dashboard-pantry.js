@@ -508,7 +508,7 @@ test('Vorratsseite: ?filter= öffnet den passenden Chip, Unbekanntes bleibt bei 
 // Gemessen an der echten render() auf dem Mini-DOM, am Filterstand der Seite.
 test('Vorratsseite: render() nimmt den Filter aus dem Link, ein unbekannter laesst ihn stehen', async () => {
   const { MiniElement, installMiniDom } = await import('./mini-dom.js');
-  const pantry = await import('../public/pages/pantry.js');
+  const pantry = await import('../public/pages/pantry/index.ts');
   /** @param {string} search */
   const drawWith = async (search) => {
     const restore = installMiniDom();

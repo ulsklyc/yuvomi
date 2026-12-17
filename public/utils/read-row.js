@@ -62,7 +62,7 @@ export function readRowHtml({ icon, label, value, valueHtml, multiline = false }
  * die Zeile sagte also nur ihren Inhalt an.
  *
  * Bewusst ein Zusatz und kein `aria-label`: ein Label ueberschriebe den Namen
- * aus dem Inhalt (Status, Menge, Datum) - siehe rowEl() in pages/pantry.js.
+ * aus dem Inhalt (Status, Menge, Datum) - siehe rowEl() in pages/pantry/views/row.ts.
  * Das fuehrende Leerzeichen trennt den Satz vom letzten Wort der Zeile, wenn
  * der Name aus lauter Inline-Knoten zusammengesetzt wird.
  *

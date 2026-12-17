@@ -11,7 +11,7 @@
  *          test/shopping-documents-app.js):
  *            - THE OWN CALLERS: the requests public/pages/shopping.js,
  *              components/category-manager.js, utils/kitchen-transfer.js,
- *              pages/pantry.js, pages/documents.js (after its switch to
+ *              pages/pantry/, pages/documents.js (after its switch to
  *              numeric folder and account ids), components/document-attach.js,
  *              pages/housekeeping.js, settings/pages/documents-storage.js and
  *              documents-dms.js send pass, ids as numbers and as legacy digit

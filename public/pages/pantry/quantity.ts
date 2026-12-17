@@ -1,0 +1,150 @@
+/**
+ * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
+ */
+
+import { api } from '/api.js';
+import { errorSentence } from '/utils/friendly-error.js';
+import { vibrate } from '/utils/ux.js';
+import { normalizePantryQuantity } from '/shared/pantry-units.js';
+import { pantryMod, pantryHooks, state, intents, unknownStock, QUANTITY_DEBOUNCE_MS, settledAt } from './state.ts';
+import { quantityOf, withIntent } from './format.ts';
+import { readOnly, liveRow, stateItem } from './common.ts';
+import { loadPantry } from './data.ts';
+import { renderFilters } from './views/filters.ts';
+import { refreshRowQuantity } from './views/product.ts';
+import { queueWrite, settleUnknownStock } from './stock.ts';
+import type { PantryIntent, PantryItem } from './types.ts';
+
+/**
+ * Optimistischer ±-Schritt. Der PATCH wird entprellt, damit mehrfaches Tippen
+ * einen Request auslöst statt fünf; beim Fehlschlag kehrt die Zeile auf den
+ * Serverstand zurück.
+ *
+ * Die Zeile wird bewusst NICHT neu gefiltert: verschwände ein Artikel unter
+ * dem Finger, sobald er den aktiven Filter verlässt, wäre der nächste Tap ein
+ * Fehltap. Die Auswahl aktualisiert sich beim nächsten vollen Render.
+ */
+export function adjustQuantity(item: PantryItem, direction: number, row: HTMLElement): void {
+  // Zweite Linie hinter dem fehlenden Stepper: ohne Schreibrecht keine
+  // optimistische Menge und kein PATCH.
+  if (readOnly()) return;
+  const step = Number(row.querySelector<HTMLElement>('.pantry-stepper')?.dataset.step) || 1;
+  // Der Ausgangspunkt ist, was die Zeile ZEIGT - eine schon laufende Absicht
+  // eingeschlossen, sonst zaehlte jeder Schritt vom Serverstand aus neu.
+  const previous = quantityOf(item);
+  const next = normalizePantryQuantity(previous + direction * step, { fallback: previous });
+  if (next === previous) return;
+
+  const vorher = intents.get(item.id);
+  if (vorher) clearTimeout(vorher.timer);
+  const seq = ++pantryMod._quantitySeq;
+
+  // The write of this step, in the batch's queue (#3307). The timer and the
+  // pagehide flush both start it; whichever runs first sends, and the other
+  // finds the intent settled or replaced and stops - one PATCH per step.
+  const send = () => queueWrite(item.id, async () => {
+    // A later step replaced this one while it waited behind a take or an
+    // undo, or this step was already sent: that one writes.
+    if (intents.get(item.id)?.seq !== seq) return;
+    let sending = next;
+    try {
+      // The stock of this batch is unknown (unknownStock): read it first,
+      // and the step moves by what is there.
+      if (unknownStock.has(item.id)) {
+        await loadPantry();
+        settleUnknownStock(item.id);
+      }
+      const own = intents.get(item.id);
+      if (own?.seq !== seq) return;
+      // What the intent says NOW, not at the tap: a take or an undo that went
+      // first has moved it by what it changed (applyServerQuantity).
+      sending = own.quantity;
+      // keepalive once the page is going (flush): the request has to outlive
+      // the document, the browser would end it with the page otherwise.
+      const res = await api.patch(`/pantry/${item.id}`, { quantity: sending }, own.keepalive ? { keepalive: true } : undefined);
+      // Ueberholt: ein spaeterer Schritt hat die Absicht ersetzt, sein Ausgang
+      // entscheidet. Der Server steht trotzdem auf `sending` - das gehoert in den
+      // SERVERSTAND, damit ein Fehlschlag des spaeteren nicht daran vorbei
+      // zurueckfaellt.
+      const aktuell = intents.get(item.id);
+      // NUR die Menge aus der Antwort. Sie ist ein Schnappschuss vom Zeitpunkt
+      // DIESES Schreibvorgangs und fuer nichts anderes autoritativ - hat jemand
+      // Name, Ort oder Notiz geaendert, holt die naechste Auffrischung das.
+      const bestaetigt = normalizePantryQuantity(res.data?.quantity, { fallback: sending });
+      const current = state.items.find((i) => i.id === item.id);
+      if (current) current.quantity = bestaetigt;
+      settledAt.set(item.id, pantryMod._pantryLoadSeq);
+      if (aktuell?.seq !== seq) return;
+      // Die eigene Absicht ist erfuellt und faellt - was die Zeile danach
+      // zeigt, ist der bestaetigte Serverstand.
+      intents.delete(item.id);
+      const rowNow = liveRow(item.id, row);
+      if (rowNow && current) refreshRowQuantity(rowNow, withIntent(current));
+    } catch (err) {
+      const aktuell = intents.get(item.id);
+      if (aktuell?.seq !== seq) return;
+      // DIE ABSICHT FAELLT, mehr passiert nicht. Was die Zeile danach zeigt,
+      // ist der Serverstand - der aktuellste, den wir haben. Es gibt keinen
+      // gemerkten Ruecksprungwert mehr, der dabei veralten koennte.
+      intents.delete(item.id);
+      const current = state.items.find((i) => i.id === item.id);
+      // Die Seite wurde inzwischen verlassen: kein Zurückzeichnen einer
+      // abgehängten Zeile und kein Vorrats-Toast auf einer fremden Seite.
+      const rowNow = liveRow(item.id, row);
+      if (!rowNow) return;
+      if (current) refreshRowQuantity(rowNow, withIntent(current));
+      if (renderFilters().wasReset) pantryHooks.renderList!();
+      window.yuvomi?.showToast(errorSentence(err), 'danger');
+    }
+  });
+  const timer = setTimeout(send, pantryMod.QUANTITY_DEBOUNCE_MS_OVERRIDE ?? QUANTITY_DEBOUNCE_MS);
+
+  const intent: PantryIntent = {
+    quantity: next,
+    seq,
+    timer,
+    keepalive: false,
+    // The server stock this step was counted from, as the state has it: what
+    // moves it when that stock turns out to be another (settleUnknownStock).
+    base: Number(stateItem(item.id)?.quantity ?? item.quantity),
+    // `flush` schickt den gedebouncten Wert sofort ab, wenn die Seite
+    // verschwindet, mit keepalive. Auch er steht in der Warteschlange der
+    // Charge (#3307): ein Rueckgaengig, das noch unterwegs ist, ueberholt er
+    // nicht, und ein Schreibvorgang, dessen Timer schon abgelaufen ist, geht
+    // nicht ein zweites Mal raus. Mit leerer Warteschlange startet er noch im
+    // selben Ereignis (Mikrotask). Eine Seite, die wirklich endet, solange
+    // vor ihm etwas laeuft, verliert den Schritt - ein falscher absoluter
+    // Wert waere schlimmer.
+    flush: () => {
+      clearTimeout(timer);
+      intent.keepalive = true;
+      send();
+    },
+  };
+  intents.set(item.id, intent);
+
+  vibrate(8);
+  refreshRowQuantity(row, withIntent(item), { stepped: true });
+  if (renderFilters().wasReset) pantryHooks.renderList!();
+  bindQuantityFlush();
+}
+
+/**
+ * Offene Mengenänderungen beim Verschwinden der Seite noch abschicken.
+ *
+ * Der Stepper schreibt 450ms gedebounced. Genau in diesem Fenster ist der
+ * typische Ablauf: am Vorratsschrank stehen, „+" tippen, Telefon sperren. Der
+ * Timer feuerte dann nie, die UI hatte den neuen Wert aber schon optimistisch
+ * gezeigt - beim nächsten Öffnen stand der alte Bestand da, ohne jede Meldung.
+ *
+ * Dasselbe Muster wie `bindDeleteFlush` in utils/ux.js (Audit F-13): einmal
+ * global gebunden, `pagehide` deckt Tab-Schließen, Reload und den
+ * App-Wechsel auf iOS ab.
+ */
+function bindQuantityFlush() {
+  if (pantryMod._quantityFlushBound) return;
+  pantryMod._quantityFlushBound = true;
+  window.addEventListener('pagehide', () => {
+    for (const intent of [...intents.values()]) intent.flush?.();
+  });
+}
