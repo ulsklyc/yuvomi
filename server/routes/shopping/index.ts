@@ -27,6 +27,6 @@ registerHandoverRoutes(router);
 registerCheckedItemsRoute(router);
 
 // The send limiter, so a test suite can reset it between cases.
-export { __test } from './handover.ts';
+export { __test, __setWebhookTimeoutForTests } from './handover.ts';
 
 export default router;

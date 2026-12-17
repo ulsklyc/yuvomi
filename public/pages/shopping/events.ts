@@ -9,6 +9,7 @@ import { promptModal, confirmModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { isAlreadyDeleted } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { shopState, state } from './state.ts';
 import { clearItems, checkedOf } from './sync.ts';
 import { tickedOpenStorageKey, collapsedCategoriesStorageKey, shopFilterStorageKey, groupModeStorageKey, saveShopFilter, saveGroupMode } from './storage.ts';
@@ -179,6 +180,25 @@ export function wireListContentEvents(container: HTMLElement) {
 
     if (action === 'send-list') {
       await openSendListDialog(container);
+    }
+
+    if (action === 'send-webhook') {
+      try {
+        const result = await api.post(`/shopping/${state.activeListId}/send-webhook`, {});
+        showToast(t('shopping.sendWebhookSent', { count: result.data?.items ?? 0 }), 'default');
+      } catch (err: any) {
+        // `err.data`, NICHT `err.body` (Review zu #2502): ApiError legt die
+        // Antwort unter `data` ab (public/api.js). Ueber `body` gelesen war der
+        // Grund immer undefined, und "nichts offen" wie "nicht eingerichtet"
+        // bekamen beide den allgemeinen Satz. Gleiche Form wie der
+        // Mail-Versand oben.
+        const byReason: Record<string, string> = {
+          nothing_open: 'shopping.sendListEmpty',
+          shopping_webhook_unconfigured: 'shopping.sendWebhookUnconfigured',
+          shopping_webhook_private_network: 'shopping.sendWebhookPrivateNetwork',
+        };
+        showToast(t(byReason[err.data?.reason] ?? 'shopping.sendWebhookError'), 'warning');
+      }
     }
 
     // ---- Liste duplizieren (#1103) ----

@@ -1291,6 +1291,17 @@ const ENTRIES: readonly Entry[] = [
   // May this household connect AI apps at all (#4167)? Off until an administrator
   // turns it on; mayUseAiConnection() (server/authorize/ai-access.ts) reads the row.
   householdFlag('ai_connect_enabled', 'admin', 'ai_connect_enabled must be a boolean', (v) => v === '1'),
+  {
+    // The URL itself is a credential (#2502, review): it is written through
+    // GET/PUT /api/v1/shopping/webhook, admin only, never through this
+    // registry. Every member gets just the flag, which decides whether the
+    // shopping list menu offers the send action.
+    field: 'shopping_webhook_configured',
+    storage: ['shopping_webhook_url'],
+    scope: 'household',
+    write: 'none',
+    read: (ctx) => !!ctx.get('shopping_webhook_url'),
+  },
 ];
 
 /** The order of the fields in the answer of GET and PUT (unchanged since before C3). */
@@ -1313,6 +1324,7 @@ const ANSWER_ORDER = [
   'holiday_public_color', 'holiday_school_color', 'holiday_extra_regions', 'holiday_last_sync',
   'contact_name_order',
   'ai_connect_enabled',
+  'shopping_webhook_configured',
 ];
 
 const BY_FIELD = new Map(ENTRIES.map((entry) => [entry.field, entry]));

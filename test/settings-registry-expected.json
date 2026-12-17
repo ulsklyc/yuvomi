@@ -94,6 +94,7 @@
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
       "ai_connect_enabled": false,
+      "shopping_webhook_configured": false,
       "screensaver_enabled": false,
       "ai_apps_visible": false
      }
@@ -192,6 +193,7 @@
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
       "ai_connect_enabled": false,
+      "shopping_webhook_configured": false,
       "screensaver_enabled": false,
       "ai_apps_visible": false
      }
@@ -405,6 +407,7 @@
       "holiday_last_sync": "2035-01-02T03:04:05Z",
       "contact_name_order": "family_first",
       "ai_connect_enabled": true,
+      "shopping_webhook_configured": false,
       "screensaver_enabled": true,
       "ai_apps_visible": false
      }
@@ -579,6 +582,7 @@
       "holiday_last_sync": "2035-01-02T03:04:05Z",
       "contact_name_order": "family_first",
       "ai_connect_enabled": true,
+      "shopping_webhook_configured": false,
       "screensaver_enabled": true,
       "ai_apps_visible": false
      }
@@ -749,6 +753,7 @@
       "holiday_last_sync": "",
       "contact_name_order": "given_first",
       "ai_connect_enabled": false,
+      "shopping_webhook_configured": false,
       "screensaver_enabled": false,
       "ai_apps_visible": false
      }
@@ -847,6 +852,7 @@
       "holiday_last_sync": "",
       "contact_name_order": "given_first",
       "ai_connect_enabled": false,
+      "shopping_webhook_configured": false,
       "screensaver_enabled": false,
       "ai_apps_visible": false
      }
@@ -997,6 +1003,7 @@
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
       "ai_connect_enabled": false,
+      "shopping_webhook_configured": false,
       "screensaver_enabled": false,
       "ai_apps_visible": false
      }
@@ -1111,6 +1118,7 @@
       "holiday_last_sync": null,
       "contact_name_order": "given_first",
       "ai_connect_enabled": false,
+      "shopping_webhook_configured": false,
       "screensaver_enabled": false,
       "ai_apps_visible": false
      }
@@ -1252,7 +1260,8 @@
    "holiday_extra_regions": [],
    "holiday_last_sync": null,
    "contact_name_order": "given_first",
-   "ai_connect_enabled": false
+   "ai_connect_enabled": false,
+   "shopping_webhook_configured": false
   },
   "member": {
    "visible_meal_types": [
@@ -1335,7 +1344,8 @@
    "holiday_extra_regions": [],
    "holiday_last_sync": null,
    "contact_name_order": "given_first",
-   "ai_connect_enabled": false
+   "ai_connect_enabled": false,
+   "shopping_webhook_configured": false
   }
  },
  "put": {
