@@ -428,3 +428,86 @@ test('nach einem Schreiben laedt die Seite neu, auf der Uebersicht auch die Woch
     });
   }
 });
+
+// R17/E1: Schichtarten und Plaene sind Zeilen ohne eingebettetes Formular;
+// bearbeitet wird im Dialog mit EINEM Speichern, das beide Haelften schreibt.
+// Scheitert die zweite Haelfte, ist die erste schon gespeichert: die Seite
+// laedt den Serverstand nach, statt den alten zu zeigen (Review von #1767).
+test('eine Schichtart ist eine Zeile; ihr Dialog speichert Art und Felder mit einem Knopf, halb gespeichert laedt nach', async () => {
+  const typed = [shiftTypeRow({ fields: [] })];
+  // Der Feld-Editor steht nur im Dialog, wenn der Haushalt eigene Felder hat.
+  const fieldAnswers = { '/schedule/custom-fields': { data: [{ id: 4, name: 'Station', type: 'text' }] } };
+  /** @param {any} form */
+  const submits = (form) => form.closest('.modal-panel').querySelectorAll('button[type="submit"]').length;
+  await withSchedule({ types: typed, path: '/schedule/shifts', answers: fieldAnswers }, async (page) => {
+    const rows = page.container.querySelectorAll('.list-row');
+    assert.ok(rows.length >= 1);
+    assert.equal(page.container.querySelectorAll('.schedule-body details, .schedule-body form, .schedule-body input, .schedule-body select').length, 0,
+      'kein Akkordeon und kein Formular in der Liste (Scan)');
+    await page.tap('[data-action="edit-shift-type"]');
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    assert.ok(form.classList.contains('schedule-modal-form'), 'die Formularklasse des Anlege-Dialogs');
+    assert.equal(submits(form), 1, 'genau ein Speichern');
+    await submit(form);
+    assert.deepEqual(writes(page), ['PUT /schedule/shift-types/1', 'PUT /schedule/shift-types/1/fields'], 'erst die Art, dann ihre Felder');
+    assert.equal(page.closed.length, 1);
+  });
+  const write = (/** @type {string} */ method, /** @type {string} */ path) => { if (method === 'PUT' && path.endsWith('/fields')) throw Object.assign(new Error('boom'), { status: 500 }); return { data: {} }; };
+  await withSchedule({ types: typed, path: '/schedule/shifts', answers: fieldAnswers, write }, async (page) => {
+    await page.tap('[data-action="edit-shift-type"]');
+    const start = page.asked.length;
+    await submit((await page.dialog()).querySelector('form'));
+    assert.deepEqual(writes(page), ['PUT /schedule/shift-types/1', 'PUT /schedule/shift-types/1/fields']);
+    assert.equal(page.closed.length, 0, 'der Dialog bleibt offen');
+    assert.ok(page.toasts.some((args) => args[1] === 'danger'), 'eine Fehlermeldung');
+    assert.ok(page.asked.slice(start).includes('/schedule/shift-types'), 'nach halbem Speichern laedt die Seite den Serverstand');
+  });
+  await withSchedule({ types: typed, path: '/schedule/shifts', answers: fieldAnswers, write: () => { throw Object.assign(new Error('boom'), { status: 500 }); } }, async (page) => {
+    await page.tap('[data-action="edit-shift-type"]');
+    const start = page.asked.length;
+    await submit((await page.dialog()).querySelector('form'));
+    assert.ok(!page.asked.slice(start).includes('/schedule/shift-types'), 'nichts gespeichert: kein Nachladen');
+  });
+});
+
+// Ein Plan ist ebenso eine Zeile; die Zyklustage sind ein Block seines
+// Dialogs ohne eigenes Speichern. Getippt wird die Laenge bei jedem
+// Tastendruck (7 -> "1" -> "14"): ueberzaehlige Tage werden verborgen, nie
+// entfernt, sonst kamen sie leer zurueck und ueberschrieben die belegten. Der
+// Server lehnt eine Laenge ab, die gespeicherte Tage ausschliesst: kuerzer
+// schreibt erst die Tage, laenger erst den Plan.
+test('ein Plan ist eine Zeile; sein Dialog haelt die Tage beim Tippen und schreibt in der Reihenfolge, die der Server annimmt', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', answers: patternAnswers([patternRow()]) }, async (page) => {
+    assert.ok(Boolean(page.container.querySelector('.row-carrier > .list-row.schedule-pattern-row')), 'die Plaene stehen in einem Zeilentraeger');
+    assert.equal(page.container.querySelectorAll('.schedule-library--patterns details, .schedule-library--patterns form, .schedule-library--patterns select').length, 0);
+    await page.tap('[data-action="edit-pattern"]');
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    assert.ok(form.classList.contains('schedule-modal-form'));
+    assert.equal(form.closest('.modal-panel').querySelectorAll('button[type="submit"]').length, 1, 'die Tage haben kein eigenes Speichern');
+    assert.equal(form.querySelectorAll('[data-day-group]').length, 7, 'eine Gruppe je Zyklustag');
+    set(form, 'cycle_length', '1');
+    set(form, 'cycle_length', '14');
+    const day0 = form.querySelector('[data-day-group="0"] select[data-day]');
+    const day5 = form.querySelector('[data-day-group="5"] select[data-day]');
+    assert.deepEqual([day0.value, day5.value], ['1', '1'], 'die belegten Tage ueberleben das Tippen');
+    assert.equal(form.querySelectorAll('[data-day-group]:not([hidden])').length, 14);
+    set(form, 'cycle_length', '7');
+    await submit(form);
+    assert.deepEqual(writes(page), ['PUT /schedule/patterns/5', 'PUT /schedule/patterns/5/days'], 'gleich lang: erst der Plan');
+  });
+  for (const [length, order] of /** @type {Array<[string, string[]]>} */ ([
+    ['6', ['PUT /schedule/patterns/5/days', 'PUT /schedule/patterns/5']],
+    ['8', ['PUT /schedule/patterns/5', 'PUT /schedule/patterns/5/days']],
+  ])) {
+    await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', answers: patternAnswers([patternRow()]) }, async (page) => {
+      await page.tap('[data-action="edit-pattern"]');
+      const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+      set(form, 'cycle_length', length);
+      await submit(form);
+      assert.deepEqual(writes(page), order, `7 -> ${length}`);
+      const daysPut = page.bodies.find(([, p]) => p === '/schedule/patterns/5/days');
+      assert.ok(daysPut, 'die Tage werden geschrieben');
+      assert.equal(/** @type {any} */ (daysPut[2]).days.length, Number(length));
+    });
+  }
+});

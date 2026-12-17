@@ -1879,80 +1879,16 @@ test('switching the statistics range outdates any request in flight, matching th
   assert.match(overviewBranch, /await activateView\('overview'(?:, \{[^}]*\})?\)/, 'overview-week must route back through activateView(), which itself owns ++overviewRequestId - unlike statistics-range it does not need its own bump here');
 });
 
-test('R17/E1: shift types and plans are rows, edited in the create dialog with ONE save - no accordion, no inline form', async () => {
-  const { installMiniDom } = await import('./mini-dom.js');
-  installMiniDom();
-  const { scheduleDoor: __test } = await import('./schedule-door.js');
-  // setOwnerContext() ersetzt den Zustand: erst danach greifen.
-  __test.setOwnerContext({ users: [{ id: 7, display_name: 'Ada' }], me: 7, mayManageOthers: true });
-  const st = __test.scheduleState();
-  const before = { types: st.types, patterns: st.patterns };
-  try {
-    st.types = [{ id: 3, name: 'Frueh', short_code: 'F', color: '#0891b2', start_time: '06:00', end_time: '14:00', created_by: 7, fields: [] }];
-    st.patterns = [{ id: 9, user_id: 7, name: 'Wechselschicht', anchor_date: '2026-10-05', cycle_length: 7, is_active: 1, days: [{ position: 0, shift_type_id: 3, field_values: {} }] }];
-    const typeRow = __test.shiftTypeRow(st.types[0]);
-    const patternRow = __test.patternRow(st.patterns[0]);
-    for (const [name, row] of [['shift type', typeRow], ['plan', patternRow]]) {
-      assert.match(row, /^<div class="list-row /, `${name}: a list row like overrides and extra shifts`);
-      assert.doesNotMatch(row, /<details|<summary|<form|<input|<select/, `${name}: the row carries no accordion and no inline form`);
-    }
-    assert.match(typeRow, /data-action="edit-shift-type" data-id="3"/);
-    assert.match(typeRow, /data-action="delete-shift" data-id="3"/);
-    assert.match(patternRow, /data-action="edit-pattern" data-id="9"/);
-    assert.match(patternRow, /data-action="delete-pattern" data-id="9"/);
-    assert.match(__test.planningPanel(), /<div class="row-carrier"><div class="list-row schedule-pattern-row"/, 'the plans stand in a row carrier');
-
-    // The day editor that used to live in the card, now a block of the dialog.
-    const editor = __test.patternDaysEditorHtml(st.patterns[0], true);
-    assert.equal((editor.match(/data-day-group="/g) || []).length, 7, 'one group per cycle day');
-    assert.doesNotMatch(editor, /data-action="save-days"|<button[^>]*type="submit"/, 'the day editor has no save button of its own');
-  } finally {
-    Object.assign(st, before);
-    __test.setOwnerContext({});
-  }
-
-  const schedulePage = pageSource('schedule');
-  assert.doesNotMatch(schedulePage, /<details class="card schedule-details"|data-action="save-days"|data-action="save-shift-fields"/, 'no accordion card and no second save button anywhere');
-  for (const fn of ['openShiftTypeEditModal', 'openPatternEditModal']) {
-    const start = schedulePage.indexOf(`function ${fn}(`);
-    const body = schedulePage.slice(start, schedulePage.indexOf('\n}\n', start));
-    assert.match(body, /class="form-stack schedule-modal-form"/, `${fn}: the form class of the create dialog`);
-    assert.match(body, /modal-panel__footer modal-panel__footer--plain/, `${fn}: the footer of the create dialog`);
-    assert.equal((body.match(/type="submit"/g) || []).length, 1, `${fn}: exactly one save`);
-    assert.match(body, /openModal\(\{/);
-  }
-  // One save writes both halves.
-  const saveType = schedulePage.slice(schedulePage.indexOf('async function saveShiftTypeEdit('), schedulePage.indexOf('function openPatternEditModal('));
-  assert.match(saveType, /api\.put\(`\/schedule\/shift-types\/\$\{id\}`, formData\(form\)\);[\s\S]*api\.put\(`\/schedule\/shift-types\/\$\{id\}\/fields`, \{ fields \}\)/);
-  // Typing the cycle length runs on every keystroke (7 -> "1" -> "14"). Days
-  // beyond the typed length are hidden, never removed: removed groups came
-  // back empty and Save wrote them over the assigned ones (review of #1767).
-  const sync = topFunction(schedulePage, 'function syncPatternDayGroups(form) {');
-  assert.ok(sync.length > 0, 'syncPatternDayGroups() must exist');
-  assert.doesNotMatch(sync.replace(/\/\*[\s\S]*?\*\//g, ''), /\.remove\(\)/, 'no day group is removed while typing');
-  assert.match(sync, /group\.hidden = Number\(group\.dataset\.dayGroup\) >= cycleLength/);
-  assert.match(schedulePage, /form\.querySelectorAll\('\[data-day-group\]:not\(\[hidden\]\) \[data-day-row\]'\)/, 'hidden days are not collected');
-  // Seit R21 S9a die EINE globale [hidden]-Regel (reset.css, D13).
-  assert.ok((await import('./css-rules.js')).globalHiddenRule(), 'ein ausgeblendeter Tag verschwindet');
-  // Half written (review of #1767): when the fields request fails after the
-  // type was saved, the page reloads the server state instead of staying stale.
-  assert.match(saveType, /typeSaved = true;/);
-  assert.match(saveType, /catch \(error\) \{[\s\S]*if \(typeSaved\) \{[\s\S]*await reloadAfterWrite\(\); renderPage\(\);/);
-  const savePattern = topFunction(schedulePage, 'async function savePatternEdit(');
-  assert.match(savePattern, /for \(const step of patternSaveOrder\(pattern\.cycle_length, data\.cycle_length\)\)/);
-  assert.match(savePattern, /api\.put\(`\/schedule\/patterns\/\$\{id\}`, data\)/);
-  assert.match(savePattern, /api\.put\(`\/schedule\/patterns\/\$\{id\}\/days`, \{ days \}\)/);
-
-  // The server refuses a cycle length that excludes stored days, and days
-  // beyond the stored length: shrinking writes the days first, growing the plan first.
-  assert.deepEqual(__test.patternSaveOrder(7, 5), ['days', 'pattern']);
-  assert.deepEqual(__test.patternSaveOrder(7, 8), ['pattern', 'days']);
-  assert.deepEqual(__test.patternSaveOrder(7, 7), ['pattern', 'days']);
-
+// Zeilen, ein Speichern, Tage beim Tippen verborgen und die Schreibreihenfolge
+// misst test-schedule-dialogs.js am laufenden Dialog. Hier bleibt die CSS-Seite
+// derselben Regel: die alte Akkordeonkarte hat keine Regeln mehr, und ein
+// verborgener Zyklustag verschwindet ueber die EINE globale [hidden]-Regel.
+test('R17/E1: schedule.css traegt keine Akkordeonkarte, ein verborgener Zyklustag verschwindet global', async () => {
   const css = readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css, /\.schedule-details/, 'the accordion card has no rules left');
+  const { eachRule, globalHiddenRule } = await import('./css-rules.js');
+  assert.deepEqual([...eachRule(css)].filter((r) => /\.schedule-details\b/.test(r.selector)).map((r) => r.selector), [], 'Regel-Scan');
+  assert.ok(globalHiddenRule(), 'ein ausgeblendeter Tag verschwindet (reset.css, D13)');
 });
-
 // UX audit batch 3 (comprehension): S-04 cycle positions get real dates,
 // S-05 overlapping-pattern guard + "wins" badge, S-07 first-visit sequencing,
 // S-17 entry detail lookup key.
