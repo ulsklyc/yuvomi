@@ -650,6 +650,8 @@ export const RULES = [
   { rule: 'lit-binding', tag: 'LIT-BINDING', on: ['public/**'], selectors: [], code: true },
   // Phase 4, B1 (decision E9): public/shared/ runs on the server too and reaches no DOM.
   { rule: 'shared-dom', tag: 'SHARED-DOM', on: ['public/shared/**'], selectors: [], code: true },
+  // #3337: no createIcons right after a draw on the same container (scripts/oxlint-rules/draw-icons.mjs).
+  { rule: 'draw-icons', tag: 'DRAW-ICONS', on: ['public/**'], selectors: [], code: true },
 ];
 
 const RIGHTS_RULES = ['rights-sql', 'rights-module', 'rights-row'];

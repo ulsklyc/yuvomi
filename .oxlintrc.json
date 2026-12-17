@@ -461,6 +461,9 @@
         ],
         "yv/lit-binding": [
           "error"
+        ],
+        "yv/draw-icons": [
+          "error"
         ]
       }
     },

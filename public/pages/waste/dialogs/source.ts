@@ -275,7 +275,6 @@ async function keepSourceDialogForMissingType(err: unknown, panel: HTMLElement, 
   source.mappings = fresh.mappings;
   const host = panel.querySelector<HTMLElement>('#wsrc-mappings')!;
   draw(host, html`${fresh.mappings.map(sourceMappingRowHtml)}`);
-  if (window.lucide) window.lucide.createIcons({ el: host });
   host.querySelector(`[data-mapping-id="${mappingId}"] [data-role="label-types"]`)?.setAttribute('aria-invalid', 'true');
   host.querySelector<HTMLElement>(`[data-mapping-id="${mappingId}"] [data-role="label-types"] .filter-chip`)?.focus();
   return true;

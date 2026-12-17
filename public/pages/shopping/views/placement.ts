@@ -292,7 +292,6 @@ export function refreshItemName(container: HTMLElement, item: ShoppingItem) {
 
   const meta = renderItemMeta(item);
   draw(nameEl, html`${item.name}${meta}`);
-  if (meta !== nothing && window.lucide) window.lucide.createIcons({ el: nameEl });
 
   /* Die Metazeile trägt seit dem Zeilenschnitt ZWEI Dinge, Menge und Etiketten.
    * `metaEl.textContent = …` hätte die Etiketten dabei mitgelöscht - deshalb

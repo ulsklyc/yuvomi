@@ -2,9 +2,10 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, fieldDefault, isEmptyMarkup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, reportFieldError, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { scheduleMod, scheduleHooks } from '../state.ts';
@@ -28,17 +29,11 @@ type PatternForm = HTMLFormElement & { elements: HTMLFormControlsCollection & { 
  */
 export function openPatternEditModal(pattern: SchedulePattern) {
   const writable = canWrite(pattern.user_id);
-  const content = '<form id="schedule-edit-form" novalidate class="form-stack schedule-modal-form" data-form="pattern-update" data-id="' + pattern.id + '">'
-    + formField(t('schedule.owner'), '<input class="form-input" readonly value="' + esc(userName(pattern.user_id)) + '">')
-    + '<fieldset class="schedule-pattern-fields" data-field="pattern-fields"' + (writable ? '' : ' disabled') + '>' + patternFields(pattern) + '</fieldset>'
-    + patternDaysEditorHtml(pattern, writable)
-    + '<div class="modal-panel__footer modal-panel__footer--plain"><button type="button" class="btn btn--secondary" data-action="close-modal">' + esc(t(writable ? 'common.cancel' : 'common.close')) + '</button>'
-    + (writable ? '<button type="submit" class="btn btn--primary">' + esc(t('schedule.save')) + '</button>' : '')
-    + '</div></form>';
+  const view = html`<form id="schedule-edit-form" novalidate class="form-stack schedule-modal-form" data-form="pattern-update" data-id="${pattern.id}">${formField(t('schedule.owner'), (id) => html`<input id="${id}" class="form-input" readonly ${fieldDefault(userName(pattern.user_id))}>`)}<fieldset class="schedule-pattern-fields" data-field="pattern-fields" ?disabled=${!writable}>${patternFields(pattern)}</fieldset>${patternDaysEditorHtml(pattern, writable)}<div class="modal-panel__footer modal-panel__footer--plain"><button type="button" class="btn btn--secondary" data-action="close-modal">${t(writable ? 'common.cancel' : 'common.close')}</button>${writable ? html`<button type="submit" class="btn btn--primary">${t('schedule.save')}</button>` : nothing}</div></form>`;
   openModal({
     title: writable ? t('schedule.editPattern') : pattern.name,
     size: 'md',
-    content,
+    mount: (body: HTMLElement) => draw(body, view),
     dirtyGuard: writable,
     onSave: (modal) => {
       const form = modal.querySelector('#schedule-edit-form') as HTMLFormElement | null;
@@ -58,12 +53,11 @@ export function openPatternEditModal(pattern: SchedulePattern) {
         if (!(event.target as Element).matches?.('[data-day]')) return;
         const row = (event.target as HTMLElement).closest('[data-day-row]');
         const existing = row?.querySelector('[data-day-row-fields]');
-        const html = dayRowFieldsHtml((event.target as HTMLSelectElement).value);
+        const fields = dayRowFieldsHtml((event.target as HTMLSelectElement).value);
         if (existing) {
-          existing.insertAdjacentHTML('afterend', html);
+          draw(existing, fields, 'afterend');
           existing.remove();
-        } else if (html) row!.insertAdjacentHTML('beforeend', html);
-        window.lucide?.createIcons({ el: row });
+        } else if (!isEmptyMarkup(fields)) draw(row!, fields, 'beforeend');
       });
       form?.addEventListener('submit', savePatternEdit);
     },

@@ -1,5 +1,7 @@
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.js';
 import { createPageFab } from '/utils/fab.js';
 import { mountLoadError } from '/utils/empty-state.js';
@@ -19,6 +21,44 @@ import { renderOverview, renderOverviewNav, wireOverviewScroll, alignOverviewToN
 import { renderTodayCard, updateScheduleFab, scheduleHeadHtml, navigateToView, renderShell, activateView } from './views/shell.ts';
 import { action } from './actions.ts';
 import type { ScheduleModuleState } from './types.ts';
+
+/**
+ * Der Reiter "Schichtarten": die Liste, der leise Schnellstart darunter und
+ * die eigenen Felder.
+ */
+function shiftsPanel(locked: boolean): Markup {
+  // Der Quickstart bleibt erreichbar, auch nachdem der erste Typ existiert -
+  // ein Haushalt kann durchaus "Arbeit" fuer ein Mitglied und spaeter
+  // "Schule" fuer ein anderes brauchen, nicht nur beim allerersten Typ.
+  // DER TITEL WIEDERHOLTE DEN REITER (Critique R21, a3): unter "Schichtarten"
+  // stand "Schichtarten". Er bleibt die Ueberschrift des Abschnitts im Baum
+  // (neben "Eigene Felder"), sichtbar sagt es der aktive Reiter.
+  // App-weite UX-Durchsicht 2026-09-12 (Batch 4): `.segmented` bildet eine
+  // Auswahl aus sich GEGENSEITIG AUSSCHLIESSENDEN Zustaenden ab (Statistik-
+  // Zeitraum, Woche/Tag im Uebersicht-Tab, Muster/Ersetzen/Extra im
+  // Anlege-Formular) - hier stand es fuer drei EINMALIGE AKTIONEN
+  // (Vorlage anlegen), die sich weder gegenseitig ausschliessen noch
+  // einen "aktiven" Zustand kennen (keins traegt je `is-active`/
+  // `aria-pressed`, es gab nie einen zu markierenden Ist-Zustand). Plain
+  // Buttons wie in emptyShiftTypesState() (derselbe Sparkles-Weg im
+  // Leerzustand) statt des Umschalter-Aussehens; die Haushalts-Vorlagen-
+  // Filterung (visibleQuickstartTemplates()) bleibt unveraendert.
+  //
+  // R20 (Re-Critique 2026-10-17 a3 P3): DER SCHNELLSTART STEHT UNTER DER
+  // LISTE, NICHT IM KOPF. Neben dem Titel waren die drei Knoepfe das
+  // Lauteste der Seite, auch wenn der Haushalt laengst seine Schichtarten
+  // hat. Im Leerzustand bleiben sie die Hauptaktion; danach stehen sie als
+  // leise Zeile "Schnellstart: Arbeit · Schule · Universitaet" am Ende -
+  // erreichbar fuer die zweite Vorlage, ohne den Blick zu ziehen.
+  // R24 (Critique G1-Schichtplan-P3-2): der Schnellstart SAGT, was er tut -
+  // „Typische Schichtarten anlegen:" vor den Vorlagen -, und die Vorlagen
+  // sind kleine Sekundaerknoepfe wie die Vorlagen der Entsorgung, nicht
+  // Funkel-Geisterlinks, die mobil mit 56px Luecke umbrachen.
+  const quickstart = !locked && scheduleMod.state.types.length && visibleQuickstartTemplates().length
+    ? html`<div class="schedule-quickstart-actions schedule-quickstart-actions--more" role="group" aria-labelledby="schedule-quickstart-label"><span class="schedule-quickstart-actions__label u-meta" id="schedule-quickstart-label">${t('schedule.quickStartShiftTypes')}</span>${visibleQuickstartTemplates().map(([template, key]) => html`<button type="button" class="btn btn--secondary btn--sm" data-action="quick-start-shifts" data-template="${template}"><i data-lucide="sparkles" aria-hidden="true"></i>${t(key)}</button>`)}</div>`
+    : nothing;
+  return html`<section class="schedule-library schedule-library--shifts"><div class="schedule-library__head"><h2 class="u-section-title sr-only">${t('schedule.shiftTypes')}</h2></div>${scheduleMod.state.types.length ? shiftTypeListHtml() : emptyShiftTypesState()}${quickstart}</section>${customFieldsSection()}`;
+}
 
 function renderPage() {
   // JEDER REITER SCROLLT IN SEINEM EIGENEN PORT (R24 S7b, Bauart der
@@ -48,59 +88,30 @@ function renderPage() {
   if (overviewTab) overviewTab.hidden = planningNeedsShiftTypes() && scheduleMod.activeView !== 'overview';
   const locked = readOnly();
   const panel = scheduleMod.activeView === 'shifts'
-    // Der Quickstart bleibt erreichbar, auch nachdem der erste Typ existiert -
-    // ein Haushalt kann durchaus "Arbeit" fuer ein Mitglied und spaeter
-    // "Schule" fuer ein anderes brauchen, nicht nur beim allerersten Typ.
-    // DER TITEL WIEDERHOLTE DEN REITER (Critique R21, a3): unter "Schichtarten"
-    // stand "Schichtarten". Er bleibt die Ueberschrift des Abschnitts im Baum
-    // (neben "Eigene Felder"), sichtbar sagt es der aktive Reiter.
-    ? '<section class="schedule-library schedule-library--shifts"><div class="schedule-library__head"><h2 class="u-section-title sr-only">' + esc(t('schedule.shiftTypes')) + '</h2>'
-      // App-weite UX-Durchsicht 2026-09-12 (Batch 4): `.segmented` bildet eine
-      // Auswahl aus sich GEGENSEITIG AUSSCHLIESSENDEN Zustaenden ab (Statistik-
-      // Zeitraum, Woche/Tag im Uebersicht-Tab, Muster/Ersetzen/Extra im
-      // Anlege-Formular) - hier stand es fuer drei EINMALIGE AKTIONEN
-      // (Vorlage anlegen), die sich weder gegenseitig ausschliessen noch
-      // einen "aktiven" Zustand kennen (keins traegt je `is-active`/
-      // `aria-pressed`, es gab nie einen zu markierenden Ist-Zustand). Plain
-      // Buttons wie in emptyShiftTypesState() (derselbe Sparkles-Weg im
-      // Leerzustand) statt des Umschalter-Aussehens; die Haushalts-Vorlagen-
-      // Filterung (visibleQuickstartTemplates()) bleibt unveraendert.
-      //
-      // R20 (Re-Critique 2026-10-17 a3 P3): DER SCHNELLSTART STEHT UNTER DER
-      // LISTE, NICHT IM KOPF. Neben dem Titel waren die drei Knoepfe das
-      // Lauteste der Seite, auch wenn der Haushalt laengst seine Schichtarten
-      // hat. Im Leerzustand bleiben sie die Hauptaktion; danach stehen sie als
-      // leise Zeile "Schnellstart: Arbeit · Schule · Universitaet" am Ende -
-      // erreichbar fuer die zweite Vorlage, ohne den Blick zu ziehen.
-      + '</div>'
-      + (scheduleMod.state.types.length ? shiftTypeListHtml() : emptyShiftTypesState())
-      // R24 (Critique G1-Schichtplan-P3-2): der Schnellstart SAGT, was er tut -
-      // „Typische Schichtarten anlegen:" vor den Vorlagen -, und die Vorlagen
-      // sind kleine Sekundaerknoepfe wie die Vorlagen der Entsorgung, nicht
-      // Funkel-Geisterlinks, die mobil mit 56px Luecke umbrachen.
-      + (locked ? '' : (scheduleMod.state.types.length && visibleQuickstartTemplates().length ? '<div class="schedule-quickstart-actions schedule-quickstart-actions--more" role="group" aria-labelledby="schedule-quickstart-label">'
-        + '<span class="schedule-quickstart-actions__label u-meta" id="schedule-quickstart-label">' + esc(t('schedule.quickStartShiftTypes')) + '</span>'
-        + visibleQuickstartTemplates().map(([template, key]) => '<button type="button" class="btn btn--secondary btn--sm" data-action="quick-start-shifts" data-template="' + template + '"><i data-lucide="sparkles" aria-hidden="true"></i>' + esc(t(key)) + '</button>').join('')
-        + '</div>' : '')) + '</section>'
-      + customFieldsSection()
+    ? shiftsPanel(locked)
     : scheduleMod.activeView === 'patterns'
       ? planningPanel()
       : scheduleMod.activeView === 'overview'
         ? renderOverview()
         : renderStatistics();
   const body = scheduleMod.root!.querySelector('.schedule-body') as HTMLElement;
-  body.replaceChildren();
   // Das Raster der Uebersicht bringt seinen Port selbst mit (renderOverview);
   // jeder andere Inhalt - auch Leer-, Start- und Fehlerzustand der
-  // Uebersicht - scrollt im Inhaltsport.
-  const grid = scheduleMod.activeView === 'overview' && panel.includes('schedule-overview--grid');
-  body.insertAdjacentHTML('beforeend', grid
-    ? `<div class="schedule-content schedule-content--grid">${panel}</div>`
-    : `<div class="schedule-content page-scrollport" data-scroll-port="schedule">${panel}</div>`);
+  // Uebersicht - scrollt im Inhaltsport. Welcher Port, entscheidet der
+  // gezeichnete Inhalt: der Rahmen entsteht leer, der Inhalt kommt hinein,
+  // und erst dann bekommt der Rahmen seine Rolle.
+  const content = body.ownerDocument.createElement('div');
+  draw(content, panel);
+  const grid = scheduleMod.activeView === 'overview' && Boolean(content.querySelector('.schedule-overview--grid'));
+  if (grid) content.className = 'schedule-content schedule-content--grid';
+  else {
+    content.className = 'schedule-content page-scrollport';
+    content.dataset.scrollPort = 'schedule';
+  }
+  body.replaceChildren(content);
   renderOverviewNav();
   renderTodayCard();
   updateScheduleFab();
-  window.lucide?.createIcons({ el: body });
   if (grid) {
     wireScrollFade(body.querySelector<HTMLElement>('.schedule-overview__scroll'));
     wireOverviewScroll(body);
@@ -164,8 +175,7 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: n
     if (scheduleMod.root !== container) return;
     scheduleMod.loadFailed = true;
     const shownView = scheduleViewFromPath(window.location?.pathname ?? '') ?? scheduleMod.activeView;
-    container.replaceChildren();
-    container.insertAdjacentHTML('beforeend', `<div class="schedule-page app-page app-page--full" data-composition="full">
+    draw(container, html`<div class="schedule-page app-page app-page--full" data-composition="full">
     ${scheduleHeadHtml(shownView)}
     <div class="schedule-body" id="schedule-body" role="tabpanel" tabindex="0"></div>
   </div>`);
@@ -239,7 +249,9 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: n
   if (window.location.pathname !== resolvedRoute) {
     history.replaceState({ path: resolvedRoute }, '', resolvedRoute);
   }
-  window.lucide?.createIcons({ el: scheduleMod.root });
+  // Nur der FAB: createPageFab() baut sein Symbol als Platzhalter, alles
+  // andere der Seite kam aus draw() und traegt seine Symbole schon.
+  window.lucide?.createIcons({ el: scheduleMod.scheduleFab });
 }
 
 /**

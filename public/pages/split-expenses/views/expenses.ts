@@ -130,7 +130,6 @@ export function renderExpenseBox({ keepFocus = false } = {}) {
   const box = splitState._container?.querySelector('#split-expense-list');
   if (!box) return;
   draw(box, renderExpenses(isArchivedView() || readOnly()));
-  if (typeof window !== 'undefined' && window.lucide) lucide.createIcons({ el: box });
   if (!keepFocus) return;
   (box.querySelector<HTMLElement>('[data-expenses-more]') || box.querySelector<HTMLElement>('.split-expense-rows'))?.focus?.();
 }
