@@ -3,8 +3,9 @@
  */
 
 import { t } from '/i18n.js';
-import { openModal as openSharedModal, captureOpenContext, isModalContextCurrent, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal, beginModalOpen, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { locationLabel } from '/utils/pantry-locations.js';
 import { pantryHooks } from '../state.ts';
 import { readOnly } from '../common.ts';
@@ -20,9 +21,9 @@ export async function openLocationManager() {
   if (readOnly()) return;
   // Laedt die Komponente erst, nachdem der Nutzer einen anderen Dialog
   // geoeffnet oder die Seite verlassen hat, geht die Verwaltung nicht mehr auf (#1997).
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   await import('/components/category-manager.js');
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
 
   // Die Auffrischung haengt am Ereignis, nicht am Schliessen: beim Loeschen
   // raeumt `confirmOverModal` das Modal darunter ab, bevor `api.delete` laeuft
@@ -41,7 +42,7 @@ export async function openLocationManager() {
       // ankommt, ist immer ein Fehler DIESER Auffrischung - und der erklaert als
       // einziger, warum die Seite den alten Stand behaelt.
       console.error('[Pantry] Auffrischen nach Ort-Aenderung fehlgeschlagen:', err);
-      window.yuvomi?.showToast(errorSentence(err), 'danger');
+      showToast(errorSentence(err), 'danger');
     }
   };
 
