@@ -6,6 +6,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferPantryToShopping } from '/utils/kitchen-transfer.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.js';
 import { formatQuantity } from './format.ts';
 import { ensureLists } from './data.ts';
@@ -42,7 +43,7 @@ export async function sendToShopping(items: Array<PantryItem | PantryProductEntr
   try {
     lists = await ensureLists();
   } catch (err) {
-    window.yuvomi?.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
     return;
   }
 
@@ -62,7 +63,7 @@ export async function sendToShopping(items: Array<PantryItem | PantryProductEntr
     });
     const { added = 0, skipped = 0, added_ids: addedIds = [] } = res.data ?? {};
     if (!added) {
-      window.yuvomi?.showToast(t('pantry.toShoppingNone'), 'info');
+      showToast(t('pantry.toShoppingNone'), 'info');
       return;
     }
     // Zwei vollständige Sätze, mit Leerzeichen verbunden. Vorher stand ein
@@ -83,7 +84,7 @@ export async function sendToShopping(items: Array<PantryItem | PantryProductEntr
     // bedeuten das Gegenteil voneinander (Critique 2026-07-30).
     announceTransfer({ message, addedIds });
   } catch (err) {
-    window.yuvomi?.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
   } finally {
     if (btn) btn.disabled = false;
   }
