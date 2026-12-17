@@ -265,26 +265,9 @@ test('updateTabs() verdrahtet syncCurrentButton() wirklich in den Render-Pfad', 
 // Datum neuer Einträge
 // --------------------------------------------------------
 
-test('neue Einträge landen im angezeigten Monat, nicht im heutigen', () => {
-  // GEPRÜFT WIRD DIE HERKUNFT, NICHT DIE SCHREIBWEISE. Die Vorgängerfassung
-  // verlangte die Zeile buchstabengetreu
-  // (`state.month === todayMonth ? today : ...`) und schlug deshalb an, als die
-  // Regel unverändert nach shared/date.js zog - ein Guard, der ein Refactoring
-  // ohne Verhaltensänderung als Verstoß meldet, hat die falsche Ebene.
-  // Verlangt wird jetzt: der Standardwert stammt aus der hausweiten Regel,
-  // angewandt auf den angezeigten Monat.
-  assert.match(budget, /defaultDateInPeriod/,
-    'das Standarddatum kommt nicht mehr aus defaultDateInPeriod() (shared/date.js)');
-  // Seit #1775 rechnet newEntryDefaultDate(): der Zeitraum des Aufrufers (die
-  // Statistik), sonst der angezeigte Monat - als Programm weiter unten geprueft.
-  assert.match(budget, /period\?\.from \? period : monthPeriodKeys\(month\)/,
-    'ohne eigenen Zeitraum ist es nicht mehr der angezeigte Monat');
-  assert.match(budget, /const defaultDate = newEntryDefaultDate\(period, state\.month, today\);/,
-    'defaultDate wird nicht mehr aus der Regel abgeleitet');
-  // Das Datumsfeld muss den abgeleiteten Wert nutzen, nicht mehr `today`.
-  assert.match(budget, /id="bm-date"\s*\n?\s*value="\$\{isEdit \? entry!?\.date : defaultDate\}"/);
-  assert.doesNotMatch(budget, /id="bm-date"[\s\S]{0,80}entry\.date : today\}/);
-});
+// Neue Eintraege landen im angezeigten Monat: als Verhalten in test:budget-dialogs
+// ("angezeigten Monat der Liste") und, fuer den Zeitraum der Statistik, in
+// test:budget-stats-page (#1775).
 
 // --------------------------------------------------------
 // Tab-Leisten und Filter-ARIA

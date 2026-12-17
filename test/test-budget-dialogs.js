@@ -700,3 +700,19 @@ test('#1668: jedes Feld, das eine Absage der Budget-Routen nennt, steht in einem
   }
   assert.deepEqual(missing, [], 'eine Absage nennt ein Feld, das kein Dialog hat - sie landete still im Toast');
 });
+
+test('neue Eintraege landen im angezeigten Monat der Liste, nicht im heutigen; der laufende Monat behaelt heute', async () => {
+  // Ersatz fuer zwei Leser auf der Schreibweise (test-budget-ui "Datum neuer
+  // Eintraege", test-date-utils "importieren es auch"): gemessen wird das Feld,
+  // das der Nutzer sieht. Den Zeitraum der Statistik prueft test:budget-stats-page (#1775).
+  await withBudget({}, async (page) => {
+    await page.tap('#budget-prev');
+    await settle(20);
+    const past = await newEntry(page);
+    assert.equal(/** @type {any} */ (past.querySelector('#bm-date')).value, '2026-09-01', 'ein vergangener Monat: sein Erster');
+  });
+  await withBudget({}, async (page) => {
+    const now = await newEntry(page);
+    assert.equal(/** @type {any} */ (now.querySelector('#bm-date')).value, '2026-10-14', 'im laufenden Monat bleibt es heute');
+  });
+});
