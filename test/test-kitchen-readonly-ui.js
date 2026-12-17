@@ -899,8 +899,16 @@ const VORRAT_PRODUKTE = {
   ],
 };
 // Seit PR 2c (lit) kann `selected` als `selected=""` und ein leerer Wert als blosses `value` kommen.
-const optionenAus = (/** @type {unknown} */ html) => [...String(html).matchAll(/<option(?: value(?:="([^"]*)")?)?([^>]*)>([^<]*)<\/option>/g)]
-  .map((m) => ({ value: m[1] ?? '', selected: /\bselected\b/.test(m[2]), text: m[3].replaceAll('&quot;', '"') }));
+// Jede Option traegt ein value-Attribut, auch die leere ("keine Zuordnung"),
+// die der Serialisierer als blosses `value` schreibt (HTML: dasselbe wie
+// value=""). Fehlt es, ist `value` undefined und die Zusicherung rot - eine
+// Option ohne value schickte ihren Text als Wert.
+const optionenAus = (/** @type {unknown} */ html) => [...String(html).matchAll(/<option\b([^>]*)>([^<]*)<\/option>/g)]
+  .map((m) => ({
+    value: ((v) => (v ? v[1] ?? '' : undefined))(/(?:^|\s)value(?:="([^"]*)")?(?=\s|$)/.exec(m[1])),
+    selected: /\bselected\b/.test(m[1]),
+    text: m[2].replaceAll('&quot;', '"'),
+  }));
 
 test('Rezepte: die Auswahl listet Produkte mit Summe und Ort, nicht Chargen (#1448 Teil 4)', async () => {
   const wahl = recipes.pantryChoices(VORRAT_PRODUKTE);

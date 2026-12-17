@@ -346,7 +346,10 @@ function oeffne(panel, lauf) {
 
 /** Optionen einer Auswahl als [Wert, Text]-Paare. */
 // Ein leerer Wert kann als blosses `value` kommen (lit-html, fake-dom).
-const optionen = (html) => [...String(html).matchAll(/<option(?: value(?:="([^"]*)")?)?[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1] ?? '', m[2].trim()]);
+// Ein fehlendes value-Attribut liest sich als undefined (rot), ein leeres
+// (`value`, wie der Serialisierer es schreibt) als ''.
+const optionen = (html) => [...String(html).matchAll(/<option\b([^>]*)>([^<]*)<\/option>/g)]
+  .map((m) => [((v) => (v ? v[1] ?? '' : undefined))(/(?:^|\s)value(?:="([^"]*)")?(?=\s|$)/.exec(m[1])), m[2].trim()]);
 
 // --- Vorrat laden ----------------------------------------------------------
 
