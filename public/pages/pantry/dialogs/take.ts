@@ -7,8 +7,6 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { openModal as openSharedModal, closeModal as closeSharedModal, reportFieldError, reportFieldErrors, constraintErrors, whenModalClosed, beginModalOpen, type DialogHandle } from '/components/modal.js';
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
-import { errorSentence } from '/utils/friendly-error.js';
-// The shell's toast as an import (SHELL-GLOBAL); the rest of the page still reads window.yuvomi.
 import { showToast, feedbackScope } from '/utils/toast-show.js';
 import { offerUndo } from '/utils/ux.js';
 import { parseAmountInput } from '/utils/money.js';
@@ -17,7 +15,8 @@ import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/uti
 import { MAX_PANTRY_QUANTITY, normalizePantryQuantity } from '/shared/pantry-units.js';
 import { quantityOf, withIntent, formatQuantity, quantityText } from '../format.ts';
 import { readOnly, stateItem } from '../common.ts';
-import { queueWrite, applyServerQuantity, reloadList, stockOutcomeOpen, markStockUnknown } from '../stock.ts';
+import { applyServerQuantity, reloadList, stockOutcomeOpen, markStockUnknown, writeErrorSentence } from '../stock.ts';
+import { queueWrite, writeTimedOut } from '../write-queue.ts';
 import type { PantryItem } from '../types.ts';
 
 // --------------------------------------------------------
@@ -205,9 +204,9 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
     // counted from is unknown again. `taken` in it still holds; the quantity
     // is read from the server instead (#3307).
     const mayBeReplay = attempt.openKey === attempt.key;
-    const res = await queueWrite(item.id, async () => {
+    const res = await queueWrite(item.id, async (signal) => {
       try {
-        const answer = await api.post(`/pantry/${item.id}/take`, { amount }, { headers: { 'Idempotency-Key': attempt.key } });
+        const answer = await api.post(`/pantry/${item.id}/take`, { amount }, { headers: { 'Idempotency-Key': attempt.key }, signal });
         // A 200 whose body broke off on the way comes out of apiFetch() as
         // `null` (#3307): the take may be booked, and nothing was read. An open
         // outcome (status 0) like the recipe's take (#3288): the dialog stays,
@@ -221,11 +220,12 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         return answer;
       } catch (err) {
         // Booked or not, nobody knows: the waiting step falls, and the next
-        // one counts from what the server holds (markStockUnknown).
-        if (stockOutcomeOpen(err)) markStockUnknown(item.id);
+        // one counts from what the server holds (markStockUnknown). An abort
+        // by the queue's timeout is reported where the queue's error arrives.
+        if (!signal.aborted && stockOutcomeOpen(err)) markStockUnknown(item.id);
         throw err;
       }
-    });
+    }, { kind: 'take' });
     dialog?.close({ force: true });
     const taken = normalizePantryQuantity(res.taken, { fallback: 0 });
     const what = quantityText({ quantity: taken, unit: item.unit });
@@ -241,28 +241,34 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         : t('pantry.taken', { name: item.name, quantity: what }),
       // Behind a step's write pressed before it, and before one pressed while
       // it runs (#3307): the undo adds on the server, so it composes with both.
-      undo: () => queueWrite(item.id, async () => {
+      undo: () => queueWrite(item.id, async (signal) => {
         try {
-          const back = await api.post(`/pantry/${item.id}/take/undo`, { amount: taken });
+          const back = await api.post(`/pantry/${item.id}/take/undo`, { amount: taken }, { signal });
           if (!back?.data) throw Object.assign(new Error('The undo answered without a readable receipt.'), { status: 0 });
           applyServerQuantity(item.id, back.data, taken);
         } catch (err) {
           // Put back or not, nobody knows (the undo carries no key to ask
           // again with): the step falls, and the list asks the server.
-          if (stockOutcomeOpen(err)) markStockUnknown(item.id);
+          if (!signal.aborted && stockOutcomeOpen(err)) markStockUnknown(item.id);
           throw err;
         }
+      }, { kind: 'undo' }).catch((err) => {
+        // Given up by the queue (#3339/2): an open outcome like a lost answer.
+        if (writeTimedOut(err)) markStockUnknown(item.id);
+        throw err;
       }),
-      onError: (err: unknown) => showToast(errorSentence(err), 'danger'),
+      onError: (err: unknown) => showToast(writeErrorSentence(err), 'danger'),
     });
   } catch (err) {
     if (submit) submit.disabled = false;
+    // Given up by the queue (#3339/2): booked or not, nobody knows.
+    if (writeTimedOut(err)) markStockUnknown(item.id);
     // An answer that never came (network, 5xx, still running): the take may
     // have been booked, so a second tap keeps the key. Any other refusal
     // booked nothing, and a new tap is a new take.
     if (!outcomeUnknown(err as { status?: number })) attempt.key = randomIdempotencyKey();
     else attempt.openKey = attempt.key;
-    showToast(errorSentence(err), 'danger');
+    showToast(writeErrorSentence(err), 'danger');
     // The batch is gone (deleted elsewhere): the list shows what is there.
     if ((err as { status?: number })?.status === 404) {
       dialog?.close({ force: true });
