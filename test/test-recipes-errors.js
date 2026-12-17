@@ -45,10 +45,8 @@ const { miniDomTakesLitNodes, litDocument, nodesMarkup, mountedMarkup } = await 
 installMiniDom();
 // Die Rezepte zeichnen seit PR 2c mit lit-html (utils/lit-draw.ts).
 miniDomTakesLitNodes({ MiniElement, MiniText });
-// Fuer das Zeichnen der Liste: Zutaten ohne Zuordnung geben ein leeres
-// Fragment, und die Seite setzt Klassen ueber `classList`, wo der Mini-DOM nur
-// das Attribut kennt. Derselbe duenne Aufsatz wie in test-kitchen-readonly-ui.js.
-globalThis.document.createDocumentFragment ??= () => ({ childNodes: [], dataset: {}, outerHTML: '' });
+// Die Seite setzt Klassen ueber `classList`, wo der Mini-DOM nur das Attribut
+// kennt. Derselbe duenne Aufsatz wie in test-kitchen-readonly-ui.js.
 if (!Object.getOwnPropertyDescriptor(MiniElement.prototype, 'classList')) {
   Object.defineProperty(MiniElement.prototype, 'classList', {
     get() {

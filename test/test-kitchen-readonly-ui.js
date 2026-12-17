@@ -44,8 +44,6 @@ miniDomTakesLitNodes({ MiniElement, MiniText });
 globalThis.window.yuvomi = { showToast() {}, ...globalThis.window.yuvomi };
 globalThis.window.matchMedia = globalThis.window.matchMedia
   ?? (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-// Eine Zutat ohne Zuordnung gibt ein leeres Fragment zurueck (pantryMatchEl).
-globalThis.document.createDocumentFragment = () => ({ childNodes: [], dataset: {}, outerHTML: '' });
 
 // Die Seiten setzen Klassen ueber `classList`; der Mini-DOM kennt nur das
 // Attribut. Derselbe duenne Aufsatz wie in test-shopping-readonly-ui.js.
