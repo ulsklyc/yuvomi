@@ -129,6 +129,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **A task row the list draws in after the first frame gets a "Position N of M" label on its
+  drag handle, same as the rows drawn right away** (#3279). On a long list the handle's label
+  only carried the position for rows that already existed when the list wired up reordering;
+  rows `utils/row-fill.js` fills in afterwards kept the plain "Reorder: <title>" until the next
+  move, so a screen-reader user on a long list heard the position for the first screen of tasks
+  and none for the rest.
 - **A shopping item priced at 0 shows its price** (#3295). A free item showed no amount, as if
   it had no price, an estimate of 0 from an earlier purchase was dropped, and a list of only free
   items hid the price summary. It now shows 0.00, "~ 0.00" for an estimate, and the summary.
