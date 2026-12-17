@@ -1564,64 +1564,6 @@ test('all three Schedule library tabs share the same empty-state grammar', () =>
   assert.doesNotMatch(schedulePage, /if \(!groups\.length\) return '<p>'/, 'the old bare-paragraph empty state must not come back');
 });
 
-// Overrides (replaces what a pattern says for a day) and extras (adds
-// alongside it) are NOT folded into the same tab because they're the same
-// thing - a separate Overrides tab was removed in favor of one Patterns tab
-// showing all three lists (patterns, overrides, extras) and one create modal
-// with a single upfront 3-way mode picker (pattern / replace / add) instead
-// of two nested toggles - each mode lives in its own <fieldset> that's
-// `disabled` whenever it isn't the active mode, so FormData and native
-// validation both skip the inactive fields automatically (a hidden-but-still-
-// required field previously blocked Save silently - see the git history for
-// the repro).
-test('the Patterns tab folds patterns, overrides, and extras into one tab and one 3-way create modal', () => {
-  const schedulePage = pageSource('schedule');
-  const tabsBlock = schedulePage.slice(schedulePage.indexOf('const tabs = ['), schedulePage.indexOf('];', schedulePage.indexOf('const tabs = [')));
-  assert.doesNotMatch(tabsBlock, /'overrides'/, 'overrides must not be its own tab anymore');
-  assert.match(tabsBlock, /'shifts'/);
-  assert.match(tabsBlock, /'patterns'/);
-  assert.match(tabsBlock, /'statistics'/);
-
-  // Seit R14 (P4) rendert der Planung-Zweig ueber planningPanel() - die Regel
-  // (drei Abschnitte in EINEM Tab) gilt fuer dessen Rumpf.
-  assert.match(schedulePage.slice(schedulePage.indexOf("activeView === 'patterns'"), schedulePage.indexOf(': renderStatistics()')), /planningPanel\(\)/);
-  const patternsBranch = topFunction(schedulePage, 'function planningPanel()');
-  assert.match(patternsBranch, /schedule-library--patterns/);
-  assert.match(patternsBranch, /schedule-library--overrides/, 'the overrides list must render inside the patterns branch, not a separate view');
-  assert.match(patternsBranch, /schedule-library--extras/, 'the extras list must render inside the patterns branch, not a separate view');
-  // App-weite UX-Durchsicht 2026-09-12 (Batch 4): der Abschnittskopf trug
-  // frueher einen EIGENEN, immer sichtbaren Anlege-Knopf hier - das duplizierte
-  // sich mit der eigenen Leerzustand-CTA (nur ohne Eintraege) und dem globalen
-  // FAB. Siehe die eigene Test-Gruppe unten ("consolidated add affordances")
-  // fuer die volle Begruendung; hier nur die Gegenprobe, dass der Kopf selbst
-  // keinen eigenen Knopf mehr traegt.
-  assert.doesNotMatch(patternsBranch, /data-action="open-create-override"/);
-  assert.doesNotMatch(patternsBranch, /data-action="open-create-extra"/);
-
-  const modalFn = schedulePage.slice(schedulePage.indexOf("function openScheduleCreateModal"), schedulePage.indexOf('async function saveCreatedSchedule'));
-  assert.match(modalFn, /name="mode"/, 'a hidden field must carry the active mode');
-  assert.match(modalFn, /\[\['pattern', 'schedule\.pattern'\], \['replace', 'schedule\.override'\], \['add', 'schedule\.extraBadgeLabel'\]\]/, 'the 3-way mode picker must offer pattern/replace/add');
-  assert.match(modalFn, /data-mode="\$\{value\}"/, 'each segmented button must carry its own mode via data-mode');
-  assert.match(modalFn, /data-field="mode-pattern"/);
-  assert.match(modalFn, /data-field="one-time-shared"/);
-  assert.match(modalFn, /data-field="mode-replace"/);
-  assert.match(modalFn, /data-field="mode-add"/);
-  // Every non-active fieldset must ship `disabled` in its initial markup too,
-  // not just `hidden` - `hidden` alone is exactly the bug that shipped.
-  assert.match(modalFn, /data-field="mode-pattern" \?hidden=\$\{mode !== 'pattern'\} \?disabled=\$\{mode !== 'pattern'\}/);
-  assert.match(modalFn, /setGroup\('mode-pattern', mode === 'pattern'\)/, 'the mode-switch handler must toggle disabled, not just hidden');
-  assert.match(modalFn, /typeOptions\(null\)/, 'the replace-mode type select must include the free-day option (default includeFree=true)');
-  assert.match(modalFn, /typeOptions\(null, false\)/, 'the add-mode type select must exclude the free-day option - an extra always names a real shift');
-
-  const saveFn = topFunction(schedulePage, 'async function saveCreatedSchedule');
-  assert.match(saveFn, /data\.mode === 'pattern'/, 'must branch on the pattern mode');
-  assert.match(saveFn, /data\.mode === 'replace'/, 'must branch on the replace mode');
-  assert.match(saveFn, /api\.post\('\/schedule\/patterns', data\)/, 'pattern branch still posts a pattern');
-  assert.match(saveFn, /api\.put\('\/schedule\/overrides\/'/, 'replace branch still posts an override');
-  assert.match(saveFn, /api\.post\('\/schedule\/extras', /, 'add branch still posts an extra');
-  assert.doesNotMatch(schedulePage, /function openExtraCreateModal/, 'the standalone extras-only create modal must be fully replaced by the unified one');
-});
-
 // Lucide's createIcons() replaces an <i data-lucide> element with an <svg
 // class="lucide ..."> IN PLACE, it does not just decorate the existing <i>.
 // A cleanup that only ever looks for an <i> therefore finds nothing to
@@ -1856,18 +1798,6 @@ test('patternDaysExceedingCycleLength() flags exactly the positions a shorter cy
   assert.equal(__test.patternDaysExceedingCycleLength(undefined, 3), null);
 });
 
-test('saving a pattern from its edit dialog prechecks cycle_length against the days IN THE DIALOG before PUTting, field-level not toast', () => {
-  const schedulePage = pageSource('schedule');
-  const start = schedulePage.indexOf('async function savePatternEdit(event) {');
-  assert.ok(start !== -1, 'savePatternEdit() must exist');
-  const branch = schedulePage.slice(start, schedulePage.indexOf('\n}\n', start));
-  assert.match(branch, /const days = collectPatternDays\(form\);/);
-  assert.match(branch, /patternDaysExceedingCycleLength\(days\.filter\(\(day\) => day\.shift_type_id != null\), data\.cycle_length\)/);
-  assert.match(branch, /reportFieldError\(form\.querySelector\('\[name="cycle_length"\]'\), t\('schedule\.cycleLengthTooShort', conflict\)\)/);
-  assert.match(branch, /if \(conflict\) \{[\s\S]*return;\s*\}/, 'a detected conflict must bail out before the PUT');
-  assert.doesNotMatch(branch.slice(0, branch.indexOf('return;', branch.indexOf('if (conflict)'))), /api\.put\(/, 'no PUT may fire before the precheck has passed');
-});
-
 test('scheduleErrorMessage() says the sentence of the case the server names, never the server text (#1909)', async () => {
   const { scheduleDoor: __test } = await import('./schedule-door.js');
   // Der Test-Loader stubt t() als Identitaet (siehe test-browser-loader.mjs).
@@ -1890,11 +1820,9 @@ test('scheduleErrorMessage() says the sentence of the case the server names, nev
   assert.equal(__test.scheduleErrorMessage({}), 'common.errorGeneric');
 });
 
-test('a mode-only switch in the Add-entry modal is excluded from the dirty comparison (S-14)', () => {
-  const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /name="mode" \$\{fieldDefault\(mode\)\} data-dirty-ignore>/,
-    'the mode hidden field must opt out of the dirty comparison, otherwise a bare segment switch reads as unsaved input');
-
+// Dass der Wechsel der Art im Schichtplan nichts Ungespeichertes ist, misst
+// test-schedule-dialogs.js; hier nur die Regel des Modals, auf die er baut.
+test('the modal dirty comparison skips fields marked data-dirty-ignore (S-14)', () => {
   const modalPage = readFileSync(new URL('../public/components/modal.js', import.meta.url), 'utf8');
   const serializeFn = modalPage.slice(modalPage.indexOf('function serializeForm'), modalPage.indexOf('function isFormDirty'));
   assert.match(serializeFn, /:not\(\[data-dirty-ignore\]\)/, 'serializeForm must exclude opted-out fields from the dirty snapshot/comparison');
@@ -2125,43 +2053,6 @@ test('resolveWinningPatternId() mirrors the server\'s "valid_from DESC, id DESC"
     { id: 2, user_id: 10, is_active: true, valid_from: '2026-02-01', valid_until: null },
   ];
   assert.equal(__test.resolveWinningPatternId(outOfRange, 10, '2026-01-15'), null);
-});
-
-test('a new ACTIVE pattern creation and re-activating one via the Active toggle both guard against silently outranking an existing active pattern (S-05)', () => {
-  const schedulePage = pageSource('schedule');
-  const createBranch = schedulePage.slice(
-    schedulePage.indexOf("if (data.mode === 'pattern') {"),
-    schedulePage.indexOf("} else if (data.mode === 'replace') {"),
-  );
-  assert.match(createBranch, /findOverlappingActivePattern\(state\.patterns, data\.user_id, data\.valid_from \|\| null, data\.valid_until \|\| null\)/);
-  assert.match(createBranch, /confirmOverModal\(/, 'the Add-entry modal is still open, so the guard must park it (confirmOverModal), not destroy it');
-  assert.match(createBranch, /confirmOverModal\([\s\S]*closeOnConfirm:\s*false/, 'a failed POST /schedule/patterns must find the Add-entry modal still parked, not already closed by the confirmation itself');
-  assert.ok(createBranch.indexOf('if (!confirmed) return;') < createBranch.indexOf("await api.post('/schedule/patterns', data);"));
-
-  const start = schedulePage.indexOf('async function savePatternEdit(event) {');
-  const updateBranch = schedulePage.slice(start, schedulePage.indexOf('\n}\n', start));
-  assert.match(updateBranch, /data\.is_active && !pattern\.is_active/, 'the guard must only fire on an off -> on transition, not on every save');
-  assert.match(updateBranch, /findOverlappingActivePattern\(state\.patterns, pattern\.user_id, data\.valid_from \|\| null, data\.valid_until \|\| null, pattern\.id\)/);
-  // Since R17 the plan is edited in a dialog: the question must park it, and a
-  // failed PUT must find the typed fields still there.
-  assert.match(updateBranch, /confirmOverModal\([\s\S]*closeOnConfirm:\s*false/);
-  assert.doesNotMatch(updateBranch, /\bconfirmModal\(/, 'confirmModal would close the edit dialog and drop what was typed');
-  assert.ok(updateBranch.indexOf('if (!confirmed) return;') < updateBranch.indexOf('api.put('));
-});
-
-// R17/E1: a write reloads through ONE helper. The comparison view is the start
-// tab now, and a shift type or plan created from there has to appear in its
-// grid without a tab change - reloadAfterWrite() refetches the week as well.
-test('every write reloads through reloadAfterWrite(), which also refreshes the comparison week', () => {
-  const schedulePage = pageSource('schedule');
-  const loads = [...schedulePage.matchAll(/^\s*await load\(\);$/gm)];
-  assert.equal(loads.length, 2, 'load() is awaited in reloadAfterWrite() and in render(), nowhere else');
-  const start = schedulePage.indexOf('async function reloadAfterWrite() {');
-  const helper = schedulePage.slice(start, schedulePage.indexOf('\n}\n', start));
-  assert.match(helper, /await load\(\);\s*\n\s*if \(activeView !== 'overview'\) return;\s*\n\s*const requestId = \+\+overviewRequestId;\s*\n\s*try \{ await refreshOverview\(\); \}/);
-  // Behind a write it runs through reloadAfterSave() (#2069): a failed reload
-  // there is not a failed save.
-  assert.ok((schedulePage.match(/await (?:reloadAfterSave\(\(\) => )?reloadAfterWrite\(\)\)?;/g) || []).length >= 6, 'the save, delete and quick-start paths all go through it');
 });
 
 test('R17/E1: the comparison view opens with your own lane, unless you chose yourself', async () => {

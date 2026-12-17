@@ -30,6 +30,13 @@ const at = (root, selector) => {
   assert.ok(Boolean(el), `${selector} steht`);
   return el;
 };
+/** Hakt einen Schalter an oder ab. */
+function check(/** @type {any} */ form, /** @type {string} */ name, on = true) {
+  const el = form.querySelector(`[name="${name}"]`);
+  assert.ok(el, `Schalter ${name} fehlt`);
+  el.checked = on;
+  el.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change', { bubbles: true }));
+}
 /** Sendet das Formular ab, wie Enter oder der Speichern-Knopf. */
 async function submit(/** @type {any} */ form) {
   form.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('submit', { cancelable: true, bubbles: true }));
@@ -264,6 +271,160 @@ test('der Symbol-Knopf im Anlegen- und im Bearbeiten-Dialog oeffnet die geteilte
       at(panel, '[data-action="pick-shift-icon"]').click();
       await settle(40);
       assert.deepEqual(page.toasts.map(([text]) => text), ['iconPicker.unavailable'], `${open}: der Knopf ruft die Symbolwahl`);
+    });
+  }
+});
+
+// ------------------------------------------------------------------
+// Planung: ein Anlege-Dialog mit drei Arten, Muster bearbeiten
+// ------------------------------------------------------------------
+
+const patternRow = (over = {}) => ({ id: 5, user_id: 1, name: 'Wechsel', cycle_length: 7, anchor_date: '2026-10-12', is_active: 1, valid_from: null, valid_until: null, ...over });
+const patternAnswers = (/** @type {Record<string, unknown>[]} */ patterns) => ({
+  '/schedule/patterns': { data: patterns },
+  ...Object.fromEntries(patterns.map((p) => [`/schedule/patterns/${p.id}/days`, { data: [{ position: 0, shift_type_id: 1, field_values: {} }, { position: 5, shift_type_id: 1, field_values: {} }] }])),
+});
+/** Die Gruppen des Anlege-Dialogs: data-field -> 'an' | 'aus' (aus = hidden UND disabled). @param {any} form */
+const groups = (form) => Object.fromEntries([...form.querySelectorAll('fieldset[data-field]')].map((fs) => [fs.dataset.field, fs.disabled && fs.hidden ? 'aus' : (!fs.disabled && !fs.hidden ? 'an' : 'halb')]));
+/** Was der Verwerfen-Vergleich des Modals sieht (components/modal.js serializeForm): Felder ohne data-dirty-ignore. @param {any} form */
+const dirtySnapshot = (form) => [...form.querySelectorAll('input:not([type="file"]):not([data-dirty-ignore]), select:not([data-dirty-ignore]), textarea:not([data-dirty-ignore])')]
+  .map((el) => `${el.getAttribute('name') || el.id}=${el.value}${['checkbox', 'radio'].includes(el.getAttribute('type')) ? `:${el.checked ? 1 : 0}` : ''}`).join('&');
+
+// Muster, Ausnahmen und Zusatzschichten sind EIN Reiter mit EINEM Anlege-Dialog
+// in drei Arten. Jede nicht gewaehlte Gruppe ist verborgen UND gesperrt (nur
+// verborgen schickte sie ihre Felder mit - der Fehler, der ausgeliefert war).
+// Ersetzen bietet "frei" an, eine Zusatzschicht nennt immer eine echte Schicht.
+test('die Planung legt Muster, Ausnahme und Zusatzschicht in einem Dialog an; nur die gewaehlte Art ist aktiv', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', answers: { ...patternAnswers([patternRow()]), '/schedule/overrides': { data: [overrideRow('2026-10-20')] }, '/schedule/extras': { data: [extraRow(11, '2026-10-21')] } } }, async (page) => {
+    const sections = ['patterns', 'overrides', 'extras'].map((name) => Boolean(page.container.querySelector(`.schedule-body .schedule-library--${name}`)));
+    assert.deepEqual(sections, [true, true, true], 'drei Abschnitte in einem Reiter');
+    assert.equal(page.container.querySelectorAll('[data-action="open-create-override"], [data-action="open-create-extra"]').length, 0,
+      'mit Eintraegen traegt kein Abschnittskopf einen eigenen Anlege-Knopf (der FAB legt an)');
+    await page.tap('#schedule-fab');
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    assert.deepEqual([...form.querySelectorAll('[data-mode]')].map((b) => b.dataset.mode), ['pattern', 'replace', 'add']);
+    assert.equal(form.querySelector('[name="mode"]').value, 'pattern');
+    assert.deepEqual(groups(form), { 'mode-pattern': 'an', 'one-time-shared': 'aus', 'mode-replace': 'aus', 'mode-add': 'aus' });
+    const before = dirtySnapshot(form);
+    form.querySelector('[data-mode="add"]').click();
+    await settle(10);
+    assert.equal(form.querySelector('[name="mode"]').value, 'add');
+    assert.deepEqual(groups(form), { 'mode-pattern': 'aus', 'one-time-shared': 'an', 'mode-replace': 'aus', 'mode-add': 'an' });
+    assert.equal(dirtySnapshot(form), before, 'ein blosser Wechsel der Art ist keine ungespeicherte Eingabe (S-14)');
+    const free = (/** @type {string} */ field) => [...form.querySelectorAll(`[data-field="${field}"] select[name="shift_type_id"] option`)].some((o) => o.getAttribute('value') === '');
+    assert.deepEqual([free('mode-replace'), free('mode-add')], [true, false], 'frei nur beim Ersetzen');
+    set(form, 'range_to', '2026-10-14');
+    await submit(form);
+    assert.deepEqual(writes(page), ['POST /schedule/extras']);
+    assert.equal(/** @type {any} */ (page.bodies[0][2]).date_key, '2026-10-14');
+  });
+  // Die Leerzustaende rufen denselben Dialog in ihrer Art, keinen eigenen.
+  for (const [action, mode] of [['open-create-override', 'replace'], ['open-create-extra', 'add']]) {
+    await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns' }, async (page) => {
+      await page.tap(`[data-action="${action}"]`);
+      const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+      assert.equal(form.dataset.form, 'pattern-create', `${action}: der gemeinsame Dialog`);
+      assert.equal(form.querySelector('[name="mode"]').value, mode);
+    });
+  }
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns' }, async (page) => {
+    await page.tap('#schedule-fab');
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    set(form, 'name', 'Neu');
+    check(form, 'is_active', false);
+    await submit(form);
+    assert.deepEqual(writes(page), ['POST /schedule/patterns']);
+    assert.equal(/** @type {any} */ (page.bodies[0][2]).mode, 'pattern');
+  });
+});
+
+// S-05: ein neues AKTIVES Muster und ein wieder eingeschaltetes fragen, bevor
+// sie ein aktives Muster derselben Person still ueberstimmen - ueber dem
+// geparkten Dialog, und ein gescheitertes Speichern findet ihn noch vor.
+test('ein aktives Muster, das ein anderes ueberstimmt, fragt beim Anlegen und beim Einschalten ueber dem Dialog', async () => {
+  const active = patternRow({ id: 5, is_active: 1 });
+  for (const confirm of [true, false]) {
+    await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', confirm, answers: patternAnswers([active]) }, async (page) => {
+      await page.tap('#schedule-fab');
+      const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+      set(form, 'name', 'Zweites');
+      check(form, 'is_active', true);
+      await submit(form);
+      assert.deepEqual(page.asks.map((a) => [a.kind, a.opts.closeOnConfirm]), [['over', false]]);
+      assert.deepEqual(writes(page), confirm ? ['POST /schedule/patterns'] : []);
+      assert.equal(page.closed.length, confirm ? 1 : 0);
+    });
+  }
+  const off = patternRow({ id: 6, name: 'Pause', is_active: 0 });
+  for (const [turnOn, expectAsk] of /** @type {Array<[boolean, boolean]>} */ ([[true, true], [false, false]])) {
+    await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', confirm: false, answers: patternAnswers([active, off]) }, async (page) => {
+      const edit = /** @type {any} */ ([...page.container.querySelectorAll('[data-action="edit-pattern"]')].find((b) => b.dataset.id === '6'));
+      assert.ok(Boolean(edit), 'das ausgeschaltete Muster hat einen Bearbeiten-Eintrag');
+      edit.click();
+      await settle(20);
+      const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+      check(form, 'is_active', turnOn);
+      await submit(form);
+      assert.deepEqual(page.asks.map((a) => [a.kind, a.opts.closeOnConfirm]), expectAsk ? [['over', false]] : [], turnOn ? 'aus -> an fragt' : 'bleibt aus: keine Frage');
+      if (expectAsk) assert.deepEqual(writes(page), [], 'abgelehnt schreibt nichts');
+    });
+  }
+  // Zwei schon aktive Muster derselben Person: das Speichern eines davon ist
+  // kein Wechsel aus -> an und fragt nicht, obwohl sie sich ueberschneiden.
+  const alsoActive = patternRow({ id: 6, name: 'Pause', is_active: 1 });
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', answers: patternAnswers([active, alsoActive]) }, async (page) => {
+    const edit = /** @type {any} */ ([...page.container.querySelectorAll('[data-action="edit-pattern"]')].find((b) => b.dataset.id === '6'));
+    edit.click();
+    await settle(20);
+    await submit((await page.dialog()).querySelector('form'));
+    assert.deepEqual(page.asks, [], 'ein schon aktives Muster speichern fragt nicht (nur der Wechsel aus -> an)');
+    assert.ok(writes(page).includes('PUT /schedule/patterns/6'));
+  });
+});
+
+// Die Zykluslaenge wird gegen die Tage IM DIALOG geprueft, bevor irgendetwas
+// geschrieben wird: die Meldung steht am Feld, nicht als Toast. Getippt blendet
+// der Editor ueberzaehlige Tage aus (sie zaehlen dann nicht mit).
+test('eine zu kurze Zykluslaenge meldet sich am Feld und schreibt nichts; getippt zaehlen ausgeblendete Tage nicht', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', answers: patternAnswers([patternRow()]) }, async (page) => {
+    await page.tap('[data-action="edit-pattern"]');
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    form.querySelector('[name="cycle_length"]').value = '3';
+    await submit(form);
+    assert.deepEqual(page.fieldErrors.map((e) => e.message.split('{')[0]), ['schedule.cycleLengthTooShort']);
+    assert.deepEqual(writes(page), [], 'vor der Pruefung kein PUT');
+    assert.equal(page.toasts.length, 0, 'kein Toast');
+  });
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', answers: patternAnswers([patternRow()]) }, async (page) => {
+    await page.tap('[data-action="edit-pattern"]');
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    set(form, 'cycle_length', '3');
+    await submit(form);
+    assert.deepEqual(page.fieldErrors, []);
+    const daysPut = page.bodies.find(([m, p]) => m === 'PUT' && p === '/schedule/patterns/5/days');
+    assert.ok(daysPut, 'die Tage werden geschrieben');
+    assert.deepEqual(/** @type {any} */ (daysPut[2]).days.map((/** @type {any} */ d) => d.position), [0, 1, 2], 'Positionen zaehlen ab 0');
+  });
+});
+
+// Jeder Schreibweg laedt ueber reloadAfterWrite() nach - auf der Uebersicht
+// samt der angezeigten Woche, auf den anderen Reitern nur die Stammdaten.
+test('nach einem Schreiben laedt die Seite neu, auf der Uebersicht auch die Woche', async () => {
+  for (const [path, week] of /** @type {Array<[string, boolean]>} */ ([['/schedule/overview', true], ['/schedule/shifts', false]])) {
+    await withSchedule({ types: [shiftTypeRow(), shiftTypeRow({ id: 2, name: 'Spaet', short_code: 'S' })], path }, async (page) => {
+      const start = page.asked.length;
+      if (path === '/schedule/shifts') await page.tap('[data-action="delete-shift"]');
+      else {
+        await page.tap('#schedule-fab');
+        const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+        set(form, 'name', 'Neu');
+        check(form, 'is_active', false);
+        await submit(form);
+      }
+      const after = page.asked.slice(start);
+      assert.ok(after.some((p) => !p.startsWith('GET') && /^(POST|DELETE) /.test(p)), `${path}: geschrieben`);
+      assert.ok(after.includes('/schedule/shift-types'), `${path}: die Stammdaten werden neu geladen`);
+      assert.equal(after.some((p) => /^\/schedule\/entries\?from=2026-10-1[12]&to=2026-10-1[78]$/.test(p)), week, `${path}: Woche ${week ? '' : 'nicht '}neu geladen`);
     });
   }
 });
