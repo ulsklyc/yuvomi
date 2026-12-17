@@ -462,6 +462,68 @@ test('Vorlagen kommen in Palettenfarben und mit dem Kurzcode der Sprache, im Sch
   }
 });
 
+// R22 D6 / R24 S7b: das Raster der Uebersicht steht beim Oeffnen auf der
+// laufenden Stunde (der Morgen beginnt mit der ersten Schicht, wie im
+// Kalender) und waagerecht auf heute - gerollt wird nur sein eigener Port.
+// Blaettern behaelt den Stand, "Heute" richtet neu aus. Die Geometrie gibt der
+// Fall vor: 56px je Stunde, 13 sichtbare Stunden, Achse 64px, Tage 130px.
+const HOUR = 56;
+const WEEK = ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18'];
+/** @param {any} el */
+const overviewGeometry = (el) => {
+  const cls = String(el.getAttribute?.('class') ?? '');
+  if (cls.includes('schedule-overview__scroll')) return { left: 0, top: 0, width: 400, height: 13 * HOUR, scrollHeight: 24 * HOUR, scrollWidth: 64 + 7 * 130 };
+  if (cls.includes('schedule-overview__grid')) return { left: 0, top: 0, width: 64 + 7 * 130, height: 24 * HOUR };
+  if (cls.includes('schedule-overview__times')) return { left: 0, top: 0, width: 64, height: 24 * HOUR };
+  // Wie im Browser wandert eine Spalte mit dem waagerechten Stand des Ports.
+  if (cls.split(/\s+/).includes('schedule-overview__day')) return { left: 64 + WEEK.indexOf(el.getAttribute('data-date')) * 130 - (el.closest('.schedule-overview__scroll')?.scrollLeft ?? 0), top: 0, width: 130, height: 24 * HOUR };
+  if (cls.split(/\s+/).includes('schedule-overview__block')) return { left: 0, top: 6 * HOUR, width: 130, height: 8 * HOUR };
+  return null;
+};
+test('die Uebersicht oeffnet auf der laufenden Stunde und auf heute; Blaettern behaelt den Stand, Heute richtet neu aus', async () => {
+  const early = { date_key: '2026-10-15', user_id: 1, source: 'pattern', shift_type: shiftTypeRow({ start_time: '06:00', end_time: '14:00' }) };
+  const answers = { ...PLAN, '/schedule/entries': (/** @type {string} */ p) => ({ data: { entries: p.includes('to=2026-10-18') ? [early] : [], warnings: [] } }) };
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', rect: overviewGeometry, answers }, async (page) => {
+    /** @returns {any} */
+    const port = () => at(page.container, '.schedule-overview__scroll');
+    assert.equal(port().scrollTop, 6 * HOUR, 'die Fruehschicht um 06:00 steht ganz im Bild');
+    assert.equal(port().scrollLeft, 2 * 130, 'heute (Mittwoch) gleich hinter der Achse');
+    assert.equal(at(page.container, '.schedule-overview__head').scrollLeft, 2 * 130, 'die Tageskoepfe mit');
+    assert.equal(at(page.doc, '#main-content').scrollTop ?? 0, 0, 'nur der Port rollt (Scan)');
+    // Der Kopf ist der des Kalenders (utils/time-grid.js): sieben Tageskoepfe,
+    // heute als aktuelles Datum im Heute-Kreis.
+    const heads = [...page.container.querySelectorAll('.schedule-overview__head .week-view__day-header')];
+    assert.equal(heads.length, 7);
+    const today = heads.filter((h) => h.getAttribute('aria-current') === 'date');
+    assert.equal(today.length, 1);
+    assert.equal(today[0].querySelector('.week-view__day-num--today')?.textContent.trim(), '14');
+    port().scrollTop = 3 * HOUR;
+    await page.tap('[data-action="overview-week"][data-direction="next"]');
+    await settle(30);
+    assert.equal(port().scrollTop, 3 * HOUR, 'Blaettern behaelt die Stunde');
+    await page.tap('[data-action="overview-week"][data-direction="today"]');
+    await settle(30);
+    assert.equal(port().scrollTop, 6 * HOUR, 'Heute richtet neu aus');
+  });
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', rect: overviewGeometry, answers: PLAN }, async (page) => {
+    assert.equal(at(page.container, '.schedule-overview__scroll').scrollTop, 7 * HOUR, 'ohne Schicht beginnt der Morgen um 07:00 wie im Kalender');
+  });
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', rect: overviewGeometry, answers: PLAN, now: '2026-10-14T22:30:00' }, async (page) => {
+    assert.equal(at(page.container, '.schedule-overview__scroll').scrollTop, 10 * HOUR, 'abends steht die laufende Stunde unten im Bild (22 Uhr als letzte von 13)');
+  });
+});
+
+// Der Reiterwechsel setzt den Stand seines Ports selbst und meldet das dem
+// Router ('own-scroll'), der den Seitenport dann nicht noch einmal anfasst.
+test('ein Reiterwechsel meldet dem Router den eigenen Scrollstand, derselbe Reiter nicht', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: PLAN }, async () => {
+    const index = await import('../public/pages/schedule/index.ts');
+    assert.equal(await index.update({ path: '/schedule/patterns' }), 'own-scroll');
+    await settle(20);
+    assert.equal(await index.update({ path: '/schedule/patterns' }), true);
+  });
+});
+
 // ------------------------------------------------------------------
 // Uebersicht
 // ------------------------------------------------------------------

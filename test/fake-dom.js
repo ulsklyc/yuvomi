@@ -15,7 +15,8 @@
  * sich die naechste gebaut. Diese eine ist so genau wie die genaueste davon.
  *
  * GRENZEN: kein Browser. Kein Layout: `getBoundingClientRect()` liefert, was
- * der Fall ueber `document.rectOf` je Element vorgibt (sonst 0x0 an 0/0),
+ * der Fall ueber `document.rectOf` je Element vorgibt (sonst 0x0 an 0/0;
+ * dort auch scrollHeight/scrollWidth eines Ports),
  * `animate()` schreibt nur mit (`document.animations`, `document.onAnimate`).
  * Leerer Text zwischen Tags faellt weg. Der Inhalt eines <template> steht in
  * `content`, nicht im Baum. Raeumt die Buehne ab (`document.closed`), haengt
@@ -34,7 +35,7 @@
 
 const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 
-/** @typedef {{ left: number, top: number, width: number, height: number }} Rect */
+/** @typedef {{ left: number, top: number, width: number, height: number, scrollWidth?: number, scrollHeight?: number }} Rect */
 /** @typedef {{ combinator: string, compound: string }} SelectorStep */
 /** @typedef {{ type: string, name: string, op?: string, value?: string, arg?: string }} SelectorPart */
 /** Pseudoklassen je Element (`hover`) - oder, in DOM-Abfragen, eine Funktion, die sie live beantwortet. */
@@ -539,7 +540,10 @@ export class FakeElement {
   get offsetHeight() { return this.getBoundingClientRect().height; }
   get clientWidth() { return this.getBoundingClientRect().width; }
   get clientHeight() { return this.getBoundingClientRect().height; }
-  get scrollHeight() { return this.getBoundingClientRect().height; }
+  // Die Inhaltsgroesse eines Ports: was der Fall in `rectOf` als
+  // scrollHeight/scrollWidth vorgibt, sonst die eigene Groesse (nichts zu rollen).
+  get scrollHeight() { return this.ownerDocument.rectOf(this)?.scrollHeight ?? this.getBoundingClientRect().height; }
+  get scrollWidth() { return this.ownerDocument.rectOf(this)?.scrollWidth ?? this.getBoundingClientRect().width; }
 
   get classList() {
     const el = this;

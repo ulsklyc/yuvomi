@@ -1357,8 +1357,7 @@ test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten 
     Object.assign(st, before);
     __test.setOwnerContext({});
   }
-  const src = pageSource('schedule');
-  assert.match(src, /import \{[^}]*timeGridDayHeadHtml[^}]*\} from '\/utils\/time-grid\.js'/, 'der Kopf kommt aus dem Zeitraster');
+  // Dass die Seite ihren Kopf aus dem Zeitraster zeichnet, misst test-schedule-page.js.
   const calendar = pageSource('calendar');
   assert.match(calendar, /import \{[^}]*timeGridDayHeadHtml[^}]*\} from '\/utils\/time-grid\.js'/, 'derselbe Kopf im Kalender');
   for (const sheet of ['calendar.css', 'schedule.css']) {
@@ -1374,18 +1373,12 @@ test('R22 D6: das Raster steht beim Oeffnen auf der laufenden Stunde, der Morgen
   assert.equal(alignedHourScroll({ hour: 15, hourHeight: h, max: 24 * h, visible: 13 * h, morning: 6 }), 6 * h, 'eine Fruehschicht um 06:00 steht ganz da');
   assert.equal(alignedHourScroll({ hour: 15, hourHeight: h, max: 24 * h, visible: 13 * h, morning: 9 }), 7 * h, 'nie spaeter als 07:00');
   assert.equal(alignedHourScroll({ hour: 22, hourHeight: h, max: 24 * h, visible: 10 * h, morning: 6 }), 13 * h, 'abends steht die laufende Stunde unten im Bild');
-  const src = pageSource('schedule');
-  const align = src.slice(src.indexOf('function alignOverviewToNow()'), src.indexOf('function openOverviewPeople()'));
-  // R24 S7b: DERSELBE Weg wie die Kalender-Woche, im eigenen Port.
-  assert.match(align, /scrollGridToNow\(port, grid, \{ hour: nowFields\(\)\.hour,/, 'geteilter Weg, gerechnet mit der Uhr des Haushalts');
+  // R24 S7b: DERSELBE Weg wie die Kalender-Woche, im eigenen Port. Die Seite
+  // (Stunde, Morgen, heute waagerecht, nur beim Oeffnen und bei Heute) misst
+  // test-schedule-page.js an der gezeichneten Uebersicht.
   const calendar = pageSource('calendar');
   assert.match(calendar, /scrollGridToNow\(scroll, body, \{ hour: nowFields\(\)\.hour \}\)/, 'der Kalender geht denselben Weg');
   assert.doesNotMatch(calendar, /function earliestBlockHour\(/, 'keine zweite Morgenregel im Kalender');
-  // R22-Sichtpruefung, im Browser gemessen (390x844): heute lag rechts
-  // ausserhalb (scrollLeft 0, x 560).
-  assert.match(align, /\.schedule-overview__day\[data-date="\$\{todayKey\(\)\}"\]/, 'waagerecht auf heute');
-  assert.match(align, /port\.scrollLeft = /, 'das Raster rollt auf heute');
-  assert.match(src, /if \(view === 'overview'\) \{\n    if \(step === null\) overviewAlignPending = true;/, 'beim Oeffnen, nicht beim Blaettern');
 });
 
 // R24 S7b: die Tab-Leiste unten zaehlt nicht als sichtbar - der geteilte Weg
@@ -2255,7 +2248,6 @@ test('Planblock auf der Achse wie der Kalender-Termin, Punkt nur ohne Stunde', a
 test('Uebersicht: Tage rasten an der Achse ein, am Telefon ganze Tage; ein Reiterwechsel haelt seinen Stand', async () => {
   const { eachRule } = await import('./css-rules.js');
   const css = readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8');
-  const js = pageSource('schedule');
   const router = readFileSync(new URL('../public/utils/router-navigate.js', import.meta.url), 'utf8');
   const all = [...eachRule(css)];
   const scroller = all.find((r) => r.selector.trim() === '.schedule-overview__scroll' && !r.at.length);
@@ -2267,10 +2259,9 @@ test('Uebersicht: Tage rasten an der Achse ein, am Telefon ganze Tage; ein Reite
   assert.ok(phone && phone.at.some((a) => /@supports/.test(a) || /round\(/.test(a)), 'nur wo round() gilt');
   assert.match(phone.body, /--schedule-day-fit:\s*max\(1, min\(var\(--schedule-days, 7\), round\(down, 3 \/ var\(--schedule-lanes, 1\), 1\)\)\)/, 'drei Tage bei einer Person, sonst einer, nie mehr als die Ansicht hat');
   assert.match(phone.body, /--schedule-columns:[^;]*\/ var\(--schedule-day-fit\)/, 'ein Tag ist der Rest neben der Achse, geteilt durch diese Zahl');
-  // Der Reiterwechsel setzt seinen Stand selbst, der Router nicht noch einmal.
-  assert.match(js, /return 'own-scroll';/, 'update() meldet den eigenen Stand');
+  // Der Reiterwechsel setzt seinen Stand selbst (update() meldet 'own-scroll',
+  // test-schedule-page.js), der Router nicht noch einmal.
   assert.match(router, /if \(main && !\(handled === 'own-scroll' && pushState\)\) main\.scrollTop = scrollTarget;/, 'der Router laesst ihn stehen, Zurueck stellt weiter her');
-  assert.match(js, /const keep = sameView && oldPort \? \{ top: oldPort\.scrollTop, left: oldPort\.scrollLeft \} : null;/, 'ein neuer Reiter beginnt oben in seinem Port');
 });
 
 // R23 S11b (Rest aus S9): bei 1024px war der Weg (108px) kuerzer als ein Tag
@@ -3057,10 +3048,7 @@ test('R24 G1-Schichtplan-P3-2: das Gruppenlabel der Schichtarten ist klein, kein
 // Port rollt beim Ausrichten nur das Raster - der Kopf liegt ausserhalb, und
 // die Shell klappt ihn nur bei einem Nutzer-Scroll ein.
 test('R24 G1-Schichtplan-P2-1: das Ausrichten rollt nur den Port, der Kopf bleibt offen', async () => {
-  const js = pageSource('schedule');
-  const align = js.slice(js.indexOf('function alignOverviewToNow()'), js.indexOf('function openOverviewPeople()'));
-  assert.match(align, /const port = section\?\.querySelector\('\.schedule-overview__scroll'\);/, 'gerollt wird der Port des Rasters');
-  assert.doesNotMatch(align, /main-content|schedule-toolbar|is-docked/, 'kein Griff an Seitenport oder Kopf');
+  // Dass nur der Port rollt, misst test-schedule-page.js (Seitenport bleibt 0).
   const { eachRule } = await import('./css-rules.js');
   const css = [...eachRule(readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8'))];
   assert.ok(!css.some((r) => /schedule-toolbar--held/.test(r.selector)), 'kein gehaltener Kopf mehr');
