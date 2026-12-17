@@ -112,20 +112,45 @@ export function memoryStore(entries = []) {
  * @param {Record<string, string>} media etwa `{ pointer: 'coarse', 'prefers-reduced-motion': 'reduce' }`
  */
 export function mediaQueries(width, media) {
+  const screen = { width };
+  /** @type {Set<{ query: string, matches: boolean, listeners: Set<(e: { matches: boolean, media: string }) => void> }>} */
+  const lists = new Set();
   /** @param {string} feature */
   const holds = (feature) => {
     const m = /^\(\s*([\w-]+)\s*:\s*([^)]+?)\s*\)$/.exec(feature.trim());
     if (!m) return feature.trim() === 'screen' || feature.trim() === 'all';
     const n = Number.parseFloat(m[2]);
-    if (m[1] === 'min-width') return width >= n;
-    if (m[1] === 'max-width') return width <= n;
+    if (m[1] === 'min-width') return screen.width >= n;
+    if (m[1] === 'max-width') return screen.width <= n;
     return media[m[1]] === m[2];
   };
-  return (/** @type {string} */ query) => ({
-    matches: query.split(',').some((q) => q.split(/\s+and\s+/).every(holds)),
-    media: query,
-    addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
-  });
+  const evaluate = (/** @type {string} */ query) => query.split(',').some((q) => q.split(/\s+and\s+/).every(holds));
+  /** @param {string} query */
+  const matchMedia = (query) => {
+    const list = { query, matches: evaluate(query), listeners: new Set() };
+    lists.add(list);
+    return {
+      get matches() { return evaluate(query); },
+      media: query,
+      addEventListener(/** @type {string} */ type, /** @type {any} */ fn) { if (type === 'change') list.listeners.add(fn); },
+      removeEventListener(/** @type {string} */ type, /** @type {any} */ fn) { if (type === 'change') list.listeners.delete(fn); },
+      addListener(/** @type {any} */ fn) { list.listeners.add(fn); },
+      removeListener(/** @type {any} */ fn) { list.listeners.delete(fn); },
+    };
+  };
+  /** Das Fenster wird `next` breit: wie im Browser meldet jede Abfrage, deren Antwort kippt, `change`. */
+  matchMedia.resize = (/** @type {number} */ next) => {
+    screen.width = next;
+    for (const list of lists) {
+      const now = evaluate(list.query);
+      if (now === list.matches) continue;
+      list.matches = now;
+      for (const fn of [...list.listeners]) fn({ matches: now, media: list.query });
+    }
+  };
+  /** Wie viele `change`-Lauscher an den Listen dieser Abfrage haengen. */
+  matchMedia.listening = (/** @type {string} */ query) => [...lists].filter((l) => l.query === query).reduce((n, l) => n + l.listeners.size, 0);
+  return matchMedia;
 }
 
 /**
@@ -137,7 +162,7 @@ export function mediaQueries(width, media) {
  * }} StageOptions
  */
 
-/** @typedef {{ doc: FakeDocument, window: ReturnType<typeof element>, localStore: ReturnType<typeof memoryStore>, sessionStore: ReturnType<typeof memoryStore>, history: { state: unknown }, restore: () => void }} Stage */
+/** @typedef {{ doc: FakeDocument, window: ReturnType<typeof element>, localStore: ReturnType<typeof memoryStore>, sessionStore: ReturnType<typeof memoryStore>, history: { state: unknown }, restore: () => void, resize: (width: number) => void }} Stage */
 
 /**
  * Baut die Buehne und setzt sie ein: ein Dokument aus test/fake-dom.js, ein
@@ -173,9 +198,10 @@ export function stage({ width = 1280, height = 900, media = {}, local = [], sess
   const history = { state: null, pushState(state, _title, url) { this.state = state; follow(url); }, replaceState(state, _title, url) { this.state = state; follow(url); }, back() {}, go() {} };
   const localStore = memoryStore(local);
   const sessionStore = memoryStore(session);
+  const queries = mediaQueries(width, features);
   const win = element({
     innerWidth: width, innerHeight: height, devicePixelRatio: 1, scrollY: 0,
-    matchMedia: mediaQueries(width, features),
+    matchMedia: queries,
     requestAnimationFrame: frame, cancelAnimationFrame: cancelFrame,
     getComputedStyle: style, scrollTo() {},
     yuvomi: { isModuleDisabled: () => false, navigate: async () => {}, showToast() {}, replacePageFab() {}, ...yuvomi },
@@ -204,7 +230,9 @@ export function stage({ width = 1280, height = 900, media = {}, local = [], sess
     doc.closed = true;
     restoreGlobals();
   };
-  return { doc, window: win, localStore, sessionStore, history, restore };
+  /** Das Fenster wird `next` breit (Telefon gedreht, Fenster geteilt). */
+  const resize = (/** @type {number} */ next) => { /** @type {any} */ (win).innerWidth = next; queries.resize(next); };
+  return { doc, window: win, localStore, sessionStore, history, restore, resize };
 }
 
 /**
