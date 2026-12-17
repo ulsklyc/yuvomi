@@ -2005,7 +2005,7 @@ test('#1742: GET / (Monatsliste) liefert das gespeicherte series_end_date der An
   db.prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?').run('2099-12-01', pid);
   const r = await call('GET', '/?month=2099-08');
   assert.equal(r.status, 200);
-  const row = r.body.data.find((e) => e.id === pid);
+  const row = r.body.data.find((/** @type {any} */ e) => e.id === pid);
   assert.ok(row, 'Ankerzeile ist in der Liste');
   assert.equal(row.series_end_date, '2099-12-01', 'series_end_date steht an der Zeile, nicht nur in der PUT/POST-Antwort');
 });
@@ -2015,7 +2015,7 @@ test('#1742: GET /?q (Suche) liefert das gespeicherte series_end_date der Ankerz
   db.prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?').run('2099-11-15', pid);
   const r = await call('GET', '/?q=findme-sub');
   assert.equal(r.status, 200);
-  const row = r.body.data.find((e) => e.id === pid);
+  const row = r.body.data.find((/** @type {any} */ e) => e.id === pid);
   assert.ok(row, 'Ankerzeile ist im Suchtreffer');
   assert.equal(row.series_end_date, '2099-11-15', 'series_end_date steht auch im Suchtreffer');
 });
