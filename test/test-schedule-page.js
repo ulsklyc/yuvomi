@@ -98,8 +98,8 @@ test('vier Reiter in fester Reihenfolge steuern ein Panel, der Warnungs-Slot ste
     assert.equal(body.getAttribute('role'), 'tabpanel');
     assert.equal(body.getAttribute('tabindex'), '0');
     const slot = at(page.container, '.schedule-page > .schedule-today-slot');
-    assert.equal(slot.nextElementSibling, body, 'der Slot steht direkt vor dem Panel');
-    assert.equal(body.querySelector('.schedule-today-slot'), null, 'nie im Panel');
+    assert.ok(slot.nextElementSibling === body, 'der Slot steht direkt vor dem Panel');
+    assert.equal(Boolean(body.querySelector('.schedule-today-slot')), false, 'nie im Panel');
   });
 });
 
@@ -115,7 +115,7 @@ test('ein Reiterklick navigiert ueber den Router, update() wechselt dann den Rei
     await settle(20);
     assert.equal(result, 'own-scroll', 'der Reiter setzt seinen Port selbst');
     assert.equal(activeTab(page.container), 'patterns');
-    assert.equal(page.container.querySelector('.schedule-body .schedule-overview'), null, 'das Panel zeigt jetzt die Planung');
+    assert.equal(Boolean(page.container.querySelector('.schedule-body .schedule-overview')), false, 'das Panel zeigt jetzt die Planung');
   });
 });
 

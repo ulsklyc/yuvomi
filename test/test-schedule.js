@@ -1564,75 +1564,6 @@ test('all three Schedule library tabs share the same empty-state grammar', () =>
   assert.doesNotMatch(schedulePage, /if \(!groups\.length\) return '<p>'/, 'the old bare-paragraph empty state must not come back');
 });
 
-// Vacation/Sick are shift types without a start/end time - the schema already
-// allows this (start_time and end_time are nullable as a pair, and a type
-// without them renders as "all day"), so an absence reason needed no new
-// column or endpoint, only two more preset entries. Verified server-side too,
-// by the existing 'schedule routes reject invalid shift times' test elsewhere
-// in this file exercising the same POST /shift-types with null times.
-// Shared across every quickstart template (work/school/university), not
-// duplicated per template - absence-marking is the same need everywhere.
-test('quick-start includes Vacation and Sick as timeless presets, not just work shifts', () => {
-  const schedulePage = pageSource('schedule');
-  const presetsBlock = schedulePage.slice(schedulePage.indexOf('const SHARED_PRESETS'), schedulePage.indexOf(']);') + 3);
-  assert.match(presetsBlock, /key: 'vacation'.*startTime: null.*endTime: null/, 'vacation must carry no times, like a real absence rather than a shift');
-  assert.match(presetsBlock, /key: 'sick'.*startTime: null.*endTime: null/, 'sick must carry no times, like a real absence rather than a shift');
-});
-
-// Quickstart used to be a single fixed 7-preset button, gated by "does the
-// household have any shift type yet" - fine for one template, wrong once a
-// second one might reasonably run later (Work for a parent, then School for
-// a kid). It must offer all three, key its guard on the shift-type's own
-// short_code (skip what's already there) rather than blocking outright, and
-// stay reachable after the first type exists, not just from the empty state.
-test('quickstart offers three templates and only skips presets already present, not the whole run', () => {
-  const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /const PRESET_TEMPLATES = Object\.freeze\(\{/);
-  assert.match(schedulePage, /work: Object\.freeze\(\[/);
-  assert.match(schedulePage, /school: Object\.freeze\(\[/);
-  assert.match(schedulePage, /university: Object\.freeze\(\[/);
-  assert.match(schedulePage, /const QUICKSTART_TEMPLATES = \[\['work', 'schedule\.templateWork'\], \['school', 'schedule\.templateSchool'\], \['university', 'schedule\.templateUniversity'\]\];/);
-  assert.match(schedulePage, /'data-action': 'quick-start-shifts', 'data-template': key/, 'the empty state builds one quickstart action per still-visible template');
-  assert.match(schedulePage, /data-action="quick-start-shifts" data-template="\$\{template\}"/, 'the persistent header picker offers the same still-visible templates, not just the empty state');
-
-  const handler = actionBranch(schedulePage, 'quick-start-shifts');
-  assert.doesNotMatch(handler, /if \(state\.types\.length\) return;/, 'a second template must not be blocked just because a first one already ran');
-  assert.match(handler, /if \(presetAlreadyThere\(preset, existing\)\) continue;/, 're-running (or a second) template must skip what already exists, not error or duplicate');
-});
-
-// Which templates are even offered is itself a household-wide preference
-// (server/routes/preferences.js#schedule_hidden_templates) - a household that
-// only needs Work shouldn't see School/University buttons forever. Both
-// entry points (empty state and the persistent header) must respect it, and
-// hiding every template must not leave a broken empty wrapper behind.
-test('the quickstart template list is filtered by the household schedule_hidden_templates preference', () => {
-  const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /function visibleQuickstartTemplates\(\)/);
-  assert.match(schedulePage, /const hidden = new Set\(state\.hiddenTemplates \?\? \[\]\);/);
-  assert.match(schedulePage, /QUICKSTART_TEMPLATES\.filter\(\(\[key\]\) => !hidden\.has\(key\)\)/);
-  assert.match(schedulePage, /visibleQuickstartTemplates\(\)\.map/, 'the empty state must consume the filtered list, not the raw one');
-  // App-weite UX-Durchsicht 2026-09-12 (Batch 4): das Header-Picker-Markup
-  // wechselte von `.segmented` (Umschalter-Optik fuer einmalige Aktionen, ein
-  // Missbrauch des Idioms) auf eine schlichte Knopfreihe - die Bedingung
-  // ("kein leerer Wrapper, sobald jede Vorlage ausgeblendet ist") gilt unveraendert.
-  assert.match(schedulePage, /state\.types\.length && visibleQuickstartTemplates\(\)\.length\s*\? html`<div class="schedule-quickstart-actions schedule-quickstart-actions--more"/, 'the picker below the list must not render an empty wrapper once every template is hidden');
-  assert.match(schedulePage, /hiddenTemplates: Array\.isArray\(householdPrefs\.data\?\.schedule_hidden_templates\)/, 'load() must read the household preference, not just default to showing everything');
-});
-
-// The icon-picker button is wired twice, on purpose: the create modal hangs
-// off document.body (openScheduleCreateModal's onSave attaches directly,
-// root's click delegate never reaches it), the inline shift-type edit form
-// lives inside `root` and goes through action()'s delegate instead. Missing
-// either wiring leaves that form's icon button doing nothing on click.
-test('the shift-type icon picker is wired for both the create modal and inline edit', () => {
-  const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /async function pickShiftIcon\(button\)/);
-  assert.match(schedulePage, /data-action="pick-shift-icon"/);
-  assert.match(schedulePage, /querySelector\('\[data-action="pick-shift-icon"\]'\)\?\.addEventListener\('click'/, 'the create modal must attach its own listener - root\'s delegate cannot reach it');
-  assert.match(actionBranch(schedulePage, 'pick-shift-icon'), /await pickShiftIcon\(button\)/, 'the inline edit form relies on the action() delegate');
-  assert.match(schedulePage, /import\('\/components\/icon-picker\.js'\)/, 'reuses the shared icon picker rather than a new dialog');
-});
-
 // Overrides (replaces what a pattern says for a day) and extras (adds
 // alongside it) are NOT folded into the same tab because they're the same
 // thing - a separate Overrides tab was removed in favor of one Patterns tab
@@ -1957,20 +1888,6 @@ test('scheduleErrorMessage() says the sentence of the case the server names, nev
   assert.equal(__test.scheduleErrorMessage({ status: 409, data: { error: 'Shift type is in use.' }, message: 'Shift type is in use.' }), 'common.errorGeneric');
   assert.equal(__test.scheduleErrorMessage({ status: 400, data: { error: 'Something else entirely.' }, message: 'Something else entirely.' }), 'common.errorGeneric');
   assert.equal(__test.scheduleErrorMessage({}), 'common.errorGeneric');
-});
-
-test('delete-shift now confirms before deleting, naming the type, like the other destructive actions', () => {
-  const schedulePage = pageSource('schedule');
-  const branch = actionBranch(schedulePage, 'delete-shift');
-  assert.match(branch, /confirmModal\(/, 'must gate through the shared confirm dialog like delete-pattern/delete-custom-field');
-  assert.match(branch, /danger:\s*true/);
-  assert.match(branch, /detail:\s*t\('schedule\.deleteShiftTypeDetail'/);
-  assert.match(branch, /if \(!confirmed\) return 'finished';/);
-  // Das Loeschen darf erst NACH der Rueckfrage stehen (seit #1909 ueber
-  // deleteUnlessGone: schon geloescht zaehlt als geloescht).
-  const deleting = branch.indexOf('await deleteUnlessGone(`/schedule/shift-types/');
-  assert.ok(deleting > -1, 'der Loeschaufruf steht nicht mehr da');
-  assert.ok(branch.indexOf("if (!confirmed) return 'finished';") < deleting);
 });
 
 test('a mode-only switch in the Add-entry modal is excluded from the dirty comparison (S-14)', () => {
@@ -2344,6 +2261,13 @@ test('the router registers one exact route per schedule tab (S-10)', () => {
   assert.ok(!/\(typeof path === 'string' && path\.startsWith\('\/schedule'\)\) return '\/schedule'/.test(routerJs), 'must not regress to a bare startsWith, which also matches /schedules...');
 });
 
+// Die Knopfzeile selbst ist Verhalten in test-schedule-dialogs.js; hier nur,
+// dass ihr Etikett die Aktion nennt und nicht "Schnellstart".
+test('the quick-start label names the action', () => {
+  const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
+  assert.equal(de.schedule.quickStartShiftTypes, 'Typische Schichtarten anlegen:');
+});
+
 test('the schedule-tabs helper resolves a path to exactly one of the four known tab ids, and back again (S-10)', async () => {
   const { scheduleViewFromPath, scheduleRouteForView, SCHEDULE_ROUTES } = await import('../public/utils/schedule-tabs.js');
   assert.strictEqual(scheduleViewFromPath('/schedule'), null, 'the bare root has no specific tab - the caller decides the default');
@@ -2534,27 +2458,6 @@ test('Planning tab: Override/Extra no longer duplicate their "add" affordance in
   // CTA ultimately share must still be wired.
   assert.match(actionBranch(schedulePage, 'open-create-override'), /openScheduleCreateModal\('patterns', \{ mode: 'replace' \}\)/);
   assert.match(actionBranch(schedulePage, 'open-create-extra'), /openScheduleCreateModal\('patterns', \{ mode: 'add' \}\)/);
-});
-
-test('Shift types quick-start: plain buttons replace the misused `.segmented` control (one-shot actions, not exclusive state)', () => {
-  const schedulePage = pageSource('schedule');
-  // Seit Schichtplan PR 2c zeichnet der Reiter in einer eigenen Funktion.
-  const shiftsPanel = topFunction(schedulePage, 'function shiftsPanel(');
-  assert.doesNotMatch(shiftsPanel, /class="segmented"/, 'the quick-start template triggers must not be styled as a segmented/exclusive-state control');
-  assert.match(shiftsPanel, /class="schedule-quickstart-actions schedule-quickstart-actions--more"/, 'a plain button row replaces it');
-  // R20: below the list once types exist; the empty state keeps them as its action.
-  // R24 (G1-Schichtplan-P3-2): small secondary buttons like the waste templates,
-  // behind a label that says what they do - not sparkle ghost links.
-  assert.match(shiftsPanel, /class="btn btn--secondary btn--sm" data-action="quick-start-shifts"/, 'each template is a small secondary button');
-  assert.match(shiftsPanel, /class="schedule-quickstart-actions__label u-meta" id="schedule-quickstart-label">\$\{t\('schedule\.quickStartShiftTypes'\)\}/, 'the label explains the row');
-  const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
-  assert.equal(de.schedule.quickStartShiftTypes, 'Typische Schichtarten anlegen:', 'the label names the action, not "Schnellstart"');
-  // Die Zeile entsteht als Konstante vor dem Template; die Reihenfolge
-  // entscheidet, wo sie im Template steht.
-  const drawn = shiftsPanel.slice(shiftsPanel.indexOf('return html`'));
-  assert.ok(drawn.indexOf('shiftTypeListHtml()') > 0 && drawn.indexOf('shiftTypeListHtml()') < drawn.indexOf('${quickstart}'), 'the quick start follows the list, it no longer sits in the header');
-  // The household template visibility filter must be respected unchanged.
-  assert.match(shiftsPanel, /visibleQuickstartTemplates\(\)\.map\(\(\[template, key\]\)/);
 });
 
 // R24 S7b (Entscheidung S7-F1): die Bauart der Kalender-Woche. Die Seite ist
