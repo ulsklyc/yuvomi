@@ -5,12 +5,15 @@
 // The rule of a dose (#2069): a key per action, kept when the outcome is open.
 import { doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
 import { normalizePantryQuantity } from '/shared/pantry-units.js';
+import { t } from '/i18n.js';
+import { errorSentence } from '/utils/friendly-error.js';
 import { pantryMod, pantryHooks, intents, unknownStock, settledAt } from './state.ts';
 import { withIntent } from './format.ts';
 import { liveRow, stateItem } from './common.ts';
 import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
+import { writeTimedOut } from './write-queue.ts';
 
 /**
  * The quantity the server answered a take or its undo with, into the state
@@ -85,6 +88,16 @@ export function settleUnknownStock(id: number): void {
  */
 export function stockOutcomeOpen(err: any): boolean {
   return outcomeUnknown(err) && err?.status !== 429;
+}
+
+/**
+ * The sentence of a failed write: a write the queue gave up (#3339/2) says it
+ * took too long - errorSentence would call it offline (status 0) or a generic
+ * error (408) - every other failure says what errorSentence knows.
+ * @param {unknown} err
+ */
+export function writeErrorSentence(err: unknown): string {
+  return writeTimedOut(err) ? t('common.errorTimeout') : errorSentence(err);
 }
 
 /**

@@ -61,15 +61,31 @@ const batches = new Map<number, PantryBatchWrites>();
 
 /**
  * Runs `write` after every write of this batch already queued.
+ *
+ * A WRITE THAT NEVER SETTLES DOES NOT HOLD ITS BATCH (#3339/2). api.js sets no
+ * fetch timeout; without one here, a request that hung blocked every later
+ * write of the batch, the pagehide flush included. After `WRITE_TIMEOUT_MS`
+ * the queue aborts the request (`signal`) and the write ends as an open
+ * outcome (writeTimedOut, status 408): written or not, nobody knows, so the
+ * caller treats it like a lost answer. The next write starts then, also when
+ * the request ignored the abort.
  * @template T
  */
-export function queueWrite<T>(id: number, write: () => Promise<T>, running: PantryRunningWrite = { kind: 'step' }): Promise<T> {
+export function queueWrite<T>(id: number, write: (signal: AbortSignal) => Promise<T>, running: PantryRunningWrite = { kind: 'step' }): Promise<T> {
   const batch = batches.get(id) ?? { tail: Promise.resolve(), pending: 0, running: null, alongside: 0 };
   batches.set(id, batch);
   batch.pending += 1;
   const run = batch.tail.then(() => {
     batch.running = running;
-    return write();
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(writeTimeoutError());
+      }, writeTimeoutOverride ?? WRITE_TIMEOUT_MS);
+    });
+    return Promise.race([write(controller.signal), expired]).finally(() => clearTimeout(timer));
   });
   const end = run.then(() => {}, () => {}).then(() => {
     batch.running = null;
@@ -131,4 +147,24 @@ export function phaseOf(id: number): PantryWritePhase {
 /** Test hook: every queue empty, as on a fresh page. */
 export function resetWriteQueuesForTest(): void {
   batches.clear();
+}
+
+/** The error a write ends with when the queue gave it up: an open outcome (408), named TimeoutError. */
+function writeTimeoutError(): Error & { status: number } {
+  return Object.assign(new Error('The write took too long and was given up.'), { name: 'TimeoutError', status: 408 });
+}
+
+/** Whether a write ended because the queue gave it up (#3339/2). */
+export function writeTimedOut(err: unknown): boolean {
+  return (err as { name?: string; status?: number } | null)?.name === 'TimeoutError' && (err as { status?: number }).status === 408;
+}
+
+/** How long a write of a batch may take before the queue gives it up (#3339/2). */
+export const WRITE_TIMEOUT_MS = 20_000;
+
+let writeTimeoutOverride: number | null = null;
+
+/** Test hook: a shorter timeout; null restores the default. */
+export function setWriteTimeoutMsForTest(ms: number | null): void {
+  writeTimeoutOverride = ms;
 }

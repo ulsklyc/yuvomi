@@ -973,3 +973,74 @@ test('#3339/5: a step that falls after an open undo takes its chip with it, also
     cleanup();
   }
 });
+
+const WQ = /** @type {any} */ (await import('../public/pages/pantry/write-queue.ts'));
+
+test('#3339/2: a step whose PATCH never answers gives up after the timeout, the list asks the server, and the batch writes again', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    // Held and never released: a request that never settles.
+    server.hold.patch = gate();
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => page.toasts.length === 1, 'the step to give up');
+    assert.equal(page.toasts[0].type, 'danger');
+    assert.equal(page.toasts[0].msg, 'common.errorTimeout', 'the user hears that it took too long, not that they are offline');
+    assert.equal(P.intents.size, 0, 'the step falls');
+    await until(() => server.reads.length === 1, 'the list to be read');
+    // Written or not, nobody knows: the next step of the batch is not held behind the hanging one.
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.log.length === 1, 'the next step to be written');
+    assert.deepEqual(server.log, ['patch 150']);
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3339/2: an undo that never answers gives up after the timeout like an open outcome: the waiting step falls, the list reads', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const undo = await take(page, '30');
+    WQ.setWriteTimeoutMsForTest(20);
+    server.hold.undo = gate();
+    P.adjustQuantity(butter(), -1, page.row);
+    const before = page.toasts.length;
+    await undo();
+    await until(() => server.reads.length === 1, 'the list to be read');
+    assert.equal(P.intents.size, 0, 'the step counted from before the undo falls');
+    assert.deepEqual(server.log, ['take -30 -> 220'], 'no PATCH counted from a stock nobody knows');
+    assert.equal(page.toasts.length, before + 1, 'one toast, from the undo');
+    assert.equal(page.toasts.at(-1).msg, 'common.errorTimeout');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3339/2: a take that never answers keeps its dialog like any open outcome, and the retry is not held behind it', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    server.hold.take = gate();
+    P.openTakeModal(butter());
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 1, 'the take to give up');
+    assert.equal(page.toasts[0].msg, 'common.errorTimeout');
+    assert.deepEqual(page.closed, [], 'the dialog stays');
+    await until(() => server.reads.length === 1, 'the list to be read');
+    // The retry goes out at once, not behind the hanging try.
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 2, 'the retry to be answered');
+    assert.deepEqual(server.log, ['take -30 -> 220']);
+    assert.deepEqual(page.closed, [{ force: true }]);
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});

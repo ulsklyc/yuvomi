@@ -126,3 +126,35 @@ test('a write sent alongside a batch with nothing on its way is not sent', async
   assert.equal(sent, false);
   assert.equal(Q.hasQueuedWrite(ID), false);
 });
+
+test('a write that never settles is aborted after the timeout, ends as an open outcome, and frees its batch', async () => {
+  Q.setWriteTimeoutMsForTest(10);
+  try {
+    /** @type {AbortSignal | null} */
+    let seen = null;
+    const hanging = Q.queueWrite(ID, (/** @type {AbortSignal} */ signal) => { seen = signal; return new Promise(() => {}); }, { kind: 'take' });
+    const next = Q.queueWrite(ID, async () => 'next', { kind: 'undo' });
+    const err = await hanging.catch((/** @type {unknown} */ e) => e);
+    assert.equal(Q.writeTimedOut(err), true);
+    assert.equal(/** @type {any} */ (err).status, 408, 'an open outcome for every caller that reads the status');
+    assert.equal(/** @type {any} */ (seen)?.aborted, true, 'the request is aborted');
+    assert.equal(await next, 'next', 'the batch writes again, although the hanging request never settled');
+  } finally {
+    Q.setWriteTimeoutMsForTest(null);
+  }
+});
+
+test('a write that settles in time is not aborted, and other errors are no timeout', async () => {
+  Q.setWriteTimeoutMsForTest(50);
+  try {
+    /** @type {AbortSignal | null} */
+    let seen = null;
+    assert.equal(await Q.queueWrite(ID, async (/** @type {AbortSignal} */ signal) => { seen = signal; return 'ok'; }), 'ok');
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    assert.equal(/** @type {any} */ (seen)?.aborted, false, 'the timer ends with the write');
+    const err = await Q.queueWrite(ID, async () => { throw Object.assign(new Error('x'), { status: 0 }); }).catch((/** @type {unknown} */ e) => e);
+    assert.equal(Q.writeTimedOut(err), false);
+  } finally {
+    Q.setWriteTimeoutMsForTest(null);
+  }
+});

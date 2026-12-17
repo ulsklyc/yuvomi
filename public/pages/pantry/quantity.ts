@@ -3,7 +3,6 @@
  */
 
 import { api } from '/api.js';
-import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
 import { vibrate } from '/utils/ux.js';
 import { normalizePantryQuantity } from '/shared/pantry-units.js';
@@ -13,8 +12,8 @@ import { readOnly, liveRow, stateItem } from './common.ts';
 import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
-import { settleUnknownStock } from './stock.ts';
-import { queueWrite, runningWrite, writesBehind, sendAlongside, type PantryRunningWrite } from './write-queue.ts';
+import { settleUnknownStock, markStockUnknown, writeErrorSentence } from './stock.ts';
+import { queueWrite, runningWrite, writesBehind, sendAlongside, writeTimedOut, type PantryRunningWrite } from './write-queue.ts';
 import type { PantryIntent, PantryItem } from './types.ts';
 
 /**
@@ -45,7 +44,27 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
   // pagehide flush both start it; whichever runs first sends, and the other
   // finds the intent settled or replaced and stops - one PATCH per step.
   const running: PantryRunningWrite = { kind: 'step', seq };
-  const send = () => queueWrite(item.id, async () => {
+  // The step's write failed: the intent falls, the row shows the server stock.
+  const fail = (err: unknown) => {
+    const aktuell = intents.get(item.id);
+    if (aktuell?.seq !== seq) return;
+    // DIE ABSICHT FAELLT, mehr passiert nicht. Was die Zeile danach zeigt,
+    // ist der Serverstand - der aktuellste, den wir haben. Es gibt keinen
+    // gemerkten Ruecksprungwert mehr, der dabei veralten koennte.
+    intents.delete(item.id);
+    const current = state.items.find((i) => i.id === item.id);
+    // Die Seite wurde inzwischen verlassen: kein Zurückzeichnen einer
+    // abgehängten Zeile und kein Vorrats-Toast auf einer fremden Seite.
+    const rowNow = liveRow(item.id, row);
+    if (!rowNow) return;
+    if (current) refreshRowQuantity(rowNow, withIntent(current));
+    if (renderFilters().wasReset) pantryHooks.renderList!();
+    showToast(writeErrorSentence(err), 'danger');
+    // Given up by the queue (#3339/2): written or not, nobody knows; the list
+    // asks the server, and the next step counts from what it holds.
+    if (writeTimedOut(err)) markStockUnknown(item.id);
+  };
+  const send = () => queueWrite(item.id, async (signal) => {
     // A later step replaced this one while it waited behind a take or an
     // undo, or this step was already sent: that one writes.
     if (intents.get(item.id)?.seq !== seq) return;
@@ -66,7 +85,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       running.keepalive = own.keepalive;
       // keepalive once the page is going (flush): the request has to outlive
       // the document, the browser would end it with the page otherwise.
-      const res = await api.patch(`/pantry/${item.id}`, { quantity: sending }, own.keepalive ? { keepalive: true } : undefined);
+      const res = await api.patch(`/pantry/${item.id}`, { quantity: sending }, own.keepalive ? { keepalive: true, signal } : { signal });
       // Ueberholt: ein spaeterer Schritt hat die Absicht ersetzt, sein Ausgang
       // entscheidet. Der Server steht trotzdem auf `sending` - das gehoert in den
       // SERVERSTAND, damit ein Fehlschlag des spaeteren nicht daran vorbei
@@ -86,22 +105,11 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       const rowNow = liveRow(item.id, row);
       if (rowNow && current) refreshRowQuantity(rowNow, withIntent(current));
     } catch (err) {
-      const aktuell = intents.get(item.id);
-      if (aktuell?.seq !== seq) return;
-      // DIE ABSICHT FAELLT, mehr passiert nicht. Was die Zeile danach zeigt,
-      // ist der Serverstand - der aktuellste, den wir haben. Es gibt keinen
-      // gemerkten Ruecksprungwert mehr, der dabei veralten koennte.
-      intents.delete(item.id);
-      const current = state.items.find((i) => i.id === item.id);
-      // Die Seite wurde inzwischen verlassen: kein Zurückzeichnen einer
-      // abgehängten Zeile und kein Vorrats-Toast auf einer fremden Seite.
-      const rowNow = liveRow(item.id, row);
-      if (!rowNow) return;
-      if (current) refreshRowQuantity(rowNow, withIntent(current));
-      if (renderFilters().wasReset) pantryHooks.renderList!();
-      showToast(errorSentence(err), 'danger');
+      // Aborted by the queue's timeout: the queue reports that (below).
+      if (signal.aborted) throw err;
+      fail(err);
     }
-  }, running);
+  }, running).catch((err) => { if (writeTimedOut(err)) fail(err); });
   const timer = setTimeout(send, pantryMod.QUANTITY_DEBOUNCE_MS_OVERRIDE ?? QUANTITY_DEBOUNCE_MS);
 
   const intent: PantryIntent = {
