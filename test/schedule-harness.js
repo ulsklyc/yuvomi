@@ -1,0 +1,238 @@
+/**
+ * Modul: Test-Infrastruktur - der Schichtplan ohne Browser.
+ * Zweck: Die Schichtplan-Suiten pruefen Verhalten statt Schreibweise: die echte
+ *        `render()` aus public/pages/schedule/index.ts zeichnet in den Baum aus
+ *        test/fake-dom.js, auf der Buehne aus test/overview-harness/stage.js
+ *        (Globals, Timer, Speicher, matchMedia nach Breite), mit der
+ *        Netzschicht und den Modal-Haken des Loaders
+ *        (test/test-browser-loader.mjs). Gemessen wird in der Suite: was
+ *        gezeichnet ist, was ein Tipp laedt, was ein Speichern schickt.
+ *
+ * GRENZEN: Das Netz antwortet je Pfad aus `answers` (genauer Pfad zuerst, dann
+ * der Pfad ohne Query), sonst mit `{ data: [] }`. Eine Antwort darf ein Promise
+ * sein: so haelt ein Fall eine Ladung fest und laesst sie in seiner
+ * Reihenfolge antworten. Ein Schreibweg antwortet ueber
+ * `write(method, path, body)`, sonst mit `{ data: {} }`. `asked` schreibt jeden
+ * Abruf mit (GET als Pfad, sonst `METHODE pfad`). `opened` sammelt, was
+ * openModal() bekam, `toasts` showToast, `confirms` die Rueckfragen,
+ * `fieldErrors` jede Meldung am Feld.
+ *
+ * LUCIDE: die Buehne bringt eine Attrappe des GESCOPTEN `createIcons` mit
+ * (public/lucide-scope.js: `scoped`, wirkt nur unter `el`). Sie ersetzt jedes
+ * `<i data-lucide>` unter `el` durch `<svg class="lucide lucide-NAME">` - so
+ * sieht ein Fall, ob ein Symbol materialisiert ist. Layout gibt es nicht.
+ *
+ * Ausfuehren: keine eigene Suite - Helfer der Schichtplan-Suiten; sie laufen
+ * mit test/test-browser-loader.mjs.
+ */
+import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
+
+/** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
+/** @typedef {import('./overview-harness/stage.js').StageOptions} StageOptions */
+
+/**
+ * Eine Schichtart, wie GET /schedule/shift-types sie liefert.
+ * @param {Record<string, unknown>} [over]
+ */
+export const shiftTypeRow = (over = {}) => ({
+  id: 1, name: 'Fruehdienst', short_code: 'F', color: '#2f7d4f', icon: null, start_time: '06:00', end_time: '14:00',
+  is_all_day: 0, break_minutes: 30, sort_order: 0, user_id: 1, fields: [], ...over,
+});
+
+/**
+ * Die Attrappe des gescopten `lucide.createIcons` (public/lucide-scope.js).
+ * `calls` zaehlt die Aufrufe, je mit dem Element `el`.
+ */
+export function scopedLucide() {
+  /** @type {unknown[]} */
+  const calls = [];
+  /** @param {{ el?: any }} [opts] */
+  const createIcons = ({ el } = {}) => {
+    calls.push(el);
+    if (!el?.querySelectorAll) return;
+    for (const i of [...el.querySelectorAll('i[data-lucide]')]) {
+      const name = i.getAttribute('data-lucide');
+      i.insertAdjacentHTML('afterend', `<svg class="lucide lucide-${name}" aria-hidden="true"></svg>`);
+      i.remove();
+    }
+  };
+  createIcons.scoped = true;
+  return { createIcons, calls };
+}
+
+/**
+ * @typedef {{
+ *   access?: 'write' | 'read',
+ *   types?: Record<string, unknown>[],
+ *   answers?: Record<string, unknown | ((path: string) => unknown)>,
+ *   write?: (method: string, path: string, body?: unknown) => unknown,
+ *   confirm?: boolean,
+ *   user?: Record<string, unknown>,
+ *   path?: string,
+ *   now?: string,
+ *   waitForRender?: boolean,
+ * } & StageOptions} ScheduleRenderOptions
+ */
+
+/**
+ * Der Modulzustand aus schedule/state.ts (`scheduleMod`), wie das Laden des
+ * Moduls ihn setzt: aus einer eigenen, nie gezeichneten Instanz desselben
+ * Moduls (Anfrage-Zusatz in der URL), nicht aus einer Liste hier.
+ * @returns {Promise<Record<string, unknown>>}
+ */
+async function pristineScheduleMod() {
+  const fresh = await import(/** @type {string} */ (`../public/pages/schedule/state.ts?pristine`));
+  return structuredClone({ ...fresh.scheduleMod });
+}
+
+/**
+ * Zeichnet den Schichtplan mit Modulrecht `access`. `restore()` raeumt alles ab.
+ * @param {ScheduleRenderOptions} [options]
+ */
+export async function renderSchedule({
+  access = 'write', types = [], answers = {}, write = () => ({ data: {} }), confirm = true,
+  user = { id: 1, role: 'admin' }, path = '/schedule', now = '2026-10-14T12:00:00', waitForRender = true, ...stageOptions
+} = {}) {
+  /** @type {unknown[][]} */
+  const toasts = [];
+  const lucide = scopedLucide();
+  const s = stage({
+    ...stageOptions,
+    globals: { Date: frozenDate(now), lucide, ...stageOptions.globals },
+    yuvomi: { ...stageOptions.yuvomi, showToast: (/** @type {unknown[]} */ ...args) => { toasts.push(args); } },
+  });
+  /** @type {any} */ (s.window).lucide = lucide;
+  for (const loc of [s.window.location, globalThis.location]) {
+    loc.pathname = path;
+    loc.search = '';
+    loc.href = `http://localhost${path}`;
+  }
+  s.doc.body.insertAdjacentHTML('beforeend', '<main class="app-content" id="main-content"><div class="page-transition"></div></main>');
+  const container = /** @type {FakeElement} */ (s.doc.querySelector('#main-content > div'));
+  /** @type {Record<string, unknown | ((path: string) => unknown)>} */
+  const all = {
+    '/auth/users': { data: [{ id: 1, display_name: 'Admin', role: 'admin' }] },
+    '/schedule/shift-types': () => ({ data: structuredClone(types) }),
+    '/schedule/household-members': { data: [{ id: 1, display_name: 'Admin' }] },
+    '/schedule/preferences': { data: { reminderOffsetMinutes: null, weeklyHours: null, overtimeEnabled: true } },
+    '/schedule/entries': { data: { entries: [], warnings: [] } },
+    '/preferences': { data: {} },
+    ...answers,
+  };
+  /** @param {string} asked */
+  const answer = (asked) => {
+    const bare = asked.split('?')[0];
+    if (!(asked in all) && !(bare in all)) return { data: [] };
+    const hit = asked in all ? all[asked] : all[bare];
+    return typeof hit === 'function' ? hit(asked) : structuredClone(hit);
+  };
+  /** @type {string[]} */
+  const asked = [];
+  /** @type {Array<[string, string, unknown]>} */
+  const bodies = [];
+  /** @param {string} method */
+  const writer = (method) => async (/** @type {string} */ p, /** @type {unknown} */ body) => {
+    asked.push(`${method} ${p}`);
+    bodies.push([method, String(p), body]);
+    return write(method, String(p), body);
+  };
+  const apiStub = {
+    get: async (/** @type {string} */ p) => { asked.push(String(p)); return answer(String(p)); },
+    getWithSource: async (/** @type {string} */ p) => { asked.push(String(p)); return { data: await answer(String(p)), fromCache: false }; },
+    post: writer('POST'), patch: writer('PATCH'), put: writer('PUT'), delete: writer('DELETE'),
+  };
+  /** @type {any[]} */
+  const opened = [];
+  /** @type {string[]} */
+  const confirms = [];
+  /** @type {Array<{ field: string, message: string }>} */
+  const fieldErrors = [];
+  const restoreHooks = installGlobals({
+    __apiStub: apiStub,
+    __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },
+    __confirmModal: async (/** @type {string} */ question) => { confirms.push(question); return confirm; },
+    __reportFieldError: (/** @type {any} */ el, /** @type {string} */ message) => { fieldErrors.push({ field: String(el?.id ?? ''), message }); },
+    Event: PlainEvent,
+  });
+  setPermissions({ admin: false, modules: { schedule: access }, widgets: {}, capabilities: {} });
+  /** @type {any} */
+  let page;
+  /** @type {any} */
+  let scheduleMod = null;
+  /** @type {Record<string, unknown> | null} */
+  let scheduleStart = null;
+  /** @type {Promise<void>} */
+  let rendered = Promise.resolve();
+  const undo = () => {
+    if (scheduleMod && scheduleStart) {
+      for (const key of Object.keys(scheduleMod)) if (!(key in scheduleStart)) delete scheduleMod[key];
+      Object.assign(scheduleMod, structuredClone(scheduleStart));
+    }
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  try {
+    const g = /** @type {any} */ (globalThis);
+    g.HTMLElement ??= class {};
+    g.customElements ??= { define() {}, get() {} };
+    page = await import('../public/pages/schedule/index.ts');
+    ({ scheduleMod } = await import('../public/pages/schedule/state.ts'));
+    scheduleStart = await pristineScheduleMod();
+    Object.assign(scheduleMod, structuredClone(scheduleStart));
+    rendered = page.render(/** @type {any} */ (container), { user });
+    if (waitForRender) {
+      await rendered;
+      await settle(20);
+    }
+  } catch (err) {
+    undo();
+    throw err;
+  }
+  return {
+    container, doc: s.doc, asked, bodies, opened, toasts, confirms, fieldErrors, lucide, stage: s, mod: scheduleMod, door: page.__test,
+    /** Der Aufbau der Seite (mit `waitForRender: false` noch unterwegs). */
+    rendered,
+    /**
+     * Tippt auf das erste Element, das `selector` in der Seite trifft (Pflicht), und laesst die Seite nachziehen.
+     * @param {string} selector
+     */
+    async tap(selector) {
+      const el = container.querySelector(selector) ?? s.doc.querySelector(selector);
+      if (!el) throw new Error(`nichts zum Tippen: ${selector}`);
+      el.click();
+      await settle(20);
+      return /** @type {FakeElement} */ (el);
+    },
+    restore: undo,
+  };
+}
+
+/**
+ * `fn` mit der gezeichneten Seite, danach abgeraeumt.
+ * @template T
+ * @param {ScheduleRenderOptions} options
+ * @param {(page: Awaited<ReturnType<typeof renderSchedule>>) => T | Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withSchedule(options, fn) {
+  const page = await renderSchedule(options);
+  try {
+    return await fn(page);
+  } finally {
+    page.restore();
+  }
+}
+
+/** Ein Versprechen, das der Fall von aussen einloest: `{ promise, resolve, reject }`. */
+export function deferred() {
+  /** @type {(value?: unknown) => void} */
+  let resolve = () => {};
+  /** @type {(reason?: unknown) => void} */
+  let reject = () => {};
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+export { settle };
