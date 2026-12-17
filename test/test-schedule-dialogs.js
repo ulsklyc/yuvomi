@@ -119,6 +119,8 @@ test('Zusatzschichten gruppieren nur gleiche Folgetage; Loeschen fragt und entfe
     await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', confirm, answers: { '/schedule/extras': { data: rows } } }, async (page) => {
       const ids = [...page.container.querySelectorAll('[data-action="delete-extra-range"]')].map((b) => b.dataset.ids);
       assert.deepEqual(ids, ['11,12', '13'], 'eine andere Erinnerung trennt die Reihe');
+      assert.deepEqual([...page.container.querySelectorAll('[data-action]')].map((b) => b.dataset.action).filter((name) => /extra/.test(name) && !/range$|^open-create-extra$/.test(name)), [],
+        'keine Einzelzeilen-Aktion neben der Gruppe (der alte edit-extra-Weg)');
       await page.tap('[data-action="delete-extra-range"]');
       assert.deepEqual(page.asks.map((a) => a.kind), ['modal']);
       assert.deepEqual(writes(page), confirm ? ['DELETE /schedule/extras/11', 'DELETE /schedule/extras/12'] : []);
