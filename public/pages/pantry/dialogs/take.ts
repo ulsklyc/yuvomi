@@ -16,7 +16,8 @@ import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/uti
 import { MAX_PANTRY_QUANTITY, normalizePantryQuantity } from '/shared/pantry-units.js';
 import { quantityOf, withIntent, formatQuantity, quantityText } from '../format.ts';
 import { readOnly, stateItem } from '../common.ts';
-import { queueWrite, applyServerQuantity, reloadList, stockOutcomeOpen, markStockUnknown } from '../stock.ts';
+import { applyServerQuantity, reloadList, stockOutcomeOpen, markStockUnknown } from '../stock.ts';
+import { queueWrite } from '../write-queue.ts';
 import type { PantryItem } from '../types.ts';
 
 // --------------------------------------------------------
@@ -224,7 +225,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         if (stockOutcomeOpen(err)) markStockUnknown(item.id);
         throw err;
       }
-    });
+    }, { kind: 'take' });
     dialog?.close({ force: true });
     const taken = normalizePantryQuantity(res.taken, { fallback: 0 });
     const what = quantityText({ quantity: taken, unit: item.unit });
@@ -251,7 +252,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
           if (stockOutcomeOpen(err)) markStockUnknown(item.id);
           throw err;
         }
-      }),
+      }, { kind: 'undo' }),
       onError: (err: unknown) => showToast(errorSentence(err), 'danger'),
     });
   } catch (err) {

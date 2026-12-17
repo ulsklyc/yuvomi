@@ -5,27 +5,12 @@
 // The rule of a dose (#2069): a key per action, kept when the outcome is open.
 import { doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
 import { normalizePantryQuantity } from '/shared/pantry-units.js';
-import { pantryMod, pantryHooks, intents, writeQueues, unknownStock, settledAt } from './state.ts';
+import { pantryMod, pantryHooks, intents, unknownStock, settledAt } from './state.ts';
 import { withIntent } from './format.ts';
 import { liveRow, stateItem } from './common.ts';
 import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
-
-/**
- * Runs `write` after every write of this batch already queued.
- * @template T
- * @param {number} id
- * @param {() => Promise<T>} write
- * @returns {Promise<T>}
- */
-export function queueWrite<T>(id: number, write: () => Promise<T>): Promise<T> {
-  const run = (writeQueues.get(id) ?? Promise.resolve()).then(write);
-  const end = run.then(() => {}, () => {});
-  writeQueues.set(id, end);
-  end.then(() => { if (writeQueues.get(id) === end) writeQueues.delete(id); });
-  return run;
-}
 
 /**
  * The quantity the server answered a take or its undo with, into the state

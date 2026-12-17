@@ -44,22 +44,6 @@ export const state: PantryPageState = {
 export const intents = new Map<number, PantryIntent>();
 
 /**
- * ONE WRITE AT A TIME PER BATCH (#3307): the stepper's PATCH, a take and its
- * undo. They speak in two languages - the stepper sends the quantity the row
- * showed (absolute), a take and its undo send an amount the server adds or
- * subtracts (a delta). In flight side by side, whichever arrives last wins: an
- * undo pressed while a step's PATCH was on its way could be overwritten by it,
- * or overtake it. In a row, every write starts from what the one before left.
- *
- * Holds the end of each batch's queue; it never rejects, so one failed write
- * does not stop the next. A request that never settles holds the queue of its
- * batch: later steps of that batch are shown and wait (api.js sets no fetch
- * timeout), the pagehide flush included (see `flush` in adjustQuantity).
- * @type {Map<number, Promise<void>>}
- */
-export const writeQueues = new Map<number, Promise<void>>();
-
-/**
  * Batches whose stock is unknown since a take or undo whose outcome stayed
  * open (#3307): booked or not, nobody knows. A step tapped meanwhile was
  * counted from the stock the row showed, so before its absolute PATCH goes out

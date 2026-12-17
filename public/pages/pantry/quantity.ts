@@ -13,7 +13,8 @@ import { readOnly, liveRow, stateItem } from './common.ts';
 import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
-import { queueWrite, settleUnknownStock } from './stock.ts';
+import { settleUnknownStock } from './stock.ts';
+import { queueWrite, type PantryRunningWrite } from './write-queue.ts';
 import type { PantryIntent, PantryItem } from './types.ts';
 
 /**
@@ -43,6 +44,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
   // The write of this step, in the batch's queue (#3307). The timer and the
   // pagehide flush both start it; whichever runs first sends, and the other
   // finds the intent settled or replaced and stops - one PATCH per step.
+  const running: PantryRunningWrite = { kind: 'step', seq };
   const send = () => queueWrite(item.id, async () => {
     // A later step replaced this one while it waited behind a take or an
     // undo, or this step was already sent: that one writes.
@@ -60,6 +62,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // What the intent says NOW, not at the tap: a take or an undo that went
       // first has moved it by what it changed (applyServerQuantity).
       sending = own.quantity;
+      running.quantity = sending;
       // keepalive once the page is going (flush): the request has to outlive
       // the document, the browser would end it with the page otherwise.
       const res = await api.patch(`/pantry/${item.id}`, { quantity: sending }, own.keepalive ? { keepalive: true } : undefined);
@@ -97,7 +100,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       if (renderFilters().wasReset) pantryHooks.renderList!();
       showToast(errorSentence(err), 'danger');
     }
-  });
+  }, running);
   const timer = setTimeout(send, pantryMod.QUANTITY_DEBOUNCE_MS_OVERRIDE ?? QUANTITY_DEBOUNCE_MS);
 
   const intent: PantryIntent = {

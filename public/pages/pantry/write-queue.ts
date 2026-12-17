@@ -1,0 +1,107 @@
+/**
+ * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
+ *
+ * THE WRITES OF ONE BATCH, AS ONE STATE MACHINE (#3339). Since #3307/#3335 the
+ * per-batch write path carried its state in four places of the page, each
+ * added for one case: the stepper intent (`intents`), the queue
+ * (`writeQueues`), the unknown stock after an open outcome (`unknownStock`)
+ * and the load-order guard (`settledAt`). Together they are one machine per
+ * batch, and this module names it:
+ *
+ *   known           nothing waits, nothing runs, the state holds the stock
+ *   step-waiting    a stepper intent waits for its debounce or its turn
+ *   write-in-flight a PATCH, take or undo of the batch is on its way
+ *   stock-unknown   a take or undo ended with an open outcome: booked or not,
+ *                   nobody knows until the stock is read again
+ *
+ * The module holds no DOM: what a transition means on the page (the row, the
+ * filters, a toast) stays with the callers in stock.ts and quantity.ts. Its
+ * transitions are tested on the module (test:pantry-write-queue) and, through
+ * the page, by test:pantry-take.
+ */
+
+import { intents, unknownStock } from './state.ts';
+
+/** What a write of the batch is: the stepper's absolute PATCH, or a take or undo (a delta). */
+type PantryWriteKind = 'step' | 'take' | 'undo';
+
+/** The write a batch has on its way. */
+export interface PantryRunningWrite {
+  kind: PantryWriteKind;
+  /** For a step: the intent's sequence number and the quantity it sends. */
+  seq?: number;
+  quantity?: number;
+}
+
+/** The queue of one batch: its end, how many writes are queued or running, and the one running. */
+interface PantryBatchWrites {
+  tail: Promise<void>;
+  pending: number;
+  running: PantryRunningWrite | null;
+}
+
+export type PantryWritePhase = 'known' | 'step-waiting' | 'write-in-flight' | 'stock-unknown';
+
+/**
+ * ONE WRITE AT A TIME PER BATCH (#3307): the stepper's PATCH, a take and its
+ * undo. They speak in two languages - the stepper sends the quantity the row
+ * showed (absolute), a take and its undo send an amount the server adds or
+ * subtracts (a delta). In flight side by side, whichever arrives last wins: an
+ * undo pressed while a step's PATCH was on its way could be overwritten by it,
+ * or overtake it. In a row, every write starts from what the one before left.
+ *
+ * The tail of each batch never rejects, so one failed write does not stop the
+ * next.
+ */
+const batches = new Map<number, PantryBatchWrites>();
+
+/**
+ * Runs `write` after every write of this batch already queued.
+ * @template T
+ */
+export function queueWrite<T>(id: number, write: () => Promise<T>, running: PantryRunningWrite = { kind: 'step' }): Promise<T> {
+  const batch = batches.get(id) ?? { tail: Promise.resolve(), pending: 0, running: null };
+  batches.set(id, batch);
+  batch.pending += 1;
+  const run = batch.tail.then(() => {
+    batch.running = running;
+    return write();
+  });
+  const end = run.then(() => {}, () => {}).then(() => {
+    batch.running = null;
+    batch.pending -= 1;
+    if (batches.get(id) === batch && batch.pending === 0) batches.delete(id);
+  });
+  batch.tail = end;
+  return run;
+}
+
+/** Whether any write of the batch is queued or on its way. */
+export function hasQueuedWrite(id: number): boolean {
+  return batches.has(id);
+}
+
+/** The write the batch has on its way, or null. */
+export function runningWrite(id: number): PantryRunningWrite | null {
+  return batches.get(id)?.running ?? null;
+}
+
+/** How many writes of the batch wait behind the one on its way. */
+export function writesBehind(id: number): number {
+  const batch = batches.get(id);
+  if (!batch) return 0;
+  return batch.pending - (batch.running ? 1 : 0);
+}
+
+/** Where the batch stands in the machine (see the head of this file). */
+export function phaseOf(id: number): PantryWritePhase {
+  if (unknownStock.has(id)) return 'stock-unknown';
+  if (batches.get(id)?.running) return 'write-in-flight';
+  if (intents.has(id)) return 'step-waiting';
+  return 'known';
+}
+
+/** Test hook: every queue empty, as on a fresh page. */
+export function resetWriteQueuesForTest(): void {
+  batches.clear();
+}
