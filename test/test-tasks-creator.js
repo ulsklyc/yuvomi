@@ -24,6 +24,7 @@
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
 import { litDocument } from './lit-document.mjs';
+import { pageSource } from './page-files.js';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
@@ -265,6 +266,23 @@ test('das Dashboard traegt die Ersteller-Felder NICHT an den dringenden Aufgaben
   }
 });
 
+// Codex-Review zu #3215, Punkt 1: `render()` der Aufgabenseite laeuft auf
+// diesem Weg nicht - ohne einen eigenen, frischen Lader bliebe
+// state.showCreator beim Anfangswert `false`, oder bei einem veralteten Stand
+// nach dem Umschalten der Einstellung, bis die Aufgabenseite selbst besucht
+// wurde. `ensureAwayMeta` traegt den Lader schon (Codex-Review zu #2451); hier
+// steht nur noch fest, dass `openTaskById` ihn auch wirklich aufruft, bevor es
+// state.showCreator liest.
+test('#3215: wer die Aufgabe von aussen oeffnet (Uebersicht, Kalender), liest die Ersteller-Einstellung frisch', () => {
+  const src = pageSource('tasks');
+  const fn = src.slice(src.indexOf('async function ensureAwayMeta('), src.indexOf('export async function openTaskById('));
+  assert.match(fn, /showCreator\s*=\s*prefs\?\.tasks_show_creator\s*===\s*true/,
+    'ensureAwayMeta liest die Einstellung aus einer frischen /preferences-Antwort');
+  const block = src.slice(src.indexOf('export async function openTaskById('));
+  assert.match(block, /await ensureAwayMeta\(/,
+    'openTaskById ruft ensureAwayMeta auf - sonst bliebe state.showCreator auf diesem Weg stehen, wo es ist');
+});
+
 test('der Client-Filter vergleicht created_by, nicht den Namen', async () => {
   // Der Filterwert ist eine id (`state.filters.creator`), und der Vergleich
   // muss auf `created_by` gehen: auf den Namen verglichen trennten zwei
@@ -377,6 +395,24 @@ test('Einstellung an: das gemerkte Set nennt den Ersteller und setzt ihn', async
   };
   await tasksPage.onFilterSheetClick({ target: chip }, { querySelector: () => null, querySelectorAll: () => [] });
   assert.equal(tasksPage.state.filters.creator, BEN.id);
+  tasksPage.state.filters.creator = null;
+});
+
+// Codex-Review zu #3215: der Ersteller-Zweig von onFilterSheetClick setzt den
+// Filter und zeichnet neu, rief aber saveRecentFilter() nicht auf, anders als
+// toggleValueFilter()/toggleTagFilter() fuer jede andere Achse - ein Klick auf
+// einen Ersteller-Chip im Filterblatt hinterliess also kein gemerktes Set.
+test('#3215: ein Ersteller-Chip im Filterblatt merkt das Set, wie jede andere Achse', async () => {
+  creatorPage({ showCreator: true });
+  const chip = {
+    dataset: { filter: 'creator', value: String(BEN.id) },
+    closest(/** @type {string} */ sel) { return sel === '[data-filter]' ? this : null; },
+  };
+  await tasksPage.onFilterSheetClick({ target: chip }, { querySelector: () => null, querySelectorAll: () => [] });
+  assert.equal(tasksPage.state.filters.creator, BEN.id, 'der Filter selbst wird gesetzt');
+  const recent = JSON.parse(store.get(RECENT_KEY) ?? '[]');
+  assert.ok(recent.some((/** @type {{ creator: number }} */ set) => set.creator === BEN.id),
+    `das gemerkte Set nennt den Ersteller, wie bei jeder anderen Achse: ${JSON.stringify(recent)}`);
   tasksPage.state.filters.creator = null;
 });
 
