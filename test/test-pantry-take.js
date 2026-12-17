@@ -1179,3 +1179,45 @@ test('#3339/1: a keepalive resend that never answers gives up after the timeout:
     cleanup();
   }
 });
+
+test('#3339/2: a step given up with its row out of view (a filter, a search) still leaves the batch unknown', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    server.hold.patch = gate();
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    P.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [], isConnected: true });
+    page.row.isConnected = false;
+    await until(() => server.reads.length === 1, 'the list to read the batch after the timeout');
+    assert.equal(P.intents.size, 0, 'the step falls');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3339/2: a step given up after a later tap replaced it leaves the batch to the newer step: it holds the first and writes what the row shows, without a read', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    server.hold.patch = gate();
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    P.adjustQuantity(butter(), -1, page.row);
+    // The first PATCH gives up. The newer step is absolute and already holds it: a read and a shift
+    // by the stock read would count the first step twice where it landed (0 instead of 50). That an
+    // aborted PATCH can still land after the newer one is the server's to refuse (the follow-up issue
+    // on optimistic concurrency for PATCH /pantry/:id); the client cannot tell.
+    await until(() => server.log.length === 1, 'the newer step to be written');
+    assert.deepEqual(server.log, ['patch 50']);
+    assert.equal(server.reads.length, 0, 'no read: nothing the newer step does not already hold');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});

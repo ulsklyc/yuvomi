@@ -52,6 +52,13 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // ist der Serverstand - der aktuellste, den wir haben. Es gibt keinen
     // gemerkten Ruecksprungwert mehr, der dabei veralten koennte.
     intents.delete(item.id);
+    // Given up by the queue (#3339/2): written or not, nobody knows; the list
+    // asks the server, and the next step counts from what it holds. Also with
+    // the row out of view (a filter, a search). Not for a step a later tap
+    // replaced (the return above): that one is absolute and holds this one,
+    // and its write settles the batch; a read and a shift by the stock read
+    // would count this step twice where it landed late.
+    if (writeTimedOut(err)) markStockUnknown(item.id);
     const current = state.items.find((i) => i.id === item.id);
     // Die Seite wurde inzwischen verlassen: kein Zurückzeichnen einer
     // abgehängten Zeile und kein Vorrats-Toast auf einer fremden Seite.
@@ -60,9 +67,6 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     if (current) refreshRowQuantity(rowNow, withIntent(current));
     if (renderFilters().wasReset) pantryHooks.renderList!();
     showToast(writeErrorSentence(err), 'danger');
-    // Given up by the queue (#3339/2): written or not, nobody knows; the list
-    // asks the server, and the next step counts from what it holds.
-    if (writeTimedOut(err)) markStockUnknown(item.id);
   };
   const send = () => queueWrite(item.id, async (signal) => {
     // A later step replaced this one while it waited behind a take or an
