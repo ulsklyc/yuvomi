@@ -274,6 +274,14 @@ test('Vorrat: die Leseansicht baut ihre Zeilen ueber den geteilten Baustein', ()
   assert.equal(zeilen(ansicht({ notes: '   ' })), zeilen(voll) - 1);
 });
 
+test('Vorrat: eine Charge ohne Lagerort sagt das in der Leseansicht, statt die Zeile wegzulassen', () => {
+  const ansicht = (over) => withAccess({ pantry: 'read', shopping: 'read' }, () => pantry.itemReadHtml(vorrat(over)));
+  const ohne = ansicht({ location_id: null, location_name: null });
+  assert.ok(ohne.includes(readRowHtml({ icon: 'map-pin', label: 'pantry.locationLabel', value: 'pantry.unlocated' })),
+    'die Ortszeile steht mit „ohne Lagerort", wie im Editor und in der Zeile');
+  assert.equal(zeilen(ohne), zeilen(ansicht()), 'genauso viele Zeilen wie mit Ort');
+});
+
 /* Schmales Telefon: bis R24 liess pantry.css das MHD in Zeilen mit Warenkorb
  * UND Stepper weg (168px Textspalte) - die Lesezeile ohne Stepper behielt es.
  * Seit R24 (Critique G3-Vorrat-P2-1) faellt es nirgends weg: mit Status rueckt

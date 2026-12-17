@@ -1597,8 +1597,6 @@ test('#1448/3: der Chip "Fast leer" listet PRODUKTE, die Pille schickt je Produk
   list.replaceChildren = (...kids) => { list.children = [...kids]; };
   __test.setContainerForTest({ querySelector: (sel) => (sel === '#pantry-list' ? list : null), querySelectorAll: () => [] });
   __test.state.filter = 'low';
-  const pills = [];
-  globalThis.__bulkPill = (opts) => pills.push(opts);
   __test.renderList();
   const flat = list.children.filter((c) => hasClass(c, 'pantry-group'));
   assert.equal(flat.length, 1, 'ein flacher Abschnitt');
@@ -1618,7 +1616,35 @@ test('#1448/3: der Chip "Fast leer" listet PRODUKTE, die Pille schickt je Produk
   const entries = __test.lowProducts().map(__test.shoppingEntry);
   assert.deepEqual(entries.map((e) => e.pantry_product_id), [13, 10]);
   assert.match(entries[1].quantity, /^1 /, '4 - 3 = 1 l fuer die Milch, einmal');
-  delete globalThis.__bulkPill;
+});
+
+test('the bulk pill stands for the "low" products and leaves when no subset is left', () => {
+  groupedPantry();
+  const list = makeNode();
+  list.querySelector = () => null;
+  list.replaceChildren = (...kids) => { list.children = [...kids]; };
+  __test.setContainerForTest({ querySelector: (sel) => (sel === '#pantry-list' ? list : null), querySelectorAll: () => [] });
+  // The shell's pill layer: what the page puts there is what the user sees.
+  const layer = makeNode();
+  /** @type {any[][]} */
+  const painted = [];
+  layer.replaceChildren = (...kids) => { painted.push(kids); layer.children = kids; };
+  const getElementById = global.document.getElementById;
+  global.document.getElementById = (id) => (id === 'bulk-pill-layer' ? layer : null);
+  try {
+    __test.state.filter = 'low';
+    __test.renderList();
+    assert.equal(layer.children.length, 1, 'two products are low: the pill stands');
+
+    // No subset: the pill goes, also where the user may write to the shopping list.
+    __test.state.filter = 'all';
+    __test.renderList();
+    assert.deepEqual(painted.at(-1), [], 'the layer is emptied, not painted with a pill for 0 products');
+    assert.equal(layer.children.length, 0);
+  } finally {
+    global.document.getElementById = getElementById;
+    __test.state.filter = 'all';
+  }
 });
 
 test('#1448/3: der Dialog zeigt das Minimum des Produkts und schickt es nur, wenn es geaendert wurde', async () => {
