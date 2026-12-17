@@ -91,7 +91,6 @@ export const pendingDeletes = new Set<number>();
  */
 export const pendingProductDeletes = new Set<number>();
 
- // nur fuer Tests, siehe __test unten
 export const QUANTITY_DEBOUNCE_MS = 450;
 
 export const settledAt = new Map<number, number>();
@@ -101,6 +100,7 @@ export const pantryMod: PantryModuleState = {
   _container: null,
   /** Handle des geteilten Suchfelds (setValue/clear), gesetzt in render(). */
   _search: null,
+  /** Nur fuer Tests, gesetzt ueber __test (test-hooks.ts). */
   QUANTITY_DEBOUNCE_MS_OVERRIDE: null,
   /** Monotone Folgenummer, die überholte PATCH-Antworten erkennbar macht. */
   _quantitySeq: 0,

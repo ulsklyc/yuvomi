@@ -12,8 +12,6 @@ import { renderKitchenTabsBar, mountKitchenSearchTrailing } from '/utils/kitchen
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { pageToolsMenuHtml, installPopoverMenus } from '/utils/popover-menu.js';
-// Alias, weil dieses Modul selbst eine `emptyStateEl()`-Funktion hat, die den
-// Renderer mit den Vorrats-Texten füllt.
 import { mountLoadError } from '/utils/empty-state.js';
 import { todayKey } from '/shared/date.js';
 import { pantryFilterFromSearch } from '/utils/pantry-status.js';

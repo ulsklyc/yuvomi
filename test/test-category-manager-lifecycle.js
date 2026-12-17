@@ -630,7 +630,7 @@ test('every page names the alreadyDeletedReason of its manager, once per manager
     'inventory/dialogs/managers.ts: inventory_category_not_found',
     'inventory/dialogs/managers.ts: inventory_location_not_found',
     'notes/dialogs/category-manager.ts: notes_category_not_found',
-    'pantry.js: pantry_location_not_found',
+    'pantry/dialogs/locations.ts: pantry_location_not_found',
     'shopping/dialogs/managers.ts: shopping_category_not_found',
     'shopping/dialogs/managers.ts: shopping_store_not_found',
     'tasks/dialogs/tags.ts: tasks_category_not_found',
@@ -814,5 +814,5 @@ test('numericKeys: only the managers keyed by row ids switch it on (pantry and i
       if (/numericKeys:\s*true/.test(m[0])) found.push(`${file}: ${m[1]}`);
     }
   }
-  assert.deepEqual(found.sort(), ['inventory/dialogs/managers.ts: /inventory/locations', 'pantry.js: /pantry/locations', 'shopping/dialogs/managers.ts: /shopping/categories']);
+  assert.deepEqual(found.sort(), ['inventory/dialogs/managers.ts: /inventory/locations', 'pantry/dialogs/locations.ts: /pantry/locations', 'shopping/dialogs/managers.ts: /shopping/categories']);
 });
