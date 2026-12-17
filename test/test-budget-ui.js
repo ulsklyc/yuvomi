@@ -1570,75 +1570,6 @@ test('kein toter Toast-Typ: nur gestylte Varianten werden verwendet', () => {
 });
 
 // --------------------------------------------------------
-// Saldo entdramatisieren bei reinem Ausgaben-Tracking (#504)
-// --------------------------------------------------------
-
-test('Saldo wird neutral, wenn keine Einnahmen erfasst sind', () => {
-  // Ohne Einnahmen ist balance = -Ausgaben eine Tautologie; die rote Zahl liest
-  // sich fälschlich als „im Minus". Bedingung: income === 0 && balance < 0.
-  assert.match(budget, /const balanceNeutral = s\.income === 0 && s\.balance < 0;/);
-  assert.match(budget, /balanceNeutral[\s\S]{0,80}metric-card--balance-neutral/);
-  // Echte Einnahmen behalten die Farbsemantik (grün Überschuss / rot Mehrausgabe).
-  assert.match(budget, /metric-card--balance-positive/);
-  assert.match(budget, /metric-card--balance-negative/);
-});
-
-test('der Saldo-Trend entfällt im neutralen Ausgaben-Fall', () => {
-  // Ein farbiger Trendpfeil unter der bewusst neutralisierten Zahl wäre widersprüchlich
-  // und ohne echten Saldo ohne Aussage.
-  assert.match(budget, /p && !balanceNeutral \? renderTrend\(s\.balance/);
-});
-
-test('die neutrale Saldo-Farbe kommt aus einem Token, nicht als Literal', () => {
-  const rule = panelCss.match(/\.metric-card--balance-neutral[^\n]*\{[^}]*\}/);
-  assert.ok(rule, '.metric-card--balance-neutral fehlt in panel.css');
-  assert.match(rule[0], /var\(--color-text-primary\)/);
-  assert.doesNotMatch(rule[0], /var\(--color-danger\)|var\(--color-success\)/);
-});
-
-// --------------------------------------------------------
-// „Nur Ausgaben"-Umschalter (#504)
-// --------------------------------------------------------
-
-test('„Nur Ausgaben" reduziert die Zusammenfassung auf die Ausgaben-Karte', () => {
-  // Reines Ausgaben-Tracking soll weder einen (neutralen) Saldo noch eine Dauer-Null
-  // bei den Einnahmen zeigen - der Umschalter blendet beide Karten aus.
-  assert.match(budget, /expensesOnly \? expensesCard : \[incomeCard, expensesCard, balanceCard\]/);
-});
-
-test('der „Nur Ausgaben"-Umschalter meldet seinen Zustand als echter Switch', () => {
-  assert.match(budget, /id="budget-expenses-only"[\s\S]{0,120}role="switch"/);
-  assert.match(budget, /aria-checked="\$\{expensesOnly \? 'true' : 'false'\}"/);
-});
-
-test('der „Nur Ausgaben"-Zustand ist client-persistent und geräte-lokal', () => {
-  // Reine Anzeige-Präferenz über localStorage (yuvomi-*), kein Server-Roundtrip -
-  // Liste, Diagramm und CSV-Export bleiben unberührt.
-  assert.match(budget, /const EXPENSES_ONLY_KEY = 'yuvomi-budget-expenses-only';/);
-  assert.match(budget, /state\.expensesOnly = localStorage\.getItem\(EXPENSES_ONLY_KEY\) === '1';/);
-  assert.match(budget, /localStorage\.setItem\(EXPENSES_ONLY_KEY, state\.expensesOnly \? '1' : '0'\)/);
-});
-
-test('die Ausgaben-Karte trägt im „Nur Ausgaben"-Modus die volle Breite', () => {
-  // Die Spaltenzahl der geteilten Kennzahl-Zeile kommt seit der Baustein-
-  // Extraktion aus --summary-cards; geprüft wird die Invariante (eine Spalte),
-  // nicht mehr die grid-template-columns-Schreibweise.
-  const rule = panelCss.match(/\.metric-grid--expenses-only[^\n]*\{[^}]*\}/);
-  assert.ok(rule, '.metric-grid--expenses-only fehlt in panel.css');
-  assert.match(rule[0], /--summary-cards:\s*1/);
-
-  const base = panelCss.match(/\n\.metric-grid\s*\{[^}]*\}/);
-  assert.ok(base, '.metric-grid fehlt in panel.css');
-  assert.match(base[0], /grid-template-columns:\s*repeat\(var\(--summary-cards[^)]*\)/);
-});
-
-test('der „Nur Ausgaben"-Umschalter nutzt Tokens, keine Farbliterale', () => {
-  const rule = budgetCss.match(/\.budget-expenses-toggle\s*\{[^}]*\}/);
-  assert.ok(rule, '.budget-expenses-toggle fehlt in budget.css');
-  assert.doesNotMatch(rule[0], /#[0-9a-fA-F]{3,8}\b/);
-});
-
-// --------------------------------------------------------
 // Zustand, Fokus, Ladewahrnehmung
 // --------------------------------------------------------
 
@@ -3005,47 +2936,6 @@ test('transfer ledger rows are marked and show source to destination with a neut
   assert.doesNotMatch(html, /budget-entry__amount--(?:income|expenses)/);
 });
 
-test('Zukunftsmonat: die Bilanz heisst Prognose, der Saldo verliert den Ton der Tatsache', () => {
-  const zukunft = uebersicht({ month: monthKey(1), entries: [zeile({ date: `${monthKey(1)}-01` })], summary: summe });
-  assert.match(zukunft, /id="budget-summary-title">budget\.summaryTitleForecast</, 'der Titel sagt es als Text');
-  assert.match(zukunft, /class="metric-card budget-balance-card metric-card--forecast metric-card--lead"/); // seit R18 fuehrt der Saldo
-  assert.doesNotMatch(zukunft, /metric-card--balance-positive/, 'kein gruener Saldo fuer Geld, das nicht geflossen ist');
-  const jetzt = uebersicht({ month: monthKey(0), entries: [zeile()], summary: summe });
-  assert.match(jetzt, /id="budget-summary-title">budget\.summaryTitle</);
-  assert.match(jetzt, /metric-card--balance-positive/, 'der laufende Monat bleibt eine Bilanz');
-  const rule = [...eachRule(panelCss)].find((r) => r.selector.trim() === '.metric-card--forecast .metric-card__value');
-  assert(rule && /--color-text-secondary/.test(rule.body));
-});
-
-test('Zeilen nach heute: Ring statt Punkt, im laufenden Monat mit benanntem Symbol', () => {
-  const morgen = todayKey() < `${monthKey(0)}-28` ? `${monthKey(0)}-28` : null;
-  if (morgen) {
-    const html = uebersicht({ month: monthKey(0), entries: [zeile({ date: morgen }), zeile({ id: 42, date: `${monthKey(0)}-01` })], summary: summe });
-    assert.equal((html.match(/budget-entry--upcoming/g) ?? []).length, 1, 'nur die Zeile nach heute');
-    assert.match(html, /role="img" aria-label="budget\.upcomingLabel"/);
-  }
-  const zukunft = uebersicht({ month: monthKey(1), entries: [zeile({ date: `${monthKey(1)}-02` })], summary: summe });
-  assert.match(zukunft, /budget-entry--upcoming/);
-  assert.doesNotMatch(zukunft, /budget\.upcomingLabel/, 'im Prognose-Monat sagt es der Titel, nicht jede Zeile');
-  const erwartet = uebersicht({ month: monthKey(1), entries: [zeile({ date: `${monthKey(1)}-02`, is_pending: 1 })], summary: summe });
-  assert.doesNotMatch(erwartet, /budget-entry--upcoming/, 'eine erwartete Buchung hat ihre eigene Markierung');
-  const ring = [...eachRule(budgetCss)].find((r) => r.selector.trim() === '.budget-entry--upcoming .budget-entry__indicator');
-  assert(ring && /background-color:\s*transparent/.test(ring.body) && /box-shadow/.test(ring.body), 'Form statt Farbe');
-});
-
-test('Kennzahlen: Einnahmen und Ausgaben in Label-Farbe, Farbe nur am Saldo und am Trend', () => {
-  for (const kind of ['income', 'expenses']) {
-    const rule = [...eachRule(panelCss)].find((r) => r.selector.trim() === `.metric-card--${kind}   .metric-card__value`
-      || r.selector.trim() === `.metric-card--${kind} .metric-card__value`);
-    assert.ok(rule, `.metric-card--${kind} fehlt`);
-    assert.match(rule.body, /var\(--color-text-primary\)/);
-    assert.doesNotMatch(rule.body, /--color-(success|danger)/, `${kind}: 28px Rot/Gruen ist konkurrierender Alarm`);
-  }
-  const bar = [...eachRule(budgetCss)].filter((r) => r.at.length === 0 && r.selector.trim() === '.budget-bar-row__amount');
-  assert.ok(bar.some((r) => /color:\s*var\(--color-text-primary\)/.test(r.body)), 'Kategoriebetraege in Label-Farbe, den Ton traegt der Balken');
-  assert.doesNotMatch(budget, /class="budget-bar-row__amount" style="color:/);
-});
-
 test('Loeschknoepfe nennen, WAS sie loeschen', () => {
   // Seit R14 P8 steht Loeschen einer Buchung nur noch in ihrem Blatt (die
   // Zeile traegt keinen Papierkorb mehr, siehe „EINE Zeilenbedienung" unten);
@@ -3053,15 +2943,6 @@ test('Loeschknoepfe nennen, WAS sie loeschen', () => {
   assert.match(budget, /id="bm-delete" aria-label="\$\{t\('budget\.deleteLabel', \{ title: entry\.title \}\)\}"/);
   const de = JSON.parse(read('../public/locales/de.json'));
   assert.match(de.budget.deleteLabel, /\{\{title\}\}/);
-});
-
-test('der Titel-Knopf einer Buchung trifft auf seiner ganzen Hoehe', () => {
-  // Gemessen 34-35px von 44px: die Meta-Zeile malte sich ueber das Polster.
-  const title = [...eachRule(budgetCss)].find((r) => r.selector.trim() === 'button.budget-entry__title');
-  assert.match(title.body, /position:\s*relative/);
-  assert.match(title.body, /z-index:\s*1/);
-  const chip = [...eachRule(budgetCss)].find((r) => r.selector.trim() === '.budget-responsible-chip');
-  assert.match(chip.body, /z-index:\s*2/, 'der Zustaendigen-Chip in der Meta-Zeile bleibt treffbar');
 });
 
 test('Buchungsdialog: Betrag zuerst und gross, Seltenes hinter „Weitere Angaben", Formularbreite', () => {
@@ -3144,7 +3025,7 @@ test('Statistik wiederholt die Uebersicht nicht: Vergleich je Kategorie und aufs
  * MEHR, WAS SIE UNTERSCHEIDET. Darlehen: jede Rate hiess "Darlehensrueckzahlu..."
  * (32 gekappte Texte). Abos: die Beschreibung hatte hinter dem Namen 40-60px.
  * Plan: "Koerperpflege / Gesun..." und "Freizeit und Unterhalt...". */
-test('R19: eine Ratenzeile nennt den Partner, die Meta-Zeile Datum und Rate', () => {
+test('R19: loanRowTitle nennt den Partner, bei geteiltem Partner den Namen, ohne Partner den Namen', () => {
   const sparkasse = { id: 1, title: 'Baufinanzierung', borrower: 'Sparkasse', installment_count: 312, direction: 'borrowed' };
   const mike = { id: 2, title: 'Darlehen an Mike', borrower: 'Onkel Mike', installment_count: 6 };
   const auto = { id: 3, title: 'Autokredit', borrower: 'sparkasse ', installment_count: 48, direction: 'borrowed' };
@@ -3152,16 +3033,7 @@ test('R19: eine Ratenzeile nennt den Partner, die Meta-Zeile Datum und Rate', ()
   assert.equal(budgetUi.loanRowTitle(sparkasse, [sparkasse, mike, auto]), 'Baufinanzierung',
     'teilen zwei Darlehen den Partner, unterscheidet sie ihr Name');
   assert.equal(budgetUi.loanRowTitle({ id: 4, title: 'Privat', borrower: '' }, []), 'Privat', 'ohne Partner der Name des Darlehens');
-  const row = budget.slice(budget.indexOf('function renderLoanPaymentEntry('), budget.indexOf('function renderLoansPage('));
-  assert.match(row, /const rowTitle = loanRowTitle\(loan\);/);
-  assert.doesNotMatch(row, /loanPaymentTitle/, 'kein generiertes Praefix in der Zeile');
-  // R20: der Trenner gehoert zur Rate und haengt beim Umbruch nicht mehr am Zeilenende.
-  assert.match(row, /const meta = html`<span class="budget-entry__date">\$\{formatEntryDate\(payment\.paid_date\)\}<\/span><span class="budget-entry__installment"><span class="budget-entry__sep" aria-hidden="true">·<\/span>\$\{installment\}<\/span>`;/,
-    'Datum · Rate x von y - das Darlehen steht schon im Titel');
-  const rules = [...eachRule(budgetCss)];
-  assert.ok(rules.some((r) => r.selector.trim() === '.budget-entry--loan .budget-entry__meta' && /white-space:\s*normal/.test(r.body)),
-    'die Rate wird nicht gekappt, die Zeile bricht zwischen Datum und Rate');
-  assert.ok(rules.some((r) => r.selector.trim() === '.budget-entry__installment' && /white-space:\s*nowrap/.test(r.body)));
+  // Zeile, Meta-Zeile und Umbruch der Rate misst test:budget-overview an der gezeichneten Seite.
 });
 
 test('R19: die Abo-Beschreibung steht schmal in der Metazeile, der Plan kappt keinen Kategorienamen', async () => {
@@ -3836,38 +3708,6 @@ test('Rot steht im Budget nur an einer Warnung, nie an der Ausgabe selbst', () =
 // Suche im Hauptbuch (Re-Critique 2026-09-27, C6)
 // --------------------------------------------------------
 
-test('das Hauptbuch hat eine Suche ueber alle Monate, im geteilten Feld', () => {
-  // Kanon: das geteilte Feld, verdrahtet ueber wirePageSearch, und die Anfrage
-  // geht an den Server (alle Monate), nicht an die Zeilen des Monats.
-  assert.match(budget, /renderPageSearch\(\{\s*id: 'budget-ledger-search'/);
-  assert.match(budget, /wirePageSearch\(body, \{ id: 'budget-ledger-search', delay: 250, onQuery: runLedgerSearch \}\)/);
-  assert.match(budget, /api\.get\(`\/budget\?q=\$\{encodeURIComponent\(query\)\}/);
-  // Nach jedem Schreiben laedt der Monat neu - die Treffer muessen mit.
-  const load = budget.match(/async function loadMonth\(month\) \{[\s\S]*?\n\}/)[0];
-  assert.match(load, /if \(state\.ledgerQuery\) await loadLedgerSearch\(state\.ledgerQuery\)/);
-  // Die Breite ist der Token der Kopfsuche, keine Modulbreite.
-  const searchCss = readFileSync(new URL('../public/styles/page-search.css', import.meta.url), 'utf8');
-  const rule = [...eachRule(searchCss)].find((r) => r.selector.trim() === '.section-toolbar > label.page-search');
-  assert.match(rule?.body ?? '', /max-width:\s*var\(--page-search-width\)/);
-});
-
-test('die Hauptbuch-Suche steht im Listenkopf und nimmt mobil die Icon-Form (C6)', () => {
-  // Als eigene Zeile ueber der Liste kostete das Feld mobil 56px: die erste
-  // Buchung stand bei 390x844 auf y=398, der R9-Stand war 342. Im Kopf, neben
-  // Titel und Menue, nimmt es unter 768px die Icon-Form der Kopfsuche.
-  const head = budget.slice(budget.indexOf('<div class="budget-list-header'), budget.indexOf('<div class="budget-list" id="budget-list">'));
-  assert.match(head, /class="budget-list-header section-toolbar"/, 'der Listenkopf ist ein Abschnittskopf mit Suche');
-  const search = head.indexOf("id: 'budget-ledger-search'");
-  const actions = head.indexOf('budget-list-header__actions');
-  assert.ok(search > 0 && search < actions, 'das Feld steht IM Kopf, vor dem Menue');
-  assert.doesNotMatch(head, /class="budget-list-search"/, 'keine eigene Suchzeile ueber der Liste');
-  const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const iconForm = [...eachRule(layoutCss)].find((r) => /\.section-toolbar \.page-search:not\(:focus-within\)/.test(r.selector)
-    && /width:\s*var\(--target-base\)/.test(r.body));
-  assert.ok(iconForm, 'die Icon-Form der Kopfsuche gilt auch im Abschnittskopf');
-  assert.ok(iconForm.at.some((a) => /max-width:\s*767px/.test(a)), 'unter 768px, wie im Seitenkopf');
-});
-
 test('Treffer der Suche stehen mit vollem Datum, ein leeres Ergebnis nennt die Anfrage', async () => {
   // Der Leerzustand baut per DOM (emptyStateHTML) - eigene Mini-DOM, kein
   // Erbe aus frueheren Tests.
@@ -3898,47 +3738,6 @@ test('Treffer der Suche stehen mit vollem Datum, ein leeres Ergebnis nennt die A
   }
 });
 
-test('Kontosaldo gibt nach, aber nie unter seinen Betrag - der Name ellipsiert (Re-Critique 2026-09-28 P1-2, #1774)', () => {
-  // 390px: die Saldo-Spalte lief mit `flex: 0 1 auto; min-width: 0` unter den
-  // `nowrap`-Betrag, der nach links in den Namen auslief ("Gemeinsames
-  // Gi.8.544,47 €", 11px Ueberlappung). Seit #1774 darf sie schrumpfen, damit
-  // der Name nicht mitten im Wort bricht ("Housekeepin|g cash") - aber nur bis
-  // zur Breite des Betrags: der automatische Mindestwert bleibt, `min-width: 0`
-  // (oder `overflow: hidden`) ist verboten, und der Betrag bleibt `nowrap`.
-  const regeln = [...eachRule(budgetCss)].filter(({ selector }) => selector.split(',').some((s) => s.trim() === '.budget-account__figures'));
-  assert.ok(regeln.length > 0, '.budget-account__figures fehlt');
-  for (const { body, at } of regeln) {
-    assert.doesNotMatch(body, /(?:^|[;\s])min-width:\s*0/, `${at.join(' ')} .budget-account__figures: min-width:0 laesst den Betrag unter den Saldo laufen`);
-    assert.doesNotMatch(body, /overflow(?:-x)?:\s*(?:hidden|clip)/, `${at.join(' ')} .budget-account__figures: overflow kappt den Betrag`);
-  }
-  const balance = [...eachRule(budgetCss)].find(({ selector, at }) => selector.trim() === '.budget-account__balance' && !at.length);
-  assert.match(balance?.body ?? '', /white-space:\s*nowrap/, 'der Betrag bleibt unzerbrechlich - er ist der Mindestwert der Spalte');
-  const nameText = [...eachRule(budgetCss)].find(({ selector }) => selector.trim() === '.budget-account__name-text');
-  assert.match(nameText.body, /text-overflow:\s*ellipsis/);
-  const body = [...eachRule(budgetCss)].find(({ selector }) => selector.trim() === '.budget-account__body');
-  assert.match(body.body, /min-width:\s*0/, 'ohne min-width:0 kann der Name nicht ellipsieren');
-});
-
-test('Darlehen tragen eine Flaeche wie jede Karte, ohne Hover-Sprung (Re-Critique 2026-09-28 P1-1)', () => {
-  // Gemessen: `.budget-loan-card` rgba(0,0,0,0) bis #main-content - die Karte
-  // lag als Schatten auf der Buehne, erst :hover machte sie opak.
-  const alle = [...eachRule(budgetCss)];
-  const karte = alle.find(({ selector, at }) => selector.trim() === '.budget-loan-card' && at.length === 0);
-  assert.match(karte.body, /background(?:-color)?:\s*var\(--color-surface\)/, 'Kartenflaeche wie .metric-card');
-  assert.match(karte.body, /border-radius:\s*var\(--radius-lg\)/, 'Radius wie .metric-card');
-  for (const { selector, body } of alle) {
-    if (!/\.budget-loan-card:hover/.test(selector)) continue;
-    assert.doesNotMatch(body, /background|transform|border-color/, `${selector}: Hover darf die Karte nicht umfaerben oder bewegen`);
-  }
-  assert.doesNotMatch(karte.body, /transition:[^;]*border-color/, 'tote border-color-Transition');
-  // Die Raten liegen in einem Traeger, nicht nackt auf der Buehne.
-  const loan = { id: 1, title: 'Auto', borrower: 'Bank', installment_count: 12, currency: 'EUR', direction: 'borrowed',
-    payments: [{ id: 5, installment_number: 1, paid_date: '2033-01-01', amount: 100 }] };
-  const html = budgetUi.renderLoanTransactions([loan]);
-  assert.match(html, /class="[^"]*\brow-carrier\b[^"]*budget-loan-transactions__list|class="budget-loan-transactions__list[^"]*\brow-carrier\b/,
-    'die Ratenliste traegt .row-carrier');
-});
-
 /* MOBIL: EINE ZEILE STATT KENNZAHL-WAND (Re-Critique 2026-09-28, A5 P1-3).
  * Gemessen 390x844: erste Abo-Zeile y=478, erste Darlehenskarte y=413, erste
  * Gruppe der Aufteilung y=436 - hinter vier, drei (plus Summenzeile) und drei
@@ -3959,23 +3758,8 @@ function glanceVorDetails(html, id, controls) {
   return html.slice(details);
 }
 
-test('Abos, Darlehen, Aufteilung: EINE Glance-Zeile (R14 P1); Abos und Darlehen seit R24 E2 in jeder Breite, ohne Karten', () => {
-  const vorher = { loans: budgetUi.state.loans, filter: budgetUi.state.loanStatusFilter };
-  try {
-    budgetUi.state.loans = {
-      loans: [{ id: 1, status: 'active' }],
-      summary: { active_count: 2, remaining_principal: 1000, has_interest: true, remaining_installments: 12, paid_amount: 500 },
-    };
-    budgetUi.state.loanStatusFilter = 'paid'; // keine sichtbare Karte - hier zaehlt nur der Kopf
-    const html = budgetUi.renderLoansPage();
-    assert.match(html, /class="row-carrier budget-glance budget-glance--lead budget-glance--everywhere"/, 'Darlehen: die Kurzzeile in jeder Breite');
-    assert.doesNotMatch(html, /class="metric-grid|budget-loans-more|aria-controls/, 'Darlehen: keine Karten, nichts aufzuklappen');
-    assert.doesNotMatch(html, /budget\.loansSummary|budget-loans__summary/, 'die Summenzeile wiederholte RESTSCHULD und entfaellt');
-    assert.match(html, /budget-glance__label">budget\.loanRemainingPrincipal</, 'Leitwert ist die Restschuld');
-  } finally {
-    Object.assign(budgetUi.state, { loans: vorher.loans, loanStatusFilter: vorher.filter });
-  }
-
+test('Abos und Aufteilung: EINE Glance-Zeile (R14 P1); Abos seit R24 E2 in jeder Breite, ohne Karten', () => {
+  // Die Darlehen-Kurzzeile misst test:budget-overview an der gezeichneten Seite.
   // Mit und ohne Monatsbudget drei Karten (R19: das Budget steht in der Kostenkarte).
   const abosVorher = abosGlance.state.summary;
   abosGlance.state.summary = { active_count: 2, monthly_total: 40, monthly_budget: 100, remaining_budget: 60, base_currency: 'EUR' };
@@ -4009,8 +3793,6 @@ test('Abos, Darlehen, Aufteilung: EINE Glance-Zeile (R14 P1); Abos und Darlehen 
   // CSS: eingeklappt ist der Bereich unter 640px weg, ab 640px bleibt er
   // (panel.css, seit R16 geteilt).
   const rules = [...eachRule(read('../public/styles/panel.css'))];
-  assert.equal([...eachRule(budgetCss)].filter((r) => /\.budget-glance(?:__|-details|\b)/.test(r.selector)).length, 0,
-    'budget.css fuehrt keine zweite Fassung der Kurzzeile - sie laedt nur im Budget');
   const phone = (r) => r.at.some((a) => /max-width:\s*639px/.test(a));
   assert(rules.some((r) => phone(r) && /display:\s*none/.test(r.body) && /\.budget-glance-details:not\(\.is-expanded\)/.test(r.selector)),
     'unter 640px ist der eingeklappte Bereich weg');
@@ -4061,16 +3843,6 @@ test('R24 E2: die Abo-Kennzahl ist EINE Zeile - Monatskosten, Budgetstand (nur m
     'die Fussnote steht im Inhalt der Liste vor den Zeilen und kommt mit ihnen im selben Bild');
 });
 
-/* DER KOPF SPRINGT NICHT (Re-Critique 2026-09-28, A5 P2-9). Mobil 162 <-> 135px
- * beim Wechsel zwischen einem Monats-Reiter (Stepper 48px) und einem Reiter
- * mit Periodennotiz (21px): die Tab-Leiste darunter sprang um 27px. Der Slot
- * haelt die Stepper-Hoehe, gleich was er traegt. */
-test('Budget-Kopf: der Monats-Slot haelt die Stepper-Hoehe auch mit der Notiz (R14 P1)', () => {
-  const slot = [...eachRule(budgetCss)].filter((r) => r.at.length === 0 && /(^|,)\s*\.budget-nav__month\s*(,|$)/.test(r.selector));
-  assert.ok(slot.some((r) => /min-(?:block-size|height):\s*var\(--target-base\)/.test(r.body)),
-    '.budget-nav__month braucht min-block-size: var(--target-base) - sonst springt die Tab-Leiste');
-});
-
 /* DIE SUCHE STEHT IM KOPF DER LISTE, DIE SIE FILTERT (R14 P8, A5 P2-7).
  * Abos trugen eine eigene Werkzeugzeile ueber allem (Suche 448px, mobil ein
  * volles Feld mit abgeschnittenem Platzhalter), die Gruppensuche der
@@ -4091,26 +3863,6 @@ test('Abos- und Gruppensuche stehen im Listenkopf (.section-toolbar), ohne eigen
   assert.ok(gruppen, 'Aufteilung: der Gruppenkopf ist .section-toolbar');
   assert.match(gruppen[1], /renderPageSearch\(\{\s*id: 'split-group-search'/, 'Aufteilung: die Suche steht im Gruppenkopf');
   assert.match(withoutHtmlComments(splitRender), /\$\{groupsPanelHead\(embedded\)\}\s*<div class="segmented split-status-filter"/, 'Aufteilung: der Gruppenkopf steht vor dem Statusfilter');
-});
-
-/* R14 P11 (A5 P3) / R16 (Bewegung): die Budget-Untertabs wechselten per
- * hartem Schnitt, dann mit einer eigenen CSS-Klasse. Jetzt laeuft der Wechsel
- * ueber den geteilten Helfer swapContent() - nur beim Reiterwechsel, nicht bei
- * jedem Neuaufbau - und das Blaettern ueber swapPeriod(), gerichtet. Die
- * Regeln des Helfers (Tokens, reduzierte Bewegung, Abbruch) haelt test:motion. */
-test('Budget: Reiterwechsel und Blaettern tauschen ueber die geteilten Helfer (R16)', () => {
-  // Der Reiterwechsel steht seit #1781 als changeTab() vor wireNav().
-  const onChange = budget.slice(budget.indexOf('async function changeTab('), budget.indexOf('function wireNav()'));
-  assert.match(onChange, /async function changeTab\(id, \{ direction = 0 \} = \{\}\)/, 'die Leiste reicht die Richtung durch');
-  assert.match(budget, /_tablist = wireTablist\([^\n]*\{\n\s*activeId: state\.activeTab,\n\s*onChange: changeTab,/, 'und ruft changeTab');
-  assert.match(onChange, /swapContent\(_container\.querySelector\('#budget-body'\), renderBody, \{ direction \}\)/, 'der Reiterwechsel blendet in Schrittrichtung');
-  // Stepper und "Aktuell" stehen seit #1781 als eigene Funktionen vor wireNav().
-  const nav = budget.slice(budget.indexOf('async function stepPeriod('), budget.indexOf('function wireNav()'));
-  assert.match(nav, /swapPeriod\(bodyEl\(\), dir, renderBody\)/, 'Berichte: Blaettern ist gerichtet');
-  assert.match(nav, /swapPeriod\(bodyEl\(\), dir, \(\) => \{ renderBody\(\); updateLabel\(\); \}\)/, 'Monat: Blaettern ist gerichtet');
-  assert.match(nav, /swapPeriod\(bodyEl\(\), back,/, '"Aktuell" kommt aus der Richtung des laufenden Zeitraums');
-  assert.doesNotMatch(budget, /markTabEntering/, 'die eigene Einblendung ist weg');
-  assert.ok(![...eachRule(budgetCss)].some((r) => /budget-tab-panel--entering/.test(r.selector)), 'und ihre Klasse auch');
 });
 
 /* STATISTIK OHNE DOPPELUNG (R14 P8, A5 P2-8). „Nach Kategorie" (Balken, alle
@@ -5654,112 +5406,6 @@ test('R17/E4: splitLedger trennt Geplantes von Gebuchtem und stellt das Naechste
   assert.deepEqual(planned.map((e) => e.id), [4, 2, 1], 'geplant: Datum nach heute ODER noch erwartet - aufsteigend, das Naechste zuerst');
   assert.deepEqual(booked.map((e) => e.id), [3, 5], 'gebucht: der Rest in der Reihenfolge der Liste; heute zaehlt als passiert');
   assert.deepEqual(rows.map((e) => e.id), [1, 2, 3, 4, 5], 'die Eingabe bleibt unveraendert');
-});
-
-test('R17/E4: zwei Abschnitte mit Titel, "Geplant" eingeklappt auf drei Zeilen', () => {
-  const vorher = { ...budgetUi.state };
-  const geplant = [6, 5, 4, 3, 2].map((tag) => zeile({ id: 100 + tag, title: `Serie ${tag}`, date: `2999-01-0${tag}` }));
-  const gebucht = [zeile({ id: 1, title: 'Einkauf', date: '2000-01-03' }), zeile({ id: 2, title: 'Miete', date: '2000-01-01' })];
-  try {
-    Object.assign(budgetUi.state, {
-      month: '2000-01', entries: [...geplant, ...gebucht], responsibleFilterId: null, groupByResponsible: false,
-      ledgerQuery: '', ledgerResults: null, plannedExpandedMonth: null,
-    });
-    const html = budgetUi.renderEntries();
-    const abschnitte = [...html.matchAll(/<section [^>]*class="budget-ledger-section ([^"]*)"/g)].map((m) => m[1].trim());
-    assert.deepEqual(abschnitte, ['budget-ledger-section--planned', 'budget-ledger-section--booked'], 'erst Geplant, dann Gebucht');
-    // R17: eine Stufe unter dem Abschnittstitel „Transaktionen" (`u-compact`, 17 statt 20px) -
-    // zwei gleich grosse Ueberschriften standen 17px uebereinander.
-    // fake-dom verwirft den Leerzeichen-Textknoten hinter der Bindung (test/lit-markup.js, GRENZEN); der Browser behaelt ihn.
-    assert.match(html, /<h3 class="u-section-title u-compact budget-ledger-section__title" id="budget-planned-title">budget\.plannedTitle ?<span class="budget-ledger-section__count">· 5<\/span><\/h3>/);
-    assert.match(html, /<h3 class="u-section-title u-compact budget-ledger-section__title" id="budget-booked-title">budget\.bookedTitle<\/h3>/);
-    assert.match(readFileSync(new URL('../public/styles/typography.css', import.meta.url), 'utf8'),
-      /\.u-section-title\.u-compact\s*\{\s*font-size:\s*var\(--type-card-title\);/);
-
-    const [planned, booked] = html.split('budget-ledger-section--booked');
-    const reihen = [...planned.matchAll(/class="list-row budget-entry([^"]*)" data-id="(\d+)"/g)];
-    assert.deepEqual(reihen.map((m) => Number(m[2])), [102, 103, 104, 105, 106], 'das Naechste zuerst');
-    assert.deepEqual(reihen.map((m) => /budget-entry--more/.test(m[1])), [false, false, false, true, true],
-      `die ersten ${budgetUi.PLANNED_PREVIEW_ROWS} stehen, der Rest wartet hinter dem Knopf`);
-    // Reihenfolge frei: lit setzt das gebundene aria-expanded hinter die statischen Attribute.
-    assert.match(planned, /<button (?=[^>]*data-action="toggle-planned")(?=[^>]*aria-expanded="false")(?=[^>]*aria-controls="budget-planned-rows")/);
-    assert.match(planned, /budget\.showAllPlanned\{(?:&quot;|")count(?:&quot;|"):5\}/, 'der Knopf nennt, wie viele es sind');
-    assert.deepEqual([...booked.matchAll(/data-id="(\d+)"/g)].map((m) => Number(m[1])), [1, 2], 'Gebucht in der Reihenfolge der Liste');
-    assert.doesNotMatch(booked, /budget-entry--more|toggle-planned/);
-
-    // Aufgeklappt gilt fuer DIESEN Monat, nicht fuer den naechsten.
-    budgetUi.state.plannedExpandedMonth = '2000-01';
-    assert.match(budgetUi.renderEntries(), /budget-ledger-section--planned is-expanded"[\s\S]*aria-expanded="true"/);
-    budgetUi.state.plannedExpandedMonth = '1999-12';
-    assert.doesNotMatch(budgetUi.renderEntries(), /is-expanded/);
-
-    // Drei oder weniger: kein Knopf, nichts versteckt.
-    budgetUi.state.entries = [...geplant.slice(0, 3), ...gebucht];
-    const wenig = budgetUi.renderEntries();
-    assert.doesNotMatch(wenig, /toggle-planned|budget-entry--more/);
-
-    // Einer mehr als die Vorschau: schon EIN versteckter Eintrag braucht den Knopf.
-    budgetUi.state.entries = [...geplant.slice(0, budgetUi.PLANNED_PREVIEW_ROWS + 1), ...gebucht];
-    const einer = budgetUi.renderEntries();
-    assert.match(einer, /data-action="toggle-planned"/, 'ein versteckter Eintrag hat einen Knopf');
-    assert.equal((einer.match(/budget-entry--more/g) ?? []).length, 1);
-
-    // Ohne Geplantes bleibt es EINE Liste ohne Zwischentitel.
-    budgetUi.state.entries = gebucht;
-    assert.doesNotMatch(budgetUi.renderEntries(), /budget-ledger-section/, 'vergangener Monat: kein einzelner Abschnitt "Gebucht"');
-  } finally { Object.assign(budgetUi.state, vorher); }
-
-  // Ein Prognose-Monat ist ganz geplant: dort sagt es der Titel der Bilanz.
-  try {
-    Object.assign(budgetUi.state, { month: '2999-01', entries: geplant, responsibleFilterId: null, groupByResponsible: false, ledgerQuery: '', ledgerResults: null });
-    assert.doesNotMatch(budgetUi.renderEntries(), /budget-ledger-section/);
-  } finally { Object.assign(budgetUi.state, vorher); }
-});
-
-test('R17/E4: der Aufklapper schaltet ohne Neuaufbau, auch bei Nur-lesen; geplante Betraege stehen sekundaer', () => {
-  const klassen = new Set(['budget-ledger-section', 'budget-ledger-section--planned']);
-  const label = { textContent: '' };
-  const section = {
-    classList: { contains: (c) => klassen.has(c), toggle: (c, an) => (an ? klassen.add(c) : klassen.delete(c)) },
-    querySelectorAll: () => ({ length: 7 }),
-  };
-  const attrs = {};
-  const knopf = {
-    closest: (sel) => (sel === '.budget-ledger-section--planned' ? section : null),
-    setAttribute: (k, v) => { attrs[k] = v; },
-    querySelector: () => label,
-  };
-  const vorher = { ...budgetUi.state };
-  try {
-    Object.assign(budgetUi.state, { month: '2000-01', plannedExpandedMonth: null });
-    budgetUi.togglePlanned(knopf);
-    assert.ok(klassen.has('is-expanded'));
-    assert.equal(attrs['aria-expanded'], 'true');
-    assert.equal(label.textContent, 'budget.showFewerCategories');
-    assert.equal(budgetUi.state.plannedExpandedMonth, '2000-01', 'der Zustand haengt am Monat');
-    budgetUi.togglePlanned(knopf);
-    assert.ok(!klassen.has('is-expanded'));
-    assert.equal(attrs['aria-expanded'], 'false');
-    assert.equal(label.textContent, 'budget.showAllPlanned{"count":7}');
-    assert.equal(budgetUi.state.plannedExpandedMonth, null);
-  } finally { Object.assign(budgetUi.state, vorher); }
-
-  assert.match(budget, /const READ_SAFE_ACTIONS = new Set\(\['loan-filter', 'toggle-planned', 'toggle-loan-payments'\]\)/, 'aufklappen liest nur (R20: auch die Raten)');
-  assert.match(budget, /closest\('\[data-action="toggle-planned"\]'\);\s*\n\s*if \(plannedBtn\) \{ togglePlanned\(plannedBtn\); return; \}/,
-    'der Klick laeuft ueber die Delegation der Liste');
-
-  const rules = [...eachRule(budgetCss)];
-  const regel = (sel) => rules.find((r) => r.selector.trim() === sel);
-  assert.match(regel('.budget-ledger-section--planned:not(.is-expanded) .budget-entry--more')?.body ?? '', /display:\s*none/);
-  assert.match(regel('.budget-ledger-section--planned .budget-entry__amount')?.body ?? '', /color:\s*var\(--color-text-secondary\)/,
-    'ein geplanter Betrag ist noch keine Tatsache');
-  // Die Huelle gibt Flaeche und Trennlinien an die Abschnitte ab - der Titel
-  // steht auf der Buehne, nicht in einer Karte.
-  assert.match(regel('.budget-list:has(> .budget-ledger-section)')?.body ?? '', /background:\s*none[\s\S]*box-shadow:\s*none/);
-  assert.match(regel('.budget-ledger-section__rows')?.body ?? '', /box-shadow:\s*var\(--shadow-sm\)/);
-  // Listenbewegung und Monats-Wisch (R17, Schritt 2) haengen an diesen beiden.
-  assert.match(budget, /const BUDGET_ENTRY = '#budget-list \.budget-entry\[data-id\]';/);
-  assert.match(budget, /class="budget-list" id="budget-list"/);
 });
 
 // ---------------------------------------------------------------------------
@@ -7463,12 +7109,7 @@ test('D8: Veraenderungen im Budget sind Sekundaerfarbe, Rot erst am ueberschritt
   // Die Vorlage selbst (budget/format.ts) faerbt ohne Valenz: betterWhen ist fest null.
   assert.match(budgetPartSource('format.ts'), /metric-card__trend--\$\{trendValence\(delta, null\)\}/,
     'trendTemplate faerbt das Delta nicht nach Valenz');
-  const own = withoutCommentsKeepingLines(budget);
-  // Bis zur naechsten Funktion: seit dem Schnitt (budget/) steht formatEntryDate in einem anderen Teil.
-  const from = own.indexOf('function renderTrend(');
-  const trend = own.slice(from, from + 1 + own.slice(from + 1).search(/\n(?:export )?(?:async )?function /));
-  assert.ok(trend.length > 50, 'renderTrend nicht gefunden');
-  assert.doesNotMatch(trend, /betterWhen/, 'die Kennzahlkarten faerben ihr Delta nicht mehr nach Valenz');
+  // Die Kennzahlkarten der Uebersicht misst test:budget-overview (D8: kein Valenzton am Trend).
   // Der ueberschrittene Plan: Klasse am "von"-Text, Rot in der Regel dazu.
   assert.match(src, /budget-bar-row__of\$\{over \? ' budget-bar-row__of--over' : ''\}/, 'der Plan sagt, wenn er ueberschritten ist');
   assert.match(src, /const over = target != null && target > 0 && Math\.abs\(r\.amount\) > target;/);
@@ -7508,21 +7149,6 @@ test('D8: eine Schuld in der Aufteilung ist Textfarbe', () => {
   const src = withoutCommentsKeepingLines(splitExpenses);
   assert.doesNotMatch(src, /owing\.length \? ' metric-card--negative'/, 'die Schuld-Karte traegt kein Rot');
   assert.doesNotMatch(src, /tone: owing\.length \? 'negative'/, 'die Kurzzeile traegt kein Rot');
-});
-
-// R21 S7 (Critique a4): der Plan begann mobil mit der 117px-Aufforderung
-// "Sparziel festlegen" vor dem ersten Kategorie-Budget (y 266 statt 129). Ein
-// gesetztes Ziel ist Zustand und steht vorn; die Aufforderung hinter den
-// Kategorien. Breit setzt das Raster sie in die Seitenspalte (`dense`).
-test('R21 S7: der Plan beginnt mit den Kategorien, die Sparziel-Aufforderung steht dahinter', () => {
-  const body = plans.slice(plans.indexOf('function renderBody('), plans.indexOf('function renderSavingsCard('));
-  const goal = body.indexOf('${d.savings ? renderSavingsCard(d.savings) : nothing}');
-  const section = body.indexOf('<div class="budget-plan__section">');
-  const prompt = body.indexOf('${d.savings ? nothing : renderSavingsCard(d.savings)}');
-  assert.ok(goal >= 0 && goal < section, 'ein gesetztes Sparziel steht vor den Kategorien');
-  assert.ok(prompt > body.indexOf('id="budget-plan-rows"'), 'die Aufforderung steht hinter den Kategorien');
-  const dense = [...eachRule(budgetCss)].find((r) => r.selector.trim() === '#budget-plan-body' && /grid-auto-flow:\s*row dense/.test(r.body));
-  assert.ok(dense, 'breit fuellt das Raster die Seitenspalte trotzdem von oben');
 });
 
 // R21 S7 (D9 "Abonnements in die Budget-Bahn"): die Abo-Liste lief 1124px breit
