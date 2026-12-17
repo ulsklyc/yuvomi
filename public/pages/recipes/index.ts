@@ -3,7 +3,9 @@
  * Zweck: Gespeicherte Rezepte verwalten und in den Essensplan uebernehmen
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
+import { elementsOf, foreign } from '/utils/lit-draw.ts';
 import { renderKitchenTabsBar, mountKitchenSearchTrailing } from '/utils/kitchen-tabs.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
@@ -68,20 +70,14 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
     state.sourceFilter = 'all';
   }
 
-  const page = document.createElement('div');
   // `app-page--list-detail`: Regime „Liste + Detail" der Breitenregel
   // (DESIGN.md). Unter der Schwelle bleibt es Lesemass, ab 65rem Modulflaeche
   // steht rechts das ausgewaehlte Rezept (utils/master-detail.js).
-  page.className = 'recipes-page app-page app-page--reading app-page--list-detail page-measure--narrow';
-  page.dataset.composition = 'reading';
-
+  //
   // sr-only Titel: die geteilte Kitchen-Tabs-Leiste labelt das Modul bereits
   // sichtbar — konsistent mit Mahlzeiten/Einkauf. Der FAB ist die einzige
   // Create-Affordanz (kein redundanter sichtbarer Kopf-Titel mehr).
-  const title = document.createElement('h1');
-  title.className = 'sr-only';
-  title.textContent = t('nav.recipes');
-
+  //
   // Suchfeld über der Liste: Rezepte waren als einziges Kitchen-Modul nicht
   // durchsuchbar (Audit A1-21).
   // Kanonischer Kopf in der Gruppen-Variante: --in-group gibt Akzentstreifen und
@@ -90,30 +86,28 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   // Zeile vorher als eigene .recipes-toolbar gebaut war - mit dem Ergebnis, dass
   // alle vier Küchen-Tabs eine andere Kopf-Grammatik hatten (Critique
   // 2026-07-29). Die Variante löst den Konflikt, ohne den Kopf zu meiden.
-  const toolbar = document.createElement('div');
   // Kein --narrow (Re-Critique 2026-09-27, D3): der Kuechenkopf gehoert der
   // Kuechen-Leiste und endet an ihrer Kante wie in den drei Geschwister-Tabs -
   // sonst sprang die angedockte Primaeraktion beim Tabwechsel zwischen
   // Lesemass (x 865) und Leistenkante (x 1288). Test: test-meals.js (D3).
-  toolbar.className = 'page-toolbar page-toolbar--in-group';
+  //
   // Geteilter Baustein (utils/page-search.js) statt eines eigenen Inputs. Er
   // bringt Lupe, Leeren-Knopf, `<label for>` und die mobilen Eingabe-Attribute
   // mit; der Nachbau hatte keines davon und ließ den Placeholder die
   // Beschriftung tragen, die beim ersten Zeichen verschwindet.
   // Die Suche IST der Center-Slot (Re-Critique 2026-09-27, D4): Breite und
   // Stelle traegt page-search.css, wie in Dokumenten - kein Wrapper, keine
-  // Modulbreite.
-  toolbar.insertAdjacentHTML('beforeend', renderPageSearch({
+  // Modulbreite. Label und Placeholder aus demselben Key, wie im Vorrat und in
+  // den drei Referenzmodulen: „Rezepte durchsuchen" benennt das Feld
+  // vollständig. Feld statt Lupe auch mobil (R19): die Zeile traegt nur die Suche.
+  const search = renderPageSearch({
     id: 'recipes-search',
-    // Label und Placeholder aus demselben Key, wie im Vorrat und in den drei
-    // Referenzmodulen: „Rezepte durchsuchen" benennt das Feld vollständig.
     label: t('recipes.searchPlaceholder'),
     placeholder: t('recipes.searchPlaceholder'),
     value: state.query,
     clearLabel: t('common.searchClear'),
-    // Feld statt Lupe auch mobil (R19): die Zeile traegt nur die Suche.
     className: 'recipes-search page-toolbar__center page-search--field',
-  }));
+  });
 
   // Trigger im __actions-Slot statt einer eigenen Pillen-Zeile darunter -
   // dieselbe Behandlung wie „Lagerorte verwalten" im Vorrat (btn--icon im
@@ -130,44 +124,33 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   // renderSourceFilter() ihn per replaceChildren() aus dem DOM. Der Slot wird
   // deshalb nie ausgeblendet und nie geleert; der Filter hat seinen eigenen
   // Container darin (test:hidden-cascade haelt beides).
-  const actions = document.createElement('div');
-  actions.className = 'page-toolbar__actions';
-  const sourceFilter = document.createElement('div');
-  sourceFilter.className = 'recipes-source-filter';
-  sourceFilter.id = 'recipes-source-filter';
-  sourceFilter.hidden = true;
-  actions.appendChild(sourceFilter);
-  toolbar.appendChild(actions);
-
-  const list = document.createElement('div');
-  list.className = 'list-scroller page-scrollport recipes-list split-view__list';
-  list.dataset.scrollPort = 'recipes';
-  list.id = 'recipes-list';
-  // Lade-Skeleton bis loadRecipes() aufgelöst ist (Router blendet den Wrapper
-  // bereits vor dem Daten-await ein).
-  list.setAttribute('aria-busy', 'true');
-  list.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 5, lines: 2 }));
-  // Kein wireScrollFade mehr: die Liste kachelt nicht länger mit 320px-Mindest-
-  // breite, sondern ist eine Zeilenliste in der 720er-Lesespalte. Der frühere
-  // 32px-Überlauf bei 320px war eine Eigenschaft des Rasters und ist mit ihm weg.
-
-  const fab = fabEl();
-
+  //
+  // Die Liste: Lade-Skeleton bis loadRecipes() aufgelöst ist (Router blendet
+  // den Wrapper bereits vor dem Daten-await ein). Kein wireScrollFade mehr: die
+  // Liste kachelt nicht länger mit 320px-Mindestbreite, sondern ist eine
+  // Zeilenliste in der 720er-Lesespalte. Der frühere 32px-Überlauf bei 320px
+  // war eine Eigenschaft des Rasters und ist mit ihm weg.
+  //
   // Liste + Detail: der Scrollport wird `.split-view__list` und steht mit der
   // Detailspalte in einer Huelle an seinem bisherigen Platz. Unter der
   // Schwelle ist die Spalte `display: none` und die Huelle eine Flex-Spalte -
   // die Liste steht wie vorher. Der Kuechenkopf (kitchen-tabs) sitzt ausserhalb
   // der Seitenwurzel und laeuft damit ueber beide Spalten.
-  const split = document.createElement('div');
-  split.className = 'split-view';
-  split.appendChild(list);
-  split.insertAdjacentHTML('beforeend', splitViewDetailHtml({
-    id: 'recipes',
-    label: t('recipes.detailPaneLabel'),
-    empty: { icon: 'book-text', title: t('recipes.pickOne'), hint: t('recipes.pickOneHint') },
-  }));
-
-  page.append(...[title, toolbar, split, fab].filter(Boolean) as HTMLElement[]);
+  //
+  // Der FAB entsteht per DOM-API (fabEl, der Router dockt ihn um) und steht hier
+  // als Knoten; seine Icons zeichnet elementsOf() mit.
+  const fab = fabEl();
+  const [page] = elementsOf(html`<div class="recipes-page app-page app-page--reading app-page--list-detail page-measure--narrow" data-composition="reading">
+    <h1 class="sr-only">${t('nav.recipes')}</h1>
+    <div class="page-toolbar page-toolbar--in-group">${foreign(search)}<div class="page-toolbar__actions"><div class="recipes-source-filter" id="recipes-source-filter" hidden></div></div></div>
+    <div class="split-view"><div class="list-scroller page-scrollport recipes-list split-view__list" data-scroll-port="recipes" id="recipes-list" aria-busy="true">${foreign(renderSkeletonList({ rows: 5, lines: 2 }))}</div>${foreign(splitViewDetailHtml({
+      id: 'recipes',
+      label: t('recipes.detailPaneLabel'),
+      empty: { icon: 'book-text', title: t('recipes.pickOne'), hint: t('recipes.pickOneHint') },
+    }))}</div>${fab ?? nothing}</div>`, container.ownerDocument);
+  const toolbar = page.querySelector<HTMLElement>('.page-toolbar')!;
+  const split = page.querySelector<HTMLElement>('.split-view')!;
+  const list = page.querySelector<HTMLElement>('#recipes-list')!;
   container.replaceChildren(page);
   renderKitchenTabsBar(container, '/recipes');
 
@@ -182,6 +165,9 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
   // der stabilen Seitenwurzel - die Liste darin wird bei jedem Filter neu gebaut.
   installPopoverMenus(page);
 
+  // Die Kuechen-Leiste und der Such-Knopf daneben entstehen per DOM-API
+  // (renderKitchenTabsBar, mountKitchenSearchTrailing): ihre Icons zeichnet
+  // dieser Aufruf, die der Seite brachte elementsOf() schon mit.
   if (window.lucide) window.lucide.createIcons({ el: container });
 
   await Promise.all([loadRecipes(), loadCategories(), loadShoppingLists(), loadPlannedRecipes(), ensureMealTypeNames()]);

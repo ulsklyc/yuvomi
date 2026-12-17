@@ -3,8 +3,9 @@
  */
 
 import { api } from '/api.js';
+import { html } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { t, getNumberFormat } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
 import { pantryQuantityLabel } from '/shared/pantry-units.js';
 import { locationLabel } from '/utils/pantry-locations.js';
@@ -64,10 +65,9 @@ function pantryOptionLabel(product: PantryChoice) {
  * Sammeldialog und den Neuaufbau nach "das gewaehlte Produkt gibt es nicht
  * mehr", damit sie nicht auseinanderlaufen.
  */
-export function pantrySelectOptionsHtml(products: PantryChoice[], selectedId: number | null = null) {
-  return `<option value="">${esc(t('recipes.ingredientMatchNone'))}</option>${products.map((product) => `<option value="${esc(String(product.id))}"${
-    product.id === selectedId ? ' selected' : ''
-  }>${esc(pantryOptionLabel(product))}</option>`).join('')}`;
+export function pantrySelectOptions(products: PantryChoice[], selectedId: number | null = null) {
+  return html`<option value="">${t('recipes.ingredientMatchNone')}</option>${products.map((product) => html`<option value="${product.id}"
+    ?selected=${product.id === selectedId}>${pantryOptionLabel(product)}</option>`)}`;
 }
 
 /**
@@ -118,8 +118,8 @@ export async function offerCurrentPantryItems(selects: HTMLSelectElement[]) {
   let focusTarget: HTMLSelectElement | null = null;
   for (const select of selects) {
     const chosen = String(select.value ?? '');
-    select.replaceChildren();
-    select.insertAdjacentHTML('beforeend', pantrySelectOptionsHtml(items));
+    // Die Auswahl gehoert lit allein (draw ersetzt alle Optionen).
+    draw(select, pantrySelectOptions(items));
     const keep = chosen !== '' && present.has(chosen);
     select.value = keep ? chosen : '';
     if (!keep && chosen !== '' && !focusTarget) focusTarget = select;

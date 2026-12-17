@@ -4,8 +4,11 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
-import { openModal as openSharedModal, advancedSection, wireBlurValidation, closeModal as closeSharedModal, reportFieldError, captureModalContext } from '/components/modal.js';
+import { html, nothing } from 'lit-html';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import { advancedSectionMarkup } from '/utils/fold-markup.ts';
+import { openModal as openSharedModal, wireBlurValidation, closeModal as closeSharedModal, reportFieldError, captureModalContext } from '/components/modal.js';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
 import { ingredientRowHTML } from '/utils/ingredient-row.js';
 import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-meal-types.js';
@@ -38,11 +41,11 @@ import { showToast } from '/utils/toast-show.js';
  * Zeilenmenue. Gespiegelte Rezepte bleiben ohne: sie gehoeren dem Provider,
  * dieselbe Regel wie in `ROW_ACTIONS`.
  */
-export function recipeModalFooterHtml(isEdit: boolean, recipe: Recipe | null) {
+export function recipeModalFooter(isEdit: boolean, recipe: Recipe | null) {
   const canDelete = isEdit && recipe?.source === 'native';
-  return `
+  return html`
       <div class="modal-panel__footer modal-panel__footer--plain">
-        ${canDelete ? `<button type="button" class="btn btn--danger-outline" id="recipe-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
+        ${canDelete ? html`<button type="button" class="btn btn--danger-outline" id="recipe-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : nothing}
         <button class="btn btn--secondary" id="recipe-cancel">${t('common.cancel')}</button>
         <button class="btn btn--primary" id="recipe-save">${isEdit ? t('common.save') : t('common.add')}</button>
       </div>`;
@@ -62,21 +65,25 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
     size: 'md',
     // Bearbeiten holt am Finger keine Tastatur (R23 D13, R24 S9).
     initialFocus: isEdit ? 'edit' : 'first-field',
-    content: `
+    // UMSCHALT-CHIPS STATT CHECKBOX PLUS BADGE (Re-Critique 2026-09-28,
+    // A4 P2-7): jede Option trug eine native Checkbox UND ein Farbbadge -
+    // zwei Zeichen fuer eine Wahl; der Kanon fuehrt die native Checkbox
+    // fuer Mehrfachauswahl unter "Nicht mehr".
+    //
+    // Ein eigenes Bild (#1059, Schritt 2) - fuer gespiegelte Rezepte
+    // ausgeblendet: die sind hier ohnehin schreibgeschuetzt, ihr Inhalt
+    // gehoert dem Provider.
+    mount: (body: HTMLElement) => draw(body, html`
       <div class="form-group">
-        <label class="form-label" for="recipe-title">${t('common.nameLabel')}${REQUIRED_MARK}</label>
+        <label class="form-label" for="recipe-title">${t('common.nameLabel')}${foreign(REQUIRED_MARK)}</label>
         <input id="recipe-title" class="form-input" type="text" required placeholder="${t('recipes.titlePlaceholder')}">
       </div>
       <div class="form-group">
         <span class="form-label" id="recipe-meal-types-label">${t('meals.mealTypeLabel')}</span>
-        <!-- UMSCHALT-CHIPS STATT CHECKBOX PLUS BADGE (Re-Critique 2026-09-28,
-             A4 P2-7): jede Option trug eine native Checkbox UND ein Farbbadge -
-             zwei Zeichen fuer eine Wahl; der Kanon fuehrt die native Checkbox
-             fuer Mehrfachauswahl unter "Nicht mehr". -->
         <div class="recipe-meal-types" id="recipe-meal-types" role="group" aria-labelledby="recipe-meal-types-label">
-          ${mealTypeOptions().map((option) => `
-            <button type="button" class="filter-chip recipe-meal-types__chip" data-meal-type="${option.key}" aria-pressed="false">${esc(option.label)}</button>
-          `).join('')}
+          ${mealTypeOptions().map((option) => html`
+            <button type="button" class="filter-chip recipe-meal-types__chip" data-meal-type="${option.key}" aria-pressed="false">${option.label}</button>
+          `)}
           <input type="hidden" id="recipe-meal-types-value" value="">
         </div>
       </div>
@@ -84,28 +91,25 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         <label class="form-label" for="recipe-servings">${t('recipes.servingsLabel')}</label>
         <input id="recipe-servings" class="form-input" type="number" min="1" max="99" step="1" inputmode="numeric"
                aria-describedby="recipe-servings-hint">
-        <p class="form-hint" id="recipe-servings-hint">${esc(t('recipes.servingsHint'))}</p>
+        <p class="form-hint" id="recipe-servings-hint">${t('recipes.servingsHint')}</p>
       </div>
       <div class="form-group">
         <label class="form-label">${t('recipes.ingredientsLabel')}</label>
         <div class="recipe-ingredient-list" id="recipe-ingredient-list"></div>
         <button class="btn btn--secondary recipe-add-ingredient" type="button" id="recipe-add-ingredient"><i data-lucide="plus" class="icon-md" aria-hidden="true"></i>${t('meals.addIngredient')}</button>
       </div>
-      ${advancedSection(`
+      ${advancedSectionMarkup(html`
         <div class="form-group">
           <label class="form-label" for="recipe-notes">${t('recipes.notesLabel')}</label>
           <textarea id="recipe-notes" class="form-input" rows="3" placeholder="${t('recipes.notesPlaceholder')}"></textarea>
         </div>
-        ${/* Ein eigenes Bild (#1059, Schritt 2) - fuer gespiegelte Rezepte
-            * ausgeblendet: die sind hier ohnehin schreibgeschuetzt, ihr Inhalt
-            * gehoert dem Provider. */ ''}
-        <div class="form-group" id="recipe-image-group"${isEdit && recipe?.source !== 'native' ? ' hidden' : ''}>
+        <div class="form-group" id="recipe-image-group" ?hidden=${isEdit && recipe?.source !== 'native'}>
           <label class="form-label">${t('recipes.imageLabel')}</label>
           <div class="recipe-image-editor">
             <button type="button" class="recipe-image-preview" id="recipe-image-preview"
-                    aria-label="${esc(t('recipes.imageLabel'))}"></button>
+                    aria-label="${t('recipes.imageLabel')}"></button>
             <input class="sr-only" id="recipe-image" type="file" accept="image/png,image/jpeg,image/webp"
-                   aria-label="${esc(t('recipes.imageLabel'))}" tabindex="-1">
+                   aria-label="${t('recipes.imageLabel')}" tabindex="-1">
             <button type="button" class="btn btn--secondary btn--sm" id="recipe-image-pick">${t('recipes.imageChoose')}</button>
             <button type="button" class="btn btn--ghost btn--sm" id="recipe-image-remove">${t('recipes.imageRemove')}</button>
           </div>
@@ -116,8 +120,8 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
           <input id="recipe-url" class="form-input" type="url" placeholder="${t('recipes.urlPlaceholder')}">
         </div>`,
         { open: isEdit && (!!recipe!.notes || !!recipe!.recipe_url), hint: t('recipes.moreDetailsHint') })}
-      ${recipeModalFooterHtml(isEdit, recipe)}
-    `,
+      ${recipeModalFooter(isEdit, recipe)}
+    `),
     onSave(panel) {
       panel.querySelector('#recipe-title').value = isEdit ? recipe!.title : '';
       panel.querySelector('#recipe-notes').value = isEdit && recipe!.notes ? recipe!.notes : '';

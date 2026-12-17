@@ -2,8 +2,9 @@
  * Part of the recipes page; the entry and the order of the layers: recipes/index.ts.
  */
 
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw } from '/utils/lit-draw.ts';
 import { state, recipesMod } from '../state.ts';
 import { renderRecipeList } from './list.ts';
 
@@ -34,35 +35,29 @@ export function renderSourceFilter() {
   ];
   const activeLabel = options.find((o) => o.value === state.sourceFilter)?.label ?? '';
 
-  el.replaceChildren();
-  el.insertAdjacentHTML('beforeend', `
+  const choose = (value: string) => {
+    if (state.sourceFilter === value) return;
+    state.sourceFilter = value;
+    renderSourceFilter();
+    renderRecipeList();
+  };
+  draw(el, html`
     <button type="button" class="btn btn--ghost btn--icon popover-menu__trigger"
             popovertarget="recipes-source-filter-menu" aria-haspopup="menu" aria-expanded="false"
-            aria-label="${esc(t('recipes.sourceFilterLabel'))}: ${esc(activeLabel)}"
-            title="${esc(t('recipes.sourceFilterLabel'))}: ${esc(activeLabel)}">
+            aria-label="${t('recipes.sourceFilterLabel')}: ${activeLabel}"
+            title="${t('recipes.sourceFilterLabel')}: ${activeLabel}">
       <i data-lucide="filter" class="icon-md" aria-hidden="true"></i>
     </button>
     <div class="popover-menu recipes-source-filter-menu" id="recipes-source-filter-menu" popover role="menu"
-         aria-label="${esc(t('recipes.sourceFilterLabel'))}">
+         aria-label="${t('recipes.sourceFilterLabel')}">
       ${options.map((opt) => {
         const active = state.sourceFilter === opt.value;
-        return `
+        return html`
           <button type="button" role="menuitemradio" aria-checked="${active}"
-                  class="popover-menu__item" data-source-value="${esc(opt.value)}">
+                  class="popover-menu__item" data-source-value="${opt.value}" @click=${() => choose(opt.value)}>
             <i data-lucide="check" class="icon-md popover-menu__item-check${active ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>
-            <span>${esc(opt.label)}</span>
+            <span>${opt.label}</span>
           </button>`;
-      }).join('')}
+      })}
     </div>`);
-
-  for (const btn of el.querySelectorAll<HTMLElement>('[data-source-value]')) {
-    btn.addEventListener('click', () => {
-      const value = btn.dataset.sourceValue as string;
-      if (state.sourceFilter === value) return;
-      state.sourceFilter = value;
-      renderSourceFilter();
-      renderRecipeList();
-    });
-  }
-  if (window.lucide) window.lucide.createIcons({ el });
 }

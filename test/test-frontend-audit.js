@@ -6787,7 +6787,8 @@ test('der Zeilenname bricht in Wörtern, nicht in Zeichen', () => {
   // Die Zutatenzahl steht seit R4 im Slot `.recipe-row__sub` (zusammen mit
   // "Diese Woche geplant"); das Flex-Kind der Zeile ist damit der Slot, und ER
   // muss schmal die volle zweite Zeile nehmen.
-  assert.match(recipesJs, /sub\.className = 'recipe-row__sub';\s*sub\.appendChild\(meta\)/,
+  // Seit Rezepte PR 2c (lit) steht der Slot als Markup: die Zahl ist sein erstes Kind.
+  assert.match(recipesJs, /<span class="recipe-row__sub"><span class="list-row__meta">/,
     'die Zutatenzahl sitzt im Zeilen-Slot');
   assert.match(compact, /\.recipe-row__sub\s*\{[^}]*display:\s*block[^}]*flex:\s*1 0 100%/,
     'die Zutatenzahl muss unter den Namen rücken - sie ist flex-shrink: 0 und nähme ihm sonst 70px');
@@ -18967,6 +18968,13 @@ test('PAGE-016: a page whose header runs full width puts nothing on the measure'
     const narrow = /page-toolbar--narrow/.test(src)
       || (/renderPageHeader\(|pageHeaderFrame\(/.test(src) && !/narrow:\s*false/.test(src));
     if (narrow) continue;
+    // DER KUECHENKOPF ENDET BEWUSST AN DER KUECHEN-LEISTE (Re-Critique
+    // 2026-09-27, D3): `page-toolbar--in-group` gehoert der Leiste darueber, und
+    // die angedockte Primaeraktion springt beim Tabwechsel nicht. Rezepte und
+    // Vorrat tragen darunter `.row-carrier` im Lesemass; der Leser sah das erst,
+    // als die Rezepte die Klasse als Markup schrieben (Rezepte PR 2c, vorher
+    // `className`). Eine benannte Ausnahme, keine stille Luecke.
+    if (/page-toolbar--in-group/.test(src)) continue;
     measuredWithFullHeader += 1;
     for (const [cls, rule] of consumers) {
       const hit = new RegExp(`class="[^"]*(?<![\\w-])${cls}(?![\\w-])`).test(src);
@@ -21425,7 +21433,8 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   // Mahlzeiten zeichnen mit lit-html (PR 2): der Stern geht als fremdes Markup hinein.
   mit('meals.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   mit('pantry.js', /t\('common\.nameLabel'\)\)\}\$\{REQUIRED_MARK\}/);
-  mit('recipes.js', /t\('common\.nameLabel'\)\}\$\{REQUIRED_MARK\}/);
+  // Rezepte zeichnen mit lit-html (PR 2c): wie Mahlzeiten.
+  mit('recipes.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   mit('contacts.js', /t\('contacts\.nameGroupLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   for (const key of ['loanPrincipalLabel', 'loanAmountLabel', 'loanInstallmentsLabel', 'loanStartMonthLabel']) {
     mit('budget.js', new RegExp(`t\\('budget\\.${key}'\\)\\}\\$\\{foreign\\(REQUIRED_MARK\\)\\}`));

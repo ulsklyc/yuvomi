@@ -24,6 +24,7 @@ globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast() {} };
 const G = /** @type {any} */ (globalThis);
 
 globalThis.CSS = globalThis.CSS ?? { escape: (/** @type {string} */ value) => String(value) };
+const { litDocument } = await import('./lit-markup.js');
 const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
 
@@ -308,6 +309,8 @@ test('Codex P2: the first confirmed match puts "take from pantry" into the open 
   const children = [];
   const link = { tagName: 'A' };
   const bar = {
+    // Seit PR 2c entsteht der Knopf mit lit-html im Dokument der Leiste.
+    ownerDocument: litDocument,
     querySelector: (/** @type {string} */ sel) => (sel.includes('take-from-pantry')
       ? children.find((c) => c.dataset?.action === 'take-from-pantry') ?? null
       : sel.startsWith('a') ? link : null),
