@@ -6612,6 +6612,7 @@
         "taken": "{{quantity}} afgenomen van ‘{{name}}’.",
         "takenAll": "‘{{name}}’ is op: {{quantity}} afgenomen.",
         "takenNothing": "Er was niets meer over van ‘{{name}}’.",
+        "parkedStepDropped": "Je wijziging aan ‘{{name}}’ is niet opgeslagen: de voorraad was intussen veranderd.",
         "toShoppingAll": "Alles op de boodschappenlijst",
         "bulkPillLabel": "{{count}} artikelen bijna op",
         "bulkPillLabel_one": "1 artikel bijna op",

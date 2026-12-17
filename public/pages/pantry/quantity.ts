@@ -14,6 +14,7 @@ import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { settleUnknownStock, markStockUnknown, writeErrorSentence } from './stock.ts';
 import { queueWrite, runningWrite, writesBehind, sendAlongside, writeTimedOut, type PantryRunningWrite } from './write-queue.ts';
+import { parkStep, unparkStep } from './outbox.ts';
 import type { PantryIntent, PantryItem } from './types.ts';
 
 /**
@@ -64,7 +65,16 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // asks the server, and the next step counts from what it holds.
     if (writeTimedOut(err)) markStockUnknown(item.id);
   };
-  const send = () => queueWrite(item.id, async (signal) => {
+  // Whether this step's write is in the batch's queue already (the timer ran, or a flush).
+  let queued = false;
+  const send = () => {
+    queued = true;
+    return enqueue();
+  };
+  const enqueue = () => queueWrite(item.id, async (signal) => {
+    // The write runs, so the page lives: a step parked for this batch on a
+    // pagehide (outbox.ts) is void, this one decides.
+    unparkStep(item.id);
     // A later step replaced this one while it waited behind a take or an
     // undo, or this step was already sent: that one writes.
     if (intents.get(item.id)?.seq !== seq) return;
@@ -151,6 +161,23 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
         const quantity = own.quantity;
         sendAlongside(item.id, () => api.patch(`/pantry/${item.id}`, { quantity }, { keepalive: true }));
         return;
+      }
+      // A take or an undo of the batch is on its way in front of the step
+      // (#3339/3): a page that really ends before it settles never sends the
+      // step. It is parked for the next load, which decides it against the
+      // stock (outbox.ts). Only behind exactly that one booking, with the
+      // stock known: then the next load can tell where the booking leaves it.
+      const ahead = runningWrite(item.id);
+      if (ahead && (ahead.kind === 'take' || ahead.kind === 'undo') && ahead.amount != null
+        && !unknownStock.has(item.id) && writesBehind(item.id) === (queued ? 1 : 0)) {
+        parkStep({
+          batch: item.id,
+          base: intent.base,
+          net: Math.round((intent.quantity - intent.base) * 100) / 100,
+          booking: { kind: ahead.kind, amount: ahead.amount },
+          at: Date.now(),
+          user: pantryMod._userId,
+        });
       }
       send();
     },

@@ -225,7 +225,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         if (!signal.aborted && stockOutcomeOpen(err)) markStockUnknown(item.id);
         throw err;
       }
-    }, { kind: 'take' });
+    }, { kind: 'take', amount });
     dialog?.close({ force: true });
     const taken = normalizePantryQuantity(res.taken, { fallback: 0 });
     const what = quantityText({ quantity: taken, unit: item.unit });
@@ -252,7 +252,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
           if (!signal.aborted && stockOutcomeOpen(err)) markStockUnknown(item.id);
           throw err;
         }
-      }, { kind: 'undo' }).catch((err) => {
+      }, { kind: 'undo', amount: taken }).catch((err) => {
         // Given up by the queue (#3339/2): an open outcome like a lost answer.
         if (writeTimedOut(err)) markStockUnknown(item.id);
         throw err;

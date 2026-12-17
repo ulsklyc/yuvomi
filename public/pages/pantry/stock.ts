@@ -5,6 +5,8 @@
 // The rule of a dose (#2069): a key per action, kept when the outcome is open.
 import { doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
 import { normalizePantryQuantity } from '/shared/pantry-units.js';
+import { api } from '/api.js';
+import { showToast } from '/utils/toast-show.js';
 import { t } from '/i18n.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { pantryMod, pantryHooks, intents, unknownStock, settledAt } from './state.ts';
@@ -14,6 +16,7 @@ import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
+import { takeParkedSteps, bookingLanded, stockAfterBooking } from './outbox.ts';
 
 /**
  * The quantity the server answered a take or its undo with, into the state
@@ -171,4 +174,40 @@ function dropWaitingStep(id: number): void {
   // The chips counted the step as well (#3339): a "low" it made, or took away,
   // goes with it, also when the list cannot be read afterwards.
   if (renderFilters().wasReset) pantryHooks.renderList!();
+}
+
+/**
+ * The steps parked on the last pagehide (outbox.ts, #3339/3), decided against
+ * the list just loaded. Stands the batch where the booking in front of the
+ * step leaves the stock the step was counted from, the booking landed and
+ * nothing else moved the batch: the step goes out on top of it, as it would
+ * have if the page had lived. Anything else writes nothing - the step was
+ * counted from a stock that is not there - and the user hears that the change
+ * was not taken over. A batch that is gone takes its step with it.
+ * @param {number} [now]
+ */
+export function replayParkedSteps(now: number = Date.now()): void {
+  for (const entry of takeParkedSteps(pantryMod._userId, now)) {
+    const current = stateItem(entry.batch);
+    if (!current) continue;
+    if (!bookingLanded(entry, current.quantity)) {
+      showToast(t('pantry.parkedStepDropped', { name: current.name }), 'warning');
+      continue;
+    }
+    const quantity = normalizePantryQuantity(stockAfterBooking(entry) + entry.net, { fallback: Number(current.quantity) });
+    queueWrite(entry.batch, async (signal) => {
+      const res = await api.patch(`/pantry/${entry.batch}`, { quantity }, { signal });
+      const item = stateItem(entry.batch);
+      if (!item) return;
+      item.quantity = normalizePantryQuantity(res?.data?.quantity, { fallback: quantity });
+      settledAt.set(entry.batch, pantryMod._pantryLoadSeq);
+      const row = liveRow(entry.batch, null);
+      if (row) refreshRowQuantity(row, withIntent(item));
+      if (renderFilters().wasReset) pantryHooks.renderList!();
+    }, { kind: 'step', quantity }).catch((err) => {
+      // Written or not, nobody knows after a timeout: the list asks the server.
+      if (writeTimedOut(err)) markStockUnknown(entry.batch);
+      showToast(writeErrorSentence(err), 'danger');
+    });
+  }
 }

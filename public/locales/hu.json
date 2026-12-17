@@ -6612,6 +6612,7 @@
         "taken": "{{quantity}} elvéve innen: „{{name}}”.",
         "takenAll": "„{{name}}” elfogyott: {{quantity}} elvéve.",
         "takenNothing": "Nem maradt semmi ebből: „{{name}}”.",
+        "parkedStepDropped": "A(z) „{{name}}” módosítása nem lett mentve: a készlet közben megváltozott.",
         "toShoppingAll": "Mindent a bevásárlólistára",
         "bulkPillLabel": "{{count}} elem majdnem elfogyott",
         "bulkPillLabel_one": "1 elem majdnem elfogyott",

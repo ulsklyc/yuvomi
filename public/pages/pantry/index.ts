@@ -18,6 +18,7 @@ import { pantryFilterFromSearch } from '/utils/pantry-status.js';
 import { pantryMod, pantryHooks, state, expandedProducts } from './state.ts';
 import { readOnly } from './common.ts';
 import { loadPantry } from './data.ts';
+import { replayParkedSteps } from './stock.ts';
 import { renderFilters } from './views/filters.ts';
 import { openItemModal } from './dialogs/item.ts';
 import { openLocationManager } from './dialogs/locations.ts';
@@ -27,8 +28,11 @@ import { renderList } from './views/list.ts';
 // --------------------------------------------------------
 // Render
 // --------------------------------------------------------
-export async function render(container: HTMLElement) {
+export async function render(container: HTMLElement, { user }: { user?: { id?: unknown } | null } = {}) {
   pantryMod._container = container;
+  // The owner of a step parked on a pagehide (outbox.ts): another user on
+  // this device does not get it. A retry after a load error keeps it.
+  if (user !== undefined) pantryMod._userId = Number.isInteger(user?.id) ? Number(user!.id) : null;
   state.todayKey = todayKey();
   // Frische Seite: die Chip-Leiste darf beim ersten Zeichnen wieder scrollen.
   pantryMod._scrolledFilter = null;
@@ -196,6 +200,8 @@ export async function render(container: HTMLElement) {
 
   renderFilters();
   renderList();
+  // A step the last page could not send before it ended (#3339/3).
+  if (!readOnly()) replayParkedSteps();
 }
 
 /**

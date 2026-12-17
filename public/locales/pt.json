@@ -6612,6 +6612,7 @@
         "taken": "Retirado: {{quantity}} de «{{name}}».",
         "takenAll": "«{{name}}» acabou. Retirado: {{quantity}}.",
         "takenNothing": "Não restava nada de «{{name}}».",
+        "parkedStepDropped": "A sua alteração em «{{name}}» não foi guardada: o stock mudou entretanto.",
         "toShoppingAll": "Tudo para a lista de compras",
         "bulkPillLabel": "{{count}} itens quase esgotados",
         "bulkPillLabel_one": "{{count}} item quase esgotado",

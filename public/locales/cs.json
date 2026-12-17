@@ -6774,6 +6774,7 @@
         "taken": "Z „{{name}}“ odebráno {{quantity}}.",
         "takenAll": "Zásoba „{{name}}“ došla: odebráno {{quantity}}.",
         "takenNothing": "Z „{{name}}“ už nic nezbylo.",
+        "parkedStepDropped": "Vaše změna u „{{name}}“ nebyla uložena: zásoba se mezitím změnila.",
         "toShoppingAll": "Vše na nákupní seznam",
         "bulkPillLabel": "{{count}} položek téměř došlo",
         "bulkPillLabel_one": "1 položce téměř došlo",

@@ -6612,6 +6612,7 @@
         "taken": "Đã lấy {{quantity}} từ \"{{name}}\".",
         "takenAll": "\"{{name}}\" đã hết: đã lấy {{quantity}}.",
         "takenNothing": "\"{{name}}\" không còn gì để lấy.",
+        "parkedStepDropped": "Thay đổi của bạn với \"{{name}}\" chưa được lưu: tồn kho đã thay đổi trong lúc đó.",
         "toShoppingAll": "Tất cả vào danh sách mua sắm",
         "bulkPillLabel": "{{count}} mục sắp hết",
         "bulkPillLabel_one": "{{count}} mục sắp hết",

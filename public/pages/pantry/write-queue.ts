@@ -31,6 +31,8 @@ export interface PantryRunningWrite {
   /** For a step: the intent's sequence number and the quantity it sends. */
   seq?: number;
   quantity?: number;
+  /** For a take or an undo: the amount it books (a parked step needs it, outbox.ts). */
+  amount?: number;
   /** Whether this write already goes out with keepalive, or has a keepalive resend beside it. */
   keepalive?: boolean;
 }

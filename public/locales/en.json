@@ -6612,6 +6612,7 @@
         "taken": "{{quantity}} taken from “{{name}}”.",
         "takenAll": "“{{name}}” is used up: {{quantity}} taken.",
         "takenNothing": "Nothing was left of “{{name}}”.",
+        "parkedStepDropped": "Your change to “{{name}}” wasn’t saved: the stock had changed in the meantime.",
         "toShoppingAll": "Add all to shopping list",
         "bulkPillLabel": "{{count}} items running low",
         "bulkPillLabel_one": "1 item running low",

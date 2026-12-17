@@ -74,6 +74,23 @@ G.window = {
   yuvomi: {},
 };
 G.location = { pathname: '/pantry' };
+
+/** localStorage of the page, a plain map (the outbox parks steps there, #3339/3). */
+const storage = new Map();
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    /** @param {string} k */
+    getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+    /** @param {string} k @param {string} v */
+    setItem: (k, v) => { storage.set(k, String(v)); },
+    /** @param {string} k */
+    removeItem: (k) => { storage.delete(k); },
+  },
+});
+const OUTBOX = 'yuvomi:pantry:outbox';
+/** @returns {any[]} */
+const parked = () => JSON.parse(storage.get(OUTBOX) ?? '[]');
 G.document = {
   createElement: () => makeNode(),
   getElementById: () => null,
@@ -333,6 +350,8 @@ function cleanup() {
   P.setContainerForTest(null);
   P.setQuantityDebounceMsForTest(null);
   G.window.yuvomi = {};
+  storage.clear();
+  P.setUserForTest(null);
   for (const key of ['__apiStub', '__openModal', '__closeModal', '__whenModalClosed', '__modalContextId']) delete G[key];
 }
 
@@ -1252,6 +1271,131 @@ test('#3339/8: a second tap after a load that did not settle the unknown batch k
     await until(() => quiet(server)() && server.log.length === 3, 'the step to settle');
     assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'patch 50'],
       'the step reads 250 and writes two steps below it, not 20');
+  } finally {
+    cleanup();
+  }
+});
+
+
+// --------------------------------------------------------
+// 6. the step the page could not send before it ended (#3339/3)
+// --------------------------------------------------------
+
+/**
+ * Butter after a take of 30 (220), its undo of 30 held in transit, and one step
+ * of 100 down whose write waits behind the undo; then the page goes (pagehide).
+ * @returns {Promise<{ page: ReturnType<typeof stage>, server: ReturnType<typeof stubServer>, back: { release: () => void } }>}
+ */
+async function parkBehindUndo() {
+  const page = stage(250);
+  const server = stubServer(250);
+  P.setUserForTest(4);
+  const undo = await take(page, '30');
+  const back = gate();
+  server.hold.undo = back;
+  undo();
+  await until(() => server.open === 1, 'the undo to be sent');
+  P.setQuantityDebounceMsForTest(0);
+  P.adjustQuantity(butter(), -1, page.row);
+  await drain();
+  P.intents.get(BUTTER_ID).flush();
+  return { page, server, back };
+}
+
+test('#3339/3: pagehide with an undo in front of the step parks it, with ids and amounts only', async () => {
+  try {
+    const { server } = await parkBehindUndo();
+    const list = parked();
+    assert.equal(list.length, 1, 'one step parked');
+    const { at, ...entry } = list[0];
+    assert.equal(typeof at, 'number');
+    assert.deepEqual(entry, { batch: BUTTER_ID, base: 220, net: -100, booking: { kind: 'undo', amount: 30 }, user: 4 });
+    assert.deepEqual(server.log, ['take -30 -> 220'], 'nothing overtakes the undo');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/3: the page lives on (back from the background): the step goes out as before and the parked one is void', async () => {
+  try {
+    const { server, back } = await parkBehindUndo();
+    back.release();
+    await until(quiet(server), 'the undo and the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'patch 150 keepalive']);
+    assert.deepEqual(parked(), [], 'the step went out alive: nothing left for the next load');
+  } finally {
+    cleanup();
+  }
+});
+
+/**
+ * The next load of the page after a pagehide that ended it: the parked entry
+ * as the last page left it, the server at `quantity`, the list loaded.
+ * @param {number} quantity
+ * @param {Record<string, unknown>} [over]
+ */
+async function nextLoad(quantity, over = {}) {
+  const page = stage(220);
+  const server = stubServer(quantity);
+  P.setUserForTest(4);
+  storage.set(OUTBOX, JSON.stringify([{ batch: BUTTER_ID, base: 220, net: -100, booking: { kind: 'undo', amount: 30 }, at: 1_000_000, user: 4, ...over }]));
+  await P.loadPantry();
+  return { page, server };
+}
+
+test('#3339/3: next load, the undo landed and nothing else moved the batch: the step goes out on top of it', async () => {
+  try {
+    const { page, server } = await nextLoad(250);
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await until(() => server.log.length === 1 && quiet(server)(), 'the parked step to be written');
+    assert.deepEqual(server.log, ['patch 150'], '250 after the undo, one step of 100 down');
+    assert.equal(butter().quantity, 150);
+    assert.deepEqual(parked(), []);
+    assert.deepEqual(page.toasts, [], 'it went as meant: nothing to say');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/3: next load, the undo never landed: nothing is written, and the user hears it', async () => {
+  try {
+    const { page, server } = await nextLoad(220);
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await drain();
+    assert.deepEqual(server.log, [], 'a step counted from before the undo is not written over a stock without it');
+    assert.deepEqual(parked(), []);
+    assert.equal(page.toasts.length, 1);
+    assert.equal(page.toasts[0].msg, 'pantry.parkedStepDropped{"name":"Butter"}');
+    assert.equal(page.toasts[0].type, 'warning');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/3: next load, another device changed the batch: nothing is written, and the user hears it', async () => {
+  try {
+    const { page, server } = await nextLoad(260);
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await drain();
+    assert.deepEqual(server.log, []);
+    assert.equal(page.toasts.length, 1);
+    assert.deepEqual(parked(), []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/3: next load, a step parked by another user or more than a day ago is dropped without a word', async () => {
+  try {
+    for (const [over, now] of /** @type {const} */ ([[{ user: 5 }, 1_000_000 + 60_000], [{}, 1_000_000 + 24 * 60 * 60 * 1000 + 1]])) {
+      const { page, server } = await nextLoad(250, over);
+      P.replayParkedSteps(now);
+      await drain();
+      assert.deepEqual(server.log, [], JSON.stringify(over));
+      assert.deepEqual(page.toasts, []);
+      assert.deepEqual(parked(), [], 'and it is gone');
+      cleanup();
+    }
   } finally {
     cleanup();
   }

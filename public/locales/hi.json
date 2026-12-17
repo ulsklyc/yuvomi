@@ -6612,6 +6612,7 @@
         "taken": "\"{{name}}\" से {{quantity}} निकाला गया।",
         "takenAll": "\"{{name}}\" खत्म हो गया: {{quantity}} निकाला गया।",
         "takenNothing": "\"{{name}}\" में कुछ नहीं बचा था।",
+        "parkedStepDropped": "\"{{name}}\" में आपका बदलाव सहेजा नहीं गया: इस बीच स्टॉक बदल गया था।",
         "toShoppingAll": "सब कुछ खरीदारी सूची में",
         "bulkPillLabel": "{{count}} आइटम लगभग समाप्त",
         "bulkPillLabel_one": "{{count}} आइटम लगभग समाप्त",
