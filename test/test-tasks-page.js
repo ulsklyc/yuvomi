@@ -732,7 +732,7 @@ test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet,
     assert.equal(griffe.length, 24, 'row-fill hat jede Zeile nachgezeichnet');
     griffe.forEach((griff, i) => {
       assert.match(
-        griff.getAttribute('aria-label'),
+        String(griff.getAttribute('aria-label')),
         new RegExp(`reorderPosition\\{"index":${i + 1},"total":24\\}$`),
         `Griff ${i + 1}: traegt die Position, nicht nur den Grundtext "reorderHandle"`,
       );
