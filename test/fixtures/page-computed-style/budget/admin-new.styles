@@ -5736,8 +5736,6 @@ dialog#shared-modal-overlay.modal-overlay
                 yuvomi-datepicker#bm-end-date.ydp
                   display: block
                   box-sizing: border-box
-                  min-width: auto
-                  min-height: auto
                   user-select: text
                   div.ydp__fields
                     display: flex
