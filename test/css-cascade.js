@@ -264,6 +264,14 @@ function toPx(amount, unit, rem = REM) {
  * @returns {boolean}
  */
 function featureHolds(feature, width, env) {
+  // Bereichsschreibweise (Media Queries 4): `(width < 960px)`, `(width >= 40rem)`.
+  const range = /^\(\s*(width|height)\s*(<=|>=|<|>)\s*(-?[\d.]+)(px|rem|em)?\s*\)$/.exec(feature.trim());
+  if (range) {
+    const have = range[1] === 'width' ? width : env.viewportHeight;
+    if (have == null) return false;
+    const limit = toPx(range[3], range[4], env.rem);
+    return { '<': have < limit, '<=': have <= limit, '>': have > limit, '>=': have >= limit }[range[2]] ?? false;
+  }
   const m = /^\(\s*([\w-]+)\s*(?::\s*([^)]+))?\)$/.exec(feature.trim());
   if (!m) return false;
   const [, name, raw] = m;

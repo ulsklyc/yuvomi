@@ -113,13 +113,13 @@ function renderLoansDashboard(): Markup {
             })}
         </div>
         ${state.loanFilterId ? html`<span class="budget-list-header__filter">${activeLoanLabel()}</span>` : nothing}
-        ${loanSortNoteHtml()}
+        ${loanSortNote()}
         <div class="panel-head__actions">
           ${state.loanFilterId ? html`
           <button class="btn btn--secondary btn--sm" type="button" id="budget-clear-loan-filter">
             <i data-lucide="x" aria-hidden="true"></i>${t('budget.clearLoanFilter')}
           </button>` : nothing}
-          ${loanToolsMenuHtml()}
+          ${loanToolsMenu()}
         </div>
       </div>
       ${summary.has_foreign_currency ? html`<p class="form-hint budget-loan-hint">${t('budget.loanSummaryConverted', {
@@ -127,7 +127,7 @@ function renderLoansDashboard(): Markup {
       })}</p>` : nothing}
       ${visibleLoans.length ? html`
         <div class="budget-loans__list">
-          ${loanListHtml(visibleLoans)}
+          ${loanList(visibleLoans)}
         </div>
       ` : html`
         <div class="budget-loans__empty">${t('budget.loansEmpty')}</div>
@@ -174,7 +174,7 @@ const LOAN_GROUP_LABELS: Record<string, string> = {
  * (`.list-group__title`, DESIGN.md "Ueberschrift ueber Inhalt"); sonst ohne.
  * `visibleLoans` ist schon sortiert, gruppiert wird dieselbe Menge.
  */
-function loanListHtml(visibleLoans: BudgetLoan[]): Markup[] {
+function loanList(visibleLoans: BudgetLoan[]): Markup[] {
   const groups = groupLoans(visibleLoans, loanSort());
   if (!groups) return visibleLoans.map(renderLoanCard);
   return groups.map((group) => html`
@@ -189,7 +189,7 @@ function loanListHtml(visibleLoans: BudgetLoan[]): Markup[] {
  * Dieselbe leise Zeile wie der Darlehens-Filter darueber, als echter Knopf:
  * ein Tipp oeffnet das Sortiermenue (wireLoansPage).
  */
-function loanSortNoteHtml(): Markup {
+function loanSortNote(): Markup {
   const sort = loanSort();
   if (sort === DEFAULT_LOAN_SORT) return nothing;
   return html`<button type="button" class="budget-list-header__filter budget-loans__sort-note" id="budget-loan-sort-note"
@@ -211,7 +211,7 @@ const LOAN_SORT_LABELS: Record<string, string> = {
  * Welches Darlehen zuerst getilgt wird, entscheidet, wer seine Vertraege
  * kennt (#935).
  */
-function loanToolsMenuHtml(): Markup {
+function loanToolsMenu(): Markup {
   const label = t('common.moreActions');
   return html`
     <button type="button" class="btn btn--secondary btn--icon budget-loan-tools popover-menu__trigger"

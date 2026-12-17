@@ -88,7 +88,7 @@ function blockAmountText(amount: number, kind: BlockKind): string {
 }
 
 /* Wie in der Statistik: der Anteil steht nur bei Ausgaben, leise hinter dem Betrag. */
-function shareHtml(part: number, total: number): Markup {
+function categoryShare(part: number, total: number): Markup {
   return html` <span class="budget-bar-row__share">${sharePercent(part, total)}</span>`;
 }
 
@@ -161,7 +161,7 @@ export function chartMoreLabel(count: number): string {
 /* Auf- und Zuklappen ohne Neuaufbau: der Knopf behaelt Fokus und Position,
  * nur Klasse, aria-expanded und Beschriftung ziehen nach. ZWEI Knoepfe steuern
  * denselben Zustand - der im Diagrammkopf (einspaltig ab 640px) und die Zeile
- * der mobilen Kopfzeile (balanceGlanceHtml); je Breite ist nur einer zu sehen,
+ * der mobilen Kopfzeile (balanceGlance); je Breite ist nur einer zu sehen,
  * beide muessen aber dasselbe sagen, wenn die Breite wechselt. Die Zeile
  * behaelt ihren Namen („Alle Kategorien (N)"), ihr Zustand steht im Chevron
  * und in aria-expanded - wie jede Gruppenzeile. */
@@ -196,7 +196,7 @@ export function toggleCategoryChart(): void {
  * Buchung bei y=354. `budget-glance--fold` stellt Etikett und Saldo in EINE
  * Zeile; Ein/Aus und die Kategorien-Zeile erscheinen erst, wenn die Bilanz
  * aufgeklappt ist (panel.css). Die Zahl fuehrt weiter, eine Stufe kleiner. */
-export function balanceGlanceHtml(s: BudgetSummary, { expensesOnly, forecast, balanceTone }: { expensesOnly: boolean; forecast: boolean; balanceTone: string }): Markup {
+export function balanceGlance(s: BudgetSummary, { expensesOnly, forecast, balanceTone }: { expensesOnly: boolean; forecast: boolean; balanceTone: string }): Markup {
   const tone = forecast ? 'forecast'
     : balanceTone === 'metric-card--balance-positive' ? 'positive'
       : balanceTone === 'metric-card--balance-negative' ? 'negative' : 'neutral';
@@ -285,7 +285,7 @@ export function renderCategoryBars(byCategory: CategoryRow[]): Markup[] {
               <span class="budget-bar-row__track" style="--bar-visible:${r.amount !== 0 ? 1 : 0}${kind === 'expenses' && categoryColor(colors, r.category) ? `;--bar-fill:${categoryColor(colors, r.category)}` : ''}">
                 <span class="budget-bar-row__fill budget-bar-row__fill--${kind}" style="--bar-scale:${scale.toFixed(4)}" ${optionalAttr('data-texture', kind === 'expenses' ? categoryTexture(colors, r.category) || '' : '')} data-bar-key="${kind}:${String(r.category)}"></span>
               </span>
-              <span class="budget-bar-row__amount">${blockAmountText(r.amount, kind)}${kind === 'expenses' ? shareHtml(r.amount, total) : nothing}</span>
+              <span class="budget-bar-row__amount">${blockAmountText(r.amount, kind)}${kind === 'expenses' ? categoryShare(r.amount, total) : nothing}</span>
             </button>`;
           })}
         </div>
@@ -352,7 +352,7 @@ function subcategoryRows(category: string, entries: BudgetEntry[]): Markup[] | n
                 style="--bar-scale:${scale}" ${optionalAttr('data-texture', parentTexture || '')}></span>
         </span>
         <span class="budget-bar-row__amount">
-          ${amountByRole(row.amount, 'flow', { currency: viewCurrency() }).text}${kind === 'expenses' && row.amount !== 0 ? shareHtml(row.amount, categoryTotal) : nothing}
+          ${amountByRole(row.amount, 'flow', { currency: viewCurrency() }).text}${kind === 'expenses' && row.amount !== 0 ? categoryShare(row.amount, categoryTotal) : nothing}
         </span>
       </button>`;
   });

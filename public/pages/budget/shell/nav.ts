@@ -21,7 +21,7 @@ import { tabCaps, writeTabToUrl } from '../tabs.ts';
 import { readOnly } from '../read-only.ts';
 import { currentMonth, stepAnchor, addMonths, anchorForMonth, reportPeriodLabel, formatMonthLabel } from '../format.ts';
 import { loadMonth, requestedMonth, reloadMonth } from '../data.ts';
-import { menuRadioHtml } from '../views/ledger-tools.ts';
+import { menuRadio } from '../views/ledger-tools.ts';
 import { openLoanModal } from '../dialogs/loan-save.ts';
 import { openBudgetModal } from '../dialogs/entry-form.ts';
 import { openAccountModal } from '../dialogs/account.ts';
@@ -41,7 +41,7 @@ type TargetEvent = Event & { target: any; currentTarget: any };
  * Verhaltenstest die GERENDERTE Reihenfolge prueft (test-budget-ui.js),
  * statt Quelltext zu lesen.
  */
-export function monthNavHtml(): Markup {
+export function monthNav(): Markup {
   // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.js).
   // Links/Rechts blaettern am Stepper (wirePeriodArrowKeys); die Knoepfe sagen es an.
   const keys = periodArrowKeys();
@@ -51,7 +51,7 @@ export function monthNavHtml(): Markup {
     next: { id: 'budget-next', label: t('budget.nextMonth'), keys: keys.next },
     reset: { id: 'budget-today', className: 'budget-nav__today', label: t('budget.currentMonth') },
   }))}
-          ${statsRangeHtml()}
+          ${statsRangeMenu()}
           <span class="budget-nav__note" id="budget-period-note" hidden></span>
   `;
 }
@@ -72,7 +72,7 @@ const STATS_RANGE_LABELS: Record<string, string> = { week: 'budget.statsRangeWee
  * Breite steht genau einer - dasselbe Muster wie das Gruppenmenue der
  * Aufteilung (popover-menu.js richtet sich am sichtbaren aus).
  */
-function statsRangeHtml(): Markup {
+function statsRangeMenu(): Markup {
   const range = state.range ?? 'month';
   return html`
           <span class="budget-nav__range" id="budget-range-slot" hidden>
@@ -83,7 +83,7 @@ function statsRangeHtml(): Markup {
               <i data-lucide="chevron-down" class="icon-sm" aria-hidden="true"></i>
             </button>
             <div class="popover-menu budget-range-menu" id="budget-range-menu" popover role="menu" aria-label="${t('budget.statsRangeLabel')}">
-              ${STATS_RANGES.map((id) => menuRadioHtml({ on: range === id, attr: 'data-stats-range', value: id, label: t(STATS_RANGE_LABELS[id]) }))}
+              ${STATS_RANGES.map((id) => menuRadio({ on: range === id, attr: 'data-stats-range', value: id, label: t(STATS_RANGE_LABELS[id]) }))}
             </div>
           </span>`;
 }
@@ -256,7 +256,7 @@ export async function changeTab(id: string, { direction = 0 }: { direction?: num
 }
 
 /**
- * Woche/Monat/Jahr der Statistik wechseln (Menue am Zeitraum, statsRangeHtml):
+ * Woche/Monat/Jahr der Statistik wechseln (Menue am Zeitraum, statsRangeMenu):
  * die Aufloesung gehoert dem Modul und ueberlebt den Reiterwechsel; der Inhalt
  * wechselt mit einer Blende ohne Richtung, Kopf und Menue ziehen nach.
  */

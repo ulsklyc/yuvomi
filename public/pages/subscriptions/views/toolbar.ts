@@ -48,7 +48,7 @@ export function renderFilters() {
 }
 
 /**
- * Das Werkzeug-Menue der Abos (Muster: listToolsMenuHtml in budget.js,
+ * Das Werkzeug-Menue der Abos (Muster: listToolsMenu in budget.js,
  * documentsToolsMenuMarkup): Sortierung als Einfachauswahl mit Haken, darunter
  * die beiden Verwaltungswege. Die Verwaltung schreibt und faellt bei
  * `budget: read` weg; die Sortierung liest und bleibt. Positionierung, Esc und

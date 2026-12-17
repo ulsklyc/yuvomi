@@ -321,14 +321,14 @@ export function openAddPlan(): void {
     showToast(t('budget.planAllCategoriesBudgeted'), 'default');
     return;
   }
-  const optHtml = options.map((c) =>
+  const optionItems = options.map((c) =>
     html`<option value="${c.key}">${view.ctx!.categoryLabel(c)}</option>`);
   const content = html`
       <div class="form-group">
         <label class="form-label" for="plan-category">${t('budget.categoryLabel')}</label>
-        <select class="form-input" id="plan-category">${optHtml}</select>
+        <select class="form-input" id="plan-category">${optionItems}</select>
       </div>
-      ${amountFieldHtml('')}
+      ${planAmountField('')}
       <div class="modal-panel__footer modal-panel__footer--plain">
         <div></div>
         <div class="modal-panel__footer-group">
@@ -359,7 +359,7 @@ function openPlanEditor({ category, savings = false }: { category: string; savin
   const hasCurrent = current != null;
   const content = html`
       ${savings ? html`<p class="form-hint" style="margin-bottom:var(--space-3)">${t('budget.planSavingsHint')}</p>` : nothing}
-      ${amountFieldHtml(hasCurrent ? current : '')}
+      ${planAmountField(hasCurrent ? current : '')}
       <div class="modal-panel__footer modal-panel__footer--plain">
         ${hasCurrent ? html`<button type="button" class="btn btn--danger-outline" id="plan-delete">
           <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
@@ -388,7 +388,7 @@ function openPlanEditor({ category, savings = false }: { category: string; savin
   });
 }
 
-function amountFieldHtml(value: number | string): Markup {
+function planAmountField(value: number | string): Markup {
   return html`
     <div class="form-group">
       <label class="form-label" for="plan-amount">${t('budget.planMonthlyAmount')}${foreign(REQUIRED_MARK)}</label>

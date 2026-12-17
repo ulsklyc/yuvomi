@@ -321,7 +321,7 @@ const PLURAL_EXCEPTIONS = {
   'health.meds.doseQty': 'NOT_A_COUNT',
 
   // --- n=1 am Aufrufer ausgeschlossen ------------------------------------
-  // budget.js, ledgerSectionsHtml() - der Knopf entsteht nur bei
+  // budget.js, ledgerSections() - der Knopf entsteht nur bei
   // `planned.length - PLANNED_PREVIEW_ROWS > 0`, also ab vier Zeilen; die Zahl
   // steht in Klammern hinter dem Satz ("Alle anzeigen (11)").
   'budget.showAllPlanned': 'GUARDED',
