@@ -511,3 +511,87 @@ test('ein Plan ist eine Zeile; sein Dialog haelt die Tage beim Tippen und schrei
     });
   }
 });
+
+// ------------------------------------------------------------------
+// Lesen, Leerzustaende, Vorlagen-Auswahl
+// ------------------------------------------------------------------
+
+// S-17: einen Eintrag ansehen ist Lesen - auch ein Mitglied mit Leserecht
+// oeffnet sein Detail, ohne Verwerfen-Rueckfrage (es gibt nichts zu verwerfen).
+test('ein Eintrag der Uebersicht oeffnet sein Detail auch mit Leserecht', async () => {
+  const entry = { date_key: '2026-10-14', user_id: 1, source: 'extra', extra_id: 3, shift_type_id: 1 };
+  for (const access of /** @type {Array<'read' | 'write'>} */ (['read', 'write'])) {
+    await withSchedule({ access, types: [shiftTypeRow()], path: '/schedule/overview', answers: { '/schedule/entries': { data: { entries: [entry], warnings: [] } } } }, async (page) => {
+      await page.tap('[data-action="view-schedule-entry"][data-schedule-key="2026-10-14:1:extra:3"]');
+      assert.deepEqual(page.opened.map((o) => [o.title, o.size, o.dirtyGuard]), [['schedule.entryDetailTitle', 'sm', false]], `${access}: das Detail oeffnet`);
+      const panel = await page.dialog();
+      assert.match(panel.textContent, /schedule\.extraBadgeLabel/, `${access}: es zeigt die Herkunft`);
+      assert.deepEqual(writes(page), []);
+    });
+  }
+});
+
+// S-07: ohne Schichtart und ohne alles andere fuehrt Uebersicht wie Planung
+// EIN Leerzustand zu den Schichtarten. Gibt es schon einen freien Tag (eine
+// Ausnahme ohne Schichtart), steht die Planung offen - dann nennt der leere
+// Plan-Abschnitt den Hinweis, zuerst eine Schichtart anzulegen.
+test('ohne Schichtart verweisen Uebersicht und Planung zuerst auf die Schichtarten', async () => {
+  for (const path of ['/schedule/overview', '/schedule/patterns']) {
+    await withSchedule({ types: [], path }, async (page) => {
+      const needs = /** @type {any} */ (page.container.querySelector('.empty-state [data-action="go-to-shift-types"]'));
+      assert.ok(Boolean(needs), `${path}: ein Weg zu den Schichtarten`);
+      needs.click();
+      await settle(20);
+      assert.equal(page.navigated.at(-1), '/schedule/shifts');
+    });
+  }
+  const freeDay = { ...overrideRow('2026-10-20'), shift_type_id: null };
+  for (const [types, hint] of /** @type {Array<[Record<string, unknown>[], boolean]>} */ ([[[], true], [[shiftTypeRow()], false]])) {
+    await withSchedule({ types, path: '/schedule/patterns', answers: { '/schedule/overrides': { data: [freeDay] } } }, async (page) => {
+      const empty = /** @type {any} */ (page.container.querySelector('.schedule-library--patterns .empty-state'));
+      assert.ok(Boolean(empty), 'ohne Plan der Leerzustand');
+      assert.equal(/schedule\.noShiftTypesHint/.test(empty.textContent), hint, hint ? 'ohne Schichtart der Hinweis' : 'mit Schichtart kein Hinweis');
+      assert.equal(Boolean(page.container.querySelector('[data-action="go-to-shift-types"]')), false, 'kein zweiter Leerzustand');
+    });
+  }
+});
+
+// Konsolidierte Anlege-Wege: Ausnahme und Zusatzschicht haben im Abschnittskopf
+// nur die Ueberschrift; anlegen geht ueber den FAB oder, nur leer, ueber die
+// Aufforderung des Leerzustands.
+test('die Anlege-Aufforderungen der Planung stehen nur im Leerzustand, der Kopf ist nur Ueberschrift', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns' }, async (page) => {
+    for (const [section, action] of [['overrides', 'open-create-override'], ['extras', 'open-create-extra']]) {
+      const node = /** @type {any} */ (page.container.querySelector(`.schedule-library--${section}`));
+      assert.equal(node.firstElementChild?.tagName, 'H2', `${section}: zuerst die Ueberschrift`);
+      assert.equal(node.firstElementChild.querySelectorAll('button, [data-action]').length, 0, `${section}: der Kopf traegt keinen Knopf (Scan)`);
+      const ctas = node.querySelectorAll(`[data-action="${action}"]`);
+      assert.equal(ctas.length, 1, `${section}: eine Aufforderung`);
+      assert.ok(Boolean(ctas[0].closest('.empty-state')), `${section}: sie steht im Leerzustand`);
+    }
+  });
+});
+
+// S-22: die Vorlagen-Auswahl im Schichtart-Dialog gruppiert nach Vorlage,
+// achtet dieselbe Haushaltseinstellung wie der Schnellstart, und Klausur steht
+// mit Urlaub und Krank einmal in der gemeinsamen Gruppe statt doppelt.
+test('die Vorlagen-Auswahl gruppiert nach Vorlage und achtet die ausgeblendeten Vorlagen', async () => {
+  /** @param {string[]} hidden */
+  const groupsOf = async (hidden) => {
+    /** @type {Array<[string, string[]]>} */
+    let result = [];
+    await withSchedule({ types: [shiftTypeRow()], path: '/schedule/shifts', answers: { '/preferences': { data: { schedule_hidden_templates: hidden } } } }, async (page) => {
+      await page.tap('#schedule-fab');
+      const select = (await page.dialog()).querySelector('select[name="shift_preset"]');
+      assert.ok(select, 'die Vorlagen-Auswahl');
+      result = [...select.querySelectorAll('optgroup')].map((g) => [g.getAttribute('label') ?? '', [...g.querySelectorAll('option')].map((o) => o.value)]);
+    });
+    return result;
+  };
+  const all = await groupsOf([]);
+  assert.deepEqual(all.map(([label]) => label), ['schedule.templateWork', 'schedule.templateSchool', 'schedule.templateUniversity', 'schedule.presetShared']);
+  const values = all.flatMap(([, options]) => options);
+  assert.equal(values.filter((v) => v === 'exam').length, 1, 'Klausur einmal');
+  assert.deepEqual(all.at(-1)?.[1], ['vacation', 'sick', 'exam']);
+  assert.deepEqual((await groupsOf(['school', 'university'])).map(([label]) => label), ['schedule.templateWork', 'schedule.presetShared'], 'ausgeblendet heisst auch hier ausgeblendet');
+});

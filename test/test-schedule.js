@@ -2118,14 +2118,6 @@ test('a shift reminder deep-links into the Planning tab, not the bare module roo
   assert.match(notifications, /schedule_extra_entry:\s*\{ titleKey: 'nav\.schedule',\s*url: '\/schedule\/patterns' \}/);
 });
 
-test('the empty Planning state points to creating shift types first when the household has none, reusing the existing hint key (S-07)', () => {
-  const schedulePage = pageSource('schedule');
-  const start = schedulePage.indexOf('function emptyPatternState');
-  const body = schedulePage.slice(start, schedulePage.indexOf('\n}\n', start));
-  assert.match(body, /state\.types\.length/);
-  assert.match(body, /t\('schedule\.noShiftTypesHint'\)/, 'must reuse the existing key, not introduce a new one');
-});
-
 test('scheduleEntryMatchKey() builds a stable, source-aware key so a click can find the exact entry again (S-17)', async () => {
   const { scheduleDoor: __test } = await import('./schedule-door.js');
   const patternEntry = { date_key: '2026-09-10', user_id: 1, source: 'pattern', pattern_id: 7, pattern_day_id: 42 };
@@ -2140,14 +2132,6 @@ test('scheduleEntryMatchKey() builds a stable, source-aware key so a click can f
   assert.equal(__test.scheduleEntryMatchKey(freePatternEntry), '2026-09-11:1:pattern:p7');
   // Two different sources on the same day/user never collide.
   assert.notEqual(__test.scheduleEntryMatchKey(patternEntry), __test.scheduleEntryMatchKey(overrideEntry));
-});
-
-test('view-schedule-entry is a read action, reachable by a read-only member (S-17)', () => {
-  const schedulePage = pageSource('schedule');
-  const setStart = schedulePage.indexOf('const READ_SAFE_ACTIONS = new Set([');
-  const setBody = schedulePage.slice(setStart, schedulePage.indexOf(']);', setStart));
-  assert.match(setBody, /'view-schedule-entry'/);
-  assert.match(schedulePage, /openModal\(\{ title: t\('schedule\.entryDetailTitle'\), size: 'sm', mount: \(body\) => draw\(body, renderScheduleEntryDetailContent\(entry\)\), dirtyGuard: false \}\)/);
 });
 
 test('a read-only Schedule member can still save their own reminder offset and weekly hours (S-12)', async () => {
@@ -2202,16 +2186,6 @@ test('the Statistics owner select is self-only for non-admins, full list for adm
   assert.ok(!/formField\(t\('schedule\.owner'\)[^\n]*state\.users\.map/.test(schedulePage));
 });
 
-test('the shift-type preset picker groups presets by template, respecting the household template toggles (S-22)', () => {
-  const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /function shiftPresetOptgroups\(\)/);
-  const fnBody = schedulePage.slice(schedulePage.indexOf('function shiftPresetOptgroups()'), schedulePage.indexOf('function shiftPresetOptions()'));
-  assert.match(fnBody, /visibleQuickstartTemplates\(\)/, 'must respect the same household toggle as the quick-start buttons');
-  assert.match(fnBody, /shared\.add\('exam'\)/, 'exam is identical across School/University and belongs in one shared group, not two');
-  const optionsFn = schedulePage.slice(schedulePage.indexOf('function shiftPresetOptions()'), schedulePage.indexOf('function setShiftIconButtonIcon'));
-  assert.match(optionsFn, /<optgroup label="/, 'the select must actually render optgroups, not a flat list');
-});
-
 test('the reminder-offset select accepts a custom value beyond the fixed presets, matching the server\'s 0-1440 range (S-23)', () => {
   // Seit R14 geteilt zwischen Zusatzschicht-Formular und Modulblatt.
   const schedulePage = readFileSync(new URL('../public/utils/schedule-reminder-offset.js', import.meta.url), 'utf8');
@@ -2263,29 +2237,6 @@ test('weeklyHours: 0 stays rejected server-side - S-24 was answered with a separ
 });
 
 // App-weite UX-Durchsicht 2026-09-12 (Batch 4): "Schedule: hierarchy + actions".
-
-test('Planning tab: Override/Extra no longer duplicate their "add" affordance in the section head (consolidated add affordances)', () => {
-  const schedulePage = pageSource('schedule');
-  // Seit R14 (P4) steht die Planung in planningPanel() statt inline in renderPage().
-  const renderPageFn = topFunction(schedulePage, 'function planningPanel()')
-    + topFunction(schedulePage, 'function renderPage()');
-  // The section head must be a bare title (same shape as the Patterns section
-  // right above it) - no unconditional header button competing with the
-  // section's own empty-state CTA and with the page FAB.
-  assert.match(renderPageFn, /<section class="schedule-library schedule-library--overrides"><h2 class="u-section-title">\$\{t\('schedule\.overrides'\)\}<\/h2>\$\{overrideRows\(\)\}<\/section>/);
-  assert.match(renderPageFn, /<section class="schedule-library schedule-library--extras"><h2 class="u-section-title">\$\{t\('schedule\.extraShifts'\)\}<\/h2>\$\{extraRows\(\)\}<\/section>/);
-  assert.doesNotMatch(renderPageFn, /data-action="open-create-override"/, 'the header must not carry its own always-visible "create override" button anymore');
-  assert.doesNotMatch(renderPageFn, /data-action="open-create-extra"/, 'the header must not carry its own always-visible "add extra shift" button anymore');
-  // The action itself must still exist - only reachable via the FAB and each
-  // section's own (contextual, empty-only) empty-state CTA now (emptyStateHTML's
-  // `attrs` object, not a literal HTML string - it is serialized at runtime).
-  assert.match(schedulePage, /attrs: \{ 'data-action': 'open-create-override' \}/, 'the action must still be reachable, e.g. from the empty state');
-  assert.match(schedulePage, /attrs: \{ 'data-action': 'open-create-extra' \}/, 'the action must still be reachable, e.g. from the empty state');
-  // And the click handler that both the FAB-opened modal and the empty-state
-  // CTA ultimately share must still be wired.
-  assert.match(actionBranch(schedulePage, 'open-create-override'), /openScheduleCreateModal\('patterns', \{ mode: 'replace' \}\)/);
-  assert.match(actionBranch(schedulePage, 'open-create-extra'), /openScheduleCreateModal\('patterns', \{ mode: 'add' \}\)/);
-});
 
 // R24 S7b (Entscheidung S7-F1): die Bauart der Kalender-Woche. Die Seite ist
 // gedeckelt, die Werkzeuge stehen im Kopf, das Raster rollt in einem eigenen
