@@ -231,7 +231,9 @@ test('mit Schichtarten steht der Schnellstart als Knopfzeile mit Etikett unter d
 test('eine Vorlage legt an, was fehlt, ueberspringt Vorhandenes, und Urlaub und Krank tragen keine Uhrzeit', async () => {
   const early = shiftTypeRow({ id: 1, name: 'schedule.presets.early', short_code: 'X' });
   await withSchedule({ types: [early], path: '/schedule/shifts' }, async (page) => {
+    const start = page.asked.length;
     await page.tap('[data-action="quick-start-shifts"][data-template="work"]');
+    assert.ok(page.asked.slice(start).includes('/schedule/shift-types'), 'der Schnellstart laedt danach neu');
     const posted = page.bodies.filter(([m, p]) => m === 'POST' && p === '/schedule/shift-types').map(([, , body]) => /** @type {any} */ (body));
     assert.ok(posted.length >= 3, 'eine Vorlage laeuft, obwohl schon eine Schichtart da ist');
     const names = posted.map((b) => b.name);
@@ -243,6 +245,18 @@ test('eine Vorlage legt an, was fehlt, ueberspringt Vorhandenes, und Urlaub und 
     }
     assert.equal(new Set(posted.map((b) => b.short_code)).size, posted.length, 'jede neue Schichtart hat ihr eigenes Kuerzel');
   });
+  // Urlaub und Krank haengen an jeder Vorlage, ueberall ohne Uhrzeit.
+  for (const template of ['work', 'school', 'university']) {
+    await withSchedule({ path: '/schedule/shifts' }, async (page) => {
+      await page.tap(`[data-action="quick-start-shifts"][data-template="${template}"]`);
+      const posted = page.bodies.filter(([m, p]) => m === 'POST' && p === '/schedule/shift-types').map(([, , body]) => /** @type {any} */ (body));
+      for (const key of ['vacation', 'sick']) {
+        const body = posted.find((b) => b.name === `schedule.presets.${key}`);
+        assert.ok(body, `${template}/${key} gehoert zur Vorlage`);
+        assert.deepEqual([body.start_time, body.end_time], [null, null], `${template}/${key} ist zeitlos`);
+      }
+    });
+  }
 });
 
 test('Loeschen einer Schichtart fragt mit ihrem Namen und loescht erst nach dem Ja', async () => {
@@ -286,9 +300,8 @@ const patternAnswers = (/** @type {Record<string, unknown>[]} */ patterns) => ({
 });
 /** Die Gruppen des Anlege-Dialogs: data-field -> 'an' | 'aus' (aus = hidden UND disabled). @param {any} form */
 const groups = (form) => Object.fromEntries([...form.querySelectorAll('fieldset[data-field]')].map((fs) => [fs.dataset.field, fs.disabled && fs.hidden ? 'aus' : (!fs.disabled && !fs.hidden ? 'an' : 'halb')]));
-/** Was der Verwerfen-Vergleich des Modals sieht (components/modal.js serializeForm): Felder ohne data-dirty-ignore. @param {any} form */
-const dirtySnapshot = (form) => [...form.querySelectorAll('input:not([type="file"]):not([data-dirty-ignore]), select:not([data-dirty-ignore]), textarea:not([data-dirty-ignore])')]
-  .map((el) => `${el.getAttribute('name') || el.id}=${el.value}${['checkbox', 'radio'].includes(el.getAttribute('type')) ? `:${el.checked ? 1 : 0}` : ''}`).join('&');
+/** Was der Verwerfen-Vergleich des Modals sieht: dessen eigenes serializeForm (components/modal.js, `__test`), keine Kopie. @param {any} form */
+const dirtySnapshot = async (form) => (await import('../public/components/modal.js')).__test.serializeForm(form);
 
 // Muster, Ausnahmen und Zusatzschichten sind EIN Reiter mit EINEM Anlege-Dialog
 // in drei Arten. Jede nicht gewaehlte Gruppe ist verborgen UND gesperrt (nur
@@ -305,12 +318,12 @@ test('die Planung legt Muster, Ausnahme und Zusatzschicht in einem Dialog an; nu
     assert.deepEqual([...form.querySelectorAll('[data-mode]')].map((b) => b.dataset.mode), ['pattern', 'replace', 'add']);
     assert.equal(form.querySelector('[name="mode"]').value, 'pattern');
     assert.deepEqual(groups(form), { 'mode-pattern': 'an', 'one-time-shared': 'aus', 'mode-replace': 'aus', 'mode-add': 'aus' });
-    const before = dirtySnapshot(form);
+    const before = await dirtySnapshot(form);
     form.querySelector('[data-mode="add"]').click();
     await settle(10);
     assert.equal(form.querySelector('[name="mode"]').value, 'add');
     assert.deepEqual(groups(form), { 'mode-pattern': 'aus', 'one-time-shared': 'an', 'mode-replace': 'aus', 'mode-add': 'an' });
-    assert.equal(dirtySnapshot(form), before, 'ein blosser Wechsel der Art ist keine ungespeicherte Eingabe (S-14)');
+    assert.equal(await dirtySnapshot(form), before, 'ein blosser Wechsel der Art ist keine ungespeicherte Eingabe (S-14)');
     const free = (/** @type {string} */ field) => [...form.querySelectorAll(`[data-field="${field}"] select[name="shift_type_id"] option`)].some((o) => o.getAttribute('value') === '');
     assert.deepEqual([free('mode-replace'), free('mode-add')], [true, false], 'frei nur beim Ersetzen');
     set(form, 'range_to', '2026-10-14');
@@ -391,9 +404,21 @@ test('eine zu kurze Zykluslaenge meldet sich am Feld und schreibt nichts; getipp
     const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
     form.querySelector('[name="cycle_length"]').value = '3';
     await submit(form);
-    assert.deepEqual(page.fieldErrors.map((e) => e.message.split('{')[0]), ['schedule.cycleLengthTooShort']);
+    // Die volle Meldung: ausgeschlossen ist nur der belegte Tag 6 (Position 5);
+    // die freien Tage 4, 5 und 7 zaehlen nicht.
+    assert.deepEqual(page.fieldErrors.map((e) => e.message), ['schedule.cycleLengthTooShort{"from":6,"to":6}']);
     assert.deepEqual(writes(page), [], 'vor der Pruefung kein PUT');
     assert.equal(page.toasts.length, 0, 'kein Toast');
+  });
+  // Reichen nur freie Tage ueber die neue Laenge, ist das kein Konflikt: der Plan wird geschrieben.
+  const onlyFirstTyped = { ...patternAnswers([patternRow()]), '/schedule/patterns/5/days': { data: [{ position: 0, shift_type_id: 1, field_values: {} }] } };
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', answers: onlyFirstTyped }, async (page) => {
+    await page.tap('[data-action="edit-pattern"]');
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    form.querySelector('[name="cycle_length"]').value = '3';
+    await submit(form);
+    assert.deepEqual(page.fieldErrors, [], 'freie Tage jenseits der Laenge melden nichts');
+    assert.ok(writes(page).includes('PUT /schedule/patterns/5'), 'der Plan wird geschrieben');
   });
   await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', answers: patternAnswers([patternRow()]) }, async (page) => {
     await page.tap('[data-action="edit-pattern"]');
@@ -429,6 +454,21 @@ test('nach einem Schreiben laedt die Seite neu, auf der Uebersicht auch die Woch
   }
 });
 
+// Ein eigenes Feld anlegen schreibt es und laedt die Stammdaten neu
+// (reloadAfterWrite, wie jeder Schreibweg).
+test('ein eigenes Feld wird angelegt und die Seite laedt danach neu', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/shifts' }, async (page) => {
+    await page.tap('[data-action="open-create-custom-field"]');
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    set(form, 'name', 'Station');
+    const start = page.asked.length;
+    await submit(form);
+    assert.deepEqual(writes(page), ['POST /schedule/custom-fields']);
+    assert.ok(page.asked.slice(start).includes('/schedule/shift-types'), 'danach laedt die Seite neu');
+    assert.equal(page.closed.length, 1);
+  });
+});
+
 // R17/E1: Schichtarten und Plaene sind Zeilen ohne eingebettetes Formular;
 // bearbeitet wird im Dialog mit EINEM Speichern, das beide Haelften schreibt.
 // Scheitert die zweite Haelfte, ist die erste schon gespeichert: die Seite
@@ -448,9 +488,12 @@ test('eine Schichtart ist eine Zeile; ihr Dialog speichert Art und Felder mit ei
     const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
     assert.ok(form.classList.contains('schedule-modal-form'), 'die Formularklasse des Anlege-Dialogs');
     assert.equal(submits(form), 1, 'genau ein Speichern');
+    assert.equal(form.closest('.modal-panel').querySelectorAll('[data-action^="save-"]').length, 0, 'kein eigener Speichern-Knopf eines Teils (Scan)');
+    const start = page.asked.length;
     await submit(form);
     assert.deepEqual(writes(page), ['PUT /schedule/shift-types/1', 'PUT /schedule/shift-types/1/fields'], 'erst die Art, dann ihre Felder');
     assert.equal(page.closed.length, 1);
+    assert.ok(page.asked.slice(start).includes('/schedule/shift-types'), 'nach dem Speichern laedt die Seite neu');
   });
   const write = (/** @type {string} */ method, /** @type {string} */ path) => { if (method === 'PUT' && path.endsWith('/fields')) throw Object.assign(new Error('boom'), { status: 500 }); return { data: {} }; };
   await withSchedule({ types: typed, path: '/schedule/shifts', answers: fieldAnswers, write }, async (page) => {
@@ -492,8 +535,10 @@ test('ein Plan ist eine Zeile; sein Dialog haelt die Tage beim Tippen und schrei
     assert.deepEqual([day0.value, day5.value], ['1', '1'], 'die belegten Tage ueberleben das Tippen');
     assert.equal(form.querySelectorAll('[data-day-group]:not([hidden])').length, 14);
     set(form, 'cycle_length', '7');
+    const start = page.asked.length;
     await submit(form);
     assert.deepEqual(writes(page), ['PUT /schedule/patterns/5', 'PUT /schedule/patterns/5/days'], 'gleich lang: erst der Plan');
+    assert.ok(page.asked.slice(start).includes('/schedule/shift-types'), 'nach dem Speichern laedt die Seite neu');
   });
   for (const [length, order] of /** @type {Array<[string, string[]]>} */ ([
     ['6', ['PUT /schedule/patterns/5/days', 'PUT /schedule/patterns/5']],
@@ -680,6 +725,8 @@ test('eine Zusatzschicht ohne Schichtart meldet sich beim Absenden am Hinweis', 
     const hint = form.querySelector('.schedule-no-types-hint');
     assert.ok(hint, 'der Hinweis steht im Dialog');
     assert.ok(/** @type {any} */ (globalThis).document.activeElement !== hint, 'vor dem Absenden liegt der Fokus nicht am Hinweis');
+    assert.ok(!hint.classList.contains('form-hint--danger'), 'vor dem Absenden ist er Hinweis, keine Meldung');
+    assert.equal(hint.getAttribute('role'), null, 'und noch kein alert');
     await submit(form);
     assert.deepEqual(writes(page), [], 'nichts gesendet');
     assert.ok(hint.classList.contains('form-hint--danger'), 'der Hinweis wird zur Meldung');
@@ -690,4 +737,21 @@ test('eine Zusatzschicht ohne Schichtart meldet sich beim Absenden am Hinweis', 
     await submit(form);
     assert.ok(writes(page).length > 0, 'Ersetzen (frei) sendet ohne Schichtart');
   });
+});
+
+// Der Fake-DOM loest `form.elements` wie der Browser auf: ein Feld, das wie
+// eine Array-Methode heisst, ist das Feld; length, item und namedItem bleiben
+// die Glieder der Sammlung (Review 3b, gilt fuer jede Suite des Fake-DOM).
+test('form.elements im Fake-DOM: Feldnamen vor Array-Methoden, die Glieder der Sammlung bleiben', async () => {
+  const { FakeDocument } = await import('./fake-dom.js');
+  const doc = new FakeDocument();
+  doc.body.insertAdjacentHTML('beforeend', '<form><input name="values" value="a"><input name="find" value="b"><input name="length" value="c"><input id="extra" value="d"></form>');
+  const elements = /** @type {any} */ (doc.querySelector('form')).elements;
+  assert.equal(elements.values.value, 'a');
+  assert.equal(elements.find.value, 'b');
+  assert.equal(elements.length, 4, 'length ist die Zahl der Felder');
+  assert.equal(elements.item(1).value, 'b');
+  assert.equal(elements.namedItem('length').value, 'c');
+  assert.equal(elements.extra.value, 'd', 'auch ueber die id');
+  assert.equal(elements.nope, undefined);
 });

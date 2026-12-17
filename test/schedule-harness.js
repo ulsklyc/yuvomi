@@ -287,7 +287,8 @@ export async function renderSchedule({
       s.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay" id="shared-modal-overlay"><div class="modal-panel"><div class="modal-panel__body">${content}</div></div></div>`);
       const panel = /** @type {FakeElement} */ ([...s.doc.querySelectorAll('.modal-panel')].at(-1));
       if (typeof config.mount === 'function') config.mount(panel.querySelector('.modal-panel__body'), { signal: new AbortController().signal });
-      await config.onSave?.(panel);
+      // Wie modal.js: onSave(panel, lifecycle) mit dem Signal des Dialogs.
+      await config.onSave?.(panel, { signal: new AbortController().signal });
       await settle(20);
       return panel;
     },

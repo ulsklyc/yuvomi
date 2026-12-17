@@ -472,9 +472,17 @@ export class FakeElement {
       return Object.assign(hits, { get value() { return hits.find((/** @type {FakeElement} */ c) => c.checked)?.getAttribute('value') ?? ''; } });
     };
     controls.namedItem = named;
+    controls.item = (/** @type {number} */ i) => controls[i] ?? null;
+    // Wie HTMLFormControlsCollection: nur deren eigene Glieder (length, item,
+    // namedItem) und Indizes gehen vor; jeder andere Name ist zuerst ein Feld -
+    // ein Feld name="values" oder "find" ist das Feld, keine Array-Methode.
+    const own = new Set(['length', 'item', 'namedItem']);
     return new Proxy(controls, {
       get(target, key, receiver) {
-        if (typeof key === 'string' && !(key in target) && !/^\d+$/.test(key)) return named(key) ?? undefined;
+        if (typeof key === 'string' && !own.has(key) && !/^\d+$/.test(key)) {
+          const field = named(key);
+          if (field) return field;
+        }
         return Reflect.get(target, key, receiver);
       },
     });
