@@ -23848,8 +23848,15 @@ test('R22-F F2.1: Aufgaben und Einkauf bauen ihre Zeilen ueber row-fill, Platzha
   // und nur den ersten Aufbau (fill.lazy) ueber fill.rows.
   assert.match(list, /renderTaskGroups\(filteredTasks\(\), state\.groupMode, filledRows\(fill, listEl\.ownerDocument\)\)/, 'Aufgaben: die Zeilen kommen nicht ueber fill.rows');
   assert.match(tasks, /fill\.lazy\s*\?\s*html`\$\{foreign\(fill\.rows\(items, /, 'Aufgaben: der erste Aufbau setzt die Platzhalter von fill.rows');
-  assert.match(list, /fill\.start\(\{ onRows: \(rows\) => \{ drawRowIcons\(rows\); wireSwipeGestures\(container\); \} \}\)/,
+  assert.match(list, /fill\.start\(\{ onRows: \(rows\) => \{\s*drawRowIcons\(rows\);\s*wireSwipeGestures\(container\);/,
     'Aufgaben: nachgekommene Zeilen brauchen Zeichen und Wischgeste');
+  // #3279: eine Zeile, die erst nach dem ersten Bild einzieht, hatte noch
+  // keine Position, als wireTaskReorder() die ersten Etiketten setzte - sie
+  // bleibt bei "reorderHandle" ohne "Position N von M", bis jemand den Griff
+  // beruehrt. Nur ihr Traeger (die Gruppe, deren Anzahl sich aendert) bekommt
+  // ein frisches Etikett.
+  assert.match(list, /carriers\.forEach\(refreshTaskHandleLabels\)/,
+    'Aufgaben: eine spaet gefuellte Zeile bekommt ihre Position nachgetragen');
   assert.match(tasks, /if \(initial\) flushRowFill\(container\.querySelector\('#task-list'\)\);/, 'Aufgaben: ein Deep-Link findet seine Zeile nicht');
 
   const shop = pageSource('shopping');
