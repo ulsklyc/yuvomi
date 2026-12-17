@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { buildsFor } from '../scripts/mutate.mjs';
 import { isRunning } from '../scripts/process-state.mjs';
 import { tempDir } from './tmp-dir.js';
+import { waitForPid } from './helpers/pid-file.js';
 
 const SCRIPT = fileURLToPath(new URL('../scripts/mutate.mjs', import.meta.url));
 const REPO = fileURLToPath(new URL('..', import.meta.url));
@@ -257,12 +258,10 @@ test('SIGINT while a mutant runs restores the file and ends with 130', async () 
     env: { ...env, MUTATE_MARK: marker }, stdio: 'ignore',
   });
   const exited = new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
-  for (const deadline = Date.now() + 60_000; !existsSync(marker);) {
-    assert.ok(Date.now() < deadline, 'the probe never reached the slow command');
-    await new Promise((r) => setTimeout(r, 50));
-  }
+  // The marker exists before it holds the pid; an empty read was pid 0, and the
+  // group check below passed on it without looking at anything (#3375).
+  const slowPid = await waitForPid(marker, 60_000, 'the probe never reached the slow command');
   assert.match(readSource(), /value = 2;/, 'the probe is applied while the command runs');
-  const slowPid = Number(readFileSync(marker, 'utf8'));
   child.kill('SIGINT');
   const { code } = await exited;
   assert.equal(code, 130);
