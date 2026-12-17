@@ -13,6 +13,7 @@ import { rowOptions, rowEl } from './views/row.ts';
 import { productEl, emptyProductEl, shoppingEntry, toggleProduct, refreshProductTotals, refreshRowQuantity } from './views/product.ts';
 import { adjustQuantity } from './quantity.ts';
 import { replayParkedSteps } from './stock.ts';
+import { stockAfterBooking } from './outbox.ts';
 import { removeItem, removeProduct } from './delete.ts';
 import { switchToTake, openTakeModal, submitTake } from './dialogs/take.ts';
 import { itemReadHtml, openItemModal, saveItem } from './dialogs/item.ts';
@@ -37,6 +38,7 @@ const testDoor = {
   setContainerForTest: (el: HTMLElement | null) => { pantryMod._container = el; },
   setUserForTest: (id: number | null) => { pantryMod._userId = id; },
   replayParkedSteps,
+  stockAfterBooking,
   // Eine echte, aber knapp bemessene Frist statt eines Uhr-Objekts - wie beim
   // Sammelaktions-Automaten des Einkaufs.
   setQuantityDebounceMsForTest: (ms: number | null) => { pantryMod.QUANTITY_DEBOUNCE_MS_OVERRIDE = ms; },

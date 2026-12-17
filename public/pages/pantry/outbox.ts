@@ -23,14 +23,13 @@
  */
 
 import { normalizePantryQuantity } from '/shared/pantry-units.js';
-
-const OUTBOX_KEY = 'yuvomi:pantry:outbox';
+import { PANTRY_OUTBOX_KEY as OUTBOX_KEY } from '/utils/pantry-outbox.js';
 
 /** How long a parked step is worth deciding on the next load. */
 const OUTBOX_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-/** A step parked on pagehide behind a take or an undo of its batch. */
-interface PantryParkedStep {
+/** A step parked on pagehide behind a take or an undo of its batch, to be written on top of it. */
+interface PantryParkedReplay {
   /** The batch (pantry item id). */
   batch: number;
   /** The server stock the step was counted from, before the booking in front of it. */
@@ -45,13 +44,33 @@ interface PantryParkedStep {
   user: number | null;
 }
 
+/**
+ * A step parked behind more than that one booking, or on a stock not known:
+ * where the next load finds the batch says nothing about whether the step
+ * belongs on top. It is never written; the next load only tells the user
+ * that the change was not taken over, so no step is lost without a word.
+ */
+interface PantryParkedNotice {
+  batch: number;
+  notice: true;
+  at: number;
+  user: number | null;
+}
+
+type PantryParkedStep = PantryParkedReplay | PantryParkedNotice;
+
 function isParkedStep(entry: unknown): entry is PantryParkedStep {
-  const e = entry as PantryParkedStep | null;
-  return Boolean(e)
-    && Number.isInteger(e!.batch) && e!.batch > 0
-    && Number.isFinite(e!.base) && Number.isFinite(e!.net) && Number.isFinite(e!.at)
-    && (e!.booking?.kind === 'take' || e!.booking?.kind === 'undo') && Number.isFinite(e!.booking.amount)
-    && (e!.user === null || Number.isInteger(e!.user));
+  const e = entry as (PantryParkedReplay & { notice?: unknown }) | null;
+  if (!e || !Number.isInteger(e.batch) || e.batch <= 0 || !Number.isFinite(e.at)) return false;
+  if (!(e.user === null || Number.isInteger(e.user))) return false;
+  if (e.notice === true) return true;
+  return Number.isFinite(e.base) && Number.isFinite(e.net)
+    && (e.booking?.kind === 'take' || e.booking?.kind === 'undo') && Number.isFinite(e.booking.amount);
+}
+
+/** Whether a parked step is only a notice (PantryParkedNotice). */
+export function isNotice(entry: PantryParkedStep): entry is PantryParkedNotice {
+  return 'notice' in entry && entry.notice === true;
 }
 
 function readAll(): PantryParkedStep[] {
@@ -99,14 +118,20 @@ export function takeParkedSteps(user: number | null, now: number): PantryParkedS
  * The stock the booking leaves behind on `base`, as the server books it
  * (routes/pantry.js shiftQuantity: MIN(max, MAX(0, ROUND(q + delta, 2)))).
  */
-export function stockAfterBooking(entry: PantryParkedStep): number {
-  const delta = entry.booking.kind === 'take' ? -entry.booking.amount : entry.booking.amount;
-  // The same rounding and bounds as the server (normalizePantryQuantity).
-  return normalizePantryQuantity(entry.base + delta, { fallback: entry.base });
+export function stockAfterBooking(entry: PantryParkedReplay): number {
+  // The route normalizes the amount before it books (routes/pantry.js, take
+  // and undo), with the same shared function: an amount of 1.005 books 1.
+  const amount = normalizePantryQuantity(entry.booking.amount, { fallback: 0 });
+  // The stored stock is on the same grid of two decimals, so the server's
+  // SQL ROUND only ever sees a sum of two such numbers plus binary noise, and
+  // rounds it as normalizePantryQuantity does (test-pantry-take.js holds this
+  // against the server's own expression).
+  const base = normalizePantryQuantity(entry.base, { fallback: 0 });
+  return normalizePantryQuantity(entry.booking.kind === 'take' ? base - amount : base + amount, { fallback: base });
 }
 
 /** Whether the batch stands where the booking leaves it, so the step may go out on top. */
-export function bookingLanded(entry: PantryParkedStep, stock: unknown): boolean {
+export function bookingLanded(entry: PantryParkedReplay, stock: unknown): boolean {
   if (stock == null || stock === '') return false;
   const now = normalizePantryQuantity(stock, { fallback: NaN });
   return Number.isFinite(now) && now === stockAfterBooking(entry);

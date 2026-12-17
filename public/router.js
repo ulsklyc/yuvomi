@@ -10,6 +10,7 @@ import { setExtensionModules, selectThirdPartyModuleList } from '/utils/extensio
 import { initExtensionI18n, moduleDisplayLabel, reloadExtensionLocales } from '/utils/extension-i18n.js';
 import { clearApiCache, onServiceWorkerUpdate, UPDATE_RELOAD_DELAY_MS } from '/sw-register.js';
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.js';
+import { forgetParkedSteps } from '/utils/pantry-outbox.js';
 import { initI18n, getLocale, t, formatTime, setWeekStart } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';
@@ -5536,6 +5537,8 @@ function forgetSessionState() {
   // Der Layout-Hinweis des Dashboards gehoert derselben Sitzung: ohne ihn sagt
   // das Skelett am geteilten Tablett das Raster des Vorgaengers voraus.
   forgetLayoutHint();
+  // Ein im Vorrat geparkter Schritt (#3339/3) gehoert derselben Sitzung.
+  forgetParkedSteps();
   // Gemerkte Scrollstände gehören zur Sitzung: der nächste Nutzer am selben
   // Gerät soll nicht auf den Positionen des vorigen landen.
   forgetScrollPositions();

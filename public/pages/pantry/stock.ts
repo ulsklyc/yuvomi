@@ -16,7 +16,7 @@ import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
-import { takeParkedSteps, bookingLanded, stockAfterBooking } from './outbox.ts';
+import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice } from './outbox.ts';
 
 /**
  * The quantity the server answered a take or its undo with, into the state
@@ -190,7 +190,7 @@ export function replayParkedSteps(now: number = Date.now()): void {
   for (const entry of takeParkedSteps(pantryMod._userId, now)) {
     const current = stateItem(entry.batch);
     if (!current) continue;
-    if (!bookingLanded(entry, current.quantity)) {
+    if (isNotice(entry) || !bookingLanded(entry, current.quantity)) {
       showToast(t('pantry.parkedStepDropped', { name: current.name }), 'warning');
       continue;
     }

@@ -167,6 +167,9 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // step. It is parked for the next load, which decides it against the
       // stock (outbox.ts). Only behind exactly that one booking, with the
       // stock known: then the next load can tell where the booking leaves it.
+      // Anything else in front - more writes, or a stock nobody knows - and
+      // the next load cannot tell where the step belongs: it parks a notice,
+      // never written, only told (outbox.ts, PantryParkedNotice).
       const ahead = runningWrite(item.id);
       if (ahead && (ahead.kind === 'take' || ahead.kind === 'undo') && ahead.amount != null
         && !unknownStock.has(item.id) && writesBehind(item.id) === (queued ? 1 : 0)) {
@@ -178,6 +181,8 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
           at: Date.now(),
           user: pantryMod._userId,
         });
+      } else if (ahead) {
+        parkStep({ batch: item.id, notice: true, at: Date.now(), user: pantryMod._userId });
       }
       send();
     },

@@ -1400,3 +1400,50 @@ test('#3339/3: next load, a step parked by another user or more than a day ago i
     cleanup();
   }
 });
+
+test('#3339/3: several writes in front of the step, or a stock unknown: a notice is parked, and the next load says so without writing', async () => {
+  try {
+    const page = stage(250);
+    const server = stubServer(250);
+    P.setUserForTest(4);
+    const undo = await take(page, '30');
+    // The undo is booked, its answer lost, and the reload fails offline: the batch is unknown.
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    server.offline = false;
+    // Take B held in transit, a step behind it, and the page goes.
+    const answer = gate();
+    server.holdAnswer.take = answer;
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    P.openTakeModal(butter());
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => server.log.length === 3, 'take B to be booked');
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await drain();
+    P.intents.get(BUTTER_ID).flush();
+    const list = parked();
+    assert.equal(list.length, 1, 'the step is not lost without a word');
+    const { at, ...entry } = list[0];
+    assert.equal(typeof at, 'number');
+    assert.deepEqual(entry, { batch: BUTTER_ID, notice: true, user: 4 }, 'no amounts: it is never written');
+    // The page lives on after all: take B and the step settle, and the notice is void.
+    answer.release();
+    await until(quiet(server), 'take B and the step to settle');
+    assert.deepEqual(parked(), []);
+    cleanup();
+
+    const next = await nextLoad(250, { notice: true, base: undefined, net: undefined, booking: undefined });
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await drain();
+    assert.deepEqual(next.server.log, [], 'a notice writes nothing, even where the stock would fit');
+    assert.equal(next.page.toasts.length, 1);
+    assert.equal(next.page.toasts[0].msg, 'pantry.parkedStepDropped{"name":"Butter"}');
+    assert.deepEqual(parked(), []);
+  } finally {
+    cleanup();
+  }
+});
