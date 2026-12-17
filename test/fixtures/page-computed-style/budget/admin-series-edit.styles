@@ -4983,7 +4983,6 @@ dialog#shared-modal-overlay.modal-overlay
                     div.ydp__sub.ydp__sub--date
                       position: relative
                       box-sizing: border-box
-                      min-height: auto
                       flex-grow: 1
                       user-select: text
                       input.form-input.ydp__input
