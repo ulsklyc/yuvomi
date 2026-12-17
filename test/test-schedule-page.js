@@ -524,6 +524,69 @@ test('ein Reiterwechsel meldet dem Router den eigenen Scrollstand, derselbe Reit
   });
 });
 
+// R24 S7b / R16 / R22: der Kopf der Seite traegt Titel, den Center-Slot und
+// die Reiter; auf der Uebersicht stehen im Slot Zeitraum (zurueck, Wert, vor,
+// dahinter Heute), das Segment Woche/Tag und die Personenwahl - auf jedem
+// anderen Reiter bleibt der Slot leer (CSS `.schedule-nav:empty`). Die Pfeile
+// nennen ihr Objekt, die Pfeiltasten blaettern am Slot.
+test('der Kopf traegt den Zeitraum der Uebersicht im Slot, mit Segment, Personenwahl und Pfeiltasten', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: PLAN }, async (page) => {
+    const g = /** @type {any} */ (globalThis);
+    const root = at(page.container, '.schedule-page');
+    assert.ok(!root.classList.contains('page-measure--narrow'), 'die volle Modulbreite');
+    const header = at(page.container, 'header.page-toolbar.schedule-toolbar');
+    assert.deepEqual([...header.children].slice(0, 2).map((c) => c.getAttribute('class')), ['page-toolbar__title', 'page-toolbar__center schedule-nav']);
+    /** @returns {any} */
+    const nav = () => at(page.container, '.schedule-nav');
+    assert.deepEqual([...nav().children].map((c) => c.getAttribute('class').split(' ').find((/** @type {string} */ k) => k.startsWith('schedule-overview__'))),
+      ['schedule-overview__stepper', 'schedule-overview__mode', 'schedule-overview__people']);
+    /** @returns {string[]} */
+    const order = () => [...nav().querySelectorAll('.schedule-overview__stepper button, .schedule-overview__stepper .period-stepper__value')].map((n) => n.getAttribute('data-direction') ?? 'value');
+    assert.deepEqual(order(), ['prev', 'value', 'next', 'today'], 'zurueck, Wert, vor, dahinter Heute');
+    const label = (/** @type {string} */ dir) => nav().querySelector(`[data-direction="${dir}"]`).getAttribute('aria-label');
+    assert.deepEqual([label('prev'), label('next')], ['calendar.prevWeek', 'calendar.nextWeek'], 'die Pfeile nennen die Woche');
+    assert.ok(nav().querySelector('[data-direction="today"]').hasAttribute('inert'), 'Heute ruht, solange heute zu sehen ist');
+    // Pfeiltaste am Slot: blaettert wie der Knopf.
+    const key = new g.Event('keydown', { bubbles: true, cancelable: true });
+    Object.assign(key, { key: 'ArrowRight' });
+    nav().querySelector('[data-direction="prev"]').dispatchEvent(key);
+    await settle(30);
+    assert.ok(page.asked.some((/** @type {string} */ p) => p.includes('from=2026-10-18')), 'die Pfeiltaste blaettert vor');
+    assert.ok(!nav().querySelector('[data-direction="today"]').hasAttribute('inert'), 'ausserhalb von heute ist Heute bereit');
+    await page.tap('[data-action="overview-view-mode"][data-mode="day"]');
+    await settle(30);
+    const pressed = [...nav().querySelectorAll('[data-action="overview-view-mode"]')].map((b) => `${b.dataset.mode}:${b.getAttribute('aria-pressed')}`);
+    assert.deepEqual(pressed, ['week:false', 'day:true'], 'Woche/Tag bleibt ein Segment');
+    assert.deepEqual([label('prev'), label('next')], ['calendar.prevDay', 'calendar.nextDay'], 'die Pfeile nennen jetzt den Tag');
+    const index = await import('../public/pages/schedule/index.ts');
+    for (const path of ['/schedule/shifts', '/schedule/patterns', '/schedule/statistics']) {
+      await index.update({ path });
+      await settle(30);
+      assert.equal(nav().children.length, 0, `${path}: der Slot bleibt leer`);
+      // Scans: keine Einstellungen des Blatts, keine klebende Inhaltszeile.
+      assert.equal(page.container.querySelectorAll('.schedule-reminder-settings, .schedule-overview__dock').length, 0, `${path}: nichts vom Einstellungsblatt, keine Andockzeile`);
+    }
+  });
+});
+
+// Scans an der gezeichneten Woche: Spalten, Nachlauf und Titel stehen im CSS,
+// nicht im Markup (P12: keine feste 220px-Spur; S7b: kein gemessener Nachlauf;
+// R22-F: der Titel klebt per CSS, keine Rechnung setzt ihm einen Stil).
+test('die Woche traegt kein Layout im Markup: keine feste Spur, kein Nachlauf, kein Titelstil', async () => {
+  const entries = [{ date_key: '2026-10-14', user_id: 1, source: 'pattern', shift_type: shiftTypeRow({ start_time: '06:00', end_time: '14:00' }) }];
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: { ...PLAN, '/schedule/entries': { data: { entries, warnings: [] } } } }, async (page) => {
+    assert.equal(page.container.querySelectorAll('.schedule-overview__block').length, 1);
+    const styles = [...page.container.querySelectorAll('[style]')].map((n) => n.getAttribute('style'));
+    assert.ok(!styles.some((v) => /220px|minmax\(/.test(v ?? '')), `keine feste Spur: ${styles.join(' | ')}`);
+    assert.ok(!styles.some((v) => /--schedule-tail/.test(v ?? '')), 'kein gemessener Nachlauf');
+    assert.equal(page.container.querySelectorAll('.schedule-overview__block-title[style]').length, 0, 'kein gerechneter Titelstil');
+    const port = at(page.container, '.schedule-overview__scroll');
+    port.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('scroll'));
+    await settle(10);
+    assert.equal(page.container.querySelectorAll('.schedule-overview__block-title[style]').length, 0, 'auch nach dem Rollen nicht');
+  });
+});
+
 // ------------------------------------------------------------------
 // Uebersicht
 // ------------------------------------------------------------------

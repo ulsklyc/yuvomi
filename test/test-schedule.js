@@ -1426,8 +1426,7 @@ test('R22-F: der Titel einer Schicht klebt an der sichtbaren Oberkante seines Bl
   assert.ok(!rules.some((r) => /--title-shift/.test(r.body)), 'kein gerechneter Versatz mehr');
   const port = rules.find((r) => r.selector === '.schedule-overview__scroll');
   assert.match(port?.body ?? '', /(^|[;\s])overflow:\s*auto/, 'EIN Port rollt beide Achsen - sonst haftete der Titel am falschen');
-  const src = pageSource('schedule');
-  assert.doesNotMatch(src, /pinOverviewTitles|wireOverviewTitlePins|pinnedTitleShift/, 'keine Rechnung in der Seite');
+  // Dass keine Rechnung dem Titel einen Stil setzt, scannt test-schedule-page.js.
 });
 
 test('normalizeOverviewSelection() drops ids no longer eligible, without throwing', async () => {
@@ -1650,15 +1649,8 @@ test('calendar defaults to Schedule time blocks, keeps compact strips as a choic
 
 
 test('Schedule uses the full desktop module shell and responsive library/statistics grids', () => {
-  const schedulePage = pageSource('schedule');
+  // Wurzel `.schedule-page` in voller Breite misst test-schedule-page.js.
   const scheduleCss = readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(schedulePage, /page-measure--narrow schedule-page/);
-  // Die Wurzel traegt die Modulklasse; seit dem Kompositionssystem stehen die
-  // Layout-Primitives daneben (app-page app-page--full). Geprueft wird die Sache -
-  // die Seite ist als schedule-page ausgezeichnet -, nicht die Schreibweise, sonst
-  // wird dieser Guard bei jeder korrekten Erweiterung des Wurzelmarkups rot.
-  assert.match(schedulePage, /<div class=\"schedule-page(?:\s[^\"]*)?\"/);
-  assert.match(schedulePage, /schedule-library--shifts/);
   assert.match(scheduleCss, /container: schedule-page \/ inline-size/);
   assert.match(scheduleCss, /@container schedule-page \(min-width: 720px\)/);
   assert.match(scheduleCss, /@container schedule-page \(min-width: 900px\)/);
@@ -2075,12 +2067,7 @@ test('Compare/Overview tab: Werkzeuge im Kopf, Tageskoepfe ueber dem eigenen Por
   const joint = all.find((r) => r.selector.trim() === '.schedule-content > .schedule-overview');
   assert.match(joint?.body ?? '', /gap:\s*0/, 'Kopfzeile und Raster stossen aneinander, ohne den Abstand der Reiter-Abschnitte');
 
-  const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /<header class="page-toolbar page-toolbar--wrap page-toolbar--period page-toolbar--period-inline schedule-toolbar">\s*<h1 class="page-toolbar__title">[^\n]*\n\s*<div class="page-toolbar__center schedule-nav"><\/div>/, 'der Zeitraum steht im Center-Slot des Kopfs, wie im Budget');
-  assert.match(schedulePage, /data-action="overview-view-mode" data-mode="week"/, 'the week/day density toggle is legitimate mutually-exclusive state and must remain a segmented control');
-  assert.match(schedulePage, /class="segmented schedule-overview__mode"[^>]*>\s*\n\s*<button type="button" class="segmented__item\$\{overview\.viewMode === 'week'/);
-  assert.doesNotMatch(schedulePage, /syncOverviewDock|holdHeadForAlign|releaseHeadHold|getElementById\('main-content'\)/, 'keine Andock-Logik gegen den Seitenport');
-  assert.match(schedulePage, /wirePeriodArrowKeys\(root\.querySelector\('\.schedule-nav'\)\)/, 'Pfeiltasten am Slot, der den Neuaufbau ueberlebt');
+  // Kopf, Slot, Segment, Pfeiltasten und keine Andockzeile: test-schedule-page.js.
 });
 
 test('Shift types grid: the section head and the empty state span both desktop columns, so the first card starts in column 1', async () => {
@@ -2287,9 +2274,8 @@ test('Uebersicht neben der Seitenleiste: ganze Tage, gemessen am Abschnitt', asy
 // betraefe, und der Nachlauf entfaellt mitsamt seiner Messung.
 test('R24 S7b: ein kurzer Reiter braucht keinen Nachlauf - der Kopf liegt ausserhalb des Ports', async () => {
   const { eachRule } = await import('./css-rules.js');
-  const js = pageSource('schedule');
   const css = readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(js, /--schedule-tail/, 'kein gemessener Nachlauf');
+  // Das Markup ohne Nachlauf scannt test-schedule-page.js.
   assert.ok(![...eachRule(css)].some((r) => /--schedule-tail/.test(r.body)), 'keine Regel liest ihn');
   const body = [...eachRule(css)].find((r) => r.selector.trim() === '.schedule-body' && !r.at.length);
   assert.match(body?.body ?? '', /min-block-size:\s*0/, 'der Inhalt nimmt den Rest unter dem Kopf und scrollt darin');
@@ -2454,11 +2440,9 @@ test('R19: die Auswertung rechnet ohne Anwenden-Knopf, leer ist ein Zustand, Kar
 test('P12: the comparison fits seven days of one person into the desktop width', async () => {
   const { eachRule } = await import('./css-rules.js');
   const css = readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8');
-  const schedulePage = pageSource('schedule');
   const rules = [...eachRule(css)].filter((r) => !r.at.length);
   const sel = (r, s) => r.selector.split(',').some((x) => x.trim() === s);
-  const overview = schedulePage.slice(schedulePage.indexOf('function renderOverview()'), schedulePage.indexOf('function syncOverviewDock()'));
-  assert.doesNotMatch(overview, /minmax\(220px/, 'keine feste 220px-Spur im Markup');
+  // Keine feste Spur im Markup: Scan in test-schedule-page.js.
   const minRule = rules.find((r) => sel(r, '.schedule-overview') && /--schedule-lane-min\s*:/.test(r.body));
   const rem = Number(/--schedule-lane-min\s*:\s*([\d.]+)rem/.exec(minRule?.body ?? '')?.[1]);
   assert.ok(rem > 0, 'die Mindestbreite ist in rem gesetzt');
@@ -2482,21 +2466,14 @@ test('P12: the comparison fits seven days of one person into the desktop width',
 test('R16/R22: Uebersicht mobil EINE Werkzeugzeile, Auswertung zwei Bedienzeilen', async () => {
   const { eachRule } = await import('./css-rules.js');
   const css = readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8');
-  const src = pageSource('schedule');
   const all = [...eachRule(css)].map((r) => ({ ...r, selector: r.selector.trim() }));
   const at = (re) => all.filter((r) => r.at.some((a) => re.test(a)));
   const phone = at(/max-width:\s*767px/);
   const body = (list, sel) => list.filter((r) => r.selector === sel).map((r) => r.body).join(';');
 
-  // Seit R22 (D6) EINE Werkzeugzeile: Zeitraum, Woche/Tag, Personen. Die
-  // Reihenfolge des Zeitraum-Kopfs steht im Markup (zurueck, Wert, vor, dahinter
-  // der Reset; utils/period-stepper.js), "Heute" verbirgt sich, wenn heute zu
-  // sehen ist, und liegt mobil AUF dem Wert wie im Kalender.
-  assert.match(src, /<div class="schedule-overview__stepper" role="group"[^>]*>\$\{foreign\(periodStepperHtml\(\{[\s\S]*?'data-direction': 'prev'[\s\S]*?schedule-overview__week-label[\s\S]*?'data-direction': 'next'[\s\S]*?current: showsToday[\s\S]*?'data-direction': 'today'[\s\S]*?<\/div>/);
-  assert.match(src, /const showsToday = weekDays\.includes\(todayKey\(\)\);/);
-  const stepper = src.match(/<div class="schedule-overview__stepper"[\s\S]*?<\/div>/)[0];
-  assert.doesNotMatch(stepper, /calendar\.back|calendar\.forward/, 'die Pfeile nennen ihr Objekt (Woche/Tag), nicht nur die Richtung');
-  assert.match(stepper, /calendar\.prevWeek[\s\S]*calendar\.nextWeek/);
+  // Seit R22 (D6) EINE Werkzeugzeile: Zeitraum, Woche/Tag, Personen; die
+  // Reihenfolge, die Namen der Pfeile und das ruhende Heute misst
+  // test-schedule-page.js. Mobil liegt Heute AUF dem Wert wie im Kalender.
   assert.match(body(phone, '.schedule-overview__stepper > .period-stepper__reset'), /position:\s*absolute/, 'Heute liegt auf dem Wert');
   assert.match(body(phone, '.schedule-overview__stepper > .period-stepper__reset'), /color:\s*transparent/);
   // R24 S7b: die Zeile ist der Center-Slot des Kopfs. Am Telefon steht sie
@@ -2818,8 +2795,8 @@ test('schedule.css traegt keine Regeln fuer das Einstellungsblatt, das sie nie l
   const css = readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /\.schedule-reminder-settings/);
-  const page = pageSource('schedule');
-  assert.doesNotMatch(page, /schedule-reminder-settings/, 'die Leseansicht rendert die Einstellungen wieder - dann gehoeren die Regeln zurueck');
+  // Dass kein Reiter die Einstellungen rendert (sonst gehoeren die Regeln
+  // zurueck), scannt test-schedule-page.js.
 });
 
 // Codex-Review PR #2053, zweite Runde (P2): eine Vorlage, die in einer anderen
