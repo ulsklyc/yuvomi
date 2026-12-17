@@ -13,7 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { withBudget, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod } from './budget-harness.js';
+import { withBudget, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod, typeSearch } from './budget-harness.js';
 import { stylesheet, token, elementOf, px, PHONE, DESKTOP, at } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
 
@@ -392,14 +392,6 @@ test('Zeitraum-Stepper: Links/Rechts blaettern am Budget-Kopf, die Pfeile sagen 
     assert.equal(page.state.month, '2026-10');
   });
 });
-
-/** Tippt `value` in ein Suchfeld und wartet die Entprellung (250 ms) ab. @param {FakeEl} input @param {string} value */
-async function typeSearch(input, value) {
-  /** @type {any} */ (input).value = value;
-  input.dispatchEvent(new PlainEvent('input', { target: input, bubbles: true }));
-  await new Promise((resolve) => { setTimeout(resolve, 300); });
-  await settle(20);
-}
 
 test('#3342: von zwei Suchen im Hauptbuch setzt nur die juengste die Liste, auch wenn die aeltere zuletzt antwortet', async () => {
   /** @type {Map<string, ReturnType<typeof deferred>>} */

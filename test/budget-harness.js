@@ -20,7 +20,7 @@
  * `write(method, path, body)`, sonst mit `{ data: {} }`. `asked` schreibt jeden
  * Abruf mit (GET als Pfad, sonst `METHODE pfad`). `opened` sammelt, was
  * openModal() bekam, `toasts` showToast, `undos` scheduleUndoableDelete,
- * `confirms` die Rueckfragen. Layout gibt es nicht (Breite nur fuer matchMedia).
+ * `confirms` die Rueckfragen, `details` die Optionen jedes Leseblatts (openDetailView). Layout gibt es nicht (Breite nur fuer matchMedia).
  *
  * Ausfuehren: keine eigene Suite - Helfer der Budget-Suiten; sie registrieren
  * test/test-browser-loader.mjs selbst.
@@ -206,11 +206,14 @@ export async function renderBudget({
   const undos = [];
   /** @type {string[]} */
   const confirms = [];
+  /** @type {any[]} */
+  const details = [];
   const restoreHooks = installGlobals({
     __apiStub: apiStub,
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },
     __confirmModal: async (/** @type {string} */ question) => { confirms.push(question); return confirm; },
     __undoStub: (/** @type {unknown} */ opts) => { undos.push(opts); },
+    __openDetailView: (/** @type {unknown} */ opts) => { details.push(opts); },
     Event: PlainEvent,
   });
   setPermissions({ admin: false, modules: { budget: access }, widgets: {}, capabilities: {} });
@@ -249,7 +252,7 @@ export async function renderBudget({
     throw err;
   }
   return {
-    container, doc: s.doc, asked, bodies, opened, toasts, undos, confirms, stage: s, state: pageState, door: page.__test,
+    container, doc: s.doc, asked, bodies, opened, toasts, undos, confirms, details, stage: s, state: pageState, door: page.__test,
     /** Der Aufbau der Seite (mit `waitForRender: false` noch unterwegs). */
     rendered,
     /** Betritt die Seite noch einmal, wie der Router beim Zurueckkommen (render() in denselben Container). */
@@ -320,6 +323,18 @@ export function deferred() {
   let reject = () => {};
   const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
   return { promise, resolve, reject };
+}
+
+/**
+ * Tippt `value` in ein Suchfeld und wartet die Entprellung (250 ms) ab.
+ * @param {FakeElement} input
+ * @param {string} value
+ */
+export async function typeSearch(input, value) {
+  /** @type {any} */ (input).value = value;
+  input.dispatchEvent(new PlainEvent('input', { target: input, bubbles: true }));
+  await new Promise((resolve) => { setTimeout(resolve, 300); });
+  await settle(20);
 }
 
 export { settle };

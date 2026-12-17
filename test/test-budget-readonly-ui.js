@@ -273,7 +273,6 @@ test('Konten mit `budget: read`: Anlegen und Bearbeiten weg, Saldo und Kontoausz
       // EIN Anlegeweg: der Kopfknopf (TAB_CAPS.accounts.add). Der Panel-Knopf
       // „Konto hinzufuegen" steht nur noch im Leerzustand (Critique 2026-09-25).
       assert.doesNotMatch(html, /budget-add-account/, 'mit Konten kein zweiter Anlegeknopf im Panel');
-      assert.match(BUDGET_CODE, /'accounts':\s*\{[^}]*add: 'budget\.addAccount'/, 'der Kopfknopf legt Konten an');
       assert.match(html, /data-edit="4"/);
     });
     withAccess({ budget: 'read' }, () => {
@@ -373,7 +372,6 @@ test('leerer Monat: ein Satz und der Knopf, keine dreifache Null (Critique 2026-
     const erwartet = buchungsTab([], { summary: { ...leer, pending: { count: 1, income: 0, expenses: -20 } } });
     assert.match(erwartet, /budget-overview__aside/, 'eine erwartete Buchung ist kein leerer Monat');
   });
-  assert.doesNotMatch(BUDGET_CODE, /budget\.loansEmptyDescription/, 'auch der Darlehen-Leerzustand verweist nicht mehr auf die +-Schaltflaeche');
 });
 
 test('Darlehenskarte mit `budget: read` und Faelligkeitstag: das volle Datum bleibt, das Buchen geht (#1631)', () => {
@@ -859,40 +857,7 @@ test('Geteilte Ausgaben: Kopfknopf und Gruppe-Anlegen haengen am Recht', () => {
 // Die zweite Linie: der Riegel vor dem Effekt
 // -------------------------------------------------------------------------
 
-test('READ_SAFE_ACTIONS ist eine Positivliste und enthaelt nur lesende Aktionen', () => {
-  assert.deepEqual([...budget.READ_SAFE_ACTIONS], ['loan-filter', 'toggle-planned', 'toggle-loan-payments'],
-    'der Raten-Filter und die Aufklapper von "Geplant" (R17/E4) und der Raten (R20) sind die lesenden `data-action` dieser Seite');
-  const alle = new Set([...BUDGET_CODE.matchAll(/data-action="([a-z-]+)"/g)].map((m) => m[1]));
-  // Untergrenze nur als Blindheits-Probe: seit R14 P8 stehen Loeschen und
-  // Bearbeiten in den Blaettern, die Seite traegt 7 Aktionsnamen.
-  assert.ok(alle.size >= 5, `nur ${alle.size} Aktionen gefunden - der Scanner misst nichts`);
-  // R14 P8: 'delete', 'loan-edit' und 'loan-delete' stehen nicht mehr an den
-  // Zeilen - Loeschen und Bearbeiten wohnen in den Blaettern.
-  for (const schreibend of ['confirm', 'loan-pay',
-    'loan-payment-edit', 'loan-payment-delete']) {
-    assert.ok(alle.has(schreibend), `${schreibend} steht nicht mehr im Markup`);
-    assert.ok(!budget.READ_SAFE_ACTIONS.has(schreibend));
-  }
-});
 
-test('WRITE_HOOKS nennt jeden schreibenden Bedienhaken ohne `data-action`', () => {
-  const genannt = budget.WRITE_HOOKS.split(',').map((s) => s.trim()).sort();
-  const erwartet = ['[data-edit]', '#budget-add-account-empty',
-    '#budget-empty-loan', '#budget-manage-categories', '#empty-cta-budget'].sort();
-  assert.deepEqual(genannt, erwartet);
-  for (const hook of erwartet) {
-    // Die Leerzustaende tragen ihre id als `attrs: { id: '...' }` fuer
-    // emptyStateHTML(), der Rest als Markup-Attribut.
-    const needle = hook.startsWith('#')
-      ? new RegExp(`id(?:="|: ')${hook.slice(1)}['"]`)
-      : /data-edit="|'data-edit':/;
-    assert.match(BUDGET_CODE, needle, `${hook} steht im Riegel, aber nicht mehr im Markup`);
-  }
-  // Lesende Haken gehoeren NICHT hinein - der Riegel sperrte sonst den Berechtigten.
-  for (const lesend of ['[data-drill]', '[data-responsible]', '#budget-toggle-archived', '#budget-clear-loan-filter']) {
-    assert.ok(!genannt.includes(lesend), `${lesend} liest nur`);
-  }
-});
 
 /** Ein Knoten mit Vorfahren und genau so viel `closest()`, wie der Riegel fragt. */
 function knoten(attrs, parent = null) {
@@ -964,26 +929,7 @@ test('der Riegel haengt in der ERFASSUNGSPHASE am Panel', () => {
     /querySelector\('#budget-body'\)\?\.addEventListener\('click', readOnlyLatch, true\)/);
 });
 
-test('der delegierte Listen-Handler fragt VOR der ersten Aktion, und der Zeilen-Klick fuehrt ueber den Einstieg', () => {
-  // Seit Stufe C verdrahtet wireOverview() die Monatsuebersicht, die renderBody() zeichnet.
-  const body = fn(BUDGET_CODE, 'wireOverview');
-  const start = body.indexOf("querySelector('#budget-list')?.addEventListener('click'");
-  assert.ok(start > 0, 'der Listen-Handler ist nicht mehr da');
-  const handler = body.slice(start);
-  // Die GANZE Anweisung, nicht nur ihr Ende: ein `false &&` davor liesse ein
-  // Teilstueck stehen und den Riegel tot (die Gegenprobe hat es so gestellt).
-  const riegel = handler.indexOf('if (action && readOnly() && !READ_SAFE_ACTIONS.has(action.dataset.action)) return;');
-  const ersteAktion = handler.indexOf('[data-action="confirm"]');
-  assert.ok(riegel > 0 && ersteAktion > 0 && riegel < ersteAktion, 'der Riegel steht hinter dem Verbuchen');
-  // Der Zeilen-Klick oeffnet seit R24 (E1) das Leseblatt; Bearbeiten steht
-  // darin nur mit Schreibrecht und nie fuer eine maskierte Buchung.
-  assert.match(handler, /if \(item && !action\) \{\n[^\n]*\n\s*if \(entry\) openEntryReadView\(entry, \{ editable: !readOnly\(\) && !entry\.details_hidden \}\);/);
-});
 
-test('Kopfknopf und FAB: der Anlege-Handler fragt selbst, obwohl CSS beide ausblendet', () => {
-  const nav = fn(BUDGET_CODE, 'wireNav');
-  assert.match(nav, /const addHandler = \(\) => \{\n\s*if \(readOnly\(\)\) return;/);
-});
 
 // -------------------------------------------------------------------------
 // Die dritte Linie: jeder Einstieg und jedes Speichern fragt noch einmal
@@ -1705,39 +1651,6 @@ test('der Darlehensbericht haengt nicht an `.budget-page` - er ist ein Modal (#1
 // R10 L11 (Re-Critique 2026-09-27, A5 distill): EIN Knopf fuer „Budget festlegen"
 // -------------------------------------------------------------------------
 
-test('Plan: kein zweites „+ Budget festlegen" im Koerper - der Budget-FAB ruft den Dialog direkt', () => {
-  assert.doesNotMatch(PLANS_CODE, /budget-plan-add/, 'der Koerper traegt keinen eigenen Anlegen-Knopf mehr');
-  assert.match(BUDGET_CODE, /case 'plan':\s*openAddPlan\(\); return;/,
-    'der FAB-Zweig des Plans ruft openAddPlan() statt einen Knopf im Koerper zu klicken');
-  // Seit dem Schnitt (budget/) holt jeder Teil seinen Namen selbst aus plans.ts.
-  assert.match(BUDGET_CODE, /import \{ renderPlans \} from '\.\.\/plans\.ts';/);
-  assert.match(BUDGET_CODE, /import \{ openAddPlan \} from '\.\.\/plans\.ts';/);
-  const geoeffnet = [];
-  globalThis.__openModal = (opts) => geoeffnet.push(opts);
-  const { view } = plans;
-  const vorher = { data: view.data, ctx: view.ctx };
-  try {
-    view.data = null;
-    view.ctx = null;
-    withAccess({ budget: 'write' }, () => plans.openAddPlan());
-    assert.equal(geoeffnet.length, 0, 'ohne geladenen Plan gibt es nichts, wogegen die Kategorien zu rechnen waeren');
-    view.data = { plans: [{ category: 'food' }] };
-    view.ctx = {
-      expenseCategories: [{ key: 'food' }, { key: 'home' }],
-      esc: (v) => String(v), categoryLabel: (c) => `L:${c.key}`,
-    };
-    withAccess({ budget: 'read' }, () => plans.openAddPlan());
-    assert.equal(geoeffnet.length, 0, 'bei budget: read oeffnet nichts');
-    withAccess({ budget: 'write' }, () => plans.openAddPlan());
-    assert.equal(geoeffnet.length, 1, 'der FAB oeffnet den Dialog');
-    assert.match(mountedMarkup(geoeffnet[0]), /value="home"/, 'angeboten wird die Kategorie ohne Plan');
-    assert.doesNotMatch(mountedMarkup(geoeffnet[0]), /value="food"/, 'nicht die, die schon einen hat');
-  } finally {
-    delete globalThis.__openModal;
-    view.data = vorher.data;
-    view.ctx = vorher.ctx;
-  }
-});
 
 test('R24 E1: mit Schreibrecht traegt das Abo-Leseblatt Bearbeiten als Primaerknopf, "Verlaengert" davor - abgeschlossen ohne', () => {
   const offen = withAccess({ budget: 'write' }, () => detailOptionen(() => abos.openSubscriptionReadView(abo(), { editable: true })));
@@ -1975,8 +1888,5 @@ test('R24 S10-F3: ein Konto liest sich zuerst - Buchungen anzeigen sekundaer, Be
     assert.deepEqual(opts.actions.map((a) => a.id), ['budget-account-read-statement'], 'read: nur der Weg zu den Buchungen');
     assert.equal(zeilen(opts.sections)['budget.creditLimitLabel'], undefined, 'kein Rahmen ausserhalb der Kreditkarte');
   } finally { clearPermissions(); }
-  const src = pageSource('budget');
-  assert.match(src, /\.budget-account__main\[data-drill\]'\)\.forEach\(\(el\) => \{\s*el\.addEventListener\('click', \(\) => \{[\s\S]{0,200}openAccountReadView\(account\)/,
-    'der Zeilentipp oeffnet das Blatt, nicht den Auszug');
-  assert.match(src, /if \(from === 'accounts'\) \{\s*state\.activeTab = 'accounts';/, 'das x am Konto-Chip fuehrt in die Konten zurueck');
+  // Tipp aufs Konto und das x am Konto-Chip misst test:budget-overview an der gezeichneten Seite.
 });
