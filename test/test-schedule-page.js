@@ -317,3 +317,90 @@ test('ein Zeitraumwechsel ueberholt die laufende Anfrage und raeumt einen alten 
     assert.equal(page.container.querySelectorAll('[data-action="retry-statistics"]').length, 0, 'nach dem Wechsel kein alter Fehler');
   });
 });
+
+// ------------------------------------------------------------------
+// Uebersicht
+// ------------------------------------------------------------------
+
+const PLAN = { '/schedule/patterns': { data: [{ id: 5, user_id: 1, name: 'W', cycle_length: 7, anchor_date: '2026-10-12', is_active: 1 }] } };
+const PEOPLE = [{ id: 1, display_name: 'Admin' }, { id: 2, display_name: 'Bea' }];
+/** Die Tage der gezeichneten Woche. @param {any} page */
+const shownDays = (page) => [...page.container.querySelectorAll('.schedule-overview__day[data-date]')].map((d) => d.dataset.date);
+/** Die Wochenanfragen (ohne die Tagesladung der Seite). @param {any} page */
+const weekAsks = (page) => page.asked.filter((/** @type {string} */ p) => p.startsWith('/schedule/entries?') && !p.includes('&user_id=') && !/from=(\d{4}-\d\d-\d\d)&to=\1$/.test(p));
+
+// R22 D6 / S-30: ein Block steht an seiner Uhrzeit auf derselben vollen Achse
+// wie der Kalender (--cal-hour-height, keine zweite verdichtete Skala); eine
+// Nachtschicht steht in zwei Haelften, die Fortsetzung nennt nur ihr Ende und
+// zaehlt nicht als Beginn des Morgens; ohne Uhrzeit steht ein Eintrag ganztags.
+test('die Uebersicht stellt Bloecke an ihre Uhrzeit, eine Nachtschicht in zwei Haelften', async () => {
+  /** @param {Record<string, unknown>} over */
+  const st = (over) => ({ id: 1, name: 'Frueh', short_code: 'F', color: '#0891b2', start_time: '06:00', end_time: '14:00', ...over });
+  const at14 = (/** @type {number} */ id, /** @type {Record<string, unknown> | null} */ type) => ({ date_key: '2026-10-14', user_id: 1, source: 'extra', extra_id: id, shift_type: type });
+  const entries = [
+    at14(1, st({})),
+    at14(2, st({ id: 2, name: 'Stunde', short_code: 'S', start_time: '08:00', end_time: '08:45' })),
+    at14(3, st({ id: 3, name: 'Nacht', short_code: 'N', start_time: '22:00', end_time: '06:00' })),
+    { date_key: '2026-10-15', user_id: 1, source: 'override', override_id: 4, shift_type: null },
+    { date_key: '2026-10-16', user_id: 1, source: 'override', override_id: 5, shift_type: null },
+  ];
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: { ...PLAN, '/schedule/entries': (/** @type {string} */ p) => ({ data: { entries: p.includes('to=2026-10-18') ? entries : [], warnings: [] } }) } }, async (page) => {
+    const blocks = (/** @type {string} */ key) => [...page.container.querySelectorAll(`.schedule-overview__block[data-schedule-key="${key}"]`)];
+    const geo = (/** @type {any} */ b) => [b.getAttribute('style').match(/top:([^;]+);height:([^;]+);/)?.slice(1), b.getAttribute('data-start')];
+    const hour = (/** @type {number} */ n) => `calc(var(--cal-hour-height) * ${n})`;
+    assert.deepEqual(blocks('2026-10-14:1:extra:1').map(geo), [[[hour(6), `calc(${hour(8)} - 2px)`], '360']], '06-14 ab 06:00, acht Stunden, Beginn am Block');
+    assert.deepEqual(blocks('2026-10-14:1:extra:2').map(geo), [[[hour(8), `calc(${hour(0.75)} - 2px)`], '480']], 'eine Schulstunde ist 45 Minuten hoch');
+    const night = blocks('2026-10-14:1:extra:3');
+    assert.deepEqual(night.map(geo), [[[hour(22), `calc(${hour(2)} - 2px)`], '1320'], [[hour(0), `calc(${hour(6)} - 2px)`], null]], 'zwei Haelften, die Fortsetzung ohne Beginn');
+    assert.match(night[1].textContent, /schedule\.continuesUntil\{"time":"06:00"\}/, 'die Fortsetzung nennt nur ihr Ende');
+    assert.doesNotMatch(night[1].textContent, /22:00/);
+    assert.equal(blocks('2026-10-15:1:override:4').length, 0, 'unter der Fortsetzung einer Nachtschicht ist der Tag nicht frei');
+    const free = blocks('2026-10-16:1:override:5');
+    assert.equal(free.length, 1);
+    assert.ok(free[0].classList.contains('schedule-overview__block--allday'), 'ohne Uhrzeit ganztags');
+  });
+});
+
+// R17/E1: die Uebersicht oeffnet mit der eigenen Spur, solange niemand gewaehlt
+// hat; eine gespeicherte Wahl gewinnt, und eine geleerte Wahl ist eine Wahl.
+test('die Uebersicht oeffnet mit der eigenen Spur, ausser es wurde gewaehlt', async () => {
+  const cases = /** @type {Array<[Array<[string, string]>, string[], string]>} */ ([
+    [[], ['1'], 'nie gewaehlt: die eigene Spur'],
+    [[['yuvomi:schedule:overview:people', '[2]']], ['2'], 'die gespeicherte Wahl gewinnt'],
+    [[['yuvomi:schedule:overview:people', '[]']], [], 'geleert bleibt leer'],
+  ]);
+  for (const [local, lanes, label] of cases) {
+    await withSchedule({ local, types: [shiftTypeRow()], path: '/schedule/overview', answers: { ...PLAN, '/schedule/household-members': { data: PEOPLE }, '/auth/users': { data: PEOPLE } } }, async (page) => {
+      assert.deepEqual([...new Set([...page.container.querySelectorAll('.schedule-overview__lane-cell')].map((c) => c.getAttribute('data-user')))], lanes, label);
+      if (!lanes.length) assert.match(at(page.container, '.schedule-overview').textContent, /schedule\.overviewEmptyTitle/);
+    });
+  }
+});
+
+// Der Wochenwechsel laedt die naechste Woche (ab dem Vortag, fuer Nachtschichten
+// ueber Mitternacht) und ueberholt eine noch laufende Ladung: deren spaete
+// Antwort zeichnet nicht in die neue Woche.
+test('der Wochenwechsel laedt die Woche ab dem Vortag und ueberholt eine laufende Ladung', async () => {
+  const slow = deferred();
+  const late = { date_key: '2026-10-20', user_id: 1, source: 'extra', extra_id: 7, shift_type: { id: 1, name: 'Frueh', short_code: 'F', color: '#0891b2', start_time: '06:00', end_time: '14:00' } };
+  const current = { ...late, date_key: '2026-10-14', extra_id: 8 };
+  const entries = (/** @type {string} */ p) => (p.includes('from=2026-10-18&to=2026-10-25') ? slow.promise
+    : { data: { entries: p.includes('from=2026-10-11&to=2026-10-18') ? [current] : [], warnings: [] } });
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: { ...PLAN, '/schedule/entries': entries } }, async (page) => {
+    assert.deepEqual(shownDays(page), ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18']);
+    await page.tap('[data-action="overview-week"][data-direction="next"]');
+    await settle(20);
+    assert.equal(weekAsks(page).at(-1), '/schedule/entries?from=2026-10-18&to=2026-10-25', 'die naechste Woche ab dem Vortag');
+    await page.tap('[data-action="overview-week"][data-direction="today"]');
+    await settle(30);
+    slow.resolve({ data: { entries: [late], warnings: [] } });
+    await settle(30);
+    assert.deepEqual(shownDays(page).at(0), '2026-10-12', 'zurueck in der laufenden Woche');
+    assert.equal(page.container.querySelectorAll('[data-schedule-key="2026-10-20:1:extra:7"]').length, 0, 'die spaete Antwort zeichnet nicht');
+    // Der Tag zeichnet ohne neue Ladung aus dem Zustand: die spaete Antwort
+    // darf ihn nicht ueberschrieben haben.
+    await page.tap('[data-action="overview-open-day"][data-date="2026-10-14"]');
+    await settle(20);
+    assert.equal(page.container.querySelectorAll('[data-schedule-key="2026-10-14:1:extra:8"]').length, 1, 'der Tag zeigt die laufende Woche, nicht die spaete Antwort');
+  });
+});

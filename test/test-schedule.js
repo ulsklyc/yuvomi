@@ -24,25 +24,6 @@ const topFunction = (src, signature) => {
   const next = src.slice(start + signature.length).search(/\n(?:export )?(?:async )?function /);
   return src.slice(start, next < 0 ? undefined : start + signature.length + next);
 };
-/**
- * The handler of one `data-action` in the action table of the schedule page: its entry in
- * ACTION_HANDLERS, or the function the entry names, up to its closing brace.
- * @param {string} src
- * @param {string} name
- */
-const actionBranch = (src, name) => {
-  const table = src.slice(src.indexOf('const ACTION_HANDLERS'));
-  const entry = table.indexOf(`\n  '${name}': `);
-  assert.ok(entry > -1, `${name}: no entry in ACTION_HANDLERS`);
-  const named = /^: (\w+),$/.exec(table.slice(entry + name.length + 5, table.indexOf('\n', entry + 1)));
-  if (named) {
-    const start = src.search(new RegExp(`\\nasync function ${named[1]}\\(|\\nfunction ${named[1]}\\(`));
-    assert.ok(start > -1, `${named[1]} not found`);
-    return src.slice(start, src.indexOf('\n}\n', start) + 3);
-  }
-  return table.slice(entry, table.indexOf('\n  },', entry) + 5);
-};
-
 // Fuer die Verhaltenstests von overrideGroups()/rangeDifference() unten - laedt
 // public/pages/schedule.js als echtes Modul statt nur seinen Quelltext zu lesen.
 register('./test-browser-loader.mjs', import.meta.url);
@@ -1352,32 +1333,6 @@ test('overviewFetchRange() fetches Schedule entries from one day before the visi
   );
 });
 
-// R22 (Critique a3 P2 "zwei Wochenraster", D6): die Uebersicht steht auf dem
-// Raster des Kalenders. Die verdichtete Skala (computeActiveHours/
-// collapsedMinutes, Live-Test 2026-09-04) ist entfallen: ein Block steht auf
-// der vollen 24-Stunden-Achse an seiner Uhrzeit, gerechnet gegen dieselbe
-// Stundenhoehe wie die Woche des Kalenders (hourOffset, utils/time-grid.js).
-test('R22 D6: ein Block steht an seiner Uhrzeit auf der vollen Achse, eine Nachtschicht in zwei Haelften', async () => {
-  const { scheduleDoor: __test } = await import('./schedule-door.js');
-  const { hourOffset } = await import('../public/utils/time-grid.js');
-  const type = (start_time, end_time) => ({ id: 1, name: 'Frueh', short_code: 'F', color: '#0891b2', start_time, end_time, fields: [] });
-  const early = __test.overviewEntryBlock({ user_id: 7, date_key: '2026-10-19', source: 'pattern', shift_type: type('06:00', '14:00') });
-  assert.ok(early.includes(`top:${hourOffset(6 * 60)};height:calc(${hourOffset(8 * 60)} - 2px)`), `06-14 steht ab 06:00, acht Stunden hoch: ${early}`);
-  assert.match(early, /data-start="360"/, 'der Beginn steht am Block - der Morgen der Ansicht richtet sich nach ihm');
-  const lesson = __test.overviewEntryBlock({ user_id: 7, date_key: '2026-10-19', source: 'pattern', shift_type: type('08:00', '08:45') });
-  assert.ok(lesson.includes(`height:calc(${hourOffset(45)} - 2px)`), 'eine Schulstunde ist so hoch wie ihre 45 Minuten');
-  const night = { user_id: 7, date_key: '2026-10-19', source: 'pattern', shift_type: type('22:00', '06:00') };
-  const first = __test.overviewEntryBlock(night);
-  assert.ok(first.includes(`top:${hourOffset(22 * 60)};height:calc(${hourOffset(2 * 60)} - 2px)`), 'die erste Haelfte endet an Mitternacht');
-  const tail = __test.overviewEntryBlock({ ...night, __continuation: true });
-  assert.ok(tail.includes(`top:${hourOffset(0)};height:calc(${hourOffset(6 * 60)} - 2px)`), 'die Fortsetzung beginnt um 00:00 und endet um 06:00');
-  assert.doesNotMatch(tail, /data-start=/, 'eine Fortsetzung zaehlt nicht als Beginn des Morgens');
-  const free = __test.overviewEntryBlock({ user_id: 7, date_key: '2026-10-19', source: 'pattern', shift_type: null });
-  assert.match(free, /schedule-overview__block--allday/, 'ohne Uhrzeit steht der Eintrag in der Ganztagszone');
-  const src = pageSource('schedule');
-  assert.doesNotMatch(src, /computeActiveHours|collapsedMinutes|OVERVIEW_HOUR_PX/, 'keine zweite, verdichtete Skala neben der des Kalenders');
-});
-
 test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten Zeitraster', async () => {
   const { scheduleDoor: __test } = await import('./schedule-door.js');
   const { todayKey } = await import('../public/shared/date.js');
@@ -1813,23 +1768,6 @@ test('the modal dirty comparison skips fields marked data-dirty-ignore (S-14)', 
   assert.match(serializeFn, /:not\(\[data-dirty-ignore\]\)/, 'serializeForm must exclude opted-out fields from the dirty snapshot/comparison');
 });
 
-// Review of #1099, finding 5: switching the statistics-range preset reset
-// range/entries/bounds but never bumped statisticsRequestId nor `error` -
-// an in-flight request from BEFORE the switch still passed its
-// `statisticsRequest === statisticsRequestId` check in refreshStatistics()
-// and drew the OLD range's numbers under the NEW range choice, and a prior
-// error state survived the switch. Fix mirrors the Overview tab's own
-// week-flip race (++overviewRequestId), which the review's "Verified"
-// section already confirmed correct - same pattern, same file, so this test
-// checks BOTH branches carry it, not just the new one, to catch either
-// regressing independently.
-// Der Wechsel des Zeitraums der Auswertung ist Verhalten in
-// test-schedule-page.js; hier bleibt die Wochen-Seite desselben Rennens.
-test('the overview week flip routes back through activateView(), which owns ++overviewRequestId', () => {
-  const schedulePage = pageSource('schedule');
-  const overviewBranch = actionBranch(schedulePage, 'overview-week');
-  assert.match(overviewBranch, /await activateView\('overview'(?:, \{[^}]*\})?\)/, 'overview-week must route back through activateView(), which itself owns ++overviewRequestId');
-});
 // Zeilen, ein Speichern, Tage beim Tippen verborgen und die Schreibreihenfolge
 // misst test-schedule-dialogs.js am laufenden Dialog. Hier bleibt die CSS-Seite
 // derselben Regel: die alte Akkordeonkarte hat keine Regeln mehr, und ein
@@ -1950,9 +1888,7 @@ test('R17/E1: the comparison view opens with your own lane, unless you chose you
   assert.deepEqual(pick({ saved: [], hasSaved: false, eligibleIds: [1, 2], ownId: null }), []);
   assert.deepEqual(pick({ saved: [], hasSaved: true, eligibleIds: [1, 2, 3], ownId: 2 }), [], 'a cleared selection is a choice and stays empty');
   assert.deepEqual(pick({ saved: [3, 1], hasSaved: true, eligibleIds: [1, 2, 3], ownId: 2 }), [1, 3], 'a saved selection wins, in household order');
-  const schedulePage = pageSource('schedule');
-  const loadFn = topFunction(schedulePage, 'async function load() {');
-  assert.match(loadFn, /selectedIds: initialOverviewSelection\(\{[\s\S]*?hasSaved: hasSavedOverviewSelection\(\),[\s\S]*?ownId: currentUserId,/);
+  // Dass load() die Regel mit gespeicherter Wahl und eigener Person ruft, misst test-schedule-page.js.
 });
 
 test('R17/E1: without anything to compare the start tab leads to the first action', async () => {
@@ -2142,12 +2078,6 @@ test('the reminder-offset select accepts a custom value beyond the fixed presets
   const optionsFn = schedulePage.slice(schedulePage.indexOf('export function reminderOffsetOptions('), schedulePage.indexOf('/**\n * S-23: "Custom...'));
   assert.match(optionsFn, /!REMINDER_OFFSET_PRESETS\.includes\(effective\)/);
   assert.match(optionsFn, /<option value="custom">/);
-});
-
-test('an overnight shift\'s continuation fragment in Overview names its end time, not the full origin-day range (S-30)', () => {
-  const schedulePage = pageSource('schedule');
-  const fnBody = schedulePage.slice(schedulePage.indexOf('function overviewEntryBlock('), schedulePage.indexOf('function scheduleOverviewEntryTitle('));
-  assert.match(fnBody, /entry\.__continuation\s*\n\s*\? t\('schedule\.continuesUntil', \{ time: clockText\(type\.end_time, \{ suffix: false \}\) \}\)/, 'a continuation block must use a distinct label naming only the end time, not clockLabel()\'s full origin-day range');
 });
 
 test('an "overtime tracking" toggle exists separate from the weekly-hours number, and turning it off suppresses the overtime card entirely (S-24)', () => {
