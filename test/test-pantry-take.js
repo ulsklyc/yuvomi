@@ -1373,3 +1373,34 @@ test('#3339/2: a step given up while it reads, replaced by a later tap, settles 
     cleanup();
   }
 });
+
+test('#3339/7: a reload dropped as stale settles from the newer load that won, and the next step needs no read of its own', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const undo = await take(page, '30');
+    // Mark M: the undo is booked (250), its answer lost, and the reload fails offline.
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    server.offline = false;
+    // Back online: the list reads (R_a), slowly.
+    const ra = gate();
+    server.hold.get = ra;
+    for (const fn of windowListeners.online ?? []) fn();
+    await until(() => server.reads.length === 1, 'R_a to be sent');
+    // A newer load from elsewhere (a save) lands first: it started after M, and the state holds it.
+    await P.loadPantry();
+    ra.release();
+    await drain();
+    await drain();
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => quiet(server)() && server.log.length === 3, 'the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'patch 150']);
+    assert.equal(server.reads.length, 2, 'the batch is known: no third read');
+  } finally {
+    cleanup();
+  }
+});

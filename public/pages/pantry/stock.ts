@@ -60,12 +60,13 @@ export function reloadList() {
     // (#3339/7): a take or undo still on its way would otherwise be counted
     // twice, once here and once in its answer's shift. Its answer settles the
     // batch first; an outcome that stays open marks it again, newer than
-    // this load, and this load settles nothing.
-    if (load != null) {
-      for (const id of [...unknownStock.keys()]) {
-        if (!hasQueuedWrite(id)) settleUnknownStock(id, load);
-        else queueWrite(id, async () => settleUnknownStock(id, load), { kind: 'settle' }).catch(() => {});
-      }
+    // this load, and this load settles nothing. Dropped as stale, the state
+    // holds the newer load that won: it started later still, so it settles
+    // as well (as in quantity.ts).
+    const settledBy = load ?? pantryMod._pantryAppliedLoad;
+    for (const id of [...unknownStock.keys()]) {
+      if (!hasQueuedWrite(id)) settleUnknownStock(id, settledBy);
+      else queueWrite(id, async () => settleUnknownStock(id, settledBy), { kind: 'settle' }).catch(() => {});
     }
     renderFilters();
     pantryHooks.renderList!();
