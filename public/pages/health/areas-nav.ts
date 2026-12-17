@@ -131,7 +131,6 @@ function syncDetailHead() {
   if (seal && seal.dataset.icon !== area.icon) {
     seal.dataset.icon = area.icon;
     draw(seal, html`<i data-lucide="${area.icon}"></i>`);
-    if (window.lucide) window.lucide.createIcons({ el: seal });
   }
 }
 

@@ -24,13 +24,13 @@ import { writeTabToUrl, tabCaps, TAB_CAPS } from '../tabs.ts';
 import { readOnly, READ_SAFE_ACTIONS } from '../read-only.ts';
 import { categoryLabel, expenseCategories, categoryColors, getMonthName } from '../categories.ts';
 import { viewCurrency, accountName } from '../accounts.ts';
-import { setHtml, formatAmount, isForecastMonth, amountByRole, transferSummaryHtml } from '../format.ts';
+import { setHtml, formatAmount, isForecastMonth, amountByRole, transferSummary } from '../format.ts';
 import { responsibleFilterLabel, toggleResponsibleFilter } from '../responsible.ts';
 import { watchAsideFit } from '../shell/fit.ts';
 import { reloadMonth, loadBudgetMeta, reportMetaError, loadAccounts, findEntry } from '../data.ts';
-import { ledgerSortNoteHtml, listToolsMenuHtml } from './ledger-tools.ts';
-import { statementCreditLimitHtml, ledgerStatusText, renderEntries, runLedgerSearch, togglePlanned, categoryFilterLabel } from './ledger.ts';
-import { renderTrend, categoryBlocks, balanceGlanceHtml, chartIncomeLine, chartHasMore, chartMoreLabel, chartSummary, renderCategoryBars, renderSubcategoryBreakdowns, toggleCategoryChart, toggleBalanceDetails } from './overview.ts';
+import { ledgerSortNote, listToolsMenu } from './ledger-tools.ts';
+import { statementCreditLimit, ledgerStatusText, renderEntries, runLedgerSearch, togglePlanned, categoryFilterLabel } from './ledger.ts';
+import { renderTrend, categoryBlocks, balanceGlance, chartIncomeLine, chartHasMore, chartMoreLabel, chartSummary, renderCategoryBars, renderSubcategoryBreakdowns, toggleCategoryChart, toggleBalanceDetails } from './overview.ts';
 import { openConfirmBookingModal } from '../entry-actions.ts';
 import { openBudgetModal } from '../dialogs/entry-form.ts';
 import { openEntryReadView } from '../dialogs/entry-read.ts';
@@ -156,7 +156,7 @@ export function renderBody() {
          einspaltig dieselbe bleibt (Bilanz, Kategorien, Buchungen). -->
     <div class="budget-overview">
     ${monthEmpty ? nothing : html`<div class="budget-overview__aside">
-    ${balanceGlanceHtml(s, { expensesOnly, forecast, balanceTone })}
+    ${balanceGlance(s, { expensesOnly, forecast, balanceTone })}
     <div class="budget-balance-details${state.balanceExpanded ? ' is-expanded' : ''}" id="budget-balance-details">
     <!-- Kopfzeile der Bilanz: Titel links, "Nur Ausgaben" rechts - der
          Umschalter wirkt nur auf die Karten darunter und steht deshalb in
@@ -180,7 +180,7 @@ export function renderBody() {
     <div class="metric-grid${expensesOnly ? ' metric-grid--expenses-only' : ' metric-grid--led'}">
       ${expensesOnly ? expensesCard : [incomeCard, expensesCard, balanceCard]}
     </div>
-    ${transferSummaryHtml(s)}
+    ${transferSummary(s)}
     </div>
     ${pendingNote}
 
@@ -222,7 +222,7 @@ export function renderBody() {
             <span>${accountName(state.accountFilterId)}</span>
             <i data-lucide="x" class="icon-sm" aria-hidden="true"></i>
           </button>
-          ${statementCreditLimitHtml()}` : nothing}
+          ${statementCreditLimit()}` : nothing}
           ${state.responsibleFilterId != null ? html`
           <button class="budget-account-chip" id="budget-clear-responsible-filter" type="button"
                   aria-label="${t('budget.clearResponsibleFilter')}">
@@ -230,8 +230,8 @@ export function renderBody() {
             <span>${responsibleFilterLabel(state)}</span>
             <i data-lucide="x" class="icon-sm" aria-hidden="true"></i>
           </button>` : nothing}
-          ${budgetChipHtml()}
-          ${ledgerSortNoteHtml()}
+          ${budgetChip()}
+          ${ledgerSortNote()}
         </div>
         <!-- Suche im Hauptbuch (C6): das geteilte Feld im Kopf der Liste, die es
              filtert - mobil in seiner Icon-Form (layout.css, .section-toolbar),
@@ -245,7 +245,7 @@ export function renderBody() {
     clearLabel: t('common.searchClear'),
     className: 'budget-list-header__search',
   }))}
-        <div class="budget-list-header__actions">${listToolsMenuHtml()}</div>
+        <div class="budget-list-header__actions">${listToolsMenu()}</div>
       </div>
       <div class="budget-subcategory-breakdown">
         ${renderSubcategoryBreakdowns()}
@@ -499,7 +499,7 @@ function wireOverview(body: Element) {
   // nativen click, der ueber die Delegation oben im Edit-Modal landet.
 }
 
-export function budgetChipHtml(): Markup {
+export function budgetChip(): Markup {
   let chip: Markup = nothing;
   if (state.categoryFilter != null) {
     if (state.subcategoryFilter != null) {

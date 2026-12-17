@@ -226,7 +226,7 @@ export function renderEntries(): Markup {
       </div>`)}`;
   }
 
-  return ledgerSectionsHtml(rows);
+  return ledgerSections(rows);
 }
 
 /* Wie viele geplante Zeilen eingeklappt stehen. */
@@ -281,7 +281,7 @@ export function plannedToggleLabel(expanded: boolean, count: number): string {
  * Der Aufklapp-Zustand gilt fuer den Monat, in dem er gesetzt wurde
  * (`plannedExpandedMonth`), und wird nicht gespeichert.
  */
-export function ledgerSectionsHtml(rows: BudgetEntry[]): Markup {
+export function ledgerSections(rows: BudgetEntry[]): Markup {
   // „Geplant" und „Gebucht" sind UNTERTITEL von „Transaktionen" (R17): beide
   // standen als 20px-Abschnittstitel 17px unter einem 20px-Abschnittstitel -
   // zwei gleich grosse Ueberschriften uebereinander. `u-compact` ist die Stufe
@@ -347,7 +347,7 @@ export function togglePlanned(button: Element): void {
  * ueber dasselbe Konto. Nur fuer Kreditkarten: der Dialog zeigt und speichert das
  * Feld nur dort (am-credit-fields).
  */
-export function statementCreditLimitHtml(): Markup {
+export function statementCreditLimit(): Markup {
   const account = (state.accounts ?? []).find((a) => a.id === state.accountFilterId);
   if (!account) return nothing;
   const currency = account.currency || state.currency;

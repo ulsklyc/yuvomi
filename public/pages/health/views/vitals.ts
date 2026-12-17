@@ -137,7 +137,6 @@ export function renderVitalsShell() {
     <div class="health-vitals__more" id="health-vitals-more"></div>
     <div class="health-vitals__detail" id="health-vitals-detail"></div>
   `);
-  if (window.lucide) window.lucide.createIcons({ el: vitals.root });
   // Die Zeitraum-Leiste entsteht mit jeder Auswahl neu (renderVitalsShell):
   // der Schluessel laesst die gleitende Kapsel von der alten Stelle kommen
   // (Kanon, Runde 7 D8).

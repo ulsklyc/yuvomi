@@ -167,7 +167,6 @@ function renderVitalSheet(host: HTMLElement | null) {
       : active!.dataset?.sheetStep ? `[data-sheet-step="${active!.dataset.sheetStep}"]` : null)
     : null;
   draw(host, vitalSheetMarkup(metric));
-  if (window.lucide) window.lucide.createIcons({ el: host });
   drawChartOnce(`health-vital-sheet-${metric.type}`, { lines: host.querySelector<HTMLElement>('.health-chart__lines') });
   wireTablistKeys(host);
   attachSegmentIndicator(host.querySelector<HTMLElement>('.health-vital-sheet__ranges')!, { key: 'health-vital-sheet-range' });

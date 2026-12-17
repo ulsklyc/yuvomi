@@ -117,7 +117,6 @@ export function renderPage(container: HTMLElement): void {
     </div>
   `);
 
-  if (window.lucide) window.lucide.createIcons({ el: container });
 }
 
 export function bindListEvents(): void {

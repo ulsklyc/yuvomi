@@ -14,7 +14,7 @@ import type { BudgetEntry, BudgetMember, BudgetPageState } from './types.ts';
  * Der Zustaendigen-Picker einer Buchung (#1057), als eigene Funktion, damit
  * sich pruefen laesst, wann er erscheint und wen er anbietet.
  */
-export function responsiblePickerHtml({ members, entry, isEdit }: { members: BudgetMember[]; entry: BudgetEntry | null; isEdit: boolean }): Markup {
+export function responsiblePicker({ members, entry, isEdit }: { members: BudgetMember[]; entry: BudgetEntry | null; isEdit: boolean }): Markup {
   // Gezaehlt wird die ERGAENZTE Liste: nennt eine Buchung schon Personal oder
   // einen Gast, gibt es auch mit einem Mitglied etwas zu sehen und zu entfernen.
   const people = withChosenPeople(members, isEdit ? entry!.responsible_users : []);

@@ -43,10 +43,10 @@ const LEDGER_SORT_LABELS: Record<string, string> = {
 
 /**
  * Die leise Zeile im Listenkopf, solange nicht nach Datum sortiert ist - dasselbe
- * Muster wie die Sortierzeile der Darlehen (loanSortNoteHtml): die Wahl wird
+ * Muster wie die Sortierzeile der Darlehen (loanSortNote): die Wahl wird
  * gemerkt, die Zeile sagt, wonach, und ein Tipp oeffnet das Menue.
  */
-export function ledgerSortNoteHtml(): Markup {
+export function ledgerSortNote(): Markup {
   const sort = ledgerSort();
   if (sort === DEFAULT_LEDGER_SORT) return nothing;
   return html`<button type="button" class="budget-list-header__filter budget-ledger-sort-note" id="budget-ledger-sort-note"
@@ -54,7 +54,7 @@ export function ledgerSortNoteHtml(): Markup {
 }
 
 /** Ein Eintrag einer Einfachauswahl im Werkzeug-Menue, mit Haken. */
-export function menuRadioHtml({ on, attr, value, label }: {
+export function menuRadio({ on, attr, value, label }: {
   on: boolean;
   attr: string;
   value: string | number;
@@ -76,27 +76,27 @@ export function menuRadioHtml({ on, attr, value, label }: {
  * an einen Kontoauszug. Beides ordnet bzw. filtert nur und bleibt bei
  * `budget: read` stehen.
  */
-function ledgerViewMenuHtml(): Markup[] {
+function ledgerViewMenu(): Markup[] {
   const sort = ledgerSort();
   const groups = [html`
       <div class="popover-menu__group" role="group" aria-labelledby="budget-ledger-sort-label">
         <div class="popover-menu__label" id="budget-ledger-sort-label">${t('budget.ledgerSortLabel')}</div>
-        ${LEDGER_SORTS.map((id) => menuRadioHtml({ on: sort === id, attr: 'data-ledger-sort', value: id, label: t(LEDGER_SORT_LABELS[id]) }))}
+        ${LEDGER_SORTS.map((id) => menuRadio({ on: sort === id, attr: 'data-ledger-sort', value: id, label: t(LEDGER_SORT_LABELS[id]) }))}
       </div>`];
   const accounts = (state.accounts ?? []).filter((a) => !a.archived || a.id === state.accountFilterId);
   if (accounts.length) {
     groups.push(html`
       <div class="popover-menu__group" role="group" aria-labelledby="budget-ledger-account-label">
         <div class="popover-menu__label" id="budget-ledger-account-label">${t('budget.accountLabel')}</div>
-        ${menuRadioHtml({ on: state.accountFilterId == null, attr: 'data-ledger-account', value: '', label: t('budget.ledgerAccountsAll') })}
-        ${accounts.map((a) => menuRadioHtml({ on: state.accountFilterId === a.id, attr: 'data-ledger-account', value: a.id, label: a.name }))}
+        ${menuRadio({ on: state.accountFilterId == null, attr: 'data-ledger-account', value: '', label: t('budget.ledgerAccountsAll') })}
+        ${accounts.map((a) => menuRadio({ on: state.accountFilterId === a.id, attr: 'data-ledger-account', value: a.id, label: a.name }))}
       </div>`);
   }
   return groups;
 }
 
-export function listToolsMenuHtml(): Markup {
-  const items: Array<Markup | Markup[]> = [ledgerViewMenuHtml()];
+export function listToolsMenu(): Markup {
+  const items: Array<Markup | Markup[]> = [ledgerViewMenu()];
   if (state.entries.some((e) => e.responsible_users?.length)) {
     const on = state.groupByResponsible;
     items.push(html`

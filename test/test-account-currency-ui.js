@@ -158,12 +158,12 @@ test('Filter: ohne Kontofilter bleibt die Budget-Waehrung, mit Filter gilt die d
 });
 
 test('Filter: Bilanz-Kurzzeile und Umbuchungskarte stehen zusammen in der Kontowaehrung', () => {
-  const glance = withState({ accountFilterId: 3 }, () => budgetUi.balanceGlanceHtml(SUMMARY, { expensesOnly: false, forecast: false, balanceTone: '' }));
+  const glance = withState({ accountFilterId: 3 }, () => budgetUi.balanceGlance(SUMMARY, { expensesOnly: false, forecast: false, balanceTone: '' }));
   for (const n of [600, 1000, 400]) {
     assert.ok(glance.includes(formatMoney(n, 'USD').replace('-', '')) || glance.includes(formatMoney(n, 'USD')), `${n} in USD`);
   }
   assert.ok(!glance.includes(currencySymbol('EUR')), 'kein Euro-Zeichen im Kontofilter');
-  const transfers = withState({ accountFilterId: 3 }, () => budgetUi.transferSummaryHtml(SUMMARY));
+  const transfers = withState({ accountFilterId: 3 }, () => budgetUi.transferSummary(SUMMARY));
   assert.ok(transfers.includes(currencySymbol('USD')), 'Eingang und Ausgang in USD');
   assert.ok(!transfers.includes(currencySymbol('EUR')));
 });

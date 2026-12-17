@@ -109,7 +109,6 @@ export function renderLabsShell() {
         { menuId: 'health-person-menu-labs', label: t('health.labs.personsLabel') }))}
       ${readOnlyBannerMarkup(labs.members, labs.personId, canEditFor(labs.personId, labs.meId), labs.meId)}
       ${areaEmptyHtml('/health/labs', { action: canAdd ? { id: 'labs-add-first', label: t('health.labs.add') } : null })}`);
-    if (window.lucide) window.lucide.createIcons({ el: labs.root });
     wireLabs();
     labs.root.querySelector('[data-action="labs-add-first"]')?.addEventListener('click', () => openLabModal(null));
     refreshHealthFab();
@@ -126,7 +125,6 @@ export function renderLabsShell() {
     <div class="health-labs__list" id="health-labs-list">${labReportListMarkup()}</div>
     <div class="health-labs__detail" id="health-labs-detail">${labDetailMarkup()}</div>
   `);
-  if (window.lucide) window.lucide.createIcons({ el: labs.root });
   wireLabs();
   refreshHealthFab();
 }
@@ -439,7 +437,6 @@ export function wireLabs() {
     const host = labs.root!.querySelector('#health-labs-detail');
     if (!host) return;
     draw(host as HTMLElement, labDetailMarkup());
-    if (window.lucide) window.lucide.createIcons({ el: host });
     wireLabsDetail();
     const scope = host.querySelector(inList ? '.health-lab-rows' : '.health-lab-table');
     [...(scope?.querySelectorAll<HTMLElement>('[data-lab-trend]') ?? [])].find((b) => b.dataset.labTrend === name)?.focus();
@@ -465,7 +462,6 @@ export function wireLabsDetail() {
     const host = labs.root!.querySelector('#health-labs-detail');
     if (!host) return;
     draw(host as HTMLElement, labDetailMarkup());
-    if (window.lucide) window.lucide.createIcons({ el: host });
     wireLabsDetail();
     const scope = host.querySelector(inList ? '.health-lab-rows' : '.health-lab-table');
     [...(scope?.querySelectorAll<HTMLElement>('[data-lab-trend]') ?? [])].find((b) => b.dataset.labTrend === name)?.focus();

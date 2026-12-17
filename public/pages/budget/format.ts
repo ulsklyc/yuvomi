@@ -42,7 +42,7 @@ export function formatAmount(n: number, currency = state.currency): string {
  * Kontostand, aber in keiner Karte. Dann zwei Zeilen, Eingang und Ausgang,
  * mit Vorzeichen und bewusst ohne Netto - die Bilanz bleibt Einnahmen minus
  * Ausgaben. Der Server liefert `transfers_in` nur im Kontofilter. */
-export function transferSummaryHtml(s: BudgetSummary): Markup {
+export function transferSummary(s: BudgetSummary): Markup {
   const out = Number(s?.transfers) || 0;
   const filtered = state.accountFilterId && s?.transfers_in !== undefined;
   if (!filtered) {

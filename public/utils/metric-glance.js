@@ -4,7 +4,7 @@
  * Mobil standen in Abos vier Kennzahl-Karten (2x2, 200px), in Darlehen drei
  * Karten plus eine Summenzeile, in Aufteilung der Saldo-Block vor dem ersten
  * Objekt - die erste Abo-Zeile bei y=478 von 844. Die Budget-Uebersicht hatte
- * die Loesung schon (`balanceGlanceHtml` in budget.js): EINE Zeile im
+ * die Loesung schon (`balanceGlance` in budget.js): EINE Zeile im
  * Zeilentraeger nennt die Leitzahl und daneben zwei Nebenwerte, ein Tipp
  * klappt die Karten auf. Diese Datei ist dieselbe Zeile fuer die anderen
  * Budget-Reiter - Markup und Klassen der Uebersicht (`.budget-glance*`,

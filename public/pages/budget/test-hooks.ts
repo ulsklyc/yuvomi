@@ -7,17 +7,17 @@ import { tabCaps, tabFromQuery, tabSearch, writeTabToUrl } from './tabs.ts';
 import { readOnly, READ_SAFE_ACTIONS, WRITE_HOOKS, readOnlyLatch } from './read-only.ts';
 import { subcategoryChoice } from './categories.ts';
 import { viewCurrency } from './accounts.ts';
-import { transferSummaryHtml, summaryWith, currentMonth } from './format.ts';
+import { transferSummary, summaryWith, currentMonth } from './format.ts';
 import { LOAN_REFUSALS, loanSaveError, BUDGET_REFUSALS, budgetError, showBudgetError } from './refusals.ts';
-import { responsiblePickerHtml, responsibleFilterName, toggleResponsibleFilter, responsibleFilterLabel } from './responsible.ts';
+import { responsiblePicker, responsibleFilterName, toggleResponsibleFilter, responsibleFilterLabel } from './responsible.ts';
 import { syncHeadFit } from './shell/fit.ts';
 import { loadMonth } from './data.ts';
-import { listToolsMenuHtml } from './views/ledger-tools.ts';
+import { listToolsMenu } from './views/ledger-tools.ts';
 import { entryRows } from './views/entry-rows.ts';
 import { renderLoanCard, loanNextDueLabel, loanPaymentDate } from './views/loan-card.ts';
-import { visibleEntries, renderEntries, splitLedger, ledgerSectionsHtml, togglePlanned, PLANNED_PREVIEW_ROWS, ledgerStatusText } from './views/ledger.ts';
-import { renderTrend, categoryBlocks, chartHasMore, chartSummary, renderCategoryBars, balanceGlanceHtml, CHART_LEAD, toggleCategoryChart, renderSubcategoryBreakdowns, toggleBalanceDetails } from './views/overview.ts';
-import { loanFormFieldsHtml, wireLoanFormFields } from './dialogs/loan-form.ts';
+import { visibleEntries, renderEntries, splitLedger, ledgerSections, togglePlanned, PLANNED_PREVIEW_ROWS, ledgerStatusText } from './views/ledger.ts';
+import { renderTrend, categoryBlocks, chartHasMore, chartSummary, renderCategoryBars, balanceGlance, CHART_LEAD, toggleCategoryChart, renderSubcategoryBreakdowns, toggleBalanceDetails } from './views/overview.ts';
+import { loanFormFields, wireLoanFormFields } from './dialogs/loan-form.ts';
 import { occurrenceSeriesBody, anchorSeriesBody, deleteEntrySeries } from './dialogs/series.ts';
 import { deleteEntry, openConfirmBookingModal } from './entry-actions.ts';
 import { markLoanPayment, saveLoanFromPanel, openLoanModal } from './dialogs/loan-save.ts';
@@ -28,8 +28,8 @@ import { loanReportDetails } from './dialogs/loan-report.ts';
 import { renderAccountsPage } from './views/accounts.ts';
 import { renderLoansPage, wireLoanCards, renderLoanPaymentEntry, loanRowTitle, renderLoanTransactions } from './views/loans.ts';
 import { clearBudgetFilters, onBudgetBodyClick, toggleCategoryFilter, toggleSubcategoryFilter, focusFilterResult } from './views/filters.ts';
-import { monthNavHtml, resetSessionFilters, syncCurrentButton, stepPeriod, jumpToCurrentPeriod, changeTab } from './shell/nav.ts';
-import { updateTabs, renderBody, budgetChipHtml } from './views/body.ts';
+import { monthNav, resetSessionFilters, syncCurrentButton, stepPeriod, jumpToCurrentPeriod, changeTab } from './shell/nav.ts';
+import { updateTabs, renderBody, budgetChip } from './views/body.ts';
 
 // Nur fuer Tests (Muster wie calendar.js/meals.js): der Zeitraum-Kopf und die
 // Sichtbarkeitsregel des „Aktuell"-Resets sind verhaltensgetrieben gepinnt
@@ -46,12 +46,12 @@ const testDoor = {
   // #2302: der Betrag im Buchungsdialog folgt der Waehrung des Kontos.
   bindEntryAccountCurrency,
   // #2302: im Kontofilter steht die Uebersicht in der Waehrung des Kontos.
-  viewCurrency, transferSummaryHtml, entryRows, renderTrend,
-  monthNavHtml,
+  viewCurrency, transferSummary, entryRows, renderTrend,
+  monthNav,
   // #1775: das Datum eines neuen Eintrags folgt dem gezeigten Zeitraum.
   newEntryDefaultDate,
   // #1648: die EINE Feldliste des Darlehens und ihre Verdrahtung, als Programm.
-  loanFormFieldsHtml,
+  loanFormFields,
   wireLoanFormFields,
   // #1656: Absage des Servers -> Feld und Satz.
   LOAN_REFUSALS,
@@ -73,8 +73,8 @@ const testDoor = {
   chartHasMore,
   chartSummary,
   renderCategoryBars,
-  balanceGlanceHtml,
-  listToolsMenuHtml,
+  balanceGlance,
+  listToolsMenu,
   CHART_LEAD,
   syncCurrentButton,
   tabCaps,
@@ -90,7 +90,7 @@ const testDoor = {
   currentMonth,
   state,
   // #1228: Zustaendigen-Picker fuer test:people-pickers.
-  responsiblePickerHtml,
+  responsiblePicker,
   responsibleFilterName,
   toggleResponsibleFilter,
   responsibleFilterLabel,
@@ -113,7 +113,7 @@ const testDoor = {
   readOnlyLatch,
   renderEntries,
   // R17/E4: die Liste der Uebersicht als "Geplant" und "Gebucht".
-  splitLedger, ledgerSectionsHtml, togglePlanned, PLANNED_PREVIEW_ROWS,
+  splitLedger, ledgerSections, togglePlanned, PLANNED_PREVIEW_ROWS,
   renderAccountsPage,
   renderLoansPage,
   renderLoanCard,
@@ -161,7 +161,7 @@ const testDoor = {
   },
   // #1593: Kategorie-Filter - Aufschluesselung, Chip und Statuszeile als Programm.
   renderSubcategoryBreakdowns,
-  budgetChipHtml,
+  budgetChip,
   ledgerStatusText,
   // #1593: "Filter leeren" und der Fokus danach gegen einen Test-Container.
   clearBudgetFiltersForTest(container: HTMLElement) {

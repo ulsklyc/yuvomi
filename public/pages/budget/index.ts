@@ -21,7 +21,7 @@ import { watchHeadFit } from './shell/fit.ts';
 import { loadBudgetMeta, loadMonth, loadAccounts, reportMetaError } from './data.ts';
 import { openEntryReadView } from './dialogs/entry-read.ts';
 import { onBudgetBodyClick } from './views/filters.ts';
-import { resetSessionFilters, monthNavHtml, syncCurrentButton, wireNav } from './shell/nav.ts';
+import { resetSessionFilters, monthNav, syncCurrentButton, wireNav } from './shell/nav.ts';
 import { renderBody } from './views/body.ts';
 
 export async function render(container: HTMLElement, { user }: { user?: { access_scope?: string; [key: string]: any } | null }) {
@@ -71,7 +71,7 @@ export async function render(container: HTMLElement, { user }: { user?: { access
         <!-- Der Kopf-Slot bleibt auf jedem Tab besetzt: entweder Stepper oder
              ein ruhiger Kontexttext. Eine Lücke machte jeden Tabwechsel zur
              Neuorientierung (Critique 2026-07-30, P1). -->
-        <div class="page-toolbar__center budget-nav__month">${monthNavHtml()}</div>
+        <div class="page-toolbar__center budget-nav__month">${monthNav()}</div>
         ${state.budgetMode === 'personal' ? html`
         <div class="budget-scope" role="tablist" aria-label="${t('budget.scopeLabel')}">
           ${[['mine', t('budget.scopeMine')], ['household', t('budget.scopeHousehold')]].map(([id, label]) => {
@@ -122,13 +122,13 @@ export async function render(container: HTMLElement, { user }: { user?: { access
 
   budgetBody?.addEventListener('click', (event) => onBudgetBodyClick(event, budgetBody));
 
-  // Werkzeug-Menue der Buchungsliste (listToolsMenuHtml): Position, Schliessen
+  // Werkzeug-Menue der Buchungsliste (listToolsMenu): Position, Schliessen
   // und Pfeiltasten haengen an der stabilen Wurzel, nicht am ersetzten Panel.
   installPopoverMenus(container);
 
   // Vor dem ersten Laden synchronisieren, nicht erst danach: `state.month` und
   // `state.activeTab` stehen schon, also kann „Aktuell" seinen Zielzustand VOR
-  // dem ersten Bildaufbau bekommen. Sonst rendert monthNavHtml() ihn sichtbar,
+  // dem ersten Bildaufbau bekommen. Sonst rendert monthNav() ihn sichtbar,
   // der Ladevorgang laeuft, und erst renderBody() (nach dem Await) versteckt
   // ihn wieder - ein sichtbares Aufblitzen bei jedem frischen Laden von
   // /budget (PR #1200 Review, Befund 5).

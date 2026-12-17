@@ -126,7 +126,6 @@ export function renderActivityShell() {
         { menuId: 'health-person-menu-activity', label: t('health.activity.personsLabel') }))}
       ${readOnlyBannerMarkup(activity.members, activity.personId, canEditFor(activity.personId, activity.meId), activity.meId)}
       ${areaEmptyHtml('/health/activity', { action: canAdd ? { id: 'activity-add', label: t('health.activity.add') } : null })}`);
-    if (window.lucide) window.lucide.createIcons({ el: activity.root });
     wireActivity();
     refreshHealthFab();
     return;
@@ -158,7 +157,6 @@ export function renderActivityShell() {
       : html`<div class="health-activity__chart">${activityChartMarkup(summary)}</div>`}
     ${totals.count === 0 ? nothing : html`<div class="health-activity__log">${activityLogMarkup(weekRows)}</div>`}
   `);
-  if (window.lucide) window.lucide.createIcons({ el: activity.root });
   drawHealthCharts(activity.root, 'health-activity');
   wireActivity();
   refreshHealthFab();

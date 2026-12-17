@@ -188,7 +188,6 @@ export function renderCycleShell() {
       ${prediction.hasData ? cycleHistoryMarkup(darf) : nothing}
       ${cycleFooterMarkup(darf)}
     `);
-    if (window.lucide) window.lucide.createIcons({ el: cycle.root });
     wireCycle();
     refreshHealthFab();
     return;
@@ -207,7 +206,6 @@ export function renderCycleShell() {
     // sekundaer daneben - nie zwei Primaere in einer Ansicht (R23 D14).
     action: darf ? { label: t('health.cycle.add'), icon: 'plus', tone: 'secondary', attrs: { 'data-action': 'cycle-add-period' } } : undefined,
   }))}`);
-    if (window.lucide) window.lucide.createIcons({ el: cycle.root });
     wireCycle();
     refreshHealthFab();
     return;
@@ -244,7 +242,6 @@ export function renderCycleShell() {
     ${cycleHistoryMarkup(darf)}
     ${cycleFooterMarkup(darf, prediction)}
   `);
-  if (window.lucide) window.lucide.createIcons({ el: cycle.root });
   wireCycle();
   refreshHealthFab();
 }

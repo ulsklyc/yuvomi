@@ -170,7 +170,6 @@ export function renderResultEditor(panel: HTMLElement, report: LabReportRow | nu
   draw(host, html`
     ${list}
     ${resultFormMarkup(editing)}`);
-  if (window.lucide) window.lucide.createIcons({ el: host });
   wireResultEditor(panel, report, editing);
 }
 
@@ -252,7 +251,6 @@ function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: Lab
     const flag = deriveFlag((valueEl?.value)!, (lowEl?.value)!, (highEl?.value)!);
     if (!flag) { preview.replaceChildren(); return; }
     draw(preview, html`<span class="health-results-preview__label">${t('health.labs.results.flagPreview')}</span>${flagIndicatorMarkup(flag)}`);
-    if (window.lucide) window.lucide.createIcons({ el: preview });
   };
   [valueEl, lowEl, highEl].forEach((el) => el?.addEventListener('input', updatePreview));
 

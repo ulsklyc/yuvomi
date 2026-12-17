@@ -113,7 +113,6 @@ function drawList(container: HTMLElement, { animate = false } = {}) {
   if (!contacts.length) {
     const filtered = Boolean(state.searchQuery || state.activeCategory);
     draw(container, contactsEmptyStateHtml(filtered));
-    if (window.lucide) window.lucide.createIcons({ el: container });
     state._md?.refresh();
     return;
   }
@@ -138,7 +137,6 @@ function drawList(container: HTMLElement, { animate = false } = {}) {
       </div>
     `)}`);
 
-  if (window.lucide) window.lucide.createIcons({ el: container });
   // Entrance-Stagger nur beim echten Erst-Load — nicht bei jedem Such-/Filter-
   // Render (sonst flackert die Liste bei jeder Tastatureingabe).
   if (animate) stagger(container.querySelectorAll('.contact-item'), { host: container });

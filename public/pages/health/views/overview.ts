@@ -163,7 +163,6 @@ export function renderOverviewShell() {
     ${overviewGridMarkup()}
     ${disclaimerMarkup()}
   `);
-  if (window.lucide) window.lucide.createIcons({ el: overview.root });
   wireOverview();
   applyOverviewStatuses();
   maybeRevealAreaStatuses();
