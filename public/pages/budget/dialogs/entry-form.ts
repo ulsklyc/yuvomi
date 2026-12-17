@@ -114,6 +114,8 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
   const curInterval = isEdit && entry!.recurrence_interval ? entry!.recurrence_interval : 'monthly';
   // „Alle N" (#636). Bestandsserien tragen 1, solange niemand etwas anderes wählt.
   const curCount = Math.min(MAX_INTERVAL_COUNT, Math.max(1, Number(isEdit && entry!.recurrence_interval_count) || 1));
+  const editSeries = entry as unknown as { series_end_date?: string; series?: { end_date?: string } } | null;
+  const curEndDate = (isEdit && (editSeries?.series_end_date ?? editSeries?.series?.end_date)) || '';
 
   // KEINE VORBELEGTE KATEGORIE (Re-Critique 2026-09-27, A5 P2-4). Die erste
   // Kategorie stand vorgewaehlt - "Wohnen / Zuhause" mit "Miete / Kreditrate":
@@ -152,6 +154,11 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
    * Felder ueber ihre ids. */
   const recurrenceFields: Markup[] = [
     html`${foreign(budgetIntervalFieldsHtml('bm', curInterval, curCount))}`,
+    html`
+      <div class="form-group">
+        <label class="form-label" for="bm-end-date">${t('budget.seriesEndDateLabel')}</label>
+        <yuvomi-datepicker type="date" id="bm-end-date" value="${curEndDate}"></yuvomi-datepicker>
+      </div>`,
     html`${foreign(formSwitchRowHtml({
       label: t('budget.virtualBudgetLabel'), checked: Boolean(isEdit && entry!.recurrence_virtual),
       hint: t('budget.virtualBudgetHint'), hintId: 'bm-virtual-hint', attrs: { id: 'bm-virtual' },
@@ -580,6 +587,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         const recurring  = panel.querySelector('#bm-recurring').checked ? 1 : 0;
         const interval   = panel.querySelector('#bm-interval').value;
         const intervalN  = Math.min(MAX_INTERVAL_COUNT, Math.max(1, parseInt(panel.querySelector('#bm-interval-count').value, 10) || 1));
+        const endDate    = panel.querySelector('#bm-end-date')?.value || null;
         const virtual    = recurring && panel.querySelector('#bm-virtual').checked ? 1 : 0;
         const confirmChecked = !isLoanPayment && panel.querySelector('#bm-confirm-first').checked ? 1 : 0;
         const confirmFirst = recurring ? confirmChecked : 0;
@@ -623,6 +631,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
             recurrence_interval_count: intervalN,
             recurrence_virtual: virtual,
             recurrence_confirm: confirmFirst,
+            ...(recurring && endDate !== undefined ? { end_date: endDate } : {}),
             is_pending: isPending,
           };
           if (accountId !== undefined) body.account_id = accountId;

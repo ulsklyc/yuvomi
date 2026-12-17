@@ -1587,6 +1587,7 @@
         "intervalMonthly": "Aylık",
         "intervalWeekly": "Haftalık",
         "intervalYearly": "Yıllık",
+        "seriesEndDateLabel": "Bitiş tarihi (isteğe bağlı)",
         "confirmFirstLabel": "Yalnızca onaydan sonra işle",
         "confirmFirstHint": "Oluşturulan her kayıt onayınızı bekler. O ana kadar listede görünür ama hiçbir toplama girmez - onaylarken tutarı ve tarihi düzeltebilirsiniz.",
         "confirmFirstHintSingle": "Bu kayıt onayını bekler. O zamana kadar listede görünür ama hiçbir toplama dahil edilmez - onaylarken tutarı ve tarihi değiştirebilirsin.",
