@@ -13,7 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { withBudget, renderBudget, entryRow, accountRow, deferred, settle } from './budget-harness.js';
+import { withBudget, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod } from './budget-harness.js';
 import { stylesheet, token, elementOf, px, PHONE, DESKTOP, at } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
 
@@ -367,8 +367,11 @@ test('Einspaltig endet jeder Reiter an der Kante des Kopfs, auch Plan und Statis
     await withBudget({ tab }, async (page) => {
       const panel = /** @type {FakeEl} */ (page.container.querySelector('.budget-tab-panel'));
       const inner = panel.querySelector('.app-page') ?? panel;
+      // Container und Fenster liegen absichtlich auf verschiedenen Seiten von
+      // 960px (#3369 Review): gilt die Regel, dann wegen des Containers.
       for (const el of [panel, inner]) {
-        assert.equal(css.value(el, '--page-measure', { env: { ...PHONE, containers: { 'budget-page': 600 } } }), '100%', `${tab}: ${el.className}`);
+        assert.equal(css.value(el, '--page-measure', { env: { ...DESKTOP, containers: { 'budget-page': 600 } } }), '100%', `${tab}: ${el.className}, schmaler Container im Desktop-Fenster`);
+        assert.notEqual(css.value(el, '--page-measure', { env: { ...PHONE, containers: { 'budget-page': 1200 } } }), '100%', `${tab}: ${el.className}, breiter Container im Telefon-Fenster`);
       }
     });
   }
@@ -449,4 +452,25 @@ test('#1781: ein Neuladen waehrend eines Schritts laedt den angefragten Monat, n
     assert.equal(page.state.month, '2026-11');
     assert.equal(page.container.querySelector('#budget-label')?.textContent, 'November 2026');
   });
+});
+
+test('Abraeumen: jeder Modulzaehler aus budget/state.ts steht nach einem Fall wieder am Anfang', async () => {
+  // Der Harness setzt budgetMod aus einer frischen Instanz von state.ts zurueck,
+  // nicht aus einer Liste: ein neuer Zaehler, den das Abraeumen nicht kennt,
+  // liefe sonst still in den naechsten Fall (#3369 Review). Verglichen wird
+  // ueber die Schluessel BEIDER Seiten gegen die nie gezeichnete Instanz.
+  const budgetMod = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ ((await import('../public/pages/budget/state.ts')).budgetMod));
+  const pristine = await pristineBudgetMod();
+  const budgetAnswer = (/** @type {string} */ path) => {
+    const q = new URL(path, 'http://x').searchParams.get('q');
+    return q == null ? { data: [MIETE] } : { data: [MIETE], meta: { truncated: false } };
+  };
+  await withBudget({ entries: [MIETE], answers: { '/budget': budgetAnswer } }, async (page) => {
+    await typeSearch(/** @type {FakeEl} */ (page.container.querySelector('#budget-ledger-search')), 'miete');
+    assert.ok(Number(budgetMod._ledgerSeq) > 0 && budgetMod._container != null,
+      'Vorbedingung: der Fall veraendert die Zaehler (Suche, Container)');
+  });
+  const keys = [...new Set([...Object.keys(pristine), ...Object.keys(budgetMod)])].sort();
+  const changed = keys.filter((key) => !Object.is(budgetMod[key], pristine[key]));
+  assert.deepEqual(changed, [], `nach dem Abraeumen anders als beim Laden: ${changed.join(', ')}`);
 });
