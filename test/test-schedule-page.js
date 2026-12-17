@@ -397,6 +397,20 @@ test('ein Neuaufbau desselben Reiters haelt seinen Scrollstand, ein anderer Reit
   });
 });
 
+// Die Sektion der Schichtarten ist auf dem Desktop ein Raster aus zwei
+// Spalten; alles ausser den Karten spannt ueber beide (schedule.css). Welche
+// Kinder die Seite direkt in die Sektion stellt, steht hier - test-schedule.js
+// prueft, dass genau diese Klassen die Spannregel tragen.
+test('die Sektion der Schichtarten stellt nur Kopf, Leerzustand, Liste und weitere Vorlagen direkt hinein', async () => {
+  for (const [types, want] of /** @type {const} */ ([[[], ['schedule-library__head', 'empty-state']], [[shiftTypeRow()], ['schedule-library__head', 'row-carrier', 'schedule-quickstart-actions--more']]])) {
+    await withSchedule({ types: [...types], path: '/schedule/shifts' }, async (page) => {
+      const section = at(page.container, '.schedule-library--shifts');
+      const kids = [...section.children].map((c) => String(c.getAttribute('class')).split(/\s+/).filter((k) => want.includes(/** @type {any} */ (k))).join(' '));
+      assert.deepEqual(kids, [...want]);
+    });
+  }
+});
+
 // R22 D5: das Etikett einer Schicht kommt aus EINER Regel - ein Kuerzel, das
 // den Namen nur wiederholt (24 vor "24-Stunden-Schicht", 1 vor "1. Stunde",
 // "n" vor "n"), faellt weg; ein Buchstabe vor einem Wort bleibt. Gemessen an
