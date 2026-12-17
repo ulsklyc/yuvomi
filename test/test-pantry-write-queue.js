@@ -158,3 +158,24 @@ test('a write that settles in time is not aborted, and other errors are no timeo
     Q.setWriteTimeoutMsForTest(null);
   }
 });
+
+test('a write sent alongside that never settles is aborted after the timeout as well, ends as an open outcome, and frees its batch', async () => {
+  Q.setWriteTimeoutMsForTest(20);
+  try {
+    const step = gate();
+    const first = Q.queueWrite(ID, async () => { await step.promise; }, { kind: 'step', seq: 1, quantity: 3 });
+    await drain();
+    /** @type {AbortSignal | null} */
+    let seen = null;
+    const resend = Q.sendAlongside(ID, (/** @type {AbortSignal} */ signal) => { seen = signal; return new Promise(() => {}); });
+    step.release();
+    await first;
+    const next = Q.queueWrite(ID, async () => 'next', { kind: 'take' });
+    const err = await /** @type {Promise<unknown>} */ (resend).catch((/** @type {unknown} */ e) => e);
+    assert.equal(Q.writeTimedOut(err), true, 'given up like a queued write: an open outcome');
+    assert.equal(/** @type {any} */ (seen)?.aborted, true, 'the resend is aborted');
+    assert.equal(await next, 'next', 'the batch writes again, although the resend never settled');
+  } finally {
+    Q.setWriteTimeoutMsForTest(null);
+  }
+});

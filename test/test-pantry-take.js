@@ -1154,3 +1154,28 @@ test('#3339/2: a step given up while it reads the unknown stock does not settle 
     cleanup();
   }
 });
+
+test('#3339/1: a keepalive resend that never answers gives up after the timeout: the batch is unknown, the list reads, and a take is not held behind it', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    const first = gate();
+    server.hold.patch = first;
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    // The resend hangs for good (the page went to the bfcache and came back).
+    server.hold.patch = gate();
+    P.intents.get(BUTTER_ID).flush();
+    await until(() => server.open === 2, 'the keepalive resend to be sent');
+    first.release();
+    await until(() => server.log.length === 1, 'the first PATCH to land');
+    await until(() => server.reads.length === 1, 'the list to be read after the resend gave up');
+    await take(page, '30');
+    await until(() => server.log.length === 2, 'the take to be booked');
+    assert.deepEqual(server.log, ['patch 150', 'take -30 -> 120'], 'the take is not held behind the hanging resend');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});

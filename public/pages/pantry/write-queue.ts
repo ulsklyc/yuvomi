@@ -77,15 +77,7 @@ export function queueWrite<T>(id: number, write: (signal: AbortSignal) => Promis
   batch.pending += 1;
   const run = batch.tail.then(() => {
     batch.running = running;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const expired = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        controller.abort();
-        reject(writeTimeoutError());
-      }, writeTimeoutOverride ?? WRITE_TIMEOUT_MS);
-    });
-    return Promise.race([write(controller.signal), expired]).finally(() => clearTimeout(timer));
+    return withTimeout(write);
   });
   const end = run.then(() => {}, () => {}).then(() => {
     batch.running = null;
@@ -121,12 +113,16 @@ export function writesBehind(id: number): number {
  * The resend outlives the document, the PATCH without keepalive may not; two
  * landings of the same absolute value leave the same stock.
  */
-export function sendAlongside(id: number, write: () => Promise<unknown>): void {
+export function sendAlongside(id: number, write: (signal: AbortSignal) => Promise<unknown>): Promise<unknown> {
   const batch = batches.get(id);
-  if (!batch) return;
+  if (!batch) return Promise.resolve();
   batch.pending += 1;
   batch.alongside += 1;
-  const done = write().then(() => {}, () => {});
+  // The same timeout as a queued write: a resend that hangs (the page came
+  // back from the bfcache, the app was switched) does not hold the batch for
+  // good. Given up, it is an open outcome like any other (writeTimedOut).
+  const sent = withTimeout(write);
+  const done = sent.then(() => {}, () => {});
   const tail = batch.tail;
   const end = Promise.all([tail, done]).then(() => {
     batch.alongside -= 1;
@@ -134,6 +130,25 @@ export function sendAlongside(id: number, write: () => Promise<unknown>): void {
     if (batches.get(id) === batch && batch.pending === 0) batches.delete(id);
   });
   batch.tail = end;
+  return sent;
+}
+
+/**
+ * Runs `write` with the batch's timeout (#3339/2): after `WRITE_TIMEOUT_MS`
+ * the request is aborted (`signal`) and the promise rejects with an open
+ * outcome (writeTimedOut), also when the request ignored the abort.
+ * @template T
+ */
+function withTimeout<T>(write: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(writeTimeoutError());
+    }, writeTimeoutOverride ?? WRITE_TIMEOUT_MS);
+  });
+  return Promise.race([write(controller.signal), expired]).finally(() => clearTimeout(timer));
 }
 
 /** Where the batch stands in the machine (see the head of this file). */

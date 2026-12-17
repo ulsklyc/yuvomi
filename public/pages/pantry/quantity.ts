@@ -147,7 +147,10 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       if (own === running && !own.keepalive && own.quantity != null && writesBehind(item.id) === 0) {
         own.keepalive = true;
         const quantity = own.quantity;
-        sendAlongside(item.id, () => api.patch(`/pantry/${item.id}`, { quantity }, { keepalive: true }));
+        // Given up after the timeout, the resend may have landed or not: the
+        // batch is unknown, like after any open outcome (#3339/2).
+        sendAlongside(item.id, (signal) => api.patch(`/pantry/${item.id}`, { quantity }, { keepalive: true, signal }))
+          .catch((err) => { if (writeTimedOut(err)) markStockUnknown(item.id); });
         return;
       }
       send();
