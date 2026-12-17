@@ -1,7 +1,7 @@
 /**
  * Module: Shopping lists (handover)
- * Purpose: GET /send-recipients, POST /:listId/send and the imports from the
- *          meal plan and the pantry.
+ * Purpose: GET /send-recipients, POST /:listId/send, POST /:listId/send-webhook
+ *          and the imports from the meal plan and the pantry.
  */
 
 import * as db from '../../db.js';
@@ -22,12 +22,14 @@ import { buildShoppingListMail } from '../../services/shopping-mail.js';
 import { householdTimeZone, utcToWall } from '../../utils/timezone.js';
 import { mayReadModule, mayWriteModule } from '../../authorize/index.ts';
 import { validateRequest } from '../../api/validate-request.ts';
+import { guardedFetch } from '../../services/notification-providers/guarded-fetch.js';
 import {
   log,
   pathId,
   loadCategories,
   validCategoryNames,
   loadListItems,
+  cfgGet,
 } from './core.ts';
 
 /**
@@ -45,6 +47,15 @@ const sendListLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many send requests. Please wait a moment.', code: 429 },
 });
+
+// server/services/channel-delivery.js's PROVIDER_TIMEOUT_MS is restricted by a
+// dependency-cruiser rule to notifications.js and medication-scheduler.js
+// (depcruise/channel-delivery-importers, a hard rule with no baseline). The
+// shopping webhook isn't a channel-delivery send, so it gets its own 8s
+// constant instead - overridable for tests the same way
+// document-storage.js's __setRequestTimeoutForTests works.
+const DEFAULT_WEBHOOK_TIMEOUT_MS = 8_000;
+let webhookTimeoutMs = DEFAULT_WEBHOOK_TIMEOUT_MS;
 
 /**
  * Rechte auf einem anderen Modul, ohne Zeilenbezug: sie stehen als Middleware
@@ -75,6 +86,10 @@ function requirePantryRead(req: any, res: any, next: () => void) {
 // kann. Die Grenze bleibt so bei der Zahl, die fuer den Betrieb richtig ist,
 // statt auf die Zahl anzuwachsen, die eine Testdatei gerade braucht.
 export const __test = { sendListLimiter };
+
+export function __setWebhookTimeoutForTests(ms?: number | null) {
+  webhookTimeoutMs = ms ?? DEFAULT_WEBHOOK_TIMEOUT_MS;
+}
 
 export function registerSendRecipientsRoute(router: any) {
   // --------------------------------------------------------
@@ -212,6 +227,84 @@ export function registerHandoverRoutes(router: any) {
     } catch (err: any) {
       log.error('POST /:listId/send error:', err.message);
       res.status(502).json({ error: 'The email could not be sent.', code: 502 });
+    }
+  });
+
+  // --------------------------------------------------------
+  // POST /api/v1/shopping/:listId/send-webhook
+  // Sendet die offenen Artikel einer Liste als JSON an eine haushaltweite
+  // Webhook-URL, die ein Admin unter PUT /api/v1/shopping/webhook gesetzt hat.
+  // Payload: { list: { id, name }, items: [{name, quantity, category}], sentAt }
+  // Response: { data: { sent: true, items: count } }
+  // --------------------------------------------------------
+  router.post('/:listId/send-webhook', sendListLimiter, validateRequest(), async (req: any, res: any) => {
+    try {
+      const list = db.get().prepare('SELECT * FROM shopping_lists WHERE id = ?').get(req.params.listId);
+      if (!list) return res.status(404).json({ error: 'List not found.', code: 404, reason: 'shopping_list_not_found' });
+
+      const webhookUrl = cfgGet('shopping_webhook_url');
+      if (!webhookUrl) {
+        return res.status(422).json({ error: 'No shopping webhook URL configured.', code: 422, reason: 'shopping_webhook_unconfigured' });
+      }
+
+      // `quantity`, NICHT `amount`/`unit`: die Spalten gibt es nicht. Bis hier
+      // stand `SELECT name, amount, unit, category`, und damit warf JEDER Versand
+      // "no such column: amount" - gefangen vom catch unten, beantwortet mit 502
+      // "nicht erreichbar". Der Weg hat also nie funktioniert, und der Fehler sah
+      // nach einem Problem beim Ziel aus. `shopping_items.quantity` ist EIN
+      // Textfeld ("2 l"), eine Einheit fuehrt die Tabelle nicht - die Nutzlast
+      // nennt es deshalb so, wie es ist.
+      const openItems = db.get().prepare(`
+        SELECT name, quantity, category FROM shopping_items
+        WHERE list_id = ? AND is_checked = 0
+        ORDER BY sort_order ASC, created_at ASC
+      `).all(req.params.listId);
+
+      if (openItems.length === 0) {
+        return res.status(422).json({ error: 'Nothing to send: the list has no open items.', code: 422, reason: 'nothing_open' });
+      }
+
+      const sentAt = new Date().toISOString();
+      const body = JSON.stringify({
+        list: { id: list.id, name: list.name },
+        items: openItems.map((item: any) => ({
+          name: item.name,
+          quantity: item.quantity ?? null,
+          category: item.category ?? null,
+        })),
+        sentAt,
+      });
+
+      // EIN ZIEL, DAS NICHT ANTWORTET, HAELT SONST DEN REQUEST (Review zu #2502).
+      const response = await guardedFetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+        signal: AbortSignal.timeout(webhookTimeoutMs),
+      });
+      if (!response.ok) {
+        log.error(`POST /:listId/send-webhook: webhook returned HTTP ${response.status}`);
+        return res.status(502).json({ error: `Webhook returned HTTP ${response.status}.`, code: 502 });
+      }
+
+      res.json({ data: { sent: true, items: openItems.length } });
+    } catch (err: any) {
+      log.error('POST /:listId/send-webhook error:', err.message);
+      // EIN LAN-ZIEL IST DER HAEUFIGSTE FALL, UND ER SAH AUS WIE EIN AUSFALL
+      // (Review zu #2502). Home Assistant und ein eigenes n8n stehen im eigenen
+      // Netz; der SSRF-Schutz weist sie ab, solange
+      // NOTIFICATION_ALLOW_PRIVATE_NETWORK nicht gesetzt ist. Ohne eigenen Grund
+      // bekam die Oberflaeche dafuer "nicht erreichbar" und der Admin suchte den
+      // Fehler beim Ziel. `cause` mitlesen: der Wurf des Lookup-Hooks kommt je
+      // nach Node-Pfad auch verpackt an.
+      if (err?.name === 'BlockedAddressError' || err?.cause?.name === 'BlockedAddressError') {
+        return res.status(422).json({
+          error: 'The webhook target is on a private network. Set NOTIFICATION_ALLOW_PRIVATE_NETWORK=true to allow it.',
+          code: 422,
+          reason: 'shopping_webhook_private_network',
+        });
+      }
+      res.status(502).json({ error: 'The webhook could not be reached.', code: 502 });
     }
   });
 
