@@ -595,3 +595,99 @@ test('die Vorlagen-Auswahl gruppiert nach Vorlage und achtet die ausgeblendeten 
   assert.deepEqual(all.at(-1)?.[1], ['vacation', 'sick', 'exam']);
   assert.deepEqual((await groupsOf(['school', 'university'])).map(([label]) => label), ['schedule.templateWork', 'schedule.presetShared'], 'ausgeblendet heisst auch hier ausgeblendet');
 });
+
+// ------------------------------------------------------------------
+// Zeitraum, Vorlagen anderer Sprache, Titel, fehlende Schichtart
+// ------------------------------------------------------------------
+
+// #1777: in jedem Dialog mit Von und Bis zieht ein spaeteres Von das Bis mit,
+// statt einen verkehrten Zeitraum stehen zu lassen.
+test('jeder Dialog mit Von und Bis zieht das Bis mit', async () => {
+  // Der Anlege-Dialog nennt die Felder range_from/range_to, die Bearbeiten-Dialoge from/to.
+  const openers = /** @type {Array<[string, string, Record<string, unknown>, [string, string]]>} */ ([
+    ['Anlegen', '[data-action="open-create-override"]', {}, ['range_from', 'range_to']],
+    ['Ausnahme bearbeiten', '[data-action="edit-override"]', { '/schedule/overrides': { data: overrideDays(3) } }, ['from', 'to']],
+    ['Zusatzschicht bearbeiten', '[data-action="edit-extra-range"]', { '/schedule/extras': { data: [extraRow(11, '2026-10-20'), extraRow(12, '2026-10-21')] } }, ['from', 'to']],
+  ]);
+  for (const [label, opener, answers, [fromName, toName]] of openers) {
+    await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', answers }, async (page) => {
+      await page.tap(opener);
+      const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+      set(form, toName, '2026-10-22');
+      set(form, fromName, '2026-10-27');
+      assert.equal(form.querySelector(`[name="${toName}"]`).value, '2026-10-27', `${label}: Bis folgt`);
+      set(form, fromName, '2026-10-24');
+      assert.equal(form.querySelector(`[name="${toName}"]`).value, '2026-10-27', `${label}: ein frueheres Von laesst Bis stehen`);
+    });
+  }
+});
+
+// R20: eine Vorlage, die schon in einer anderen Sprache angelegt wurde (anderer
+// Name, anderer Kurzcode, gleiches Symbol und gleiche Farbe), gilt als
+// vorhanden - der Schnellstart legt sie nicht ein zweites Mal an.
+test('der Schnellstart erkennt eine Vorlage aus einer anderen Sprache an Symbol und Farbe', async () => {
+  /** @type {any} */
+  let early = null;
+  await withSchedule({ path: '/schedule/shifts' }, async (page) => {
+    await page.tap('[data-action="quick-start-shifts"][data-template="work"]');
+    early = page.bodies.map(([, , body]) => /** @type {any} */ (body)).find((b) => b.name === 'schedule.presets.early');
+  });
+  assert.ok(early, 'die Fruehschicht der Vorlage');
+  const german = shiftTypeRow({ id: 9, name: 'Frühschicht', short_code: 'X', icon: early.icon, color: String(early.color).toLowerCase() });
+  for (const [type, skipped] of /** @type {Array<[Record<string, unknown>, boolean]>} */ ([[german, true], [{ ...german, icon: 'briefcase' }, false]])) {
+    await withSchedule({ types: [type], path: '/schedule/shifts' }, async (page) => {
+      await page.tap('[data-action="quick-start-shifts"][data-template="work"]');
+      const names = page.bodies.map(([, , body]) => /** @type {any} */ (body).name);
+      assert.equal(names.includes('schedule.presets.early'), !skipped, skipped ? 'gleiches Aussehen: vorhanden' : 'anderes Symbol: eine eigene Art, die Vorlage kommt dazu');
+    });
+  }
+});
+
+// R24 P3-2: eine Ausnahme und eine Zusatzschicht heissen nach ihrer Schicht;
+// Datum und Person stehen in der Meta, die Schicht dort nicht noch einmal.
+test('Ausnahme und Zusatzschicht tragen die Schicht als Titel', async () => {
+  const types = [
+    shiftTypeRow({ id: 5, name: 'Urlaub', short_code: 'U', start_time: null, end_time: null }),
+    shiftTypeRow({ id: 6, name: 'Bereitschaft', short_code: 'B', start_time: '18:00', end_time: '22:00' }),
+  ];
+  await withSchedule({ types, path: '/schedule/patterns', answers: { '/schedule/overrides': { data: [overrideRow('2026-11-02', { id: 1, shift_type_id: 5 })] }, '/schedule/extras': { data: [extraRow(2, '2026-10-28', { shift_type_id: 6, note: null })] } } }, async (page) => {
+    for (const [section, title, other] of [['overrides', 'U · Urlaub', /Urlaub/], ['extras', 'B · Bereitschaft', /Bereitschaft/]]) {
+      const row = /** @type {any} */ (page.container.querySelector(`.schedule-library--${section} .list-row`));
+      assert.ok(row, `${section}: eine Zeile`);
+      assert.equal(row.querySelector('.list-row__name').textContent.trim(), title);
+      const meta = row.querySelector('.list-row__meta').textContent.trim();
+      assert.match(meta, /Admin$/, `${section}: die Person in der Meta`);
+      assert.doesNotMatch(meta, /** @type {RegExp} */ (other), `${section}: die Schicht nicht doppelt`);
+    }
+  });
+  await withSchedule({ types, path: '/schedule/shifts' }, async (page) => {
+    assert.ok(page.container.querySelectorAll('.schedule-type-group__title').length > 0, 'Gruppenlabels');
+    assert.equal(page.container.querySelectorAll('.schedule-type-group__title.u-meta').length, 0, 'das Gruppenlabel ist keine Meta-Zeile (Scan)');
+  });
+});
+
+// R24 S12: eine Zusatzschicht braucht eine Schichtart. Fehlt jede, sperrt der
+// Dialog den Knopf nicht, sondern meldet sich beim Absenden am Hinweis: der
+// wird zur Meldung und nimmt den Fokus, gesendet wird nichts. Ersetzen kann
+// frei sein und braucht keine Schichtart.
+test('eine Zusatzschicht ohne Schichtart meldet sich beim Absenden am Hinweis', async () => {
+  const freeDay = { ...overrideRow('2026-10-20'), shift_type_id: null };
+  await withSchedule({ types: [], path: '/schedule/patterns', answers: { '/schedule/overrides': { data: [freeDay] } } }, async (page) => {
+    await page.tap('[data-action="open-create-extra"]');
+    const panel = await page.dialog();
+    const form = /** @type {any} */ (panel.querySelector('form'));
+    assert.equal([...panel.querySelectorAll('button[type="submit"]')].filter((b) => b.disabled).length, 0, 'kein gesperrter Knopf');
+    const hint = form.querySelector('.schedule-no-types-hint');
+    assert.ok(hint, 'der Hinweis steht im Dialog');
+    assert.ok(/** @type {any} */ (globalThis).document.activeElement !== hint, 'vor dem Absenden liegt der Fokus nicht am Hinweis');
+    await submit(form);
+    assert.deepEqual(writes(page), [], 'nichts gesendet');
+    assert.ok(hint.classList.contains('form-hint--danger'), 'der Hinweis wird zur Meldung');
+    assert.equal(hint.getAttribute('role'), 'alert');
+    assert.ok(/** @type {any} */ (globalThis).document.activeElement === hint, 'und nimmt den Fokus');
+    form.querySelector('[data-mode="replace"]').click();
+    await settle(10);
+    await submit(form);
+    assert.ok(writes(page).length > 0, 'Ersetzen (frei) sendet ohne Schichtart');
+  });
+});

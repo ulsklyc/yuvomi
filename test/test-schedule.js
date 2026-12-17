@@ -2827,16 +2827,6 @@ test('#1777: "Bis" folgt "Von", sobald "Von" daran vorbeizieht - in beiden Feldp
   assert.doesNotThrow(() => __test.wireRangeFollow(rangeFormStub([rangeFieldStub('name', 'Frueh')])));
 });
 
-test('#1777: jeder Dialog mit Von und Bis verdrahtet das Mitziehen', () => {
-  // Die Funktion oben misst das Verhalten; hier steht, dass die drei Dialoge
-  // sie auch RUFEN - je einmal, direkt vor dem Verdrahten des Sendens.
-  const page = pageSource('schedule');
-  const forms = page.split("form?.addEventListener('submit', saveCreatedSchedule);").length - 1;
-  const wired = page.split("wireRangeFollow(form);\n      form?.addEventListener('submit', saveCreatedSchedule);").length - 1;
-  assert.equal(forms, 3, 'drei Dialoge senden ueber saveCreatedSchedule()');
-  assert.equal(wired, forms);
-});
-
 test('#1777: Von nach Bis meldet der Dialog am Feld "Bis" und sendet nichts', async () => {
   const { scheduleDoor: __test } = await import('./schedule-door.js');
   assert.equal(typeof __test.saveCreatedSchedule, 'function', 'saveCreatedSchedule() ist fuer den Test nicht erreichbar');
@@ -3074,9 +3064,7 @@ test('R20: eine Vorlage aus einer anderen Sprache gilt als vorhanden (Symbol und
     assert.ok(!byLook.has(look) || byLook.get(look) === preset.key, `${preset.key} und ${byLook.get(look)} sehen gleich aus`);
     byLook.set(look, preset.key);
   }
-  const src = pageSource('schedule');
-  const handler = actionBranch(src, 'quick-start-shifts');
-  assert.match(handler, /presetAlreadyThere\(preset, existing\)/, 'der Schnellstart fragt genau diese Regel');
+  // Dass der Schnellstart genau diese Regel fragt, misst test-schedule-dialogs.js am Knopf.
 });
 
 // -------------------------------------------------------------------------
@@ -3284,36 +3272,15 @@ test('R22 D5: das Kuerzel doppelt den Namen nicht, und kein Ort schreibt das Eti
 // R24, Critique G1-Schichtplan-P3-2: in der Planung war das Datum der
 // Zeilentitel und die Schicht nur Meta - eine Liste von Daten. Jetzt ist die
 // Schicht der Titel, Datum und Person stehen darunter.
-test('R24 G1-Schichtplan-P3-2: Ausnahme und Zusatzschicht tragen die Schicht als Titel', async () => {
-  const { scheduleDoor: __test } = await import('./schedule-door.js');
-  __test.setOwnerContext({ users: [{ id: 7, display_name: 'Ada' }], me: 7 });
-  const st = __test.scheduleState();
-  const before = { types: st.types, overrides: st.overrides, extras: st.extras, patterns: st.patterns };
-  try {
-    st.types = [
-      { id: 5, name: 'Urlaub', short_code: 'U', color: '#6b7280', start_time: null, end_time: null, fields: [] },
-      { id: 6, name: 'Bereitschaft', short_code: 'B', color: '#d97706', start_time: '18:00', end_time: '22:00', fields: [] },
-    ];
-    st.patterns = [];
-    st.overrides = [{ id: 1, user_id: 7, date_key: '2026-11-02', shift_type_id: 5, note: null }];
-    st.extras = [{ id: 2, user_id: 7, date_key: '2026-10-28', shift_type_id: 6, note: null }];
-    const html = __test.planningPanel();
-    const names = [...html.matchAll(/class="list-row__name">([^<]*)</g)].map((m) => m[1]);
-    assert.ok(names.includes('U · Urlaub'), `die Ausnahme heisst nach ihrer Schicht: ${names}`);
-    assert.ok(names.includes('B · Bereitschaft'), `die Zusatzschicht ebenso: ${names}`);
-    const metas = [...html.matchAll(/class="list-row__meta">([^<]*)</g)].map((m) => m[1]);
-    assert.ok(metas.some((m) => /Ada$/.test(m) && !/Urlaub|Bereitschaft/.test(m)), `Datum und Person in der Meta, die Schicht nicht doppelt: ${metas}`);
-  } finally {
-    Object.assign(st, before);
-    __test.setOwnerContext({});
-  }
+// Titel und Meta der Zeilen und die Gruppenlabels ohne u-meta misst
+// test-schedule-dialogs.js an der gezeichneten Planung; hier bleibt die Stufe
+// des Gruppenlabels in typography.css.
+test('R24 G1-Schichtplan-P3-2: das Gruppenlabel der Schichtarten ist klein, keine zweite Abschnittsstufe', async () => {
   const { eachRule } = await import('./css-rules.js');
   const typo = [...eachRule(readFileSync(new URL('../public/styles/typography.css', import.meta.url), 'utf8'))];
   const group = typo.find((r) => r.selector.split(',').map((x) => x.trim()).includes('.schedule-type-group__title'));
   assert.match(group?.body ?? '', /font-size:\s*var\(--text-xs\)/, '„Mit Uhrzeit" ist ein Gruppenlabel, keine zweite Abschnittsstufe');
-  assert.doesNotMatch(pageSource('schedule'), /schedule-type-group__title u-meta/);
 });
-
 // R24, Critique G1-Schichtplan-P2-1: die Uebersicht rollte die Seite beim
 // Oeffnen zur laufenden Stunde, und der Kopf stand damit schon angedockt
 // („Planu..."). Beim Ausrichten haelt er seine volle Hoehe; erst die Geste des
@@ -3344,44 +3311,6 @@ test('freie Tage stehen in der Notiz der Auswertung, nicht als Balken', () => {
   const stats = js.slice(js.indexOf('function renderStatistics()'), js.indexOf('function renderStatistics()') + 6000);
   assert.doesNotMatch(stats, /countItems\.push/, 'kein Balken fuer freie Tage');
   assert.match(stats, /t\('schedule\.freeDaysCount', \{ count: summary\.freeDays \}\)/);
-});
-
-// R24 S12 (Dialogregel D4, PENDING primary-disabled): "Extra" ohne einen
-// einzigen Schichttyp sperrte den Primaerknopf - grau, ohne zu sagen, was
-// fehlt. Jetzt bleibt er bedienbar, und das Absenden macht den Hinweis an der
-// Stelle der Typ-Auswahl zur Meldung (role=alert, Fokus) und sendet nichts.
-test('R24 S12: Extra ohne Schichttyp meldet sich beim Absenden am Hinweis, statt den Knopf zu sperren', async () => {
-  const { scheduleDoor: __test } = await import('./schedule-door.js');
-  const src = pageSource('schedule');
-  assert.doesNotMatch(src, /saveButton\.disabled\s*=/, 'kein gesperrter Speichern-Knopf');
-  assert.match(src, /if \(reportFieldErrors\(constraintErrors\(form\)\)\) return;\s*if \(reportMissingShiftTypes\(form\)\) return;/,
-    'saveCreatedSchedule fragt vor dem Senden');
-  const typesBefore = __test.scheduleState().types;
-  const attrs = /** @type {Record<string, string>} */ ({});
-  const classes = new Set();
-  let focused = false;
-  const hint = {
-    classList: { add: (c) => classes.add(c) },
-    setAttribute: (k, v) => { attrs[k] = v; },
-    focus: () => { focused = true; },
-  };
-  let mode = 'add';
-  const form = {
-    dataset: { form: 'pattern-create' },
-    querySelector: (sel) => (sel === '[name="mode"]' ? { value: mode } : sel === '.schedule-no-types-hint' ? hint : null),
-  };
-  try {
-    __test.scheduleState().types = [];
-    assert.equal(__test.reportMissingShiftTypes(form), true, 'nichts senden');
-    assert.ok(classes.has('form-hint--danger') && attrs.role === 'alert' && focused, 'der Hinweis wird zur Meldung und nimmt den Fokus');
-    mode = 'replace';
-    assert.equal(__test.reportMissingShiftTypes(form), false, 'andere Modi brauchen keinen Typ an dieser Stelle');
-    mode = 'add';
-    __test.scheduleState().types = [{ id: 1, name: 'Frueh' }];
-    assert.equal(__test.reportMissingShiftTypes(form), false, 'mit Schichttyp gilt die Auswahl');
-  } finally {
-    __test.scheduleState().types = typesBefore;
-  }
 });
 
 // #3130: die Feldzeile einer Schichtart passt auf schmalen Schirmen nicht in
