@@ -7,7 +7,7 @@
  *   - the end of a session takes the parked steps with it: auth.logout() and
  *     every 401 of a session (api.js), the two ways out before another user
  *     can sign in on the same device.
- * The parking and deciding themselves run in test-pantry-take.js, section 6.
+ * The parking and deciding themselves run in test-pantry-parked.js (test:pantry-parked).
  *
  * Ausführen: node --loader ./test/test-browser-loader.mjs --test test/test-pantry-outbox.js
  */
