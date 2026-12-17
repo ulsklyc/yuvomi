@@ -160,12 +160,16 @@ function withTimeout<T>(write: (signal: AbortSignal) => Promise<T>): Promise<T> 
   watchVisibility();
   const controller = new AbortController();
   const limit = writeTimeoutOverride ?? WRITE_TIMEOUT_MS;
-  const started = Date.now();
+  const started = clock();
   const hiddenAtStart = hiddenMs();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<never>((_resolve, reject) => {
     const check = () => {
-      const visible = Date.now() - started - (hiddenMs() - hiddenAtStart);
+      // Visible again without the event (it can stay out, WebKit standalone):
+      // the hidden span ends now, or it would grow forever and the write
+      // would never be given up.
+      if (hiddenSince != null && typeof document !== 'undefined' && document.visibilityState === 'visible') pageShown();
+      const visible = clock() - started - (hiddenMs() - hiddenAtStart);
       if (visible < limit) {
         timer = setTimeout(check, limit - visible);
         return;
@@ -176,6 +180,17 @@ function withTimeout<T>(write: (signal: AbortSignal) => Promise<T>): Promise<T> 
     timer = setTimeout(check, limit);
   });
   return Promise.race([write(controller.signal), expired]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * The clock of the timeout: monotonic, so a wall clock set back (a time
+ * sync, a zone change) does not stretch the wait.
+ */
+let clock: () => number = () => performance.now();
+
+/** Test hook: another clock (a mocked Date.now); null restores performance.now. */
+export function setClockForTest(fn: (() => number) | null): void {
+  clock = fn ?? (() => performance.now());
 }
 
 /** How long the page was hidden, in all, since the queue started watching (ms). */
@@ -189,25 +204,31 @@ let watching = false;
  * on waking, before visibilitychange arrives, counts the time asleep as hidden.
  */
 function hiddenMs(): number {
-  return hiddenTotal + (hiddenSince == null ? 0 : Date.now() - hiddenSince);
+  return hiddenTotal + (hiddenSince == null ? 0 : clock() - hiddenSince);
 }
 
 /** Follows the page's visibility from the first write on (bfcache included: pagehide/pageshow). */
 function watchVisibility(): void {
   if (watching || typeof document === 'undefined') return;
   watching = true;
-  const hide = () => { if (hiddenSince == null) hiddenSince = Date.now(); };
-  const show = () => {
-    if (hiddenSince == null) return;
-    hiddenTotal += Date.now() - hiddenSince;
-    hiddenSince = null;
-  };
-  if (document.visibilityState === 'hidden') hide();
-  document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? hide() : show()));
+  if (document.visibilityState === 'hidden') pageHidden();
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? pageHidden() : pageShown()));
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('pagehide', hide);
-    window.addEventListener('pageshow', show);
+    window.addEventListener('pagehide', pageHidden);
+    window.addEventListener('pageshow', pageShown);
   }
+}
+
+/** The page went out of view: a hidden span starts, unless one runs. */
+function pageHidden(): void {
+  if (hiddenSince == null) hiddenSince = clock();
+}
+
+/** The page is in view again: the hidden span ends and counts. */
+function pageShown(): void {
+  if (hiddenSince == null) return;
+  hiddenTotal += clock() - hiddenSince;
+  hiddenSince = null;
 }
 
 /** Where the batch stands in the machine (see the head of this file). */
@@ -221,6 +242,8 @@ export function phaseOf(id: number): PantryWritePhase {
 /** Test hook: every queue empty, as on a fresh page. */
 export function resetWriteQueuesForTest(): void {
   batches.clear();
+  hiddenTotal = 0;
+  hiddenSince = null;
 }
 
 /** The error a write ends with when the queue gave it up: an open outcome (408), named TimeoutError. */

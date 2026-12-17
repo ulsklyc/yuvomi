@@ -159,6 +159,7 @@ test('a write that never settles is aborted after the timeout, ends as an open o
 test('a write that settles in time is not aborted, and other errors are no timeout', async () => {
   Q.setWriteTimeoutMsForTest(50);
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  Q.setClockForTest(() => Date.now());
   try {
     /** @type {AbortSignal | null} */
     let seen = null;
@@ -172,6 +173,7 @@ test('a write that settles in time is not aborted, and other errors are no timeo
     assert.equal(Q.writeTimedOut(err), false);
   } finally {
     mock.timers.reset();
+    Q.setClockForTest(null);
     Q.setWriteTimeoutMsForTest(null);
   }
 });
@@ -200,6 +202,7 @@ test('a write sent alongside that never settles is aborted after the timeout as 
 test('the time the page was hidden does not count: a write that answers after the phone woke is no timeout', async () => {
   Q.setWriteTimeoutMsForTest(100);
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  Q.setClockForTest(() => Date.now());
   try {
     const answer = gate();
     /** @type {AbortSignal | null} */
@@ -223,6 +226,7 @@ test('the time the page was hidden does not count: a write that answers after th
     assert.equal(await done, 'ok');
   } finally {
     mock.timers.reset();
+    Q.setClockForTest(null);
     Q.setWriteTimeoutMsForTest(null);
     show('visible');
   }
@@ -231,6 +235,7 @@ test('the time the page was hidden does not count: a write that answers after th
 test('the visible time after waking still counts: a write that hangs on is given up then', async () => {
   Q.setWriteTimeoutMsForTest(100);
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  Q.setClockForTest(() => Date.now());
   try {
     const done = Q.queueWrite(ID, () => new Promise(() => {}));
     const outcome = done.catch((/** @type {unknown} */ e) => e);
@@ -247,6 +252,36 @@ test('the visible time after waking still counts: a write that hangs on is given
     assert.equal(Q.writeTimedOut(await outcome), true, '40 + 60 ms visible: given up');
   } finally {
     mock.timers.reset();
+    Q.setClockForTest(null);
     Q.setWriteTimeoutMsForTest(null);
+    show('visible');
+  }
+});
+
+test('a page visible again without the event (WebKit standalone) still gives a hanging write up', async () => {
+  Q.setWriteTimeoutMsForTest(100);
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  Q.setClockForTest(() => Date.now());
+  try {
+    const done = Q.queueWrite(ID, () => new Promise(() => {}));
+    const outcome = done.catch((/** @type {unknown} */ e) => e);
+    await settle();
+    mock.timers.tick(10);
+    show('hidden');
+    mock.timers.tick(30_000);
+    await settle();
+    // Visible again, and the event never comes.
+    doc.visibilityState = 'visible';
+    for (let i = 0; i < 4; i++) {
+      mock.timers.tick(100);
+      await settle();
+    }
+    assert.equal(Q.writeTimedOut(await Promise.race([outcome, Promise.resolve('still waiting')])), true,
+      'the timer asks the page itself, and the visible time counts from there');
+  } finally {
+    mock.timers.reset();
+    Q.setClockForTest(null);
+    Q.setWriteTimeoutMsForTest(null);
+    show('visible');
   }
 });
