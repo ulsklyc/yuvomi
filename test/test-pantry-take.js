@@ -224,7 +224,7 @@ function stubServer(quantity) {
       server.open += 1;
       try {
         await transit('patch');
-        if (server.refuse.patch) {
+        if (server.refuse.patch != null) {
           const status = server.refuse.patch;
           delete server.refuse.patch;
           throw Object.assign(new Error('refused'), { status, data: {} });
@@ -1400,6 +1400,32 @@ test('#3339/7: a reload dropped as stale settles from the newer load that won, a
     await until(() => quiet(server)() && server.log.length === 3, 'the step to settle');
     assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'patch 150']);
     assert.equal(server.reads.length, 2, 'the batch is known: no third read');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/1: the original PATCH fails while its keepalive resend landed: the batch is read, not turned back, and the next step counts from what landed', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const first = gate();
+    server.hold.patch = first;
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    // The page goes: the resend lands (150), then the original dies with status 0.
+    P.intents.get(BUTTER_ID).flush();
+    await until(() => server.log.includes('patch 150 keepalive'), 'the resend to land');
+    server.refuse.patch = 0;
+    first.release();
+    await until(() => server.reads.length === 1, 'the list to read the batch whose step may have landed');
+    await until(quiet(server), 'everything to settle');
+    await drain();
+    assert.equal(butter().quantity, 150, 'the row shows what the resend wrote, not the 250 from before');
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.log.length === 2 && quiet(server)(), 'the next step to settle');
+    assert.deepEqual(server.log, ['patch 150 keepalive', 'patch 50'], 'two steps of 100 from 250');
   } finally {
     cleanup();
   }

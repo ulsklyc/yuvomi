@@ -73,6 +73,8 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // undo, or this step was already sent: that one writes.
     if (intents.get(item.id)?.seq !== seq) return;
     let sending = next;
+    // Whether this request itself went out with keepalive (a resend beside it is then never sent).
+    let sentWithKeepalive = false;
     try {
       // The stock of this batch is unknown (unknownStock): read it first,
       // and the step moves by what is there.
@@ -95,6 +97,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       sending = own.quantity;
       running.quantity = sending;
       running.keepalive = own.keepalive;
+      sentWithKeepalive = own.keepalive;
       // keepalive once the page is going (flush): the request has to outlive
       // the document, the browser would end it with the page otherwise.
       const res = await api.patch(`/pantry/${item.id}`, { quantity: sending }, own.keepalive ? { keepalive: true, signal } : { signal });
@@ -120,6 +123,11 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // Aborted by the queue's timeout: the queue reports that (below).
       if (signal.aborted) throw err;
       fail(err);
+      // A keepalive resend of the same value went out beside this request
+      // (flush, #3339/1) and may have landed: the step's outcome is open, not
+      // failed. The list reads the batch instead of keeping the stock from
+      // before, or the next step would count from that and lose this one.
+      if (running.keepalive && !sentWithKeepalive) markStockUnknown(item.id);
     }
   }, running).catch((err) => {
     // The queue gave the write up: the body never got to its own catch.
