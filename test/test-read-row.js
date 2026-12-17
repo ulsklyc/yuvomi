@@ -275,7 +275,7 @@ test('Vorrat: die Leseansicht baut ihre Zeilen ueber den geteilten Baustein', ()
 });
 
 test('Vorrat: eine Charge ohne Lagerort sagt das in der Leseansicht, statt die Zeile wegzulassen', () => {
-  const ansicht = (over) => withAccess({ pantry: 'read', shopping: 'read' }, () => pantry.itemReadHtml(vorrat(over)));
+  const ansicht = (/** @type {Record<string, unknown>} */ over = {}) => withAccess({ pantry: 'read', shopping: 'read' }, () => pantry.itemReadHtml(vorrat(over)));
   const ohne = ansicht({ location_id: null, location_name: null });
   assert.ok(ohne.includes(readRowHtml({ icon: 'map-pin', label: 'pantry.locationLabel', value: 'pantry.unlocated' })),
     'die Ortszeile steht mit „ohne Lagerort", wie im Editor und in der Zeile');

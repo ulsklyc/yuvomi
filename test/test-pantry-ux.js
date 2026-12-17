@@ -1630,7 +1630,7 @@ test('the bulk pill stands for the "low" products and leaves when no subset is l
   const painted = [];
   layer.replaceChildren = (...kids) => { painted.push(kids); layer.children = kids; };
   const getElementById = global.document.getElementById;
-  global.document.getElementById = (id) => (id === 'bulk-pill-layer' ? layer : null);
+  global.document.getElementById = /** @type {any} */ ((/** @type {string} */ id) => (id === 'bulk-pill-layer' ? layer : null));
   try {
     __test.state.filter = 'low';
     __test.renderList();
