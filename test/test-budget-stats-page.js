@@ -16,6 +16,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withBudget, entryRow, settle } from './budget-harness.js';
 import { stylesheet, token, DESKTOP } from './css-cascade.js';
+import { mediaQueries } from './overview-harness/stage.js';
 import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, TEXTURED_SERIES } from '../public/utils/budget-category-colors.js';
 import { sharePercent } from '../public/utils/money.js';
 
@@ -75,9 +76,12 @@ function statsServer(/** @type {Record<string, any>} */ byMonth) {
 }
 const MONATE = { '2026-10': OKTOBER, '2026-09': SEPTEMBER };
 
-/** Oeffnet den Reiter "Berichte" mit diesen Auswertungen. */
+/**
+ * Oeffnet den Reiter "Berichte" mit diesen Auswertungen. `options` geht an withBudget
+ * (Breite, Zugriff, weitere Antworten); der Reiter steht fest und ist keine Option.
+ */
 function withStats(/** @type {Record<string, any>} */ byMonth, /** @type {(page: Page) => Promise<void>} */ fn, /** @type {Record<string, any>} */ options = {}) {
-  return withBudget({ tab: 'reports', ...options, answers: { '/budget/stats': statsServer(byMonth), ...options.answers } }, fn);
+  return withBudget({ ...options, tab: 'reports', answers: { '/budget/stats': statsServer(byMonth), ...options.answers } }, fn);
 }
 
 /** Text wie gelesen: das geschuetzte Leerzeichen vor dem Waehrungszeichen als Leerzeichen. */
@@ -130,7 +134,16 @@ test('#3342: der Ring nennt den groessten Anteil kaufmaennisch gerundet', async 
     byCategory: [{ category: 'housing', income: 0, expenses: -905 }, { category: 'food', income: 0, expenses: -95 }],
   });
   await withStats({ '2026-10': RUND }, async (page) => {
-    assert.match(String($(page, '#budget-stats-donut p.sr-only').textContent), /"pct":91,/);
+    assert.match(String($(page, '#budget-stats-donut p.sr-only').textContent), /"pct":91,/, '90,5 % rundet auf');
+  });
+  // 904 von 1000: 90,4 % - gerundet 90, aufgerundet 91.
+  const AB = statsOf({
+    from: '2026-10-01', to: '2026-10-31',
+    series: month('2026-10', { 2: [0, -904], 4: [0, -96] }),
+    byCategory: [{ category: 'housing', income: 0, expenses: -904 }, { category: 'food', income: 0, expenses: -96 }],
+  });
+  await withStats({ '2026-10': AB }, async (page) => {
+    assert.match(String($(page, '#budget-stats-donut p.sr-only').textContent), /"pct":90,/, '90,4 % rundet ab');
   });
 });
 
@@ -268,6 +281,22 @@ test('Ausgabenbalken tragen die Farbe ihres Ringsegments und ihren Anteil - kein
   });
 });
 
+test('R19: ein Segment traegt die Farbe seiner Katalogstelle, nicht seines Rangs', async () => {
+  // Lebensmittel steht im Katalog hinter Wohnen (Farbe 2), traegt hier aber den
+  // groessten Betrag: nach Rang bekaeme es Farbe 1 und tauschte sie mit Wohnen.
+  const KATALOG = statsOf({
+    from: '2026-10-01', to: '2026-10-31',
+    series: month('2026-10', { 2: [0, -100], 4: [0, -900] }),
+    byCategory: [{ category: 'food', income: 0, expenses: -900 }, { category: 'housing', income: 0, expenses: -100 }],
+  });
+  await withStats({ '2026-10': KATALOG }, async (page) => {
+    const arcs = $$(page, '.budget-stats__donut-arcs circle:not(.budget-stats__donut-texture)');
+    assert.equal(arcs.length, 2, 'Vorbedingung: zwei Segmente, das groesste zuerst');
+    assert.deepEqual(arcs.map((c) => String(c.getAttribute('stroke'))), [CATEGORY_SERIES_COLORS[1], CATEGORY_SERIES_COLORS[0]],
+      'Lebensmittel in Farbe 2, Wohnen in Farbe 1 - wie in jedem anderen Zeitraum');
+  });
+});
+
 test('der Anteil rechnet ueber dieselbe Stelle wie die Uebersicht: unter einem halben Prozent steht "<1 %"', async () => {
   const KLEIN = statsOf({
     from: '2026-10-01', to: '2026-10-31',
@@ -297,7 +326,9 @@ test('der Ring wiederholt keine Farbe, borgt keinen Modulton und buendelt jensei
     assert.equal(new Set(strokes).size, strokes.length, 'keine Farbe doppelt');
     assert.ok(!strokes.some((s) => /--module-/.test(s)), 'Modultoene tragen eine andere Bedeutung');
     assert.equal(strokes.at(-1), CATEGORY_OTHER_COLOR, 'die Sammelscheibe ist neutral');
-    assert.deepEqual(strokes.slice(0, -1), CATEGORY_SERIES_COLORS.slice(0, 6), 'jede Kategorie in der Farbe ihrer Katalogstelle');
+    // Vorbedingung, kein Beleg: in VIELE fallen die Betraege in Katalogreihenfolge,
+    // Rang und Katalogstelle sind hier dasselbe. Den Unterschied misst der R19-Fall.
+    assert.deepEqual(strokes.slice(0, -1), CATEGORY_SERIES_COLORS.slice(0, 6), 'Vorbedingung: die ersten sechs Katalogfarben');
     assert.match(text($(page, '#budget-stats-donut p.sr-only')), /"count":7,/);
     // 2 Einheiten Fuge zwischen den Segmenten: der Bogen ist um 2 kuerzer als sein Anteil.
     const C = 2 * Math.PI * 60;
@@ -472,10 +503,15 @@ test('R17: mobil rechnet der Verlauf auf einer hoeheren Flaeche und sagt ihr Sei
     const svgEl = $(page, 'svg.budget-stats__trend');
     assert.equal(svgEl.getAttribute('viewBox') ?? svgEl.getAttribute('viewbox'), '0 0 600 300');
     assert.equal(svgEl.getAttribute('style'), 'aspect-ratio: 600 / 300', '`.chart` traegt 600/200 - die hoehere Flaeche sagt ihres selbst an');
-    // 390px Fenster: 358px Karte, davon 34px Achsenpolster - das SVG ist 324px breit.
-    assert.ok(324 * 300 / 600 >= 160, 'mindestens 160px hoch');
-    const [, , base] = grid(page);
+    const [top, , base] = grid(page);
     assert.ok(base.y > 200, `die Grundlinie liegt in der hoeheren Flaeche (${base.y})`);
+    // Die Kurve misst auf derselben hoeheren Flaeche: 2.400 liegt bei 80 % zwischen 0 und 3.000.
+    const income = $(page, '.budget-stats__line--income:not(.budget-stats__future)');
+    assert.equal(ys(income).at(-1), Number((base.y + (top.y - base.y) * (2400 / 3000)).toFixed(1)), 'die Einnahmen stehen an der mobilen Achse');
+    const area = String($(page, '.budget-stats__area').getAttribute('points')).trim().split(' ');
+    assert.equal(Number(area[0].split(',')[1]), base.y, 'die Flaeche schliesst auf der mobilen Grundlinie');
+    const ticks = $$(page, '#budget-stats-trend svg text.chart__axis:not(.chart__axis--y):not(.budget-stats__mark-value):not(.budget-stats__today-label)');
+    assert.ok(ticks.length >= 2 && ticks.every((el) => Number(el.getAttribute('y')) > 200), `die Zeitachse steht unter der hoeheren Flaeche: ${ticks.map((el) => el.getAttribute('y')).join(', ')}`);
     const points = $$(page, '.budget-stats__point');
     const lastX = Number(/--point-x:([\d.]+)/.exec(String(points.at(-1)?.getAttribute('style')))?.[1]);
     assert.equal(lastX, Number((Number(xs($(page, '.budget-stats__future.budget-stats__line--expense')).at(-1)) / 600).toFixed(4)), 'die Ablesepunkte rechnen mit derselben Geometrie');
@@ -491,10 +527,15 @@ test('R17: der Verlauf zeichnet neu, wenn das Fenster die Schwelle kreuzt - mit 
   await withStats(MONATE, async (page) => {
     const viewBox = () => { const el = $(page, 'svg.budget-stats__trend'); return el.getAttribute('viewBox') ?? el.getAttribute('viewbox'); };
     assert.equal(viewBox(), '0 0 600 200');
+    // Ein Zwischenschritt ueber der Schwelle: lauschte der Verlauf auf eine andere
+    // Breite als die, nach der er rechnet, kippte er hier und nicht bei 639.
+    page.stage.resize(700);
+    await settle(10);
+    assert.equal(viewBox(), '0 0 600 200', '700px: noch die flache Flaeche');
     page.stage.resize(390);
     await settle(10);
-    assert.equal(viewBox(), '0 0 600 300', 'gedreht: die hoehere Flaeche');
-    assert.ok($(page, 'g.budget-stats__lines .budget-bar-row__fill, g.budget-stats__lines polyline'), 'die Kurve steht wieder');
+    assert.equal(viewBox(), '0 0 600 300', 'unter der Schwelle: die hoehere Flaeche');
+    assert.ok($(page, 'g.budget-stats__lines polyline'), 'die Kurve steht wieder');
     page.stage.resize(1280);
     await settle(10);
     assert.equal(viewBox(), '0 0 600 200');
@@ -535,4 +576,16 @@ test('R17: der Leerzustand der Statistik traegt eine Handlung - nur fuer den, de
     assert.ok(page.container.querySelector('#budget-stats-body .empty-state'), 'Vorbedingung: der Leerzustand steht');
     assert.equal(Boolean(page.container.querySelector('#budget-stats-empty-add')), false, 'bei `read` bleibt die Auskunft');
   }, { access: 'read' });
+});
+
+test('die Buehne beantwortet keine Abfrage still falsch: unbekannte Syntax und Einheit werfen, rem rechnet mit 16px', () => {
+  // Der Verlauf kippt an `(max-width: 639px)`. Verstuende die Buehne eine Abfrage
+  // nicht und antwortete `false`, maesse jeder Fall dahinter blind die flache Seite.
+  const at = mediaQueries(1000, {});
+  assert.equal(at('(max-width: 639px)').matches, false);
+  assert.equal(at('(min-width: 62.5rem)').matches, true, '62,5rem sind 1000px');
+  assert.equal(at('(min-width: 63rem)').matches, false, '63rem sind 1008px, nicht 63px');
+  assert.equal(at('screen and (min-width: 900px)').matches, true);
+  assert.throws(() => at('(width < 640px)'), /versteht die Buehne nicht/, 'Range-Syntax');
+  assert.throws(() => at('(max-width: 40em)'), /versteht die Buehne nicht/, 'eine Einheit ausser px und rem');
 });

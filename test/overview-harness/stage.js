@@ -115,13 +115,25 @@ export function mediaQueries(width, media) {
   const screen = { width };
   /** @type {Set<{ query: string, matches: boolean, listeners: Set<(e: { matches: boolean, media: string }) => void> }>} */
   const lists = new Set();
-  /** @param {string} feature */
+  /** Eine Breite in px; rem rechnet mit 16px. Jede andere Einheit wirft. @param {string} value @param {string} query */
+  const widthOf = (value, query) => {
+    const w = /^(\d+(?:\.\d+)?)(px|rem)$/.exec(value);
+    if (!w) throw new Error(`mediaQueries: die Breite "${value}" in "${query}" versteht die Buehne nicht (px oder rem)`);
+    return Number(w[1]) * (w[2] === 'rem' ? 16 : 1);
+  };
+  /**
+   * EINE BEDINGUNG, DIE DIE BUEHNE NICHT VERSTEHT, WIRFT. Frueher fiel sie still auf
+   * `false`: eine Abfrage in Range-Syntax (`(width < 640px)`) oder in em haette nie
+   * gepasst, und jeder Fall dahinter haette blind die andere Seite gemessen.
+   * @param {string} feature
+   */
   const holds = (feature) => {
-    const m = /^\(\s*([\w-]+)\s*:\s*([^)]+?)\s*\)$/.exec(feature.trim());
-    if (!m) return feature.trim() === 'screen' || feature.trim() === 'all';
-    const n = Number.parseFloat(m[2]);
-    if (m[1] === 'min-width') return screen.width >= n;
-    if (m[1] === 'max-width') return screen.width <= n;
+    const part = feature.trim();
+    if (part === 'screen' || part === 'all') return true;
+    const m = /^\(\s*([\w-]+)\s*:\s*([^)]+?)\s*\)$/.exec(part);
+    if (!m) throw new Error(`mediaQueries: die Bedingung "${part}" versteht die Buehne nicht ((merkmal: wert), screen, all)`);
+    if (m[1] === 'min-width') return screen.width >= widthOf(m[2], part);
+    if (m[1] === 'max-width') return screen.width <= widthOf(m[2], part);
     return media[m[1]] === m[2];
   };
   const evaluate = (/** @type {string} */ query) => query.split(',').some((q) => q.split(/\s+and\s+/).every(holds));
@@ -230,7 +242,10 @@ export function stage({ width = 1280, height = 900, media = {}, local = [], sess
     doc.closed = true;
     restoreGlobals();
   };
-  /** Das Fenster wird `next` breit (Telefon gedreht, Fenster geteilt). */
+  /**
+   * Das Fenster wird `next` breit: `innerWidth` folgt, und jede Abfrage, die dabei
+   * kippt, meldet `change`. Ein `resize`-Ereignis am Fenster schickt die Buehne nicht.
+   */
   const resize = (/** @type {number} */ next) => { /** @type {any} */ (win).innerWidth = next; queries.resize(next); };
   return { doc, window: win, localStore, sessionStore, history, restore, resize };
 }
