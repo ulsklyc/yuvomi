@@ -1782,7 +1782,7 @@ test('R9 M6: die Mahlzeit-Zeile traegt den Typ als Vorsatz, der Papierkorb ist m
 // (Vorrat ghost, Mahlzeit/Rezept outline).
 test('Kueche: "Zutat hinzufuegen" ist in beiden Editoren derselbe Knopf, Dialog-Loeschen ein Stil', () => {
   const recipesSrc = pageSource('recipes');
-  const pantrySrc = readFileSync(new URL('../public/pages/pantry.js', import.meta.url), 'utf8');
+  const pantrySrc = pageSource('pantry');
   const btn = (src, id) => new RegExp(`<button class="([^"]*)"[^>]*id="${id}"[^>]*>\\s*<i data-lucide="plus"`).exec(src);
   // Der Knopf der Mahlzeit traegt `btn btn--secondary` mit dem Plus zuerst und
   // keinen Modulton aus meals.css - gemessen am geoeffneten Dialog in
@@ -1885,7 +1885,7 @@ test('R19: die Rezeptsuche ist mobil ein Feld, keine Lupe in einer eigenen Zeile
   assert(/className: 'recipes-search page-toolbar__center page-search--field'/.test(recipes), 'die Rezeptsuche traegt --field');
   // R20 (Re-Critique 2026-10-17 a2 P2-4): der Vorrat ebenso - seine Zeile trug
   // nur Lupe und Ortsnadel (65px fuer zwei Icons).
-  const pantry = readFileSync(new URL('../public/pages/pantry.js', import.meta.url), 'utf8');
+  const pantry = pageSource('pantry');
   assert(/className: 'pantry-search page-toolbar__center page-search--field'/.test(pantry), 'die Vorratssuche traegt --field');
   const layout = [...eachRule(readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8'))];
   const phone = layout.filter((r) => r.at.some((a) => /max-width:\s*767px/.test(a)));

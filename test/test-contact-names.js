@@ -29,7 +29,6 @@ function eq(actual, expected, msg) {
 console.log('\n[Contact-Names-Test] Strukturierte Namensteile (#535)\n');
 
 import { freshTestDbPath } from './tmp-db.js';
-import { pageSource } from './page-files.js';
 freshTestDbPath('contact-names');
 process.env.SESSION_SECRET = 'contact-names-test-secret-32bytes-long';
 
@@ -247,46 +246,9 @@ try {
   });
 
   // ------------------------------------------------------------------
-  // Quell-Vertrag: geratene Struktur wird nicht ungefragt gespeichert
+  // Fremde Kategorie (der Dialog dazu, die Dublettenpruefung des Imports, die
+  // Sortierung nach dem Laden und die Namensteile beim Speichern: test:contacts-page)
   // ------------------------------------------------------------------
-
-  await asyncTest('Import-Dublettenprüfung erkennt umformatierte Namen', () => {
-    const src = pageSource('contacts');
-    // nameVariants ist modul-lokal (keine Export-Fläche); die Regel wird hier über
-    // eine wortgleiche Kopie geprüft, der Quell-Guard darunter hält beide synchron.
-    const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    const variants = (c) => {
-      const out = new Set();
-      const display = norm(c.name);
-      if (display) { out.add(display); out.add(norm(display.replace(/^([^,]+),\s*(.+)$/, '$2 $1'))); }
-      const first = norm(c.first_name ?? c.firstName);
-      const last  = norm(c.last_name  ?? c.lastName);
-      if (first || last) { out.add(norm(`${first} ${last}`)); out.add(norm(`${last} ${first}`)); }
-      out.delete('');
-      return out;
-    };
-    const hit = (a, b) => [...variants(a)].some((v) => variants(b).has(v));
-
-    assert(hit({ name: 'Doe, John' }, { name: 'John Doe', firstName: 'John', lastName: 'Doe' }),
-      '"Doe, John" muss zu "John Doe" passen');
-    assert(hit({ name: 'Erika Mustermann', first_name: 'Erika', last_name: 'Mustermann' },
-               { name: 'Mustermann Erika', firstName: 'Erika', lastName: 'Mustermann' }),
-      'gleiche Namensteile in anderer Reihenfolge müssen matchen');
-    assert(!hit({ name: 'AutoHaus König' }, { name: 'Malerbetrieb Bunt' }),
-      'verschiedene Firmen dürfen nicht als Dublette gelten');
-
-    assert(/function nameVariants\(c[:)][^{]*\{/.test(src), 'nameVariants fehlt in der Kontakte-Seite');
-    assert(/const exists = contactExistsByName\(contact\);/.test(src),
-      'Dublettenprüfung bekommt den ganzen Kontakt, nicht nur den Namen');
-  });
-
-  await asyncTest('Kontaktliste wird nach dem Laden locale-sortiert (nicht SQLite-NOCASE)', () => {
-    const src = pageSource('contacts');
-    assert(
-      /state\.contacts\s+= \[\.\.\.\(res\.data as Contact\[\]\)\]\.sort\(\(a, b\) =>\s*\n\s*catSortIndex\(a\.category\) - catSortIndex\(b\.category\) \|\| byName\(a, b\)/.test(src),
-      'Initiale Liste wird nicht mit byName nachsortiert - Reihenfolge springt nach dem ersten Edit'
-    );
-  });
 
   await asyncTest('Fremde Kategorie überlebt eine Bearbeitung (PUT ohne category)', async () => {
     // Kontakt mit einer Kategorie, die nicht in contact_categories steht - so
@@ -305,30 +267,6 @@ try {
     eq(rejected.status, 400);
   });
 
-  await asyncTest('Kontakt-Dialog bietet die Ist-Kategorie als Option an und sendet sie unverändert nicht mit', () => {
-    const src = pageSource('contacts');
-    assert(
-      /const orphanCat = isEdit && contact!\.category && !catByKey\(contact!\.category\)/.test(src),
-      'Erkennung der nicht verwalteten Kategorie fehlt - das Select fiele auf die erste Option zurück'
-    );
-    assert(
-      /if \(orphanCat && category === orphanCat\) delete body\.category;/.test(src),
-      'unveränderte Fremd-Kategorie wird mitgeschickt und läuft in einen 400'
-    );
-  });
-
-  await asyncTest('Kontakt-Dialog sendet Namensteile nur bei vorhandener oder berührter Struktur', () => {
-    const src = pageSource('contacts');
-    assert(/let nameTouched = false;/.test(src), 'Dirty-Flag für die Namensfelder fehlt');
-    assert(
-      /const structured = !isEdit \|\| hadStructure \|\| ctx\.nameTouched\(\);/.test(src),
-      'structured-Bedingung fehlt oder wurde umgeschrieben'
-    );
-    assert(
-      /if \(structured\) Object\.assign\(body, \{ firstName, lastName, \.\.\.keptParts \}\);/.test(src),
-      'Namensteile werden unbedingt gesendet - geratene Struktur würde persistiert'
-    );
-  });
 } finally {
   server.close();
 }

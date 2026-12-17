@@ -88,6 +88,7 @@ export const NOT_COPIED: readonly { path: string; why: string }[] = [
   { path: 'pages/contacts/types.ts', why: 'types only (rows and state of the contacts page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/notes/types.ts', why: 'types only (rows and state of the notes page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/budget/types.ts', why: 'types only (rows and state of the budget page); the parts import it with `import type`, which leaves nothing at run time' },
+  { path: 'pages/pantry/types.ts', why: 'types only (rows and state of the pantry page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/shopping/types.ts', why: 'types only (rows and state of the shopping page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/schedule/types.ts', why: 'types only (rows and state of the schedule page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/recipes/types.ts', why: 'types only (rows and state of the recipes page); the parts import it with `import type`, which leaves nothing at run time' },
