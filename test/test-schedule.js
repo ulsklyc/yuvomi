@@ -1749,21 +1749,6 @@ test('calendar defaults to Schedule time blocks, keeps compact strips as a choic
 });
 
 
-test('schedule statistics tab uses the computed entries API and includes overnight and 24-hour durations', () => {
-  const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /\['statistics', t\('schedule\.statistics'\)\]/);
-  assert.match(schedulePage, /\/schedule\/entries\?from=/);
-  assert.match(schedulePage, /if \(end <= start\) end \+= 24 \* 60/);
-  assert.match(schedulePage, /monthBounds\(statistics\.monthFrom\)/);
-  assert.match(schedulePage, /yuvomi-datepicker required name="from" type="date"/);
-  const submitHandler = schedulePage.slice(schedulePage.indexOf('async function submitForm'), schedulePage.indexOf('async function action'));
-  assert.match(submitHandler, /form\.dataset\.form === 'statistics'/);
-  assert.match(submitHandler, /formValue\(form, 'from'/);
-  assert.match(submitHandler, /await refreshStatistics\(\)/);
-  assert.match(schedulePage, /schedule-stat-loading/);
-  assert.match(schedulePage, /class="segmented schedule-stat-range__choices"/);
-});
-
 
 test('Schedule uses the full desktop module shell and responsive library/statistics grids', () => {
   const schedulePage = pageSource('schedule');
@@ -1828,17 +1813,6 @@ test('the modal dirty comparison skips fields marked data-dirty-ignore (S-14)', 
   assert.match(serializeFn, /:not\(\[data-dirty-ignore\]\)/, 'serializeForm must exclude opted-out fields from the dirty snapshot/comparison');
 });
 
-test('an inverted or incomplete custom statistics range never fetches and never sets the generic error state (S-06)', () => {
-  const schedulePage = pageSource('schedule');
-  const fn = topFunction(schedulePage, 'async function refreshStatistics');
-  assert.match(fn, /if \(!bounds\) \{[\s\S]*?return;\s*\}/, 'an invalid range must return early, not throw');
-  assert.doesNotMatch(fn.slice(0, fn.indexOf('const userId')), /api\.get/, 'no fetch must happen before the bounds check passes');
-  assert.doesNotMatch(fn, /throw new Error/, 'an invalid range is no longer reported as a thrown error (that surfaced as the generic connection-error tile)');
-
-  assert.match(schedulePage, /formField\(t\('schedule\.rangeFrom'\), html`<yuvomi-datepicker required name="from"/, 'the custom-range field must use rangeFrom/rangeTo, not the pattern-vocabulary validFrom/validUntil');
-  assert.match(schedulePage, /formField\(t\('schedule\.rangeTo'\), html`<yuvomi-datepicker required name="to"/);
-});
-
 // Review of #1099, finding 5: switching the statistics-range preset reset
 // range/entries/bounds but never bumped statisticsRequestId nor `error` -
 // an in-flight request from BEFORE the switch still passed its
@@ -1849,36 +1823,13 @@ test('an inverted or incomplete custom statistics range never fetches and never 
 // section already confirmed correct - same pattern, same file, so this test
 // checks BOTH branches carry it, not just the new one, to catch either
 // regressing independently.
-test('switching the statistics range outdates any request in flight, matching the Overview week-flip race (S-06/S-14, #1099 finding 5)', () => {
+// Der Wechsel des Zeitraums der Auswertung ist Verhalten in
+// test-schedule-page.js; hier bleibt die Wochen-Seite desselben Rennens.
+test('the overview week flip routes back through activateView(), which owns ++overviewRequestId', () => {
   const schedulePage = pageSource('schedule');
-  const rangeBranch = actionBranch(schedulePage, 'statistics-range');
-  // Comments stripped before matching - this test's own explanatory comment
-  // right above the code (added alongside the fix) uses the words
-  // "++overviewRequestId" and "error: false" in prose, which would otherwise
-  // satisfy the regexes below even if the real code regressed.
-  // R9 M11: the segment and the narrow <select> share ONE setter, so the
-  // guarantees are checked on it - and both entry points must go through it.
-  assert.match(rangeBranch.replace(/^\s*\/\/.*$/gm, ''), /setStatisticsRange\(button\.dataset\.range\)/, 'the segment must switch through setStatisticsRange()');
-  const changeBranch = schedulePage.slice(schedulePage.indexOf("event.target.matches('.schedule-stat-range__select')"));
-  assert.match(changeBranch.slice(0, 300), /setStatisticsRange\(event\.target\.value\)/, 'the narrow select must switch through the same setter');
-  // Review on #1493: moving "My settings" out of this handler left
-  // `if (select) {} else if (select) { setStatisticsRange(...) }` - the call
-  // stood within 300 characters but in a branch that can never run, so on a
-  // phone the range select did nothing. The FIRST branch on the select must
-  // carry the call, and the handler tests the select once.
-  assert.match(changeBranch.replace(/^\s*\/\/.*$/gm, ''), /^event\.target\.matches\('\.schedule-stat-range__select'\)\)\s*\{\s*setStatisticsRange\(event\.target\.value\)/,
-    'the first branch on the narrow select must switch the range, not an empty body');
-  assert.equal(schedulePage.split("event.target.matches('.schedule-stat-range__select')").length - 1, 1,
-    'the change handler tests the narrow select once - a second test is a dead branch');
-  const setter = schedulePage.slice(schedulePage.indexOf('function setStatisticsRange('), schedulePage.indexOf('function renderStatistics('));
-  const rangeCode = setter.replace(/^\s*\/\/.*$/gm, '').replace(/\/\*\*[\s\S]*?\*\//g, '');
-  assert.match(rangeCode, /\+\+statisticsRequestId/, 'the range switch must bump the request generation counter, exactly like overview-week bumps ++overviewRequestId');
-  assert.match(rangeCode, /error:\s*false/, 'a stale error state from before the switch must not survive it');
-
   const overviewBranch = actionBranch(schedulePage, 'overview-week');
-  assert.match(overviewBranch, /await activateView\('overview'(?:, \{[^}]*\})?\)/, 'overview-week must route back through activateView(), which itself owns ++overviewRequestId - unlike statistics-range it does not need its own bump here');
+  assert.match(overviewBranch, /await activateView\('overview'(?:, \{[^}]*\})?\)/, 'overview-week must route back through activateView(), which itself owns ++overviewRequestId');
 });
-
 // Zeilen, ein Speichern, Tage beim Tippen verborgen und die Schreibreihenfolge
 // misst test-schedule-dialogs.js am laufenden Dialog. Hier bleibt die CSS-Seite
 // derselben Regel: die alte Akkordeonkarte hat keine Regeln mehr, und ein
@@ -2177,13 +2128,6 @@ test('a read-only Schedule member can still save their own reminder offset and w
   const serverIndex = readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
   assert.match(serverIndex, /sessionModuleAccessRequirement\(req\.path, req\.method\)/);
   assert.ok(!/req\.path\.startsWith\('\/schedule\/preferences'\)/.test(serverIndex), 'a startsWith comparison would also match a longer path like /schedule/preferencesX');
-});
-
-test('the Statistics owner select is self-only for non-admins, full list for admins (S-13)', () => {
-  const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /formField\(t\('schedule\.owner'\), \(id\) => html`<select id="\$\{id\}" class="form-input" required name="user_id">\$\{userOptions\(canManageOthers \? selectedUser : currentUserId\)\}<\/select>`/);
-  // Must NOT be the raw, unfiltered state.users list anymore (the original finding).
-  assert.ok(!/formField\(t\('schedule\.owner'\)[^\n]*state\.users\.map/.test(schedulePage));
 });
 
 test('the reminder-offset select accepts a custom value beyond the fixed presets, matching the server\'s 0-1440 range (S-23)', () => {
@@ -3301,16 +3245,6 @@ test('R24 G1-Schichtplan-P2-1: das Ausrichten rollt nur den Port, der Kopf bleib
   const label = css.find((r) => r.at.length === 0 && r.selector.trim() === '.schedule-overview__week-label');
   assert.match(label?.body ?? '', /font-size:\s*var\(--text-base\)/, 'der Zeitraum 16 wie im Budget (G1-Schichtplan-P3-3)');
   assert.match(label.body, /font-weight:\s*var\(--font-weight-semibold\)/);
-});
-
-// R23 S10 (Critique G1 P3, D14): der FAB nennt den Plan, nicht "Eintrag", und
-// steht auch auf der Uebersicht; freie Tage sind kein Balken unter den Schichten.
-// Der FAB je Reiter ist Verhalten in test-schedule-page.js.
-test('freie Tage stehen in der Notiz der Auswertung, nicht als Balken', () => {
-  const js = pageSource('schedule');
-  const stats = js.slice(js.indexOf('function renderStatistics()'), js.indexOf('function renderStatistics()') + 6000);
-  assert.doesNotMatch(stats, /countItems\.push/, 'kein Balken fuer freie Tage');
-  assert.match(stats, /t\('schedule\.freeDaysCount', \{ count: summary\.freeDays \}\)/);
 });
 
 // #3130: die Feldzeile einer Schichtart passt auf schmalen Schirmen nicht in

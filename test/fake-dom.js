@@ -756,6 +756,17 @@ export class FakeElement {
     return !ev.defaultPrevented;
   }
   click() { this.dispatchEvent({ type: 'click', detail: 1, button: 0 }); }
+  /**
+   * Wie HTMLFormElement.requestSubmit(): ein abbrechbares, aufsteigendes
+   * `submit` am Formular. Die Constraint-Pruefung des Browsers laeuft hier nur
+   * mit `novalidate` gleich (das tragen die Formulare, die es nutzen); ohne
+   * wirft der Aufruf, statt still anders zu senden als der Browser.
+   */
+  requestSubmit() {
+    if (this.tagName !== 'FORM') throw new TypeError('requestSubmit gibt es nur am Formular');
+    if (!this.hasAttribute('novalidate')) throw new Error('fake-dom: requestSubmit ohne novalidate pruefte der Browser erst - hier nicht nachgebaut');
+    this.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true });
+  }
   /** @param {unknown} [options] */
   focus(options) {
     this.ownerDocument.activeElement = this;

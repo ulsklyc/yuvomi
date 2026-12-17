@@ -200,3 +200,120 @@ test('der FAB nennt je Reiter seine Aktion und fehlt nur in der Auswertung und b
     assert.equal(fab(page).hidden, true, 'Leserecht: kein Anlegen');
   });
 });
+
+// ------------------------------------------------------------------
+// Auswertung
+// ------------------------------------------------------------------
+
+/** @param {Record<string, unknown>} over */
+const statType = (over) => ({ id: 2, name: 'Nacht', short_code: 'N', color: '#123456', start_time: '22:00', end_time: '06:00', ...over });
+const NIGHT = { date_key: '2026-10-02', user_id: 1, source: 'extra', extra_id: 1, shift_type: statType({}) };
+const FULL_DAY = { date_key: '2026-10-03', user_id: 1, source: 'extra', extra_id: 2, shift_type: statType({ id: 3, name: 'Voll', short_code: 'V', start_time: '07:00', end_time: '07:00' }) };
+const FREE = { date_key: '2026-10-05', user_id: 1, source: 'override', override_id: 9, shift_type: null };
+/** Die Anfragen der Auswertung (mit user_id), ohne die Tagesladung der Seite. @param {any} page */
+const statAsks = (page) => page.asked.filter((/** @type {string} */ p) => p.startsWith('/schedule/entries?') && p.includes('&user_id='));
+/** @param {any} page */
+const statText = (page) => at(page.container, '.schedule-statistics').textContent.replace(/\s+/g, ' ');
+
+// Die Auswertung rechnet aus den berechneten Eintraegen des Zeitraums: eine
+// Nachtschicht zaehlt ueber Mitternacht (22-06 = 8 h), eine 24-Stunden-Schicht
+// (07-07) voll. Freie Tage stehen in der Notiz, nicht als eigener Balken.
+test('die Auswertung zaehlt Nacht- und 24-Stunden-Schichten voll, freie Tage nur in der Notiz', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/statistics', answers: { '/schedule/entries': (/** @type {string} */ p) => ({ data: { entries: p.includes('&user_id=') ? [NIGHT, FULL_DAY, FREE] : [], warnings: [] } }) } }, async (page) => {
+    assert.deepEqual(statAsks(page), ['/schedule/entries?from=2026-10-01&to=2026-10-31&user_id=1'], 'der laufende Monat der eigenen Person');
+    const text = statText(page);
+    assert.match(text, /schedule\.hoursValue\{"value":"32"\}/, '8 h + 24 h');
+    assert.match(text, /schedule\.freeDaysCount\{"count":1\}/, 'der freie Tag in der Notiz');
+    const bars = [...page.container.querySelectorAll('.schedule-stat-row__name')].map((n) => n.textContent.trim());
+    assert.deepEqual([...new Set(bars)], ['N · Nacht', 'V · Voll'], 'Balken nur fuer Schichten');
+    assert.ok(Boolean(page.container.querySelector('[data-action="print-statistics"]')), 'mit Ergebnis druckbar');
+  });
+});
+
+// S-13: die Personwahl der Auswertung zeigt einem Mitglied nur sich selbst,
+// einem Admin alle; ein Wechsel der Person rechnet sofort neu (R19, kein
+// Anwenden-Knopf).
+test('die Personwahl der Auswertung: Mitglied nur sich, Admin alle, ein Wechsel rechnet neu', async () => {
+  const people = [{ id: 1, display_name: 'Admin' }, { id: 2, display_name: 'Bea' }];
+  const users = { '/auth/users': { data: people }, '/schedule/household-members': { data: people } };
+  for (const [role, options] of /** @type {Array<[string, string[]]>} */ ([['member', ['1']], ['admin', ['1', '2']]])) {
+    await withSchedule({ types: [shiftTypeRow()], path: '/schedule/statistics', user: { id: 1, role }, answers: users }, async (page) => {
+      const select = at(page.container, '.schedule-statistics select[name="user_id"]');
+      assert.deepEqual([...select.querySelectorAll('option')].map((/** @type {any} */ o) => o.value), options, role);
+      if (role !== 'admin') return;
+      assert.equal(page.container.querySelectorAll('.schedule-statistics button[type="submit"]').length, 0, 'kein Anwenden-Knopf');
+      select.value = '2';
+      select.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change', { bubbles: true }));
+      await settle(30);
+      assert.equal(statAsks(page).at(-1), '/schedule/entries?from=2026-10-01&to=2026-10-31&user_id=2');
+    });
+  }
+});
+
+// Der Zeitraum: Monate oder ein eigener Bereich mit Von/Bis (die Woerter der
+// Bereiche, nicht "gueltig ab" der Muster). Ein verkehrter oder leerer Bereich
+// ist kein Verbindungsfehler (S-06): keine Anfrage, nur der Hinweis. Segment und
+// schmales Auswahlfeld wechseln ueber denselben Weg (R9 M11).
+test('der Zeitraum der Auswertung: Monate, eigener Bereich, ein verkehrter Bereich fragt nicht', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/statistics' }, async (page) => {
+    await page.tap('[data-action="statistics-range"][data-range="custom"]');
+    await settle(30);
+    const form = at(page.container, 'form[data-form="statistics"]');
+    const labels = [...form.querySelectorAll('.form-field label, .form-field .form-label')].map((/** @type {any} */ l) => l.textContent.trim());
+    assert.ok(labels.includes('schedule.rangeFrom') && labels.includes('schedule.rangeTo'), `Von/Bis der Bereiche: ${labels}`);
+    assert.equal(statAsks(page).at(-1), '/schedule/entries?from=2026-10-14&to=2026-10-14&user_id=1');
+    const before = statAsks(page).length;
+    for (const [name, value] of [['to', '2026-10-25'], ['from', '2026-10-28']]) {
+      const field = at(page.container, `form[data-form="statistics"] [name="${name}"]`);
+      field.value = value;
+      field.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change', { bubbles: true }));
+      await settle(30);
+    }
+    assert.equal(statAsks(page).length, before + 1, 'nur der gueltige Bereich fragt, der verkehrte nicht');
+    assert.equal(statAsks(page).at(-1), '/schedule/entries?from=2026-10-14&to=2026-10-25&user_id=1');
+    assert.match(statText(page), /schedule\.invalidRange/);
+    assert.equal(page.container.querySelectorAll('[data-action="retry-statistics"]').length, 0, 'kein Fehlerzustand');
+
+    const select = at(page.container, '.schedule-stat-range__select');
+    select.value = 'months';
+    select.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change', { bubbles: true }));
+    await settle(30);
+    assert.ok(Boolean(page.container.querySelector('form[data-form="statistics"] [name="month_from"]')), 'das schmale Feld schaltet auf Monate');
+    assert.equal(statAsks(page).at(-1), '/schedule/entries?from=2026-10-01&to=2026-10-31&user_id=1');
+  });
+});
+
+// Ein Wechsel des Zeitraums ueberholt eine noch laufende Anfrage: deren
+// Antwort zeichnet nicht die alten Zahlen unter den neuen Zeitraum. Ein
+// Fehler vom vorigen Zeitraum ueberlebt den Wechsel nicht (S-06/S-14).
+test('ein Zeitraumwechsel ueberholt die laufende Anfrage und raeumt einen alten Fehler', async () => {
+  const slow = deferred();
+  let first = true;
+  const entries = (/** @type {string} */ p) => {
+    if (!p.includes('&user_id=')) return { data: { entries: [], warnings: [] } };
+    if (first) { first = false; return slow.promise; }
+    return { data: { entries: [], warnings: [] } };
+  };
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/statistics', answers: { '/schedule/entries': entries }, waitForRender: false }, async (page) => {
+    await settle(30);
+    const loading = at(page.container, '.schedule-statistics .schedule-stat-loading');
+    assert.equal(loading.getAttribute('role'), 'status', 'waehrend der Anfrage ein Ladezustand');
+    assert.deepEqual([...page.container.querySelectorAll('.segmented.schedule-stat-range__choices [data-action="statistics-range"]')].map((b) => b.dataset.range), ['current', 'months', 'custom'], 'das Segment der Zeitraeume');
+    await page.tap('[data-action="statistics-range"][data-range="custom"]');
+    await settle(30);
+    slow.resolve({ data: { entries: [NIGHT], warnings: [] } });
+    await settle(30);
+    assert.doesNotMatch(statText(page), /N · Nacht/, 'die alte Antwort zeichnet nicht');
+  });
+  let fail = true;
+  const failing = (/** @type {string} */ p) => {
+    if (p.includes('&user_id=') && fail) { fail = false; throw Object.assign(new Error('boom'), { status: 500 }); }
+    return { data: { entries: [], warnings: [] } };
+  };
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/statistics', answers: { '/schedule/entries': failing } }, async (page) => {
+    assert.ok(Boolean(page.container.querySelector('[data-action="retry-statistics"]')), 'der Fehlerzustand');
+    await page.tap('[data-action="statistics-range"][data-range="months"]');
+    await settle(30);
+    assert.equal(page.container.querySelectorAll('[data-action="retry-statistics"]').length, 0, 'nach dem Wechsel kein alter Fehler');
+  });
+});
