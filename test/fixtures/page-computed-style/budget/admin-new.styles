@@ -5716,6 +5716,27 @@ dialog#shared-modal-overlay.modal-overlay
                   font-size: 14px
                   line-height: 20.58px
                   white-space: nowrap
+              div.form-group
+                display: flex
+                box-sizing: border-box
+                margin-bottom: 16px
+                flex-direction: column
+                row-gap: 4px
+                column-gap: 4px
+                user-select: text
+                label.form-label
+                  display: block
+                  box-sizing: border-box
+                  margin-bottom: 4px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 19.11px
+                yuvomi-datepicker#bm-end-date
+                  display: block
+                  box-sizing: border-box
+                  user-select: text
               div.form-switch
                 box-sizing: border-box
                 user-select: text

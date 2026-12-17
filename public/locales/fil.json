@@ -1606,6 +1606,7 @@
         "intervalMonthly": "Buwanan",
         "intervalWeekly": "Lingguhan",
         "intervalYearly": "Taunan",
+        "seriesEndDateLabel": "Magtatapos sa (opsyonal)",
         "confirmFirstLabel": "Itala lamang pagkatapos kumpirmahin",
         "confirmFirstHint": "Bawat nabuong tala ay naghihintay ng iyong kumpirmasyon. Hanggang doon ay makikita ito sa listahan ngunit hindi kasama sa anumang kabuuan - maaari mong baguhin ang halaga at petsa kapag kinukumpirma.",
         "confirmFirstHintSingle": "Hinihintay ng entry na ito ang iyong kumpirmasyon. Hanggang doon, nasa listahan ito pero hindi binibilang sa anumang kabuuan - maaari mong ayusin ang halaga at petsa kapag nagkukumpirma.",
