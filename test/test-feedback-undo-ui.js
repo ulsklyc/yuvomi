@@ -80,7 +80,7 @@ test('Inventar, Konto, geteilte Ausgabe, Notiz: Loeschen mit Rueckgaengig und Na
   assert.doesNotMatch(inv, /confirmModal\(/);
   assert.match(inv, /scheduleUndoableDelete\(/);
   const budget = pageSource('budget');
-  assert.match(budget, /if \(!\(Number\(account\.entry_count\) > 0\)\) \{[\s\S]{0,200}deleteEmptyAccountWithUndo\(account\)/);
+  assert.match(budget, /if \(!\(Number\(account!?\.entry_count\) > 0\)\) \{[\s\S]{0,200}deleteEmptyAccountWithUndo\(account!?\)/);
   assert.match(body(budget, 'function deleteEmptyAccountWithUndo('), /scheduleUndoableDelete\(/);
   // Fremde private Buchungen am Konto weiss die Seite nicht (kein Orakel), und der
   // Server antwortet darauf nicht anders (Huelle, test:budget-accounts).

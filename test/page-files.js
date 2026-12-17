@@ -60,7 +60,6 @@ export function pagesInBothForms(dir = PAGES_DIR) {
  * @returns {string}
  */
 export function pageSource(module, dir = PAGES_DIR) {
-  if (module === 'budget' && dir === PAGES_DIR) return budgetSource();
   if (module === 'pantry' && dir === PAGES_DIR) return pantrySource();
   if (module === 'schedule' && dir === PAGES_DIR) return scheduleSource();
   const flat = join(dir, `${module}.js`);
@@ -243,7 +242,7 @@ const HEALTH_PART_ORDER = [
 ];
 
 /**
- * TRANSITIONAL (goes with budgetSource): a part split into its head (the leading comment, the
+ * TRANSITIONAL (goes with pantrySource and scheduleSource): a part split into its head (the leading comment, the
  * imports and re-exports) and the code after it.
  * @param {string} src
  * @returns {{ head: string, body: string }}
@@ -266,85 +265,13 @@ function partHeadAndBody(src) {
 }
 
 /**
- * The parts of the budget page in the order their code first stood in budget.js before the cut
- * (phase 4 C, budget PR 2). stats.ts, plans.ts and dialogs/transfer.ts were files of their own
- * before (budget-stats.js, budget-plans.js, components/budget-transfer-dialog.js) and are read
- * through budgetPartSource(). A part that is missing here throws in budgetSource().
- */
-export const BUDGET_PART_ORDER = [
-  'constants.ts', 'categories.ts', 'accounts.ts', 'state.ts', 'types.ts', 'tabs.ts', 'read-only.ts', 'format.ts', 'data.ts',
-  'views/ledger.ts', 'shell/nav.ts', 'index.ts', 'shell/fit.ts', 'views/body.ts', 'views/overview.ts',
-  'views/ledger-tools.ts', 'views/filters.ts', 'views/entry-rows.ts', 'views/accounts.ts', 'dialogs/account.ts',
-  'views/loans.ts', 'dialogs/loan-report.ts', 'views/loan-card.ts', 'dialogs/category-manager.ts', 'responsible.ts',
-  'dialogs/entry-read.ts', 'dialogs/entry-form.ts', 'refusals.ts', 'dialogs/loan-form.ts', 'dialogs/loan-save.ts',
-  'entry-actions.ts', 'dialogs/series.ts', 'attrs.ts', 'test-hooks.ts',
-];
-
-/**
- * TRANSITIONAL: the budget parts that were files of their own before the cut, by their former
- * name (budget-transfer-dialog.js stood under components/). A guard that walks every page reads
- * them on their own as before; budgetSource() leaves them out like budget.js did. Goes with the
- * budget text readers (budget PR 3).
- */
-export const BUDGET_FORMER_FILES = { 'budget-stats.js': 'stats.ts', 'budget-plans.js': 'plans.ts', 'budget-transfer-dialog.js': 'dialogs/transfer.ts' };
-const BUDGET_OWN_FILES = Object.values(BUDGET_FORMER_FILES);
-
-/**
  * The name a guard that walks every page reads a file of pageSourceFiles() under: a flat page by
- * its own name, a part of a folder page by the folder's former file name (`calendar.js`), and a
- * budget part that was a file of its own by that file's name (BUDGET_FORMER_FILES).
+ * its own name, a part of a folder page by the folder's former file name (`calendar.js`).
  * @param {string} file
  * @returns {string}
  */
 export function formerPageName(file) {
-  if (!file.includes('/')) return file;
-  const [folder, ...rest] = file.split('/');
-  const own = folder === 'budget' ? Object.entries(BUDGET_FORMER_FILES).find(([, part]) => part === rest.join('/')) : undefined;
-  return own ? own[0] : `${folder}.js`;
-}
-
-/**
- * TRANSITIONAL: one part of the budget folder as Node runs it, with the room of the types closed
- * up (typesClosedUp): stats.ts, plans.ts and dialogs/transfer.ts for the suites that read
- * budget-stats.js, budget-plans.js and budget-transfer-dialog.js as text. Goes with the budget
- * text readers (budget PR 3).
- * @param {string} file
- * @returns {string}
- */
-export function budgetPartSource(file) {
-  return typesClosedUp(readFileSync(join(PAGES_DIR, 'budget', file), 'utf8'));
-}
-
-/**
- * TRANSITIONAL: the budget page as the suites that read budget.js as text knew it, before it was
- * cut into public/pages/budget/ (phase 4 C, budget PR 2). The parts in BUDGET_PART_ORDER, the
- * heads of all parts (comment, imports) first, typed code with the room of the types closed up,
- * the module lets read through `budgetMod.` and the calls up through `budgetHooks.` written bare
- * again, the fields of budgetMod written as the lets they were, `state` as the let it was, and the
- * `export ` the cut put before a shared name dropped. Goes with the budget text readers (budget
- * PR 3).
- * @returns {string}
- */
-export function budgetSource() {
-  const dir = join(PAGES_DIR, 'budget');
-  const missing = pageSourceFiles(dir).filter((file) => !BUDGET_PART_ORDER.includes(file) && !BUDGET_OWN_FILES.includes(file));
-  if (missing.length) throw new Error(`budgetSource: parts without a place in BUDGET_PART_ORDER: ${missing.join(', ')}`);
-  const parts = BUDGET_PART_ORDER.map((file) => partHeadAndBody(typesClosedUp(readFileSync(join(dir, file), 'utf8'))));
-  return [...parts.map((p) => p.head), ...parts.map((p) => p.body)]
-    .join('\n')
-    // The hooks object and its installation are the cut's own wiring.
-    .replace(/^export const budgetHooks = \{\n[\s\S]*?^\};\n/m, '')
-    .replace(/^budgetHooks\.([A-Za-z_$][\w$]*) = \1;\n/gm, '')
-    // The door was the exported object itself before it got its loose type.
-    .replace(/^const testDoor = \{$/m, 'export const __test = {')
-    .replace(/^export const __test: LooseDoor<typeof testDoor> = testDoor;\n/m, '')
-    .replace(/\bbudget(Mod|Hooks)\.(?=[A-Za-z_$])/g, '')
-    .replace(/^export (?!async function render\b|function entryFormErrors\b|const __test\b)/gm, '')
-    .replace(/^const state = \{$/m, 'let state = {')
-    // The fields of budgetMod were the module lets of budget.js.
-    .replace(/^const budgetMod = \{\n([\s\S]*?)^\};$/m, (block, body) => body
-      .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( +\/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => `let ${name} = ${init};${comment}`)
-      .replace(/^ {2}/gm, ''));
+  return file.includes('/') ? `${file.split('/')[0]}.js` : file;
 }
 
 /**

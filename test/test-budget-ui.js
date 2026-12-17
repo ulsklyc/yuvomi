@@ -13,7 +13,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
-import { pageSourceFiles, pageSource, budgetPartSource } from './page-files.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
+// A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
+const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 
@@ -280,7 +282,7 @@ test('neue Einträge landen im angezeigten Monat, nicht im heutigen', () => {
   assert.match(budget, /const defaultDate = newEntryDefaultDate\(period, state\.month, today\);/,
     'defaultDate wird nicht mehr aus der Regel abgeleitet');
   // Das Datumsfeld muss den abgeleiteten Wert nutzen, nicht mehr `today`.
-  assert.match(budget, /id="bm-date"\s*\n?\s*value="\$\{isEdit \? entry\.date : defaultDate\}"/);
+  assert.match(budget, /id="bm-date"\s*\n?\s*value="\$\{isEdit \? entry!?\.date : defaultDate\}"/);
   assert.doesNotMatch(budget, /id="bm-date"[\s\S]{0,80}entry\.date : today\}/);
 });
 
@@ -316,7 +318,7 @@ test('jede Umschalter-Leiste des Moduls läuft durch die geteilte Verhaltensschi
   // der Tastaturnutzer nicht mehr herauskommen. Der Guard leitet die Leisten aus
   // dem Markup ab, statt sie aufzuzählen: eine neue Leiste ist automatisch erfasst.
   const wired = BUDGET_PAGES.flatMap(([, src]) =>
-    [...src.matchAll(/wireTablist\(\s*[^)]*?querySelector\('([^']+)'\)/g)].map((m) => m[1]));
+    [...src.matchAll(/wireTablist\(\s*[^)]*?querySelector(?:<\w+>)?\('([^']+)'\)/g)].map((m) => m[1]));
 
   for (const [file, src] of BUDGET_PAGES) {
     for (const bar of src.matchAll(/<div class="([^"]+)"([^>]*)role="(tablist|radiogroup)"/g)) {
@@ -1006,7 +1008,7 @@ test('Betragsfelder zeigen den Bestand in den Stellen der Waehrung (200,00 statt
     // Seit Budget PR 2c als lit-Zwilling amountAttrs (utils/amount-attrs.ts), derselbe Bestand.
     ['budget.js', budget, 'bm-amount', /amountAttrs\(entryCurrency, absAmount\)/], // #2302: Waehrung des Kontos
     ['budget.js', budget, 'cb-amount', /\$\{amountAttrs\(currency, absAmount\)\}/],
-    ['budget-plans.js', plans, 'plan-amount', /amountAttrs\(view\.ctx\.currency, value\)/],
+    ['budget-plans.js', plans, 'plan-amount', /amountAttrs\(view\.ctx!?\.currency, value\)/],
   ];
   for (const [file, src, id, value] of felder) {
     const field = withoutComments(src).match(new RegExp(`<input[^>]*id="${id}"[^>]*>`));
@@ -1286,10 +1288,10 @@ test('die Übersicht wird ab 960px Container zweispaltig: Buchungen links, Bilan
   }
   assert.ok([...eachRule(budgetCss)].some(({ selector, body }) => /\.budget-overview__aside--pinned/.test(selector) && /position:\s*sticky/.test(body)),
     'die angeheftete Seitenleiste ist nicht sticky');
-  const fit = budget.match(/function watchAsideFit\(panel\) \{[\s\S]*?\n\}/);
+  const fit = budget.match(/function watchAsideFit\(panel(?:: [^)]*)?\)(?:: void)? \{[\s\S]*?\n\}/);
   assert.ok(fit, 'watchAsideFit fehlt');
   assert.match(fit[0], /new ResizeObserver/);
-  assert.match(fit[0], /classList\.toggle\('budget-overview__aside--pinned', aside\.offsetHeight <= panel\.clientHeight\)/);
+  assert.match(fit[0], /classList\.toggle\('budget-overview__aside--pinned', aside\.offsetHeight <= panel!?\.clientHeight\)/);
   assert.match(fit[0], /_asideFit\?\.disconnect\(\)/, 'der alte Beobachter wird beim Neuzeichnen nicht getrennt');
   assert.match(budget, /watchAsideFit\(body\.querySelector\('\.budget-tab-panel--budget'\)\)/);
 
@@ -2666,7 +2668,7 @@ test('Loeschknoepfe nennen, WAS sie loeschen', () => {
   // Seit R14 P8 steht Loeschen einer Buchung nur noch in ihrem Blatt (die
   // Zeile traegt keinen Papierkorb mehr, siehe „EINE Zeilenbedienung" unten);
   // der Name mit Objekt gilt dort.
-  assert.match(budget, /id="bm-delete" aria-label="\$\{t\('budget\.deleteLabel', \{ title: entry\.title \}\)\}"/);
+  assert.match(budget, /id="bm-delete" aria-label="\$\{t\('budget\.deleteLabel', \{ title: entry!?\.title \}\)\}"/);
   const de = JSON.parse(read('../public/locales/de.json'));
   assert.match(de.budget.deleteLabel, /\{\{title\}\}/);
 });
@@ -2691,11 +2693,11 @@ test('Buchungsdialog: Betrag zuerst und gross, Seltenes hinter „Weitere Angabe
   // Seit R22 (D9) teilen Datum und Konto eine Zeile; die Zeile schaltet der Buchungstyp.
   assert.match(modal, /const accountField = hasAccounts \? html`\s*<div class="form-group">/, 'ohne Konten kein Feld, mit Konten eines');
   assert.match(modal, /<div class="budget-entry-pair js-entry-field">[\s\S]*?id="bm-date"[\s\S]*?\$\{accountField\}\s*<\/div>/, 'die Zeile aus Datum und Konto schaltet der Buchungstyp');
-  assert.doesNotMatch(modal, /entry\.account_id != null\s*\|\|/, 'ein gesetztes Konto oeffnet den Riegel nicht mehr - es steht davor');
+  assert.doesNotMatch(modal, /entry!?\.account_id != null\s*\|\|/, 'ein gesetztes Konto oeffnet den Riegel nicht mehr - es steht davor');
   // Der Aufklapper traegt den Namen des Bausteins ("Weitere Angaben", D15) -
   // kein eigenes Budget-Wort daneben.
   assert.doesNotMatch(modal, /budget\.moreDetails/);
-  assert.match(modal, /entry\.responsible_users\?\.length/, 'eine gesetzte Zustaendigkeit oeffnet den Riegel beim Bearbeiten');
+  assert.match(modal, /entry!?\.responsible_users\?\.length/, 'eine gesetzte Zustaendigkeit oeffnet den Riegel beim Bearbeiten');
   assert.match(modal, /size: 'md'/, '400px fuer zehn Felder waren schmaler als jeder andere Formulardialog');
   const input = [...eachRule(budgetCss)].find((r) => r.selector.trim() === '.budget-amount-input');
   assert.match(input.body, /font-variant-numeric:\s*tabular-nums/);
@@ -3105,11 +3107,11 @@ test('der Budget-Tab steht in der Adresse, ohne neuen Verlaufseintrag (R8 H5, A5
     globalThis.history = vorher.history;
   }
   // Verdrahtung: der Wechsel der Hauptleiste schreibt die Adresse.
-  const wire = budgetCode.slice(budgetCode.indexOf("_tablist = wireTablist(_container.querySelector('.budget-tabs')"));
+  const wire = budgetCode.slice(budgetCode.indexOf("budgetMod._tablist = wireTablist(budgetMod._container!.querySelector<HTMLElement>('.budget-tabs')"));
   const onChange = wire.slice(0, wire.indexOf('attachSegmentIndicator'));
   assert.match(onChange, /onChange:\s*changeTab,/, 'die Hauptleiste ruft changeTab()');
   const changeTab = budgetCode.slice(budgetCode.indexOf('async function changeTab('), budgetCode.indexOf('function wireNav()'));
-  assert.match(changeTab, /async function changeTab\(id[^\n]*\) \{[^}]*writeTabToUrl\(id\)/, 'der Tabwechsel schreibt nicht in die Adresse');
+  assert.match(changeTab, /async function changeTab\(id[^\n]*\)(?:: Promise<void>)? \{[^}]*writeTabToUrl\(id\)/, 'der Tabwechsel schreibt nicht in die Adresse');
 });
 
 test('die Bilanz rechnet eine geloeschte Buchung sofort heraus und beim Undo wieder hinein (R8 H6, A5 P3)', () => {
@@ -3151,8 +3153,8 @@ test('die Bilanz rechnet eine geloeschte Buchung sofort heraus und beim Undo wie
   const restore = delBody.slice(delBody.indexOf('restore:'));
   assert.match(restore, /state\.summary = summaryWith\(state\.summary, \[entry\], 1\)[\s\S]*redrawEntries\(\)/, 'Undo rechnet die Buchung nicht zurueck');
   // Beide zeichnen ueber renderBody() - mit Listenbewegung (utils/list-motion.js).
-  assert.match(budgetCode, /function redrawEntries\(\) \{[\s\S]{0,200}redrawList\(body, renderBody,/);
-  assert.match(budgetCode, /function collapseEntryThenRedraw\(id\) \{[\s\S]{0,300}redrawEntries\(\); \}\);\n\}/);
+  assert.match(budgetCode, /function redrawEntries\(\)(?:: void)? \{[\s\S]{0,200}redrawList\(body, budgetHooks\.renderBody!,/);
+  assert.match(budgetCode, /function collapseEntryThenRedraw\(id(?:: [^)]*)?\)(?:: void)? \{[\s\S]{0,300}redrawEntries\(\); \}\);\n\}/);
   const series = budgetCode.slice(budgetCode.indexOf('async function deleteEntrySeries('));
   const seriesBefore = series.slice(0, series.indexOf('scheduleUndoableDelete'));
   assert.match(seriesBefore, /state\.summary = summaryWith\(state\.summary, removed, -1\)/, 'Serie loeschen zeichnet die alte Bilanz');
@@ -3638,7 +3640,7 @@ test('Darlehenskarte: ein fokussierbarer Knopf oeffnet den Bericht, die Karte bl
 
   const code = withoutHtmlComments(budget);
   const wire = code.slice(code.indexOf('function wireLoansPage('), code.indexOf('\n}\n', code.indexOf('function wireLoansPage(')));
-  assert.match(wire, /wireLoanCards\(_container\)/, 'die Seite ruft die Verdrahtung wirklich auf');
+  assert.match(wire, /wireLoanCards\(budgetMod\._container!\)/, 'die Seite ruft die Verdrahtung wirklich auf');
 });
 
 // --------------------------------------------------------
@@ -5283,7 +5285,7 @@ test('R23 D12: die Leitzahl wird nur kleiner, wenn sie nicht passt (fitMetricLea
   // Die echten Aufrufer: jedes Zeichnen im Budget und in den Abos misst.
   for (const [file, src] of [['budget/index.ts', budget], ['subscriptions/common.ts', read('../public/pages/subscriptions/common.ts')]]) {
     // Die Abos zeichnen seit PR 2 Vorlagen (`markup`, typisiert), das Budget noch Strings (`html`).
-    assert.match(src, /function setHtml\(element(?:: \w+)?, (?:html|markup)(?:: \w+)?\) \{[\s\S]*?fitMetricLeads\(element\);\s*\}/, `${file}: setHtml misst die Leitzahl`);
+    assert.match(src, /function setHtml\(element(?:: \w+)?, (?:html|markup)(?:: \w+)?\)(?:: void)? \{[\s\S]*?fitMetricLeads\(element\);\s*\}/, `${file}: setHtml misst die Leitzahl`);
   }
 });
 
@@ -5373,7 +5375,7 @@ test('R18 Verlauf: drei Gitterlinien, kurze Zeitachse, EIN Strichmuster, Punkt m
 test('R18: der Ring traegt seine Summe in der Mitte, der Satz bleibt zugaenglich', () => {
   const fn = stats.slice(stats.indexOf('function renderDonut()'), stats.indexOf('function renderExport()'));
   assert.match(fn, /<svg viewBox="0 0 160 160" class="budget-stats__donut" aria-hidden="true">/, 'das Bild bleibt stumm - der Satz spricht');
-  assert.match(fn, /<text class="budget-stats__donut-total"[^>]*text-anchor="middle">\$\{formatMoneyAxis\(total, view\.ctx\.currency\)\}<\/text>/);
+  assert.match(fn, /<text class="budget-stats__donut-total"[^>]*text-anchor="middle">\$\{formatMoneyAxis\(total, view\.ctx!?\.currency\)\}<\/text>/);
   assert.match(fn, /<text class="budget-stats__donut-label"[^>]*>\$\{t\('budget\.statsExpenses'\)\}<\/text>/, 'zweite Zeile: was der Ring teilt');
   assert.match(fn, /<p class="sr-only">\$\{summary\}<\/p>/, 'Segmente, groesstes und die genaue Summe stehen weiter im Baum');
   assert.doesNotMatch(stats, /budget-stats__donut-note/, 'kein sichtbarer Fliesstext mehr neben dem Ring');
@@ -5793,7 +5795,7 @@ test('#1844: erwartete Abo-Zeile - erwartet gekennzeichnet, ohne id, ohne Verbuc
 });
 
 test('#1844: der Tipp auf die erwartete Abo-Zeile wechselt in den Abo-Reiter - auch bei Nur-lesen', () => {
-  const handler = budget.slice(budget.indexOf("_container.querySelector('#budget-list')?.addEventListener('click'"));
+  const handler = budget.slice(budget.indexOf("budgetMod._container!.querySelector('#budget-list')?.addEventListener('click'"));
   const riegel = handler.indexOf('if (action && readOnly() && !READ_SAFE_ACTIONS.has(action.dataset.action)) return;');
   const sprung = handler.indexOf("e.target.closest('[data-open-subscription]')");
   const zeile_ = handler.indexOf("e.target.closest('.budget-entry[data-id]')");
@@ -5879,9 +5881,9 @@ test('Critique 2026-10-16: Kurzzeile einzeilig bis aufgeklappt, Startsaldo beim 
   assert.match(bars, /;--bar-fill:var\(--chart-series-2\)">\s*<span class="budget-bar-row__fill[^>]*data-bar-key="expenses:food"/, 'Ernaehrung: Serie 2');
   // Plan: der Balken traegt die Kategoriefarbe, nicht den Zustand.
   const plans = budgetPartSource('plans.ts');
-  assert.match(plans, /const fill = view\.ctx\.categoryColor\?\.\(p\.category\);/);
+  assert.match(plans, /const fill = view\.ctx!?\.categoryColor\?\.\(p\.category\);/);
   assert.match(plans, /optionalAttr\('style', fill \? `--plan-fill:\$\{fill\}` : ''\)/);
-  assert.match(budgetJs, /categoryColor: \(category\) => categoryColor\(categoryColors\(state\.summary\?\.byCategory\), category\)/,
+  assert.match(budgetJs, /categoryColor: \(category(?:: string)?\) => categoryColor\(categoryColors\(state\.summary\?\.byCategory\), category\)/,
     'der Plan bekommt dieselbe Zuordnung wie die Uebersicht');
   const fillRule = css.find((r) => r.selector.trim() === '.budget-plan-row__fill');
   assert.match(fillRule?.body ?? '', /background-color:\s*var\(--plan-fill/, 'Planbalken: Kategoriefarbe');
@@ -6921,7 +6923,7 @@ test('R24: die Umbuchung - Betrag mit Waehrungszeichen, Von -> Auf in einer Zeil
 
 test('R24: der Typwechsel im Buchungsdialog haelt die Hoehe (kein Oberkantensprung), das Darlehen legt Titel, Konto, Waehrung, Notizen hinter "Weitere Angaben"', () => {
   const src = withoutComments(budget);
-  assert.match(src, /const setType = \(type\) => \{\n\s*if \(type !== currentType\) holdHeight\(\);/);
+  assert.match(src, /const setType = \(type(?:: string)?\) => \{\n\s*if \(type !== currentType\) holdHeight\(\);/);
   assert.match(src, /sheet\.style\.minBlockSize = `\$\{Math\.round\(height\)\}px`/);
   const loan = src.slice(src.indexOf('function loanFormFields('), src.indexOf('function wireLoanFormFields('));
   const more = loan.slice(loan.indexOf('${advancedSectionMarkup(html`'));

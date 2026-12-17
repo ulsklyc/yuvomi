@@ -30,7 +30,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pageSource, budgetPartSource } from './page-files.js';
+import { pageSource } from './page-files.js';
+import { readFileSync } from 'node:fs';
+// A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
+const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
 function makeNode(name, { tag = 'DIV' } = {}) {
   const listeners = [];
