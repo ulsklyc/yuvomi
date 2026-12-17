@@ -4,6 +4,7 @@
 
 import { api } from '/api.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { vibrate } from '/utils/ux.js';
 import { normalizePantryQuantity } from '/shared/pantry-units.js';
 import { pantryMod, pantryHooks, state, intents, unknownStock, QUANTITY_DEBOUNCE_MS, settledAt } from './state.ts';
@@ -94,7 +95,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       if (!rowNow) return;
       if (current) refreshRowQuantity(rowNow, withIntent(current));
       if (renderFilters().wasReset) pantryHooks.renderList!();
-      window.yuvomi?.showToast(errorSentence(err), 'danger');
+      showToast(errorSentence(err), 'danger');
     }
   });
   const timer = setTimeout(send, pantryMod.QUANTITY_DEBOUNCE_MS_OVERRIDE ?? QUANTITY_DEBOUNCE_MS);

@@ -8,7 +8,6 @@ import { esc } from '/utils/html.js';
 import { openModal as openSharedModal, closeModal as closeSharedModal, reportFieldError, reportFieldErrors, constraintErrors, whenModalClosed, beginModalOpen, type DialogHandle } from '/components/modal.js';
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
 import { errorSentence } from '/utils/friendly-error.js';
-// The shell's toast as an import (SHELL-GLOBAL); the rest of the page still reads window.yuvomi.
 import { showToast, feedbackScope } from '/utils/toast-show.js';
 import { offerUndo } from '/utils/ux.js';
 import { parseAmountInput } from '/utils/money.js';

@@ -9,6 +9,7 @@ import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { readRowHtml } from '/utils/read-row.js';
 import { openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext, advancedSection, wireBlurValidation, reportFieldError, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
 import { locationLabel } from '/utils/pantry-locations.js';
 import { PANTRY_UNITS, normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.js';
@@ -232,9 +233,9 @@ export async function saveItem(panel: HTMLElement, mode: 'create' | 'edit', item
     closeSharedModal({ force: true, context: dialog });
     renderFilters();
     pantryHooks.renderList!({ motion: true });
-    window.yuvomi?.showToast(mode === 'create' ? t('pantry.created') : t('pantry.updated'), 'success');
+    showToast(mode === 'create' ? t('pantry.created') : t('pantry.updated'), 'success');
   } catch (err) {
     saveBtn.disabled = false;
-    window.yuvomi?.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
   }
 }
