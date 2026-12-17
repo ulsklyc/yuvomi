@@ -1169,3 +1169,21 @@ test('#3339/8: a second tap after a load that did not settle the unknown batch k
     cleanup();
   }
 });
+
+test('#3339/10: a step waiting through a take and its undo is moved by both, each from where the last one left it', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    // One step of 100 down (250 -> 150) waits for its debounce.
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    // A take of 30 lands (220) and moves the step to 120; its undo lands (250) and moves it back to 150.
+    const undo = await take(page, '30');
+    await undo();
+    await until(() => server.log.length === 3 && quiet(server)(), 'the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'patch 150'],
+      'the step counts from the stock the undo left, not twice from the one before the take');
+  } finally {
+    cleanup();
+  }
+});
