@@ -2865,7 +2865,8 @@ test('Diagramme der Gesundheit zeichnen sich einmal ein: Mini-Trends, Aktivitaet
     const body = health.slice(health.indexOf(fn), health.indexOf(fn) + 200);
     assert.match(body, new RegExp(`drawHealthCharts\\((?:labs|cycle)\\.root, '${prefix}'\\)`), `${fn}: zeichnet ein`);
   }
-  assert.match(health, /createIcons\(\{ el: activity\.root \}\);\s*drawHealthCharts\(activity\.root, 'health-activity'\);/);
+  // Die Zeichen kommen mit draw() (#3337): der Aufruf folgt direkt dem Template.
+  assert.match(health, /`\);\s*drawHealthCharts\(activity\.root, 'health-activity'\);/);
   assert.match(health, /\.metric-card__spark'\)\.forEach\(\(spark\) =>\s*drawChartOnce\(`health-spark-/, 'die Mini-Trends der Kacheln');
   // Die Marken stehen in Gruppen bzw. tragen die Balkenklasse.
   const labs = health.slice(health.indexOf('function labTrendChart('), health.indexOf('const FLAG_DOT_COLORS'));
