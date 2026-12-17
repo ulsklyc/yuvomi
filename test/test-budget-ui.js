@@ -662,14 +662,15 @@ test('die Datenreihen-Farben tragen ≥3:1 gegen den Seitengrund (WCAG 1.4.11)',
 // Währungsformatierer vorbeigewachsen.
 // --------------------------------------------------------
 
-// Jede Page-Datei, die unter /budget rendert. Neue Untertabs kommen hierher.
+// Jede Page-Datei, die unter /budget rendert: jeder Teil des Ordners
+// public/pages/budget/ einzeln (ein neuer Teil faellt von selbst hinein) und die
+// zwei eingebetteten Untertabs. Neue Untertabs kommen hierher.
 const BUDGET_PAGES = [
-  ['budget.js', budget],
-  ['budget-stats.js', stats],
-  ['budget-plans.js', plans],
-  ['subscriptions.js', subscriptions],
-  ['split-expenses.js', splitExpenses],
+  ...pageSourceFiles().filter((file) => file.startsWith('budget/')).map((file) => [file, budgetPartSource(file.slice('budget/'.length))]),
+  ['subscriptions', subscriptions],
+  ['split-expenses', splitExpenses],
 ];
+assert.ok(BUDGET_PAGES.length > 20, 'Vorbedingung: der Budget-Ordner liegt in Teilen vor');
 
 // Die Stylesheets, in denen die Bauteile dieses Moduls stehen. panel.css ist
 // KEIN Budget-Stylesheet, aber .metric-card und .segmented wohnen dort - waere
