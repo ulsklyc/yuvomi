@@ -1147,3 +1147,33 @@ test('Essensplan: Erfolg nach Dialogwechsel - schliesst nur mit dem Kontext von 
     }
   }
 });
+
+// Die Auswahl der Detailspalte schreibt `?open=` per push/replaceState am Router
+// vorbei. Der alte Token verglich die Adresse und liess die Zuordnung dann nicht
+// mehr aufgehen; der Oeffnungswunsch sieht das nicht, also beendet
+// renderRecipePane ihn, sobald es ein ANDERES Rezept zeichnet (Rezepte PR 2).
+test('#1997: ein anderes Rezept in der Spalte beendet die wartende Zuordnung', async () => {
+  const vorher = page.state.recipes;
+  const zuordnen = { id: 5, title: 'Reispfanne', source: 'native', ingredients: [{ name: 'Reis', quantity: '200 g' }] };
+  const andere = { id: 6, title: 'Suppe', source: 'native', ingredients: [] };
+  page.state.recipes = [zuordnen, andere];
+  globalThis.__apiStub = { get: async () => ({ data: [] }) };
+  try {
+    for (const [gezeichnet, erwartet] of [[zuordnen.id, 1], [andere.id, 0]]) {
+      const geoeffnet = [];
+      globalThis.__openModal = (opts) => { geoeffnet.push(opts?.title); };
+      page.renderRecipePane(zuordnen.id, new MiniElement('div'));
+      const lauf = page.openPantryMatchModal(zuordnen, 'Reis');
+      // Waehrend der Vorrat laedt, zeichnet die Spalte ein Rezept.
+      page.renderRecipePane(gezeichnet, new MiniElement('div'));
+      await lauf;
+      assert.equal(geoeffnet.length, erwartet, gezeichnet === zuordnen.id
+        ? 'dasselbe Rezept neu gezeichnet: die Zuordnung geht auf (Gegenprobe)'
+        : 'ein anderes Rezept gewaehlt: die Zuordnung des alten geht nicht mehr auf');
+    }
+  } finally {
+    page.state.recipes = vorher;
+    delete globalThis.__openModal;
+    delete globalThis.__apiStub;
+  }
+});
