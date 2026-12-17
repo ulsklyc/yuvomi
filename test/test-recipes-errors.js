@@ -1157,11 +1157,13 @@ test('#1997: ein anderes Rezept in der Spalte beendet die wartende Zuordnung', a
   const zuordnen = { id: 5, title: 'Reispfanne', source: 'native', ingredients: [{ name: 'Reis', quantity: '200 g' }] };
   const andere = { id: 6, title: 'Suppe', source: 'native', ingredients: [] };
   page.state.recipes = [zuordnen, andere];
-  globalThis.__apiStub = { get: async () => ({ data: [] }) };
+  const g = /** @type {any} */ (globalThis);
+  g.__apiStub = { get: async () => ({ data: [] }) };
   try {
     for (const [gezeichnet, erwartet] of [[zuordnen.id, 1], [andere.id, 0]]) {
+      /** @type {unknown[]} */
       const geoeffnet = [];
-      globalThis.__openModal = (opts) => { geoeffnet.push(opts?.title); };
+      g.__openModal = (/** @type {{ title?: string }} */ opts) => { geoeffnet.push(opts?.title); };
       page.renderRecipePane(zuordnen.id, new MiniElement('div'));
       const lauf = page.openPantryMatchModal(zuordnen, 'Reis');
       // Waehrend der Vorrat laedt, zeichnet die Spalte ein Rezept.
@@ -1173,7 +1175,7 @@ test('#1997: ein anderes Rezept in der Spalte beendet die wartende Zuordnung', a
     }
   } finally {
     page.state.recipes = vorher;
-    delete globalThis.__openModal;
-    delete globalThis.__apiStub;
+    delete g.__openModal;
+    delete g.__apiStub;
   }
 });
