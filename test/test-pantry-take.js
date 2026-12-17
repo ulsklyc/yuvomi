@@ -21,7 +21,7 @@
  *
  * Ausführen: node --loader ./test/test-browser-loader.mjs --test test/test-pantry-take.js
  */
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 /** The stubs read globals; untyped on purpose, like the API answers they stand for. */
@@ -1446,4 +1446,36 @@ test('#3339/3: several writes in front of the step, or a stock unknown: a notice
   } finally {
     cleanup();
   }
+});
+
+test('#3339/3: render() takes the signed-in user from the router: a step parked by another user is never written', async () => {
+  const { MiniElement, installMiniDom } = await import('./mini-dom.js');
+  const pantry = await import('../public/pages/pantry/index.ts');
+  /** @param {number} userId */
+  const openAs = async (userId) => {
+    stage(220);
+    const server = stubServer(250);
+    storage.set(OUTBOX, JSON.stringify([{ batch: BUTTER_ID, base: 220, net: -100, booking: { kind: 'undo', amount: 30 }, at: 1_000_000, user: 4 }]));
+    mock.timers.enable({ apis: ['Date'], now: 1_000_000 + 60_000 });
+    const restore = installMiniDom();
+    const prevWindow = G.window;
+    G.window = /** @type {any} */ ({
+      ...prevWindow, lucide: undefined, location: { search: '', pathname: '/pantry' },
+      yuvomi: { ...prevWindow.yuvomi, isModuleDisabled: () => false }, matchMedia: () => ({ matches: false }),
+      addEventListener() {}, removeEventListener() {},
+    });
+    try {
+      await pantry.render(/** @type {any} */ (new MiniElement('main')), /** @type {any} */ ({ user: { id: userId } }));
+      await until(quiet(server), 'the page to settle');
+      await drain();
+      return server.log;
+    } finally {
+      mock.timers.reset();
+      G.window = prevWindow;
+      restore();
+      cleanup();
+    }
+  };
+  assert.deepEqual(await openAs(5), [], 'another user on this device does not write the step of user 4');
+  assert.deepEqual(await openAs(4), ['patch 150'], 'the user who parked it gets it decided');
 });

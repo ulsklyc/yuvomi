@@ -122,11 +122,12 @@ export function stockAfterBooking(entry: PantryParkedReplay): number {
   // The route normalizes the amount before it books (routes/pantry.js, take
   // and undo), with the same shared function: an amount of 1.005 books 1.
   const amount = normalizePantryQuantity(entry.booking.amount, { fallback: 0 });
-  // The stored stock is on the same grid of two decimals, so the server's
-  // SQL ROUND only ever sees a sum of two such numbers plus binary noise, and
-  // rounds it as normalizePantryQuantity does (test-pantry-take.js holds this
-  // against the server's own expression).
-  const base = normalizePantryQuantity(entry.base, { fallback: 0 });
+  // The base is a stock the server stored (the state holds nothing else), on
+  // the same grid of two decimals: the server's SQL ROUND only ever sees a
+  // sum of two such numbers plus binary noise, and rounds it as
+  // normalizePantryQuantity does (test:pantry-outbox holds this against the
+  // real take and undo routes).
+  const { base } = entry;
   return normalizePantryQuantity(entry.booking.kind === 'take' ? base - amount : base + amount, { fallback: base });
 }
 

@@ -1,10 +1,19 @@
 /**
  * The outbox of the pantry page (#3339/3, `public/pages/pantry/outbox.ts`)
- * where it stands without the page: the stock a parked step expects after its
- * booking is the one the server books (shiftQuantity, measured against its own
- * SQL expression), and the end of a session takes the parked steps with it.
+ * where it stands without the page, measured as it runs:
+ *   - the stock a parked step expects after its booking is the one the real
+ *     take and undo routes store (against a :memory: database), at 0, the
+ *     cap, amounts that round at .005, binary noise and a fixed sweep;
+ *   - the end of a session takes the parked steps with it: auth.logout() and
+ *     every 401 of a session (api.js), the two ways out before another user
+ *     can sign in on the same device.
  * The parking and deciding themselves run in test-pantry-take.js, section 6.
+ *
+ * Ausführen: node --loader ./test/test-browser-loader.mjs --test test/test-pantry-outbox.js
  */
+
+process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
+process.env.DB_PATH = ':memory:';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,64 +32,124 @@ Object.defineProperty(globalThis, 'localStorage', {
   },
 });
 const OUTBOX = 'yuvomi:pantry:outbox';
-const BUTTER_ID = 7;
-const O = /** @type {any} */ (await import('../public/pages/pantry/outbox.ts'));
 
-test('#3339/3: the end of the session (logout, expiry, the next user) takes the parked steps with it', async () => {
-  const util = await import('../public/utils/pantry-outbox.js').catch(() => null);
-  assert.ok(util && typeof util.forgetParkedSteps === 'function', 'utils/pantry-outbox.js forgets the outbox');
-  storage.set(OUTBOX, JSON.stringify([{ batch: BUTTER_ID, notice: true, at: 1, user: 4 }]));
-  storage.set('yuvomi:other', 'stays');
-  util.forgetParkedSteps();
-  assert.equal(storage.has(OUTBOX), false);
-  assert.equal(storage.get('yuvomi:other'), 'stays');
-  // Both ways out of a session run through forgetSessionState() (router.js).
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
-  const body = router.slice(router.indexOf('function forgetSessionState() {'));
-  assert.match(body.slice(0, body.indexOf('\n}\n')), /\bforgetParkedSteps\(\);/, 'forgetSessionState() forgets the parked steps');
-  storage.clear();
+// api.js runs in a page: a window that takes its events, a document with a cookie, a fetch.
+// The route calls below go out through the real fetch; api.js gets the mock while a case sets one.
+const realFetch = globalThis.fetch;
+/** @type {((url: string, opts?: any) => Promise<any>) | null} */
+let mockFetch = null;
+Object.assign(globalThis, {
+  window: { dispatchEvent() {}, addEventListener() {}, removeEventListener() {} },
+  document: { cookie: '', documentElement: { classList: { remove() {}, toggle() {} } } },
+  CustomEvent: class {
+    /** @param {string} type */
+    constructor(type) { this.type = type; }
+  },
+});
+globalThis.fetch = /** @type {any} */ ((/** @type {any} */ url, /** @type {any} */ opts) => (mockFetch ? mockFetch(url, opts) : realFetch(url, opts)));
+/** @param {number} status @param {object} [body] */
+const answer = (status, body = {}) => Promise.resolve({
+  status, ok: status >= 200 && status < 300, headers: { get: () => null }, json: () => Promise.resolve(body),
 });
 
-test('#3339/3: the stock a booking leaves, as the client reckons it, is the one the server books (shiftQuantity)', async () => {
-  const { readFileSync } = await import('node:fs');
-  const route = readFileSync(new URL('../server/routes/pantry.js', import.meta.url), 'utf8');
-  const shift = route.slice(route.indexOf('function shiftQuantity('));
-  const sql = /UPDATE pantry_items SET quantity = (.+?) WHERE id = \?/.exec(shift.slice(0, shift.indexOf('\n}\n')));
-  assert.ok(sql, 'the booking expression of shiftQuantity is found');
-  // The route normalizes the amount with the shared function before it books.
-  assert.equal(route.match(/shiftQuantity\([^\n]*normalizePantryQuantity\(req\.body\.amount, \{ fallback: 0 \}\)\)/g)?.length, 2, 'take and undo normalize the amount');
-  // The server's own driver (its SQLite rounds); the package ships no types.
-  const driver = 'better-sqlite3-multiple-ciphers';
-  const { default: Database } = /** @type {any} */ (await import(driver));
-  const { MAX_PANTRY_QUANTITY, normalizePantryQuantity } = await import('../public/shared/pantry-units.js');
-  const db = new Database(':memory:');
-  const book = db.prepare(`SELECT ${sql[1]} AS q FROM (SELECT ? AS quantity)`);
-  /** @param {number} base @param {'take' | 'undo'} kind @param {number} amount */
-  const check = (base, kind, amount) => {
-    // What the route does: the amount through normalizePantryQuantity, the stock as stored (on the grid).
-    const n = normalizePantryQuantity(amount, { fallback: 0 });
-    const server = book.get(MAX_PANTRY_QUANTITY, kind === 'take' ? -n : n, base).q;
-    const client = O.stockAfterBooking({ batch: 1, base, net: 0, booking: { kind, amount }, at: 0, user: null });
-    assert.equal(client, server, `${base} ${kind} ${amount}`);
+const O = /** @type {any} */ (await import('../public/pages/pantry/outbox.ts'));
+const { api, auth } = /** @type {any} */ (await import('../public/api.js'));
+
+// The real pantry routes on a :memory: database, mounted as in test-pantry-routes.js.
+// express ships no types: loaded by a name the type check does not follow.
+const expressName = 'express';
+const { default: express } = /** @type {any} */ (await import(expressName));
+const dbmod = await import('../server/db.js');
+const { default: pantryRouter } = await import('../server/routes/pantry.js');
+const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
+const { createErrorHandler } = await import('../server/middleware/error-handler.js');
+const { MAX_PANTRY_QUANTITY } = await import('../public/shared/pantry-units.js');
+const db = dbmod.get();
+const USER = db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('owner', 'Owner', 'x', 'member')").run().lastInsertRowid;
+const app = express();
+app.use(express.json());
+app.use(defaultEmptyBody);
+app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => {
+  req.authUserId = USER;
+  req.authRole = 'member';
+  req.session = { userId: USER, role: 'member' };
+  if (/^\/pantry(\/|\?|$)/.test(req.url)) req.url = `/api/v1${req.url}`;
+  next();
+});
+app.use('/api/v1/pantry', pantryRouter);
+app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
+const server = app.listen(0, '127.0.0.1');
+const baseUrl = await new Promise((resolve) => server.on('listening', () => resolve(`http://127.0.0.1:${/** @type {any} */ (server.address()).port}`)));
+test.after(() => server.close());
+
+/** @param {string} method @param {string} path @param {object} body */
+async function call(method, path, body) {
+  const res = await realFetch(`${baseUrl}${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return { status: res.status, body: await res.json() };
+}
+
+test('#3339/3: the stock a booking leaves, as the client reckons it, is the one the take and undo routes store', async () => {
+  const created = await call('POST', '/pantry', { name: 'Butter', quantity: 1, unit: 'g' });
+  assert.equal(created.status, 201);
+  const id = created.body.data.id;
+  /** @param {number} start @param {'take' | 'undo'} kind @param {number} amount */
+  const check = async (start, kind, amount) => {
+    // The stock as the server stores it: what the state, and so a parked step's base, holds.
+    const set = await call('PATCH', `/pantry/${id}`, { quantity: start });
+    assert.equal(set.status, 200);
+    const base = set.body.data.quantity;
+    const booked = await call('POST', `/pantry/${id}/${kind === 'take' ? 'take' : 'take/undo'}`, { amount });
+    assert.equal(booked.status, 200, `${start} ${kind} ${amount}`);
+    const stored = db.prepare('SELECT quantity FROM pantry_items WHERE id = ?').get(id).quantity;
+    const client = O.stockAfterBooking({ batch: id, base, net: 0, booking: { kind, amount }, at: 0, user: null });
+    assert.equal(client, stored, `${start} ${kind} ${amount}`);
   };
-  try {
-    // 0, the cap, rounding at .005 (in the amount, where it can arrive), binary noise.
-    for (const [base, kind, amount] of /** @type {Array<[number, 'take' | 'undo', number]>} */ ([
-      [0, 'take', 5], [3, 'take', 3], [2, 'take', 2.5], [0, 'undo', 0.01], [MAX_PANTRY_QUANTITY, 'undo', 1],
-      [MAX_PANTRY_QUANTITY - 0.5, 'undo', 2], [MAX_PANTRY_QUANTITY - 0.01, 'undo', 0.005], [1, 'take', 1.005],
-      [2.68, 'undo', 2.675], [0.01, 'take', 0.005], [0.02, 'take', 0.015], [10.01, 'undo', 0.335],
-      [0.1, 'undo', 0.2], [0.3, 'take', 0.1], [1.1, 'take', 1.09], [250, 'take', 30], [100, 'take', 99.995],
-    ])) check(base, kind, amount);
-    // A deterministic sweep over the grid: every base and amount of two decimals the store can hold.
-    let seed = 7;
-    const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-    for (let k = 0; k < 5000; k++) {
-      const base = Math.round(next() * (k % 2 ? 1000 : 3) * 100) / 100;
-      const amount = Math.round(next() * (k % 3 ? 300 : 3) * 1000) / 1000;
-      check(base, k % 2 ? 'take' : 'undo', amount);
-    }
-  } finally {
-    db.close();
+  // 0, the cap, rounding at .005 (in the amount, where it can arrive), binary noise.
+  for (const [start, kind, amount] of /** @type {Array<[number, 'take' | 'undo', number]>} */ ([
+    [0, 'take', 5], [3, 'take', 3], [2, 'take', 2.5], [0, 'undo', 0.01], [MAX_PANTRY_QUANTITY, 'undo', 1],
+    [MAX_PANTRY_QUANTITY - 0.5, 'undo', 2], [MAX_PANTRY_QUANTITY - 0.01, 'undo', 0.015], [1, 'take', 1.005],
+    [2.68, 'undo', 2.675], [0.02, 'take', 0.015], [10.01, 'undo', 0.335], [0.1, 'undo', 0.2],
+    [0.3, 'take', 0.1], [1.1, 'take', 1.09], [250, 'take', 30], [100, 'take', 99.995], [1.005, 'take', 0.01],
+  ])) await check(start, kind, amount);
+  // A deterministic sweep over the grid.
+  let seed = 7;
+  const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (let k = 0; k < 5000; k++) {
+    const start = Math.round(next() * (k % 2 ? 1000 : 3) * 100) / 100;
+    const amount = Math.max(0.01, Math.round(next() * (k % 3 ? 300 : 3) * 1000) / 1000);
+    await check(start, k % 2 ? 'take' : 'undo', amount);
   }
+});
+
+test('#3339/3: signing out takes the parked steps with it, also when the logout request fails', async () => {
+  for (const status of [200, 500]) {
+    storage.set(OUTBOX, JSON.stringify([{ batch: 7, notice: true, at: 1, user: 4 }]));
+    storage.set('yuvomi:other', 'stays');
+    mockFetch = () => answer(status);
+    try {
+      await auth.logout().catch(() => {});
+    } finally {
+      mockFetch = null;
+    }
+    assert.equal(storage.has(OUTBOX), false, String(status));
+    assert.equal(storage.get('yuvomi:other'), 'stays');
+  }
+});
+
+test('#3339/3: a session that ends (a 401, also the quiet one of the start) takes the parked steps with it; a wrong password does not', async () => {
+  for (const [run, gone] of /** @type {Array<[() => Promise<unknown>, boolean]>} */ ([
+    [() => api.get('/pantry'), true],
+    [() => auth.me({ quietExpiry: true }), true],
+    [() => auth.login('owner', 'wrong'), false],
+  ])) {
+    storage.set(OUTBOX, JSON.stringify([{ batch: 7, notice: true, at: 1, user: 4 }]));
+    mockFetch = () => answer(401, { error: 'Not authenticated.' });
+    try {
+      await run().catch(() => {});
+    } finally {
+      mockFetch = null;
+    }
+    assert.equal(storage.has(OUTBOX), !gone, String(run));
+  }
+  storage.clear();
 });
