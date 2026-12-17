@@ -931,6 +931,32 @@ test('der Riegel haengt in der ERFASSUNGSPHASE am Panel', () => {
 
 
 
+// Die zweite Linie bleibt Text: hinter ihr fragt jeder Einstieg noch einmal
+// (dritte Linie, unten), also aendert ihr Fehlen an der Seite nichts
+// Beobachtbares - die Mutanten "Listen-Riegel weg" und "FAB-Riegel weg"
+// ueberlebten test:budget-overview (Budget PR 3b). Die erste Linie misst
+// test:budget-overview am Ereignis selbst.
+test('der delegierte Listen-Handler fragt VOR der ersten Aktion, und der Zeilen-Klick fuehrt ueber den Einstieg', () => {
+  // Seit Stufe C verdrahtet wireOverview() die Monatsuebersicht, die renderBody() zeichnet.
+  const body = fn(BUDGET_CODE, 'wireOverview');
+  const start = body.indexOf("querySelector('#budget-list')?.addEventListener('click'");
+  assert.ok(start > 0, 'der Listen-Handler ist nicht mehr da');
+  const handler = body.slice(start);
+  // Die GANZE Anweisung, nicht nur ihr Ende: ein `false &&` davor liesse ein
+  // Teilstueck stehen und den Riegel tot (die Gegenprobe hat es so gestellt).
+  const riegel = handler.indexOf('if (action && readOnly() && !READ_SAFE_ACTIONS.has(action.dataset.action)) return;');
+  const ersteAktion = handler.indexOf('[data-action="confirm"]');
+  assert.ok(riegel > 0 && ersteAktion > 0 && riegel < ersteAktion, 'der Riegel steht hinter dem Verbuchen');
+  // Der Zeilen-Klick oeffnet seit R24 (E1) das Leseblatt; Bearbeiten steht
+  // darin nur mit Schreibrecht und nie fuer eine maskierte Buchung.
+  assert.match(handler, /if \(item && !action\) \{\n[^\n]*\n\s*if \(entry\) openEntryReadView\(entry, \{ editable: !readOnly\(\) && !entry\.details_hidden \}\);/);
+});
+
+test('Kopfknopf und FAB: der Anlege-Handler fragt selbst, obwohl CSS beide ausblendet', () => {
+  const nav = fn(BUDGET_CODE, 'wireNav');
+  assert.match(nav, /const addHandler = \(\) => \{\n\s*if \(readOnly\(\)\) return;/);
+});
+
 // -------------------------------------------------------------------------
 // Die dritte Linie: jeder Einstieg und jedes Speichern fragt noch einmal
 // -------------------------------------------------------------------------

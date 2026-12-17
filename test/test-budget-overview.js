@@ -519,6 +519,7 @@ test('D8: der Trend der Kennzahlkarten traegt keine Valenzfarbe - auch nicht, we
     const trends = [...page.container.querySelectorAll('.metric-grid .metric-card__trend')];
     assert.equal(trends.length, 3, 'Vorbedingung: Einnahmen, Ausgaben (gestiegen) und Saldo tragen ihren Trend');
     for (const trend of trends) assert.ok(trend.classList.contains('metric-card__trend--neutral'), trend.className);
+    assert.ok(trends.some((trend) => /budget\.trendDelta/.test(String(trend.textContent))), 'die gestiegenen Ausgaben nennen ihre Veraenderung - neutral heisst nicht "gleich"');
   });
 });
 
@@ -562,6 +563,35 @@ test('Nur-lesen: der Riegel haelt jede schreibende Aktion der Seite auf, laesst 
     page.tap('#budget-list .budget-entry[data-id="41"] .budget-entry__title');
     await settle(10);
     assert.ok((page.details[0]?.actions ?? []).length > 0, 'das Paar: mit Schreibrecht traegt das Blatt eine Handlung');
+  });
+});
+
+/** Ein Klick wie im Browser, mit dem Ereignis in der Hand: die Erfassungsphase am Panel zuerst. */
+const clickEvent = (/** @type {FakeEl} */ el) => {
+  const ev = new (/** @type {any} */ (globalThis).Event)('click', { target: el, bubbles: true });
+  el.dispatchEvent(ev);
+  return ev;
+};
+
+test('Nur-lesen: der Riegel am Panel (readOnlyLatch) haelt jede schreibende Aktion und jeden WRITE_HOOK schon in der Erfassungsphase an, die lesenden nicht', async () => {
+  // Die Handler dahinter fragen selbst noch einmal (zweite und dritte Linie);
+  // gemessen wird hier die erste: das Ereignis erreicht keinen Handler.
+  await withBudget({ access: 'write', entries: [PENDING, ...GEPLANT] }, async (page) => {
+    const confirm = /** @type {FakeEl} */ (page.container.querySelector('#budget-list [data-action="confirm"]'));
+    const planned = /** @type {FakeEl} */ (page.container.querySelector('[data-action="toggle-planned"]'));
+    assert.ok(confirm && planned, 'Vorbedingung: beide Knoepfe stehen');
+    setPermissions({ admin: false, modules: { budget: 'read' }, widgets: {}, capabilities: {} });
+    const held = clickEvent(confirm);
+    assert.ok(held.stopped && held.defaultPrevented, 'Verbuchen endet am Panel');
+    assert.ok(!clickEvent(planned).stopped, 'aufklappen liest nur');
+  });
+  await withBudget({ tab: 'accounts', access: 'write', accounts: [KONTO] }, async (page) => {
+    const edit = /** @type {FakeEl} */ (page.container.querySelector('[data-edit="4"]'));
+    const drill = /** @type {FakeEl} */ (page.container.querySelector('[data-drill="4"]'));
+    assert.ok(!clickEvent(drill).stopped && !clickEvent(edit).stopped, 'mit Schreibrecht haelt der Riegel nichts an');
+    setPermissions({ admin: false, modules: { budget: 'read' }, widgets: {}, capabilities: {} });
+    assert.ok(clickEvent(edit).stopped, 'der Stift (WRITE_HOOKS, ohne data-action) endet am Panel');
+    assert.ok(!clickEvent(drill).stopped, 'der Kontoauszug liest nur');
   });
 });
 
