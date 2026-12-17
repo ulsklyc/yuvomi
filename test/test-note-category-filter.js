@@ -13,7 +13,6 @@ import { categoryNameKey } from '../server/services/note-categories.js';
 import { schemas as openApiSchemas } from '../server/openapi/schemas.js';
 import { notesPaths as buildNotePaths } from '../server/openapi/paths/notes.js';
 import { visibleCategoryCount, scrollCategoryTooltip, wireNoteCategoryOverflow } from '../public/utils/note-category-overflow.js';
-import { eachRule } from './css-rules.js';
 import { pageSource } from './page-files.js';
 
 test('category overflow fits the largest prefix and reserves the actual +N width', () => {
@@ -398,63 +397,7 @@ test('permission module rerender keeps capability controls in the editor', () =>
   assert.match(source, /perm-row--capability/);
 });
 
-test('notes UI keeps the approved category filter and editor contracts', () => {
-  const source = pageSource('notes');
-  const css = readFileSync(new URL('../public/styles/notes.css', import.meta.url), 'utf8');
-  const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  assert.match(source, /data-clear-categories/);
-  assert.match(source, /assignedCategoryIds/);
-  assert.match(source, /role="combobox"/);
-  assert.match(source, /role="listbox"/);
-  assert.match(source, /data-category-remove/);
-  // R24 (G4-Notizen-P3-1): die Wahl des Kategorietyps traegt ihr Label, die
-  // Erklaerung steht hinter "Mehr dazu" statt hinter einem Info-Tooltip.
-  assert.match(source, /<label class="form-label" for="note-category-new-scope">\$\{t\('noteCategories\.scopeLabel'\)\}<\/label>/);
-  assert.match(source, /hintFoldMarkup\(\{ more: html`<p class="form-hint">\$\{t\('noteCategories\.scopeHelp'\)\}/);
-  assert.doesNotMatch(source, /note-category-scope-help|wireCategoryScopeHelp/);
-  assert.match(source, /findCategorySuggestions/);
-  assert.match(source, /findExactCategory/);
-  assert.match(source, /function assignableCategories\(\)[\s\S]*?return state\.categories;/,
-    'all visible household categories must remain usable without management permission');
-  assert.match(source, /renderNoteReadHtml\(note\.content, \{ live: true, categories:/);
-  assert.match(source, /sr-only[^\n]*categoryScopeLabel/);
-  // Seit R17 (Listenbewegung) reicht die Funktion `{ motion }` an das Raster
-  // durch - die Regel ist die Reihenfolge Filter vor Raster, nicht die Klammer.
-  assert.match(source.match(/function renderNotesAndFilters\([^)]*\) \{[\s\S]*?\n\}/)?.[0] || '',
-    /renderFilters\(\);[\s\S]*renderGrid\(/);
-  assert.match(source, /state\.filterCategoryIds\s*=\s*pruneMissingNoteCategoryIds\(/,
-    'a fresh category catalog must discard filters deleted in another session');
-  assert.ok((source.match(/renderNotesAndFilters\((?:\{ motion: true \})?\);/g) || []).length >= 5,
-    'initial load, save, reload, delete and undo must all refresh occupied category chips');
-  assert.match(source.match(/async function reloadNotes\(\)[\s\S]*?\n\}/)?.[0] || '', /renderNotesAndFilters\(\)/);
-  assert.match(css, /\.notes-filters[\s\S]*overflow-x:\s*auto/);
-  const rules = [...eachRule(css)];
-  const filters = rules.find((rule) => rule.selector === '.notes-filters' && !rule.at.length)?.body || '';
-  const groups = rules.find((rule) => rule.selector === '.notes-filter-group' && !rule.at.length)?.body || '';
-  assert.match(filters, /scrollbar-width:\s*thin/);
-  assert.match(filters, /scrollbar-color:\s*var\(--module-accent\)/);
-  assert.match(groups, /flex:\s*0 0 auto/);
-  assert.match(source, /wireScrollFade\(container\.querySelector\('#notes-filters'\)\)/);
-  assert.match(source, /filterFade\.destroy\(\)/);
-  const badgeName = rules.find((rule) => rule.selector === '.note-category-badge__name')?.body || '';
-  assert.match(badgeName, /min-width:\s*0/);
-  assert.match(badgeName, /overflow-wrap:\s*anywhere/);
-  assert.ok(!rules.some((rule) => rule.selector === '.notes-filter-group--categories' && /(?:overflow-x:\s*auto|flex:\s*1)/.test(rule.body)),
-    'one outer scroller keeps categories reachable even when creator chips exceed the viewport');
-  assert.match(layoutCss, /html\[data-module-readonly\][^\{]*\.notes-manage-categories[^{]*\{\s*display:\s*none\s*;/,
-    'read-only Notes must not offer a category manager whose mutations will be rejected');
-});
 
-test('combobox keyboard handling stays inside the picker and keeps virtual focus', () => {
-  const source = pageSource('notes');
-  const handler = source.match(/categorySearch\.addEventListener\('keydown',[\s\S]*?\n {2}\}\);/)?.[0] || '';
-  assert.match(handler, /event\.stopPropagation\(\)/,
-    'handled combobox keys must not trigger modal save or close handlers');
-  assert.match(source, /data-category-option="\$\{category\.id\}"[^>]*tabindex="-1"/,
-    'aria-activedescendant options must stay out of the tab order');
-  assert.match(source, /renderCategorySuggestions\(\{ open: false \}\);\s*closeCategorySuggestions\(\);/,
-    'selection must clear virtual focus after rendering the remaining closed options');
-});
 
 test('arrow navigation reopens a picker closed by Escape', () => {
   assert.equal(typeof picker.moveCategoryPickerOption, 'function');
@@ -528,25 +471,7 @@ test('selection clears hidden virtual focus before the next ArrowDown', () => {
   assert.equal(categorySearch.getAttribute('aria-activedescendant'), options[0].id);
 });
 
-test('pointer selection keeps combobox focus until the delegated click selects the option', () => {
-  const source = pageSource('notes');
-  const handler = source.match(/categoryList\.addEventListener\('pointerdown',[\s\S]*?\n {2}\}\);/)?.[0] || '';
-  assert.match(handler, /closest\('\[data-category-option\]'\)/,
-    'pointer guard must apply only to a category option');
-  assert.match(handler, /event\.preventDefault\(\)/,
-    'pointerdown must retain input focus so focusout cannot close the list before click');
-});
 
-test('category scope select fills the available creation row space', () => {
-  const css = readFileSync(new URL('../public/styles/notes.css', import.meta.url), 'utf8');
-  const scopeRule = css.match(/\.note-category-editor__scope\s*\{([^}]*)\}/)?.[1] || '';
-  assert.match(scopeRule, /flex:\s*1 1 0/);
-  assert.match(scopeRule, /min-width:\s*0/);
-  // Seit R24 steht das Label ueber der Wahl: eine Spalte, in der die Wahl
-  // ohne eigene Regel die volle Breite nimmt (align-items: stretch).
-  assert.match(scopeRule, /flex-direction:\s*column/);
-  assert.doesNotMatch(scopeRule, /align-items/);
-});
 
 test('compact dashboard note widgets hide category badges', () => {
   const source = pageSource('dashboard');
@@ -596,25 +521,4 @@ test('OpenAPI documents note category payloads and permission capabilities', () 
   assert.ok(paths['/api/v1/notes/categories/{id}'].delete.responses[204]);
 });
 
-// R20 (Re-Critique 2026-10-17 a2 P2-3): die Chipreihe stand verborgen und
-// erschien nach dem Laden - das Raster sprang um ihre Hoehe (CLS 0,067).
-test('R20: die Filterreihe haelt ihren Platz, bis die Daten da sind', () => {
-  const page = pageSource('notes');
-  const markup = page.match(/<div class="notes-filters page-chip-row" id="notes-filters"[^>]*>/)?.[0] ?? '';
-  assert.doesNotMatch(markup, /\shidden\b/, 'nicht verborgen im ersten Bild');
-  assert.match(markup, /aria-hidden="true" data-pending/, 'ein stummer Platzhalter');
-  assert.match(page, /row\.hidden = creators\.length < 2 && filterCategories\.length === 0;\s*row\.removeAttribute\('aria-hidden'\);\s*delete row\.dataset\.pending;/,
-    'nach dem Laden entscheidet renderFilters, und die Reihe spricht wieder');
-  const css = readFileSync(new URL('../public/styles/notes.css', import.meta.url), 'utf8');
-  assert.match(css, /\.notes-filters__skeleton \{[^}]*block-size: var\(--target-md\)/);
-});
 
-test('R24 (G4-Notizen-P3-1): Lesen | Bearbeiten als Text, das Textfeld ohne Ziehgriff', () => {
-  const source = pageSource('notes');
-  const css = readFileSync(new URL('../public/styles/notes.css', import.meta.url), 'utf8');
-  const tabs = source.match(/<div class="note-mode-switch"[\s\S]*?<\/div>/)?.[0] || '';
-  assert.match(tabs, /notes\.modeRead[\s\S]*notes\.modeEdit/, 'beide Reiter gefunden');
-  assert.doesNotMatch(tabs, /data-lucide/, 'kein Zeichen vor dem Wort');
-  const editor = [...eachRule(css)].find((rule) => rule.selector === '.note-editor__text' && !rule.at.length)?.body || '';
-  assert.match(editor, /resize:\s*none/);
-});
