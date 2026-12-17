@@ -4955,7 +4955,7 @@
  "test/test-parallel-runner.js\tTS2532": 1,
  "test/test-parallel-runner.js\tTS2722": 1,
  "test/test-parallel-runner.js\tTS7005": 1,
- "test/test-parallel-runner.js\tTS7006": 23,
+ "test/test-parallel-runner.js\tTS7006": 20,
  "test/test-parallel-runner.js\tTS7034": 1,
  "test/test-parallel-runner.js\tTS7053": 1,
  "test/test-password-normalization.js\tTS2769": 4,
