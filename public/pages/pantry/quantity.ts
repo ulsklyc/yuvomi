@@ -120,9 +120,13 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     seq,
     timer,
     keepalive: false,
-    // The server stock this step was counted from, as the state has it: what
-    // moves it when that stock turns out to be another (settleUnknownStock).
-    base: Number(stateItem(item.id)?.quantity ?? item.quantity),
+    // The server stock this step was counted from: what moves it when that
+    // stock turns out to be another (settleUnknownStock, applyServerQuantity),
+    // so that `quantity - base` is always the steps the user tapped. A second
+    // tap keeps the base of the first (#3339/8): the state may have changed
+    // meanwhile by a load that settled nothing, and its stock is not what
+    // the first step counted from.
+    base: vorher ? vorher.base : Number(stateItem(item.id)?.quantity ?? item.quantity),
     // `flush` schickt den gedebouncten Wert sofort ab, wenn die Seite
     // verschwindet, mit keepalive. Auch er steht in der Warteschlange der
     // Charge (#3307): ein Rueckgaengig, das noch unterwegs ist, ueberholt er

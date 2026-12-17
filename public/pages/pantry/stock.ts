@@ -20,33 +20,43 @@ import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
  * and the row: only the quantity, like a confirmed step (adjustQuantity). The
  * row, its product's total and the live region follow as after a step.
  *
- * A step that still waits for its write was counted from the stock before
- * this take or undo, and it moves by `shift`, what the take or undo moved
- * (#3307): 250 g, 30 taken, one step of 100 down shows 120; the undo puts 30
- * back, and the step then writes 150, not 120. It waits for sure: this runs in
- * the batch's write queue (queueWrite), so no PATCH of the step is out
- * meanwhile. The shift comes from the answer and the request (`taken`), not
- * from the difference to the state: a reload outside the queue may already
- * have put the new stock there, and the difference would then be 0.
+ * The answer is the stock NOW, so a step still waiting for its write is put
+ * on it with its net steps (rebaseWaitingStep): 250 g, 30 taken, one step of
+ * 100 down shows 120; the undo puts 30 back, and the step then writes 150,
+ * not 120 (#3307). It waits for sure: this runs in the batch's write queue
+ * (queueWrite), so no PATCH of the step is out meanwhile. The net steps are
+ * the distance to the stock the step was counted from (`base`), not to the
+ * state: a reload outside the queue may already hold the booking. Moving the
+ * step by what the take moved counted it twice then (#3339/10: PATCH 90
+ * instead of 120); the distance to `base` counts what the user stepped, once.
+ * A batch that was unknown is known again.
  * @param {number} id
  * @param {any} data
- * @param {number} shift - what the take (negative) or undo (positive) moved
  */
-export function applyServerQuantity(id: number, data: { quantity?: number | string | null } | null | undefined, shift: number): void {
+export function applyServerQuantity(id: number, data: { quantity?: number | string | null } | null | undefined): void {
   const current = stateItem(id);
   if (!current) return;
   current.quantity = normalizePantryQuantity(data?.quantity, { fallback: Number(current.quantity) });
-  const waiting = intents.get(id);
-  // The answer is the stock now: a batch that was unknown is known again, and
-  // its step moves by the distance to what it was counted from.
-  if (unknownStock.has(id)) settleUnknownStock(id);
-  else if (waiting) {
-    waiting.quantity = normalizePantryQuantity(waiting.quantity + shift, { fallback: waiting.quantity });
-  }
+  unknownStock.delete(id);
+  rebaseWaitingStep(id, Number(current.quantity));
   settledAt.set(id, pantryMod._pantryLoadSeq);
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current), { stepped: true });
   if (renderFilters().wasReset) pantryHooks.renderList!();
+}
+
+/**
+ * A step still waiting for its write, put on a stock the server confirmed:
+ * the stock plus the steps the user tapped since the stock the step was
+ * counted from (`quantity - base`), and that stock is its new base.
+ * @param {number} id
+ * @param {number} fresh
+ */
+function rebaseWaitingStep(id: number, fresh: number): void {
+  const waiting = intents.get(id);
+  if (!waiting) return;
+  waiting.quantity = normalizePantryQuantity(fresh + (waiting.quantity - waiting.base), { fallback: waiting.quantity });
+  waiting.base = fresh;
 }
 
 /**
@@ -88,11 +98,8 @@ export function settleUnknownStock(id: number, load?: number): void {
   if (load != null && load <= mark) return;
   unknownStock.delete(id);
   const current = stateItem(id);
-  const waiting = intents.get(id);
-  if (!current || !waiting) return;
-  const fresh = Number(current.quantity);
-  waiting.quantity = normalizePantryQuantity(waiting.quantity + (fresh - waiting.base), { fallback: waiting.quantity });
-  waiting.base = fresh;
+  if (!current || !intents.has(id)) return;
+  rebaseWaitingStep(id, Number(current.quantity));
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current));
 }

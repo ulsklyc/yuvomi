@@ -1203,3 +1203,56 @@ test('#3339/7: a reload that holds a take still waiting for its answer does not 
     cleanup();
   }
 });
+
+test('#3339/10: a step tapped after a reload that already holds the take is not moved by the take again', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    // Take 30: booked at once (250 -> 220), its answer held.
+    const answer = gate();
+    server.holdAnswer.take = answer;
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    P.openTakeModal(butter());
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => server.log.length === 1, 'the take to be booked');
+    // A reload from outside the queue (a save, the location manager) lands first: 220, the take included.
+    await P.loadPantry();
+    assert.equal(butter().quantity, 220);
+    // One step down from the 220 shown: 120.
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    answer.release();
+    await until(() => quiet(server)() && server.log.length === 2, 'the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'patch 120'], 'the take counts once (Codex on #3335: PATCH 90)');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/8: a second tap after a load that did not settle the unknown batch keeps the base of the first', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const undo = await take(page, '30');
+    // The undo is booked (220 -> 250), its answer lost, and the reload fails offline: unknown, the row shows 220.
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    server.offline = false;
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    assert.equal(P.quantityOf(butter()), 120);
+    // A load from outside (a save) lands and does not settle: the state says 250, the row 120.
+    await P.loadPantry();
+    // A second step down: 20 shown, two steps of 100 from the 220 the first one counted from.
+    P.adjustQuantity(butter(), -1, page.row);
+    assert.equal(P.quantityOf(butter()), 20);
+    await until(() => quiet(server)() && server.log.length === 3, 'the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'patch 50'],
+      'the step reads 250 and writes two steps below it, not 20');
+  } finally {
+    cleanup();
+  }
+});

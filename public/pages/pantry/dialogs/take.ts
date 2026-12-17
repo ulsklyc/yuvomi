@@ -215,7 +215,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         if (mayBeReplay) {
           markStockUnknown(item.id);
         } else {
-          applyServerQuantity(item.id, answer.data, -normalizePantryQuantity(answer.taken, { fallback: 0 }));
+          applyServerQuantity(item.id, answer.data);
         }
         return answer;
       } catch (err) {
@@ -245,7 +245,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         try {
           const back = await api.post(`/pantry/${item.id}/take/undo`, { amount: taken }, { signal });
           if (!back?.data) throw Object.assign(new Error('The undo answered without a readable receipt.'), { status: 0 });
-          applyServerQuantity(item.id, back.data, taken);
+          applyServerQuantity(item.id, back.data);
         } catch (err) {
           // Put back or not, nobody knows (the undo carries no key to ask
           // again with): the step falls, and the list asks the server.
