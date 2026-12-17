@@ -74,6 +74,11 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // and the step moves by what is there.
       if (unknownStock.has(item.id)) {
         await loadPantry();
+        // Given up by the queue meanwhile (#3339/2): later writes of the batch
+        // ran, and a take among them may have marked it unknown again. A read
+        // from before them settles nothing (it would hide that take) and
+        // writes nothing.
+        if (signal.aborted) return;
         settleUnknownStock(item.id);
       }
       const own = intents.get(item.id);

@@ -1109,3 +1109,48 @@ test('#3339/4: back online after the page was left, the list reads nothing', asy
     cleanup();
   }
 });
+
+test('#3339/2: a step given up while it reads the unknown stock does not settle the batch when its read lands late', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    const undo = await take(page, '30');
+    // The undo is booked (250), its answer lost, and the reload fails offline: the batch is unknown.
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    server.offline = false;
+    // Step S1 reads the unknown stock first, and that read (R1) hangs: the queue gives S1 up.
+    const r1 = gate();
+    server.hold.get = r1;
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => page.toasts.some((/** @type {any} */ t) => t.msg === 'common.errorTimeout'), 'S1 to give up');
+    await until(() => server.reads.length >= 2, 'the list to be read after the timeout');
+    await drain();
+    // Take T is booked (250 -> 220), its answer lost, and its reload fails offline: unknown again.
+    server.offline = true;
+    server.lose.take = true;
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    P.openTakeModal(butter());
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => server.log.length === 3, 'T to be booked');
+    await drain();
+    server.offline = false;
+    // R1 lands late, with the 250 from before T.
+    r1.release();
+    await drain();
+    await drain();
+    // The next step reads what the server holds and counts from it: 220 - 100.
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => quiet(server)() && server.log.length === 4, 'the next step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'take -30 -> 220', 'patch 120'],
+      'the late read of a given-up step does not hide T: no PATCH from the stock before it');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
