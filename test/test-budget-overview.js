@@ -97,12 +97,15 @@ test('#504: "Nur Ausgaben" laesst nur die Ausgaben-Karte stehen, der Schalter sa
 
 test('#504: "Nur Ausgaben" bleibt auf dem Geraet (localStorage) und gilt beim naechsten Oeffnen ohne Server', async () => {
   await withBudget({ entries: [MIETE, GEHALT] }, async (page) => {
+    const before = page.asked.length;
     await page.tap('#budget-expenses-only');
     assert.equal(page.stage.localStore.map.get(EXPENSES_ONLY_KEY), '1');
-    assert.ok(!page.asked.some((path) => /preferences/.test(path) && !path.startsWith('/preferences')) && !page.asked.some((p) => /^(PUT|PATCH|POST) \/preferences/.test(p)),
-      'kein Server-Roundtrip fuer die Anzeige-Praeferenz');
     await page.tap('#budget-expenses-only');
     assert.equal(page.stage.localStore.map.get(EXPENSES_ONLY_KEY), '0');
+    // Jede Anfrage an /preferences nach dem Schalten, gleich mit welcher Methode
+    // (asked fuehrt GET ohne, Schreiben mit Methode), ist ein Server-Roundtrip.
+    assert.deepEqual(page.asked.slice(before).filter((path) => /\/preferences\b/.test(path)), [],
+      'kein Server-Roundtrip fuer die Anzeige-Praeferenz');
   });
   await withBudget({ entries: [MIETE, GEHALT], local: [[EXPENSES_ONLY_KEY, '1']] }, async (page) => {
     assert.deepEqual(cardKinds(page.container), ['expenses'], 'gemerkt: die Seite oeffnet mit "Nur Ausgaben"');
@@ -771,4 +774,16 @@ test('#3342: zwei Raten am selben Tag mit derselben Nummer stehen in der Reihenf
       }
     });
   }
+});
+
+test('#3342: ein gefiltertes Darlehen zeigt in der Ratenliste nur seine eigenen Raten', async () => {
+  const A = { ...LOAN, id: 1, title: 'Autokredit', borrower: 'Bank A', payments: [{ id: 71, installment_number: 1, paid_date: '2026-09-01', amount: 100 }] };
+  const B = { ...LOAN, id: 2, title: 'Kueche', borrower: 'Bank B', payments: [{ id: 72, installment_number: 1, paid_date: '2026-10-01', amount: 100 }] };
+  await withBudget({ tab: 'loans', answers: { '/budget/loans': loansAnswer([A, B]) } }, async (page) => {
+    const payments = () => [...page.container.querySelectorAll('.budget-entry--loan')].map((row) => Number(row.getAttribute('data-loan-id')));
+    assert.deepEqual(payments(), [2, 1], 'Vorbedingung: ungefiltert beide, die neuere zuerst');
+    await page.tap('[data-action="loan-filter"][data-id="1"]');
+    assert.equal(page.state.loanFilterId, 1);
+    assert.deepEqual(payments(), [1], 'nur die Raten des gefilterten Darlehens');
+  });
 });
