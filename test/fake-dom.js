@@ -458,9 +458,13 @@ export class FakeElement {
   // Wie HTMLFormElement.elements: die Steuerelemente des Formulars in
   // Dokumentreihenfolge, dazu Zugriff ueber `name` oder `id` (bei mehreren
   // Treffern, etwa Radios, eine Liste mit `value` des gewaehlten) und namedItem().
+  // Ein benanntes Custom Element zaehlt mit: im Browser stehen
+  // formular-assoziierte Elemente (yuvomi-datepicker) in `elements`, und der
+  // Fake-DOM kennt ihre Klasse nicht - dieselbe Regel wie FormData im Harness.
   get elements() {
     if (this.tagName !== 'FORM') return undefined;
-    const controls = /** @type {any} */ ([...this.querySelectorAll('input, select, textarea, button, fieldset, output')]);
+    const controls = /** @type {any} */ ([...this.descendants()].filter((/** @type {FakeElement} */ n) => n instanceof FakeElement
+      && (['input', 'select', 'textarea', 'button', 'fieldset', 'output'].includes(n.tag) || (n.tag.includes('-') && n.hasAttribute('name')))));
     const named = (/** @type {string} */ key) => {
       const hits = controls.filter((/** @type {FakeElement} */ c) => c.getAttribute('name') === key || c.id === key);
       if (hits.length < 2) return hits[0] ?? null;

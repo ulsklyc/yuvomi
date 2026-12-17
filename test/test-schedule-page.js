@@ -352,6 +352,117 @@ test('das schmale Auswahlfeld des Zeitraums bietet dieselben Zeitraeume wie das 
 });
 
 // ------------------------------------------------------------------
+// Bibliothek: Leerzustaende, Scrollstand, Etiketten, Vorlagen
+// ------------------------------------------------------------------
+
+// Alle Abschnitte der Bibliothek sagen "leer" mit derselben Komponente
+// (emptyStateHTML), nie als nackter Absatz.
+test('jeder leere Abschnitt der Bibliothek spricht mit dem geteilten Leerzustand', async () => {
+  /** @param {any} page @param {string} selector */
+  const emptyOf = (page, selector) => {
+    const section = at(page.container, selector);
+    assert.ok(Boolean(section.querySelector('.empty-state')), `${selector}: ein Leerzustand`);
+    assert.equal([...section.children].filter((/** @type {any} */ c) => c.tagName === 'P').length, 0, `${selector}: kein nackter Absatz (Scan)`);
+  };
+  await withSchedule({ types: [], path: '/schedule/shifts' }, async (page) => {
+    assert.ok(Boolean(page.container.querySelector('.schedule-body .empty-state')), 'Schichtarten leer');
+  });
+  const freeDay = { user_id: 1, date_key: '2026-10-20', shift_type_id: null, note: '', field_values: {} };
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns' }, async (page) => {
+    for (const section of ['patterns', 'overrides', 'extras']) emptyOf(page, `.schedule-library--${section}`);
+  });
+  await withSchedule({ types: [], path: '/schedule/patterns', answers: { '/schedule/overrides': { data: [freeDay] } } }, async (page) => {
+    emptyOf(page, '.schedule-library--extras');
+  });
+});
+
+// Ein Neuaufbau desselben Reiters (etwa nach einem Schreiben) haelt den
+// Scrollstand seines Ports; ein anderer Reiter beginnt oben. Die Seite selbst
+// rollt nicht mehr, nur der Port des Reiters.
+test('ein Neuaufbau desselben Reiters haelt seinen Scrollstand, ein anderer Reiter beginnt oben', async () => {
+  await withSchedule({ types: [shiftTypeRow(), shiftTypeRow({ id: 2, name: 'Spaet', short_code: 'S' })], path: '/schedule/shifts' }, async (page) => {
+    const before = at(page.container, '.schedule-body .page-scrollport');
+    before.scrollTop = 120;
+    before.scrollLeft = 8;
+    await page.tap('[data-action="delete-shift"]');
+    await settle(30);
+    const after = at(page.container, '.schedule-body .page-scrollport');
+    assert.notEqual(after === before, true, 'der Port ist neu gebaut');
+    assert.deepEqual([after.scrollTop, after.scrollLeft], [120, 8], 'derselbe Reiter: derselbe Stand');
+    assert.equal(at(page.doc, '#main-content').scrollTop ?? 0, 0, 'die Seite selbst rollt nicht, nur der Port');
+    after.scrollTop = 200;
+    await (await import('../public/pages/schedule/index.ts')).update({ path: '/schedule/patterns' });
+    await settle(30);
+    assert.equal(at(page.container, '.schedule-body .page-scrollport').scrollTop, 0, 'ein anderer Reiter beginnt oben');
+  });
+});
+
+// R22 D5: das Etikett einer Schicht kommt aus EINER Regel - ein Kuerzel, das
+// den Namen nur wiederholt (24 vor "24-Stunden-Schicht", 1 vor "1. Stunde",
+// "n" vor "n"), faellt weg; ein Buchstabe vor einem Wort bleibt. Gemessen an
+// der Uebersicht und an den Zeilen der Schichtarten.
+test('das Etikett einer Schicht doppelt den Namen nicht, auf jedem Reiter', async () => {
+  /** @param {number} id @param {string} short_code @param {string} name */
+  const type = (id, short_code, name) => shiftTypeRow({ id, short_code, name, start_time: '10:00', end_time: '12:00' });
+  const types = [type(1, '24', '24-Stunden-Schicht'), type(2, '1', '1. Stunde'), type(3, 'F', 'Frühschicht'), type(4, 'N', 'n')];
+  const expected = ['24-Stunden-Schicht', '1. Stunde', 'F · Frühschicht', 'n'];
+  const entries = types.map((shift_type, i) => ({ date_key: '2026-10-14', user_id: 1, source: 'extra', extra_id: i + 1, shift_type }));
+  await withSchedule({ types, path: '/schedule/overview', answers: { ...PLAN, '/schedule/entries': (/** @type {string} */ p) => ({ data: { entries: p.includes('to=2026-10-18') ? entries : [], warnings: [] } }) } }, async (page) => {
+    const titles = [...page.container.querySelectorAll('.schedule-overview__block-title')].map((n) => n.textContent.trim());
+    assert.deepEqual([...titles].sort(), [...expected].sort(), 'die Bloecke der Uebersicht');
+  });
+  await withSchedule({ types, path: '/schedule/shifts' }, async (page) => {
+    const names = [...page.container.querySelectorAll('.schedule-body .list-row__name')].map((n) => n.textContent.trim());
+    assert.deepEqual([...names].sort(), [...expected].sort(), 'die Zeilen der Schichtarten');
+  });
+});
+
+// P9 / R20: der Schnellstart legt jede Vorlage in einer Farbe der geteilten
+// Nutzerpalette an (keine in der Stimme der Marke) und mit dem Kurzcode der
+// Sprache; dieselbe Vorlage im Anlege-Dialog fuellt dieselben Werte. Eine neue
+// Schichtart ohne Vorlage startet auf der Palettenvorgabe.
+test('Vorlagen kommen in Palettenfarben und mit dem Kurzcode der Sprache, im Schnellstart wie im Dialog', async () => {
+  const { USER_COLORS, USER_COLOR_DEFAULT } = await import('../public/utils/color.js');
+  const palette = new Set(USER_COLORS.map((hex) => hex.toUpperCase()));
+  const g = /** @type {any} */ (globalThis);
+  const saved = g.__tDict;
+  g.__tDict = { 'schedule.presetCodes.early': 'F', 'schedule.presetCodes.sick': 'K' };
+  try {
+    /** @type {Record<string, any>} */
+    const quick = {};
+    for (const template of ['work', 'school', 'university']) {
+      await withSchedule({ path: '/schedule/shifts' }, async (page) => {
+        await page.tap(`[data-action="quick-start-shifts"][data-template="${template}"]`);
+        for (const [, , body] of page.bodies) quick[/** @type {any} */ (body).name] = body;
+      });
+    }
+    const colors = Object.values(quick).map((b) => String(b.color).toUpperCase());
+    assert.ok(colors.length >= 10, 'alle Vorlagen');
+    for (const hex of colors) {
+      assert.ok(palette.has(hex), `${hex} steht in USER_COLORS`);
+      assert.ok(!['#6C3AED', '#7C3AED'].includes(hex), `${hex} ist nicht die Stimme`);
+    }
+    assert.deepEqual([quick['schedule.presets.early'].short_code, quick['schedule.presets.sick'].short_code, quick['schedule.presets.period1'].short_code], ['F', 'K', '1'], 'der Kurzcode der Sprache, Ziffern bleiben');
+    await withSchedule({ types: [shiftTypeRow({ id: 9, name: 'Eigen', short_code: 'X' })], path: '/schedule/shifts' }, async (page) => {
+      await page.tap('#schedule-fab');
+      const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+      assert.equal(String(form.querySelector('[name="color"]').value).toUpperCase(), USER_COLOR_DEFAULT.toUpperCase(), 'ohne Vorlage die Palettenvorgabe');
+      for (const key of ['early', 'sick']) {
+        const select = form.querySelector('select[name="shift_preset"]');
+        select.value = key;
+        select.dispatchEvent(new g.Event('change', { bubbles: true }));
+        await settle(5);
+        const body = quick[`schedule.presets.${key}`];
+        assert.deepEqual([form.querySelector('[name="short_code"]').value, String(form.querySelector('[name="color"]').value).toUpperCase(), form.querySelector('[name="icon"]').value],
+          [body.short_code, String(body.color).toUpperCase(), body.icon], `${key}: der Dialog fuellt dieselben Werte wie der Schnellstart`);
+      }
+    });
+  } finally {
+    g.__tDict = saved;
+  }
+});
+
+// ------------------------------------------------------------------
 // Uebersicht
 // ------------------------------------------------------------------
 

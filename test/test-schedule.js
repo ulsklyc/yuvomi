@@ -11,19 +11,6 @@ import scheduleRouter, { isStillReferenced, validateFieldValues, fieldValuesFor 
 import { cyclePosition, resolveEntries } from '../server/services/schedule.js';
 import { pageSource } from './page-files.js';
 import { litDocument, nodesMarkup } from './lit-markup.js';
-/**
- * One top-level function of the schedule folder read as a whole: from its signature to the next
- * top-level function. The parts of the cut page stand in file order, not in the order the old
- * single file had, so a slice between two named functions can run backwards (as test-frontend-audit).
- * @param {string} src
- * @param {string} signature
- */
-const topFunction = (src, signature) => {
-  const start = src.indexOf(signature);
-  assert.ok(start > -1, `${signature} not found`);
-  const next = src.slice(start + signature.length).search(/\n(?:export )?(?:async )?function /);
-  return src.slice(start, next < 0 ? undefined : start + signature.length + next);
-};
 // Fuer die Verhaltenstests von overrideGroups()/rangeDifference() unten - laedt
 // public/pages/schedule.js als echtes Modul statt nur seinen Quelltext zu lesen.
 register('./test-browser-loader.mjs', import.meta.url);
@@ -1505,20 +1492,6 @@ test('extraGroups() merges consecutive identical days but never same-day duplica
   assert.equal(gap.length, 2, 'a one-day gap splits the series');
 });
 
-// The three library tabs (shift types, patterns, overrides) are one module,
-// not three, and their empty states used to say otherwise: overrides fell back
-// to a bare paragraph while its siblings already used the shared
-// emptyStateHTML grammar (icon, title, description, CTA). Caught after a user
-// noticed the mismatch directly - the same regression an add-only PR review
-// would not catch, since a bare `<p>` still renders "something."
-test('all three Schedule library tabs share the same empty-state grammar', () => {
-  const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /function emptyOverrideState\(\)/);
-  const emptyOverrideBody = schedulePage.slice(schedulePage.indexOf('function emptyOverrideState'), schedulePage.indexOf('function overrideRows'));
-  assert.match(emptyOverrideBody, /emptyStateHTML\(/, 'overrides must use the shared empty-state component, like patterns and shift types');
-  assert.doesNotMatch(schedulePage, /if \(!groups\.length\) return '<p>'/, 'the old bare-paragraph empty state must not come back');
-});
-
 // Lucide's createIcons() replaces an <i data-lucide> element with an <svg
 // class="lucide ..."> IN PLACE, it does not just decorate the existing <i>.
 // A cleanup that only ever looks for an <i> therefore finds nothing to
@@ -1568,26 +1541,6 @@ test('setShiftIconButtonIcon replaces the previous icon even after lucide has co
   } finally {
     globalThis.window = originalWindow;
   }
-});
-
-// Rebuilding .schedule-body on every renderPage() call can destroy whatever
-// currently holds focus (e.g. the Statistics tab's own persistent form
-// controls, which trigger a render on every change) - losing focus resets it
-// to <body>, and the browser scrolls the tab's port back to the top. Since
-// R24 S7b every tab scrolls in its OWN port (`.page-scrollport` inside
-// .schedule-body), so renderPage() snapshots that port's position before the
-// rebuild and writes it onto the new port after it - for the same tab only.
-test('renderPage() preserves the tab port scroll position across its own DOM rebuild', () => {
-  const schedulePage = pageSource('schedule');
-  const body = topFunction(schedulePage, 'function renderPage()');
-  assert.match(body, /const oldPort = root\?\.querySelector\('\.schedule-body \.page-scrollport'\);/);
-  assert.match(body, /const keep = sameView && oldPort \? \{ top: oldPort\.scrollTop, left: oldPort\.scrollLeft \} : null;/, 'the same tab keeps its position, a new tab starts at the top');
-  assert.match(body, /port\.scrollTop = keep\.top;/, 'must restore the scroll position after the DOM rebuild completes');
-  assert.doesNotMatch(body, /getElementById\('main-content'\)/, 'the page itself no longer scrolls');
-  const saveIndex = body.indexOf('const keep = ');
-  const rebuildIndex = body.indexOf('body.replaceChildren(content)');
-  const restoreIndex = body.indexOf('port.scrollTop = keep.top;');
-  assert.ok(saveIndex < rebuildIndex && rebuildIndex < restoreIndex, 'save must happen before the rebuild and restore must happen after it, not interleaved');
 });
 
 // Overtime must be caught over ANY rolling 7-day stretch, not fixed calendar
@@ -2416,27 +2369,6 @@ test('jedes Feld der Schichtplan-Dialoge hat einen zugaenglichen Namen (A2 P1-1)
   }
 });
 
-// P9 (Re-Critique 2026-09-28, Detektor-Bericht B): die Schicht-Presets waren
-// 700-900er Toene, nur gegen Weiss gewaehlt - im Dark lagen 14 von 15 unter
-// 3:1 (Nacht, Pruefung, Urlaub, Labor sahen gleich aus). Jetzt ziehen sie aus
-// der EINEN, in beiden Themes gemessenen Startpalette (public/utils/color.js).
-// Die Regel, nicht die Schreibweise: JEDES Farbliteral der Seite muss in der
-// Palette stehen - ein neues Preset mit eigenem Hex faellt hier auf.
-test('P9: every shift preset colour comes from the shared user palette, none in the brand voice', async () => {
-  const { USER_COLORS, USER_COLOR_DEFAULT } = await import('../public/utils/color.js');
-  const palette = new Set(USER_COLORS.map((hex) => hex.toUpperCase()));
-  const schedulePage = pageSource('schedule');
-  const literals = [...schedulePage.matchAll(/color:\s*'(#[0-9A-Fa-f]{6})'/g)].map((m) => m[1].toUpperCase());
-  assert.ok(literals.length >= 10, 'die Presets tragen weiter ihre Startfarben');
-  for (const hex of literals) {
-    assert.ok(palette.has(hex), `${hex} steht nicht in USER_COLORS`);
-    assert.ok(!['#6C3AED', '#7C3AED'].includes(hex), `${hex} ist die Stimme`);
-  }
-  const { scheduleDoor: __test } = await import('./schedule-door.js');
-  const fresh = /<input type="hidden" name="color" value="(#[0-9A-Fa-f]{6})">/.exec(__test.shiftFields({}))?.[1];
-  assert.equal(fresh?.toUpperCase(), USER_COLOR_DEFAULT.toUpperCase(), 'eine neue Schichtart startet auf der Palettenvorgabe');
-});
-
 // Server-Seite derselben Regel: POST ohne Farbe schrieb bisher '#6C3AED' -
 // die Marke selbst - in einen NEUEN Datensatz. Bestand bleibt unberuehrt.
 test('P9: a shift type created without a colour starts on the palette default, not the brand', async () => {
@@ -2866,9 +2798,7 @@ test('R20: jede Sprache hat eigene Kurzcodes, eindeutig in jeder Vorlage', async
   // Ziffern brauchen keine Uebersetzung; ohne Locale bleibt der alte Code.
   const period = __test.PRESET_TEMPLATES.school.find((p) => p.key === 'period1');
   assert.equal(__test.presetShortCode(period), '1');
-  const src = pageSource('schedule');
-  assert.match(src, /short_code: code,/, 'der Quickstart speichert den lokalisierten Code');
-  assert.match(src, /form\.elements\.short_code\.value = presetShortCode\(selected\);/, 'die Einzelvorlage im Formular ebenso');
+  // Dass Schnellstart und Dialog den lokalisierten Code speichern, misst test-schedule-page.js.
 });
 
 // R20 (Re-Critique 2026-10-17 a3 P3): die Schichtarten standen lexikalisch -
@@ -3097,31 +3027,10 @@ test('R21 S7: Segment in Inhaltsbreite, Nebenabschnitte ohne Eintrag als ruhige 
 // Schichtplan, Kalender, Uebersicht und Heute-Blatt; das Kuerzel steht nur, wo
 // es etwas sagt, was der Name nicht schon sagt.
 test('R22 D5: das Kuerzel doppelt den Namen nicht, und kein Ort schreibt das Etikett selbst', async () => {
-  const { scheduleDoor: __test } = await import('./schedule-door.js');
-  __test.setOwnerContext({ users: [{ id: 7, display_name: 'Ada' }], me: 7 });
-  const st = __test.scheduleState();
-  const before = { entries: st.entries };
-  try {
-    const type = (short_code, name) => ({ id: 9, name, short_code, color: '#d97706', start_time: '10:00', end_time: '10:00', fields: [] });
-    st.entries = [
-      { user_id: 7, date_key: '2026-10-07', source: 'pattern', shift_type: type('24', '24-Stunden-Schicht') },
-      { user_id: 7, date_key: '2026-10-07', source: 'pattern', shift_type: type('1', '1. Stunde') },
-      { user_id: 7, date_key: '2026-10-07', source: 'pattern', shift_type: type('F', 'Frühschicht') },
-      { user_id: 7, date_key: '2026-10-07', source: 'pattern', shift_type: type('N', 'n') },
-    ];
-    // Seit R24 (keine Heute-Zeile) traegt der Block der Uebersicht dasselbe Etikett.
-    const html = st.entries.map((entry) => __test.overviewEntryBlock(entry)).join('');
-    assert.doesNotMatch(html, /24 · 24-Stunden-Schicht/, 'die 24-Stunden-Schicht nennt ihre 24 einmal');
-    assert.match(html, /schedule-overview__block-title">24-Stunden-Schicht</);
-    assert.match(html, /schedule-overview__block-title">1\. Stunde</, 'die erste Stunde ebenso');
-    assert.match(html, /schedule-overview__block-title">F · Frühschicht</, 'ein Buchstabe vor einem Wort sagt weiter etwas');
-    assert.match(html, /schedule-overview__block-title">n</, 'ein Kuerzel gleich dem Namen faellt weg');
-  } finally {
-    Object.assign(st, before);
-    __test.setOwnerContext({});
-  }
-  for (const file of ['pages/schedule.js', 'pages/calendar/', 'pages/dashboard/', 'utils/today-sheet.js']) {
-    const src = file === 'pages/dashboard/' ? pageSource('dashboard') : file === 'pages/calendar/' ? pageSource('calendar') : file === 'pages/schedule.js' ? pageSource('schedule') : readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
+  // Das Etikett auf den Reitern des Schichtplans misst test-schedule-page.js;
+  // hier bleiben die anderen Orte, die Schichten nennen.
+  for (const file of ['pages/calendar/', 'pages/dashboard/', 'utils/today-sheet.js']) {
+    const src = file === 'pages/dashboard/' ? pageSource('dashboard') : file === 'pages/calendar/' ? pageSource('calendar') : readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /short_code\}? ?(?:\+ ' · ' \+|· \$\{)/, `${file}: das Etikett kommt aus shiftTypeLabel()`);
   }
 });
