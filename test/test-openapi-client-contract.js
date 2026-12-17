@@ -380,7 +380,9 @@ test('kein neues Pflichtfeld bricht eine neue App gegen den letzten veroeffentli
     return t.skip('kein Release-Tag im Checkout (flacher Klon) - ci.yml holt den Tag des '
       + 'CHANGELOG-Abschnitts fuer test:changelog nach, der hier mitgilt');
   }
-  const referenceVersion = tags.sort(compareVersions).at(-1);
+  // compareVersions gibt bei den hier schon auf v\d+\.\d+\.\d+ gefilterten Tags nie
+  // null zurueck - der Fallback ist nur fuer den Comparator-Vertrag von sort() da.
+  const referenceVersion = tags.sort((a, b) => compareVersions(a, b) ?? 0).at(-1);
 
   let releasedText;
   try {
