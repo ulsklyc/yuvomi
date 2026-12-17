@@ -20,7 +20,8 @@
  * `write(method, path, body)`, sonst mit `{ data: {} }`. `asked` schreibt jeden
  * Abruf mit (GET als Pfad, sonst `METHODE pfad`). `opened` sammelt, was
  * openModal() bekam, `toasts` showToast, `undos` scheduleUndoableDelete,
- * `confirms` die Rueckfragen, `details` die Optionen jedes Leseblatts (openDetailView). Layout gibt es nicht (Breite nur fuer matchMedia).
+ * `confirms` die Rueckfragen, `details` die Optionen jedes Leseblatts (openDetailView), `fieldErrors` jede
+ * Meldung am Feld (reportFieldErrors, `{ field: id, message }`). Layout gibt es nicht (Breite nur fuer matchMedia).
  *
  * Ausfuehren: keine eigene Suite - Helfer der Budget-Suiten; sie registrieren
  * test/test-browser-loader.mjs selbst.
@@ -208,12 +209,15 @@ export async function renderBudget({
   const confirms = [];
   /** @type {any[]} */
   const details = [];
+  /** @type {Array<{ field: string, message: string }>} */
+  const fieldErrors = [];
   const restoreHooks = installGlobals({
     __apiStub: apiStub,
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },
     __confirmModal: async (/** @type {string} */ question) => { confirms.push(question); return confirm; },
     __undoStub: (/** @type {unknown} */ opts) => { undos.push(opts); },
     __openDetailView: (/** @type {unknown} */ opts) => { details.push(opts); },
+    __reportFieldError: (/** @type {any} */ el, /** @type {string} */ message) => { fieldErrors.push({ field: String(el?.id ?? ''), message }); },
     Event: PlainEvent,
   });
   setPermissions({ admin: false, modules: { budget: access }, widgets: {}, capabilities: {} });
@@ -252,7 +256,7 @@ export async function renderBudget({
     throw err;
   }
   return {
-    container, doc: s.doc, asked, bodies, opened, toasts, undos, confirms, details, stage: s, state: pageState, door: page.__test,
+    container, doc: s.doc, asked, bodies, opened, toasts, undos, confirms, details, fieldErrors, stage: s, state: pageState, door: page.__test,
     /** Der Aufbau der Seite (mit `waitForRender: false` noch unterwegs). */
     rendered,
     /** Betritt die Seite noch einmal, wie der Router beim Zurueckkommen (render() in denselben Container). */
@@ -292,6 +296,25 @@ export async function renderBudget({
         await new Promise((resolve) => { setTimeout(resolve, 25); });
       }
       throw new Error('die Seite kommt nicht zur Ruhe');
+    },
+    /**
+     * Zeichnet den letzten Dialog (openModal) in ein Panel am Dokument, wie das
+     * Modal es tut: `mount(body)` oder `content`. Getippt wird danach ueber
+     * `tap`, das auch im Dokument sucht. Gibt das Panel zurueck.
+     */
+    async dialog() {
+      const config = opened.at(-1);
+      if (!config) throw new Error('kein Dialog geoeffnet');
+      const content = typeof config.mount === 'function' ? '' : String(config.content ?? '');
+      // Ein Overlay wie das echte Modal: ein zweiter Aufruf ersetzt das vorige.
+      s.doc.querySelector('#shared-modal-overlay')?.remove();
+      s.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay" id="shared-modal-overlay"><div class="modal-panel"><div class="modal-panel__body">${content}</div></div></div>`);
+      const panel = /** @type {FakeElement} */ ([...s.doc.querySelectorAll('.modal-panel')].at(-1));
+      if (typeof config.mount === 'function') config.mount(panel.querySelector('.modal-panel__body'), { signal: new AbortController().signal });
+      // `onSave` ist der Verdrahtungshaken des Modals: er laeuft nach dem Zeichnen.
+      await config.onSave?.(panel);
+      await settle(20);
+      return panel;
     },
     restore: undo,
   };

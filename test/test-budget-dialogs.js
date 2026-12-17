@@ -1,0 +1,702 @@
+/**
+ * Tests: die Dialoge der Budget-Seite als Verhalten (Budget PR 3c, Phase 4).
+ * Modul: public/pages/budget/ (die echte render() ueber test/budget-harness.js,
+ *        Dialoge ueber page.dialog()), die Regeln aus budget.css ueber test/css-cascade.js
+ *
+ * WARUM: Hier standen Text-Leser in test-budget-ui.js (pageSource('budget'),
+ * Ausschnitte aus openBudgetModal, saveLoanFromPanel, Regex auf budget.css). Sie
+ * fragten, WIE ein Dialog geschrieben ist - ein Literal im Body, ein Import, eine
+ * Bedingung vor dem Serien-PUT. Diese Faelle oeffnen den Dialog ueber die Seite,
+ * fuellen ihn und lesen, was er zeichnet, am Feld meldet und an den Server schickt.
+ *
+ * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-budget-dialogs.js
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { withBudget, entryRow, accountRow, settle } from './budget-harness.js';
+import { stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
+
+/** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
+/** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */
+
+/** Das Ereignis der Buehne (die Harness setzt es fuer die Dauer eines Falls). */
+const event = (/** @type {string} */ type, /** @type {unknown} */ target) => new (/** @type {any} */ (globalThis).Event)(type, { target, bubbles: true });
+
+/** Setzt ein Feld wie eine Eingabe (input und change). */
+const set = (/** @type {FakeEl} */ panel, /** @type {string} */ id, /** @type {string} */ value) => {
+  const el = /** @type {any} */ (panel.querySelector(`#${id}`));
+  assert.ok(el, `Feld #${id} fehlt`);
+  el.value = value;
+  el.dispatchEvent(event('input', el));
+  el.dispatchEvent(event('change', el));
+};
+/** Hakt einen Schalter an oder ab. */
+const check = (/** @type {FakeEl} */ panel, /** @type {string} */ id, on = true) => {
+  const el = /** @type {any} */ (panel.querySelector(`#${id}`));
+  assert.ok(el, `Schalter #${id} fehlt`);
+  el.checked = on;
+  el.dispatchEvent(event('change', el));
+};
+/** Die Werte der Optionen einer Auswahl. */
+const options = (/** @type {FakeEl} */ panel, /** @type {string} */ id) => [...panel.querySelectorAll(`#${id} option`)].map((o) => o.getAttribute('value'));
+/** Was die Seite geschrieben hat: [Methode, Pfad, Body]. */
+const writes = (/** @type {Page} */ page) => /** @type {Array<[string, string, any]>} */ (page.bodies);
+
+/** Oeffnet "Neue Buchung" ueber den FAB und zeichnet den Dialog. */
+async function newEntry(/** @type {Page} */ page) {
+  const fab = /** @type {FakeEl} */ (page.doc.querySelector('#fab-new-budget'));
+  fab.dispatchEvent(event('click', fab));
+  await settle(20);
+  return page.dialog();
+}
+/** Fuellt eine gueltige Ausgabe (Lebensmittel mit Unterkategorie). */
+function fillExpense(/** @type {FakeEl} */ panel, { amount = '12,50', title = 'Brot', date = '2026-10-05' } = {}) {
+  set(panel, 'bm-amount', amount);
+  set(panel, 'bm-title', title);
+  set(panel, 'bm-category', 'food');
+  set(panel, 'bm-subcategory', /** @type {string} */ (options(panel, 'bm-subcategory').find(Boolean)));
+  set(panel, 'bm-date', date);
+}
+
+// --------------------------------------------------------
+// Wiederholung: Einheit + Anzahl (#636)
+// --------------------------------------------------------
+
+test('#636: das Intervall bietet Woche, Monat und Jahr (kein half_year), die Anzahl 1 bis 99 und das Einheitenwort aus rrule-ui', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {Array<[string, number]>} */
+  const asked = [];
+  g.__intervalUnitLabel = (/** @type {string} */ unit, /** @type {number} */ count) => { asked.push([unit, count]); return `unit:${unit}:${count}`; };
+  try {
+    await withBudget({ entries: [] }, async (page) => {
+      const panel = await newEntry(page);
+      assert.deepEqual(options(panel, 'bm-interval'), ['weekly', 'monthly', 'yearly'], 'half_year ist als Rhythmus abgeloest (monatlich x 6)');
+      const count = /** @type {FakeEl} */ (panel.querySelector('#bm-interval-count'));
+      assert.deepEqual([count.getAttribute('min'), count.getAttribute('max')], ['1', '99']);
+      set(panel, 'bm-interval', 'weekly');
+      set(panel, 'bm-interval-count', '3');
+      assert.equal(panel.querySelector('#bm-interval-unit')?.textContent, 'unit:weekly:3', 'das Wort neben der Zahl kommt aus der geteilten Quelle');
+      assert.deepEqual(asked.at(-1), ['weekly', 3]);
+    });
+  } finally {
+    delete g.__intervalUnitLabel;
+  }
+});
+
+test('#636: die Anzahl reist mit dem Eintrag zum Server, auf 1 bis 99 geklemmt', async () => {
+  for (const [typed, sent] of /** @type {const} */ ([['3', 3], ['150', 99], ['0', 1]])) {
+    await withBudget({ entries: [] }, async (page) => {
+      const panel = await newEntry(page);
+      fillExpense(panel);
+      check(panel, 'bm-recurring');
+      set(panel, 'bm-interval', 'weekly');
+      set(panel, 'bm-interval-count', typed);
+      await page.tap('#bm-save');
+      const post = writes(page).find(([method, path]) => method === 'POST' && path === '/budget');
+      assert.ok(post, `${typed}: die Buchung geht an POST /budget`);
+      assert.deepEqual([post[2].is_recurring, post[2].recurrence_interval, post[2].recurrence_interval_count], [1, 'weekly', sent], `${typed} -> ${sent}`);
+    });
+  }
+});
+
+// --------------------------------------------------------
+// Bestaetigung vor der Buchung (#637)
+// --------------------------------------------------------
+
+const ERWARTET = entryRow({ id: 41, title: 'Stromabschlag', amount: -84.5, category: 'housing', date: '2026-10-03', is_pending: 1 });
+
+test('#637: eine erwartete Buchung traegt Marke, eigenen Zeilenzustand und Buchen-Knopf - beides gestylt', async () => {
+  const css = stylesheet('../public/styles/budget.css');
+  await withBudget({ entries: [ERWARTET, entryRow({ id: 2, title: 'Gehalt', amount: 2400, category: 'Erwerbseinkommen', date: '2026-10-01' })] }, async (page) => {
+    const row = /** @type {FakeEl} */ (page.container.querySelector('#budget-list .budget-entry[data-id="41"]'));
+    assert.ok(row.classList.contains('budget-entry--pending'), 'die Zeile traegt ihren Zustand');
+    const badge = /** @type {FakeEl} */ (row.querySelector('.budget-badge--pending'));
+    assert.equal(badge?.textContent, 'budget.pendingBadge');
+    assert.ok(row.querySelector('[data-action="confirm"]'), 'buchbar an der Zeile');
+    assert.ok(css.value(badge, 'color', { env: DESKTOP }), 'die Marke hat ihren Stil');
+    const indicator = /** @type {FakeEl} */ (row.querySelector('.budget-entry__indicator'));
+    assert.match(String(css.value(indicator, 'background-image', { env: DESKTOP }) ?? css.value(indicator, 'background', { env: DESKTOP })), /repeating-linear-gradient/, 'der Zeilenzustand hat seinen Stil');
+    const booked = page.container.querySelector('#budget-list .budget-entry[data-id="2"]');
+    assert.ok(!booked?.classList.contains('budget-entry--pending') && !booked?.querySelector('[data-action="confirm"]'), 'eine gebuchte Zeile nicht');
+  });
+});
+
+test('#637: der Bestaetigen-Dialog laesst Betrag und Datum korrigieren und schickt sie an /confirm; ein ungueltiger Betrag steht am Feld', async () => {
+  await withBudget({ entries: [ERWARTET] }, async (page) => {
+    await page.tap('#budget-list [data-action="confirm"]');
+    const panel = await page.dialog();
+    assert.equal(panel.querySelector('#cb-date')?.tagName.toLowerCase(), 'yuvomi-datepicker', 'das Datum ueber die geteilte Komponente');
+    assert.equal(panel.querySelector('#cb-date')?.getAttribute('value'), '2026-10-03');
+    set(panel, 'cb-amount', 'abc');
+    await page.tap('#cb-save');
+    assert.equal(writes(page).length, 0, 'ein unlesbarer Betrag geht nicht raus');
+    assert.deepEqual(page.fieldErrors.map((e) => e.field), ['cb-amount'], 'die Pruefung meldet am Feld (D1)');
+    set(panel, 'cb-amount', '90,10');
+    set(panel, 'cb-date', '2026-10-04');
+    await page.tap('#cb-save');
+    assert.deepEqual(writes(page)[0], ['PATCH', '/budget/41/confirm', { amount: 90.1, date: '2026-10-04' }]);
+  });
+});
+
+test('#637: was noch aussteht, steht als eigene Zeile unter den Summenkarten - gestylt', async () => {
+  const css = stylesheet('../public/styles/budget.css');
+  const summary = { month: '2026-10', income: 0, expenses: -950, balance: -950, byCategory: [], transfers: 0, pending: { count: 1, income: 0, expenses: -84.5 } };
+  await withBudget({ entries: [ERWARTET, entryRow()], answers: { '/budget/summary': { data: summary } } }, async (page) => {
+    const note = /** @type {FakeEl} */ (page.container.querySelector('.budget-pending-note'));
+    assert.ok(note, 'die Hinweiszeile steht');
+    assert.match(String(note.textContent), /budget\.pendingSummary/);
+    assert.equal(css.value(note, 'display', { env: DESKTOP }), 'flex', 'mit eigenem Stil');
+  });
+  await withBudget({ entries: [entryRow()] }, async (page) => {
+    assert.ok(!page.container.querySelector('.budget-pending-note'), 'ohne Ausstehendes keine Zeile');
+  });
+});
+
+// --------------------------------------------------------
+// Bearbeiten: echter Eintrag, Serienumfang, Vorkommen (#638/#859, #973, #1035, #1546)
+// --------------------------------------------------------
+
+/** Oeffnet den Bearbeiten-Dialog einer Zeile ueber ihr Leseblatt. */
+async function editRow(/** @type {Page} */ page, /** @type {number} */ id) {
+  await page.tap(`#budget-list .budget-entry[data-id="${id}"] .budget-entry__title`);
+  const edit = page.details.at(-1)?.actions?.find((/** @type {any} */ a) => a.id === 'budget-read-edit');
+  assert.ok(edit, 'das Leseblatt traegt Bearbeiten');
+  await edit.onClick({ close: () => {} });
+  await settle(20);
+  return page.dialog();
+}
+
+test('#859: Bearbeiten einer Darlehensrate laedt den echten Eintrag nach (GET /budget?loan_id=), nie den Nachbau aus der Rate', async () => {
+  const loan = { id: 9, title: 'Autokredit', borrower: 'Bank', direction: 'borrowed', status: 'active', currency: 'USD',
+    total_amount: 6000, remaining_amount: 4000, paid_amount: 2000, paid_installments: 4, installment_count: 12, next_due_month: '2026-11', is_settled: 0,
+    payments: [{ id: 31, installment_number: 4, amount: 500, paid_date: '2026-10-01', budget_entry_id: 77 }] };
+  const real = entryRow({ id: 77, title: 'Rate Autokredit (Konto)', amount: -463.2, subcategory: 'utilities', date: '2026-10-01', loan_payment_id: 31, loan_id: 9, visibility: 'private' });
+  await withBudget({ tab: 'loans', answers: {
+    '/budget/loans': { data: { loans: [loan], summary: { active_count: 1, remaining_amount: 4000, remaining_installments: 8 } } },
+    '/budget?loan_id=9': { data: [entryRow({ id: 76, loan_payment_id: 30 }), real] },
+  } }, async (page) => {
+    page.menu('loan-payment-menu-31');
+    const before = page.asked.length;
+    await page.tap('[data-action="loan-payment-edit"][data-payment-id="31"]');
+    assert.ok(page.asked.slice(before).includes('/budget?loan_id=9'), 'der Eintrag kommt aus dem Drilldown');
+    const panel = await page.dialog();
+    assert.equal(/** @type {any} */ (panel.querySelector('#bm-title')).value, 'Rate Autokredit (Konto)', 'die Zeile mit DIESER Rate, nicht der Nachbau');
+    assert.match(String(/** @type {any} */ (panel.querySelector('#bm-amount')).value), /^463[,.]20$/, 'der Budget-Betrag, nicht der Ratenbetrag in Darlehenswaehrung');
+  });
+});
+
+const SERIE = 5;
+const VORKOMMEN = entryRow({ id: 51, title: 'Strom', amount: -60, category: 'housing', subcategory: 'utilities', date: '2026-10-07', recurrence_parent_id: SERIE, account_id: null });
+const ANKER = entryRow({ id: SERIE, title: 'Strom', amount: -60, category: 'housing', subcategory: 'utilities', date: '2026-10-02', is_recurring: 1, account_id: 3 });
+const KONTEN = [accountRow({ id: 3, name: 'Giro', entry_count: 1 })];
+
+test('#1546: ein Vorkommen zeigt keinen Wiederholungs-Schalter; die erste Buchung zeigt ihn angehakt', async () => {
+  await withBudget({ entries: [VORKOMMEN, ANKER] }, async (page) => {
+    const panel = await editRow(page, 51);
+    const group = /** @type {FakeEl} */ (panel.querySelector('#bm-recurring')?.closest('.form-group'));
+    assert.ok(group?.hasAttribute('hidden'), 'das Vorkommen traegt den Rhythmus seiner Serie nicht');
+  });
+  await withBudget({ entries: [VORKOMMEN, ANKER] }, async (page) => {
+    const panel = await editRow(page, SERIE);
+    const box = /** @type {any} */ (panel.querySelector('#bm-recurring'));
+    assert.ok(!box.closest('.form-group')?.hasAttribute('hidden') && box.checked, 'an der ersten Buchung steht der Schalter, angehakt');
+  });
+});
+
+test('#973: "alle kuenftigen" aus einer kontolosen Instanz nimmt der Serie ihr Konto nicht; eine geleerte Zuordnung schon', async () => {
+  for (const [entry, account, expectKey] of /** @type {const} */ ([[VORKOMMEN, null, false], [{ ...VORKOMMEN, account_id: 3 }, null, true]])) {
+    await withBudget({ entries: [entry, ANKER], accounts: KONTEN }, async (page) => {
+      const panel = await editRow(page, 51);
+      assert.equal(/** @type {any} */ (panel.querySelector('#bm-account')).value, entry.account_id == null ? '' : '3', 'Vorbedingung: das Feld zeigt das Konto der Instanz');
+      set(panel, 'bm-account', account ?? '');
+      set(panel, 'bm-title', 'Strom neu');
+      await page.tap('#bm-save');
+      const choice = await page.dialog();
+      assert.ok(choice.querySelector('#rcs-series'), `die Umfangsfrage steht: ${JSON.stringify(page.fieldErrors)}`);
+      await page.tap('#rcs-series');
+      const put = writes(page).find(([method, path]) => method === 'PUT' && path === '/budget/51/series');
+      assert.ok(put, 'der Serien-PUT geht raus');
+      assert.equal('account_id' in put[2], expectKey, expectKey ? 'ein geleertes Konto ist ein Wunsch' : 'ein leeres Feld einer kontolosen Instanz ist der Zustand dieser Zeile');
+      if (expectKey) assert.equal(put[2].account_id, null);
+      assert.equal(put[2].title, 'Strom neu', 'gesendet wird der Body des Dialogs');
+    });
+  }
+});
+
+test('#1035: auch die ERSTE Buchung einer Serie fragt nach dem Umfang - ausser "wiederkehrend" ist abgewaehlt, dann endet die Serie ueber PUT /:id', async () => {
+  await withBudget({ entries: [ANKER], accounts: KONTEN }, async (page) => {
+    const panel = await editRow(page, SERIE);
+    set(panel, 'bm-title', 'Strom neu');
+    const opened = page.opened.length;
+    await page.tap('#bm-save');
+    assert.equal(page.opened.length, opened + 1, 'die Umfangsfrage oeffnet');
+    assert.equal(page.opened.at(-1).title, 'budget.recurringSeriesScope');
+    assert.equal(writes(page).length, 0, 'vor der Antwort geht nichts raus');
+  });
+  await withBudget({ entries: [ANKER], accounts: KONTEN }, async (page) => {
+    const panel = await editRow(page, SERIE);
+    check(panel, 'bm-recurring', false);
+    const opened = page.opened.length;
+    await page.tap('#bm-save');
+    assert.equal(page.opened.length, opened, 'das Ende der Serie ist kein Umfang');
+    const put = writes(page).find(([method]) => method === 'PUT');
+    assert.deepEqual([put?.[1], put?.[2].is_recurring], [`/budget/${SERIE}`, 0]);
+  });
+  await withBudget({ entries: [entryRow({ id: 60, title: 'Einmal', subcategory: 'utilities' })] }, async (page) => {
+    const panel = await editRow(page, 60);
+    set(panel, 'bm-title', 'Einmal neu');
+    const opened = page.opened.length;
+    await page.tap('#bm-save');
+    assert.equal(page.opened.length, opened, 'eine Einzelbuchung fragt nicht');
+    assert.equal(writes(page)[0]?.[1], '/budget/60');
+  });
+});
+
+// --------------------------------------------------------
+// Split-Ausgaben: EINE Neu-Aktion, und sie wohnt im Budget-Kopf
+// --------------------------------------------------------
+
+const GRUPPE = { '/split-expenses/groups': { data: [{ id: 1, name: 'WG', archived: 0, members: [{ id: 1, name: 'A', user_id: 1 }, { id: 2, name: 'B' }] }] } };
+
+test('Split-Ausgaben legt ueber den Budget-Kopf an: der FAB traegt "Ausgabe hinzufuegen" und oeffnet den Dialog der Unterseite; eingebettet kein eigener Knopf', async () => {
+  await withBudget({ tab: 'split-expenses', answers: GRUPPE }, async (page) => {
+    await settle(50);
+    const fab = /** @type {FakeEl} */ (page.doc.querySelector('#fab-new-budget'));
+    assert.equal(fab.hidden, false, 'der Kopf traegt die Aktion');
+    assert.equal(fab.getAttribute('aria-label'), 'splitExpenses.addExpense');
+    assert.equal(fab.dataset.dockLabel, 'newLabel.splitExpenses');
+    assert.ok(!page.container.querySelector('#split-fab'), 'eingebettet kein eigener #split-fab');
+    assert.ok(!page.container.querySelector('#split-add-expense'), 'eingebettet kein eigener Kopfknopf');
+    assert.ok(!page.container.querySelector('#budget-split-expenses-panel h1'), 'eingebettet keine zweite <h1>');
+    fab.dispatchEvent(event('click', fab));
+    await settle(30);
+    assert.deepEqual(page.opened.map((o) => o.title), ['splitExpenses.addExpense'], 'der Ausgaben-Dialog der Unterseite');
+  });
+});
+
+test('Split-Ausgaben: im Archiv verschwindet die Neu-Aktion aus dem Kopf, zurueck im Aktiven steht sie wieder', async () => {
+  await withBudget({ tab: 'split-expenses', answers: GRUPPE }, async (page) => {
+    await settle(50);
+    const fab = /** @type {FakeEl} */ (page.doc.querySelector('#fab-new-budget'));
+    await page.tap('#split-status-filter [data-tab-id="archived"]');
+    await settle(30);
+    assert.equal(fab.hidden, true, 'ein Archiv-Wechsel zieht den Kopf nach');
+    fab.dispatchEvent(event('click', fab));
+    await settle(30);
+    assert.equal(page.opened.length, 0, 'im Archiv keine neue Ausgabe');
+    await page.tap('#split-status-filter [data-tab-id="active"]');
+    await settle(30);
+    assert.equal(fab.hidden, false);
+  });
+});
+
+// --------------------------------------------------------
+// Darlehen anlegen: EINE Feldliste fuer beide Einstiege (#1648)
+// --------------------------------------------------------
+
+/** Die Felder eines Darlehensformulars in Dokumentreihenfolge. */
+const loanFields = (/** @type {FakeEl} */ panel) => [...panel.querySelectorAll('input, select, textarea')]
+  .map((el) => el.getAttribute('id') ?? '').filter((id) => id.startsWith('lm-'));
+/** Ein Monat `n` vor `month` (YYYY-MM). */
+const monthsBefore = (/** @type {string} */ month, /** @type {number} */ n) => {
+  const [y, m] = month.split('-').map(Number);
+  const total = y * 12 + (m - 1) - n;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+};
+
+/** Beide Einstiege: "Neuer Eintrag" mit Typ Kredit und "Neues Darlehen" im Darlehen-Tab. */
+const LOAN_DIALOGS = /** @type {const} */ ([
+  ['Neuer Eintrag, Typ Kredit', {}, async (/** @type {Page} */ page) => {
+    const panel = await newEntry(page);
+    await page.tap('#type-loan');
+    return panel;
+  }],
+  ['Darlehen-Tab, Neues Darlehen', { tab: 'loans' }, async (/** @type {Page} */ page) => {
+    const fab = /** @type {FakeEl} */ (page.doc.querySelector('#fab-new-budget'));
+    fab.dispatchEvent(event('click', fab));
+    await settle(20);
+    return page.dialog();
+  }],
+]);
+
+test('#1648: beide Einstiege zeichnen dieselbe Darlehens-Feldliste, jedes Feld einmal, "gezahlte Raten" unter Startmonat und Tag', async () => {
+  /** @type {string[][]} */
+  const lists = [];
+  for (const [name, options, open] of LOAN_DIALOGS) {
+    await withBudget({ entries: [], ...options }, async (page) => {
+      const ids = loanFields(await open(page));
+      assert.ok(ids.includes('lm-paid') && ids.includes('lm-start'), `${name}: Vorbedingung, die Darlehensfelder stehen`);
+      assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], `${name}: ein doppeltes Feld ist eine zweite Liste`);
+      assert.deepEqual(ids.slice(ids.indexOf('lm-start') + 1, ids.indexOf('lm-paid') + 1), ['lm-due-day', 'lm-paid'], name);
+      lists.push(ids);
+    });
+  }
+  assert.deepEqual(lists[0], lists[1], 'beide Dialoge bauen aus derselben Liste');
+});
+
+test('#1648: in beiden Einstiegen schlaegt die Verdrahtung die gezahlten Raten vor, gedeckelt an der Ratenanzahl, und laesst eine eigene Zahl stehen', async () => {
+  for (const [name, options, open] of LOAN_DIALOGS) {
+    await withBudget({ entries: [], ...options }, async (page) => {
+      const panel = await open(page);
+      const value = (/** @type {string} */ id) => String(/** @type {any} */ (panel.querySelector(`#${id}`)).value);
+      set(panel, 'lm-start', monthsBefore(value('lm-start'), 4));
+      assert.equal(value('lm-paid'), '4', `${name}: vier Monate zurueck, vier Raten`);
+      set(panel, 'lm-installments', '3');
+      assert.equal(value('lm-paid'), '3', `${name}: nie mehr als die Ratenanzahl`);
+      set(panel, 'lm-paid', '1');
+      set(panel, 'lm-installments', '24');
+      set(panel, 'lm-start', monthsBefore(value('lm-start'), 2));
+      assert.equal(value('lm-paid'), '1', `${name}: eine selbst gesetzte Zahl bleibt stehen`);
+    });
+  }
+});
+
+// --------------------------------------------------------
+// Umbuchung: zwei verschiedene Konten (#3342 Punkt 2)
+// --------------------------------------------------------
+
+const ZWEI_KONTEN = [accountRow({ id: 3, name: 'Giro' }), accountRow({ id: 4, name: 'Tagesgeld', sort_order: 1 })];
+
+/** Oeffnet "Neue Buchung" mit dem Typ Umbuchung und fuellt Betrag und Datum. */
+async function newTransfer(/** @type {Page} */ page) {
+  const panel = await newEntry(page);
+  await page.tap('#type-transfer');
+  set(panel, 'bt-amount', '50');
+  set(panel, 'bt-date', '2026-10-06');
+  return panel;
+}
+
+test('#3342: eine Umbuchung braucht zwei verschiedene Konten - dasselbe zweimal steht am Zielfeld und geht nicht raus', async () => {
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN }, async (page) => {
+    const panel = await newTransfer(page);
+    set(panel, 'bt-from', '3');
+    set(panel, 'bt-to', '3');
+    await page.tap('#bm-save');
+    assert.equal(writes(page).length, 0, 'gleiche Konten gehen nicht an den Server');
+    assert.deepEqual(page.fieldErrors, [{ field: 'bt-to', message: 'budget.transferChooseAccounts' }]);
+    set(panel, 'bt-to', '4');
+    page.fieldErrors.length = 0;
+    await page.tap('#bm-save');
+    const post = writes(page).find(([method, path]) => method === 'POST' && path === '/budget/transfers');
+    assert.ok(post, `Gegenprobe: verschiedene Konten gehen raus (${JSON.stringify(page.fieldErrors)})`);
+    assert.deepEqual([post[2].from_account_id, post[2].to_account_id, post[2].amount], [3, 4, 50]);
+  });
+});
+
+// --------------------------------------------------------
+// Absagen am Feld, nie der Satz des Servers (#1656, #1668)
+// --------------------------------------------------------
+
+const SERVER_SENTENCE = 'Server sagt: so nicht.';
+/** Eine Absage, wie api.js sie wirft. */
+const refusal = (/** @type {string} */ reason, status = 400) => Object.assign(new Error(SERVER_SENTENCE), { status, data: { error: SERVER_SENTENCE, code: status, reason } });
+/** Ein Schreiber, der jede Schreibanfrage mit `reason` ablehnt. */
+const refuseWith = (/** @type {string} */ reason) => () => { throw refusal(reason); };
+/** Was die Seite gezeigt hat: Meldungen am Feld und Toasts. */
+const shown = (/** @type {Page} */ page) => ({ fields: page.fieldErrors.map((e) => `${e.field}:${e.message}`), toasts: page.toasts.map((x) => String(x[0])) });
+
+test('#1668: jeder Speicherweg eines Dialogs gibt die Absage ans Feld, im Satz der Oberflaeche', async () => {
+  // Buchung
+  await withBudget({ entries: [], write: refuseWith('entry_amount_invalid') }, async (page) => {
+    fillExpense(await newEntry(page));
+    await page.tap('#bm-save');
+    assert.deepEqual(shown(page), { fields: ['bm-amount:budget.validAmountRequired'], toasts: [] }, 'Buchung');
+  });
+  // Bestaetigen
+  await withBudget({ entries: [ERWARTET], write: refuseWith('entry_date_invalid') }, async (page) => {
+    await page.tap('#budget-list [data-action="confirm"]');
+    await page.dialog();
+    await page.tap('#cb-save');
+    assert.deepEqual(shown(page), { fields: ['cb-date:calendar.invalidDate'], toasts: [] }, 'Bestaetigen');
+  });
+  // Umbuchung
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN, write: refuseWith('transfer_account_archived') }, async (page) => {
+    const panel = await newTransfer(page);
+    set(panel, 'bt-from', '3');
+    set(panel, 'bt-to', '4');
+    await page.tap('#bm-save');
+    assert.deepEqual(shown(page), { fields: ['bt-from:budget.transferAccountArchived'], toasts: [] }, 'Umbuchung');
+  });
+  // Darlehen
+  await withBudget({ entries: [], tab: 'loans', write: refuseWith('loan_title_invalid') }, async (page) => {
+    const panel = await LOAN_DIALOGS[1][2](page);
+    set(panel, 'lm-borrower', 'Bank');
+    set(panel, 'lm-amount', '1200');
+    set(panel, 'lm-installments', '12');
+    await page.tap('#lm-save');
+    assert.deepEqual(shown(page), { fields: ['lm-title:budget.loanTitleInvalid'], toasts: [] }, 'Darlehen');
+  });
+});
+
+test('#1668: eine Absage ohne bekannten Grund wird der allgemeine Satz im Toast, nie der Satz des Servers', async () => {
+  await withBudget({ entries: [], write: refuseWith('etwas_neues') }, async (page) => {
+    fillExpense(await newEntry(page));
+    await page.tap('#bm-save');
+    const { fields, toasts } = shown(page);
+    assert.deepEqual(fields, []);
+    assert.deepEqual(toasts, ['budget.saveFailed']);
+    assert.ok(!JSON.stringify(page.toasts).includes(SERVER_SENTENCE), 'der Satz des Servers erreicht keinen Toast');
+  });
+});
+
+test('#1668: der Darlehens-Dialog nennt beim Pruefen am Feld, wie viele Raten es gibt - ohne Zins die Ratenanzahl, mit Zins die Laufzeit der Vorschau', async () => {
+  await withBudget({ entries: [], tab: 'loans' }, async (page) => {
+    const panel = await LOAN_DIALOGS[1][2](page);
+    set(panel, 'lm-borrower', 'Bank');
+    set(panel, 'lm-amount', '1200');
+    set(panel, 'lm-installments', '3');
+    set(panel, 'lm-paid', '5');
+    await page.tap('#lm-save');
+    assert.deepEqual(shown(page).fields, ['lm-paid:budget.loanPaidInstallmentsMax{"max":3}']);
+    assert.equal(writes(page).length, 0);
+  });
+  const write = (/** @type {string} */ method, /** @type {string} */ path) => (path === '/budget/loans/preview' ? { data: { ok: true, total_months: 12 } } : { data: {} });
+  await withBudget({ entries: [], tab: 'loans', write }, async (page) => {
+    const panel = await LOAN_DIALOGS[1][2](page);
+    set(panel, 'lm-borrower', 'Bank');
+    set(panel, 'lm-interest-mode', 'fixed');
+    set(panel, 'lm-principal', '10000');
+    set(panel, 'lm-fixed-rate', '3');
+    set(panel, 'lm-initial-repayment', '5');
+    set(panel, 'lm-paid', '20');
+    await page.tap('#lm-save');
+    assert.deepEqual(shown(page).fields, ['lm-paid:budget.loanPaidInstallmentsMax{"max":12}']);
+    assert.deepEqual(writes(page).map(([m, p]) => `${m} ${p}`), ['POST /budget/loans/preview'], 'nach der Vorschau geht nichts raus');
+  });
+});
+
+// --------------------------------------------------------
+// Kopf: der Zeitraum steht mobil in der Titelzeile (R16, R19, #2440/#2443)
+// --------------------------------------------------------
+// Die Klassen `is-collapsed`, `page-toolbar--capped` und `budget-nav--period-own-row`
+// setzen Scroll-Einklappen und Messung (watchHeadFit) zur Laufzeit; hier setzt der
+// Fall sie selbst und fragt, was die Kaskade dann am gezeichneten Kopf rechnet. Ob
+// der Kopf im Browser so misst, pruefen test:budget-head-fit-browser und die Sichtpruefung.
+
+const TABLET = { ...PHONE, viewport: 834 };
+/** Die Teile des gezeichneten Budgetkopfs. */
+const head = (/** @type {Page} */ page) => {
+  const q = (/** @type {string} */ s) => /** @type {FakeEl} */ (page.container.querySelector(s));
+  return { bar: q('.page-toolbar.budget-nav'), title: q('.budget-nav > .page-toolbar__title'), tabs: q('.budget-nav > .page-toolbar__bar'),
+    center: q('.budget-nav > .page-toolbar__center'), label: q('.budget-nav__label'), reset: q('.period-stepper__reset') };
+};
+const flex = (/** @type {any} */ css, /** @type {FakeEl} */ el, /** @type {any} */ env, /** @type {any} */ state = undefined) => ['flex-grow', 'flex-shrink', 'flex-basis'].map((p) => css.value(el, p, { env, state })).join(' ');
+
+test('R16: der Budgetkopf fuehrt den Zeitraum mobil in der Titelzeile - der Titel gibt nach, der Stepper nicht, das Label hat die Kurzform und eine feste Breite', async () => {
+  await withBudget({ entries: [] }, async (page) => {
+    const { bar, title, center, label } = head(page);
+    assert.ok(bar.classList.contains('page-toolbar--period-inline'), 'der Kopf traegt das Muster');
+    const layout = stylesheet('../public/styles/layout.css');
+    for (const env of [PHONE, TABLET]) {
+      assert.equal(flex(layout, title, env), '1 1 0', `${env.viewport}px: der Titel gibt nach (Basis 0)`);
+      assert.equal(flex(layout, center, env), '0 0 auto', `${env.viewport}px: der Stepper beansprucht keine eigene Zeile`);
+    }
+    assert.notEqual(flex(layout, title, DESKTOP), '1 1 0', 'am Desktop gilt die Regel nicht');
+    assert.equal(label.getAttribute('data-short'), new Intl.DateTimeFormat('de', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 9, 1))),
+      'das Label traegt die Kurzform des Monats');
+    const css = stylesheet('../public/styles/budget.css');
+    assert.ok(!['auto', null, undefined].includes(css.value(label, 'inline-size', { env: PHONE })), 'feste Labelbreite - sonst wandern die Pfeile beim Blaettern');
+  });
+});
+
+test('R16: der Ruecksprung liegt durchsichtig ueber dem Wert, zwischen den Pfeilen; am laufenden Monat verschwindet er, daneben traegt der Wert den Modulton', async () => {
+  await withBudget({ entries: [] }, async (page) => {
+    await page.tap('#budget-prev');
+    const layout = stylesheet('../public/styles/layout.css');
+    const { center, reset } = head(page);
+    assert.ok(reset && !reset.classList.contains('is-current'), 'Vorbedingung: neben dem laufenden Monat steht der Ruecksprung');
+    const at = (/** @type {string} */ prop) => layout.value(reset, prop, { env: PHONE });
+    assert.deepEqual([at('position'), at('color')], ['absolute', 'transparent']);
+    assert.equal(at('inset-inline'), token('--target-base'), 'zwischen den Pfeilen (je ein volles Ziel breit), beidseits gleich');
+    assert.ok(![at('display'), at('visibility'), at('opacity')].some((v) => v === 'none' || v === 'hidden' || v === '0'), 'der Knopf bleibt fokussierbar samt Ring');
+    const away = /** @type {FakeEl} */ (center.querySelector('.period-stepper__value--away'));
+    assert.ok(away, 'Vorbedingung: der Wert sagt, dass man neben dem laufenden Monat steht');
+    assert.equal(layout.value(away, 'color', { env: PHONE }), 'var(--module-accent)', 'im Modulton (die Seite setzt ihn)');
+    reset.classList.add('is-current');
+    assert.equal(stylesheet('../public/styles/layout.css').value(reset, 'display', { env: PHONE }), 'none', 'am laufenden Monat kein Ruecksprung');
+    assert.ok(!layout.rules.some((/** @type {any} */ r) => r.at.some((/** @type {string} */ a) => /max-width/.test(a)) && /:has\(> \.page-toolbar__center > \.btn--secondary/.test(r.selector)),
+      'der Titel verlaesst das Bild nicht mehr, solange der Ruecksprung steht');
+  });
+});
+
+test('R19: eingeklappt teilen Reiter und Zeitraum eine Zeile, der Titel weicht aus dem Bild; Notiz und Wippe weichen ebenso', async () => {
+  await withBudget({ entries: [] }, async (page) => {
+    const { bar, title, tabs, center } = head(page);
+    bar.classList.add('page-toolbar--capped', 'is-collapsed');
+    const layout = stylesheet('../public/styles/layout.css');
+    for (const env of [PHONE, TABLET]) {
+      assert.equal(flex(layout, tabs, env), '1 1 0', `${env.viewport}px: die Leiste nimmt den Rest der Zeile`);
+      assert.deepEqual([layout.value(tabs, 'order', { env }), layout.value(center, 'order', { env })], ['2', '3'], 'die Reiter vor dem Stepper am Zeilenende');
+      assert.notEqual(layout.value(title, 'position', { env }), 'static', 'der Titel haelt Zeile 1 nicht offen');
+      assert.equal(layout.value(title, 'clip-path', { env }), 'inset(50%)', 'aus dem Bild, nicht aus dem Baum');
+    }
+    const css = stylesheet('../public/styles/budget.css');
+    const withNote = (/** @type {FakeEl} */ el, /** @type {string} */ name, /** @type {string | undefined} */ arg) => name === 'has' && el === center && /budget-nav__note/.test(String(arg));
+    assert.equal(css.value(center, 'display', { env: PHONE, state: withNote }), 'none', 'eine Notiz statt Stepper weicht eingeklappt');
+    assert.notEqual(css.value(center, 'display', { env: PHONE }), 'none', 'Gegenprobe: der Stepper selbst bleibt');
+    bar.insertAdjacentHTML('beforeend', '<div class="budget-scope"></div>');
+    const scope = /** @type {FakeEl} */ (bar.querySelector(':scope > .budget-scope') ?? bar.querySelector('.budget-scope'));
+    assert.equal(stylesheet('../public/styles/budget.css').value(scope, 'display', { env: PHONE }), 'none', 'ebenso die Wippe Mein Budget / Haushalt');
+  });
+});
+
+test('#2440/#2443: steht der Titel neben dem Stepper nicht ganz, bekommt der Zeitraum eine eigene Zeile - ausgeklappt, ohne den Titel anzufassen', async () => {
+  await withBudget({ entries: [] }, async (page) => {
+    const { bar, title, center, label } = head(page);
+    const before = stylesheet('../public/styles/budget.css');
+    const titleBefore = ['font-size', 'flex-basis'].map((p) => before.value(title, p, { env: PHONE }));
+    bar.classList.add('budget-nav--period-own-row');
+    const hasShown = (/** @type {FakeEl} */ el, /** @type {string} */ name) => name === 'has' && el === center;
+    const css = stylesheet('../public/styles/budget.css');
+    const at = (/** @type {FakeEl} */ el, /** @type {string} */ prop) => css.value(el, prop, { env: PHONE, state: hasShown });
+    assert.equal(flex(css, center, PHONE, hasShown), '1 1 100%', 'der Slot nimmt die ganze Zeile');
+    assert.deepEqual([at(center, 'inline-size'), at(center, 'margin-inline-start'), at(center, 'margin-inline-end')], ['auto', '0', '0']);
+    assert.equal(flex(css, label, PHONE, hasShown), '1 1 0', 'die Pfeile stehen an den Zeilenenden');
+    assert.deepEqual(['font-size', 'flex-basis'].map((p) => css.value(title, p, { env: PHONE })), titleBefore, 'die Regel fasst den Titel nicht an');
+    center.insertAdjacentHTML('beforeend', '<p class="budget-nav__note">x</p>');
+    const note = /** @type {FakeEl} */ (center.querySelector('.budget-nav__note'));
+    assert.equal(stylesheet('../public/styles/budget.css').value(note, 'text-align', { env: PHONE }), 'start', 'die Notiz steht unter dem Titel');
+    bar.classList.add('is-collapsed');
+    const collapsed = stylesheet('../public/styles/budget.css');
+    assert.notEqual(flex(collapsed, center, PHONE, hasShown), '1 1 100%', 'eingeklappt teilen Reiter und Stepper weiter eine Zeile');
+    for (const viewport of [360, 389, 430]) {
+      const fresh = stylesheet('../public/styles/budget.css');
+      bar.classList.remove('budget-nav--period-own-row', 'is-collapsed');
+      assert.notEqual(flex(fresh, center, { ...PHONE, viewport }, hasShown), '1 1 100%', `${viewport}px: ohne Messung keine eigene Zeile - EIN Ausloeser`);
+      bar.classList.add('budget-nav--period-own-row');
+    }
+    // Die Viewport-Schleife sieht @container-Regeln nie (kein env.containers): darum der Regel-Scan.
+    for (const sheet of ['../public/styles/budget.css', '../public/styles/layout.css']) {
+      assert.ok(!stylesheet(sheet).rules.some((/** @type {any} */ r) => r.at.some((/** @type {string} */ a) => /^@container\b/.test(a)) && /budget-nav__month|budget-nav__label/.test(r.selector)),
+        `${sheet}: eine feste Containerbreite setzt die eigene Zeile ein zweites Mal`);
+    }
+  });
+});
+
+test('R16: ein Kontoname bricht auf zwei Zeilen um, statt gekappt zu werden', async () => {
+  await withBudget({ tab: 'accounts', accounts: [accountRow({ id: 3, name: 'Gemeinschaftskonto Haushalt und Urlaub' })] }, async (page) => {
+    const name = /** @type {FakeEl} */ (page.container.querySelector('.budget-account__name-text'));
+    assert.ok(name, 'Vorbedingung: die Kontokarte steht');
+    const css = stylesheet('../public/styles/budget.css');
+    const at = (/** @type {string} */ prop) => css.value(name, prop, { env: PHONE });
+    assert.equal(at('-webkit-line-clamp'), '2', 'hoechstens zwei Zeilen');
+    assert.notEqual(at('white-space'), 'nowrap', 'einzeilig mit Ellipse war der Befund');
+    assert.equal(at('overflow-wrap'), 'anywhere', 'ein langes Wort ohne Leerzeichen laeuft sonst unter den Saldo');
+    // #1774: ohne Grenze trennt `hyphens: auto` "Wertpapierde-pot".
+    assert.deepEqual([at('hyphens'), at('hyphenate-limit-chars')], ['auto', '6 4 4']);
+    const figures = /** @type {FakeEl} */ (page.container.querySelector('.budget-account__figures'));
+    assert.equal(flex(css, figures, PHONE), '0 1 auto', 'die Saldo-Spalte gibt vor dem Namen nach');
+    assert.notEqual(css.value(figures, 'min-width', { env: PHONE }), '0', 'aber nie unter den Betrag');
+  });
+});
+
+// --------------------------------------------------------
+// Balkenzeilen der Uebersicht (#1593, Anteil hinter dem Betrag)
+// --------------------------------------------------------
+
+test('#1593: die Kategoriezeile ist ein Knopf mit Zielgroesse; eine Vergleichszeile ohne Knopf traegt nichts davon; die Bahn behaelt ihre Hoehe', async () => {
+  await withBudget({ entries: [entryRow({ id: 1, amount: -900, subcategory: 'rent_mortgage' }), entryRow({ id: 3, category: 'food', subcategory: 'groceries', amount: -50 })] }, async (page) => {
+    const css = stylesheet('../public/styles/budget.css');
+    const button = /** @type {FakeEl} */ (page.container.querySelector('button.budget-bar-row'));
+    assert.ok(button, 'Vorbedingung: die Uebersicht zeichnet ihre Kategorien als Knoepfe');
+    assert.equal(css.value(button, 'min-block-size', { env: DESKTOP }), token('--target-base'));
+    const track = /** @type {FakeEl} */ (button.querySelector('.budget-bar-row__track'));
+    assert.equal(css.value(track, 'height', { env: DESKTOP }), token('--space-2'), 'die Bahn behaelt ihre Hoehe');
+    assert.ok(button.querySelector('.budget-bar-row__share'), 'der Anteil steht hinter dem Betrag, nicht in der Bahn');
+    assert.ok(!css.rules.some((/** @type {any} */ r) => r.selectors.some((/** @type {string} */ sel) => /__pct\b/.test(sel))), 'kein Anteil mitten in der Bahn');
+    page.container.insertAdjacentHTML('beforeend', '<div class="budget-bar-row"></div>');
+    const plain = /** @type {FakeEl} */ ([...page.container.querySelectorAll('div.budget-bar-row')].at(-1));
+    const fresh = stylesheet('../public/styles/budget.css');
+    for (const prop of ['min-block-size', 'background-color', 'transition-property', 'transition']) {
+      assert.ok([null, undefined, 'auto', 'transparent', 'none', 'all', 'initial'].includes(fresh.value(plain, prop, { env: DESKTOP })), `eine Vergleichszeile ist kein Knopf (${prop}: ${fresh.value(plain, prop, { env: DESKTOP })})`);
+    }
+  });
+});
+
+// --------------------------------------------------------
+// Kontoauszug: Waehrung des Kontos (aus test-account-currency-ui, R24, #2302)
+// --------------------------------------------------------
+
+const YEN = [accountRow({ id: 1, name: 'Giro' }), accountRow({ id: 2, name: 'Yen-Konto', currency: 'JPY', starting_balance: 1000, sort_order: 1 })];
+const YEN_MONTH = [
+  entryRow({ id: 11, title: 'Ramen', amount: -1200, category: 'food', subcategory: 'groceries', account_id: 2, date: '2026-10-03' }),
+  entryRow({ id: 12, title: 'Lohn', amount: 300000, category: 'Erwerbseinkommen', account_id: 2, date: '2026-10-01' }),
+  entryRow({ id: 13, title: 'Stromabschlag', amount: -84, category: 'housing', subcategory: 'utilities', account_id: 2, date: '2026-10-20', is_pending: 1 }),
+];
+/** Waehlt im Hauptbuch das Konto `id` (Kontoauszug). */
+async function statementOf(/** @type {Page} */ page, /** @type {number} */ id) {
+  await page.tap(`[data-ledger-account="${id}"]`);
+  await settle(20);
+}
+
+test('Kontoauszug: der Startsaldo steht im Kopf des Auszugs, in der Waehrung des Kontos (R24)', async () => {
+  await withBudget({ accounts: YEN, entries: YEN_MONTH }, async (page) => {
+    assert.ok(![...page.container.querySelectorAll('.budget-list-header__filter')].some((el) => /startingBalanceShort/.test(String(el.textContent))), 'ohne Kontofilter kein Startsaldo');
+    await statementOf(page, 2);
+    const head = [...page.container.querySelectorAll('.budget-list-header__filter')].map((el) => String(el.textContent));
+    const start = head.find((text) => text.startsWith('budget.startingBalanceShort'));
+    assert.ok(start, `der Startsaldo steht im Kopf des Auszugs: ${JSON.stringify(head)}`);
+    assert.match(start, /¥/, 'in Yen');
+    assert.doesNotMatch(start, /€/);
+  });
+});
+
+test('Kontoauszug: jede Karte der Bilanz und das Ausstehende rechnen in der Waehrung des Kontos (#2302)', async () => {
+  const summary = { month: '2026-10', income: 300000, expenses: -1200, balance: 298800, byCategory: [], transfers: 0, pending: { count: 1, income: 0, expenses: -84 } };
+  await withBudget({ accounts: YEN, entries: YEN_MONTH, answers: { '/budget/summary': { data: summary } } }, async (page) => {
+    await statementOf(page, 2);
+    const amounts = [...page.container.querySelectorAll('.metric-card__value, .budget-glance__value, .budget-glance__amount, .budget-pending-note')]
+      .map((el) => String(el.textContent)).filter((text) => /\d/.test(text));
+    assert.equal(amounts.length, 7, `Vorbedingung: drei Kennzahlkarten, drei Werte des Blicks, die Ausstehend-Zeile: ${JSON.stringify(amounts)}`);
+    for (const text of amounts) {
+      assert.match(text, /¥/, `in Yen: ${text}`);
+      assert.doesNotMatch(text, /€/, `kein Euro-Zeichen im Kontofilter: ${text}`);
+    }
+  });
+});
+
+// --------------------------------------------------------
+// Ladefehler ohne zweiten Toast (aus test-load-error, Critique R19)
+// --------------------------------------------------------
+
+test('Kategorien fehlen, die Seite steht: genau ein Toast; zeigt die Seite ihren Ladefehler, kein Toast daneben', async () => {
+  const metaDown = () => { throw Object.assign(new Error('429'), { status: 429 }); };
+  await withBudget({ entries: [entryRow()], answers: { '/budget/meta': metaDown } }, async (page) => {
+    assert.deepEqual(page.toasts.map((x) => String(x[0])), ['budget.metaLoadError'], 'die Seite steht, die Kategorien fehlen');
+  });
+  await withBudget({ entries: () => { throw Object.assign(new Error('429'), { status: 429 }); }, answers: { '/budget/meta': metaDown } }, async (page) => {
+    assert.ok(page.container.querySelector('.load-error, [data-load-error], .empty-state'), 'Vorbedingung: die Seite zeigt ihren Ladefehler');
+    assert.ok(page.state.loadError, 'Vorbedingung: der Zustand traegt den Ladefehler');
+    assert.deepEqual(page.toasts, [], 'kein Toast neben dem Fehlerzustand');
+  });
+});
+
+test('#1668: jedes Feld, das eine Absage der Budget-Routen nennt, steht in einem gezeichneten Dialog der Seite', async () => {
+  const { BUDGET_REFUSALS } = await import('../public/pages/budget/refusals.ts');
+  const ids = new Set();
+  const collect = (/** @type {FakeEl} */ panel) => { for (const el of panel.querySelectorAll('[id]')) ids.add(el.getAttribute('id')); };
+  await withBudget({ entries: [ERWARTET], accounts: ZWEI_KONTEN }, async (page) => {
+    collect(await newEntry(page));
+    await page.tap('#type-transfer');
+    collect(/** @type {FakeEl} */ ([...page.doc.querySelectorAll('.modal-panel')].at(-1)));
+  });
+  await withBudget({ entries: [ERWARTET] }, async (page) => {
+    await page.tap('#budget-list [data-action="confirm"]');
+    collect(await page.dialog());
+  });
+  await withBudget({ tab: 'accounts', accounts: ZWEI_KONTEN }, async (page) => {
+    const fab = /** @type {FakeEl} */ (page.doc.querySelector('#fab-new-budget'));
+    fab.dispatchEvent(event('click', fab));
+    await settle(20);
+    collect(await page.dialog());
+  });
+  assert.ok(['bm-amount', 'bt-to', 'cb-date', 'am-name'].every((id) => ids.has(id)), 'Vorbedingung: alle vier Dialoge sind gezeichnet');
+  const missing = [];
+  for (const [reason, [fields]] of BUDGET_REFUSALS) {
+    for (const selector of String(fields ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
+      assert.match(selector, /^#(bm|am|cb|bt)-[a-z-]+$/, `${reason}: ${selector}`);
+      if (!ids.has(selector.slice(1))) missing.push(`${reason}: ${selector}`);
+    }
+  }
+  assert.deepEqual(missing, [], 'eine Absage nennt ein Feld, das kein Dialog hat - sie landete still im Toast');
+});

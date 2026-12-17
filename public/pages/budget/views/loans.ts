@@ -241,13 +241,15 @@ function activeLoanLabel() {
 function loanPaymentsFor(loans: BudgetLoan[]): Array<LoanPayment & { loan: BudgetLoan }> {
   // Gleichstand (selber Tag, selbe Ratennummer an zwei Darlehen) bricht die
   // Reihenfolge des SERVERS, nicht die der Karten: sonst tauschte die
-  // Sortierwahl der Darlehen (#1706) Zeilen in der Ratenliste.
-  const serverOrder = new Map((state.loans?.loans ?? []).map((loan, index) => [loan.id, index] as const));
-  const rank = (loan: BudgetLoan): number => serverOrder.get(loan.id) ?? Number.MAX_SAFE_INTEGER;
-  return loans.flatMap((loan) => (loan.payments ?? []).map((payment) => ({ ...payment, loan })))
+  // Sortierwahl der Darlehen (#1706) Zeilen in der Ratenliste. Gesammelt wird
+  // deshalb in der Liste des Servers, und die Sortierung ist stabil - die
+  // gezeigten Darlehen sind ein Ausschnitt daraus (filteredLoans), ein Rang mit
+  // Rueckfall fuer ein fremdes Darlehen war unerreichbar (#3342).
+  const shown = new Set(loans.map((loan) => loan.id));
+  return (state.loans?.loans ?? []).filter((loan) => shown.has(loan.id))
+    .flatMap((loan) => (loan.payments ?? []).map((payment) => ({ ...payment, loan })))
     .sort((a, b) => (new Date(b.paid_date!) as unknown as number) - (new Date(a.paid_date!) as unknown as number)
-      || b.installment_number! - a.installment_number!
-      || rank(a.loan) - rank(b.loan));
+      || b.installment_number! - a.installment_number!);
 }
 
 /**
