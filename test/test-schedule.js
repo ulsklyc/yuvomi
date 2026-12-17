@@ -1677,10 +1677,8 @@ test('the weekly-hours target is a per-user preference, fetched and saved throug
   assert.match(settingsPage, /id="schedule-weekly-hours"/);
 });
 
-test('the Statistics tab offers a print action that leaves nav/tabs/filters off the page', () => {
-  const schedulePage = pageSource('schedule');
-  assert.match(schedulePage, /data-action="print-statistics"/);
-  assert.match(schedulePage, /window\.print\(\)/);
+// Der Druck-Knopf und der Druck des Browsers sind Verhalten in test-schedule-page.js.
+test('the Statistics print view leaves nav/tabs/filters off the page', () => {
   const scheduleCss = readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8');
   const printBlock = scheduleCss.slice(scheduleCss.indexOf('@media print'));
   assert.match(printBlock, /\.schedule-tabs/, 'the tab bar has no purpose on a single printed view');
@@ -2181,7 +2179,6 @@ test('Compare tab on phones: the section track and the week nav may shrink below
 // stand as a native <select>; the field itself is the container, not the window.
 test('statistics range: a narrow field shows a select with the same choices instead of a scrolling segment (R9 M11)', async () => {
   const { eachRule } = await import('./css-rules.js');
-  const schedulePage = pageSource('schedule');
   const scheduleCss = readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8');
   const rules = [...eachRule(scheduleCss)];
   const sel = (r, s) => r.selector.split(',').some((x) => x.trim() === s);
@@ -2194,11 +2191,7 @@ test('statistics range: a narrow field shows a select with the same choices inst
   assert.ok(rules.some((r) => narrow(r) && sel(r, '.schedule-stat-range__choices') && /display\s*:\s*none/.test(r.body)), 'narrow: the segment goes');
   assert.ok(rules.some((r) => narrow(r) && sel(r, '.schedule-stat-range__select') && /display\s*:\s*block/.test(r.body)), 'narrow: the select comes');
   assert.ok(rules.some((r) => !r.at.length && sel(r, '.schedule-stat-range__select') && /display\s*:\s*none/.test(r.body)), 'wide: the select stays hidden');
-
-  // Both forms render from ONE list and switch through ONE setter.
-  const render = topFunction(schedulePage, 'function renderStatistics(');
-  assert.match(render, /class="form-input schedule-stat-range__select"[^>]*aria-label="\$\{t\('schedule\.statisticsRange'\)\}"/);
-  assert.equal((render.match(/STATISTICS_RANGES\.map\(/g) ?? []).length, 2, 'segment and select must both be built from STATISTICS_RANGES');
+  // Dieselben Zeitraeume, derselbe Wechsel und der Name des Feldes: test-schedule-page.js.
 });
 
 // ---------------------------------------------------------------------------
@@ -2520,18 +2513,8 @@ test('P12: statistics show each total once, and the hours tile is named for the 
 // (jede Aenderung rechnet neu), eine Grundlinie fuer nebeneinanderstehende
 // Karten, keine Karte in der Karte, und ein leerer Zeitraum ist EIN Zustand.
 test('R19: die Auswertung rechnet ohne Anwenden-Knopf, leer ist ein Zustand, Karten fluchten', async () => {
-  const { installMiniDom } = await import('./mini-dom.js');
-  installMiniDom();
-  const { scheduleDoor: __test } = await import('./schedule-door.js');
-  __test.setStatisticsEntries([]);
-  const leer = __test.renderStatistics();
-  assert.doesNotMatch(leer, /schedule-stat-metrics|schedule-stat-card/, 'leer: keine Null-Kacheln und keine leeren Karten');
-  assert.match(leer, /class="empty-state/, 'leer: ein Leerzustand');
-  assert.doesNotMatch(leer, /schedule\.applyStatistics|<button class="btn btn--primary">/, 'kein Anwenden-Knopf');
-  const src = pageSource('schedule');
-  assert.match(src, /function applyStatistics\(\) \{\s*root\?\.querySelector\('form\[data-form="statistics"\]'\)\?\.requestSubmit\?\.\(\);/);
-  assert.match(src, /renderPage\(\);\s*applyStatistics\(\);\s*\}/, 'der Zeitraum-Wechsel rechnet sofort');
-  assert.match(src, /event\.target\.closest\('form\[data-form="statistics"\]'\)\) \{[\s\S]{0,120}applyStatistics\(\);/, 'Person und Daten ebenso');
+  // Leerzustand, kein Anwenden-Knopf und das sofortige Neurechnen misst
+  // test-schedule-page.js an der gezeichneten Auswertung.
   const css = readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8');
   assert.match(css, /\.schedule-stat-card \{\s*align-content: start;/, 'die Zeilen stehen oben, nebeneinander auf einer Linie');
   const list = css.match(/\.schedule-stat-list \{[^}]*\}/)?.[0] ?? '';

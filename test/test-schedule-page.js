@@ -318,6 +318,39 @@ test('ein Zeitraumwechsel ueberholt die laufende Anfrage und raeumt einen alten 
   });
 });
 
+// R19: ein leerer Zeitraum ist EIN Leerzustand, keine Null-Kacheln und keine
+// leeren Karten; gedruckt wird nur ein Ergebnis, ueber den Druck des Browsers.
+test('ein leerer Zeitraum ist ein Leerzustand; nur ein Ergebnis ist druckbar', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/statistics' }, async (page) => {
+    const stats = at(page.container, '.schedule-statistics');
+    assert.ok(Boolean(stats.querySelector('.empty-state')), 'leer: ein Leerzustand');
+    assert.equal(stats.querySelectorAll('.schedule-stat-metrics, .schedule-stat-card, .metric-card').length, 0, 'leer: keine Kacheln und Karten (Scan)');
+    assert.equal(stats.querySelectorAll('[data-action="print-statistics"]').length, 0, 'leer: nichts zu drucken');
+  });
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/statistics', answers: { '/schedule/entries': (/** @type {string} */ p) => ({ data: { entries: p.includes('&user_id=') ? [NIGHT] : [], warnings: [] } }) } }, async (page) => {
+    let printed = 0;
+    /** @type {any} */ (page.stage.window).print = () => { printed += 1; };
+    assert.ok(Boolean(page.container.querySelector('.schedule-statistics .schedule-stat-metrics')), 'mit Ergebnis die Kacheln');
+    await page.tap('[data-action="print-statistics"]');
+    assert.equal(printed, 1, 'der Druck des Browsers');
+  });
+});
+
+// R9 M11: das schmale Auswahlfeld des Zeitraums bietet dieselben Zeitraeume
+// wie das Segment, mit eigenem Namen (es hat kein sichtbares Etikett).
+test('das schmale Auswahlfeld des Zeitraums bietet dieselben Zeitraeume wie das Segment', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/statistics' }, async (page) => {
+    const segment = [...page.container.querySelectorAll('.schedule-stat-range__choices [data-action="statistics-range"]')].map((b) => [b.dataset.range, b.textContent.trim()]);
+    const select = at(page.container, '.schedule-stat-range__select');
+    assert.deepEqual([...select.querySelectorAll('option')].map((/** @type {any} */ o) => [o.value, o.textContent.trim()]), segment);
+    assert.equal(select.getAttribute('aria-label'), 'schedule.statisticsRange');
+    assert.equal(select.value, 'current');
+    await page.tap('[data-action="statistics-range"][data-range="months"]');
+    await settle(30);
+    assert.equal(at(page.container, '.schedule-stat-range__select').value, 'months', 'das Feld folgt dem Segment');
+  });
+});
+
 // ------------------------------------------------------------------
 // Uebersicht
 // ------------------------------------------------------------------
