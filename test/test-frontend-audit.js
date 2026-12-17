@@ -18950,16 +18950,16 @@ function page016Consumers() {
  *
  * DER KUECHENKOPF ENDET BEWUSST AN DER KUECHEN-LEISTE (Re-Critique 2026-09-27,
  * D3): `page-toolbar--in-group` gehoert der Leiste darueber, und die
- * angedockte Primaeraktion springt beim Tabwechsel nicht. Rezepte und Vorrat
- * tragen darunter ihre Zeilen (`.row-carrier`) im Lesemass. Der Leser sah das
- * erst, als die Rezepte die Klasse als Markup schrieben (Rezepte PR 2c, vorher
- * `className`); der Vorrat schreibt sie noch per `className` und nutzt diesen
- * Eintrag, sobald er mit lit zeichnet (Vorrat PR 2c) - kein zweiter.
+ * angedockte Primaeraktion springt beim Tabwechsel nicht. Die Rezepte tragen
+ * darunter ihre Zeilen (`.row-carrier`) im Lesemass. Der Leser sah das erst,
+ * als die Rezepte die Klasse als Markup schrieben (Rezepte PR 2c, vorher
+ * `className`). Eine weitere Seite kommt erst hinzu, wenn der Leser sie rot
+ * misst - nicht vorab.
  */
 const PAGE016_EXCEPTIONS = [
   {
     header: 'page-toolbar--in-group',
-    pages: ['recipes.js', 'pantry.js'],
+    pages: ['recipes.js'],
     consumers: ['row-carrier'],
     why: 'D3: der Kuechenkopf endet an der Kuechen-Leiste',
   },
@@ -19044,8 +19044,10 @@ test('PAGE-016: die Ausnahme des Kuechenkopfs gilt nur fuer ihre Seiten und ihre
   // Mit ihr gruen.
   assert.deepEqual(page016Findings('recipes.js', recipes, consumers).hits, [], 'mit der Ausnahme gruen');
   // Dieselbe Quelle als andere Seite: die Ausnahme haengt an der Seite, nicht am Muster.
-  assert.ok(carrier(page016Findings('notes.js', recipes, consumers).hits),
-    '.row-carrier an einer anderen Seite bleibt rot, auch mit Kuechenkopf');
+  for (const other of ['notes.js', 'pantry.js']) {
+    assert.ok(carrier(page016Findings(other, recipes, consumers).hits),
+      `.row-carrier an ${other} bleibt rot, auch mit Kuechenkopf`);
+  }
   // Ein anderer Konsument auf der Rezeptseite: die Ausnahme stellt nur .row-carrier frei.
   const mehr = page016Findings('recipes.js', `${recipes}\nconst x = '<div class="list-rows"></div>';`, consumers);
   assert.ok(mehr.hits.some((h) => h.includes('caps .list-rows ')), 'ein anderer Konsument bleibt rot');
