@@ -58,27 +58,6 @@ export function liveRow(id: number, fallback: HTMLElement | null): HTMLElement |
   return fallback?.isConnected ? fallback : null;
 }
 
-// --------------------------------------------------------
-// Take an amount (#1891)
-// --------------------------------------------------------
-
-/*
- * "TAKE AN AMOUNT" STANDS IN THE ITEM DIALOG, UNDER THE QUANTITY: 30 g of
- * butter for a roux, from a batch of 250 g, typed instead of worked out. The
- * dialog is where an exact amount went before (the new quantity, the sum done
- * in the head), so the action sits where the question is asked, and the row
- * keeps its three targets: cart, minus, plus. A more button there would be a
- * fourth (the named exception of D10 in DESIGN.md), and the fixed steps stay
- * the fast path for "one more, one less". A product row with several batches
- * has no dialog and no take: an amount comes from one batch, and which one is
- * a question for #1448.
- *
- * The server subtracts (`POST /pantry/:id/take`), so two people taking from
- * the same batch both count. More than there is sets the batch to 0, and the
- * toast says so; its undo puts back what was really taken (R23, D6: a status
- * action asks nothing first and offers the way back).
- */
-
 /**
  * A batch of the state by its id, or undefined. The state is filled from the
  * API, so its rows are plain objects.

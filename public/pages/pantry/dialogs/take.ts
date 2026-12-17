@@ -6,7 +6,6 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { openModal as openSharedModal, closeModal as closeSharedModal, reportFieldError, reportFieldErrors, constraintErrors, whenModalClosed, beginModalOpen, type DialogHandle } from '/components/modal.js';
-/** @typedef {import('/components/modal.js').DialogHandle} DialogHandle */
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
 import { errorSentence } from '/utils/friendly-error.js';
 // The shell's toast as an import (SHELL-GLOBAL); the rest of the page still reads window.yuvomi.
@@ -16,11 +15,31 @@ import { parseAmountInput } from '/utils/money.js';
 // The rule of a dose (#2069): a key per action, kept when the outcome is open.
 import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
 import { MAX_PANTRY_QUANTITY, normalizePantryQuantity } from '/shared/pantry-units.js';
-/** @typedef {import('/components/modal.js').DialogHandle} DialogHandle */
 import { quantityOf, withIntent, formatQuantity, quantityText } from '../format.ts';
 import { readOnly, stateItem } from '../common.ts';
 import { queueWrite, applyServerQuantity, reloadList, stockOutcomeOpen, markStockUnknown } from '../stock.ts';
 import type { PantryItem } from '../types.ts';
+
+// --------------------------------------------------------
+// Take an amount (#1891)
+// --------------------------------------------------------
+
+/*
+ * "TAKE AN AMOUNT" STANDS IN THE ITEM DIALOG, UNDER THE QUANTITY: 30 g of
+ * butter for a roux, from a batch of 250 g, typed instead of worked out. The
+ * dialog is where an exact amount went before (the new quantity, the sum done
+ * in the head), so the action sits where the question is asked, and the row
+ * keeps its three targets: cart, minus, plus. A more button there would be a
+ * fourth (the named exception of D10 in DESIGN.md), and the fixed steps stay
+ * the fast path for "one more, one less". A product row with several batches
+ * has no dialog and no take: an amount comes from one batch, and which one is
+ * a question for #1448.
+ *
+ * The server subtracts (`POST /pantry/:id/take`), so two people taking from
+ * the same batch both count. More than there is sets the batch to 0, and the
+ * toast says so; its undo puts back what was really taken (R23, D6: a status
+ * action asks nothing first and offers the way back).
+ */
 
 /**
  * From the item dialog to the take dialog. The item dialog closes first, with
@@ -33,7 +52,6 @@ import type { PantryItem } from '../types.ts';
  * beginModalOpen): it falls when another dialog takes the slot, the page goes
  * or a newer wish comes, and then nothing opens. Before, it opened over the
  * newer dialog, and openModal() closed that one.
- * @param {any} item
  */
 export async function switchToTake(item: PantryItem) {
   if (readOnly()) return;
@@ -60,7 +78,6 @@ function takeUnitText(unit: string, value: number) {
 
 /**
  * The take dialog: one amount in the unit of the batch.
- * @param {any} item
  */
 export function openTakeModal(item: PantryItem) {
   if (readOnly()) return;
@@ -70,7 +87,7 @@ export function openTakeModal(item: PantryItem) {
   // with the first take instead of taking a second time.
   // `openKey`: the key of the last try whose outcome stayed open, so that the
   // answer to its retry is known to be maybe a replay (submitTake).
-  const attempt: { key: string; amount: number | null; openKey: string | null } = { key: randomIdempotencyKey(), amount: /** @type {number | null} */ (null), openKey: /** @type {string | null} */ (null) };
+  const attempt: { key: string; amount: number | null; openKey: string | null } = { key: randomIdempotencyKey(), amount: null, openKey: null };
   /**
    * This dialog's own handle from openModal() (#3059): the answer closes this
    * dialog and no other, the successor of captureModalContext(). Set before the
@@ -150,7 +167,6 @@ function takeAmountOf(input: HTMLInputElement | null) {
 /**
  * Sends the amount; the server subtracts.
  * @param {HTMLElement} panel
- * @param {any} item
  * @param {{ key: string, amount: number | null, openKey?: string | null }} [attempt] the dialog's key (openTakeModal)
  * @param {DialogHandle | null} [dialog] the take dialog's handle (openTakeModal)
  */
