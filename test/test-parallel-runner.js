@@ -28,6 +28,7 @@ import { SERIAL, loadSteps, parseChain, runSteps } from '../scripts/run-tests-pa
 // einer, wird nur sein Test rot und nicht die ganze Datei beim Laden.
 import * as runnerModule from '../scripts/run-tests-parallel.mjs';
 import { isRunning, parseProcStat, processState, runningGroupMembers } from '../scripts/process-state.mjs';
+import { waitForPid } from './helpers/pid-file.js';
 
 const RUNNER = fileURLToPath(new URL('../scripts/run-tests-parallel.mjs', import.meta.url));
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -324,12 +325,25 @@ function runningAfter(pid, ms) {
 
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-/** Wartet, bis `file` existiert, oder wirft nach `ms`. */
-async function waitForFile(file, ms, what) {
-  for (const deadline = Date.now() + ms; !existsSync(file); await pause(25)) {
-    if (Date.now() > deadline) throw new Error(`${what} ist nach ${ms} ms nicht da - der Test prueft so nichts`);
+/* EINE DATEI, DIE DA IST, TRAEGT NOCH KEINE PID (#3375). `echo $! > z.pid`
+ * legt die Datei an und schreibt danach; las der Test dazwischen, kam '' an,
+ * Number('') ist 0, und Prozess 0 ist "gone" - der Zombie-Test lief 5 s ins
+ * Leere (Node 26, #3373). Das Double legt die Datei leer an und schreibt die
+ * PID erst spaeter: wer nur auf die Datei wartet und dann liest, sieht 0. */
+test('eine leer angelegte PID-Datei wird erst mit ihrer PID gelesen (#3375)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yuvomi-runner-pidfile-'));
+  const file = join(dir, 'late.pid');
+  try {
+    writeFileSync(file, '');
+    const late = /** @type {Promise<void>} */ (new Promise((resolve) => { setTimeout(() => { writeFileSync(file, '4242\n'); resolve(); }, 80); }));
+    assert.equal(await waitForPid(file, 2000, 'late.pid'), 4242);
+    await late;
+    writeFileSync(file, '');
+    await assert.rejects(waitForPid(file, 100, 'leer'), /no pid in .* \(read ""\)/, 'leer bleibt leer: kein stilles 0');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
-}
+});
 
 /* EIN ECHTER ZOMBIE, auf jeder Plattform: die Shell startet ein Kind im
  * Hintergrund und ersetzt sich dann durch `sleep`, das nie `wait()` ruft. Das
@@ -339,8 +353,7 @@ test('ein Zombie zaehlt als beendet', { skip: NUR_POSIX }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'yuvomi-runner-zombie-'));
   const parent = spawn('/bin/sh', ['-c', 'sleep 0.3 & echo $! > z.pid; exec sleep 5'], { cwd: dir, stdio: 'ignore' });
   try {
-    await waitForFile(join(dir, 'z.pid'), 5000, 'z.pid');
-    const pid = Number(readFileSync(join(dir, 'z.pid'), 'utf8'));
+    const pid = await waitForPid(join(dir, 'z.pid'), 5000, 'z.pid');
     for (const deadline = Date.now() + 5000; processState(pid) !== 'zombie'; await pause(25)) {
       assert.ok(Date.now() < deadline, `Prozess ${pid} wurde nie zum Zombie: ${processState(pid)}`);
     }
@@ -405,7 +418,9 @@ test('ein haengender Schritt faellt ueber den Timeout, samt seiner Enkelprozesse
     assert.deepEqual(hung.summary.steps.map((s) => [s.ok, s.timedOut]), [[false, true], [true, false]]);
     const pidFile = join(hung.dir, 'hang.pid');
     assert.ok(existsSync(pidFile), 'der Enkelprozess ist nie gestartet - der Test prueft so nichts');
-    pid = Number(readFileSync(pidFile, 'utf8'));
+    const text = readFileSync(pidFile, 'utf8');
+    assert.match(text, /^[1-9]\d*$/, 'hang.pid traegt keine PID - Prozess 0 waere still "gone" (#3375)');
+    pid = Number(text);
     assert.equal(runningAfter(pid, 2000), false, `Enkelprozess ${pid} lebt nach dem Timeout weiter - der Kill traf nur die Shell`);
     pid = null;
   } finally {
@@ -585,8 +600,8 @@ test('ein Abbruch wartet auf die Gruppen und toetet, was SIGTERM ignoriert', { s
   const pids = [];
   try {
     const run = startRunner(['--package', join(dir, 'package.json'), '--logs', join(dir, 'logs'), '--jobs', '1', ...GRACE_ARGS]);
-    await waitForFile(join(dir, 'grand.pid'), 10000, 'der Enkelprozess');
-    pids.push(Number(readFileSync(join(dir, 'lead.pid'), 'utf8')), Number(readFileSync(join(dir, 'grand.pid'), 'utf8')));
+    const grand = await waitForPid(join(dir, 'grand.pid'), 10000, 'der Enkelprozess');
+    pids.push(await waitForPid(join(dir, 'lead.pid'), 1000, 'der Schritt'), grand);
     run.child.kill('SIGTERM');
     const result = await run.done;
     assert.equal(result.code, 143, `Exit ${result.code}/${result.signal}: ${result.out}`);
@@ -611,12 +626,12 @@ async function startStubborn(args) {
     rmSync(dir, { recursive: true, force: true });
   };
   try {
-    await waitForFile(join(dir, 'grand.pid'), 10000, 'der Enkelprozess');
+    const grand = await waitForPid(join(dir, 'grand.pid'), 10000, 'der Enkelprozess');
+    pids.push(await waitForPid(join(dir, 'lead.pid'), 1000, 'der Schritt'), grand);
   } catch (err) {
     cleanup();
     throw err;
   }
-  pids.push(Number(readFileSync(join(dir, 'lead.pid'), 'utf8')), Number(readFileSync(join(dir, 'grand.pid'), 'utf8')));
   return { run, pids, cleanup };
 }
 
