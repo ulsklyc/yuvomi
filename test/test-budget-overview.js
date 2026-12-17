@@ -97,12 +97,15 @@ test('#504: "Nur Ausgaben" laesst nur die Ausgaben-Karte stehen, der Schalter sa
 
 test('#504: "Nur Ausgaben" bleibt auf dem Geraet (localStorage) und gilt beim naechsten Oeffnen ohne Server', async () => {
   await withBudget({ entries: [MIETE, GEHALT] }, async (page) => {
+    const before = page.asked.length;
     await page.tap('#budget-expenses-only');
     assert.equal(page.stage.localStore.map.get(EXPENSES_ONLY_KEY), '1');
-    assert.ok(!page.asked.some((path) => /preferences/.test(path) && !path.startsWith('/preferences')) && !page.asked.some((p) => /^(PUT|PATCH|POST) \/preferences/.test(p)),
-      'kein Server-Roundtrip fuer die Anzeige-Praeferenz');
     await page.tap('#budget-expenses-only');
     assert.equal(page.stage.localStore.map.get(EXPENSES_ONLY_KEY), '0');
+    // Jede Anfrage an /preferences nach dem Schalten, gleich mit welcher Methode
+    // (asked fuehrt GET ohne, Schreiben mit Methode), ist ein Server-Roundtrip.
+    assert.deepEqual(page.asked.slice(before).filter((path) => /\/preferences\b/.test(path)), [],
+      'kein Server-Roundtrip fuer die Anzeige-Praeferenz');
   });
   await withBudget({ entries: [MIETE, GEHALT], local: [[EXPENSES_ONLY_KEY, '1']] }, async (page) => {
     assert.deepEqual(cardKinds(page.container), ['expenses'], 'gemerkt: die Seite oeffnet mit "Nur Ausgaben"');

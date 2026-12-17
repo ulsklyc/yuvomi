@@ -150,13 +150,13 @@ const STUBS = {
     // Monat und Jahr in der Reihenfolge der Sprache (__locale), gregorianisch.
     // Ein Nachbau wie formatUnit; test:region-presets fuehrt ihn gegen das
     // Original.
-    export const formatMonthYear = (year, month) => {
+    export const formatMonthYear = (year, month, { month: monthStyle = 'long' } = {}) => {
       const y = Number(year);
       const m = Number(month);
       if (!Number.isInteger(y) || !Number.isInteger(m) || m < 1 || m > 12) return '';
       const locale = globalThis.__locale ?? 'de';
       const text = new Intl.DateTimeFormat(locale, {
-        month: 'long', year: 'numeric', timeZone: 'UTC', calendar: 'gregory',
+        month: monthStyle === 'short' ? 'short' : 'long', year: 'numeric', timeZone: 'UTC', calendar: 'gregory',
       }).format(new Date(Date.UTC(y, m - 1, 1)));
       const [first = ''] = text;
       return first.toLocaleUpperCase(locale) + text.slice(first.length);
@@ -204,7 +204,8 @@ const STUBS = {
     export const describeRRule = () => '';
     // Wer die Verdrahtung der Detailzeile pruefen will, setzt globalThis.__recurrenceRow.
     export const recurrenceRow = (...args) => globalThis.__recurrenceRow?.(...args) ?? ({ icon: 'repeat', label: '', value: '' });
-    export const intervalUnitLabel = () => '';
+    // Wer sehen will, DASS ein Dialog das Einheitenwort hier holt, setzt globalThis.__intervalUnitLabel.
+    export const intervalUnitLabel = (...args) => globalThis.__intervalUnitLabel?.(...args) ?? '';
   `,
   '/components/modal.js': `
     // Dialogregel Erstfokus (Critique R24 S3): wie das Original, rein.
