@@ -1727,7 +1727,7 @@ test('#936: ein verknuepftes Rezept hat von der Essenskarte aus einen Ausgang', 
   // EXTERNE Adresse (`recipe_url`). Die Verknuepfung hatte also keinen Ausgang -
   // man konnte sie anlegen und nie benutzen.
   const meals = read('../public/pages/meals.js');
-  const recipes = read('../public/pages/recipes.js');
+  const recipes = pageSource('recipes');
 
   // Der Knopf existiert und zeigt auf die Deep-Link-Schreibweise, die Kontakte
   // und Startseite schon benutzen - kein dritter eigener Parameter.
@@ -2729,7 +2729,7 @@ test('Kitchen settings copy directs Recipes and Shopping content settings to the
 });
 
 test('Recipes expose meal-type suitability controls for planner integrations', () => {
-  const recipesPage = read('../public/pages/recipes.js');
+  const recipesPage = pageSource('recipes');
   const recipesCss = read('../public/styles/recipes.css');
 
   assert.match(recipesPage, /normalizeRecipeMealTypes/);
@@ -6558,7 +6558,7 @@ test('die beiden Küchen-Editoren sind derselbe Dialog', () => {
   // Die Mahlzeit-Typen im Rezept-Formular waren die zweite nackte System-
   // Checkbox; seit der Re-Critique 2026-09-28 (A4 P2-7) sind sie Umschalt-Chips
   // (filter-chip, aria-pressed) statt Checkbox plus Farbbadge.
-  assert.match(read('../public/pages/recipes.js'), /class="filter-chip recipe-meal-types__chip"/,
+  assert.match(pageSource('recipes'), /class="filter-chip recipe-meal-types__chip"/,
     'die Mahlzeit-Typen im Rezept-Formular sind Umschalt-Chips');
   // Die Modul-CSS dürfen die Geometrie nicht zurückholen.
   assert.doesNotMatch(read('../public/styles/shopping.css'), /\.pantry-transfer__clear/, 'kein Modul-Eigenbau fuer den Schalter');
@@ -6756,7 +6756,7 @@ test('die Küche animiert benannte Properties und sagt Abbrechen überall gleich
 test('der Zeilenname bricht in Wörtern, nicht in Zeichen', () => {
   const shared = read('../public/styles/list-row.css');
   const recipes = read('../public/styles/recipes.css');
-  const recipesJs = read('../public/pages/recipes.js');
+  const recipesJs = pageSource('recipes');
 
   const nameBlock = shared.match(/\.list-row__name\s*\{([^}]*)\}/)?.[1] ?? '';
   assert.match(nameBlock, /overflow-wrap:\s*anywhere/,
@@ -6766,8 +6766,11 @@ test('der Zeilenname bricht in Wörtern, nicht in Zeichen', () => {
 
   // Die Rezeptzeile hatte drei Zeilenaktionen: 3 × 48 + 2 × 8 = 152px von 262px
   // Zeilenbreite bei 320px. Sie wandern unter 30rem ins geteilte Überlaufmenü.
-  assert.match(recipesJs, /import \{ popoverMenuHtml, installPopoverMenus \} from '\/utils\/popover-menu\.js'/,
-    'die Zeile muss das geteilte Überlaufmenü nutzen, keine vierte Eigenkonstruktion');
+  // Seit dem Schnitt (Phase 4) stehen die beiden Importe in zwei Teilen der Seite.
+  for (const name of ['popoverMenuHtml', 'installPopoverMenus']) {
+    assert.match(recipesJs, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '/utils/popover-menu\\.js'`),
+      'die Zeile muss das geteilte Überlaufmenü nutzen, keine vierte Eigenkonstruktion');
+  }
   assert.match(recipesJs, /id: `recipe-menu-\$\{recipe\.id\}`/, 'jede Zeile braucht eine eigene Menü-ID');
   assert.match(recipesJs, /installPopoverMenus\(page\)/, 'das Menü muss an der stabilen Seitenwurzel verdrahtet sein');
 
@@ -6949,7 +6952,8 @@ test('showToast is never called with an unsupported variant', () => {
     '../public/pages/calendar.js',
     '../public/pages/contacts.js',
     '../public/pages/meals.js',
-    '../public/pages/recipes.js',
+    // Die Rezepte als Ordner: jede Datei fuer sich.
+    ...pageSourceFiles().filter((file) => file.startsWith('recipes/')).map((file) => `../public/pages/${file}`),
     '../public/pages/budget/plans.ts',
   ];
   for (const file of files) {
@@ -7576,7 +7580,8 @@ test('phase 4 touched icon markup uses icon classes instead of inline icon sizin
     '../public/router.js',
     '../public/pages/settings.js',
     '../public/pages/meals.js',
-    '../public/pages/recipes.js',
+    // Die Rezepte als Ordner: jede Datei fuer sich.
+    ...pageSourceFiles().filter((file) => file.startsWith('recipes/')).map((file) => `../public/pages/${file}`),
     // Der Einkauf als Ordner: jede Datei fuer sich, nicht mehr die alte Gesamtseite.
     ...pageSourceFiles().filter((file) => file.startsWith('shopping/')).map((file) => `../public/pages/${file}`),
   ];
@@ -10248,7 +10253,7 @@ test('search fields keep visible labels after users enter a query', () => {
     ['../public/pages/documents.js', 'documents-search'],
     ['../public/pages/tasks.js', 'tasks-search'],
     ['../public/pages/pantry.js', 'pantry-search'],
-    ['../public/pages/recipes.js', 'recipes-search'],
+    ['../public/pages/recipes/index.ts', 'recipes-search'],
     ['../public/pages/split-expenses.js', 'split-group-search'],
     ['../public/pages/subscriptions.js', 'subscriptions-search'],
   ];
