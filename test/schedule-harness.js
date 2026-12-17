@@ -161,13 +161,25 @@ export async function renderSchedule({
     '/schedule/household-members': { data: [{ id: 1, display_name: 'Admin' }] },
     '/schedule/preferences': { data: { reminderOffsetMinutes: null, weeklyHours: null, overtimeEnabled: true } },
     '/schedule/entries': { data: { entries: [], warnings: [] } },
+    // Leer beantwortet: die Listen, die jeder Reiter laedt, und die
+    // Feiertage. Jeder andere Pfad braucht eine Antwort des Falls.
+    '/schedule/patterns': { data: [] },
+    '/schedule/overrides': { data: [] },
+    '/schedule/extras': { data: [] },
+    '/schedule/custom-fields': { data: [] },
+    '/calendar/holidays': { data: [] },
     '/preferences': { data: {} },
     ...answers,
   };
+  // Ein Pfad ohne Antwort ist ein Fehler des Falls, kein stilles Leer: er
+  // landet hier, und withSchedule verlangt die Liste am Ende leer (ein Wurf in
+  // api.get verschwaende in der Ladefehler-Behandlung der Seite).
+  /** @type {string[]} */
+  const unanswered = [];
   /** @param {string} asked */
   const answer = (asked) => {
     const bare = asked.split('?')[0];
-    if (!(asked in all) && !(bare in all)) return { data: [] };
+    if (!(asked in all) && !(bare in all)) { unanswered.push(asked); return { data: [] }; }
     const hit = asked in all ? all[asked] : all[bare];
     return typeof hit === 'function' ? hit(asked) : structuredClone(hit);
   };
@@ -248,7 +260,7 @@ export async function renderSchedule({
     throw err;
   }
   return {
-    container, doc: s.doc, asked, bodies, navigated, opened, closed, asks, toasts, confirms, fieldErrors, lucide, stage: s, mod: scheduleMod, door: page.__test,
+    container, doc: s.doc, asked, unanswered, bodies, navigated, opened, closed, asks, toasts, confirms, fieldErrors, lucide, stage: s, mod: scheduleMod, door: page.__test,
     /** Der Aufbau der Seite (mit `waitForRender: false` noch unterwegs). */
     rendered,
     /**
@@ -279,6 +291,25 @@ export async function renderSchedule({
       await settle(20);
       return panel;
     },
+    /**
+     * Ein zweiter Besuch der Seite wie eine Client-Route im Router: derselbe
+     * Modulzustand (keine Ruecksetzung wie vor dem ersten Zeichnen), neue
+     * Adresse, der Container neu gezeichnet. `types` ersetzt die Antwort der
+     * Schichtarten fuer diesen und spaetere Ladevorgaenge.
+     * @param {string} nextPath
+     * @param {{ types?: Record<string, unknown>[] }} [over]
+     */
+    async revisit(nextPath, over = {}) {
+      if (over.types) types = over.types;
+      for (const loc of [s.window.location, globalThis.location]) {
+        loc.pathname = nextPath;
+        loc.search = '';
+        loc.href = `http://localhost${nextPath}`;
+      }
+      container.replaceChildren();
+      await page.render(/** @type {any} */ (container), { user });
+      await settle(20);
+    },
     restore: undo,
   };
 }
@@ -292,11 +323,14 @@ export async function renderSchedule({
  */
 export async function withSchedule(options, fn) {
   const page = await renderSchedule(options);
+  let result;
   try {
-    return await fn(page);
+    result = await fn(page);
   } finally {
     page.restore();
   }
+  if (page.unanswered.length) throw new Error(`unbeantwortet: ${[...new Set(page.unanswered)].join(', ')}`);
+  return result;
 }
 
 /** Ein Versprechen, das der Fall von aussen einloest: `{ promise, resolve, reject }`. */

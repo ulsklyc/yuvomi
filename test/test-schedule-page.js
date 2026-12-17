@@ -65,7 +65,10 @@ test('die nackte Wurzel startet leer auf Schichtarten, sonst auf der Uebersicht,
     assert.equal(activeTab(page.container), 'shifts');
     assert.equal(page.stage.window.location.pathname, '/schedule/shifts', 'die Wurzel wird zur Adresse des Reiters');
     assert.equal(tabsOf(page.container).find((tab) => tab.id === 'overview')?.hidden, true, 'ohne Schichtart kein leerer Reiter vorn');
-    assert.ok(at(page.container, '.schedule-body').querySelector('h2.sr-only'), 'der Titel unter dem gleichnamigen Reiter steht nur im Baum');
+    // Der Kopf der Sektion: nur der Baum-Titel; der Leerzustand darunter hat seinen eigenen.
+    const titles = [...at(page.container, '.schedule-body .schedule-library__head').querySelectorAll('h1, h2, h3, .u-section-title')];
+    assert.deepEqual(titles.map((h) => [h.tagName, h.classList.contains('sr-only'), h.textContent.trim()]), [['H2', true, 'schedule.shiftTypes']],
+      'der Titel unter dem gleichnamigen Reiter steht nur im Baum, kein sichtbarer daneben');
   });
   await withSchedule({ types: [shiftTypeRow()] }, async (page) => {
     assert.equal(activeTab(page.container), 'overview');
@@ -127,28 +130,33 @@ test('der Slot ueber den Reitern traegt die Ueberschneidungs-Warnung und nur sie
     types: [shiftTypeRow()],
     answers: { '/schedule/entries': { data: { entries: [], warnings: [warning] } } },
   }, async (page) => {
-    const slot = at(page.container, '.schedule-today-slot');
-    assert.equal(slot.children.length, 1);
-    assert.ok(slot.firstElementChild.matches('.schedule-warnings[role="status"]'));
-    assert.match(slot.textContent, /schedule\.overlapWarning/);
     const index = await import('../public/pages/schedule/index.ts');
-    await page.tap('#schedule-tab-statistics');
-    await index.update({ path: '/schedule/statistics' });
-    await settle(20);
-    assert.equal(activeTab(page.container), 'statistics');
-    assert.ok(at(page.container, '.schedule-today-slot').querySelector('.schedule-warnings'), 'auch auf der Auswertung');
+    for (const view of ['overview', 'shifts', 'patterns', 'statistics']) {
+      if (view !== 'overview') {
+        await index.update({ path: `/schedule/${view}` });
+        await settle(20);
+      }
+      assert.equal(activeTab(page.container), view);
+      const slot = at(page.container, '.schedule-today-slot');
+      assert.equal(slot.children.length, 1, `${view}: nur die Warnung`);
+      assert.ok(slot.firstElementChild.matches('.schedule-warnings[role="status"]'), `${view}: die Warnung`);
+      assert.match(slot.textContent, /schedule\.overlapWarning/);
+    }
   });
 });
 
 // Ersatz fuer den Negativ-Leser "keine Heute-Zeile" (R24 G1-Schichtplan-P2-2):
 // ein Scan ueber das gezeichnete DOM jedes Reiters, mit Eintraegen fuer heute.
 test('kein Reiter zeichnet die alte Heute-Zeile', async () => {
-  const today = { date: '2026-10-14', user_id: 1, shift_type: shiftTypeRow() };
+  // Ein echter Eintrag fuer heute (date_key und source wie types.ts), damit
+  // der Scan "heute belegt" misst und nicht "leer".
+  const today = { date_key: '2026-10-14', user_id: 1, source: 'pattern', shift_type: shiftTypeRow() };
   for (const view of ['overview', 'shifts', 'patterns', 'statistics']) {
     await withSchedule({
       types: [shiftTypeRow()], path: `/schedule/${view}`,
-      answers: { '/schedule/entries': { data: { entries: [today], warnings: [] } } },
+      answers: { ...PLAN, '/schedule/entries': { data: { entries: [today], warnings: [] } } },
     }, async (page) => {
+      if (view === 'overview') assert.equal(page.container.querySelectorAll('.schedule-day-column [data-date="2026-10-14"] .schedule-overview__block, .schedule-overview__day[data-date="2026-10-14"] .schedule-overview__block').length, 1, 'heute ist belegt und gezeichnet');
       const old = [...page.container.querySelectorAll('*')]
         .flatMap((el) => [...el.classList].filter((name) => /^schedule-today(__|$)/.test(name)));
       assert.deepEqual(old, [], `${view}: keine Heute-Zeile`);
@@ -161,17 +169,27 @@ test('kein Reiter zeichnet die alte Heute-Zeile', async () => {
 // Titel und Reiter bleiben stehen, der Fehler steht im Panel mit Wiederholen,
 // und ein Reiterwechsel danach rendert die Seite ganz neu (update() == false).
 test('ein Ladefehler bleibt im Panel unter Titel und Reitern, ein Reiterwechsel laedt neu', async () => {
-  const tooMany = () => { const err = /** @type {Error & { status?: number }} */ (new Error('Too many requests')); err.status = 429; throw err; };
+  let failures = 1;
+  const tooMany = () => {
+    if (failures-- <= 0) return { data: [shiftTypeRow()] };
+    const err = /** @type {Error & { status?: number }} */ (new Error('Too many requests')); err.status = 429; throw err;
+  };
   await withSchedule({ types: [shiftTypeRow()], path: '/schedule/shifts', answers: { '/schedule/shift-types': tooMany } }, async (page) => {
     await assert.doesNotReject(page.rendered, 'render wirft nicht');
     at(page.container, '.schedule-toolbar .page-toolbar__title');
     assert.equal(tabsOf(page.container).length, 4, 'alle vier Reiter');
     assert.equal(activeTab(page.container), 'shifts', 'der Reiter der Adresse ist markiert');
     const body = at(page.container, '.schedule-body');
-    assert.ok(body.querySelector('button'), 'der Fehler bietet Wiederholen');
     assert.match(body.textContent, /common\.errorOccurred/);
     const index = await import('../public/pages/schedule/index.ts');
     assert.equal(await index.update({ path: '/schedule/patterns' }), false);
+    const retry = [...body.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'common.retry');
+    assert.equal(retry.length, 1, 'genau ein Wiederholen');
+    const before = page.asked.filter((p) => p === '/schedule/shift-types').length;
+    retry[0].click();
+    await settle(30);
+    assert.equal(page.asked.filter((p) => p === '/schedule/shift-types').length, before + 1, 'Wiederholen laedt einmal neu');
+    assert.ok(Boolean(page.container.querySelector('.schedule-library--shifts .row-carrier')), 'danach steht die Seite');
   });
 });
 
@@ -601,11 +619,43 @@ test('die Woche traegt kein Layout im Markup: keine feste Spur, kein Nachlauf, k
   });
 });
 
+// R17/E1 + D3 / S-10: der Startreiter wird nur beim ALLERERSTEN Besuch aus
+// der Datenlage entschieden; danach gilt die eigene Wahl der Person. Ein
+// ausdruecklicher Tab-Link entscheidet ebenso endgueltig. Gemessen an einem
+// zweiten Besuch auf demselben Modulzustand (revisit), wie der Router ihn macht.
+test('der Startreiter wird einmal entschieden: ein spaeterer Besuch der Wurzel behaelt die Wahl', async () => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', answers: PLAN }, async (page) => {
+    assert.equal(page.mod.activeView, 'patterns');
+    await page.revisit('/schedule');
+    assert.equal(page.mod.activeView, 'patterns', 'nach einem Tab-Link bleibt die Wurzel auf Planung, nicht auf dem Vergleich');
+    assert.ok(Boolean(page.container.querySelector('.schedule-library--patterns')));
+  });
+  await withSchedule({ types: [], path: '/schedule' }, async (page) => {
+    assert.equal(page.mod.activeView, 'shifts', 'leer startet die Wurzel auf Schichtarten');
+    await page.revisit('/schedule', { types: [shiftTypeRow()] });
+    assert.equal(page.mod.activeView, 'shifts', 'mit Schichtarten bleibt der zweite Besuch dort, statt neu nach der Datenlage zu waehlen');
+    assert.ok(Boolean(page.container.querySelector('.schedule-library--shifts .row-carrier')), 'die neue Schichtart ist geladen');
+  });
+});
+
+// Altlast 2 (test-old-browser-fallbacks Abschnitt 7): der Feiertagspunkt
+// traegt var(--holi-color) - die Seite muss die Farbe des Feiertags dort
+// inline setzen, sonst bliebe der Punkt farblos und der CSS-Pin gruen.
+test('ein Feiertag traegt seine Farbe als --holi-color am eigenen Element', async () => {
+  const holiday = { name: 'Tag X', color: '#16A34A', start_date: '2026-10-14', end_date: '2026-10-14' };
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: { ...PLAN, '/calendar/holidays': { data: [holiday] } } }, async (page) => {
+    const shown = [...page.container.querySelectorAll('.schedule-overview__holiday')];
+    assert.equal(shown.length, 1);
+    assert.match(String(shown[0].getAttribute('style')), /--holi-color:\s*#16A34A/);
+    assert.equal(shown[0].textContent.trim(), 'Tag X');
+  });
+});
+
 // ------------------------------------------------------------------
 // Uebersicht
 // ------------------------------------------------------------------
 
-const PLAN = { '/schedule/patterns': { data: [{ id: 5, user_id: 1, name: 'W', cycle_length: 7, anchor_date: '2026-10-12', is_active: 1 }] } };
+const PLAN = { '/schedule/patterns': { data: [{ id: 5, user_id: 1, name: 'W', cycle_length: 7, anchor_date: '2026-10-12', is_active: 1 }] }, '/schedule/patterns/5/days': { data: [] } };
 const PEOPLE = [{ id: 1, display_name: 'Admin' }, { id: 2, display_name: 'Bea' }];
 /** Die Tage der gezeichneten Woche. @param {any} page */
 const shownDays = (page) => [...page.container.querySelectorAll('.schedule-overview__day[data-date]')].map((d) => d.dataset.date);
