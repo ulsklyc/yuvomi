@@ -156,6 +156,8 @@ function stubServer(quantity) {
     /** @type {string[]} the Idempotency-Key of every take, in order */
     keys: /** @type {string[]} */ ([]),
     offline: false,
+    /** a held GET reads the stock when released, not when it arrived */
+    readLate: false,
     /** @type {Record<string, number>} the next request of that kind is refused with this status, nothing booked */
     refuse: /** @type {Record<string, number>} */ ({}),
   };
@@ -212,9 +214,11 @@ function stubServer(quantity) {
       if (server.offline) throw Object.assign(new Error('offline'), { status: 0 });
       server.reads.push(path);
       // What the server holds when the request arrives; a held GET answers that later.
-      const answer = { data: [row()], products: P.state.products, locations: [], categories: [] };
+      // With `readLate`, a held GET reads when it is released (it was slow on the server's side).
+      const read = () => ({ data: [row()], products: P.state.products, locations: [], categories: [] });
+      const answer = read();
       await transit('get');
-      return answer;
+      return server.readLate ? read() : answer;
     },
     patch: async (/** @type {string} */ _path, /** @type {any} */ body, /** @type {any} */ opts) => {
       server.open += 1;
@@ -1321,6 +1325,51 @@ test('#3339/2: an error of the step\'s write that is no timeout is not swallowed
   } finally {
     process.off('unhandledRejection', onUnhandled);
     for (const listener of runners) process.on('unhandledRejection', listener);
+    cleanup();
+  }
+});
+
+test('#3339/2: a step given up while it reads, replaced by a later tap, settles nothing: a take booked meanwhile counts once', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    const undo = await take(page, '30');
+    // Mark M: the undo is booked (250), its answer lost, and the reload fails offline.
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    server.offline = false;
+    // Step A reads the unknown stock first; that read (L) hangs and answers what the server holds when it lands.
+    const l = gate();
+    server.hold.get = l;
+    server.readLate = true;
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.reads.length === 1, 'A to read');
+    // Tap B replaces A and waits longer than the timeout.
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    // Take T, queued between A and B: booked at once when it runs, its answer held.
+    const answer = gate();
+    server.holdAnswer.take = answer;
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    P.openTakeModal(butter());
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    // A runs into the timeout; T books (250 -> 220).
+    await until(() => server.log.length === 3, 'T to be booked after A gave up');
+    // L lands with the stock after T, then T's answer.
+    l.release();
+    await drain();
+    await drain();
+    answer.release();
+    await until(() => quiet(server)() && server.log.length === 4, 'B to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'take -30 -> 220', 'patch 20'],
+      'two steps of 100 from 250, and T once: 20, not 0');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
     cleanup();
   }
 });
