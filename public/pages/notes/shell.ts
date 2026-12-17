@@ -81,7 +81,6 @@ function pageMarkup() {
 /** Draws the frame into the page container, before the data is there. */
 export function renderPage(container: HTMLElement) {
   draw(container, pageMarkup());
-  if (window.lucide) window.lucide.createIcons({ el: container });
 }
 
 /**

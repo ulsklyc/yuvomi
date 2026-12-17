@@ -69,7 +69,6 @@ export function syncGroupSwitch() {
       ${group ? html`<span class="split-group__meta">${groupTypeLabel(group) ? `${groupTypeLabel(group)} · ` : ''}${group.member_count} ${t('splitExpenses.members')}${isArchivedView() ? ` · ${t('splitExpenses.statusArchived')}` : ''}</span>` : nothing}
     </span>
     <i data-lucide="chevron-down" class="icon-md split-group-switch__chevron" aria-hidden="true"></i>`);
-  if (window.lucide) lucide.createIcons({ el: btn });
 }
 
 export function renderGroups() {

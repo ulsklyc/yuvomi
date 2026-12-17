@@ -12,6 +12,7 @@
  */
 import { floatingJob, getAwait, getLateWrite } from './after-response.mjs';
 import { calUploadFlag } from './cal-upload-flag.mjs';
+import { drawIcons } from './draw-icons.mjs';
 import { germanText } from './german-text.mjs';
 import { litBinding, litContainer, litEsc, litUnsafe, litUrl } from './lit-template.mjs';
 import { peopleList, peopleListActive } from './people-list.mjs';
@@ -34,4 +35,5 @@ export const CODE_RULES = {
   'lit-container': litContainer,
   'lit-binding': litBinding,
   'shared-dom': sharedDom,
+  'draw-icons': drawIcons,
 };

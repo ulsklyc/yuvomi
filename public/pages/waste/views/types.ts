@@ -198,7 +198,6 @@ function drawTypes(host: HTMLElement) {
     // Der EINE Onboarding-Block (onboardingHtml) - auch der Leerzustand
     // bietet einem Nur-lesen-Nutzer keinen Anlegeweg an.
     draw(host, onboardingHtml({ readOnly: readOnly() }));
-    if (window.lucide) window.lucide.createIcons({ el: host });
     return;
   }
   const unscheduled = state.types.filter((type) => isUnscheduledType(type));
@@ -207,5 +206,4 @@ function drawTypes(host: HTMLElement) {
   // Lage, und ein Tausch mit ihnen waere unsichtbar (moveType).
   const listed = state.types.filter((type) => !unscheduled.includes(type));
   draw(host, html`${listed.map((type, index) => typeCardHtml(type, index, listed.length))}${unscheduledTypesHtml(unscheduled)}${remainingPresetsHtml()}`);
-  if (window.lucide) window.lucide.createIcons({ el: host });
 }

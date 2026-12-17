@@ -2,9 +2,10 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { scheduleMod, scheduleHooks } from '../state.ts';
@@ -24,15 +25,12 @@ import { showToast } from '/utils/toast-show.js';
  * demselben Knopf mit.
  */
 export function openShiftTypeEditModal(type: ShiftType) {
-  const fieldsEditor = scheduleMod.state.customFields.length ? shiftTypeFieldsEditor(type) : '';
-  const content = '<form id="schedule-edit-form" novalidate class="form-stack schedule-modal-form" data-form="shift-update" data-id="' + type.id + '">'
-    + shiftFields(type)
-    + fieldsEditor
-    + '<div class="modal-panel__footer modal-panel__footer--plain"><button type="button" class="btn btn--secondary" data-action="close-modal">' + esc(t('common.cancel')) + '</button><button type="submit" class="btn btn--primary">' + esc(t('schedule.save')) + '</button></div></form>';
+  const fieldsEditor = scheduleMod.state.customFields.length ? shiftTypeFieldsEditor(type) : nothing;
+  const view = html`<form id="schedule-edit-form" novalidate class="form-stack schedule-modal-form" data-form="shift-update" data-id="${type.id}">${shiftFields(type)}${fieldsEditor}<div class="modal-panel__footer modal-panel__footer--plain"><button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button><button type="submit" class="btn btn--primary">${t('schedule.save')}</button></div></form>`;
   openModal({
     title: t('schedule.editShiftType'),
     size: 'md',
-    content,
+    mount: (body: HTMLElement) => draw(body, view),
     onSave: (modal) => {
       const form = modal.querySelector('#schedule-edit-form');
       wireEditorActions(form);

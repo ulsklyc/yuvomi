@@ -46,7 +46,7 @@ globalThis.__renderUserMultiSelect = renderUserMultiSelect;
 const { setHouseholdSize } = await import('../public/utils/household.js');
 const { budgetDoor: budget } = await import('./budget-door.js');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-const { __test: schedule } = await import('../public/pages/schedule/index.ts');
+const { scheduleDoor: schedule } = await import('./schedule-door.js');
 
 // Anna ist das einzige Mitglied; Clara ist Hauspersonal und steht nur an
 // einem gespeicherten Datensatz (die Datensaetze nennen die Farbe `color`).
