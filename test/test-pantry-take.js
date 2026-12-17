@@ -65,7 +65,14 @@ function makeNode() {
   return node;
 }
 
-G.window = { matchMedia: () => ({ matches: false }), addEventListener() {}, yuvomi: {} };
+/** @type {Record<string, Function[]>} the window listeners the page bound, by event */
+const windowListeners = {};
+G.window = {
+  matchMedia: () => ({ matches: false }),
+  /** @param {string} type @param {Function} fn */
+  addEventListener(type, fn) { (windowListeners[type] ??= []).push(fn); },
+  yuvomi: {},
+};
 G.location = { pathname: '/pantry' };
 G.document = {
   createElement: () => makeNode(),
@@ -296,6 +303,7 @@ function stage(quantity = 250) {
       return null;
     },
     querySelectorAll: () => [],
+    isConnected: true,
   });
   P.setQuantityDebounceMsForTest(5);
   /** @type {any[]} */
@@ -948,6 +956,7 @@ function withFilterBar(page) {
       return null;
     },
     querySelectorAll: () => [],
+    isConnected: true,
   });
   return bar;
 }
@@ -1041,6 +1050,62 @@ test('#3339/2: a take that never answers keeps its dialog like any open outcome,
     assert.deepEqual(page.closed, [{ force: true }]);
   } finally {
     WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3339/4: back online after an open undo, the list reads the batch nobody knew, and the next step needs no read of its own', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const undo = await take(page, '30');
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    assert.deepEqual(server.reads, [], 'offline: the reload after the open undo found nothing');
+    assert.equal(butter().quantity, 220, 'the row still shows the stock before the undo');
+    server.offline = false;
+    for (const fn of windowListeners.online ?? []) fn();
+    await until(() => server.reads.length === 1 && butter().quantity === 250, 'the read when the connection is back');
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(quiet(server), 'the step to settle');
+    assert.deepEqual(server.reads, ['/pantry'], 'the batch is known again: the step writes without reading first');
+    assert.equal(server.log.at(-1), 'patch 150');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/4: back online with every batch known, the list reads nothing', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    await take(page, '30');
+    for (const fn of windowListeners.online ?? []) fn();
+    await drain();
+    assert.deepEqual(server.reads, []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/4: back online after the page was left, the list reads nothing', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const undo = await take(page, '30');
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    server.offline = false;
+    // Another page took the view: the pantry's container is detached, but still set.
+    P.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [], isConnected: false });
+    for (const fn of windowListeners.online ?? []) fn();
+    await drain();
+    assert.deepEqual(server.reads, [], 'no read for a page nobody sees');
+  } finally {
     cleanup();
   }
 });

@@ -108,7 +108,24 @@ export function writeErrorSentence(err: unknown): string {
 export function markStockUnknown(id: number): void {
   dropWaitingStep(id);
   unknownStock.add(id);
+  bindOnlineRead();
   reloadList();
+}
+
+/**
+ * BACK ONLINE, THE LIST READS WHAT NOBODY KNEW (#3339/4). A read that failed
+ * offline left the batch unknown until the next step read for itself; until
+ * then the row showed a stock the server may no longer hold. Bound once, like
+ * the pagehide flush; reads only while the page is shown (the container stays
+ * set after the page is left, so it asks isConnected) and a batch is unknown.
+ */
+function bindOnlineRead(): void {
+  if (pantryMod._onlineReadBound) return;
+  pantryMod._onlineReadBound = true;
+  window.addEventListener('online', () => {
+    if (!pantryMod._container?.isConnected || !unknownStock.size) return;
+    reloadList();
+  });
 }
 
 /**

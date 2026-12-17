@@ -99,6 +99,8 @@ export const pantryMod: PantryModuleState = {
    */
   _scrolledFilter: null,
   _quantityFlushBound: false,
+  /** Whether the `online` listener of bindOnlineRead is bound (#3339/4). */
+  _onlineReadBound: false,
 };
 
 /** The calls from a lower part up into a higher one, installed by index.ts. */
