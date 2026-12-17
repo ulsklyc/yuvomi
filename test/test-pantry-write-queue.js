@@ -92,7 +92,7 @@ test('an unknown stock wins over everything else the batch has going', async () 
   const held = gate();
   const run = Q.queueWrite(ID, async () => { await held.promise; }, { kind: 'undo' });
   await drain();
-  unknownStock.add(ID);
+  unknownStock.set(ID, 0);
   assert.equal(Q.phaseOf(ID), 'stock-unknown');
   held.release();
   await run;

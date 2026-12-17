@@ -13,7 +13,7 @@ import { liveRow, stateItem } from './common.ts';
 import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
-import { writeTimedOut } from './write-queue.ts';
+import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
 
 /**
  * The quantity the server answered a take or its undo with, into the state
@@ -55,8 +55,18 @@ export function applyServerQuantity(id: number, data: { quantity?: number | stri
  * was meant to settle stays unknown, and its next step reads first.
  */
 export function reloadList() {
-  loadPantry().then(() => {
-    for (const id of [...unknownStock]) settleUnknownStock(id);
+  loadPantry().then((load) => {
+    // A batch with a write queued settles in its queue, behind that write
+    // (#3339/7): a take or undo still on its way would otherwise be counted
+    // twice, once here and once in its answer's shift. Its answer settles the
+    // batch first; an outcome that stays open marks it again, newer than
+    // this load, and this load settles nothing.
+    if (load != null) {
+      for (const id of [...unknownStock.keys()]) {
+        if (!hasQueuedWrite(id)) settleUnknownStock(id, load);
+        else queueWrite(id, async () => settleUnknownStock(id, load), { kind: 'settle' }).catch(() => {});
+      }
+    }
     renderFilters();
     pantryHooks.renderList!();
   }).catch(() => {});
@@ -65,11 +75,18 @@ export function reloadList() {
 /**
  * The stock of a batch that was unknown is in the state again (a reload, an
  * answer): a step waiting since moves by the distance between that stock and
- * the one it was counted from, and the batch is known.
+ * the one it was counted from, and the batch is known. `load` is the number
+ * of the load whose stock is in the state; a load that started before the
+ * batch became unknown settles nothing (#3339/7). An answer of the batch's own
+ * write passes none: it is the stock now.
  * @param {number} id
+ * @param {number} [load]
  */
-export function settleUnknownStock(id: number): void {
-  if (!unknownStock.delete(id)) return;
+export function settleUnknownStock(id: number, load?: number): void {
+  const mark = unknownStock.get(id);
+  if (mark == null) return;
+  if (load != null && load <= mark) return;
+  unknownStock.delete(id);
   const current = stateItem(id);
   const waiting = intents.get(id);
   if (!current || !waiting) return;
@@ -107,7 +124,7 @@ export function writeErrorSentence(err: unknown): string {
  */
 export function markStockUnknown(id: number): void {
   dropWaitingStep(id);
-  unknownStock.add(id);
+  unknownStock.set(id, pantryMod._pantryLoadSeq);
   bindOnlineRead();
   reloadList();
 }

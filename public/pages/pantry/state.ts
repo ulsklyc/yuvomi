@@ -50,9 +50,14 @@ export const intents = new Map<number, PantryIntent>();
  * it reads the stock and moves by what it finds (settleUnknownStock); a
  * reload that lands first does the same. If the stock cannot be read
  * (offline), the step falls like a failed write and the batch stays unknown.
- * @type {Set<number>}
+ *
+ * The value is the number of the last load started when the batch became
+ * unknown (#3339/7, /11): only a load started AFTER it can hold the booking,
+ * so only such a load settles the batch. A reload still on its way from before
+ * the mark - an earlier mark, another batch's reload - would otherwise clear
+ * it with a stock from before the booking, and the next step would erase it.
  */
-export const unknownStock = new Set<number>();
+export const unknownStock = new Map<number, number>();
 
 /**
  * Products whose batches are open (product keys, see productKeyOf). Held for

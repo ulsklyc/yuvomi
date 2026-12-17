@@ -73,8 +73,11 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // The stock of this batch is unknown (unknownStock): read it first,
       // and the step moves by what is there.
       if (unknownStock.has(item.id)) {
-        await loadPantry();
-        settleUnknownStock(item.id);
+        // A read in the queue starts after the mark. Dropped because a newer
+        // load was there first, the state holds that newer one: it started
+        // later still, so it qualifies as well.
+        const load = await loadPantry();
+        settleUnknownStock(item.id, load ?? pantryMod._pantryAppliedLoad);
       }
       const own = intents.get(item.id);
       if (own?.seq !== seq) return;

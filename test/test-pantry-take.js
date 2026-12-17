@@ -1136,3 +1136,70 @@ test('#3339/12: the retry after a 429 is no possible replay: the waiting step ke
     cleanup();
   }
 });
+
+test('#3339/7+11: a reload that started before the batch became unknown again does not settle it', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    P.openTakeModal(butter());
+    const { panel, on, fields } = takePanel({ '#pantry-take-amount': '30' });
+    page.opened.at(-1).onSave(panel);
+    // Take A: booked (250 -> 220), its answer lost. The reload R1 it starts is held.
+    const r1 = gate();
+    server.hold.get = r1;
+    server.lose.take = true;
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 1 && server.reads.length === 1, 'take A to stay open and R1 to start');
+    // Take B, another amount and so another take: booked (220 -> 180), its answer lost too. R2 is held.
+    const r2 = gate();
+    server.hold.get = r2;
+    server.lose.take = true;
+    fields['#pantry-take-amount'].value = '40';
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 2 && server.reads.length === 2, 'take B to stay open and R2 to start');
+    // R1 lands first, with 220: older than take B, it must not settle the batch.
+    r1.release();
+    await until(() => butter().quantity === 220, 'R1 to land');
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(quiet(server), 'the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'take -40 -> 180', 'patch 80'],
+      'the step reads before it writes and keeps take B: 220 - 100 shown, moved by the 40 taken since');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/7: a reload that holds a take still waiting for its answer does not count the take twice', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const undo = await take(page, '30');
+    // The undo is booked (220 -> 250), its answer lost, and the reload fails offline: the batch is unknown.
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    server.offline = false;
+    // A step down on the 220 shown, waiting for its debounce: 120.
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    // Take B: booked at once (250 -> 220), its answer held.
+    const answer = gate();
+    server.holdAnswer.take = answer;
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    P.openTakeModal(butter());
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => server.log.length === 3, 'take B to be booked');
+    // Back online: the reload reads 220, take B included, and lands before take B's answer.
+    for (const fn of windowListeners.online ?? []) fn();
+    await until(() => server.reads.length === 1, 'the reload to be read');
+    await drain();
+    answer.release();
+    await until(() => quiet(server)() && server.log.length === 4, 'the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'take -30 -> 220', 'patch 120'],
+      '220 after take B, one step of 100 down: the take counts once');
+  } finally {
+    cleanup();
+  }
+});

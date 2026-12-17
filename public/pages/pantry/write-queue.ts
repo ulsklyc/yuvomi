@@ -23,7 +23,7 @@
 import { intents, unknownStock } from './state.ts';
 
 /** What a write of the batch is: the stepper's absolute PATCH, or a take or undo (a delta). */
-type PantryWriteKind = 'step' | 'take' | 'undo';
+type PantryWriteKind = 'step' | 'take' | 'undo' | 'settle';
 
 /** The write a batch has on its way. */
 export interface PantryRunningWrite {
