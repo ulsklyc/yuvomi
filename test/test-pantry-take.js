@@ -65,7 +65,14 @@ function makeNode() {
   return node;
 }
 
-G.window = { matchMedia: () => ({ matches: false }), addEventListener() {}, yuvomi: {} };
+/** @type {Record<string, Function[]>} the window listeners the page bound, by event */
+const windowListeners = {};
+G.window = {
+  matchMedia: () => ({ matches: false }),
+  /** @param {string} type @param {Function} fn */
+  addEventListener(type, fn) { (windowListeners[type] ??= []).push(fn); },
+  yuvomi: {},
+};
 G.location = { pathname: '/pantry' };
 G.document = {
   createElement: () => makeNode(),
@@ -149,6 +156,8 @@ function stubServer(quantity) {
     /** @type {string[]} the Idempotency-Key of every take, in order */
     keys: /** @type {string[]} */ ([]),
     offline: false,
+    /** a held GET reads the stock when released, not when it arrived */
+    readLate: false,
     /** @type {Record<string, number>} the next request of that kind is refused with this status, nothing booked */
     refuse: /** @type {Record<string, number>} */ ({}),
   };
@@ -205,14 +214,21 @@ function stubServer(quantity) {
       if (server.offline) throw Object.assign(new Error('offline'), { status: 0 });
       server.reads.push(path);
       // What the server holds when the request arrives; a held GET answers that later.
-      const answer = { data: [row()], products: P.state.products, locations: [], categories: [] };
+      // With `readLate`, a held GET reads when it is released (it was slow on the server's side).
+      const read = () => ({ data: [row()], products: P.state.products, locations: [], categories: [] });
+      const answer = read();
       await transit('get');
-      return answer;
+      return server.readLate ? read() : answer;
     },
     patch: async (/** @type {string} */ _path, /** @type {any} */ body, /** @type {any} */ opts) => {
       server.open += 1;
       try {
         await transit('patch');
+        if (server.refuse.patch != null) {
+          const status = server.refuse.patch;
+          delete server.refuse.patch;
+          throw Object.assign(new Error('refused'), { status, data: {} });
+        }
         server.quantity = body.quantity;
         server.log.push(`patch ${body.quantity}${opts?.keepalive ? ' keepalive' : ''}`);
         return { data: row() };
@@ -296,6 +312,7 @@ function stage(quantity = 250) {
       return null;
     },
     querySelectorAll: () => [],
+    isConnected: true,
   });
   P.setQuantityDebounceMsForTest(5);
   /** @type {any[]} */
@@ -599,7 +616,7 @@ test('#3307: after an open take the list reads the server, and a replayed receip
   }
 });
 
-test('#3307: pagehide while the step\'s own PATCH is on its way sends nothing a second time', async () => {
+test('#3339/1: pagehide while the step\'s own PATCH is on its way sends the same value once more, with keepalive', async () => {
   const page = stage(250);
   const server = stubServer(250);
   try {
@@ -607,12 +624,71 @@ test('#3307: pagehide while the step\'s own PATCH is on its way sends nothing a 
     server.hold.patch = patch;
     P.adjustQuantity(butter(), -1, page.row);
     await until(() => server.open === 1, 'the PATCH to be sent');
+    // The page goes: the PATCH on its way has no keepalive and dies with the
+    // document. The same absolute value again, with keepalive, is safe -
+    // nothing waits behind the step.
     P.intents.get(BUTTER_ID).flush();
+    await until(() => server.log.includes('patch 150 keepalive'), 'the keepalive resend to land');
+    // A second pagehide (or the queued send of the timer) sends nothing a third time.
+    P.intents.get(BUTTER_ID)?.flush();
     patch.release();
-    await until(quiet(server), 'the PATCH to settle');
+    await until(quiet(server), 'both PATCHes to settle');
     await drain();
-    assert.deepEqual(server.log, ['patch 150'], 'one PATCH per step');
+    assert.deepEqual(server.log.sort(), ['patch 150', 'patch 150 keepalive'], 'the step once, and once more with keepalive');
     assert.equal(butter().quantity, 150);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/1: a write queued while the keepalive resend is on its way waits for it as well', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const first = gate();
+    server.hold.patch = first;
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    const resend = gate();
+    // The resend is the next PATCH to reach the stub: it is held as well.
+    server.hold.patch = resend;
+    P.intents.get(BUTTER_ID).flush();
+    await until(() => server.open === 2, 'the keepalive resend to be sent');
+    first.release();
+    await until(() => server.log.length === 1, 'the first PATCH to land');
+    // The page stays after all (back from the background): a take now must
+    // not overtake the resend still on its way, or the resend writes 150 over it.
+    const took = take(page, '30');
+    await drain();
+    assert.deepEqual(server.log, ['patch 150'], 'the take waits for the resend');
+    resend.release();
+    await took;
+    await until(quiet(server), 'everything to settle');
+    assert.deepEqual(server.log, ['patch 150', 'patch 150 keepalive', 'take -30 -> 120']);
+    assert.equal(butter().quantity, 120);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/1: pagehide while the step\'s PATCH runs and a take waits behind it resends nothing', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const patch = gate();
+    server.hold.patch = patch;
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    const took = take(page, '30');
+    await drain();
+    // A resend now could land after the take and write 150 over its 120.
+    P.intents.get(BUTTER_ID)?.flush();
+    await drain();
+    assert.equal(server.open, 1, 'no resend while a write waits behind the step');
+    patch.release();
+    await took;
+    await until(quiet(server), 'everything to settle');
+    assert.deepEqual(server.log, ['patch 150', 'take -30 -> 120']);
   } finally {
     cleanup();
   }
@@ -862,6 +938,494 @@ test('#3307: leaving the page during the closing animation drops the take dialog
     await stayed.clickTake();
     stayed.closing.release();
     await until(() => page.opened.some((/** @type {any} */ o) => /pantry\.takeTitle/.test(o.title)), 'the take dialog');
+  } finally {
+    cleanup();
+  }
+});
+
+// --------------------------------------------------------
+// 4. the edge cases of #3339, on the write queue (write-queue.ts)
+// --------------------------------------------------------
+
+/**
+ * Gives the staged page its filter bar, which `renderFilters` paints as HTML.
+ * @param {ReturnType<typeof stage>} page
+ */
+function withFilterBar(page) {
+  const bar = makeNode();
+  bar.contains = () => false;
+  bar.replaceChildren = () => { bar.html = ''; };
+  const live = makeNode();
+  P.setContainerForTest({
+    /** @param {string} sel */
+    querySelector: (sel) => {
+      if (sel === '#pantry-filters') return bar;
+      if (sel === '#pantry-live') return live;
+      if (sel === `.pantry-row[data-id="${BUTTER_ID}"]`) return page.row;
+      return null;
+    },
+    querySelectorAll: () => [],
+    isConnected: true,
+  });
+  return bar;
+}
+
+test('#3339/5: a step that falls after an open undo takes its chip with it, also when the list cannot be read', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  const bar = withFilterBar(page);
+  // Low below 200 g: the step down to 120 makes the butter low.
+  P.state.products[0].min_quantity = 200;
+  try {
+    const undo = await take(page, '30');
+    P.adjustQuantity(butter(), -1, page.row);
+    assert.match(bar.html, /data-filter="low"/, 'the step shows 120 g: the butter is low');
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    assert.equal(P.intents.size, 0, 'the step fell');
+    assert.doesNotMatch(bar.html, /data-filter="low"/,
+      'the row is back on 220 g, and the chip "low" does not count a step that is gone');
+  } finally {
+    cleanup();
+  }
+});
+
+const WQ = /** @type {any} */ (await import('../public/pages/pantry/write-queue.ts'));
+
+test('#3339/2: a step whose PATCH never answers gives up after the timeout, the list asks the server, and the batch writes again', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    // Held and never released: a request that never settles.
+    server.hold.patch = gate();
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => page.toasts.length === 1, 'the step to give up');
+    assert.equal(page.toasts[0].type, 'danger');
+    assert.equal(page.toasts[0].msg, 'common.errorTimeout', 'the user hears that it took too long, not that they are offline');
+    assert.equal(P.intents.size, 0, 'the step falls');
+    await until(() => server.reads.length === 1, 'the list to be read');
+    // Written or not, nobody knows: the next step of the batch is not held behind the hanging one.
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.log.length === 1, 'the next step to be written');
+    assert.deepEqual(server.log, ['patch 150']);
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3339/2: an undo that never answers gives up after the timeout like an open outcome: the waiting step falls, the list reads', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const undo = await take(page, '30');
+    WQ.setWriteTimeoutMsForTest(20);
+    server.hold.undo = gate();
+    P.adjustQuantity(butter(), -1, page.row);
+    const before = page.toasts.length;
+    await undo();
+    await until(() => server.reads.length === 1, 'the list to be read');
+    assert.equal(P.intents.size, 0, 'the step counted from before the undo falls');
+    assert.deepEqual(server.log, ['take -30 -> 220'], 'no PATCH counted from a stock nobody knows');
+    assert.equal(page.toasts.length, before + 1, 'one toast, from the undo');
+    assert.equal(page.toasts.at(-1).msg, 'common.errorTimeout');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3339/2: a take that never answers keeps its dialog like any open outcome, and the retry is not held behind it', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    server.hold.take = gate();
+    P.openTakeModal(butter());
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 1, 'the take to give up');
+    assert.equal(page.toasts[0].msg, 'common.errorTimeout');
+    assert.deepEqual(page.closed, [], 'the dialog stays');
+    await until(() => server.reads.length === 1, 'the list to be read');
+    // The retry goes out at once, not behind the hanging try.
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 2, 'the retry to be answered');
+    assert.deepEqual(server.log, ['take -30 -> 220']);
+    assert.deepEqual(page.closed, [{ force: true }]);
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3339/4: back online after an open undo, the list reads the batch nobody knew, and the next step needs no read of its own', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const undo = await take(page, '30');
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    assert.deepEqual(server.reads, [], 'offline: the reload after the open undo found nothing');
+    assert.equal(butter().quantity, 220, 'the row still shows the stock before the undo');
+    server.offline = false;
+    for (const fn of windowListeners.online ?? []) fn();
+    await until(() => server.reads.length === 1 && butter().quantity === 250, 'the read when the connection is back');
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(quiet(server), 'the step to settle');
+    assert.deepEqual(server.reads, ['/pantry'], 'the batch is known again: the step writes without reading first');
+    assert.equal(server.log.at(-1), 'patch 150');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/4: back online with every batch known, the list reads nothing', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    await take(page, '30');
+    for (const fn of windowListeners.online ?? []) fn();
+    await drain();
+    assert.deepEqual(server.reads, []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/4: back online after the page was left, the list reads nothing', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const undo = await take(page, '30');
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    server.offline = false;
+    // Another page took the view: the pantry's container is detached, but still set.
+    P.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [], isConnected: false });
+    for (const fn of windowListeners.online ?? []) fn();
+    await drain();
+    assert.deepEqual(server.reads, [], 'no read for a page nobody sees');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/2: a step given up while it reads the unknown stock does not settle the batch when its read lands late', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    const undo = await take(page, '30');
+    // The undo is booked (250), its answer lost, and the reload fails offline: the batch is unknown.
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    server.offline = false;
+    // Step S1 reads the unknown stock first, and that read (R1) hangs: the queue gives S1 up.
+    const r1 = gate();
+    server.hold.get = r1;
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => page.toasts.some((/** @type {any} */ t) => t.msg === 'common.errorTimeout'), 'S1 to give up');
+    await until(() => server.reads.length >= 2, 'the list to be read after the timeout');
+    await drain();
+    // Take T is booked (250 -> 220), its answer lost, and its reload fails offline: unknown again.
+    server.offline = true;
+    server.lose.take = true;
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    P.openTakeModal(butter());
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => server.log.length === 3, 'T to be booked');
+    await drain();
+    server.offline = false;
+    // R1 lands late, with the 250 from before T.
+    r1.release();
+    await drain();
+    await drain();
+    // The next step reads what the server holds and counts from it: 220 - 100.
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => quiet(server)() && server.log.length === 4, 'the next step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'take -30 -> 220', 'patch 120'],
+      'the late read of a given-up step does not hide T: no PATCH from the stock before it');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3339/1: a keepalive resend that never answers gives up after the timeout: the batch is unknown, the list reads, and a take is not held behind it', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    const first = gate();
+    server.hold.patch = first;
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    // The resend hangs for good (the page went to the bfcache and came back).
+    server.hold.patch = gate();
+    P.intents.get(BUTTER_ID).flush();
+    await until(() => server.open === 2, 'the keepalive resend to be sent');
+    first.release();
+    await until(() => server.log.length === 1, 'the first PATCH to land');
+    await until(() => server.reads.length === 1, 'the list to be read after the resend gave up');
+    await take(page, '30');
+    await until(() => server.log.length === 2, 'the take to be booked');
+    assert.deepEqual(server.log, ['patch 150', 'take -30 -> 120'], 'the take is not held behind the hanging resend');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3339/2: a step given up with its row out of view (a filter, a search) still leaves the batch unknown', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    server.hold.patch = gate();
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    P.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [], isConnected: true });
+    page.row.isConnected = false;
+    await until(() => server.reads.length === 1, 'the list to read the batch after the timeout');
+    assert.equal(P.intents.size, 0, 'the step falls');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3339/2: a step given up after a later tap replaced it leaves the batch to the newer step: it holds the first and writes what the row shows, without a read', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    server.hold.patch = gate();
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    P.adjustQuantity(butter(), -1, page.row);
+    // The first PATCH gives up. The newer step is absolute and already holds it: a read and a shift
+    // by the stock read would count the first step twice where it landed (0 instead of 50). That an
+    // aborted PATCH can still land after the newer one is the server's to refuse (the follow-up issue
+    // on optimistic concurrency for PATCH /pantry/:id); the client cannot tell.
+    await until(() => server.log.length === 1, 'the newer step to be written');
+    assert.deepEqual(server.log, ['patch 50']);
+    assert.equal(server.reads.length, 0, 'no read: nothing the newer step does not already hold');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3339/7+11: a reload that started before the batch became unknown again does not settle it', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    P.openTakeModal(butter());
+    const { panel, on, fields } = takePanel({ '#pantry-take-amount': '30' });
+    page.opened.at(-1).onSave(panel);
+    // Take A: booked (250 -> 220), its answer lost. The reload R1 it starts is held.
+    const r1 = gate();
+    server.hold.get = r1;
+    server.lose.take = true;
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 1 && server.reads.length === 1, 'take A to stay open and R1 to start');
+    // Take B, another amount and so another take: booked (220 -> 180), its answer lost too. R2 is held.
+    const r2 = gate();
+    server.hold.get = r2;
+    server.lose.take = true;
+    fields['#pantry-take-amount'].value = '40';
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 2 && server.reads.length === 2, 'take B to stay open and R2 to start');
+    // R1 lands first, with 220: older than take B, it must not settle the batch.
+    r1.release();
+    await until(() => butter().quantity === 220, 'R1 to land');
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(quiet(server), 'the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'take -40 -> 180', 'patch 80'],
+      'the step reads before it writes and keeps take B: 220 - 100 shown, moved by the 40 taken since');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/7: a reload that holds a take still waiting for its answer does not count the take twice', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const undo = await take(page, '30');
+    // The undo is booked (220 -> 250), its answer lost, and the reload fails offline: the batch is unknown.
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    server.offline = false;
+    // A step down on the 220 shown, waiting for its debounce: 120.
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    // Take B: booked at once (250 -> 220), its answer held.
+    const answer = gate();
+    server.holdAnswer.take = answer;
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    P.openTakeModal(butter());
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => server.log.length === 3, 'take B to be booked');
+    // Back online: the reload reads 220, take B included, and lands before take B's answer.
+    for (const fn of windowListeners.online ?? []) fn();
+    await until(() => server.reads.length === 1, 'the reload to be read');
+    await drain();
+    answer.release();
+    await until(() => quiet(server)() && server.log.length === 4, 'the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'take -30 -> 220', 'patch 120'],
+      '220 after take B, one step of 100 down: the take counts once');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/2: an error of the step\'s write that is no timeout is not swallowed', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  /** @type {unknown[]} */
+  const surfaced = [];
+  /** @param {unknown} reason */
+  const onUnhandled = (reason) => { surfaced.push(reason); };
+  // The runner listens itself and would fail the case on the rejection it is about.
+  const runners = process.listeners('unhandledRejection');
+  process.removeAllListeners('unhandledRejection');
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    server.refuse.patch = 500;
+    const held = gate();
+    server.hold.patch = held;
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    // A fault in the failure path itself (here: the row lookup throws) must surface, not vanish.
+    const boom = new Error('row lookup broke');
+    P.setContainerForTest({ querySelector: () => { throw boom; }, querySelectorAll: () => [], isConnected: true });
+    held.release();
+    await until(() => surfaced.length === 1, 'the fault to surface as an unhandled rejection');
+    assert.equal(surfaced[0], boom);
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+    for (const listener of runners) process.on('unhandledRejection', listener);
+    cleanup();
+  }
+});
+
+test('#3339/2: a step given up while it reads, replaced by a later tap, settles nothing: a take booked meanwhile counts once', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  WQ.setWriteTimeoutMsForTest(20);
+  try {
+    const undo = await take(page, '30');
+    // Mark M: the undo is booked (250), its answer lost, and the reload fails offline.
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    server.offline = false;
+    // Step A reads the unknown stock first; that read (L) hangs and answers what the server holds when it lands.
+    const l = gate();
+    server.hold.get = l;
+    server.readLate = true;
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.reads.length === 1, 'A to read');
+    // Tap B replaces A and waits longer than the timeout.
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    // Take T, queued between A and B: booked at once when it runs, its answer held.
+    const answer = gate();
+    server.holdAnswer.take = answer;
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    P.openTakeModal(butter());
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    // A runs into the timeout; T books (250 -> 220).
+    await until(() => server.log.length === 3, 'T to be booked after A gave up');
+    // L lands with the stock after T, then T's answer.
+    l.release();
+    await drain();
+    await drain();
+    answer.release();
+    await until(() => quiet(server)() && server.log.length === 4, 'B to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'take -30 -> 220', 'patch 20'],
+      'two steps of 100 from 250, and T once: 20, not 0');
+  } finally {
+    WQ.setWriteTimeoutMsForTest(null);
+    cleanup();
+  }
+});
+
+test('#3339/7: a reload dropped as stale settles from the newer load that won, and the next step needs no read of its own', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const undo = await take(page, '30');
+    // Mark M: the undo is booked (250), its answer lost, and the reload fails offline.
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    server.offline = false;
+    // Back online: the list reads (R_a), slowly.
+    const ra = gate();
+    server.hold.get = ra;
+    for (const fn of windowListeners.online ?? []) fn();
+    await until(() => server.reads.length === 1, 'R_a to be sent');
+    // A newer load from elsewhere (a save) lands first: it started after M, and the state holds it.
+    await P.loadPantry();
+    ra.release();
+    await drain();
+    await drain();
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => quiet(server)() && server.log.length === 3, 'the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'patch 150']);
+    assert.equal(server.reads.length, 2, 'the batch is known: no third read');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/1: the original PATCH fails while its keepalive resend landed: the batch is read, not turned back, and the next step counts from what landed', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const first = gate();
+    server.hold.patch = first;
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the PATCH to be sent');
+    // The page goes: the resend lands (150), then the original dies with status 0.
+    P.intents.get(BUTTER_ID).flush();
+    await until(() => server.log.includes('patch 150 keepalive'), 'the resend to land');
+    server.refuse.patch = 0;
+    first.release();
+    await until(() => server.reads.length === 1, 'the list to read the batch whose step may have landed');
+    await until(quiet(server), 'everything to settle');
+    await drain();
+    assert.equal(butter().quantity, 150, 'the row shows what the resend wrote, not the 250 from before');
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.log.length === 2 && quiet(server)(), 'the next step to settle');
+    assert.deepEqual(server.log, ['patch 150 keepalive', 'patch 50'], 'two steps of 100 from 250');
   } finally {
     cleanup();
   }

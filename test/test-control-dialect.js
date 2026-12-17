@@ -2920,7 +2920,7 @@ test('R24 G5-Kontakte-P3-2 / G3-Rezepte-P3-3: Seltenes steht im Mehr-Menue des F
   assert.match(view, /function footerMoreMenuEl\(actions, close\)/);
   assert.match(view, /if \(action\.more && folds\)/, 'nur falten, wenn daneben noch etwas steht');
   assert.match(pageSource('contacts'), /id: 'contact-detail-export',[\s\S]{0,200}more: true/);
-  assert.match(jsOf('public/pages/recipes.js'), /id: 'recipe-detail-duplicate'[^}]*more: true/);
+  assert.match(pageSource('recipes'), /id: 'recipe-detail-duplicate'[^}]*more: true/);
 });
 
 test('R24 G0-Inv-5 / G4-Notizen-P3-2: die Notizkarte hat den Kartenradius, ihr Checklisten-Ring 20px', () => {
@@ -2975,7 +2975,7 @@ test('R24 S9: Karte am Board - Titel bis drei Zeilen, beide Zeichen in einem Ton
 });
 
 test('R24 S9: "Diese Woche geplant" steht nur, wenn nicht alle Rezepte geplant sind', () => {
-  const recipes = readPub('pages/recipes.js');
+  const recipes = pageSource('recipes');
   assert.match(recipes, /const allPlanned = listedRecipes\(\)\.every\(\(r\) => state\.plannedRecipeIds\.has\(r\.id\)\);/);
   assert.match(recipes, /if \(state\.plannedRecipeIds\.has\(recipe\.id\) && !allPlanned\)/);
 });

@@ -129,6 +129,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **Pantry: a change that hangs no longer blocks the item, and the list catches up when you are
+  back online** (#3339). A quantity change, a take or its undo that gets no answer for 20 seconds
+  is given up with the message that it took too long; only the time the app was on screen counts,
+  so a phone locked in between does not trip it. Since nobody knows whether the change arrived,
+  the list reads the stock again and the next change counts from there; before, one hanging
+  request held every later change of that item. A stock that could not be read while offline is
+  read again as soon as the connection is back.
 - **A shopping item priced at 0 shows its price** (#3295). A free item showed no amount, as if
   it had no price, an estimate of 0 from an earlier purchase was dropped, and a list of only free
   items hid the price summary. It now shows 0.00, "~ 0.00" for an estimate, and the summary.

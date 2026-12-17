@@ -1781,7 +1781,7 @@ test('R9 M6: die Mahlzeit-Zeile traegt den Typ als Vorsatz, der Papierkorb ist m
 // beide auf ingredientRowHTML; der Loeschen-Knopf im Dialogfuss zwei Stile
 // (Vorrat ghost, Mahlzeit/Rezept outline).
 test('Kueche: "Zutat hinzufuegen" ist in beiden Editoren derselbe Knopf, Dialog-Loeschen ein Stil', () => {
-  const recipesSrc = readFileSync(new URL('../public/pages/recipes.js', import.meta.url), 'utf8');
+  const recipesSrc = pageSource('recipes');
   const pantrySrc = pageSource('pantry');
   const btn = (src, id) => new RegExp(`<button class="([^"]*)"[^>]*id="${id}"[^>]*>\\s*<i data-lucide="plus"`).exec(src);
   // Der Knopf der Mahlzeit traegt `btn btn--secondary` mit dem Plus zuerst und
@@ -1826,8 +1826,10 @@ test('Mahlzeit-Dialog: Name zuerst auf jedem Weg, Mahlzeitart als Chips wie im R
 // vier Bedeutungen") gibt es ihn nicht mehr: mobil OEFFNET die Zeile das
 // Rezept als Leseblatt (openDetailView), wie Kontakte, Inventar, Aufgaben.
 test('Rezepte mobil: die Zeile oeffnet ein Leseblatt, sie klappt nichts auf', () => {
-  const recipesSrc = readFileSync(new URL('../public/pages/recipes.js', import.meta.url), 'utf8');
-  const narrow = recipesSrc.slice(recipesSrc.indexOf('function openRecipeNarrow('), recipesSrc.indexOf('function syncRowMode('));
+  const recipesSrc = pageSource('recipes');
+  // Eine Funktion bis zu ihrem Ende: seit dem Schnitt (Rezepte PR 2) steht syncRowMode() nicht mehr dahinter.
+  const narrowStart = recipesSrc.indexOf('function openRecipeNarrow(');
+  const narrow = recipesSrc.slice(narrowStart, recipesSrc.indexOf('\n}\n', narrowStart) + 2);
   assert(/if \(btn\.dataset\.action === 'open-detail'\) \{\s*openRecipeSheet\(recipe\);/.test(narrow), 'der Tipp oeffnet das Leseblatt');
   assert(!/expandIn|collapseOut|aria-expanded/.test(narrow), 'kein Aufklapper mehr');
   const sheet = recipesSrc.slice(recipesSrc.indexOf('function openRecipeSheet('), recipesSrc.indexOf('function openRecipeNarrow('));
@@ -1842,7 +1844,7 @@ test('Rezepte mobil: die Zeile oeffnet ein Leseblatt, sie klappt nichts auf', ()
 // Doppelkodierung, und der Kanon nennt die native Checkbox fuer Mehrfachauswahl
 // unter "Nicht mehr". Jetzt Umschalt-Chips (`filter-chip`, aria-pressed).
 test('Rezeptformular: Mahlzeit-Typen sind Umschalt-Chips mit aria-pressed, ohne Checkbox und Badge', () => {
-  const recipesSrc = readFileSync(new URL('../public/pages/recipes.js', import.meta.url), 'utf8');
+  const recipesSrc = pageSource('recipes');
   const group = recipesSrc.slice(recipesSrc.indexOf('id="recipe-meal-types"'), recipesSrc.indexOf('id="recipe-meal-types"') + 700);
   assert(/<button type="button" class="filter-chip recipe-meal-types__chip"[^>]*data-meal-type="\$\{option\.key\}"[^>]*aria-pressed=/.test(group),
     'jede Option ist ein Umschalt-Chip');
@@ -1879,7 +1881,7 @@ test('Zutatenzeile: Name allein in Zeile eins, Menge und Kategorie teilen Zeile 
 // Lupe". Die Zeile unter der Kuechen-Leiste traegt nur die Suche - dort bleibt
 // sie ein Feld (`.page-search--field`), statt zur Icon-Form zu schrumpfen.
 test('R19: die Rezeptsuche ist mobil ein Feld, keine Lupe in einer eigenen Zeile', () => {
-  const recipes = readFileSync(new URL('../public/pages/recipes.js', import.meta.url), 'utf8');
+  const recipes = pageSource('recipes');
   assert(/className: 'recipes-search page-toolbar__center page-search--field'/.test(recipes), 'die Rezeptsuche traegt --field');
   // R20 (Re-Critique 2026-10-17 a2 P2-4): der Vorrat ebenso - seine Zeile trug
   // nur Lupe und Ortsnadel (65px fuer zwei Icons).
@@ -1909,7 +1911,7 @@ test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialoge
   assert(/background:\s*var\(--meal-type-dot/.test(dot?.body ?? ''), 'der Punkt nimmt den Ton');
   const html = modalMarkup(mealsUi, { mode: 'create', date: '2026-09-21', mealType: 'dinner' });
   assert(/class="filter-chip meal-type-chip[^"]*"[^>]*data-meal-type="dinner"/.test(html), 'der Mahlzeit-Dialog baut die Chips mit data-meal-type');
-  const recipes = readFileSync(new URL('../public/pages/recipes.js', import.meta.url), 'utf8');
+  const recipes = pageSource('recipes');
   assert(/class="filter-chip recipe-meal-types__chip" data-meal-type=/.test(recipes), 'der Rezept-Dialog ebenso');
 });
 

@@ -5,27 +5,15 @@
 // The rule of a dose (#2069): a key per action, kept when the outcome is open.
 import { doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
 import { normalizePantryQuantity } from '/shared/pantry-units.js';
-import { pantryMod, pantryHooks, intents, writeQueues, unknownStock, settledAt } from './state.ts';
+import { t } from '/i18n.js';
+import { errorSentence } from '/utils/friendly-error.js';
+import { pantryMod, pantryHooks, intents, unknownStock, settledAt } from './state.ts';
 import { withIntent } from './format.ts';
 import { liveRow, stateItem } from './common.ts';
 import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
-
-/**
- * Runs `write` after every write of this batch already queued.
- * @template T
- * @param {number} id
- * @param {() => Promise<T>} write
- * @returns {Promise<T>}
- */
-export function queueWrite<T>(id: number, write: () => Promise<T>): Promise<T> {
-  const run = (writeQueues.get(id) ?? Promise.resolve()).then(write);
-  const end = run.then(() => {}, () => {});
-  writeQueues.set(id, end);
-  end.then(() => { if (writeQueues.get(id) === end) writeQueues.delete(id); });
-  return run;
-}
+import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
 
 /**
  * The quantity the server answered a take or its undo with, into the state
@@ -67,8 +55,19 @@ export function applyServerQuantity(id: number, data: { quantity?: number | stri
  * was meant to settle stays unknown, and its next step reads first.
  */
 export function reloadList() {
-  loadPantry().then(() => {
-    for (const id of [...unknownStock]) settleUnknownStock(id);
+  loadPantry().then((load) => {
+    // A batch with a write queued settles in its queue, behind that write
+    // (#3339/7): a take or undo still on its way would otherwise be counted
+    // twice, once here and once in its answer's shift. Its answer settles the
+    // batch first; an outcome that stays open marks it again, newer than
+    // this load, and this load settles nothing. Dropped as stale, the state
+    // holds the newer load that won: it started later still, so it settles
+    // as well (as in quantity.ts).
+    const settledBy = load ?? pantryMod._pantryAppliedLoad;
+    for (const id of [...unknownStock.keys()]) {
+      if (!hasQueuedWrite(id)) settleUnknownStock(id, settledBy);
+      else queueWrite(id, async () => settleUnknownStock(id, settledBy), { kind: 'settle' }).catch(() => {});
+    }
     renderFilters();
     pantryHooks.renderList!();
   }).catch(() => {});
@@ -77,11 +76,18 @@ export function reloadList() {
 /**
  * The stock of a batch that was unknown is in the state again (a reload, an
  * answer): a step waiting since moves by the distance between that stock and
- * the one it was counted from, and the batch is known.
+ * the one it was counted from, and the batch is known. `load` is the number
+ * of the load whose stock is in the state; a load that started before the
+ * batch became unknown settles nothing (#3339/7). An answer of the batch's own
+ * write passes none: it is the stock now.
  * @param {number} id
+ * @param {number} [load]
  */
-export function settleUnknownStock(id: number): void {
-  if (!unknownStock.delete(id)) return;
+export function settleUnknownStock(id: number, load?: number): void {
+  const mark = unknownStock.get(id);
+  if (mark == null) return;
+  if (load != null && load <= mark) return;
+  unknownStock.delete(id);
   const current = stateItem(id);
   const waiting = intents.get(id);
   if (!current || !waiting) return;
@@ -103,14 +109,41 @@ export function stockOutcomeOpen(err: any): boolean {
 }
 
 /**
+ * The sentence of a failed write: a write the queue gave up (#3339/2) says it
+ * took too long - errorSentence would call it offline (status 0) or a generic
+ * error (408) - every other failure says what errorSentence knows.
+ * @param {unknown} err
+ */
+export function writeErrorSentence(err: unknown): string {
+  return writeTimedOut(err) ? t('common.errorTimeout') : errorSentence(err);
+}
+
+/**
  * After a take or undo whose outcome is open: the waiting step falls, the
  * batch is unknown until its stock is read again, and the list asks the server.
  * @param {number} id
  */
 export function markStockUnknown(id: number): void {
   dropWaitingStep(id);
-  unknownStock.add(id);
+  unknownStock.set(id, pantryMod._pantryLoadSeq);
+  bindOnlineRead();
   reloadList();
+}
+
+/**
+ * BACK ONLINE, THE LIST READS WHAT NOBODY KNEW (#3339/4). A read that failed
+ * offline left the batch unknown until the next step read for itself; until
+ * then the row showed a stock the server may no longer hold. Bound once, like
+ * the pagehide flush; reads only while the page is shown (the container stays
+ * set after the page is left, so it asks isConnected) and a batch is unknown.
+ */
+function bindOnlineRead(): void {
+  if (pantryMod._onlineReadBound) return;
+  pantryMod._onlineReadBound = true;
+  window.addEventListener('online', () => {
+    if (!pantryMod._container?.isConnected || !unknownStock.size) return;
+    reloadList();
+  });
 }
 
 /**
@@ -129,4 +162,7 @@ function dropWaitingStep(id: number): void {
   const current = stateItem(id);
   const row = liveRow(id, null);
   if (row && current) refreshRowQuantity(row, withIntent(current));
+  // The chips counted the step as well (#3339): a "low" it made, or took away,
+  // goes with it, also when the list cannot be read afterwards.
+  if (renderFilters().wasReset) pantryHooks.renderList!();
 }

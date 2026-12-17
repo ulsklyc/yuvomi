@@ -44,31 +44,20 @@ export const state: PantryPageState = {
 export const intents = new Map<number, PantryIntent>();
 
 /**
- * ONE WRITE AT A TIME PER BATCH (#3307): the stepper's PATCH, a take and its
- * undo. They speak in two languages - the stepper sends the quantity the row
- * showed (absolute), a take and its undo send an amount the server adds or
- * subtracts (a delta). In flight side by side, whichever arrives last wins: an
- * undo pressed while a step's PATCH was on its way could be overwritten by it,
- * or overtake it. In a row, every write starts from what the one before left.
- *
- * Holds the end of each batch's queue; it never rejects, so one failed write
- * does not stop the next. A request that never settles holds the queue of its
- * batch: later steps of that batch are shown and wait (api.js sets no fetch
- * timeout), the pagehide flush included (see `flush` in adjustQuantity).
- * @type {Map<number, Promise<void>>}
- */
-export const writeQueues = new Map<number, Promise<void>>();
-
-/**
  * Batches whose stock is unknown since a take or undo whose outcome stayed
  * open (#3307): booked or not, nobody knows. A step tapped meanwhile was
  * counted from the stock the row showed, so before its absolute PATCH goes out
  * it reads the stock and moves by what it finds (settleUnknownStock); a
  * reload that lands first does the same. If the stock cannot be read
  * (offline), the step falls like a failed write and the batch stays unknown.
- * @type {Set<number>}
+ *
+ * The value is the number of the last load started when the batch became
+ * unknown (#3339/7, /11): only a load started AFTER it can hold the booking,
+ * so only such a load settles the batch. A reload still on its way from before
+ * the mark - an earlier mark, another batch's reload - would otherwise clear
+ * it with a stock from before the booking, and the next step would erase it.
  */
-export const unknownStock = new Set<number>();
+export const unknownStock = new Map<number, number>();
 
 /**
  * Products whose batches are open (product keys, see productKeyOf). Held for
@@ -115,6 +104,8 @@ export const pantryMod: PantryModuleState = {
    */
   _scrolledFilter: null,
   _quantityFlushBound: false,
+  /** Whether the `online` listener of bindOnlineRead is bound (#3339/4). */
+  _onlineReadBound: false,
 };
 
 /** The calls from a lower part up into a higher one, installed by index.ts. */

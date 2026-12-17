@@ -9,11 +9,16 @@ import type { PantryShoppingList } from './types.ts';
 // --------------------------------------------------------
 // Laden
 // --------------------------------------------------------
-export async function loadPantry(): Promise<void> {
+/**
+ * Reads the list. Resolves with the number of this load once it is in the
+ * state, or null when a newer load was there first and this one was dropped
+ * (an unknown batch settles only from a load started after its mark, #3339/7).
+ */
+export async function loadPantry(): Promise<number | null> {
   const startedAt = ++pantryMod._pantryLoadSeq;
   const res = await api.get('/pantry');
   // Wer aelter ist als das, was schon steht, fasst den Stand nicht mehr an.
-  if (startedAt < pantryMod._pantryAppliedLoad) return;
+  if (startedAt < pantryMod._pantryAppliedLoad) return null;
   pantryMod._pantryAppliedLoad = startedAt;
   // Anders als der Einkauf liest der Vorrat mit `api.get`: `/pantry` steht
   // NICHT in `API_CACHE_WHITELIST` (sw.js), es gibt hier also keine Antwort aus
@@ -34,6 +39,7 @@ export async function loadPantry(): Promise<void> {
   state.products = res.products ?? [];
   state.locations = res.locations ?? [];
   state.categories = res.categories ?? [];
+  return startedAt;
 }
 
 /** Einkaufslisten nachladen (erst wenn eine Übergabe ansteht). */

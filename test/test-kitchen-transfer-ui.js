@@ -24,6 +24,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { pageSource } from './page-files.js';
 
 /** The meal dialog body as markup (mealFormMarkup returns a template). */
 /**
@@ -44,7 +45,7 @@ installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
-const { __test: recipes } = await import('../public/pages/recipes.js');
+const { __test: recipes } = await import('../public/pages/recipes/index.ts');
 const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 
 /** Rechte setzen, `fn` fahren (auch async) und danach sicher aufraeumen. */
@@ -550,7 +551,7 @@ test('R20: ohne Bild beginnt das Detail mit seinem Inhalt - kein Band, kein Plat
   // Scheitert das Bild beim Laden, geht der Rahmen mit - ohne Ersatz.
   const fn = thumb.slice(thumb.indexOf('export function recipeHeroEl('), thumb.indexOf('/**', thumb.indexOf('export function recipeHeroEl(')));
   assert.match(fn, /addEventListener\('error', \(\) => frame\.remove\(\)/);
-  const page = readFileSync(new URL('../public/pages/recipes.js', import.meta.url), 'utf8');
+  const page = pageSource('recipes');
   assert.doesNotMatch(page, /recipeBandEl/);
   const css = readFileSync(new URL('../public/styles/recipes.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /\.recipe-detail__band/, 'keine Regeln fuer ein Band, das niemand baut');
