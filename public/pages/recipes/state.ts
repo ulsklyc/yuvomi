@@ -1,0 +1,60 @@
+/**
+ * Part of the recipes page; the entry and the order of the layers: recipes/index.ts.
+ */
+
+import { servingsFactor } from '/utils/scale-quantity.js';
+/** The module lets of recipes.js, as fields: the parts read and write them here. */
+export const recipesMod = {
+  /** @type {any} */
+  _container: null,
+  /** Laufende Nummer fuer die Label-IDs der Portionen-Stepper (Spalte + Blatt). */
+  _stepperSeq: 0,
+  /** Handle des geteilten Suchfelds (setValue/clear), gesetzt in render(). */
+  _search: null,
+  /** Handle von Liste + Detail (utils/master-detail.js), gesetzt in render(). */
+  _md: null,
+};
+
+/** Calls from a lower part into a higher one; index.ts fills them on import. */
+export const recipesHooks = {
+  onSplitClick: /** @type {any} */ (null),
+  openRecipeFromQuery: /** @type {any} */ (null),
+};
+
+/**
+ * Rezepte, deren Loeschen gerade im Ruecknahme-Fenster steht: sie stehen noch
+ * in `state.recipes` (Rueckgaengig stellt sie zurueck), aber nicht mehr in der
+ * Liste. Ein Neuzeichnen in diesem Fenster - etwa nach "gibt es nicht mehr"
+ * an einem ANDEREN Rezept - baut die Liste ohne sie (Codex an #2001).
+ */
+export const _pendingDeleteIds = new Set();
+
+export const state = {
+  recipes: [],
+  categories: [],
+  // Einkaufslisten für „Auf die Einkaufsliste": nur die Auswahl, keine Artikel.
+  lists: [],
+  query: '',
+  /** Gefangener Fehler des letzten Rezept-Ladevorgangs, sonst null. */
+  loadError: null,
+  // 'all' | 'native' | 'mealie' | 'tandoor' | ... - Filter-Pille ist nur
+  // sichtbar, sobald mindestens ein gespiegeltes Rezept existiert (siehe
+  // renderSourceFilter).
+  sourceFilter: 'all',
+  // Rezept-IDs, die im Wochenplan der AKTUELLEN Woche stehen (loadPlannedRecipes).
+  plannedRecipeIds: new Set(),
+  // Gewaehlte Portionen je Rezept (R24, E12): der Stepper ueber den Zutaten.
+  // Fuer den Besuch der Seite, nicht gespeichert - die gespeicherte Zahl ist
+  // die des Rezepts. Einplanen und „Auf die Einkaufsliste" nehmen die Wahl mit.
+  servingsChoice: new Map(),
+};
+
+/** Die gewaehlten Portionen eines Rezepts (sonst seine eigenen bzw. 1). */
+export function chosenServings(recipe) {
+  return state.servingsChoice.get(recipe.id) ?? recipe.servings ?? 1;
+}
+
+/** Der Faktor der aktuellen Wahl gegenueber den gespeicherten Mengen. */
+export function chosenFactor(recipe) {
+  return servingsFactor(recipe.servings ?? null, chosenServings(recipe));
+}

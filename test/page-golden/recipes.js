@@ -141,7 +141,7 @@ const TAKE = [
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/recipes.js',
+  module: '/pages/recipes/index.ts',
   style: '/styles/recipes.css',
   states: {
     'admin': { role: 'admin' },
