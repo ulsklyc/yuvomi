@@ -202,6 +202,10 @@ export function replayParkedSteps(now: number = Date.now()): void {
       if (!item) return;
       item.quantity = normalizePantryQuantity(res?.data?.quantity, { fallback: quantity });
       settledAt.set(entry.batch, pantryMod._pantryLoadSeq);
+      // A tap while the replay was on its way counted from the stock before
+      // it: put it on what the replay wrote, as any confirmed booking does
+      // (applyServerQuantity), or it writes over the rescued step.
+      rebaseWaitingStep(entry.batch, Number(item.quantity));
       const row = liveRow(entry.batch, null);
       if (row) refreshRowQuantity(row, withIntent(item));
       if (renderFilters().wasReset) pantryHooks.renderList!();

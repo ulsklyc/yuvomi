@@ -219,3 +219,21 @@ test('#3339/3: render() takes the signed-in user from the router: a step parked 
   assert.deepEqual(await openAs(5), [], 'another user on this device does not write the step of user 4');
   assert.deepEqual(await openAs(4), ['patch 150'], 'the user who parked it gets it decided');
 });
+
+test('#3339/3: a tap while the replayed step is on its way counts from what the replay wrote, so the rescued step is not lost', async () => {
+  try {
+    const { page, server } = await nextLoad(250);
+    const replay = gate();
+    server.hold.patch = replay;
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await until(() => server.open === 1, 'the replayed step to be sent');
+    // The user taps the same batch: counted from the 250 the list shows.
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    replay.release();
+    await until(() => server.log.length === 2 && quiet(server)(), 'the replay and the tap to settle');
+    assert.deepEqual(server.log, ['patch 150', 'patch 50'], 'the tap moves the rescued 150 by one step, it does not write 150 over it');
+  } finally {
+    cleanup();
+  }
+});
