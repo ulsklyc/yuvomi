@@ -17,6 +17,7 @@ import { mealTypeOptions } from '../data.ts';
 import { chosenFactor, recipesMod } from '../state.ts';
 import { reportError } from '../errors.ts';
 import type { Recipe } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 // --------------------------------------------------------
 // Zutaten → Einkaufsliste
@@ -109,7 +110,7 @@ export async function planRecipe(recipe: Recipe, btn: HTMLButtonElement | null) 
           const source = factor === 1 ? recipe : { ...recipe, ingredients: scaledIngredients(recipe.ingredients, factor) };
           await api.post('/meals', mealPayloadFromRecipe(source, date, mealType));
           closeSharedModal({ force: true, context: dialog });
-          window.yuvomi?.showToast(
+          showToast(
             t('recipes.planSuccess', { name: recipe.title, date: dateText(date, { weekday: true }) }),
             'success',
           );

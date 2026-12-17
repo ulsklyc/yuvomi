@@ -5,6 +5,7 @@
 import { api } from '/api.js';
 import { mealTypeList } from '/utils/meal-types.js';
 import { state, _pendingDeleteIds } from './state.ts';
+import { isModuleDisabled } from '/shell/modules.ts';
 
 /** Die Rezepte der Liste: ohne die, deren Loeschen gerade laeuft. */
 export function listedRecipes() {
@@ -65,7 +66,7 @@ export async function loadCategories() {
 // Ist das Einkaufsmodul deaktiviert oder gibt es keine Liste, bleibt state.lists
 // leer und die Karte zeigt die Übernahme-Aktion gar nicht erst an.
 export async function loadShoppingLists() {
-  if (window.yuvomi?.isModuleDisabled?.('shopping')) {
+  if (isModuleDisabled('shopping')) {
     state.lists = [];
     return;
   }
@@ -84,7 +85,7 @@ export async function loadShoppingLists() {
 // liefert ohne week-Parameter die aktuelle Woche. Ein Fehler laesst die
 // Angabe schlicht weg - die Liste haengt nicht an ihr.
 export async function loadPlannedRecipes() {
-  if (window.yuvomi?.isModuleDisabled?.('meals')) {
+  if (isModuleDisabled('meals')) {
     state.plannedRecipeIds = new Set();
     return;
   }

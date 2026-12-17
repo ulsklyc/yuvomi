@@ -72,6 +72,7 @@ export interface RecipesModuleState {
   _stepperSeq: number;
   _search: RecipesSearch;
   _md: RecipesMasterDetail | null;
+  _paneId: string | null;
 }
 
 /** Calls from a lower part into a higher one; index.ts fills them on import. */

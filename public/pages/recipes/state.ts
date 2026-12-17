@@ -14,6 +14,8 @@ export const recipesMod: RecipesModuleState = {
   _search: null,
   /** Handle von Liste + Detail (utils/master-detail.js), gesetzt in render(). */
   _md: null,
+  /** Das Rezept, das die Detailspalte zuletzt gezeichnet hat (renderRecipePane). */
+  _paneId: null,
 };
 
 /** Calls from a lower part into a higher one; index.ts fills them on import. */

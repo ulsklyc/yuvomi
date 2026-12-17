@@ -6766,8 +6766,11 @@ test('der Zeilenname bricht in Wörtern, nicht in Zeichen', () => {
 
   // Die Rezeptzeile hatte drei Zeilenaktionen: 3 × 48 + 2 × 8 = 152px von 262px
   // Zeilenbreite bei 320px. Sie wandern unter 30rem ins geteilte Überlaufmenü.
-  assert.match(recipesJs, /import \{ popoverMenuHtml, installPopoverMenus \} from '\/utils\/popover-menu\.js'/,
-    'die Zeile muss das geteilte Überlaufmenü nutzen, keine vierte Eigenkonstruktion');
+  // Seit dem Schnitt (Phase 4) stehen die beiden Importe in zwei Teilen der Seite.
+  for (const name of ['popoverMenuHtml', 'installPopoverMenus']) {
+    assert.match(recipesJs, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '/utils/popover-menu\\.js'`),
+      'die Zeile muss das geteilte Überlaufmenü nutzen, keine vierte Eigenkonstruktion');
+  }
   assert.match(recipesJs, /id: `recipe-menu-\$\{recipe\.id\}`/, 'jede Zeile braucht eine eigene Menü-ID');
   assert.match(recipesJs, /installPopoverMenus\(page\)/, 'das Menü muss an der stabilen Seitenwurzel verdrahtet sein');
 

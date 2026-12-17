@@ -4,6 +4,7 @@
 
 import { navModuleAccess } from '/permissions.js';
 import { mayWritePath } from '/utils/module-access.js';
+import { isModuleDisabled } from '/shell/modules.ts';
 
 /**
  * Darf dieses Konto Rezepte schreiben? Regel 1 in utils/module-access.js
@@ -70,7 +71,7 @@ export const READ_SAFE_ACTIONS = new Set(['open-detail', 'to-shopping']);
 
 /** 'none' | 'read' | 'write' - was dieses Konto mit dem Vorrat darf. */
 export function pantryAccess() {
-  if (window.yuvomi?.isModuleDisabled?.('pantry')) return 'none';
+  if (isModuleDisabled('pantry')) return 'none';
   return navModuleAccess('pantry');
 }
 

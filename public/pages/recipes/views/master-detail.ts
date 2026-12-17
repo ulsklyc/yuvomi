@@ -5,6 +5,7 @@
 import { t } from '/i18n.js';
 import { mountMasterDetail, detailPaneHeaderEl } from '/utils/master-detail.js';
 import { detailFooterEl, withPrimaryEdit, closeDetailView, openDetailView } from '/components/detail-view.js';
+import { beginModalOpen } from '/components/modal.js';
 import { syncRowMode } from './list.ts';
 import { state, recipesMod, recipesHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
@@ -70,6 +71,15 @@ export function mountRecipeDetail(root: HTMLElement, signal?: AbortSignal | null
 export function renderRecipePane(id: string | number, body: HTMLElement) {
   const recipe = state.recipes.find((r) => String(r.id) === String(id));
   if (!recipe) return false;
+  // EIN ANDERES REZEPT IN DER SPALTE beendet, was noch auf eine Antwort
+  // wartet, um aufzugehen (#1997). Die Auswahl schreibt `?open=` per
+  // push/replaceState am Router vorbei (utils/master-detail.js), und das sieht
+  // der Oeffnungswunsch nicht; der alte Token verglich die Adresse mit
+  // (Lehre Budget 2b, writeTabToUrl). Dasselbe Rezept neu gezeichnet bleibt
+  // ein Wunsch. Unter der Schwelle geht ein Blatt per openModal auf - das
+  // beendet den Wunsch dort von selbst.
+  if (recipesMod._paneId !== String(id)) beginModalOpen();
+  recipesMod._paneId = String(id);
   // Bei `read` gibt es keinen Fuss: alle drei Knoepfe schreiben.
   // BEARBEITEN IST DER PRIMAERKNOPF AM ENDE DES FUSSES (R19, withPrimaryEdit) -
   // wie in jeder anderen Detailspalte; vorher stand es umrandet im Kopf.

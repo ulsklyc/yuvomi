@@ -2,7 +2,8 @@
  * Part of the recipes page; the entry and the order of the layers: recipes/index.ts.
  */
 
-import { isModalContextCurrent, closeModal as closeSharedModal, refocusAfterRender } from '/components/modal.js';
+import { isOwnModalOpen, closeModal as closeSharedModal, refocusAfterRender } from '/components/modal.js';
+import { showToast } from '/utils/toast-show.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
 import { state, recipesMod } from './state.ts';
@@ -51,9 +52,9 @@ export async function reportError(err: unknown, {
   ingredientName?: string | null;
   listId?: number | null;
 } = {}) {
-  window.yuvomi?.showToast(errorSentence(err, fallbackKey), 'danger');
+  showToast(errorSentence(err, fallbackKey), 'danger');
   if (!isGone(err)) return;
-  if (dialog && isModalContextCurrent(dialog)) await closeSharedModal({ force: true });
+  if (dialog && isOwnModalOpen(dialog)) await closeSharedModal({ force: true });
   // Wer die Seite inzwischen verlassen hat (oder neu betreten), bekommt weder
   // seinen Stand angefasst noch etwas gezeichnet.
   if (!stillShown(owner)) return;

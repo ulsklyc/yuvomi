@@ -5,11 +5,12 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
-import { captureOpenContext, isModalContextCurrent, openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext, isOwnModalOpen, refocusAfterRender } from '/components/modal.js';
+import { beginModalOpen, openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext, isOwnModalOpen, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { mayMatchIngredient } from '../access.ts';
 import { pantryChoices, pantrySelectOptionsHtml, applyHouseholdMatch, offerCurrentPantryItems } from '../pantry-choices.ts';
 import { reportError, stillShown, isSelectedPantryItemGone } from '../errors.ts';
+import { showToast } from '/utils/toast-show.js';
 import { renderIngredientSections } from '../views/detail.ts';
 import { openMatchIngredients } from '../views/pantry-match.ts';
 import { recipesMod } from '../state.ts';
@@ -23,16 +24,17 @@ export async function openPantryMatchModal(recipe: Recipe, ingredientName: strin
 
   let items: PantryChoice[] = [];
   const owner = recipesMod._container;
-  // Kommt der Vorrat erst, nachdem der Nutzer einen anderen Dialog geoeffnet
-  // oder die Seite verlassen hat, geht die Zuordnung nicht mehr auf (#1997).
-  const context = captureOpenContext();
+  // Kommt der Vorrat erst, nachdem der Nutzer einen anderen Dialog geoeffnet,
+  // ein anderes Rezept gewaehlt (renderRecipePane) oder die Seite verlassen
+  // hat, geht die Zuordnung nicht mehr auf (#1997).
+  const wish = beginModalOpen();
   try {
     items = pantryChoices(await api.get('/pantry'));
   } catch (err) {
     reportError(err, { owner, fallbackKey: 'recipes.ingredientMatchLoadError' });
     return;
   }
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
 
   openSharedModal({
     title: t('recipes.ingredientMatchTitle', { name: ingredientName }),
@@ -81,7 +83,7 @@ export async function openPantryMatchModal(recipe: Recipe, ingredientName: strin
           // spaete Antwort stehen, samt allem, was darin getippt ist (#1997).
           const ownDialog = isOwnModalOpen(dialog);
           closeSharedModal({ force: true, context: dialog });
-          window.yuvomi?.showToast(
+          showToast(
             pantryProductId === null ? t('recipes.ingredientMatchCleared') : t('recipes.ingredientMatchSaved'),
             'success',
           );
@@ -108,9 +110,9 @@ export async function openPantryMatchModal(recipe: Recipe, ingredientName: strin
           if (ownDialog) refocusAfterRender();
         } catch (err) {
           if (isSelectedPantryItemGone(err)) {
-            window.yuvomi?.showToast(errorSentence(err), 'danger');
+            showToast(errorSentence(err), 'danger');
             // Wie reportError: nur, solange Seite und Dialog noch dieselben sind.
-            if (!stillShown(owner) || !isModalContextCurrent(dialog)) return;
+            if (!stillShown(owner) || !isOwnModalOpen(dialog)) return;
             await offerCurrentPantryItems([panel.querySelector('#pantry-match-select')].filter(Boolean));
             return;
           }
@@ -135,16 +137,17 @@ export async function openPantryBulkMatchModal(recipe: Recipe) {
 
   let items: PantryChoice[] = [];
   const owner = recipesMod._container;
-  // Kommt der Vorrat erst, nachdem der Nutzer einen anderen Dialog geoeffnet
-  // oder die Seite verlassen hat, geht die Zuordnung nicht mehr auf (#1997).
-  const context = captureOpenContext();
+  // Kommt der Vorrat erst, nachdem der Nutzer einen anderen Dialog geoeffnet,
+  // ein anderes Rezept gewaehlt (renderRecipePane) oder die Seite verlassen
+  // hat, geht die Zuordnung nicht mehr auf (#1997).
+  const wish = beginModalOpen();
   try {
     items = pantryChoices(await api.get('/pantry'));
   } catch (err) {
     reportError(err, { owner, fallbackKey: 'recipes.ingredientMatchLoadError' });
     return;
   }
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
   const fields = open.map((ing: RecipeIngredient, i: number) => `
         <div class="form-group">
           <label class="form-label" for="pantry-bulk-match-${i}">${esc(ing.quantity ? `${ing.quantity} · ${ing.name}` : ing.name)}</label>
@@ -199,7 +202,7 @@ export async function openPantryBulkMatchModal(recipe: Recipe) {
           // Seite zeichnen und den Fokus nur zurueckgeben, wenn er es war (#1997).
           const ownDialog = isOwnModalOpen(dialog);
           closeSharedModal({ force: true, context: dialog });
-          window.yuvomi?.showToast(t('recipes.ingredientMatchSaved'), 'success');
+          showToast(t('recipes.ingredientMatchSaved'), 'success');
           if (!stillShown(owner)) return;
           renderIngredientSections(recipe);
           for (const other of touched) if (other !== recipe) renderIngredientSections(other);
@@ -213,9 +216,9 @@ export async function openPantryBulkMatchModal(recipe: Recipe) {
           }
           save.disabled = false;
           if (isSelectedPantryItemGone(err)) {
-            window.yuvomi?.showToast(errorSentence(err), 'danger');
+            showToast(errorSentence(err), 'danger');
             // Wie reportError: nur, solange Seite und Dialog noch dieselben sind.
-            if (!stillShown(owner) || !isModalContextCurrent(dialog)) return;
+            if (!stillShown(owner) || !isOwnModalOpen(dialog)) return;
             await offerCurrentPantryItems([...panel.querySelectorAll('select[data-ingredient-index]')]);
             return;
           }

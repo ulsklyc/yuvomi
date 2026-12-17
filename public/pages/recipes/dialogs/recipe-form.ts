@@ -17,6 +17,7 @@ import { renderRecipeList } from '../views/list.ts';
 import { selectOwnRecipe } from '../views/select.ts';
 import { reportError } from '../errors.ts';
 import type { Recipe, RecipeIngredient } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /* ENTFERNT: openRecipeReadModal (Nur-Lese-Modal fürs Kochen, Audit A1-21).
  *
@@ -176,7 +177,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
           // Die Pruefung des Bildes sagt ihren Satz; jeder andere Wurf (ein
           // Ladefehler, ein Programmfehler) den allgemeinen, nie seinen
           // eigenen, unuebersetzten Text (#1909).
-          window.yuvomi?.showToast(
+          showToast(
             ImageProblemType && err instanceof ImageProblemType ? err.sentence : t('common.errorGeneric'),
             'danger',
           );
@@ -313,7 +314,7 @@ export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => strin
     // In der Spalte steht das neue Rezept gleich rechts - wie eine neue Notiz
     // in Notizen. Darunter bleibt die Liste, wie sie war.
     if (createdId != null) selectOwnRecipe(createdId);
-    window.yuvomi?.showToast(mode === 'create' ? t('recipes.created') : t('recipes.updated'), 'success');
+    showToast(mode === 'create' ? t('recipes.created') : t('recipes.updated'), 'success');
   } catch (err) {
     saveBtn.disabled = false;
     reportError(err, { owner, dialog, recipeId: mode === 'create' ? null : recipe!.id });

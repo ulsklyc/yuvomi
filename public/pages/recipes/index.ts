@@ -55,6 +55,7 @@ export function openRecipeFromQuery() {
 export async function render(container: HTMLElement, { signal }: { signal?: AbortSignal | null } = {}) {
   recipesMod._container = container;
   recipesMod._md = null;
+  recipesMod._paneId = null;
 
   // `state` ueberlebt den Seitenwechsel. Wer zuletzt nach "Suppe" gesucht oder
   // auf Mealie gefiltert hat, kaeme sonst per Deep-Link auf eine Liste zurueck,

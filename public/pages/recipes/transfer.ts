@@ -10,6 +10,7 @@ import { state, chosenFactor, recipesMod } from './state.ts';
 import { reportError, stillShown } from './errors.ts';
 import { renderRecipeList } from './views/list.ts';
 import type { Recipe, RecipeIngredient } from './types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 export async function transferRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
   // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.js).
@@ -55,9 +56,9 @@ export async function transferRecipe(recipe: Recipe, btn: HTMLButtonElement | nu
         addedIds: res.data?.added_ids ?? [],
       });
     } else if (skipped > 0) {
-      window.yuvomi?.showToast(t('kitchen.transferAllPresent'), 'info');
+      showToast(t('kitchen.transferAllPresent'), 'info');
     } else {
-      window.yuvomi?.showToast(t('recipes.toShoppingNoIngredients'), 'info');
+      showToast(t('recipes.toShoppingNoIngredients'), 'info');
     }
   } catch (err: any) {
     reportError(err, { owner, recipeId: recipe.id, listId: target.id });

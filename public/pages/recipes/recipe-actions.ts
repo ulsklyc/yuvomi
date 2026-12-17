@@ -13,6 +13,7 @@ import { renderRecipeList } from './views/list.ts';
 import { stillShown, reportError } from './errors.ts';
 import { selectOwnRecipe } from './views/select.ts';
 import type { Recipe } from './types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 export async function removeRecipe(recipe: Recipe) {
   // Vor dem Ausblenden der Zeile: sonst verschwaende sie, und das
@@ -57,7 +58,7 @@ export async function removeRecipe(recipe: Recipe) {
       // mehr: dann steht das Rezept erst mit dem naechsten Bau wieder da.
       if (itemEl?.isConnected === false && stillShown(recipesMod._container)) renderRecipeList();
       if (wasSelected && recipesMod._md?.isSplit()) recipesMod._md.select(recipe.id, { history: 'replace' });
-      if (err) window.yuvomi?.showToast(errorSentence(err, 'common.unknownError'), 'danger');
+      if (err) showToast(errorSentence(err, 'common.unknownError'), 'danger');
     },
   });
 }
@@ -83,7 +84,7 @@ export async function duplicateRecipe(recipe: Recipe) {
     // Die Kopie ist das, was man als Naechstes bearbeitet: in der Spalte steht
     // sie deshalb gleich rechts.
     if (res.data?.id != null) selectOwnRecipe(res.data.id);
-    window.yuvomi?.showToast(t('recipes.duplicated'), 'success');
+    showToast(t('recipes.duplicated'), 'success');
   } catch (err) {
     reportError(err, { owner });
   }
