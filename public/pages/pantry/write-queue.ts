@@ -14,10 +14,13 @@
  *   stock-unknown   a take or undo ended with an open outcome: booked or not,
  *                   nobody knows until the stock is read again
  *
- * The module holds no DOM: what a transition means on the page (the row, the
- * filters, a toast) stays with the callers in stock.ts and quantity.ts. Its
- * transitions are tested on the module (test:pantry-write-queue) and, through
- * the page, by test:pantry-take.
+ * The phase (phaseOf) is a view derived from that state, not a machine that
+ * drives itself: the transitions are made by the callers in stock.ts and
+ * quantity.ts (a step queued or settled, a take or undo with an open outcome,
+ * a read that settles), which also say what one means on the page (the row,
+ * the filters, a toast). This module holds no DOM; it owns the queue, its
+ * timeout and the derived phase. Tested on the module
+ * (test:pantry-write-queue) and, through the page, by test:pantry-take.
  */
 
 import { intents, unknownStock } from './state.ts';
@@ -69,6 +72,12 @@ const batches = new Map<number, PantryBatchWrites>();
  * outcome (writeTimedOut, status 408): written or not, nobody knows, so the
  * caller treats it like a lost answer. The next write starts then, also when
  * the request ignored the abort.
+ *
+ * The abort is no guarantee that nothing lands: a request already on its way
+ * (a proxy's buffer, a network that held it) can still reach the server after
+ * a later write, and an absolute PATCH then writes over a take or a newer
+ * step. The client cannot see that; only the server can refuse it (#3388:
+ * optimistic concurrency for PATCH /pantry/:id).
  * @template T
  */
 export function queueWrite<T>(id: number, write: (signal: AbortSignal) => Promise<T>, running: PantryRunningWrite = { kind: 'step' }): Promise<T> {
