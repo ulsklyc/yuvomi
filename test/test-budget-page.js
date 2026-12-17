@@ -466,3 +466,76 @@ test('Abraeumen: jeder Modulzaehler aus budget/state.ts steht nach einem Fall wi
   const changed = keys.filter((key) => !Object.is(budgetMod[key], pristine[key]));
   assert.deepEqual(changed, [], `nach dem Abraeumen anders als beim Laden: ${changed.join(', ')}`);
 });
+
+// --------------------------------------------------------
+// Hard Constraints: keine Literale - als Regel ueber jeden gezeichneten Reiter
+// --------------------------------------------------------
+
+/* WARUM EIN REGEL-SCAN: Hier stand ein Negativ-Leser auf dem Quelltext
+ * ("kein `Loan repayment:`, kein `'Geschenke & Transfers'`, kein ` vs. `").
+ * Er kannte drei Saetze, die einmal falsch waren, und keinen vierten. Der Loader
+ * gibt jeden Text aus t() als seinen Key zurueck; was sonst sichtbar steht,
+ * muss eine Zahl, ein Betrag, ein Datum, ein Monatsname aus Intl oder eine
+ * Angabe der Fixture sein. Ein hartkodiertes Wort faellt in JEDEM Reiter auf. */
+const LITERAL_LOAN = {
+  id: 1, title: 'Autokredit', borrower: 'Sparkasse', total_amount: 1200, installment_count: 12, start_month: '2026-01', status: 'active',
+  currency: 'EUR', direction: 'borrowed', paid_count: 1, paid_amount: 100, remaining_amount: 1100, remaining_installments: 11,
+  payments: [{ id: 5, installment_number: 1, paid_date: '2026-10-01', amount: 100 }],
+};
+const LITERAL_PLANS = { plans: [{ category: 'housing', planned: 1000, actual: 950, ratio: 0.95, over: false, remaining: 50 }], savings: { goal: 500, actual: 1450, ratio: 2.9 }, isCurrentMonth: true };
+const LITERAL_STATS = {
+  range: 'month', from: '2026-10-01', to: '2026-10-31',
+  totals: { income: 2400, expenses: -950 },
+  series: Array.from({ length: 31 }, (_, i) => ({ period: `2026-10-${String(i + 1).padStart(2, '0')}`, income: i === 0 ? 2400 : 0, expenses: i === 4 ? -950 : 0 })),
+  byCategory: [{ category: 'housing', income: 0, expenses: -950 }, { category: 'Erwerbseinkommen', income: 2400, expenses: 0 }],
+};
+/** Was die Fixture selbst mitbringt: Titel, Namen, Partner. */
+const FIXTURE_WORDS = new Set(['Miete', 'Gehalt', 'Tanken', 'Clara', 'Girokonto', 'Autokredit', 'Sparkasse']);
+/** Monatsnamen kommen aus Intl (formatDate), nicht aus dem Quelltext. */
+const INTL_MONTHS = new Set(['long', 'short'].flatMap((month) => Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat('de-DE', { month: /** @type {'long' | 'short'} */ (month) }).format(new Date(2026, i, 15)).replace(/\.$/, ''))));
+
+/** @param {any} node @param {string[]} [out] */
+const visibleTexts = (node, out = []) => {
+  for (const child of node.childNodes ?? []) {
+    if (child.nodeType === 3) { const text = String(child.textContent).trim(); if (text) out.push(text); } else if (child.nodeType === 1) visibleTexts(child, out);
+  }
+  return out;
+};
+
+/** Der Rest eines Textes, wenn Keys, Zahlen, Betraege, Daten, Intl-Monate und Fixture-Angaben fort sind. */
+const literalRest = (/** @type {string} */ text) => text
+  .replace(/\b[a-z][A-Za-z]*(?:\.[A-Za-z_][\w]*)+(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})?/g, ' ')
+  .replace(/\d{4}-\d{2}-\d{2}/g, ' ')
+  .replace(/[+\-−]?\d[\d.,]*\s?(?:€|%)?/g, ' ')
+  .split(/[\s·:;,.()<>/+\-−€%|]+/)
+  .filter((word) => word && !FIXTURE_WORDS.has(word) && !INTL_MONTHS.has(word))
+  .join(' ');
+
+test('keine Literale: jeder Reiter zeigt nur, was t(), Intl oder die Daten liefern (Hard Constraints)', async () => {
+  const entries = [MIETE, GEHALT, TANKEN];
+  const answers = {
+    '/budget/loans': { data: { loans: [LITERAL_LOAN], summary: { active_count: 1, remaining_principal: 1100, remaining_installments: 11, paid_amount: 100 } } },
+    '/budget/plans': { data: LITERAL_PLANS },
+    '/budget/stats': { data: LITERAL_STATS },
+  };
+  /** @type {Record<string, string[]>} */
+  const found = {};
+  for (const tab of TABS) {
+    await withBudget({ tab, entries, accounts: [accountRow({ id: 4, name: 'Girokonto' })], answers }, async (page) => {
+      const texts = visibleTexts(page.doc.body);
+      assert.ok(texts.length > 10, `${tab}: Vorbedingung - der Reiter steht`);
+      const rest = texts.map(literalRest).filter(Boolean);
+      if (rest.length) found[tab] = rest;
+    });
+  }
+  assert.deepEqual(found, {}, 'sichtbarer Text ohne t(): ein Wort im Quelltext statt eines Locale-Keys');
+});
+
+test('keine Literale: der Vergleich mit dem Vormonat spricht ueber den Key, nicht ueber ein " vs. " im Template', async () => {
+  await withBudget({ entries: [MIETE, GEHALT, MIETE_SEP_LITERAL] }, async (page) => {
+    const trends = visibleTexts(page.container).filter((text) => text.startsWith('budget.trendDelta'));
+    assert.ok(trends.length >= 1, 'die Trendzeile steht');
+    for (const text of trends) assert.match(text, /^budget\.trendDelta\{"amount":"[^"]+","month":"[^"]+"\}$/, 'Betrag und Monat sind Parameter des Keys');
+  });
+});
+const MIETE_SEP_LITERAL = entryRow({ id: 5, title: 'Miete', amount: -900, category: 'housing', date: '2026-09-05' });

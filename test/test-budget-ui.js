@@ -650,17 +650,8 @@ test('die Datenreihen-Farben tragen ≥3:1 gegen den Seitengrund (WCAG 1.4.11)',
   }
 });
 
-// --------------------------------------------------------
-// Hard Constraints: keine Literale
-// --------------------------------------------------------
-
-test('keine hartkodierten Anzeigetexte in den Budget-Views', () => {
-  assert.doesNotMatch(budget, /Loan repayment:/);
-  assert.doesNotMatch(budget, /'Geschenke & Transfers'/);
-  // Das Vergleichswort der Trendzeile gehört in den Locale-Key, nicht ins Template.
-  assert.doesNotMatch(budget, /\}\s*vs\.\s*\$\{prevLabel\}/);
-  assert.match(budget, /t\('budget\.trendDelta'/);
-});
+// Hard Constraints, keine Literale: als Regel ueber jeden gezeichneten Reiter in
+// test:budget-page ("keine Literale").
 
 // --------------------------------------------------------
 // Geteilte Bausteine des Moduls (Critique 2026-07-30, P0)
