@@ -60,6 +60,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildOpenApiSpec } from '../server/openapi.js';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { compareVersions } from '../public/utils/version.js';
 import { CLIENT_OPERATIONS } from './openapi-client-operations.js';
 import { buildClientContract, SNAPSHOT_FILE } from './openapi-client-contract-snapshot.js';
 
@@ -354,6 +357,47 @@ test('nichts kommt still in den Client-Vertrag dazu', () => {
 test('kein neues Pflichtfeld bricht eine neue App gegen einen aelteren Server', () => {
   const breaks = requiredBreakingOlderServers(RECORDED_CONTRACT, buildClientContract(spec));
   assert.deepEqual(breaks, [], `\n${REQUIRED_MESSAGE}\n${breaks.join('\n')}\n`);
+});
+
+// #3272: die Probe oben vergleicht gegen RECORDED_CONTRACT - die Arbeitskopie von
+// openapi-client-contract.json. Ein PR, der ein neues Pflichtfeld UND die Liste in
+// derselben Aenderung schreibt (`--write`), bestand sie also immer: #2517 (created_by_name
+// u.a. an jeder Aufgabenantwort, Pflicht) tat das, die Probe blieb gruen, der Fund kam erst
+// im v2.100.0-Preflight (#3271). Hier wird stattdessen gegen den Stand des letzten
+// Release-Tags verglichen - den kennt eine aeltere App wirklich, die Arbeitskopie nicht.
+test('kein neues Pflichtfeld bricht eine neue App gegen den letzten veroeffentlichten Server', (t) => {
+  const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+  let tags;
+  try {
+    tags = execFileSync('git', ['tag', '--list', 'v*'], { cwd: repoRoot, encoding: 'utf8' })
+      .split('\n')
+      .filter((l) => /^v\d+\.\d+\.\d+$/.test(l))
+      .map((l) => l.slice(1));
+  } catch {
+    return t.skip('git nicht verfügbar');
+  }
+  if (tags.length === 0) {
+    return t.skip('kein Release-Tag im Checkout (flacher Klon) - ci.yml holt den Tag des '
+      + 'CHANGELOG-Abschnitts fuer test:changelog nach, der hier mitgilt');
+  }
+  const referenceVersion = tags.sort(compareVersions).at(-1);
+
+  let releasedText;
+  try {
+    releasedText = execFileSync('git', ['show', `refs/tags/v${referenceVersion}:test/openapi-client-contract.json`], {
+      cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch {
+    // Die Datei gibt es erst seit #255 - ein aelterer Tag kennt sie nicht, und ohne sie
+    // gibt es nichts, wogegen eine aeltere App geprueft werden koennte.
+    return t.skip(`v${referenceVersion} kennt test/openapi-client-contract.json noch nicht`);
+  }
+  const releasedContract = JSON.parse(releasedText);
+
+  const breaks = requiredBreakingOlderServers(releasedContract, buildClientContract(spec));
+  assert.deepEqual(breaks, [], `\nGegen v${referenceVersion} verglichen, nicht gegen die Arbeitskopie `
+    + `(#3272 - eine Umschreibung der Liste im selben PR darf das hier nicht verdecken):\n`
+    + `${REQUIRED_MESSAGE}\n${breaks.join('\n')}\n`);
 });
 
 test('die Pflichtfeld-Pruefung trennt bekannte von neuen Feldern', () => {
