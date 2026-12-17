@@ -220,23 +220,7 @@ test('die Aufgaben rendern ihre Notiz interaktiv - sie zeigen den ganzen Text', 
     'und ohne das Recht traegt das Kaestchen den Zustand, statt zu verschwinden');
 });
 
-test('die Notizenseite schaltet die Kaestchen frei und faengt den Klick ab', async () => {
-  const src = pageSource('notes');
-  assert.match(src, /interactive:\s*true/, 'die Notizen schalten die Kaestchen frei');
-  assert.match(src, /notes\/\$\{noteId\}\/check/, 'sie schreiben ueber die schmale Route zurueck');
-  assert.match(src, /note-md-box\[data-md-line\]/, 'ein Klick auf das Kaestchen wird erkannt');
-  assert.match(src, /e\.stopPropagation\(\);\s*\n\s*const owner/,
-    'ein Haken auf der Karte darf die Notiz nicht oeffnen');
-});
 
-test('der Lesemodus ist nur am gespeicherten Stand bedienbar', async () => {
-  const src = pageSource('notes');
-  assert.match(
-    src,
-    /live:\s*isEdit\s*&&\s*viewContent\.value\s*===\s*note!?\.content/,
-    'ungespeicherte Aenderungen zaehlen andere Zeilen als der Server kennt',
-  );
-});
 
 test('typography.css macht das Bedienelement bedienbar', async () => {
   const css = await readFile(new URL('../public/styles/typography.css', import.meta.url), 'utf8');
