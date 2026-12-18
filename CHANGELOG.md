@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`GET /api/v1/pantry` documents its 200 answer with a schema** (#3346). It only promised
+  "Successful response" before, so `data`, `products`, `locations` and `categories` could not be
+  validated against the document - the pantry page's golden master (#3348) had to check its stub
+  against a live response instead of the spec.
 - **A task's due date goes in one step, and its reminders go with it.** The task read view
   has a "Remove due date" entry in its "More" menu, and the edit dialog a "Remove due date"
   button under date and time; both clear date and time together, with the countdown flag. When
