@@ -6729,6 +6729,7 @@
         "reward": "Nagroda",
         "noteOptional": "Notatka (opcjonalnie)",
         "notePlaceholder": "np. na sobotę",
+        "requestNote": "„{{note}}”",
         "balance": "Saldo",
         "cost": "Koszt",
         "remaining": "Pozostało",

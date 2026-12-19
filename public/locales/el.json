@@ -6433,6 +6433,7 @@
         "reward": "Βραβείο",
         "noteOptional": "Σημείωση (προαιρετικό)",
         "notePlaceholder": "π.χ. για το Σάββατο",
+        "requestNote": "«{{note}}»",
         "balance": "Υπόλοιπο",
         "cost": "Κόστος",
         "remaining": "Υπόλοιπο",

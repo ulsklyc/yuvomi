@@ -10,7 +10,7 @@ import { html, nothing } from 'lit-html';
 import { openModal, closeModal, beginModalOpen } from '/components/modal.js';
 import { state } from '../state.ts';
 import { isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, avatar, icons, balances, nextRewardHint, redeemVerb, dialogBody } from '../common.ts';
-import { LEDGER_ICON, ledgerReason, decayBaseHtml, decayNoteHtml } from '../views/ledger.ts';
+import { LEDGER_ICON, ledgerReason, decayBaseHtml, decayNoteHtml, requestNoteHtml } from '../views/ledger.ts';
 import { openRedeemModal } from './redeem.ts';
 import type { LedgerRow } from '../types.ts';
 
@@ -31,7 +31,7 @@ export async function openMemberDetail(memberId: number) {
     const positive = row.delta > 0;
     return html`<li class="list-row rw-ledger-row rw-ledger-row--compact">
       <span class="rw-ledger-row__icon rw-ledger-row__icon--${row.type}"><i data-lucide="${LEDGER_ICON[row.type] || 'circle'}" aria-hidden="true"></i></span>
-      <div class="list-row__main"><p class="list-row__name rw-ledger-row__reason">${ledgerReason(row)}</p><p class="list-row__meta rw-ledger-row__meta">${dateText(row.created_at)}${decayNoteHtml(row)}</p></div>
+      <div class="list-row__main"><p class="list-row__name rw-ledger-row__reason">${ledgerReason(row)}</p><p class="list-row__meta rw-ledger-row__meta">${dateText(row.created_at)}${requestNoteHtml(row.note)}${decayNoteHtml(row)}</p></div>
       <span class="rw-delta ${positive ? 'rw-delta--pos' : 'rw-delta--neg'}">${decayBaseHtml(row)}${positive ? '+' : '−'}${fmtPoints(Math.abs(row.delta))}</span>
     </li>`;
   }) : html`<li class="list-row rw-ledger-row rw-ledger-row--compact"><p class="list-row__meta rw-ledger-row__meta">${t('rewards.emptyLedgerBody')}</p></li>`;

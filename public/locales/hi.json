@@ -6433,6 +6433,7 @@
         "reward": "इनाम",
         "noteOptional": "टिप्पणी (वैकल्पिक)",
         "notePlaceholder": "जैसे शनिवार के लिए",
+        "requestNote": "\"{{note}}\"",
         "balance": "शेष",
         "cost": "लागत",
         "remaining": "शेष",

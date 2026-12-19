@@ -6433,6 +6433,7 @@
         "reward": "Reward",
         "noteOptional": "Note (optional)",
         "notePlaceholder": "e.g. for Saturday",
+        "requestNote": "“{{note}}”",
         "balance": "Balance",
         "cost": "Cost",
         "remaining": "Remaining",

@@ -75,7 +75,11 @@ export interface RewardInput {
   is_active?: boolean;
 }
 
-/** A points entry of GET /rewards/ledger. `reason` and `task_id` are null where the caller may not see them. */
+/**
+ * A points entry of GET /rewards/ledger. `reason` and `task_id` are null where the caller may not see them.
+ * `note` is the free text of the request behind a redemption entry: null without a request, and null where the
+ * caller may not read the request (the server answers it only for its own member and for those who decide requests).
+ */
 export interface LedgerRow extends AvatarFields {
   id: number;
   user_id: number;
@@ -87,6 +91,7 @@ export interface LedgerRow extends AvatarFields {
   decay_days: number | null;
   base_points: number | null;
   redemption_id: number | null;
+  note: string | null;
   created_at: string;
   actor_name?: string | null;
 }
