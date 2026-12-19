@@ -1,0 +1,188 @@
+/**
+ * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
+ *
+ * A STEP THE PAGE COULD NOT SEND BEFORE IT ENDED (#3339/3). On pagehide the
+ * stepper flushes its waiting step with keepalive, in the batch's write queue.
+ * With a take or an undo still on its way in front of it, the step waits for
+ * that booking - and a page that really ends meanwhile never sends it.
+ * Sending it at once would be worse: the step is an absolute quantity counted
+ * from the stock before the booking, and landing after it, it would erase it.
+ *
+ * So the step is parked here, in localStorage, and decided on the next load
+ * of the page: is the batch now exactly where the booking leaves the stock
+ * the step was counted from, the booking landed and nothing else moved it,
+ * and the step goes out on top of it (its net steps). Anything else - the
+ * booking did not land, another device changed the batch, the batch is gone -
+ * writes nothing, and the user hears that the change was not taken over.
+ *
+ * Only ids, amounts and the unit are kept, never a token. An entry belongs
+ * to the user who parked it (another user on the same device drops it, and
+ * nobody signed in parks nothing) and to the household of this origin
+ * (localStorage is per origin, an instance is one household).
+ *
+ * An entry also names the page that parked it (PAGE_INSTANCE, one per load
+ * of the document, not per render): a page that went to the background or
+ * left the pantry and came back still lives and sends its own step, so it
+ * neither decides nor clears what it parked itself, and another tab never
+ * clears an entry of this one.
+ *
+ * The next load compares numbers only, so another change that happens to
+ * leave the same stock looks like the booking (ABA). The window is kept
+ * short for that, two hours: an older entry is not written, the user hears
+ * about it. A version check on the server (#3388) would let it grow again.
+ */
+
+import { normalizePantryQuantity } from '/shared/pantry-units.js';
+import { PANTRY_OUTBOX_KEY as OUTBOX_KEY } from '/utils/pantry-outbox.js';
+
+/** How long a parked step may be written on the next load; older ones are only told. */
+const OUTBOX_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * This load of the page: a random id per document, so an entry tells the page
+ * that parked it from any other (another tab, a later load). Not
+ * crypto.randomUUID: a self-hosted instance on a plain LAN address is no
+ * secure context.
+ */
+export const PAGE_INSTANCE = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/** A step parked on pagehide behind a take or an undo of its batch, to be written on top of it. */
+interface PantryParkedReplay {
+  /** The batch (pantry item id). */
+  batch: number;
+  /** The server stock the step was counted from, before the booking in front of it. */
+  base: number;
+  /** The steps the user tapped from `base`: what the step adds on top of the stock. */
+  net: number;
+  /** The booking that was on its way in front of the step. */
+  booking: { kind: 'take' | 'undo'; amount: number };
+  /** The unit the amounts are in: a batch now in another unit is not written. */
+  unit: string;
+  /** When it was parked (ms since the epoch). */
+  at: number;
+  /** The user who parked it. */
+  user: number;
+  /** The page load that parked it (PAGE_INSTANCE). */
+  page: string;
+}
+
+/**
+ * A step parked behind more than that one booking, or on a stock not known:
+ * where the next load finds the batch says nothing about whether the step
+ * belongs on top. It is never written; the next load only tells the user
+ * that the change was not taken over, so no step is lost without a word.
+ */
+interface PantryParkedNotice {
+  batch: number;
+  notice: true;
+  at: number;
+  user: number;
+  page: string;
+}
+
+type PantryParkedStep = PantryParkedReplay | PantryParkedNotice;
+
+function isParkedStep(entry: unknown): entry is PantryParkedStep {
+  const e = entry as (PantryParkedReplay & { notice?: unknown }) | null;
+  if (!e || !Number.isInteger(e.batch) || e.batch <= 0 || !Number.isFinite(e.at)) return false;
+  if (!Number.isInteger(e.user) || typeof e.page !== 'string') return false;
+  if (e.notice === true) return true;
+  return Number.isFinite(e.base) && Number.isFinite(e.net) && typeof e.unit === 'string'
+    && (e.booking?.kind === 'take' || e.booking?.kind === 'undo') && Number.isFinite(e.booking.amount);
+}
+
+/** Whether a parked step is only a notice (PantryParkedNotice). */
+export function isNotice(entry: PantryParkedStep): entry is PantryParkedNotice {
+  return 'notice' in entry && entry.notice === true;
+}
+
+function readAll(): PantryParkedStep[] {
+  try {
+    const raw = localStorage.getItem(OUTBOX_KEY);
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.filter(isParkedStep) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeAll(list: PantryParkedStep[]): void {
+  try {
+    if (list.length) localStorage.setItem(OUTBOX_KEY, JSON.stringify(list));
+    else localStorage.removeItem(OUTBOX_KEY);
+  } catch {
+    // Storage full or blocked: the step is lost as before #3339/3.
+  }
+}
+
+/** What a caller hands to parkStep: the page that parks it is this one. */
+type PantryParkedInput = DistributiveOmit<PantryParkedStep, 'page' | 'user'> & { user: number | null };
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+/**
+ * Parks the step of a batch for this page; a step this page parked before for
+ * the same batch is replaced. Nobody signed in: nothing is parked, nobody
+ * could have it decided.
+ */
+export function parkStep(entry: PantryParkedInput): void {
+  if (entry.user === null) return;
+  const parked = { ...entry, user: entry.user, page: PAGE_INSTANCE } as PantryParkedStep;
+  writeAll([...readAll().filter((e) => !(e.batch === entry.batch && e.page === PAGE_INSTANCE)), parked]);
+}
+
+/**
+ * The page lives on and the step's own write goes out: what this page parked
+ * for the batch is void. An entry of another tab stays; that tab decides it.
+ */
+export function unparkStep(batch: number): void {
+  const list = readAll();
+  if (list.some((e) => e.batch === batch && e.page === PAGE_INSTANCE)) {
+    writeAll(list.filter((e) => !(e.batch === batch && e.page === PAGE_INSTANCE)));
+  }
+}
+
+/**
+ * The parked steps to decide on this load, taken out of storage. An entry
+ * `stays` stays in storage untouched (one this page parked itself, or a
+ * batch this page is writing right now). Of the rest, the ones of `user` are
+ * returned; another user's are dropped without a word. Nobody signed in:
+ * nothing is taken.
+ */
+export function takeParkedSteps(user: number | null, stays: (entry: PantryParkedStep) => boolean): PantryParkedStep[] {
+  if (user === null) return [];
+  const list = readAll();
+  if (!list.length) return [];
+  const kept = list.filter(stays);
+  if (kept.length === list.length) return [];
+  writeAll(kept);
+  return list.filter((e) => !kept.includes(e) && e.user === user);
+}
+
+/** Whether a parked step is too old (or from a clock ahead) to be written; it is only told then. */
+export function parkedTooOld(entry: PantryParkedStep, now: number): boolean {
+  return now - entry.at < 0 || now - entry.at > OUTBOX_MAX_AGE_MS;
+}
+
+/**
+ * The stock the booking leaves behind on `base`, as the server books it
+ * (routes/pantry.js shiftQuantity: MIN(max, MAX(0, ROUND(q + delta, 2)))).
+ */
+export function stockAfterBooking(entry: PantryParkedReplay): number {
+  // The route normalizes the amount before it books (routes/pantry.js, take
+  // and undo), with the same shared function: an amount of 1.005 books 1.
+  const amount = normalizePantryQuantity(entry.booking.amount, { fallback: 0 });
+  // The base is a stock the server stored (the state holds nothing else), on
+  // the same grid of two decimals: the server's SQL ROUND only ever sees a
+  // sum of two such numbers plus binary noise, and rounds it as
+  // normalizePantryQuantity does (test:pantry-outbox holds this against the
+  // real take and undo routes).
+  const { base } = entry;
+  return normalizePantryQuantity(entry.booking.kind === 'take' ? base - amount : base + amount, { fallback: base });
+}
+
+/** Whether the batch stands where the booking leaves it, so the step may go out on top. */
+export function bookingLanded(entry: PantryParkedReplay, stock: unknown): boolean {
+  if (stock == null || stock === '') return false;
+  const now = normalizePantryQuantity(stock, { fallback: NaN });
+  return Number.isFinite(now) && now === stockAfterBooking(entry);
+}

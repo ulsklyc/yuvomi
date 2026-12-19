@@ -23,350 +23,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-
-/** The stubs read globals; untyped on purpose, like the API answers they stand for. */
-const G = /** @type {any} */ (globalThis);
-
-G.HTMLElement = class HTMLElement {};
-G.customElements = { define() {}, get() { return undefined; } };
-
-/** A generic node: enough for the row the page refreshes in place. */
-function makeNode() {
-  /** @type {Map<string, string>} */
-  const attrs = new Map();
-  /** @type {any} */
-  const node = {
-    style: {}, dataset: {}, children: [], html: '',
-    className: '', textContent: '', type: '', hidden: false, disabled: false,
-    isConnected: true,
-    classList: { add() {}, remove() {}, toggle() {} },
-    /** @param {string} name @param {unknown} value */
-    setAttribute(name, value) { attrs.set(name, String(value)); },
-    /** @param {string} name */
-    removeAttribute(name) { attrs.delete(name); },
-    /** @param {string} name */
-    getAttribute(name) { return attrs.has(name) ? attrs.get(name) : null; },
-    /** @param {any} child */
-    appendChild(child) { node.children.push(child); return child; },
-    /** @param {any[]} kids */
-    append(...kids) { node.children.push(...kids); },
-    /** @param {any[]} kids */
-    prepend(...kids) { node.children.unshift(...kids); },
-    replaceChildren() { node.children = []; },
-    replaceWith() {},
-    /** @param {string} _where @param {string} html */
-    insertAdjacentHTML(_where, html) { node.html += html; },
-    addEventListener() {},
-    querySelector() { return null; },
-    querySelectorAll() { return []; },
-    closest() { return null; },
-    focus() {},
-  };
-  return node;
-}
-
-/** @type {Record<string, Function[]>} the window listeners the page bound, by event */
-const windowListeners = {};
-G.window = {
-  matchMedia: () => ({ matches: false }),
-  /** @param {string} type @param {Function} fn */
-  addEventListener(type, fn) { (windowListeners[type] ??= []).push(fn); },
-  yuvomi: {},
-};
-G.location = { pathname: '/pantry' };
-G.document = {
-  createElement: () => makeNode(),
-  getElementById: () => null,
-  querySelector: () => null,
-  querySelectorAll: () => [],
-  addEventListener() {},
-  documentElement: { lang: 'de' },
-  activeElement: null,
-};
-
-/** The page's test handle, untyped: its state holds plain API rows. */
-const P = /** @type {any} */ ((await import('../public/pages/pantry/index.ts')).__test);
-
-const BUTTER_ID = 7;
-
-/**
- * Waits until `ready()` holds, one timer turn at a time, so a debounced write
- * and every answer queued behind it can run. Fails after a bounded number of
- * turns instead of hanging.
- * @param {() => boolean} ready
- * @param {string} what
- */
-async function until(ready, what) {
-  for (let turn = 0; turn < 2000; turn += 1) {
-    if (ready()) return;
-    await new Promise((resolve) => setTimeout(resolve, 1));
-  }
-  assert.fail(`timed out waiting for: ${what}`);
-}
-
-/**
- * One macrotask turn: every promise chain already started has run to its end.
- * For the cases that assert something did NOT happen - the continuation under
- * test is a microtask chain, so after this turn it has either acted or not.
- */
-const drain = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-/** Every gate a case opened: cleanup() releases them, so a failed case cannot block the batch's write queue for the next. */
-/** @type {Array<() => void>} */
-const openGates = [];
-
-/** @returns {{ promise: Promise<void>, release: () => void }} */
-function gate() {
-  /** @type {() => void} */
-  let release = () => {};
-  const promise = new Promise((resolve) => { release = () => resolve(undefined); });
-  openGates.push(release);
-  return { promise, release };
-}
-
-/**
- * A stub server with a quantity of its own. A take subtracts (down to 0), an
- * undo adds, a PATCH sets - as server/routes/pantry.js does - and a take with
- * a key it has seen answers with the first answer, as the idempotency layer
- * does. Per kind of request (`take`, `undo`, `patch`):
- *   - `hold[op]` keeps the next one in transit: it reaches the server only
- *     when released, so a later request can overtake it;
- *   - `holdAnswer[op]` books the next one at once and holds its ANSWER;
- *   - `lose[op]` books the next one, and its 200 body never arrives
- *     (apiFetch() returns null).
- * `hold.get` holds the next GET /pantry the same way; `offline` makes every
- * GET fail like a lost connection (status 0).
- * @param {number} quantity
- */
-function stubServer(quantity) {
-  const server = {
-    quantity,
-    /** @type {string[]} what reached the server, in order */
-    log: /** @type {string[]} */ ([]),
-    /** @type {Record<string, { promise: Promise<void>, release: () => void } | undefined>} */
-    hold: {},
-    /** @type {Record<string, { promise: Promise<void>, release: () => void } | undefined>} */
-    holdAnswer: {},
-    /** @type {Record<string, boolean>} */
-    lose: {},
-    /** @type {number} requests sent and not yet answered */
-    open: 0,
-    /** @type {string[]} the GETs that were answered */
-    reads: /** @type {string[]} */ ([]),
-    /** @type {string[]} the Idempotency-Key of every take, in order */
-    keys: /** @type {string[]} */ ([]),
-    offline: false,
-    /** a held GET reads the stock when released, not when it arrived */
-    readLate: false,
-    /** @type {Record<string, number>} the next request of that kind is refused with this status, nothing booked */
-    refuse: /** @type {Record<string, number>} */ ({}),
-  };
-  /** @type {Map<string, any>} */
-  const seenKeys = new Map();
-  const row = () => ({ ...P.state.items.find((/** @type {any} */ i) => i.id === BUTTER_ID), quantity: server.quantity });
-  /** @param {string} op */
-  const transit = async (op) => {
-    const held = server.hold[op];
-    server.hold[op] = undefined;
-    if (held) await held.promise;
-  };
-  /** @param {string} op @param {any} answer */
-  const answerOf = async (op, answer) => {
-    const held = server.holdAnswer[op];
-    server.holdAnswer[op] = undefined;
-    if (held) await held.promise;
-    if (server.lose[op]) { server.lose[op] = false; return null; }
-    return answer;
-  };
-  G.__apiStub = {
-    post: async (/** @type {string} */ path, /** @type {any} */ body, /** @type {any} */ opts) => {
-      server.open += 1;
-      try {
-        if (path.endsWith('/take/undo')) {
-          await transit('undo');
-          server.quantity += body.amount;
-          server.log.push(`undo +${body.amount} -> ${server.quantity}`);
-          return await answerOf('undo', { data: row() });
-        }
-        await transit('take');
-        if (server.refuse.take) {
-          const status = server.refuse.take;
-          delete server.refuse.take;
-          throw Object.assign(new Error('refused'), { status, data: {} });
-        }
-        const key = opts?.headers?.['Idempotency-Key'];
-        server.keys.push(key);
-        if (key && seenKeys.has(key)) {
-          server.log.push('take replayed');
-          return await answerOf('take', seenKeys.get(key));
-        }
-        const taken = Math.min(server.quantity, body.amount);
-        server.quantity -= taken;
-        server.log.push(`take -${taken} -> ${server.quantity}`);
-        const answer = { data: row(), taken };
-        if (key) seenKeys.set(key, answer);
-        return await answerOf('take', answer);
-      } finally {
-        server.open -= 1;
-      }
-    },
-    get: async (/** @type {string} */ path) => {
-      if (server.offline) throw Object.assign(new Error('offline'), { status: 0 });
-      server.reads.push(path);
-      // What the server holds when the request arrives; a held GET answers that later.
-      // With `readLate`, a held GET reads when it is released (it was slow on the server's side).
-      const read = () => ({ data: [row()], products: P.state.products, locations: [], categories: [] });
-      const answer = read();
-      await transit('get');
-      return server.readLate ? read() : answer;
-    },
-    patch: async (/** @type {string} */ _path, /** @type {any} */ body, /** @type {any} */ opts) => {
-      server.open += 1;
-      try {
-        await transit('patch');
-        if (server.refuse.patch != null) {
-          const status = server.refuse.patch;
-          delete server.refuse.patch;
-          throw Object.assign(new Error('refused'), { status, data: {} });
-        }
-        server.quantity = body.quantity;
-        server.log.push(`patch ${body.quantity}${opts?.keepalive ? ' keepalive' : ''}`);
-        return { data: row() };
-      } finally {
-        server.open -= 1;
-      }
-    },
-  };
-  return server;
-}
-
-/** The row of the batch: the two places refreshRowQuantity touches, and its stepper. */
-function makeRow(step = 100) {
-  const quantityEl = makeNode();
-  const minus = makeNode();
-  const stepper = makeNode();
-  stepper.dataset.step = String(step);
-  const row = makeNode();
-  row.querySelector = (/** @type {string} */ sel) => {
-    if (sel === '.pantry-row__quantity') return quantityEl;
-    if (sel === '[data-action="decrease"]') return minus;
-    if (sel === '.pantry-stepper') return stepper;
-    return null;
-  };
-  return { row, quantityEl };
-}
-
-/**
- * A take-dialog panel whose fields are plain objects; listeners are kept per selector and event.
- * @param {Record<string, string>} [values]
- */
-function takePanel(values = {}) {
-  /** @type {Record<string, any>} */
-  const fields = {};
-  /** @type {Record<string, any>} */
-  const on = {};
-  const panel = {
-    /** @param {string} sel */
-    querySelector: (sel) => {
-      fields[sel] ??= {
-        value: values[sel] ?? '', dataset: {}, hidden: false, disabled: false, textContent: '',
-        /** @param {string} type @param {Function} fn */
-        addEventListener(type, fn) { on[`${sel} ${type}`] = fn; },
-      };
-      return fields[sel];
-    },
-    querySelectorAll: () => [],
-  };
-  return { panel, fields, on };
-}
-
-/** @param {any[]} closed */
-function takeHandle(closed) {
-  return {
-    signal: new AbortController().signal,
-    isOpen: () => true,
-    close: async (/** @type {any} */ opts) => { closed.push(opts); return true; },
-  };
-}
-
-/** Butter, 250 g, one batch on a stub page with its row and live region. */
-function stage(quantity = 250) {
-  P.intents.clear();
-  P.resetLoadOrderForTest();
-  P.state.items = [{
-    id: BUTTER_ID, product_id: 70, name: 'Butter', quantity, unit: 'g',
-    min_quantity: null, expires_on: null, category: 'Sonstiges', location_id: null,
-  }];
-  P.state.products = [{ id: 70, name: 'Butter', unit: 'g', category: 'Sonstiges', min_quantity: null }];
-  P.state.locations = [];
-  P.state.categories = [];
-  P.state.filter = 'all';
-  P.state.query = '';
-  const live = makeNode();
-  const { row, quantityEl } = makeRow();
-  P.setContainerForTest({
-    /** @param {string} sel */
-    querySelector: (sel) => {
-      if (sel === '#pantry-live') return live;
-      if (sel === `.pantry-row[data-id="${BUTTER_ID}"]`) return row;
-      return null;
-    },
-    querySelectorAll: () => [],
-    isConnected: true,
-  });
-  P.setQuantityDebounceMsForTest(5);
-  /** @type {any[]} */
-  const toasts = [];
-  G.window.yuvomi = {
-    showToast: (/** @type {string} */ msg, /** @type {string} */ type, /** @type {number} */ _d, /** @type {any} */ action) => {
-      toasts.push({ msg, type, action });
-      return true;
-    },
-  };
-  /** @type {any[]} */
-  const closed = [];
-  /** @type {any[]} */
-  const opened = [];
-  G.__openModal = (/** @type {any} */ opts) => { opened.push(opts); return takeHandle(closed); };
-  G.__closeModal = () => true;
-  return { row, quantityEl, toasts, closed, opened };
-}
-
-function cleanup() {
-  for (const release of openGates.splice(0)) release();
-  for (const intent of P.intents.values()) clearTimeout(intent.timer);
-  P.intents.clear();
-  P.resetLoadOrderForTest();
-  P.state.items = [];
-  P.state.products = [];
-  P.setContainerForTest(null);
-  P.setQuantityDebounceMsForTest(null);
-  G.window.yuvomi = {};
-  for (const key of ['__apiStub', '__openModal', '__closeModal', '__whenModalClosed', '__modalContextId']) delete G[key];
-}
-
-const butter = () => P.state.items.find((/** @type {any} */ i) => i.id === BUTTER_ID);
-
-/**
- * Takes `amount` through the real dialog, waits for the answer and returns
- * the undo of its toast.
- * @param {ReturnType<typeof stage>} page
- * @param {string} amount
- */
-async function take(page, amount) {
-  const before = page.toasts.length;
-  P.openTakeModal(butter());
-  const { panel, on } = takePanel({ '#pantry-take-amount': amount });
-  page.opened.at(-1).onSave(panel);
-  await on['#pantry-take-form submit']({ preventDefault() {} });
-  await until(() => page.toasts.length > before, 'the take toast');
-  const undo = page.toasts.at(-1).action;
-  assert.equal(typeof undo, 'function', 'the take toast carries its undo');
-  return /** @type {() => Promise<void>} */ (undo);
-}
-
-/** Everything sent has an answer and no step waits for its write. */
-const quiet = (/** @type {{ open: number }} */ server) => () => server.open === 0 && P.intents.size === 0;
+import {
+  G, windowListeners, makeNode, P, BUTTER_ID, until, drain, gate, stubServer, takePanel, takeHandle, stage, cleanup, butter, take, quiet,
+} from './pantry-take-harness.js';
 
 // --------------------------------------------------------
 // 1. take, undo and the stepper write one after another
@@ -1426,6 +1085,104 @@ test('#3339/1: the original PATCH fails while its keepalive resend landed: the b
     P.adjustQuantity(butter(), -1, page.row);
     await until(() => server.log.length === 2 && quiet(server)(), 'the next step to settle');
     assert.deepEqual(server.log, ['patch 150 keepalive', 'patch 50'], 'two steps of 100 from 250');
+  } finally {
+    cleanup();
+  }
+});
+
+// --------------------------------------------------------
+// 5. the later edge cases of #3339 (7-12)
+// --------------------------------------------------------
+
+test('#3339/12: the retry after a 429 is no possible replay: the waiting step keeps its place and the list reads nothing', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    server.refuse.take = 429;
+    P.openTakeModal(butter());
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 1, 'the refusal');
+    // A step down while the dialog is still open, waiting for its debounce.
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => page.toasts.length === 2 && quiet(server)(), 'the retry and the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'patch 120'],
+      'the rate limit answered before the route: the retry is the first take, and the step moves by it');
+    assert.deepEqual(server.reads, [], 'nothing was open, nothing to read');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/10: a step tapped after a reload that already holds the take is not moved by the take again', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    // Take 30: booked at once (250 -> 220), its answer held.
+    const answer = gate();
+    server.holdAnswer.take = answer;
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    P.openTakeModal(butter());
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    await until(() => server.log.length === 1, 'the take to be booked');
+    // A reload from outside the queue (a save, the location manager) lands first: 220, the take included.
+    await P.loadPantry();
+    assert.equal(butter().quantity, 220);
+    // One step down from the 220 shown: 120.
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    answer.release();
+    await until(() => quiet(server)() && server.log.length === 2, 'the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'patch 120'], 'the take counts once (Codex on #3335: PATCH 90)');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/8: a second tap after a load that did not settle the unknown batch keeps the base of the first', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    const undo = await take(page, '30');
+    // The undo is booked (220 -> 250), its answer lost, and the reload fails offline: unknown, the row shows 220.
+    server.lose.undo = true;
+    server.offline = true;
+    await undo();
+    await drain();
+    server.offline = false;
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    assert.equal(P.quantityOf(butter()), 120);
+    // A load from outside (a save) lands and does not settle: the state says 250, the row 120.
+    await P.loadPantry();
+    // A second step down: 20 shown, two steps of 100 from the 220 the first one counted from.
+    P.adjustQuantity(butter(), -1, page.row);
+    assert.equal(P.quantityOf(butter()), 20);
+    await until(() => quiet(server)() && server.log.length === 3, 'the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'patch 50'],
+      'the step reads 250 and writes two steps below it, not 20');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/10: a step waiting through a take and its undo is moved by both, each from where the last one left it', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    // One step of 100 down (250 -> 150) waits for its debounce.
+    P.setQuantityDebounceMsForTest(200);
+    P.adjustQuantity(butter(), -1, page.row);
+    // A take of 30 lands (220) and moves the step to 120; its undo lands (250) and moves it back to 150.
+    const undo = await take(page, '30');
+    await undo();
+    await until(() => server.log.length === 3 && quiet(server)(), 'the step to settle');
+    assert.deepEqual(server.log, ['take -30 -> 220', 'undo +30 -> 250', 'patch 150'],
+      'the step counts from the stock the undo left, not twice from the one before the take');
   } finally {
     cleanup();
   }

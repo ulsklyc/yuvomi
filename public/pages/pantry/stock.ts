@@ -5,6 +5,8 @@
 // The rule of a dose (#2069): a key per action, kept when the outcome is open.
 import { doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
 import { normalizePantryQuantity } from '/shared/pantry-units.js';
+import { api } from '/api.js';
+import { showToast } from '/utils/toast-show.js';
 import { t } from '/i18n.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { pantryMod, pantryHooks, intents, unknownStock, settledAt } from './state.ts';
@@ -14,39 +16,50 @@ import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
+import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE } from './outbox.ts';
 
 /**
  * The quantity the server answered a take or its undo with, into the state
  * and the row: only the quantity, like a confirmed step (adjustQuantity). The
  * row, its product's total and the live region follow as after a step.
  *
- * A step that still waits for its write was counted from the stock before
- * this take or undo, and it moves by `shift`, what the take or undo moved
- * (#3307): 250 g, 30 taken, one step of 100 down shows 120; the undo puts 30
- * back, and the step then writes 150, not 120. It waits for sure: this runs in
- * the batch's write queue (queueWrite), so no PATCH of the step is out
- * meanwhile. The shift comes from the answer and the request (`taken`), not
- * from the difference to the state: a reload outside the queue may already
- * have put the new stock there, and the difference would then be 0.
+ * The answer is the stock NOW, so a step still waiting for its write is put
+ * on it with its net steps (rebaseWaitingStep): 250 g, 30 taken, one step of
+ * 100 down shows 120; the undo puts 30 back, and the step then writes 150,
+ * not 120 (#3307). It waits for sure: this runs in the batch's write queue
+ * (queueWrite), so no PATCH of the step is out meanwhile. The net steps are
+ * the distance to the stock the step was counted from (`base`), not to the
+ * state: a reload outside the queue may already hold the booking. Moving the
+ * step by what the take moved counted it twice then (#3339/10: PATCH 90
+ * instead of 120); the distance to `base` counts what the user stepped, once.
+ * A batch that was unknown is known again.
  * @param {number} id
  * @param {any} data
- * @param {number} shift - what the take (negative) or undo (positive) moved
  */
-export function applyServerQuantity(id: number, data: { quantity?: number | string | null } | null | undefined, shift: number): void {
+export function applyServerQuantity(id: number, data: { quantity?: number | string | null } | null | undefined): void {
   const current = stateItem(id);
   if (!current) return;
   current.quantity = normalizePantryQuantity(data?.quantity, { fallback: Number(current.quantity) });
-  const waiting = intents.get(id);
-  // The answer is the stock now: a batch that was unknown is known again, and
-  // its step moves by the distance to what it was counted from.
-  if (unknownStock.has(id)) settleUnknownStock(id);
-  else if (waiting) {
-    waiting.quantity = normalizePantryQuantity(waiting.quantity + shift, { fallback: waiting.quantity });
-  }
+  unknownStock.delete(id);
+  rebaseWaitingStep(id, Number(current.quantity));
   settledAt.set(id, pantryMod._pantryLoadSeq);
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current), { stepped: true });
   if (renderFilters().wasReset) pantryHooks.renderList!();
+}
+
+/**
+ * A step still waiting for its write, put on a stock the server confirmed:
+ * the stock plus the steps the user tapped since the stock the step was
+ * counted from (`quantity - base`), and that stock is its new base.
+ * @param {number} id
+ * @param {number} fresh
+ */
+function rebaseWaitingStep(id: number, fresh: number): void {
+  const waiting = intents.get(id);
+  if (!waiting) return;
+  waiting.quantity = normalizePantryQuantity(fresh + (waiting.quantity - waiting.base), { fallback: waiting.quantity });
+  waiting.base = fresh;
 }
 
 /**
@@ -89,11 +102,8 @@ export function settleUnknownStock(id: number, load?: number): void {
   if (load != null && load <= mark) return;
   unknownStock.delete(id);
   const current = stateItem(id);
-  const waiting = intents.get(id);
-  if (!current || !waiting) return;
-  const fresh = Number(current.quantity);
-  waiting.quantity = normalizePantryQuantity(waiting.quantity + (fresh - waiting.base), { fallback: waiting.quantity });
-  waiting.base = fresh;
+  if (!current || !intents.has(id)) return;
+  rebaseWaitingStep(id, Number(current.quantity));
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current));
 }
@@ -165,4 +175,52 @@ function dropWaitingStep(id: number): void {
   // The chips counted the step as well (#3339): a "low" it made, or took away,
   // goes with it, also when the list cannot be read afterwards.
   if (renderFilters().wasReset) pantryHooks.renderList!();
+}
+
+/**
+ * The steps parked on the last pagehide (outbox.ts, #3339/3), decided against
+ * the list just loaded. Stands the batch where the booking in front of the
+ * step leaves the stock the step was counted from, the booking landed and
+ * nothing else moved the batch: the step goes out on top of it, as it would
+ * have if the page had lived. Anything else writes nothing - the step was
+ * counted from a stock that is not there, in another unit, or too long ago -
+ * and the user hears that the change could not be sent. A batch that is gone
+ * takes its step with it.
+ *
+ * Not decided here: what this page parked itself (it lives and sends its own
+ * step: back from the background, or back on the pantry in the same tab), and
+ * a batch this page is writing right now. Those entries stay for a later load.
+ * @param {number} [now]
+ */
+export function replayParkedSteps(now: number = Date.now()): void {
+  const stays = (entry: { batch: number; page: string }) =>
+    entry.page === PAGE_INSTANCE || hasQueuedWrite(entry.batch) || intents.has(entry.batch);
+  for (const entry of takeParkedSteps(pantryMod._userId, stays)) {
+    const current = stateItem(entry.batch);
+    if (!current) continue;
+    if (isNotice(entry) || parkedTooOld(entry, now) || entry.unit !== String(current.unit ?? '')
+      || !bookingLanded(entry, current.quantity)) {
+      showToast(t('pantry.parkedStepDropped', { name: current.name }), 'warning');
+      continue;
+    }
+    const quantity = normalizePantryQuantity(stockAfterBooking(entry) + entry.net, { fallback: Number(current.quantity) });
+    queueWrite(entry.batch, async (signal) => {
+      const res = await api.patch(`/pantry/${entry.batch}`, { quantity }, { signal });
+      const item = stateItem(entry.batch);
+      if (!item) return;
+      item.quantity = normalizePantryQuantity(res?.data?.quantity, { fallback: quantity });
+      settledAt.set(entry.batch, pantryMod._pantryLoadSeq);
+      // A tap while the replay was on its way counted from the stock before
+      // it: put it on what the replay wrote, as any confirmed booking does
+      // (applyServerQuantity), or it writes over the rescued step.
+      rebaseWaitingStep(entry.batch, Number(item.quantity));
+      const row = liveRow(entry.batch, null);
+      if (row) refreshRowQuantity(row, withIntent(item));
+      if (renderFilters().wasReset) pantryHooks.renderList!();
+    }, { kind: 'step', quantity }).catch((err) => {
+      // Written or not, nobody knows after a timeout: the list asks the server.
+      if (writeTimedOut(err)) markStockUnknown(entry.batch);
+      showToast(writeErrorSentence(err), 'danger');
+    });
+  }
 }

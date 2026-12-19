@@ -14,6 +14,7 @@ import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { settleUnknownStock, markStockUnknown, writeErrorSentence } from './stock.ts';
 import { queueWrite, runningWrite, writesBehind, sendAlongside, writeTimedOut, type PantryRunningWrite } from './write-queue.ts';
+import { parkStep, unparkStep } from './outbox.ts';
 import type { PantryIntent, PantryItem } from './types.ts';
 
 /**
@@ -68,7 +69,13 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     if (renderFilters().wasReset) pantryHooks.renderList!();
     showToast(writeErrorSentence(err), 'danger');
   };
-  const send = () => queueWrite(item.id, async (signal) => {
+  // Whether this step's write is in the batch's queue already (the timer ran, or a flush).
+  let queued = false;
+  const send = () => {
+    queued = true;
+    return enqueue();
+  };
+  const enqueue = () => queueWrite(item.id, async (signal) => {
     // A later step replaced this one while it waited behind a take or an
     // undo, or this step was already sent: that one writes.
     if (intents.get(item.id)?.seq !== seq) return;
@@ -98,6 +105,10 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       running.quantity = sending;
       running.keepalive = own.keepalive;
       sentWithKeepalive = own.keepalive;
+      // The step goes out, so the page lives: what it parked for this batch on
+      // a pagehide (outbox.ts) is void, this write decides. Not before: a page
+      // that dies in a return above, or while it reads, keeps the entry.
+      unparkStep(item.id);
       // keepalive once the page is going (flush): the request has to outlive
       // the document, the browser would end it with the page otherwise.
       const res = await api.patch(`/pantry/${item.id}`, { quantity: sending }, own.keepalive ? { keepalive: true, signal } : { signal });
@@ -143,9 +154,13 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     seq,
     timer,
     keepalive: false,
-    // The server stock this step was counted from, as the state has it: what
-    // moves it when that stock turns out to be another (settleUnknownStock).
-    base: Number(stateItem(item.id)?.quantity ?? item.quantity),
+    // The server stock this step was counted from: what moves it when that
+    // stock turns out to be another (settleUnknownStock, applyServerQuantity),
+    // so that `quantity - base` is always the steps the user tapped. A second
+    // tap keeps the base of the first (#3339/8): the state may have changed
+    // meanwhile by a load that settled nothing, and its stock is not what
+    // the first step counted from.
+    base: vorher ? vorher.base : Number(stateItem(item.id)?.quantity ?? item.quantity),
     // `flush` schickt den gedebouncten Wert sofort ab, wenn die Seite
     // verschwindet, mit keepalive. Auch er steht in der Warteschlange der
     // Charge (#3307): ein Rueckgaengig, das noch unterwegs ist, ueberholt er
@@ -173,6 +188,29 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
         sendAlongside(item.id, (signal) => api.patch(`/pantry/${item.id}`, { quantity }, { keepalive: true, signal }))
           .catch((err) => { if (writeTimedOut(err)) markStockUnknown(item.id); });
         return;
+      }
+      // A take or an undo of the batch is on its way in front of the step
+      // (#3339/3): a page that really ends before it settles never sends the
+      // step. It is parked for the next load, which decides it against the
+      // stock (outbox.ts). Only behind exactly that one booking, with the
+      // stock known: then the next load can tell where the booking leaves it.
+      // Anything else in front - more writes, or a stock nobody knows - and
+      // the next load cannot tell where the step belongs: it parks a notice,
+      // never written, only told (outbox.ts, PantryParkedNotice).
+      const ahead = runningWrite(item.id);
+      if (ahead && (ahead.kind === 'take' || ahead.kind === 'undo') && ahead.amount != null
+        && !unknownStock.has(item.id) && writesBehind(item.id) === (queued ? 1 : 0)) {
+        parkStep({
+          batch: item.id,
+          base: intent.base,
+          net: Math.round((intent.quantity - intent.base) * 100) / 100,
+          booking: { kind: ahead.kind, amount: ahead.amount },
+          unit: String(stateItem(item.id)?.unit ?? item.unit ?? ''),
+          at: Date.now(),
+          user: pantryMod._userId,
+        });
+      } else if (ahead) {
+        parkStep({ batch: item.id, notice: true, at: Date.now(), user: pantryMod._userId });
       }
       send();
     },
