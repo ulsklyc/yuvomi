@@ -1362,6 +1362,79 @@ test('unter der Schwelle nimmt das Schliessen des Blatts `?open=` per replaceSta
   }
 });
 
+/* `onDeselect`: DIE AUSWAHL ENDET - JEDER WEG MELDET SICH (#1997, Review an
+ * #3390). Rezepte beenden damit eine wartende Zuordnung. Nur das ENDE: ein
+ * Wechsel zeichnet den neuen Eintrag, ein Neuzeichnen bleibt eine Auswahl. */
+test('onDeselect: Esc, Zurueck ohne Auswahl, Zeile weg und clear() melden das Ende der Auswahl', () => {
+  const p = /** @type {any} */ (makePage());
+  let ended = 0;
+  const handle = p.mount({ onDeselect: () => { ended += 1; } });
+  handle.open('4');
+  handle.open('2');
+  handle.refresh({ repaint: true });
+  assert.equal(ended, 0, 'ein Wechsel und ein Neuzeichnen sind kein Ende der Auswahl');
+  key(p.focusOf(1), 'Escape');
+  assert.equal(ended, 1, 'Esc auf der Zeile');
+  key(p.focusOf(1), 'Escape');
+  assert.equal(ended, 1, 'ohne Auswahl endet nichts');
+
+  handle.open('4');
+  setUrl('/contacts');
+  assert.equal(md.handleMasterDetailPopstate(), true);
+  assert.equal(ended, 2, 'Zurueck auf einen Eintrag ohne Auswahl');
+
+  handle.open('4');
+  p.list.children.splice(3, 1);
+  handle.refresh();
+  assert.equal(ended, 3, 'die gewaehlte Zeile ist weg (Suche, Loeschen)');
+
+  handle.open('1');
+  handle.clear({ history: 'replace' });
+  assert.equal(ended, 4, 'clear() der Seite (Loeschen des gewaehlten Eintrags)');
+  handle.destroy();
+});
+
+test('onDeselect / onRelease: geht unter der Schwelle das Blatt zu und nimmt `?open=` mit, endet die Auswahl', async () => {
+  const ov = await import('../public/utils/overlay-history.js');
+  const original = { ...global.history };
+  /** @type {string[]} */
+  const stack = [];
+  Object.assign(/** @type {any} */ (global.history), {
+    pushState(/** @type {unknown} */ state, /** @type {string} */ _t, /** @type {string} */ path) {
+      stack.push(location.href);
+      historyLog.push(['push', path]);
+      /** @type {any} */ (global.history).state = state;
+      setUrl(path);
+    },
+    back() { setTimeout(() => { setUrl(stack.pop()); ov.handleBackNavigation(); }, 0); },
+  });
+  try {
+    const p = /** @type {any} */ (makePage({ path: '/contacts?open=2', split: false }));
+    let ended = 0;
+    const handle = p.mount({ deepLinkNarrow: true, onDeselect: () => { ended += 1; } });
+    const sheet = ov.pushOverlay(() => {});
+    await tick();
+    ov.dropOverlay(sheet);
+    await tick(); await tick(); await tick();
+    assert.equal(location.search, '', 'das Blatt nimmt die Adresse nicht mit - der Test misst den Weg nicht');
+    assert.equal(ended, 1, 'das Blatt ist zu, die Auswahl endet');
+    handle.destroy();
+
+    // Eine Seite, die ihren Link selbst einloest (Rezepte unter der Schwelle).
+    setUrl('/recipes?open=7');
+    let released = 0;
+    md.releaseAddressOnClose('open', '7', { onRelease: () => { released += 1; } });
+    const own = ov.pushOverlay(() => {});
+    await tick();
+    ov.dropOverlay(own);
+    await tick(); await tick(); await tick();
+    assert.equal(location.search, '');
+    assert.equal(released, 1, 'das Blatt ist zu, `?open=` geht - die Seite erfaehrt es');
+  } finally {
+    Object.assign(global.history, original);
+  }
+});
+
 // R22-F (F1 Punkt 5): `isSplit()` loeste beim Aufbau die Container-Abfrage auf
 // und erzwang mitten im Kalenderaufbau ein Layout (Agenda 390px, 4x CPU: 9 ms) -
 // am Telefon, wo die Spalte nie steht. `splitMedia` nennt die Fensterbreite,

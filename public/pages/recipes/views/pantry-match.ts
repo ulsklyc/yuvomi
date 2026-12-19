@@ -2,6 +2,7 @@
  * Part of the recipes page; the entry and the order of the layers: recipes/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
 import { pantryAccess, mayMatchIngredient } from '../access.ts';
@@ -25,31 +26,22 @@ import type { Recipe, RecipeIngredient } from '../types.ts';
  */
 export function pantryMatchEl(recipe: Recipe, ing: RecipeIngredient) {
   const access = pantryAccess();
-  if (access === 'none') return document.createDocumentFragment();
+  if (access === 'none') return nothing;
 
   const matched = Boolean(ing.pantry_product_id);
-  if (!matched) return document.createDocumentFragment();
+  if (!matched) return nothing;
   const text = ing.pantry_product_name as string | null;
 
   if (!mayMatchIngredient(recipe.id)) {
-    const span = document.createElement('span');
-    span.className = 'recipe-detail__ingredient-match';
-    span.textContent = text;
-    return span;
+    return html`<span class="recipe-detail__ingredient-match">${text}</span>`;
   }
 
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'recipe-detail__ingredient-match';
-  btn.dataset.action = 'match-ingredient';
-  btn.dataset.id = String(recipe.id);
-  btn.dataset.ingredient = ing.name;
-  btn.textContent = text;
   // Der sichtbare Text ist der Zustand, nicht die Handlung - deshalb sagt das
   // Zugaengliche-Name-Feld, was der Knopf TUT, und nennt die Zutat dazu: in
   // einer Liste aus acht Zutaten waere „Zuordnen" achtmal derselbe Name.
-  btn.setAttribute('aria-label', t('recipes.ingredientMatchAction', { name: ing.name }));
-  return btn;
+  return html`<button type="button" class="recipe-detail__ingredient-match" data-action="match-ingredient"
+    data-id="${recipe.id}" data-ingredient="${ing.name}"
+    aria-label="${t('recipes.ingredientMatchAction', { name: ing.name })}">${text}</button>`;
 }
 
 /**
@@ -78,17 +70,9 @@ export function openMatchIngredients(recipe: Recipe) {
 }
 
 export function pantryMatchBulkEl(recipe: Recipe) {
-  if (!mayMatchIngredient(recipe.id)) return null;
+  if (!mayMatchIngredient(recipe.id)) return nothing;
   const open = openMatchIngredients(recipe);
-  if (!open.length) return null;
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'btn btn--ghost recipe-detail__match-open';
-  btn.dataset.action = 'match-ingredients';
-  btn.dataset.id = String(recipe.id);
-  btn.insertAdjacentHTML('beforeend', '<i data-lucide="link" class="icon-md" aria-hidden="true"></i>');
-  const label = document.createElement('span');
-  label.textContent = t('recipes.ingredientMatchOpen', { count: open.length });
-  btn.appendChild(label);
-  return btn;
+  if (!open.length) return nothing;
+  return html`<button type="button" class="btn btn--ghost recipe-detail__match-open" data-action="match-ingredients"
+    data-id="${recipe.id}"><i data-lucide="link" class="icon-md" aria-hidden="true"></i><span>${t('recipes.ingredientMatchOpen', { count: open.length })}</span></button>`;
 }

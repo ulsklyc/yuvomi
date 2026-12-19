@@ -2,7 +2,9 @@
  * Part of the recipes page; the entry and the order of the layers: recipes/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
+import { elementsOf, foreign } from '/utils/lit-draw.ts';
 import { popoverMenuHtml } from '/utils/popover-menu.js';
 import { mountLoadError, mountEmptyState, mountSearchEmpty } from '/utils/empty-state.js';
 import { recipeThumbEl } from '/utils/recipe-thumb.js';
@@ -15,11 +17,8 @@ import type { Recipe } from '../types.ts';
 // Account-Name als Tooltip hilft bei mehreren Accounts desselben Providers zu
 // unterscheiden.
 function sourceBadge(recipe: Recipe) {
-  const badge = document.createElement('span');
-  badge.className = `source-badge source-badge--${recipe.source}`;
-  badge.textContent = t(`recipes.source${recipe.source[0].toUpperCase()}${recipe.source.slice(1)}`);
-  if (recipe.provider_account_name) badge.title = recipe.provider_account_name;
-  return badge;
+  return html`<span class="source-badge source-badge--${recipe.source}"
+    title=${recipe.provider_account_name || nothing}>${t(`recipes.source${recipe.source[0].toUpperCase()}${recipe.source.slice(1)}`)}</span>`;
 }
 
 // Vorschaubild fuer ein gespiegeltes Rezept. Die beiden Faelle - kein Bild beim
@@ -197,175 +196,108 @@ export function buildRecipeList() {
   // eigener Zeilen-Grammatik (20px Radius, 408px Höhe, drei CTA-Grundlinien,
   // 48px Bodenversatz in derselben Rasterzeile). Als Zeile teilt es Fläche,
   // Trennlinie, Textspalte und Bedienzone mit Einkauf und Vorrat.
-  const rows = document.createElement('ul');
-  rows.className = 'row-carrier';
+  //
+  // Die Liste selbst bleibt Behaelter der geteilten Zustaende (mountLoadError,
+  // mountEmptyState, mountSearchEmpty schreiben hinein); die Zeilen kommen als
+  // fertige Knoten dazu (elementsOf), lit besitzt keinen Teil von `list`.
+  list.append(...elementsOf(html`<ul class="row-carrier">${visible.map((recipe) => recipeRow(recipe, allPlanned))}</ul>`, list.ownerDocument));
+}
 
-  for (const recipe of visible) {
-    // Mirror-Rezepte sind read-only (der Provider bleibt Quelle der Wahrheit); steuert
-    // weiter unten sowohl die Zeilenaktionen als auch das Aufklapp-Detail.
-    const isMirrored = recipe.source !== 'native';
-    const ro = readOnly();
-    const ingredients = recipe.ingredients ?? [];
-    // Bei `read` hat JEDE Zeile ein Detail: dort stehen dann immer die
-    // Mahlzeiten (fillRecipeDetail), und der Weg „ohne Detail direkt ins
-    // Formular" ist zu - die Zeile waere sonst ein Knopf, der nichts tut.
-    const hasDetail = ro || Boolean(ingredients.length || recipe.notes || recipe.recipe_url);
+function recipeRow(recipe: Recipe, allPlanned: boolean) {
+  // Mirror-Rezepte sind read-only (der Provider bleibt Quelle der Wahrheit); steuert
+  // weiter unten sowohl die Zeilenaktionen als auch das Aufklapp-Detail.
+  const isMirrored = recipe.source !== 'native';
+  const ro = readOnly();
+  const ingredients = recipe.ingredients ?? [];
+  // Bei `read` hat JEDE Zeile ein Detail: dort stehen dann immer die
+  // Mahlzeiten (fillRecipeDetail), und der Weg „ohne Detail direkt ins
+  // Formular" ist zu - die Zeile waere sonst ein Knopf, der nichts tut.
+  const hasDetail = ro || Boolean(ingredients.length || recipe.notes || recipe.recipe_url);
 
-    const li = document.createElement('li');
-    li.className = 'recipe-row-item';
-    li.dataset.id = String(recipe.id);
-    // Liste + Detail: die Zeile ist auswaehlbar, ihr Hauptknopf traegt den Fokus
-    // der Pfeiltasten (utils/master-detail.js).
-    li.dataset.mdId = String(recipe.id);
+  // Hat die Zeile ein Detail, oeffnet sie das Rezept. KEIN Chevron (R21, D10
+  // Zeilen-Endzone): ein Wegweiser steht nur an reiner Navigation (Bereiche der
+  // Gesundheit, Einstellungen); eine Zeile, die ein Objekt oeffnet UND einen
+  // Mehr-Knopf traegt, zeigt keinen - der Chevron stand 12px versetzt neben
+  // dem Mehr-Knopf und war die einzige Zeile dieser Art.
+  //
+  // Ohne Detail kein Versprechen: kein Chevron, kein aria-expanded. Der Button
+  // öffnet dann direkt das Bearbeiten-Formular.
+  //
+  // Gespiegelt UND ohne Detail (kein Slug-Link, keine Zutaten, keine Notiz -
+  // selten, aber möglich, wenn Mealies /users/self keinen groupSlug liefert):
+  // weder aufklappbar noch bearbeitbar. Der Button bliebe sonst interaktiv
+  // aussehend, ohne dass ein Klick etwas täte - oder schlimmer, er würde über
+  // den generischen edit-Handler ein Bearbeitungsformular öffnen, dessen
+  // Speichern serverseitig ohnehin mit 403 abgewiesen wird
+  // (provider_account_id-Guard, routes/recipes.js). Nur unter der Schwelle
+  // stumm (`data-narrow-inert`): in der Spalte zeigt auch dieses Rezept sein
+  // Detail rechts, also ist die Zeile dort ein Knopf wie jede andere
+  // (syncRowMode).
+  const action = hasDetail ? 'open-detail' : (!isMirrored ? 'edit' : null);
+  const inert = !hasDetail && isMirrored;
 
-    const row = document.createElement('div');
-    row.className = 'list-row recipe-row';
+  // Zweite Meta-Angabe, getrennt ueber den Mittelpunkt des +-Kombinators
+  // (Hausform, Vorrat): neutraler Sekundaertext, keine Flaeche - der
+  // Zustand ist eine Meldung, keine Identitaet (Skalen-Regel).
+  const planned = state.plannedRecipeIds.has(recipe.id) && !allPlanned
+    ? html`<span class="recipe-row__planned">${t('recipes.plannedThisWeek')}</span>`
+    : nothing;
 
-    // Kanonisches Accordion-Muster: Überschrift umschließt den Button. Die
-    // Überschrift trägt die Dokumentstruktur, der Button den Zustand - vorher
-    // war die ganze Karte ein role="button" MIT Buttons darin, was für
-    // Hilfsmittel ein verschachteltes Bedienelement ist.
-    const heading = document.createElement('h2');
-    heading.className = 'list-row__main recipe-row__heading';
+  // Mirror-Rezepte sind read-only (der Provider bleibt Quelle der Wahrheit) - Edit
+  // und Delete entfallen, Duplizieren bleibt: das legt eine eigenständige,
+  // frei bearbeitbare Kopie an (duplicateRecipe() postet immer als natives
+  // Rezept, unabhängig von der Quelle des Originals).
+  // Bei `read` bleibt keine: alle drei schreiben (Duplizieren legt ein
+  // Rezept an). Die Bedienzone entfaellt dann samt Ueberlaufmenue.
+  const ROW_ACTIONS = ro ? [] : [
+    !isMirrored && { action: 'edit',      icon: 'pencil',  label: t('common.edit') },
+    { action: 'duplicate', icon: 'copy',    label: t('recipes.duplicate') },
+    !isMirrored && { action: 'delete',    icon: 'trash-2', label: t('common.delete'), danger: true },
+  ].filter(Boolean);
 
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
-    toggle.className = 'list-row__main--interactive recipe-row__toggle';
-    toggle.dataset.action = 'open-detail';
-    toggle.dataset.id = String(recipe.id);
-    toggle.dataset.mdFocus = "";
-
-    // Herkunft ist Teil der Identität der Zeile, nicht erst ein Detail: wer
-    // durch eine gemischte Liste scrollt, muss vor dem Aufklappen sehen können,
-    // welche Rezepte gespiegelt (und schreibgeschützt) sind, nicht erst
-    // danach.
-    if (rowShowsThumb(recipe)) toggle.appendChild(recipeThumb(recipe));
-
-    const name = document.createElement('span');
-    name.className = 'list-row__name';
-    name.textContent = recipe.title;
-    toggle.appendChild(name);
-
-    if (isMirrored) {
-      // Eigener, unsichtbarer Slot statt das Badge selbst als Flex-Item zu
-      // verwenden: unter der Container-Query unten braucht das Badge eine
-      // erzwungene eigene Zeile (wie die Zutatenzahl), aber ein `flex-basis:
-      // 100%` DIREKT am Badge würde die Pille selbst auf volle Zeilenbreite
-      // dehnen (sie trägt einen sichtbaren Hintergrund, anders als der reine
-      // Text der Zutatenzahl). Der Slot dehnt sich, die Pille darin bleibt
-      // ihrer Inhaltsbreite treu.
-      const badgeSlot = document.createElement('span');
-      badgeSlot.className = 'recipe-row__badge-slot';
-      badgeSlot.appendChild(sourceBadge(recipe));
-      toggle.appendChild(badgeSlot);
-    }
-
-    // Die Zutatenzahl ersetzt das frühere „+N": dort stand ein <li> mit
-    // cursor: pointer, ohne role, ohne tabindex, ohne aria-expanded, dessen
-    // Klick nachweislich nichts tat (Kartenhöhe 408 → 408px an sechs Karten
-    // gemessen, Critique 2026-07-30). Jetzt ist die Zahl die Beschriftung
-    // dessen, was das Aufklappen zeigt.
-    //
-    // IMMER gerendert, auch bei 0: die Mindestbreite von .list-row__meta
-    // (15ch, siehe recipes.css) hält alles davor - das Mealie/Tandoor-Badge -
-    // an derselben Stelle. Fehlte das Element ganz, würde der Name per
-    // flex-grow den freiwerdenden Platz schlucken und das Badge nach rechts
-    // schieben, sobald ein Rezept ganz ohne Zutaten in der Liste steht.
-    const meta = document.createElement('span');
-    meta.className = 'list-row__meta';
-    meta.textContent = t('meals.ingredientCount', { count: ingredients.length });
-    // Zutatenzahl und „Diese Woche geplant" teilen sich einen Slot: breit
-    // nimmt er per `display: contents` nicht am Layout teil, schmal wird er
-    // die zweite Zeile unter dem Namen - BEIDE Angaben darin, statt dass die
-    // zweite allein neben dem Namen haengen bleibt (recipes.css).
-    const sub = document.createElement('span');
-    sub.className = 'recipe-row__sub';
-    sub.appendChild(meta);
-
-    // Zweite Meta-Angabe, getrennt ueber den Mittelpunkt des +-Kombinators
-    // (Hausform, Vorrat): neutraler Sekundaertext, keine Flaeche - der
-    // Zustand ist eine Meldung, keine Identitaet (Skalen-Regel).
-    if (state.plannedRecipeIds.has(recipe.id) && !allPlanned) {
-      const planned = document.createElement('span');
-      planned.className = 'recipe-row__planned';
-      planned.textContent = t('recipes.plannedThisWeek');
-      sub.appendChild(planned);
-    }
-    toggle.appendChild(sub);
-
-    if (hasDetail) {
-      // Die Zeile oeffnet das Rezept. KEIN Chevron (R21, D10 Zeilen-Endzone):
-      // ein Wegweiser steht nur an reiner Navigation (Bereiche der Gesundheit,
-      // Einstellungen); eine Zeile, die ein Objekt oeffnet UND einen
-      // Mehr-Knopf traegt, zeigt keinen - der Chevron stand 12px versetzt
-      // neben dem Mehr-Knopf und war die einzige Zeile dieser Art.
-      toggle.setAttribute('aria-haspopup', 'dialog');
-    } else if (!isMirrored) {
-      // Ohne Detail kein Versprechen: kein Chevron, kein aria-expanded. Der
-      // Button öffnet dann direkt das Bearbeiten-Formular.
-      toggle.dataset.action = 'edit';
-    } else {
-      // Gespiegelt UND ohne Detail (kein Slug-Link, keine Zutaten, keine
-      // Notiz - selten, aber möglich, wenn Mealies /users/self keinen
-      // groupSlug liefert): weder aufklappbar noch bearbeitbar. Der Button
-      // bliebe sonst interaktiv aussehend, ohne dass ein Klick etwas täte -
-      // oder schlimmer, er würde über den generischen edit-Handler ein
-      // Bearbeitungsformular öffnen, dessen Speichern serverseitig ohnehin
-      // mit 403 abgewiesen wird (provider_account_id-Guard, routes/recipes.js).
-      delete toggle.dataset.action;
-      toggle.classList.remove('list-row__main--interactive');
-      toggle.tabIndex = -1;
-      // Nur unter der Schwelle stumm: in der Spalte zeigt auch dieses Rezept
-      // sein Detail rechts, also ist die Zeile dort ein Knopf wie jede andere
-      // (syncRowMode).
-      toggle.dataset.narrowInert = "";
-    }
-
-    heading.appendChild(toggle);
-    row.appendChild(heading);
-
-    // Mirror-Rezepte sind read-only (der Provider bleibt Quelle der Wahrheit) - Edit
-    // und Delete entfallen, Duplizieren bleibt: das legt eine eigenständige,
-    // frei bearbeitbare Kopie an (duplicateRecipe() postet immer als natives
-    // Rezept, unabhängig von der Quelle des Originals).
-    // Bei `read` bleibt keine: alle drei schreiben (Duplizieren legt ein
-    // Rezept an). Die Bedienzone entfaellt dann samt Ueberlaufmenue.
-    const ROW_ACTIONS = ro ? [] : [
-      !isMirrored && { action: 'edit',      icon: 'pencil',  label: t('common.edit') },
-      { action: 'duplicate', icon: 'copy',    label: t('recipes.duplicate') },
-      !isMirrored && { action: 'delete',    icon: 'trash-2', label: t('common.delete'), danger: true },
-    ].filter(Boolean);
-
-    const actions = document.createElement('div');
-    actions.className = 'list-row__actions';
-
-    // DIE ZEILE TRAEGT NUR DEN MEHR-KNOPF, AUF JEDER BREITE (R21, Critique
-    // 2026-10-21, Zeilen-Endzone D10). Ab 30rem standen hier Stift,
-    // Duplizieren und ein dauerhaft sichtbarer Papierkorb nebeneinander - bei
-    // 1920px drei Icons je Zeile, der Titel ~130px gekuerzt, und die
-    // Detailspalte daneben bot dieselben drei noch einmal. Die Zeile oeffnet das
-    // Rezept (Leseblatt bzw. Detailspalte), Bearbeiten steht dort; was die Zeile
-    // selbst anbietet, liegt im Ueberlaufmenue, Loeschen als letzter, roter
-    // Eintrag (R18, `danger: true`). Die frueheren Inline-Knoepfe baute
-    // `document.createElement` - darum sah row-danger-visible sie nicht
-    // (test-control-dialect.js, `domRowActions`).
-    const more = document.createElement('div');
-    more.className = 'recipe-row__more';
-    more.insertAdjacentHTML('beforeend', popoverMenuHtml({
+  // DIE ZEILE TRAEGT NUR DEN MEHR-KNOPF, AUF JEDER BREITE (R21, Critique
+  // 2026-10-21, Zeilen-Endzone D10). Ab 30rem standen hier Stift,
+  // Duplizieren und ein dauerhaft sichtbarer Papierkorb nebeneinander - bei
+  // 1920px drei Icons je Zeile, der Titel ~130px gekuerzt, und die
+  // Detailspalte daneben bot dieselben drei noch einmal. Die Zeile oeffnet das
+  // Rezept (Leseblatt bzw. Detailspalte), Bearbeiten steht dort; was die Zeile
+  // selbst anbietet, liegt im Ueberlaufmenue, Loeschen als letzter, roter
+  // Eintrag (R18, `danger: true`).
+  const actions = ROW_ACTIONS.length
+    ? html`<div class="list-row__actions"><div class="recipe-row__more">${foreign(popoverMenuHtml({
       id: `recipe-menu-${recipe.id}`,
       label: t('common.moreActions'),
       triggerClass: 'row-action',
       items: ROW_ACTIONS.map((a) => ({ ...a, id: recipe.id })),
-    }));
-    actions.appendChild(more);
+    }))}</div></div>`
+    : nothing;
 
-    if (ROW_ACTIONS.length) row.appendChild(actions);
-    li.appendChild(row);
-
-    rows.appendChild(li);
-  }
-
-  list.appendChild(rows);
-
-  if (window.lucide) window.lucide.createIcons({ el: list });
+  // Liste + Detail: die Zeile ist auswaehlbar, ihr Hauptknopf traegt den Fokus
+  // der Pfeiltasten (utils/master-detail.js).
+  //
+  // Kanonisches Accordion-Muster: Überschrift umschließt den Button. Die
+  // Überschrift trägt die Dokumentstruktur, der Button den Zustand - vorher
+  // war die ganze Karte ein role="button" MIT Buttons darin, was für
+  // Hilfsmittel ein verschachteltes Bedienelement ist.
+  //
+  // Herkunft ist Teil der Identität der Zeile, nicht erst ein Detail: wer
+  // durch eine gemischte Liste scrollt, muss vor dem Aufklappen sehen können,
+  // welche Rezepte gespiegelt (und schreibgeschützt) sind. Das Badge sitzt in
+  // einem eigenen, unsichtbaren Slot: unter der Container-Query braucht es
+  // eine erzwungene eigene Zeile (wie die Zutatenzahl), aber ein `flex-basis:
+  // 100%` DIREKT am Badge würde die Pille selbst auf volle Zeilenbreite
+  // dehnen. Der Slot dehnt sich, die Pille darin bleibt ihrer Inhaltsbreite treu.
+  //
+  // Die Zutatenzahl ist IMMER gerendert, auch bei 0: die Mindestbreite von
+  // .list-row__meta (15ch, siehe recipes.css) hält alles davor - das
+  // Mealie/Tandoor-Badge - an derselben Stelle. Zutatenzahl und „Diese Woche
+  // geplant" teilen sich einen Slot: breit nimmt er per `display: contents`
+  // nicht am Layout teil, schmal wird er die zweite Zeile unter dem Namen -
+  // BEIDE Angaben darin, statt dass die zweite allein neben dem Namen haengen
+  // bleibt (recipes.css).
+  return html`<li class="recipe-row-item" data-id="${recipe.id}" data-md-id="${recipe.id}"><div class="list-row recipe-row"><h2 class="list-row__main recipe-row__heading"><button type="button"
+      class="recipe-row__toggle${inert ? '' : ' list-row__main--interactive'}"
+      data-action=${action ?? nothing} data-id="${recipe.id}" data-md-focus=""
+      aria-haspopup=${hasDetail ? 'dialog' : nothing} tabindex=${inert ? '-1' : nothing}
+      ?data-narrow-inert=${inert}>${rowShowsThumb(recipe) ? recipeThumb(recipe) : nothing}<span class="list-row__name">${recipe.title}</span>${isMirrored ? html`<span class="recipe-row__badge-slot">${sourceBadge(recipe)}</span>` : nothing}<span class="recipe-row__sub"><span class="list-row__meta">${t('meals.ingredientCount', { count: ingredients.length })}</span>${planned}</span></button></h2>${actions}</div></li>`;
 }
