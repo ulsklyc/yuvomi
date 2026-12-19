@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Notes and task descriptions support Markdown tables, with a table dialog and visual cell editing.**
+  `renderMarkdownLight()` now renders GFM pipe tables (header row, column alignment, inline
+  Markdown inside cells, escaped pipes and a horizontal scroll wrapper) on note cards, in the note
+  reading view, on the dashboard notes tile and in task descriptions. The shared Markdown toolbar
+  gains a table button that asks for initial columns and data rows over the open dialog and inserts
+  a formatted Markdown table. While editing, a visual table editor appears below the text field
+  and rendered tables in an editable note's reading view can also be edited inline; both provide a
+  context menu (right-click or cell menu button) to insert rows above or below, insert columns
+  before or after, and delete the current row or column while protecting the header row and the
+  last remaining row or column.
 - **A task's due date goes in one step, and its reminders go with it.** The task read view
   has a "Remove due date" entry in its "More" menu, and the edit dialog a "Remove due date"
   button under date and time; both clear date and time together, with the countdown flag. When

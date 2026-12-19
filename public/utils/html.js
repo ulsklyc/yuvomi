@@ -6,6 +6,7 @@
 
 import { matchChecklistLine } from '../shared/markdown-checklist.js';
 import { esc } from '../shared/html-escape.js';
+import { parseMarkdownTableAt } from './markdown-table.ts';
 
 // esc() wohnt seit #944 nebenan und wird hier weiter angeboten: die rund
 // siebzig Aufrufer im Frontend importieren es unveraendert von hier, waehrend
@@ -94,10 +95,51 @@ function stripInlineMarkdown(segment) {
 }
 
 /**
+ * Renders a parsed GFM Markdown table into safe HTML.
+ * @param {import('./markdown-table.ts').ParsedMarkdownTable} table
+ * @param {number} tableIndex
+ * @param {{ interactive: boolean, menuLabel: string }} opts
+ * @returns {string}
+ */
+function renderTableHtml(table, tableIndex, { interactive, menuLabel }) {
+  /** @param {'left' | 'center' | 'right' | null} align */
+  const alignClass = (align) => (align === 'center' || align === 'right' ? ` note-md-table__cell--${align}` : '');
+  /**
+   * @param {'th' | 'td'} tag
+   * @param {string} cell
+   * @param {number} rowIndex
+   * @param {number} colIndex
+   */
+  const renderCell = (tag, cell, rowIndex, colIndex) => {
+    const align = alignClass(table.alignments[colIndex] ?? null);
+    if (!interactive) {
+      return `<${tag} class="note-md-table__cell${align}">${inlineMarkdown(cell)}</${tag}>`;
+    }
+    const menuBtn = `<button type="button" class="row-action note-md-table__menu-btn" data-md-table-menu="1"`
+      + ` aria-label="${esc(menuLabel)}" title="${esc(menuLabel)}">`
+      + `<i data-lucide="ellipsis" class="icon-sm" aria-hidden="true"></i></button>`;
+    return `<${tag} class="note-md-table__cell note-md-table__cell--editable${align}"`
+      + ` data-md-row="${rowIndex}" data-md-col="${colIndex}" data-md-raw="${esc(cell)}" tabindex="0">`
+      + `<span class="note-md-table__cell-text">${inlineMarkdown(cell)}</span>${menuBtn}</${tag}>`;
+  };
+
+  const headCells = table.headers.map((cell, c) => renderCell('th', cell, -1, c)).join('');
+  const bodyRows = table.rows.map((row, r) => (
+    `<tr>${row.map((cell, c) => renderCell('td', cell, r, c)).join('')}</tr>`
+  )).join('');
+  const cls = interactive ? 'note-md-table note-md-table--interactive' : 'note-md-table';
+  return `<div class="note-md-table-wrap"><table class="${cls}" data-md-table-index="${tableIndex}"`
+    + ` data-md-table-start="${table.startLine}" data-md-table-end="${table.endLine}">`
+    + `<thead><tr>${headCells}</tr></thead>`
+    + (bodyRows ? `<tbody>${bodyRows}</tbody>` : '')
+    + '</table></div>';
+}
+
+/**
  * Rendert die Markdown-Teilmenge des Notiz-Editors zu sicherem HTML — in
  * voller Parität mit der Editor-Toolbar: Überschriften (#–###), ungeordnete
  * und geordnete Listen, Checklisten (- [ ] / - [x]), Zitate (>), Trennlinien
- * (---), Inline-Code, Links sowie **fett** / *kursiv* / ~~strike~~ / <u>.
+ * (---), Tabellen (| a | b |), Inline-Code, Links sowie **fett** / *kursiv* / ~~strike~~ / <u>.
  *
  * Alle Nutzertexte werden über esc()/inlineMarkdown() escaped; nur statische,
  * vertrauenswürdige Block-Tags werden eingeführt. Rückgabe ist für
@@ -121,7 +163,8 @@ function stripInlineMarkdown(segment) {
  *
  * @param {string|null|undefined} text
  * @param {{ checklist?: { interactive?: boolean, toggleLabel?: string,
- *           stateLabels?: { checked: string, unchecked: string } } }} [options]
+ *           stateLabels?: { checked: string, unchecked: string } },
+ *           tables?: { interactive?: boolean, menuLabel?: string } }} [options]
  * @returns {string} HTML string
  */
 export function renderMarkdownLight(text, options = {}) {
@@ -132,11 +175,16 @@ export function renderMarkdownLight(text, options = {}) {
   // Nur ohne `interactive` - ein Kästchen ist entweder Bedienelement oder
   // Zeichen, nie beides.
   const stateLabels   = liveChecklist ? null : options.checklist?.stateLabels ?? null;
+  const tableOpts     = {
+    interactive: options.tables?.interactive === true,
+    menuLabel:   options.tables?.menuLabel ?? '',
+  };
 
   const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
   const html = [];
   let list = null;      // { tag: 'ul' | 'ol', checklist: boolean }
   let para = [];
+  let tableIndex = 0;
 
   const flushPara = () => {
     if (para.length) { html.push(`<p class="note-md-p">${para.join('<br>')}</p>`); para = []; }
@@ -150,6 +198,15 @@ export function renderMarkdownLight(text, options = {}) {
     // Trennlinie
     if (/^ {0,3}(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
       flushPara(); closeList(); html.push('<hr class="note-md-hr">'); continue;
+    }
+    // GFM-Tabelle
+    const table = parseMarkdownTableAt(lines, index);
+    if (table) {
+      flushPara(); closeList();
+      html.push(renderTableHtml(table, tableIndex, tableOpts));
+      tableIndex += 1;
+      index = table.endLine;
+      continue;
     }
     // Überschrift (#–###)
     let m = line.match(/^ {0,3}(#{1,3})\s+(.+?)\s*#*\s*$/);

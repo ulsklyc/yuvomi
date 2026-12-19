@@ -105,10 +105,11 @@ test('was die Leiste einfuegt, liest der Renderer auch', () => {
     ['quote',     /note-md-quote/],
     ['divider',   /note-md-hr/],
     ['heading',   /note-md-h2/],
+    ['table',     /note-md-table/],
   ];
   for (const [format, expected] of cases) {
     const written = apply(format === 'heading' ? 'Titel' : '', format, format === 'heading' ? 5 : 0);
-    const text = format === 'divider' ? written : `${written}Eintrag`;
+    const text = format === 'divider' || format === 'table' ? written : `${written}Eintrag`;
     assert.match(renderMarkdownLight(text), expected, `${format} muss gerendert werden`);
   }
 });
@@ -261,7 +262,7 @@ test('R16: die Leiste kommt verborgen und als EIN Tab-Stopp aus dem Renderer', (
   const html = renderMarkdownToolbar();
   assert.match(html, /<div class="md-toolbar" role="toolbar"[^>]*\shidden>/, 'verborgen, bis das Feld den Fokus hat');
   assert.equal((html.match(/tabindex="0"/g) ?? []).length, 1, 'genau ein Knopf steht in der Tab-Folge');
-  assert.equal((html.match(/tabindex="-1"/g) ?? []).length, 11, 'die anderen elf erreicht man mit den Pfeiltasten');
+  assert.equal((html.match(/tabindex="-1"/g) ?? []).length, 12, 'die anderen zwoelf erreicht man mit den Pfeiltasten');
 });
 
 test('R16: der Fokus im Feld zeigt die Leiste, und sie bleibt stehen', () => {

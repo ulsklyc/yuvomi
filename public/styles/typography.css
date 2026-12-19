@@ -811,6 +811,155 @@ button.note-md-box:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* GFM-Tabellen in Markdown-Inhalten (Notizen, Aufgaben, Dashboard) */
+.note-md-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  margin: var(--space-2) 0;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: var(--radius-xs);
+}
+
+.note-md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  line-height: var(--line-height-snug);
+}
+
+.note-md-table th,
+.note-md-table td {
+  padding: var(--space-1h) var(--space-2);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-inline-end: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  text-align: start;
+  vertical-align: top;
+}
+
+.note-md-table th:last-child,
+.note-md-table td:last-child {
+  border-inline-end: none;
+}
+
+.note-md-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.note-md-table thead th {
+  font-weight: var(--font-weight-semibold);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-bottom-color: color-mix(in srgb, currentColor 24%, transparent);
+}
+
+.note-md-table__cell--center {
+  text-align: center;
+}
+
+.note-md-table__cell--right {
+  text-align: end;
+}
+
+.note-card__content .note-md-table th,
+.note-card__content .note-md-table td,
+.note-item__content .note-md-table th,
+.note-item__content .note-md-table td {
+  padding: var(--space-1) var(--space-1h);
+  font-size: var(--text-xs);
+}
+
+/* Interaktive Zellen in der bearbeitbaren Notiz-Leseansicht */
+.note-md-table__cell--editable {
+  position: relative;
+  padding-inline-end: var(--space-6);
+  cursor: text;
+  transition: background-color var(--transition-fast);
+}
+
+.note-md-table__cell--editable:focus-within {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+.note-md-table__cell--editable:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.note-md-table__cell-text {
+  display: block;
+  min-height: 1.2em;
+}
+
+.note-md-table__menu-btn {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--space-1);
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: inherit;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity var(--transition-fast), background-color var(--transition-fast);
+}
+
+.note-md-table__cell--editable:focus-within .note-md-table__menu-btn,
+.note-md-table__menu-btn:focus-visible {
+  opacity: 0.8;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .note-md-table__cell--editable:hover {
+    background: color-mix(in srgb, currentColor 7%, transparent);
+  }
+
+  .note-md-table__cell--editable:hover .note-md-table__menu-btn {
+    opacity: 0.8;
+    pointer-events: auto;
+  }
+
+  .note-md-table__menu-btn:hover {
+    opacity: 1;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+}
+
+.note-md-table__menu-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (pointer: coarse) {
+  .note-md-table__menu-btn {
+    opacity: 0.7;
+    pointer-events: auto;
+  }
+}
+
+.note-md-table__inline-input {
+  width: 100%;
+  min-width: 4ch;
+  padding: var(--space-0h) var(--space-1);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+.note-md-table__inline-input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
 /* Inline-Emphase (auch verschachtelt in Blöcken) */
 .note-card__content strong,
 .note-item__content strong { font-weight: var(--font-weight-bold); }

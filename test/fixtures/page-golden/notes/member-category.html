@@ -448,12 +448,18 @@
                 <i aria-hidden="true" class="icon-md" data-lucide="minus">
                 </i>
               </button>
+              <button aria-label="Tabelle" class="md-toolbar__btn" data-format="table" tabindex="-1" title="Tabelle" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="table">
+                </i>
+              </button>
             </div>
             <textarea :value="- [ ] golden.item.open
 - [x] golden.item.done
 
 **golden.bold** golden.text" class="form-input note-editor__text" id="note-content" placeholder="Notiz eingeben…" rows="12">
             </textarea>
+            <div class="md-table-live-region" hidden>
+            </div>
           </div>
           <div class="form-group note-category-editor">
             <label class="form-label" for="note-category-search">
