@@ -11,10 +11,11 @@ import { toggleRowHtml } from '/components/toggle-row.ts';
 import { moduleAccess } from '/permissions.js';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarUser, CalendarViewer } from './state.ts';
-import { ASSIGNED_TO_ME_KEY, HIDDEN_SOURCES_KEY, HOLIDAY_PUBLIC_FALLBACK, HOLIDAY_SCHOOL_FALLBACK, LAYER_BIRTHDAYS_KEY, LAYER_HOLIDAYS_KEY, LAYER_SCHEDULE_KEY, LAYER_SCHOOL_KEY, LAYER_WASTE_KEY, PEOPLE_FILTER_KEY, SCHEDULE_DISPLAY_KEY, UNASSIGNED, WASTE_VISIBLE_TYPES_KEY } from './constants.ts';
+import { ASSIGNED_TO_ME_KEY, HIDDEN_SOURCES_KEY, HOLIDAY_PUBLIC_FALLBACK, HOLIDAY_SCHOOL_FALLBACK, LAYER_BIRTHDAYS_KEY, LAYER_HOLIDAYS_KEY, LAYER_SCHEDULE_KEY, LAYER_SCHOOL_KEY, LAYER_WASTE_KEY, MOBILE_FULL_WEEK_KEY, MOBILE_MEDIA_QUERY, PEOPLE_FILTER_KEY, SCHEDULE_DISPLAY_KEY, UNASSIGNED, WASTE_VISIBLE_TYPES_KEY } from './constants.ts';
 import { calendarSources, railCarriesFilters, scheduleEnabled, wasteEnabled } from './filters-model.ts';
 import { persistWasteTypeFilter, scheduleLegendHtml, wasteTypeOptions } from './overlays.ts';
 import { openLocalCalendarsModal } from './local-calendars.ts';
+import { reloadForView } from './data.ts';
 
 // --------------------------------------------------------
 // Termin-Suche (#471)
@@ -252,6 +253,12 @@ export function applyCalendarFilterInput(input: EventTarget | null, panel?: Pare
   } else if (input.dataset.filterScheduleDisplay) {
     state.scheduleDisplay = input.checked ? 'blocks' : 'compact';
     try { localStorage.setItem(SCHEDULE_DISPLAY_KEY, state.scheduleDisplay); } catch {}
+  } else if (input.dataset.filterMobileFullWeek) {
+    state.mobileFullWeek = input.checked;
+    try { localStorage.setItem(MOBILE_FULL_WEEK_KEY, String(input.checked)); } catch {}
+    // Zurueck aufs 3-Tage-Fenster kann das Fenster ueber die geladene Woche
+    // hinausragen (Cursor am Sonntag, getWeekRange): nachladen, dann neu zeichnen.
+    void reloadForView().then(() => calHooks.renderView!());
   } else if (input.dataset.filterMine) {
     state.assignedToMe = input.checked;
     try { localStorage.setItem(ASSIGNED_TO_ME_KEY, input.checked ? '1' : '0'); } catch {}
@@ -314,17 +321,27 @@ export function openCalendarFilters() {
   // er zeigt dasselbe anders. Deshalb abgesetzt am Ende (`variant: 'view'`),
   // wie „Gruppieren nach" im Aufgabenblatt. S-16: die Beschriftung nennt die
   // WIRKUNG, die Hinweiszeile darunter den AUS-Zustand (Vorgabe).
+  // Die volle Telefonwoche gehoert in dieselbe Gruppe: auch sie nimmt nichts
+  // weg. Nur am Telefon - am Desktop zeigt die Woche ohnehin sieben Tage.
+  let displayHtml = '';
+  if (window.matchMedia?.(MOBILE_MEDIA_QUERY).matches) {
+    displayHtml += toggleRowHtml({
+      label: t('calendar.mobileFullWeek'),
+      checked: state.mobileFullWeek,
+      control: 'switch',
+      attrs: { 'data-filter-mobile-full-week': 'true' },
+    }) + `<p class="form-hint">${t('calendar.mobileFullWeekHint')}</p>`;
+  }
   if (scheduleEnabled()) {
-    groups.push({
-      heading: t('calendar.filtersDisplay'),
-      variant: 'view',
-      html: toggleRowHtml({
-        label: t('schedule.fullBlocks'),
-        checked: state.scheduleDisplay === 'blocks',
-        control: 'switch',
-        attrs: { 'data-filter-schedule-display': 'true' },
-      }) + `<p class="form-hint">${t('schedule.fullBlocksHint')}</p>` + scheduleLegendHtml(),
-    });
+    displayHtml += toggleRowHtml({
+      label: t('schedule.fullBlocks'),
+      checked: state.scheduleDisplay === 'blocks',
+      control: 'switch',
+      attrs: { 'data-filter-schedule-display': 'true' },
+    }) + `<p class="form-hint">${t('schedule.fullBlocksHint')}</p>` + scheduleLegendHtml();
+  }
+  if (displayHtml) {
+    groups.push({ heading: t('calendar.filtersDisplay'), variant: 'view', html: displayHtml });
   }
 
   // Nach jeder Wahl: Kopf (Zaehler) und Ansicht neu. Der Kopf baut seinen

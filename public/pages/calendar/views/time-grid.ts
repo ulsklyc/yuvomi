@@ -12,7 +12,7 @@ import { nowFields } from '/shared/timezone.ts';
 import { chipAssigneeStack, chipAssigneeTitleSuffix, eventSurfaceStyle } from '../colors.ts';
 import { eventGlyphsHtml, localDate } from '../dates.ts';
 import { agendaSegmentKind, eventEndDate, eventLocalCalendarDisplayName } from '../filters-model.ts';
-import { eventTimeText, gridTimeText, timeRangeForEvent } from '../time-text.ts';
+import { eventTimeText, gridStartTimeText, gridTimeText, timeRangeForEvent } from '../time-text.ts';
 import { bandClasses, bandContinuationHtml, bandSpokenWhen, isBandEvent, multiDayPositionText } from '../bands.ts';
 import { bandInsetStyle, bandedEventBox, findScheduleEntryByKey, openScheduleEntryDetailModal, scheduleBlockTimeRange } from '../overlays.ts';
 import { eventForChip, occurrenceAttr } from '../day-items.ts';
@@ -384,7 +384,7 @@ export function renderWeekBand(band: GridBandSegment) {
          title="${[ev.title, bandSpokenWhen(ev), eventLocalCalendarDisplayName(ev)].filter(Boolean).map((part) => esc(part)).join(' · ')}${chipAssigneeTitleSuffix(ev)}">${continuesBefore ? bandContinuationHtml('before') : ''}${eventGlyphsHtml(ev)}<span class="allday-event__line"><span class="allday-event__label"><span>${esc(ev.title)}</span>${allDayChipTimeHtml(from)}</span>${until ? `<small class="allday-event__time cal-band__until">${esc(until)}</small>` : ''}${chipAssigneeStack(ev, { size: 14, maxVisible: 2 })}</span>${continuesAfter ? bandContinuationHtml('after') : ''}</div>`;
 }
 
-export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; totalCols: number } | null = null, dayStr: string | null = null, bandLanes = 0) {
+export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; totalCols: number } | null = null, dayStr: string | null = null, bandLanes = 0, { narrow = false }: { narrow?: boolean } = {}) {
   const { start, end } = timeRangeForEvent(ev, dayStr);
   const duration = Math.max(end - start, 30);
 
@@ -405,8 +405,8 @@ export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; t
     <div class="week-event" data-id="${ev.id}"
          style="top:${top};height:${height};left:${left};width:${width};${bandInsetStyle(bandLanes)}${eventSurfaceStyle(ev)}"
          title="${esc(ev.title)}${chipAssigneeTitleSuffix(ev)}"${eventBlockAttrs(ev, eventTimeText(ev, dayStr), dayStr)}${occurrenceAttr(ev)}>
-      <div class="week-event__title">${eventGlyphsHtml(ev)}<span>${esc(ev.title)}</span></div>
-      <div class="week-event__time"><span class="week-event__when">${gridTimeText(ev, dayStr)}</span>${chipAssigneeStack(ev, { size: 14, maxVisible: 2 })}</div>
+      <div class="week-event__title">${narrow ? '' : eventGlyphsHtml(ev)}<span>${esc(ev.title)}</span></div>
+      <div class="week-event__time"><span class="week-event__when">${narrow ? gridStartTimeText(ev, dayStr) : gridTimeText(ev, dayStr)}</span>${narrow ? '' : chipAssigneeStack(ev, { size: 14, maxVisible: 2 })}</div>
     </div>
   `;
 }
@@ -420,4 +420,24 @@ export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; t
 // Ueberlappungs-Gruppe des Abends nicht auf (#3137, wie #1323 bei Terminen).
 export function layoutScheduleBlocks(entries: CalendarScheduleEntry[], dayStr: string | null = null) {
   return assignLanes(entries, (entry: CalendarScheduleEntry) => scheduleBlockTimeRange(entry, dayStr), (entry: CalendarScheduleEntry) => entry);
+}
+
+/**
+ * Schichten und Termine EINES Tages in EINER Spurpackung (volle
+ * Telefonwoche): was sich zeitlich ueberschneidet, teilt sich die Spalte
+ * nebeneinander, was allein steht, bekommt sie ganz - wie in einem
+ * Stundenplan. Schluessel ist das Objekt selbst (Termin oder Eintrag).
+ */
+export function layoutTimetable(entries: CalendarScheduleEntry[], events: CalendarEvent[], dayStr: string) {
+  type Item = { range: { start: number; end: number }; key: CalendarScheduleEntry | CalendarEvent };
+  const items: Item[] = [
+    ...entries.map((entry) => ({ range: scheduleBlockTimeRange(entry, dayStr), key: entry })),
+    ...events.map((ev) => {
+      const { start, end } = timeRangeForEvent(ev, dayStr);
+      // Dieselbe Mindesthoehe wie der Block (renderWeekEvent): ein
+      // 15-Minuten-Termin belegt 30 Minuten Platz und muss so gepackt werden.
+      return { range: { start, end: Math.max(end, start + 30) }, key: ev };
+    }),
+  ];
+  return assignLanes(items, (item: Item) => item.range, (item: Item) => item.key) as Map<CalendarScheduleEntry | CalendarEvent, { colIndex: number; totalCols: number }>;
 }

@@ -90,6 +90,18 @@ export function gridTimeText(ev: CalendarEvent, dayStr: string | null | undefine
 }
 
 /**
+ * Nur die Startzeit eines Blocks - die schmale Fassung der vollen
+ * Telefonwoche, wo „08:30 - 15:00" in eine 47px-Spalte nicht passt. Der Schwanz
+ * eines Termins vom Vortag nennt weiter sein Ende („bis 01:30"); Ende und
+ * volle Spanne stehen im gesprochenen Namen und im Tooltip des Blocks.
+ */
+export function gridStartTimeText(ev: CalendarEvent, dayStr: string | null | undefined): string {
+  const kind = dayStr ? agendaSegmentKind(ev, dayStr) : 'single';
+  if (kind === 'end') return t('calendar.spanUntil', { time: clockText(ev.end_datetime, { suffix: false }) });
+  return clockText(ev.start_datetime, { suffix: false });
+}
+
+/**
  * Addiert eine Minutendauer auf eine Datum/Zeit-Kombination und trägt den
  * Überlauf über Mitternacht auf das Datum über.
  * @returns {{ date: string, time: string }} lokaler Datums-Key (YYYY-MM-DD) + HH:MM

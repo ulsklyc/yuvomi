@@ -3,13 +3,13 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { t } from '/i18n.js';
+import { t, getLocale } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { hourGutterLabel, timeGridDayHeadHtml, timeGridHoursHtml, timeGridHourLinesHtml, timeGridNowLineHtml } from '/utils/time-grid.js';
+import { HOUR_VAR, hourGutterLabel, timeGridDayHeadHtml, timeGridHoursHtml, timeGridHourLinesHtml, timeGridNowLineHtml } from '/utils/time-grid.js';
 import { getReadableTextColor } from '/utils/color.js';
 import { state } from '../state.ts';
 import type { CalendarEvent } from '../state.ts';
-import { DAY_NAMES_SHORT, MOBILE_MEDIA_QUERY } from '../constants.ts';
+import { DAY_NAMES_SHORT, FULL_WEEK_FIRST_HOUR, FULL_WEEK_MIN_HOUR_HEIGHT, FULL_WEEK_VISIBLE_HOURS, MOBILE_MEDIA_QUERY } from '../constants.ts';
 import { addDays, dayHeadingText, mobileWeekDays, startOfWeekOf } from '../dates.ts';
 import { eventsOnDay, isAllDayLike } from '../filters-model.ts';
 import { chronological, clickedTime, layoutOverlaps, nowMinutes, timeRangeForEvent } from '../time-text.ts';
@@ -18,8 +18,8 @@ import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDet
 import { eventForChip, holidaysOnDay, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
 import { openEventDetail } from '../detail.ts';
-import { switchToDayView } from '../period-title.ts';
-import { handleGridKeydown, layoutScheduleBlocks, renderAllDayEvent, renderWeekBand, renderWeekEvent, scrollToHour, wireTimeGridCreate } from './time-grid.ts';
+import { getWeekNumber, switchToDayView } from '../period-title.ts';
+import { handleGridKeydown, layoutScheduleBlocks, layoutTimetable, renderAllDayEvent, renderWeekBand, renderWeekEvent, scrollToHour, wireTimeGridCreate } from './time-grid.ts';
 
 // --------------------------------------------------------
 // Wochenansicht
@@ -27,7 +27,13 @@ import { handleGridKeydown, layoutScheduleBlocks, renderAllDayEvent, renderWeekB
 
 export function renderWeekView(container: HTMLElement) {
   const isMobile = window.matchMedia(MOBILE_MEDIA_QUERY).matches;
-  // Auf Mobile: 3-Tage-Fenster ab state.cursor statt vollem Mo-So
+  // Die volle Telefonwoche (Einstellung, mobileWeekDays): sieben schmale
+  // Spalten, Kopf als Buchstabe ueber der Ziffer, die Kalenderwoche in der
+  // Ecke und eine Stundenhoehe, bei der 07 bis 22 Uhr ohne Scrollen passen.
+  const full = isMobile && state.mobileFullWeek;
+  const narrowDay = full ? new Intl.DateTimeFormat(getLocale(), { weekday: 'narrow', timeZone: 'UTC' }) : null;
+  // Auf Mobile: 3-Tage-Fenster ab state.cursor statt vollem Mo-So (oder,
+  // eingeschaltet, die volle Woche ab dem Wochenstart)
   const days = isMobile
     ? mobileWeekDays(state.cursor!)
     : (() => {
@@ -52,6 +58,9 @@ export function renderWeekView(container: HTMLElement) {
   // steht am Folgetag als 00:00-bis-Endzeit-Block im Raster (#3137).
   const scheduleBlocks = days.map((d) => state.scheduleDisplay === 'blocks' ? scheduleBlocksOnDay(d).filter((entry) => scheduleHasTimes(entry) && !scheduleIsFullDayShift(entry)) : []);
   const scheduleLayouts = scheduleBlocks.map((items, i) => layoutScheduleBlocks(items, days[i]));
+  // Volle Telefonwoche: Schichten und Termine in einer gemeinsamen Packung
+  // statt Baendern am Rand (layoutTimetable).
+  const timetable = full ? days.map((d, i) => layoutTimetable(scheduleBlocks[i], timedEvs[i], d)) : null;
   const waste = days.map((d) => wasteOccurrencesOnDay(d));
   // EINE ZEILE GANZTAEGIGES, DER REST HINTER „+n" (Critique 2026-10-16, P2
   // mobil). Das Band stand bei vier Eintraegen an einem Tag 104px hoch und
@@ -76,24 +85,26 @@ export function renderWeekView(container: HTMLElement) {
          aria-label="${esc(t('calendar.moreEvents', { count: n - 1 }))}">+${n - 1}</button>`
     : '');
   const alldayLabel = alldayFolds
-    ? `<button type="button" class="calendar-all-day-label calendar-all-day-label--toggle" data-allday-toggle aria-expanded="${alldayOpen}" style="grid-row:1 / -1">
-         <span>${t('calendar.allDayShort')}</span><i data-lucide="chevron-down" class="icon-sm" aria-hidden="true"></i>
+    ? `<button type="button" class="calendar-all-day-label calendar-all-day-label--toggle" data-allday-toggle aria-expanded="${alldayOpen}" style="grid-row:1 / -1"${full ? ` aria-label="${esc(t('calendar.allDayShort'))}"` : ''}>
+         ${full ? '' : `<span>${t('calendar.allDayShort')}</span>`}<i data-lucide="chevron-down" class="icon-sm" aria-hidden="true"></i>
        </button>`
-    : `<div class="calendar-all-day-label" style="grid-row:1 / -1">${t('calendar.allDayShort')}</div>`;
+    : `<div class="calendar-all-day-label" style="grid-row:1 / -1"${full ? ` aria-label="${esc(t('calendar.allDayShort'))}"` : ''}>${full ? '' : t('calendar.allDayShort')}</div>`;
 
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
-    <div class="week-view">
+    <div class="week-view${full ? ' week-view--full' : ''}">
       <div class="week-view__header" id="week-header"
            style="display:grid;grid-template-columns:var(--cal-gutter-width) repeat(${colCount},1fr);">
-        <div class="week-view__time-gutter"></div>
+        <div class="week-view__time-gutter">${full ? weekNumberCornerHtml(days) : ''}</div>
         ${days.map((d) => {
           const dt = new Date(d + 'T00:00:00');
           // Der Kopf fuehrt in den Tag - als Knopf, nicht nur als Klickflaeche.
           // Die Form (Kuerzel, Ziffer, Heute-Kreis) ist die des geteilten
           // Zeitrasters (utils/time-grid.js), dieselbe wie im Schichtplan.
           return timeGridDayHeadHtml({
-            dayName: DAY_NAMES_SHORT()[dt.getDay()],
+            dayName: narrowDay
+              ? narrowDay.format(new Date(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate())))
+              : DAY_NAMES_SHORT()[dt.getDay()],
             dayNum: dt.getDate(),
             isToday: d === state.today,
             attrs: { 'data-date': d, role: 'button', tabindex: '0', 'aria-label': t('calendar.monthOpenDay', { date: dayHeadingText(d, { long: true }) }) },
@@ -123,15 +134,19 @@ export function renderWeekView(container: HTMLElement) {
       </div>
       <div class="week-view__scroll page-scrollport" data-scroll-port="calendar-week" id="week-scroll">
         <div class="week-view__body">
-          <div class="week-view__times">${timeGridHoursHtml(hourGutterLabel)}
+          <div class="week-view__times">${timeGridHoursHtml(full ? fullWeekHourLabel : hourGutterLabel)}
           </div>
           <div class="week-view__columns" id="week-cols"
                style="display:grid;grid-template-columns:repeat(${colCount},1fr);">
             ${days.map((d, i) => `
               <div class="week-view__col" data-date="${d}">${timeGridHourLinesHtml()}
                 ${chronological([
-                  ...scheduleBlocks[i].map((entry) => ({ range: scheduleBlockTimeRange(entry, d), html: () => renderScheduleTimeBlock(entry, scheduleLayouts[i].get(entry), d) })),
-                  ...timedEvs[i].map((ev) => ({ range: timeRangeForEvent(ev, d), html: () => renderWeekEvent(ev, layouts[i].get(ev), d, scheduleBandLanes(timeRangeForEvent(ev, d), scheduleBlocks[i], scheduleLayouts[i], d)) })),
+                  ...scheduleBlocks[i].map((entry) => ({ range: scheduleBlockTimeRange(entry, d), html: () => (timetable
+                    ? renderScheduleTimeBlock(entry, timetable[i].get(entry) ?? null, d, { wide: true })
+                    : renderScheduleTimeBlock(entry, scheduleLayouts[i].get(entry), d)) })),
+                  ...timedEvs[i].map((ev) => ({ range: timeRangeForEvent(ev, d), html: () => (timetable
+                    ? renderWeekEvent(ev, timetable[i].get(ev) ?? null, d, 0, { narrow: true })
+                    : renderWeekEvent(ev, layouts[i].get(ev), d, scheduleBandLanes(timeRangeForEvent(ev, d), scheduleBlocks[i], scheduleLayouts[i], d))) })),
                 ])}
                 ${d === state.today ? timeGridNowLineHtml(nowMinutes(), { id: 'now-line' }) : ''}
               </div>
@@ -215,9 +230,78 @@ export function renderWeekView(container: HTMLElement) {
 
   container.querySelector<HTMLElement>('.week-view')!.addEventListener('keydown', handleGridKeydown);
 
-  // Scrollen zu aktueller Zeit
-  scrollToHour(container.querySelector<HTMLElement>('#week-scroll')!, container.querySelector<HTMLElement>('.week-view__body')!);
+  // Scrollen zu aktueller Zeit - in der vollen Telefonwoche auf 07 Uhr, mit
+  // einer Stundenhoehe, die bis 22 Uhr reicht (fitFullWeekHours).
+  const weekScroll = container.querySelector<HTMLElement>('#week-scroll')!;
+  const weekBody = container.querySelector<HTMLElement>('.week-view__body')!;
+  if (!full || !wireFullWeekHours(weekScroll, weekBody)) scrollToHour(weekScroll, weekBody);
   // Zwei Aufrufer (renderView, das Bild des Nachbarn beim Wisch): die Zeichen
   // entstehen hier, nicht bei jedem Aufrufer.
   if (window.lucide) lucide.createIcons({ el: container });
+}
+
+/**
+ * Die Kalenderwoche in der Ecke ueber der Stundenspalte (volle Telefonwoche).
+ * Gezaehlt wird am vierten Spaltentag: bei Wochenstart Montag ist das der
+ * Donnerstag, an dem ISO 8601 die Woche festmacht; bei Sonntag oder Samstag
+ * liegt er in der ISO-Woche, der die meisten sichtbaren Tage angehoeren.
+ */
+function weekNumberCornerHtml(days: string[]): string {
+  const week = getWeekNumber(days[Math.min(3, days.length - 1)]);
+  return `<span class="week-view__week-num">${esc(t('calendar.weekNumberShort', { week }))}</span>`;
+}
+
+/**
+ * DIE STUNDE PASST SICH DEM SCHIRM AN (volle Telefonwoche). 07 bis 22 Uhr
+ * stehen ohne Scrollen da; was davor und danach liegt, erreicht man per
+ * Scrollen. Die Hoehe ist der sichtbare Teil des Ports (ohne den Nachlauf der
+ * schwebenden Tab-Leiste, wie in scrollGridToNow) durch 16 Stunden, nie unter
+ * FULL_WEEK_MIN_HOUR_HEIGHT. Gesetzt wird --cal-hour-height am Raster selbst;
+ * alles darin rechnet per calc() dagegen (utils/time-grid.js).
+ * @returns die Stundenhoehe in px, oder 0, wenn der Port (noch) keine Hoehe hat
+ */
+function fitFullWeekHours(scroll: HTMLElement, body: HTMLElement): number {
+  let covered = 0;
+  try {
+    covered = parseFloat(getComputedStyle(scroll).scrollPaddingBlockEnd) || 0;
+  } catch { /* ohne Stilauskunft (Tests): nichts verdeckt */ }
+  const visible = scroll.clientHeight - covered;
+  if (!(visible > 0)) return 0;
+  const hour = Math.max(FULL_WEEK_MIN_HOUR_HEIGHT, visible / FULL_WEEK_VISIBLE_HOURS);
+  body.style.setProperty(HOUR_VAR, `${hour}px`);
+  return hour;
+}
+
+/**
+ * Passt die Stundenhoehe an, scrollt auf 07 Uhr und haelt beides bei
+ * Groessenwechseln (Drehen, ein- und ausfahrende Browserleiste) - dort ohne
+ * den Leser wieder nach oben zu reissen: die Scrollposition waechst mit.
+ * @returns false, wenn der Port keine Hoehe hat (dann gilt scrollToHour)
+ */
+function wireFullWeekHours(scroll: HTMLElement, body: HTMLElement): boolean {
+  let hour = fitFullWeekHours(scroll, body);
+  if (!hour) return false;
+  scroll.scrollTop = FULL_WEEK_FIRST_HOUR * hour;
+  if (typeof ResizeObserver !== 'function') return true;
+  const observer = new ResizeObserver(() => {
+    if (!scroll.isConnected) { observer.disconnect(); return; }
+    const next = fitFullWeekHours(scroll, body);
+    if (next && next !== hour) {
+      scroll.scrollTop = scroll.scrollTop * (next / hour);
+      hour = next;
+    }
+  });
+  observer.observe(scroll);
+  return true;
+}
+
+/**
+ * Die Stundenspalte der vollen Telefonwoche: nur die Stunde („07", „22"), wie
+ * die Stundenleiste eines Stundenplans. Im 12-Stunden-Format bleibt die kurze
+ * Form („8 AM"), die die Stunde ohne Tageshaelfte nicht eindeutig waere.
+ */
+function fullWeekHourLabel(hour: number): string {
+  const label = hourGutterLabel(hour);
+  const clock = String(label).match(/^(\d{1,2})[:.]00$/);
+  return clock ? clock[1].padStart(2, '0') : label;
 }

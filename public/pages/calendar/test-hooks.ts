@@ -29,7 +29,7 @@ import { fitPeriodLabel, periodLabelFallbacks, periodTitleParts, syncTodayButton
 import { addMonthsClamped, monthGridKeyTarget, monthRovingDate } from './views/month-keys.ts';
 import { agendaDayHeadHtml, eventForAgendaMdId, renderAgendaView } from './views/agenda.ts';
 import { closeCalendarSearch } from './search.ts';
-import { handleGridKeydown, layoutScheduleBlocks, renderAllDayEvent, renderWeekBand, renderWeekEvent, scrollToHour } from './views/time-grid.ts';
+import { handleGridKeydown, layoutScheduleBlocks, layoutTimetable, renderAllDayEvent, renderWeekBand, renderWeekEvent, scrollToHour } from './views/time-grid.ts';
 import { fitMonthDayCells, monthDayVisibleCap } from './views/month-fit.ts';
 import { monthCollapseStep, monthListHtml, renderMonthList } from './views/month-list.ts';
 import { monthBandsHtml, monthDayAriaLabel, monthDayClasses, monthViewClasses, renderMonthDay, renderMonthView } from './views/month.ts';
@@ -172,6 +172,7 @@ export const __test = {
   scheduleCrossesMidnight,
   state,
   layoutOverlaps,
+  layoutTimetable,
   layoutScheduleBlocks,
   scheduleBlockTimeRange,
   renderScheduleTimeBlock,

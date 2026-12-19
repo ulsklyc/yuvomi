@@ -84,7 +84,7 @@ export function periodLabelFallbacks() {
   const span = state.view === 'agenda'
     ? getAgendaRange(state.cursor!)
     : state.view === 'week' && window.matchMedia(MOBILE_MEDIA_QUERY).matches
-      ? { from: mobileWeekDays(state.cursor!)[0], to: mobileWeekDays(state.cursor!)[2] }
+      ? mobileWeekSpan()
       : null;
   if (!span || span.from.slice(0, 4) !== year || span.to.slice(0, 4) !== year) return [];
   return [t('calendar.dayRangeLabel', { from: formatDayMonth(span.from), to: formatDayMonth(span.to) })];
@@ -183,8 +183,9 @@ export function updateLabel(): void {
     // Mobil zeigt die "Woche" ein 3-Tage-Fenster ab dem Cursor (mobileWeekDays);
     // ein "KW 30"-Label würde dann einen Bereich behaupten, der nicht zu sehen
     // ist (Audit A1-19). Das Label nennt stattdessen den sichtbaren Bereich.
+    const span = mobileWeekSpan();
     setPeriodTitle(lbl, window.matchMedia(MOBILE_MEDIA_QUERY).matches
-      ? t('calendar.dayRangeLabel', { from: formatDayMonth(mobileWeekDays(state.cursor!)[0]), to: dateText(mobileWeekDays(state.cursor!)[2], { year: true }) })
+      ? t('calendar.dayRangeLabel', { from: formatDayMonth(span.from), to: dateText(span.to, { year: true }) })
       : t('calendar.weekNumberLabel', { week: getWeekNumber(state.cursor!), month: mon, year }));
   }
   // Mobil der kurze Wochentag: „Donnerstag, 24.09.2026" brauchte 186px und
@@ -293,7 +294,13 @@ export function syncTodayButton(root: ParentNode | null | undefined = calState._
   syncPeriodReset(root, { reset: '#cal-today', isCurrent, prev: '#cal-prev', next: '#cal-next' });
 }
 
-function getWeekNumber(dateStr: string): number {
+/** Erster und letzter Tag, den die Telefonwoche zeigt (3 oder 7, mobileWeekDays). */
+function mobileWeekSpan(): { from: string; to: string } {
+  const days = mobileWeekDays(state.cursor!);
+  return { from: days[0], to: days[days.length - 1] };
+}
+
+export function getWeekNumber(dateStr: string): number {
   // ISO-8601: Woche 1 enthält den ersten Donnerstag des Jahres; Wochen beginnen
   // montags. Verhindert die Off-by-one-Abweichung des naiven Jan-1-Ansatzes an
   // Jahresgrenzen.
