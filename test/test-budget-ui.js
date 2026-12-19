@@ -1117,8 +1117,9 @@ test('Betragsfelder zeigen den Bestand in den Stellen der Waehrung (200,00 statt
   assert.match(read('../public/utils/amount-field.js'), /id="\$\{esc\(id\)\}"[^>]*\$\{amountInputAttrs\(currency, value\)\}/);
   const raten = [...withoutComments(housekeeping).matchAll(/<input name="(daily_rate|hourly_rate|extras)"[^>]*>/g)];
   assert.ok(raten.length >= 4, `Raten der Haushaltshilfe nicht gefunden (${raten.length})`);
-  // Die Haushaltshilfe zeichnet mit lit-html: `amountAttrs()` ist der Zwilling von
-  // amountInputAttrs (Paritaetstest in test-housekeeping-ui.js).
+  // Die Haushaltshilfe zeichnet mit lit-html: `amountAttrs()` (utils/amount-attrs.ts,
+  // geteilt) ist der Zwilling von amountInputAttrs (Paritaetstest in
+  // test-inventory-list-detail.js).
   for (const [field, name] of raten) assert.match(field, /\$\{amountAttrs\(state\.currency, /, `housekeeping: ${name} ohne amountAttrs`);
 });
 
