@@ -3077,6 +3077,41 @@ dialog#shared-modal-overlay.modal-overlay
                   pointer-events: none
                   user-select: text
                   font-style: italic
+              button.md-toolbar__btn
+                display: inline-flex
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgba(0, 0, 0, 0)
+                flex-shrink: 0
+                justify-content: center
+                align-items: center
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 14px
+                line-height: 20.58px
+                text-align: center
+                cursor: pointer
+                i.icon-md
+                  display: block
+                  box-sizing: border-box
+                  flex-shrink: 0
+                  pointer-events: none
+                  user-select: text
+                  font-style: italic
             textarea#note-content.form-input.note-editor__text
               display: block
               min-height: 405px
@@ -3096,6 +3131,14 @@ dialog#shared-modal-overlay.modal-overlay
               white-space: pre-wrap
               overflow-wrap: break-word
               cursor: text
+            div.md-table-live-region
+              display: none
+              box-sizing: border-box
+              margin-top: 12px
+              flex-direction: column
+              row-gap: 12px
+              column-gap: 12px
+              user-select: text
           div.form-group.note-category-editor
             display: flex
             box-sizing: border-box

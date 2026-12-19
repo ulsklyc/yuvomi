@@ -7,9 +7,10 @@
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { openModal as openSharedModal, closeModal, btnError, reportFieldError, captureModalContext, decorateFooterDelete, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, btnError, reportFieldError, captureModalContext, decorateFooterDelete, dialogInitialFocus, refreshDirtySnapshot } from '/components/modal.js';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
 import { renderMarkdownToolbar, wireMarkdownToolbar } from '/utils/markdown-toolbar.js';
+import { wireInteractiveReadTables } from '/utils/markdown-table-editor.ts';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { errorSentence } from '/utils/friendly-error.js';
@@ -52,7 +53,7 @@ function noteModalMarkup(note: Note | null, { isEdit, selColor, initialView }: {
 
       <div class="note-read-view" id="note-pane-read" data-pane="read" role="tabpanel"
            aria-labelledby="note-tab-read" tabindex="-1" ?hidden=${initialView !== 'read'}>
-        ${isEdit ? renderNoteReadHtml(note!.content, { live: true, categories: note!.categories || [], note }) : nothing}
+        ${isEdit ? renderNoteReadHtml(note!.content, { live: true, editableTables: true, categories: note!.categories || [], note }) : nothing}
       </div>
 
       <div class="note-edit-view" id="note-pane-edit" data-pane="edit" role="tabpanel"
@@ -189,6 +190,7 @@ function wireModeSwitch(panel: HTMLElement, { note, isEdit, initialView }: { not
       // anders als die der Notiz auf dem Server (#704).
       draw(readPane, renderNoteReadHtml(viewContent.value, {
         live: isEdit && viewContent.value === note!.content,
+        editableTables: true,
         note,
         categories: [...panel.querySelectorAll<HTMLInputElement>('input[name="note-category"]:checked')]
           .map((input) => state.categories.find((category) => Number(category.id) === Number(input.value)))
@@ -216,6 +218,55 @@ function wireModeSwitch(panel: HTMLElement, { note, isEdit, initialView }: { not
       note!.content = fresh.content;
       if (viewContent.value !== fresh.content) viewContent.value = fresh.content;
     }
+  });
+
+  const redrawReadPane = () => {
+    draw(readPane, renderNoteReadHtml(viewContent.value, {
+      live: isEdit && viewContent.value === note!.content,
+      editableTables: true,
+      note,
+      categories: [...panel.querySelectorAll<HTMLInputElement>('input[name="note-category"]:checked')]
+        .map((input) => state.categories.find((category) => Number(category.id) === Number(input.value)))
+        .filter((category) => category !== undefined),
+    }));
+  };
+
+  wireInteractiveReadTables(readPane, {
+    getContent: () => viewContent.value,
+    async applyContent(nextContent) {
+      const prevContent = viewContent.value;
+      const wasSavedState = isEdit && prevContent === note!.content;
+      viewContent.value = nextContent;
+      viewContent.dispatchEvent(new Event('input', { bubbles: true }));
+      if (!wasSavedState) {
+        redrawReadPane();
+        return;
+      }
+      const prevSaved = note!.content;
+      note!.content = nextContent;
+      redrawReadPane();
+      try {
+        const res = await api.put(`/notes/${note!.id}`, { content: nextContent });
+        note!.content = res.data.content;
+        const idx = state.notes.findIndex((n) => n.id === note!.id);
+        if (idx !== -1) state.notes[idx] = res.data;
+        if (viewContent.value !== res.data.content) {
+          viewContent.value = res.data.content;
+          viewContent.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        refreshDirtySnapshot();
+        redrawReadPane();
+        renderNotesAndFilters({ motion: false });
+        if (!hostedHere()) await notifyAwayChanged();
+      } catch (err) {
+        note!.content = prevSaved;
+        viewContent.value = prevContent;
+        viewContent.dispatchEvent(new Event('input', { bubbles: true }));
+        redrawReadPane();
+        showToast(errorSentence(err), 'danger');
+        dropGoneNote(err, note!.id);
+      }
+    },
   });
 
   // Initialen Footer-Zustand an die Startansicht angleichen.

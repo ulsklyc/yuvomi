@@ -29,9 +29,21 @@ export function renderCategoryBadge(category: NoteCategory) {
  *   spiegelt sonst ungespeicherte Aenderungen, und dann zeigen seine
  *   Zeilennummern auf einen Text, den der Server noch nicht kennt (#704).
  */
-export function renderNoteReadHtml(content: string | null | undefined, { live = false, categories = [], note = null }: { live?: boolean; categories?: NoteCategory[]; note?: Note | null } = {}) {
+export function renderNoteReadHtml(
+  content: string | null | undefined,
+  {
+    live = false,
+    editableTables = false,
+    categories = [],
+    note = null,
+  }: { live?: boolean; editableTables?: boolean; categories?: NoteCategory[]; note?: Note | null } = {},
+) {
+  const mdOpts = {
+    ...(live ? CHECKLIST_OPTS(note) : {}),
+    ...(editableTables ? { tables: { interactive: true, menuLabel: t('markdown.tableActionsLabel') } } : {}),
+  };
   const body = (content || '').trim()
-    ? foreign(renderMarkdownLight(content, live ? CHECKLIST_OPTS(note) : {}))
+    ? foreign(renderMarkdownLight(content, mdOpts))
     : html`<p class="note-read__empty">${t('notes.readEmpty')}</p>`;
   return html`${categories.length ? html`<div class="note-read__categories" role="group" aria-label="${t('noteCategories.categories')}">
     ${categories.map(renderCategoryBadge)}

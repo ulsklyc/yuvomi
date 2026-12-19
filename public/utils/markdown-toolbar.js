@@ -14,6 +14,13 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { expandIn, wireScrollFade } from '/utils/ux.js';
+import {
+  DEFAULT_TABLE_COLS,
+  DEFAULT_TABLE_ROWS,
+  createMarkdownTable,
+  findMarkdownTables,
+} from '/utils/markdown-table.ts';
+import { promptTableDimensions, wireMarkdownTableLiveEditor } from '/utils/markdown-table-editor.ts';
 
 // Reihenfolge = Anzeige-Reihenfolge; null trennt zwei Gruppen.
 const FORMAT_ACTIONS = () => [
@@ -31,6 +38,7 @@ const FORMAT_ACTIONS = () => [
   { format: 'code',          icon: 'code',          label: t('markdown.code') },
   { format: 'quote',         icon: 'quote',         label: t('markdown.quote') },
   { format: 'divider',       icon: 'minus',         label: t('markdown.divider') },
+  { format: 'table',         icon: 'table',         label: t('markdown.table') },
 ];
 
 /**
@@ -81,10 +89,28 @@ export function renderMarkdownToolbar() {
 export function wireMarkdownToolbar(root, textarea) {
   const bar = root.querySelector('.md-toolbar');
   const buttons = [...root.querySelectorAll('.md-toolbar__btn[data-format]')];
+  const tableEditor = wireMarkdownTableLiveEditor(root, textarea);
 
   buttons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      applyFormat(textarea, btn.dataset.format);
+    btn.addEventListener('click', async () => {
+      const format = btn.dataset.format;
+      if (format === 'table') {
+        const savedStart = textarea.selectionStart ?? textarea.value.length;
+        const savedEnd = textarea.selectionEnd ?? savedStart;
+        const dims = await promptTableDimensions();
+        if (!dims) {
+          textarea.focus();
+          return;
+        }
+        const insertedIndex = findMarkdownTables(textarea.value.slice(0, savedStart)).length;
+        textarea.selectionStart = savedStart;
+        textarea.selectionEnd = savedEnd;
+        applyFormat(textarea, 'table', dims);
+        tableEditor.sync();
+        tableEditor.focusTableCell(insertedIndex, -1, 0);
+        return;
+      }
+      applyFormat(textarea, format);
       textarea.focus();
     });
   });
@@ -139,8 +165,9 @@ export function wireMarkdownToolbar(root, textarea) {
  *
  * @param {HTMLTextAreaElement} textarea
  * @param {string} format
+ * @param {{ cols?: number, rows?: number }} [options]
  */
-export function applyFormat(textarea, format) {
+export function applyFormat(textarea, format, options = {}) {
   const start = textarea.selectionStart;
   const end   = textarea.selectionEnd;
   const text  = textarea.value;
@@ -233,6 +260,20 @@ export function applyFormat(textarea, format) {
     case 'divider':
       textarea.setRangeText('\n\n---\n\n', start, end, 'end');
       return;
+    case 'table': {
+      const cols = options.cols ?? DEFAULT_TABLE_COLS;
+      const rows = options.rows ?? DEFAULT_TABLE_ROWS;
+      const table = createMarkdownTable(cols, rows, (n) => t('markdown.tableColumnHeading', { n }));
+      const beforeText = text.slice(0, start);
+      const afterText = text.slice(end);
+      const beforePad = beforeText.length === 0 ? '' : beforeText.endsWith('\n\n') ? '' : beforeText.endsWith('\n') ? '\n' : '\n\n';
+      const afterPad = afterText.length === 0 ? '' : afterText.startsWith('\n\n') ? '' : afterText.startsWith('\n') ? '\n' : '\n\n';
+      textarea.setRangeText(`${beforePad}${table}${afterPad}`, start, end, 'end');
+      if (typeof Event === 'function' && typeof textarea.dispatchEvent === 'function') {
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
     default: return;
   }
 

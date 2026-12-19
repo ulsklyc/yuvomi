@@ -84,4 +84,152 @@
   background-color: var(--color-border);
   color: var(--color-text-secondary);
 }
+
+/* Visueller Live-Tabellen-Editor direkt unter dem Markdown-Textarea */
+.md-table-live-region {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.md-table-editor {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  overflow: hidden;
+}
+
+.md-table-editor__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-1h) var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-receded);
+}
+
+.md-table-editor__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+}
+
+.md-table-editor__scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.md-table-editor__grid {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--color-surface);
+}
+
+.md-table-editor__th,
+.md-table-editor__td {
+  padding: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  border-inline-end: 1px solid var(--color-border-subtle);
+  min-width: 7.5rem;
+}
+
+.md-table-editor__th:last-child,
+.md-table-editor__td:last-child {
+  border-inline-end: none;
+}
+
+.md-table-editor__grid tbody tr:last-child .md-table-editor__td {
+  border-bottom: none;
+}
+
+.md-table-editor__th {
+  background: var(--color-surface-2);
+}
+
+.md-table-editor__cell-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.md-table-editor__cell-input {
+  width: 100%;
+  min-width: 0;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-2) var(--space-8);
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+}
+
+.md-table-editor__th .md-table-editor__cell-input {
+  font-weight: var(--font-weight-semibold);
+}
+
+.md-table-editor__cell-input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-inset);
+}
+
+.md-table-editor__cell-menu {
+  position: absolute;
+  inset-inline-end: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.md-table-editor__cell-wrap:focus-within .md-table-editor__cell-menu,
+.md-table-editor__cell-menu:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .md-table-editor__cell-wrap:hover .md-table-editor__cell-menu {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .md-table-editor__cell-menu:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text-primary);
+  }
+}
+
+.md-table-editor__cell-menu:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (pointer: coarse) {
+  .md-table-editor__cell-menu {
+    opacity: 1;
+    pointer-events: auto;
+    width: var(--target-sm);
+    height: var(--target-sm);
+  }
+}
+
+.md-table-context-menu--fallback {
+  position: fixed;
+  z-index: 1000;
+}
 } /* @layer legacy */
