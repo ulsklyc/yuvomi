@@ -33,6 +33,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import { eachRule } from './css-rules.js';
+import { sheet, token, elementOf, PHONE, DESKTOP } from './css-cascade.js';
 
 /* ===========================================================================
  * DOM-Doppel
@@ -729,4 +730,20 @@ test('F4.7: "Diese Woche geplant" steht auch am Telefon, die zweite Zeile bleibt
   assert.match(narrow?.body ?? '', /white-space:\s*nowrap/, 'die zweite Zeile bricht in langen Sprachen um');
   assert.match(narrow?.body ?? '', /text-overflow:\s*ellipsis/);
   assert.match(narrow?.body ?? '', /overflow:\s*hidden/);
+});
+
+// Rezepte PR 2c (Phase 4): recipes.css zieht von `legacy` nach `pages`. Die
+// Kuerzung um die Kuechen-Leiste stand in kitchen-tabs.css (`legacy`) und gewann
+// dort per Spezifitaet; in `pages` gewaenne `.recipes-page { height: 100% }`.
+// Der Golden Master misst `height` nicht (STYLE_PROPS, test/page-golden.js).
+test('recipes.css steht ganz in `pages`, und unter der Kuechen-Leiste kuerzt die Seite aus EINER Quelle', () => {
+  const css = sheet('recipes.css');
+  assert.deepEqual(css.rules.filter((r) => r.layer !== 'pages').map((r) => r.selector.trim()), [],
+    'jede Regel der Seite liegt in @layer pages');
+  assert.ok(css.rules.length > 50, 'Vorbedingung: das Blatt ist gelesen');
+  const page = elementOf('<main class="has-kitchen-tabs"><div class="recipes-page"></div></main>', '.recipes-page');
+  for (const env of [PHONE, DESKTOP]) {
+    assert.equal(css.value(page, 'height', { env }), `calc(100% - ${token('--kitchen-tabs-height')})`, `${env.viewport}px`);
+    assert.equal(sheet('kitchen-tabs.css').value(page, 'height', { env }), null, 'kitchen-tabs.css nennt .recipes-page nicht mehr');
+  }
 });
