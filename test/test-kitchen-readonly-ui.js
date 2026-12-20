@@ -31,19 +31,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sheet, elementOf, DESKTOP } from './css-cascade.js';
-import { litDocument, markupOf, nodesMarkup, mountedMarkup } from './lit-markup.js';
+import { litDocument, markupOf, nodesMarkup, mountedMarkup, miniDomTakesLitNodes } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 globalThis.CSS = globalThis.CSS ?? { escape: (value) => String(value) };
 
-const { installMiniDom, MiniElement } = await import('./mini-dom.js');
+const { installMiniDom, MiniElement, MiniText } = await import('./mini-dom.js');
 installMiniDom();
+// Die Rezepte zeichnen seit PR 2c mit lit-html (utils/lit-draw.ts).
+miniDomTakesLitNodes({ MiniElement, MiniText });
 globalThis.window.yuvomi = { showToast() {}, ...globalThis.window.yuvomi };
 globalThis.window.matchMedia = globalThis.window.matchMedia
   ?? (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-// Eine Zutat ohne Zuordnung gibt ein leeres Fragment zurueck (pantryMatchEl).
-globalThis.document.createDocumentFragment = () => ({ childNodes: [], dataset: {}, outerHTML: '' });
 
 // Die Seiten setzen Klassen ueber `classList`; der Mini-DOM kennt nur das
 // Attribut. Derselbe duenne Aufsatz wie in test-shopping-readonly-ui.js.
@@ -677,10 +677,12 @@ test('Rezepte bei `read`: das Detail zeigt, was sonst nur im Formular stand', as
   assert.equal((lesend.html.match(/meal-type-badge--/g) ?? []).length, 4);
   assert.match(lesend.html, /recipe-detail__ingredient-category">Backwaren</, 'die Einkaufskategorie je Zutat');
   // Seit R18 steht die Menge in ihrer eigenen Spalte vor dem Namen (eigener Test unten).
-  assert.match(lesend.html, /<span class="recipe-detail__ingredient-quantity">250 g<\/span><span class="recipe-detail__ingredient-name">Mehl/);
+  // Seit PR 2c (lit) steht die Rohmenge als `data-quantity` im Markup (der Mini-DOM schrieb `dataset` nicht).
+  assert.match(lesend.html, /<span class="recipe-detail__ingredient-quantity" data-quantity="250 g">250 g<\/span><span class="recipe-detail__ingredient-name">Mehl/);
   assert.match(lesend.html, /Teig ruhen lassen/);
-  // Der Mini-DOM schreibt `href` nicht ins Markup; der Link ist am Text zu erkennen.
-  assert.match(lesend.html, /<a class="btn btn--ghost">.*recipes\.openLink/, 'der Link ist Lesen und bleibt');
+  // Seit PR 2c steht der Link samt Ziel im Markup (lit, safeUrl).
+  assert.match(lesend.html, /<a class="btn btn--ghost"(?=[^>]*href="https:\/\/example\.org\/)(?=[^>]*target="_blank")(?=[^>]*rel="noopener noreferrer")[^>]*>.*recipes\.openLink/,
+    'der Link ist Lesen und bleibt');
   assert.match(lesend.html, /<span class="recipe-detail__ingredient-match">Weizenmehl 405<\/span>/,
     'die bestehende Vorrats-Zuordnung bleibt als Zeichen');
   assert.deepEqual(lesend.aktionen, [], 'kein Einplanen, kein Transfer, keine Zuordnung');
@@ -894,15 +896,24 @@ const VORRAT_PRODUKTE = {
     { id: 6, name: 'Zahnpasta', unit: 'pcs', total_quantity: 0, batch_count: 0 },
   ],
 };
-const optionenAus = (/** @type {unknown} */ html) => [...String(html).matchAll(/<option value="([^"]*)"( selected)?>([^<]*)<\/option>/g)]
-  .map((m) => ({ value: m[1], selected: Boolean(m[2]), text: m[3].replaceAll('&quot;', '"') }));
+// Seit PR 2c (lit) kann `selected` als `selected=""` und ein leerer Wert als blosses `value` kommen.
+// Jede Option traegt ein value-Attribut, auch die leere ("keine Zuordnung"),
+// die der Serialisierer als blosses `value` schreibt (HTML: dasselbe wie
+// value=""). Fehlt es, ist `value` undefined und die Zusicherung rot - eine
+// Option ohne value schickte ihren Text als Wert.
+const optionenAus = (/** @type {unknown} */ html) => [...String(html).matchAll(/<option\b([^>]*)>([^<]*)<\/option>/g)]
+  .map((m) => ({
+    value: ((v) => (v ? v[1] ?? '' : undefined))(/(?:^|\s)value(?:="([^"]*)")?(?=\s|$)/.exec(m[1])),
+    selected: /\bselected\b/.test(m[1]),
+    text: m[2].replaceAll('&quot;', '"'),
+  }));
 
 test('Rezepte: die Auswahl listet Produkte mit Summe und Ort, nicht Chargen (#1448 Teil 4)', async () => {
   const wahl = recipes.pantryChoices(VORRAT_PRODUKTE);
   assert.deepEqual(wahl.map((p) => [p.id, p.total, p.places.length]), [[7, 1, 1], [5, 3, 1], [4, 2, 2], [6, 0, 0]],
     'je Produkt die Summe seiner Chargen und die Zahl seiner Orte; ein Produkt ohne Charge steht mit 0 da');
 
-  const optionen = optionenAus(recipes.pantrySelectOptionsHtml(wahl, 4));
+  const optionen = optionenAus(markupOf(recipes.pantrySelectOptions(wahl, 4)));
   assert.deepEqual(optionen.map((o) => o.value), ['', '7', '5', '4', '6'], 'eine Option je Produkt, keine je Charge');
   assert.deepEqual(optionen.filter((o) => o.selected).map((o) => o.value), ['4'], 'das zugeordnete Produkt ist gewaehlt');
   // Der Lader dieser Suite setzt t() auf Schluessel samt Parametern: daran ist die Form zu lesen.
@@ -983,17 +994,22 @@ test('Rezepte: der Sammeldialog fragt je Schreibweise einmal, der Knopf zaehlt g
     assert.deepEqual(felder, ['0', '1'], 'Mehl und Hefe, nicht zweimal Mehl');
     assert.match(dialog.content, /300 g · Mehl/, 'die erste Zutat der Schreibweise steht fuer sie');
     assert.doesNotMatch(dialog.content, /50 g ·/);
-    const knopf = recipes.pantryMatchBulkEl(r);
+    const knopf = markupOf(recipes.pantryMatchBulkEl(r));
     assert.ok(knopf, 'mit Schreibrecht steht der Sammelknopf da');
-    assert.match(knopf.outerHTML, /recipes\.ingredientMatchOpen\{"count":2\}/, 'der Knopf nennt zwei offene, nicht drei');
+    assert.match(knopf, /recipes\.ingredientMatchOpen\{"count":2\}/, 'der Knopf nennt zwei offene, nicht drei');
   }));
 });
 
 test('Rezepte: die Vorrats-Zuordnung braucht Kueche UND Vorrat, wie der Server', async () => {
   const zeichen = (modules) => withAccess(modules, () => {
     const r = rezept();
-    const einzeln = recipes.pantryMatchEl(r, r.ingredients[0]);
-    return { tag: einzeln.tagName, aktion: einzeln.dataset?.action ?? null, sammel: recipes.pantryMatchBulkEl(r) !== null };
+    // Seit PR 2c liefern beide eine Vorlage (lit): gelesen wird ihr Markup.
+    const einzeln = markupOf(recipes.pantryMatchEl(r, r.ingredients[0]));
+    return {
+      tag: /^<(\w+)/.exec(einzeln)?.[1] ?? null,
+      aktion: /^<[^>]*data-action="([^"]+)"/.exec(einzeln)?.[1] ?? null,
+      sammel: markupOf(recipes.pantryMatchBulkEl(r)) !== '',
+    };
   });
   // `PUT /recipes/:id/ingredient-match`: Pfad-Guard `meals: write`, Route `pantry: write`.
   assert.deepEqual(await zeichen(SCHREIBEN), { tag: 'button', aktion: 'match-ingredient', sammel: true });
@@ -1009,20 +1025,19 @@ test('R18: die Menge einer Zutat steht in ihrer eigenen rechtsbuendigen Spalte',
   const el = new MiniElement('div');
   const r = { id: 31, title: 'Brot', source: 'native', has_own_image: false, meal_types: ['dinner'], ingredients: [{ name: 'Mehl', quantity: '200 g' }, { name: 'Salz' }] };
   await withAccess(SCHREIBEN, () => mitRezepten([r], () => { recipes.fillRecipeDetail(el, r); }));
-  const find = (node, cls, out = []) => {
-    if (node?.className === cls) out.push(node);
-    for (const child of node?.childNodes ?? []) find(child, cls, out);
-    return out;
-  };
-  const rows = find(el, 'recipe-detail__ingredient');
+  // Seit PR 2c (lit) kommt das Detail als Markup im Mini-DOM an: die Zeilen
+  // und ihre ersten beiden Zellen werden aus ihm gelesen.
+  const rows = [...el.outerHTML.matchAll(/<li class="recipe-detail__ingredient">(.*?)<\/li>/g)].map((m) => m[1]);
   assert.equal(rows.length, 2);
-  const [menge, name] = rows[0].childNodes;
+  const zellen = (row) => [...row.matchAll(/^<span class="([^"]+)"[^>]*>([^<]*)<\/span>|(?<=<\/span>)<span class="([^"]+)"[^>]*>([^<]*)/g)]
+    .map((m) => ({ className: m[1] ?? m[3], textContent: m[2] ?? m[4] }));
+  const [menge, name] = zellen(rows[0]);
   assert.equal(menge.className, 'recipe-detail__ingredient-quantity');
   assert.equal(menge.textContent, '200 g');
   assert.equal(name.className, 'recipe-detail__ingredient-name');
   assert.equal(name.textContent, 'Mehl', 'der Name steht allein - nicht mehr "200 g · Mehl"');
-  assert.equal(rows[1].childNodes[0].className, 'recipe-detail__ingredient-quantity', 'ohne Menge bleibt die Zelle stehen, damit der Name seine Spalte haelt');
-  assert.equal(rows[1].childNodes[0].textContent, '');
+  assert.equal(zellen(rows[1])[0].className, 'recipe-detail__ingredient-quantity', 'ohne Menge bleibt die Zelle stehen, damit der Name seine Spalte haelt');
+  assert.equal(zellen(rows[1])[0].textContent, '');
   const { eachRule } = await import('./css-rules.js');
   const css = (await import('node:fs')).readFileSync(new URL('../public/styles/recipes.css', import.meta.url), 'utf8');
   const rules = [...eachRule(css)];

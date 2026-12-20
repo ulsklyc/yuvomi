@@ -6612,6 +6612,7 @@
         "taken": "{{quantity}} از «{{name}}» برداشته شد.",
         "takenAll": "«{{name}}» تمام شد: {{quantity}} برداشته شد.",
         "takenNothing": "از «{{name}}» چیزی باقی نمانده بود.",
+        "parkedStepDropped": "تغییر شما در «{{name}}» پیش از بستن صفحه ارسال نشد. لطفاً موجودی را بررسی کنید.",
         "toShoppingAll": "همه به فهرست خرید",
         "bulkPillLabel": "{{count}} مورد تقریباً تمام",
         "bulkPillLabel_one": "{{count}} مورد تقریباً تمام",

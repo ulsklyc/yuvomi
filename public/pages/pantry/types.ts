@@ -120,6 +120,7 @@ export interface PantryModuleState {
   _scrolledFilter: string | null;
   _quantityFlushBound: boolean;
   _onlineReadBound: boolean;
+  _userId: number | null;
 }
 
 /** The calls from a lower part up into a higher one (state.ts, pantryHooks). */
