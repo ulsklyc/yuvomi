@@ -431,3 +431,53 @@ test('#3417: a step refused outright, or confirmed by a later one, leaves nothin
     }
   }
 });
+
+test('#3417: a booked step loses its answer and no later tap replaced it: the list reads, the next step counts from what the server holds', async () => {
+  for (const lost of ['the body of its 200', 'the whole answer', 'nothing, it was refused']) {
+    const page = stage(250);
+    const server = stubServer(250);
+    try {
+      P.setQuantityDebounceMsForTest(0);
+      if (lost === 'the body of its 200') server.lose.patch = true;
+      else if (lost === 'the whole answer') server.cut.patch = true;
+      else server.refuse.patch = 429;
+      P.adjustQuantity(butter(), -1, page.row);
+      await until(() => page.toasts.length === 1 && quiet(server)(), 'the step to fail');
+      await drain();
+      const booked = lost !== 'nothing, it was refused';
+      assert.equal(server.reads.length, booked ? 1 : 0, lost);
+      assert.equal(butter().quantity, server.quantity, `${lost}: the row shows what the server holds`);
+      assert.equal(standing(page).type, 'danger');
+      P.adjustQuantity(butter(), -1, page.row);
+      await drain();
+      await until(quiet(server), 'the next step');
+      assert.equal(server.quantity, booked ? 50 : 150, `${lost}: ${server.log.join(', ')}`);
+    } finally {
+      cleanup();
+    }
+  }
+});
+
+test('#3417: the step is refused while its keepalive resend landed: the list still reads, once', async () => {
+  for (const status of [429, 0]) {
+    const page = stage(250);
+    const server = stubServer(250);
+    try {
+      P.setQuantityDebounceMsForTest(0);
+      const held = gate();
+      server.hold.patch = held;
+      P.adjustQuantity(butter(), -1, page.row);
+      await until(() => server.open === 1 && !server.hold.patch, 'the step to be sent');
+      P.intents.get(BUTTER_ID).flush();
+      await until(() => server.log.includes('patch 150 keepalive'), 'the resend to land');
+      server.refuse.patch = status;
+      held.release();
+      await until(() => server.reads.length > 0 && quiet(server)(), 'the read');
+      await drain();
+      assert.equal(server.reads.length, 1, `status ${status}`);
+      assert.equal(butter().quantity, 150, `status ${status}`);
+    } finally {
+      cleanup();
+    }
+  }
+});

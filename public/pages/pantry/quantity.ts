@@ -53,7 +53,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // was booked decides what that step counts from, so what went out is
       // noted for the next booking's answer to tell (landedOn, #3417). Only
       // what went out: a step given up while it still read sent nothing.
-      if (running.quantity != null && (writeTimedOut(err) || stockOutcomeOpen(err))) intent.sent.push(running.quantity);
+      if (running.quantity != null && stockOutcomeOpen(err)) intent.sent.push(running.quantity);
       return;
     }
     // DIE ABSICHT FAELLT, mehr passiert nicht. Was die Zeile danach zeigt,
@@ -63,15 +63,16 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // What this page parked for the step on a pagehide falls with it (#3339/3):
     // the user hears it failed, and no later load may write it.
     unparkStep(item.id);
-    // Given up by the queue (#3339/2): written or not, nobody knows; the list
-    // asks the server, and the next step counts from what it holds. Also with
+    // Given up by the queue (#3339/2), or its answer lost or unreadable
+    // (#3417): written or not, nobody knows; the list asks the server, and
+    // the next step counts from what it holds. Also with
     // the row out of view (a filter, a search). Not for a step a later tap
     // replaced (the return above): that one is absolute and holds this one,
     // and its write settles the batch; a read and a shift by the stock read
     // would count this step twice where it landed late.
     // A step before this one may have been booked without an answer (#3417):
     // nobody settles that any more once this step falls, so the list asks too.
-    if (writeTimedOut(err) || intent.sent.length) markStockUnknown(item.id);
+    if (stockOutcomeOpen(err) || intent.sent.length) markStockUnknown(item.id);
     const current = state.items.find((i) => i.id === item.id);
     // Die Seite wurde inzwischen verlassen: kein Zurückzeichnen einer
     // abgehängten Zeile und kein Vorrats-Toast auf einer fremden Seite.
@@ -161,7 +162,8 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // (flush, #3339/1) and may have landed: the step's outcome is open, not
       // failed. The list reads the batch instead of keeping the stock from
       // before, or the next step would count from that and lose this one.
-      if (running.keepalive && !sentWithKeepalive) markStockUnknown(item.id);
+      // Once is enough: fail() marked it already where the answer was open.
+      if (running.keepalive && !sentWithKeepalive && !unknownStock.has(item.id)) markStockUnknown(item.id);
     }
   }, running).catch((err) => {
     // The queue gave the write up: the body never got to its own catch.
