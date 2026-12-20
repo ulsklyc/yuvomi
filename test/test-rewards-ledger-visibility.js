@@ -267,7 +267,7 @@ test('der Wunschtext der Anfrage: an der eigenen Zeile und fuer Entscheider, nic
 
   assert.equal((await seenBy(asker.call, reserviert.id)).note, `${SECRET}-wunsch`, 'die eigene Zeile');
   assert.equal((await seenBy(admin, reserviert.id)).note, `${SECRET}-wunsch`, 'wer Anfragen entscheidet');
-  for (const [label, viewer] of [['fremdes Mitglied', outsider.call], ['einanderes sammelndes Mitglied', owner.call]]) {
+  for (const [label, viewer] of [['fremdes Mitglied', outsider.call], ['ein anderes sammelndes Mitglied', owner.call]]) {
     const seen = await seenBy(viewer, reserviert.id);
     assert.ok(seen, `${label}: die Zeile fehlt - Betrag und Saldo sollen sichtbar bleiben`);
     assert.equal(seen.reason, 'Kinoabend der Anfrage', `${label}: der Praemiename bleibt, wie er war`);
