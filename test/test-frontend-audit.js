@@ -19816,14 +19816,24 @@ function schliessNamen(lines) {
   for (const m of quelle.matchAll(/\(\s*\{([^}]*)\}\s*\)\s*=>/g)) {
     for (const p of m[1].matchAll(/\bclose\b(?:\s*:\s*([A-Za-z_]\w*))?/g)) namen.add(p[1] ?? 'close');
   }
+  // DER GRIFF EINES DIALOGS (Phase 4, B3): `openModal()` gibt ihn zurueck, und
+  // `dialog.close({ force: true })` schliesst genau diesen. Gezaehlt wird nur ein
+  // Name, der diese Rueckgabe bekommt - `source.close()` gehoert nicht dazu. Die
+  // Typen sind hier schon abgestreift; ein Griff, der nur als Parameter unter
+  // einem ANDEREN Namen ankommt, bleibt ungesehen.
+  const oeffner = ['openModal', ...[...quelle.matchAll(/\bopenModal\s+as\s+([A-Za-z_]\w*)/g)].map((m) => m[1])];
+  for (const m of quelle.matchAll(new RegExp(`\\b([A-Za-z_]\\w*)\\s*=\\s*(?:${oeffner.join('|')})\\s*\\(`, 'g'))) {
+    namen.add(`${m[1]}\\??\\.close`);
+  }
   return namen;
 }
 
 /**
  * Schliesst diese Zeile den Dialog - unter welchem Namen auch immer?
  *
- * Kein Methodenaufruf: seit `close` dazugehoert, waere `dialog.close()` oder
- * `source.close()` sonst ein Schliessen dieser Schicht.
+ * Kein Methodenaufruf: seit `close` dazugehoert, waere `source.close()` sonst ein
+ * Schliessen dieser Schicht. Die eine Ausnahme ist der Griff eines Dialogs, den
+ * schliessNamen() an seiner Herkunft erkennt und samt `.close` nennt.
  */
 function istSchliessen(zeile, namen) {
   for (const n of namen) if (new RegExp(`(?<![.\\w$])${n}\\s*\\(`).test(zeile)) return true;
@@ -20785,6 +20795,16 @@ test('Ergebnis-Dialoge zaehlen als Schliessen, abgewartete Parameter als Neuaufb
     assert.ok(namen.has(n), `${n} schliesst den Dialog, bevor es aufloest`);
   }
   assert.ok(istSchliessen('  if (!await confirmModal(frage)) return;', namen));
+
+  // Der Griff eines Dialogs schliesst, ein beliebiges `.close()` nicht.
+  const griff = schliessNamen([
+    "import { openModal as openSharedModal } from '/components/modal.js';",
+    'const dialog = openSharedModal({ title });', 'const source = openStream(url);',
+  ]);
+  assert.ok(istSchliessen('    dialog.close({ force: true });', griff));
+  assert.ok(istSchliessen('    dialog?.close({ force: true });', griff));
+  assert.ok(!istSchliessen('    source.close();', griff));
+  assert.ok(!istSchliessen('    this.dialog.close();', griff));
 
   const quelle = [
     'function renderKonto(container, konto, refresh) {',
