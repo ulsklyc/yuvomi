@@ -6433,6 +6433,7 @@
         "reward": "Belønning",
         "noteOptional": "Notat (valgfritt)",
         "notePlaceholder": "f.eks. for lørdag",
+        "requestNote": "«{{note}}»",
         "balance": "Saldo",
         "cost": "Kostnad",
         "remaining": "Gjenstående",

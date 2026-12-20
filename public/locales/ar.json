@@ -6879,6 +6879,7 @@
         "reward": "جائزة",
         "noteOptional": "ملاحظة (اختياري)",
         "notePlaceholder": "مثال: ليوم السبت",
+        "requestNote": "«{{note}}»",
         "balance": "الرصيد",
         "cost": "التكلفة",
         "remaining": "المتبقي",

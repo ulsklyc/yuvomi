@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`GET /api/v1/pantry` documents its 200 answer with a schema** (#3346). It only promised
+  "Successful response" before, so `data`, `products`, `locations` and `categories` could not be
+  validated against the document - the pantry page's golden master (#3348) had to check its stub
+  against a live response instead of the spec.
 - **A task's due date goes in one step, and its reminders go with it.** The task read view
   has a "Remove due date" entry in its "More" menu, and the edit dialog a "Remove due date"
   button under date and time; both clear date and time together, with the countdown flag. When
@@ -88,6 +92,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A design you leave alone keeps following the app's own colour. The API accepts
   `module_colors` as a PATCH-semantic object of `{light, dark}` entries, either side optional;
   a `null` value removes an entry; keys that are not a module id are silently ignored.
+
+- **Reward requests name the day they arrived; the points history names the request note.** The
+  open-requests list now carries the day the request arrived, and a booking that came from a
+  request names that request's text behind its date. Comparing points against what was actually
+  used gets simpler: two bookings of the same reward say which request each one came from. For API
+  clients, entries of GET /api/v1/rewards/ledger that came from a request carry a new optional
+  field `note`; like GET /api/v1/rewards/redemptions it goes only to an administrator and to the
+  member the entry belongs to, `null` for everybody else.
 
 ### Changed
 - **Picking a time takes two taps: hour and minute stand side by side.** The clock button of a
