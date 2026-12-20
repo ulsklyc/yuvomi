@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 import { litDocument, mountedMarkup, nodesMarkup } from './lit-markup.js';
+import { sheet, token, elementOf, PHONE, DESKTOP } from './css-cascade.js';
 
 global.HTMLElement = class HTMLElement {};
 global.customElements = { define() {}, get() { return undefined; } };
@@ -853,6 +854,28 @@ test('#1448: ein Produkt mit EINER Charge ist die heutige Zeile, mit ihrem Ort i
   assert.match(textOf(byClass(el, 'pantry-row__place')[0]), /Garage/, 'der Ort steht in der Zeile');
   assert.equal(byClass(el, 'pantry-row__total').length, 0, 'keine Summe bei einer Charge');
   assert.equal(byClass(el, 'pantry-product__toggle').length, 0, 'und kein Aufklappen');
+});
+
+// Vorrat PR 2c (Phase 4): die Kuerzung um die Kuechen-Leiste stand in kitchen-tabs.css
+// (`legacy`) und gewann dort per Spezifitaet; in `pages` gewaenne `.pantry-page { height: 100% }`.
+// Der Golden Master misst `height` nicht (STYLE_PROPS, test/page-golden.js).
+test('pantry.css steht ganz in `pages`, und unter der Kuechen-Leiste kuerzt die Seite aus EINER Quelle', () => {
+  const css = sheet('pantry.css');
+  assert.deepEqual(css.rules.filter((r) => r.layer !== 'pages').map((r) => r.selector.trim()), [], 'jede Regel der Seite liegt in @layer pages');
+  assert.ok(css.rules.length > 40, 'Vorbedingung: das Blatt ist gelesen');
+  const page = elementOf('<main class="has-kitchen-tabs"><div class="pantry-page"></div></main>', '.pantry-page');
+  for (const env of [PHONE, DESKTOP]) {
+    assert.equal(css.value(page, 'height', { env }), `calc(100% - ${token('--kitchen-tabs-height')})`, `${env.viewport}px`);
+    assert.equal(sheet('kitchen-tabs.css').value(page, 'height', { env }), null, 'kitchen-tabs.css nennt .pantry-page nicht mehr');
+  }
+});
+
+test('Vorrat: bei Bestand 0 ist nur das Minus gesperrt', () => {
+  resetPantry();
+  const buttons = (/** @type {number} */ quantity) => ['decrease', 'increase']
+    .map((action) => __test.rowEl(rice(quantity)).querySelector(`[data-action="${action}"]`)?.hasAttribute('disabled'));
+  assert.deepEqual(buttons(0), [true, false]);
+  assert.deepEqual(buttons(1), [false, false]);
 });
 
 // pantry.css liegt in `@layer pages` und schlaegt `.row-action:hover` (layout.css, `legacy`)
