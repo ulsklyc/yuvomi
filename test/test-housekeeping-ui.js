@@ -1181,18 +1181,9 @@ test('Intervall-Satz-Zwilling: intervalSentenceFrame zeichnet, was intervalSente
   }
 });
 
-test('Betragsfeld-Zwilling: amountAttrs setzt die Attribute, die amountInputAttrs anhaengt', async () => {
-  const { amountInputAttrs } = await import('../public/utils/amount-field.js');
-  const { amountAttrs } = await import('../public/pages/housekeeping/frames.ts');
-  const { html } = await import('lit-html');
-  for (const [currency, value] of /** @type {[string, any][]} */ ([['EUR', 40], ['EUR', '12.5'], ['JPY', 1200], ['KWD', 0], ['EUR', null], ['EUR', '']])) {
-    assert.equal(
-      canonical(markupOf(html`<input name="daily_rate" ${amountAttrs(currency, value)}>`)),
-      canonical(`<input name="daily_rate"${amountInputAttrs(currency, value ?? '')}>`),
-      `${currency} ${JSON.stringify(value)}`,
-    );
-  }
-});
+// Betragsfeld-Zwilling: housekeeping zeichnet jetzt mit der geteilten amountAttrs()
+// (utils/amount-attrs.ts, keine eigene Kopie mehr in frames.ts) - ihre Paritaet mit
+// amountInputAttrs() haelt test-inventory-list-detail.js, "Betragsfeld-Zwilling".
 
 test('Gesicht einer Person: das Bild traegt den Namen als alt und kein loading - wie das Markup vorher', async () => {
   const bild = markupOf(hk.__avatarFace('data:image/png;base64,AAAA', 'Ana "A" <B>'));
