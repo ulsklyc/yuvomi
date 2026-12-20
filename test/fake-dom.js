@@ -737,6 +737,8 @@ export class FakeElement {
     return !ev.defaultPrevented;
   }
   click() { this.dispatchEvent({ type: 'click', detail: 1, button: 0 }); }
+  /** Markiert den Inhalt eines Felds - ohne Wirkung, die ein Test saehe. */
+  select() {}
   /** @param {unknown} [options] */
   focus(options) {
     this.ownerDocument.activeElement = this;

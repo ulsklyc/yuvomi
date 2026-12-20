@@ -379,3 +379,26 @@ export async function typeSearch(input, value) {
 }
 
 export { settle };
+
+/**
+ * Die Leisten, die eine Seite oder ein Dialog gezeichnet hat: jede Wahl (Sicht oder Wert) und jede
+ * Sammelgruppe.
+ * @param {import('./fake-dom.js').FakeElement} root
+ */
+export const barsOf = (root) => [...root.querySelectorAll('[role="tablist"], [role="radiogroup"]')];
+
+/**
+ * Pfeil nach rechts auf dem gewaehlten Eintrag einer Leiste; liefert, welcher Eintrag
+ * danach gewaehlt ist (aria-selected bei einer Sicht, aria-checked bei einem Wert).
+ * @param {import('./fake-dom.js').FakeElement} bar
+ */
+export async function arrowRight(bar) {
+  const items = [...bar.querySelectorAll('[role="tab"], [role="radio"]')];
+  const attr = bar.getAttribute('role') === 'tablist' ? 'aria-selected' : 'aria-checked';
+  const chosen = () => items.findIndex((i) => i.getAttribute(attr) === 'true');
+  const before = chosen();
+  const from = items[before] ?? items[0];
+  bar.dispatchEvent(new PlainEvent('keydown', { key: 'ArrowRight', target: from, bubbles: true, preventDefault() {} }));
+  await settle(20);
+  return { before, after: chosen(), count: items.length };
+}

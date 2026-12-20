@@ -13,8 +13,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBudget, entryRow, accountRow, settle, META } from './budget-harness.js';
+import { withBudget, entryRow, accountRow, settle, META, barsOf, arrowRight } from './budget-harness.js';
 import { stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
+import { setPermissions } from '../public/permissions.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 /** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */
@@ -738,4 +739,269 @@ test('neue Eintraege landen im angezeigten Monat der Liste, nicht im heutigen; d
     const now = await newEntry(page);
     assert.equal(/** @type {any} */ (now.querySelector('#bm-date')).value, '2026-10-14', 'im laufenden Monat bleibt es heute');
   });
+});
+
+// --------------------------------------------------------
+// Nur-lesen: die dritte Linie - jeder Einstieg und jedes Speichern fragt selbst
+// --------------------------------------------------------
+
+/*
+ * Ein Rechtewechsel erreicht eine Seite, die schon steht, und einen Dialog, der
+ * schon offen ist. Jeder Fall laeuft deshalb zweimal auf derselben Seite: nach dem
+ * Entzug darf nichts geschehen - kein Dialog, keine Rueckfrage, kein Loeschen mit
+ * Rueckgaengig, keine Anfrage an den Server -, und mit dem Recht zurueck MUSS
+ * derselbe Griff etwas tun (sonst misst der Fall nichts).
+ */
+const darf = (/** @type {'write' | 'read'} */ access) => setPermissions({ admin: false, modules: { budget: access }, widgets: {}, capabilities: {} });
+const getan = (/** @type {Page} */ page) => page.bodies.length + page.opened.length + page.confirms.length + page.undos.length
+  + page.doc.querySelectorAll('.budget-inline-modal').length
+  + page.asked.filter((path) => path.startsWith('/budget?loan_id=')).length; // die Rate laedt ihre Buchung nach
+/** Was `new FormData(form)` im Browser laese: die benannten Felder, ohne gesperrte und nicht gesetzte. */
+class FormularDaten {
+  /** @param {FakeEl} form */
+  constructor(form) {
+    this.felder = [...form.querySelectorAll('[name]')].map((el) => /** @type {any} */ (el))
+      .filter((el) => !el.disabled && (!['checkbox', 'radio'].includes(el.getAttribute('type') ?? '') || el.checked))
+      .map((el) => [el.getAttribute('name'), String(el.value ?? '')]);
+  }
+  [Symbol.iterator]() { return this.felder[Symbol.iterator](); }
+}
+const RATE = { id: 31, installment_number: 4, amount: 100, paid_date: '2026-10-01', budget_entry_id: 77 };
+const DARLEHEN = { id: 9, title: 'Auto', borrower: 'Bank', direction: 'borrowed', status: 'active', currency: 'EUR', interest_mode: 'none', start_month: '2026-07',
+  total_amount: 1200, remaining_amount: 800, paid_amount: 400, paid_installments: 4, installment_count: 12, installment_amount: 100, next_installment_number: 5, next_due_month: '2026-11', is_settled: 0, payments: [RATE] };
+const ABO = { id: 4, name: 'Streaming', amount: 12, currency: 'EUR', billing_cycle: 'monthly', billing_interval: 1, next_payment_date: '2026-11-01', start_date: '2026-01-01', status: 'active', enabled: true, category_id: 1, payment_method_id: 1 };
+const ABO_META = {
+  categories: [{ id: 1, name: 'Musik', color: '#123456', usage_count: 0 }, { id: 2, name: 'Film', color: '#654321', usage_count: 0 }],
+  payment_methods: [{ id: 1, name: 'Karte', usage_count: 0 }, { id: 2, name: 'Bank', usage_count: 0 }], billing_cycles: ['weekly', 'monthly', 'quarterly', 'yearly'], accounts: [],
+};
+const ZAHLUNG = { id: 6, can_reverse: true, reversed_at: null, payer_id: 1, payee_id: 2, payer_name: 'A', payee_name: 'B', amount: '5.00', currency: 'EUR' };
+const AUSGABE = { id: 12, title: 'Pizza', amount: '20.00', currency: 'EUR', payer_id: 1, split_method: 'equal', expense_date: '2026-10-02', splits: [{ user_id: 1, amount: '10.00' }, { user_id: 2, amount: '10.00' }], can_edit: true };
+const DAUER = { id: 13, title: 'Putzen', amount: '20.00', currency: 'EUR', payer_id: 1, split_method: 'equal', frequency: 'monthly', interval_count: 1, next_run_date: '2026-11-02', participants: [1, 2], splits: [], can_edit: true, is_active: 1 };
+const WG = { id: 1, name: 'WG', type: 'household', default_currency: 'EUR', archived: 0, members: [{ id: 1, name: 'A', user_id: 1 }, { id: 2, name: 'B' }] };
+
+const mitAufteilung = () => ({ tab: 'split-expenses', answers: { ...GRUPPE,
+  '/split-expenses/groups': { data: [WG] },
+  '/split-expenses/groups/1/expenses': { data: [AUSGABE] },
+  '/split-expenses/groups/1/recurring': { data: [DAUER] },
+  '/split-expenses/groups/1/activity': { data: [{ id: 1, type: 'settlement', settlement: ZAHLUNG }] },
+  '/split-expenses/groups/1/members': { data: [{ user_id: 1, display_name: 'A', role: 'admin' }, { user_id: 2, display_name: 'B', role: 'guest' }] },
+  '/family/members': { data: [{ id: 1, display_name: 'A' }, { id: 2, display_name: 'B' }, { id: 3, display_name: 'C' }] },
+  '/split-expenses/groups/1/member-candidates': { data: [{ source: 'user', user_id: 3, display_name: 'C' }] },
+} });
+const mitAbos = () => ({ tab: 'subscriptions', answers: {
+  '/budget/subscriptions': { data: { subscriptions: [ABO], summary: { active_count: 1, base_currency: 'EUR', monthly_total: 12, monthly_budget: 0, remaining_budget: null, by_category: [], by_payment_method: [] }, rates: null } },
+  '/budget/subscriptions/meta': { data: ABO_META },
+} });
+const mitDarlehen = () => ({ tab: 'loans', answers: { '/budget/loans': { data: { loans: [DARLEHEN], summary: { active_count: 1, remaining_amount: 800, remaining_installments: 8 } } }, '/budget?loan_id=9': { data: [entryRow({ id: 77, loan_payment_id: 31, loan_id: 9 })] } } });
+const mitPlan = () => ({ tab: 'plan', answers: { '/budget/plans': { data: { plans: [{ category: 'food', planned: 300, actual: 100 }], savings: { planned: 50, actual: 0 }, isCurrentMonth: true } } } });
+
+const UMBUCHUNG = entryRow({ id: 61, title: 'Sparen', amount: -50, account_id: 3, transfer_entry_id: 62, transfer_account_id: 4 });
+const mitUmbuchung = () => ({ answers: { '/budget/transfers/61': { data: { id: 61, title: 'Sparen', from_amount: 50, to_amount: 50, amount: 50, from_account_id: 3, to_account_id: 4, date: '2026-10-06', category: 'financial_other', subcategory: 'saving' } } } });
+
+const seiten = '../public/pages';
+const konto = () => import(`${seiten}/budget/dialogs/account.ts`);
+const darlehen = () => import(`${seiten}/budget/dialogs/loan-save.ts`);
+const buchung = () => import(`${seiten}/budget/entry-actions.ts`);
+const formular = () => import(`${seiten}/budget/dialogs/entry-form.ts`);
+const plan = () => import(`${seiten}/budget/plans.ts`);
+const aboTat = () => import(`${seiten}/subscriptions/actions.ts`);
+const aboMeta = () => import(`${seiten}/subscriptions/dialogs/metadata.ts`);
+const gruppeTat = () => import(`${seiten}/split-expenses/group-actions.ts`);
+const gruppeDialog = () => import(`${seiten}/split-expenses/dialogs/group.ts`);
+const mitglied = () => import(`${seiten}/split-expenses/dialogs/member.ts`);
+
+/**
+ * Faehrt `open` mit Schreibrecht, dann `act` nach dem Entzug und noch einmal mit dem Recht zurueck.
+ * @param {string} name
+ * @param {Record<string, unknown>} options
+ * @param {((page: Page) => unknown) | null} open
+ * @param {(page: Page, panel: FakeEl) => unknown} act
+ * @param {string} fault
+ */
+async function nurMitRecht(name, options, open, act, fault) {
+  await withBudget({ entries: [ERWARTET, ...SERIE_IM_MONAT], accounts: [accountRow({ id: 3, name: 'Giro', entry_count: 1 }), accountRow({ id: 4, name: 'Tagesgeld', sort_order: 1 })], globals: { FormData: FormularDaten }, ...options }, async (page) => {
+    if (page.state.activeTab !== 'budget') await page.quiet();
+    const panel = /** @type {FakeEl} */ (await open?.(page));
+    /** @type {number[]} */
+    const done = [];
+    for (const access of /** @type {const} */ (['read', 'write'])) {
+      darf(access);
+      const before = getan(page);
+      await act(page, panel);
+      await settle(40);
+      done.push(getan(page) - before);
+    }
+    assert.equal(done[0], 0, `${name}: ${fault}`);
+    assert.ok(done[1] > 0, `Vorbedingung: ${name} tut mit Schreibrecht etwas`);
+  });
+}
+const SERIE_IM_MONAT = [entryRow({ id: 5, title: 'Strom', amount: -60, date: '2026-10-02', is_recurring: 1, account_id: 3 }), entryRow({ id: 8, title: 'Brot', amount: -3, date: '2026-10-03' })];
+
+/** @type {Array<[string, () => Record<string, unknown>, (page: Page) => unknown]>} */
+const EINSTIEGE = [
+  ['Konto', () => ({}), async () => (await konto()).openAccountModal(null)],
+  ['Darlehen', () => ({}), async () => (await darlehen()).openLoanModal(null)],
+  ['Rate buchen', mitDarlehen, async () => (await darlehen()).markLoanPayment(9)],
+  ['Darlehen loeschen', mitDarlehen, async () => (await darlehen()).deleteLoan(9)],
+  ['Rate loeschen', mitDarlehen, async () => (await darlehen()).deleteLoanPayment(9, 31)],
+  ['Bestaetigen', () => ({}), async () => (await buchung()).openConfirmBookingModal(ERWARTET.id)],
+  ['Buchung loeschen', () => ({}), async () => (await buchung()).deleteEntry(8)],
+  ['Serie loeschen', () => ({}), async () => (await import(`${seiten}/budget/dialogs/series.ts`)).deleteEntrySeries(5)],
+  ['Kategorien', () => ({}), async () => (await import(`${seiten}/budget/dialogs/category-manager.ts`)).openCategoryManager()],
+  ['Neue Buchung', () => ({}), async () => (await formular()).openBudgetModal({ mode: 'create' })],
+  ['Buchung bearbeiten', () => ({}), async (page) => (await formular()).openBudgetModal({ mode: 'edit', entry: page.state.entries[0] })],
+  ['Plan anlegen', mitPlan, async () => (await plan()).openAddPlan()],
+  ['Abo verlaengern', mitAbos, async () => (await aboTat()).renewSubscription(/** @type {any} */ (ABO))],
+  ['Abo loeschen', mitAbos, async () => (await aboTat()).deleteSubscription(/** @type {any} */ (ABO))],
+  ['Abo-Einstellungen', mitAbos, async () => (await import(`${seiten}/subscriptions/dialogs/settings.ts`)).openSettingsModal()],
+  ['Abo-Metadaten', mitAbos, async () => (await aboMeta()).openMetadataModal()],
+  ['Abo', mitAbos, async () => (await import(`${seiten}/subscriptions/dialogs/subscription.ts`)).openSubscriptionModal(/** @type {any} */ (ABO))],
+  ['Gruppe archivieren', mitAufteilung, async () => (await gruppeTat()).archiveGroup(1)],
+  ['Gruppe zurueckholen', mitAufteilung, async () => (await gruppeTat()).restoreGroup(1)],
+  ['Gruppe loeschen', mitAufteilung, async () => (await gruppeTat()).deleteGroup(1)],
+  ['Zahlung stornieren', mitAufteilung, async () => (await gruppeTat()).reverseSettlement(6)],
+  ['Gruppe', mitAufteilung, async () => (await gruppeDialog()).openGroupModal(null)],
+  ['Zahlung', mitAufteilung, async () => (await import(`${seiten}/split-expenses/dialogs/settlement.ts`)).openSettlementModal()],
+  ['Mitglied', mitAufteilung, async () => (await mitglied()).openMemberModal()],
+  ['Gast', mitAufteilung, async () => (await mitglied()).openGuestModal()],
+  ['Ausgabe', mitAufteilung, async () => (await import(`${seiten}/split-expenses/dialogs/expense.ts`)).openExpenseModal(/** @type {any} */ (AUSGABE))],
+  ['Dauerausgabe', mitAufteilung, async () => (await import(`${seiten}/split-expenses/dialogs/recurring.ts`)).openRecurringModal(null)],
+];
+
+test('Nur-lesen: jeder Einstieg in einen Schreibweg (Budget, Abos, Aufteilung) tut nach dem Entzug des Rechts nichts mehr', async () => {
+  for (const [name, options, enter] of EINSTIEGE) {
+    await nurMitRecht(name, options(), null, enter, 'der Einstieg fragt nicht nach dem Recht');
+  }
+});
+
+/** Oeffnet ueber `enter` und zeichnet den Dialog. */
+const dialogVon = (/** @type {string} */ name) => async (/** @type {Page} */ page) => {
+  await /** @type {any} */ (EINSTIEGE.find(([n]) => n === name))[2](page);
+  await settle(20);
+  return page.dialog();
+};
+const klick = (/** @type {string} */ selector) => async (/** @type {Page} */ _page, /** @type {FakeEl} */ panel) => {
+  const el = /** @type {any} */ (panel.querySelector(selector));
+  assert.ok(el, `${selector} fehlt im Dialog`);
+  el.click();
+};
+const absenden = (/** @type {string} */ selector) => async (/** @type {Page} */ _page, /** @type {FakeEl} */ panel) => {
+  const form = /** @type {FakeEl} */ (panel.querySelector(selector));
+  assert.ok(form, `${selector} fehlt im Dialog`);
+  form.dispatchEvent(event('submit', form));
+};
+/** @template {(page: Page) => Promise<FakeEl>} F @param {F} open @param {(panel: FakeEl) => unknown} fill */
+const gefuellt = (open, fill) => async (/** @type {Page} */ page) => { const panel = await open(page); await fill(panel); return panel; };
+const feld = (/** @type {FakeEl} */ panel, /** @type {string} */ selector, /** @type {string} */ value) => {
+  const el = /** @type {any} */ (panel.querySelector(selector));
+  assert.ok(el, `${selector} fehlt im Dialog`);
+  el.value = value;
+};
+
+/** @type {Array<[string, () => Record<string, unknown>, (page: Page) => unknown, (page: Page, panel: FakeEl) => unknown]>} */
+const SPEICHERN = [
+  ['Buchung #bm-save', () => ({}), gefuellt(dialogVon('Neue Buchung'), fillExpense), klick('#bm-save')],
+  ['Kategorie im Buchungsdialog', () => ({}), dialogVon('Neue Buchung'), klick('#bm-add-category')],
+  ['Unterkategorie im Buchungsdialog', () => ({}), gefuellt(dialogVon('Neue Buchung'), fillExpense), klick('#bm-add-subcategory')],
+  ['Konto #am-save', () => ({}), gefuellt(dialogVon('Konto'), (panel) => set(panel, 'am-name', 'Bar')), klick('#am-save')],
+  ['Konto #am-archive', () => ({}), kontoDialog, klick('#am-archive')],
+  ['Konto #am-delete', () => ({}), kontoDialog, klick('#am-delete')],
+  ['Bestaetigen #cb-save', () => ({}), dialogVon('Bestaetigen'), klick('#cb-save')],
+  ['Darlehen #lm-save', () => ({}), gefuellt(dialogVon('Darlehen'), (panel) => { set(panel, 'lm-borrower', 'Bank'); set(panel, 'lm-amount', '1200'); set(panel, 'lm-installments', '12'); }), klick('#lm-save')],
+  ['Plan #plan-save', mitPlan, gefuellt(dialogVon('Plan anlegen'), (panel) => set(panel, 'plan-amount', '100')), klick('#plan-save')],
+  ['Plan #plan-delete', mitPlan, planEditor, klick('#plan-delete')],
+  ['Umbuchung #bt-save', mitUmbuchung, umbuchungDialog, klick('#bt-save')],
+  ['Umbuchung #bt-delete', mitUmbuchung, umbuchungDialog, klick('#bt-delete')],
+  // Ein Knoten aus einem aelteren Bild haengt nicht mehr unter dem Riegel am Panel.
+  ['Planzeile aus einem aelteren Bild', mitPlan, abgehaengt('.budget-plan-row'), (_page, row) => { /** @type {any} */ (row).click(); }],
+  ['Rate bearbeiten aus einem aelteren Bild', mitDarlehen, abgehaengt('[data-action="loan-payment-edit"][data-payment-id="31"]'), (_page, button) => { /** @type {any} */ (button).click(); }],
+  ['Abo', mitAbos, gefuellt(dialogVon('Abo'), (panel) => { /** @type {any} */ (panel.querySelector('#subscription-logo')).files = []; }), absenden('#subscription-form')],
+  ['Abo-Einstellungen', mitAbos, dialogVon('Abo-Einstellungen'), absenden('#subscriptions-settings-form')],
+  ['Abo-Kategorie anlegen', mitAbos, gefuellt(dialogVon('Abo-Metadaten'), (panel) => feld(panel, '#subscription-new-category', 'Sport')), klick('#subscription-add-category')],
+  ['Zahlungsart anlegen', mitAbos, gefuellt(dialogVon('Abo-Metadaten'), (panel) => feld(panel, '#subscription-new-method', 'Bar')), klick('#subscription-add-method')],
+  ['Abo-Kategorie umbenennen', mitAbos, gefuellt(dialogVon('Abo-Metadaten'), (panel) => feld(panel, '.subscriptions-metadata-edit-name', 'Klang')), klick('[data-act="save"]')],
+  ['Abo-Kategorie loeschen', mitAbos, dialogVon('Abo-Metadaten'), klick('[data-act="delete"]')],
+  ['Abo-Kategorien ordnen', mitAbos, dialogVon('Abo-Metadaten'), async (_page, panel) => {
+    await (await import(`${seiten}/subscriptions/dialogs/metadata-rows.ts`)).persistMetaOrder(/** @type {any} */ (panel.querySelector('#subscription-category-list')), [2, 1]);
+  }],
+  ['Gruppe', mitAufteilung, gefuellt(dialogVon('Gruppe'), (panel) => feld(panel, '[name="name"]', 'Urlaub')), absenden('#split-group-form')],
+  ['Mitglied', mitAufteilung, dialogVon('Mitglied'), absenden('#split-member-form')],
+  ['Gast', mitAufteilung, gefuellt(dialogVon('Gast'), (panel) => { feld(panel, '[name="display_name"]', 'Gast'); feld(panel, '[name="password"]', 'test-passwort'); }), absenden('#split-guest-form')],
+  ['Zahlung', mitAufteilung, gefuellt(dialogVon('Zahlung'), (panel) => { feld(panel, '[name="amount"]', '5'); feld(panel, '[name="payer_id"]', '1'); feld(panel, '[name="payee_id"]', '2'); }), absenden('#split-settlement-form')],
+  ['Ausgabe', mitAufteilung, dialogVon('Ausgabe'), absenden('#split-expense-form')],
+  ['Ausgabe loeschen', mitAufteilung, dialogVon('Ausgabe'), klick('#split-delete-expense')],
+  ['Dauerausgabe', mitAufteilung, gefuellt(dauerDialog, (panel) => feld(panel, '[name="title"]', 'Fenster')), absenden('#split-recurring-form')],
+  ['Dauerausgabe loeschen', mitAufteilung, dauerDialog, klick('#split-delete-recurring')],
+];
+/** @param {Page} page */
+async function kontoDialog(page) { (await konto()).openAccountModal(page.state.accounts[0]); return page.dialog(); }
+/** @param {Page} page */
+async function umbuchungDialog(page) { (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (UMBUCHUNG) }); await settle(20); return page.dialog(); }
+/** @param {string} selector */
+function abgehaengt(selector) {
+  return async (/** @type {Page} */ page) => {
+    const el = /** @type {FakeEl} */ (page.container.querySelector(selector));
+    assert.ok(el, `${selector} fehlt auf der Seite`);
+    el.remove();
+    return el;
+  };
+}
+/** @param {Page} page */
+async function planEditor(page) { await page.tap('.budget-plan-row'); return page.dialog(); }
+/** @param {Page} page */
+async function dauerDialog(page) { (await import(`${seiten}/split-expenses/dialogs/recurring.ts`)).openRecurringModal(/** @type {any} */ (DAUER)); return page.dialog(); }
+
+test('Nur-lesen: jedes Speichern und Loeschen im schon offenen Dialog (Budget, Abos, Aufteilung) fragt auch', async () => {
+  for (const [name, options, open, act] of SPEICHERN) {
+    await nurMitRecht(name, options(), open, act, 'schreibt, ohne nach dem Recht zu fragen');
+  }
+});
+
+// --------------------------------------------------------
+// Auswahl-Leisten in den Dialogen (die der Seite: test:budget-page)
+// --------------------------------------------------------
+
+test('Jede Auswahl-Leiste in einem Dialog (Budget, Abos, Aufteilung) benennt ihre Wahl und folgt den Pfeiltasten', async () => {
+  // Abgeleitet aus dem, was die Einstiege oeffnen: ein neuer Dialog in der Tabelle ist erfasst.
+  /** @type {string[]} */
+  const seen = [];
+  for (const [name, options, enter] of EINSTIEGE) {
+    if (name === 'Kategorien') continue; // ein eigenes Element, gemessen in test:category-manager
+    await withBudget({ entries: [ERWARTET, ...SERIE_IM_MONAT], accounts: ZWEI_KONTEN, ...options() }, async (page) => {
+      await enter(page);
+      await settle(20);
+      if (!page.opened.length) return; // Loeschen, Archivieren: kein Dialog
+      const panel = await page.dialog();
+      for (const group of panel.querySelectorAll('[role="group"]')) {
+        const stated = group.querySelector('[aria-selected], [aria-pressed], [aria-checked]');
+        assert.ok(!stated, `${name}: eine Sammelgruppe meldet einen Auswahlzustand - role="radiogroup" benennt das richtig`);
+      }
+      for (const bar of barsOf(panel)) {
+        const look = String(bar.className);
+        seen.push(`${name}: ${look.split(' ').filter((c) => c !== 'has-seg-indicator').join(' ')}`);
+        // Die Farbreihe der App ist ein eigener Baustein, jede andere Leiste .segmented.
+        if (!/color-picker/.test(look)) assert.match(look, /\bsegmented\b/, `${name}: Leiste "${look}" baut eine eigene Optik`);
+        const { before, after, count } = await arrowRight(bar);
+        assert.ok(before >= 0 && count >= 2, `${name}: Leiste "${look}" nennt keine Wahl`);
+        assert.equal(after, (before + 1) % count, `${name}: Leiste "${look}" folgt der Pfeiltaste nicht`);
+      }
+    });
+  }
+  for (const want of ['Neue Buchung: segmented budget-type-toggle', 'Buchung bearbeiten: segmented budget-type-toggle', 'Konto: color-picker__swatches']) {
+    assert.ok(seen.includes(want), `${want} fehlt (${seen.join(', ')})`);
+  }
+});
+
+test('Der Klick auf eine Buchungszeile oeffnet ihr Leseblatt, Bearbeiten nur mit Schreibrecht; eine verborgene Buchung oeffnet nichts', async () => {
+  const offen = entryRow({ id: 8, title: 'Brot', amount: -3, date: '2026-10-03' });
+  const verborgen = entryRow({ id: 9, title: '', amount: -7, date: '2026-10-04', category: '__private__', subcategory: '', details_hidden: true });
+  for (const [access, want] of /** @type {Array<['write' | 'read', string[]]>} */ ([['write', ['budget-read-edit']], ['read', []]])) {
+    await withBudget({ entries: [offen, verborgen], access }, async (page) => {
+      await page.tap('#budget-list .budget-badge--masked');
+      assert.equal(page.details.length, 0, 'verborgen: kein Blatt');
+      await page.tap('#budget-list .budget-entry[data-id="8"] .budget-entry__title');
+      assert.equal(page.opened.length, 0, 'die Zeile oeffnet nie gleich den Editor');
+      assert.deepEqual(page.details.map((d) => (/** @type {any} */ (d).actions ?? []).map((/** @type {{ id: string }} */ a) => a.id)), [want], `budget: ${access}`);
+    });
+  }
 });

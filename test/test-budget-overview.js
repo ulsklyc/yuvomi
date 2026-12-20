@@ -782,8 +782,12 @@ test('#3342: ein gefiltertes Darlehen zeigt in der Ratenliste nur seine eigenen 
   await withBudget({ tab: 'loans', answers: { '/budget/loans': loansAnswer([A, B]) } }, async (page) => {
     const payments = () => [...page.container.querySelectorAll('.budget-entry--loan')].map((row) => Number(row.getAttribute('data-loan-id')));
     assert.deepEqual(payments(), [2, 1], 'Vorbedingung: ungefiltert beide, die neuere zuerst');
+    const filters = () => [...page.container.querySelectorAll('[data-action="loan-filter"]')]
+      .map((f) => [f.getAttribute('data-id'), f.getAttribute('role'), f.getAttribute('aria-checked')]).sort();
+    assert.deepEqual(filters(), [['1', 'menuitemcheckbox', 'false'], ['2', 'menuitemcheckbox', 'false']]);
     await page.tap('[data-action="loan-filter"][data-id="1"]');
     assert.equal(page.state.loanFilterId, 1);
+    assert.deepEqual(filters(), [['1', 'menuitemcheckbox', 'true']], 'der Umschalter sagt an, dass gefiltert ist');
     assert.deepEqual(payments(), [1], 'nur die Raten des gefilterten Darlehens');
   });
 });

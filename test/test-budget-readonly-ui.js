@@ -42,8 +42,6 @@ import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { pageSource } from './page-files.js';
-// A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
-const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -83,7 +81,6 @@ function withAccess(modules, fn) {
 
 const ohneKommentare = (src) => src.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const BUDGET_CODE = ohneKommentare(pageSource('budget'));
-const PLANS_CODE = ohneKommentare(budgetPartSource('plans.ts'));
 const ABOS_CODE = ohneKommentare(pageSource('subscriptions'));
 const SPLIT_CODE = ohneKommentare(pageSource('split-expenses'));
 const BUDGET_CSS = readFileSync(new URL('../public/styles/budget.css', import.meta.url), 'utf8');
@@ -929,100 +926,10 @@ test('der Riegel haengt in der ERFASSUNGSPHASE am Panel', () => {
     /querySelector\('#budget-body'\)\?\.addEventListener\('click', readOnlyLatch, true\)/);
 });
 
-// Die zweite Linie bleibt Text: hinter ihr fragt jeder Einstieg noch einmal
-// (dritte Linie, unten), also aendert ihr Fehlen an der Seite nichts
-// Beobachtbares - die Mutanten "Listen-Riegel weg" und "FAB-Riegel weg"
-// ueberlebten test:budget-overview (Budget PR 3b). Die erste Linie misst
-// test:budget-overview am Ereignis selbst.
-test('der delegierte Listen-Handler fragt VOR der ersten Aktion, und der Zeilen-Klick fuehrt ueber den Einstieg', () => {
-  // Seit Stufe C verdrahtet wireOverview() die Monatsuebersicht, die renderBody() zeichnet.
-  const body = fn(BUDGET_CODE, 'wireOverview');
-  const start = body.indexOf("querySelector('#budget-list')?.addEventListener('click'");
-  assert.ok(start > 0, 'der Listen-Handler ist nicht mehr da');
-  const handler = body.slice(start);
-  // Die GANZE Anweisung, nicht nur ihr Ende: ein `false &&` davor liesse ein
-  // Teilstueck stehen und den Riegel tot (die Gegenprobe hat es so gestellt).
-  const riegel = handler.indexOf('if (action && readOnly() && !READ_SAFE_ACTIONS.has(action.dataset.action)) return;');
-  const ersteAktion = handler.indexOf('[data-action="confirm"]');
-  assert.ok(riegel > 0 && ersteAktion > 0 && riegel < ersteAktion, 'der Riegel steht hinter dem Verbuchen');
-  // Der Zeilen-Klick oeffnet seit R24 (E1) das Leseblatt; Bearbeiten steht
-  // darin nur mit Schreibrecht und nie fuer eine maskierte Buchung.
-  assert.match(handler, /if \(item && !action\) \{\n[^\n]*\n\s*if \(entry\) openEntryReadView\(entry, \{ editable: !readOnly\(\) && !entry\.details_hidden \}\);/);
-});
-
-test('Kopfknopf und FAB: der Anlege-Handler fragt selbst, obwohl CSS beide ausblendet', () => {
-  const nav = fn(BUDGET_CODE, 'wireNav');
-  assert.match(nav, /const addHandler = \(\) => \{\n\s*if \(readOnly\(\)\) return;/);
-});
-
-// -------------------------------------------------------------------------
-// Die dritte Linie: jeder Einstieg und jedes Speichern fragt noch einmal
-// -------------------------------------------------------------------------
-
-test('jeder Einstieg in einen Schreibweg fragt selbst noch einmal', () => {
-  const faelle = [
-    [BUDGET_CODE, ['openAccountModal', 'openLoanModal', 'openConfirmBookingModal',
-      'openCategoryManager', 'openLoanPaymentEntry', 'saveLoanFromPanel', 'markLoanPayment',
-      'deleteLoan', 'deleteLoanPayment', 'deleteEntry', 'deleteEntrySeries']],
-    [PLANS_CODE, ['wire', 'openAddPlan', 'openPlanEditor', 'savePlan', 'deletePlan']],
-    [ABOS_CODE, ['saveSubscription', 'renewSubscription', 'deleteSubscription',
-      'openSettingsModal', 'openMetadataModal']],
-    [SPLIT_CODE, ['archiveGroup', 'restoreGroup', 'deleteGroup', 'openGroupModal',
-      'openSettlementModal', 'openMemberModal', 'openGuestModal', 'reverseSettlement']],
-  ];
-  for (const [code, namen] of faelle) {
-    for (const name of namen) {
-      const koerper = fn(code, name);
-      // Gemessen ab dem Ende der Signatur: die typisierte Signatur ist lang.
-      const riegel = koerper.indexOf('if (readOnly()) return;') - koerper.indexOf('\n');
-      assert.ok(koerper.includes('if (readOnly()) return;') && riegel < 140, `${name}() fragt nicht (oder zu spaet) nach dem Recht`);
-    }
-  }
-  // Die drei Editor-Einstiege eines Datensatzes fragen AUCH - und verzweigen
-  // dabei in die Leseansicht, statt nur abzubrechen (P1: openNoteModal).
-  for (const [code, name, zweig] of [
-    [BUDGET_CODE, 'openBudgetModal', "if (mode === 'edit' && entry) budgetHooks.openEntryReadView!(entry);"],
-    [ABOS_CODE, 'openSubscriptionModal', 'if (subscription) openSubscriptionReadView(subscription);'],
-    [SPLIT_CODE, 'openExpenseModal', 'if (expense?.id) openExpenseReadView(expense as SplitExpense);'],
-  ]) {
-    const koerper = fn(code, name);
-    const riegel = koerper.indexOf('if (readOnly()) {');
-    assert.ok(riegel >= 0 && riegel - koerper.indexOf('\n') < 140, `${name}() fragt nicht (oder zu spaet) nach dem Recht`);
-    assert.ok(koerper.indexOf(zweig) > riegel, `${name}() oeffnet bei read keine Leseansicht`);
-  }
-});
-
-test('der Riegel sitzt an BEIDEN Enden: jedes Speichern im offenen Dialog fragt auch', () => {
-  // Ein Rechtewechsel erreicht einen Dialog, der schon offen ist. Das Speichern
-  // ueberspringt dann den Schreibvorgang, statt ihn in ein 403 laufen zu lassen.
-  for (const id of ['bm-save', 'am-save', 'am-archive', 'am-delete', 'cb-save']) {
-    const re = new RegExp(`querySelector\\('#${id}'\\)\\??\\.addEventListener\\('click', async \\(\\) => \\{\\n\\s*if \\(readOnly\\(\\)\\) return;`);
-    assert.match(BUDGET_CODE, re, `#${id} speichert ohne zu fragen`);
-  }
-  for (const name of ['addCategory', 'addSubcategory']) {
-    assert.match(BUDGET_CODE, new RegExp(`const ${name} = async \\(\\) => \\{\\n\\s*if \\(readOnly\\(\\)\\) return;`));
-  }
-  // Abos: die Einstellungen und die fuenf Schreibwege des Dialogs fuer
-  // Kategorien und Zahlungsarten.
-  assert.match(ABOS_CODE,
-    /'#subscriptions-settings-form'\)!?\.addEventListener\('submit', async \(event(?:: Event)?\) => \{\n\s*event\.preventDefault\(\);\n\s*if \(readOnly\(\)\) return;/);
-  for (const [name, re] of [
-    ['Kategorie anlegen', /'#subscription-add-category'\)!?\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
-    ['Zahlungsart anlegen', /'#subscription-add-method'\)!?\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
-    // Seit #2152 verschieben Menue, Pfeiltaste am Griff und Ziehen ueber EINEN
-    // Schreibweg; der Riegel sitzt dort.
-    ['verschieben', /function persistMetaOrder\(list(?:: HTMLElement)?, ids(?:: number\[\])?\) \{\n(?:\s*\/\/.*\n)*\s*if \(readOnly\(\)\) return null;/],
-    ['umbenennen', /'\[data-act="save"\]'\)\.forEach\(\(button\) => \{\n\s*button\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
-    ['loeschen', /'\[data-act="delete"\]'\)\.forEach\(\(button\) => \{\n\s*button\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
-  ]) assert.match(ABOS_CODE, re, `Abo-Metadaten: ${name} fragt nicht`);
-  // Geteilte Ausgaben: sechs Formulare (seit #1647 mit dem der Serie) und das
-  // Loeschen einer Ausgabe und einer Serie.
-  const submits = [...SPLIT_CODE.matchAll(/addEventListener\('submit', async \(e(?:: \w+)?\) => \{\n\s*e\.preventDefault\(\);\n\s*(.*)\n/g)];
-  assert.equal(submits.length, 6, `sechs Formulare erwartet, ${submits.length} gefunden`);
-  for (const m of submits) assert.equal(m[1], 'if (readOnly()) return;');
-  assert.match(SPLIT_CODE, /'#split-delete-expense'\)\?\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/);
-  assert.match(SPLIT_CODE, /'#split-delete-recurring'\)\?\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/);
-});
+// Die zweite Linie (Listen-Handler, Anlege-Handler des Kopfs) ist nicht zu beobachten,
+// solange die dritte steht: jeder Einstieg und jedes Speichern fragt selbst. Die dritte
+// misst test:budget-dialogs ("Nur-lesen: ...") am Verhalten, fuer Budget, Abos und
+// Aufteilung; die erste misst test:budget-overview am Ereignis selbst.
 
 // -------------------------------------------------------------------------
 // CSS: das Zeichen verspricht nichts

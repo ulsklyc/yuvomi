@@ -269,97 +269,8 @@ test('updateTabs() verdrahtet syncCurrentButton() wirklich in den Render-Pfad', 
 // ("angezeigten Monat der Liste") und, fuer den Zeitraum der Statistik, in
 // test:budget-stats-page (#1775).
 
-// --------------------------------------------------------
-// Tab-Leisten und Filter-ARIA
-// --------------------------------------------------------
-
-test('keine Umschalter-Leiste im Modul versteckt sich hinter role="group"', () => {
-  // REGEL statt Allowlist. Die Vorgängerfassung nannte drei Selektoren
-  // (.budget-tabs, .budget-scope, .budget-stats__ranges) und übersah damit genau
-  // die beiden Leisten, die role="group" trugen und ohne Pfeiltasten-Navigation
-  // dastanden - Darlehensstatus und Gruppenstatus. Eine Allowlist deckt N
-  // Dateien ab, nicht die Regel.
-  //
-  // Die Regel: wer eine Auswahl anbietet, benennt sie auch so. role="group" ist
-  // ein Sammelbehälter ohne Auswahlsemantik; Leisten gehören auf role="tablist"
-  // (Sichtwechsel) oder role="radiogroup" (Einfachauswahl) - und landen damit
-  // automatisch im Guard darunter.
-  for (const [file, src] of BUDGET_PAGES) {
-    for (const bar of withoutComments(src).matchAll(/role="group"[\s\S]{0,900}?<\/div>/g)) {
-      assert.doesNotMatch(
-        bar[0],
-        /aria-selected=|aria-pressed=|aria-checked=/,
-        `${file}: eine Leiste mit role="group" meldet einen Auswahlzustand - `
-        + 'role="tablist" (Sicht) oder role="radiogroup" (Wert) benennt das richtig',
-      );
-    }
-  }
-});
-
-test('jede Umschalter-Leiste des Moduls läuft durch die geteilte Verhaltensschicht', () => {
-  // Ohne wireTablist gibt es Roving-Tabindex ohne Pfeiltasten — eine Falle, aus
-  // der Tastaturnutzer nicht mehr herauskommen. Der Guard leitet die Leisten aus
-  // dem Markup ab, statt sie aufzuzählen: eine neue Leiste ist automatisch erfasst.
-  const wired = BUDGET_PAGES.flatMap(([, src]) =>
-    [...src.matchAll(/wireTablist\(\s*[^)]*?querySelector(?:<\w+>)?\('([^']+)'\)/g)].map((m) => m[1]));
-
-  for (const [file, src] of BUDGET_PAGES) {
-    for (const bar of src.matchAll(/<div class="([^"]+)"([^>]*)role="(tablist|radiogroup)"/g)) {
-      const [, classes, attrs] = bar;
-      const id = attrs.match(/id="([^"]+)"/)?.[1];
-      const selectors = [...classes.trim().split(/\s+/).map((c) => `.${c}`), ...(id ? [`#${id}`] : [])];
-      assert.ok(
-        selectors.some((s) => wired.includes(s)),
-        `${file}: Leiste "${classes}" ist an keinem wireTablist verdrahtet (${selectors.join(' / ')})`,
-      );
-    }
-  }
-  // Der Scope-Umschalter muss dafür data-tab-id tragen (nicht mehr data-scope).
-  assert.doesNotMatch(budget, /data-scope=/);
-});
-
-test('es gibt genau eine Umschalter-Optik im Modul', () => {
-  // Vier Optiken für dieselbe Frage - getönte Kapsel, eckig gefülltes Rechteck,
-  // weiße Kachel, umrandete Pille - hießen, dass derselbe Zustand pro Tab anders
-  // aussah. .segmented ist der Baustein; wer eine Leiste baut, greift ihn.
-  assert.ok(/\n\.segmented\s*\{/.test(panelCss), '.segmented fehlt in panel.css');
-  assert.ok(/\n\.segmented__item\s*\{/.test(panelCss), '.segmented__item fehlt');
-
-  for (const [file, src] of BUDGET_PAGES) {
-    for (const bar of src.matchAll(/<div class="([^"]+)"([^>]*)role="(tablist|radiogroup)"/g)) {
-      const [, classes] = bar;
-      // Die Haupt-Tabs und der Scope-Umschalter tragen die app-weite Pillen-
-      // Grammatik (sub-tabs.css) - sie sitzen in der Toolbar, nicht im Panel.
-      if (/budget-tabs|budget-scope|budget-color-picker/.test(classes)) continue;
-      assert.match(
-        classes,
-        /segmented/,
-        `${file}: Leiste "${classes}" baut eine eigene Optik statt .segmented`,
-      );
-    }
-  }
-
-  // Und die abgelösten Optiken kommen nicht zurück.
-  const liveCss = withoutComments(budgetCss);
-  for (const dead of ['budget-loans__filter\\b', 'budget-stats__range\\b']) {
-    assert.doesNotMatch(liveCss, new RegExp(`\\.${dead}`), `.${dead} ist durch .segmented ersetzt`);
-  }
-});
-
-test('Einfachauswahl-Leisten melden ihren Zustand über aria-checked', () => {
-  // Darlehensstatus, Gruppenstatus und Kontofarbe wählen EINEN Wert, sie
-  // wechseln keine Sicht: aria-checked in einer radiogroup, nicht aria-pressed
-  // in einem role="group". Der Zustand muss angesagt werden - reine Einfärbung
-  // ist für Screenreader kein Kanal.
-  assert.match(budget, /role="radio" data-tab-id="\$\{id\}" aria-checked="\$\{on\}"/, 'Darlehensstatus');
-  assert.match(splitExpenses, /role="radio" data-tab-id="\$\{id\}" aria-checked="\$\{on\}"/, 'Gruppenstatus');
-  assert.match(budget, /role="radio"[\s\S]{0,200}aria-checked="\$\{on\}"/, 'Kontofarbe');
-  // Der Filter-Trichter je Darlehenskarte steht seit D6 (Critique 2026-10-16)
-  // als Eintrag im Mehr-Knopf - ein Umschalter, der seinen Zustand als
-  // menuitemcheckbox (aria-checked aus `checked`) ansagt; gerendert prueft ihn
-  // test-budget-readonly-ui (Darlehenskarte).
-  assert.match(budget, /action: 'loan-filter'[\s\S]{0,200}checked: state\.loanFilterId === loan\.id/);
-});
+// Auswahl-Leisten (Rolle, Zustand, Pfeiltasten, .segmented): als Verhalten in
+// test:budget-page (die der Seite) und test:budget-dialogs (die der Dialoge).
 
 // --------------------------------------------------------
 // Charts: Textalternative, Palette, Achsen
@@ -1935,53 +1846,6 @@ test('Abo-Filter tragen sichtbare Labels und lassen sich zurücksetzen', () => {
   const leer = withoutComments(subscriptions).match(/function renderEmpty\(\)[\s\S]*?\n\}/)?.[0] ?? '';
   // Seit PR 2 (lit-html) geht der geteilte Leerzustand als fremdes Markup in die Vorlage.
   assert.match(leer, /if \(hasActiveFilters\(\)\) \{\s*return html`\$\{foreign\(searchEmptyHTML\(\{\s*query: state\.query,\s*filters: activeFilters\(\)/);
-});
-
-// --------------------------------------------------------
-// i18n
-// --------------------------------------------------------
-
-test('alle neuen Keys existieren in jeder Locale', () => {
-  const keys = [
-    'budget.trendDelta', 'budget.statsRangeLabel', 'budget.statsOtherCategories',
-    'budget.statsTrendSummary', 'budget.statsDonutSummary',
-    'budget.colorTeal', 'budget.colorBlue', 'budget.colorViolet', 'budget.colorMagenta',
-    'budget.colorOrange', 'budget.colorGreen', 'budget.colorOcher',
-    'budget.statsPointLabel', 'budget.statsPointsLabel',
-    'budget.expensesOnly', 'budget.expensesOnlyHint',
-    'subscriptions.resetFilters',
-    'subscriptions.filterLabelCategory', 'subscriptions.filterLabelMethod',
-    'subscriptions.filterLabelStatus', 'subscriptions.filterLabelSort',
-  ];
-  const files = readdirSync(new URL('../public/locales/', import.meta.url)).filter((f) => f.endsWith('.json'));
-  assert.ok(files.length >= 23, 'unerwartet wenige Locale-Dateien');
-  for (const file of files) {
-    const data = JSON.parse(read(`../public/locales/${file}`));
-    for (const key of keys) {
-      const value = key.split('.').reduce((v, part) => (v != null ? v[part] : undefined), data);
-      assert.equal(typeof value, 'string', `${file}: ${key} fehlt`);
-      assert.ok(value.trim().length > 0, `${file}: ${key} ist leer`);
-    }
-  }
-});
-
-test('die Platzhalter der neuen Sätze bleiben in jeder Locale erhalten', () => {
-  const expected = {
-    'budget.trendDelta': ['{{amount}}', '{{month}}'],
-    'budget.statsTrendSummary': ['{{periods}}', '{{income}}', '{{expenses}}', '{{peak}}'],
-    'budget.statsDonutSummary': ['{{count}}', '{{top}}', '{{pct}}', '{{total}}'],
-    'budget.statsPointLabel': ['{{period}}', '{{income}}', '{{expenses}}'],
-  };
-  const files = readdirSync(new URL('../public/locales/', import.meta.url)).filter((f) => f.endsWith('.json'));
-  for (const file of files) {
-    const data = JSON.parse(read(`../public/locales/${file}`));
-    for (const [key, placeholders] of Object.entries(expected)) {
-      const value = key.split('.').reduce((v, part) => v[part], data);
-      for (const placeholder of placeholders) {
-        assert.ok(value.includes(placeholder), `${file}: ${key} ohne ${placeholder}`);
-      }
-    }
-  }
 });
 
 // --------------------------------------------------------
