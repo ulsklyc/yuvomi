@@ -6613,6 +6613,8 @@
         "takenAll": "„{{name}}” elfogyott: {{quantity}} elvéve.",
         "takenNothing": "Nem maradt semmi ebből: „{{name}}”.",
         "parkedStepDropped": "A(z) „{{name}}” módosítását nem sikerült elküldeni a lap bezárása előtt. Kérlek, ellenőrizd a készletet.",
+        "parkedStepsDropped": "Ezeknek a módosítását nem sikerült elküldeni a lap bezárása előtt: {{names}}. Kérlek, ellenőrizd a készletet.",
+        "stepDropped": "A(z) „{{name}}” módosítása nem került mentésre, mert a készlet időközben megváltozott. Kérlek, ellenőrizd a készletet.",
         "toShoppingAll": "Mindent a bevásárlólistára",
         "bulkPillLabel": "{{count}} elem majdnem elfogyott",
         "bulkPillLabel_one": "1 elem majdnem elfogyott",

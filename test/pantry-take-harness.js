@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { litDocument } from './lit-markup.js';
+import { MAX_PANTRY_QUANTITY } from '../public/shared/pantry-units.js';
 
 /** The stubs read globals; untyped on purpose, like the API answers they stand for. */
 export const G = /** @type {any} */ (globalThis);
@@ -137,7 +138,9 @@ export function gate() {
  *     when released, so a later request can overtake it;
  *   - `holdAnswer[op]` books the next one at once and holds its ANSWER;
  *   - `lose[op]` books the next one, and its 200 body never arrives
- *     (apiFetch() returns null).
+ *     (apiFetch() returns null);
+ *   - `cut.patch` books the next PATCH, and the connection breaks before its
+ *     answer (status 0, as api.js reports it).
  * `hold.get` holds the next GET /pantry the same way; `offline` makes every
  * GET fail like a lost connection (status 0).
  * @param {number} quantity
@@ -153,6 +156,8 @@ export function stubServer(quantity) {
     holdAnswer: {},
     /** @type {Record<string, boolean>} */
     lose: {},
+    /** @type {Record<string, boolean>} */
+    cut: {},
     /** @type {number} requests sent and not yet answered */
     open: 0,
     /** @type {string[]} the GETs that were answered */
@@ -188,7 +193,7 @@ export function stubServer(quantity) {
       try {
         if (path.endsWith('/take/undo')) {
           await transit('undo');
-          server.quantity += body.amount;
+          server.quantity = Math.min(MAX_PANTRY_QUANTITY, server.quantity + body.amount);
           server.log.push(`undo +${body.amount} -> ${server.quantity}`);
           return await answerOf('undo', { data: row() });
         }
@@ -205,7 +210,7 @@ export function stubServer(quantity) {
           return await answerOf('take', seenKeys.get(key));
         }
         const taken = Math.min(server.quantity, body.amount);
-        server.quantity -= taken;
+        server.quantity = Math.round((server.quantity - taken) * 100) / 100;
         server.log.push(`take -${taken} -> ${server.quantity}`);
         const answer = { data: row(), taken };
         if (key) seenKeys.set(key, answer);
@@ -235,7 +240,11 @@ export function stubServer(quantity) {
         }
         server.quantity = body.quantity;
         server.log.push(`patch ${body.quantity}${opts?.keepalive ? ' keepalive' : ''}`);
-        return { data: row() };
+        if (server.cut.patch) {
+          server.cut.patch = false;
+          throw Object.assign(new Error('connection lost'), { status: 0, data: {} });
+        }
+        return await answerOf('patch', { data: row() });
       } finally {
         server.open -= 1;
       }

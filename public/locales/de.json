@@ -6613,6 +6613,8 @@
         "takenAll": "„{{name}}“ ist aufgebraucht: {{quantity}} entnommen.",
         "takenNothing": "Von „{{name}}“ war nichts mehr da.",
         "parkedStepDropped": "Deine Änderung an „{{name}}“ konnte vor dem Schließen nicht gesendet werden. Bitte prüfe den Bestand.",
+        "parkedStepsDropped": "Deine Änderungen an {{names}} konnten vor dem Schließen nicht gesendet werden. Bitte prüfe den Bestand.",
+        "stepDropped": "Deine Änderung an „{{name}}“ wurde nicht übernommen, weil sich der Bestand inzwischen geändert hat. Bitte prüfe den Bestand.",
         "toShoppingAll": "Alles auf die Einkaufsliste",
         "bulkPillLabel": "{{count}} Artikel fast leer",
         "bulkPillLabel_one": "1 Artikel fast leer",

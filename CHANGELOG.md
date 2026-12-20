@@ -143,6 +143,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   change is saved on top of it; otherwise nothing is written and the app tells you your change
   could not be sent, so you can check the stock. Signing out or another person signing in on the
   device discards it.
+- **Pantry: a quantity change whose answer got lost no longer counts twice** (#3417). When the
+  connection dropped right after a tap on plus or minus, and you took something out or undid that
+  before the next tap, the first tap was subtracted a second time: 250 g became 0 instead of 20.
+  The app now tells from the answer of the take or undo whether the first tap arrived. If someone
+  else changed the item in between, your change is not applied and the app says so.
+- **Pantry: changes to the same item left open in two tabs no longer overwrite each other**
+  (#3417). When both tabs closed before their change was sent, the next opening saved both and the
+  second replaced the first. Now neither is saved and the app tells you to check the stock.
 - **A shopping item priced at 0 shows its price** (#3295). A free item showed no amount, as if
   it had no price, an estimate of 0 from an earlier purchase was dropped, and a list of only free
   items hid the price summary. It now shows 0.00, "~ 0.00" for an estimate, and the summary.

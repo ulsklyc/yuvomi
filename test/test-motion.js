@@ -37,7 +37,9 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
-import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource, budgetPartSource } from './page-files.js';
+import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource } from './page-files.js';
+// A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
+const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
 const stylesDir = new URL('../public/styles/', import.meta.url);
 const indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -1645,9 +1647,9 @@ test('Inhaltswechsel: Reiter, Zeitraeume und Bereiche tauschen ueber swapContent
     ['rewards', /swapContent\(el, draw, \{ direction/, 'Reiterwechsel'],
     ['housekeeping', /swapContent\(content, \(\) => \{/, 'Reiterwechsel'],
     ['housekeeping', /swapPeriod\(content, towards, \(\) => renderReports\(content\)\)/, 'Berichtsmonat'],
-    ['budget', /swapContent\(_container\.querySelector\('#budget-body'\), renderBody, \{ direction \}\)/, 'Reiterwechsel'],
+    ['budget', /swapContent\(budgetMod\._container!\.querySelector\('#budget-body'\), budgetHooks\.renderBody!, \{ direction \}\)/, 'Reiterwechsel'],
     ['budget', /swapPeriod\(bodyEl\(\), dir,/, 'Monat/Berichtszeitraum'],
-    ['budget', /swapContent\((?:body|bodyEl\(\)), renderBody\)/, 'Aufloesung der Statistik (seit R24 am Zeitraum, changeStatsRange)'],
+    ['budget', /swapContent\((?:body|bodyEl\(\)), budgetHooks\.renderBody!\)/, 'Aufloesung der Statistik (seit R24 am Zeitraum, changeStatsRange)'],
     ['calendar', /swapPeriod\(_container\?\.querySelector<HTMLElement>\('#cal-body'\), dir, renderView\)/, 'Blaettern per Pfeil und Kuerzel'],
     ['calendar', /swapPeriod\(_container\?\.querySelector<HTMLElement>\('#cal-body'\), towardsToday, renderView\)/, 'Heute'],
     ['meals', /swapPeriod\(mealsState\._container\?\.querySelector\('#week-grid'\) \?\? null, step, renderWeekGrid\)/, 'Woche'],
@@ -1714,7 +1716,7 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
     ['documents', /Promise\.all\(leaving\.map\(\(row\) => collapseRow\(row\)\)\)\.then\(/, 'geloeschte Zeile klappt aus'],
     ['contacts', /redrawList\(container, \(\) => drawList\(container, \{ animate \}\), \{ selector: CONTACT_ROW, keyAttr: 'data-id' \}\)/, 'Liste'],
     ['contacts', /collapseRow\(row, \{ group: row\?\.closest\('\.contact-group'\), selector: CONTACT_ROW \}\)/, 'geloeschter Kontakt klappt aus, mit dem letzten die Gruppe'],
-    ['budget', /redrawList\(body, renderBody, \{ selector: BUDGET_ENTRY, keyAttr: 'data-id' \}\)/, 'Buchungsliste'],
+    ['budget', /redrawList\(body, budgetHooks\.renderBody!, \{ selector: BUDGET_ENTRY, keyAttr: 'data-id' \}\)/, 'Buchungsliste'],
     ['budget', /summaryWith\(state\.summary, \[entry\], -1\);[\s\S]{0,260}collapseEntryThenRedraw\(id\);/, 'geloeschte Buchung klappt aus'],
     // Seit Stufe C (Budget PR 2b) kommt showToast als Import aus utils/toast-show.js.
     ['budget', /closeModal\(\{ force: true, context: modalContext \}\);\s*redrawEntries\(\);\s*showToast\(t\('budget\.addedToast'\)/, 'neue Buchung zieht auf'],

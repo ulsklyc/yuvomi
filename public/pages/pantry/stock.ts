@@ -7,7 +7,7 @@ import { doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
 import { normalizePantryQuantity } from '/shared/pantry-units.js';
 import { api } from '/api.js';
 import { showToast } from '/utils/toast-show.js';
-import { t } from '/i18n.js';
+import { t, getLocale } from '/i18n.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { pantryMod, pantryHooks, intents, unknownStock, settledAt } from './state.ts';
 import { withIntent } from './format.ts';
@@ -16,7 +16,8 @@ import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
-import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE, unparkStep, restoreParkedStep } from './outbox.ts';
+import type { PantryIntent } from './types.ts';
+import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE, unparkStep, restoreParkedStep, stillParked } from './outbox.ts';
 
 /**
  * The quantity the server answered a take or its undo with, into the state
@@ -33,19 +34,69 @@ import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooO
  * step by what the take moved counted it twice then (#3339/10: PATCH 90
  * instead of 120); the distance to `base` counts what the user stepped, once.
  * A batch that was unknown is known again.
+ *
+ * Was a step sent before this booking and never answered, the answer tells
+ * whether it was booked (landedOn, #3417). If it does not, someone else
+ * booked as well: the waiting step falls like on any unknown stock, and the
+ * list reads. The caller tells the user (`pantry.stepDropped`): only one
+ * message stands at a time, and a take has its own to show.
  * @param {number} id
  * @param {any} data
+ * @param {PantryBooking} booking what the server booked: the `taken` of a take, the amount of an undo
+ * @returns {boolean} whether the waiting step fell
  */
-export function applyServerQuantity(id: number, data: { quantity?: number | string | null } | null | undefined): void {
+export function applyServerQuantity(id: number, data: { quantity?: number | string | null } | null | undefined, booking: PantryBooking): boolean {
   const current = stateItem(id);
-  if (!current) return;
+  if (!current) return false;
   current.quantity = normalizePantryQuantity(data?.quantity, { fallback: Number(current.quantity) });
   unknownStock.delete(id);
-  rebaseWaitingStep(id, Number(current.quantity));
   settledAt.set(id, pantryMod._pantryLoadSeq);
+  const waiting = intents.get(id);
+  if (waiting?.sent.length) {
+    const before = landedOn(waiting, booking, Number(current.quantity));
+    if (before === null) {
+      markStockUnknown(id);
+      return true;
+    }
+    waiting.base = before;
+    waiting.sent.length = 0;
+  }
+  rebaseWaitingStep(id, Number(current.quantity));
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current), { stepped: true });
   if (renderFilters().wasReset) pantryHooks.renderList!();
+  return false;
+}
+
+/** What a take or an undo moved, as the server booked it. */
+interface PantryBooking {
+  kind: 'take' | 'undo';
+  amount: number;
+}
+
+/**
+ * The stock a booking found, where steps sent before it got no answer
+ * (#3417): the stock the waiting step was counted from, or a value one of
+ * them sent - whichever the booking turns into `fresh`, its answer. 250 g, a
+ * step sends 150 and its answer is lost, 30 are taken: 120 left says the step
+ * was booked, 220 says it was not. `null` where none fits (someone else
+ * booked too), or where several do and the answer does not tell them apart
+ * (an undo that hit the maximum).
+ *
+ * Numbers only, no version. Two cases pass here that only the server could
+ * refuse (#3388): another device that sets the stock to exactly a value sent
+ * (150, the step not booked: it counts as booked, and the next step writes 20
+ * instead of 0), and a PATCH that arrives after its timeout, behind the next
+ * step (150 over the 50 of that step).
+ */
+function landedOn(waiting: PantryIntent, booking: PantryBooking, fresh: number): number | null {
+  // A take answers with what it really took, so adding it back is exact, also
+  // at 0. An undo is cut off at the maximum by the server: compare after it.
+  const fits = (stock: number) => (booking.kind === 'take'
+    ? stock === normalizePantryQuantity(fresh + booking.amount)
+    : normalizePantryQuantity(stock + booking.amount) === fresh);
+  const stocks = new Set([waiting.base, ...waiting.sent].filter(fits));
+  return stocks.size === 1 ? [...stocks][0] : null;
 }
 
 /**
@@ -190,6 +241,15 @@ function dropWaitingStep(id: number): void {
  * and the user hears that the change could not be sent. A batch that is gone
  * takes its step with it.
  *
+ * More than one step for a batch (two tabs, #3417) writes none of them: each
+ * was checked against the same stock and is absolute, so the second would
+ * write over the first (250, -100 and -50: 200 instead of 100). The user
+ * hears it. A step that stays for a later load counts.
+ *
+ * Every batch whose step falls is named in ONE message: only one stands at a
+ * time, a second would end the first. A step the server refuses later is
+ * added to the names told before.
+ *
  * Not decided here: what this page parked itself (it lives and sends its own
  * step: back from the background, or back on the pantry in the same tab), and
  * a batch this page is writing right now. Those entries stay for a later load.
@@ -198,17 +258,37 @@ function dropWaitingStep(id: number): void {
 export function replayParkedSteps(now: number = Date.now()): void {
   const stays = (entry: { batch: number; page: string }) =>
     entry.page === PAGE_INSTANCE || hasQueuedWrite(entry.batch) || intents.has(entry.batch);
-  for (const entry of takeParkedSteps(pantryMod._userId, stays)) {
+  const entries = takeParkedSteps(pantryMod._userId, stays);
+  const fell = new Map<number, string>();
+  let decided = false;
+  const tell = () => {
+    const names = [...new Set(fell.values())];
+    if (!names.length) return;
+    showToast(names.length === 1
+      ? t('pantry.parkedStepDropped', { name: names[0] })
+      : t('pantry.parkedStepsDropped', { names: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(names) }), 'warning');
+  };
+  const drop = (id: number, name: string) => {
+    fell.set(id, name);
+    if (decided) tell();
+  };
+  for (const entry of entries) {
     const current = stateItem(entry.batch);
     if (!current) continue;
+    if (entries.some((e) => e !== entry && e.batch === entry.batch) || stillParked(entry.batch, pantryMod._userId)) {
+      drop(entry.batch, current.name);
+      continue;
+    }
     if (isNotice(entry) || parkedTooOld(entry, now) || entry.unit !== String(current.unit ?? '')
       || !bookingLanded(entry, current.quantity)) {
-      showToast(t('pantry.parkedStepDropped', { name: current.name }), 'warning');
+      drop(entry.batch, current.name);
       continue;
     }
     const quantity = normalizePantryQuantity(stockAfterBooking(entry) + entry.net, { fallback: Number(current.quantity) });
     queueWrite(entry.batch, async (signal) => {
-      const res = await api.patch(`/pantry/${entry.batch}`, { quantity }, { signal });
+      // keepalive: its entry is out of storage already, so a page that ends
+      // now must not take the request with it.
+      const res = await api.patch(`/pantry/${entry.batch}`, { quantity }, { keepalive: true, signal });
       const item = stateItem(entry.batch);
       if (!item) return;
       item.quantity = normalizePantryQuantity(res?.data?.quantity, { fallback: quantity });
@@ -220,17 +300,20 @@ export function replayParkedSteps(now: number = Date.now()): void {
       const row = liveRow(entry.batch, null);
       if (row) refreshRowQuantity(row, withIntent(item));
       if (renderFilters().wasReset) pantryHooks.renderList!();
-    }, { kind: 'step', quantity }).catch((err) => {
+    }, { kind: 'step', quantity, keepalive: true }).catch((err) => {
       // Refused by the rate limit in front of every route: nothing booked,
       // the entry waits for the next load, as a step waits after a 429.
       if (err?.status === 429) {
         restoreParkedStep(entry);
         return;
       }
-      // Written or not, nobody knows after a timeout: the list asks the server.
-      if (writeTimedOut(err)) markStockUnknown(entry.batch);
+      // Written or not, nobody knows (a timeout, a lost answer, a 5xx): the
+      // list asks the server, and the next step counts from what it holds.
+      if (stockOutcomeOpen(err)) markStockUnknown(entry.batch);
       // Not only that something failed: the rescued change is gone, check the stock.
-      showToast(t('pantry.parkedStepDropped', { name: current.name }), 'warning');
+      drop(entry.batch, current.name);
     });
   }
+  decided = true;
+  tell();
 }

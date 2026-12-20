@@ -41,7 +41,9 @@ import assert from 'node:assert/strict';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { pageSource, budgetPartSource } from './page-files.js';
+import { pageSource } from './page-files.js';
+// A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
+const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -971,20 +973,21 @@ test('jeder Einstieg in einen Schreibweg fragt selbst noch einmal', () => {
   for (const [code, namen] of faelle) {
     for (const name of namen) {
       const koerper = fn(code, name);
-      const riegel = koerper.indexOf('if (readOnly()) return;');
-      assert.ok(riegel >= 0 && riegel < 140, `${name}() fragt nicht (oder zu spaet) nach dem Recht`);
+      // Gemessen ab dem Ende der Signatur: die typisierte Signatur ist lang.
+      const riegel = koerper.indexOf('if (readOnly()) return;') - koerper.indexOf('\n');
+      assert.ok(koerper.includes('if (readOnly()) return;') && riegel < 140, `${name}() fragt nicht (oder zu spaet) nach dem Recht`);
     }
   }
   // Die drei Editor-Einstiege eines Datensatzes fragen AUCH - und verzweigen
   // dabei in die Leseansicht, statt nur abzubrechen (P1: openNoteModal).
   for (const [code, name, zweig] of [
-    [BUDGET_CODE, 'openBudgetModal', "if (mode === 'edit' && entry) openEntryReadView(entry);"],
+    [BUDGET_CODE, 'openBudgetModal', "if (mode === 'edit' && entry) budgetHooks.openEntryReadView!(entry);"],
     [ABOS_CODE, 'openSubscriptionModal', 'if (subscription) openSubscriptionReadView(subscription);'],
     [SPLIT_CODE, 'openExpenseModal', 'if (expense?.id) openExpenseReadView(expense as SplitExpense);'],
   ]) {
     const koerper = fn(code, name);
     const riegel = koerper.indexOf('if (readOnly()) {');
-    assert.ok(riegel >= 0 && riegel < 140, `${name}() fragt nicht (oder zu spaet) nach dem Recht`);
+    assert.ok(riegel >= 0 && riegel - koerper.indexOf('\n') < 140, `${name}() fragt nicht (oder zu spaet) nach dem Recht`);
     assert.ok(koerper.indexOf(zweig) > riegel, `${name}() oeffnet bei read keine Leseansicht`);
   }
 });

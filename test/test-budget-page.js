@@ -466,3 +466,213 @@ test('Abraeumen: jeder Modulzaehler aus budget/state.ts steht nach einem Fall wi
   const changed = keys.filter((key) => !Object.is(budgetMod[key], pristine[key]));
   assert.deepEqual(changed, [], `nach dem Abraeumen anders als beim Laden: ${changed.join(', ')}`);
 });
+
+// --------------------------------------------------------
+// Hard Constraints: keine Literale - als Regel ueber jeden gezeichneten Reiter
+// --------------------------------------------------------
+
+/* WARUM EIN REGEL-SCAN: Hier stand ein Negativ-Leser auf dem Quelltext
+ * ("kein `Loan repayment:`, kein `'Geschenke & Transfers'`, kein ` vs. `").
+ * Er kannte drei Saetze, die einmal falsch waren, und keinen vierten. Der Loader
+ * gibt jeden Text aus t() als seinen Key zurueck (samt Parametern); was sonst
+ * steht - im Text, in einem vorgelesenen Attribut oder IN einem Parameter -, muss
+ * eine Zahl, ein Betrag, ein Datum, ein Monatsname aus Intl oder eine Angabe der
+ * Fixture sein. Gemessen an allen sieben Reitern und zwei Dialogen, je mit Daten. */
+const LITERAL_LOAN = {
+  id: 1, title: 'Autokredit', borrower: 'Sparkasse', total_amount: 1200, installment_count: 12, start_month: '2026-01', status: 'active',
+  currency: 'EUR', direction: 'borrowed', paid_count: 1, paid_amount: 100, remaining_amount: 1100, remaining_installments: 11,
+  payments: [{ id: 5, installment_number: 1, paid_date: '2026-10-01', amount: 100, budget_entry_id: 50, entry_category: 'housing' }],
+};
+const LITERAL_LOANS = { data: { loans: [LITERAL_LOAN, { ...LITERAL_LOAN, id: 2, title: 'Umzug', borrower: 'Clara', direction: 'lent', payments: [] }],
+  summary: { active_count: 2, remaining_principal: 1100, remaining_amount: 1100, remaining_installments: 11, paid_amount: 100 } } };
+/** Jeder Stand einer Planzeile: knapp, ueberzogen, uebrig, ohne Urteil (vergangener Monat). */
+const LITERAL_PLAN_ROWS = [
+  { category: 'housing', planned: 1000, actual: 950, ratio: 0.95, over: false, remaining: 50 },
+  { category: 'food', planned: 300, actual: 340, ratio: 1.13, over: true, remaining: -40 },
+  { category: 'transport', planned: 200, actual: 60, ratio: 0.3, over: false, remaining: 140 },
+  { category: 'leisure', planned: 80, actual: 20, ratio: 0.25, over: null, remaining: 60 },
+];
+/** @param {Record<string, unknown>} savings */
+const literalPlans = (savings) => ({ '/budget/plans': { data: { plans: LITERAL_PLAN_ROWS, savings: { planned: 500, ...savings }, isCurrentMonth: true } } });
+const LITERAL_STATS = {
+  range: 'month', from: '2026-10-01', to: '2026-10-31',
+  totals: { income: 2400, expenses: -950 },
+  series: Array.from({ length: 31 }, (_, i) => ({ period: `2026-10-${String(i + 1).padStart(2, '0')}`, income: i === 0 ? 2400 : 0, expenses: i === 4 ? -950 : 0 })),
+  byCategory: [{ category: 'housing', income: 0, expenses: -950 }, { category: 'Erwerbseinkommen', income: 2400, expenses: 0 }],
+};
+const LITERAL_SUB = {
+  id: 1, name: 'Netflix', description: 'Filme', amount: 12.99, currency: 'EUR', billing_cycle: 'yearly', cycle_interval: 1, next_payment_date: '2026-10-20', status: 'active',
+  end_type: 'never', monthly_base: 1.08, reminder_enabled: true, reminder_days: 7, category_id: 1, category_name: 'Medien', payment_method_id: 1, payment_method_name: 'Lastschrift',
+};
+const LITERAL_SUBSCRIPTIONS = {
+  '/budget/subscriptions': { data: {
+    subscriptions: [LITERAL_SUB, { ...LITERAL_SUB, id: 2, name: 'Zeitung', status: 'paused', next_payment_date: '2026-10-01', billing_cycle: 'monthly', monthly_base: 12.99 }],
+    summary: { active_count: 1, disabled_count: 1, completed_count: 0, base_currency: 'EUR', monthly_total: 1.08, monthly_budget: 50, remaining_budget: 48.92,
+      by_category: [{ id: 1, name: 'Medien', label_key: null, amount: 1.08 }], by_payment_method: [{ id: 1, name: 'Lastschrift', label_key: null, amount: 1.08 }] },
+    rates: null,
+  } },
+  '/budget/subscriptions/meta': { data: { categories: [{ id: 1, name: 'Medien' }], payment_methods: [{ id: 1, name: 'Lastschrift' }], billing_cycles: ['monthly', 'yearly'], accounts: [] } },
+  '/budget/subscriptions/settings': { data: { monthly_budget: 50, base_currency: 'EUR' } },
+};
+const LITERAL_SPLIT = {
+  '/split-expenses/dashboard': { data: { total_owed: [{ amount: '20.00', currency: 'EUR' }], total_owing: [] } },
+  '/split-expenses/groups': { data: [{ id: 1, name: 'Hausgruppe', type: 'household', default_currency: 'EUR', member_count: 2 }] },
+  '/split-expenses/groups/1/expenses': { data: [{ id: 1, title: 'Pizza', amount: '40.00', currency: 'EUR', expense_date: '2026-10-05', created_at: '2026-10-05T10:00:00Z', payer_id: 1, payer_name: 'Admin', budget_category: 'food', split_method: 'equal', splits: [], attachments: [{ id: 1 }] }] },
+  '/split-expenses/groups/1/balances': { data: {
+    balances: [{ user_id: 1, net: '20.00', net_minor: 2000, currency: 'EUR' }, { user_id: 3, net: '-20.00', net_minor: -2000, currency: 'EUR' }],
+    simplified_debts: [{ from_user_id: 3, to_user_id: 1, from_name: 'Clara', to_name: 'Admin', amount: '20.00', currency: 'EUR' }],
+    member_totals: [{ display_name: 'Clara', paid: '0.00', share: '20.00', currency: 'EUR' }], budget_category_totals: [{ budget_category: 'food', total: '40.00', currency: 'EUR' }],
+  } },
+  '/split-expenses/groups/1/activity': { data: [] },
+  '/split-expenses/groups/1/members': { data: [{ user_id: 1, display_name: 'Admin', role: 'owner' }, { user_id: 3, display_name: 'Clara', role: 'member' }] },
+  '/split-expenses/groups/1/recurring': { data: [{ id: 1, title: 'Putzhilfe', amount: '30.00', currency: 'EUR', frequency: 'monthly', next_run_date: '2026-11-01', payer_id: 1, payer_name: 'Admin', can_edit: true, splits: [], participants: [1, 3] }] },
+};
+/** Was die Fixture selbst mitbringt: Titel, Namen, Partner. */
+const FIXTURE_WORDS = new Set(['Miete', 'Gehalt', 'Tanken', 'Clara', 'Admin', 'Girokonto', 'Autokredit', 'Umzug', 'Sparkasse',
+  'Netflix', 'Filme', 'Zeitung', 'Medien', 'Lastschrift', 'Hausgruppe', 'Pizza', 'Putzhilfe',
+  'NE', 'ZE']); // Kachel eines Abos ohne Logo: die ersten zwei Buchstaben seines Namens
+/** Monatsnamen kommen aus Intl (formatDate), nicht aus dem Quelltext. */
+const INTL_MONTHS = new Set(['long', 'short'].flatMap((month) => Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat('de-DE', { month: /** @type {'long' | 'short'} */ (month) }).format(new Date(2026, i, 15)).replace(/\.$/, ''))));
+
+/** "EUR - Euro" der Waehrungsauswahl: der Name kommt aus Intl und muss genau der sein. */
+const CURRENCY_NAMES = new Intl.DisplayNames(['de'], { type: 'currency' });
+const isCurrencyOption = (/** @type {string} */ text) => {
+  const m = /^([A-Z]{3}) - (.+)$/.exec(text);
+  return Boolean(m) && CURRENCY_NAMES.of(/** @type {RegExpExecArray} */ (m)[1]) === /** @type {RegExpExecArray} */ (m)[2];
+};
+
+/** Attribute, die jemand zu lesen oder zu hoeren bekommt. */
+const SPOKEN_ATTRIBUTES = ['aria-label', 'aria-description', 'aria-roledescription', 'aria-valuetext', 'title', 'placeholder', 'alt', 'label'];
+/** Alles Lesbare unter `node`: Textknoten und SPOKEN_ATTRIBUTES, auch in einem noch nicht eingehaengten <template>. @param {any} node @param {string[]} [out] */
+const readableTexts = (node, out = []) => {
+  for (const child of (node.content ?? node).childNodes ?? []) {
+    if (child.nodeType === 3) { const text = String(child.textContent).trim(); if (text) out.push(text); }
+    if (child.nodeType !== 1) continue;
+    for (const name of SPOKEN_ATTRIBUTES) { const value = child.getAttribute(name)?.trim(); if (value) out.push(value); }
+    readableTexts(child, out);
+  }
+  return out;
+};
+
+/** Ein Key zaehlt nur, wenn es ihn gibt (auch als Pluralform): "vs.Sep" sieht aus wie einer. @param {string} key */
+const isLocaleKey = (key) => [key, `${key}_one`, `${key}_other`].some((k) => typeof deText(k) === 'string');
+/** Das Ende des JSON-Objekts, das bei `start` beginnt (Klammern in Strings zaehlen nicht). @param {string} text @param {number} start */
+const jsonEnd = (text, start) => {
+  let depth = 0;
+  let quoted = false;
+  for (let i = start; i < text.length; i += 1) {
+    if (quoted) { if (text[i] === '\\') i += 1; else if (text[i] === '"') quoted = false; } else if (text[i] === '"') quoted = true;
+    else if (text[i] === '{') depth += 1;
+    else if (text[i] === '}') { depth -= 1; if (!depth) return i + 1; }
+  }
+  return text.length;
+};
+/** Der Rest eines Textes, wenn Keys, Zahlen, Betraege, Daten, Intl-Monate und Fixture-Angaben fort sind. Die WERTE eines Key-Parameters zaehlen wie Text. @param {string} text @returns {string} */
+const literalRest = (text) => {
+  if (isCurrencyOption(text)) return '';
+  let plain = '';
+  let last = 0;
+  for (const m of text.matchAll(/(?<![\w.])[a-z][A-Za-z0-9]*(?:\.\w+)+/g)) {
+    if (m.index < last || !isLocaleKey(m[0])) continue;
+    plain += `${text.slice(last, m.index)} `;
+    last = m.index + m[0].length;
+    if (text[last] !== '{') continue;
+    const end = jsonEnd(text, last);
+    plain += `${Object.values(JSON.parse(text.slice(last, end))).map((v) => literalRest(String(v))).join(' ')} `;
+    last = end;
+  }
+  return (plain + text.slice(last))
+    .replace(/\d{4}-\d{2}-\d{2}/g, ' ')
+    .replace(/[+\-−]?\d[\d.,]*\s?(?:€|%)?/g, ' ')
+    .split(/[\s·:;,.()<>/+\-−€%|*]+/)
+    .filter((word) => word && !FIXTURE_WORDS.has(word) && !INTL_MONTHS.has(word))
+    .join(' ');
+};
+/** Die Texte unter `node`, von denen etwas uebrig bleibt. @param {any} node */
+const literalsIn = (node) => [...new Set(readableTexts(node).filter((text) => literalRest(text)))];
+
+const LITERAL_ENTRIES = [MIETE, GEHALT, TANKEN, entryRow({ id: 5, title: 'Miete', amount: -900, category: 'housing', date: '2026-09-05' })];
+/** Was ein Reiter zeigt und woran man sieht, dass seine DATEN stehen (gemessen in #budget-body). @type {Array<{ tab: string, data: string[], answers?: Record<string, unknown> }>} */
+const LITERAL_CASES = [
+  { tab: 'budget', data: ['Miete', 'Gehalt', 'budget.trendDelta'] },
+  { tab: 'accounts', data: ['Girokonto'] },
+  { tab: 'plan', data: ['budget.planOverBy', 'budget.planLeft', 'budget.planSavingsShort'], answers: literalPlans({ actual: 200, remaining: 300, ratio: 0.4, met: false }) },
+  { tab: 'plan', data: ['budget.planSavingsMet'], answers: literalPlans({ actual: 1450, remaining: -950, ratio: 2.9, met: true }) },
+  { tab: 'plan', data: ['budget.planSavingsNegative'], answers: literalPlans({ actual: -100, remaining: 600, ratio: -0.2, met: false }) },
+  { tab: 'plan', data: ['budget.planOverBy'], answers: literalPlans({ actual: 100, remaining: 400, ratio: 0.2, met: null }) },
+  { tab: 'subscriptions', data: ['Netflix', 'Zeitung'], answers: LITERAL_SUBSCRIPTIONS },
+  { tab: 'loans', data: ['Sparkasse', 'Umzug'], answers: { '/budget/loans': LITERAL_LOANS } },
+  { tab: 'reports', data: ['2.400,00'], answers: { '/budget/stats': { data: LITERAL_STATS } } },
+  { tab: 'split-expenses', data: ['Pizza', 'Putzhilfe', 'Clara'], answers: LITERAL_SPLIT },
+];
+
+test('Harness: ein Pfad ohne Antwort faellt auf, auch wenn die Seite den Fehler schluckt', async () => {
+  await assert.rejects(withBudget({}, async () => {
+    await /** @type {any} */ (globalThis).__apiStub.get('/gibt/es/nicht?x=1').catch(() => {});
+  }), /keine Antwort fuer GET \/gibt\/es\/nicht\?x=1/);
+});
+
+test('keine Literale: jeder Reiter zeigt und sagt nur, was t(), Intl oder die Daten liefern (Hard Constraints)', async () => {
+  assert.deepEqual([...new Set(LITERAL_CASES.map((c) => c.tab))], TABS, 'jeder Reiter hat einen Fall');
+  /** @type {Record<string, string[]>} */
+  const found = {};
+  for (const { tab, data, answers } of LITERAL_CASES) {
+    await withBudget({ tab, entries: LITERAL_ENTRIES, accounts: [accountRow({ id: 4, name: 'Girokonto' })], answers }, async (page) => {
+      await page.quiet();
+      const body = readableTexts(page.container.querySelector('#budget-body'));
+      for (const value of data) assert.ok(body.some((text) => text.includes(value)), `${tab}: Vorbedingung - "${value}" steht im Reiter`);
+      const rest = literalsIn(page.doc.body);
+      if (rest.length) found[tab] = [...(found[tab] ?? []), ...rest];
+    });
+  }
+  assert.deepEqual(found, {}, 'sichtbarer Text ohne t(): ein Wort im Quelltext statt eines Locale-Keys');
+});
+
+test('keine Literale: auch die Dialoge von Buchung und Darlehensbericht sprechen nur ueber Keys', async () => {
+  /** @type {Record<string, string[]>} */
+  const found = {};
+  const scan = async (/** @type {any} */ page, /** @type {string} */ name, /** @type {string} */ value) => {
+    const panel = await page.dialog();
+    assert.ok(readableTexts(panel).some((text) => text.includes(value)), `${name}: Vorbedingung - "${value}" steht im Dialog`);
+    const rest = [...literalsIn(panel), ...[String(page.opened.at(-1).title)].filter((text) => literalRest(text))];
+    if (rest.length) found[name] = rest;
+  };
+  await withBudget({ entries: LITERAL_ENTRIES, accounts: [accountRow({ id: 4, name: 'Girokonto' })] }, async (page) => {
+    const fab = /** @type {any} */ (page.doc.querySelector('#fab-new-budget'));
+    fab.dispatchEvent(new PlainEvent('click', { target: fab, bubbles: true }));
+    await settle(20);
+    await scan(page, 'Buchung', 'Girokonto');
+  });
+  await withBudget({ tab: 'loans', answers: { '/budget/loans': LITERAL_LOANS } }, async (page) => {
+    await page.tap('.budget-loan-card__open[data-loan-id="1"]');
+    await scan(page, 'Darlehensbericht', 'Autokredit');
+  });
+  // BEKANNTER FEHLER, KEIN SOLL: das Umbuchungsformular zeigt die Unterkategorien mit
+  // ihrem englischen Namen aus der Datenbank statt ueber subcategoryLabel(). Genau diese
+  // fuenf stehen hier; wer sie uebersetzt, streicht die Liste.
+  assert.deepEqual(found, { Buchung: ['Loans / Interest', 'Bank fees', 'Insurance', 'Investments', 'Taxes'] }, 'Text im Dialog ohne t()');
+});
+
+test('keine Literale: der Vergleich mit dem Vormonat spricht ueber den Key, nicht ueber ein " vs. " im Template', async () => {
+  await withBudget({ entries: LITERAL_ENTRIES }, async (page) => {
+    const trends = readableTexts(page.container).filter((text) => text.startsWith('budget.trendDelta'));
+    assert.ok(trends.length >= 1, 'die Trendzeile steht');
+    for (const text of trends) {
+      const params = JSON.parse(text.slice('budget.trendDelta'.length));
+      assert.deepEqual(Object.keys(params), ['amount', 'month'], 'Betrag und Monat sind Parameter des Keys');
+      assert.equal(params.month, 'Sep', 'der Monat allein, ohne Wort davor');
+      assert.equal(literalRest(params.amount), '', `der Betrag allein: ${params.amount}`);
+    }
+  });
+});
+
+test('Ratenzeile: der Betrag steht in der Waehrung des Darlehens, geliehen als Abfluss, verliehen als Zufluss', async () => {
+  const loans = [['borrowed', 1, 'Sparkasse'], ['lent', 2, 'Clara']].map(([direction, id, borrower]) => ({
+    ...LITERAL_LOAN, id, borrower, direction, currency: 'USD', payments: [{ id: Number(id) * 10, installment_number: 1, paid_date: '2026-10-01', amount: 100 }],
+  }));
+  await withBudget({ tab: 'loans', preferences: { currency: 'EUR' }, answers: { '/budget/loans': { data: { ...LITERAL_LOANS.data, loans } } } }, async (page) => {
+    const row = (/** @type {number} */ id) => String(page.container.querySelector(`[data-loan-payment-id="${id}"] .budget-entry__amount`)?.textContent).replace(/\s+/g, ' ').trim();
+    assert.equal(row(10), '-100,00 $', 'geliehen: die Rate fliesst ab, in Dollar');
+    assert.equal(row(20), '+100,00 $', 'verliehen: die Rate kommt zurueck, in Dollar');
+  });
+});

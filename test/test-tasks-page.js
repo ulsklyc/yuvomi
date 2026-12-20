@@ -472,8 +472,8 @@ test('?open= ausserhalb der Liste: das Blatt laedt erst und geht nach dem Verlas
     g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
     try {
       await withTasks({
-        // Unter der Schwelle steht keine Spalte (tasks.css). Die Stage liest
-        // `65rem` als 65px - die Spalte faellt deshalb hier wie im Browser weg.
+        // Unter der Schwelle (65rem = 1040px) steht keine Spalte (tasks.css);
+        // die Stage hat kein Layout, also sagt `computed` es an.
         width: 500, search: '?open=99', signal: page.signal,
         computed: (/** @type {any} */ el) => (el.classList?.contains('split-view__detail') ? { display: 'none' } : {}),
         answers: { '/tasks/99': () => held.promise },

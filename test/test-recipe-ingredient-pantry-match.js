@@ -757,14 +757,15 @@ test('die Zeile nennt nur bestehende Zuordnungen, der Weg zu den offenen steht e
     'pantryMatchEl schreibt den offenen Zustand wieder an jede Zeile');
   assert.match(zeile, /const matched = Boolean\(ing\.pantry_product_id\)/,
     'zugeordnet heisst: ein Produkt ist genannt (#1448 Teil 4), nicht eine Charge');
-  assert.match(zeile, /if \(!matched\) return document\.createDocumentFragment\(\)/,
+  // Seit Rezepte PR 2c liefern beide eine Vorlage (lit); "nichts" ist `nothing`.
+  assert.match(zeile, /if \(!matched\) return nothing;/,
     'eine offene Zutat bekommt an der Zeile kein Element');
 
   const sammel = body('pantryMatchBulkEl');
   // Seit #1265 fragt der Knopf BEIDE Rechte, die der Server verlangt (Pfad-Guard
   // `meals: write`, Route `pantry: write`) - ueber `mayMatchIngredient()`. Das
   // Verhalten je Rechtekombination faehrt test-kitchen-readonly-ui.js.
-  assert.match(sammel, /if \(!mayMatchIngredient\(recipe\.id\)\) return null/,
+  assert.match(sammel, /if \(!mayMatchIngredient\(recipe\.id\)\) return nothing/,
     'der Sammelknopf ist eine Handlung - Nur-Lesende bekommen ihn nicht (#467)');
   assert.match(sammel, /const open = openMatchIngredients\(recipe\)/, 'der Knopf zaehlt, was der Dialog fragt');
   assert.match(body('openPantryBulkMatchModal'), /const open = openMatchIngredients\(recipe\)/);
@@ -797,11 +798,11 @@ test('die Zeile nennt nur bestehende Zuordnungen, der Weg zu den offenen steht e
   }
   assert.equal(sprache('en').ingredientMatchScope, undefined, 'der Satz steht in den Hinweisen, nicht daneben');
 
-  const kopf = body('detailSectionEl');
-  assert.match(kopf, /createElement\('h3'\)/, 'Abschnittskopf ist eine echte Ueberschrift unter dem <h2>-Titel');
+  const kopf = body('detailSection');
+  assert.match(kopf, /<h3 class="recipe-detail__section-title /, 'Abschnittskopf ist eine echte Ueberschrift unter dem <h2>-Titel');
   const detail = body('fillRecipeDetail');
   assert.match(detail, /ingredientsSectionEl\(recipe\)/, 'Zutaten stehen im Abschnitt mit Kopf');
-  assert.match(detail, /detailSectionEl\(t\('recipes\.notesLabel'\)\)/, 'Notizen stehen im Abschnitt mit Kopf');
+  assert.match(detail, /detailSection\(t\('recipes\.notesLabel'\),/, 'Notizen stehen im Abschnitt mit Kopf');
 
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   for (const key of ['ingredientMatchOpen', 'ingredientMatchOpen_one', 'ingredientMatchBulkTitle', 'ingredientMatchBulkHint']) {

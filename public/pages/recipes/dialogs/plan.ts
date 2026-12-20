@@ -5,7 +5,8 @@
 import { api } from '/api.js';
 import { t, formatDateInput, isDateInputValid, parseDateInput } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { openModal as openSharedModal, reportFieldError, captureModalContext, closeModal as closeSharedModal } from '/components/modal.js';
 import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-meal-types.js';
 import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.js';
@@ -63,31 +64,29 @@ export async function planRecipe(recipe: Recipe, btn: HTMLButtonElement | null) 
   const vorauswahl = types.length === 1 ? types[0] : (types.includes('dinner') ? 'dinner' : types[0]);
   const typeOpts = mealTypeOptions()
     .filter(({ key }) => types.includes(key))
-    .map(({ key, label }) =>
-      `<option value="${key}"${key === vorauswahl ? ' selected' : ''}>${esc(label)}</option>`)
-    .join('');
+    .map(({ key, label }) => html`<option value="${key}" ?selected=${key === vorauswahl}>${label}</option>`);
 
   const today = todayKey();
 
   openSharedModal({
     title: t('recipes.planTitle', { name: recipe.title }),
     size: 'sm',
-    content: `
+    // „Übernehmen", nicht die Wiederholung des Auslöser-Labels: die drei
+    // anderen Transfer-Dialoge bestätigen genauso, und der Dialogtitel
+    // nennt Rezept und Ziel bereits (Critique 2026-07-30).
+    mount: (body: HTMLElement) => draw(body, html`
       <div class="form-group">
         <label class="form-label" for="plan-date">${t('meals.dateLabel')}</label>
-        <yuvomi-datepicker type="date" id="plan-date" value="${esc(formatDateInput(today))}"></yuvomi-datepicker>
+        <yuvomi-datepicker type="date" id="plan-date" value="${formatDateInput(today)}"></yuvomi-datepicker>
       </div>
       <div class="form-group">
         <label class="form-label" for="plan-type">${t('meals.mealTypeLabel')}</label>
         <select class="form-input" id="plan-type">${typeOpts}</select>
       </div>
       <div class="modal-panel__footer modal-panel__footer--plain">
-        <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
-        <!-- „Übernehmen", nicht die Wiederholung des Auslöser-Labels: die drei
-             anderen Transfer-Dialoge bestätigen genauso, und der Dialogtitel
-             nennt Rezept und Ziel bereits (Critique 2026-07-30). -->
-        <button type="button" class="btn btn--primary" id="plan-confirm">${esc(t('common.apply'))}</button>
-      </div>`,
+        <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
+        <button type="button" class="btn btn--primary" id="plan-confirm">${t('common.apply')}</button>
+      </div>`),
     onSave(panel) {
       panel.querySelector('#plan-confirm').addEventListener('click', async (e: Event) => {
         const confirmBtn = e.currentTarget as HTMLButtonElement;

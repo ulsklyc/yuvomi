@@ -204,6 +204,8 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
     // a snapshot from before every write since, and what the waiting step was
     // counted from is unknown again. `taken` in it still holds; the quantity
     // is read from the server instead (#3307).
+    // The answer says someone else booked too: the step waiting behind fell.
+    let stepFell = false;
     const mayBeReplay = attempt.openKey === attempt.key;
     const res = await queueWrite(item.id, async (signal) => {
       try {
@@ -216,7 +218,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         if (mayBeReplay) {
           markStockUnknown(item.id);
         } else {
-          applyServerQuantity(item.id, answer.data);
+          stepFell = applyServerQuantity(item.id, answer.data, { kind: 'take', amount: normalizePantryQuantity(answer.taken, { fallback: 0 }) });
         }
         return answer;
       } catch (err) {
@@ -230,23 +232,30 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
     dialog?.close({ force: true });
     const taken = normalizePantryQuantity(res.taken, { fallback: 0 });
     const what = quantityText({ quantity: taken, unit: item.unit });
+    // ONE MESSAGE STANDS AT A TIME (showToast ends the one before): a second
+    // one would take the undo away, or be taken away by it. So the receipt
+    // says both (#3417), and stands longer. With the page left meanwhile the
+    // receipt does not appear; that the step fell still does.
+    const dropped = t('pantry.stepDropped', { name: item.name });
+    const receipt = (text: string) => (stepFell ? `${text} ${dropped}` : text);
     if (!(taken > 0)) {
-      showToast(t('pantry.takenNothing', { name: item.name }), 'default', undefined, null, { scope });
+      showToast(receipt(t('pantry.takenNothing', { name: item.name })), stepFell ? 'warning' : 'default', undefined, null, { scope });
       return;
     }
-    offerUndo({
+    const { shown } = offerUndo({
       scope,
+      ...(stepFell ? { duration: 10_000 } : {}),
       // Used up is what the batch says afterwards, also when exactly all of it was taken.
-      message: Number(res.data?.quantity) <= 0
+      message: receipt(Number(res.data?.quantity) <= 0
         ? t('pantry.takenAll', { name: item.name, quantity: what })
-        : t('pantry.taken', { name: item.name, quantity: what }),
+        : t('pantry.taken', { name: item.name, quantity: what })),
       // Behind a step's write pressed before it, and before one pressed while
       // it runs (#3307): the undo adds on the server, so it composes with both.
       undo: () => queueWrite(item.id, async (signal) => {
         try {
           const back = await api.post(`/pantry/${item.id}/take/undo`, { amount: taken }, { signal });
           if (!back?.data) throw Object.assign(new Error('The undo answered without a readable receipt.'), { status: 0 });
-          applyServerQuantity(item.id, back.data);
+          if (applyServerQuantity(item.id, back.data, { kind: 'undo', amount: taken })) showToast(dropped, 'warning');
         } catch (err) {
           // Put back or not, nobody knows (the undo carries no key to ask
           // again with): the step falls, and the list asks the server.
@@ -260,6 +269,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
       }),
       onError: (err: unknown) => showToast(writeErrorSentence(err), 'danger'),
     });
+    if (stepFell && !shown) showToast(dropped, 'warning');
   } catch (err) {
     if (submit) submit.disabled = false;
     // Given up by the queue (#3339/2): booked or not, nobody knows.

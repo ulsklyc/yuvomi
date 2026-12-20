@@ -6613,6 +6613,8 @@
         "takenAll": "Ubos na ang \"{{name}}\": kinuha ang {{quantity}}.",
         "takenNothing": "Wala nang natira sa \"{{name}}\".",
         "parkedStepDropped": "Hindi naipadala ang pagbabago mo sa \"{{name}}\" bago isara ang pahina. Pakisuri ang stock.",
+        "parkedStepsDropped": "Hindi naipadala ang mga pagbabago mo sa {{names}} bago isara ang pahina. Pakisuri ang stock.",
+        "stepDropped": "Hindi nailapat ang pagbabago mo sa \"{{name}}\" dahil nagbago na ang stock sa loob ng panahong ito. Pakisuri ang stock.",
         "toShoppingAll": "Idagdag lahat sa listahan ng pamimili",
         "bulkPillLabel": "{{count}} item ang nauubos na",
         "bulkPillLabel_one": "{{count}} item ang nauubos na",

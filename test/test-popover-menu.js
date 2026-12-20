@@ -222,6 +222,28 @@ test('aria-expanded am Trigger folgt dem Zustand des Panels', () => {
   assert.equal(trigger.getAttribute('aria-expanded'), 'false');
 });
 
+test('zwei Ausloeser fuer ein Panel: beim Schliessen meldet keiner mehr "offen", auch der beim Oeffnen sichtbare nicht', () => {
+  // Die Budget-Statistik fuehrt ihr Menue schmal und breit ueber je einen
+  // Ausloeser. Wechselt die Breite bei offenem Menue, ist beim Schliessen ein
+  // ANDERER sichtbar als beim Oeffnen; der erste blieb auf "true" stehen.
+  const root = makeRoot();
+  const panel = makeMenu();
+  let visible = 'narrow';
+  const narrow = Object.assign(el('.popover-menu__trigger'), { getClientRects: () => (visible === 'narrow' ? [{}] : []) });
+  const wide = Object.assign(el('.popover-menu__trigger'), { getClientRects: () => (visible === 'wide' ? [{}] : []) });
+  // Wie im Markup: beide starten geschlossen.
+  for (const t of [narrow, wide]) t.setAttribute('aria-expanded', 'false');
+  const before = global.document;
+  global.document = /** @type {any} */ ({ querySelector: () => narrow, querySelectorAll: () => [narrow, wide] });
+  try {
+    open(root, panel);
+    assert.deepEqual([narrow.getAttribute('aria-expanded'), wide.getAttribute('aria-expanded')], ['true', 'false'], 'der sichtbare meldet offen');
+    visible = 'wide';
+    root.fire('toggle', { target: panel, newState: 'closed' });
+    assert.deepEqual([narrow.getAttribute('aria-expanded'), wide.getAttribute('aria-expanded')], ['false', 'false'], 'nach dem Schliessen keiner');
+  } finally { global.document = before; }
+});
+
 test('ein keydown ausserhalb eines Panels laeuft ins Leere', () => {
   const root = makeRoot();
   const outside = el('.something-else');

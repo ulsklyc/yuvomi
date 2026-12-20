@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, BUDGET_FORMER_FILES, budgetPartSource, formerPageName } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -28,17 +28,9 @@ const folderPage = (path) => {
   const m = /^\.\.\/public\/pages\/([\w-]+)\.js$/.exec(path);
   return m && !existsSync(new URL(path, import.meta.url)) && existsSync(new URL(`../public/pages/${m[1]}/index.ts`, import.meta.url)) ? m[1] : null;
 };
-// The budget parts that were files of their own (budget-stats.js, budget-plans.js,
-// budget-transfer-dialog.js) answer to their former name under pages/, as one part each.
-/** @param {string} path */
-const formerBudgetFile = (path) => {
-  const m = /^\.\.\/public\/pages\/([\w-]+\.js)$/.exec(path);
-  return m && Object.hasOwn(BUDGET_FORMER_FILES, m[1]) && !existsSync(new URL(path, import.meta.url)) ? BUDGET_FORMER_FILES[/** @type {keyof typeof BUDGET_FORMER_FILES} */ (m[1])] : null;
-};
 const read = (path) => {
   const page = folderPage(path);
-  const part = formerBudgetFile(path);
-  return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : part ? budgetPartSource(part) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
+  return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
 };
 /**
  * One top-level function of a page folder read as a whole: from its signature to the next
@@ -82,7 +74,7 @@ function walkJsFiles(dir) {
 function flatJsWithFolderPages(dir, basis) {
   const names = readdirSync(basis).filter((f) => f.endsWith('.js'));
   if (!/\/public\/pages\/?$/.test(dir)) return names;
-  return [...names, ...pageEntries().filter((e) => e.includes('/')).map((e) => `${e.split('/')[0]}.js`), ...Object.keys(BUDGET_FORMER_FILES)];
+  return [...names, ...pageEntries().filter((e) => e.includes('/')).map((e) => `${e.split('/')[0]}.js`)];
 }
 
 function walkFrontendFiles(dir) {
@@ -319,8 +311,6 @@ const LATE_MODAL_BESTAND = {
   close: {
     'components/quick-links-manager.ts': 0,
     'pages/birthdays.js': 0,
-    'pages/budget-plans.js': 0,
-    'pages/budget.js': 0,
     'pages/contacts.js': 0,
     'pages/housekeeping.js': 0,
     'pages/inventory.js': 0,
@@ -339,7 +329,6 @@ const LATE_MODAL_BESTAND = {
     'settings/pages/sync-contacts.js': 0,
   },
   open: {
-    'components/budget-transfer-dialog.js': 0,
     'components/quick-links-manager.ts': 0,
     'pages/birthdays.js': 0,
     'pages/contacts.js': 0,
@@ -6783,7 +6772,8 @@ test('der Zeilenname bricht in Wörtern, nicht in Zeichen', () => {
   // Die Zutatenzahl steht seit R4 im Slot `.recipe-row__sub` (zusammen mit
   // "Diese Woche geplant"); das Flex-Kind der Zeile ist damit der Slot, und ER
   // muss schmal die volle zweite Zeile nehmen.
-  assert.match(recipesJs, /sub\.className = 'recipe-row__sub';\s*sub\.appendChild\(meta\)/,
+  // Seit Rezepte PR 2c (lit) steht der Slot als Markup: die Zahl ist sein erstes Kind.
+  assert.match(recipesJs, /<span class="recipe-row__sub"><span class="list-row__meta">/,
     'die Zutatenzahl sitzt im Zeilen-Slot');
   assert.match(compact, /\.recipe-row__sub\s*\{[^}]*display:\s*block[^}]*flex:\s*1 0 100%/,
     'die Zutatenzahl muss unter den Namen rücken - sie ist flex-shrink: 0 und nähme ihm sonst 70px');
@@ -10202,10 +10192,8 @@ test('modal lifecycle uses an explicit state machine, not the old _isClosing fla
 });
 
 test('budget chart exposes a screen-reader summary (audit 1.7)', () => {
-  const src = read('../public/pages/budget.js');
-  assert.match(src, /<p class="sr-only">\$\{chartSummary\(/, 'chart must render an .sr-only summary');
-  assert.match(src, /function chartSummary\(byCategory\)/, 'expected a chartSummary helper');
-
+  // The drawn summary (an .sr-only sentence before the chart, with count, top and share) is
+  // measured on the rendered overview: test:budget-stats-page, "Textalternative".
   for (const file of LOCALES) {
     const json = JSON.parse(read(`../public/locales/${file}`));
     assert.ok(json.budget?.chartSummary, `${file} must define budget.chartSummary`);
@@ -18960,9 +18948,9 @@ function page016Consumers() {
  * D3): `page-toolbar--in-group` gehoert der Leiste darueber, und die
  * angedockte Primaeraktion springt beim Tabwechsel nicht. Rezepte und Vorrat
  * tragen darunter ihre Zeilen (`.row-carrier`) im Lesemass. Der Leser sah das
- * erst, als die Rezepte die Klasse als Markup schrieben (Rezepte PR 2c, vorher
- * `className`); der Vorrat schreibt sie noch per `className` und nutzt diesen
- * Eintrag, sobald er mit lit zeichnet (Vorrat PR 2c) - kein zweiter.
+ * erst, als die Seiten die Klasse als Markup schrieben (je PR 2c, vorher
+ * `className`). Eine weitere Seite kommt erst hinzu, wenn der Leser sie rot
+ * misst - nicht vorab.
  */
 const PAGE016_EXCEPTIONS = [
   {
@@ -19060,6 +19048,27 @@ test('PAGE-016: die Ausnahme des Kuechenkopfs stellt am Vorrat nur Gruppe und Ze
   assert.deepEqual(caps(page016Findings('recipes.js', pantry, consumers).hits), ['list-group'], 'Rezepte tragen keine Gruppe');
   assert.deepEqual(caps(page016Findings('pantry.js', `${pantry}\nconst x = '<div class="list-rows"></div>';`, consumers).hits), ['list-rows']);
   assert.deepEqual(caps(page016Findings('pantry.js', pantry.replaceAll('page-toolbar--in-group', 'page-toolbar--x'), consumers).hits), ['list-group', 'row-carrier']);
+});
+
+test('PAGE-016: die Ausnahme des Kuechenkopfs gilt nur fuer ihre Seiten und ihren Konsumenten (Gegenprobe)', () => {
+  const consumers = page016Consumers();
+  const recipes = read('../public/pages/recipes.js');
+  const carrier = (/** @type {string[]} */ hits) => hits.some((h) => h.includes('caps .row-carrier '));
+  // Ohne die Ausnahme ist die Rezeptseite rot - genau an ihren Zeilen.
+  const ohne = page016Findings('recipes.js', recipes, consumers, []);
+  assert.equal(ohne.measured, true, 'die Rezeptseite misst mit durchlaufendem Kopf');
+  assert.ok(carrier(ohne.hits), 'ohne Ausnahme faengt PAGE-016 .row-carrier der Rezepte');
+  // Mit ihr gruen.
+  assert.deepEqual(page016Findings('recipes.js', recipes, consumers).hits, [], 'mit der Ausnahme gruen');
+  // Dieselbe Quelle als andere Seite: die Ausnahme haengt an der Seite, nicht am Muster.
+  assert.ok(carrier(page016Findings('notes.js', recipes, consumers).hits),
+    '.row-carrier an notes.js bleibt rot, auch mit Kuechenkopf');
+  // Ein anderer Konsument auf der Rezeptseite: die Ausnahme stellt nur .row-carrier frei.
+  const mehr = page016Findings('recipes.js', `${recipes}\nconst x = '<div class="list-rows"></div>';`, consumers);
+  assert.ok(mehr.hits.some((h) => h.includes('caps .list-rows ')), 'ein anderer Konsument bleibt rot');
+  // Ohne den Kuechenkopf gilt die Ausnahme nicht.
+  const ohneKopf = page016Findings('recipes.js', recipes.replaceAll('page-toolbar--in-group', 'page-toolbar--x'), consumers);
+  assert.ok(carrier(ohneKopf.hits), 'ohne page-toolbar--in-group keine Ausnahme');
 });
 
 /* ============================================================
@@ -21505,7 +21514,7 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   // Mahlzeiten zeichnen mit lit-html (PR 2): der Stern geht als fremdes Markup hinein.
   mit('meals.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   mit('pantry.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
-  mit('recipes.js', /t\('common\.nameLabel'\)\}\$\{REQUIRED_MARK\}/);
+  mit('recipes.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   mit('contacts.js', /t\('contacts\.nameGroupLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   for (const key of ['loanPrincipalLabel', 'loanAmountLabel', 'loanInstallmentsLabel', 'loanStartMonthLabel']) {
     mit('budget.js', new RegExp(`t\\('budget\\.${key}'\\)\\}\\$\\{foreign\\(REQUIRED_MARK\\)\\}`));
