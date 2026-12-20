@@ -6613,6 +6613,7 @@
         "takenAll": "\"{{name}}\" tükendi: {{quantity}} alındı.",
         "takenNothing": "\"{{name}}\" ürününden hiç kalmamıştı.",
         "parkedStepDropped": "\"{{name}}\" üzerindeki değişikliğiniz sayfa kapanmadan önce gönderilemedi. Lütfen stoğu kontrol edin.",
+        "parkedStepsDropped": "{{names}} üzerindeki değişiklikleriniz sayfa kapanmadan önce gönderilemedi. Lütfen stoğu kontrol edin.",
         "stepDropped": "\"{{name}}\" üzerindeki değişikliğiniz uygulanmadı, çünkü stok bu arada değişti. Lütfen stoğu kontrol edin.",
         "toShoppingAll": "Hepsini alışveriş listesine",
         "bulkPillLabel": "{{count}} ürün neredeyse bitti",

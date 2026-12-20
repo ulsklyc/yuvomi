@@ -19,6 +19,7 @@ import {
 
 /** The write queue, to tell an entry kept for nobody signed in from one kept for a busy batch. */
 const WQ = /** @type {any} */ (await import('../public/pages/pantry/write-queue.ts'));
+const { PAGE_INSTANCE } = await import('../public/pages/pantry/outbox.ts');
 
 // --------------------------------------------------------
 // 6. the step the page could not send before it ended (#3339/3)
@@ -521,5 +522,82 @@ test('#3339/3: the replay is booked and its answer lost: the stock is read, and 
     assert.equal(server.log[1], 'patch 50', 'the rescued step stays: 250, two steps of 100 down');
   } finally {
     cleanup();
+  }
+});
+
+test('#3417: next load, two tabs parked a step of the same batch and both would fit: neither is written, and the user hears it once', async () => {
+  const entry = (/** @type {Record<string, unknown>} */ over) => ({ ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'tab-1', ...over });
+  const other = entry({ page: 'tab-2', base: 280, net: -50, booking: { kind: 'take', amount: 30 } });
+  try {
+    // Each alone fits the 250 on the server; both absolute, the second would write over the first.
+    const { page, server } = await nextLoad(250);
+    storage.set(OUTBOX, JSON.stringify([entry({}), other]));
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await drain();
+    await until(quiet(server), 'nothing on its way');
+    assert.deepEqual(server.log, [], 'no step is written over the other');
+    assert.equal(butter().quantity, 250);
+    assert.deepEqual(parked(), []);
+    assert.deepEqual(page.toasts.map((/** @type {any} */ toast) => toast.msg), ['pantry.parkedStepDropped{"name":"Butter"}']);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3417: next load, the second step of the batch belongs to another user, or to another batch: the own one goes out', async () => {
+  for (const over of [{ user: 9 }, { batch: 99 }, { user: 9, page: PAGE_INSTANCE }]) {
+    try {
+      const { page, server } = await nextLoad(250);
+      storage.set(OUTBOX, JSON.stringify([
+        { ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'tab-1' },
+        { ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'tab-2', ...over },
+      ]));
+      P.replayParkedSteps(1_000_000 + 60_000);
+      await until(() => server.log.length === 1 && quiet(server)(), 'the parked step to be written');
+      assert.deepEqual(server.log, ['patch 150 keepalive']);
+      assert.deepEqual(page.toasts, []);
+    } finally {
+      cleanup();
+    }
+  }
+});
+
+test('#3417: next load, a step of the batch that stays for later counts as a second one: the other is not written', async () => {
+  try {
+    const { page, server } = await nextLoad(250);
+    const own = { ...PARKED_BEHIND_UNDO, at: 1_000_000, page: PAGE_INSTANCE };
+    storage.set(OUTBOX, JSON.stringify([{ ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'tab-1' }, own]));
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await drain();
+    await until(quiet(server), 'nothing on its way');
+    assert.deepEqual(server.log, []);
+    assert.deepEqual(parked(), [own], 'this page decides its own');
+    assert.equal(page.toasts.length, 1);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3417: next load, parked steps of several batches fall: the one message that stands names them all, also one refused later', async () => {
+  const milk = { id: 8, product_id: 71, name: 'Milk', quantity: 5, unit: 'pcs', min_quantity: null, expires_on: null, category: 'Sonstiges', location_id: null };
+  for (const refused of [false, true]) {
+    try {
+      const { page, server } = await nextLoad(250);
+      P.state.items.push(milk);
+      const entry = { ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'tab-1' };
+      // Milk stands at 5, not where its booking leaves it. Butter: another unit now, or the server refuses it.
+      storage.set(OUTBOX, JSON.stringify([{ ...entry, ...(refused ? {} : { unit: 'kg' }) }, { ...entry, batch: 8, unit: 'pcs' }]));
+      if (refused) server.refuse.patch = 400;
+      P.replayParkedSteps(1_000_000 + 60_000);
+      await until(quiet(server), 'nothing on its way');
+      await drain();
+      const names = refused ? ['Milk', 'Butter'] : ['Butter', 'Milk'];
+      const list = new Intl.ListFormat('de', { type: 'conjunction' }).format(names);
+      assert.equal(page.toasts.at(-1).msg, `pantry.parkedStepsDropped${JSON.stringify({ names: list })}`);
+      assert.equal(page.toasts.at(-1).type, 'warning');
+      assert.equal(page.toasts.length, refused ? 2 : 1);
+    } finally {
+      cleanup();
+    }
   }
 });

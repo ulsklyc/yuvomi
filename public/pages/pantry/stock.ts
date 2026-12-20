@@ -7,7 +7,7 @@ import { doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
 import { normalizePantryQuantity } from '/shared/pantry-units.js';
 import { api } from '/api.js';
 import { showToast } from '/utils/toast-show.js';
-import { t } from '/i18n.js';
+import { t, getLocale } from '/i18n.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { pantryMod, pantryHooks, intents, unknownStock, settledAt } from './state.ts';
 import { withIntent } from './format.ts';
@@ -17,7 +17,7 @@ import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
 import type { PantryIntent } from './types.ts';
-import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE, unparkStep, restoreParkedStep } from './outbox.ts';
+import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE, unparkStep, restoreParkedStep, stillParked } from './outbox.ts';
 
 /**
  * The quantity the server answered a take or its undo with, into the state
@@ -241,6 +241,15 @@ function dropWaitingStep(id: number): void {
  * and the user hears that the change could not be sent. A batch that is gone
  * takes its step with it.
  *
+ * More than one step for a batch (two tabs, #3417) writes none of them: each
+ * was checked against the same stock and is absolute, so the second would
+ * write over the first (250, -100 and -50: 200 instead of 100). The user
+ * hears it. A step that stays for a later load counts.
+ *
+ * Every batch whose step falls is named in ONE message: only one stands at a
+ * time, a second would end the first. A step the server refuses later is
+ * added to the names told before.
+ *
  * Not decided here: what this page parked itself (it lives and sends its own
  * step: back from the background, or back on the pantry in the same tab), and
  * a batch this page is writing right now. Those entries stay for a later load.
@@ -249,12 +258,30 @@ function dropWaitingStep(id: number): void {
 export function replayParkedSteps(now: number = Date.now()): void {
   const stays = (entry: { batch: number; page: string }) =>
     entry.page === PAGE_INSTANCE || hasQueuedWrite(entry.batch) || intents.has(entry.batch);
-  for (const entry of takeParkedSteps(pantryMod._userId, stays)) {
+  const entries = takeParkedSteps(pantryMod._userId, stays);
+  const fell = new Map<number, string>();
+  let decided = false;
+  const tell = () => {
+    const names = [...new Set(fell.values())];
+    if (!names.length) return;
+    showToast(names.length === 1
+      ? t('pantry.parkedStepDropped', { name: names[0] })
+      : t('pantry.parkedStepsDropped', { names: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(names) }), 'warning');
+  };
+  const drop = (id: number, name: string) => {
+    fell.set(id, name);
+    if (decided) tell();
+  };
+  for (const entry of entries) {
     const current = stateItem(entry.batch);
     if (!current) continue;
+    if (entries.some((e) => e !== entry && e.batch === entry.batch) || stillParked(entry.batch, pantryMod._userId)) {
+      drop(entry.batch, current.name);
+      continue;
+    }
     if (isNotice(entry) || parkedTooOld(entry, now) || entry.unit !== String(current.unit ?? '')
       || !bookingLanded(entry, current.quantity)) {
-      showToast(t('pantry.parkedStepDropped', { name: current.name }), 'warning');
+      drop(entry.batch, current.name);
       continue;
     }
     const quantity = normalizePantryQuantity(stockAfterBooking(entry) + entry.net, { fallback: Number(current.quantity) });
@@ -284,7 +311,9 @@ export function replayParkedSteps(now: number = Date.now()): void {
       // list asks the server, and the next step counts from what it holds.
       if (stockOutcomeOpen(err)) markStockUnknown(entry.batch);
       // Not only that something failed: the rescued change is gone, check the stock.
-      showToast(t('pantry.parkedStepDropped', { name: current.name }), 'warning');
+      drop(entry.batch, current.name);
     });
   }
+  decided = true;
+  tell();
 }

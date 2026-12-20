@@ -148,6 +148,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before the next tap, the first tap was subtracted a second time: 250 g became 0 instead of 20.
   The app now tells from the answer of the take or undo whether the first tap arrived. If someone
   else changed the item in between, your change is not applied and the app says so.
+- **Pantry: changes to the same item left open in two tabs no longer overwrite each other**
+  (#3417). When both tabs closed before their change was sent, the next opening saved both and the
+  second replaced the first. Now neither is saved and the app tells you to check the stock.
 - **A shopping item priced at 0 shows its price** (#3295). A free item showed no amount, as if
   it had no price, an estimate of 0 from an earlier purchase was dropped, and a list of only free
   items hid the price summary. It now shows 0.00, "~ 0.00" for an estimate, and the summary.
