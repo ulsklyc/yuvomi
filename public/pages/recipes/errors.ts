@@ -32,9 +32,10 @@ import type { Recipe } from './types.ts';
  *
  * `owner` ist der Container der Seite, VOR der Anfrage gemerkt. Erst nach der
  * Antwort gelesen, waere es nach "Seite verlassen und zurueck" der NEUE
- * Container - und eine spaete Antwort nahme etwas aus dem frisch geladenen Stand, das der Nutzer dort inzwischen wieder angelegt
- * hat (Codex an #2001). Zeigt die Seite nicht mehr diesen Container, bleibt
- * es beim Satz: kein Entfernen, kein Zeichnen.
+ * Container - und eine spaete Antwort nahme etwas aus dem frisch geladenen
+ * Stand, das der Nutzer dort inzwischen wieder angelegt hat (Codex an #2001).
+ * Zeigt die Seite nicht mehr diesen Container, bleibt es beim Satz: kein
+ * Entfernen, kein Zeichnen.
  *
  * @param {unknown} err
  * @param {{ owner?: object|null, fallbackKey?: string, dialog?: DialogHandle|null, recipeId?: number|null,
