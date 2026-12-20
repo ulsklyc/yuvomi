@@ -9,17 +9,19 @@ import { READ_SAFE_ACTIONS } from './common.ts';
 import { loadPantry } from './data.ts';
 import { renderFilters, placeChips, filterCounts } from './views/filters.ts';
 import { sendToShopping } from './to-shopping.ts';
+import { elementsOf } from '/utils/lit-draw.ts';
 import { rowOptions, rowEl } from './views/row.ts';
-import { productEl, emptyProductEl, shoppingEntry, toggleProduct, refreshProductTotals, refreshRowQuantity } from './views/product.ts';
+import { productMarkup, emptyProductMarkup, shoppingEntry, toggleProduct, refreshProductTotals, refreshRowQuantity } from './views/product.ts';
 import { adjustQuantity } from './quantity.ts';
 import { replayParkedSteps } from './stock.ts';
 import { stockAfterBooking, PAGE_INSTANCE } from './outbox.ts';
 import { removeItem, removeProduct } from './delete.ts';
 import { switchToTake, openTakeModal, submitTake } from './dialogs/take.ts';
-import { itemReadHtml, openItemModal, saveItem } from './dialogs/item.ts';
+import { itemReadMarkup, openItemModal, saveItem } from './dialogs/item.ts';
 import { openLocationManager } from './dialogs/locations.ts';
 import { wirePantrySwipe, onListClick } from './events.ts';
 import { renderList, noResultsEl, emptyStateEl } from './views/list.ts';
+import type { PantryProductEntry } from './types.ts';
 
 // Testfläche: die Mengen-Entprellung ist nur verhaltensgetrieben pruefbar - der
 // Fehler steckt in der REIHENFOLGE von Schritt und Auffrischung, nicht im
@@ -55,7 +57,7 @@ const testDoor = {
   // #1448 step 2: products in sections by category, the product row and the
   // product without batches (test-pantry-ux.js).
   productSections,
-  productEl,
+  productEl: (product: PantryProductEntry) => elementsOf(productMarkup(product))[0],
   rowOptions,
   // #1448 step 3: the minimum on the product, low and out over its total.
   lowProducts,
@@ -70,7 +72,7 @@ const testDoor = {
   // refreshes the product total, and one chip per place.
   removeProduct,
   pendingProductDeletes,
-  emptyProductEl,
+  emptyProductEl: (product: PantryProductEntry) => elementsOf(emptyProductMarkup(product))[0],
   renderFilters,
   visibleItems,
   flatItems,
@@ -91,7 +93,7 @@ const testDoor = {
   switchToTake,
   openTakeModal,
   submitTake,
-  itemReadHtml,
+  itemReadMarkup,
   emptyStateEl,
   openLocationManager,
 };

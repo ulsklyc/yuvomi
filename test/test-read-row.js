@@ -24,7 +24,7 @@
  * Ausführen: npm run test:read-row
  */
 import test from 'node:test';
-import { markupOf, mountedMarkup } from './lit-markup.js';
+import { inLitDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { html } from 'lit-html';
 import { foreign } from '../public/utils/lit-draw.ts';
 import assert from 'node:assert/strict';
@@ -244,7 +244,7 @@ function zeilenKnopf(el) {
 
 test('Vorrat bei `pantry: read`: der Zeilenknopf sagt, dass er die Details zeigt', () => {
   Object.assign(pantry.state, { items: [], locations: [], categories: [], filter: 'all', query: '' });
-  const knopf = (modules) => withAccess(modules, () => zeilenKnopf(pantry.rowEl(vorrat())));
+  const knopf = (modules) => withAccess(modules, () => zeilenKnopf(inLitDocument(() => pantry.rowEl(vorrat()))));
 
   for (const modules of [{ pantry: 'read', shopping: 'write' }, { pantry: 'read', shopping: 'read' }]) {
     const lesend = knopf(modules);
@@ -252,32 +252,32 @@ test('Vorrat bei `pantry: read`: der Zeilenknopf sagt, dass er die Details zeigt
     const letzter = lesend.childNodes.at(-1);
     assert.match(letzter.outerHTML, HINWEIS, 'ohne Zusatz sagt die Zeile nur ihren Inhalt an');
     assert.match(lesend.outerHTML, /Hafermilch/, 'der Inhalt bleibt der Name der Zeile');
-    assert.equal(lesend.attributes.get('aria-label'), undefined, 'kein aria-label: es ueberschriebe den Namen aus dem Inhalt');
+    assert.equal(lesend.getAttribute('aria-label'), null, 'kein aria-label: es ueberschriebe den Namen aus dem Inhalt');
     assert.doesNotMatch(lesend.outerHTML, /common\.edit/);
   }
 
   const schreibend = knopf({ pantry: 'write', shopping: 'write' });
   assert.equal(schreibend.dataset.action, 'edit');
-  assert.match(schreibend.childNodes.at(-1).outerHTML, /<span class="sr-only">common\.edit<\/span>/,
+  assert.match(nodesMarkup([schreibend.childNodes.at(-1)]), /<span class="sr-only">common\.edit<\/span>/,
     'Gegenfall: mit Schreibrecht steht „Bearbeiten"');
   assert.doesNotMatch(schreibend.outerHTML, /common\.showDetails/);
 });
 
 test('Vorrat: die Leseansicht baut ihre Zeilen ueber den geteilten Baustein', () => {
-  const ansicht = (over) => withAccess({ pantry: 'read', shopping: 'read' }, () => pantry.itemReadHtml(vorrat(over)));
+  const ansicht = (over) => withAccess({ pantry: 'read', shopping: 'read' }, () => markupOf(pantry.itemReadMarkup(vorrat(over))));
 
   const voll = ansicht({ notes: '<b>kalt</b> lagern' });
   assert.match(voll, /&lt;b&gt;kalt&lt;\/b&gt; lagern/, 'Nutzerdaten laufen durch esc()');
-  assert.ok(voll.includes(readRowHtml({ icon: 'align-left', label: 'pantry.notesLabel', value: '<b>kalt</b> lagern', multiline: true })),
+  assert.ok(voll.includes(markupOf(html`${foreign(readRowHtml({ icon: 'align-left', label: 'pantry.notesLabel', value: '<b>kalt</b> lagern', multiline: true }))}`)),
     'dieselben Zeichen wie der Baustein - keine eigene Kopie');
   // Eine Notiz aus Leerraum ist kein Wert: die Kopie pruefte `!value` und zeichnete die Zeile.
   assert.equal(zeilen(ansicht({ notes: '   ' })), zeilen(voll) - 1);
 });
 
 test('Vorrat: eine Charge ohne Lagerort sagt das in der Leseansicht, statt die Zeile wegzulassen', () => {
-  const ansicht = (/** @type {Record<string, unknown>} */ over = {}) => withAccess({ pantry: 'read', shopping: 'read' }, () => pantry.itemReadHtml(vorrat(over)));
+  const ansicht = (/** @type {Record<string, unknown>} */ over = {}) => withAccess({ pantry: 'read', shopping: 'read' }, () => markupOf(pantry.itemReadMarkup(vorrat(over))));
   const ohne = ansicht({ location_id: null, location_name: null });
-  assert.ok(ohne.includes(readRowHtml({ icon: 'map-pin', label: 'pantry.locationLabel', value: 'pantry.unlocated' })),
+  assert.ok(ohne.includes(markupOf(html`${foreign(readRowHtml({ icon: 'map-pin', label: 'pantry.locationLabel', value: 'pantry.unlocated' }))}`)),
     'die Ortszeile steht mit „ohne Lagerort", wie im Editor und in der Zeile');
   assert.equal(zeilen(ohne), zeilen(ansicht()), 'genauso viele Zeilen wie mit Ort');
 });
@@ -296,7 +296,7 @@ test('Vorrat, schmale Zeile: das MHD bleibt in Lese- und Schreibzeile', () => {
   assert.deepEqual(versteckt, [], 'keine Regel blendet das MHD aus');
 
   const knapp = vorrat({ quantity: 1, min_quantity: 5 });
-  const zeile = (modules) => withAccess(modules, () => pantry.rowEl(knapp).outerHTML);
+  const zeile = (modules) => withAccess(modules, () => inLitDocument(() => pantry.rowEl(knapp)).outerHTML);
   const lesend = zeile({ pantry: 'read', shopping: 'write' });
   assert.match(lesend, /pantry-row__cart"/, 'die Lesezeile traegt den Warenkorb');
   assert.match(lesend, /pantry-row__expiry/, 'und das MHD');

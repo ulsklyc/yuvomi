@@ -16,6 +16,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
+import { litDocument, mountedMarkup, nodesMarkup } from './lit-markup.js';
 
 global.HTMLElement = class HTMLElement {};
 global.customElements = { define() {}, get() { return undefined; } };
@@ -53,7 +54,10 @@ global.window = { matchMedia: () => ({ matches: false }), addEventListener() {},
 // auch die Vorratsliste den Wisch, also braucht das Mini-DOM eine Adresse.
 global.location = { pathname: '/pantry' };
 global.document = {
-  createElement: () => makeNode(),
+  // The page draws with lit-html (utils/lit-draw.ts): its nodes come from lit's document.
+  createElement: (/** @type {string} */ tag) => litDocument.createElement(tag),
+  createDocumentFragment: () => /** @type {any} */ (litDocument.createDocumentFragment()),
+  importNode: (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep),
   getElementById: () => null,
   querySelector: () => null,
   addEventListener() {},
@@ -476,7 +480,7 @@ test('R24 E2: der Vorrat hat keine Seitenspalte mehr - weder Markup noch Regel',
     'keine Container-Abfrage, die Liste und Spalte nebeneinander stellt');
   const src = pageSource('pantry');
   assert.doesNotMatch(src, /pantry-watch|renderWatch|onWatchClick/, 'kein Panel im Code');
-  assert.match(src, /body\.append\(list\)/, 'der Koerper traegt nur die Liste');
+  assert.match(src, /<div class="pantry-body"><div class="list-scroller [^"]*pantry-list"[^>]*>.*?<\/div><\/div><button class="page-fab"/, 'der Koerper traegt nur die Liste');
 });
 
 // Am Telefon stand der Status mal neben, mal unter dem Namen, am Desktop frei
@@ -578,6 +582,7 @@ test('R16: die Vorratszeile liegt auf einer Wisch-Buehne - Zeilenende loescht, S
   const wrap = __test.rowEl({ id: 7, name: 'Reis', quantity: 2, unit: 'kg' });
   assert.match(wrap.className, /\bswipe-row\b/, 'das Listenelement ist die Buehne');
   assert.equal(wrap.dataset.swipeId, '7');
+  assert.match(wrap.children[0].outerHTML, /^<div class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing" aria-hidden="true">/, 'das Panel am Zeilenende');
   const row = wrap.children.at(-1);
   assert.match(row.className, /\blist-row pantry-row\b/, 'die Zeile liegt als letztes Kind in der Buehne');
   assert.equal(row.dataset.id, '7', 'die Zeile behaelt ihre id - Klick, Stepper und Auffrischung suchen sie dort');
@@ -592,7 +597,6 @@ test('R16: die Vorratszeile liegt auf einer Wisch-Buehne - Zeilenende loescht, S
     assert.ok(optionen.ignore.split(',').map((s) => s.trim()).includes(zone), `${zone} ist Ausnahmezone`);
   }
   const src = pageSource('pantry');
-  assert.match(src, /wrap\.insertAdjacentHTML\('beforeend', `\s*<div class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing" aria-hidden="true">/);
   assert.match(src, /wirePantrySwipe\(list\);/, 'renderList verdrahtet die Geste nach jedem Aufbau');
   assert.match(src, /inner\?\.closest\('\.swipe-row'\) \?\? inner/, 'ausgeblendet wird die Buehne, nicht nur die Zeile darin');
 });
@@ -751,6 +755,8 @@ const byClass = (root, cls) => nodesOf(root).filter((n) => hasClass(n, cls));
 /** The text a tree shows: textContent of the leaves plus strings appended. */
 function textOf(node) {
   if (typeof node === 'string') return node;
+  // A node lit drew (test/fake-dom.js) holds its whole text, a makeNode() stub only its own.
+  if (node.childNodes) return node.textContent;
   return (node.textContent ?? '') + (node.children ?? []).map(textOf).join('');
 }
 
@@ -855,13 +861,13 @@ test('#1448: mehrere Chargen - eine Produktzeile mit Summe, zugeklappt, die Char
   const el = __test.productEl(milk);
   assert.match(el.className, /\bpantry-product\b/);
   const [toggle] = byClass(el, 'pantry-product__toggle');
-  assert.equal(toggle.type, 'button', 'ein Knopf: Enter und Leertaste kommen vom Element');
+  assert.equal(toggle.getAttribute('type'), 'button', 'ein Knopf: Enter und Leertaste kommen vom Element');
   assert.equal(toggle.dataset.action, 'toggle-product');
   assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'zugeklappt');
   const [region] = byClass(el, 'pantry-batches');
   assert.equal(toggle.getAttribute('aria-controls'), region.id);
   assert.equal(region.hidden, true);
-  assert.match(toggle.html, /list-group__chevron list-group__chevron--collapsed/, 'der Winkel der Gruppenkoepfe, zugeklappt');
+  assert.match(toggle.innerHTML, /list-group__chevron list-group__chevron--collapsed/, 'der Winkel der Gruppenkoepfe, zugeklappt');
 
   const total = textOf(byClass(el, 'pantry-product__total')[0]);
   assert.match(total, /^pantry\.productTotal/, 'die Summe als eigener Satz');
@@ -973,7 +979,7 @@ test('#1448: ein Produkt ohne Charge steht als "Leer" mit 0 und einem Warenkorb,
   groupedPantry();
   const tooth = __test.productSections(__test.state.items)[1].products[0];
   const el = __test.productEl(tooth);
-  const row = el.children[0];
+  const row = el.children.at(-1);
   assert.match(row.className, /\bpantry-row--out\b/);
   assert.equal(textOf(byClass(el, 'pantry-badge')[0]), 'pantry.badgeOut');
   assert.match(textOf(byClass(el, 'pantry-row__quantity')[0]), /^0 /, 'null in seiner Einheit');
@@ -1205,14 +1211,14 @@ test('#2085: the product without batches lies on a swipe stage and has a more bu
   assert.match(el.className, /\bswipe-row\b/, 'the stage of a batch row');
   assert.match(el.className, /\bpantry-swipe\b/);
   assert.equal(el.dataset.swipeId, 'product-13', 'its own key space next to the batch ids');
-  assert.match(el.html, /swipe-reveal swipe-reveal--delete swipe-reveal--trailing/, 'the delete panel at the row end');
+  assert.match(el.innerHTML, /swipe-reveal swipe-reveal--delete swipe-reveal--trailing/, 'the delete panel at the row end');
   const row = el.children.at(-1);
   assert.match(row.className, /\bpantry-row\b/, 'the card the swipe moves (`.pantry-row`)');
   const [actions] = byClass(row, 'list-row__actions');
-  assert.match(actions.html, /row-action row-action--more/, 'the more button of the component canon');
-  assert.match(actions.html, /aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;Zahnpasta&quot;\}"/, 'named with the object');
-  assert.match(actions.html, /data-action="delete-product" data-id="13"/);
-  assert.match(actions.html, /popover-menu__item--danger/);
+  assert.match(actions.innerHTML, /row-action row-action--more/, 'the more button of the component canon');
+  assert.match(actions.innerHTML, /aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;Zahnpasta&quot;\}"/, 'named with the object');
+  assert.match(actions.innerHTML, /data-action="delete-product" data-id="13"/);
+  assert.match(actions.innerHTML, /popover-menu__item--danger/);
   assert.equal(byClass(row, 'pantry-row__cart').length, 1, 'the cart stays');
 
   // pantry: read: no swipe, no menu; the cart follows shopping (Rule 8).
@@ -1221,7 +1227,7 @@ test('#2085: the product without batches lies on a swipe stage and has a more bu
     const ro = __test.emptyProductEl(tooth);
     assert.doesNotMatch(ro.className, /swipe-row/);
     assert.equal(ro.dataset.swipeId, undefined);
-    assert.doesNotMatch(byClass(ro, 'list-row__actions')[0].html, /delete-product/);
+    assert.doesNotMatch(byClass(ro, 'list-row__actions')[0].innerHTML, /delete-product/);
     assert.equal(byClass(ro, 'pantry-row__cart').length, 1);
     __test.onListClick({ target: { closest: () => ({ dataset: { action: 'delete-product', id: '13' } }) } });
     assert.equal(__test.pendingProductDeletes.size, 0, 'the click handler refuses it at read too');
@@ -1411,15 +1417,13 @@ test('#2085: one chip per place that holds a batch, in the order of the places, 
   assert.equal(chips[0].icon, 'map-pin', 'a place without an icon gets the pin');
 
   // The bar: the same filter-chip markup as the status chips, aria-pressed on each, one pressed.
-  const bar = makeNode();
-  bar.contains = () => false;
-  bar.querySelector = () => null;
+  const bar = litDocument.createElement('div');
   __test.setContainerForTest({ querySelector: (sel) => (sel === '#pantry-filters' ? bar : null), querySelectorAll: () => [] });
   __test.state.filter = 'place:3';
   const { wasReset } = __test.renderFilters();
   assert.equal(wasReset, false);
   assert.equal(bar.hidden, false);
-  const buttons = bar.html.match(/<button[^>]*>/g);
+  const buttons = bar.innerHTML.match(/<button[^>]*>/g);
   const pressed = buttons.filter((b) => /aria-pressed="true"/.test(b));
   assert.equal(pressed.length, 1, 'single-select: one chip pressed');
   assert.match(pressed[0], /class="filter-chip filter-chip--sm filter-chip--active"\s+data-filter="place:3"/);
@@ -1427,7 +1431,7 @@ test('#2085: one chip per place that holds a batch, in the order of the places, 
   assert.ok(buttons.every((b) => /class="filter-chip filter-chip--sm/.test(b)), 'every chip is a filter-chip');
   assert.deepEqual(buttons.map((b) => b.match(/data-filter="([^"]+)"/)[1]),
     ['all', 'expired', 'low', 'place:1', 'place:2', 'place:3'], 'status chips first, then the places');
-  assert.match(bar.html, /<span>Speisekammer<\/span>\s*<span class="filter-chip__count">2<\/span>/);
+  assert.match(nodesMarkup([...bar.childNodes]), /<span>Speisekammer<\/span>\s*<span class="filter-chip__count">2<\/span>/);
 
   // A place that loses its last batch drops its chip and the filter falls back to All.
   __test.state.filter = 'place:2';
@@ -1844,19 +1848,19 @@ test('#1891: the item dialog has "Take an amount" under quantity and unit for a 
   try {
     P.state.items = [rice(2), rice(0, { id: 6 })];
     P.openItemModal('edit', P.state.items[0]);
-    const html = opened[0].content;
+    const html = mountedMarkup(opened[0]);
     assert.match(html, /<button type="button" class="btn btn--secondary btn--sm pantry-form__take" id="pantry-take">/);
     assert.match(html, /pantry\.takeAmount/);
     assert.ok(html.indexOf('id="pantry-take"') > html.indexOf('id="pantry-unit"'), 'under quantity and unit');
     assert.ok(html.indexOf('id="pantry-take"') < html.indexOf('id="pantry-location"'), 'before the place');
     P.openItemModal('edit', P.state.items[1]);
-    assert.doesNotMatch(opened[1].content, /pantry-take/, 'nothing to take from an empty batch');
+    assert.doesNotMatch(mountedMarkup(opened[1]), /pantry-take/, 'nothing to take from an empty batch');
     P.openItemModal('create');
-    assert.doesNotMatch(opened[2].content, /pantry-take/, 'a new item has nothing yet');
+    assert.doesNotMatch(mountedMarkup(opened[2]), /pantry-take/, 'a new item has nothing yet');
     // A step still in its debounce window counts: 0 shown, no take.
     P.intents.set(5, { quantity: 0, seq: 1, timer: null, flush: () => {} });
     P.openItemModal('edit', P.state.items[0]);
-    assert.doesNotMatch(opened[3].content, /pantry-take/);
+    assert.doesNotMatch(mountedMarkup(opened[3]), /pantry-take/);
   } finally {
     delete G.__openModal;
     resetPantry();
@@ -1890,22 +1894,23 @@ test('#1891: "Take an amount" closes the item dialog (asking about changes), wai
     assert.deepEqual(steps, ['close', 'closed', 'open'], 'the take dialog opens once the item dialog is gone');
     const take = opened.at(-1);
     assert.equal(take.title, 'pantry.takeTitle{"name":"Butter"}');
-    assert.match(take.content, /<form id="pantry-take-form" novalidate>/);
-    assert.match(take.content, /id="pantry-take-amount"/);
-    assert.match(take.content, /type="text"/, 'text, not type="number": the browser would decide the separator');
-    assert.doesNotMatch(take.content, /type="number"/);
-    assert.match(take.content, /inputmode="decimal"/);
-    assert.match(take.content, /autocomplete="off"/);
-    assert.match(take.content, / required/);
-    assert.match(take.content, /aria-label="pantry\.takeLabel"/, 'the field is named like its row');
-    assert.match(take.content, /aria-describedby="pantry-take-stock pantry-take-more pantry-take-amount-suffix"/,
+    const takeHtml = mountedMarkup(take);
+    assert.match(takeHtml, /<form id="pantry-take-form" novalidate>/);
+    assert.match(takeHtml, /id="pantry-take-amount"/);
+    assert.match(takeHtml, /type="text"/, 'text, not type="number": the browser would decide the separator');
+    assert.doesNotMatch(takeHtml, /type="number"/);
+    assert.match(takeHtml, /inputmode="decimal"/);
+    assert.match(takeHtml, /autocomplete="off"/);
+    assert.match(takeHtml, / required/);
+    assert.match(takeHtml, /aria-label="pantry\.takeLabel"/, 'the field is named like its row');
+    assert.match(takeHtml, /aria-describedby="pantry-take-stock pantry-take-more pantry-take-amount-suffix"/,
       'the stock, the warning and the unit describe the field');
-    assert.match(take.content, /<label class="form-row__label" for="pantry-take-amount">pantry\.takeLabel<\/label>/);
-    assert.match(take.content, /id="pantry-take-stock">pantry\.takeInStock\{&quot;quantity&quot;:&quot;250 /, 'what is there, in the unit of the batch');
-    assert.match(take.content, /id="pantry-take-amount-suffix">/);
-    assert.match(take.content, /role="status" hidden><\/p>/, 'the warning is a status line, hidden until needed');
-    assert.match(take.content, /type="submit" class="btn btn--primary" id="pantry-take-submit">pantry\.takeSubmit</);
-    assert.match(take.content, /class="btn btn--secondary" data-action="close-modal">common\.cancel</);
+    assert.match(takeHtml, /<label class="form-row__label" for="pantry-take-amount">pantry\.takeLabel<\/label>/);
+    assert.match(takeHtml, /id="pantry-take-stock">pantry\.takeInStock\{"quantity":"250 /, 'what is there, in the unit of the batch');
+    assert.match(takeHtml, /id="pantry-take-amount-suffix">/);
+    assert.match(takeHtml, /role="status" hidden><\/p>/, 'the warning is a status line, hidden until needed');
+    assert.match(takeHtml, /type="submit" class="btn btn--primary" id="pantry-take-submit">pantry\.takeSubmit</);
+    assert.match(takeHtml, /class="btn btn--secondary" data-action="close-modal">common\.cancel</);
   } finally {
     delete G.__openModal;
     delete G.__closeModal;

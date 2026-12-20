@@ -250,7 +250,7 @@ test('#3339/3: a stock unknown in front of the step: a notice is parked, and the
 });
 
 test('#3339/3: render() takes the signed-in user from the router: a step parked by another user is never written', async () => {
-  const { MiniElement, installMiniDom } = await import('./mini-dom.js');
+  const { litDocument } = await import('./lit-markup.js');
   const pantry = await import('../public/pages/pantry/index.ts');
   /** @param {number} userId */
   const openAs = async (userId) => {
@@ -258,7 +258,9 @@ test('#3339/3: render() takes the signed-in user from the router: a step parked 
     const server = stubServer(250);
     storage.set(OUTBOX, JSON.stringify([{ ...PARKED_BEHIND_UNDO, at: 1_000_000, page: 'an-earlier-load' }]));
     mock.timers.enable({ apis: ['Date'], now: 1_000_000 + 60_000 });
-    const restore = installMiniDom();
+    // The page draws with lit-html: it stands in lit's own document.
+    const prevDocument = globalThis.document;
+    globalThis.document = /** @type {any} */ (litDocument);
     const prevWindow = G.window;
     G.window = /** @type {any} */ ({
       ...prevWindow, lucide: undefined, location: { search: '', pathname: '/pantry' },
@@ -266,14 +268,14 @@ test('#3339/3: render() takes the signed-in user from the router: a step parked 
       addEventListener() {}, removeEventListener() {},
     });
     try {
-      await pantry.render(/** @type {any} */ (new MiniElement('main')), /** @type {any} */ ({ user: { id: userId } }));
+      await pantry.render(/** @type {any} */ (litDocument.createElement('main')), /** @type {any} */ ({ user: { id: userId } }));
       await until(quiet(server), 'the page to settle');
       await drain();
       return server.log;
     } finally {
       mock.timers.reset();
       G.window = prevWindow;
-      restore();
+      globalThis.document = prevDocument;
       cleanup();
     }
   };

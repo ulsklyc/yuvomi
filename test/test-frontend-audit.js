@@ -6237,7 +6237,7 @@ test('die Bedienzone der Vorratszeile traegt keinen Text', () => {
   assert.match(rows, /container-name:\s*list-rows/, 'der Container braucht einen Namen');
 
   // Der Stepper hat genau zwei Kinder, und beide sind Knoepfe.
-  assert.match(pantryJs, /stepper\.append\(minus,\s*plus\)/,
+  assert.match(pantryJs, /<div class="pantry-stepper" data-step="[^"]*"><button [^>]*data-action="decrease"(?:(?!<\/button>).)*<\/button><button [^>]*data-action="increase"(?:(?!<\/button>).)*<\/button><\/div>/,
     'in den Stepper gehoeren nur die beiden Knoepfe - ein Wert dazwischen macht seine Breite vom Text abhaengig');
   /* UEBER DEN REGELSCANNER, NICHT UEBER EIN REGEX AUF DER DATEI: die Begruendung
    * fuer den Umzug steht als KOMMENTAR in pantry.css und nennt den alten
@@ -6254,10 +6254,8 @@ test('die Bedienzone der Vorratszeile traegt keinen Text', () => {
   // Und die Menge steht wirklich in der Metazeile, nicht nur nicht mehr im
   // Stepper: ohne diese Zeile waere sie ersatzlos verschwunden und der Guard
   // trotzdem gruen.
-  assert.match(pantryJs, /quantity\.className = 'pantry-row__quantity'/,
-    'die Menge braucht einen eigenen Knoten in der Metazeile - der Stepper aktualisiert ihn');
-  assert.match(pantryJs, /meta\.appendChild\(quantity\)/,
-    'die Menge haengt in der Metazeile');
+  assert.match(pantryJs, /<span class="list-row__meta pantry-row__meta"><span class="pantry-row__quantity">\$\{quantityText\(item\)\}<\/span>/,
+    'die Menge steht als eigener Knoten vorn in der Metazeile - der Stepper aktualisiert ihn');
   assert.match(pantryJs, /row\.querySelector\('\.pantry-row__quantity'\)/,
     'refreshRowQuantity muss den neuen Knoten treffen, sonst friert die Anzeige beim Steppen ein');
 
@@ -6265,10 +6263,8 @@ test('die Bedienzone der Vorratszeile traegt keinen Text', () => {
    * statt 220px, und „1 Flasche · MHD 23.12.2027" braucht 182px - mit Ellipse
    * stand da „MHD 23.12….". Das MHD braucht dafuer einen EIGENEN Knoten; als
    * Teil einer zusammengefuegten Zeichenkette kann CSS es nicht weglassen. */
-  assert.match(pantryJs, /expiry\.className = 'pantry-row__expiry'/,
-    'das MHD braucht einen eigenen Knoten, sonst kann es nur abgeschnitten statt weggelassen werden');
-  assert.match(pantryJs, /expiry\.textContent = ` · \$\{t\('pantry\.bestBefore'/,
-    'das Trennzeichen gehoert IN den Knoten - sonst bleibt beim Weglassen ein einsames Mittelpunkt-Zeichen stehen');
+  assert.match(pantryJs, /<span class="pantry-row__expiry">\$\{sep\}\$\{expiry\}<\/span>/,
+    'das MHD braucht einen eigenen Knoten, und das Trennzeichen gehoert hinein - sonst bleibt beim Weglassen ein einsames Mittelpunkt-Zeichen stehen');
   // R24 (Critique G3-Vorrat-P2-1): das MHD faellt nicht mehr weg - auf der
   // schmalen Zeile mit Status rueckt es mit dem Ort in eine eigene Zeile
   // (test-pantry-ux.js "R24: am Telefon rueckt ..."), an der Traegerbreite.
@@ -6355,7 +6351,7 @@ test('die Küchen-Tab-Leiste trägt den Zustand des Kreislaufs', () => {
   // The third place: the empty product row shows its minimum by the same
   // function, not by a copy of the rule (review of #2118).
   const pantryPage = read('../public/pages/pantry.js');
-  assert.match(pantryPage, /function emptyProductEl\([\s\S]*?if \(hasPantryMinimum\(product\.minQuantity\)\)/,
+  assert.match(pantryPage, /function emptyProductMarkup\([\s\S]*?const minimum = hasPantryMinimum\(product\.minQuantity\)\s*\?/,
     'die leere Produktzeile fragt hasPantryMinimum()');
   assert.doesNotMatch(pantryPage, /Number\(product\.minQuantity\) > 0/, 'keine zweite Fassung der Regel');
 
@@ -16101,13 +16097,12 @@ test('offline.html declares only colours named in the DESIGN.md palette', () => 
 test('a row body that wraps the whole row carries no aria-label and no block elements', () => {
   const ROW_BODY = 'list-row__main--interactive';
   const BLOCK_IN_BUTTON = /<(h[1-6]|p|div)[\s>]/;
-  const pages = pageSourceFiles();
-  const offenders = [];
-  let markupSeen = 0;
-  let domSeen = 0;
-
-  for (const file of pages) {
-    const src = read(`../public/pages/${file}`).replace(/^\s*\/\/.*$/gm, '');
+  /** Liest EINE Quelle: ihre Verstoesse und wie viele Zeilenkoerper je Schreibweise. */
+  const scan = (/** @type {string} */ file, /** @type {string} */ src) => {
+    /** @type {string[]} */
+    const offenders = [];
+    let markupSeen = 0;
+    let domSeen = 0;
 
     // (a) Template-Markup: `<button ... class="... ROW_BODY ...">` bis zum
     // passenden `</button>`. Die Zaehlung der offenen `<button` haelt
@@ -16142,13 +16137,27 @@ test('a row body that wraps the whole row carries no aria-label and no block ele
       const label = new RegExp(`\\b${assign[1]}\\.(?:setAttribute\\(\\s*['"]aria-label|ariaLabel\\s*=)`);
       if (label.test(rest)) offenders.push(`${file}: aria-label am Zeilenkoerper (DOM)`);
     }
+    return { offenders, markupSeen, domSeen };
+  };
+
+  /** @type {string[]} */
+  const offenders = [];
+  let markupSeen = 0;
+  for (const file of pageSourceFiles()) {
+    const found = scan(file, read(`../public/pages/${file}`).replace(/^\s*\/\/.*$/gm, ''));
+    offenders.push(...found.offenders);
+    markupSeen += found.markupSeen;
   }
 
   // Reichweiten-Nachweis: findet der Scanner keinen Zeilenkoerper, prueft er
-  // nichts - und beide Schreibweisen muessen einzeln nachgewiesen sein, sonst
-  // deckt die eine die Blindheit der anderen zu.
-  assert.ok(markupSeen >= 1, `Kein Zeilenkoerper im Template-Markup gefunden (${ROW_BODY}) - der Scanner greift nicht mehr.`);
-  assert.ok(domSeen >= 2, `Nur ${domSeen} Zeilenkoerper ueber den DOM-Weg gefunden - der Scanner greift nicht mehr.`);
+  // nichts. Den DOM-Weg nimmt kaum noch eine Seite (sie zeichnen mit lit-html),
+  // deshalb belegt ihn eine Probe und nicht der Bestand; die Probe der anderen
+  // Schreibweise steht daneben, sonst deckt die eine die Blindheit der anderen zu.
+  assert.ok(markupSeen >= 3, `Nur ${markupSeen} Zeilenkoerper im Template-Markup gefunden (${ROW_BODY}) - der Scanner greift nicht mehr.`);
+  const dom = scan('probe', `main.className = 'list-row__main ${ROW_BODY}';\nmain.setAttribute('aria-label', name);`);
+  assert.deepEqual([dom.domSeen, dom.offenders.length], [1, 1], 'der DOM-Weg erkennt ein aria-label nicht mehr');
+  const markup = scan('probe', `<button class="${ROW_BODY}" aria-label="x"><p>y</p></button>`);
+  assert.deepEqual([markup.markupSeen, markup.offenders.length], [1, 2], 'der Markup-Weg erkennt aria-label und Block nicht mehr');
 
   assert.deepEqual(
     offenders,
@@ -18919,20 +18928,11 @@ test('PAGE-015: a tab panel inside a page declares the mode of that page', () =>
   }
 });
 
-test('PAGE-016: a page whose header runs full width puts nothing on the measure', () => {
-  // Codex, siebte Runde an #995: schedule stand auf `data` (960px), sein Kopf
-  // laeuft aber ohne --narrow voll durch, und vom Inhalt nahm nur das
-  // Kennzahlenband der Statistik das Mass - es endete bei 960, Filterkarte und
-  // Ergebniskarten daneben bei voller Breite (auf main war nichts gekappt).
-  // Ein Mass, das der Kopf nicht zeigt, sieht man an genau den Elementen, die
-  // es zufaellig konsumieren. Notes (Runde eins) und Subscriptions (Runde
-  // zwei) waren derselbe Fall; beim dritten Mal wird es eine Regel: entweder
-  // der Kopf traegt das Mass (--narrow, oder der Helfer mit seinem Default),
-  // oder die Seite ist full/split - dann ist das Mass 100% und nichts kappt.
-  //
-  // WER DAS MASS KONSUMIERT, STEHT IN DEN STYLESHEETS, nicht hier: jede Regel
-  // mit `max-width: ... --page-measure` nennt ihre Klassen selbst. Der Guard
-  // liest sie, damit ein neuer Konsument automatisch mitzaehlt.
+/**
+ * PAGE-016: wer das Mass konsumiert, steht in den Stylesheets - jede Regel mit
+ * `max-width: ... --page-measure` nennt ihre Klassen selbst. Klasse -> Regel.
+ */
+function page016Consumers() {
   const styleDir = new URL('../public/styles/', import.meta.url);
   const consumers = new Map();
   for (const file of readdirSync(styleDir).filter((f) => f.endsWith('.css'))) {
@@ -18948,38 +18948,118 @@ test('PAGE-016: a page whose header runs full width puts nothing on the measure'
       }
     }
   }
-  for (const known of ['page-measure', 'list-rows', 'metric-grid']) {
+  return consumers;
+}
+
+/**
+ * PAGE-016: die benannten Ausnahmen - je Eintrag EIN Kopf, die Seiten, die ihn
+ * tragen, und die Konsumenten, die er freistellt. Kein Muster: eine Seite, die
+ * hier nicht steht, oder ein anderer Konsument bleibt rot.
+ *
+ * DER KUECHENKOPF ENDET BEWUSST AN DER KUECHEN-LEISTE (Re-Critique 2026-09-27,
+ * D3): `page-toolbar--in-group` gehoert der Leiste darueber, und die
+ * angedockte Primaeraktion springt beim Tabwechsel nicht. Rezepte und Vorrat
+ * tragen darunter ihre Zeilen (`.row-carrier`) im Lesemass. Der Leser sah das
+ * erst, als die Rezepte die Klasse als Markup schrieben (Rezepte PR 2c, vorher
+ * `className`); der Vorrat schreibt sie noch per `className` und nutzt diesen
+ * Eintrag, sobald er mit lit zeichnet (Vorrat PR 2c) - kein zweiter.
+ */
+const PAGE016_EXCEPTIONS = [
+  {
+    header: 'page-toolbar--in-group',
+    pages: ['recipes.js', 'pantry.js'],
+    consumers: ['row-carrier'],
+    why: 'D3: der Kuechenkopf endet an der Kuechen-Leiste',
+  },
+  // Die Gruppe um dieselben Zeilen (Gruppenkopf + `.row-carrier`) traegt dasselbe Lesemass; Rezepte haben keine.
+  {
+    header: 'page-toolbar--in-group',
+    pages: ['pantry.js'],
+    consumers: ['list-group'],
+    why: 'D3: wie oben, die Produktgruppe des Vorrats',
+  },
+];
+
+/**
+ * PAGE-016 fuer EINE Seite: `measured` sagt, ob ihr Kopf voll durchlaeuft,
+ * `hits` nennt jeden Konsumenten, den sie trotzdem ins Mass setzt.
+ * @param {string} name Seitendatei, wie compositionScope() sie nennt
+ * @param {string} rawSrc ihr Quelltext
+ * @param {Map<string, string>} consumers page016Consumers()
+ * @param {typeof PAGE016_EXCEPTIONS} exceptions
+ */
+function page016Findings(name, rawSrc, consumers, exceptions = PAGE016_EXCEPTIONS) {
+  const src = withoutBlockComments(withoutHtmlComments(rawSrc));
+  const mode = COMPOSITION_MODES.find((m) =>
+    new RegExp(`app-page--${m}|data-composition="${m}"|mode:\\s*'${m}'`).test(src));
+  if (!mode || mode === 'full' || mode === 'split') return { measured: false, hits: [] };
+  // pageHeaderFrame(): the lit twin of renderPageHeader (utils/page-frame.ts), same default.
+  const ownHeader = /page-toolbar/.test(src) || /renderPageHeader\(|pageHeaderFrame\(/.test(src);
+  // Ohne eigenen Kopf ist die Datei ein Panel; PAGE-015 bindet es an den Kopf
+  // seiner Seite.
+  if (!ownHeader) return { measured: false, hits: [] };
+  const narrow = /page-toolbar--narrow/.test(src)
+    || (/renderPageHeader\(|pageHeaderFrame\(/.test(src) && !/narrow:\s*false/.test(src));
+  if (narrow) return { measured: false, hits: [] };
+  const freed = new Set(exceptions
+    .filter((e) => e.pages.includes(name) && src.includes(e.header))
+    .flatMap((e) => e.consumers));
+  const hits = [];
+  for (const [cls, rule] of consumers) {
+    if (freed.has(cls)) continue;
+    if (new RegExp(`class="[^"]*(?<![\\w-])${cls}(?![\\w-])`).test(src)) {
+      hits.push(`PAGE-016 ${name}: mode ${mode} caps .${cls} (${rule}) at the measure while the header runs `
+        + 'full width - either narrow the header (page-toolbar--narrow) so the measure is visible '
+        + 'from the top, or declare full/split so nothing on this page is capped');
+    }
+  }
+  return { measured: true, hits };
+}
+
+test('PAGE-016: a page whose header runs full width puts nothing on the measure', () => {
+  // Codex, siebte Runde an #995: schedule stand auf `data` (960px), sein Kopf
+  // laeuft aber ohne --narrow voll durch, und vom Inhalt nahm nur das
+  // Kennzahlenband der Statistik das Mass - es endete bei 960, Filterkarte und
+  // Ergebniskarten daneben bei voller Breite (auf main war nichts gekappt).
+  // Ein Mass, das der Kopf nicht zeigt, sieht man an genau den Elementen, die
+  // es zufaellig konsumieren. Notes (Runde eins) und Subscriptions (Runde
+  // zwei) waren derselbe Fall; beim dritten Mal wird es eine Regel: entweder
+  // der Kopf traegt das Mass (--narrow, oder der Helfer mit seinem Default),
+  // oder die Seite ist full/split - dann ist das Mass 100% und nichts kappt.
+  //
+  // WER DAS MASS KONSUMIERT, STEHT IN DEN STYLESHEETS, nicht hier: jede Regel
+  // mit `max-width: ... --page-measure` nennt ihre Klassen selbst. Der Guard
+  // liest sie, damit ein neuer Konsument automatisch mitzaehlt.
+  const consumers = page016Consumers();
+  for (const known of ['page-measure', 'list-rows', 'metric-grid', 'row-carrier']) {
     assert.ok(consumers.has(known), `PAGE-016: ${known} is not read as a consumer - the stylesheet scan is blind`);
   }
   assert.ok(consumers.size >= 10, `PAGE-016: only ${consumers.size} consumers found - the stylesheet scan is blind`);
 
   let measuredWithFullHeader = 0;
   for (const name of compositionScope()) {
-    const src = withoutBlockComments(withoutHtmlComments(read(`../public/pages/${name}`)));
-    const mode = COMPOSITION_MODES.find((m) =>
-      new RegExp(`app-page--${m}|data-composition="${m}"|mode:\\s*'${m}'`).test(src));
-    if (!mode || mode === 'full' || mode === 'split') continue;
-    // pageHeaderFrame(): the lit twin of renderPageHeader (utils/page-frame.ts), same default.
-    const ownHeader = /page-toolbar/.test(src) || /renderPageHeader\(|pageHeaderFrame\(/.test(src);
-    // Ohne eigenen Kopf ist die Datei ein Panel; PAGE-015 bindet es an den Kopf
-    // seiner Seite.
-    if (!ownHeader) continue;
-    const narrow = /page-toolbar--narrow/.test(src)
-      || (/renderPageHeader\(|pageHeaderFrame\(/.test(src) && !/narrow:\s*false/.test(src));
-    if (narrow) continue;
-    measuredWithFullHeader += 1;
-    for (const [cls, rule] of consumers) {
-      const hit = new RegExp(`class="[^"]*(?<![\\w-])${cls}(?![\\w-])`).test(src);
-      assert.ok(!hit,
-        `PAGE-016 ${name}: mode ${mode} caps .${cls} (${rule}) at the measure while the header runs `
-        + 'full width - either narrow the header (page-toolbar--narrow) so the measure is visible '
-        + 'from the top, or declare full/split so nothing on this page is capped');
-    }
+    const { measured, hits } = page016Findings(name, read(`../public/pages/${name}`), consumers);
+    if (measured) measuredWithFullHeader += 1;
+    assert.deepEqual(hits, [], hits[0]);
   }
   // Der Zweig existiert nur, solange es Seiten mit Mass und durchlaufendem Kopf
   // gibt (health, dashboard); verschwinden sie, ist der Guard leer und sagt es.
   assert.ok(measuredWithFullHeader >= 1,
     'PAGE-016: no measured page with a full-width header left - drop this guard or its scope changed');
+});
+
+test('PAGE-016: die Ausnahme des Kuechenkopfs stellt am Vorrat nur Gruppe und Zeilen frei (Gegenprobe)', () => {
+  const consumers = page016Consumers();
+  const pantry = read('../public/pages/pantry.js');
+  const caps = (/** @type {string[]} */ hits) => hits.map((h) => h.match(/caps \.([\w-]+) /)?.[1]).sort();
+  // Ohne die Ausnahmen rot, genau an Gruppe und Zeilen; mit ihnen gruen.
+  assert.deepEqual(caps(page016Findings('pantry.js', pantry, consumers, []).hits), ['list-group', 'row-carrier']);
+  assert.deepEqual(page016Findings('pantry.js', pantry, consumers).hits, []);
+  // Sie haengen an der Seite, am Konsumenten und am Kuechenkopf, nicht am Muster.
+  assert.deepEqual(caps(page016Findings('notes.js', pantry, consumers).hits), ['list-group', 'row-carrier']);
+  assert.deepEqual(caps(page016Findings('recipes.js', pantry, consumers).hits), ['list-group'], 'Rezepte tragen keine Gruppe');
+  assert.deepEqual(caps(page016Findings('pantry.js', `${pantry}\nconst x = '<div class="list-rows"></div>';`, consumers).hits), ['list-rows']);
+  assert.deepEqual(caps(page016Findings('pantry.js', pantry.replaceAll('page-toolbar--in-group', 'page-toolbar--x'), consumers).hits), ['list-group', 'row-carrier']);
 });
 
 /* ============================================================
@@ -21424,7 +21504,7 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   mit('inventory.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   // Mahlzeiten zeichnen mit lit-html (PR 2): der Stern geht als fremdes Markup hinein.
   mit('meals.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
-  mit('pantry.js', /t\('common\.nameLabel'\)\)\}\$\{REQUIRED_MARK\}/);
+  mit('pantry.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   mit('recipes.js', /t\('common\.nameLabel'\)\}\$\{REQUIRED_MARK\}/);
   mit('contacts.js', /t\('contacts\.nameGroupLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   for (const key of ['loanPrincipalLabel', 'loanAmountLabel', 'loanInstallmentsLabel', 'loanStartMonthLabel']) {

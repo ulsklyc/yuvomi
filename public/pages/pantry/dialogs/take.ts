@@ -2,9 +2,10 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
+import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { openModal as openSharedModal, closeModal as closeSharedModal, reportFieldError, reportFieldErrors, constraintErrors, whenModalClosed, beginModalOpen, type DialogHandle } from '/components/modal.js';
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
 import { showToast, feedbackScope } from '/utils/toast-show.js';
@@ -97,9 +98,9 @@ export function openTakeModal(item: PantryItem) {
   const dialog = {
     title: t('pantry.takeTitle', { name: current.name }),
     size: 'sm',
-    content: `
+    mount: (body: HTMLElement) => draw(body, html`
       <form id="pantry-take-form" novalidate>
-        ${formRowsHtml([formRowHtml({
+        ${foreign(formRowsHtml([formRowHtml({
           label: t('pantry.takeLabel'),
           labelFor: 'pantry-take-amount',
           description: t('pantry.takeInStock', { quantity: quantityText(current) }),
@@ -120,13 +121,13 @@ export function openTakeModal(item: PantryItem) {
               },
             }],
           }),
-        })])}
+        })]))}
         <p class="form-hint form-hint--warning" id="pantry-take-more" role="status" hidden></p>
         <div class="modal-panel__footer modal-panel__footer--plain">
-          <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary" id="pantry-take-submit">${esc(t('pantry.takeSubmit'))}</button>
+          <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary" id="pantry-take-submit">${t('pantry.takeSubmit')}</button>
         </div>
-      </form>`,
+      </form>`),
     /** @param {HTMLElement} panel */
     onSave(panel: HTMLElement) {
       const input = panel.querySelector<HTMLInputElement>('#pantry-take-amount');

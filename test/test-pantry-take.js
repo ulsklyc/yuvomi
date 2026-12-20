@@ -23,6 +23,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument } from './lit-markup.js';
 import {
   G, windowListeners, makeNode, P, BUTTER_ID, until, drain, gate, stubServer, takePanel, takeHandle, stage, cleanup, butter, take, quiet,
 } from './pantry-take-harness.js';
@@ -607,13 +608,11 @@ test('#3307: leaving the page during the closing animation drops the take dialog
 // --------------------------------------------------------
 
 /**
- * Gives the staged page its filter bar, which `renderFilters` paints as HTML.
+ * Gives the staged page its filter bar, which `renderFilters` draws into.
  * @param {ReturnType<typeof stage>} page
  */
 function withFilterBar(page) {
-  const bar = makeNode();
-  bar.contains = () => false;
-  bar.replaceChildren = () => { bar.html = ''; };
+  const bar = litDocument.createElement('div');
   const live = makeNode();
   P.setContainerForTest({
     /** @param {string} sel */
@@ -638,13 +637,13 @@ test('#3339/5: a step that falls after an open undo takes its chip with it, also
   try {
     const undo = await take(page, '30');
     P.adjustQuantity(butter(), -1, page.row);
-    assert.match(bar.html, /data-filter="low"/, 'the step shows 120 g: the butter is low');
+    assert.match(bar.innerHTML, /data-filter="low"/, 'the step shows 120 g: the butter is low');
     server.lose.undo = true;
     server.offline = true;
     await undo();
     await drain();
     assert.equal(P.intents.size, 0, 'the step fell');
-    assert.doesNotMatch(bar.html, /data-filter="low"/,
+    assert.doesNotMatch(bar.innerHTML, /data-filter="low"/,
       'the row is back on 220 g, and the chip "low" does not count a step that is gone');
   } finally {
     cleanup();

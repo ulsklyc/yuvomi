@@ -6,6 +6,7 @@
  * it sets the globals the page modules read when they load.
  */
 import assert from 'node:assert/strict';
+import { litDocument } from './lit-markup.js';
 
 /** The stubs read globals; untyped on purpose, like the API answers they stand for. */
 export const G = /** @type {any} */ (globalThis);
@@ -75,7 +76,10 @@ export const OUTBOX = 'yuvomi:pantry:outbox';
 /** @returns {any[]} */
 export const parked = () => JSON.parse(storage.get(OUTBOX) ?? '[]');
 G.document = {
-  createElement: () => makeNode(),
+  // The page draws with lit-html (utils/lit-draw.ts): its nodes come from lit's document.
+  createElement: (/** @type {string} */ tag) => litDocument.createElement(tag),
+  createDocumentFragment: () => litDocument.createDocumentFragment(),
+  importNode: (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep),
   getElementById: () => null,
   querySelector: () => null,
   querySelectorAll: () => [],
