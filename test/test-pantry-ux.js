@@ -1161,6 +1161,43 @@ test('#1448: die zugeklappte Produktzeile zeigt das dringendste MHD ihrer Charge
   assert.equal(byClass(byClass(calm, 'pantry-product__badges')[0], 'pantry-badge').length, 0);
 });
 
+test('Nach einem Schritt an einer Charge traegt der Warenkorb der Produktzeile sein Zeichen', () => {
+  groupedPantry();
+  const milk = __test.productSections(__test.state.items)[0].products[1];
+  const actions = byClass(__test.productEl(milk).children[0], 'pantry-product__actions')[0];
+  /** @type {any[]} */
+  let drawn = [];
+  actions.replaceWith = (/** @type {any[]} */ ...nodes) => { drawn = nodes; };
+  __test.setContainerForTest({
+    querySelector: () => null,
+    querySelectorAll: (sel) => (sel === `.pantry-product[data-product-key="${milk.key}"] > .pantry-product__row .pantry-product__actions` ? [actions] : []),
+  });
+  // Die gescopte Fassung aus lucide-scope.js, kurz: ersetzt unter `el`.
+  const createIcons = Object.assign((/** @type {any} */ { el }) => {
+    for (const node of [...el.querySelectorAll('i[data-lucide]')]) {
+      const svg = node.ownerDocument.createElement('svg');
+      svg.setAttribute('data-lucide', node.getAttribute('data-lucide'));
+      node.replaceWith(svg);
+    }
+  }, { scoped: true });
+  const g = /** @type {any} */ (globalThis);
+  const before = { global: g.lucide, window: g.window.lucide };
+  g.lucide = { createIcons };
+  g.window.lucide = g.lucide;
+  try {
+    __test.refreshProductTotals(milk.batches[0], { speak: false });
+    assert.equal(drawn.length, 1, 'die Bedienzone wird getauscht');
+    const cart = byClass(drawn[0], 'pantry-row__cart')[0];
+    assert.ok(cart, 'die Milch ist knapp, der Warenkorb steht da');
+    assert.equal(cart.querySelectorAll('svg[data-lucide="shopping-cart"]').length, 1, 'mit seinem Zeichen');
+    assert.equal(cart.querySelectorAll('i[data-lucide]').length, 0, 'kein leerer Platzhalter');
+  } finally {
+    g.lucide = before.global;
+    g.window.lucide = before.window;
+    __test.setContainerForTest(null);
+  }
+});
+
 test('#1448: im Rueckgaengig-Fenster zaehlt die Produktzeile die geloeschte Charge nicht mit', () => {
   groupedPantry();
   const milk = __test.productSections(__test.state.items)[0].products[1];
