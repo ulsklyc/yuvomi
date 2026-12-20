@@ -345,7 +345,6 @@ const LATE_MODAL_BESTAND = {
     'pages/contacts.js': 0,
     'pages/inventory.js': 0,
     'pages/pantry.js': 0,
-    'pages/recipes.js': 0,
     'pages/rewards.js': 0,
     'pages/shopping.js': 0,
     'pages/split-expenses.js': 0,
@@ -1727,28 +1726,14 @@ test('#936: ein verknuepftes Rezept hat von der Essenskarte aus einen Ausgang', 
   // EXTERNE Adresse (`recipe_url`). Die Verknuepfung hatte also keinen Ausgang -
   // man konnte sie anlegen und nie benutzen.
   const meals = read('../public/pages/meals.js');
-  const recipes = pageSource('recipes');
 
   // Der Knopf existiert und zeigt auf die Deep-Link-Schreibweise, die Kontakte
   // und Startseite schon benutzen - kein dritter eigener Parameter.
   assert.match(meals, /data-action="open-linked-recipe"/);
   assert.match(meals, /href="\/recipes\?open=\$\{encodeURIComponent\(meal\.recipe_id\)\}"/);
 
-  // Und die Gegenseite liest ihn. Ohne das waere der Link eine Adresse, die
-  // niemand auswertet: /recipes oeffnete sich, das Rezept bliebe zugeklappt.
-  assert.match(recipes, /new URLSearchParams\(window\.location\.search\)\.get\('open'\)/);
-  // Der AUFRUF, nicht der Name: `/openRecipeFromQuery\(\)/` trifft auch die
-  // Funktionsdefinition und bleibt gruen, wenn niemand sie mehr ruft. Genau das
-  // ist der ersten Fassung passiert. Geprueft wird deshalb der Aufruf innerhalb
-  // von render(), nach dem Laden der Liste - vorher gaebe es keine Zeile zum
-  // Aufklappen.
-  // Ohne schliessende Klammer: render() nimmt seit R4 ein Optionsobjekt
-  // (`{ signal }`) - die Regel ist der Aufruf im Rumpf, nicht die Signatur.
-  const renderAt = recipes.indexOf('export async function render(container');
-  assert.ok(renderAt > 0, 'render() existiert');
-  const renderBody = recipes.slice(renderAt);
-  assert.match(renderBody, /renderRecipeList\(\);\s*(?:\n\s*\/\/[^\n]*)*\n\s*openRecipeFromQuery\(\);/,
-    'der Deep-Link wird nicht gelesen - /recipes?open=N oeffnet dann nichts');
+  // Dass die Rezepte `?open=` lesen - nach dem Laden, und an einem alten Filter
+  // vorbei -, messen test-recipes-fab-dock.js und test-recipes-page.js an der Seite.
 
   // Der Klick geht ueber `<a href>` und darf dem Browser seine Modifier lassen -
   // sonst nimmt der Handler dem Nutzer Cmd-Klick und "Link kopieren" wieder weg,
@@ -1778,12 +1763,6 @@ test('#936: ein verknuepftes Rezept hat von der Essenskarte aus einen Ausgang', 
   // Seit Mahlzeiten PR 2 aus dem Shell-Modul statt ueber window.yuvomi (SHELL-GLOBAL).
   assert.match(meals, /import \{ isModuleDisabled \} from '\/shell\/modules\.ts';/);
   assert.match(meals, /!isModuleDisabled\('recipes'\)/);
-
-  // Und der Deep-Link muss an einem stehengebliebenen Filter vorbeikommen:
-  // `state` ueberlebt den Seitenwechsel, und ein Rezept, das die letzte Suche
-  // ausfiltert, waere per `?open=` unerreichbar - wortlos.
-  assert.match(recipes, /has\('open'\)\)\s*\{\s*\n\s*state\.query = '';\s*\n\s*state\.sourceFilter = 'all';/,
-    'ein alter Filter kann das verlangte Rezept verstecken');
 });
 
 test('#934: die Waehrung steht ausserhalb der ausblendbaren Formatkarte', () => {
@@ -2729,14 +2708,10 @@ test('Kitchen settings copy directs Recipes and Shopping content settings to the
 });
 
 test('Recipes expose meal-type suitability controls for planner integrations', () => {
-  const recipesPage = pageSource('recipes');
+  // Die Chips des Formulars und was sie speichern: test-recipes-page.js.
   const recipesCss = read('../public/styles/recipes.css');
 
-  assert.match(recipesPage, /normalizeRecipeMealTypes/);
   assertKeysExistInEveryLocale(['recipes.railHint']);
-  assert.match(recipesPage, /id="recipe-meal-types"/);
-  assert.match(recipesPage, /class="filter-chip recipe-meal-types__chip" data-meal-type="\$\{option\.key\}" aria-pressed=/);
-  assert.match(recipesPage, /meal_types/);
   assert.match(recipesCss, /\.recipe-meal-types\s*\{/);
   assert.match(recipesCss, /\.recipe-card__meal-types\s*\{/);
 });
@@ -5426,7 +5401,8 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
   // Knopf-Sperre während des Transfers in allen drei Aufrufern: ohne sie erzeugt
   // jedes weitere Tippen einen eigenen Toast mit eigenem Undo, von denen nur der
   // letzte etwas zurücknimmt.
-  for (const page of ['pantry.js', 'recipes.js', 'meals.js']) {
+  // Die Rezepte misst test-recipes-page.js an einer laufenden Uebernahme.
+  for (const page of ['pantry.js', 'meals.js']) {
     assert.match(read(`../public/pages/${page}`), /if \(btn\) btn\.disabled = true;/,
       `${page} muss den auslösenden Knopf während des Transfers sperren`);
   }
@@ -6558,8 +6534,7 @@ test('die beiden Küchen-Editoren sind derselbe Dialog', () => {
   // Die Mahlzeit-Typen im Rezept-Formular waren die zweite nackte System-
   // Checkbox; seit der Re-Critique 2026-09-28 (A4 P2-7) sind sie Umschalt-Chips
   // (filter-chip, aria-pressed) statt Checkbox plus Farbbadge.
-  assert.match(pageSource('recipes'), /class="filter-chip recipe-meal-types__chip"/,
-    'die Mahlzeit-Typen im Rezept-Formular sind Umschalt-Chips');
+  // Gemessen in test-recipes-page.js.
   // Die Modul-CSS dürfen die Geometrie nicht zurückholen.
   assert.doesNotMatch(read('../public/styles/shopping.css'), /\.pantry-transfer__clear/, 'kein Modul-Eigenbau fuer den Schalter');
 
@@ -6756,7 +6731,6 @@ test('die Küche animiert benannte Properties und sagt Abbrechen überall gleich
 test('der Zeilenname bricht in Wörtern, nicht in Zeichen', () => {
   const shared = read('../public/styles/list-row.css');
   const recipes = read('../public/styles/recipes.css');
-  const recipesJs = pageSource('recipes');
 
   const nameBlock = shared.match(/\.list-row__name\s*\{([^}]*)\}/)?.[1] ?? '';
   assert.match(nameBlock, /overflow-wrap:\s*anywhere/,
@@ -6766,13 +6740,7 @@ test('der Zeilenname bricht in Wörtern, nicht in Zeichen', () => {
 
   // Die Rezeptzeile hatte drei Zeilenaktionen: 3 × 48 + 2 × 8 = 152px von 262px
   // Zeilenbreite bei 320px. Sie wandern unter 30rem ins geteilte Überlaufmenü.
-  // Seit dem Schnitt (Phase 4) stehen die beiden Importe in zwei Teilen der Seite.
-  for (const name of ['popoverMenuHtml', 'installPopoverMenus']) {
-    assert.match(recipesJs, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '/utils/popover-menu\\.js'`),
-      'die Zeile muss das geteilte Überlaufmenü nutzen, keine vierte Eigenkonstruktion');
-  }
-  assert.match(recipesJs, /id: `recipe-menu-\$\{recipe\.id\}`/, 'jede Zeile braucht eine eigene Menü-ID');
-  assert.match(recipesJs, /installPopoverMenus\(page\)/, 'das Menü muss an der stabilen Seitenwurzel verdrahtet sein');
+  // Das Menue je Zeile und die Zutatenzahl im Slot: test-recipes-page.js.
 
   assert.match(recipes, /@container list-rows \(max-width: 30rem\)/,
     'die Stapelung haengt an der ZEILENbreite, wie beim Vorrats-Stepper');
@@ -6780,16 +6748,12 @@ test('der Zeilenname bricht in Wörtern, nicht in Zeichen', () => {
   const compact = recipes.slice(query);
   // R21 (Zeilen-Endzone D10): die drei Aktionen stehen auf JEDER Breite im
   // Ueberlaufmenue - ab 30rem standen sie sichtbar, samt Papierkorb.
-  assert.doesNotMatch(recipesJs, /recipe-row__inline-actions/, 'keine Inline-Aktionen in der Zeile');
   assert.doesNotMatch(recipes, /recipe-row__inline-actions/, 'und keine Regel mehr fuer sie');
   assert.match(recipes.slice(0, query), /\.recipe-row__more\s*\{\s*display:\s*flex/,
     'der Mehr-Knopf steht im Basiszustand, nicht erst in der schmalen Zeile');
   // Die Zutatenzahl steht seit R4 im Slot `.recipe-row__sub` (zusammen mit
   // "Diese Woche geplant"); das Flex-Kind der Zeile ist damit der Slot, und ER
   // muss schmal die volle zweite Zeile nehmen.
-  // Seit Rezepte PR 2c (lit) steht der Slot als Markup: die Zahl ist sein erstes Kind.
-  assert.match(recipesJs, /<span class="recipe-row__sub"><span class="list-row__meta">/,
-    'die Zutatenzahl sitzt im Zeilen-Slot');
   assert.match(compact, /\.recipe-row__sub\s*\{[^}]*display:\s*block[^}]*flex:\s*1 0 100%/,
     'die Zutatenzahl muss unter den Namen rücken - sie ist flex-shrink: 0 und nähme ihm sonst 70px');
 });
@@ -22496,7 +22460,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   const shoppingParts = pageSourceFiles().filter((file) => file.startsWith('shopping/')).map((file) => `pages/${file}`);
   assert.ok(shoppingParts.length > 1, 'Reichweite: die Teile des Einkaufs stehen');
   for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.js', 'utils/kitchen-transfer.js', 'components/category-manager.js',
-    'pages/documents.js', 'utils/document-folder-delete.js', 'pages/recipes.js', 'pages/subscriptions.js',
+    'pages/documents.js', 'utils/document-folder-delete.js', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
     'components/task-detail.js', 'components/modal.js', 'pages/schedule.js',
     'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.js', 'pages/calendar.js',
