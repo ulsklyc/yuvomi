@@ -13,8 +13,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBudget, entryRow, accountRow, settle, META } from './budget-harness.js';
+import { withBudget, entryRow, accountRow, settle, META, barsOf, arrowRight } from './budget-harness.js';
 import { stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
+import { PlainEvent } from './overview-harness/stage.js';
+import { setPermissions } from '../public/permissions.js';
+import { nodesMarkup } from './lit-markup.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 /** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */
@@ -737,5 +740,688 @@ test('neue Eintraege landen im angezeigten Monat der Liste, nicht im heutigen; d
   await withBudget({}, async (page) => {
     const now = await newEntry(page);
     assert.equal(/** @type {any} */ (now.querySelector('#bm-date')).value, '2026-10-14', 'im laufenden Monat bleibt es heute');
+  });
+});
+
+// --------------------------------------------------------
+// Nur-lesen: die dritte Linie - jeder Einstieg und jedes Speichern fragt selbst
+// --------------------------------------------------------
+
+/*
+ * Ein Rechtewechsel erreicht eine Seite, die schon steht, und einen Dialog, der
+ * schon offen ist. Jeder Fall laeuft deshalb zweimal auf derselben Seite: nach dem
+ * Entzug darf nichts geschehen - kein Dialog, keine Rueckfrage, kein Loeschen mit
+ * Rueckgaengig, keine Anfrage an den Server, kein Toast, keine Meldung am Feld und
+ * kein anderes Bild (Seite wie Dialog) -, und mit dem Recht zurueck MUSS derselbe
+ * Griff genau die Spur ziehen, die in seiner Zeile steht (sonst misst der Fall
+ * nichts, oder zwei vertauschte Knoepfe fallen nicht auf).
+ *
+ * NICHT HIER: der Kategorien-Verwalter (eigenes Element, test:category-manager), die
+ * Logo-Suche im Abo-Dialog, ein Rechteentzug bei schon offener Rueckfrage und das
+ * Rueckgaengig im Toast.
+ */
+const darf = (/** @type {'write' | 'read'} */ access) => setPermissions({ admin: false, modules: { budget: access }, widgets: {}, capabilities: {} });
+/** Was die Seite bisher getan hat, je Art in ihrer Reihenfolge. */
+const spur = (/** @type {Page} */ page) => [
+  ...page.bodies.map(([method, path]) => `${method} ${path}`),
+  ...page.opened.map((o) => `Dialog ${o.title}`),
+  ...page.confirms.map((frage) => `Frage ${frage}`),
+  ...page.undos.map((u) => `Undo ${u.message}`),
+  ...[...page.doc.querySelectorAll('.budget-inline-modal')].map(() => 'Overlay'),
+  ...page.asked.filter((path) => path.startsWith('/budget?loan_id=')).map((path) => `GET ${path}`), // die Rate laedt ihre Buchung nach
+];
+/** Was davon seit `before` dazukam. @param {string[]} before @param {string[]} after */
+const neu = (before, after) => { const rest = [...before]; return after.filter((x) => { const i = rest.indexOf(x); if (i >= 0) rest.splice(i, 1); return i < 0; }); };
+/** Was man sieht: Seite und Dialog als Markup, dazu die Meldungen. */
+const bild = (/** @type {Page} */ page) => ({ markup: nodesMarkup([...page.doc.body.children]), toasts: page.toasts.length, fieldErrors: page.fieldErrors.length });
+/** Was `new FormData(form)` im Browser laese: die benannten Felder, ohne gesperrte und nicht gesetzte. */
+class FormularDaten {
+  /** @param {FakeEl} form */
+  constructor(form) {
+    this.felder = [...form.querySelectorAll('[name]')].map((el) => /** @type {any} */ (el))
+      .filter((el) => !el.disabled && (!['checkbox', 'radio'].includes(el.getAttribute('type') ?? '') || el.checked))
+      .map((el) => [el.getAttribute('name'), String(el.value ?? '')]);
+  }
+  [Symbol.iterator]() { return this.felder[Symbol.iterator](); }
+}
+const RATE = { id: 31, installment_number: 4, amount: 100, paid_date: '2026-10-01', budget_entry_id: 77 };
+const DARLEHEN = { id: 9, title: 'Auto', borrower: 'Bank', direction: 'borrowed', status: 'active', currency: 'EUR', interest_mode: 'none', start_month: '2026-07',
+  total_amount: 1200, remaining_amount: 800, paid_amount: 400, paid_installments: 4, installment_count: 12, installment_amount: 100, next_installment_number: 5, next_due_month: '2026-11', is_settled: 0, payments: [RATE] };
+const ABO = { id: 4, name: 'Streaming', amount: 12, currency: 'EUR', billing_cycle: 'monthly', billing_interval: 1, next_payment_date: '2026-11-01', start_date: '2026-01-01', status: 'active', enabled: true, category_id: 1, payment_method_id: 1 };
+const ABO_META = {
+  categories: [{ id: 1, name: 'Musik', color: '#123456', usage_count: 0 }, { id: 2, name: 'Film', color: '#654321', usage_count: 0 }],
+  payment_methods: [{ id: 1, name: 'Karte', usage_count: 0 }, { id: 2, name: 'Bank', usage_count: 0 }], billing_cycles: ['weekly', 'monthly', 'quarterly', 'yearly'], accounts: [],
+};
+const ZAHLUNG = { id: 6, can_reverse: true, reversed_at: null, payer_id: 1, payee_id: 2, payer_name: 'A', payee_name: 'B', amount: '5.00', currency: 'EUR' };
+const AUSGABE = { id: 12, title: 'Pizza', amount: '20.00', currency: 'EUR', payer_id: 1, split_method: 'equal', expense_date: '2026-10-02', splits: [{ user_id: 1, amount: '10.00' }, { user_id: 2, amount: '10.00' }], can_edit: true };
+const DAUER = { id: 13, title: 'Putzen', amount: '20.00', currency: 'EUR', payer_id: 1, split_method: 'equal', frequency: 'monthly', interval_count: 1, next_run_date: '2026-11-02', participants: [1, 2], splits: [], can_edit: true, is_active: 1 };
+const WG = { id: 1, name: 'WG', type: 'household', default_currency: 'EUR', archived: 0, members: [{ id: 1, name: 'A', user_id: 1 }, { id: 2, name: 'B' }] };
+
+const mitAufteilung = () => ({ tab: 'split-expenses', answers: { ...GRUPPE,
+  '/split-expenses/groups': { data: [WG] },
+  '/split-expenses/groups/1/expenses': { data: [AUSGABE] },
+  '/split-expenses/groups/1/recurring': { data: [DAUER] },
+  '/split-expenses/groups/1/activity': { data: [{ id: 1, type: 'settlement', settlement: ZAHLUNG }] },
+  '/split-expenses/groups/1/members': { data: [{ user_id: 1, display_name: 'A', role: 'admin' }, { user_id: 2, display_name: 'B', role: 'guest' }] },
+  '/family/members': { data: [{ id: 1, display_name: 'A' }, { id: 2, display_name: 'B' }, { id: 3, display_name: 'C' }] },
+  '/split-expenses/groups/1/member-candidates': { data: [{ source: 'user', user_id: 3, display_name: 'C' }] },
+} });
+const mitAbos = () => ({ tab: 'subscriptions', answers: {
+  '/budget/subscriptions': { data: { subscriptions: [ABO], summary: { active_count: 1, base_currency: 'EUR', monthly_total: 12, monthly_budget: 0, remaining_budget: null, by_category: [], by_payment_method: [] }, rates: null } },
+  '/budget/subscriptions/meta': { data: ABO_META },
+} });
+const mitDarlehen = () => ({ tab: 'loans', answers: { '/budget/loans': { data: { loans: [DARLEHEN], summary: { active_count: 1, remaining_amount: 800, remaining_installments: 8 } } }, '/budget?loan_id=9': { data: [entryRow({ id: 77, loan_payment_id: 31, loan_id: 9 })] } } });
+const mitPlan = () => ({ tab: 'plan', answers: { '/budget/plans': { data: { plans: [{ category: 'food', planned: 300, actual: 100 }], savings: { planned: 50, actual: 0 }, isCurrentMonth: true } } } });
+
+const UMBUCHUNG = entryRow({ id: 61, title: 'Sparen', amount: -50, account_id: 3, transfer_entry_id: 62, transfer_account_id: 4 });
+const mitUmbuchung = () => ({ answers: { '/budget/transfers/61': { data: { id: 61, title: 'Sparen', from_amount: 50, to_amount: 50, amount: 50, from_account_id: 3, to_account_id: 4, date: '2026-10-06', category: 'financial_other', subcategory: 'saving' } } } });
+
+const seiten = '../public/pages';
+const konto = () => import(`${seiten}/budget/dialogs/account.ts`);
+const darlehen = () => import(`${seiten}/budget/dialogs/loan-save.ts`);
+const buchung = () => import(`${seiten}/budget/entry-actions.ts`);
+const formular = () => import(`${seiten}/budget/dialogs/entry-form.ts`);
+const plan = () => import(`${seiten}/budget/plans.ts`);
+const aboTat = () => import(`${seiten}/subscriptions/actions.ts`);
+const aboMeta = () => import(`${seiten}/subscriptions/dialogs/metadata.ts`);
+const gruppeTat = () => import(`${seiten}/split-expenses/group-actions.ts`);
+const gruppeDialog = () => import(`${seiten}/split-expenses/dialogs/group.ts`);
+const mitglied = () => import(`${seiten}/split-expenses/dialogs/member.ts`);
+
+/**
+ * Faehrt `open` mit Schreibrecht, dann `act` nach dem Entzug (traegt `open` ein `fill`: erst leer, dann
+ * ausgefuellt) und noch einmal mit dem Recht zurueck.
+ * @param {string} name
+ * @param {Record<string, unknown>} options
+ * @param {(((page: Page) => unknown) & { fill?: (panel: FakeEl) => unknown }) | null} open
+ * @param {(page: Page, panel: FakeEl) => unknown} act
+ * @param {string} fault
+ * @param {string[]} want die Spur mit Schreibrecht
+ */
+async function nurMitRecht(name, options, open, act, fault, want) {
+  await withBudget({ entries: [ERWARTET, ...SERIE_IM_MONAT], accounts: [accountRow({ id: 3, name: 'Giro', entry_count: 1 }), accountRow({ id: 4, name: 'Tagesgeld', sort_order: 1 })], globals: { FormData: FormularDaten }, ...options }, async (page) => {
+    if (page.state.activeTab !== 'budget') await page.quiet();
+    const panel = /** @type {FakeEl} */ (await open?.(page));
+    const still = async (/** @type {string} */ wo) => {
+      const before = spur(page);
+      const seen = bild(page);
+      await act(page, panel);
+      await settle(40);
+      const now = bild(page);
+      assert.deepEqual(neu(before, spur(page)), [], `${name}${wo}: ${fault}`);
+      assert.ok(now.markup === seen.markup, `${name}${wo}: ${fault} (das Bild aendert sich)`);
+      assert.deepEqual([now.toasts, now.fieldErrors], [seen.toasts, seen.fieldErrors], `${name}${wo}: ${fault} (Toast oder Meldung am Feld)`);
+    };
+    darf('read');
+    // Erst unausgefuellt: ein Riegel HINTER der Pruefung meldete hier ein Pflichtfeld.
+    if (open?.fill) { await still(' (leer)'); await open.fill(panel); }
+    await still('');
+    darf('write');
+    const before = spur(page);
+    await act(page, panel);
+    await settle(40);
+    assert.deepEqual(neu(before, spur(page)), want, `${name}: die Spur mit Schreibrecht`);
+  });
+}
+const SERIE_IM_MONAT = [entryRow({ id: 5, title: 'Strom', amount: -60, date: '2026-10-02', is_recurring: 1, account_id: 3 }), entryRow({ id: 8, title: 'Brot', amount: -3, date: '2026-10-03' })];
+
+/** Name, Seite, Griff, Spur mit Schreibrecht. @type {Array<[string, () => Record<string, unknown>, (page: Page) => unknown, string[]]>} */
+const EINSTIEGE = [
+  ['Konto', () => ({}), async () => (await konto()).openAccountModal(null), ['Dialog budget.newAccount']],
+  ['Darlehen', () => ({}), async () => (await darlehen()).openLoanModal(null), ['Dialog budget.newLoan']],
+  ['Rate buchen', mitDarlehen, async () => (await darlehen()).markLoanPayment(9), ['POST /budget/loans/9/payments']],
+  ['Darlehen loeschen', mitDarlehen, async () => (await darlehen()).deleteLoan(9), ['Undo budget.loanDeletedToast']],
+  ['Rate loeschen', mitDarlehen, async () => (await darlehen()).deleteLoanPayment(9, 31), ['Undo budget.deletedToast']],
+  ['Bestaetigen', () => ({}), async () => (await buchung()).openConfirmBookingModal(ERWARTET.id), ['Dialog budget.confirmTitle']],
+  ['Buchung loeschen', () => ({}), async () => (await buchung()).deleteEntry(8), ['Undo budget.deletedToast']],
+  ['Serie loeschen', () => ({}), async () => (await import(`${seiten}/budget/dialogs/series.ts`)).deleteEntrySeries(5), ['Undo budget.recurringSeriesDeleted']],
+  ['Kategorien', () => ({}), async () => (await import(`${seiten}/budget/dialogs/category-manager.ts`)).openCategoryManager(), ['Dialog budget.manageCategories']],
+  ['Neue Buchung', () => ({}), async () => (await formular()).openBudgetModal({ mode: 'create' }), ['Dialog budget.newEntry']],
+  ['Buchung bearbeiten', () => ({}), async (page) => (await formular()).openBudgetModal({ mode: 'edit', entry: page.state.entries[0] }), ['Dialog budget.editEntry']],
+  ['Plan anlegen', mitPlan, async () => (await plan()).openAddPlan(), ['Dialog budget.planAddBudget']],
+  ['Abo verlaengern', mitAbos, async () => (await aboTat()).renewSubscription(/** @type {any} */ (ABO)), ['POST /budget/subscriptions/4/renew']],
+  ['Abo loeschen', mitAbos, async () => (await aboTat()).deleteSubscription(/** @type {any} */ (ABO)), ['Undo common.deletedNamed{"name":"Streaming"}']],
+  ['Abo-Einstellungen', mitAbos, async () => (await import(`${seiten}/subscriptions/dialogs/settings.ts`)).openSettingsModal(), ['Dialog subscriptions.settingsTitle']],
+  ['Abo-Metadaten', mitAbos, async () => (await aboMeta()).openMetadataModal(), ['Dialog subscriptions.manageMetadata']],
+  ['Abo', mitAbos, async () => (await import(`${seiten}/subscriptions/dialogs/subscription.ts`)).openSubscriptionModal(/** @type {any} */ (ABO)), ['Dialog subscriptions.editTitle']],
+  ['Gruppe archivieren', mitAufteilung, async () => (await gruppeTat()).archiveGroup(1), ['POST /split-expenses/groups/1/archive', 'Frage splitExpenses.archiveGroupConfirm']],
+  ['Gruppe zurueckholen', mitAufteilung, async () => (await gruppeTat()).restoreGroup(1), ['POST /split-expenses/groups/1/unarchive']],
+  ['Gruppe loeschen', mitAufteilung, async () => (await gruppeTat()).deleteGroup(1), ['DELETE /split-expenses/groups/1', 'Frage splitExpenses.deleteGroupConfirm']],
+  ['Zahlung stornieren', mitAufteilung, async () => (await gruppeTat()).reverseSettlement(6), ['POST /split-expenses/groups/1/settlements/6/reverse', 'Frage splitExpenses.reversePaymentConfirm']],
+  ['Gruppe', mitAufteilung, async () => (await gruppeDialog()).openGroupModal(null), ['Dialog splitExpenses.addGroup']],
+  ['Zahlung', mitAufteilung, async () => (await import(`${seiten}/split-expenses/dialogs/settlement.ts`)).openSettlementModal(), ['Dialog splitExpenses.registerPayment']],
+  ['Mitglied', mitAufteilung, async () => (await mitglied()).openMemberModal(), ['Dialog splitExpenses.addMember']],
+  ['Gast', mitAufteilung, async () => (await mitglied()).openGuestModal(), ['Dialog splitExpenses.createGuest']],
+  ['Ausgabe', mitAufteilung, async () => (await import(`${seiten}/split-expenses/dialogs/expense.ts`)).openExpenseModal(/** @type {any} */ (AUSGABE)), ['Dialog splitExpenses.editExpense']],
+  ['Dauerausgabe', mitAufteilung, async () => (await import(`${seiten}/split-expenses/dialogs/recurring.ts`)).openRecurringModal(null), ['Dialog splitExpenses.recurring.add']],
+];
+
+test('Nur-lesen: jeder Einstieg in einen Schreibweg (Budget, Abos, Aufteilung) tut nach dem Entzug des Rechts nichts mehr', async () => {
+  for (const [name, options, enter, want] of EINSTIEGE) {
+    await nurMitRecht(name, options(), null, enter, 'der Einstieg fragt nicht nach dem Recht', want);
+  }
+});
+
+/** Oeffnet ueber `enter` und zeichnet den Dialog. */
+const dialogVon = (/** @type {string} */ name) => async (/** @type {Page} */ page) => {
+  await /** @type {any} */ (EINSTIEGE.find(([n]) => n === name))[2](page);
+  await settle(20);
+  return page.dialog();
+};
+// Der Griff traegt seinen Selektor: daraus liest der Vollstaendigkeitsfall unten, was gemessen ist.
+const klick = (/** @type {string} */ selector) => Object.assign(async (/** @type {Page} */ _page, /** @type {FakeEl} */ panel) => {
+  const el = /** @type {any} */ (panel.querySelector(selector));
+  assert.ok(el, `${selector} fehlt im Dialog`);
+  el.click();
+}, { selector });
+const absenden = (/** @type {string} */ selector) => Object.assign(async (/** @type {Page} */ _page, /** @type {FakeEl} */ panel) => {
+  const form = /** @type {FakeEl} */ (panel.querySelector(selector));
+  assert.ok(form, `${selector} fehlt im Dialog`);
+  form.dispatchEvent(event('submit', form));
+}, { selector });
+/** @template {(page: Page) => Promise<FakeEl>} F @param {F} open @param {(panel: FakeEl) => unknown} fill */
+const gefuellt = (open, fill) => Object.assign((/** @type {Page} */ page) => open(page), { fill });
+const feld = (/** @type {FakeEl} */ panel, /** @type {string} */ selector, /** @type {string} */ value) => {
+  const el = /** @type {any} */ (panel.querySelector(selector));
+  assert.ok(el, `${selector} fehlt im Dialog`);
+  el.value = value;
+};
+
+/** Name, Seite, Dialog oeffnen, Griff, Spur mit Schreibrecht. @type {Array<[string, () => Record<string, unknown>, ((page: Page) => unknown) & { fill?: (panel: FakeEl) => unknown }, ((page: Page, panel: FakeEl) => unknown) & { selector?: string }, string[]]>} */
+const SPEICHERN = [
+  ['Buchung #bm-save', () => ({}), gefuellt(dialogVon('Neue Buchung'), fillExpense), klick('#bm-save'), ['POST /budget']],
+  ['Buchung #bm-delete', () => ({}), async (page) => { (await formular()).openBudgetModal({ mode: 'edit', entry: page.state.entries.find((/** @type {Record<string, unknown>} */ e) => e.id === 8) }); await settle(20); return page.dialog(); }, klick('#bm-delete'), ['Undo budget.deletedToast']],
+  ['Kategorie im Buchungsdialog', () => ({}), dialogVon('Neue Buchung'), klick('#bm-add-category'), ['Overlay']],
+  ['Unterkategorie im Buchungsdialog', () => ({}), gefuellt(dialogVon('Neue Buchung'), fillExpense), klick('#bm-add-subcategory'), ['Overlay']],
+  ['Konto #am-save', () => ({}), gefuellt(dialogVon('Konto'), (panel) => set(panel, 'am-name', 'Bar')), klick('#am-save'), ['POST /budget/accounts']],
+  ['Konto #am-archive', () => ({}), kontoDialog, klick('#am-archive'), ['PUT /budget/accounts/3']],
+  ['Konto #am-delete', () => ({}), kontoDialog, klick('#am-delete'), ['DELETE /budget/accounts/3']],
+  ['Bestaetigen #cb-save', () => ({}), dialogVon('Bestaetigen'), klick('#cb-save'), ['PATCH /budget/41/confirm']],
+  ['Darlehen #lm-save', () => ({}), gefuellt(dialogVon('Darlehen'), (panel) => { set(panel, 'lm-borrower', 'Bank'); set(panel, 'lm-amount', '1200'); set(panel, 'lm-installments', '12'); }), klick('#lm-save'), ['POST /budget/loans']],
+  ['Darlehensbericht loeschen', mitDarlehen, berichtDialog, klick('#loan-report-delete'), ['Undo budget.loanDeletedToast']],
+  ['Darlehensbericht bearbeiten', mitDarlehen, berichtDialog, klick('#loan-report-edit'), ['Dialog budget.editLoan']],
+  ['Plan #plan-save', mitPlan, gefuellt(dialogVon('Plan anlegen'), (panel) => set(panel, 'plan-amount', '100')), klick('#plan-save'), ['PUT /budget/plans/housing']],
+  ['Plan #plan-delete', mitPlan, planEditor, klick('#plan-delete'), ['DELETE /budget/plans/food']],
+  ['Umbuchung #bt-save', mitUmbuchung, umbuchungDialog, klick('#bt-save'), ['PUT /budget/transfers/61']],
+  ['Umbuchung #bt-delete', mitUmbuchung, umbuchungDialog, klick('#bt-delete'), ['Undo budget.deletedToast']],
+  // Ein Knoten aus einem aelteren Bild haengt nicht mehr unter dem Riegel am Panel.
+  ['Planzeile aus einem aelteren Bild', mitPlan, abgehaengt('.budget-plan-row'), (_page, row) => { /** @type {any} */ (row).click(); }, ['Dialog budget.categoryFood']],
+  ['Rate bearbeiten aus einem aelteren Bild', mitDarlehen, abgehaengt('[data-action="loan-payment-edit"][data-payment-id="31"]'), (_page, button) => { /** @type {any} */ (button).click(); }, ['Dialog budget.editEntry', 'GET /budget?loan_id=9']],
+  ['Abo', mitAbos, gefuellt(dialogVon('Abo'), (panel) => { /** @type {any} */ (panel.querySelector('#subscription-logo')).files = []; }), absenden('#subscription-form'), ['PUT /budget/subscriptions/4']],
+  ['Abo #subscription-delete', mitAbos, dialogVon('Abo'), klick('#subscription-delete'), ['Undo common.deletedNamed{"name":"Streaming"}']],
+  ['Abo-Einstellungen', mitAbos, dialogVon('Abo-Einstellungen'), absenden('#subscriptions-settings-form'), ['PUT /budget/subscriptions/settings']],
+  ['Abo-Kategorie anlegen', mitAbos, gefuellt(dialogVon('Abo-Metadaten'), (panel) => feld(panel, '#subscription-new-category', 'Sport')), klick('#subscription-add-category'), ['POST /budget/subscriptions/categories', 'Dialog subscriptions.manageMetadata']],
+  ['Zahlungsart anlegen', mitAbos, gefuellt(dialogVon('Abo-Metadaten'), (panel) => feld(panel, '#subscription-new-method', 'Bar')), klick('#subscription-add-method'), ['POST /budget/subscriptions/payment-methods', 'Dialog subscriptions.manageMetadata']],
+  ['Abo-Kategorie umbenennen', mitAbos, gefuellt(dialogVon('Abo-Metadaten'), (panel) => feld(panel, '.subscriptions-metadata-edit-name', 'Klang')), klick('[data-act="save"]'), ['PUT /budget/subscriptions/categories/1', 'Dialog subscriptions.manageMetadata']],
+  ['Abo-Kategorie loeschen', mitAbos, dialogVon('Abo-Metadaten'), klick('[data-act="delete"]'), ['DELETE /budget/subscriptions/categories/1', 'Dialog subscriptions.manageMetadata']],
+  ['Abo-Kategorie nach unten', mitAbos, dialogVon('Abo-Metadaten'), klick('[data-move="1"]'), ['PUT /budget/subscriptions/meta/order', 'Dialog subscriptions.manageMetadata']],
+  ['Abo-Kategorie nach oben', mitAbos, dialogVon('Abo-Metadaten'), klick('[data-id="2"] [data-move="-1"]'), ['PUT /budget/subscriptions/meta/order', 'Dialog subscriptions.manageMetadata']],
+  ['Abo-Kategorien ordnen', mitAbos, dialogVon('Abo-Metadaten'), async (_page, panel) => {
+    await (await import(`${seiten}/subscriptions/dialogs/metadata-rows.ts`)).persistMetaOrder(/** @type {any} */ (panel.querySelector('#subscription-category-list')), [2, 1]);
+  }, ['PUT /budget/subscriptions/meta/order', 'Dialog subscriptions.manageMetadata']],
+  ['Gruppe', mitAufteilung, gefuellt(dialogVon('Gruppe'), (panel) => feld(panel, '[name="name"]', 'Urlaub')), absenden('#split-group-form'), ['POST /split-expenses/groups']],
+  ['Mitglied', mitAufteilung, dialogVon('Mitglied'), absenden('#split-member-form'), ['POST /split-expenses/groups/1/members']],
+  ['Gast', mitAufteilung, gefuellt(dialogVon('Gast'), (panel) => { feld(panel, '[name="display_name"]', 'Gast'); feld(panel, '[name="password"]', 'test-passwort'); }), absenden('#split-guest-form'), ['POST /split-expenses/groups/1/guests']],
+  ['Zahlung', mitAufteilung, gefuellt(dialogVon('Zahlung'), (panel) => { feld(panel, '[name="amount"]', '5'); feld(panel, '[name="payer_id"]', '1'); feld(panel, '[name="payee_id"]', '2'); }), absenden('#split-settlement-form'), ['POST /split-expenses/groups/1/settlements']],
+  ['Ausgabe', mitAufteilung, dialogVon('Ausgabe'), absenden('#split-expense-form'), ['PUT /split-expenses/expenses/12']],
+  ['Ausgabe loeschen', mitAufteilung, dialogVon('Ausgabe'), klick('#split-delete-expense'), ['Undo common.deletedNamed{"name":"Pizza"}']],
+  ['Dauerausgabe', mitAufteilung, gefuellt(dauerDialog, (panel) => feld(panel, '[name="title"]', 'Fenster')), absenden('#split-recurring-form'), ['PUT /split-expenses/recurring/13']],
+  ['Dauerausgabe loeschen', mitAufteilung, dauerDialog, klick('#split-delete-recurring'), ['DELETE /split-expenses/recurring/13']],
+];
+/** @param {Page} page */
+async function kontoDialog(page) { (await konto()).openAccountModal(page.state.accounts[0]); return page.dialog(); }
+/** @param {Page} page */
+async function umbuchungDialog(page) { (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (UMBUCHUNG) }); await settle(20); return page.dialog(); }
+/** @param {string} selector */
+function abgehaengt(selector) {
+  return async (/** @type {Page} */ page) => {
+    const el = /** @type {FakeEl} */ (page.container.querySelector(selector));
+    assert.ok(el, `${selector} fehlt auf der Seite`);
+    el.remove();
+    return el;
+  };
+}
+/** @param {Page} page */
+async function berichtDialog(page) { (await import(`${seiten}/budget/dialogs/loan-report.ts`)).openLoanReport(/** @type {any} */ (DARLEHEN)); return page.dialog(); }
+/** @param {Page} page */
+async function planEditor(page) { await page.tap('.budget-plan-row'); return page.dialog(); }
+/** @param {Page} page */
+async function dauerDialog(page) { (await import(`${seiten}/split-expenses/dialogs/recurring.ts`)).openRecurringModal(/** @type {any} */ (DAUER)); return page.dialog(); }
+
+test('Nur-lesen: Speichern und Loeschen im schon offenen Dialog (Budget, Abos, Aufteilung) fragt auch - je Griff der Tabelle', async () => {
+  for (const [name, options, open, act, want] of SPEICHERN) {
+    await nurMitRecht(name, options(), open, act, 'schreibt, ohne nach dem Recht zu fragen', want);
+  }
+});
+
+/** Griffe in den Dialogen, die nichts schreiben; "Abbrechen" erkennt der Fall an seiner Beschriftung. @type {Record<string, string>} */
+const OHNE_SCHREIBEN = {
+  '#type-expense': 'Typwahl im Formular', '#type-income': 'Typwahl im Formular', '#type-loan': 'Typwahl im Formular', '#type-transfer': 'Typwahl im Formular',
+  '.color-swatch': 'Farbwahl im Formular', '[role="option"]': 'Auswahl im Formular', '.doc-attach__action': 'Belegwahl: geschrieben wird mit dem Formular',
+  '#subscription-logo-button': 'oeffnet die Dateiauswahl', '#subscription-find-logo': 'oeffnet die Logo-Suche (Grenze im Kopf des Abschnitts)',
+  '#split-new-guest': 'oeffnet den Gast-Dialog (Einstieg "Gast")', '#subscriptions-metadata-close': 'schliesst', '#loan-report-close': 'schliesst',
+  '#subscriptions-sheet-reset': 'setzt Filter zurueck', '[data-resume="skip"]': 'Antwort an das Formular darunter', '[data-resume="book"]': 'Antwort an das Formular darunter',
+  '[data-act="edit"]': 'klappt die Zeile zum Bearbeiten auf', '.popover-menu__trigger': 'oeffnet das Zeilenmenue',
+  '.subscriptions-metadata-row__handle': 'Ziehen und Pfeiltasten enden in persistMetaOrder (Zeile "Abo-Kategorien ordnen")',
+};
+/** Der Name eines Griffs: id, sonst sein Haken, sonst die Klasse, an der OHNE_SCHREIBEN ihn kennt. @param {FakeEl} el */
+const griff = (el) => {
+  if (el.id) return `#${el.id}`;
+  for (const attr of ['data-act', 'data-move', 'data-resume']) if (el.getAttribute(attr) != null) return `[${attr}="${el.getAttribute(attr)}"]`;
+  if (el.getAttribute('role') === 'option') return '[role="option"]';
+  const classes = String(el.className).split(' ').map((c) => `.${c}`);
+  return classes.find((c) => c in OHNE_SCHREIBEN) ?? classes.join('');
+};
+
+/**
+ * Jeder Dialog der drei Bereiche mit dem Griff, der ihn oeffnet und zeichnet (null: der Einstieg oeffnet
+ * keinen). Wer einen neuen baut, traegt ihn hier oder unter EINSTIEGE ein.
+ * @type {Array<[string, () => Record<string, unknown>, (page: Page) => Promise<FakeEl | null>]>}
+ */
+const DIALOGE = [
+  ...EINSTIEGE.filter(([name]) => name !== 'Kategorien') // ein eigenes Element, gemessen in test:category-manager
+    .map(([name, options, enter]) => /** @type {[string, () => Record<string, unknown>, (page: Page) => Promise<FakeEl | null>]} */ ([name, options, async (page) => {
+      await enter(page);
+      await settle(20);
+      return page.opened.length ? page.dialog() : null;
+    }])),
+  ['Konto bearbeiten', () => ({}), kontoDialog], ['Umbuchung', mitUmbuchung, umbuchungDialog],
+  ['Plan bearbeiten', mitPlan, planEditor], ['Dauerausgabe bearbeiten', mitAufteilung, dauerDialog],
+  ['Darlehensbericht', mitDarlehen, berichtDialog],
+  ['Abo-Filter', mitAbos, async (page) => { (await import(`${seiten}/subscriptions/dialogs/filter-sheet.ts`)).openFilterSheet(); return page.dialog(); }],
+  ['Versaeumte Termine', mitAufteilung, async (page) => {
+    // Das Versprechen loest erst die Antwort ein.
+    void (await import(`${seiten}/split-expenses/dialogs/recurring-missed.ts`)).recurringResumeChoice(/** @type {any} */ ({ ...DAUER, missed_count: 2, resume_date: '2026-12-02' }));
+    return page.dialog();
+  }],
+];
+
+test('Nur-lesen: jedes Formular und jeder Knopf eines Dialogs steht in der Tabelle der Schreibgriffe oder als Ausnahme', async () => {
+  // Ein neuer Schreibgriff in einem bekannten Dialog faellt sonst still aus der Messung oben.
+  const measured = new Set(SPEICHERN.flatMap(([, , , act]) => act.selector?.split(' ').at(-1) ?? []));
+  /** @type {Set<string>} */
+  const seen = new Set();
+  /** @type {string[]} */
+  const missing = [];
+  for (const [name, options, open] of DIALOGE) {
+    await withBudget({ entries: [ERWARTET, ...SERIE_IM_MONAT], accounts: ZWEI_KONTEN, globals: { FormData: FormularDaten }, ...options() }, async (page) => {
+      const panel = /** @type {FakeEl | null} */ (await open(page));
+      for (const el of panel?.querySelectorAll('form, button') ?? []) {
+        // Der Absende-Knopf gehoert zu seinem Formular.
+        if (el.tagName.toLowerCase() === 'button' && el.getAttribute('type') === 'submit' && el.closest('form')) continue;
+        if (String(el.textContent).trim() === 'common.cancel' || el.getAttribute('aria-label') === 'common.cancel') continue;
+        const key = griff(el);
+        seen.add(key);
+        if (!measured.has(key) && !(key in OHNE_SCHREIBEN)) missing.push(`${name}: ${key}`);
+      }
+    });
+  }
+  assert.deepEqual([...new Set(missing)], [], 'in SPEICHERN messen, oder mit Grund in OHNE_SCHREIBEN nennen');
+  assert.deepEqual([...measured, ...Object.keys(OHNE_SCHREIBEN)].filter((key) => !seen.has(/** @type {string} */ (key))), [], 'ein genannter Griff steht in keinem Dialog mehr');
+});
+
+// --------------------------------------------------------
+// Auswahl-Leisten in den Dialogen (die der Seite: test:budget-page)
+// --------------------------------------------------------
+
+test('Jede Auswahl-Leiste in einem Dialog (Budget, Abos, Aufteilung) benennt ihre Wahl und folgt den Pfeiltasten', async () => {
+  // Auch Dialoge ohne Leiste laufen mit: bekommt einer eine, gilt die Regel sofort.
+  /** @type {string[]} */
+  const seen = [];
+  for (const [name, options, open] of DIALOGE) {
+    await withBudget({ entries: [ERWARTET, ...SERIE_IM_MONAT], accounts: ZWEI_KONTEN, globals: { FormData: FormularDaten }, ...options() }, async (page) => {
+      const panel = await open(page);
+      if (!panel) return;
+      for (const group of panel.querySelectorAll('[role="group"]')) {
+        const stated = group.querySelector('[aria-selected], [aria-pressed], [aria-checked]');
+        assert.ok(!stated, `${name}: eine Sammelgruppe meldet einen Auswahlzustand - role="radiogroup" benennt das richtig`);
+      }
+      for (const bar of barsOf(panel)) {
+        const look = String(bar.className);
+        seen.push(`${name}: ${look.split(' ').filter((c) => c !== 'has-seg-indicator').join(' ')}`);
+        // Die Farbreihe der App ist ein eigener Baustein, jede andere Leiste .segmented.
+        if (!/color-picker/.test(look)) assert.match(look, /\bsegmented\b/, `${name}: Leiste "${look}" baut eine eigene Optik`);
+        const { before, after, count } = await arrowRight(bar);
+        assert.ok(before >= 0 && count >= 2, `${name}: Leiste "${look}" nennt keine Wahl`);
+        assert.equal(after, (before + 1) % count, `${name}: Leiste "${look}" folgt der Pfeiltaste nicht`);
+      }
+    });
+  }
+  for (const want of ['Neue Buchung: segmented budget-type-toggle', 'Buchung bearbeiten: segmented budget-type-toggle', 'Konto: color-picker__swatches']) {
+    assert.ok(seen.includes(want), `${want} fehlt (${seen.join(', ')})`);
+  }
+});
+
+test('Der Klick auf eine Buchungszeile oeffnet ihr Leseblatt, Bearbeiten nur mit Schreibrecht; eine verborgene Buchung oeffnet nichts', async () => {
+  const offen = entryRow({ id: 8, title: 'Brot', amount: -3, date: '2026-10-03' });
+  const verborgen = entryRow({ id: 9, title: '', amount: -7, date: '2026-10-04', category: '__private__', subcategory: '', details_hidden: true });
+  for (const [access, want] of /** @type {Array<['write' | 'read', string[]]>} */ ([['write', ['budget-read-edit']], ['read', []]])) {
+    await withBudget({ entries: [offen, verborgen], access }, async (page) => {
+      await page.tap('#budget-list .budget-badge--masked');
+      assert.equal(page.details.length, 0, 'verborgen: kein Blatt');
+      await page.tap('#budget-list .budget-entry[data-id="8"] .budget-entry__title');
+      assert.equal(page.opened.length, 0, 'die Zeile oeffnet nie gleich den Editor');
+      assert.deepEqual(page.details.map((d) => (/** @type {any} */ (d).actions ?? []).map((/** @type {{ id: string }} */ a) => a.id)), [want], `budget: ${access}`);
+    });
+  }
+});
+
+// --------------------------------------------------------
+// Was ein Dialog zeigt, bevor jemand tippt, und was er beim Wechsel tut
+// --------------------------------------------------------
+
+const ISO_FELDER = { amount: -200, category: 'food', subcategory: META.subcategories.food[1].key, date: '2026-10-05' };
+const feldWert = (/** @type {FakeEl} */ panel, /** @type {string} */ id) => /** @type {any} */ (panel.querySelector(`#${id}`))?.value;
+const platzhalter = (/** @type {FakeEl} */ panel, /** @type {string} */ id) => { const el = /** @type {any} */ (panel.querySelector(`#${id}`)); return el.placeholder ?? el.getAttribute('placeholder'); };
+
+test('Jedes Betragsfeld zeigt den Bestand in den Stellen seiner Waehrung (200,00 statt 200)', async () => {
+  /** @type {Array<[string, string, Record<string, unknown>, (page: Page) => unknown]>} */
+  const faelle = [
+    ['bm-amount', '200,00', {}, async () => (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (entryRow({ id: 8, title: 'Brot', ...ISO_FELDER })) })],
+    ['cb-amount', '84,50', {}, async () => (await buchung()).openConfirmBookingModal(ERWARTET.id)],
+    ['bt-amount', '50,00', mitUmbuchung(), async () => (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (UMBUCHUNG) })],
+    ['lm-amount', '1200,00', mitDarlehen(), async () => (await darlehen()).openLoanModal(/** @type {any} */ (DARLEHEN))],
+    ['plan-amount', '300,00', mitPlan(), async (page) => page.tap('.budget-plan-row')],
+    ['subscription-amount', '12,00', mitAbos(), async () => (await import(`${seiten}/subscriptions/dialogs/subscription.ts`)).openSubscriptionModal(/** @type {any} */ (ABO))],
+  ];
+  for (const [id, want, options, open] of faelle) {
+    await withBudget({ entries: [ERWARTET], accounts: ZWEI_KONTEN, ...options }, async (page) => {
+      await open(page);
+      await settle(20);
+      assert.equal(feldWert(await page.dialog(), id), want, id);
+    });
+  }
+});
+
+test('Wer die Waehrung wechselt, sieht die Null der neuen Waehrung im Betragsfeld', async () => {
+  const YEN = [accountRow({ id: 3, name: 'Giro', entry_count: 1 }), accountRow({ id: 4, name: 'Tokio', currency: 'JPY', sort_order: 1 })];
+  await withBudget({ entries: [], accounts: YEN }, async (page) => {
+    const panel = await newEntry(page);
+    assert.equal(platzhalter(panel, 'bm-amount'), '0,00');
+    set(panel, 'bm-account', '4');
+    assert.equal(platzhalter(panel, 'bm-amount'), '0', 'Buchung: das Konto bestimmt die Waehrung');
+    await page.tap('#type-transfer');
+    set(panel, 'bt-from', '4');
+    assert.equal(platzhalter(panel, 'bt-amount'), '0', 'Umbuchung: das Quellkonto bestimmt sie');
+    await page.tap('#type-loan');
+    set(panel, 'lm-currency', 'JPY');
+    assert.equal(platzhalter(panel, 'lm-amount'), '0', 'Darlehen');
+  });
+  await withBudget(mitAbos(), async (page) => {
+    const panel = await dialogVon('Abo')(page);
+    set(panel, 'subscription-currency', 'JPY');
+    assert.equal(platzhalter(panel, 'subscription-amount'), '0', 'Abo');
+  });
+  for (const [name, form] of /** @type {const} */ ([['Zahlung', '#split-settlement-form'], ['Ausgabe', '#split-expense-form']])) {
+    await withBudget(mitAufteilung(), async (page) => {
+      const panel = await dialogVon(name)(page);
+      const currency = /** @type {any} */ (panel.querySelector(`${form} [name="currency"]`));
+      currency.value = 'JPY';
+      currency.dispatchEvent(event('change', currency));
+      const amount = /** @type {any} */ (panel.querySelector(`${form} [name="amount"]`));
+      assert.equal(amount.placeholder ?? amount.getAttribute('placeholder'), '0', name);
+    });
+  }
+});
+
+test('Buchungsdialog: Betrag zuerst, dann Titel, Kategorie, Datum und Konto; Seltenes steht hinter "Weitere Angaben", offen sobald es einen Wert traegt', async () => {
+  const members = [{ id: 1, display_name: 'Alex' }, { id: 3, display_name: 'Clara' }];
+  const globals = { __renderUserMultiSelect: (/** @type {unknown} */ _people, /** @type {unknown} */ _chosen, /** @type {string} */ name) => `<div data-ms-name="${name}"></div>` };
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN, preferences: { budget_mode: 'personal' }, answers: { '/family/members': { data: members } }, globals }, async (page) => {
+    const panel = await newEntry(page);
+    const entry = [...panel.querySelectorAll('.js-entry-field [id]')].map((el) => el.id);
+    const order = ['bm-amount', 'bm-title', 'bm-category', 'bm-subcategory', 'bm-date', 'bm-account', 'bm-visibility', 'bm-recurring'];
+    assert.deepEqual(entry.filter((id) => order.includes(id)), order);
+    const mehr = (/** @type {string} */ sel) => Boolean(panel.querySelector(sel)?.closest('details.form-advanced'));
+    for (const sel of ['#bm-visibility', '[data-ms-name="bm-responsible"]', '#bm-recurring', '#bm-confirm-first', '.doc-attach']) assert.ok(mehr(sel), `${sel} gehoert hinter "Weitere Angaben"`);
+    for (const sel of ['#bm-amount', '#bm-title', '#bm-category', '#bm-date', '#bm-account']) assert.ok(panel.querySelector(sel) && !mehr(sel), `${sel} steht vorne`);
+    const pair = panel.querySelector('.budget-entry-pair');
+    assert.ok(pair?.querySelector('#bm-date') && pair.querySelector('#bm-account'), 'Datum und Konto teilen eine Zeile');
+    assert.equal(page.opened.at(-1)?.size, 'md');
+    const fold = /** @type {FakeEl} */ (panel.querySelector('#bm-recurring')?.closest('details'));
+    assert.equal(fold.hasAttribute('open'), false, 'neu: zugeklappt');
+    // Darlehen: Person und Betrag vorne, Titel, Konto, Waehrung und Notizen dahinter.
+    for (const id of ['lm-title', 'lm-account', 'lm-currency', 'lm-notes']) assert.ok(mehr(`#${id}`), `${id} gehoert hinter "Weitere Angaben"`);
+    const loan = [...panel.querySelectorAll('#bm-loan-fields [id]')].map((el) => el.id);
+    assert.ok(!mehr('#lm-borrower') && loan.indexOf('lm-borrower') < loan.indexOf('lm-amount'), 'Person vor Betrag');
+  });
+  for (const [what, over, want] of /** @type {Array<[string, Record<string, unknown>, boolean]>} */ ([
+    ['nichts Seltenes', {}, false], ['nur das Konto', { account_id: 3 }, false],
+    ['eine Zustaendigkeit', { responsible_users: [{ id: 3, display_name: 'Clara' }] }, true],
+  ])) {
+    await withBudget({ entries: [], accounts: ZWEI_KONTEN }, async (page) => {
+      (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (entryRow({ id: 8, title: 'Brot', ...ISO_FELDER, ...over })) });
+      const panel = await page.dialog();
+      assert.equal(panel.querySelector('#bm-recurring')?.closest('details')?.hasAttribute('open'), want, `Bearbeiten, gesetzt ist ${what}`);
+    });
+  }
+  await withBudget({ entries: [], accounts: [] }, async (page) => {
+    const panel = await newEntry(page);
+    assert.ok(!panel.querySelector('#bm-account'), 'ohne Konten kein Feld');
+  });
+});
+
+test('Buchungsdialog: der Betrag ist gross mit gleich breiten Ziffern, das Zeichen faengt keinen Tipp, "+ Kategorie" trifft voll ohne die Zeile zu strecken', async () => {
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN }, async (page) => {
+    const panel = await newEntry(page);
+    const amount = /** @type {FakeEl} */ (panel.querySelector('#bm-amount'));
+    assert.deepEqual([amount.getAttribute('inputmode'), amount.getAttribute('aria-describedby')], ['decimal', 'bm-amount-unit'], 'Zifferntastatur, und die Waehrung wird vorgelesen');
+    const css = stylesheet('../public/styles/budget.css');
+    const at = (/** @type {string} */ sel) => /** @type {FakeEl} */ (panel.querySelector(sel));
+    for (const env of [PHONE, DESKTOP]) {
+      const value = (/** @type {string} */ sel, /** @type {string} */ prop, /** @type {'before' | undefined} */ pseudo = undefined) => css.value(at(sel), prop, { env, ...(pseudo ? { pseudo } : {}) });
+      assert.equal(value('#bm-amount', 'font-variant-numeric'), 'tabular-nums');
+      assert.equal(value('#bm-amount', 'font-size'), token('--text-xl'));
+      assert.equal(value('#bm-amount-unit', 'pointer-events'), 'none');
+      assert.equal(at('#bm-amount-unit').textContent, '€');
+      assert.match(String(value('.budget-entry-pair', 'grid-template-columns')), /^repeat\(auto-fit/);
+      assert.equal(value('#bm-add-category', 'height', 'before'), token('--target-base'), 'Treffflaeche');
+      assert.equal(value('#bm-add-category', 'bottom', 'before'), '0', 'sie waechst nach oben, nie ins Auswahlfeld darunter');
+      assert.ok(!value('#bm-add-category', 'top', 'before') && !value('#bm-add-category', 'transform', 'before'));
+      assert.ok(!value('.budget-field-header', 'min-height'), 'die Zeile ist so hoch wie ein Label');
+      assert.equal(value('.budget-field-header', 'margin-bottom'), token('--space-1'));
+    }
+  });
+});
+
+test('Neu ist keine Kategorie gewaehlt; eine Unterkategorie nur, wenn es genau eine gibt; der Typwechsel raet nicht; Speichern meldet alle leeren Pflichtfelder zugleich', async () => {
+  const meta = { ...META, subcategories: { ...META.subcategories, leisure: META.subcategories.leisure.slice(0, 1) } };
+  await withBudget({ entries: [], answers: { '/budget/meta': { data: meta } } }, async (page) => {
+    const panel = await newEntry(page);
+    const sub = () => /** @type {any} */ (panel.querySelector('#bm-subcategory'));
+    const group = /** @type {FakeEl} */ (panel.querySelector('#bm-subcategory-group'));
+    assert.equal(feldWert(panel, 'bm-category'), '');
+    assert.equal(/** @type {FakeEl} */ (panel.querySelector('#bm-category')).hasAttribute('required'), true);
+    assert.equal(group.hidden, true, 'ohne Kategorie keine Unterkategorie');
+    await page.tap('#bm-save');
+    assert.deepEqual(page.fieldErrors.map((e) => e.field), ['bm-amount', 'bm-category'], 'beide zugleich');
+    set(panel, 'bm-category', 'food');
+    assert.deepEqual([group.hidden, sub().value, sub().required], [false, '', true], 'mehrere: nichts vorgewaehlt, Pflicht');
+    page.fieldErrors.length = 0;
+    set(panel, 'bm-amount', '5');
+    await page.tap('#bm-save');
+    assert.deepEqual(page.fieldErrors.map((e) => e.field), ['bm-subcategory']);
+    assert.deepEqual(writes(page), [], 'nichts davon ging raus');
+    set(panel, 'bm-category', 'leisure');
+    assert.deepEqual([sub().value, sub().required], [meta.subcategories.leisure[0].key, false], 'genau eine: sie steht da');
+    await page.tap('#type-income');
+    assert.equal(feldWert(panel, 'bm-category'), '', 'die Ausgabenkategorie wird nicht still zur ersten Einnahme');
+  });
+  for (const [category, subcategory] of /** @type {Array<[string, string]>} */ ([['food', META.subcategories.food[1].key], ['food', '']])) {
+    await withBudget({ entries: [] }, async (page) => {
+      (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (entryRow({ id: 8, title: 'Pizza', ...ISO_FELDER, category, subcategory })) });
+      const panel = await page.dialog();
+      assert.deepEqual([feldWert(panel, 'bm-category'), feldWert(panel, 'bm-subcategory')], [category, subcategory], 'Bearbeiten zeigt den Bestand, nicht die erste Unterkategorie');
+    });
+  }
+});
+
+test('Ohne Unterkategorien gibt es keine Pflicht: die Einnahme geht mit einem POST raus; eine fremde Unterkategorie faellt auf den Platzhalter', async () => {
+  const category = String(META.incomeCategories[0].key);
+  const meta = { ...META, subcategories: { ...META.subcategories, [category]: [] } };
+  await withBudget({ entries: [], answers: { '/budget/meta': { data: meta } } }, async (page) => {
+    const panel = await newEntry(page);
+    await page.tap('#type-income');
+    set(panel, 'bm-amount', '5');
+    set(panel, 'bm-title', 'Flohmarkt');
+    set(panel, 'bm-category', category);
+    const sub = /** @type {any} */ (panel.querySelector('#bm-subcategory'));
+    assert.deepEqual([sub.required, sub.options.length], [false, 0]);
+    await page.tap('#bm-save');
+    assert.deepEqual(page.fieldErrors, []);
+    assert.equal(writes(page).length, 1, 'ein POST');
+  });
+  await withBudget({ entries: [] }, async (page) => {
+    (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (entryRow({ id: 8, title: 'Pizza', ...ISO_FELDER, category: 'food', subcategory: 'gibt-es-nicht' })) });
+    const panel = await page.dialog();
+    assert.equal(feldWert(panel, 'bm-subcategory'), '', 'nicht die erste, sondern die offene Wahl');
+    assert.equal(/** @type {any} */ (panel.querySelector('#bm-subcategory')).required, true);
+  });
+});
+
+test('Darlehen bearbeiten: "Weitere Angaben" steht offen, sobald Titel, Notiz oder Konto gesetzt ist', async () => {
+  for (const [what, over, want] of /** @type {Array<[string, Record<string, unknown>, boolean]>} */ ([
+    ['nichts', {}, false], ['Titel', { title: 'Auto' }, true], ['Notiz', { notes: 'Rate am 3.' }, true], ['Konto', { account_id: 3 }, true],
+  ])) {
+    await withBudget({ ...mitDarlehen(), accounts: ZWEI_KONTEN }, async (page) => {
+      (await import(`${seiten}/budget/dialogs/loan-save.ts`)).openLoanModal(/** @type {any} */ ({ ...DARLEHEN, title: '', notes: '', account_id: null, ...over }));
+      const panel = await page.dialog();
+      assert.equal(panel.querySelector('#lm-notes')?.closest('details')?.hasAttribute('open'), want, what);
+    });
+  }
+});
+
+test('Der Buchungstyp sagt beim Oeffnen an, was gilt; Bearbeiten bietet kein Darlehen', async () => {
+  for (const [name, open, want] of /** @type {Array<[string, Record<string, unknown>, Record<string, string>]>} */ ([
+    ['neu', { mode: 'create' }, { expense: 'true', income: 'false', loan: 'false' }],
+    ['Darlehen', { mode: 'create', initialType: 'loan' }, { expense: 'false', income: 'false', loan: 'true' }],
+    ['Einnahme', { mode: 'edit', entry: entryRow({ id: 8, title: 'Lohn', amount: 1200, category: 'Erwerbseinkommen' }) }, { expense: 'false', income: 'true' }],
+  ])) {
+    await withBudget({ entries: [] }, async (page) => {
+      (await formular()).openBudgetModal(/** @type {any} */ (open));
+      const panel = await page.dialog();
+      const radios = [...panel.querySelectorAll('.budget-type-toggle [role="radio"]')];
+      assert.deepEqual(Object.fromEntries(radios.map((r) => [r.getAttribute('data-tab-id'), r.getAttribute('aria-checked')])), want, name);
+      assert.equal(panel.querySelector('.budget-type-toggle')?.getAttribute('aria-label'), 'budget.typeGroupLabel');
+      assert.equal(/** @type {FakeEl} */ (panel.querySelector('#bm-loan-fields')).hidden, want.loan !== 'true');
+    });
+  }
+});
+
+test('Der Typwechsel haelt die Hoehe des Dialogs: er springt nicht zusammen', async () => {
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN }, async (page) => {
+    const panel = /** @type {any} */ (await newEntry(page));
+    let height = 612.4;
+    panel.getBoundingClientRect = () => ({ height });
+    await page.tap('#type-transfer');
+    assert.equal(panel.style.minBlockSize, '612px');
+    height = 500;
+    await page.tap('#type-expense');
+    assert.equal(panel.style.minBlockSize, '612px', 'ein kuerzerer Typ senkt sie nicht');
+  });
+});
+
+test('Loeschen im Buchungsdialog nennt die Buchung', async () => {
+  await withBudget({ entries: [] }, async (page) => {
+    (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (entryRow({ id: 8, title: 'Brot', ...ISO_FELDER })) });
+    const panel = await page.dialog();
+    assert.equal(panel.querySelector('#bm-delete')?.getAttribute('aria-label'), 'budget.deleteLabel{"title":"Brot"}');
+  });
+});
+
+test('Kontofarben: jeder Ton kommt aus einem Token und heisst mit seinem Namen, nie mit dem Hexcode', async () => {
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN }, async (page) => {
+    const panel = await dialogVon('Konto')(page);
+    const swatches = [...panel.querySelectorAll('.color-swatch')];
+    assert.ok(swatches.length >= 6);
+    for (const s of swatches) {
+      assert.match(String(s.getAttribute('aria-label')), /^budget\.(color|accountColor)[A-Z]/);
+      assert.doesNotMatch(`${s.getAttribute('data-color')}${s.getAttribute('style')}`, /#[0-9a-f]{3,8}/i);
+    }
+  });
+});
+
+test('"+ Kategorie" oeffnet einen vollwertigen Dialog: Escape bricht ab, Tab bleibt darin, Enter legt an, der Fokus kehrt zurueck', async () => {
+  await withBudget({ entries: [], write: (/** @type {string} */ method, /** @type {string} */ path) => (path === '/budget/categories' ? { data: { key: 'food' } } : { data: {} }) }, async (page) => {
+    const panel = await newEntry(page);
+    const opener = /** @type {any} */ (panel.querySelector('#bm-add-category'));
+    const open = async () => {
+      opener.focus();
+      await page.tap('#bm-add-category');
+      const overlay = /** @type {any} */ (panel.querySelector('.budget-inline-modal'));
+      assert.ok(overlay, 'das Overlay steht im Dialog');
+      assert.equal(page.doc.activeElement?.id, 'budget-inline-name', 'der Fokus beginnt im Namen');
+      return overlay;
+    };
+    const key = (/** @type {any} */ el, /** @type {string} */ name, more = {}) => {
+      const ev = new PlainEvent('keydown', { key: name, target: el, bubbles: true, ...more });
+      el.dispatchEvent(ev);
+      return ev;
+    };
+    let overlay = await open();
+    const box = overlay.querySelector('[role="dialog"]');
+    assert.deepEqual([box?.getAttribute('aria-modal'), box?.getAttribute('aria-label')], ['true', 'budget.newCategoryTitle']);
+    const stops = [...overlay.querySelectorAll('button, input')];
+    stops.at(-1).focus();
+    key(stops.at(-1), 'Tab');
+    assert.ok(page.doc.activeElement === stops[0], 'Tab am Ende springt an den Anfang');
+    key(stops[0], 'Tab', { shiftKey: true });
+    assert.ok(page.doc.activeElement === stops.at(-1), 'Umschalt+Tab zurueck ans Ende');
+    key(overlay.querySelector('#budget-inline-name'), 'Escape');
+    await settle(20);
+    assert.ok(!panel.querySelector('.budget-inline-modal'), 'Escape schliesst');
+    assert.ok(page.doc.activeElement === opener, 'und gibt den Fokus zurueck');
+    assert.deepEqual(writes(page), [], 'ohne etwas anzulegen');
+    overlay = await open();
+    const input = overlay.querySelector('#budget-inline-name');
+    input.value = ' Hund ';
+    key(input, 'Enter');
+    await settle(40);
+    assert.deepEqual(writes(page), [['POST', '/budget/categories', { name: 'Hund', type: 'expense' }]]);
+    assert.equal(feldWert(panel, 'bm-category'), 'food', 'die neue Kategorie ist gewaehlt');
+  });
+});
+
+test('Nach dem Neuaufbau kehrt der Fokus zurueck: Umbuchung speichern und loeschen, Buchung loeschen, Werkzeugmenue, Kontofilter', async () => {
+  const g = /** @type {any} */ (globalThis);
+  let back = 0;
+  g.__refocusAfterRender = () => { back += 1; };
+  try {
+    for (const [name, options, open, selector] of /** @type {Array<[string, () => Record<string, unknown>, (page: Page) => Promise<unknown>, string]>} */ ([
+      ['Umbuchung speichern', mitUmbuchung, umbuchungDialog, '#bt-save'],
+      ['Umbuchung loeschen', mitUmbuchung, umbuchungDialog, '#bt-delete'],
+      ['Buchung loeschen', () => ({}), async (page) => { (await formular()).openBudgetModal({ mode: 'edit', entry: page.state.entries[0] }); return page.dialog(); }, '#bm-delete'],
+    ])) {
+      await withBudget({ entries: [entryRow({ id: 8, title: 'Brot', amount: -3, date: '2026-10-03' })], accounts: ZWEI_KONTEN, ...options() }, async (page) => {
+        await open(page);
+        back = 0;
+        await page.tap(selector);
+        await settle(40);
+        assert.equal(back, 1, name);
+      });
+    }
+  } finally { delete g.__refocusAfterRender; }
+  await withBudget({ entries: [entryRow({ id: 8, title: 'Brot', amount: -3, date: '2026-10-03', responsible_users: [{ id: 3, display_name: 'Clara' }] })], accounts: ZWEI_KONTEN }, async (page) => {
+    for (const selector of ['[data-ledger-sort="amount"]', '[data-ledger-account="3"]', '#budget-group-responsible']) {
+      page.menu('budget-list-tools-menu');
+      await page.tap(selector);
+      await settle(40);
+      assert.match(String(/** @type {any} */ (page.doc.activeElement)?.className), /\bbudget-list-tools\b/, selector);
+    }
+    page.state.accountFilterId = 3;
+    page.state.accountFilterFrom = 'accounts';
+    await page.tap('#budget-clear-account-filter');
+    assert.equal(page.state.activeTab, 'accounts');
+    assert.equal(page.doc.activeElement?.id, 'budget-body', 'zurueck in die Konten');
+  });
+});
+
+test('Der Konto-Dialog meldet Name und Startsaldo zugleich', async () => {
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN }, async (page) => {
+    const panel = await dialogVon('Konto')(page);
+    set(panel, 'am-balance', '1,2,3');
+    await page.tap('#am-save');
+    assert.deepEqual(page.fieldErrors.map((e) => e.field), ['am-name', 'am-balance']);
+    assert.deepEqual(writes(page), []);
   });
 });

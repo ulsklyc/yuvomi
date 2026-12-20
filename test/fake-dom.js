@@ -517,12 +517,14 @@ export class FakeElement {
   get options() {
     return this.tag === 'select' ? [...this.descendants()].filter((n) => n.tag === 'option') : undefined;
   }
+  /** @returns {string} */
   get value() {
     // Eine Auswahl ohne gesetzten Wert hat den der gewaehlten Option, sonst den
-    // der ersten - wie im Browser; ein gesetzter Wert steht als Attribut.
+    // der ersten, die nicht gesperrt ist (auch nicht ueber ihre <optgroup>) - wie im
+    // Browser; sind alle gesperrt, ist nichts gewaehlt. Ein gesetzter Wert steht als Attribut.
     if (this.tag === 'select' && !this.hasAttribute('value')) {
       const options = [...this.descendants()].filter((n) => n.tag === 'option');
-      const pick = options.find((o) => o.hasAttribute('selected')) ?? options[0];
+      const pick = options.find((o) => o.hasAttribute('selected')) ?? options.find((o) => !o.disabled && !o.closest('optgroup[disabled]'));
       return pick ? (pick.getAttribute('value') ?? pick.textContent) : '';
     }
     return this.getAttribute('value') ?? '';
@@ -722,7 +724,13 @@ export class FakeElement {
   /** @param {any[]} nodes */
   after(...nodes) { const next = this.parentElement?.childNodes[this.parentElement.childNodes.indexOf(this) + 1] ?? null; for (const n of nodes) this.parentElement?.insertBefore(n, next); }
   /** @param {any[]} nodes */
-  replaceChildren(...nodes) { this.detachChildren(); this.append(...nodes); }
+  replaceChildren(...nodes) {
+    // Neue Optionen, neue Wahl: der Wert einer Auswahl haengt im Browser an der
+    // gewaehlten Option und geht mit ihr.
+    if (this.tag === 'select') this.removeAttribute('value');
+    this.detachChildren();
+    this.append(...nodes);
+  }
   /** @param {any[]} nodes */
   replaceWith(...nodes) { const parent = this.parentElement; if (!parent) return; this.before(...nodes); parent.removeChild(this); }
   remove() { this.parentElement?.removeChild(this); }
@@ -790,6 +798,8 @@ export class FakeElement {
     return !ev.defaultPrevented;
   }
   click() { this.dispatchEvent({ type: 'click', detail: 1, button: 0 }); }
+  /** Markiert den Inhalt eines Felds - ohne Wirkung, die ein Test saehe. */
+  select() {}
   /**
    * Wie HTMLFormElement.requestSubmit(): ein abbrechbares, aufsteigendes
    * `submit` am Formular. Die Constraint-Pruefung des Browsers laeuft hier nur
