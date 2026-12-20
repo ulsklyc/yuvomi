@@ -2602,13 +2602,6 @@ test('Treffer der Suche stehen mit vollem Datum, ein leeres Ergebnis nennt die A
   }
 });
 
-/* MOBIL: EINE ZEILE STATT KENNZAHL-WAND (Re-Critique 2026-09-28, A5 P1-3).
- * Gemessen 390x844: erste Abo-Zeile y=478, erste Darlehenskarte y=413, erste
- * Gruppe der Aufteilung y=436 - hinter vier, drei (plus Summenzeile) und drei
- * Kennzahl-Karten. Die Uebersicht hatte die Loesung (balanceGlance): EINE
- * Zeile, die die Karten aufklappt. Dieselbe Zeile jetzt fuer Abos, Darlehen,
- * Aufteilung; die Darlehen-Summenzeile („2 aktiv · 175.444,93 € offen")
- * wiederholte die Karte RESTSCHULD und entfaellt. */
 const { __test: abosGlance } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
 
 /* STATISTIK OHNE DOPPELUNG (R14 P8, A5 P2-8). „Nach Kategorie" (Balken, alle
@@ -5106,10 +5099,6 @@ test('R21 S7 / R24 E2: die Abos stehen in der Bahn - Kurzzeile und Liste links, 
   assert.equal(lane.find((r) => r.selector.trim() === '.budget-page .subscriptions-summary > .metric-grid'), undefined, 'kein Kennzahlturm mehr');
 });
 
-// R21 S7 (D9 "Aufteilen: Gruppenwahl zuerst, Kennzahl im Gruppenkopf, Hover !=
-// Aktiv"): mobil stand "Du schuldest 24,14 €" vor der Gruppenwahl, breit eine
-// eigene Kartenreihe ueber Gruppenliste und Gruppe (41px Luft unter den
-// Reitern statt 25), und Hover trug dieselbe Toenung wie die gewaehlte Gruppe.
 // --------------------------------------------------------
 // Pfeiltasten am Zeitraum-Stepper (Critique R21, Persona Alex): wer auf einem
 // Pfeil, dem Wert oder "Aktuell" steht, blaettert mit Links/Rechts - die
@@ -5156,12 +5145,6 @@ test('Zeitraum-Stepper: Links/Rechts loesen den Pfeil aus, RTL gespiegelt, mit M
   // Dass das Budget ihn an seinen Stepper haengt, misst test:budget-page an der echten Seite.
 });
 
-// Critique R22 (D4, a4 P2 Reiter-Skelett): Abos und Aufteilung bauten Kurzzeile
-// und Kennzahlkarten erst mit den Daten; der leere Slot liess die Liste beim
-// Eintreffen nach unten rutschen - nach dem Reiterwechsel gemessen mobil 0,0996
-// (Abos) und 0,060 (Aufteilung), Laptop 0,025; CLS schweigt dazu, weil der
-// Sprung einer Eingabe folgt. Der Slot steht jetzt ab dem ersten Bild in seiner
-// Form: dasselbe Markup, Platzhaltertext in `.skeleton-text`.
 // Critique R22 (D10, a4 P2): der Tipp auf eine Buchung oeffnete das Bearbeiten
 // mit dem Fokus im Betrag - am Telefon fuhr die Tastatur hoch, obwohl man die
 // Buchung meist nur ansehen wollte. Ohne schwebenden Zeiger kommt das Blatt ohne

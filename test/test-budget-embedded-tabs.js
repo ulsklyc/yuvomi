@@ -16,7 +16,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withBudget, deferred, settle } from './budget-harness.js';
 import { FakeElement } from './fake-dom.js';
-import { stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
+import { stylesheet, token, at, DESKTOP, PHONE } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 /** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */
@@ -35,6 +35,16 @@ const vor = (/** @type {Page} */ page, /** @type {string} */ a, /** @type {strin
   const folge = alle(page, '*');
   return folge.indexOf(q(page, a)) < folge.indexOf(q(page, b));
 };
+/**
+ * Das Fenster mit einer Breite fuer JEDEN Container der beiden Reiter. Ohne `containers` gilt
+ * keine einzige @container-Regel, und die Messung saehe ihren Bruch nicht.
+ */
+const inBreite = (/** @type {typeof DESKTOP} */ env, /** @type {number} */ breite) => ({ ...env, containers: Object.fromEntries(['budget-page', 'split-page', 'split-main', 'subscriptions-page', 'subscriptions-list'].map((c) => [c, breite])) });
+const SPALTEN = inBreite(DESKTOP, 1100);
+const SCHMAL = inBreite(PHONE, 390);
+/** Die zwei Seiten der Grenze, an der die Aufteilung umbaut. */
+const KNAPP_SCHMAL = inBreite(at(PHONE, { width: 639 }), 639);
+const KNAPP_BREIT = inBreite(at(PHONE, { width: 640 }), 640);
 const ereignis = (/** @type {string} */ type, /** @type {Record<string, unknown>} */ init = {}) => Object.assign(new (/** @type {any} */ (globalThis).Event)(type, { bubbles: true }), { preventDefault() {}, ...init });
 
 // --------------------------------------------------------
@@ -89,6 +99,7 @@ test('Abo-Filter: drei beschriftete Felder; trifft nichts, steht der Leerzustand
     }
     assert.equal(text(q(page, '#subscriptions-tools-sort-label')), 'subscriptions.filterLabelSort', 'die Sortierung steht beschriftet im Menue');
 
+    await page.tap('#subscriptions-tools-menu [data-sort="cost-desc"]'); // nicht der Vorgabewert: sonst fiele ein Zuruecksetzen der Sortierung nicht auf
     const { openFilterSheet } = await import(`${seiten}/subscriptions/dialogs/filter-sheet.ts`);
     openFilterSheet(); // verdrahtet das gezeichnete Blatt: im Browser steht es beim Oeffnen schon da
     const feld = q(panel, '#subscriptions-category-filter');
@@ -112,7 +123,7 @@ test('Abo-Filter: drei beschriftete Felder; trifft nichts, steht der Leerzustand
     assert.equal(listenFrage(page), '/budget/subscriptions?', 'gefragt wird ohne Begriff und Filter');
     assert.equal(suche.value, '', 'das Suchfeld ist leer');
     assert.equal(feld.value, '', 'das offene Blatt zeigt "Alle"');
-    assert.deepEqual(namen(page), ['Streaming', 'Zeitung']);
+    assert.deepEqual(namen(page), ['Zeitung', 'Streaming'], 'wieder alle, in der gewaehlten Sortierung');
   });
 });
 
@@ -139,7 +150,7 @@ test('Abo-Kennzahl: EINE statische Zeile mit Monatskosten, Budgetstand (nur mit 
       const werte = [...slot.querySelectorAll('.budget-glance__flow')];
       assert.deepEqual(werte.map((f) => text(f).split(' ')[0]), flows);
       assert.match(text(werte.at(-1)), /480,00/, 'das Jahr sind zwoelf Monate');
-      assert.equal(werte[0].classes.has('budget-glance__flow--negative'), rot, 'nur die Ueberschreitung steht im Danger-Ton');
+      assert.deepEqual(alle(page, '#subscriptions-summary [class*="--negative"]').map((el) => werte.indexOf(el)), rot ? [0] : [], 'EINMAL rot: nur die Ueberschreitung');
       for (const env of rot ? [PHONE, DESKTOP] : []) assert.equal(stylesheet('../public/styles/panel.css').value(q(werte[0], '.budget-glance__amount'), 'color', { env }), token('--color-danger'), 'im Ton der ueberzogenen Plan-Kategorie');
       assert.ok(!slot.querySelector('.metric-card, [role="progressbar"], button'), 'keine Karten, kein Balken, nichts aufzuklappen');
       const zeile = q(slot, '.budget-glance');
@@ -174,7 +185,7 @@ test('Abos: Titel, Suche und Filter teilen den Listenkopf; die Suche hat keine e
     for (const sel of ['#subscriptions-list-title', '#subscriptions-search', '#subscriptions-filters', '.subscriptions-tools']) q(kopf, sel);
     assert.ok(vor(page, '#subscriptions-search', '#subscriptions-content'), 'ueber den Zeilen, die sie filtert');
     assert.equal(page.container.querySelectorAll('.section-toolbar').length, 1, 'keine zweite Werkzeugzeile');
-    for (const env of [PHONE, DESKTOP]) {
+    for (const env of [SCHMAL, KNAPP_SCHMAL, KNAPP_BREIT, SPALTEN]) {
       for (const prop of ['width', 'max-width', 'min-width', 'flex', 'flex-basis']) assert.equal(css.value(q(kopf, '.subscriptions-search'), prop, { env }), null, `${prop}: Modulbreite der Suche`);
     }
   });
@@ -213,8 +224,13 @@ test('Abos mit `read`: Filter und Sortierung bleiben, Verwaltung faellt; ein alt
       for (const id of ['subscriptions-manage', 'subscriptions-settings']) assert.equal(Boolean(page.container.querySelector(`#${id}`)), schreibt, `${access}: #${id}`);
       await page.tap('#subscriptions-filters');
       assert.equal(page.opened.length, 1, `${access}: Filtern ist Lesen`);
+      const gewaehlt = () => alle(page, '#subscriptions-tools-menu [role="menuitemradio"][aria-checked="true"]').map((el) => el.getAttribute('data-sort'));
+      assert.deepEqual(gewaehlt(), ['due']);
       await page.tap('#subscriptions-tools-menu [data-sort="name"]');
+      assert.deepEqual(gewaehlt(), ['name'], `${access}: das Menue meldet die neue Wahl`);
       await page.tap('#subscriptions-tools-menu [data-sort="cost-desc"]');
+      assert.deepEqual(gewaehlt(), ['cost-desc']);
+      assert.ok(alle(page, '#subscriptions-tools-menu [data-sort]').every((el) => el.getAttribute('role') === 'menuitemradio' && el.hasAttribute('aria-checked')), 'eine Einfachauswahl');
       assert.deepEqual(namen(page), ['Zeitung', 'Streaming'], `${access}: Sortieren ist Lesen`);
 
       const spur = () => page.asked.filter((p) => /^[A-Z]+ /.test(p)).length + page.confirms.length + page.undos.length + page.opened.length - 1;
@@ -296,9 +312,6 @@ async function mitAufteilung({ groups = ZWEI_GRUPPEN, archiv = [], balances = sa
     splitState._container = null;
   }
 }
-const inBreite = (/** @type {typeof DESKTOP} */ env, /** @type {number} */ breite) => ({ ...env, containers: { 'split-page': breite, 'budget-page': breite } });
-const SPALTEN = inBreite(DESKTOP, 1100);
-const SCHMAL = inBreite(PHONE, 390);
 const split = () => stylesheet('../public/styles/split-expenses.css');
 /** Geclippt, aber im Baum: kein Bild, doch vorgelesen. */
 const geclippt = (/** @type {ReturnType<typeof stylesheet>} */ css, /** @type {any} */ el, /** @type {any} */ env) => css.value(el, 'clip-path', { env }) === 'inset(50%)' && css.value(el, 'display', { env }) !== 'none';
@@ -311,7 +324,7 @@ const gliederung = (/** @type {any} */ root) => [...root.querySelectorAll('h1, h
 
 test('Aufteilung: eingebettet eine sr-only-h2 und alles darunter eine Stufe tiefer, eigenstaendig h1 bis h3; jede Klasse sieht in beiden gleich aus', async () => {
   const blaetter = ['split-expenses.css', 'panel.css', 'layout.css', 'typography.css', 'budget.css'].map((f) => stylesheet(`../public/styles/${f}`));
-  const aussehen = (/** @type {any} */ el) => blaetter.map((css) => ['font-size', 'font-weight', 'line-height', 'margin', 'color', 'flex', 'letter-spacing'].map((prop) => css.value(el, prop, { env: SPALTEN })));
+  const aussehen = (/** @type {any} */ el) => blaetter.map((css) => ['font-size', 'font-weight', 'line-height', 'margin', 'margin-block-start', 'margin-block-end', 'color', 'flex', 'letter-spacing'].flatMap((prop) => [SPALTEN, SCHMAL].map((env) => css.value(el, prop, { env }))));
   await mitAufteilung(VOLL, async (page) => {
     const seite = q(page, '.split-page');
     assert.deepEqual(gliederung(seite), [['h2', 'splitExpenses.tabLabel'], ['h3', 'splitExpenses.groups'], ['h3', 'WG'], ...ABSCHNITTE.map((a) => ['h4', a])]);
@@ -319,14 +332,16 @@ test('Aufteilung: eingebettet eine sr-only-h2 und alles darunter eine Stufe tief
     assert.doesNotMatch(text(seite), /splitExpenses\.(title|subtitle)\b/, 'kein zweiter Seitentitel, keine Beschreibung');
     assert.ok(!page.container.querySelector('#split-add-expense, #split-fab'), 'Anlegen steht im Budget-Kopf');
     const klassen = ['.split-panel-title', '.split-group-name', '.split-section-title'];
-    const eingebettet = klassen.map((k) => aussehen(q(seite, k)));
+    const stile = (/** @type {any} */ root) => klassen.map((k) => [...root.querySelectorAll(k)].map(aussehen));
+    const eingebettet = stile(seite);
+    assert.deepEqual(eingebettet.map((e) => e.length), [1, 1, ABSCHNITTE.length], 'jeder Titel ist gemessen');
 
     const { render } = await import(`${seiten}/split-expenses/index.ts`);
     const panel = q(page, '#budget-split-expenses-panel');
     await render(panel, { user: { id: 1 }, embedded: false });
     const allein = q(page, '.split-page');
     assert.deepEqual(gliederung(allein), [['h1', 'splitExpenses.title'], ['h2', 'splitExpenses.groups'], ['h2', 'WG'], ...ABSCHNITTE.map((a) => ['h3', a])]);
-    assert.deepEqual(klassen.map((k) => aussehen(q(allein, k))), eingebettet, 'die Stile haengen an der Klasse, nicht an der Stufe');
+    assert.deepEqual(stile(allein), eingebettet, 'die Stile haengen an der Klasse, nicht an der Stufe');
     q(allein, '#split-add-expense');
   });
   await mitAufteilung({ ...VOLL, access: 'read' }, async (page) => {
@@ -339,10 +354,13 @@ test('Aufteilung: eingebettet eine sr-only-h2 und alles darunter eine Stufe tief
 test('Aufteilung: die Gruppenverwaltung steht im Menue - Loeschen zuletzt, hinter einem Trenner, im Gefahrenton - und jeder Eintrag tut seins', async () => {
   await mitAufteilung({}, async (page) => {
     const menue = q(page, '#split-group-tools-menu');
-    const folge = [...menue.children].map((el) => (el.getAttribute('role') === 'separator' ? '---' : `${el.id}${el.classes.has('popover-menu__item--danger') ? ' (Gefahr)' : ''}`));
-    assert.deepEqual(folge, ['split-invite', 'split-edit-group', 'split-archive-group', '---', 'split-delete-group (Gefahr)']);
+    const folge = [...menue.children].map((el) => (el.getAttribute('role') === 'separator' ? '---' : `${el.id} ${text(el)}${el.classes.has('popover-menu__item--danger') ? ' (Gefahr)' : ''}`));
+    assert.deepEqual(folge, ['split-invite splitExpenses.addMember', 'split-edit-group splitExpenses.editGroup', 'split-archive-group splitExpenses.archiveGroup', '---', 'split-delete-group splitExpenses.deleteGroup (Gefahr)']);
     const kopf = q(page, '.split-header-actions');
     assert.equal([...kopf.children].filter((el) => el.tag === 'button').length, 1, 'im Kopf ein Ausloeser, keine Knopfreihe');
+    await page.tap('#split-invite');
+    await page.quiet();
+    assert.equal(page.opened.at(-1)?.title, 'splitExpenses.addMember');
     await page.tap('#split-edit-group');
     assert.equal(page.opened.at(-1).title, 'splitExpenses.editGroup');
     await page.tap('#split-archive-group');
@@ -398,12 +416,16 @@ test('Aufteilung: EIN Werkzeugmenue mit zwei Ausloesern, je Breite einer sichtba
     assert.equal(alle(page, '#split-group-tools-menu').length, 1, 'ein Menue');
     assert.deepEqual(ausloeser.map((a) => a.id), ['', ''], 'kein Ausloeser traegt eine id, es gibt ihn zweimal');
     const kopf = q(page, '.split-group-header');
-    assert.equal(css.value(unten, 'display', { env: SPALTEN }), 'none', 'breit steht er im Gruppenkopf');
-    assert.notEqual(css.value(q(page, '.split-header-actions'), 'display', { env: SPALTEN }), 'none');
-    assert.equal(geclippt(css, kopf, SPALTEN), false);
-    assert.equal(css.value(unten, 'display', { env: SCHMAL }), 'inline-flex', 'schmal in der Salden-Zeile');
-    assert.equal(css.value(q(page, '.split-header-actions'), 'display', { env: SCHMAL }), 'none', 'der andere ist dann kein Tab-Stopp');
-    assert.equal(geclippt(css, kopf, SCHMAL), true, 'der Kopf tritt aus dem Bild und bleibt im Baum');
+    for (const env of [SPALTEN, KNAPP_BREIT]) {
+      assert.equal(css.value(unten, 'display', { env }), 'none', 'breit steht er im Gruppenkopf');
+      assert.notEqual(css.value(q(page, '.split-header-actions'), 'display', { env }), 'none');
+      assert.equal(geclippt(css, kopf, env), false);
+    }
+    for (const env of [SCHMAL, KNAPP_SCHMAL]) {
+      assert.equal(css.value(unten, 'display', { env }), 'inline-flex', 'schmal in der Salden-Zeile');
+      assert.equal(css.value(q(page, '.split-header-actions'), 'display', { env }), 'none', 'der andere ist dann kein Tab-Stopp');
+      assert.equal(geclippt(css, kopf, env), true, 'der Kopf tritt aus dem Bild und bleibt im Baum');
+    }
     assert.equal(css.value(kopf, 'position', { env: SCHMAL }), 'absolute');
 
     const menue = q(page, '#split-group-tools-menu');
@@ -495,33 +517,43 @@ test('Der eigene Saldo der Gruppe: je Waehrung, ohne Vorzeichen, null zaehlt nic
 });
 
 test('Aufteilung: der Ton haengt am Betrag - nur ein Guthaben ist gruen, Schuld und null stehen in Textfarbe, rot ist nichts', async () => {
-  /** @type {Array<[string, unknown, string, boolean]>} */
+  // Je Fall die Karten als [Label, Betrag, gruen?]; die erste fuehrt auch die Kurzzeile, die zweite ist ihr Nebenwert.
+  /** @type {Array<[string, unknown, Array<[string, string, boolean]>]>} */
   const faelle = [
-    ['Schuld', salden(-24.14, { simplified_debts: ZWEI_SCHULDEN }), 'splitExpenses.youOwe', false],
-    ['Guthaben', salden(24.14), 'splitExpenses.youAreOwed', true],
-    ['null', salden(0), 'splitExpenses.balanced', false],
-    ['eine eigene Schuld', salden(-24.14, { simplified_debts: EINE_EIGENE }), 'splitExpenses.debtYouOwe', false],
+    ['Schuld', salden(-24.14, { simplified_debts: ZWEI_SCHULDEN }), [['splitExpenses.youOwe', '24,14 €', false]]],
+    ['Guthaben', salden(24.14), [['splitExpenses.youAreOwed', '24,14 €', true]]],
+    ['null', salden(0), [['splitExpenses.balanced', '0,00 €', false]]],
+    ['eine eigene Schuld', salden(-24.14, { simplified_debts: EINE_EIGENE }), [['splitExpenses.debtYouOwe', '24,14 €', false]]],
+    ['beide Richtungen', BEIDE_WEGE, [['splitExpenses.youAreOwed', '12,00 €', true], ['splitExpenses.youOwe', '5,00 $', false]]],
   ];
   const css = stylesheet('../public/styles/panel.css');
-  /** @type {Map<string, string | null>} */
-  const farben = new Map();
-  for (const [fall, balances, label, gruen] of faelle) {
+  const ton = (/** @type {any} */ el) => [...el.classes].filter((/** @type {string} */ c) => /--(positive|negative)$/.test(c)).map((/** @type {string} */ c) => c.split('--')[1]);
+  const textfarbe = token('--color-text-primary');
+  for (const [fall, balances, erwartet] of faelle) {
     await mitAufteilung({ balances }, (page) => {
       const karten = alle(page, '#split-summary .metric-card');
-      assert.equal(karten.length, 1, `${fall}: EINE Saldo-Aussage`);
-      assert.ok(text(q(page, '#split-glance .budget-glance__label')).startsWith(label), fall);
-      assert.ok(text(q(karten[0], '.metric-card__label')).startsWith(label), `${fall}: Karte und Kurzzeile sagen dasselbe`);
-      const ton = (/** @type {any} */ el) => [...el.classes].filter((/** @type {string} */ c) => /--(positive|negative)$/.test(c)).map((/** @type {string} */ c) => c.split('--')[1]);
-      assert.deepEqual(ton(karten[0]), gruen ? ['positive'] : [], `${fall}: Karte`);
-      assert.deepEqual(ton(q(page, '#split-glance .budget-glance__value')), gruen ? ['positive'] : [], `${fall}: Kurzzeile`);
-      assert.ok(!page.container.querySelector('#split-glance button'), `${fall}: nichts aufzuklappen`);
-      const [breit, schmal] = [DESKTOP, PHONE].map((env) => css.value(q(karten[0], '.metric-card__value'), 'color', { env }) ?? token('--color-text-primary'));
-      assert.equal(schmal, breit, `${fall}: am Telefon derselbe Ton`);
-      farben.set(fall, breit);
+      assert.equal(karten.length, erwartet.length, `${fall}: je Richtung EINE Aussage`);
+      for (const [i, [label, betrag, gruen]] of erwartet.entries()) {
+        const wert = q(karten[i], '.metric-card__value');
+        assert.ok(text(q(karten[i], '.metric-card__label')).startsWith(label), `${fall}: Karte ${label}`);
+        assert.equal(text(wert), betrag, `${fall}: Betrag der Karte`);
+        assert.deepEqual(ton(karten[i]), gruen ? ['positive'] : [], `${fall}: Karte`);
+        for (const env of [DESKTOP, PHONE]) assert.equal((css.value(wert, 'color', { env }) ?? textfarbe) === textfarbe, !gruen, `${fall}: nur ein Guthaben hebt sich ab`);
+      }
+      const [[label, betrag, gruen], nebenwert] = erwartet;
+      const glance = q(page, '#split-glance');
+      assert.ok(text(q(glance, '.budget-glance__label')).startsWith(label), `${fall}: Karte und Kurzzeile sagen dasselbe`);
+      assert.equal(text(q(glance, '.budget-glance__value')), betrag, `${fall}: Betrag der Kurzzeile`);
+      assert.deepEqual(ton(q(glance, '.budget-glance__value')), gruen ? ['positive'] : [], `${fall}: Kurzzeile`);
+      const neben = [...glance.querySelectorAll('.budget-glance__flow')];
+      assert.equal(neben.length, nebenwert ? 1 : 0, `${fall}: Nebenwert`);
+      if (nebenwert) {
+        assert.ok(text(neben[0]).startsWith(nebenwert[0]) && text(neben[0]).endsWith(nebenwert[1]), text(neben[0]));
+        assert.deepEqual(ton(neben[0]), [], `${fall}: eine Schuld ist kein Alarm`);
+      }
+      assert.equal(Boolean(glance.querySelector('button')), Boolean(nebenwert), `${fall}: aufzuklappen gibt es nur zwei Karten`);
     });
   }
-  for (const fall of ['Schuld', 'null', 'eine eigene Schuld']) assert.equal(farben.get(fall), token('--color-text-primary'), `${fall}: Textfarbe`);
-  assert.notEqual(farben.get('Guthaben'), token('--color-text-primary'), 'ein Guthaben hebt sich ab');
 });
 
 test('Aufteilung: steht man in beide Richtungen, klappt die Kurzzeile unter 640px die zwei Karten auf; breit stehen sie immer', async () => {
@@ -532,12 +564,15 @@ test('Aufteilung: steht man in beide Richtungen, klappt die Kurzzeile unter 640p
     assert.equal(knopf.getAttribute('aria-controls'), bereich.id);
     assert.equal(knopf.getAttribute('aria-expanded'), 'false');
     const anzeige = (/** @type {any} */ env) => stylesheet('../public/styles/panel.css').value(bereich, 'display', { env });
-    assert.equal(anzeige(PHONE), 'none');
-    assert.notEqual(anzeige(DESKTOP), 'none');
+    for (const env of [PHONE, KNAPP_SCHMAL]) assert.equal(anzeige(env), 'none');
+    for (const env of [KNAPP_BREIT, DESKTOP]) assert.notEqual(anzeige(env), 'none');
     await page.tap('#split-glance-more');
     assert.equal(knopf.getAttribute('aria-expanded'), 'true');
     assert.notEqual(anzeige(PHONE), 'none');
     assert.ok(vor(page, '#split-glance-more', '#split-summary'), 'der Knopf steht vor dem, was er aufklappt');
+    (await import(`${seiten}/split-expenses/views/summary.ts`)).renderSummary();
+    assert.equal(q(page, '#split-glance-more').getAttribute('aria-expanded'), 'true', 'nach dem Neuzeichnen noch offen');
+    assert.notEqual(anzeige(PHONE), 'none');
   });
 });
 
@@ -547,12 +582,12 @@ test('Aufteilung: schmal ist die Gruppenwahl eine Zeile, die die Liste aufklappt
     const knopf = q(page, '#split-group-switch');
     const steht = (/** @type {boolean} */ offen, /** @type {string} */ wann) => {
       assert.equal(knopf.getAttribute('aria-expanded'), String(offen), wann);
-      assert.equal(anzeige(page, '#split-groups-body', SCHMAL) !== 'none', offen, wann);
-      assert.notEqual(anzeige(page, '#split-groups-body', SPALTEN), 'none', `${wann}: breit steht die Liste immer`);
+      for (const env of [SCHMAL, KNAPP_SCHMAL]) assert.equal(anzeige(page, '#split-groups-body', env) !== 'none', offen, wann);
+      for (const env of [KNAPP_BREIT, SPALTEN]) assert.notEqual(anzeige(page, '#split-groups-body', env), 'none', `${wann}: breit steht die Liste immer`);
     };
     assert.equal(knopf.getAttribute('aria-controls'), 'split-groups-body');
-    assert.equal(anzeige(page, '#split-group-switch', SPALTEN), 'none', 'breit gibt es die Zeile nicht');
-    assert.equal(anzeige(page, '#split-group-switch', SCHMAL), 'flex');
+    for (const env of [KNAPP_BREIT, SPALTEN]) assert.equal(anzeige(page, '#split-group-switch', env), 'none', 'breit gibt es die Zeile nicht');
+    for (const env of [SCHMAL, KNAPP_SCHMAL]) assert.equal(anzeige(page, '#split-group-switch', env), 'flex');
     assert.match(text(knopf), /WG/, 'sie nennt die Gruppe');
     steht(false, 'mit Gruppe');
     await page.tap('#split-group-switch');
@@ -578,7 +613,7 @@ test('Aufteilung: Hover ist nicht Auswahl - die gewaehlte Gruppe behaelt ihren T
   const css = split();
   await mitAufteilung({}, (page) => {
     const [gewaehlt, andere] = alle(page, '#split-groups .split-group');
-    const ton = (/** @type {any} */ el, /** @type {any} */ env, hover = false) => css.value(el, 'background', { env, ...(hover ? { state: new Map([[el, new Set(['hover'])]]) } : {}) });
+    const ton = (/** @type {any} */ el, /** @type {any} */ env, hover = false) => css.value(el, 'background-color', { env, ...(hover ? { state: new Map([[el, new Set(['hover'])]]) } : {}) });
     assert.equal(ton(gewaehlt, DESKTOP, true), ton(gewaehlt, DESKTOP), 'gewaehlt bleibt gewaehlt');
     assert.equal(ton(andere, DESKTOP, true), token('--color-surface-hover'));
     assert.notEqual(ton(andere, DESKTOP), token('--color-surface-hover'));
@@ -618,6 +653,7 @@ test('Aufteilung: eine Gruppe anlegen kann nur, wer schreibt und kein Gast ist; 
     await mitAufteilung({ ...options, archiv: [] }, async (page) => {
       assert.equal(Boolean(page.container.querySelector('#split-section-tools')), anlegen, fall);
       assert.equal(canAddSplitExpense(), ausgabeGeht, `${fall}: Ausgabe`);
+      assert.equal(alle(page, '.split-group-tools, #split-group-tools-menu').length, anlegen ? 3 : 0, `${fall}: Gruppenmenue und seine zwei Ausloeser`);
       if (anlegen) {
         page.menu('split-section-tools').querySelector('[data-action="add-group"]')?.click();
         await settle(20);
@@ -634,9 +670,9 @@ test('Aufteilung: eine Gruppe anlegen kann nur, wer schreibt und kein Gast ist; 
 // Beide: der Kennzahl-Slot ab dem ersten Bild
 // --------------------------------------------------------
 
-/** Die Bauteile eines Slots: je Element mit Klasse die Klassen, ohne das Skelett-Zeug, den Ton und den Betrag im Nebenwert (er steht im selben Text). */
-const bauteile = (/** @type {any} */ slot) => [...new Set([...slot.querySelectorAll('[class]')]
-  .map((el) => [...el.classes].filter((/** @type {string} */ c) => !/^(skeleton|skeleton-text|icon-sm|budget-glance__amount)$/.test(c) && !/--(neutral|positive|negative)$/.test(c)).join(' ')).filter(Boolean))].sort();
+/** Die Bauteile eines Slots: je Element mit Klasse die Klassen, jedes gezaehlt, ohne das Skelett-Zeug, den Ton und den Betrag im Nebenwert (er steht im selben Text). */
+const bauteile = (/** @type {any} */ slot) => [...slot.querySelectorAll('[class]')]
+  .map((el) => [...el.classes].filter((/** @type {string} */ c) => !/^(skeleton|skeleton-text|icon-sm|budget-glance__amount)$/.test(c) && !/--(neutral|positive|negative)$/.test(c)).join(' ')).filter(Boolean).sort();
 
 test('Abos und Aufteilung: solange geladen wird, steht im Kennzahl-Slot dieselbe Zeile als Skelett, stumm und unlesbar', async () => {
   const css = stylesheet('../public/styles/layout.css');
@@ -668,6 +704,7 @@ test('Abos und Aufteilung: solange geladen wird, steht im Kennzahl-Slot dieselbe
     await page.quiet();
     assert.match(text(kurz), /splitExpenses\.youAreOwed/);
     assert.deepEqual(kurzVorher, bauteile(kurz), 'Aufteilung: die Bauteile der Kurzzeile');
-    assert.deepEqual(kartenVorher, bauteile(karten), 'Aufteilung: die Bauteile der Karte');
+    // Wer in beide Richtungen steht, bekommt zwei Karten: jede mit den Bauteilen der einen im Skelett.
+    assert.deepEqual([...kartenVorher, ...kartenVorher].sort(), bauteile(karten), 'Aufteilung: die Bauteile der Karte');
   });
 });
