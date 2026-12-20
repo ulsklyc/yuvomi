@@ -314,9 +314,12 @@ function seedMoney({ db, ids, shift, dates }) {
     insertBonus.run(ids.child, 10 + i, `golden.bonus.${i + 1}`, ids.admin,
       new Date(Date.parse(dates.oneHourAgoIso) - i * 60 * 60 * 1000).toISOString());
   }
+  // Die offene Anfrage traegt ihren Wunschtext: die Zeile des Anfrage-Panels
+  // zeigt ihn hinter dem Datum der Anfrage (der Admin an der fremden, das Kind
+  // an der eigenen - beide Wege durch `requestNoteHtml()`).
   db.prepare(`
-    INSERT INTO reward_redemptions (user_id, catalog_id, reward_name, reward_icon, cost, status, requested_by, created_at)
-    VALUES (?, ?, 'golden.reward.ice-cream', 'ice-cream', 30, 'pending', ?, ?)
+    INSERT INTO reward_redemptions (user_id, catalog_id, reward_name, reward_icon, cost, status, requested_by, created_at, note)
+    VALUES (?, ?, 'golden.reward.ice-cream', 'ice-cream', 30, 'pending', ?, ?, 'golden.reward.wunsch')
   `).run(ids.child, reward, ids.child, dates.nowIso);
 }
 
@@ -545,27 +548,30 @@ function seedConditionRewards({ db, ids, dates }) {
   db.prepare('INSERT INTO reward_participants (user_id, enabled) VALUES (?, 0)').run(ids.admin);
   db.prepare('INSERT INTO reward_participants (user_id, enabled) VALUES (?, 1)').run(ids.split_guest);
   const redemption = db.prepare(`
-    INSERT INTO reward_redemptions (user_id, reward_name, reward_icon, cost, status, kind, currency, requested_by)
-    VALUES (?, ?, 'gift', ?, ?, ?, ?, ?)
+    INSERT INTO reward_redemptions (user_id, reward_name, reward_icon, cost, status, kind, currency, requested_by, note)
+    VALUES (?, ?, 'gift', ?, ?, ?, ?, ?, ?) RETURNING id
   `);
   // Decided, not pending: one reward, one deposit. Pending money: a withdrawal
   // and a deposit - two, so the money count never equals the one pending reward.
-  redemption.run(ids.child, 'golden.reward.fulfilled', 10, 'fulfilled', 'reward', null, ids.child);
-  redemption.run(ids.child, 'golden.money.deposit', 500, 'fulfilled', 'deposit', 'EUR', ids.child);
-  redemption.run(ids.child, 'golden.money.withdrawal', 300, 'pending', 'withdrawal', 'EUR', ids.child);
-  redemption.run(ids.child, 'golden.money.deposit-open', 200, 'pending', 'deposit', 'EUR', ids.child);
+  // The decided reward carries its request text: the booking below points at it,
+  // and the history names that text behind the date of the booking.
+  const fulfilled = redemption.get(ids.child, 'golden.reward.fulfilled', 10, 'fulfilled', 'reward', null, ids.child,
+    'golden.reward.wunsch-decided').id;
+  redemption.get(ids.child, 'golden.money.deposit', 500, 'fulfilled', 'deposit', 'EUR', ids.child, null);
+  redemption.get(ids.child, 'golden.money.withdrawal', 300, 'pending', 'withdrawal', 'EUR', ids.child, null);
+  redemption.get(ids.child, 'golden.money.deposit-open', 200, 'pending', 'deposit', 'EUR', ids.child, null);
 
   // The child's ledger, newer than every bonus of seedMoney. The two newest
   // valid credits share one instant (only `id DESC` orders them); the five in
   // between are no "earned" credit, each for one reason.
   const at = (/** @type {number} */ minutes) => new Date(Date.parse(dates.nowIso) - minutes * 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
   const credit = db.prepare(`
-    INSERT INTO reward_ledger (user_id, delta, type, reason, created_by, created_at, unit, currency, reverses_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+    INSERT INTO reward_ledger (user_id, delta, type, reason, created_by, created_at, unit, currency, reverses_id, redemption_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
   `);
   const row = (/** @type {number} */ delta, /** @type {string} */ type, /** @type {string} */ reason,
-    /** @type {number} */ minutes, unit = 'points', reverses = null) => credit.get(ids.child, delta, type, reason, ids.admin,
-    at(minutes), unit, unit === 'money' ? 'EUR' : null, reverses).id;
+    /** @type {number} */ minutes, unit = 'points', reverses = null, redemptionId = null) => credit.get(ids.child, delta, type,
+    reason, ids.admin, at(minutes), unit, unit === 'money' ? 'EUR' : null, reverses, redemptionId).id;
   row(0, 'bonus', 'golden.credit.zero', 5);
   row(5, 'adjust', 'golden.credit.adjust', 6);
   row(300, 'earn', 'golden.credit.money', 7, 'money');
@@ -573,6 +579,11 @@ function seedConditionRewards({ db, ids, dates }) {
   row(-4, 'reversal', 'golden.credit.reversal', 8, 'points', reversed);
   row(6, 'bonus', 'golden.credit.tie-first', 2);
   row(7, 'bonus', 'golden.credit.tie-second', 2);
+  // Die Buchung der entschiedenen Anfrage oben, aelter als die drei letzten
+  // Gutschriften (daher bleibt die Schiene der Uebersicht gleich): sie haelt die
+  // Maske des Wunschtextes am Verlauf - wer entscheidet, liest ihn an jedem
+  // eigenen und fremden Eintrag, ein anderes Mitglied nur am eigenen.
+  row(-10, 'redeem', 'golden.reward.fulfilled', 9, 'points', null, fulfilled);
 }
 
 /**

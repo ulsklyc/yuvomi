@@ -5,6 +5,7 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
+import { dateText } from '/utils/date-format.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
@@ -15,7 +16,7 @@ import { state } from '../state.ts';
 import { openLedgerRoute } from '../route.ts';
 import { runCountUps, isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, pointsLabel, avatar, emptyState, icons, balances, balanceOf, nextRewardHint, redeemVerb } from '../common.ts';
 import { isMoneyRequest, fmtMoney } from '../money/format.ts';
-import { renderRecentLedger } from './ledger.ts';
+import { renderRecentLedger, requestNoteHtml } from './ledger.ts';
 import { openRedeemModal, decideRedemption } from '../dialogs/redeem.ts';
 import { openParticipantsModal } from '../dialogs/participants.ts';
 import { openMemberDetail } from '../dialogs/member-detail.ts';
@@ -200,7 +201,7 @@ export function renderPendingPanel(): Markup {
       ${avatar(r, 32)}
       <div class="rw-pending__text">
         <p class="rw-pending__title">${title(r)}</p>
-        <p class="rw-pending__meta">${isAdmin() ? r.user_name : ''}${isAdmin() ? ' · ' : ''}${amount(r)}${r.note ? ` · „${r.note}“` : ''}</p>
+        <p class="rw-pending__meta">${isAdmin() ? r.user_name : ''}${isAdmin() ? ' · ' : ''}${amount(r)} · ${dateText(r.created_at)}${requestNoteHtml(r.note)}</p>
         ${isMoneyRequest(r) ? moneyBalance(r) : belowZero(r)}
       </div>
       ${/* DIE LISTE BLEIBT, DIE KNOEPFE GEHEN. Dass eine Anfrage offen ist, ist

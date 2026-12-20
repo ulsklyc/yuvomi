@@ -6433,6 +6433,7 @@
         "reward": "Hadiah",
         "noteOptional": "Catatan (opsional)",
         "notePlaceholder": "mis. untuk Sabtu",
+        "requestNote": "\"{{note}}\"",
         "balance": "Saldo",
         "cost": "Biaya",
         "remaining": "Sisa",

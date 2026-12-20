@@ -311,10 +311,18 @@ const ledgerTaskVisibleSql = (reader) => `(
   OR (l.task_id IS NULL AND (l.type IN ('bonus', 'adjust', 'redeem') OR l.redemption_id IS NOT NULL))
 )`;
 
+/**
+ * DER WUNSCHTEXT DER ANFRAGE folgt der Subjektregel von GET /redemptions, nicht
+ * der Aufgabenregel oben: Entscheider sehen ihn an jeder Zeile, alle anderen nur
+ * an ihrer eigenen.
+ * @param {boolean} admin */
+const ledgerNoteVisibleSql = (admin) => (admin ? '1 = 1' : 'l.user_id = @me');
+
 router.get('/ledger', validateRequest(), (req, res) => {
   const limit = Math.min(Math.max(toInt(req.query.limit) || 100, 1), 500);
   const userId = req.query.user_id != null && req.query.user_id !== '' ? toInt(req.query.user_id) : null;
   const taskVisible = ledgerTaskVisibleSql(taskReader(req));
+  const noteVisible = ledgerNoteVisibleSql(isAdminRequest(req));
   const rows = db.get().prepare(`
     SELECT l.id, l.user_id, l.delta, l.type,
            CASE WHEN ${taskVisible} THEN l.reason  END AS reason,
@@ -324,12 +332,14 @@ router.get('/ledger', validateRequest(), (req, res) => {
            -- darf auch nicht erfahren, wie spaet sie erledigt wurde.
            CASE WHEN ${taskVisible} THEN l.decay_days END AS decay_days,
            CASE WHEN ${taskVisible} THEN l.base_points END AS base_points,
+           CASE WHEN ${noteVisible} THEN r.note END AS note,
            l.redemption_id, l.created_at,
            u.display_name AS user_name, u.avatar_color AS user_color, u.avatar_data AS user_avatar,
            a.display_name AS actor_name
     FROM reward_ledger l
     JOIN users u ON u.id = l.user_id
     LEFT JOIN users a ON a.id = l.created_by
+    LEFT JOIN reward_redemptions r ON r.id = l.redemption_id
     WHERE l.unit = 'points'
     ${userId ? 'AND l.user_id = @userId' : ''}
     ORDER BY l.created_at DESC, l.id DESC

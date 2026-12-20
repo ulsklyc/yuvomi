@@ -6433,6 +6433,7 @@
         "reward": "Beloning",
         "noteOptional": "Notitie (optioneel)",
         "notePlaceholder": "bijv. voor zaterdag",
+        "requestNote": "‘{{note}}’",
         "balance": "Saldo",
         "cost": "Kosten",
         "remaining": "Resterend",

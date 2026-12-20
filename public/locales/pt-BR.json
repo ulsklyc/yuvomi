@@ -6586,6 +6586,7 @@
         "reward": "Prêmio",
         "noteOptional": "Observação (opcional)",
         "notePlaceholder": "Ex.: Para sábado",
+        "requestNote": "\"{{note}}\"",
         "balance": "Saldo",
         "cost": "Preço",
         "remaining": "Restante",
