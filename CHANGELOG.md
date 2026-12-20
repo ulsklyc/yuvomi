@@ -153,6 +153,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   second replaced the first. Now neither is saved and the app tells you to check the stock.
 - **Pantry: the cart on a product's row keeps its icon.** Tapping plus or minus on one of the
   batches of a product that is running low left an empty button there until the list was drawn again.
+- **Pantry: no double dot in front of a product's total.** With the list narrowed to one place,
+  tapping plus or minus turned "1 l · 4 l in all" into "1 l · · 4 l in all" for a batch without a
+  best-before date.
 - **A shopping item priced at 0 shows its price** (#3295). A free item showed no amount, as if
   it had no price, an estimate of 0 from an earlier purchase was dropped, and a list of only free
   items hid the price summary. It now shows 0.00, "~ 0.00" for an estimate, and the summary.

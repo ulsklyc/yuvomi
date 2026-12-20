@@ -1518,6 +1518,33 @@ test('#2085: one chip per place that holds a batch, in the order of the places, 
   assert.deepEqual(__test.placeChips(__test.state.items), []);
 });
 
+test('A step keeps the meta line of a batch: the product total gets a separator only behind another part', () => {
+  for (const [filter, expires, line] of /** @type {const} */ ([
+    ['place:1', null, /^ · pantry\.productTotal/],
+    ['place:1', '2027-01-01', /^ · pantry\.bestBefore.* · pantry\.productTotal/],
+  ])) {
+    groupedPantry();
+    __test.state.filter = filter;
+    const milk = __test.state.items[1];
+    milk.expires_on = expires;
+    const el = __test.rowEl(milk, __test.rowOptions(milk));
+    const where = byClass(el, 'pantry-row__where')[0];
+    const before = textOf(where);
+    assert.match(before, line, 'as drawn');
+    const total = byClass(el, 'pantry-row__total')[0];
+    __test.setContainerForTest({
+      querySelector: () => null,
+      querySelectorAll: (/** @type {string} */ sel) => (sel.endsWith('.pantry-row__total') ? [total] : []),
+    });
+    try {
+      __test.refreshProductTotals(milk, { speak: false });
+      assert.equal(textOf(where), before, `${filter}, best before ${expires}: nothing moved, so the line reads the same`);
+    } finally {
+      __test.setContainerForTest(null);
+    }
+  }
+});
+
 test('#2085: a place chip lists the batches there, flat, by name, with the product total; the search narrows it', () => {
   groupedPantry();
   __test.state.filter = 'place:1';
