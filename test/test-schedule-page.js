@@ -279,6 +279,7 @@ test('der Zeitraum der Auswertung: Monate, eigener Bereich, ein verkehrter Berei
     const form = at(page.container, 'form[data-form="statistics"]');
     const labels = [...form.querySelectorAll('.form-field label, .form-field .form-label')].map((/** @type {any} */ l) => l.textContent.trim());
     assert.ok(labels.includes('schedule.rangeFrom') && labels.includes('schedule.rangeTo'), `Von/Bis der Bereiche: ${labels}`);
+    for (const name of ['from', 'to']) assert.ok(at(form, `yuvomi-datepicker[name="${name}"]`).hasAttribute('required'), `${name} ist Pflicht`);
     assert.equal(statAsks(page).at(-1), '/schedule/entries?from=2026-10-14&to=2026-10-14&user_id=1');
     const before = statAsks(page).length;
     for (const [name, value] of [['to', '2026-10-25'], ['from', '2026-10-28']]) {
@@ -405,7 +406,7 @@ test('ein Neuaufbau desselben Reiters haelt seinen Scrollstand, ein anderer Reit
     await page.tap('[data-action="delete-shift"]');
     await settle(30);
     const after = at(page.container, '.schedule-body .page-scrollport');
-    assert.notEqual(after === before, true, 'der Port ist neu gebaut');
+    assert.ok(after !== before, 'der Port ist neu gebaut');
     assert.deepEqual([after.scrollTop, after.scrollLeft], [120, 8], 'derselbe Reiter: derselbe Stand');
     assert.equal(at(page.doc, '#main-content').scrollTop ?? 0, 0, 'die Seite selbst rollt nicht, nur der Port');
     after.scrollTop = 200;
@@ -469,7 +470,9 @@ test('Vorlagen kommen in Palettenfarben und mit dem Kurzcode der Sprache, im Sch
       });
     }
     const colors = Object.values(quick).map((b) => String(b.color).toUpperCase());
-    assert.ok(colors.length >= 10, 'alle Vorlagen');
+    const { PRESET_TEMPLATES } = await import('../public/pages/schedule/presets.ts');
+    const keys = new Set(Object.values(PRESET_TEMPLATES).flat().map((preset) => preset.key));
+    assert.equal(colors.length, keys.size, 'jede Vorlage genau einmal');
     for (const hex of colors) {
       assert.ok(palette.has(hex), `${hex} steht in USER_COLORS`);
       assert.ok(!['#6C3AED', '#7C3AED'].includes(hex), `${hex} ist nicht die Stimme`);
@@ -500,6 +503,8 @@ test('Vorlagen kommen in Palettenfarben und mit dem Kurzcode der Sprache, im Sch
 // Blaettern behaelt den Stand, "Heute" richtet neu aus. Die Geometrie gibt der
 // Fall vor: 56px je Stunde, 13 sichtbare Stunden, Achse 64px, Tage 130px.
 const HOUR = 56;
+/** Das naechste Bild der Buehne: was die Seite davor per requestAnimationFrame bestellt hat, ist danach gelaufen. */
+const nextFrame = () => new Promise((resolve) => { requestAnimationFrame(resolve); });
 const WEEK = ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18'];
 /** @param {any} el */
 const overviewGeometry = (el) => {
@@ -533,9 +538,22 @@ test('die Uebersicht oeffnet auf der laufenden Stunde und auf heute; Blaettern b
     await page.tap('[data-action="overview-week"][data-direction="next"]');
     await settle(30);
     assert.equal(port().scrollTop, 3 * HOUR, 'Blaettern behaelt die Stunde');
+    // Beide stehen auf Montag, bevor "Heute" ausrichtet: so kommt der Stand des
+    // Kopfs nur aus der Ausrichtung, nicht aus dem gehaltenen Stand davor.
+    const head = () => at(page.container, '.schedule-overview__head');
+    port().scrollLeft = 0;
+    head().scrollLeft = 0;
     await page.tap('[data-action="overview-week"][data-direction="today"]');
     await settle(30);
     assert.equal(port().scrollTop, 6 * HOUR, 'Heute richtet neu aus');
+    assert.deepEqual([port().scrollLeft, head().scrollLeft], [2 * 130, 2 * 130], 'Port und Tageskoepfe stehen wieder auf heute');
+    // Danach rollen beide gemeinsam, gleich wo der Finger liegt.
+    for (const [from, to, left] of /** @type {Array<[() => any, () => any, number]>} */ ([[port, head, 390], [head, port, 130]])) {
+      from().scrollLeft = left;
+      from().dispatchEvent(new (/** @type {any} */ (globalThis).Event)('scroll'));
+      assert.equal(to().scrollLeft, left, 'das Gegenstueck folgt');
+      await nextFrame();
+    }
   });
   await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', rect: overviewGeometry, answers: PLAN }, async (page) => {
     assert.equal(at(page.container, '.schedule-overview__scroll').scrollTop, 7 * HOUR, 'ohne Schicht beginnt der Morgen um 07:00 wie im Kalender');
@@ -543,6 +561,32 @@ test('die Uebersicht oeffnet auf der laufenden Stunde und auf heute; Blaettern b
   await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', rect: overviewGeometry, answers: PLAN, now: '2026-10-14T22:30:00' }, async (page) => {
     assert.equal(at(page.container, '.schedule-overview__scroll').scrollTop, 10 * HOUR, 'abends steht die laufende Stunde unten im Bild (22 Uhr als letzte von 13)');
   });
+});
+
+// Stunde UND Tag kommen aus der Haushaltszone, nicht aus der Uhr des Geraets.
+// Pago Pago (-11) und Kiritimati (+14) liegen 25 Stunden auseinander: kein
+// Geraet kann mit beiden am selben Tag sein, der Fall haengt also nicht an der
+// Zone des Testlaufs. 08:30 UTC ist dort 21:30 am 13. und 22:30 am 14.
+test('die Ausrichtung folgt der Haushaltsuhr, nicht der Uhr des Geraets', async () => {
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
+  const saved = process.env.TZ;
+  try {
+    for (const device of ['UTC', 'Asia/Tokyo']) {
+      process.env.TZ = device;
+      for (const [zone, hour, dayIndex, dayNum] of /** @type {Array<[string, number, number, string]>} */ ([['Pacific/Pago_Pago', 21, 1, '13'], ['Pacific/Kiritimati', 22, 2, '14']])) {
+        setDisplayTimeZone(zone);
+        await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', rect: overviewGeometry, answers: PLAN, now: '2026-10-14T08:30:00Z' }, async (page) => {
+          const port = at(page.container, '.schedule-overview__scroll');
+          assert.equal(port.scrollTop, (hour - 12) * HOUR, `${zone} auf ${device}: die Stunde des Haushalts unten im Bild`);
+          assert.equal(port.scrollLeft, dayIndex * 130, `${zone} auf ${device}: der Tag des Haushalts`);
+          assert.equal(at(page.container, '.week-view__day-num--today').textContent.trim(), dayNum, `${zone} auf ${device}: der Heute-Kreis`);
+        });
+      }
+    }
+  } finally {
+    setDisplayTimeZone(null);
+    if (saved === undefined) delete process.env.TZ; else process.env.TZ = saved;
+  }
 });
 
 // Der Reiterwechsel setzt den Stand seines Ports selbst und meldet das dem
@@ -567,11 +611,16 @@ test('der Kopf traegt den Zeitraum der Uebersicht im Slot, mit Segment, Personen
     const root = at(page.container, '.schedule-page');
     assert.ok(!root.classList.contains('page-measure--narrow'), 'die volle Modulbreite');
     const header = at(page.container, 'header.page-toolbar.schedule-toolbar');
+    assert.ok(header.classList.contains('page-toolbar--period') && header.classList.contains('page-toolbar--wrap'), 'der Kopf der App mit Zeitraum');
     assert.deepEqual([...header.children].slice(0, 2).map((c) => c.getAttribute('class')), ['page-toolbar__title', 'page-toolbar__center schedule-nav']);
     /** @returns {any} */
     const nav = () => at(page.container, '.schedule-nav');
     assert.deepEqual([...nav().children].map((c) => c.getAttribute('class').split(' ').find((/** @type {string} */ k) => k.startsWith('schedule-overview__'))),
       ['schedule-overview__stepper', 'schedule-overview__mode', 'schedule-overview__people']);
+    const mode = at(nav(), '.schedule-overview__mode');
+    assert.ok(mode.classList.contains('segmented'), 'das geteilte Segment');
+    assert.deepEqual([...mode.querySelectorAll('button')].map((b) => b.classList.contains('segmented__item')), [true, true]);
+    assert.equal(page.container.querySelectorAll('.schedule-reminder-settings, .schedule-overview__dock').length, 0, 'Uebersicht: keine Andockzeile im Inhalt (Scan)');
     /** @returns {string[]} */
     const order = () => [...nav().querySelectorAll('.schedule-overview__stepper button, .schedule-overview__stepper .period-stepper__value')].map((n) => n.getAttribute('data-direction') ?? 'value');
     assert.deepEqual(order(), ['prev', 'value', 'next', 'today'], 'zurueck, Wert, vor, dahinter Heute');
@@ -601,21 +650,30 @@ test('der Kopf traegt den Zeitraum der Uebersicht im Slot, mit Segment, Personen
   });
 });
 
-// Scans an der gezeichneten Woche: Spalten, Nachlauf und Titel stehen im CSS,
-// nicht im Markup (P12: keine feste 220px-Spur; S7b: kein gemessener Nachlauf;
-// R22-F: der Titel klebt per CSS, keine Rechnung setzt ihm einen Stil).
-test('die Woche traegt kein Layout im Markup: keine feste Spur, kein Nachlauf, kein Titelstil', async () => {
+/** Was per style-API (setProperty) unter `root` gesetzt ist, `root` eingeschlossen. @param {any} root @returns {string[]} */
+const scriptedStyles = (root) => [root, ...root.querySelectorAll('*')].flatMap((n) => [...n.style.props].map(([k, v]) => `${n.getAttribute('class')} ${k}: ${v}`));
+
+// Scans an der gezeichneten Woche: Spalten, Nachlauf, Klebekante und Titel
+// stehen im CSS, nicht im Markup und nicht in einer Rechnung (P12: keine feste
+// 220px-Spur; S7b: kein gemessener Nachlauf, keine Klebekante; R22-F: der
+// Titel klebt per CSS). Der alte Weg schrieb ueber style.setProperty, beim
+// Rollen: deshalb mit Geometrie, den Port mitten in einem Block gerollt.
+test('die Woche traegt kein Layout aus Skript: keine feste Spur, kein Nachlauf, keine Klebekante, kein Titelstil', async () => {
   const entries = [{ date_key: '2026-10-14', user_id: 1, source: 'pattern', shift_type: shiftTypeRow({ start_time: '06:00', end_time: '14:00' }) }];
-  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', answers: { ...PLAN, '/schedule/entries': { data: { entries, warnings: [] } } } }, async (page) => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', rect: overviewGeometry, answers: { ...PLAN, '/schedule/entries': { data: { entries, warnings: [] } } } }, async (page) => {
     assert.equal(page.container.querySelectorAll('.schedule-overview__block').length, 1);
-    const styles = [...page.container.querySelectorAll('[style]')].map((n) => n.getAttribute('style'));
-    assert.ok(!styles.some((v) => /220px|minmax\(/.test(v ?? '')), `keine feste Spur: ${styles.join(' | ')}`);
-    assert.ok(!styles.some((v) => /--schedule-tail/.test(v ?? '')), 'kein gemessener Nachlauf');
-    assert.equal(page.container.querySelectorAll('.schedule-overview__block-title[style]').length, 0, 'kein gerechneter Titelstil');
-    const port = at(page.container, '.schedule-overview__scroll');
+    const body = at(page.container, '.schedule-body');
+    const inline = () => [...body.querySelectorAll('[style]')].map((n) => String(n.getAttribute('style')));
+    const before = inline();
+    assert.ok(before.length > 0, 'der Scan sieht Stile');
+    assert.ok(!before.some((v) => /220px|minmax\(/.test(v)), `keine feste Spur: ${before.join(' | ')}`);
+    assert.deepEqual(scriptedStyles(body), [], 'nach dem Aufbau setzt kein Skript einen Stil');
+    const port = at(body, '.schedule-overview__scroll');
+    port.scrollTop = 9 * HOUR; // mitten in der Schicht von 06:00 bis 14:00
     port.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('scroll'));
-    await settle(10);
-    assert.equal(page.container.querySelectorAll('.schedule-overview__block-title[style]').length, 0, 'auch nach dem Rollen nicht');
+    await nextFrame();
+    assert.deepEqual(scriptedStyles(body), [], 'auch beim Rollen nicht');
+    assert.deepEqual(inline(), before, 'und kein Stil im Markup aendert sich');
   });
 });
 
