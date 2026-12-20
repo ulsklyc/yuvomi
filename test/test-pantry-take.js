@@ -1187,3 +1187,26 @@ test('#3339/10: a step waiting through a take and its undo is moved by both, eac
     cleanup();
   }
 });
+
+test('#3339/8: a step confirmed while a later tap replaced it counts once: a take between the two moves only the open step', async () => {
+  const page = stage(250);
+  const server = stubServer(250);
+  try {
+    P.setQuantityDebounceMsForTest(0);
+    const first = gate();
+    server.hold.patch = first;
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.open === 1, 'the first step to be sent');
+    const { panel, on } = takePanel({ '#pantry-take-amount': '30' });
+    P.openTakeModal(butter());
+    page.opened.at(-1).onSave(panel);
+    on['#pantry-take-form submit']({ preventDefault() {} });
+    P.adjustQuantity(butter(), -1, page.row);
+    await drain();
+    first.release();
+    await until(() => server.log.length === 3 && quiet(server)(), 'all three writes');
+    assert.deepEqual(server.log, ['patch 150', 'take -30 -> 120', 'patch 20'], '250 - 100 - 30 - 100');
+  } finally {
+    cleanup();
+  }
+});

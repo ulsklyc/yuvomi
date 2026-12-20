@@ -133,7 +133,9 @@ export function gate() {
  *     when released, so a later request can overtake it;
  *   - `holdAnswer[op]` books the next one at once and holds its ANSWER;
  *   - `lose[op]` books the next one, and its 200 body never arrives
- *     (apiFetch() returns null).
+ *     (apiFetch() returns null);
+ *   - `cut.patch` books the next PATCH, and the connection breaks before its
+ *     answer (status 0, as api.js reports it).
  * `hold.get` holds the next GET /pantry the same way; `offline` makes every
  * GET fail like a lost connection (status 0).
  * @param {number} quantity
@@ -149,6 +151,8 @@ export function stubServer(quantity) {
     holdAnswer: {},
     /** @type {Record<string, boolean>} */
     lose: {},
+    /** @type {Record<string, boolean>} */
+    cut: {},
     /** @type {number} requests sent and not yet answered */
     open: 0,
     /** @type {string[]} the GETs that were answered */
@@ -231,6 +235,10 @@ export function stubServer(quantity) {
         }
         server.quantity = body.quantity;
         server.log.push(`patch ${body.quantity}${opts?.keepalive ? ' keepalive' : ''}`);
+        if (server.cut.patch) {
+          server.cut.patch = false;
+          throw Object.assign(new Error('connection lost'), { status: 0, data: {} });
+        }
         return { data: row() };
       } finally {
         server.open -= 1;

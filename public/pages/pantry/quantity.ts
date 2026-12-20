@@ -127,7 +127,13 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       const current = state.items.find((i) => i.id === item.id);
       if (current) current.quantity = bestaetigt;
       settledAt.set(item.id, pantryMod._pantryLoadSeq);
-      if (aktuell?.seq !== seq) return;
+      if (aktuell?.seq !== seq) {
+        // The later step's target holds this one, and the stock now does too:
+        // it counts from here, or a take or an undo between the two would move
+        // it by this step a second time (rebaseWaitingStep, #3339/8).
+        if (aktuell) aktuell.base = bestaetigt;
+        return;
+      }
       // Die eigene Absicht ist erfuellt und faellt - was die Zeile danach
       // zeigt, ist der bestaetigte Serverstand.
       intents.delete(item.id);

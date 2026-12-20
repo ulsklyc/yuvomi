@@ -100,7 +100,7 @@ test('#3339/3: next load, the undo landed and nothing else moved the batch: the 
     const { page, server } = await nextLoad(250);
     P.replayParkedSteps(1_000_000 + 60_000);
     await until(() => server.log.length === 1 && quiet(server)(), 'the parked step to be written');
-    assert.deepEqual(server.log, ['patch 150'], '250 after the undo, one step of 100 down');
+    assert.deepEqual(server.log, ['patch 150 keepalive'], '250 after the undo, one step of 100 down');
     assert.equal(butter().quantity, 150);
     assert.deepEqual(parked(), []);
     assert.deepEqual(page.toasts, [], 'it went as meant: nothing to say');
@@ -172,7 +172,7 @@ test('#3339/3: next load, a step older than two hours, or one in another unit no
     const { server } = await nextLoad(250);
     P.replayParkedSteps(1_000_000 + twoHours);
     await until(() => server.log.length === 1 && quiet(server)(), 'the step at the edge of the window');
-    assert.deepEqual(server.log, ['patch 150'], 'two hours to the millisecond is still written');
+    assert.deepEqual(server.log, ['patch 150 keepalive'], 'two hours to the millisecond is still written');
   } finally {
     cleanup();
   }
@@ -278,7 +278,7 @@ test('#3339/3: render() takes the signed-in user from the router: a step parked 
     }
   };
   assert.deepEqual(await openAs(5), [], 'another user on this device does not write the step of user 4');
-  assert.deepEqual(await openAs(4), ['patch 150'], 'the user who parked it gets it decided');
+  assert.deepEqual(await openAs(4), ['patch 150 keepalive'], 'the user who parked it gets it decided');
 });
 
 test('#3339/3: a tap while the replayed step is on its way counts from what the replay wrote, so the rescued step is not lost', async () => {
@@ -293,7 +293,7 @@ test('#3339/3: a tap while the replayed step is on its way counts from what the 
     P.adjustQuantity(butter(), -1, page.row);
     replay.release();
     await until(() => server.log.length === 2 && quiet(server)(), 'the replay and the tap to settle');
-    assert.deepEqual(server.log, ['patch 150', 'patch 50'], 'the tap moves the rescued 150 by one step, it does not write 150 over it');
+    assert.deepEqual(server.log, ['patch 150 keepalive', 'patch 50'], 'the tap moves the rescued 150 by one step, it does not write 150 over it');
   } finally {
     cleanup();
   }
@@ -491,7 +491,34 @@ test('#3339/3: the replayed PATCH is refused: the user hears the rescued change 
     assert.equal(parked().length, 1, 'the entry waits for the next load, as a step waits after a 429');
     P.replayParkedSteps(1_000_000 + 120_000);
     await until(() => server.log.length === 1 && quiet(server)(), 'the next load to write it');
-    assert.deepEqual(server.log, ['patch 150']);
+    assert.deepEqual(server.log, ['patch 150 keepalive']);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/3: the replay outlives the page that sends it: its entry is out of storage already', async () => {
+  try {
+    const { server } = await nextLoad(250);
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await until(() => server.log.length === 1 && quiet(server)(), 'the replay');
+    assert.deepEqual(server.log, ['patch 150 keepalive'], 'the browser does not end it with the document');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3339/3: the replay is booked and its answer lost: the stock is read, and the next step counts from what is there', async () => {
+  try {
+    const { page, server } = await nextLoad(250);
+    server.cut.patch = true;
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await until(() => page.toasts.length === 1 && quiet(server)(), 'the lost answer');
+    await drain();
+    P.setQuantityDebounceMsForTest(0);
+    P.adjustQuantity(butter(), -1, page.row);
+    await until(() => server.log.length === 2 && quiet(server)(), 'the next step');
+    assert.equal(server.log[1], 'patch 50', 'the rescued step stays: 250, two steps of 100 down');
   } finally {
     cleanup();
   }

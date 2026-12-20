@@ -208,7 +208,9 @@ export function replayParkedSteps(now: number = Date.now()): void {
     }
     const quantity = normalizePantryQuantity(stockAfterBooking(entry) + entry.net, { fallback: Number(current.quantity) });
     queueWrite(entry.batch, async (signal) => {
-      const res = await api.patch(`/pantry/${entry.batch}`, { quantity }, { signal });
+      // keepalive: its entry is out of storage already, so a page that ends
+      // now must not take the request with it.
+      const res = await api.patch(`/pantry/${entry.batch}`, { quantity }, { keepalive: true, signal });
       const item = stateItem(entry.batch);
       if (!item) return;
       item.quantity = normalizePantryQuantity(res?.data?.quantity, { fallback: quantity });
@@ -220,15 +222,16 @@ export function replayParkedSteps(now: number = Date.now()): void {
       const row = liveRow(entry.batch, null);
       if (row) refreshRowQuantity(row, withIntent(item));
       if (renderFilters().wasReset) pantryHooks.renderList!();
-    }, { kind: 'step', quantity }).catch((err) => {
+    }, { kind: 'step', quantity, keepalive: true }).catch((err) => {
       // Refused by the rate limit in front of every route: nothing booked,
       // the entry waits for the next load, as a step waits after a 429.
       if (err?.status === 429) {
         restoreParkedStep(entry);
         return;
       }
-      // Written or not, nobody knows after a timeout: the list asks the server.
-      if (writeTimedOut(err)) markStockUnknown(entry.batch);
+      // Written or not, nobody knows (a timeout, a lost answer, a 5xx): the
+      // list asks the server, and the next step counts from what it holds.
+      if (stockOutcomeOpen(err)) markStockUnknown(entry.batch);
       // Not only that something failed: the rescued change is gone, check the stock.
       showToast(t('pantry.parkedStepDropped', { name: current.name }), 'warning');
     });
