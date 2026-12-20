@@ -787,3 +787,58 @@ test('#3342: ein gefiltertes Darlehen zeigt in der Ratenliste nur seine eigenen 
     assert.deepEqual(payments(), [1], 'nur die Raten des gefilterten Darlehens');
   });
 });
+
+test('#3342: eine spaete Suchantwort ueberschreibt das geleerte Suchfeld nicht - die Liste bleibt beim Monat', async () => {
+  /** @type {Array<() => void>} */
+  const held = [];
+  const entries = [MIETE, GEHALT, MIETE_SEP];
+  const budgetAnswer = (/** @type {string} */ path) => {
+    const url = new URL(path, 'http://x');
+    const q = url.searchParams.get('q');
+    if (q == null) return { data: structuredClone(entries.filter((e) => String(e.date).startsWith(url.searchParams.get('month') ?? ''))) };
+    // Die Suche haengt, bis der Fall sie freigibt: sie kommt nach dem Leeren an.
+    return new Promise((resolve) => { held.push(() => resolve({ data: structuredClone(entries.filter((e) => /miete/i.test(String(e.title)))), meta: { truncated: false } })); });
+  };
+  await withBudget({ entries, answers: { '/budget': budgetAnswer } }, async (page) => {
+    const ids = () => [...page.container.querySelectorAll('#budget-list .budget-entry')].map((row) => row.getAttribute('data-id')).sort();
+    assert.deepEqual(ids(), ['1', '2'], 'Vorbedingung: der Oktober');
+    const input = /** @type {FakeEl} */ (page.container.querySelector('#budget-ledger-search'));
+    await typeSearch(input, 'miete');
+    assert.equal(held.length, 1, 'Vorbedingung: die Suche ist unterwegs');
+    await typeSearch(input, '');
+    assert.deepEqual(ids(), ['1', '2'], 'Vorbedingung: das geleerte Feld zeigt den Monat');
+    held[0]();
+    await settle(20);
+    // Bei leerem Feld zeichnet die Liste den Monat ohnehin, die Zeilen koennen hier
+    // nicht kippen; was die alte Antwort anrichtet, steht im Zustand, den findEntry()
+    // und die naechste Zeichnung lesen. Die Zeilen misst der Fall darunter.
+    assert.equal(page.state.ledgerResults, null, 'die Treffer der ueberholten Suche bleiben draussen');
+  });
+});
+
+test('#3342: zwei Suchen ueberholen sich - die Liste zeigt die Treffer der letzten, nicht der zuletzt angekommenen', async () => {
+  const MILCH = entryRow({ id: 7, title: 'Milch', amount: -3, category: 'food', date: '2026-10-09' });
+  const entries = [MIETE, GEHALT, MIETE_SEP, MILCH];
+  /** @type {Array<() => void>} */
+  const held = [];
+  const budgetAnswer = (/** @type {string} */ path) => {
+    const url = new URL(path, 'http://x');
+    const q = url.searchParams.get('q');
+    if (q == null) return { data: structuredClone(entries.filter((e) => String(e.date).startsWith(url.searchParams.get('month') ?? ''))) };
+    const answer = { data: structuredClone(entries.filter((e) => String(e.title).toLowerCase().includes(q.toLowerCase()))), meta: { truncated: false } };
+    // "mi" haengt, bis der Fall sie freigibt; "miete" kommt sofort.
+    if (q === 'mi') return new Promise((resolve) => { held.push(() => resolve(answer)); });
+    return answer;
+  };
+  await withBudget({ entries, answers: { '/budget': budgetAnswer } }, async (page) => {
+    const ids = () => [...page.container.querySelectorAll('#budget-list .budget-entry')].map((row) => row.getAttribute('data-id')).sort();
+    const input = /** @type {FakeEl} */ (page.container.querySelector('#budget-ledger-search'));
+    await typeSearch(input, 'mi');
+    assert.equal(held.length, 1, 'Vorbedingung: die erste Suche ist unterwegs');
+    await typeSearch(input, 'miete');
+    assert.deepEqual(ids(), ['1', '5'], 'Vorbedingung: die zweite Suche zeigt ihre Treffer');
+    held[0]();
+    await settle(20);
+    assert.deepEqual(ids(), ['1', '5'], 'die spaet angekommene erste Suche zeichnet ihre Treffer (Milch) nicht ueber die zweite');
+  });
+});
