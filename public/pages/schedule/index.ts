@@ -236,6 +236,11 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: n
   renderShell();
   scheduleMod.scheduleFab = createPageFab({ id: 'schedule-fab', dockLabel: t('newLabel.scheduleShiftType') });
   scheduleMod.root!.querySelector('.schedule-page')?.appendChild(scheduleMod.scheduleFab);
+  // Nur der FAB: createPageFab() baut sein Symbol als Platzhalter, alles
+  // andere der Seite kam aus draw() und traegt seine Symbole schon. Sofort
+  // nach dem Einhaengen, nicht erst nach activateView(): der FAB steht
+  // waehrend des Ladens schon da und waere so lange ein leerer Knopf.
+  window.lucide?.createIcons({ el: scheduleMod.scheduleFab });
   // activateView() statt eines blossen renderPage(): fuer 'statistics'/
   // 'overview' raeumt sie den obigen Reset ins Bild UND laedt frisch nach
   // (genau das, was ein Tab-Wechsel ohnehin tut); fuer 'shifts'/'patterns'
@@ -249,9 +254,6 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: n
   if (window.location.pathname !== resolvedRoute) {
     history.replaceState({ path: resolvedRoute }, '', resolvedRoute);
   }
-  // Nur der FAB: createPageFab() baut sein Symbol als Platzhalter, alles
-  // andere der Seite kam aus draw() und traegt seine Symbole schon.
-  window.lucide?.createIcons({ el: scheduleMod.scheduleFab });
 }
 
 /**
