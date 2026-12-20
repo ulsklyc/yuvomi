@@ -4,11 +4,12 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { beginModalOpen, openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext, isOwnModalOpen, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { mayMatchIngredient } from '../access.ts';
-import { pantryChoices, pantrySelectOptionsHtml, applyHouseholdMatch, offerCurrentPantryItems } from '../pantry-choices.ts';
+import { pantryChoices, pantrySelectOptions, applyHouseholdMatch, offerCurrentPantryItems } from '../pantry-choices.ts';
 import { reportError, stillShown, isSelectedPantryItemGone } from '../errors.ts';
 import { showToast } from '/utils/toast-show.js';
 import { renderIngredientSections } from '../views/detail.ts';
@@ -39,26 +40,26 @@ export async function openPantryMatchModal(recipe: Recipe, ingredientName: strin
   openSharedModal({
     title: t('recipes.ingredientMatchTitle', { name: ingredientName }),
     size: 'sm',
-    content: `
+    mount: (body: HTMLElement) => draw(body, html`
       <p class="form-hint">${t('recipes.ingredientMatchHint')}</p>
-      ${items.length ? `
+      ${items.length ? html`
         <div class="form-group">
           <label class="form-label" for="pantry-match-select">${t('recipes.ingredientMatchLabel')}</label>
           <select id="pantry-match-select" class="form-input">
-            ${pantrySelectOptionsHtml(items, ing.pantry_product_id ?? null)}
+            ${pantrySelectOptions(items, ing.pantry_product_id ?? null)}
           </select>
         </div>
         <div class="modal-panel__footer modal-panel__footer--plain">
           <button class="btn btn--secondary" id="pantry-match-cancel" type="button">${t('common.cancel')}</button>
           <button class="btn btn--primary" id="pantry-match-save" type="button">${t('common.save')}</button>
         </div>
-      ` : `
+      ` : html`
         <p class="form-hint">${t('recipes.ingredientMatchEmpty')}</p>
         <div class="modal-panel__footer modal-panel__footer--plain">
           <button class="btn btn--secondary" id="pantry-match-cancel" type="button">${t('common.close')}</button>
         </div>
       `}
-    `,
+    `),
     onSave(panel) {
       panel.querySelector('#pantry-match-cancel')?.addEventListener('click', () => closeSharedModal());
       panel.querySelector('#pantry-match-save')?.addEventListener('click', async () => {
@@ -148,31 +149,31 @@ export async function openPantryBulkMatchModal(recipe: Recipe) {
     return;
   }
   if (wish.aborted) return;
-  const fields = open.map((ing: RecipeIngredient, i: number) => `
+  const fields = open.map((ing: RecipeIngredient, i: number) => html`
         <div class="form-group">
-          <label class="form-label" for="pantry-bulk-match-${i}">${esc(ing.quantity ? `${ing.quantity} · ${ing.name}` : ing.name)}</label>
+          <label class="form-label" for="pantry-bulk-match-${i}">${ing.quantity ? `${ing.quantity} · ${ing.name}` : ing.name}</label>
           <select id="pantry-bulk-match-${i}" class="form-input" data-ingredient-index="${i}">
-            ${pantrySelectOptionsHtml(items)}
+            ${pantrySelectOptions(items)}
           </select>
-        </div>`).join('');
+        </div>`);
 
   openSharedModal({
     title: t('recipes.ingredientMatchBulkTitle'),
     size: 'sm',
-    content: `
+    mount: (body: HTMLElement) => draw(body, html`
       <p class="form-hint">${t('recipes.ingredientMatchBulkHint')}</p>
-      ${items.length ? `${fields}
+      ${items.length ? html`${fields}
         <div class="modal-panel__footer modal-panel__footer--plain">
           <button class="btn btn--secondary" id="pantry-bulk-match-cancel" type="button">${t('common.cancel')}</button>
           <button class="btn btn--primary" id="pantry-bulk-match-save" type="button">${t('common.save')}</button>
         </div>
-      ` : `
+      ` : html`
         <p class="form-hint">${t('recipes.ingredientMatchEmpty')}</p>
         <div class="modal-panel__footer modal-panel__footer--plain">
           <button class="btn btn--secondary" id="pantry-bulk-match-cancel" type="button">${t('common.close')}</button>
         </div>
       `}
-    `,
+    `),
     onSave(panel) {
       panel.querySelector('#pantry-bulk-match-cancel')?.addEventListener('click', () => closeSharedModal());
       const save = panel.querySelector('#pantry-bulk-match-save');

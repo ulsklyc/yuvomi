@@ -300,32 +300,17 @@ function toggleLoanPayments(button: Element): void {
 }
 
 /**
- * Rate als Zeilen-Ansicht: Betrag in DARLEHENSWÄHRUNG, Vorzeichen aus der Richtung.
+ * Der gekoppelte Budget-Eintrag einer Rate, soweit die Ratenzeile ihn braucht:
+ * seine id (Bearbeiten, data-entry-id) und seine Kategorie (Farbe am Indikator).
  *
- * Nur zum Anzeigen. Der gekoppelte Budget-Eintrag steht in Budget-Währung und trägt
- * Felder, die hier nicht vorkommen - Konto, Sichtbarkeit, Belege. Wer dieses Objekt
- * bearbeiten liesse, schriebe den Ratenbetrag als Budget-Betrag zurück und räumte
- * nebenbei jedes Feld ab, das der Nachbau nicht kennt. Das Bearbeiten lädt deshalb
- * den echten Eintrag, siehe openLoanPaymentEntry().
+ * Mehr steht hier bewusst nicht. Der Eintrag steht in Budget-Währung und trägt
+ * Konto, Sichtbarkeit und Belege; das Bearbeiten lädt deshalb den echten Eintrag,
+ * siehe openLoanPaymentEntry(). Ein Nachbau mit Titel, Betrag und Datum stand hier
+ * früher und wurde von keiner Stelle gelesen (Budget PR 3d-2).
  */
-function loanPaymentToEntry(loan: BudgetLoan, payment: LoanPayment) {
+function loanPaymentEntry(payment: LoanPayment) {
   if (!payment.budget_entry_id) return null;
-  return {
-    id: payment.budget_entry_id,
-    // Fallbacks über t() bzw. leer: der frühere hartkodierte englische Titel und
-    // die deutsche Kategorie „Geschenke & Transfers" waren in 22 von 23 Sprachen
-    // falsch — und die Kategorie ist längst ein Key, kein Anzeigename.
-    title: payment.entry_title || t('budget.loanPaymentTitle', { borrower: loan.borrower }),
-    // budget_loan_payments.amount ist per CHECK immer positiv (Betrag der Rate);
-    // das Vorzeichen trägt der gekoppelte Budget-Eintrag - ohne die Spiegelung
-    // stünde eine Ausgabe in der Zeile als Einnahme.
-    amount: (isBorrowedLoan(loan) ? -1 : 1) * Number(payment.amount || 0),
-    category: payment.entry_category || '',
-    subcategory: payment.entry_subcategory || '',
-    date: payment.paid_date,
-    is_recurring: payment.entry_is_recurring || 0,
-    recurrence_parent_id: payment.entry_recurrence_parent_id || null,
-  };
+  return { id: payment.budget_entry_id, category: payment.entry_category || '' };
 }
 
 /**
@@ -346,7 +331,7 @@ export function loanRowTitle(loan: BudgetLoan, loans: BudgetLoan[] = state.loans
 }
 
 export function renderLoanPaymentEntry(loan: BudgetLoan, payment: LoanPayment, { more = false }: { more?: boolean } = {}): Markup {
-  const entry = loanPaymentToEntry(loan, payment);
+  const entry = loanPaymentEntry(payment);
   const installment = t('budget.loanInstallmentNumber', {
     number: payment.installment_number,
     total: loan.installment_count,
@@ -371,6 +356,8 @@ export function renderLoanPaymentEntry(loan: BudgetLoan, payment: LoanPayment, {
   const flow = borrowed ? 'expenses' : 'income';
   // Rolle `flow` wie in der Einträge-Liste: das Vorzeichen kommt aus dem Zahlformat,
   // nicht aus einem vorangestellten '+' - sonst steht es in RTL-Locales falsch.
+  // Die Rate steht ohne Vorzeichen und in der Waehrung des Darlehens, nicht der des
+  // Haushalts: geliehen fliesst sie ab (minus), verliehen kommt sie zurueck (plus).
   const amountText = amountByRole(
     (borrowed ? -1 : 1) * Number(payment.amount || 0),
     'flow',

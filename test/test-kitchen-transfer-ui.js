@@ -23,7 +23,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { litDocument, markupOf, nodesMarkup, miniDomTakesLitNodes } from './lit-markup.js';
 import { pageSource } from './page-files.js';
 
 /** The meal dialog body as markup (mealFormMarkup returns a template). */
@@ -40,8 +40,10 @@ globalThis.window = globalThis.window ?? {};
 // Toasts ins Leere: der Einkauf ruft `window.yuvomi.showToast` ohne `?.`.
 globalThis.window.yuvomi = { showToast() {}, ...globalThis.window.yuvomi };
 
-const { installMiniDom } = await import('./mini-dom.js');
+const { installMiniDom, MiniElement, MiniText } = await import('./mini-dom.js');
 installMiniDom();
+// Die Rezepte zeichnen seit PR 2c mit lit-html (utils/lit-draw.ts).
+miniDomTakesLitNodes({ MiniElement, MiniText });
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
@@ -188,8 +190,9 @@ for (const [name, modules] of REZEPT_ERLAUBT) {
   test(`Rezept mit ${name}: Knopf da, Handler schickt den Transfer`, async () => {
     await mitListe(async () => {
       await withAccess(modules, async () => {
-        const btn = recipes.shoppingTransferButton(rezept, zutaten);
-        assert.equal(btn?.dataset.action, 'to-shopping');
+        // Seit PR 2c eine Vorlage (lit): gelesen wird ihr Markup.
+        const btn = markupOf(recipes.shoppingTransferButton(rezept, zutaten));
+        assert.match(btn, /^<button [^>]*data-action="to-shopping"/);
         const posts = await recordPosts(() => recipes.transferRecipe(rezept, null));
         assert.deepEqual(posts, ['/recipes/21/to-shopping-list']);
       });
@@ -201,7 +204,7 @@ for (const [name, modules] of KEIN_REZEPT_TRANSFER) {
   test(`Rezept mit ${name}: kein Knopf, und der Handler schickt nichts`, async () => {
     await mitListe(async () => {
       await withAccess(modules, async () => {
-        assert.equal(recipes.shoppingTransferButton(rezept, zutaten), null,
+        assert.equal(markupOf(recipes.shoppingTransferButton(rezept, zutaten)), '',
           '„Auf die Einkaufsliste" fuehrte ins 403');
         const posts = await recordPosts(() => recipes.transferRecipe(rezept, null));
         assert.deepEqual(posts, []);
@@ -385,9 +388,9 @@ test('Mahlzeit bearbeiten: Loeschen steht links im Dialogfuss, beim Anlegen nich
 });
 
 test('Rezept bearbeiten: Loeschen steht links im Dialogfuss - nicht beim Anlegen, nicht beim Spiegel (R8 H10)', () => {
-  loeschenStehtLinks(fussVon(recipes.recipeModalFooterHtml(true, { id: 4, source: 'native' })), 'recipe-delete', 'recipe-cancel');
-  assert.doesNotMatch(recipes.recipeModalFooterHtml(false, null), /recipe-delete/);
-  assert.doesNotMatch(recipes.recipeModalFooterHtml(true, { id: 5, source: 'mealie' }), /recipe-delete/,
+  loeschenStehtLinks(fussVon(markupOf(recipes.recipeModalFooter(true, { id: 4, source: 'native' }))), 'recipe-delete', 'recipe-cancel');
+  assert.doesNotMatch(markupOf(recipes.recipeModalFooter(false, null)), /recipe-delete/);
+  assert.doesNotMatch(markupOf(recipes.recipeModalFooter(true, { id: 5, source: 'mealie' })), /recipe-delete/,
     'gespiegelte Rezepte gehoeren dem Provider - dieselbe Regel wie die Zeilenaktionen');
 });
 
@@ -536,9 +539,9 @@ test('R16: das Detail traegt ein Kopfbild, wenn es ein eigenes Bild gibt - und n
 test('R20: ohne Bild beginnt das Detail mit seinem Inhalt - kein Band, kein Platzhalter', async () => {
   const ohne = document.createElement('div');
   recipes.fillRecipeDetail(ohne, NATIVE_OHNE_BILD);
-  const [first] = ohne.childNodes;
-  assert.equal(first.className, 'recipe-card__meal-types', 'das Detail beginnt mit den Mahlzeiten, nicht mit einem Band');
-  assert.equal(ohne.childNodes.some((node) => /recipe-detail__(?:band|hero)/.test(node?.className ?? '')), false);
+  // Seit PR 2c (lit) kommt der Inhalt als Markup an: gelesen wird es, nicht die Kinder.
+  assert.match(ohne.outerHTML, /^<div><div class="recipe-card__meal-types">/, 'das Detail beginnt mit den Mahlzeiten, nicht mit einem Band');
+  assert.doesNotMatch(ohne.outerHTML, /recipe-detail__(?:band|hero)/);
 
   // Mit Bild bleibt der Hero vorn.
   const mit = document.createElement('div');

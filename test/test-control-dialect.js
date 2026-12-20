@@ -2977,5 +2977,6 @@ test('R24 S9: Karte am Board - Titel bis drei Zeilen, beide Zeichen in einem Ton
 test('R24 S9: "Diese Woche geplant" steht nur, wenn nicht alle Rezepte geplant sind', () => {
   const recipes = pageSource('recipes');
   assert.match(recipes, /const allPlanned = listedRecipes\(\)\.every\(\(r\) => state\.plannedRecipeIds\.has\(r\.id\)\);/);
-  assert.match(recipes, /if \(state\.plannedRecipeIds\.has\(recipe\.id\) && !allPlanned\)/);
+  // Seit Rezepte PR 2c (lit) eine Bedingung im Ausdruck, nicht mehr ein if.
+  assert.match(recipes, /const planned = state\.plannedRecipeIds\.has\(recipe\.id\) && !allPlanned\s*\?/);
 });
