@@ -30,9 +30,9 @@ import type { Recipe } from './types.ts';
  * dieser Dialog noch offen ist - einen inzwischen geoeffneten anderen laesst
  * die Antwort stehen (Codex an #1994).
  *
- * `owner` ist der Container der Seite, VOR der Anfrage gemerkt. Erst nach der Antwort gelesen, waere es nach "Seite verlassen
- * und zurueck" der NEUE Container - und eine spaete Antwort nahme etwas aus
- * dem frisch geladenen Stand, das der Nutzer dort inzwischen wieder angelegt
+ * `owner` ist der Container der Seite, VOR der Anfrage gemerkt. Erst nach der
+ * Antwort gelesen, waere es nach "Seite verlassen und zurueck" der NEUE
+ * Container - und eine spaete Antwort nahme etwas aus dem frisch geladenen Stand, das der Nutzer dort inzwischen wieder angelegt
  * hat (Codex an #2001). Zeigt die Seite nicht mehr diesen Container, bleibt
  * es beim Satz: kein Entfernen, kein Zeichnen.
  *
