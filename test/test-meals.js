@@ -1777,9 +1777,9 @@ test('R9 M6: die Mahlzeit-Zeile traegt den Typ als Vorsatz, der Papierkorb ist m
 });
 
 // Re-Critique 2026-09-28 (P7 / A4 P2-10): "Zutat hinzufuegen" ist in beiden
-// Editoren derselbe Knopf, das Loeschen im Dialogfuss ein Stil. Gemessen an den
-// geoeffneten Dialogen: test-meals-page.js, test-recipes-page.js und
-// test-pantry-page.js.
+// Editoren derselbe Knopf: test-meals-page.js und test-recipes-page.js messen ihn
+// am geoeffneten Dialog. Das Loeschen im Vorrats-Dialog (btn--danger-outline)
+// misst test-pantry-page.js.
 
 // Re-Critique 2026-09-28 (P7 / A4 P2-9): "Mahlzeit hinzufuegen" aus einem
 // Slot fragte zuerst Datum und Mahlzeit - genau das, was der Slot schon weiss;
