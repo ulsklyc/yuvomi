@@ -170,8 +170,8 @@ export async function renderHousekeeping({
       return { panel, config };
     },
     /**
-     * Schickt das Formular `selector` (Pflicht) ab wie der Browser: `elements`
-     * traegt jedes Feld mit Namen, `values` setzt Werte vorher. Wartet, bis
+     * Schickt das Formular `selector` (Pflicht) ab wie der Browser: `values`
+     * setzt Werte vorher, `form.elements` liefert der Fake-DOM. Wartet, bis
      * die Seite nachgezogen hat.
      * @param {string} selector
      * @param {Record<string, string>} [values]
@@ -179,14 +179,11 @@ export async function renderHousekeeping({
     async submit(selector, values = {}) {
       const form = s.doc.querySelector(selector);
       if (!form) throw new Error(`kein Formular: ${selector}`);
-      /** @type {Record<string, any>} */
-      const elements = {};
       for (const field of form.querySelectorAll('[name]')) {
         const name = String(field.getAttribute('name'));
         const value = name in values ? values[name] : (/** @type {any} */ (field).value ?? field.getAttribute('value') ?? '');
-        elements[name] = Object.assign(field, { value, focus() {} });
+        Object.assign(field, { value, focus() {} });
       }
-      Object.assign(form, { elements });
       form.dispatchEvent(/** @type {any} */ ({ type: 'submit' }));
       await settle(40);
     },

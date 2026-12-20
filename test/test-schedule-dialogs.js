@@ -754,4 +754,22 @@ test('form.elements im Fake-DOM: Feldnamen vor Array-Methoden, die Glieder der S
   assert.equal(elements.namedItem('length').value, 'c');
   assert.equal(elements.extra.value, 'd', 'auch ueber die id');
   assert.equal(elements.nope, undefined);
+  assert.equal(elements.filter, undefined, 'keine Array-Methoden, wie im Browser');
+  assert.equal([...elements].length, 4, 'aber durchlaufbar');
+});
+
+// `type` und `name` sind gespiegelt: ohne sie laese serializeForm (modal.js)
+// eine angehakte und eine leere Checkbox gleich, und kein Vergleich saehe den Wechsel.
+test('type und name im Fake-DOM: gespiegelt, mit dem Standard des Browsers', async () => {
+  const { FakeDocument } = await import('./fake-dom.js');
+  const doc = new FakeDocument();
+  doc.body.insertAdjacentHTML('beforeend', '<form><input><input type="checkbox" name="a"><button></button><button type="button"></button><select></select><select multiple></select><textarea></textarea></form><div></div>');
+  const form = /** @type {any} */ (doc.querySelector('form'));
+  assert.deepEqual([...form.children].map((n) => n.type), ['text', 'checkbox', 'submit', 'button', 'select-one', 'select-multiple', 'textarea']);
+  assert.deepEqual([...form.children].slice(0, 2).map((n) => n.name), ['', 'a']);
+  const div = /** @type {any} */ (doc.querySelector('div'));
+  assert.deepEqual([div.type, div.name], [undefined, undefined]);
+  const before = await dirtySnapshot(form);
+  form.children[1].checked = true;
+  assert.ok(await dirtySnapshot(form) !== before, 'der Verwerfen-Vergleich sieht den Haken');
 });

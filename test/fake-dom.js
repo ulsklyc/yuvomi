@@ -443,6 +443,25 @@ export class FakeElement {
     return up === this.ownerDocument.documentElement && !this.ownerDocument.closed;
   }
 
+  // `type` und `name` wie im Browser gespiegelt: ohne Attribut gilt der
+  // Standard des Elements, und Formular-Leser (serializeForm im Modal) sehen
+  // eine Checkbox als Checkbox. An Elementen ohne diese Eigenschaft bleibt sie
+  // undefined, solange das Attribut fehlt.
+  /** @returns {string | undefined} */
+  get type() {
+    const given = this.getAttribute('type')?.toLowerCase();
+    if (this.tag === 'input') return given || 'text';
+    if (this.tag === 'button') return given || 'submit';
+    if (this.tag === 'select') return this.hasAttribute('multiple') ? 'select-multiple' : 'select-one';
+    if (['textarea', 'fieldset', 'output'].includes(this.tag)) return this.tag;
+    return given;
+  }
+  set type(v) { this.setAttribute('type', v); }
+  /** @returns {string | undefined} */
+  get name() {
+    return this.getAttribute('name') ?? (['input', 'button', 'select', 'textarea', 'fieldset', 'output', 'form'].includes(this.tag) ? '' : undefined);
+  }
+  set name(v) { this.setAttribute('name', v); }
   get id() { return this.getAttribute('id') ?? ''; }
   set id(v) { this.setAttribute('id', v); }
   get className() { return this.getAttribute('class') ?? ''; }
@@ -474,14 +493,13 @@ export class FakeElement {
     controls.namedItem = named;
     controls.item = (/** @type {number} */ i) => controls[i] ?? null;
     // Wie HTMLFormControlsCollection: nur deren eigene Glieder (length, item,
-    // namedItem) und Indizes gehen vor; jeder andere Name ist zuerst ein Feld -
-    // ein Feld name="values" oder "find" ist das Feld, keine Array-Methode.
+    // namedItem) und Indizes gehen vor; jeder andere Name ist ein Feld oder
+    // nichts - Array-Methoden wie filter hat die Sammlung im Browser nicht.
     const own = new Set(['length', 'item', 'namedItem']);
     return new Proxy(controls, {
       get(target, key, receiver) {
         if (typeof key === 'string' && !own.has(key) && !/^\d+$/.test(key)) {
-          const field = named(key);
-          if (field) return field;
+          return named(key) ?? /** @type {any} */ (Object.prototype)[key];
         }
         return Reflect.get(target, key, receiver);
       },

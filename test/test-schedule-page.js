@@ -509,12 +509,14 @@ const WEEK = ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-1
 /** @param {any} el */
 const overviewGeometry = (el) => {
   const cls = String(el.getAttribute?.('class') ?? '');
+  // Wie im Browser wandert der Inhalt mit dem Stand des Ports, senkrecht wie waagerecht.
+  const port = el.closest?.('.schedule-overview__scroll');
+  const up = port?.scrollTop ?? 0;
   if (cls.includes('schedule-overview__scroll')) return { left: 0, top: 0, width: 400, height: 13 * HOUR, scrollHeight: 24 * HOUR, scrollWidth: 64 + 7 * 130 };
-  if (cls.includes('schedule-overview__grid')) return { left: 0, top: 0, width: 64 + 7 * 130, height: 24 * HOUR };
-  if (cls.includes('schedule-overview__times')) return { left: 0, top: 0, width: 64, height: 24 * HOUR };
-  // Wie im Browser wandert eine Spalte mit dem waagerechten Stand des Ports.
-  if (cls.split(/\s+/).includes('schedule-overview__day')) return { left: 64 + WEEK.indexOf(el.getAttribute('data-date')) * 130 - (el.closest('.schedule-overview__scroll')?.scrollLeft ?? 0), top: 0, width: 130, height: 24 * HOUR };
-  if (cls.split(/\s+/).includes('schedule-overview__block')) return { left: 0, top: 6 * HOUR, width: 130, height: 8 * HOUR };
+  if (cls.includes('schedule-overview__grid')) return { left: 0, top: -up, width: 64 + 7 * 130, height: 24 * HOUR };
+  if (cls.includes('schedule-overview__times')) return { left: 0, top: -up, width: 64, height: 24 * HOUR };
+  if (cls.split(/\s+/).includes('schedule-overview__day')) return { left: 64 + WEEK.indexOf(el.getAttribute('data-date')) * 130 - (port?.scrollLeft ?? 0), top: -up, width: 130, height: 24 * HOUR };
+  if (cls.split(/\s+/).includes('schedule-overview__block')) return { left: 0, top: 6 * HOUR - up, width: 130, height: 8 * HOUR };
   return null;
 };
 test('die Uebersicht oeffnet auf der laufenden Stunde und auf heute; Blaettern behaelt den Stand, Heute richtet neu aus', async () => {
@@ -552,6 +554,10 @@ test('die Uebersicht oeffnet auf der laufenden Stunde und auf heute; Blaettern b
       from().scrollLeft = left;
       from().dispatchEvent(new (/** @type {any} */ (globalThis).Event)('scroll'));
       assert.equal(to().scrollLeft, left, 'das Gegenstueck folgt');
+      // Das Gegenstueck meldet sein eigenes Rollen im selben Bild: wer fuehrt, bleibt stehen.
+      to().scrollLeft = left - 1;
+      to().dispatchEvent(new (/** @type {any} */ (globalThis).Event)('scroll'));
+      assert.equal(from().scrollLeft, left, 'das Echo rollt nicht zurueck');
       await nextFrame();
     }
   });
@@ -569,6 +575,7 @@ test('die Uebersicht oeffnet auf der laufenden Stunde und auf heute; Blaettern b
 // Zone des Testlaufs. 08:30 UTC ist dort 21:30 am 13. und 22:30 am 14.
 test('die Ausrichtung folgt der Haushaltsuhr, nicht der Uhr des Geraets', async () => {
   const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
+  const { hourOffset } = await import('../public/utils/time-grid.js');
   const saved = process.env.TZ;
   try {
     for (const device of ['UTC', 'Asia/Tokyo']) {
@@ -580,6 +587,9 @@ test('die Ausrichtung folgt der Haushaltsuhr, nicht der Uhr des Geraets', async 
           assert.equal(port.scrollTop, (hour - 12) * HOUR, `${zone} auf ${device}: die Stunde des Haushalts unten im Bild`);
           assert.equal(port.scrollLeft, dayIndex * 130, `${zone} auf ${device}: der Tag des Haushalts`);
           assert.equal(at(page.container, '.week-view__day-num--today').textContent.trim(), dayNum, `${zone} auf ${device}: der Heute-Kreis`);
+          const lines = [...page.container.querySelectorAll('.week-view__now-line')];
+          assert.deepEqual(lines.map((l) => [/** @type {any} */ (l.closest('.schedule-overview__day')).dataset.date, l.getAttribute('style')]),
+            [[`2026-10-${dayNum}`, `top:${hourOffset(hour * 60 + 30)};`]], `${zone} auf ${device}: die Jetzt-Linie`);
         });
       }
     }
@@ -660,7 +670,9 @@ const scriptedStyles = (root) => [root, ...root.querySelectorAll('*')].flatMap((
 // Rollen: deshalb mit Geometrie, den Port mitten in einem Block gerollt.
 test('die Woche traegt kein Layout aus Skript: keine feste Spur, kein Nachlauf, keine Klebekante, kein Titelstil', async () => {
   const entries = [{ date_key: '2026-10-14', user_id: 1, source: 'pattern', shift_type: shiftTypeRow({ start_time: '06:00', end_time: '14:00' }) }];
-  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', rect: overviewGeometry, answers: { ...PLAN, '/schedule/entries': { data: { entries, warnings: [] } } } }, async (page) => {
+  await withSchedule({ types: [shiftTypeRow()], path: '/schedule/overview', rect: overviewGeometry,
+    computed: (/** @type {any} */ el) => (el?.classList?.contains('schedule-toolbar') ? { top: '-35px' } : {}),
+    answers: { ...PLAN, '/schedule/entries': { data: { entries, warnings: [] } } } }, async (page) => {
     assert.equal(page.container.querySelectorAll('.schedule-overview__block').length, 1);
     const body = at(page.container, '.schedule-body');
     const inline = () => [...body.querySelectorAll('[style]')].map((n) => String(n.getAttribute('style')));
@@ -669,11 +681,22 @@ test('die Woche traegt kein Layout aus Skript: keine feste Spur, kein Nachlauf, 
     assert.ok(!before.some((v) => /220px|minmax\(/.test(v)), `keine feste Spur: ${before.join(' | ')}`);
     assert.deepEqual(scriptedStyles(body), [], 'nach dem Aufbau setzt kein Skript einen Stil');
     const port = at(body, '.schedule-overview__scroll');
+    // Was eine Titelrechnung am Block messen wuerde (der Fake-DOM kennt kein offsetTop).
+    const block = at(body, '.schedule-overview__block');
+    for (const part of block.children) part.offsetTop = 4;
     port.scrollTop = 9 * HOUR; // mitten in der Schicht von 06:00 bis 14:00
+    const box = block.getBoundingClientRect();
+    assert.ok(box.top < 0 && box.top + box.height > 0, 'der Block laeuft unter der Oberkante des Ports durch');
     port.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('scroll'));
     await nextFrame();
     assert.deepEqual(scriptedStyles(body), [], 'auch beim Rollen nicht');
     assert.deepEqual(inline(), before, 'und kein Stil im Markup aendert sich');
+    // Der Nachlauf entstand nur beim Reiterwechsel mit angedocktem Kopf.
+    at(page.container, '.schedule-toolbar').classList.add('is-docked');
+    await (await import('../public/pages/schedule/index.ts')).update({ path: '/schedule/patterns' });
+    await settle(30);
+    assert.ok(Boolean(body.querySelector('.schedule-library--patterns')), 'die Planung steht');
+    assert.deepEqual(scriptedStyles(body), [], 'auch der Reiterwechsel mit angedocktem Kopf setzt keinen Nachlauf');
   });
 });
 
