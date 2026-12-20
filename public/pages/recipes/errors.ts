@@ -2,13 +2,14 @@
  * Part of the recipes page; the entry and the order of the layers: recipes/index.ts.
  */
 
-import { isOwnModalOpen, closeModal as closeSharedModal, refocusAfterRender } from '/components/modal.js';
+import { refocusAfterRender } from '/components/modal.js';
 import { showToast } from '/utils/toast-show.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
 import { state, recipesMod } from './state.ts';
 import { renderSourceFilter } from './views/source-filter.ts';
 import { renderRecipeList } from './views/list.ts';
+import type { DialogHandle } from '/components/modal.js';
 import type { Recipe } from './types.ts';
 
 /**
@@ -24,20 +25,20 @@ import type { Recipe } from './types.ts';
  * verspaetete Antwort ersetzte sonst, was der Nutzer inzwischen getan hat,
  * und die Objekte, die ein offener Dialog haelt (Zuschnitt nach Codex an
  * #2001). Die Aufrufstelle nennt, worum es ging (`recipeId`, `ingredientName`,
- * `listId`). `dialog` ist der Modal-Kontext der Handlung
- * (`captureModalContext()` vor der Anfrage): geschlossen wird nur, wenn genau
+ * `listId`). `dialog` ist der Griff des Dialogs, aus dem die Handlung kam (die
+ * Rueckgabe von `openModal()`): geschlossen wird nur, wenn genau
  * dieser Dialog noch offen ist - einen inzwischen geoeffneten anderen laesst
  * die Antwort stehen (Codex an #1994).
  *
- * `owner` ist der Container der Seite, VOR der Anfrage gemerkt (wie
- * `dialog`). Erst nach der Antwort gelesen, waere es nach "Seite verlassen
- * und zurueck" der NEUE Container - und eine spaete Antwort nahme etwas aus
- * dem frisch geladenen Stand, das der Nutzer dort inzwischen wieder angelegt
- * hat (Codex an #2001). Zeigt die Seite nicht mehr diesen Container, bleibt
- * es beim Satz: kein Entfernen, kein Zeichnen.
+ * `owner` ist der Container der Seite, VOR der Anfrage gemerkt. Erst nach der
+ * Antwort gelesen, waere es nach "Seite verlassen und zurueck" der NEUE
+ * Container - und eine spaete Antwort nahme etwas aus dem frisch geladenen
+ * Stand, das der Nutzer dort inzwischen wieder angelegt hat (Codex an #2001).
+ * Zeigt die Seite nicht mehr diesen Container, bleibt es beim Satz: kein
+ * Entfernen, kein Zeichnen.
  *
  * @param {unknown} err
- * @param {{ owner?: object|null, fallbackKey?: string, dialog?: object|null, recipeId?: number|null,
+ * @param {{ owner?: object|null, fallbackKey?: string, dialog?: DialogHandle|null, recipeId?: number|null,
  *   recipeRef?: object|null, ingredientName?: string|null, listId?: number|null }} [options]
  */
 export async function reportError(err: unknown, {
@@ -46,7 +47,7 @@ export async function reportError(err: unknown, {
 }: {
   owner?: HTMLElement | null;
   fallbackKey?: string;
-  dialog?: { overlay?: Element | null; signal?: AbortSignal; route?: string; pageRoot?: Element | null; _controller?: AbortController } | null;
+  dialog?: DialogHandle | null;
   recipeId?: number | null;
   recipeRef?: Recipe | null;
   ingredientName?: string | null;
@@ -54,7 +55,7 @@ export async function reportError(err: unknown, {
 } = {}) {
   showToast(errorSentence(err, fallbackKey), 'danger');
   if (!isGone(err)) return;
-  if (dialog && isOwnModalOpen(dialog)) await closeSharedModal({ force: true });
+  if (dialog?.isOpen()) await dialog.close({ force: true });
   // Wer die Seite inzwischen verlassen hat (oder neu betreten), bekommt weder
   // seinen Stand angefasst noch etwas gezeichnet.
   if (!stillShown(owner)) return;

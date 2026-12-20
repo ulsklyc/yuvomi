@@ -1781,16 +1781,10 @@ test('R9 M6: die Mahlzeit-Zeile traegt den Typ als Vorsatz, der Papierkorb ist m
 // beide auf ingredientRowHTML; der Loeschen-Knopf im Dialogfuss zwei Stile
 // (Vorrat ghost, Mahlzeit/Rezept outline).
 test('Kueche: "Zutat hinzufuegen" ist in beiden Editoren derselbe Knopf, Dialog-Loeschen ein Stil', () => {
-  const recipesSrc = pageSource('recipes');
   const pantrySrc = pageSource('pantry');
-  const btn = (src, id) => new RegExp(`<button class="([^"]*)"[^>]*id="${id}"[^>]*>\\s*<i data-lucide="plus"`).exec(src);
   // Der Knopf der Mahlzeit traegt `btn btn--secondary` mit dem Plus zuerst und
   // keinen Modulton aus meals.css - gemessen am geoeffneten Dialog in
-  // test-meals-page.js. Der Rezept-Editor spricht denselben Dialekt.
-  const recipe = btn(recipesSrc, 'recipe-add-ingredient');
-  assert(recipe, 'der Rezept-Knopf traegt das Plus als erstes Kind');
-  const dialect = (cls) => cls.split(/\s+/).filter((c) => c.startsWith('btn')).join(' ');
-  assert(dialect(recipe[1]) === 'btn btn--secondary', `Rezept (${recipe[1]}) spricht anders als die Mahlzeit (btn btn--secondary)`);
+  // test-meals-page.js, der des Rezepts in test-recipes-page.js.
   assert(!/btn--danger-ghost/.test(pantrySrc), 'Vorrat: Loeschen im Dialogfuss wie Mahlzeit und Rezept (btn--danger-outline)');
   assert(/class="btn btn--danger-outline pantry-form__delete"/.test(pantrySrc), 'Vorrat: btn--danger-outline');
 });
@@ -1825,35 +1819,10 @@ test('Mahlzeit-Dialog: Name zuerst auf jedem Weg, Mahlzeitart als Chips wie im R
 // expandIn/collapseOut auf. Seit R19 (Critique 2026-10-16, "Zeilentipp hat
 // vier Bedeutungen") gibt es ihn nicht mehr: mobil OEFFNET die Zeile das
 // Rezept als Leseblatt (openDetailView), wie Kontakte, Inventar, Aufgaben.
-test('Rezepte mobil: die Zeile oeffnet ein Leseblatt, sie klappt nichts auf', () => {
-  const recipesSrc = pageSource('recipes');
-  // Eine Funktion bis zu ihrem Ende: seit dem Schnitt (Rezepte PR 2) steht syncRowMode() nicht mehr dahinter.
-  const narrowStart = recipesSrc.indexOf('function openRecipeNarrow(');
-  const narrow = recipesSrc.slice(narrowStart, recipesSrc.indexOf('\n}\n', narrowStart) + 2);
-  assert(/if \(btn\.dataset\.action === 'open-detail'\) \{\s*openRecipeSheet\(recipe\);/.test(narrow), 'der Tipp oeffnet das Leseblatt');
-  assert(!/expandIn|collapseOut|aria-expanded/.test(narrow), 'kein Aufklapper mehr');
-  const sheet = recipesSrc.slice(recipesSrc.indexOf('function openRecipeSheet('), recipesSrc.indexOf('function openRecipeNarrow('));
-  assert(/openDetailView\(\{/.test(sheet), 'dasselbe Blatt wie die anderen Module');
-  assert(/fillRecipeDetail\(detail, recipe\)/.test(sheet), 'derselbe Inhalt wie die Detailspalte');
-  assert(/narrow: 'sheet'/.test(recipesSrc), 'der Baustein fuehrt die Rezepte unter der Schwelle als Blatt');
-  assert(!/class="recipe-detail"[^]*?hidden = true|detail\.hidden = true/.test(recipesSrc), 'kein verstecktes Panel je Zeile');
-});
-
 // Re-Critique 2026-09-28 (P7 / A4 P2-7): die Mahlzeit-Typen im
 // Rezeptformular waren native Checkbox PLUS Farbbadge je Option -
 // Doppelkodierung, und der Kanon nennt die native Checkbox fuer Mehrfachauswahl
 // unter "Nicht mehr". Jetzt Umschalt-Chips (`filter-chip`, aria-pressed).
-test('Rezeptformular: Mahlzeit-Typen sind Umschalt-Chips mit aria-pressed, ohne Checkbox und Badge', () => {
-  const recipesSrc = pageSource('recipes');
-  const group = recipesSrc.slice(recipesSrc.indexOf('id="recipe-meal-types"'), recipesSrc.indexOf('id="recipe-meal-types"') + 700);
-  assert(/<button type="button" class="filter-chip recipe-meal-types__chip"[^>]*data-meal-type="\$\{option\.key\}"[^>]*aria-pressed=/.test(group),
-    'jede Option ist ein Umschalt-Chip');
-  assert(!/type="checkbox"/.test(group), 'keine native Checkbox mehr');
-  assert(!/meal-type-badge/.test(group), 'kein zweites Farbzeichen je Option');
-  assert(/role="group" aria-labelledby="recipe-meal-types-label"/.test(recipesSrc), 'die Chips sind eine benannte Gruppe');
-  assert(/#recipe-meal-types \[aria-pressed="true"\]/.test(recipesSrc), 'gespeichert wird, was gedrueckt ist');
-});
-
 // Re-Critique 2026-09-28 (P7 / A4 P2-7): die Zutatenzeile teilte drei Felder
 // in EINER Flex-Reihe - im 520px-Dialog las sich die Kategorie als
 // "Fleisch &...", mobil blieben ihr rund 100px. Regel: der Name steht allein
@@ -1881,8 +1850,7 @@ test('Zutatenzeile: Name allein in Zeile eins, Menge und Kategorie teilen Zeile 
 // Lupe". Die Zeile unter der Kuechen-Leiste traegt nur die Suche - dort bleibt
 // sie ein Feld (`.page-search--field`), statt zur Icon-Form zu schrumpfen.
 test('R19: die Rezeptsuche ist mobil ein Feld, keine Lupe in einer eigenen Zeile', () => {
-  const recipes = pageSource('recipes');
-  assert(/className: 'recipes-search page-toolbar__center page-search--field'/.test(recipes), 'die Rezeptsuche traegt --field');
+  // Die Rezeptsuche misst test-recipes-page.js am gezeichneten Kopf.
   // R20 (Re-Critique 2026-10-17 a2 P2-4): der Vorrat ebenso - seine Zeile trug
   // nur Lupe und Ortsnadel (65px fuer zwei Icons).
   const pantry = pageSource('pantry');
@@ -1911,8 +1879,7 @@ test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialoge
   assert(/background:\s*var\(--meal-type-dot/.test(dot?.body ?? ''), 'der Punkt nimmt den Ton');
   const html = modalMarkup(mealsUi, { mode: 'create', date: '2026-09-21', mealType: 'dinner' });
   assert(/class="filter-chip meal-type-chip[^"]*"[^>]*data-meal-type="dinner"/.test(html), 'der Mahlzeit-Dialog baut die Chips mit data-meal-type');
-  const recipes = pageSource('recipes');
-  assert(/class="filter-chip recipe-meal-types__chip" data-meal-type=/.test(recipes), 'der Rezept-Dialog ebenso');
+  // Den Rezept-Dialog misst test-recipes-page.js.
 });
 
 // --------------------------------------------------------

@@ -2920,7 +2920,7 @@ test('R24 G5-Kontakte-P3-2 / G3-Rezepte-P3-3: Seltenes steht im Mehr-Menue des F
   assert.match(view, /function footerMoreMenuEl\(actions, close\)/);
   assert.match(view, /if \(action\.more && folds\)/, 'nur falten, wenn daneben noch etwas steht');
   assert.match(pageSource('contacts'), /id: 'contact-detail-export',[\s\S]{0,200}more: true/);
-  assert.match(pageSource('recipes'), /id: 'recipe-detail-duplicate'[^}]*more: true/);
+  // Die Rezepte: test-recipes-page.js, am Leseblatt.
 });
 
 test('R24 G0-Inv-5 / G4-Notizen-P3-2: die Notizkarte hat den Kartenradius, ihr Checklisten-Ring 20px', () => {
@@ -2974,9 +2974,3 @@ test('R24 S9: Karte am Board - Titel bis drei Zeilen, beide Zeichen in einem Ton
   assert.ok(!rules.some((r) => r.selector.trim() === '.day-header__date' && /margin-inline-start:\s*auto/.test(r.body)), 'das Datum rueckt nicht mehr an den Rand');
 });
 
-test('R24 S9: "Diese Woche geplant" steht nur, wenn nicht alle Rezepte geplant sind', () => {
-  const recipes = pageSource('recipes');
-  assert.match(recipes, /const allPlanned = listedRecipes\(\)\.every\(\(r\) => state\.plannedRecipeIds\.has\(r\.id\)\);/);
-  // Seit Rezepte PR 2c (lit) eine Bedingung im Ausdruck, nicht mehr ein if.
-  assert.match(recipes, /const planned = state\.plannedRecipeIds\.has\(recipe\.id\) && !allPlanned\s*\?/);
-});

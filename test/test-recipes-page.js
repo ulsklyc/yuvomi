@@ -1,0 +1,404 @@
+/**
+ * Modul: Rezepte als Programm (Phase 4, Rezepte PR 3).
+ * Zweck: Die echte `render()` aus public/pages/recipes/index.ts zeichnet in den
+ *        Baum aus test/fake-dom.js (test/recipes-harness.js), mit dem ECHTEN
+ *        Baustein utils/master-detail.js. Gemessen wird, was die Seite tut: was
+ *        ein abgeschaltetes Modul wegnimmt und nicht mehr abfragt, wann der
+ *        Sammelknopf der Zuordnung steht, was unter der Schwelle NICHT
+ *        ausgewaehlt wird, was Dialoge zeigen und an den Server schicken.
+ *        #3385: fuenf Zustaende, die vorher keine Suite zeichnete.
+ * Ausfuehren: npm run test:recipes-page
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { withRecipes, recipeRow, ingredient, settle, RECIPES, PANTRY } from './recipes-harness.js';
+
+/**
+ * Das erste Element unter `root`, das `selector` trifft - Pflicht.
+ * @param {any} root @param {string} selector @returns {any}
+ */
+const at = (root, selector) => {
+  const el = root.querySelector(selector);
+  assert.ok(el, `${selector} steht`);
+  return el;
+};
+/** @param {any} root @param {string} selector @returns {any[]} */
+const all = (root, selector) => [...root.querySelectorAll(selector)];
+/** Die Titel der Zeilen mit „Diese Woche geplant". @param {any} container */
+const plannedRows = (container) => all(container, '.recipe-row-item')
+  .filter((row) => row.querySelector('.recipe-row__planned')).map((row) => at(row, '.list-row__name').textContent);
+const LISTS = [{ id: 3, name: 'Wochenmarkt' }];
+
+// ── Abgeschaltete Module (#3385, Rechte) ────────────────────────────────────
+
+test('#3385: ist der Vorrat abgeschaltet, zeigt das Rezept nichts von ihm - auch mit Schreibrecht am Vorrat', async () => {
+  const PANTRY_PARTS = '.recipe-detail__ingredient-match, [data-action="match-ingredients"], [data-action="take-from-pantry"]';
+  // Gegenprobe: dasselbe Konto, das Modul an - alle drei stehen.
+  await withRecipes({}, ({ pane }) => {
+    assert.deepEqual(all(pane(), PANTRY_PARTS).map((el) => el.dataset.action), ['match-ingredient', 'match-ingredients', 'take-from-pantry']);
+  });
+  await withRecipes({ disabled: ['pantry'] }, async ({ pane, asked, opened, recipes, state }) => {
+    assert.equal(all(pane(), '.recipe-detail__ingredient').length, 3, 'Vorbedingung: das Curry mit seinen Zutaten steht');
+    assert.deepEqual(all(pane(), PANTRY_PARTS).map((el) => el.textContent), []);
+    // Die Handlung selbst, am Markup vorbei gerufen: weder Abruf noch Dialog.
+    await recipes.openPantryMatchModal(state.recipes[0], 'Kokosmilch');
+    await recipes.openPantryBulkMatchModal(state.recipes[0]);
+    await recipes.takeRecipeFromPantry(state.recipes[0], null);
+    assert.deepEqual(asked.filter((path) => path.includes('pantry')), []);
+    assert.equal(opened.length, 0);
+  });
+});
+
+test('#3385: ist der Essensplan abgeschaltet, fragt die Seite ihn nicht und nennt keine Zeile geplant', async () => {
+  const meals = [{ id: 1, recipe_id: 5 }, { id: 2, recipe_id: null }];
+  await withRecipes({ meals }, ({ container, asked }) => {
+    assert.equal(asked.filter((path) => path === '/meals').length, 1);
+    assert.deepEqual(plannedRows(container), ['Porridge'], 'Gegenprobe: an nennt sie das geplante Rezept');
+  });
+  // Ein frueherer Besuch hatte den Plan noch geladen: auch der Rest davon geht.
+  await withRecipes({ meals, disabled: ['meals'], preset: { plannedRecipeIds: new Set([12]) } }, ({ container, asked, rows }) => {
+    assert.equal(rows().length, 3, 'Vorbedingung: die Liste steht');
+    assert.deepEqual(asked.filter((path) => path.startsWith('/meals')), []);
+    assert.deepEqual(plannedRows(container), []);
+  });
+});
+
+// ── Vorrats-Zuordnung ───────────────────────────────────────────────────────
+
+test('#3385: der Sammelknopf steht nur, solange eine Zutat offen ist; die Zeile nennt nur bestehende Zuordnungen', async () => {
+  await withRecipes({ search: '?open=5' }, ({ pane }) => {
+    assert.equal(at(pane(), '.split-view__detail-title').textContent, 'Porridge', 'Vorbedingung: das ganz zugeordnete Rezept');
+    assert.deepEqual(all(pane(), '.recipe-detail__ingredient-match').map((el) => el.textContent), ['Haferflocken']);
+    assert.equal(pane().querySelector('[data-action="match-ingredients"]'), null);
+  });
+  await withRecipes({ search: '?open=12' }, ({ pane }) => {
+    // Je Zeile: der Name des Produkts oder nichts - kein „nicht zugeordnet" an jeder offenen Zutat.
+    assert.deepEqual(all(pane(), '.recipe-detail__ingredient').map((row) => row.querySelector('.recipe-detail__ingredient-match')?.textContent ?? null),
+      ['Rote Linsen', null, null]);
+    assert.doesNotMatch(pane().textContent, /ingredientMatchNone/);
+    const bulk = all(pane(), '[data-action="match-ingredients"]');
+    assert.deepEqual(bulk.map((el) => el.textContent), ['recipes.ingredientMatchOpen{"count":2}']);
+    assert.ok(at(pane(), '.recipe-detail__ingredients-section').contains(bulk[0]), 'im Abschnitt der Zutaten');
+  });
+});
+
+test('Gleich geschriebene offene Zutaten sind EINE Frage: der Knopf zaehlt sie einmal, der Dialog zeigt die erste (#1448)', async () => {
+  const recipes = [recipeRow(12, 'Teig', { ingredients: [
+    ingredient(1, 'Salz', { quantity: '1 TL' }), ingredient(2, 'Mehl', { quantity: '300 g' }), ingredient(3, '  salz ', { quantity: '1 Prise' }),
+  ] })];
+  await withRecipes({ recipes }, async ({ pane, tap, openDialog }) => {
+    assert.equal(all(pane(), '.recipe-detail__ingredient').length, 3, 'Vorbedingung: alle drei Zutaten stehen');
+    assert.equal(at(pane(), '[data-action="match-ingredients"]').textContent, 'recipes.ingredientMatchOpen{"count":2}');
+    await tap('[data-action="match-ingredients"]', pane());
+    const { panel } = await openDialog();
+    assert.deepEqual(all(panel, '.form-label').map((el) => el.textContent), ['1 TL · Salz', '300 g · Mehl']);
+  });
+});
+
+test('Das Detail: Zutaten und Notizen stehen je unter einer Ueberschrift, eine Stufe unter dem Rezepttitel', async () => {
+  await withRecipes({}, ({ pane }) => {
+    assert.deepEqual(all(pane(), 'h2, h3').map((el) => [el.tagName.toLowerCase(), el.textContent]).slice(-3),
+      [['h2', 'Linsencurry'], ['h3', 'recipes.ingredientsLabel'], ['h3', 'recipes.notesLabel']]);
+    const sections = all(pane(), '.recipe-detail__section');
+    assert.ok(sections[0].querySelector('h3') && sections[0].querySelector('.recipe-detail__ingredients'));
+    assert.ok(sections[1].querySelector('h3') && sections[1].querySelector('.recipe-detail__notes'));
+  });
+});
+
+test('#3385: beide Zuordnungsdialoge sind kleine Dialoge, nennen ihre Reichweite und fragen nach dem Produkt', async () => {
+  await withRecipes({}, async ({ pane, tap, openDialog, opened }) => {
+    await tap('[data-action="match-ingredient"]', pane());
+    const single = await openDialog();
+    assert.equal(single.config.size, 'sm');
+    assert.equal(single.config.title, 'recipes.ingredientMatchTitle{"name":"Linsen"}');
+    assert.deepEqual(all(single.panel, '.form-hint').map((el) => el.textContent), ['recipes.ingredientMatchHint']);
+    assert.deepEqual(all(single.panel, 'option').map((el) => [el.getAttribute('value'), el.hasAttribute('selected')]),
+      [['', false], ['34', false], ['31', true], ['33', false]], 'die Produkte in der Reihenfolge der Antwort, das zugeordnete gewaehlt');
+    assert.equal(all(single.panel, 'option')[0].textContent, 'recipes.ingredientMatchNone');
+
+    await tap('[data-action="match-ingredients"]', pane());
+    const bulk = await openDialog();
+    assert.equal(bulk.config.size, 'sm');
+    assert.deepEqual(all(bulk.panel, '.form-hint').map((el) => el.textContent), ['recipes.ingredientMatchBulkHint']);
+    assert.deepEqual(all(bulk.panel, '.form-label').map((el) => el.textContent), ['1 Dose · Kokosmilch', '2 · Limette']);
+    assert.equal(opened.length, 2);
+  });
+});
+
+test('Zuordnen: der Sammeldialog schickt das Produkt je gewaehlter Zutat, danach zaehlt der Knopf neu', async () => {
+  const answers = {
+    'PUT /recipes/12/ingredient-match': (/** @type {string} */ _path, /** @type {any} */ body) => ({
+      data: { pantry_product_id: body.pantryProductId, pantry_product_name: 'Kokosmilch' },
+    }),
+  };
+  await withRecipes({ answers }, async ({ pane, tap, openDialog, asked, bodies }) => {
+    await tap('[data-action="match-ingredients"]', pane());
+    const { panel } = await openDialog();
+    // Das ERSTE Feld bleibt leer: wer nach der Stelle in der Auswahl statt nach dem Feld zaehlt, trifft die falsche Zutat.
+    at(panel, '#pantry-bulk-match-0').value = '';
+    at(panel, '#pantry-bulk-match-1').value = '34';
+    await tap('#pantry-bulk-match-save', panel);
+    assert.deepEqual(asked.filter((path) => path.startsWith('PUT')), ['PUT /recipes/12/ingredient-match'], 'die leere Auswahl schickt nichts');
+    assert.deepEqual(bodies.at(-1), { name: 'Limette', pantryProductId: 34 });
+    assert.deepEqual(all(pane(), '.recipe-detail__ingredient').map((row) => row.querySelector('.recipe-detail__ingredient-match')?.textContent ?? null),
+      ['Rote Linsen', null, 'Kokosmilch']);
+    assert.equal(at(pane(), '[data-action="match-ingredients"]').textContent, 'recipes.ingredientMatchOpen{"count":1}');
+  });
+});
+
+// ── Liste + Detail ──────────────────────────────────────────────────────────
+
+test('#3385: unter der Schwelle waehlt die Seite ihr eigenes neues Rezept nicht aus; daneben schon', async () => {
+  const copy = recipeRow(40, 'Auflauf (Kopie)', { ingredients: [ingredient(401, 'Nudeln', { quantity: '500 g' })] });
+  // Der Quellenfilter zeigt nur Mealie; die Kopie ist ein eigenes Rezept und faellt heraus.
+  const options = { answers: { 'POST /recipes': { data: copy } }, preset: { sourceFilter: 'mealie' } };
+  await withRecipes({ ...options, split: false }, async ({ recipes, state, rows, container, pane, sheets }) => {
+    assert.deepEqual(rows(), ['Auflauf'], 'Vorbedingung: der Filter steht');
+    await recipes.duplicateRecipe(state.recipes[2]);
+    assert.equal(state.recipes.length, 4, 'Vorbedingung: die Kopie ist da');
+    assert.equal(state.sourceFilter, 'mealie', 'ohne Spalte faellt der Filter nicht');
+    assert.deepEqual(rows(), ['Auflauf']);
+    assert.equal(globalThis.location.search, '');
+    assert.equal(container.querySelector('.recipe-row-item [aria-current], .recipe-row-item[aria-current]'), null);
+    assert.equal(pane().querySelector('.split-view__detail-title'), null, 'die Spalte ist nicht gezeichnet');
+    assert.equal(sheets.length, 0);
+  });
+  await withRecipes({ ...options, split: true }, async ({ recipes, state, rows, pane }) => {
+    await recipes.duplicateRecipe(state.recipes[2]);
+    assert.equal(state.sourceFilter, 'all');
+    assert.deepEqual(rows(), ['Linsencurry', 'Porridge', 'Auflauf', 'Auflauf (Kopie)']);
+    assert.equal(globalThis.location.search, '?open=40');
+    assert.equal(at(pane(), '.split-view__detail-title').textContent, 'Auflauf (Kopie)');
+  });
+});
+
+test('Unter der Schwelle oeffnet die Zeile das Rezept als Leseblatt: derselbe Inhalt wie die Spalte, nichts klappt auf', async () => {
+  let inPane = '';
+  /** @param {any} root */
+  const content = (root) => all(root, '.recipe-detail__ingredient, .recipe-detail__notes, .recipe-detail__actions > *').map((el) => el.textContent).join('|');
+  await withRecipes({ lists: LISTS }, ({ pane }) => { inPane = content(pane()); });
+  assert.match(inPane, /^200 gLinsen.*Mit Limette servieren\..*recipes\.openLink$/);
+  await withRecipes({ lists: LISTS, split: false }, async ({ container, tap, sheets }) => {
+    const toggle = at(container, '.recipe-row-item[data-id="12"] .recipe-row__toggle');
+    assert.equal(toggle.getAttribute('aria-haspopup'), 'dialog');
+    assert.equal(toggle.getAttribute('aria-expanded'), null);
+    const before = all(container, '.recipe-row-item *').length;
+    await tap('.recipe-row-item[data-id="12"] .recipe-row__toggle');
+    assert.deepEqual(sheets.map((s) => [s.title, s.key]), [['Linsencurry', 'recipe:12']]);
+    assert.equal(content(sheets[0].sections[0].node), inPane);
+    assert.equal(all(container, '.recipe-row-item *').length, before, 'in der Zeile kam nichts dazu');
+  });
+});
+
+test('Der Fuss: Bearbeiten ist der eine Primaerknopf am Ende und legt sich in die Spalte, Duplizieren steht im Mehr-Menue', async () => {
+  await withRecipes({}, async ({ pane, tap, docked, opened }) => {
+    const buttons = all(at(pane(), '.detail-view__footer'), 'button');
+    const primary = buttons.filter((el) => el.classList.contains('btn--primary'));
+    assert.deepEqual(primary.map((el) => el.id), ['recipes-detail-edit']);
+    assert.equal(buttons.at(-1), primary[0]);
+    await tap('#recipes-detail-edit', pane());
+    assert.equal(docked.length, 1);
+    assert.equal(docked[0], pane(), 'das Formular legt sich in die Spalte');
+    assert.equal(opened.at(-1).title, 'recipes.editRecipe');
+  });
+  await withRecipes({ split: false }, async ({ tap, sheets }) => {
+    await tap('.recipe-row-item[data-id="12"] .recipe-row__toggle');
+    assert.deepEqual(sheets[0].actions.filter((/** @type {any} */ a) => a.more).map((/** @type {any} */ a) => a.id), ['recipe-detail-duplicate']);
+  });
+});
+
+test('Der Rezept-Link traegt nur eine Web-Adresse; eine andere bekommt keinen Link', async () => {
+  const withUrl = (/** @type {string} */ recipe_url) => [recipeRow(12, 'Curry', { recipe_url })];
+  await withRecipes({ recipes: withUrl('https://example.org/curry') }, ({ pane }) => {
+    assert.equal(at(pane(), '.recipe-detail__actions a').getAttribute('href'), 'https://example.org/curry');
+  });
+  await withRecipes({ recipes: withUrl('javascript:alert(1)') }, ({ pane }) => {
+    assert.equal(at(pane(), '.split-view__detail-title').textContent, 'Curry', 'Vorbedingung: das Rezept steht');
+    assert.equal(pane().querySelector('a'), null);
+  });
+});
+
+test('Ein Deep-Link schlaegt Suche und Quellenfilter eines frueheren Besuchs; ohne ihn bleiben beide stehen (#936)', async () => {
+  const preset = { query: 'Nudeln', sourceFilter: 'mealie' };
+  await withRecipes({ preset }, ({ rows }) => assert.deepEqual(rows(), ['Auflauf']));
+  await withRecipes({ preset, search: '?open=5' }, ({ rows, pane, container }) => {
+    assert.deepEqual(rows(), ['Linsencurry', 'Porridge', 'Auflauf']);
+    assert.equal(at(pane(), '.split-view__detail-title').textContent, 'Porridge');
+    assert.equal(at(container, '#recipes-search').value, '', 'das Suchfeld nennt den alten Begriff nicht mehr');
+  });
+});
+
+test('R24 S9: „Diese Woche geplant" steht nur, wenn nicht alle Rezepte geplant sind', async () => {
+  await withRecipes({ meals: [{ recipe_id: 8 }, { recipe_id: 12 }] }, ({ container }) => {
+    assert.deepEqual(plannedRows(container), ['Linsencurry', 'Auflauf']);
+  });
+  await withRecipes({ meals: [{ recipe_id: 8 }, { recipe_id: 12 }, { recipe_id: 5 }] }, ({ container }) => {
+    assert.deepEqual(plannedRows(container), []);
+  });
+  // Gemessen an der ganzen Sammlung, nicht an der Suche: ein Treffer verliert sein Wort nicht, weil er allein steht.
+  await withRecipes({ meals: [{ recipe_id: 8 }], preset: { query: 'Nudeln' } }, ({ container, rows }) => {
+    assert.deepEqual(rows(), ['Auflauf'], 'Vorbedingung: die Suche laesst eine Zeile');
+    assert.deepEqual(plannedRows(container), ['Auflauf']);
+  });
+});
+
+test('Die Zeile: Zutatenzahl im Slot unter dem Namen, jede Handlung im Mehr-Menue mit eigener ID', async () => {
+  await withRecipes({}, ({ container }) => {
+    assert.deepEqual(all(container, '.recipe-row__sub > .list-row__meta').map((el) => el.textContent),
+      [3, 1, 1].map((count) => `meals.ingredientCount{"count":${count}}`));
+    const menus = all(container, '.recipe-row__more').map((el) => [at(el, '[popover]').id, all(el, '[popover] [data-action]').map((b) => b.dataset.action)]);
+    assert.deepEqual(menus, [
+      ['recipe-menu-12', ['edit', 'duplicate', 'delete']],
+      ['recipe-menu-5', ['edit', 'duplicate', 'delete']],
+      ['recipe-menu-8', ['duplicate']],
+    ]);
+    assert.equal(at(container, '.recipes-page').dataset.popoverMenus, 'true', 'die Menues haengen an der stabilen Seitenwurzel');
+    for (const row of all(container, '.recipe-row-item')) {
+      for (const action of all(row, '[data-action]:not(.recipe-row__toggle)')) assert.ok(action.closest('.recipe-row__more'), 'keine Handlung neben dem Menue');
+    }
+  });
+});
+
+test('Die Suche ist ein Feld im Kopf, und die Trailing-Zone der Kuechen-Leiste traegt ihren Schalter', async () => {
+  await withRecipes({}, ({ container }) => {
+    const search = at(container, '.page-toolbar .page-search');
+    for (const cls of ['page-toolbar__center', 'page-search--field']) assert.ok(search.classList.contains(cls), cls);
+    assert.ok(at(container, '.kitchen-tabs-bar__trailing > .recipes-search-toggle'), 'der Schalter steht in der Leiste, nicht im Kopf');
+  });
+});
+
+// ── Portionen und Formular ──────────────────────────────────────────────────
+
+test('Portionen: der Stepper im Kopf der Zutaten rechnet die Mengen um, Einkaufsliste und Essensplan bekommen die Wahl', async () => {
+  const answers = {
+    'POST /recipes/12/to-shopping-list': { data: { transferred: 0, skipped: 0 } },
+    'POST /meals': { data: { id: 70 } },
+  };
+  await withRecipes({ lists: LISTS, answers }, async ({ pane, tap, openDialog, asked, bodies }) => {
+    const quantities = () => all(pane(), '.recipe-detail__ingredient-quantity').map((el) => el.textContent);
+    assert.deepEqual(quantities(), ['200 g', '1 Dose', '2']);
+    for (let i = 0; i < 4; i += 1) await tap('.recipe-detail__section-head [data-servings-step="1"]', pane());
+    assert.deepEqual(quantities(), ['400 g', '2 Dose', '4'], 'von 4 auf 8 Portionen: das Doppelte');
+    await tap('[data-action="to-shopping"]', pane());
+    assert.equal(asked.at(-1), 'POST /recipes/12/to-shopping-list');
+    assert.deepEqual(bodies.at(-1), { listId: 3, quantities: ['400 g', '2 Dose', '4'], ingredientIds: [121, 122, 123] });
+
+    await tap('[data-action="add-to-meals"]', pane());
+    const { panel } = await openDialog();
+    at(panel, '#plan-date').value = '2026-12-24';
+    at(panel, '#plan-type').value = 'lunch';
+    await tap('#plan-confirm', panel);
+    assert.equal(asked.at(-1), 'POST /meals');
+    const body = /** @type {any} */ (bodies.at(-1));
+    assert.deepEqual([body.recipe_id, body.date, body.meal_type], [12, '2026-12-24', 'lunch']);
+    assert.deepEqual(body.ingredients.map((/** @type {any} */ i) => [i.name, i.quantity]), [['Linsen', '400 g'], ['Kokosmilch', '2 Dose'], ['Limette', '4']]);
+  });
+});
+
+test('Auf die Einkaufsliste: der Knopf ist gesperrt, solange die Uebernahme laeuft, und danach wieder frei', async () => {
+  /** @type {(value: unknown) => void} */
+  let finish = () => {};
+  const answers = { 'POST /recipes/12/to-shopping-list': () => new Promise((resolve) => { finish = resolve; }) };
+  await withRecipes({ lists: LISTS, answers }, async ({ pane, tap, asked }) => {
+    const button = await tap('[data-action="to-shopping"]', pane());
+    assert.equal(asked.at(-1), 'POST /recipes/12/to-shopping-list', 'Vorbedingung: die Uebernahme laeuft');
+    assert.equal(button.disabled, true);
+    finish({ data: { transferred: 0, skipped: 3 } });
+    await settle();
+    assert.equal(button.disabled, false);
+  });
+});
+
+test('Formular: die Mahlzeiten sind eine benannte Gruppe aus Umschalt-Chips, gespeichert wird, was gedrueckt ist', async () => {
+  const answers = { 'PUT /recipes/12': (/** @type {string} */ _path, /** @type {any} */ body) => ({ data: { ...RECIPES[0], ...body } }) };
+  await withRecipes({ answers }, async ({ tap, pane, openDialog, bodies, asked, fieldErrors }) => {
+    await tap('#recipes-detail-edit', pane());
+    const { panel } = await openDialog();
+    const group = at(panel, '#recipe-meal-types');
+    assert.equal(group.getAttribute('role'), 'group');
+    assert.equal(at(panel, `#${group.getAttribute('aria-labelledby')}`).textContent, 'meals.mealTypeLabel');
+    const chips = all(group, 'button.filter-chip');
+    const pressed = () => chips.filter((el) => el.getAttribute('aria-pressed') === 'true').map((el) => el.dataset.mealType);
+    assert.deepEqual(chips.map((el) => el.dataset.mealType), ['breakfast', 'lunch', 'dinner', 'snack'], 'jeder Chip nennt seinen Ton');
+    assert.deepEqual(pressed(), ['lunch', 'dinner']);
+    assert.equal(group.querySelector('input[type="checkbox"], .meal-type-badge'), null);
+    await tap('[data-meal-type="lunch"]', group);
+    await tap('[data-meal-type="snack"]', group);
+
+    // Portionen: 1 bis 99; etwas anderes sagt es am Feld und schickt nichts.
+    const servings = at(panel, '#recipe-servings');
+    assert.deepEqual([servings.getAttribute('min'), servings.getAttribute('max'), servings.value], ['1', '99', '4']);
+    servings.value = '100';
+    await tap('#recipe-save', panel);
+    assert.deepEqual(fieldErrors.map(([el, message]) => [el.id, message]), [['recipe-servings', 'recipes.servingsInvalid']]);
+    assert.equal(asked.filter((path) => path.startsWith('PUT')).length, 0);
+    servings.value = '6';
+    await tap('#recipe-save', panel);
+    assert.equal(asked.at(-1), 'PUT /recipes/12');
+    const body = /** @type {any} */ (bodies.at(-1));
+    assert.deepEqual([body.meal_types, body.servings], [['dinner', 'snack'], 6]);
+  });
+});
+
+test('Formular: „Zutat hinzufuegen" ist der sekundaere Knopf mit dem Plus zuerst und legt eine leere Zeile an', async () => {
+  await withRecipes({}, async ({ tap, pane, openDialog }) => {
+    await tap('#recipes-detail-edit', pane());
+    const { panel } = await openDialog();
+    const add = at(panel, '#recipe-add-ingredient');
+    assert.deepEqual([...add.classList].filter((cls) => cls.startsWith('btn')), ['btn', 'btn--secondary']);
+    // Der erste Knoten mit Inhalt, Text eingeschlossen; Kommentare sind die Marken von lit.
+    const first = [...add.childNodes].find((node) => node.nodeType !== 8 && (node.nodeType !== 3 || node.textContent.trim()));
+    assert.equal(first.dataset?.lucide, 'plus');
+    assert.equal(all(panel, '.ingredient-row').length, 3);
+    await tap('#recipe-add-ingredient', panel);
+    assert.deepEqual(all(panel, '.ingredient-row__name').map((el) => el.value), ['Linsen', 'Kokosmilch', 'Limette', '']);
+  });
+});
+
+// ── Schliessen ohne Anfrage ─────────────────────────────────────────────────
+
+test('Abbrechen schliesst jeden Dialog OHNE force: die Frage nach ungespeicherten Aenderungen bleibt (#1997: nur den eigenen)', async () => {
+  for (const [open, cancel] of [
+    ['#recipes-detail-edit', '#recipe-cancel'],
+    ['[data-action="match-ingredient"]', '#pantry-match-cancel'],
+    ['[data-action="match-ingredients"]', '#pantry-bulk-match-cancel'],
+  ]) {
+    await withRecipes({}, async ({ pane, tap, openDialog, closed, asked }) => {
+      await tap(open, pane());
+      const { panel } = await openDialog();
+      const before = asked.length;
+      assert.deepEqual(closed, [], `${cancel}: Vorbedingung: noch offen`);
+      await tap(cancel, panel);
+      assert.deepEqual(closed, [{ context: 'test-modal-context' }], cancel);
+      assert.equal(asked.length, before, `${cancel}: keine Anfrage`);
+    });
+  }
+});
+
+test('Loeschen im Formular und ein Sammeldialog ohne Auswahl schliessen MIT force, ohne Anfrage', async () => {
+  await withRecipes({}, async ({ container, pane, tap, openDialog, closed, asked }) => {
+    await tap('#recipes-detail-edit', pane());
+    const { panel } = await openDialog();
+    await tap('#recipe-delete', panel);
+    assert.deepEqual(closed, [{ force: true, context: 'test-modal-context' }]);
+    assert.deepEqual(all(container, '.recipe-row-item').filter((row) => row.style.display === 'none').map((row) => row.dataset.id), ['12'], 'seine Zeile ist sofort weg');
+    assert.deepEqual(asked.filter((path) => path.startsWith('DELETE')), [], 'geloescht wird erst nach der Frist');
+  });
+  await withRecipes({}, async ({ pane, tap, openDialog, closed, asked }) => {
+    await tap('[data-action="match-ingredients"]', pane());
+    const { panel } = await openDialog();
+    for (const field of ['#pantry-bulk-match-0', '#pantry-bulk-match-1']) at(panel, field).value = '';
+    await tap('#pantry-bulk-match-save', panel);
+    assert.deepEqual(closed, [{ force: true, context: 'test-modal-context' }]);
+    assert.deepEqual(asked.filter((path) => path.startsWith('PUT')), []);
+  });
+});
+
+// ── Die Harness selbst ──────────────────────────────────────────────────────
+
+test('Harness: ein Pfad ohne Antwort laesst den Fall scheitern, auch wenn die Seite den Fehler faengt', async () => {
+  await assert.rejects(withRecipes({}, async ({ recipes, state }) => {
+    await recipes.duplicateRecipe(state.recipes[0]);
+  }), /Pfade ohne Antwort: POST \/recipes/);
+  assert.equal(PANTRY.products.length, 3);
+});

@@ -7,7 +7,7 @@ import { t, formatDateInput, isDateInputValid, parseDateInput } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
-import { openModal as openSharedModal, reportFieldError, captureModalContext, closeModal as closeSharedModal } from '/components/modal.js';
+import { openModal as openSharedModal, reportFieldError } from '/components/modal.js';
 import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-meal-types.js';
 import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.js';
 import { scaledIngredients } from '/utils/scale-quantity.js';
@@ -17,6 +17,7 @@ import { mayPlanRecipe } from '../access.ts';
 import { mealTypeOptions } from '../data.ts';
 import { chosenFactor, recipesMod } from '../state.ts';
 import { reportError } from '../errors.ts';
+import type { DialogHandle } from '/components/modal.js';
 import type { Recipe } from '../types.ts';
 import { showToast } from '/utils/toast-show.js';
 
@@ -68,7 +69,7 @@ export async function planRecipe(recipe: Recipe, btn: HTMLButtonElement | null) 
 
   const today = todayKey();
 
-  openSharedModal({
+  const dialog: DialogHandle = openSharedModal({
     title: t('recipes.planTitle', { name: recipe.title }),
     size: 'sm',
     // „Übernehmen", nicht die Wiederholung des Auslöser-Labels: die drei
@@ -100,7 +101,6 @@ export async function planRecipe(recipe: Recipe, btn: HTMLButtonElement | null) 
 
         if (!mayPlanRecipe()) return;
         confirmBtn.disabled = true;
-        const dialog = captureModalContext();
         const owner = recipesMod._container;
         try {
           // Mit den gewaehlten Portionen (R24, E12): die Mahlzeit traegt die
@@ -108,7 +108,7 @@ export async function planRecipe(recipe: Recipe, btn: HTMLButtonElement | null) 
           const factor = chosenFactor(recipe);
           const source = factor === 1 ? recipe : { ...recipe, ingredients: scaledIngredients(recipe.ingredients, factor) };
           await api.post('/meals', mealPayloadFromRecipe(source, date, mealType));
-          closeSharedModal({ force: true, context: dialog });
+          dialog.close({ force: true });
           showToast(
             t('recipes.planSuccess', { name: recipe.title, date: dateText(date, { weekday: true }) }),
             'success',
