@@ -612,12 +612,13 @@ const STUBS = {
   `,
   // renderKitchenTabsBar: der Essensplan-Harness (test/meals-harness.js) haengt
   // ueber __renderKitchenTabsBar die ECHTE Funktion ein; sonst bleibt sie still.
-  // __setKitchenTabsTrailing ebenso (der Einkauf-Harness zeichnet mit, was die Seite in die Zone legt).
+  // __setKitchenTabsTrailing ebenso (der Einkauf-Harness zeichnet mit, was die Seite in die Zone legt)
+  // und __mountKitchenSearchTrailing (der Vorrats-Harness).
   '/utils/kitchen-tabs.js': `
     export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
     export const refreshKitchenBadges = () => {};
     export const setKitchenTabsTrailing = (...args) => globalThis.__setKitchenTabsTrailing?.(...args);
-    export const mountKitchenSearchTrailing = () => {};
+    export const mountKitchenSearchTrailing = (...args) => globalThis.__mountKitchenSearchTrailing?.(...args);
   `,
   '/utils/pwa-install.js': `
     export const getPwaInstallState = () => ({

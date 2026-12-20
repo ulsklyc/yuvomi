@@ -1,0 +1,287 @@
+/**
+ * Tests: die Vorratsseite als Verhalten (Vorrat PR 3, Phase 4).
+ * Modul: public/pages/pantry/ (die echte render() ueber test/pantry-harness.js)
+ *
+ * WARUM: Hier standen Text-Leser auf den Vorratsquelltext (pageSource('pantry')
+ * in test-pantry-ux.js und Nachbarn). Sie fragten, WIE eine Stelle geschrieben
+ * ist; diese Faelle fragen die gezeichnete Seite, was sie zeigt und was ein
+ * Tipp tut.
+ *
+ * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-pantry-page.js
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { withPantry, batchRow, productRow } from './pantry-harness.js';
+import { sheet, elementOf, hasState, token, PHONE, DESKTOP } from './css-cascade.js';
+
+/** Zwei Chargen Milch an zwei Orten (3 l, Minimum 6) und Dosen Bohnen mit einer Charge. */
+const ITEMS = [
+  batchRow({ id: 1, quantity: 2, min_quantity: 6 }),
+  batchRow({ id: 2, quantity: 1, min_quantity: 6, location_id: 2, expires_on: '2026-10-09' }),
+  batchRow({ id: 3, name: 'Bohnen', quantity: 6, unit: 'can', category: 'Sonstiges', location_id: 2, product_id: 2, expires_on: '2027-06-01' }),
+];
+const PRODUCTS = [
+  productRow({ id: 1, min_quantity: 6, batch_count: 2, total_quantity: 3 }),
+  productRow({ id: 2, name: 'Bohnen', unit: 'can', category: 'Sonstiges', total_quantity: 6 }),
+];
+const FULL = { items: ITEMS, products: PRODUCTS };
+/** @type {Record<string, 'write' | 'read' | 'none'>} */
+const READ = { pantry: 'read', shopping: 'write', meals: 'write' };
+/** @type {Record<string, 'write' | 'read' | 'none'>} */
+const NO_SHOPPING = { pantry: 'write', shopping: 'read', meals: 'write' };
+
+const MILK = '.pantry-product[data-product-key="p1"]';
+/** Was die Produktzeile der Milch sagt. @param {any} page @param {string} part */
+const milk = (page, part) => page.at(`${MILK} > .pantry-product__row .pantry-product__${part}`).textContent;
+
+test('R24 E2: der Koerper traegt nur die Liste, der Anlegen-Knopf folgt ihm - keine Seitenspalte', async () => {
+  await withPantry(FULL, (page) => {
+    const body = page.at('.pantry-body');
+    assert.deepEqual(body.children.map((/** @type {any} */ el) => el.id), ['pantry-list']);
+    assert.equal(body.nextElementSibling?.id, 'fab-new-pantry-item');
+  });
+});
+
+test('R20: die Vorratssuche ist ein Feld in der Zeile, ihr Schalter steht in der Kuechen-Leiste', async () => {
+  await withPantry(FULL, (page) => {
+    const field = page.at('.page-toolbar .pantry-search');
+    for (const cls of ['page-toolbar__center', 'page-search--field']) assert.ok(field.classList.contains(cls), cls);
+    assert.equal(page.container.querySelectorAll('.kitchen-tabs-bar__trailing .pantry-search-toggle').length, 1);
+  });
+});
+
+test('Regel 7: die Lagerort-Verwaltung steht nur mit Schreibrecht im Kopf und oeffnet den Verwalter', async () => {
+  const button = '.page-toolbar [data-action="manage-locations"]';
+  await withPantry(FULL, async (page) => {
+    await page.tap(button);
+    assert.equal(page.opened.length, 1);
+  });
+  await withPantry({ ...FULL, modules: READ }, (page) => {
+    assert.ok(!page.container.querySelector(button));
+    assert.ok(page.container.querySelector('.pantry-search'), 'die Suche bleibt');
+  });
+});
+
+test('Die Menge flektiert mit der Zahl, in der Zeile und auf dem Einkaufszettel', async () => {
+  await withPantry(FULL, async (page) => {
+    assert.match(page.at('.pantry-row[data-id="3"] .pantry-row__quantity').textContent, /^6 pantry\.units\.can\{"count":6\}$/);
+    await page.tap('[data-filter="low"]');
+    await page.tap('#bulk-pill-layer .list-bulkbar__action');
+    const [, path, body] = page.bodies.at(-1) ?? [];
+    assert.equal(path, '/shopping/7/import-pantry');
+    assert.deepEqual(body.items, [{ pantry_product_id: 1, quantity: '3 pantry.units.l{"count":3}' }]);
+  });
+});
+
+test('Die Sammel-Pille steht nur im Filter "Fast leer" und nur mit Schreibrecht im Einkauf', async () => {
+  const pill = (/** @type {any} */ page) => page.doc.querySelector('#bulk-pill-layer').children.length;
+  await withPantry(FULL, async (page) => {
+    assert.equal(pill(page), 0, 'ohne Filter keine');
+    await page.tap('[data-filter="low"]');
+    assert.equal(pill(page), 1);
+    await page.tap('[data-filter="all"]');
+    assert.equal(pill(page), 0, 'sie geht mit dem Filter');
+  });
+  await withPantry({ ...FULL, modules: NO_SHOPPING }, async (page) => {
+    page.doc.querySelector('#bulk-pill-layer')?.insertAdjacentHTML('beforeend', '<div>alt</div>');
+    await page.tap('[data-filter="low"]');
+    assert.equal(pill(page), 0, 'ohne Einkaufsrecht keine, auch eine stehende geht');
+    assert.ok(page.container.querySelector(MILK), 'die Liste filtert trotzdem');
+  });
+});
+
+test('#1448: im Rueckgaengig-Fenster zaehlt die Produktzeile die Charge nicht, Rueckgaengig holt sie, das Ende loescht sie', async () => {
+  await withPantry(FULL, async (page) => {
+    await page.tap(`${MILK} [data-action="toggle-product"]`);
+    await page.swipe('.swipe-row[data-swipe-id="2"]', -120);
+    assert.equal(page.undos.length, 1, 'der Wisch zum Zeilenende loescht');
+    assert.deepEqual(page.collapsed.map((el) => [el.classList.contains('swipe-row'), el.dataset.swipeId]), [[true, '2']],
+      'ausgeblendet wird die Buehne, nicht nur die Zeile darin');
+    assert.match(milk(page, 'total'), /"quantity":"2 /);
+    assert.match(milk(page, 'where'), /productBatches\{"count":1\}/);
+    assert.deepEqual(page.asked.filter((a) => a.startsWith('DELETE')), [], 'der Server hoert noch nichts');
+
+    const [{ commit, restore }] = page.undos;
+    restore();
+    assert.match(milk(page, 'total'), /"quantity":"3 /);
+    assert.equal(page.collapsed[0].style.display, '');
+
+    await page.swipe('.swipe-row[data-swipe-id="2"]', -120);
+    await commit({ keepalive: false });
+    assert.deepEqual(page.asked.filter((a) => a.startsWith('DELETE')), ['DELETE /pantry/2']);
+    assert.ok(!page.container.querySelector('.pantry-row[data-id="2"]'));
+    assert.match(page.at('.pantry-row[data-id="1"] .pantry-row__quantity').textContent, /^2 /, 'mit einer Charge ist die Milch wieder eine Zeile');
+    assert.equal(page.door.pendingDeletes.size, 0, 'nichts bleibt vorgemerkt');
+  });
+});
+
+test('R16: der Wisch gilt nach jedem Neuzeichnen, am Stepper nicht und bei Nur-lesen nie', async () => {
+  const row = '.swipe-row[data-swipe-id="3"]';
+  await withPantry(FULL, async (page) => {
+    await page.swipe(row, 120);
+    await page.swipe(row, -120, { from: '.pantry-row[data-id="3"] .pantry-stepper' });
+    assert.equal(page.undos.length, 0, 'nicht zum Zeilenanfang, nicht vom Stepper aus');
+    await page.tap('[data-filter="place:2"]');
+    await page.swipe(row, -120);
+    assert.equal(page.undos.length, 1, 'auch die neu gezeichnete Liste');
+  });
+  await withPantry({ ...FULL, modules: READ }, async (page) => {
+    await page.swipe('.swipe-row--static', -120, { lift: false });
+    assert.equal(page.at('.swipe-row--static .pantry-row').style.transform || '', '', 'die Karte folgt dem Finger nicht');
+    assert.equal(page.undos.length, 0);
+  });
+  await withPantry(FULL, async (page) => {
+    await page.swipe(row, -120, { lift: false });
+    assert.match(page.at('.pantry-row[data-id="3"]').style.transform, /^translateX\(-/, 'Gegenfall: mit Schreibrecht folgt sie');
+  });
+});
+
+test('R20: die Stepper-Zeichen haben Knopfmass, keine Inline-Marker', async () => {
+  await withPantry(FULL, (page) => {
+    const icons = [...page.container.querySelectorAll('.pantry-row[data-id="3"] .pantry-stepper [data-lucide]')];
+    assert.deepEqual(icons.map((i) => [i.getAttribute('data-lucide'), i.classList.contains('icon-md'), i.classList.contains('icon-sm')]),
+      [['minus', true, false], ['plus', true, false]]);
+  });
+});
+
+test('Der Bearbeiten-Dialog: Menge und Einheit in einer Zeile, Loeschen als umrandeter Knopf mit Rueckweg', async () => {
+  await withPantry(FULL, async (page) => {
+    await page.tap('.pantry-row[data-id="3"] [data-action="edit"]');
+    const { panel } = page.openDialog();
+    const pair = panel.querySelector('#pantry-quantity')?.closest('.form-pair');
+    assert.ok(pair, 'die Menge steht in der geteilten Zeile');
+    assert.ok(pair.querySelector('#pantry-unit'), 'die Einheit daneben');
+    const remove = panel.querySelector('#pantry-delete');
+    assert.ok(remove, 'der Loeschen-Knopf steht im Dialog');
+    assert.ok(remove.classList.contains('btn--danger-outline'));
+    remove.click();
+    assert.equal(page.undos.length, 1, 'es loescht mit Rueckgaengig');
+    // Gegenprobe: zwei Spalten passen in das 364px-Sheet (Innenabstand 2x16, Luecke 12).
+    const min = /minmax\((\d+(?:\.\d+)?)rem,\s*1fr\)/.exec(sheet('layout.css').value(/** @type {any} */ (pair), 'grid-template-columns', { env: PHONE }) ?? '');
+    assert.ok(min, 'ein auto-fit-Raster mit rem-Untergrenze');
+    assert.ok(2 * Number(min[1]) * 16 + 12 <= 332, `${min[1]}rem passt nicht zweispaltig`);
+  });
+  await withPantry(FULL, async (page) => {
+    await page.tap('#fab-new-pantry-item');
+    assert.ok(!page.openDialog().panel.querySelector('#pantry-delete'), 'beim Anlegen gibt es nichts zu loeschen');
+  });
+});
+
+test('Schmale Zeile mit Status: MHD und Ort ruecken in eine eigene Zeile, nichts faellt weg', async () => {
+  const narrow = { ...PHONE, containers: { 'list-rows': 340 } };
+  const wide = { ...DESKTOP, containers: { 'list-rows': 700 } };
+  const state = hasState();
+  const css = sheet('pantry.css');
+  for (const modules of [undefined, READ]) {
+    await withPantry({ ...FULL, ...(modules && { modules }) }, async (page) => {
+      await page.tap('[data-filter="place:2"]');
+      const get = (/** @type {string} */ sel, /** @type {string} */ prop, /** @type {any} */ env) => css.value(/** @type {any} */ (page.at(sel)), prop, { env, state });
+      const withBadge = '.pantry-row[data-id="2"]';
+      assert.ok(page.at(`${withBadge} .pantry-badge`), 'die Milch traegt einen Status');
+      assert.equal(get(`${withBadge} .pantry-row__where`, 'display', narrow), 'block');
+      assert.equal(get(`${withBadge} .pantry-row__lead-sep`, 'display', narrow), 'none');
+      assert.notEqual(get(`${withBadge} .pantry-row__expiry`, 'display', narrow), 'none', 'das MHD bleibt');
+      assert.notEqual(get(`${withBadge} .pantry-row__where`, 'display', wide), 'block', 'breit bleibt es eine Zeile');
+      assert.notEqual(get('.pantry-row[data-id="3"] .pantry-row__lead-sep', 'display', narrow), 'none', 'ohne Status bleibt der Trenner');
+    });
+  }
+});
+
+test('Der Stepper ist ruhig wie die Zeilenaktion, am Finger mit dem Fingermass', async () => {
+  await withPantry(FULL, (page) => {
+    const btn = /** @type {any} */ (page.at('.pantry-row[data-id="3"] .pantry-stepper__btn'));
+    const css = sheet('pantry.css');
+    assert.equal(css.value(btn, 'background-color', { env: PHONE }), 'transparent');
+    assert.equal(css.value(btn, 'border', { env: PHONE }), 'none');
+    for (const side of ['width', 'height']) {
+      assert.equal(css.value(btn, side, { env: PHONE }), token('--target-base'), `${side} am Finger`);
+      assert.equal(css.value(btn, side, { env: DESKTOP }), token('--target-md'), `${side} am Zeiger`);
+    }
+  });
+});
+
+test('Die Aktionszone eines Produkts ohne Warenkorb nimmt keinen Platz, mit Mehr-Knopf bleibt sie', async () => {
+  const empty = productRow({ id: 3, name: 'Mehl', batch_count: 0, total_quantity: 0 });
+  const stocked = [batchRow({ id: 1 }), batchRow({ id: 2, location_id: 2 })];
+  await withPantry({ items: stocked, products: [productRow({ batch_count: 2, total_quantity: 4 }), empty] }, (page) => {
+    const display = (/** @type {string} */ key) => sheet('pantry.css').value(
+      /** @type {any} */ (page.at(`[data-product-key="${key}"] .pantry-product__actions`)), 'display', { env: DESKTOP, state: hasState() });
+    assert.equal(display('p1'), 'none', 'genug Milch: die Zone ist leer');
+    assert.ok(page.at('[data-product-key="p3"] .pantry-product__actions .row-action--more'));
+    assert.notEqual(display('p3'), 'none');
+  });
+});
+
+test('#1448: die schmale Produktzeile bricht mit Status um, ihre Summe nicht in sich', async () => {
+  await withPantry(FULL, (page) => {
+    const state = hasState();
+    const space = (/** @type {string} */ sel, /** @type {number} */ width) => sheet('pantry.css').value(
+      /** @type {any} */ (page.at(`${MILK} > .pantry-product__row ${sel}`)), 'white-space', { env: { ...PHONE, containers: { 'list-rows': width } }, state });
+    assert.ok(page.at(`${MILK} > .pantry-product__row .pantry-badge`), 'die Milch traegt einen Status');
+    assert.equal(space('.pantry-row__meta', 340), 'normal');
+    assert.equal(space('.pantry-product__total', 340), 'nowrap');
+    assert.notEqual(space('.pantry-row__meta', 700), 'normal', 'breit bleibt es eine Zeile');
+  });
+});
+
+// pantry.css liegt in `@layer pages` und schlaegt `.row-action:hover` (layout.css, `legacy`)
+// unabhaengig von der Spezifitaet: der Akzent des Warenkorbs braucht seinen Hover selbst.
+test('Der Warenkorb nimmt unter dem Zeiger die Farbe jeder Zeilenaktion an', async () => {
+  await withPantry(FULL, (page) => {
+    const cart = /** @type {any} */ (page.at(`${MILK} .pantry-row__cart`));
+    const color = (/** @type {string} */ file, /** @type {string[]} */ ...on) => sheet(file).value(cart, 'color', { env: DESKTOP, state: new Map([[cart, new Set(on)]]) });
+    assert.ok(color('layout.css', 'hover'), 'layout.css faerbt die Zeilenaktion unter dem Zeiger');
+    assert.equal(color('pantry.css', 'hover'), color('layout.css', 'hover'));
+    assert.notEqual(color('pantry.css'), color('pantry.css', 'hover'), 'in Ruhe traegt er den Akzent');
+  });
+});
+
+// Die Bedienzone ist so breit wie ihre KNOEPFE, nie wie ihr Inhalt: mit einem
+// Mengenfeld darin blieben dem Namen bei 320px 31px (Critique-Nachlauf 2026-07-30).
+test('Die Bedienzone der Vorratszeile traegt keinen Text: die Menge steht vorn in der Metazeile', async () => {
+  await withPantry(FULL, async (page) => {
+    await page.tap('[data-filter="place:2"]');
+    const stepper = /** @type {any} */ (page.at('.pantry-row[data-id="3"] .pantry-stepper'));
+    assert.deepEqual(stepper.children.map((/** @type {any} */ el) => el.dataset.action), ['decrease', 'increase']);
+    assert.equal(stepper.textContent.trim(), '');
+    const meta = page.at('.pantry-row[data-id="2"] .pantry-row__meta');
+    assert.deepEqual(meta.children.map((/** @type {any} */ el) => el.className), ['pantry-row__quantity', 'pantry-row__badges', 'pantry-row__where'], 'der Status folgt der Menge');
+    const css = sheet('pantry.css');
+    for (const width of [300, 700]) {
+      assert.ok(!['wrap', 'wrap-reverse'].includes(css.value(stepper, 'flex-wrap', { env: { ...PHONE, containers: { 'list-rows': width } } }) ?? 'nowrap'),
+        'der Umbruch war der Hoehentreiber der Zeile');
+    }
+    // Der Container, an dem die schmale Zeile misst; `.list-rows` (Einkauf, Aufgaben) traegt denselben.
+    for (const rows of [/** @type {any} */ (page.at('.pantry-rows')), elementOf('<ul class="list-rows"></ul>', 'ul')]) {
+      assert.equal(sheet('list-row.css').value(rows, 'container-type', { env: PHONE }), 'inline-size', rows.className);
+      assert.equal(sheet('list-row.css').value(rows, 'container-name', { env: PHONE }), 'list-rows', rows.className);
+    }
+  });
+});
+
+test('Der Platz des Warenkorbs traegt die Breite einer Zeilenaktion, ohne Warenkorb keine', async () => {
+  const low = batchRow({ id: 4, name: 'Salz', product_id: 4, quantity: 1, min_quantity: 3 });
+  await withPantry({ items: [ITEMS[2], low], products: [PRODUCTS[1], productRow({ id: 4, name: 'Salz', min_quantity: 3, total_quantity: 1 })] }, (page) => {
+    const slot = (/** @type {number} */ id, /** @type {string} */ prop) => {
+      const el = /** @type {any} */ (page.at(`.pantry-row[data-id="${id}"] .pantry-row__cart-slot`));
+      return sheet('pantry.css').value(el, prop, { env: PHONE, state: new Map(el.children.length ? [] : [[el, new Set(['empty'])]]) });
+    };
+    assert.ok(page.at('.pantry-row[data-id="4"] .pantry-row__cart'), 'das Salz ist knapp');
+    assert.equal(slot(4, 'width'), token('--target-lg'));
+    assert.equal(slot(4, 'flex-shrink'), '0');
+    assert.notEqual(slot(4, 'display'), 'none');
+    assert.equal(slot(3, 'display'), 'none', 'ein leerer Platz kostete 52px Textspalte');
+  });
+});
+
+test('Die Filterchips sind die geteilten kleinen Chips, ihre Glyphe hat keine eigene Groesse', async () => {
+  await withPantry(FULL, (page) => {
+    const chips = [...page.container.querySelectorAll('[data-filter]')];
+    assert.ok(chips.length >= 4, 'Reichweite: feste Chips und Orte');
+    for (const chip of chips) assert.ok(chip.classList.contains('filter-chip') && chip.classList.contains('filter-chip--sm'), chip.dataset.filter);
+    const icons = chips.flatMap((chip) => [...chip.querySelectorAll('[data-lucide]')]);
+    assert.ok(icons.length > 0, 'Reichweite: mindestens ein Chip traegt ein Zeichen');
+    for (const icon of icons) assert.ok(!icon.classList.contains('icon-sm'), icon.getAttribute('data-lucide') ?? '');
+    assert.deepEqual(chips.filter((c) => c.classList.contains('filter-chip--active')).map((c) => c.dataset.filter), ['all']);
+  });
+});

@@ -582,13 +582,12 @@ test('Trailing-Zone: Desktop-Hide >= 640px via CSS, RTL-sicheres Sticky', async 
   assert.match(trailing.body, /inset-inline-end/, 'inset-inline-end macht die Zone RTL-sicher');
 });
 
-test('Trailing-Zone: Rezepte und Vorrat fuellen die Zone, Mahlzeiten und Einkauf leeren sie', () => {
+test('Trailing-Zone: Rezepte fuellen die Zone, Mahlzeiten und Einkauf leeren sie', () => {
   const recipes  = pageSource('recipes');
-  const pantry   = pageSource('pantry');
   const meals    = pageSource('meals');
 
   assert.match(recipes,  /mountKitchenSearchTrailing\b/, 'Rezepte: mountKitchenSearchTrailing setzt den Suchschalter in die Zone');
-  assert.match(pantry,   /mountKitchenSearchTrailing\b/, 'Vorrat: mountKitchenSearchTrailing setzt den Suchschalter in die Zone');
+  // Vorrat: dass sein Suchschalter in der Zone steht, misst test:pantry-page.
   assert.doesNotMatch(meals,    /mountKitchenSearchTrailing\b/, 'Mahlzeiten: kein Suchschalter in der Zone');
   assert.match(meals,    /setKitchenTabsTrailing\(null\)/, 'Mahlzeiten: leert die Zone explizit');
   // Einkauf: dass die Seite die Zone leert, misst test:shopping-page am Aufruf.

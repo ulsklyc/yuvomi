@@ -14,8 +14,6 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { pageSource } from './page-files.js';
 import { litDocument, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { sheet, token, elementOf, PHONE, DESKTOP } from './css-cascade.js';
 
@@ -469,21 +467,6 @@ test('renderList() laesst die Chipreihe als erstes Kind des Ports stehen', () =>
 // R24 E2: keine Seitenspalte, der Status steht in der Metazeile
 // --------------------------------------------------------
 
-// Critique 2026-10-26 (G3-Vorrat-P2-1): "Laeuft bald ab" stand dreifach da -
-// Chip mit Zaehler, Nebenpanel mit denselben Artikeln, Etikett an der Zeile.
-// E2 (Ulas 28.10.): Kennzahlen nicht als Spalte; die Chips tragen die Zahl.
-test('R24 E2: der Vorrat hat keine Seitenspalte mehr - weder Markup noch Regel', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/pantry.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  assert.ok(!rules.some((r) => /pantry-watch/.test(r.selector)), 'keine Regel fuer ein Nebenpanel');
-  assert.ok(!rules.some((r) => r.at.some?.((at) => /pantry-surface/.test(at)) || /pantry-surface/.test(String(r.at))),
-    'keine Container-Abfrage, die Liste und Spalte nebeneinander stellt');
-  const src = pageSource('pantry');
-  assert.doesNotMatch(src, /pantry-watch|renderWatch|onWatchClick/, 'kein Panel im Code');
-  assert.match(src, /<div class="pantry-body"><div class="list-scroller [^"]*pantry-list"[^>]*>.*?<\/div><\/div><button class="page-fab"/, 'der Koerper traegt nur die Liste');
-});
-
 // Am Telefon stand der Status mal neben, mal unter dem Namen, am Desktop frei
 // schwebend - jetzt immer nach der Menge in der Metazeile.
 test('R24: der Status steht in der Metazeile nach der Menge, nicht neben dem Namen', () => {
@@ -505,17 +488,6 @@ test('R24: der Status steht in der Metazeile nach der Menge, nicht neben dem Nam
   const where = meta.children[2];
   assert.equal(where.children[0].className, 'pantry-row__lead-sep', 'der Trenner vor dem MHD ist ein eigener Knoten');
   assert.ok(!where.children[1].textContent.startsWith(' · '), 'das MHD beginnt nicht mit dem Trenner');
-});
-
-test('R24: am Telefon rueckt bei einem Status die zweite Haelfte in eine eigene Zeile, das MHD bleibt', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/pantry.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const narrow = (sel) => rules.find((r) => r.selector.trim() === sel && String(r.at).includes('list-rows (max-width: 26rem)'));
-  assert.match(narrow('.pantry-row__meta:has(.pantry-badge) > .pantry-row__where')?.body ?? '', /display:\s*block/);
-  assert.match(narrow('.pantry-row__meta:has(.pantry-badge) > .pantry-row__where > .pantry-row__lead-sep')?.body ?? '', /display:\s*none/);
-  assert.ok(!rules.some((r) => /pantry-row__expiry/.test(r.selector) && /display:\s*none/.test(r.body)),
-    'das MHD wird nirgends mehr weggelassen');
 });
 
 // Codex P2 zu R10 L4: das Panel zeichnete aus `withIntent`, der Klick holte den
@@ -557,24 +529,6 @@ test('der Bearbeiten-Dialog zeigt die Menge eines noch entprellten Schritts', ()
   }
 });
 
-// Re-Critique 2026-09-28 (P7 / A4 P3-11): im 364px-Sheet passte
-// `minmax(11rem, 1fr)` nie zweispaltig - "1,5" und "kg" belegten je eine volle
-// Zeile, der Koerper lief 1053px bei 591px sichtbar.
-test('Vorrats-Sheet: Menge und Einheit stehen mobil nebeneinander', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  // Seit R17 (E6) steht die Zeile geteilt in layout.css (`.form-pair`); die
-  // Untergrenze ist der Rueckfallwert der Variable, die `--wide` anhebt.
-  const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const row = [...eachRule(css)].find((r) => r.selector.trim() === '.form-pair' && !r.at.length);
-  const min = /minmax\(var\(--form-pair-min,\s*(\d+(?:\.\d+)?)rem\),\s*1fr\)/.exec(row?.body ?? '');
-  const page = pageSource('pantry');
-  assert.match(page, /<div class="form-pair">/, 'das Vorrats-Formular nutzt die geteilte Zeile');
-  assert.ok(min, 'die Zeile bleibt ein auto-fit-Raster mit rem-Untergrenze');
-  // Sheet 364px, Innenabstand 2x16, Luecke 12: zwei Spalten brauchen 2*min*16 + 12 <= 332.
-  assert.ok(2 * Number(min[1]) * 16 + 12 <= 332, `minmax(${min[1]}rem) passt im 364px-Sheet nicht zweispaltig`);
-});
-
-
 /* R16 Schritt 2b (Critique 2026-10-05, Kuechenregel in DESIGN.md): der Vorrat
  * war der letzte Kuechen-Reiter ohne Loesch-Wisch. Gegen den Stand davor rot
  * gelaufen (rowEl lieferte die nackte Zeile, wirePantrySwipe fehlte). */
@@ -597,9 +551,6 @@ test('R16: die Vorratszeile liegt auf einer Wisch-Buehne - Zeilenende loescht, S
   for (const zone of ['.pantry-stepper', '.pantry-row__cart']) {
     assert.ok(optionen.ignore.split(',').map((s) => s.trim()).includes(zone), `${zone} ist Ausnahmezone`);
   }
-  const src = pageSource('pantry');
-  assert.match(src, /wirePantrySwipe\(list\);/, 'renderList verdrahtet die Geste nach jedem Aufbau');
-  assert.match(src, /inner\?\.closest\('\.swipe-row'\) \?\? inner/, 'ausgeblendet wird die Buehne, nicht nur die Zeile darin');
 });
 
 test('R16: ein Werkzeugmenue mit einem einzigen Eintrag ist ein direkter Knopf', async () => {
@@ -613,28 +564,6 @@ test('R16: ein Werkzeugmenue mit einem einzigen Eintrag ist ein direkter Knopf',
   assert.match(zwei, /popovertarget="x-menu"[\s\S]*role="menu"/, 'ab zwei Eintraegen das Menue');
   const schalter = pageToolsMenuHtml({ id: 'x-menu', label: 'Mehr', items: [{ action: 'a', label: 'A', icon: 'tag', checked: true }] });
   assert.match(schalter, /role="menuitemcheckbox"/, 'ein Schalter bleibt im Menue - sein Zustand braucht den Haken');
-});
-
-// Critique 2026-10-16: zwei beringte 48px-Kreise je Zeile machten den Stepper
-// zum lautesten Element der Vorratsliste. Er traegt die Haut der Zeilenaktion
-// (keine Kante, keine Flaeche in Ruhe), die Trefferflaeche bleibt.
-test('Vorrat: der Mengen-Stepper ist ruhig wie die Zeilenaktion, Trefferflaeche unveraendert (Critique 2026-10-16)', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/pantry.css', import.meta.url), 'utf8');
-  const btn = [...eachRule(css)].find((r) => !r.at.length && r.selector.trim() === '.pantry-stepper__btn');
-  assert.match(btn?.body ?? '', /border:\s*none/, 'kein Ring');
-  assert.match(btn?.body ?? '', /background-color:\s*transparent/, 'keine Flaeche in Ruhe');
-  assert.match(btn?.body ?? '', /width:\s*var\(--pantry-step-btn\);\s*height:\s*var\(--pantry-step-btn\)/, 'Trefferflaeche bleibt');
-  assert.ok([...eachRule(css)].some((r) => r.at.some((a) => /hover:\s*none/.test(a)) && /--pantry-step-btn:\s*var\(--target-base\)/.test(r.body)),
-    'am Finger weiter das Fingermass');
-});
-
-// R20 (Re-Critique 2026-10-17 a2 P3): "Vorrat -/+ als 12px-Glyphe in 48px".
-test('Vorrat: die Stepper-Zeichen haben Knopfmass (--icon-md), keine Inline-Marker', () => {
-  const src = pageSource('pantry');
-  assert.match(src, /data-lucide="minus" class="icon-md"/);
-  assert.match(src, /data-lucide="plus" class="icon-md"/);
-  assert.doesNotMatch(src, /data-lucide="(minus|plus)" class="icon-sm"/);
 });
 
 // #1997: kommt die Antwort auf "Speichern" erst, nachdem der Nutzer den Dialog
@@ -878,17 +807,6 @@ test('Vorrat: bei Bestand 0 ist nur das Minus gesperrt', () => {
   assert.deepEqual(buttons(1), [false, false]);
 });
 
-// pantry.css liegt in `@layer pages` und schlaegt `.row-action:hover` (layout.css, `legacy`)
-// unabhaengig von der Spezifitaet: der Akzent des Warenkorbs braucht seinen Hover selbst.
-test('Vorrat: der Warenkorb nimmt unter dem Zeiger die Farbe jeder Zeilenaktion an', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const colorOf = (/** @type {string} */ css, /** @type {string} */ selector) => [...eachRule(css)]
-    .find((r) => r.selector.trim() === selector)?.body.match(/(?:^|[;\s])color:\s*([^;]+)/)?.[1].trim();
-  const shared = colorOf(readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8'), '.row-action:hover');
-  assert.ok(shared, 'layout.css faerbt die Zeilenaktion unter dem Zeiger');
-  assert.equal(colorOf(readFileSync(new URL('../public/styles/pantry.css', import.meta.url), 'utf8'), '.pantry-row__cart:hover'), shared);
-});
-
 test('#1448: mehrere Chargen - eine Produktzeile mit Summe, zugeklappt, die Chargen darunter als heutige Zeilen', () => {
   groupedPantry();
   const milk = __test.productSections(__test.state.items)[0].products[1];
@@ -1109,7 +1027,7 @@ test('#1448: renderList zeichnet ohne Filter Produkte in Kategorie-Abschnitten, 
   assert.equal(byClass(list, 'pantry-product--empty').length, 4, 'alle vier als Leer, kein Leerzustand');
 });
 
-test('#1448: die zugeklappte Produktzeile zeigt das dringendste MHD ihrer Chargen und den Bestand des Produkts', async () => {
+test('#1448: die zugeklappte Produktzeile zeigt das dringendste MHD ihrer Chargen und den Bestand des Produkts', () => {
   groupedPantry();
   // Milch: eine Charge gestern abgelaufen (und knapp), eine laeuft in zwei Tagen ab.
   __test.state.items[0].expires_on = '2026-10-21';
@@ -1134,14 +1052,6 @@ test('#1448: die zugeklappte Produktzeile zeigt das dringendste MHD ihrer Charge
   assert.equal(meta.children[1], slot);
   assert.deepEqual(meta.children[2].children.map((c) => c.className), ['pantry-row__lead-sep', 'pantry-product__where']);
   assert.doesNotMatch(textOf(meta.children[2].children[1]), /^ · /, 'der Trenner steht nur im eigenen Knoten');
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/pantry.css', import.meta.url), 'utf8');
-  const narrow = [...eachRule(css)].find((r) => r.selector.trim() === '.pantry-product__row .pantry-row__meta:has(.pantry-badge)'
-    && String(r.at).includes('list-rows (max-width: 26rem)'));
-  assert.match(narrow?.body ?? '', /white-space:\s*normal/, 'die Produktzeile bricht am Telefon um wie die Charge');
-  const whole = [...eachRule(css)].find((r) => r.selector.trim() === '.pantry-product__row .pantry-row__meta:has(.pantry-badge) > .pantry-product__total'
-    && String(r.at).includes('list-rows (max-width: 26rem)'));
-  assert.match(whole?.body ?? '', /white-space:\s*nowrap/, 'die Summe bricht dabei nicht in sich um ("2 l in / all")');
 
   // Nur bald: das Badge der Charge, die zuerst ablaeuft.
   __test.state.items[1].expires_on = '2026-10-23';
@@ -1237,12 +1147,6 @@ test('#1448: im Rueckgaengig-Fenster zaehlt die Produktzeile die geloeschte Char
     __test.pendingDeletes.clear();
   }
 
-  // removeItem traegt die Charge ein und das Rueckgaengig nimmt sie wieder heraus.
-  const src = pageSource('pantry');
-  const remove = src.slice(src.indexOf('async function removeItem'), src.indexOf('// Lagerort-Verwaltung'));
-  assert.match(remove, /pendingDeletes\.add\(item\.id\);\s*refreshProductTotals\(item, \{ speak: false \}\);/);
-  assert.match(remove, /restore: \(err\) => \{\s*restored = true;\s*pendingDeletes\.delete\(item\.id\);\s*refreshProductTotals\(item, \{ speak: false \}\);/);
-  assert.match(remove, /state\.items = state\.items\.filter\(\(i\) => i\.id !== item\.id\);\s*pendingDeletes\.delete\(item\.id\);/);
 });
 
 // --------------------------------------------------------
@@ -1671,13 +1575,6 @@ test('#2118: ein leeres Produkt ohne Minimum steht schlicht da - kein "Leer", ke
     assert.equal(__test.filterCounts().low, 1, `min ${min}: "Fast leer" zaehlt nur die Milch`);
     assert.deepEqual(__test.lowProducts().map((p) => p.name), ['Milch']);
   }
-  // The zone without a cart takes no room, but not when it carries the more
-  // button: the plain row would lose its delete (seen in the browser).
-  const css = readFileSync(new URL('../public/styles/pantry.css', import.meta.url), 'utf8');
-  const hide = /\.pantry-product__actions:not\(:has\(([^)]*)\)\)\s*\{\s*display:\s*none/.exec(css);
-  assert.ok(hide, 'the rule that hides an empty actions zone');
-  assert.match(hide[1], /\.row-action--more/, 'it spares the zone with the more button');
-
   // With a minimum above 0 it is out again: the badge and the cart are back.
   groupedPantry();
   const tooth = __test.productSections(__test.state.items)[1].products[0];

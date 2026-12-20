@@ -1780,9 +1780,8 @@ test('R9 M6: die Mahlzeit-Zeile traegt den Typ als Vorsatz, der Papierkorb ist m
 // Dialekte (Mahlzeit = orangefarbener Textlink, Rezept = violette Kapsel),
 // beide auf ingredientRowHTML; der Loeschen-Knopf im Dialogfuss zwei Stile
 // (Vorrat ghost, Mahlzeit/Rezept outline).
-test('Kueche: "Zutat hinzufuegen" ist in beiden Editoren derselbe Knopf, Dialog-Loeschen ein Stil', () => {
+test('Kueche: "Zutat hinzufuegen" ist in beiden Editoren derselbe Knopf', () => {
   const recipesSrc = pageSource('recipes');
-  const pantrySrc = pageSource('pantry');
   const btn = (src, id) => new RegExp(`<button class="([^"]*)"[^>]*id="${id}"[^>]*>\\s*<i data-lucide="plus"`).exec(src);
   // Der Knopf der Mahlzeit traegt `btn btn--secondary` mit dem Plus zuerst und
   // keinen Modulton aus meals.css - gemessen am geoeffneten Dialog in
@@ -1791,8 +1790,7 @@ test('Kueche: "Zutat hinzufuegen" ist in beiden Editoren derselbe Knopf, Dialog-
   assert(recipe, 'der Rezept-Knopf traegt das Plus als erstes Kind');
   const dialect = (cls) => cls.split(/\s+/).filter((c) => c.startsWith('btn')).join(' ');
   assert(dialect(recipe[1]) === 'btn btn--secondary', `Rezept (${recipe[1]}) spricht anders als die Mahlzeit (btn btn--secondary)`);
-  assert(!/btn--danger-ghost/.test(pantrySrc), 'Vorrat: Loeschen im Dialogfuss wie Mahlzeit und Rezept (btn--danger-outline)');
-  assert(/class="btn btn--danger-outline pantry-form__delete"/.test(pantrySrc), 'Vorrat: btn--danger-outline');
+  // Das Loeschen im Vorrats-Dialog (btn--danger-outline) misst test:pantry-page.
 });
 
 // Re-Critique 2026-09-28 (P7 / A4 P2-9): "Mahlzeit hinzufuegen" aus einem
@@ -1885,8 +1883,7 @@ test('R19: die Rezeptsuche ist mobil ein Feld, keine Lupe in einer eigenen Zeile
   assert(/className: 'recipes-search page-toolbar__center page-search--field'/.test(recipes), 'die Rezeptsuche traegt --field');
   // R20 (Re-Critique 2026-10-17 a2 P2-4): der Vorrat ebenso - seine Zeile trug
   // nur Lupe und Ortsnadel (65px fuer zwei Icons).
-  const pantry = pageSource('pantry');
-  assert(/className: 'pantry-search page-toolbar__center page-search--field'/.test(pantry), 'die Vorratssuche traegt --field');
+  // Gemessen an der gezeichneten Seite: test:pantry-page.
   const layout = [...eachRule(readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8'))];
   const phone = layout.filter((r) => r.at.some((a) => /max-width:\s*767px/.test(a)));
   const iconForm = phone.filter((r) => /\.page-toolbar \.page-search:[^,{]*:not\(:focus-within\)/.test(r.selector));
