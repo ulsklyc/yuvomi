@@ -6433,6 +6433,7 @@
         "reward": "Jutalom",
         "noteOptional": "Megjegyzés (opcionális)",
         "notePlaceholder": "pl. szombatra",
+        "requestNote": "„{{note}}”",
         "balance": "Egyenleg",
         "cost": "Költség",
         "remaining": "Fennmaradó",

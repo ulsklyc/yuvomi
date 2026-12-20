@@ -6433,6 +6433,7 @@
         "reward": "Ödül",
         "noteOptional": "Not (isteğe bağlı)",
         "notePlaceholder": "ör. cumartesi için",
+        "requestNote": "\"{{note}}\"",
         "balance": "Bakiye",
         "cost": "Maliyet",
         "remaining": "Kalan",

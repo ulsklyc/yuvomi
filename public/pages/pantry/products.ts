@@ -97,7 +97,7 @@ export function productTotalText(total: number, unit: string | undefined): strin
 
 /**
  * "2 places", or "2 batches · Pantry cupboard" when all share one place. The
- * separator before it is a node of its own (whereEl), so a step that rewrites
+ * separator before it is a node of its own (whereMarkup), so a step that rewrites
  * the text (refreshProductTotals) leaves it alone.
  */
 export function productWhereText(batches: PantryItem[]): string {
@@ -120,18 +120,12 @@ function productExpiryBadge(batches: PantryItem[]): PantryBadge | null {
 }
 
 /**
- * Fills the badge slot of a product row (empty when nothing is urgent): the
- * most urgent expiry of its batches and the product's own "Running low" or
- * "Out of stock", the same pair a single row carries.
+ * The badges of a product row (none when nothing is urgent): the most urgent
+ * expiry of its batches and the product's own "Running low" or "Out of stock",
+ * the same pair a single row carries.
  */
-export function fillProductBadge(slot: Element, batches: PantryItem[], stock: PantryStock | null | undefined): void {
-  slot.replaceChildren();
-  for (const badge of [productExpiryBadge(batches), stockBadge(stock)].filter(Boolean)) {
-    const el = document.createElement('span');
-    el.className = `pantry-badge pantry-badge--${badge!.tone}`;
-    el.textContent = badge!.text;
-    slot.appendChild(el);
-  }
+export function productBadges(batches: PantryItem[], stock: PantryStock | null | undefined): Array<PantryBadge | null> {
+  return [productExpiryBadge(batches), stockBadge(stock)];
 }
 
 /**

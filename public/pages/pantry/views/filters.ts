@@ -2,8 +2,9 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw } from '/utils/lit-draw.ts';
 import { wireScrollFade } from '/utils/ux.js';
 import { locationLabel } from '/utils/pantry-locations.js';
 import { PANTRY_FILTERS, pantryFilterCounts } from '/utils/pantry-status.js';
@@ -73,15 +74,13 @@ export function renderFilters(): { wasReset: boolean } {
   }
   chips.push(...places);
 
-  bar.insertAdjacentHTML('beforeend', chips.map((chip) => `
+  draw(bar, html`${chips.map((chip) => html`
     <button type="button" class="filter-chip filter-chip--sm${chip.id === state.filter ? ' filter-chip--active' : ''}"
-            data-filter="${esc(chip.id)}" aria-pressed="${chip.id === state.filter}">
-      <i data-lucide="${esc(chip.icon)}" class="icon-md" aria-hidden="true"></i>
-      <span>${esc(chip.label)}</span>
-      ${chip.count != null ? `<span class="filter-chip__count">${chip.count}</span>` : ''}
-    </button>`).join(''));
-
-  if (window.lucide) window.lucide.createIcons({ el: bar });
+            data-filter="${chip.id}" aria-pressed="${chip.id === state.filter ? 'true' : 'false'}">
+      <i data-lucide="${chip.icon}" class="icon-md" aria-hidden="true"></i>
+      <span>${chip.label}</span>
+      ${chip.count != null ? html`<span class="filter-chip__count">${chip.count}</span>` : nothing}
+    </button>`)}`);
 
   const activeChip = bar.querySelector<HTMLElement>('.filter-chip--active');
   if (hadFocus) activeChip?.focus({ preventScroll: true });

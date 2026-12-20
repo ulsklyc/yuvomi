@@ -6433,6 +6433,7 @@
         "reward": "Prämie",
         "noteOptional": "Notiz (optional)",
         "notePlaceholder": "z. B. für Samstag",
+        "requestNote": "„{{note}}“",
         "balance": "Punktestand",
         "cost": "Kosten",
         "remaining": "Verbleibend",

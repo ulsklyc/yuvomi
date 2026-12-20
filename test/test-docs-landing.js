@@ -3063,7 +3063,7 @@ const R2_CLAIMS = [
     what: 'Import-Dialog mit vorausgewaehlten sieben Tagen (public/pages/shopping/dialogs/meal-import.ts openMealPlanImport)' },
   // Vorrat
   { where: 'ho_4_b', says: { en: /^One tap puts it on the shopping list$/, de: /^Ein Tipp setzt es auf die Einkaufsliste$/ },
-    holds: (s) => /dataset\.action = 'to-shopping'/.test(s.pantryPage) && /\/import-pantry/.test(s.pantryPage),
+    holds: (s) => /data-action="\$\{productId == null \? 'to-shopping'/.test(s.pantryPage) && /\/import-pantry/.test(s.pantryPage),
     what: 'Warenkorb-Knopf der Vorratszeile (public/pages/pantry/views/row.ts, to-shopping -> import-pantry)' },
   { where: 'ho_4_d', says: { en: /reminds you before something expires/, de: /erinnert euch, bevor etwas abläuft/ },
     holds: (s) => /expires_on/.test(s.pantryReminders) && !/min_quantity/.test(s.pantryReminders),

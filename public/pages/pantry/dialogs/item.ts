@@ -2,12 +2,15 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
+import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { readRowHtml } from '/utils/read-row.js';
-import { openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext, advancedSection, wireBlurValidation, reportFieldError, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext, wireBlurValidation, reportFieldError, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
@@ -35,17 +38,17 @@ import type { PantryItem, PantryItemPayload } from '../types.ts';
  * steht im Titel. Kategorie, Mindestbestand und Notiz stehen NUR im Editor, die
  * Zeile zeigt sie nie. Kein Fusszeilen-Knopf, das X schliesst.
  */
-export function itemReadHtml(item: PantryItem) {
+export function itemReadMarkup(item: PantryItem): Markup {
   const amount = (value: number | string) => pantryQuantityLabel(Number(value) || 0, item.unit, { t, formatNumber: formatQuantity });
-  return `
-    <div class="pantry-item-read detail-view" data-view="read" data-item-id="${esc(String(item.id))}">
+  return html`
+    <div class="pantry-item-read detail-view" data-view="read" data-item-id="${item.id}">
       <div class="detail-view__rows">
-        ${readRowHtml({ icon: 'hash', label: t('pantry.quantityLabel'), value: amount(item.quantity) })}
-        ${readRowHtml({ icon: 'map-pin', label: t('pantry.locationLabel'), value: item.location_name ? locationLabel(item.location_name) : t('pantry.unlocated') })}
-        ${readRowHtml({ icon: 'tag', label: t('pantry.categoryLabel'), value: item.category ? categoryLabel(item.category) : '' })}
-        ${readRowHtml({ icon: 'calendar', label: t('pantry.expiresLabel'), value: item.expires_on ? dateText(item.expires_on) : '' })}
-        ${readRowHtml({ icon: 'triangle-alert', label: t('pantry.minQuantityLabel'), value: item.min_quantity != null ? amount(item.min_quantity) : '' })}
-        ${readRowHtml({ icon: 'align-left', label: t('pantry.notesLabel'), value: item.notes || '', multiline: true })}
+        ${foreign(readRowHtml({ icon: 'hash', label: t('pantry.quantityLabel'), value: amount(item.quantity) }))}
+        ${foreign(readRowHtml({ icon: 'map-pin', label: t('pantry.locationLabel'), value: item.location_name ? locationLabel(item.location_name) : t('pantry.unlocated') }))}
+        ${foreign(readRowHtml({ icon: 'tag', label: t('pantry.categoryLabel'), value: item.category ? categoryLabel(item.category) : '' }))}
+        ${foreign(readRowHtml({ icon: 'calendar', label: t('pantry.expiresLabel'), value: item.expires_on ? dateText(item.expires_on) : '' }))}
+        ${foreign(readRowHtml({ icon: 'triangle-alert', label: t('pantry.minQuantityLabel'), value: item.min_quantity != null ? amount(item.min_quantity) : '' }))}
+        ${foreign(readRowHtml({ icon: 'align-left', label: t('pantry.notesLabel'), value: item.notes || '', multiline: true }))}
       </div>
     </div>`;
 }
@@ -54,10 +57,7 @@ export function openItemReadModal(item: PantryItem) {
   openSharedModal({
     title: item.name,
     size: 'md',
-    content: itemReadHtml(item),
-    onSave(panel: HTMLElement) {
-      if (window.lucide) window.lucide.createIcons({ el: panel });
-    },
+    mount: (body: HTMLElement) => draw(body, itemReadMarkup(item)),
   });
 }
 
@@ -82,16 +82,9 @@ export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null =
   const locations = state.locations;
   const categories = state.categories;
 
-  const unitOptions = PANTRY_UNITS
-    .map((unit: string) => `<option value="${esc(unit)}">${esc(unitLabel(unit))}</option>`)
-    .join('');
-  const locationOptions = [
-    `<option value="">${esc(t('pantry.unlocated'))}</option>`,
-    ...locations.map((loc) => `<option value="${loc.id}">${esc(locationLabel(loc.name))}</option>`),
-  ].join('');
-  const categoryOptions = categories
-    .map((cat) => `<option value="${esc(cat.name)}">${esc(categoryLabel(cat.name))}</option>`)
-    .join('');
+  const unitOptions = PANTRY_UNITS.map((unit: string) => html`<option value="${unit}">${unitLabel(unit)}</option>`);
+  const locationOptions = locations.map((loc) => html`<option value="${loc.id}">${locationLabel(loc.name)}</option>`);
+  const categoryOptions = categories.map((cat) => html`<option value="${cat.name}">${categoryLabel(cat.name)}</option>`);
 
   openSharedModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
@@ -99,59 +92,59 @@ export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null =
     size: 'md',
     // Die Zeile antippen holt am Finger keine Tastatur (R23 D13, R24 S9).
     initialFocus: isEdit ? 'edit' : 'first-field',
-    content: `
+    mount: (body: HTMLElement) => draw(body, html`
       <div class="form-group">
-        <label class="form-label" for="pantry-name">${esc(t('common.nameLabel'))}${REQUIRED_MARK}</label>
+        <label class="form-label" for="pantry-name">${t('common.nameLabel')}${foreign(REQUIRED_MARK)}</label>
         <input id="pantry-name" class="form-input" type="text" required
-               placeholder="${esc(t('pantry.namePlaceholder'))}">
+               placeholder="${t('pantry.namePlaceholder')}">
       </div>
       <div class="form-pair">
         <div class="form-group">
-          <label class="form-label" for="pantry-quantity">${esc(t('pantry.quantityLabel'))}</label>
+          <label class="form-label" for="pantry-quantity">${t('pantry.quantityLabel')}</label>
           <input id="pantry-quantity" class="form-input" type="number" min="0" step="any" inputmode="decimal">
         </div>
         <div class="form-group">
-          <label class="form-label" for="pantry-unit">${esc(t('pantry.unitLabel'))}</label>
+          <label class="form-label" for="pantry-unit">${t('pantry.unitLabel')}</label>
           <select id="pantry-unit" class="form-input">${unitOptions}</select>
         </div>
       </div>
-      ${isEdit && Number(item?.quantity) > 0 ? `<button type="button" class="btn btn--secondary btn--sm pantry-form__take" id="pantry-take">
-        <i data-lucide="circle-minus" class="icon-sm" aria-hidden="true"></i>${esc(t('pantry.takeAmount'))}
-      </button>` : ''}
+      ${isEdit && Number(item?.quantity) > 0 ? html`<button type="button" class="btn btn--secondary btn--sm pantry-form__take" id="pantry-take">
+        <i data-lucide="circle-minus" class="icon-sm" aria-hidden="true"></i>${t('pantry.takeAmount')}
+      </button>` : nothing}
       <div class="form-pair">
         <div class="form-group">
-          <label class="form-label" for="pantry-location">${esc(t('pantry.locationLabel'))}</label>
-          <select id="pantry-location" class="form-input">${locationOptions}</select>
+          <label class="form-label" for="pantry-location">${t('pantry.locationLabel')}</label>
+          <select id="pantry-location" class="form-input"><option value="">${t('pantry.unlocated')}</option>${locationOptions}</select>
         </div>
         <div class="form-group">
-          <label class="form-label" for="pantry-category">${esc(t('pantry.categoryLabel'))}</label>
+          <label class="form-label" for="pantry-category">${t('pantry.categoryLabel')}</label>
           <select id="pantry-category" class="form-input">${categoryOptions}</select>
         </div>
       </div>
       <div class="form-group">
-        <label class="form-label" for="pantry-expires">${esc(t('pantry.expiresLabel'))}</label>
+        <label class="form-label" for="pantry-expires">${t('pantry.expiresLabel')}</label>
         <yuvomi-datepicker id="pantry-expires" type="date"
-                           value="${esc(isEdit && item!.expires_on ? item!.expires_on : '')}"></yuvomi-datepicker>
-        <p class="form-hint">${esc(t('pantry.expiresHint'))}</p>
+                           value="${isEdit && item!.expires_on ? item!.expires_on : ''}"></yuvomi-datepicker>
+        <p class="form-hint">${t('pantry.expiresHint')}</p>
       </div>
-      ${advancedSection(`
+      ${advancedSectionMarkup(html`
         <div class="form-group">
-          <label class="form-label" for="pantry-min">${esc(t('pantry.minQuantityLabel'))}</label>
+          <label class="form-label" for="pantry-min">${t('pantry.minQuantityLabel')}</label>
           <input id="pantry-min" class="form-input" type="number" min="0" step="any" inputmode="decimal"
                  aria-describedby="pantry-min-hint">
-          <p class="form-hint" id="pantry-min-hint">${esc(t('pantry.minQuantityHint'))}</p>
+          <p class="form-hint" id="pantry-min-hint">${t('pantry.minQuantityHint')}</p>
         </div>
         <div class="form-group">
-          <label class="form-label" for="pantry-notes">${esc(t('pantry.notesLabel'))}</label>
+          <label class="form-label" for="pantry-notes">${t('pantry.notesLabel')}</label>
           <textarea id="pantry-notes" class="form-input" rows="3"
-                    placeholder="${esc(t('pantry.notesPlaceholder'))}"></textarea>
+                    placeholder="${t('pantry.notesPlaceholder')}"></textarea>
         </div>`,
       { open: isEdit && (item!.min_quantity != null || !!item!.notes), hint: t('pantry.moreDetailsHint') })}
       <div class="modal-panel__footer modal-panel__footer--plain">
-        ${isEdit ? `<button type="button" class="btn btn--danger-outline pantry-form__delete" id="pantry-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
-        <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
-        <button type="button" class="btn btn--primary" id="pantry-save">${esc(isEdit ? t('common.save') : t('common.add'))}</button>
-      </div>`,
+        ${isEdit ? html`<button type="button" class="btn btn--danger-outline pantry-form__delete" id="pantry-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : nothing}
+        <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
+        <button type="button" class="btn btn--primary" id="pantry-save">${isEdit ? t('common.save') : t('common.add')}</button>
+      </div>`),
     onSave(panel: HTMLElement) {
       panel.querySelector<HTMLInputElement>('#pantry-name')!.value = isEdit ? item!.name : '';
       panel.querySelector<HTMLInputElement>('#pantry-quantity')!.value = isEdit ? String(item!.quantity) : '1';
@@ -176,7 +169,6 @@ export function openItemModal(mode: 'create' | 'edit', item: PantryItem | null =
       panel.querySelector('#pantry-take')?.addEventListener('click', () => switchToTake(item!));
 
       wireBlurValidation(panel);
-      if (window.lucide) window.lucide.createIcons({ el: panel });
     },
   });
 }

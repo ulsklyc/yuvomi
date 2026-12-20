@@ -37,7 +37,7 @@ globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 
 const { installMiniDom, MiniElement, MiniText } = await import('./mini-dom.js');
-const { litDocument, markupOf, mountedMarkup, nodesMarkup } = await import('./lit-markup.js');
+const { inLitDocument, litDocument, markupOf, mountedMarkup, nodesMarkup } = await import('./lit-markup.js');
 installMiniDom();
 // The page draws with lit-html (utils/lit-draw.ts): it renders into a fragment of
 // the target's ownerDocument and hands that fragment over. A mini-dom element
@@ -618,7 +618,7 @@ const knapp = () => ({
 });
 
 test('Vorrat: der Warenkorb der Zeile nur mit Schreibrecht auf den Einkauf', async () => {
-  const zeile = (modules) => withAccess(modules, () => pantry.rowEl(knapp()).outerHTML);
+  const zeile = (modules) => withAccess(modules, () => inLitDocument(() => pantry.rowEl(knapp())).outerHTML);
   assert.match(await zeile({ pantry: 'write', shopping: 'write' }), /pantry-row__cart"/,
     'Gegenfall: ein knapper Artikel traegt den Warenkorb');
   const ohne = await zeile({ pantry: 'write', shopping: 'read' });
@@ -647,7 +647,7 @@ test('Vorrat: der Handler schickt ohne Einkaufsrecht nichts - nicht einmal die L
 test('Vorrat: ohne Schreibrecht kein Loeschen-Panel und kein verdrahteter Wisch', async () => {
   const VORRAT_LESEN = { pantry: 'read', shopping: 'write' };
   const VORRAT_SCHREIBEN = { pantry: 'write', shopping: 'write' };
-  const zeile = (modules) => withAccess(modules, () => pantry.rowEl(knapp()));
+  const zeile = (modules) => withAccess(modules, () => inLitDocument(() => pantry.rowEl(knapp())));
 
   const lesend = await zeile(VORRAT_LESEN);
   assert.doesNotMatch(lesend.outerHTML, /swipe-reveal/, 'das Panel verspraeche ein DELETE, das im 403 endet');
@@ -719,7 +719,7 @@ function aktionen(el) {
 }
 
 test('Vorrat bei `read`: die Zeile zeigt die Menge, traegt aber weder Stepper noch Bearbeiten', async () => {
-  const knoten = (modules) => withAccess(modules, () => pantry.rowEl(knapp()));
+  const knoten = (modules) => withAccess(modules, () => inLitDocument(() => pantry.rowEl(knapp())));
   const zeile = async (modules) => (await knoten(modules)).outerHTML;
 
   const lesend = await zeile(NUR_VORRAT_LESEN);
@@ -757,8 +757,8 @@ test('Vorrat bei `read`: ein stehen gebliebener Stepper-Knoten schickt keinen PA
     await new Promise((r) => setTimeout(r, 15));
   }, { 'PATCH /pantry/3': { data: { quantity: 2 } } }));
   try {
-    const perHandler = () => pantry.onListClick(listenKlick('increase', 3));
-    const direkt = () => pantry.adjustQuantity(pantry.state.items[0], +1, listenKlick('increase', 3).target.closest('[data-action]').closest('.pantry-row[data-id]'));
+    const perHandler = () => inLitDocument(() => pantry.onListClick(listenKlick('increase', 3)));
+    const direkt = () => inLitDocument(() => pantry.adjustQuantity(pantry.state.items[0], +1, listenKlick('increase', 3).target.closest('[data-action]').closest('.pantry-row[data-id]')));
 
     assert.deepEqual(await schritt(NUR_VORRAT_LESEN, perHandler), [], 'die Positivliste im Handler laesst `increase` nicht durch');
     assert.equal(pantry.intents.size, 0, 'und es entsteht keine optimistische Menge');
@@ -824,8 +824,8 @@ test('Vorrat bei `read`: kein "Menge entnehmen" (#1891) - weder im Dialog noch a
     vorratZustand([reichlich()]);
     // Die Leseansicht hat keinen Knopf, also kein Entnehmen.
     await withAccess(NUR_VORRAT_LESEN, () => pantry.onListClick(listenKlick('details', 7)));
-    assert.match(dialoge[0].content, /data-view="read"/);
-    assert.doesNotMatch(dialoge[0].content, /pantry-take/);
+    assert.match(mountedMarkup(dialoge[0]), /data-view="read"/);
+    assert.doesNotMatch(mountedMarkup(dialoge[0]), /pantry-take/);
     dialoge.length = 0;
     // Die zweiten Linien: kein Dialog, kein Schliessen, kein POST.
     for (const [name, weg] of Object.entries({
@@ -840,7 +840,7 @@ test('Vorrat bei `read`: kein "Menge entnehmen" (#1891) - weder im Dialog noch a
     assert.deepEqual(geschlossen, [], 'auch kein Schliessen eines Dialogs');
     // Gegenfall: mit Schreibrecht traegt der Editor den Knopf, und das Entnehmen geht raus.
     await withAccess(VORRAT_VOLL, () => pantry.onListClick(listenKlick('edit', 7)));
-    assert.match(dialoge[0].content, /id="pantry-take"/);
+    assert.match(mountedMarkup(dialoge[0]), /id="pantry-take"/);
     const gesendet = await withAccess(VORRAT_VOLL, () => aufrufe(() => vorrat.submitTake(panel(), vorrat.state.items[0]),
       { 'POST /pantry/7/take': { data: { ...reichlich(), quantity: 0 }, taken: 3 } }));
     assert.deepEqual(gesendet, ['POST /pantry/7/take']);
@@ -852,7 +852,7 @@ test('Vorrat bei `read`: kein "Menge entnehmen" (#1891) - weder im Dialog noch a
 });
 
 test('Vorrat bei `read`: die Leseansicht zeigt alles, was der Editor zeigt', async () => {
-  const html = await withAccess(NUR_VORRAT_LESEN, () => pantry.itemReadHtml(reichlich()));
+  const html = await withAccess(NUR_VORRAT_LESEN, () => markupOf(pantry.itemReadMarkup(reichlich())));
   for (const label of ['quantityLabel', 'locationLabel', 'categoryLabel', 'expiresLabel', 'minQuantityLabel', 'notesLabel']) {
     assert.match(html, new RegExp(`pantry\\.${label}`), `das Feld ${label} fehlt`);
   }
@@ -863,13 +863,13 @@ test('Vorrat bei `read`: die Leseansicht zeigt alles, was der Editor zeigt', asy
   assert.equal((html.match(/class="detail-row[ "]/g) ?? []).length, 6);
 
   // Ohne Wert keine Zeile; der Lagerort nennt „ohne Ort" wie die Auswahl im Editor.
-  const karg = await withAccess(NUR_VORRAT_LESEN, () => pantry.itemReadHtml(knapp()));
+  const karg = await withAccess(NUR_VORRAT_LESEN, () => markupOf(pantry.itemReadMarkup(knapp())));
   assert.doesNotMatch(karg, /pantry\.(expiresLabel|notesLabel)/);
   assert.match(karg, /pantry\.unlocated/);
 
   // Nutzerdaten laufen durch esc().
   const boese = await withAccess(NUR_VORRAT_LESEN,
-    () => pantry.itemReadHtml({ ...reichlich(), notes: '<img src=x onerror=alert(1)>', location_name: '<b>Keller</b>' }));
+    () => markupOf(pantry.itemReadMarkup({ ...reichlich(), notes: '<img src=x onerror=alert(1)>', location_name: '<b>Keller</b>' })));
   assert.doesNotMatch(boese, /<img|<b>/);
 });
 
@@ -903,7 +903,7 @@ test('Vorrat bei `read`: kein Anlegen, kein einladender Leerzustand, keine Lager
 
   const quelle = pageSource('pantry')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  assert.match(quelle, /\$\{readOnly\(\) \? '' : `<div class="page-toolbar__actions">\s*\$\{pageToolsMenuHtml\(/,
+  assert.match(quelle, /readOnly\(\) \? nothing : html`<div class="page-toolbar__actions">\s*\$\{foreign\(pageToolsMenuHtml\(/,
     'der Ausloeser der Lagerort-Verwaltung steht nur mit Schreibrecht im Kopf (Regel 7)');
 });
 

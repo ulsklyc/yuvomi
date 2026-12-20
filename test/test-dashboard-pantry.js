@@ -507,11 +507,15 @@ test('Vorratsseite: ?filter= öffnet den passenden Chip, Unbekanntes bleibt bei 
 // beim Zeichnen lesen, sonst landet ein Tipp auf "Abgelaufen" in der ganzen Liste.
 // Gemessen an der echten render() auf dem Mini-DOM, am Filterstand der Seite.
 test('Vorratsseite: render() nimmt den Filter aus dem Link, ein unbekannter laesst ihn stehen', async () => {
-  const { MiniElement, installMiniDom } = await import('./mini-dom.js');
+  const { litDocument } = await import('./lit-markup.js');
   const pantry = await import('../public/pages/pantry/index.ts');
   /** @param {string} search */
   const drawWith = async (search) => {
-    const restore = installMiniDom();
+    // The page draws with lit-html: it stands in lit's own document.
+    const prevDocument = globalThis.document;
+    globalThis.document = /** @type {any} */ (litDocument);
+    const prevLocation = globalThis.location;
+    globalThis.location = /** @type {any} */ ({ search, pathname: '/pantry' });
     const prevWindow = globalThis.window;
     globalThis.window = /** @type {any} */ ({
       ...prevWindow, lucide: undefined, location: { search, pathname: '/pantry' },
@@ -519,12 +523,23 @@ test('Vorratsseite: render() nimmt den Filter aus dem Link, ein unbekannter laes
       addEventListener() {}, removeEventListener() {},
     });
     pantry.__test.state.filter = 'all';
+    // Je eine Charge hinter den beiden Chips: ein Filter ohne Treffer faellt auf "Alle" zurueck.
+    mock.timers.enable({ apis: ['Date'], now: new Date('2026-06-10T10:00:00Z') });
+    const prevApi = /** @type {any} */ (globalThis).__apiStub;
+    /** @type {any} */ (globalThis).__apiStub = { get: async (/** @type {string} */ path) => ({ data: path === '/pantry'
+      ? [['2026-06-01', 1], ['2026-06-12', 2]].map(([expires_on, id]) => ({
+        id, product_id: id, name: `Milch ${id}`, quantity: 1, unit: 'l', min_quantity: null, expires_on, category: 'Sonstiges', location_id: null,
+      })) : [] }) };
     try {
-      await pantry.render(/** @type {any} */ (new MiniElement('main')));
+      await pantry.render(/** @type {any} */ (litDocument.createElement('main')));
       return pantry.__test.state.filter;
     } finally {
+      mock.timers.reset();
+      /** @type {any} */ (globalThis).__apiStub = prevApi;
+      pantry.__test.state.items = [];
       globalThis.window = prevWindow;
-      restore();
+      globalThis.document = prevDocument;
+      globalThis.location = prevLocation;
     }
   };
   assert.equal(await drawWith('?filter=expired'), 'expired');

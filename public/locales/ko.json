@@ -6433,6 +6433,7 @@
         "reward": "상품",
         "noteOptional": "메모(선택)",
         "notePlaceholder": "예: 토요일에",
+        "requestNote": "'{{note}}'",
         "balance": "잔액",
         "cost": "비용",
         "remaining": "남음",
