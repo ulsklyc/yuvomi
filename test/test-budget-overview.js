@@ -15,6 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withBudget, entryRow, accountRow, settle, typeSearch, META } from './budget-harness.js';
+import { FakeElement } from './fake-dom.js';
 import { stylesheet, token, hasState, DESKTOP, PHONE } from './css-cascade.js';
 import { setPermissions } from '../public/permissions.js';
 import { mountedMarkup } from './lit-markup.js';
@@ -959,6 +960,7 @@ test('Kategorie-Diagramm: einspaltig stehen nur die drei groessten Ausgaben und 
     await page.tap('#budget-chart-more');
     css = stylesheet('../public/styles/budget.css');
     assert.equal(rows(SCHMAL), 6, 'aufgeklappt steht alles');
+    assert.ok(shown(section, HANDY), 'auch am Telefon');
     assert.deepEqual(['#budget-chart-more', '#budget-categories-more'].map((s) => q(page, s).getAttribute('aria-expanded')), ['true', 'true'], 'beide Knoepfe melden denselben Zustand');
     assert.equal(q(page, '.budget-chart-more__label').textContent, 'budget.showFewerCategories');
     assert.ok(q(page, '.budget-chart-section') === section, 'ohne Neuaufbau');
@@ -1003,6 +1005,9 @@ test('Uebersicht mobil: die Kurzzeile steht vorn und klappt die Bilanz auf; ab T
     assert.ok(q(page, '#budget-balance-more') === more, 'kein Neuaufbau');
     assert.equal(more.getAttribute('aria-expanded'), 'true');
     assert.notEqual(display(details, HANDY), 'none', 'aufgeklappt stehen die Karten');
+    await page.tap('#budget-categories-more');
+    neuLesen();
+    assert.notEqual(display(q(page, '.budget-chart-section'), HANDY), 'none', '"Alle Kategorien" klappt das Diagramm auf');
     assert.notEqual(display(flows, HANDY), 'none');
     assert.notEqual(display(cats, HANDY), 'none');
     await page.tap('#budget-balance-more');
@@ -1113,6 +1118,16 @@ test('Der Punkt einer Ausgabe traegt Farbe und Schraffur ihrer Kategorie wie der
     assert.equal(css.value(dot(300), 'background-color', { env: DESKTOP }), want, 'der Punkt malt dieselbe Farbe');
     assert.equal(css.value(housing.parentElement, 'background-color', { env: DESKTOP, pseudo: 'after' }), want, 'der Stummel am Bahnanfang auch');
   });
+  // Eine Kategorie ohne Balken (die Bilanz kennt sie nicht): die Farbe kommt aus dem Katalog.
+  const punkt = async (/** @type {Record<string, unknown>} */ answers) => {
+    let style = null;
+    await withBudget({ entries: AUSGABEN, answers }, (page) => { style = q(page, '.budget-entry[data-id="304"] .budget-entry__indicator').getAttribute('style'); });
+    return style;
+  };
+  const leer = { month: '2026-10', income: 0, expenses: 0, balance: 0, byCategory: [], transfers: 0, pending: { count: 0, income: 0, expenses: 0 } };
+  const ohneBilanz = await punkt({ '/budget/summary': { data: leer } });
+  assert.match(String(ohneBilanz), /--entry-color/);
+  assert.equal(ohneBilanz, await punkt({}), 'dieselbe wie mit Balken');
   // Aufgeklappt: die Unterkategorien tragen die Farbe ihrer Kategorie (einen Stummel haben sie nicht).
   const [first, second] = META.subcategories.housing;
   const wohnen = [first, second].map((sub, i) => entryRow({ id: 310 + i, title: sub.key, amount: -(i + 1) * 100, category: 'housing', subcategory: sub.key, date: '2026-10-04' }));
@@ -1125,18 +1140,43 @@ test('Der Punkt einer Ausgabe traegt Farbe und Schraffur ihrer Kategorie wie der
   });
 });
 
+test('Das Werkzeug-Menue der Liste geht ueber die Haken der Seite auf: Eintraege eingehaengt, Ausloeser gemeldet, Pfeiltasten, nach der Wahl zu', async () => {
+  // page.menu() haengt die Eintraege selbst ein; hier muss es die Seite tun (installPopoverMenus).
+  await withBudget({ entries: [MIETE], globals: { HTMLElement: FakeElement } }, async (page) => {
+    const menu = q(page, '#budget-list-tools-menu');
+    const trigger = q(page, '[popovertarget="budget-list-tools-menu"]');
+    const fire = (/** @type {any} */ target, /** @type {string} */ type, /** @type {Record<string, unknown>} */ init) => {
+      target.dispatchEvent(Object.assign(new (/** @type {any} */ (globalThis).Event)(type, { bubbles: true }), { target, preventDefault() {}, ...init }));
+    };
+    fire(menu, 'beforetoggle', { newState: 'open' });
+    const items = [...menu.querySelectorAll('.popover-menu__item')];
+    assert.ok(items.length > 1, 'die Eintraege stehen im Menue');
+    fire(menu, 'toggle', { newState: 'open' });
+    assert.equal(trigger.getAttribute('aria-expanded'), 'true');
+    const first = items.indexOf(page.doc.activeElement);
+    assert.ok(first >= 0, 'der Fokus steht auf einem Eintrag');
+    fire(items[first], 'keydown', { key: 'ArrowDown' });
+    assert.equal(items.indexOf(page.doc.activeElement), (first + 1) % items.length, 'Pfeil nach unten wandert weiter');
+    let closed = 0;
+    menu.hidePopover = () => { closed += 1; };
+    items[first].click();
+    assert.equal(closed, 1, 'die Wahl schliesst das Menue');
+  });
+});
+
 test('#1844: die erwartete Abo-Zeile fuehrt in den Abo-Reiter, auch bei Nur-lesen, und nimmt dort die Filter weg', async () => {
   const abos = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts')).__test.state;
-  const zuvor = { query: abos.query, categoryId: abos.categoryId, paymentMethodId: abos.paymentMethodId, status: abos.status };
+  const zuvor = { query: abos.query, categoryId: abos.categoryId, paymentMethodId: abos.paymentMethodId, status: abos.status, sort: abos.sort };
   const ERWARTET_ABO = { ...entryRow({ id: -5, title: 'Fitness', amount: -30, category: 'leisure', date: '2026-10-20', is_pending: 1 }), expected: true, subscription_id: 5 };
   try {
     for (const access of /** @type {const} */ (['write', 'read'])) {
       await withBudget({ access, entries: [MIETE, ERWARTET_ABO] }, async (page) => {
-        Object.assign(abos, { query: 'gym', categoryId: '4', paymentMethodId: '6', status: 'paused' });
+        Object.assign(abos, { query: 'gym', categoryId: '4', paymentMethodId: '6', status: 'paused', sort: 'name' });
         await page.tap('[data-open-subscription]');
         await settle(20);
         assert.equal(page.state.activeTab, 'subscriptions', access);
         assert.deepEqual([abos.query, abos.categoryId, abos.paymentMethodId, abos.status], ['', '', '', 'all'], 'das Abo, zu dem die Zeile fuehrt, steht da');
+        assert.equal(abos.sort, 'name', 'die Sortierung nimmt nichts weg und bleibt');
         assert.equal(page.doc.activeElement?.id, 'budget-tab-subscriptions');
         assert.equal(page.details.length, 0, 'kein Leseblatt');
       });
@@ -1179,8 +1219,8 @@ test('Konten: das Nettovermoegen ist eine Kurzzeile ueber den Konten, in Textfar
       assert.equal(glance.querySelectorAll('.budget-glance__value').length, 1);
       assert.ok(q(page, '.budget-glance__value').classList.contains(`budget-glance__value--${tone}`), tone);
       assert.ok(!page.container.querySelector('#budget-body .metric-card'), 'keine Karte daneben');
-      const colors = [...page.container.querySelectorAll('.budget-account__balance')].map((el) => css.value(/** @type {any} */ (el), 'color', { env: DESKTOP }));
-      assert.deepEqual(colors, konten.map((a) => (a.current_balance < 0 ? token('--color-danger') : null)));
+      const colors = [...page.container.querySelectorAll('.budget-account__balance')].map((el) => [DESKTOP, PHONE].map((env) => css.value(/** @type {any} */ (el), 'color', { env })));
+      assert.deepEqual(colors, konten.map((a) => { const ton = a.current_balance < 0 ? token('--color-danger') : null; return [ton, ton]; }));
       if (!konten.length) return;
       // Mobil: der Saldo neben dem Namen, darunter die Art - ohne Startsaldo.
       assert.doesNotMatch(String(q(page, '.budget-account').textContent), /starting/i);

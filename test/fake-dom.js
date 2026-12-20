@@ -469,10 +469,11 @@ export class FakeElement {
   }
   get value() {
     // Eine Auswahl ohne gesetzten Wert hat den der gewaehlten Option, sonst den
-    // der ersten - wie im Browser; ein gesetzter Wert steht als Attribut.
+    // der ersten, die nicht gesperrt ist (auch nicht ueber ihre <optgroup>) - wie im
+    // Browser; sind alle gesperrt, ist nichts gewaehlt. Ein gesetzter Wert steht als Attribut.
     if (this.tag === 'select' && !this.hasAttribute('value')) {
       const options = [...this.descendants()].filter((n) => n.tag === 'option');
-      const pick = options.find((o) => o.hasAttribute('selected')) ?? options[0];
+      const pick = options.find((o) => o.hasAttribute('selected')) ?? options.find((o) => !o.disabled && !o.closest('optgroup[disabled]'));
       return pick ? (pick.getAttribute('value') ?? pick.textContent) : '';
     }
     return this.getAttribute('value') ?? '';

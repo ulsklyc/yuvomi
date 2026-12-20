@@ -15,7 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withBudget, entryRow, settle } from './budget-harness.js';
-import { stylesheet, token, sheet, elementOf, DESKTOP } from './css-cascade.js';
+import { stylesheet, token, sheet, elementOf, DESKTOP, PHONE } from './css-cascade.js';
 import { mediaQueries } from './overview-harness/stage.js';
 import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, TEXTURED_SERIES } from '../public/utils/budget-category-colors.js';
 import { sharePercent } from '../public/utils/money.js';
@@ -102,6 +102,15 @@ function grid(/** @type {Page} */ page) {
   const labels = $$(page, '#budget-stats-trend text.chart__axis--y');
   return labels.map((el) => ({ value: Number(String(el.textContent).replace(/[^\d]/g, '')), y: Number(el.getAttribute('y')) }));
 }
+
+test('Am Telefon stehen alle drei Abschnitte der Statistik: das Einklappen gehoert der Uebersicht', async () => {
+  const css = stylesheet('../public/styles/budget.css');
+  await withStats({ '2026-10': OKTOBER, '2026-09': SEPTEMBER }, (page) => {
+    const sections = $$(page, '.budget-chart-section');
+    assert.equal(sections.length, 3);
+    for (const section of sections) assert.notEqual(css.value(section, 'display', { env: PHONE }), 'none', text(section.querySelector('h2')));
+  });
+});
 
 // --------------------------------------------------------
 // Verlauf: Textalternative, Achse im Bild, Ablesen ohne Zeigegeraet

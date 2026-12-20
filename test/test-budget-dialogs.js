@@ -1173,7 +1173,7 @@ test('Buchungsdialog: Betrag zuerst, dann Titel, Kategorie, Datum und Konto; Sel
     const order = ['bm-amount', 'bm-title', 'bm-category', 'bm-subcategory', 'bm-date', 'bm-account', 'bm-visibility', 'bm-recurring'];
     assert.deepEqual(entry.filter((id) => order.includes(id)), order);
     const mehr = (/** @type {string} */ sel) => Boolean(panel.querySelector(sel)?.closest('details.form-advanced'));
-    for (const sel of ['#bm-visibility', '[data-ms-name="bm-responsible"]', '#bm-recurring', '#bm-confirm-first']) assert.ok(mehr(sel), `${sel} gehoert hinter "Weitere Angaben"`);
+    for (const sel of ['#bm-visibility', '[data-ms-name="bm-responsible"]', '#bm-recurring', '#bm-confirm-first', '.doc-attach']) assert.ok(mehr(sel), `${sel} gehoert hinter "Weitere Angaben"`);
     for (const sel of ['#bm-amount', '#bm-title', '#bm-category', '#bm-date', '#bm-account']) assert.ok(panel.querySelector(sel) && !mehr(sel), `${sel} steht vorne`);
     const pair = panel.querySelector('.budget-entry-pair');
     assert.ok(pair?.querySelector('#bm-date') && pair.querySelector('#bm-account'), 'Datum und Konto teilen eine Zeile');
@@ -1252,6 +1252,41 @@ test('Neu ist keine Kategorie gewaehlt; eine Unterkategorie nur, wenn es genau e
       (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (entryRow({ id: 8, title: 'Pizza', ...ISO_FELDER, category, subcategory })) });
       const panel = await page.dialog();
       assert.deepEqual([feldWert(panel, 'bm-category'), feldWert(panel, 'bm-subcategory')], [category, subcategory], 'Bearbeiten zeigt den Bestand, nicht die erste Unterkategorie');
+    });
+  }
+});
+
+test('Ohne Unterkategorien gibt es keine Pflicht: die Einnahme geht mit einem POST raus; eine fremde Unterkategorie faellt auf den Platzhalter', async () => {
+  const category = META.incomeCategories[0].key;
+  const meta = { ...META, subcategories: { ...META.subcategories, [category]: [] } };
+  await withBudget({ entries: [], answers: { '/budget/meta': { data: meta } } }, async (page) => {
+    const panel = await newEntry(page);
+    await page.tap('#type-income');
+    set(panel, 'bm-amount', '5');
+    set(panel, 'bm-title', 'Flohmarkt');
+    set(panel, 'bm-category', category);
+    const sub = /** @type {any} */ (panel.querySelector('#bm-subcategory'));
+    assert.deepEqual([sub.required, sub.options.length], [false, 0]);
+    await page.tap('#bm-save');
+    assert.deepEqual(page.fieldErrors, []);
+    assert.equal(writes(page).length, 1, 'ein POST');
+  });
+  await withBudget({ entries: [] }, async (page) => {
+    (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (entryRow({ id: 8, title: 'Pizza', ...ISO_FELDER, category: 'food', subcategory: 'gibt-es-nicht' })) });
+    const panel = await page.dialog();
+    assert.equal(feldWert(panel, 'bm-subcategory'), '', 'nicht die erste, sondern die offene Wahl');
+    assert.equal(/** @type {any} */ (panel.querySelector('#bm-subcategory')).required, true);
+  });
+});
+
+test('Darlehen bearbeiten: "Weitere Angaben" steht offen, sobald Titel, Notiz oder Konto gesetzt ist', async () => {
+  for (const [what, over, want] of /** @type {Array<[string, Record<string, unknown>, boolean]>} */ ([
+    ['nichts', {}, false], ['Titel', { title: 'Auto' }, true], ['Notiz', { notes: 'Rate am 3.' }, true], ['Konto', { account_id: 3 }, true],
+  ])) {
+    await withBudget({ ...mitDarlehen(), accounts: ZWEI_KONTEN }, async (page) => {
+      (await import(`${seiten}/budget/dialogs/loan-save.ts`)).openLoanModal(/** @type {any} */ ({ ...DARLEHEN, title: '', notes: '', account_id: null, ...over }));
+      const panel = await page.dialog();
+      assert.equal(panel.querySelector('#lm-notes')?.closest('details')?.hasAttribute('open'), want, what);
     });
   }
 });
