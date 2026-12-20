@@ -106,10 +106,16 @@ function main() {
       // Ueber eine Datei statt durch diesen Prozess: mit den Golden-Mastern der
       // Einstellungen (Phase 4 R0) wuchs das Archiv ueber die 256 MiB von
       // `maxBuffer` (297 MB, ENOBUFS), und es waechst mit jeder Seite weiter.
-      const tarFile = `${dir}.tar`;
-      run('git', ['archive', '--format=tar', '-o', tarFile, ref], { cwd: REPO });
-      run('tar', ['-x', '-f', tarFile, '-C', dir]);
-      rmSync(tarFile, { force: true });
+      // Das Archiv liegt in einem eigenen mkdtemp-Ordner: ein fester Name neben `dir`
+      // im geteilten tmpdir koennte vorher als Symlink angelegt sein.
+      const tarDir = mkdtempSync(path.join(tmpdir(), `yuvomi-determinism-${label}-tar-`));
+      const tarFile = path.join(tarDir, 'src.tar');
+      try {
+        run('git', ['archive', '--format=tar', '-o', tarFile, ref], { cwd: REPO });
+        run('tar', ['-x', '-f', tarFile, '-C', dir]);
+      } finally {
+        rmSync(tarDir, { recursive: true, force: true });
+      }
     }
     symlinkSync(path.join(REPO, 'node_modules'), path.join(dir, 'node_modules'), 'dir');
     const started = Date.now();
