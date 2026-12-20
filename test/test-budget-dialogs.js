@@ -256,7 +256,14 @@ test('#1035: auch die ERSTE Buchung einer Serie fragt nach dem Umfang - ausser "
 // Split-Ausgaben: EINE Neu-Aktion, und sie wohnt im Budget-Kopf
 // --------------------------------------------------------
 
-const GRUPPE = { '/split-expenses/groups': { data: [{ id: 1, name: 'WG', archived: 0, members: [{ id: 1, name: 'A', user_id: 1 }, { id: 2, name: 'B' }] }] } };
+const GRUPPE = {
+  '/split-expenses/groups/1/expenses': { data: [] },
+  '/split-expenses/groups/1/balances': { data: { balances: [], simplified_debts: [] } },
+  '/split-expenses/groups/1/activity': { data: [] },
+  '/split-expenses/groups/1/members': { data: [] },
+  '/split-expenses/groups/1/recurring': { data: [] },
+  '/split-expenses/groups': { data: [{ id: 1, name: 'WG', archived: 0, members: [{ id: 1, name: 'A', user_id: 1 }, { id: 2, name: 'B' }] }] },
+};
 
 test('Split-Ausgaben legt ueber den Budget-Kopf an: der FAB traegt "Ausgabe hinzufuegen" und oeffnet den Dialog der Unterseite; eingebettet kein eigener Knopf', async () => {
   await withBudget({ tab: 'split-expenses', answers: GRUPPE }, async (page) => {

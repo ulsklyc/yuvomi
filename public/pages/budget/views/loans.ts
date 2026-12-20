@@ -356,6 +356,8 @@ export function renderLoanPaymentEntry(loan: BudgetLoan, payment: LoanPayment, {
   const flow = borrowed ? 'expenses' : 'income';
   // Rolle `flow` wie in der Einträge-Liste: das Vorzeichen kommt aus dem Zahlformat,
   // nicht aus einem vorangestellten '+' - sonst steht es in RTL-Locales falsch.
+  // Die Rate steht ohne Vorzeichen und in der Waehrung des Darlehens, nicht der des
+  // Haushalts: geliehen fliesst sie ab (minus), verliehen kommt sie zurueck (plus).
   const amountText = amountByRole(
     (borrowed ? -1 : 1) * Number(payment.amount || 0),
     'flow',

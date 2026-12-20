@@ -21,7 +21,7 @@ function body(src, signature) {
   const start = src.indexOf(signature);
   assert.ok(start >= 0, `${signature} fehlt`);
   const rest = src.slice(start + signature.length);
-  const end = rest.search(/\n(?:async )?function |\n\/\*\*|\nconst [A-Za-z]+ = /);
+  const end = rest.search(/\n(?:export )?(?:async )?function |\n\/\*\*|\nconst [A-Za-z]+ = /);
   return rest.slice(0, end < 0 ? undefined : end);
 }
 

@@ -4,7 +4,7 @@
  * Pinnt die Invarianten der Audit-Fixes fest, damit sie nicht stillschweigend
  * zurückfallen: eine Quelle für Monatsnavigation/Neu-Aktion je Untertab, das
  * Datum neuer Einträge folgt dem angezeigten Monat, Tab-Leisten tragen echtes
- * ARIA, Charts haben Textalternativen, keine Farb- oder Textliterale im JS.
+ * ARIA, Charts haben Textalternativen, keine Farbliterale im JS (Textliterale: test-budget-page.js).
  */
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -694,8 +694,7 @@ const withoutComments = (src) => {
 // Stundensaetze ab, das Inventar fuehrt Kaufpreise, der Einkauf Preise).
 const inventory = pageSource('inventory');
 const transferDialog = budgetPartSource('dialogs/transfer.ts');
-const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], ['inventory.js', inventory],
-  ['dialogs/transfer.ts', transferDialog]];
+const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], ['inventory.js', inventory]];
 
 /** Alle .js- und .ts-Dateien unter public/, ohne vendor - die ganze App, keine Liste. */
 function publicSources() {

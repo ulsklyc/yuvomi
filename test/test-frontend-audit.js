@@ -311,8 +311,6 @@ const LATE_MODAL_BESTAND = {
   close: {
     'components/quick-links-manager.ts': 0,
     'pages/birthdays.js': 0,
-    'pages/budget-plans.js': 0,
-    'pages/budget.js': 0,
     'pages/contacts.js': 0,
     'pages/housekeeping.js': 0,
     'pages/inventory.js': 0,
@@ -331,7 +329,6 @@ const LATE_MODAL_BESTAND = {
     'settings/pages/sync-contacts.js': 0,
   },
   open: {
-    'components/budget-transfer-dialog.js': 0,
     'components/quick-links-manager.ts': 0,
     'pages/birthdays.js': 0,
     'pages/contacts.js': 0,
