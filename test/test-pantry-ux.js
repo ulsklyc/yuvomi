@@ -1170,7 +1170,7 @@ test('Nach einem Schritt an einer Charge traegt der Warenkorb der Produktzeile s
   actions.replaceWith = (/** @type {any[]} */ ...nodes) => { drawn = nodes; };
   __test.setContainerForTest({
     querySelector: () => null,
-    querySelectorAll: (sel) => (sel === `.pantry-product[data-product-key="${milk.key}"] > .pantry-product__row .pantry-product__actions` ? [actions] : []),
+    querySelectorAll: (/** @type {string} */ sel) => (sel === `.pantry-product[data-product-key="${milk.key}"] > .pantry-product__row .pantry-product__actions` ? [actions] : []),
   });
   // Die gescopte Fassung aus lucide-scope.js, kurz: ersetzt unter `el`.
   const createIcons = Object.assign((/** @type {any} */ { el }) => {
