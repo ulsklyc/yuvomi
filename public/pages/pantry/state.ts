@@ -106,6 +106,8 @@ export const pantryMod: PantryModuleState = {
   _quantityFlushBound: false,
   /** Whether the `online` listener of bindOnlineRead is bound (#3339/4). */
   _onlineReadBound: false,
+  /** The signed-in user, from the router's context (render): owner of a parked step (outbox.ts). */
+  _userId: null,
 };
 
 /** The calls from a lower part up into a higher one, installed by index.ts. */
