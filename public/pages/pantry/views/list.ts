@@ -2,7 +2,9 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
+import { elementsOf, type Markup } from '/utils/lit-draw.ts';
 // Alias, weil dieses Modul selbst eine `emptyStateEl()`-Funktion hat, die den
 // Renderer mit den Vorrats-Texten füllt.
 import { emptyStateEl as emptyStateComponentEl, searchEmptyEl } from '/utils/empty-state.js';
@@ -13,12 +15,12 @@ import { withIntent } from '../format.ts';
 import { productStock, placeFilterId, visibleItems, flatItems, batchesByProduct, productSections, lowProducts } from '../products.ts';
 import { readOnly, PANTRY_ROW, announce } from '../common.ts';
 import { renderFilters } from './filters.ts';
-import { rowOptions, rowEl } from './row.ts';
-import { productEl } from './product.ts';
+import { rowOptions, rowMarkup } from './row.ts';
+import { productMarkup } from './product.ts';
 import { renderBulkBar } from './bulk-bar.ts';
 import { openItemModal } from '../dialogs/item.ts';
 import { wirePantrySwipe } from '../events.ts';
-import type { PantryListSection, PantryProductEntry } from '../types.ts';
+import type { PantryItem, PantryListSection, PantryProductEntry } from '../types.ts';
 
 /* `motion: true` setzt, wer die DATEN geaendert hat (Artikel angelegt,
  * gespeichert, geloescht): dann zieht die neue Zeile auf, und was dadurch die
@@ -78,40 +80,30 @@ function drawList(list: HTMLElement) {
   // sie weg, obwohl sie die ganze gefilterte Liste betrifft.
 
   const groups: PantryListSection[] = sections ?? [{ key: 'flat', label: null, items: flatItems(items) }];
-  for (const group of groups) {
-    const section = document.createElement('section');
-    // Geteilte Gruppen-Grammatik (styles/list-row.css): die Gruppe trägt die
-    // weiße Fläche, die Zeilen darin nur Trennlinien.
-    section.className = 'list-group pantry-group';
-
-    if (group.label) {
-      const heading = document.createElement('h2');
-      heading.className = 'list-group__title';
-      const name = document.createElement('span');
-      name.textContent = group.label;
-      const count = document.createElement('span');
-      count.className = 'list-group__count';
-      count.textContent = String(group.products!.length);
-      heading.append(name, count);
-      section.appendChild(heading);
-    }
-
-    const rows = document.createElement('ul');
-    rows.className = 'row-carrier pantry-rows';
-    if (group.products) {
-      for (const product of group.products) rows.appendChild(productEl(product));
-    } else {
-      // Both maps once per render, not once per row (#2118).
-      const byProduct = batchesByProduct();
-      const stock = productStock();
-      for (const item of group.items!) rows.appendChild(rowEl(withIntent(item), rowOptions(item, byProduct, stock)));
-    }
-    section.appendChild(rows);
-    list.appendChild(section);
-  }
+  // The list stays the holder of the shared empty and error states and of the
+  // chip row, so lit owns no part of it: the groups come in as finished nodes,
+  // their icons drawn.
+  list.append(...elementsOf(html`${groups.map(groupMarkup)}`, list.ownerDocument));
 
   wirePantrySwipe(list);
-  if (window.lucide) window.lucide.createIcons({ el: list });
+}
+
+/**
+ * One group of the list. Geteilte Gruppen-Grammatik (styles/list-row.css): die
+ * Gruppe traegt die weisse Flaeche, die Zeilen darin nur Trennlinien.
+ */
+function groupMarkup(group: PantryListSection): Markup {
+  const heading = group.label
+    ? html`<h2 class="list-group__title"><span>${group.label}</span><span class="list-group__count">${group.products!.length}</span></h2>`
+    : nothing;
+  return html`<section class="list-group pantry-group">${heading}<ul class="row-carrier pantry-rows">${group.products ? group.products.map(productMarkup) : batchRows(group.items!)}</ul></section>`;
+}
+
+function batchRows(items: PantryItem[]): Markup[] {
+  // Both maps once per render, not once per row (#2118).
+  const byProduct = batchesByProduct();
+  const stock = productStock();
+  return items.map((item) => rowMarkup(withIntent(item), rowOptions(item, byProduct, stock)));
 }
 
 /**

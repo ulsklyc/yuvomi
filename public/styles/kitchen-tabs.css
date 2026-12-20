@@ -230,36 +230,4 @@
     inset-block: calc((var(--space-6) - var(--target-base)) / 2);
   }
 }
-
-/* Vorrat: Höhe um die Tab-Leiste reduzieren. Ohne diese Reduktion ist die
- * Seite um --kitchen-tabs-height zu hoch und der äußere
- * .app-content-Scrollcontainer läuft über → beim Scrollen wandert die gesamte
- * Seite statt nur des inneren Scrollbereichs. Die drei anderen Küchen-Seiten
- * tragen dieselbe Regel in ihrem eigenen Stylesheet (siehe unten). */
-/* Die Küchen-Seiten füllen den Platz UNTER der Tab-Leiste.
- *
- * Vorher rechneten diese beiden Blöcke die Viewport-Höhe nach
- * (`100dvh - safe-top - nav - safe-bottom - tabs`), und zwar in zwei leicht
- * verschiedenen Fassungen - der Einkauf ließ --safe-area-inset-top aus. Eine
- * nachgerechnete Höhe kennt nur, was zum Zeitpunkt des Schreibens unter der
- * Seite lag: die FAB-Zone (--fab-safe-zone) kam später dazu und fehlte in
- * beiden, weshalb die Seiten aus der verkürzten .app-content herausliefen und
- * sie selbst scrollbar machten.
- *
- * `100%` liest den Platz, statt ihn zu erraten - die Kette .app-content →
- * .page-transition → Seite reicht ihn durch. Jede künftige Änderung an der
- * Shell wirkt damit automatisch hier. */
-.has-kitchen-tabs .pantry-page {
-  /* `.meals-page` steht seit Mahlzeiten PR 2 in meals.css, `.shopping-page`
-   * seit Einkauf PR 2 in shopping.css, `.recipes-page` seit Rezepte PR 2c in
-   * recipes.css (alle `@layer pages`). */
-  height: calc(100% - var(--kitchen-tabs-height));
-}
-
-/* Vorrat: Viewport-Höhe (Desktop) */
-@media (min-width: 1024px) {
-  .has-kitchen-tabs .pantry-page {
-    height: calc(100% - var(--kitchen-tabs-height));
-  }
-}
 } /* @layer legacy */

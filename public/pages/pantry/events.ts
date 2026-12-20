@@ -27,7 +27,7 @@ export function wirePantrySwipe(list: HTMLElement) {
     trailing: {
       reveal: '.swipe-reveal--delete',
       run: (row: HTMLElement) => {
-        // A product without batches carries `product-<id>` (emptyProductEl).
+        // A product without batches carries `product-<id>` (emptyProductMarkup).
         const product = state.products.find((p) => `product-${p.id}` === row.dataset.swipeId);
         if (product) { removeProduct(product); return; }
         const item = state.items.find((i) => String(i.id) === row.dataset.swipeId);

@@ -2,7 +2,9 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
+import { draw } from '/utils/lit-draw.ts';
 import { openModal as openSharedModal, beginModalOpen, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
@@ -48,7 +50,7 @@ export async function openLocationManager() {
 
   openSharedModal({
     title: t('pantry.manageLocations'),
-    content: '<yuvomi-category-manager></yuvomi-category-manager>',
+    mount: (body: HTMLElement) => draw(body, html`<yuvomi-category-manager></yuvomi-category-manager>`),
     onSave: (panel: HTMLElement) => {
       const manager = panel.querySelector<HTMLElement & { configure(opts: Record<string, unknown>): void }>('yuvomi-category-manager');
       if (!manager) return;

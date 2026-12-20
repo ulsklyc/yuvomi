@@ -2,9 +2,10 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
+import { elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
 import { readRowHintEl } from '/utils/read-row.js';
 import { mayTransferPantryToShopping } from '/utils/kitchen-transfer.js';
 import { durationToken, easingToken } from '/utils/ux.js';
@@ -27,7 +28,7 @@ import type { PantryItem, PantryRowOptions, PantryBadge, PantryStock } from '../
  * stands for the product (its only batch); a batch of a product with several
  * carries no "Running low" and no cart, those are on the product row.
  * `byProduct` and `stock` are passed in by a list render, which builds them
- * once (as productEl() gets `product.stock`); a single row rebuilt after a
+ * once (as productMarkup() gets `product.stock`); a single row rebuilt after a
  * step builds them itself.
  */
 export function rowOptions(item: PantryItem, byProduct: Map<string, PantryItem[]> = batchesByProduct(), stock: Map<string, PantryStock> = productStock()): PantryRowOptions {
@@ -50,30 +51,18 @@ function batchTitle(item: PantryItem, opts: PantryRowOptions) {
     : t('pantry.noBestBefore');
 }
 
-/** Eine Vorratszeile (eine Charge). */
+/** One part of the second half of a meta line: its text without the separator, drawn with the separator in front of it or without. */
+export type WherePart = (sep: string) => Markup;
+
 /**
  * MHD, Ort und Summe als EIN Knoten (`.pantry-row__where`), der Mittelpunkt
  * davor als eigener: rueckt die Haelfte auf einer schmalen Zeile in eine eigene
  * Zeile, blendet CSS ihn aus (`.pantry-row__lead-sep`), statt dass die Zeile
  * mit „· MHD" beginnt. Jeder Teil traegt sein „ · " vorn im Text; beim ersten
- * wandert es in den eigenen Knoten.
+ * steht es im eigenen Knoten.
  */
-export function whereEl(parts: HTMLElement[]) {
-  const where = document.createElement('span');
-  where.className = 'pantry-row__where';
-  const [first] = parts;
-  const carrier = first.querySelector?.('[aria-hidden="true"]') ?? first;
-  if (carrier.textContent.startsWith(' · ')) {
-    carrier.textContent = carrier.textContent.slice(3);
-    const sep = document.createElement('span');
-    sep.className = 'pantry-row__lead-sep';
-    sep.setAttribute('aria-hidden', 'true');
-    sep.textContent = ' · ';
-    where.append(sep, ...parts);
-  } else {
-    where.append(...parts);
-  }
-  return where;
+export function whereMarkup([first, ...rest]: WherePart[]): Markup {
+  return html`<span class="pantry-row__where"><span class="pantry-row__lead-sep" aria-hidden="true"> · </span>${first('')}${rest.map((part) => part(' · '))}</span>`;
 }
 
 /**
@@ -93,20 +82,26 @@ export function acknowledgeQuantity(el: Element | null) {
   });
 }
 
-/** Die Status-Etiketten einer Zeile als EIN Knoten (Metazeile, R24). */
-function badgesEl(badges: PantryBadge[]) {
-  const wrap = document.createElement('span');
-  wrap.className = 'pantry-row__badges';
-  for (const badge of badges) {
-    const el = document.createElement('span');
-    el.className = `pantry-badge pantry-badge--${badge.tone}`;
-    el.textContent = badge.text;
-    wrap.appendChild(el);
-  }
-  return wrap;
+/** Status badges, without their wrapper (the product row refreshes them in place). */
+export function badgesMarkup(badges: Array<PantryBadge | null>): Markup[] {
+  return badges.filter((badge) => badge != null)
+    .map((badge) => html`<span class="pantry-badge pantry-badge--${badge.tone}">${badge.text}</span>`);
 }
 
-export function rowEl(item: PantryItem, opts: PantryRowOptions = rowOptions(item)) {
+/** The panel a swipe reveals at the row end, for a batch and for a product without one. */
+export const deleteReveal = (): Markup => html`
+    <div class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing" aria-hidden="true">
+      <i data-lucide="trash-2" class="icon-md"></i>
+      <span>${t('common.delete')}</span>
+    </div>`;
+
+/** Eine Vorratszeile (eine Charge) als Knoten, fuer das Neuzeichnen EINER Zeile nach einem Schritt. */
+export function rowEl(item: PantryItem, opts: PantryRowOptions = rowOptions(item)): HTMLElement {
+  return elementsOf(rowMarkup(item, opts))[0];
+}
+
+/** Eine Vorratszeile (eine Charge). */
+export function rowMarkup(item: PantryItem, opts: PantryRowOptions = rowOptions(item)): Markup {
   const stock = opts.stock ?? null;
   const place = placeText(item);
   // Under its product a batch is told apart by its place; the controls name
@@ -122,30 +117,18 @@ export function rowEl(item: PantryItem, opts: PantryRowOptions = rowOptions(item
   // Warenkorb sind Ausnahmezone (wirePantrySwipe, `ignore`) - wer dort tippt
   // und dabei rutscht, loescht nichts.
   const ro = readOnly();
-  const wrap = document.createElement('li');
   // `.swipe-row--static`: ohne Geste auch kein Wisch-Chevron (layout.css).
-  wrap.className = ro ? 'swipe-row swipe-row--static pantry-swipe' : 'swipe-row pantry-swipe';
-  wrap.dataset.swipeId = String(item.id);
+  const stage = ro ? 'swipe-row swipe-row--static pantry-swipe' : 'swipe-row pantry-swipe';
   // Nur-lesen: die Buehne bleibt (Zeilenschluessel fuer Neuzeichnen und
   // Auffrischung), das Loeschen-Panel entfaellt - es verspraeche ein DELETE,
   // das im 403 endet (Regel 3 in utils/module-access.js).
-  if (!ro) {
-    wrap.insertAdjacentHTML('beforeend', `
-    <div class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing" aria-hidden="true">
-      <i data-lucide="trash-2" class="icon-md"></i>
-      <span>${esc(t('common.delete'))}</span>
-    </div>`);
-  }
+  const reveal = ro ? nothing : deleteReveal();
 
-  const li = document.createElement('div');
   // Geteilte Zeilen-Grammatik (styles/list-row.css). Ohne --reserve-end: der
   // Warenkorb sitzt nicht mehr an der Zeilenkante, sondern in einem festen Slot
   // am Anfang der Bedienzone (siehe unten).
-  li.className = opts.batch ? 'list-row pantry-row pantry-row--batch' : 'list-row pantry-row';
-  li.dataset.id = String(item.id);
-  li.dataset.productKey = productKeyOf(item);
   // An empty batch reads quieter, also under a product that still has stock.
-  if (Number(item.quantity) <= 0) li.classList.add('pantry-row--out');
+  const rowClass = `list-row pantry-row${opts.batch ? ' pantry-row--batch' : ''}${Number(item.quantity) <= 0 ? ' pantry-row--out' : ''}`;
 
   // Klickfläche: öffnet das Bearbeiten-Formular. Die Stepper-Buttons daneben
   // sind eigene Stops und dürfen nicht durchschlagen.
@@ -155,12 +138,10 @@ export function rowEl(item: PantryItem, opts: PantryRowOptions = rowOptions(item
   // Screenreader hörte nur „Bearbeiten: Milch" (Critique P1, WCAG 1.3.1/4.1.2).
   // Stattdessen trägt der Inhalt den Namen, und die Aktion kommt als sr-only
   // Zusatz ans Ende.
-  const main = document.createElement('button');
-  main.type = 'button';
-  main.className = 'list-row__main list-row__main--interactive pantry-row__main';
+  //
   // Bei `read` oeffnet derselbe Tipp die Leseansicht (Regel 9) - unter einem
   // eigenen Namen, damit die Positivliste im Handler ihn durchlaesst.
-  main.dataset.action = ro ? 'details' : 'edit';
+  const mainAction = ro ? 'details' : 'edit';
 
   // DER NAME STEHT ALLEIN IN SEINER ZEILE, der Status in der Metazeile (R24,
   // Critique 2026-10-26 G3-Vorrat-P2-1). Bis R24 stand das Etikett neben dem
@@ -168,23 +149,12 @@ export function rowEl(item: PantryItem, opts: PantryRowOptions = rowOptions(item
   // leer" neben x791 „Noch 2 Tage"), am Telefon mal oben neben dem Namen,
   // mal in einer eigenen Zeile darunter. Jetzt immer an derselben Stelle:
   // nach der Menge, die er einordnet.
-  const headline = document.createElement('span');
-  headline.className = 'pantry-row__headline';
-
-  const name = document.createElement('span');
-  name.className = 'list-row__name';
-  if (opts.batch) {
-    // The product row above says the name once; a screen reader that lands on
-    // the batch still hears whose batch it is.
-    const product = document.createElement('span');
-    product.className = 'sr-only';
-    product.textContent = `${item.name}: `;
-    name.append(product, batchTitle(item, opts));
-  } else {
-    name.textContent = item.name;
-  }
-  headline.appendChild(name);
-  main.appendChild(headline);
+  //
+  // The product row above a batch says the name once; a screen reader that
+  // lands on the batch still hears whose batch it is.
+  const name = opts.batch
+    ? html`<span class="sr-only">${item.name}: </span>${batchTitle(item, opts)}`
+    : item.name;
 
   // Meta-Zeile trägt nur, was hier orientiert. Die Kategorie steht bewusst NICHT
   // darin: sie ordnet die Einkaufsliste nach Supermarkt-Gängen, für "was habe
@@ -213,23 +183,17 @@ export function rowEl(item: PantryItem, opts: PantryRowOptions = rowOptions(item
   // die Menge ändert: die Menge ist die Frage, die eine Vorratsliste
   // beantwortet, und die Zeile ellipsiert am Ende. Hinten stünde sie genau
   // dort, wo bei langem Ortsnamen gekappt wird.
-  const meta = document.createElement('span');
-  meta.className = 'list-row__meta pantry-row__meta';
-  const quantity = document.createElement('span');
-  quantity.className = 'pantry-row__quantity';
-  quantity.textContent = quantityText(item);
-  meta.appendChild(quantity);
 
   // DER STATUS FOLGT DER MENGE (R24): „1 Stück · Fast leer". Die beiden
   // Etiketten bleiben EIN Knoten (Critique 2026-08-13: was zusammen gelesen
   // wird, steht zusammen), den Mittelpunkt davor setzt CSS.
   const badges = [expiryBadge(item), stockBadge(stock)].filter(Boolean) as PantryBadge[];
-  if (badges.length) meta.appendChild(badgesEl(badges));
+  const status = badges.length ? html`<span class="pantry-row__badges">${badgesMarkup(badges)}</span>` : nothing;
 
   // MHD, Ort und Summe bilden die zweite Haelfte der Metazeile. Als EIN Knoten,
   // damit sie auf einer schmalen Zeile mit Status gemeinsam in eine eigene
   // Zeile ruecken (pantry.css) - weggelassen wird das MHD dort nicht mehr.
-  const whereParts: HTMLElement[] = [];
+  const whereParts: WherePart[] = [];
 
   /* MHD und Lagerort sind EIGENE Knoten, keine zusammengefügte Zeichenkette.
    *
@@ -249,53 +213,32 @@ export function rowEl(item: PantryItem, opts: PantryRowOptions = rowOptions(item
     // "Fridge" rows would be left that differ in nothing). It stands as the
     // bare date, which fits beside cart and stepper at 375px; the words come
     // along for screen readers.
-    const date = document.createElement('span');
-    date.className = 'pantry-row__date';
-    const shown = document.createElement('span');
-    shown.setAttribute('aria-hidden', 'true');
-    shown.textContent = ` · ${dateText(item.expires_on)}`;
-    const spoken = document.createElement('span');
-    spoken.className = 'sr-only';
-    spoken.textContent = `, ${t('pantry.bestBefore', { date: dateText(item.expires_on) })}`;
-    date.append(shown, spoken);
-    whereParts.push(date);
+    const date = dateText(item.expires_on);
+    whereParts.push((sep) => html`<span class="pantry-row__date"><span aria-hidden="true">${sep}${date}</span><span class="sr-only">, ${t('pantry.bestBefore', { date })}</span></span>`);
   } else if (item.expires_on && !opts.batch) {
-    const expiry = document.createElement('span');
-    expiry.className = 'pantry-row__expiry';
-    expiry.textContent = ` · ${t('pantry.bestBefore', { date: dateText(item.expires_on) })}`;
-    whereParts.push(expiry);
+    const expiry = t('pantry.bestBefore', { date: dateText(item.expires_on) });
+    whereParts.push((sep) => html`<span class="pantry-row__expiry">${sep}${expiry}</span>`);
   }
   // Seit die Seite nach Produkten statt nach Lagerort gliedert (#1448), traegt
   // jede Zeile ihren Ort selbst - wie vorher nur im gefilterten Modus. Unter
   // ihrem Produkt steht er schon als Name der Zeile, unter einem Ort-Chip im Chip.
   if (!opts.batch && placeFilterId() == null) {
-    const placeEl = document.createElement('span');
-    placeEl.className = 'pantry-row__place';
-    placeEl.textContent = ` · ${place}`;
-    whereParts.push(placeEl);
+    whereParts.push((sep) => html`<span class="pantry-row__place">${sep}${place}</span>`);
   }
   // In the flat filter list a batch of a product with several batches says the
   // product's total: "1 l" alone does not tell that 3 more are in the cellar.
   if (!opts.batch && opts.total != null) {
-    const total = document.createElement('span');
-    total.className = 'pantry-row__total';
-    total.textContent = ` · ${productTotalText(opts.total, item.unit)}`;
-    whereParts.push(total);
+    const total = productTotalText(opts.total, item.unit);
+    whereParts.push((sep) => html`<span class="pantry-row__total">${sep}${total}</span>`);
   }
-  if (whereParts.length) meta.appendChild(whereEl(whereParts));
-  main.appendChild(meta);
+  const where = whereParts.length ? whereMarkup(whereParts) : nothing;
 
   // Was der Button tut - nur für Screenreader, am Ende des Namens. Bei `read`
   // waere „Bearbeiten" ein Versprechen, das der Tipp nicht haelt; dort sagt
   // der geteilte Zusatz, dass die Zeile ihre Details zeigt (#1682).
-  if (ro) {
-    main.appendChild(readRowHintEl());
-  } else {
-    const action = document.createElement('span');
-    action.className = 'sr-only';
-    action.textContent = t('common.edit');
-    main.appendChild(action);
-  }
+  const hint = ro ? readRowHintEl() : html`<span class="sr-only">${t('common.edit')}</span>`;
+
+  const main = html`<button type="button" class="list-row__main list-row__main--interactive pantry-row__main" data-action="${mainAction}"><span class="pantry-row__headline"><span class="list-row__name">${name}</span></span><span class="list-row__meta pantry-row__meta"><span class="pantry-row__quantity">${quantityText(item)}</span>${status}${where}</span>${hint}</button>`;
 
   // Warenkorb und Stepper bilden EINE Gruppe: als getrennte Flex-Kinder brach
   // nur der Stepper um und der Warenkorb blieb allein oben rechts stehen - der
@@ -308,9 +251,7 @@ export function rowEl(item: PantryItem, opts: PantryRowOptions = rowOptions(item
   // Nur die CSS-Reihenfolge zu drehen hätte Lese- und Fokusabfolge entkoppelt,
   // deshalb wandert der Knoten selbst. Jeder Button trägt den Artikelnamen im
   // Label, die Tab-Folge bleibt also auch ohne vorangehenden Namen eindeutig.
-  const actions = document.createElement('div');
-  actions.className = 'list-row__actions';
-
+  //
   // Der Warenkorb sitzt am ANFANG der Bedienzone, nicht an der rechten
   // Zeilenkante.
   //
@@ -327,40 +268,23 @@ export function rowEl(item: PantryItem, opts: PantryRowOptions = rowOptions(item
   // Der Slot ist IMMER da, auch ohne Warenkorb. Sonst wäre die Bedienzone in
   // jeder Zeile anders breit und die Minus-Buttons stünden pro Zeile woanders -
   // genau der Grund, aus dem der Knopf ursprünglich an die Zeilenkante wanderte.
-  const cartSlot = document.createElement('div');
-  cartSlot.className = 'pantry-row__cart-slot';
+  //
   // Der Warenkorb schreibt in den EINKAUF, gefragt wird also dessen Recht
   // (#1265, Regel 1 in utils/module-access.js). Der Slot bleibt trotzdem.
-  if (stock && (stock.out || stock.low) && mayTransferPantryToShopping()) cartSlot.appendChild(cartEl(item, controlName));
-  actions.appendChild(cartSlot);
+  const mayShop = mayTransferPantryToShopping();
+  const cart = stock && (stock.out || stock.low) && mayShop ? cartMarkup(item, controlName) : nothing;
+  const cartSlot = html`<div class="pantry-row__cart-slot">${cart}</div>`;
 
   // Nur-lesen: KEIN Stepper (Regel 2). Die Menge steht als Zeichen in der
   // Meta-Zeile; Plus und Minus aenderten sie optimistisch, der PATCH endete im
   // 403, und die Zeile sprang zurueck. Die Bedienzone traegt dann nur noch den
   // Warenkorb-Slot - und entfaellt ganz, wenn auch der Einkauf nicht
   // beschreibbar ist: eine leere Zone naehme dem Namen nur die Breite.
-  if (ro) {
-    li.appendChild(main);
-    if (mayTransferPantryToShopping()) li.appendChild(actions);
-    wrap.appendChild(li);
-    return wrap;
-  }
-
+  //
   // Die Zeichen in --icon-md (R20, Re-Critique 2026-10-17 a2 P3): als
   // --icon-sm (12px, Inline-Marker) standen sie in der 48px-Flaeche wie Staub;
   // 16px ist das Mass jeder Knopf-Glyphe. Die Haut bleibt ruhig (pantry.css).
-  const stepper = document.createElement('div');
-  stepper.className = 'pantry-stepper';
-  const step = pantryUnitStep(item.unit);
-
-  const minus = document.createElement('button');
-  minus.type = 'button';
-  minus.className = 'pantry-stepper__btn';
-  minus.dataset.action = 'decrease';
-  minus.disabled = Number(item.quantity) <= 0;
-  minus.setAttribute('aria-label', `${t('pantry.decrease')}: ${controlName}`);
-  minus.insertAdjacentHTML('beforeend', '<i data-lucide="minus" class="icon-md" aria-hidden="true"></i>');
-
+  //
   // Der Wert steht in der Meta-Zeile (siehe dort). BEWUSST keine eigene
   // Live-Region je Zeile: bei 60 Artikeln wären das 60 Live-Regionen, und
   // Screenreader behandeln eine solche Wolke unzuverlässig. Die Ansage
@@ -368,35 +292,21 @@ export function rowEl(item: PantryItem, opts: PantryRowOptions = rowOptions(item
   // der Grund, aus dem der Wert nicht neben den Knöpfen stehen MUSS, um die
   // Änderung zu melden.
 
-  const plus = document.createElement('button');
-  plus.type = 'button';
-  plus.className = 'pantry-stepper__btn';
-  plus.dataset.action = 'increase';
-  plus.setAttribute('aria-label', `${t('pantry.increase')}: ${controlName}`);
-  plus.insertAdjacentHTML('beforeend', '<i data-lucide="plus" class="icon-md" aria-hidden="true"></i>');
-
-  stepper.dataset.step = String(step);
-  stepper.append(minus, plus);
-  actions.appendChild(stepper);
+  const stepper = ro ? nothing : html`<div class="pantry-stepper" data-step="${pantryUnitStep(item.unit)}"><button type="button" class="pantry-stepper__btn" data-action="decrease" ?disabled=${Number(item.quantity) <= 0} aria-label="${t('pantry.decrease')}: ${controlName}"><i data-lucide="minus" class="icon-md" aria-hidden="true"></i></button><button type="button" class="pantry-stepper__btn" data-action="increase" aria-label="${t('pantry.increase')}: ${controlName}"><i data-lucide="plus" class="icon-md" aria-hidden="true"></i></button></div>`;
+  const actions = ro && !mayShop ? nothing : html`<div class="list-row__actions">${cartSlot}${stepper}</div>`;
 
   // Name zuerst, Bedienung danach: eine Vorratsliste wird nach Namen gescannt,
   // nicht nach Zahlen. Vorher las sich die Zeile „− 500 g + Naturjoghurt" und
   // damit gegen die Leserichtung und gegen alle drei Geschwistermodule, die
   // ausnahmslos mit dem Namen führen. Nebeneffekt: die Namenskante steht jetzt
   // von selbst, statt mit der Stepper-Breite zu wandern (Critique 2026-07-29).
-  li.append(main, actions);
-  wrap.appendChild(li);
-  return wrap;
+  return html`<li class="${stage}" data-swipe-id="${item.id}">${reveal}<div class="${rowClass}" data-id="${item.id}" data-product-key="${productKeyOf(item)}">${main}${actions}</div></li>`;
 }
 
-/** Kontextuelle Einkaufs-Aktion einer Zeile; nur bei leeren/knappen Artikeln. */
-export function cartEl(item: Pick<PantryItem, 'name'>, label: string = item.name) {
-  const cart = document.createElement('button');
-  cart.type = 'button';
-  cart.className = 'row-action pantry-row__cart';
-  cart.dataset.action = 'to-shopping';
-  cart.setAttribute('aria-label', `${t('common.toShoppingList')}: ${label}`);
-  cart.title = t('common.toShoppingList');
-  cart.insertAdjacentHTML('beforeend', '<i data-lucide="shopping-cart" class="icon-md" aria-hidden="true"></i>');
-  return cart;
+/**
+ * Kontextuelle Einkaufs-Aktion einer Zeile; nur bei leeren/knappen Artikeln.
+ * `productId`: the cart of a product row hands the PRODUCT over.
+ */
+export function cartMarkup(item: Pick<PantryItem, 'name'>, label: string = item.name, productId: number | null = null): Markup {
+  return html`<button type="button" class="row-action pantry-row__cart" data-action="${productId == null ? 'to-shopping' : 'to-shopping-product'}" aria-label="${t('common.toShoppingList')}: ${label}" title="${t('common.toShoppingList')}" data-product-id=${productId ?? nothing}><i data-lucide="shopping-cart" class="icon-md" aria-hidden="true"></i></button>`;
 }
