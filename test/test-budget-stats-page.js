@@ -510,6 +510,8 @@ test('R17: mobil rechnet der Verlauf auf einer hoeheren Flaeche und sagt ihr Sei
     assert.equal(ys(income).at(-1), Number((base.y + (top.y - base.y) * (2400 / 3000)).toFixed(1)), 'die Einnahmen stehen an der mobilen Achse');
     const area = String($(page, '.budget-stats__area').getAttribute('points')).trim().split(' ');
     assert.equal(Number(area[0].split(',')[1]), base.y, 'die Flaeche schliesst auf der mobilen Grundlinie');
+    assert.equal(Number($(page, '.budget-stats__mark--income').getAttribute('y1')), ys(income).at(-1), 'der beschriftete Punkt sitzt auf der Kurve');
+    assert.equal(Number($(page, 'line.budget-stats__today').getAttribute('y2')), base.y, 'die Heute-Marke reicht bis zur mobilen Grundlinie');
     const ticks = $$(page, '#budget-stats-trend svg text.chart__axis:not(.chart__axis--y):not(.budget-stats__mark-value):not(.budget-stats__today-label)');
     assert.ok(ticks.length >= 2 && ticks.every((el) => Number(el.getAttribute('y')) > 200), `die Zeitachse steht unter der hoeheren Flaeche: ${ticks.map((el) => el.getAttribute('y')).join(', ')}`);
     const points = $$(page, '.budget-stats__point');
@@ -578,14 +580,22 @@ test('R17: der Leerzustand der Statistik traegt eine Handlung - nur fuer den, de
   }, { access: 'read' });
 });
 
-test('die Buehne beantwortet keine Abfrage still falsch: unbekannte Syntax und Einheit werfen, rem rechnet mit 16px', () => {
+test('die Buehne beantwortet keine Abfrage still falsch: unbekannte Syntax, Einheit und Merkmale werfen, rem rechnet mit 16px', () => {
   // Der Verlauf kippt an `(max-width: 639px)`. Verstuende die Buehne eine Abfrage
   // nicht und antwortete `false`, maesse jeder Fall dahinter blind die flache Seite.
-  const at = mediaQueries(1000, {});
+  const at = mediaQueries(1000, { pointer: 'fine' }, 700);
   assert.equal(at('(max-width: 639px)').matches, false);
   assert.equal(at('(min-width: 62.5rem)').matches, true, '62,5rem sind 1000px');
   assert.equal(at('(min-width: 63rem)').matches, false, '63rem sind 1008px, nicht 63px');
   assert.equal(at('screen and (min-width: 900px)').matches, true);
   assert.throws(() => at('(width < 640px)'), /versteht die Buehne nicht/, 'Range-Syntax');
   assert.throws(() => at('(max-width: 40em)'), /versteht die Buehne nicht/, 'eine Einheit ausser px und rem');
+  assert.equal(at('(max-height: 700px)').matches, true, 'die Hoehe zaehlt mit');
+  assert.equal(at('(max-height: 699px)').matches, false);
+  assert.equal(at('(min-height: 701px)').matches, false);
+  assert.equal(at('(min-height: 700px)').matches, true);
+  assert.equal(at('(pointer: fine)').matches, true);
+  assert.equal(at('(pointer: coarse)').matches, false, 'ein vorgegebenes Merkmal mit anderem Wert ist nicht erfuellt');
+  assert.throws(() => at('(orientation: portrait)'), /versteht die Buehne nicht/, 'ein Merkmal ohne Vorgabe');
+  assert.throws(() => at('(min-width: 900px), (orientation: portrait)'), /versteht die Buehne nicht/, 'auch hinter einem Treffer');
 });
