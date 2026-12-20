@@ -12,6 +12,7 @@ import { todayKey, monthPeriodKeys, defaultDateInPeriod } from '/shared/date.js'
 import { parseAmountInput, amountToInput } from '/utils/money.js';
 import { amountFieldHtml, setAmountUnit, amountFieldError } from '/utils/amount-field.js';
 import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.js';
+import { subcategoryLabel } from '../categories.ts';
 import type { BudgetEntry, BudgetAccount } from '../types.ts';
 
 interface CategoryOption {
@@ -161,7 +162,7 @@ export function wireTransferForm(panel: HTMLElement, { transfer = null, accounts
     const subs = subcategories[panel.querySelector<HTMLSelectElement>('#bt-category')!.value] ?? [];
     const select = panel.querySelector<HTMLSelectElement>('#bt-subcategory')!;
     const value = subs.some(s => s.key === selected) ? selected! : (subs.length === 1 ? subs[0].key : '');
-    draw(select, html`${subs.length > 1 ? html`<option value="" disabled ?selected=${!value}>${t('budget.subcategoryPlaceholder')}</option>` : nothing}${subs.map(s => html`<option value="${s.key}" ?selected=${s.key === value}>${s.key === 'saving' ? t('budget.catSaving') : s.name}</option>`)}`);
+    draw(select, html`${subs.length > 1 ? html`<option value="" disabled ?selected=${!value}>${t('budget.subcategoryPlaceholder')}</option>` : nothing}${subs.map(s => html`<option value="${s.key}" ?selected=${s.key === value}>${subcategoryLabel(s)}</option>`)}`);
     select.value = value;
     select.required = subs.length > 1;
     panel.querySelector<HTMLElement>('#bt-subcategory-group')!.hidden = subs.length === 0;

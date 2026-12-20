@@ -64,6 +64,9 @@ Object.defineProperty(MiniElement.prototype, 'classList', {
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 const { __test: recipes } = await import('../public/pages/recipes/index.ts');
+// Der Stub des Loaders: nur der Pfad der App fuehrt zu ihm, und den kennt tsc nicht.
+const MODAL = '/components/modal.js';
+const { openModal } = await import(MODAL);
 
 async function withAccess(modules, fn) {
   setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
@@ -852,10 +855,12 @@ test('Rezepte bei `read`: kein Schreibweg schickt eine Anfrage, auch nicht direk
     const felder = { '#recipe-save': { disabled: false }, '#recipe-title': { value: 'Neu' } };
     return { querySelector: (sel) => felder[sel] ?? null, querySelectorAll: () => [] };
   };
+  // Der Griff des Formulars, vor dem Mitschnitt geholt: er zaehlt nicht als geoeffneter Dialog.
+  const griff = openModal({});
   const wege = {
     'Anlegen (FAB, Leerzustand)': () => recipes.openRecipeModal('create'),
     'Bearbeiten (Zeile ohne Detail, Detailkopf)': () => recipes.openRecipeModal('edit', rezept()),
-    'Speichern im Dialog': () => recipes.saveRecipe(formular(), 'create', null),
+    'Speichern im Dialog': () => recipes.saveRecipe(formular(), 'create', null, griff),
     'Duplizieren': () => recipes.duplicateRecipe(rezept()),
     'Loeschen': () => recipes.removeRecipe(rezept()),
     'In den Essensplan': () => recipes.planRecipe(rezept(), null),

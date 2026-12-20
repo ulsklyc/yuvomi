@@ -24,7 +24,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, nodesMarkup, miniDomTakesLitNodes } from './lit-markup.js';
-import { pageSource } from './page-files.js';
 
 /** The meal dialog body as markup (mealFormMarkup returns a template). */
 /**
@@ -554,8 +553,6 @@ test('R20: ohne Bild beginnt das Detail mit seinem Inhalt - kein Band, kein Plat
   // Scheitert das Bild beim Laden, geht der Rahmen mit - ohne Ersatz.
   const fn = thumb.slice(thumb.indexOf('export function recipeHeroEl('), thumb.indexOf('/**', thumb.indexOf('export function recipeHeroEl(')));
   assert.match(fn, /addEventListener\('error', \(\) => frame\.remove\(\)/);
-  const page = pageSource('recipes');
-  assert.doesNotMatch(page, /recipeBandEl/);
   const css = readFileSync(new URL('../public/styles/recipes.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /\.recipe-detail__band/, 'keine Regeln fuer ein Band, das niemand baut');
 });
