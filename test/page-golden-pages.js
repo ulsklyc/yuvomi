@@ -100,6 +100,84 @@ export const PAGE_FILES = await loadPages();
 export const PAGES = Object.fromEntries(PAGE_FILES.map((p) => [p.name, p.spec]));
 
 /**
+ * PARTS. CI runs the suite in parts, one job each (`page-golden` in .github/workflows/ci.yml,
+ * its matrix `shard: ['1/4', ...]`): in one job it took 22-25 minutes at a limit of 25, with
+ * every page about a minute (CI run 20.12.2026: 636 draws in 1,282 s, 2.0 s a draw). The job
+ * passes its part as PAGE_GOLDEN_SHARD=<index>/<count>; without the variable the suite draws
+ * every page, as `npm run test:page-golden` and test:document-guards do.
+ *
+ * A page goes to its part by its draws (two per state: markup and computed style), not by a
+ * hand-kept list: the page with the most draws first, each to the part with the fewest so
+ * far, a tie to the lower part. A new page needs no line here, and the parts stay level as
+ * pages grow. test/test-page-golden-pages.js holds that the matrix in ci.yml draws every
+ * page in exactly one part and that no part outgrows MAX_DRAWS_PER_SHARD.
+ */
+
+/**
+ * The most draws one part may hold: 330 draws at 2.0 s are about 11 minutes, plus about a
+ * minute for checkout, `npm ci`, the build and the browser start, under the 15 minutes the
+ * job allows. A part above it needs one more part in the matrix.
+ */
+export const MAX_DRAWS_PER_SHARD = 330;
+
+/**
+ * Reads `<index>/<count>`; undefined or empty is no part (every page).
+ * @param {string | undefined} value
+ * @returns {{ index: number, count: number } | null}
+ */
+export function parseShard(value) {
+  if (value === undefined || value === '') return null;
+  const m = /^(\d+)\/(\d+)$/.exec(value);
+  const index = Number(m?.[1]);
+  const count = Number(m?.[2]);
+  if (!m || count < 1 || index < 1 || index > count) {
+    throw new Error(`PAGE_GOLDEN_SHARD=${value}: expected <index>/<count> with 1 <= index <= count`);
+  }
+  return { index, count };
+}
+
+/**
+ * The draws of a page: markup and computed style of each state.
+ * @param {PageSpec} spec
+ */
+export function drawsOf(spec) {
+  return 2 * Object.keys(spec.states).length;
+}
+
+/**
+ * The part of every page, 1-based.
+ * @param {Record<string, PageSpec>} pages
+ * @param {number} count
+ * @returns {Map<string, number>}
+ */
+export function assignShards(pages, count) {
+  const loads = Array.from({ length: count }, () => 0);
+  /** @type {Map<string, number>} */
+  const parts = new Map();
+  const byDraws = Object.entries(pages)
+    .sort(([a, sa], [b, sb]) => drawsOf(sb) - drawsOf(sa) || (a < b ? -1 : a > b ? 1 : 0));
+  for (const [name, spec] of byDraws) {
+    let at = 0;
+    for (let i = 1; i < count; i++) if (loads[i] < loads[at]) at = i;
+    loads[at] += drawsOf(spec);
+    parts.set(name, at + 1);
+  }
+  return parts;
+}
+
+/**
+ * The pages one part draws, in page order; every page without a part.
+ * @param {Record<string, PageSpec>} pages
+ * @param {{ index: number, count: number } | null} shard
+ * @returns {Record<string, PageSpec>}
+ */
+export function pagesOfShard(pages, shard) {
+  if (shard === null) return pages;
+  const parts = assignShards(pages, shard.count);
+  return Object.fromEntries(Object.entries(pages).filter(([name]) => parts.get(name) === shard.index));
+}
+
+/**
  * The page seeds, in page order.
  * @param {SeedOptions} options
  */
