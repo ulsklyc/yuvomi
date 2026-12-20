@@ -105,7 +105,7 @@ function grid(/** @type {Page} */ page) {
 
 test('Am Telefon stehen alle drei Abschnitte der Statistik: das Einklappen gehoert der Uebersicht', async () => {
   const css = stylesheet('../public/styles/budget.css');
-  await withStats({ '2026-10': OKTOBER, '2026-09': SEPTEMBER }, (page) => {
+  await withStats({ '2026-10': OKTOBER, '2026-09': SEPTEMBER }, async (page) => {
     const sections = $$(page, '.budget-chart-section');
     assert.equal(sections.length, 3);
     for (const section of sections) assert.notEqual(css.value(section, 'display', { env: PHONE }), 'none', text(section.querySelector('h2')));
@@ -629,11 +629,11 @@ test('Verlauf: "Heute" steht ueber der obersten Linie, Flaeche und Punktwerte si
     for (const [kind, tone] of /** @type {const} */ ([['income', '--color-success'], ['expense', '--color-text-secondary']])) {
       const stroke = String(value(`.budget-stats__line--${kind}`, 'stroke'));
       assert.equal(stroke, token(tone), kind);
-      assert.ok(contrastRatio(stroke, token('--color-surface')) >= 3, `${kind}: Grafikkontrast 3:1`);
+      assert.ok(Number(contrastRatio(stroke, token('--color-surface'))) >= 3, `${kind}: Grafikkontrast 3:1`);
       const dark = elementOf('<html data-theme="dark"></html>', 'html');
       const inDark = (/** @type {string} */ name) => sheet('tokens.css').resolve(`var(${name})`, dark);
       assert.notEqual(inDark('--color-surface'), token('--color-surface'), 'Vorbedingung: die Werte des dunklen Themes');
-      assert.ok(contrastRatio(inDark(tone), inDark('--color-surface')) >= 3, `${kind}: 3:1 auch im dunklen Theme`);
+      assert.ok(Number(contrastRatio(inDark(tone), inDark('--color-surface'))) >= 3, `${kind}: 3:1 auch im dunklen Theme`);
       assert.deepEqual([value(`.budget-stats__line--${kind}`, 'stroke-linejoin'), value(`.budget-stats__line--${kind}`, 'stroke-linecap')], ['round', 'round']);
     }
     for (const el of $$(page, '#budget-stats-trend *')) {

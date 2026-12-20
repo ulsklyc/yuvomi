@@ -1081,7 +1081,7 @@ test('Loeschen rechnet die Buchung sofort aus Bilanz und Diagramm, Rueckgaengig 
     page.undos.at(-1).restore();
     await settle(40);
     assert.equal(expenses(page), '900,00 €', 'nach dem Blaettern rechnet Rueckgaengig nicht in den falschen Monat');
-    assert.ok(!page.state.entries.some((e) => e.id === 72), 'und stellt die Buchung nicht in seine Liste');
+    assert.ok(!page.state.entries.some((/** @type {Record<string, unknown>} */ e) => e.id === 72), 'und stellt die Buchung nicht in seine Liste');
   });
   await withBudget({ entries: [MIETE, ...SERIE] }, async (page) => {
     const deleting = deleteEntry(73);

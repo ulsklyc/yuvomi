@@ -467,6 +467,7 @@ export class FakeElement {
   get options() {
     return this.tag === 'select' ? [...this.descendants()].filter((n) => n.tag === 'option') : undefined;
   }
+  /** @returns {string} */
   get value() {
     // Eine Auswahl ohne gesetzten Wert hat den der gewaehlten Option, sonst den
     // der ersten, die nicht gesperrt ist (auch nicht ueber ihre <optgroup>) - wie im

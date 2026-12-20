@@ -930,7 +930,7 @@ const feld = (/** @type {FakeEl} */ panel, /** @type {string} */ selector, /** @
 /** Name, Seite, Dialog oeffnen, Griff, Spur mit Schreibrecht. @type {Array<[string, () => Record<string, unknown>, ((page: Page) => unknown) & { fill?: (panel: FakeEl) => unknown }, ((page: Page, panel: FakeEl) => unknown) & { selector?: string }, string[]]>} */
 const SPEICHERN = [
   ['Buchung #bm-save', () => ({}), gefuellt(dialogVon('Neue Buchung'), fillExpense), klick('#bm-save'), ['POST /budget']],
-  ['Buchung #bm-delete', () => ({}), async (page) => { (await formular()).openBudgetModal({ mode: 'edit', entry: page.state.entries.find((e) => e.id === 8) }); await settle(20); return page.dialog(); }, klick('#bm-delete'), ['Undo budget.deletedToast']],
+  ['Buchung #bm-delete', () => ({}), async (page) => { (await formular()).openBudgetModal({ mode: 'edit', entry: page.state.entries.find((/** @type {Record<string, unknown>} */ e) => e.id === 8) }); await settle(20); return page.dialog(); }, klick('#bm-delete'), ['Undo budget.deletedToast']],
   ['Kategorie im Buchungsdialog', () => ({}), dialogVon('Neue Buchung'), klick('#bm-add-category'), ['Overlay']],
   ['Unterkategorie im Buchungsdialog', () => ({}), gefuellt(dialogVon('Neue Buchung'), fillExpense), klick('#bm-add-subcategory'), ['Overlay']],
   ['Konto #am-save', () => ({}), gefuellt(dialogVon('Konto'), (panel) => set(panel, 'am-name', 'Bar')), klick('#am-save'), ['POST /budget/accounts']],
@@ -1209,7 +1209,7 @@ test('Buchungsdialog: der Betrag ist gross mit gleich breiten Ziffern, das Zeich
     const css = stylesheet('../public/styles/budget.css');
     const at = (/** @type {string} */ sel) => /** @type {FakeEl} */ (panel.querySelector(sel));
     for (const env of [PHONE, DESKTOP]) {
-      const value = (/** @type {string} */ sel, /** @type {string} */ prop, pseudo = '') => css.value(at(sel), prop, { env, ...(pseudo ? { pseudo } : {}) });
+      const value = (/** @type {string} */ sel, /** @type {string} */ prop, /** @type {'before' | undefined} */ pseudo = undefined) => css.value(at(sel), prop, { env, ...(pseudo ? { pseudo } : {}) });
       assert.equal(value('#bm-amount', 'font-variant-numeric'), 'tabular-nums');
       assert.equal(value('#bm-amount', 'font-size'), token('--text-xl'));
       assert.equal(value('#bm-amount-unit', 'pointer-events'), 'none');
@@ -1257,7 +1257,7 @@ test('Neu ist keine Kategorie gewaehlt; eine Unterkategorie nur, wenn es genau e
 });
 
 test('Ohne Unterkategorien gibt es keine Pflicht: die Einnahme geht mit einem POST raus; eine fremde Unterkategorie faellt auf den Platzhalter', async () => {
-  const category = META.incomeCategories[0].key;
+  const category = String(META.incomeCategories[0].key);
   const meta = { ...META, subcategories: { ...META.subcategories, [category]: [] } };
   await withBudget({ entries: [], answers: { '/budget/meta': { data: meta } } }, async (page) => {
     const panel = await newEntry(page);
