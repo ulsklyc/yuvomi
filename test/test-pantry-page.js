@@ -12,7 +12,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withPantry, batchRow, productRow } from './pantry-harness.js';
-import { sheet, elementOf, hasState, token, PHONE, DESKTOP } from './css-cascade.js';
+import { settle } from './overview-harness/stage.js';
+import { sheet, elementOf, hasState, token, at, PHONE, DESKTOP } from './css-cascade.js';
 
 /** Zwei Chargen Milch an zwei Orten (3 l, Minimum 6) und Dosen Bohnen mit einer Charge. */
 const ITEMS = [
@@ -25,6 +26,14 @@ const PRODUCTS = [
   productRow({ id: 2, name: 'Bohnen', unit: 'can', category: 'Sonstiges', total_quantity: 6 }),
 ];
 const FULL = { items: ITEMS, products: PRODUCTS };
+/** Dazu Salz: EINE knappe Charge mit MHD, die Zeile traegt Status und Warenkorb. */
+const WITH_SALT = {
+  items: [...ITEMS, batchRow({ id: 4, name: 'Salz', product_id: 4, quantity: 1, min_quantity: 3, expires_on: '2026-10-09' })],
+  products: [...PRODUCTS, productRow({ id: 4, name: 'Salz', min_quantity: 3, total_quantity: 1 })],
+};
+/** Schmal heisst: der Traeger der Zeilen misst hoechstens 26rem; 358 ist der eines 390er-Telefons. */
+const NARROW = [340, 358, 416];
+const WIDE = [417, 720];
 /** @type {Record<string, 'write' | 'read' | 'none'>} */
 const READ = { pantry: 'read', shopping: 'write', meals: 'write' };
 /** @type {Record<string, 'write' | 'read' | 'none'>} */
@@ -115,6 +124,54 @@ test('#1448: im Rueckgaengig-Fenster zaehlt die Produktzeile die Charge nicht, R
   });
 });
 
+test('Rueckgaengig waehrend des Ausklappens: die Zeile bleibt stehen, auch wenn das Ausklappen danach endet', async () => {
+  let done = () => {};
+  const collapse = /** @type {Promise<void>} */ (new Promise((resolve) => { done = resolve; }));
+  await withPantry({ ...FULL, collapse }, async (page) => {
+    const stage = page.at('.swipe-row[data-swipe-id="3"]');
+    await page.swipe('.swipe-row[data-swipe-id="3"]', -120);
+    assert.deepEqual(page.collapsed.map((el) => el === stage), [true], 'sie klappt noch aus');
+    page.undos[0].restore();
+    done();
+    await settle();
+    assert.equal(stage.style.display, '');
+  });
+  await withPantry(FULL, async (page) => {
+    await page.swipe('.swipe-row[data-swipe-id="3"]', -120);
+    assert.equal(page.at('.swipe-row[data-swipe-id="3"]').style.display, 'none', 'Gegenfall: ohne Rueckgaengig ist sie danach weg');
+  });
+});
+
+test('Loeschen und Rueckgaengig sagen die Summe nicht an, ein Schritt schon', async () => {
+  // Drei Chargen: auch nach dem Loeschen bleibt ein Produkt mit mehreren, dessen Summe ein Schritt ansagt.
+  const third = batchRow({ id: 5, quantity: 4, min_quantity: 6 });
+  await withPantry({ items: [...ITEMS, third], products: [productRow({ min_quantity: 6, batch_count: 3, total_quantity: 7 }), PRODUCTS[1]] }, async (page) => {
+    const live = page.at('#pantry-live');
+    await page.tap(`${MILK} [data-action="toggle-product"]`);
+    live.textContent = 'vorher';
+    await page.swipe('.swipe-row[data-swipe-id="2"]', -120);
+    assert.match(milk(page, 'total'), /"quantity":"6 /, 'die Summe ist nachgezogen');
+    assert.equal(live.textContent, 'vorher', 'Loeschen: den Satz sagt der Toast');
+    page.undos[0].restore();
+    assert.match(milk(page, 'total'), /"quantity":"7 /);
+    assert.equal(live.textContent, 'vorher', 'Rueckgaengig');
+    await page.tap('.pantry-row[data-id="1"] [data-action="increase"]');
+    assert.match(live.textContent, /"quantity":"7,5 /, 'Gegenfall: der Schritt sagt die neue Summe an');
+  });
+});
+
+test('Ein Tipp auf Plus laesst die Metazeile unter dem Ort-Chip stehen: ein Trenner vor der Summe, nicht zwei', async () => {
+  await withPantry(FULL, async (page) => {
+    await page.tap('[data-filter="place:1"]');
+    const where = () => page.at('.pantry-row[data-id="1"] .pantry-row__where').textContent;
+    const before = where();
+    assert.match(before, /^ · pantry\.productTotal\{"quantity":"3 /);
+    await page.tap('.pantry-row[data-id="1"] [data-action="increase"]');
+    assert.match(where(), /^ · pantry\.productTotal\{"quantity":"3,5 /);
+    assert.equal(where().split(' · ').length, before.split(' · ').length);
+  });
+});
+
 test('R16: der Wisch gilt nach jedem Neuzeichnen, am Stepper nicht und bei Nur-lesen nie', async () => {
   const row = '.swipe-row[data-swipe-id="3"]';
   await withPantry(FULL, async (page) => {
@@ -168,21 +225,42 @@ test('Der Bearbeiten-Dialog: Menge und Einheit in einer Zeile, Loeschen als umra
 });
 
 test('Schmale Zeile mit Status: MHD und Ort ruecken in eine eigene Zeile, nichts faellt weg', async () => {
-  const narrow = { ...PHONE, containers: { 'list-rows': 340 } };
-  const wide = { ...DESKTOP, containers: { 'list-rows': 700 } };
   const state = hasState();
   const css = sheet('pantry.css');
   for (const modules of [undefined, READ]) {
-    await withPantry({ ...FULL, ...(modules && { modules }) }, async (page) => {
+    await withPantry({ ...WITH_SALT, ...(modules && { modules }) }, async (page) => {
+      const dated = () => {
+        const rows = [...page.container.querySelectorAll('.pantry-row')].filter((row) => row.querySelector('.pantry-row__expiry'));
+        for (const width of [...NARROW, ...WIDE]) {
+          for (const base of [PHONE, DESKTOP]) {
+            for (const row of rows) {
+              for (const el of [row.querySelector('.pantry-row__expiry'), row.querySelector('.pantry-row__where')]) {
+                assert.notEqual(css.value(/** @type {any} */ (el), 'display', { env: { ...base, containers: { 'list-rows': width } }, state }), 'none', `Charge ${row.dataset.id}, ${width}px: das MHD bleibt`);
+              }
+            }
+          }
+        }
+        return rows.map((row) => row.dataset.id).sort();
+      };
+      assert.deepEqual(dated(), ['3', '4'], 'Reichweite: mit und ohne Status');
+      assert.equal(Boolean(page.at('.pantry-row[data-id="4"] .pantry-row__cart-slot').children.length), true, 'Reichweite: das Salz traegt den Warenkorb');
       await page.tap('[data-filter="place:2"]');
+      assert.deepEqual(dated(), ['2', '3']);
       const get = (/** @type {string} */ sel, /** @type {string} */ prop, /** @type {any} */ env) => css.value(/** @type {any} */ (page.at(sel)), prop, { env, state });
       const withBadge = '.pantry-row[data-id="2"]';
       assert.ok(page.at(`${withBadge} .pantry-badge`), 'die Milch traegt einen Status');
-      assert.equal(get(`${withBadge} .pantry-row__where`, 'display', narrow), 'block');
-      assert.equal(get(`${withBadge} .pantry-row__lead-sep`, 'display', narrow), 'none');
-      assert.notEqual(get(`${withBadge} .pantry-row__expiry`, 'display', narrow), 'none', 'das MHD bleibt');
-      assert.notEqual(get(`${withBadge} .pantry-row__where`, 'display', wide), 'block', 'breit bleibt es eine Zeile');
-      assert.notEqual(get('.pantry-row[data-id="3"] .pantry-row__lead-sep', 'display', narrow), 'none', 'ohne Status bleibt der Trenner');
+      for (const width of NARROW) {
+        const narrow = { ...PHONE, containers: { 'list-rows': width } };
+        assert.equal(get(`${withBadge} .pantry-row__meta`, 'white-space', narrow), 'normal', `${width}px`);
+        assert.equal(get(`${withBadge} .pantry-row__where`, 'display', narrow), 'block', `${width}px`);
+        assert.equal(get(`${withBadge} .pantry-row__lead-sep`, 'display', narrow), 'none', `${width}px`);
+        assert.notEqual(get('.pantry-row[data-id="3"] .pantry-row__lead-sep', 'display', narrow), 'none', `${width}px: ohne Status bleibt der Trenner`);
+      }
+      for (const width of WIDE) {
+        const wide = { ...PHONE, containers: { 'list-rows': width } };
+        assert.notEqual(get(`${withBadge} .pantry-row__meta`, 'white-space', wide), 'normal', `${width}px`);
+        assert.notEqual(get(`${withBadge} .pantry-row__where`, 'display', wide), 'block', `${width}px: breit bleibt es eine Zeile`);
+      }
     });
   }
 });
@@ -195,6 +273,7 @@ test('Der Stepper ist ruhig wie die Zeilenaktion, am Finger mit dem Fingermass',
     assert.equal(css.value(btn, 'border', { env: PHONE }), 'none');
     for (const side of ['width', 'height']) {
       assert.equal(css.value(btn, side, { env: PHONE }), token('--target-base'), `${side} am Finger`);
+      assert.equal(css.value(btn, side, { env: at(DESKTOP, { pointer: 'coarse', hover: 'none' }) }), token('--target-base'), `${side} am Touch-Tablet`);
       assert.equal(css.value(btn, side, { env: DESKTOP }), token('--target-md'), `${side} am Zeiger`);
     }
   });
@@ -210,6 +289,11 @@ test('Die Aktionszone eines Produkts ohne Warenkorb nimmt keinen Platz, mit Mehr
     assert.ok(page.at('[data-product-key="p3"] .pantry-product__actions .row-action--more'));
     assert.notEqual(display('p3'), 'none');
   });
+  await withPantry(FULL, (page) => {
+    const zone = /** @type {any} */ (page.at(`${MILK} .pantry-product__actions`));
+    assert.ok(zone.querySelector('.pantry-row__cart'), 'Gegenfall: die Milch ist knapp');
+    assert.notEqual(sheet('pantry.css').value(zone, 'display', { env: DESKTOP, state: hasState() }), 'none');
+  });
 });
 
 test('#1448: die schmale Produktzeile bricht mit Status um, ihre Summe nicht in sich', async () => {
@@ -218,9 +302,11 @@ test('#1448: die schmale Produktzeile bricht mit Status um, ihre Summe nicht in 
     const space = (/** @type {string} */ sel, /** @type {number} */ width) => sheet('pantry.css').value(
       /** @type {any} */ (page.at(`${MILK} > .pantry-product__row ${sel}`)), 'white-space', { env: { ...PHONE, containers: { 'list-rows': width } }, state });
     assert.ok(page.at(`${MILK} > .pantry-product__row .pantry-badge`), 'die Milch traegt einen Status');
-    assert.equal(space('.pantry-row__meta', 340), 'normal');
-    assert.equal(space('.pantry-product__total', 340), 'nowrap');
-    assert.notEqual(space('.pantry-row__meta', 700), 'normal', 'breit bleibt es eine Zeile');
+    for (const width of NARROW) {
+      assert.equal(space('.pantry-row__meta', width), 'normal', `${width}px`);
+      assert.equal(space('.pantry-product__total', width), 'nowrap', `${width}px`);
+    }
+    for (const width of WIDE) assert.notEqual(space('.pantry-row__meta', width), 'normal', `${width}px: breit bleibt es eine Zeile`);
   });
 });
 
@@ -247,9 +333,11 @@ test('Die Bedienzone der Vorratszeile traegt keinen Text: die Menge steht vorn i
     const meta = page.at('.pantry-row[data-id="2"] .pantry-row__meta');
     assert.deepEqual(meta.children.map((/** @type {any} */ el) => el.className), ['pantry-row__quantity', 'pantry-row__badges', 'pantry-row__where'], 'der Status folgt der Menge');
     const css = sheet('pantry.css');
-    for (const width of [300, 700]) {
-      assert.ok(!['wrap', 'wrap-reverse'].includes(css.value(stepper, 'flex-wrap', { env: { ...PHONE, containers: { 'list-rows': width } } }) ?? 'nowrap'),
-        'der Umbruch war der Hoehentreiber der Zeile');
+    for (const base of [PHONE, DESKTOP]) {
+      for (const width of [...NARROW, ...WIDE]) {
+        assert.ok(!['wrap', 'wrap-reverse'].includes(css.value(stepper, 'flex-wrap', { env: { ...base, containers: { 'list-rows': width } } }) ?? 'nowrap'),
+          `Fenster ${base.viewport}, Traeger ${width}: der Umbruch war der Hoehentreiber der Zeile`);
+      }
     }
     // Der Container, an dem die schmale Zeile misst; `.list-rows` (Einkauf, Aufgaben) traegt denselben.
     for (const rows of [/** @type {any} */ (page.at('.pantry-rows')), elementOf('<ul class="list-rows"></ul>', 'ul')]) {

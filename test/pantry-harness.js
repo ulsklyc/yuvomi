@@ -13,7 +13,8 @@
  * (GET als Pfad, sonst `METHODE pfad`), `bodies` die Koerper der Schreibwege.
  * Ein Dialog oeffnet nicht von selbst: `opened` sammelt, was openModal() bekam,
  * `openDialog()` zeichnet den letzten in ein Panel und ruft `onSave`. `undos`
- * sammelt scheduleUndoableDelete, `collapsed` die Elemente, die ausklappen.
+ * sammelt scheduleUndoableDelete, `collapsed` die Elemente, die ausklappen
+ * (sofort fertig, oder erst mit dem Promise `collapse`).
  * Layout gibt es nicht (Breite nur fuer matchMedia). Die Schreib-Warteschlange je Charge
  * (Entnahme, Schritte, verlorene Antworten) misst test/pantry-take-harness.js.
  *
@@ -65,6 +66,7 @@ export const productRow = (over = {}) => ({
  *   lists?: Record<string, unknown>[],
  *   search?: string,
  *   now?: string,
+ *   collapse?: Promise<void>,
  * } & StageOptions} PantryRenderOptions
  */
 
@@ -77,7 +79,7 @@ let pageStart = null;
  */
 export async function renderPantry({
   modules = { pantry: 'write', shopping: 'write', meals: 'write' }, items = [batchRow()], products = [productRow()],
-  lists = [{ id: 7, name: 'Wocheneinkauf' }], search = '', now = '2026-10-08T12:00:00', ...stageOptions
+  lists = [{ id: 7, name: 'Wocheneinkauf' }], search = '', now = '2026-10-08T12:00:00', collapse, ...stageOptions
 } = {}) {
   /** @type {unknown[][]} */
   const toasts = [];
@@ -118,7 +120,7 @@ export async function renderPantry({
     __apiStub: { get, post: writer('POST'), patch: writer('PATCH'), put: writer('PUT'), delete: writer('DELETE') },
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },
     __undoStub: (/** @type {unknown} */ opts) => { undos.push(opts); },
-    __collapseOutStub: (/** @type {FakeElement} */ el) => { collapsed.push(el); },
+    __collapseOutStub: (/** @type {FakeElement} */ el) => { collapsed.push(el); return collapse; },
     __renderKitchenTabsBar: kitchenTabs.renderKitchenTabsBar,
     __mountKitchenSearchTrailing: kitchenTabs.mountKitchenSearchTrailing,
     Event: PlainEvent,
