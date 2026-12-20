@@ -104,3 +104,29 @@ export function mountedMarkup(config) {
     else delete (/** @type {any} */ (globalThis)).document;
   }
 }
+
+/**
+ * Laesst einen test/mini-dom.js-Baum Knoten von lit-html annehmen: das
+ * `ownerDocument` jedes Mini-Elements ist das von lit-html (dort zeichnen
+ * `draw()`/`elementsOf()`), und `append`/`appendChild` nehmen einen fremden
+ * Knoten als das Markup, fuer das er steht - wie `insertAdjacentHTML`. Ein
+ * eigenes Dokument (`el.ownerDocument = doc`) bleibt setzbar. Einmal je Prozess.
+ * @param {{ MiniElement: any, MiniText: any }} miniDom
+ */
+export function miniDomTakesLitNodes({ MiniElement, MiniText }) {
+  if (MiniElement.prototype[LIT_ADOPTED]) return;
+  MiniElement.prototype[LIT_ADOPTED] = true;
+  Object.defineProperty(MiniElement.prototype, 'ownerDocument', {
+    get() { return this.ownDocument ?? litDocument; },
+    set(doc) { this.ownDocument = doc; },
+    configurable: true,
+  });
+  /** @param {unknown} n */
+  const asMarkup = (n) => (typeof n === 'string' || n instanceof MiniElement || n instanceof MiniText
+    ? n : { outerHTML: nodesMarkup([n]) });
+  const append = MiniElement.prototype.append;
+  MiniElement.prototype.append = function appendLit(/** @type {unknown[]} */ ...nodes) { append.call(this, ...nodes.map(asMarkup)); };
+  const appendChild = MiniElement.prototype.appendChild;
+  MiniElement.prototype.appendChild = function appendChildLit(/** @type {unknown} */ node) { appendChild.call(this, asMarkup(node)); return node; };
+}
+const LIT_ADOPTED = Symbol.for('yuvomi.test.miniDomTakesLitNodes');

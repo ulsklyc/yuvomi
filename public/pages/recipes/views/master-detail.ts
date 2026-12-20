@@ -46,6 +46,8 @@ export function mountRecipeDetail(root: HTMLElement, signal?: AbortSignal | null
     // Und bei Zurueck/Vor auf `?open=` (Eintraege aus der Spalte, Fenster
     // inzwischen schmal) dieselbe Einloesung (Codex an #1477).
     onNarrowSync: () => recipesHooks.openRecipeFromQuery!(),
+    // Die Auswahl endet: eine wartende Zuordnung geht nicht mehr auf (#1997).
+    onDeselect: endPaneWish,
   });
   // Der Moduswechsel (Fenster, Seitenleiste) aendert, was der Hauptknopf der
   // Zeile IST: Aufklapper darunter, Auswahl in der Spalte. Seine ARIA-Angaben
@@ -65,6 +67,18 @@ export function mountRecipeDetail(root: HTMLElement, signal?: AbortSignal | null
 }
 
 /**
+ * Die Auswahl eines Rezepts ist zu Ende (Esc, Zurueck ohne `?open=`, Suche oder
+ * Loeschen nehmen die Zeile weg, unter der Schwelle geht das Leseblatt zu): was
+ * noch auf eine Antwort wartet, um fuer dieses Rezept aufzugehen, geht nicht
+ * mehr auf (#1997, Review an #3390). Das naechste Rezept in der Spalte ist
+ * danach wieder ein anderes.
+ */
+function endPaneWish() {
+  beginModalOpen();
+  recipesMod._paneId = null;
+}
+
+/**
  * Das ausgewaehlte Rezept in der Detailspalte. `false` heisst: diese ID gibt es
  * (nicht mehr) - der Baustein faellt dann auf den Leerzustand zurueck.
  */
@@ -76,8 +90,10 @@ export function renderRecipePane(id: string | number, body: HTMLElement) {
   // push/replaceState am Router vorbei (utils/master-detail.js), und das sieht
   // der Oeffnungswunsch nicht; der alte Token verglich die Adresse mit
   // (Lehre Budget 2b, writeTabToUrl). Dasselbe Rezept neu gezeichnet bleibt
-  // ein Wunsch. Unter der Schwelle geht ein Blatt per openModal auf - das
-  // beendet den Wunsch dort von selbst.
+  // ein Wunsch. Das ENDE der Auswahl beendet ihn ebenso: endPaneWish() am
+  // Haken des Bausteins (onDeselect) und am Schliessen des Leseblatts
+  // (openRecipeSheet, onClose). Sonst beendet ein Dialog, der zugeht, keinen
+  // Wunsch.
   if (recipesMod._paneId !== String(id)) beginModalOpen();
   recipesMod._paneId = String(id);
   // Bei `read` gibt es keinen Fuss: alle drei Knoepfe schreiben.
@@ -142,6 +158,11 @@ export function openRecipeSheet(recipe: Recipe) {
     title: recipe.title,
     key: `recipe:${recipe.id}`,
     sections: [{ node: detail }],
+    // Das Blatt IST unter der Schwelle die Auswahl: geht es zu (X, Esc,
+    // Wischen, ein Dialog an seiner Stelle), endet sie - ob es ein Deep-Link
+    // oder ein Zeilentipp geoeffnet hat. Eine wartende Zuordnung geht dann
+    // nicht mehr auf (#1997).
+    onClose: endPaneWish,
     actions: readOnly() ? [] : recipeActions(recipe, {
       edit: { id: 'recipe-sheet-edit', onClick: leave(() => openRecipeModal('edit', recipe)) },
       duplicate: leave(() => duplicateRecipe(recipe)),

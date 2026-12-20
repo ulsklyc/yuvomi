@@ -40,12 +40,13 @@ process.env.SESSION_SECRET = 'recipes-errors-test-secret';
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {}, clear() {} };
-const { installMiniDom, MiniElement } = await import('./mini-dom.js');
+const { installMiniDom, MiniElement, MiniText } = await import('./mini-dom.js');
+const { miniDomTakesLitNodes, litDocument, nodesMarkup, mountedMarkup } = await import('./lit-markup.js');
 installMiniDom();
-// Fuer das Zeichnen der Liste: Zutaten ohne Zuordnung geben ein leeres
-// Fragment, und die Seite setzt Klassen ueber `classList`, wo der Mini-DOM nur
-// das Attribut kennt. Derselbe duenne Aufsatz wie in test-kitchen-readonly-ui.js.
-globalThis.document.createDocumentFragment ??= () => ({ childNodes: [], dataset: {}, outerHTML: '' });
+// Die Rezepte zeichnen seit PR 2c mit lit-html (utils/lit-draw.ts).
+miniDomTakesLitNodes({ MiniElement, MiniText });
+// Die Seite setzt Klassen ueber `classList`, wo der Mini-DOM nur das Attribut
+// kennt. Derselbe duenne Aufsatz wie in test-kitchen-readonly-ui.js.
 if (!Object.getOwnPropertyDescriptor(MiniElement.prototype, 'classList')) {
   Object.defineProperty(MiniElement.prototype, 'classList', {
     get() {
@@ -310,7 +311,10 @@ function feld(wert = '') {
   return {
     value: wert, disabled: false, hidden: false, textContent: '', html: null, focused: 0, dataset: {}, handlers: {},
     focus() { this.focused += 1; },
-    replaceChildren() { this.html = ''; },
+    // Seit PR 2c zeichnet die Seite die Optionen mit lit-html (draw): das
+    // Feld nimmt die Knoten aus dessen Dokument als ihr Markup.
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {unknown[]} */ ...nodes) { this.html = nodesMarkup(nodes); },
     insertAdjacentHTML(_where, html) { this.html = (this.html ?? '') + html; },
     addEventListener(type, fn) { this.handlers[type] = fn; },
     setAttribute() {}, removeAttribute() {}, appendChild() {}, closest: () => null,
@@ -334,12 +338,16 @@ function formular(werte = {}, listen = {}) {
 /** Einen Dialog oeffnen, seinen Inhalt merken und das Formular liefern. */
 function oeffne(panel, lauf) {
   let content = null;
-  globalThis.__openModal = (opts) => { content = opts.content; opts.onSave(panel); };
+  globalThis.__openModal = (opts) => { content = mountedMarkup(opts); opts.onSave(panel); };
   return Promise.resolve(lauf()).then(() => content).finally(() => { delete globalThis.__openModal; });
 }
 
 /** Optionen einer Auswahl als [Wert, Text]-Paare. */
-const optionen = (html) => [...String(html).matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1], m[2].trim()]);
+// Ein leerer Wert kann als blosses `value` kommen (lit-html, fake-dom).
+// Ein fehlendes value-Attribut liest sich als undefined (rot), ein leeres
+// (`value`, wie der Serialisierer es schreibt) als ''.
+const optionen = (html) => [...String(html).matchAll(/<option\b([^>]*)>([^<]*)<\/option>/g)]
+  .map((m) => [((v) => (v ? v[1] ?? '' : undefined))(/(?:^|\s)value(?:="([^"]*)")?(?=\s|$)/.exec(m[1])), m[2].trim()]);
 
 // --- Vorrat laden ----------------------------------------------------------
 
