@@ -129,6 +129,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **The transfer form in Budget names its subcategories in your language.** The built-in
+  subcategories (Loans / Interest, Bank fees, Insurance and the others) stood there in English
+  whatever the language; the form for an income or expense had them right. Subcategories you added
+  yourself keep the name you gave them.
 - **The schedule's round + button shows its icon from the start.** On the overview and the
   statistics it stood there as an empty button while the tab was still loading.
 - **Pantry: a change that hangs no longer blocks the item, and the list catches up when you are
