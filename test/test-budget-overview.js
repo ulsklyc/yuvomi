@@ -14,12 +14,27 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBudget, entryRow, accountRow, settle, typeSearch } from './budget-harness.js';
-import { stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
+import { withBudget, entryRow, accountRow, settle, typeSearch, META } from './budget-harness.js';
+import { stylesheet, token, hasState, DESKTOP, PHONE } from './css-cascade.js';
 import { setPermissions } from '../public/permissions.js';
 import { mountedMarkup } from './lit-markup.js';
+import { fitMetricLeads } from '../public/utils/metric-card.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
+
+/**
+ * Was fitMetricLeads() beobachtet. Das Modul haelt EINEN ResizeObserver fuer seine
+ * Lebenszeit und baut ihn beim ersten Aufruf - deshalb hier, vor dem ersten Fall.
+ * @type {unknown[]}
+ */
+const FIT_OBSERVED = [];
+{
+  const g = /** @type {any} */ (globalThis);
+  const before = g.ResizeObserver;
+  g.ResizeObserver = class { observe(/** @type {unknown} */ el) { FIT_OBSERVED.push(el); } unobserve() {} disconnect() {} };
+  fitMetricLeads(/** @type {any} */ ({ querySelectorAll: () => [{ closest: () => null }] }));
+  g.ResizeObserver = before;
+}
 
 const MIETE = entryRow({ id: 1, title: 'Miete', amount: -950, category: 'housing', date: '2026-10-05' });
 const GEHALT = entryRow({ id: 2, title: 'Gehalt', amount: 2400, category: 'Erwerbseinkommen', date: '2026-10-01' });
@@ -612,7 +627,10 @@ test('Nur-lesen: der Riegel am Panel (readOnlyLatch) haelt jede schreibende Akti
     const planned = /** @type {FakeEl} */ (page.container.querySelector('[data-action="toggle-planned"]'));
     assert.ok(confirm && planned, 'Vorbedingung: beide Knoepfe stehen');
     setPermissions({ admin: false, modules: { budget: 'read' }, widgets: {}, capabilities: {} });
+    let reached = 0;
+    confirm.addEventListener('click', () => { reached += 1; });
     const held = clickEvent(confirm);
+    assert.equal(reached, 0, 'vor dem Listener am Knopf selbst (Erfassungsphase)');
     assert.ok(held.stopped && held.defaultPrevented, 'Verbuchen endet am Panel');
     assert.ok(!clickEvent(planned).stopped, 'aufklappen liest nur');
   });
@@ -844,5 +862,389 @@ test('#3342: zwei Suchen ueberholen sich - die Liste zeigt die Treffer der letzt
     held[0]();
     await settle(20);
     assert.deepEqual(ids(), ['1', '5'], 'die spaet angekommene erste Suche zeichnet ihre Treffer (Milch) nicht ueber die zweite');
+  });
+});
+
+// --------------------------------------------------------
+// Aufbau der Uebersicht: Kopfzeilen, Diagramm, Kurzzeile, Listenkopf
+// --------------------------------------------------------
+
+const SCHMAL = { ...DESKTOP, containers: { 'budget-page': 700 } };
+const BREIT = { ...DESKTOP, containers: { 'budget-page': 1100 } };
+const HANDY = { ...PHONE, containers: { 'budget-page': 390 } };
+const AUSGABEN = ['housing', 'food', 'transport', 'leisure', 'education'].map((category, i) => entryRow({ id: 300 + i, title: category, amount: -500 + i * 100 - 50, category, date: `2026-10-0${i + 1}` }));
+const q = (/** @type {{ container: FakeEl }} */ page, /** @type {string} */ sel) => {
+  const el = /** @type {any} */ (page.container.querySelector(sel));
+  assert.ok(el, `${sel} fehlt`);
+  return el;
+};
+
+test('Buchungszeile: geplant, Wiederkehr und Beleg stehen am Datum, vor der Kategorie', async () => {
+  const ALLES = entryRow({ id: 70, title: 'Strom', amount: -60, category: 'housing', date: '2026-10-28', is_recurring: 1, recurrence_interval: 'monthly', attachments: [{ id: 1 }], attachment_count: 1 });
+  await withBudget({ entries: [ALLES] }, async (page) => {
+    const meta = q(page, '.budget-entry[data-id="70"] .budget-entry__meta');
+    const icons = [...meta.querySelectorAll('[data-lucide]')].map((i) => i.getAttribute('data-lucide'));
+    assert.deepEqual(icons.length, 3, `drei Zeichen: ${icons.join(', ')}`);
+    const words = [...meta.childNodes].map((n) => (n.nodeType === 3 ? String(n.textContent).trim() : (n.nodeType === 1 ? '#' : ''))).filter(Boolean);
+    assert.match(words[0], /28/, 'erst das Datum');
+    assert.deepEqual(words.slice(1, 4), ['#', '#', '#'], 'dann die Zeichen');
+    assert.match(words.slice(4).join(' '), /budget\.categoryHousing/, 'dann die Kategorie');
+  });
+});
+
+test('"Nur Ausgaben" steht im Kopf der Bilanz, dessen Zeile die Trefferhoehe fasst und an der Bahn endet; Hoehe und Form kommen vom Chip', async () => {
+  const css = stylesheet('../public/styles/budget.css');
+  await withBudget({ entries: [MIETE] }, async (page) => {
+    const head = q(page, '.budget-summary-head');
+    const toggle = head.querySelector('#budget-expenses-only');
+    assert.ok(toggle && head.querySelector('h2#budget-summary-title'), 'Titel und Umschalter teilen eine Zeile');
+    for (const env of [BREIT, HANDY]) {
+      assert.equal(css.value(head, 'min-height', { env }), token('--target-base'));
+      for (const prop of ['min-height', 'padding', 'font-size', 'border']) assert.equal(css.value(toggle, prop, { env }), null, prop);
+      assert.equal(css.value(toggle, 'content', { env, pseudo: 'before' }), null, 'keine eigene Treffflaeche daneben');
+    }
+    assert.equal(css.value(head, 'max-width', { env: SCHMAL }), css.value(q(page, '.budget-list-section'), 'max-width', { env: SCHMAL }) ?? css.value(head, 'max-width', { env: HANDY }));
+    assert.notEqual(css.value(head, 'max-width', { env: SCHMAL }), 'none', 'einspaltig endet der Umschalter an der Bahn');
+  });
+});
+
+test('Jeder Abschnittstitel des Moduls ist ein h2 in einem Stil, auch unter Plan, Konten und Darlehen', async () => {
+  const css = stylesheet('../public/styles/typography.css');
+  const titles = '.budget-chart-section__title, .budget-list-header__title, .panel-head__title, .budget-plan__section-title, .budget-loan-transactions__title';
+  /** @type {Array<[string, Record<string, unknown>, number]>} */
+  const tabs = [['budget', {}, 2], ['accounts', {}, 1], ['loans', { answers: { '/budget/loans': LOANS() } }, 1], ['plan', { answers: { '/budget/plans': { data: { plans: [{ category: 'food', amount: 300, actual: -20 }], savings: null, isCurrentMonth: true } } } }, 1], ['reports', { answers: { '/budget/stats': { data: { range: 'month', from: '2026-10-01', to: '2026-10-31', series: [{ period: '2026-10-05', income: 0, expenses: -950 }], totals: { income: 0, expenses: -950 }, byCategory: [{ category: 'housing', income: 0, expenses: -950 }], comparison: null, plans: null } } } }, 1]];
+  for (const [tab, options, least] of tabs) {
+    await withBudget({ tab, entries: [MIETE], accounts: [KONTO], ...options }, async (page) => {
+      const found = /** @type {FakeEl[]} */ ([...page.container.querySelectorAll(titles)]);
+      assert.ok(found.length >= least, `${tab}: ${found.length} Titel`);
+      for (const el of found) {
+        assert.equal(el.tagName.toLowerCase(), 'h2', `${tab}: .${el.className}`);
+        assert.equal(css.value(el, 'font-size', { env: DESKTOP }), token('--text-xl'), `${tab}: .${el.className}`);
+        assert.ok(!['uppercase'].includes(String(css.value(el, 'text-transform', { env: DESKTOP }))), 'kein Versal-Label');
+      }
+      if (tab === 'plan') assert.ok(!page.container.querySelector('#budget-plan-panel h3'), 'kein h3 direkt unter dem h1');
+    });
+  }
+});
+
+test('Der Trend einer Kennzahl zeigt ein Symbol, kein Textzeichen', async () => {
+  await withBudget({ entries: [MIETE, MIETE_SEP, GEHALT, entryRow({ id: 8, title: 'Gehalt', amount: 2500, category: 'Erwerbseinkommen', date: '2026-09-01' })] }, async (page) => {
+    const icon = (/** @type {string} */ card) => q(page, `${card} .metric-card__trend [data-lucide]`).getAttribute('data-lucide');
+    assert.equal(icon('.metric-card--expenses'), 'trending-up');
+    assert.equal(icon('.metric-card--income'), 'trending-down');
+    assert.doesNotMatch(String(q(page, '.metric-grid').textContent), /[▲▼]/);
+    for (const file of ['typography.css', 'panel.css']) assert.ok(!['uppercase'].includes(String(stylesheet(`../public/styles/${file}`).value(q(page, '.metric-card__label'), 'text-transform', { env: DESKTOP }))), `${file}: das Kennzahl-Label ist kein Versal-Label`);
+  });
+});
+
+test('Kategorie-Diagramm: einspaltig stehen nur die drei groessten Ausgaben und die Einnahmen-Summe, zweispaltig und aufgeklappt alles', async () => {
+  // Die Kaskade merkt sich je Element ihr Ergebnis: nach einem Klassenwechsel neu lesen.
+  let css = stylesheet('../public/styles/budget.css');
+  await withBudget({ entries: [...AUSGABEN, GEHALT] }, async (page) => {
+    const section = q(page, '.budget-chart-section');
+    const shown = (/** @type {any} */ el, /** @type {any} */ env) => {
+      for (let n = el; n && n !== page.container; n = n.parentElement) if (css.value(n, 'display', { env }) === 'none') return false;
+      return true;
+    };
+    const rows = (/** @type {any} */ env) => [...section.querySelectorAll('.budget-bar-row')].filter((r) => shown(r, env)).length;
+    const income = q(page, '.budget-chart-head__income');
+    const more = q(page, '#budget-chart-more');
+    assert.deepEqual([rows(BREIT), rows(SCHMAL)], [6, 3]);
+    assert.ok(!shown(q(page, '.budget-chart-block--income'), SCHMAL), 'die Einnahmen fuellen nicht auf');
+    assert.deepEqual([shown(income, BREIT), shown(income, SCHMAL)], [false, true], 'ihre Summe steht dafuer im Titel');
+    assert.deepEqual([shown(more, BREIT), shown(more, SCHMAL), shown(more, HANDY)], [false, true, false], 'am Telefon klappt die Kurzzeile auf');
+    assert.ok(q(page, '.budget-chart-head').contains(more) && q(page, '.budget-chart-head').contains(income), 'Knopf und Summe in der Titelzeile');
+    assert.equal(more.getAttribute('aria-expanded'), 'false');
+    assert.equal(more.getAttribute('aria-controls'), 'budget-chart');
+    await page.tap('#budget-chart-more');
+    css = stylesheet('../public/styles/budget.css');
+    assert.equal(rows(SCHMAL), 6, 'aufgeklappt steht alles');
+    assert.deepEqual(['#budget-chart-more', '#budget-categories-more'].map((s) => q(page, s).getAttribute('aria-expanded')), ['true', 'true'], 'beide Knoepfe melden denselben Zustand');
+    assert.equal(q(page, '.budget-chart-more__label').textContent, 'budget.showFewerCategories');
+    assert.ok(q(page, '.budget-chart-section') === section, 'ohne Neuaufbau');
+    await page.tap('#budget-categories-more');
+    assert.equal(more.getAttribute('aria-expanded'), 'false');
+  });
+  await withBudget({ entries: [GEHALT] }, async (page) => {
+    assert.ok(page.container.querySelector('.budget-chart-block--income.budget-chart-block--lead'), 'ohne Ausgaben fuehren die Einnahmen');
+  });
+  await withBudget({ entries: AUSGABEN.slice(0, 3) }, async (page) => {
+    assert.ok(!page.container.querySelector('#budget-chart-more'), 'nichts verborgen: kein Knopf');
+  });
+});
+
+test('Uebersicht mobil: die Kurzzeile steht vorn und klappt die Bilanz auf; ab Tablet-Breite stehen die Karten', async () => {
+  let css = stylesheet('../public/styles/budget.css');
+  let panel = stylesheet('../public/styles/panel.css');
+  const neuLesen = () => { css = stylesheet('../public/styles/budget.css'); panel = stylesheet('../public/styles/panel.css'); };
+  await withBudget({ entries: [MIETE, GEHALT] }, async (page) => {
+    const aside = q(page, '.budget-overview__aside');
+    assert.deepEqual([...aside.children].slice(0, 2).map((c) => (c.classList.contains('budget-glance') ? 'glance' : c.id)), ['glance', 'budget-balance-details']);
+    const details = q(page, '#budget-balance-details');
+    assert.ok(details.querySelector('.budget-summary-head') && details.querySelector('.metric-grid'), 'Titel und Karten warten hinter der Zeile');
+    const glance = q(page, '.budget-glance');
+    const display = (/** @type {any} */ el, /** @type {any} */ env) => css.value(el, 'display', { env, state: hasState() }) ?? panel.value(el, 'display', { env, state: hasState() });
+    assert.deepEqual([display(glance, HANDY), display(glance, BREIT)], ['block', 'none']);
+    assert.deepEqual([display(details, HANDY) === 'none', display(details, BREIT) === 'none'], [true, false]);
+    assert.equal(display(q(page, '.budget-chart-section'), HANDY), 'none');
+    const text = (/** @type {string} */ sel) => String(q(page, sel).textContent).replace(/\s+/g, ' ').trim();
+    assert.equal(text('.budget-glance__value--positive'), '1.450,00 €');
+    assert.deepEqual([...glance.querySelectorAll('.budget-glance__flow')].map((f) => String(f.textContent).replace(/\s+/g, '')), ['budget.income2.400,00€', 'budget.expenses950,00€']);
+    assert.equal(text('.budget-glance__title'), 'budget.showAllCategories{"count":2}');
+    // Eingeklappt EINE Zeile: Etikett und Saldo, sonst nichts.
+    const flows = q(page, '.budget-glance__flows');
+    const cats = q(page, '.budget-glance__categories');
+    assert.deepEqual([display(flows, HANDY), display(cats, HANDY)], ['none', 'none']);
+    assert.equal(panel.value(q(page, '.budget-glance__lead'), 'flex-direction', { env: HANDY }), 'row');
+    const more = q(page, '#budget-balance-more');
+    assert.deepEqual([more.getAttribute('aria-expanded'), more.getAttribute('aria-controls')], ['false', 'budget-balance-details']);
+    await page.tap('#budget-balance-more');
+    neuLesen();
+    assert.ok(q(page, '#budget-balance-more') === more, 'kein Neuaufbau');
+    assert.equal(more.getAttribute('aria-expanded'), 'true');
+    assert.notEqual(display(details, HANDY), 'none', 'aufgeklappt stehen die Karten');
+    assert.notEqual(display(flows, HANDY), 'none');
+    assert.notEqual(display(cats, HANDY), 'none');
+    await page.tap('#budget-balance-more');
+    neuLesen();
+    assert.equal(display(details, HANDY), 'none');
+  });
+  await withBudget({ entries: [MIETE, GEHALT], local: [[EXPENSES_ONLY_KEY, '1']] }, async (page) => {
+    assert.equal(q(page, '.budget-glance__label').textContent, 'budget.expenses');
+    assert.ok(!page.container.querySelector('.budget-glance__flows'));
+  });
+  await withBudget({ entries: [MIETE, entryRow({ id: 11, title: 'Miete', amount: -950, category: 'housing', date: '2026-11-01' })] }, async (page) => {
+    await page.tap('#budget-next');
+    assert.equal(q(page, '.budget-glance__label').textContent, 'budget.summaryTitleForecast');
+    assert.ok(page.container.querySelector('.budget-glance__value--forecast'));
+  });
+});
+
+test('Listenkopf: Gruppierung, Kategorien und CSV stehen in EINEM Menue; ein leerer Monat bietet weder Export noch Gruppierung', async () => {
+  const MIT = entryRow({ id: 71, title: 'Kino', amount: -20, category: 'leisure', date: '2026-10-03', responsible_users: [{ id: 3, display_name: 'Clara' }] });
+  await withBudget({ entries: [MIT] }, async (page) => {
+    const actions = q(page, '.budget-list-header__actions');
+    assert.deepEqual([...actions.children].filter((c) => c.tagName.toLowerCase() === 'button').map((b) => b.getAttribute('popovertarget')), ['budget-list-tools-menu'], 'genau ein Knopf');
+    const menu = page.menu('budget-list-tools-menu');
+    assert.equal(menu.getAttribute('role'), 'menu');
+    const roleOf = (/** @type {string} */ sel) => menu.querySelector(sel)?.getAttribute('role');
+    assert.deepEqual([roleOf('#budget-group-responsible'), roleOf('#budget-manage-categories'), roleOf('.budget-csv-export')], ['menuitemcheckbox', 'menuitem', 'menuitem']);
+    assert.equal(menu.querySelector('.budget-csv-export')?.getAttribute('href'), '/api/v1/budget/export?month=2026-10');
+    await page.tap('#budget-group-responsible');
+    assert.equal(page.menu('budget-list-tools-menu').querySelector('#budget-group-responsible')?.getAttribute('aria-checked'), 'true');
+  });
+  await withBudget({ entries: [] }, async (page) => {
+    const menu = page.container.querySelector('#budget-list-tools-menu') ? page.menu('budget-list-tools-menu') : null;
+    assert.ok(!menu?.querySelector('.budget-csv-export') && !menu?.querySelector('#budget-group-responsible'));
+  });
+});
+
+test('Der Reiter steht in der Adresse, ohne neuen Verlaufseintrag; fremde Parameter bleiben', async () => {
+  await withBudget({ entries: [MIETE], search: '?tab=budget&group=4' }, async (page) => {
+    const history = /** @type {any} */ (page.stage.history);
+    /** @type {string[]} */
+    const pushed = [];
+    const push = history.pushState;
+    history.pushState = (/** @type {unknown[]} */ ...args) => { pushed.push(String(args[2])); push.apply(history, args); };
+    await page.tap('#budget-tab-loans');
+    const params = new URLSearchParams(/** @type {any} */ (globalThis).location.search);
+    assert.deepEqual([params.get('tab'), params.get('group')], ['loans', '4']);
+    assert.equal(history.state?.path, '/budget?tab=loans&group=4', 'popstate findet den Reiter');
+    assert.deepEqual(pushed, []);
+  });
+});
+
+test('Loeschen rechnet die Buchung sofort aus Bilanz und Diagramm, Rueckgaengig wieder hinein - im anderen Monat nicht', async () => {
+  const KINO = entryRow({ id: 72, title: 'Kino', amount: -40, category: 'leisure', date: '2026-10-04' });
+  const SERIE = [entryRow({ id: 73, title: 'Abo', amount: -10, category: 'food', date: '2026-10-05', is_recurring: 1, recurrence_interval: 'weekly' }), entryRow({ id: 74, title: 'Abo', amount: -10, category: 'food', date: '2026-10-12', recurrence_parent_id: 73 })];
+  const expenses = (/** @type {any} */ page) => String(q(page, '.metric-card--expenses .metric-card__value').textContent).replace(/\s/g, ' ');
+  const { deleteEntry } = await import('../public/pages/budget/entry-actions.ts');
+  await withBudget({ entries: [MIETE, KINO, MIETE_SEP] }, async (page) => {
+    const before = page.asked.length;
+    await deleteEntry(72);
+    await settle(40);
+    assert.equal(expenses(page), '950,00 €');
+    assert.ok(!page.container.querySelector('.budget-entry[data-id="72"]'));
+    assert.ok(!page.container.querySelector('[data-bar-key="expenses:leisure"]'), 'die leere Kategorie faellt aus dem Diagramm');
+    assert.equal(page.asked.length, before, 'ohne Server');
+    page.undos.at(-1).restore();
+    await settle(40);
+    assert.equal(expenses(page), '990,00 €');
+    assert.ok(page.container.querySelector('.budget-entry[data-id="72"]') && page.container.querySelector('[data-bar-key="expenses:leisure"]'));
+    await deleteEntry(72);
+    await page.tap('#budget-prev');
+    page.undos.at(-1).restore();
+    await settle(40);
+    assert.equal(expenses(page), '900,00 €', 'nach dem Blaettern rechnet Rueckgaengig nicht in den falschen Monat');
+    assert.ok(!page.state.entries.some((e) => e.id === 72), 'und stellt die Buchung nicht in seine Liste');
+  });
+  await withBudget({ entries: [MIETE, ...SERIE] }, async (page) => {
+    const deleting = deleteEntry(73);
+    await page.dialog();
+    await page.tap('#rcs-series');
+    await deleting;
+    await settle(40);
+    assert.equal(expenses(page), '950,00 €', 'die ganze Serie');
+    page.undos.at(-1).restore();
+    await settle(40);
+    assert.equal(expenses(page), '970,00 €');
+  });
+});
+
+test('Der Punkt einer Ausgabe traegt Farbe und Schraffur ihrer Kategorie wie der Balken; eine Einnahme hat keine', async () => {
+  const css = stylesheet('../public/styles/budget.css');
+  await withBudget({ entries: [...AUSGABEN, GEHALT] }, async (page) => {
+    const dot = (/** @type {number} */ id) => q(page, `.budget-entry[data-id="${id}"] .budget-entry__indicator`);
+    const colors = new Set();
+    for (const e of AUSGABEN) {
+      const track = q(page, `[data-bar-key="expenses:${e.category}"]`).parentElement;
+      const color = /--bar-fill:([^;]+)/.exec(track.getAttribute('style'))?.[1];
+      assert.ok(color, `${e.category}: die Bahn traegt die Farbe, der Stummel liest sie dort (#2084)`);
+      assert.doesNotMatch(String(track.firstElementChild.getAttribute('style')), /--bar-fill/, 'das Fuell-Element erbt sie');
+      assert.match(dot(Number(e.id)).getAttribute('style'), new RegExp(`--entry-color:${color.trim().replace(/[()]/g, '\\$&')}`), String(e.category));
+      assert.equal(dot(Number(e.id)).getAttribute('data-texture'), track.firstElementChild.getAttribute('data-texture') ?? track.getAttribute('data-texture'), `${e.category}: Schraffur`);
+      colors.add(color.trim());
+    }
+    assert.equal(colors.size, AUSGABEN.length, 'jede Kategorie eine eigene');
+    assert.ok(!/--entry-color/.test(dot(2).getAttribute('style') ?? ''));
+    const housing = q(page, '[data-bar-key="expenses:housing"]');
+    const want = css.value(housing, 'background-color', { env: DESKTOP });
+    assert.match(String(want), /^#/);
+    assert.equal(css.value(dot(300), 'background-color', { env: DESKTOP }), want, 'der Punkt malt dieselbe Farbe');
+    assert.equal(css.value(housing.parentElement, 'background-color', { env: DESKTOP, pseudo: 'after' }), want, 'der Stummel am Bahnanfang auch');
+  });
+  // Aufgeklappt: die Unterkategorien tragen die Farbe ihrer Kategorie (einen Stummel haben sie nicht).
+  const [first, second] = META.subcategories.housing;
+  const wohnen = [first, second].map((sub, i) => entryRow({ id: 310 + i, title: sub.key, amount: -(i + 1) * 100, category: 'housing', subcategory: sub.key, date: '2026-10-04' }));
+  await withBudget({ entries: [...wohnen, AUSGABEN.find((e) => e.category !== 'housing') ?? {}] }, async (page) => {
+    await page.tap('[data-category-filter="housing"]');
+    const want = stylesheet('../public/styles/budget.css').value(q(page, '[data-bar-key="expenses:housing"]'), 'background-color', { env: DESKTOP });
+    const bars = [...page.container.querySelectorAll('[data-subcategory-filter] .budget-bar-row__fill')];
+    assert.equal(bars.length, 2);
+    for (const bar of bars) assert.equal(css.value(bar, 'background-color', { env: DESKTOP }), want, 'Unterkategorie: der Balken');
+  });
+});
+
+test('#1844: die erwartete Abo-Zeile fuehrt in den Abo-Reiter, auch bei Nur-lesen, und nimmt dort die Filter weg', async () => {
+  const abos = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts')).__test.state;
+  const zuvor = { query: abos.query, categoryId: abos.categoryId, paymentMethodId: abos.paymentMethodId, status: abos.status };
+  const ERWARTET_ABO = { ...entryRow({ id: -5, title: 'Fitness', amount: -30, category: 'leisure', date: '2026-10-20', is_pending: 1 }), expected: true, subscription_id: 5 };
+  try {
+    for (const access of /** @type {const} */ (['write', 'read'])) {
+      await withBudget({ access, entries: [MIETE, ERWARTET_ABO] }, async (page) => {
+        Object.assign(abos, { query: 'gym', categoryId: '4', paymentMethodId: '6', status: 'paused' });
+        await page.tap('[data-open-subscription]');
+        await settle(20);
+        assert.equal(page.state.activeTab, 'subscriptions', access);
+        assert.deepEqual([abos.query, abos.categoryId, abos.paymentMethodId, abos.status], ['', '', '', 'all'], 'das Abo, zu dem die Zeile fuehrt, steht da');
+        assert.equal(page.doc.activeElement?.id, 'budget-tab-subscriptions');
+        assert.equal(page.details.length, 0, 'kein Leseblatt');
+      });
+    }
+  } finally { Object.assign(abos, zuvor); }
+});
+
+test('Die Leitzahl misst nach jedem Zeichnen, ob sie passt (fitMetricLeads)', async () => {
+  await withBudget({ entries: [MIETE, GEHALT] }, async (page) => {
+    const measured = (/** @type {string} */ sel) => FIT_OBSERVED.includes(q(page, sel));
+    assert.ok(measured('.budget-balance-card') && measured('#budget-balance-more'), 'beim ersten Bild: Karte und Kurzzeile');
+    const before = q(page, '.budget-balance-card');
+    await page.tap('#budget-next');
+    await page.tap('#budget-prev');
+    assert.ok(q(page, '.budget-balance-card') !== before || FIT_OBSERVED.filter((el) => el === before).length > 1, 'Vorbedingung: neu gezeichnet');
+    assert.ok(measured('.budget-balance-card'), 'und nach dem Neuaufbau');
+  });
+  const ABO = { id: 5, name: 'Gym', amount: 12, currency: 'EUR', billing_cycle: 'monthly', next_payment_date: '2026-11-01', status: 'active' };
+  await withBudget({ tab: 'subscriptions', answers: { '/budget/subscriptions': { data: { subscriptions: [ABO], summary: { active_count: 1, base_currency: 'EUR', monthly_total: 12, monthly_budget: 0, remaining_budget: null, by_category: [], by_payment_method: [] }, rates: null } } } }, async (page) => {
+    const lead = /** @type {FakeEl | null} */ (page.container.querySelector('#budget-subscriptions-panel .metric-card--lead, #budget-subscriptions-panel .budget-glance--lead .budget-glance__row'));
+    assert.ok(lead && FIT_OBSERVED.includes(lead), 'die Leitzahl der Abos ebenso');
+  });
+});
+
+// --------------------------------------------------------
+// Konten und Darlehen
+// --------------------------------------------------------
+
+test('Konten: das Nettovermoegen ist eine Kurzzeile ueber den Konten, in Textfarbe; rot ist nur ein Minus', async () => {
+  const css = stylesheet('../public/styles/budget.css');
+  const panel = stylesheet('../public/styles/panel.css');
+  const MINUS = accountRow({ id: 9, name: 'Dispo', current_balance: -500 });
+  for (const [accounts, tone] of /** @type {Array<[any[], string]>} */ ([[[KONTO], 'neutral'], [[KONTO, MINUS], 'negative'], [[], 'neutral']])) {
+    const konten = accounts.map((a) => (a.id === 4 ? { ...a, current_balance: 100 } : a));
+    await withBudget({ tab: 'accounts', accounts: konten, entries: [MIETE] }, async (page) => {
+      const wrap = q(page, '.budget-accounts');
+      const glance = q(page, '.budget-glance');
+      assert.ok(wrap.children[0] === glance, 'Kurzzeile zuerst, dann die Liste oder der Leerzustand');
+      assert.ok(glance.classList.contains('budget-glance--everywhere'));
+      assert.equal(glance.querySelectorAll('.budget-glance__value').length, 1);
+      assert.ok(q(page, '.budget-glance__value').classList.contains(`budget-glance__value--${tone}`), tone);
+      assert.ok(!page.container.querySelector('#budget-body .metric-card'), 'keine Karte daneben');
+      const colors = [...page.container.querySelectorAll('.budget-account__balance')].map((el) => css.value(/** @type {any} */ (el), 'color', { env: DESKTOP }));
+      assert.deepEqual(colors, konten.map((a) => (a.current_balance < 0 ? token('--color-danger') : null)));
+      if (!konten.length) return;
+      // Mobil: der Saldo neben dem Namen, darunter die Art - ohne Startsaldo.
+      assert.doesNotMatch(String(q(page, '.budget-account').textContent), /starting/i);
+      assert.equal(css.value(q(page, '.budget-account__figures'), 'display', { env: HANDY }), 'contents');
+      assert.equal(css.value(q(page, '.budget-account__balance'), 'grid-row', { env: HANDY }), '1');
+      assert.equal(css.value(q(page, '.budget-account__type'), 'grid-column', { env: HANDY }), '2 / 4');
+      assert.ok(panel.value(glance, 'display', { env: DESKTOP }) !== 'none', 'in jeder Breite');
+    });
+  }
+});
+
+const HAUS = {
+  id: 9, title: 'Haus <&>', borrower: 'Bank', direction: 'borrowed', status: 'active', currency: 'EUR',
+  total_amount: 250000, remaining_amount: 230000, remaining_principal: 174644.93, paid_amount: 12915, paid_installments: 8,
+  installment_count: 312, remaining_installments: 304, next_due_month: '2026-11', is_settled: 0,
+  interest: { principal: 180000, monthly_payment: 922.5, mode: 'fixed', fixed_rate: 3.65, remaining_after_binding: 0, followup_rate: 0 },
+  payments: Array.from({ length: 8 }, (_, i) => ({ id: i + 1, installment_number: i + 1, paid_date: `2026-0${i + 1}-01`, amount: 900 })),
+};
+function LOANS(loan = HAUS) { return { data: { loans: [loan], summary: { active_count: 1, remaining_amount: loan.remaining_amount, remaining_installments: 304 } } }; }
+
+test('Darlehenskarte: der Titel ist ein Knopf auf den Bericht, die Flaeche auch, "Rate buchen" nicht; Bearbeiten und Loeschen stehen im Bericht', async () => {
+  const css = stylesheet('../public/styles/budget.css');
+  await withBudget({ tab: 'loans', answers: { '/budget/loans': LOANS() } }, async (page) => {
+    const open = q(page, '.budget-loan-card__open');
+    assert.deepEqual([open.tagName.toLowerCase(), open.getAttribute('type'), open.getAttribute('aria-haspopup')], ['button', 'button', 'dialog']);
+    assert.equal(String(open.textContent).trim(), 'Haus <&>');
+    assert.ok(!open.querySelector('[data-lucide="chevron-right"]'), 'kein Chevron fuer ein Blatt');
+    assert.deepEqual([...page.container.querySelectorAll('.budget-loan-card button[data-action]')].filter((b) => !b.closest('[popover]')).map((b) => b.getAttribute('data-action')), ['loan-pay'], 'hoechstens eine Folgeaktion');
+    await page.tap('.budget-loan-card__open');
+    assert.equal(page.opened.length, 1, 'der Knopf oeffnet ihn einmal, nicht noch einmal ueber die Karte');
+    const report = await page.dialog();
+    assert.ok(report.querySelector('#loan-report-delete') && report.querySelector('#loan-report-edit'));
+    await page.tap('.budget-loan-card__meta');
+    assert.equal(page.opened.length, 2, 'die Flaeche bleibt bedienbar');
+    await page.tap('[data-action="loan-pay"]');
+    assert.equal(page.opened.filter((o) => o === page.opened[0] || o.title === page.opened[0].title).length, 2, '"Rate buchen" oeffnet den Bericht nicht mit');
+    // Die Zahl fuehrt, "Restschuld" steht leise in der Bezugszeile.
+    const amounts = q(page, '.budget-loan-card__amounts');
+    assert.equal(amounts.children[0].tagName.toLowerCase(), 'strong');
+    assert.match(String(amounts.children[0].textContent), /174\.644,93/);
+    assert.match(String(amounts.children[1].textContent), /^budget\.loanRemainingPrincipal · budget\.loanRemainingOf/);
+    const label = q(page, '.budget-loan-card__amount-label');
+    assert.equal(css.value(label, 'display', { env: DESKTOP }), 'inline');
+    for (const prop of ['text-transform', 'letter-spacing']) assert.equal(css.value(label, prop, { env: DESKTOP }), null, prop);
+  });
+  await withBudget({ entries: [MIETE] }, async (page) => {
+    assert.ok(!page.container.querySelector('#budget-list [data-action="delete"]'), 'auch das Hauptbuch hat keinen Papierkorb an der Zeile');
+  });
+});
+
+test('Raten: die letzten sechs stehen da, der Rest hinter einem Knopf; der Trenner faellt beim Umbruch aus der Zeile', async () => {
+  let css = stylesheet('../public/styles/budget.css');
+  await withBudget({ tab: 'loans', answers: { '/budget/loans': LOANS() } }, async (page) => {
+    const rows = () => [...page.container.querySelectorAll('.budget-loan-transactions .budget-entry--loan')].filter((r) => css.value(/** @type {any} */ (r), 'display', { env: DESKTOP }) !== 'none').length;
+    const toggle = q(page, '[data-action="toggle-loan-payments"]');
+    assert.deepEqual([rows(), toggle.getAttribute('aria-expanded'), String(toggle.textContent).trim()], [6, 'false', 'budget.showAllPlanned{"count":8}']);
+    await page.tap('[data-action="toggle-loan-payments"]');
+    css = stylesheet('../public/styles/budget.css');
+    assert.deepEqual([rows(), toggle.getAttribute('aria-expanded')], [8, 'true']);
+    const sep = q(page, '.budget-entry--loan .budget-entry__sep');
+    assert.deepEqual([css.value(sep, 'position', { env: PHONE }), css.value(sep, 'inset-inline-end', { env: PHONE })], ['absolute', '100%']);
+    assert.equal(css.value(q(page, '.budget-entry--loan .budget-entry__meta'), 'flex-wrap', { env: PHONE }), 'wrap');
+  });
+  await withBudget({ tab: 'loans', answers: { '/budget/loans': LOANS({ ...HAUS, payments: HAUS.payments.slice(0, 6) }) } }, async (page) => {
+    assert.ok(!page.container.querySelector('[data-action="toggle-loan-payments"]'), 'bis sechs kein Knopf');
   });
 });

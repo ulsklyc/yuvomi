@@ -669,7 +669,13 @@ export class FakeElement {
   /** @param {any[]} nodes */
   after(...nodes) { const next = this.parentElement?.childNodes[this.parentElement.childNodes.indexOf(this) + 1] ?? null; for (const n of nodes) this.parentElement?.insertBefore(n, next); }
   /** @param {any[]} nodes */
-  replaceChildren(...nodes) { this.detachChildren(); this.append(...nodes); }
+  replaceChildren(...nodes) {
+    // Neue Optionen, neue Wahl: der Wert einer Auswahl haengt im Browser an der
+    // gewaehlten Option und geht mit ihr.
+    if (this.tag === 'select') this.removeAttribute('value');
+    this.detachChildren();
+    this.append(...nodes);
+  }
   /** @param {any[]} nodes */
   replaceWith(...nodes) { const parent = this.parentElement; if (!parent) return; this.before(...nodes); parent.removeChild(this); }
   remove() { this.parentElement?.removeChild(this); }

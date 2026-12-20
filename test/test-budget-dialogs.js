@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withBudget, entryRow, accountRow, settle, META, barsOf, arrowRight } from './budget-harness.js';
 import { stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
+import { PlainEvent } from './overview-harness/stage.js';
 import { setPermissions } from '../public/permissions.js';
 import { nodesMarkup } from './lit-markup.js';
 
@@ -937,6 +938,8 @@ const SPEICHERN = [
   ['Konto #am-delete', () => ({}), kontoDialog, klick('#am-delete'), ['DELETE /budget/accounts/3']],
   ['Bestaetigen #cb-save', () => ({}), dialogVon('Bestaetigen'), klick('#cb-save'), ['PATCH /budget/41/confirm']],
   ['Darlehen #lm-save', () => ({}), gefuellt(dialogVon('Darlehen'), (panel) => { set(panel, 'lm-borrower', 'Bank'); set(panel, 'lm-amount', '1200'); set(panel, 'lm-installments', '12'); }), klick('#lm-save'), ['POST /budget/loans']],
+  ['Darlehensbericht loeschen', mitDarlehen, berichtDialog, klick('#loan-report-delete'), ['Undo budget.loanDeletedToast']],
+  ['Darlehensbericht bearbeiten', mitDarlehen, berichtDialog, klick('#loan-report-edit'), ['Dialog budget.editLoan']],
   ['Plan #plan-save', mitPlan, gefuellt(dialogVon('Plan anlegen'), (panel) => set(panel, 'plan-amount', '100')), klick('#plan-save'), ['PUT /budget/plans/housing']],
   ['Plan #plan-delete', mitPlan, planEditor, klick('#plan-delete'), ['DELETE /budget/plans/food']],
   ['Umbuchung #bt-save', mitUmbuchung, umbuchungDialog, klick('#bt-save'), ['PUT /budget/transfers/61']],
@@ -979,6 +982,8 @@ function abgehaengt(selector) {
   };
 }
 /** @param {Page} page */
+async function berichtDialog(page) { (await import(`${seiten}/budget/dialogs/loan-report.ts`)).openLoanReport(/** @type {any} */ (DARLEHEN)); return page.dialog(); }
+/** @param {Page} page */
 async function planEditor(page) { await page.tap('.budget-plan-row'); return page.dialog(); }
 /** @param {Page} page */
 async function dauerDialog(page) { (await import(`${seiten}/split-expenses/dialogs/recurring.ts`)).openRecurringModal(/** @type {any} */ (DAUER)); return page.dialog(); }
@@ -994,37 +999,51 @@ const OHNE_SCHREIBEN = {
   '#type-expense': 'Typwahl im Formular', '#type-income': 'Typwahl im Formular', '#type-loan': 'Typwahl im Formular', '#type-transfer': 'Typwahl im Formular',
   '.color-swatch': 'Farbwahl im Formular', '[role="option"]': 'Auswahl im Formular', '.doc-attach__action': 'Belegwahl: geschrieben wird mit dem Formular',
   '#subscription-logo-button': 'oeffnet die Dateiauswahl', '#subscription-find-logo': 'oeffnet die Logo-Suche (Grenze im Kopf des Abschnitts)',
-  '#split-new-guest': 'oeffnet den Gast-Dialog (Einstieg "Gast")', '#subscriptions-metadata-close': 'schliesst',
+  '#split-new-guest': 'oeffnet den Gast-Dialog (Einstieg "Gast")', '#subscriptions-metadata-close': 'schliesst', '#loan-report-close': 'schliesst',
+  '#subscriptions-sheet-reset': 'setzt Filter zurueck', '[data-resume="skip"]': 'Antwort an das Formular darunter', '[data-resume="book"]': 'Antwort an das Formular darunter',
   '[data-act="edit"]': 'klappt die Zeile zum Bearbeiten auf', '.popover-menu__trigger': 'oeffnet das Zeilenmenue',
   '.subscriptions-metadata-row__handle': 'Ziehen und Pfeiltasten enden in persistMetaOrder (Zeile "Abo-Kategorien ordnen")',
 };
 /** Der Name eines Griffs: id, sonst sein Haken, sonst die Klasse, an der OHNE_SCHREIBEN ihn kennt. @param {FakeEl} el */
 const griff = (el) => {
   if (el.id) return `#${el.id}`;
-  for (const attr of ['data-act', 'data-move']) if (el.getAttribute(attr) != null) return `[${attr}="${el.getAttribute(attr)}"]`;
+  for (const attr of ['data-act', 'data-move', 'data-resume']) if (el.getAttribute(attr) != null) return `[${attr}="${el.getAttribute(attr)}"]`;
   if (el.getAttribute('role') === 'option') return '[role="option"]';
   const classes = String(el.className).split(' ').map((c) => `.${c}`);
   return classes.find((c) => c in OHNE_SCHREIBEN) ?? classes.join('');
 };
 
+/**
+ * Jeder Dialog der drei Bereiche mit dem Griff, der ihn oeffnet und zeichnet (null: der Einstieg oeffnet
+ * keinen). Wer einen neuen baut, traegt ihn hier oder unter EINSTIEGE ein.
+ * @type {Array<[string, () => Record<string, unknown>, (page: Page) => Promise<FakeEl | null>]>}
+ */
+const DIALOGE = [
+  ...EINSTIEGE.filter(([name]) => name !== 'Kategorien') // ein eigenes Element, gemessen in test:category-manager
+    .map(([name, options, enter]) => /** @type {[string, () => Record<string, unknown>, (page: Page) => Promise<FakeEl | null>]} */ ([name, options, async (page) => {
+      await enter(page);
+      await settle(20);
+      return page.opened.length ? page.dialog() : null;
+    }])),
+  ['Konto bearbeiten', () => ({}), kontoDialog], ['Umbuchung', mitUmbuchung, umbuchungDialog],
+  ['Plan bearbeiten', mitPlan, planEditor], ['Dauerausgabe bearbeiten', mitAufteilung, dauerDialog],
+  ['Darlehensbericht', mitDarlehen, berichtDialog],
+  ['Abo-Filter', mitAbos, async (page) => { (await import(`${seiten}/subscriptions/dialogs/filter-sheet.ts`)).openFilterSheet(); return page.dialog(); }],
+  ['Versaeumte Termine', mitAufteilung, async (page) => {
+    // Das Versprechen loest erst die Antwort ein.
+    void (await import(`${seiten}/split-expenses/dialogs/recurring-missed.ts`)).recurringResumeChoice(/** @type {any} */ ({ ...DAUER, missed_count: 2, resume_date: '2026-12-02' }));
+    return page.dialog();
+  }],
+];
+
 test('Nur-lesen: jedes Formular und jeder Knopf eines Dialogs steht in der Tabelle der Schreibgriffe oder als Ausnahme', async () => {
   // Ein neuer Schreibgriff in einem bekannten Dialog faellt sonst still aus der Messung oben.
   const measured = new Set(SPEICHERN.flatMap(([, , , act]) => act.selector?.split(' ').at(-1) ?? []));
-  /** @type {Array<[string, () => Record<string, unknown>, (page: Page) => unknown]>} */
-  const dialoge = [
-    ...EINSTIEGE.filter(([name]) => name !== 'Kategorien').map(([name, options]) => /** @type {[string, () => Record<string, unknown>, (page: Page) => unknown]} */ ([name, options, async (page) => {
-      await /** @type {any} */ (EINSTIEGE.find(([n]) => n === name))[2](page);
-      await settle(20);
-      return page.opened.length ? page.dialog() : null; // Loeschen, Archivieren: kein Dialog
-    }])),
-    ['Konto bearbeiten', () => ({}), kontoDialog], ['Umbuchung', mitUmbuchung, umbuchungDialog],
-    ['Plan bearbeiten', mitPlan, planEditor], ['Dauerausgabe bearbeiten', mitAufteilung, dauerDialog],
-  ];
   /** @type {Set<string>} */
   const seen = new Set();
   /** @type {string[]} */
   const missing = [];
-  for (const [name, options, open] of dialoge) {
+  for (const [name, options, open] of DIALOGE) {
     await withBudget({ entries: [ERWARTET, ...SERIE_IM_MONAT], accounts: ZWEI_KONTEN, globals: { FormData: FormularDaten }, ...options() }, async (page) => {
       const panel = /** @type {FakeEl | null} */ (await open(page));
       for (const el of panel?.querySelectorAll('form, button') ?? []) {
@@ -1046,16 +1065,13 @@ test('Nur-lesen: jedes Formular und jeder Knopf eines Dialogs steht in der Tabel
 // --------------------------------------------------------
 
 test('Jede Auswahl-Leiste in einem Dialog (Budget, Abos, Aufteilung) benennt ihre Wahl und folgt den Pfeiltasten', async () => {
-  // Abgeleitet aus dem, was die Einstiege oeffnen: ein neuer Dialog in der Tabelle ist erfasst.
+  // Auch Dialoge ohne Leiste laufen mit: bekommt einer eine, gilt die Regel sofort.
   /** @type {string[]} */
   const seen = [];
-  for (const [name, options, enter] of EINSTIEGE) {
-    if (name === 'Kategorien') continue; // ein eigenes Element, gemessen in test:category-manager
-    await withBudget({ entries: [ERWARTET, ...SERIE_IM_MONAT], accounts: ZWEI_KONTEN, ...options() }, async (page) => {
-      await enter(page);
-      await settle(20);
-      if (!page.opened.length) return; // Loeschen, Archivieren: kein Dialog
-      const panel = await page.dialog();
+  for (const [name, options, open] of DIALOGE) {
+    await withBudget({ entries: [ERWARTET, ...SERIE_IM_MONAT], accounts: ZWEI_KONTEN, globals: { FormData: FormularDaten }, ...options() }, async (page) => {
+      const panel = await open(page);
+      if (!panel) return;
       for (const group of panel.querySelectorAll('[role="group"]')) {
         const stated = group.querySelector('[aria-selected], [aria-pressed], [aria-checked]');
         assert.ok(!stated, `${name}: eine Sammelgruppe meldet einen Auswahlzustand - role="radiogroup" benennt das richtig`);
@@ -1088,4 +1104,289 @@ test('Der Klick auf eine Buchungszeile oeffnet ihr Leseblatt, Bearbeiten nur mit
       assert.deepEqual(page.details.map((d) => (/** @type {any} */ (d).actions ?? []).map((/** @type {{ id: string }} */ a) => a.id)), [want], `budget: ${access}`);
     });
   }
+});
+
+// --------------------------------------------------------
+// Was ein Dialog zeigt, bevor jemand tippt, und was er beim Wechsel tut
+// --------------------------------------------------------
+
+const ISO_FELDER = { amount: -200, category: 'food', subcategory: META.subcategories.food[1].key, date: '2026-10-05' };
+const feldWert = (/** @type {FakeEl} */ panel, /** @type {string} */ id) => /** @type {any} */ (panel.querySelector(`#${id}`))?.value;
+const platzhalter = (/** @type {FakeEl} */ panel, /** @type {string} */ id) => { const el = /** @type {any} */ (panel.querySelector(`#${id}`)); return el.placeholder ?? el.getAttribute('placeholder'); };
+
+test('Jedes Betragsfeld zeigt den Bestand in den Stellen seiner Waehrung (200,00 statt 200)', async () => {
+  /** @type {Array<[string, string, Record<string, unknown>, (page: Page) => unknown]>} */
+  const faelle = [
+    ['bm-amount', '200,00', {}, async () => (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (entryRow({ id: 8, title: 'Brot', ...ISO_FELDER })) })],
+    ['cb-amount', '84,50', {}, async () => (await buchung()).openConfirmBookingModal(ERWARTET.id)],
+    ['bt-amount', '50,00', mitUmbuchung(), async () => (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (UMBUCHUNG) })],
+    ['lm-amount', '1200,00', mitDarlehen(), async () => (await darlehen()).openLoanModal(/** @type {any} */ (DARLEHEN))],
+    ['plan-amount', '300,00', mitPlan(), async (page) => page.tap('.budget-plan-row')],
+    ['subscription-amount', '12,00', mitAbos(), async () => (await import(`${seiten}/subscriptions/dialogs/subscription.ts`)).openSubscriptionModal(/** @type {any} */ (ABO))],
+  ];
+  for (const [id, want, options, open] of faelle) {
+    await withBudget({ entries: [ERWARTET], accounts: ZWEI_KONTEN, ...options }, async (page) => {
+      await open(page);
+      await settle(20);
+      assert.equal(feldWert(await page.dialog(), id), want, id);
+    });
+  }
+});
+
+test('Wer die Waehrung wechselt, sieht die Null der neuen Waehrung im Betragsfeld', async () => {
+  const YEN = [accountRow({ id: 3, name: 'Giro', entry_count: 1 }), accountRow({ id: 4, name: 'Tokio', currency: 'JPY', sort_order: 1 })];
+  await withBudget({ entries: [], accounts: YEN }, async (page) => {
+    const panel = await newEntry(page);
+    assert.equal(platzhalter(panel, 'bm-amount'), '0,00');
+    set(panel, 'bm-account', '4');
+    assert.equal(platzhalter(panel, 'bm-amount'), '0', 'Buchung: das Konto bestimmt die Waehrung');
+    await page.tap('#type-transfer');
+    set(panel, 'bt-from', '4');
+    assert.equal(platzhalter(panel, 'bt-amount'), '0', 'Umbuchung: das Quellkonto bestimmt sie');
+    await page.tap('#type-loan');
+    set(panel, 'lm-currency', 'JPY');
+    assert.equal(platzhalter(panel, 'lm-amount'), '0', 'Darlehen');
+  });
+  await withBudget(mitAbos(), async (page) => {
+    const panel = await dialogVon('Abo')(page);
+    set(panel, 'subscription-currency', 'JPY');
+    assert.equal(platzhalter(panel, 'subscription-amount'), '0', 'Abo');
+  });
+  for (const [name, form] of /** @type {const} */ ([['Zahlung', '#split-settlement-form'], ['Ausgabe', '#split-expense-form']])) {
+    await withBudget(mitAufteilung(), async (page) => {
+      const panel = await dialogVon(name)(page);
+      const currency = /** @type {any} */ (panel.querySelector(`${form} [name="currency"]`));
+      currency.value = 'JPY';
+      currency.dispatchEvent(event('change', currency));
+      const amount = /** @type {any} */ (panel.querySelector(`${form} [name="amount"]`));
+      assert.equal(amount.placeholder ?? amount.getAttribute('placeholder'), '0', name);
+    });
+  }
+});
+
+test('Buchungsdialog: Betrag zuerst, dann Titel, Kategorie, Datum und Konto; Seltenes steht hinter "Weitere Angaben", offen sobald es einen Wert traegt', async () => {
+  const members = [{ id: 1, display_name: 'Alex' }, { id: 3, display_name: 'Clara' }];
+  const globals = { __renderUserMultiSelect: (/** @type {unknown} */ _people, /** @type {unknown} */ _chosen, /** @type {string} */ name) => `<div data-ms-name="${name}"></div>` };
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN, preferences: { budget_mode: 'personal' }, answers: { '/family/members': { data: members } }, globals }, async (page) => {
+    const panel = await newEntry(page);
+    const entry = [...panel.querySelectorAll('.js-entry-field [id]')].map((el) => el.id);
+    const order = ['bm-amount', 'bm-title', 'bm-category', 'bm-subcategory', 'bm-date', 'bm-account', 'bm-visibility', 'bm-recurring'];
+    assert.deepEqual(entry.filter((id) => order.includes(id)), order);
+    const mehr = (/** @type {string} */ sel) => Boolean(panel.querySelector(sel)?.closest('details.form-advanced'));
+    for (const sel of ['#bm-visibility', '[data-ms-name="bm-responsible"]', '#bm-recurring', '#bm-confirm-first']) assert.ok(mehr(sel), `${sel} gehoert hinter "Weitere Angaben"`);
+    for (const sel of ['#bm-amount', '#bm-title', '#bm-category', '#bm-date', '#bm-account']) assert.ok(panel.querySelector(sel) && !mehr(sel), `${sel} steht vorne`);
+    const pair = panel.querySelector('.budget-entry-pair');
+    assert.ok(pair?.querySelector('#bm-date') && pair.querySelector('#bm-account'), 'Datum und Konto teilen eine Zeile');
+    assert.equal(page.opened.at(-1)?.size, 'md');
+    const fold = /** @type {FakeEl} */ (panel.querySelector('#bm-recurring')?.closest('details'));
+    assert.equal(fold.hasAttribute('open'), false, 'neu: zugeklappt');
+    // Darlehen: Person und Betrag vorne, Titel, Konto, Waehrung und Notizen dahinter.
+    for (const id of ['lm-title', 'lm-account', 'lm-currency', 'lm-notes']) assert.ok(mehr(`#${id}`), `${id} gehoert hinter "Weitere Angaben"`);
+    const loan = [...panel.querySelectorAll('#bm-loan-fields [id]')].map((el) => el.id);
+    assert.ok(!mehr('#lm-borrower') && loan.indexOf('lm-borrower') < loan.indexOf('lm-amount'), 'Person vor Betrag');
+  });
+  for (const [what, over, want] of /** @type {Array<[string, Record<string, unknown>, boolean]>} */ ([
+    ['nichts Seltenes', {}, false], ['nur das Konto', { account_id: 3 }, false],
+    ['eine Zustaendigkeit', { responsible_users: [{ id: 3, display_name: 'Clara' }] }, true],
+  ])) {
+    await withBudget({ entries: [], accounts: ZWEI_KONTEN }, async (page) => {
+      (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (entryRow({ id: 8, title: 'Brot', ...ISO_FELDER, ...over })) });
+      const panel = await page.dialog();
+      assert.equal(panel.querySelector('#bm-recurring')?.closest('details')?.hasAttribute('open'), want, `Bearbeiten, gesetzt ist ${what}`);
+    });
+  }
+  await withBudget({ entries: [], accounts: [] }, async (page) => {
+    const panel = await newEntry(page);
+    assert.ok(!panel.querySelector('#bm-account'), 'ohne Konten kein Feld');
+  });
+});
+
+test('Buchungsdialog: der Betrag ist gross mit gleich breiten Ziffern, das Zeichen faengt keinen Tipp, "+ Kategorie" trifft voll ohne die Zeile zu strecken', async () => {
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN }, async (page) => {
+    const panel = await newEntry(page);
+    const amount = /** @type {FakeEl} */ (panel.querySelector('#bm-amount'));
+    assert.deepEqual([amount.getAttribute('inputmode'), amount.getAttribute('aria-describedby')], ['decimal', 'bm-amount-unit'], 'Zifferntastatur, und die Waehrung wird vorgelesen');
+    const css = stylesheet('../public/styles/budget.css');
+    const at = (/** @type {string} */ sel) => /** @type {FakeEl} */ (panel.querySelector(sel));
+    for (const env of [PHONE, DESKTOP]) {
+      const value = (/** @type {string} */ sel, /** @type {string} */ prop, pseudo = '') => css.value(at(sel), prop, { env, ...(pseudo ? { pseudo } : {}) });
+      assert.equal(value('#bm-amount', 'font-variant-numeric'), 'tabular-nums');
+      assert.equal(value('#bm-amount', 'font-size'), token('--text-xl'));
+      assert.equal(value('#bm-amount-unit', 'pointer-events'), 'none');
+      assert.equal(at('#bm-amount-unit').textContent, '€');
+      assert.match(String(value('.budget-entry-pair', 'grid-template-columns')), /^repeat\(auto-fit/);
+      assert.equal(value('#bm-add-category', 'height', 'before'), token('--target-base'), 'Treffflaeche');
+      assert.equal(value('#bm-add-category', 'bottom', 'before'), '0', 'sie waechst nach oben, nie ins Auswahlfeld darunter');
+      assert.ok(!value('#bm-add-category', 'top', 'before') && !value('#bm-add-category', 'transform', 'before'));
+      assert.ok(!value('.budget-field-header', 'min-height'), 'die Zeile ist so hoch wie ein Label');
+      assert.equal(value('.budget-field-header', 'margin-bottom'), token('--space-1'));
+    }
+  });
+});
+
+test('Neu ist keine Kategorie gewaehlt; eine Unterkategorie nur, wenn es genau eine gibt; der Typwechsel raet nicht; Speichern meldet alle leeren Pflichtfelder zugleich', async () => {
+  const meta = { ...META, subcategories: { ...META.subcategories, leisure: META.subcategories.leisure.slice(0, 1) } };
+  await withBudget({ entries: [], answers: { '/budget/meta': { data: meta } } }, async (page) => {
+    const panel = await newEntry(page);
+    const sub = () => /** @type {any} */ (panel.querySelector('#bm-subcategory'));
+    const group = /** @type {FakeEl} */ (panel.querySelector('#bm-subcategory-group'));
+    assert.equal(feldWert(panel, 'bm-category'), '');
+    assert.equal(/** @type {FakeEl} */ (panel.querySelector('#bm-category')).hasAttribute('required'), true);
+    assert.equal(group.hidden, true, 'ohne Kategorie keine Unterkategorie');
+    await page.tap('#bm-save');
+    assert.deepEqual(page.fieldErrors.map((e) => e.field), ['bm-amount', 'bm-category'], 'beide zugleich');
+    set(panel, 'bm-category', 'food');
+    assert.deepEqual([group.hidden, sub().value, sub().required], [false, '', true], 'mehrere: nichts vorgewaehlt, Pflicht');
+    page.fieldErrors.length = 0;
+    set(panel, 'bm-amount', '5');
+    await page.tap('#bm-save');
+    assert.deepEqual(page.fieldErrors.map((e) => e.field), ['bm-subcategory']);
+    assert.deepEqual(writes(page), [], 'nichts davon ging raus');
+    set(panel, 'bm-category', 'leisure');
+    assert.deepEqual([sub().value, sub().required], [meta.subcategories.leisure[0].key, false], 'genau eine: sie steht da');
+    await page.tap('#type-income');
+    assert.equal(feldWert(panel, 'bm-category'), '', 'die Ausgabenkategorie wird nicht still zur ersten Einnahme');
+  });
+  for (const [category, subcategory] of /** @type {Array<[string, string]>} */ ([['food', META.subcategories.food[1].key], ['food', '']])) {
+    await withBudget({ entries: [] }, async (page) => {
+      (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (entryRow({ id: 8, title: 'Pizza', ...ISO_FELDER, category, subcategory })) });
+      const panel = await page.dialog();
+      assert.deepEqual([feldWert(panel, 'bm-category'), feldWert(panel, 'bm-subcategory')], [category, subcategory], 'Bearbeiten zeigt den Bestand, nicht die erste Unterkategorie');
+    });
+  }
+});
+
+test('Der Buchungstyp sagt beim Oeffnen an, was gilt; Bearbeiten bietet kein Darlehen', async () => {
+  for (const [name, open, want] of /** @type {Array<[string, Record<string, unknown>, Record<string, string>]>} */ ([
+    ['neu', { mode: 'create' }, { expense: 'true', income: 'false', loan: 'false' }],
+    ['Darlehen', { mode: 'create', initialType: 'loan' }, { expense: 'false', income: 'false', loan: 'true' }],
+    ['Einnahme', { mode: 'edit', entry: entryRow({ id: 8, title: 'Lohn', amount: 1200, category: 'Erwerbseinkommen' }) }, { expense: 'false', income: 'true' }],
+  ])) {
+    await withBudget({ entries: [] }, async (page) => {
+      (await formular()).openBudgetModal(/** @type {any} */ (open));
+      const panel = await page.dialog();
+      const radios = [...panel.querySelectorAll('.budget-type-toggle [role="radio"]')];
+      assert.deepEqual(Object.fromEntries(radios.map((r) => [r.getAttribute('data-tab-id'), r.getAttribute('aria-checked')])), want, name);
+      assert.equal(panel.querySelector('.budget-type-toggle')?.getAttribute('aria-label'), 'budget.typeGroupLabel');
+      assert.equal(/** @type {FakeEl} */ (panel.querySelector('#bm-loan-fields')).hidden, want.loan !== 'true');
+    });
+  }
+});
+
+test('Der Typwechsel haelt die Hoehe des Dialogs: er springt nicht zusammen', async () => {
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN }, async (page) => {
+    const panel = /** @type {any} */ (await newEntry(page));
+    let height = 612.4;
+    panel.getBoundingClientRect = () => ({ height });
+    await page.tap('#type-transfer');
+    assert.equal(panel.style.minBlockSize, '612px');
+    height = 500;
+    await page.tap('#type-expense');
+    assert.equal(panel.style.minBlockSize, '612px', 'ein kuerzerer Typ senkt sie nicht');
+  });
+});
+
+test('Loeschen im Buchungsdialog nennt die Buchung', async () => {
+  await withBudget({ entries: [] }, async (page) => {
+    (await formular()).openBudgetModal({ mode: 'edit', entry: /** @type {any} */ (entryRow({ id: 8, title: 'Brot', ...ISO_FELDER })) });
+    const panel = await page.dialog();
+    assert.equal(panel.querySelector('#bm-delete')?.getAttribute('aria-label'), 'budget.deleteLabel{"title":"Brot"}');
+  });
+});
+
+test('Kontofarben: jeder Ton kommt aus einem Token und heisst mit seinem Namen, nie mit dem Hexcode', async () => {
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN }, async (page) => {
+    const panel = await dialogVon('Konto')(page);
+    const swatches = [...panel.querySelectorAll('.color-swatch')];
+    assert.ok(swatches.length >= 6);
+    for (const s of swatches) {
+      assert.match(String(s.getAttribute('aria-label')), /^budget\.(color|accountColor)[A-Z]/);
+      assert.doesNotMatch(`${s.getAttribute('data-color')}${s.getAttribute('style')}`, /#[0-9a-f]{3,8}/i);
+    }
+  });
+});
+
+test('"+ Kategorie" oeffnet einen vollwertigen Dialog: Escape bricht ab, Tab bleibt darin, Enter legt an, der Fokus kehrt zurueck', async () => {
+  await withBudget({ entries: [], write: (/** @type {string} */ method, /** @type {string} */ path) => (path === '/budget/categories' ? { data: { key: 'food' } } : { data: {} }) }, async (page) => {
+    const panel = await newEntry(page);
+    const opener = /** @type {any} */ (panel.querySelector('#bm-add-category'));
+    const open = async () => {
+      opener.focus();
+      await page.tap('#bm-add-category');
+      const overlay = /** @type {any} */ (panel.querySelector('.budget-inline-modal'));
+      assert.ok(overlay, 'das Overlay steht im Dialog');
+      assert.equal(page.doc.activeElement?.id, 'budget-inline-name', 'der Fokus beginnt im Namen');
+      return overlay;
+    };
+    const key = (/** @type {any} */ el, /** @type {string} */ name, more = {}) => {
+      const ev = new PlainEvent('keydown', { key: name, target: el, bubbles: true, ...more });
+      el.dispatchEvent(ev);
+      return ev;
+    };
+    let overlay = await open();
+    const box = overlay.querySelector('[role="dialog"]');
+    assert.deepEqual([box?.getAttribute('aria-modal'), box?.getAttribute('aria-label')], ['true', 'budget.newCategoryTitle']);
+    const stops = [...overlay.querySelectorAll('button, input')];
+    stops.at(-1).focus();
+    key(stops.at(-1), 'Tab');
+    assert.ok(page.doc.activeElement === stops[0], 'Tab am Ende springt an den Anfang');
+    key(stops[0], 'Tab', { shiftKey: true });
+    assert.ok(page.doc.activeElement === stops.at(-1), 'Umschalt+Tab zurueck ans Ende');
+    key(overlay.querySelector('#budget-inline-name'), 'Escape');
+    await settle(20);
+    assert.ok(!panel.querySelector('.budget-inline-modal'), 'Escape schliesst');
+    assert.ok(page.doc.activeElement === opener, 'und gibt den Fokus zurueck');
+    assert.deepEqual(writes(page), [], 'ohne etwas anzulegen');
+    overlay = await open();
+    const input = overlay.querySelector('#budget-inline-name');
+    input.value = ' Hund ';
+    key(input, 'Enter');
+    await settle(40);
+    assert.deepEqual(writes(page), [['POST', '/budget/categories', { name: 'Hund', type: 'expense' }]]);
+    assert.equal(feldWert(panel, 'bm-category'), 'food', 'die neue Kategorie ist gewaehlt');
+  });
+});
+
+test('Nach dem Neuaufbau kehrt der Fokus zurueck: Umbuchung speichern und loeschen, Buchung loeschen, Werkzeugmenue, Kontofilter', async () => {
+  const g = /** @type {any} */ (globalThis);
+  let back = 0;
+  g.__refocusAfterRender = () => { back += 1; };
+  try {
+    for (const [name, options, open, selector] of /** @type {Array<[string, () => Record<string, unknown>, (page: Page) => Promise<unknown>, string]>} */ ([
+      ['Umbuchung speichern', mitUmbuchung, umbuchungDialog, '#bt-save'],
+      ['Umbuchung loeschen', mitUmbuchung, umbuchungDialog, '#bt-delete'],
+      ['Buchung loeschen', () => ({}), async (page) => { (await formular()).openBudgetModal({ mode: 'edit', entry: page.state.entries[0] }); return page.dialog(); }, '#bm-delete'],
+    ])) {
+      await withBudget({ entries: [entryRow({ id: 8, title: 'Brot', amount: -3, date: '2026-10-03' })], accounts: ZWEI_KONTEN, ...options() }, async (page) => {
+        await open(page);
+        back = 0;
+        await page.tap(selector);
+        await settle(40);
+        assert.equal(back, 1, name);
+      });
+    }
+  } finally { delete g.__refocusAfterRender; }
+  await withBudget({ entries: [entryRow({ id: 8, title: 'Brot', amount: -3, date: '2026-10-03', responsible_users: [{ id: 3, display_name: 'Clara' }] })], accounts: ZWEI_KONTEN }, async (page) => {
+    for (const selector of ['[data-ledger-sort="amount"]', '[data-ledger-account="3"]', '#budget-group-responsible']) {
+      page.menu('budget-list-tools-menu');
+      await page.tap(selector);
+      await settle(40);
+      assert.match(String(/** @type {any} */ (page.doc.activeElement)?.className), /\bbudget-list-tools\b/, selector);
+    }
+    page.state.accountFilterId = 3;
+    page.state.accountFilterFrom = 'accounts';
+    await page.tap('#budget-clear-account-filter');
+    assert.equal(page.state.activeTab, 'accounts');
+    assert.equal(page.doc.activeElement?.id, 'budget-body', 'zurueck in die Konten');
+  });
+});
+
+test('Der Konto-Dialog meldet Name und Startsaldo zugleich', async () => {
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN }, async (page) => {
+    const panel = await dialogVon('Konto')(page);
+    set(panel, 'am-balance', '1,2,3');
+    await page.tap('#am-save');
+    assert.deepEqual(page.fieldErrors.map((e) => e.field), ['am-name', 'am-balance']);
+    assert.deepEqual(writes(page), []);
+  });
 });

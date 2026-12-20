@@ -80,7 +80,6 @@ function withAccess(modules, fn) {
 }
 
 const ohneKommentare = (src) => src.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-const BUDGET_CODE = ohneKommentare(pageSource('budget'));
 const ABOS_CODE = ohneKommentare(pageSource('subscriptions'));
 const SPLIT_CODE = ohneKommentare(pageSource('split-expenses'));
 const BUDGET_CSS = readFileSync(new URL('../public/styles/budget.css', import.meta.url), 'utf8');
@@ -121,15 +120,15 @@ test('Geteilte Ausgaben sind KEIN eigenes Modul - `budget` besitzt `/split-expen
   withAccess({ budget: 'write' }, () => assert.equal(pathAccess('/split-expenses/groups'), 'write'));
 });
 
-test('Budget hat keine Display-Ausnahme - der Server gibt keine her', () => {
-  const display = readFileSync(new URL('../server/display-scopes.js', import.meta.url), 'utf8');
-  const scopes = display.slice(display.indexOf('DISPLAY_SCOPES = Object.freeze(['));
-  assert.doesNotMatch(scopes.slice(0, scopes.indexOf(']);')), /'budget:/,
-    'ein Wandtablett liest das Budget gar nicht');
-  const routen = display.slice(display.indexOf('DISPLAY_WRITE_ROUTES = Object.freeze(['));
-  const liste = routen.slice(0, routen.indexOf(']);'));
-  assert.ok(!/budget|split-expenses/.test(liste),
-    'gaebe es hier eine Route, braeuchte die Stelle ein actingAsDisplay() VOR der Modulregel');
+test('Budget hat keine Display-Ausnahme - der Server gibt keine her', async () => {
+  const { DISPLAY_SCOPES, displayMayRead, displayMayWrite } = await import('../server/display-scopes.js');
+  assert.ok(DISPLAY_SCOPES.length > 0);
+  assert.deepEqual(DISPLAY_SCOPES.filter((scope) => scope.startsWith('budget:')), [], 'ein Wandtablett liest das Budget gar nicht');
+  for (const path of ['/budget', '/budget/summary', '/budget/accounts', '/budget/7', '/split-expenses/groups', '/split-expenses/groups/1/expenses']) {
+    assert.equal(displayMayRead('GET', path), false, path);
+    // Gaebe es hier eine Route, braeuchte die Stelle ein actingAsDisplay() VOR der Modulregel.
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) assert.equal(displayMayWrite(method, path), false, `${method} ${path}`);
+  }
 });
 
 // -------------------------------------------------------------------------
@@ -917,13 +916,6 @@ test('readOnlyLatch(): die eingebetteten Abos und Geteilten Ausgaben bleiben aus
       assert.equal(klick(knoten({ 'data-action': 'delete' }, panel)), false, id);
     });
   }
-});
-
-test('der Riegel haengt in der ERFASSUNGSPHASE am Panel', () => {
-  // In der Blasenphase kaeme er nach dem Listener am Knopf selbst - der Dialog
-  // stuende dann schon.
-  assert.match(fn(BUDGET_CODE, 'render'),
-    /querySelector\('#budget-body'\)\?\.addEventListener\('click', readOnlyLatch, true\)/);
 });
 
 // Die zweite Linie (Listen-Handler, Anlege-Handler des Kopfs) ist nicht zu beobachten,
