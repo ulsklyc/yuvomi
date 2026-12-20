@@ -28,8 +28,6 @@ import { inLitDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-marku
 import { html } from 'lit-html';
 import { foreign } from '../public/utils/lit-draw.ts';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -285,16 +283,9 @@ test('Vorrat: eine Charge ohne Lagerort sagt das in der Leseansicht, statt die Z
 /* Schmales Telefon: bis R24 liess pantry.css das MHD in Zeilen mit Warenkorb
  * UND Stepper weg (168px Textspalte) - die Lesezeile ohne Stepper behielt es.
  * Seit R24 (Critique G3-Vorrat-P2-1) faellt es nirgends weg: mit Status rueckt
- * "MHD · Ort" in eine eigene Zeile. Gemessen an beiden Seiten: keine Regel
- * blendet das MHD aus, und Lese- wie Schreibzeile tragen es. */
+ * "MHD · Ort" in eine eigene Zeile. Hier: Lese- wie Schreibzeile tragen das
+ * MHD; dass keine Regel es ausblendet, misst test:pantry-page an der Kaskade. */
 test('Vorrat, schmale Zeile: das MHD bleibt in Lese- und Schreibzeile', () => {
-  const css = readFileSync(new URL('../public/styles/pantry.css', import.meta.url), 'utf8');
-  const versteckt = [];
-  for (const rule of eachRule(css)) {
-    if (/\.pantry-row__expiry/.test(rule.selector) && /display:\s*none/.test(rule.body)) versteckt.push(rule.selector.trim());
-  }
-  assert.deepEqual(versteckt, [], 'keine Regel blendet das MHD aus');
-
   const knapp = vorrat({ quantity: 1, min_quantity: 5 });
   const zeile = (modules) => withAccess(modules, () => inLitDocument(() => pantry.rowEl(knapp)).outerHTML);
   const lesend = zeile({ pantry: 'read', shopping: 'write' });

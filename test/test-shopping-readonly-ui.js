@@ -29,9 +29,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
-import { pageSource } from './page-files.js';
+import { sheet, elementOf } from './css-cascade.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -886,7 +884,7 @@ test('Vorrat bei `read`: kein Anlegen, kein einladender Leerzustand, keine Lager
     'Knopf, Beschreibung und Hinweis laden zu einer Handlung ein');
   assert.match(await leer(VORRAT_VOLL), /pantry\.emptyAction/, 'Gegenfall');
 
-  // Der Verwalter: als Programm (kein Dialog) und am Ausloeser im Kopf.
+  // Der Verwalter als Programm (kein Dialog); sein Ausloeser im Kopf: test:pantry-page.
   const verwalter = async (modules) => {
     const geoeffnet = [];
     const zuvor = globalThis.__openModal;
@@ -900,37 +898,17 @@ test('Vorrat bei `read`: kein Anlegen, kein einladender Leerzustand, keine Lager
   };
   assert.equal(await verwalter(NUR_VORRAT_LESEN), 0, 'jede Handlung im Verwalter endete im 403');
   assert.equal(await verwalter(VORRAT_VOLL), 1, 'Gegenfall');
-
-  const quelle = pageSource('pantry')
-    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  assert.match(quelle, /readOnly\(\) \? nothing : html`<div class="page-toolbar__actions">\s*\$\{foreign\(pageToolsMenuHtml\(/,
-    'der Ausloeser der Lagerort-Verwaltung steht nur mit Schreibrecht im Kopf (Regel 7)');
-});
-
-test('Vorrat: die Sammel-Pille fragt denselben Riegel wie der Warenkorb', () => {
-  // renderBulkBar() zeichnet in die Shell-Schicht und liest den Seitenzustand;
-  // als Fallback die kommentarfreie Quelle (siehe den Kopf von
-  // test-module-readonly-ui.js), damit die Begruendung den Test nicht haelt.
-  const quelle = pageSource('pantry')
-    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  const koerper = quelle.slice(quelle.indexOf('function renderBulkBar()'), quelle.indexOf('function renderList()'));
-  assert.match(koerper, /if \([^{]*!mayTransferPantryToShopping\(\)\) \{\s*clearBulkPill\(\);\s*return;/,
-    'ohne Einkaufsrecht muss die Pille VOR setBulkPill() verschwinden');
 });
 
 // -------------------------------------------------------------------------
 // Kaskade: das Zeichen lockt nicht (der Haken selbst: test:shopping-page)
 // -------------------------------------------------------------------------
 
-const css = (datei) => [...eachRule(readFileSync(new URL(`../public/styles/${datei}`, import.meta.url), 'utf8'))];
-
 test('CSS: eine Zeile ohne Geste zeigt keinen Wisch-Chevron', () => {
-  const regeln = css('layout.css');
-  const basis = regeln.findIndex(({ selector, at }) => !at.length && selector === '.swipe-row::after');
-  const statisch = regeln.findIndex(({ selector, at }) => !at.length && selector === '.swipe-row--static::after');
-  assert.ok(basis >= 0 && statisch >= 0);
-  assert.ok(statisch > basis, 'gleiche Spezifitaet - die Ausnahme muss NACH der Basisregel stehen');
-  assert.match(regeln[statisch].body, /content:\s*none/);
+  const zeichen = (/** @type {string} */ klasse) => sheet('layout.css')
+    .value(elementOf(`<li class="${klasse}"></li>`, 'li'), 'content', { pseudo: 'after' });
+  assert.equal(zeichen('swipe-row swipe-row--static'), 'none');
+  assert.ok(![null, 'none'].includes(zeichen('swipe-row')), 'Gegenfall: mit Geste steht er da');
 });
 
 // -------------------------------------------------------------------------

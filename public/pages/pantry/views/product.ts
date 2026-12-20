@@ -192,7 +192,9 @@ export function refreshProductTotals(item: PantryItem, { speak = true }: { speak
     for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__actions`)) el.replaceWith(...elementsOf(productCartActions(entry)));
   }
   for (const el of pantryMod._container.querySelectorAll(`.pantry-row[data-product-key="${key}"] .pantry-row__total`)) {
-    el.textContent = ` · ${text}`;
+    // Its separator only where a part stands before it: as the first part the
+    // line's own one (`.pantry-row__lead-sep`, whereMarkup) is there already.
+    el.textContent = el.previousElementSibling?.classList.contains('pantry-row__lead-sep') ? text : ` · ${text}`;
   }
   // The one live region says the new total with the batch's quantity.
   if (speak && batches.length > 1) announce(`${item.name}: ${quantityText(item)}, ${text}`);
