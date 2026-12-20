@@ -6,7 +6,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
-import { beginModalOpen, openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext, isOwnModalOpen, refocusAfterRender } from '/components/modal.js';
+import { beginModalOpen, openModal as openSharedModal, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { mayMatchIngredient } from '../access.ts';
 import { pantryChoices, pantrySelectOptions, applyHouseholdMatch, offerCurrentPantryItems } from '../pantry-choices.ts';
@@ -15,6 +15,7 @@ import { showToast } from '/utils/toast-show.js';
 import { renderIngredientSections } from '../views/detail.ts';
 import { openMatchIngredients } from '../views/pantry-match.ts';
 import { recipesMod } from '../state.ts';
+import type { DialogHandle } from '/components/modal.js';
 import type { PantryChoice, Recipe, RecipeIngredient } from '../types.ts';
 
 export async function openPantryMatchModal(recipe: Recipe, ingredientName: string) {
@@ -37,7 +38,7 @@ export async function openPantryMatchModal(recipe: Recipe, ingredientName: strin
   }
   if (wish.aborted) return;
 
-  openSharedModal({
+  const dialog: DialogHandle = openSharedModal({
     title: t('recipes.ingredientMatchTitle', { name: ingredientName }),
     size: 'sm',
     mount: (body: HTMLElement) => draw(body, html`
@@ -61,13 +62,12 @@ export async function openPantryMatchModal(recipe: Recipe, ingredientName: strin
       `}
     `),
     onSave(panel) {
-      panel.querySelector('#pantry-match-cancel')?.addEventListener('click', () => closeSharedModal());
+      panel.querySelector('#pantry-match-cancel')?.addEventListener('click', () => dialog.close());
       panel.querySelector('#pantry-match-save')?.addEventListener('click', async () => {
         const raw = panel.querySelector('#pantry-match-select')?.value ?? '';
         const pantryProductId = raw === '' ? null : Number(raw);
         // Die Rechte koennen sich aendern, waehrend der Dialog offen steht.
         if (!mayMatchIngredient(recipe.id)) return;
-        const dialog = captureModalContext();
         const owner = recipesMod._container;
         try {
           const res = await api.put(`/recipes/${recipe.id}/ingredient-match`, {
@@ -79,11 +79,11 @@ export async function openPantryMatchModal(recipe: Recipe, ingredientName: strin
           // derselben Schreibweise, in jedem geladenen Rezept.
           const touched = applyHouseholdMatch(res.data, ing);
           // force: der Schreibvorgang ist durch, eine Verwerfen-Frage waere
-          // eine Frage nach etwas, das schon gespeichert ist. `context`: nur
-          // DIESEN Dialog - einen inzwischen geoeffneten anderen laesst die
+          // eine Frage nach etwas, das schon gespeichert ist. Der Griff schliesst
+          // nur DIESEN Dialog - einen inzwischen geoeffneten anderen laesst die
           // spaete Antwort stehen, samt allem, was darin getippt ist (#1997).
-          const ownDialog = isOwnModalOpen(dialog);
-          closeSharedModal({ force: true, context: dialog });
+          const ownDialog = dialog.isOpen();
+          dialog.close({ force: true });
           showToast(
             pantryProductId === null ? t('recipes.ingredientMatchCleared') : t('recipes.ingredientMatchSaved'),
             'success',
@@ -113,7 +113,7 @@ export async function openPantryMatchModal(recipe: Recipe, ingredientName: strin
           if (isSelectedPantryItemGone(err)) {
             showToast(errorSentence(err), 'danger');
             // Wie reportError: nur, solange Seite und Dialog noch dieselben sind.
-            if (!stillShown(owner) || !isOwnModalOpen(dialog)) return;
+            if (!stillShown(owner) || !dialog.isOpen()) return;
             await offerCurrentPantryItems([panel.querySelector('#pantry-match-select')].filter(Boolean));
             return;
           }
@@ -157,7 +157,7 @@ export async function openPantryBulkMatchModal(recipe: Recipe) {
           </select>
         </div>`);
 
-  openSharedModal({
+  const dialog: DialogHandle = openSharedModal({
     title: t('recipes.ingredientMatchBulkTitle'),
     size: 'sm',
     mount: (body: HTMLElement) => draw(body, html`
@@ -175,13 +175,13 @@ export async function openPantryBulkMatchModal(recipe: Recipe) {
       `}
     `),
     onSave(panel) {
-      panel.querySelector('#pantry-bulk-match-cancel')?.addEventListener('click', () => closeSharedModal());
+      panel.querySelector('#pantry-bulk-match-cancel')?.addEventListener('click', () => dialog.close());
       const save = panel.querySelector('#pantry-bulk-match-save');
       save?.addEventListener('click', async () => {
         const chosen = [...panel.querySelectorAll('select[data-ingredient-index]')]
           .filter((sel) => sel.value !== '')
           .map((sel) => ({ ing: open[Number(sel.dataset.ingredientIndex)], pantryProductId: Number(sel.value) }));
-        if (!chosen.length) { closeSharedModal({ force: true }); return; }
+        if (!chosen.length) { dialog.close({ force: true }); return; }
         if (!mayMatchIngredient(recipe.id)) return;
         save.disabled = true;
         let saved = 0;
@@ -190,7 +190,6 @@ export async function openPantryBulkMatchModal(recipe: Recipe) {
         let current: RecipeIngredient | null = null;
         // Andere Rezepte mit derselben Schreibweise ziehen mit (#1448, Teil 4).
         const touched = new Set<Recipe>();
-        const dialog = captureModalContext();
         const owner = recipesMod._container;
         try {
           for (const { ing, pantryProductId } of chosen) {
@@ -201,8 +200,8 @@ export async function openPantryBulkMatchModal(recipe: Recipe) {
           }
           // Wie im Einzeldialog: nur diesen Dialog schliessen, nur auf dieser
           // Seite zeichnen und den Fokus nur zurueckgeben, wenn er es war (#1997).
-          const ownDialog = isOwnModalOpen(dialog);
-          closeSharedModal({ force: true, context: dialog });
+          const ownDialog = dialog.isOpen();
+          dialog.close({ force: true });
           showToast(t('recipes.ingredientMatchSaved'), 'success');
           if (!stillShown(owner)) return;
           renderIngredientSections(recipe);
@@ -219,7 +218,7 @@ export async function openPantryBulkMatchModal(recipe: Recipe) {
           if (isSelectedPantryItemGone(err)) {
             showToast(errorSentence(err), 'danger');
             // Wie reportError: nur, solange Seite und Dialog noch dieselben sind.
-            if (!stillShown(owner) || !isOwnModalOpen(dialog)) return;
+            if (!stillShown(owner) || !dialog.isOpen()) return;
             await offerCurrentPantryItems([...panel.querySelectorAll('select[data-ingredient-index]')]);
             return;
           }

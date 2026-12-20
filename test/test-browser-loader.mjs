@@ -221,7 +221,7 @@ const STUBS = {
       return {
         signal: new AbortController().signal,
         close: async (opts = {}) => globalThis.__closeModal?.({ ...opts, context }),
-        isOpen: () => true,
+        isOpen: () => isOwnModalOpen(context),
       };
     };
     // Die letzte Eingabe (Taste oder Zeiger); wer den Tastaturweg meint, setzt
