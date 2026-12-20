@@ -1776,18 +1776,10 @@ test('R9 M6: die Mahlzeit-Zeile traegt den Typ als Vorsatz, der Papierkorb ist m
     'Loeschen lebt mobil im Dialogfuss - dort nennt es seine Mahlzeit (M8, data-delete-name)');
 });
 
-// Re-Critique 2026-09-28 (P7 / A4 P2-10): "Zutat hinzufuegen" sprach zwei
-// Dialekte (Mahlzeit = orangefarbener Textlink, Rezept = violette Kapsel),
-// beide auf ingredientRowHTML; der Loeschen-Knopf im Dialogfuss zwei Stile
-// (Vorrat ghost, Mahlzeit/Rezept outline).
-test('Kueche: "Zutat hinzufuegen" ist in beiden Editoren derselbe Knopf, Dialog-Loeschen ein Stil', () => {
-  const pantrySrc = pageSource('pantry');
-  // Der Knopf der Mahlzeit traegt `btn btn--secondary` mit dem Plus zuerst und
-  // keinen Modulton aus meals.css - gemessen am geoeffneten Dialog in
-  // test-meals-page.js, der des Rezepts in test-recipes-page.js.
-  assert(!/btn--danger-ghost/.test(pantrySrc), 'Vorrat: Loeschen im Dialogfuss wie Mahlzeit und Rezept (btn--danger-outline)');
-  assert(/class="btn btn--danger-outline pantry-form__delete"/.test(pantrySrc), 'Vorrat: btn--danger-outline');
-});
+// Re-Critique 2026-09-28 (P7 / A4 P2-10): "Zutat hinzufuegen" ist in beiden
+// Editoren derselbe Knopf: test-meals-page.js und test-recipes-page.js messen ihn
+// am geoeffneten Dialog. Das Loeschen im Vorrats-Dialog (btn--danger-outline)
+// misst test-pantry-page.js.
 
 // Re-Critique 2026-09-28 (P7 / A4 P2-9): "Mahlzeit hinzufuegen" aus einem
 // Slot fragte zuerst Datum und Mahlzeit - genau das, was der Slot schon weiss;
@@ -1853,8 +1845,7 @@ test('R19: die Rezeptsuche ist mobil ein Feld, keine Lupe in einer eigenen Zeile
   // Die Rezeptsuche misst test-recipes-page.js am gezeichneten Kopf.
   // R20 (Re-Critique 2026-10-17 a2 P2-4): der Vorrat ebenso - seine Zeile trug
   // nur Lupe und Ortsnadel (65px fuer zwei Icons).
-  const pantry = pageSource('pantry');
-  assert(/className: 'pantry-search page-toolbar__center page-search--field'/.test(pantry), 'die Vorratssuche traegt --field');
+  // Gemessen an der gezeichneten Seite: test:pantry-page.
   const layout = [...eachRule(readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8'))];
   const phone = layout.filter((r) => r.at.some((a) => /max-width:\s*767px/.test(a)));
   const iconForm = phone.filter((r) => /\.page-toolbar \.page-search:[^,{]*:not\(:focus-within\)/.test(r.selector));

@@ -9,7 +9,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { pageSource } from './page-files.js';
 
 const LOCALE_DIR = new URL('../public/locales/', import.meta.url);
 const localeFile = (locale) => JSON.parse(readFileSync(new URL(`${locale}.json`, LOCALE_DIR), 'utf8'));
@@ -727,28 +726,6 @@ test('Vorrat: jede Einheit traegt in jeder Sprache einen eigenen Namen', async (
       assert.ok(!seen.has(name), `${file}: ${unit} heisst wie ${seen.get(name)} („${units[unit]}")`);
       seen.set(name, unit);
     }
-  }
-});
-
-test('Vorrat und Uebersicht setzen die Menge ueber den flektierenden Helfer', () => {
-  const strip = (src) => {
-    let out = src;
-    for (let prev = ''; prev !== out;) { prev = out; out = out.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''); }
-    return out;
-  };
-  const body = (src, name) => {
-    src = src.replace(/\r\n/g, '\n');
-    const at = src.indexOf(`function ${name}(`);
-    assert.ok(at >= 0, `${name} fehlt`);
-    return src.slice(at, src.indexOf('\n}\n', at));
-  };
-  const pantry = strip(pageSource('pantry'));
-  const dashboard = strip(pageSource('dashboard'));
-  for (const [src, fn, file] of [[pantry, 'quantityText', 'pantry.js'], [pantry, 'shortfallText', 'pantry.js'],
-    [dashboard, 'pantryQuantityText', 'dashboard.js']]) {
-    const own = body(src, fn);
-    assert.match(own, /pantryQuantityLabel\(/, `${file} ${fn}: Menge ohne flektierende Einheit („6 Dose")`);
-    assert.doesNotMatch(own, /pantry\.units\.\$\{|unitLabel\(/, `${file} ${fn}: setzt den Singular selbst hinter die Zahl`);
   }
 });
 

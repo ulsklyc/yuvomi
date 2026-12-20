@@ -775,6 +775,23 @@ test('das Tablett beantragt eine Einloesung fuer die gewaehlte Person', async ()
   assert.equal(row.requested_by, displayId, 'beantragt hat es das Tablett');
 });
 
+test('der Wunschtext einer Anfrage steht nicht an der Wand, auch nicht an der selbst gestellten', async () => {
+  const asked = await display('POST', '/rewards/redemptions', { catalog_id: EIS, user_id: LEA, note: 'Wunsch an der Wand' });
+  assert.equal(asked.status, 201, JSON.stringify(asked.body));
+  const id = asked.body.data.id;
+  /** @param {(m: string, p: string) => Promise<{ status: number, body: any }>} who */
+  const booking = async (who) => {
+    const res = await who('GET', '/rewards/ledger?limit=500');
+    assert.equal(res.status, 200);
+    return res.body.data.find((/** @type {any} */ row) => row.redemption_id === id);
+  };
+  assert.equal((await booking(admin)).note, 'Wunsch an der Wand', 'wer entscheidet, liest ihn');
+  const wall = await booking(display);
+  assert.ok(wall, 'die Buchung selbst bleibt sichtbar');
+  assert.equal(wall.reason, 'Eis', 'samt dem Namen der Praemie');
+  assert.equal(wall.note, null, 'der Wunschtext nicht');
+});
+
 test('ohne benannte Person beantragt das Tablett nichts', async () => {
   // Der Rueckfall auf das Geraet waere hier besonders irrefuehrend: das
   // Display-Konto nimmt an Belohnungen gar nicht teil, die Absage kaeme also

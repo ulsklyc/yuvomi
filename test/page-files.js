@@ -291,7 +291,8 @@ export const PANTRY_PART_ORDER = [
  * heads of all parts (comment, imports) first, typed code with the room of the types closed up,
  * the module lets read through `pantryMod.` and the calls up through `pantryHooks.` written bare
  * again, the fields of pantryMod written as the lets they were, and the `export ` the cut put
- * before a shared name dropped. Goes with the pantry text readers (pantry PR 3).
+ * before a shared name dropped. Since pantry PR 3 only the guards over several pages read it
+ * (test-frontend-audit.js); it goes with the last of them.
  * @returns {string}
  */
 export function pantrySource() {

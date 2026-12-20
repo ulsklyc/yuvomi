@@ -20,7 +20,10 @@
  *             und bleiben fuer alle lesbar.
  *          5. Gelesen wird die Regel beim LESEN: eine Aufgabe, die spaeter fuer
  *             alle sichtbar wird, nennt ihren Titel dann auch.
- *          6. Das Pfad-Gate: mit Modulrecht `rewards: none` ist der ganze
+ *          6. Der Wunschtext der Anfrage (`note`) haengt an der Anfrage, nicht
+ *             an der Aufgabe: er geht an die Person der Zeile und an jemanden,
+ *             der Anfragen entscheidet (Admin) - nie an ein anderes Mitglied.
+ *          7. Das Pfad-Gate: mit Modulrecht `rewards: none` ist der ganze
  *             Router zu. Gemessen durch den ECHTEN Server (test/server-ready.js),
  *             ein nackt eingehaengter Router sieht das Gate nie.
  * Ausfuehren: npm run test:rewards-ledger-visibility
@@ -249,6 +252,34 @@ test('Bonus, Korrektur und Einloesung nennen keine Aufgabe und bleiben fuer alle
     INSERT INTO reward_ledger (user_id, delta, type, reason, redemption_id) VALUES (?, 5, 'reversal', 'Kinoabend', ?)
   `).run(owner.id, redemption).lastInsertRowid;
   assert.equal((await seenBy(outsider.call, refund)).reason, 'Kinoabend');
+});
+
+test('der Wunschtext der Anfrage: an der eigenen Zeile und fuer Entscheider, nicht fuer Dritte', async () => {
+  const asker = await member('asker');
+  assert.equal((await admin('PUT', `/rewards/participants/${asker.id}`, { enabled: true })).status, 200);
+  assert.equal((await admin('POST', '/rewards/bonus', { user_id: asker.id, delta: 50, reason: 'Zum Ausgeben' })).status, 201);
+  const item = await admin('POST', '/rewards/catalog', { name: 'Kinoabend der Anfrage', cost: 20 });
+  assert.equal(item.status, 201, JSON.stringify(item.body));
+  const asked = await asker.call('POST', '/rewards/redemptions', { catalog_id: item.body.data.id, note: `${SECRET}-wunsch` });
+  assert.equal(asked.status, 201, JSON.stringify(asked.body));
+  const reserviert = db.prepare("SELECT id FROM reward_ledger WHERE redemption_id = ? AND type = 'redeem'").get(asked.body.data.id);
+  assert.ok(reserviert, 'die Probe braucht die Reservierung');
+
+  assert.equal((await seenBy(asker.call, reserviert.id)).note, `${SECRET}-wunsch`, 'die eigene Zeile');
+  assert.equal((await seenBy(admin, reserviert.id)).note, `${SECRET}-wunsch`, 'wer Anfragen entscheidet');
+  for (const [label, viewer] of [['fremdes Mitglied', outsider.call], ['ein anderes sammelndes Mitglied', owner.call]]) {
+    const seen = await seenBy(viewer, reserviert.id);
+    assert.ok(seen, `${label}: die Zeile fehlt - Betrag und Saldo sollen sichtbar bleiben`);
+    assert.equal(seen.reason, 'Kinoabend der Anfrage', `${label}: der Praemiename bleibt, wie er war`);
+    assert.equal(seen.note, null, `${label}: der Wunschtext einer fremden Anfrage`);
+  }
+
+  // Abgelehnt: dieselbe Anfrage, dieselbe Maske an der Rueckbuchung.
+  assert.equal((await admin('PATCH', `/rewards/redemptions/${asked.body.data.id}`, { action: 'reject' })).status, 200);
+  const rueckgabe = db.prepare("SELECT id FROM reward_ledger WHERE redemption_id = ? AND type = 'reversal'").get(asked.body.data.id);
+  assert.ok(rueckgabe, 'die Probe braucht die Rueckbuchung');
+  assert.equal((await seenBy(asker.call, rueckgabe.id)).note, `${SECRET}-wunsch`, 'die eigene Rueckbuchung');
+  assert.equal((await seenBy(outsider.call, rueckgabe.id)).note, null, 'fremdes Mitglied an der Rueckbuchung');
 });
 
 test('rewards: none - das Pfad-Gate schliesst den ganzen Router', async () => {

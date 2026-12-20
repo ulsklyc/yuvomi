@@ -6433,6 +6433,7 @@
         "reward": "奖品",
         "noteOptional": "备注（可选）",
         "notePlaceholder": "例如：周六用",
+        "requestNote": "“{{note}}”",
         "balance": "余额",
         "cost": "花费",
         "remaining": "剩余",

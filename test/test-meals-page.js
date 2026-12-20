@@ -139,7 +139,7 @@ test('Dialog aus dem Slot: Tag und Mahlzeitart stehen, die Chips sind verdrahtet
 
     const add = one(panel, '#add-ingredient-btn');
     const dialect = [...add.classList].filter((c) => c.startsWith('btn')).join(' ');
-    assert.equal(dialect, 'btn btn--secondary', 'derselbe Knopf wie im Rezept-Editor (test-meals.js prueft dort dieselbe Klasse)');
+    assert.equal(dialect, 'btn btn--secondary', 'derselbe Knopf wie im Rezept-Editor (test-recipes-page.js prueft dort dieselbe Klasse)');
     assert.equal(add.firstElementChild?.getAttribute('data-lucide'), 'plus', 'das Plus ist das erste Kind');
     for (const env of [PHONE, DESKTOP]) {
       assert.equal(css.value(add, 'color', { env }), null, 'meals.css faerbt ihn nicht als Modulton-Textlink');

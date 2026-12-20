@@ -2,18 +2,19 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, elementsOf, foreign, type Markup } from '/utils/lit-draw.ts';
 import { mayTransferPantryToShopping } from '/utils/kitchen-transfer.js';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { toggleRegion } from '/utils/ux.js';
 import { hasPantryMinimum } from '/utils/pantry-status.js';
 import { pantryMod, state, expandedProducts, pendingDeletes } from '../state.ts';
 import { quantityText } from '../format.ts';
-import { productStock, productKeyOf, batchesByProduct, productTotal, productTotalText, productWhereText, fillProductBadge } from '../products.ts';
+import { productStock, productKeyOf, batchesByProduct, productTotal, productTotalText, productWhereText, productBadges } from '../products.ts';
 import { readOnly, announce } from '../common.ts';
 import { shortfallText } from '../to-shopping.ts';
-import { whereEl, acknowledgeQuantity, rowEl, cartEl } from './row.ts';
+import { whereMarkup, badgesMarkup, deleteReveal, acknowledgeQuantity, rowEl, rowMarkup, cartMarkup } from './row.ts';
 import type { PantryItem, PantryProductEntry, PantryProductItem, PantryStock, PantryTransferEntry } from '../types.ts';
 
 /**
@@ -37,12 +38,12 @@ import type { PantryItem, PantryProductEntry, PantryProductItem, PantryStock, Pa
  *   "Running low" of their own: low is a fact of the product.
  * - NO BATCH: the product outlived its last batch. With a minimum it reads as
  *   out of stock, with its minimum and the cart that hands it to Shopping;
- *   without one it is listed plainly (emptyProductEl).
+ *   without one it is listed plainly (emptyProductMarkup).
  */
-export function productEl(product: PantryProductEntry): HTMLLIElement {
-  if (!product.batches.length) return emptyProductEl(product);
+export function productMarkup(product: PantryProductEntry): Markup {
+  if (!product.batches.length) return emptyProductMarkup(product);
   if (product.batches.length === 1) {
-    return rowEl(product.batches[0], { batch: false, total: null, stock: product.stock });
+    return rowMarkup(product.batches[0], { batch: false, total: null, stock: product.stock });
   }
 
   const open = expandedProducts.has(product.key) || product.openForSearch;
@@ -50,67 +51,23 @@ export function productEl(product: PantryProductEntry): HTMLLIElement {
   const total = productTotal(product.batches);
   const places = new Set(product.batches.map((b) => b.location_id ?? 'none')).size;
 
-  const li = document.createElement('li');
-  li.className = 'pantry-product';
-  li.dataset.productKey = product.key;
-
-  const row = document.createElement('div');
-  row.className = 'list-row pantry-product__row';
-
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'list-row__main list-row__main--interactive pantry-product__toggle';
-  toggle.dataset.action = 'toggle-product';
-  toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-  toggle.setAttribute('aria-controls', regionId);
-
-  const text = document.createElement('span');
-  text.className = 'pantry-product__text';
-  // The most urgent expiry stands after the total, like a batch row's status
-  // after its quantity: collapsed, the product row is the only place that can
-  // say a batch has expired.
-  const headline = document.createElement('span');
-  headline.className = 'pantry-row__headline';
-  const name = document.createElement('span');
-  name.className = 'list-row__name';
-  name.textContent = product.name;
-  const badges = document.createElement('span');
-  badges.className = 'pantry-row__badges pantry-product__badges';
-  fillProductBadge(badges, product.batches, product.stock);
-  headline.append(name);
-  // Wie die Charge (R24): der Status folgt der Summe in der Metazeile.
-  const meta = document.createElement('span');
-  meta.className = 'list-row__meta pantry-row__meta';
-  const totalEl = document.createElement('span');
-  totalEl.className = 'pantry-product__total';
-  totalEl.textContent = productTotalText(total, product.unit);
-  const where = document.createElement('span');
-  where.className = 'pantry-product__where';
-  where.textContent = ` · ${productWhereText(product.batches)}`;
+  // THE STATUS FOLLOWS THE TOTAL in the meta line, like a batch row's status
+  // after its quantity (R24): collapsed, the product row is the only place that
+  // can say a batch has expired.
+  //
   // The places are the second half of the meta line, like a batch row's
   // best-before and place: with two statuses and the cart (step 3) a narrow
   // row moves them to a line of their own instead of cutting off "Running
   // low" (pantry.css).
-  meta.append(totalEl, badges, whereEl([where]));
-  text.append(headline, meta);
+  const where = whereMarkup([(sep) => html`<span class="pantry-product__where">${sep}${productWhereText(product.batches)}</span>`]);
+  const text = html`<span class="pantry-product__text"><span class="pantry-row__headline"><span class="list-row__name">${product.name}</span></span><span class="list-row__meta pantry-row__meta"><span class="pantry-product__total">${productTotalText(total, product.unit)}</span><span class="pantry-row__badges pantry-product__badges">${badgesMarkup(productBadges(product.batches, product.stock))}</span>${where}</span></span>`;
 
-  toggle.append(text);
-  toggle.insertAdjacentHTML('beforeend',
-    `<i data-lucide="chevron-down" class="icon-sm list-group__chevron${open ? '' : ' list-group__chevron--collapsed'}" aria-hidden="true"></i>`);
-  row.appendChild(toggle);
   // The cart of the product, beside the toggle and not in it: a button inside
   // a button is no button. The slot is there when the shopping list may be
   // written, so the row keeps its width when the cart comes and goes.
-  if (mayTransferPantryToShopping()) row.appendChild(productCartActions(product));
+  const actions = mayTransferPantryToShopping() ? productCartActions(product) : nothing;
 
-  const batches = document.createElement('ul');
-  batches.className = 'pantry-batches';
-  batches.id = regionId;
-  batches.hidden = !open;
-  for (const batch of product.batches) batches.appendChild(rowEl(batch, { batch: true, byDate: places === 1, total }));
-
-  li.append(row, batches);
-  return li;
+  return html`<li class="pantry-product" data-product-key="${product.key}"><div class="list-row pantry-product__row"><button type="button" class="list-row__main list-row__main--interactive pantry-product__toggle" data-action="toggle-product" aria-expanded="${open ? 'true' : 'false'}" aria-controls="${regionId}">${text}<i data-lucide="chevron-down" class="icon-sm list-group__chevron${open ? '' : ' list-group__chevron--collapsed'}" aria-hidden="true"></i></button>${actions}</div><ul class="pantry-batches" id="${regionId}" ?hidden=${!open}>${product.batches.map((batch) => rowMarkup(batch, { batch: true, byDate: places === 1, total }))}</ul></li>`;
 }
 
 /**
@@ -127,78 +84,36 @@ export function productEl(product: PantryProductEntry): HTMLLIElement {
  * "Delete" (component canon: destructive actions sit behind it). Both with
  * the undo toast of a batch (removeProduct).
  */
-export function emptyProductEl(product: PantryProductEntry): HTMLLIElement {
+export function emptyProductMarkup(product: PantryProductEntry): Markup {
   const deletable = !readOnly() && product.id != null;
-  const li = document.createElement('li');
-  li.className = deletable
+  const stage = deletable
     ? 'swipe-row pantry-swipe pantry-product pantry-product--empty'
     : 'pantry-product pantry-product--empty';
-  li.dataset.productKey = product.key;
-  if (deletable) {
-    // Its own key space: a batch's swipe id is its id, and the ids may meet.
-    li.dataset.swipeId = `product-${product.id}`;
-    li.insertAdjacentHTML('beforeend', `
-    <div class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing" aria-hidden="true">
-      <i data-lucide="trash-2" class="icon-md"></i>
-      <span>${esc(t('common.delete'))}</span>
-    </div>`);
-  }
+  // Its own key space: a batch's swipe id is its id, and the ids may meet.
+  const swipeId = deletable ? `product-${product.id}` : nothing;
 
   // Out only with a minimum (pantryProductStock): the badge and the tint follow.
   const out = Boolean(product.stock?.out);
-  const row = document.createElement('div');
-  row.className = out ? 'list-row pantry-row pantry-row--out' : 'list-row pantry-row';
-
-  const main = document.createElement('div');
-  main.className = 'list-row__main pantry-row__main';
-  const headline = document.createElement('span');
-  headline.className = 'pantry-row__headline';
-  const name = document.createElement('span');
-  name.className = 'list-row__name';
-  name.textContent = product.name;
-  const badges = document.createElement('span');
-  badges.className = 'pantry-row__badges';
-  if (out) {
-    const badge = document.createElement('span');
-    badge.className = 'pantry-badge pantry-badge--danger';
-    badge.textContent = t('pantry.badgeOut');
-    badges.appendChild(badge);
-  }
-  headline.append(name);
-  const meta = document.createElement('span');
-  meta.className = 'list-row__meta pantry-row__meta';
-  const quantity = document.createElement('span');
-  quantity.className = 'pantry-row__quantity';
-  quantity.textContent = quantityText({ quantity: 0, unit: product.unit });
-  meta.append(quantity, badges);
+  const rowClass = out ? 'list-row pantry-row pantry-row--out' : 'list-row pantry-row';
+  const badge = out ? badgesMarkup([{ tone: 'danger', text: t('pantry.badgeOut') }]) : nothing;
   // The minimum is the second half of the meta line, like a batch row's
-  // best-before and place (whereEl): "0 pcs · Out of stock · min. 3 pcs",
+  // best-before and place (whereMarkup): "0 pcs · Out of stock · min. 3 pcs",
   // and on a narrow row with the badge it moves to a line of its own.
-  if (hasPantryMinimum(product.minQuantity)) {
-    const min = document.createElement('span');
-    min.className = 'pantry-product__min';
-    min.textContent = ` · ${t('pantry.minimumShort', { quantity: quantityText({ quantity: product.minQuantity, unit: product.unit }) })}`;
-    meta.appendChild(whereEl([min]));
-  }
-  main.append(headline, meta);
-  row.appendChild(main);
+  const minimum = hasPantryMinimum(product.minQuantity)
+    ? whereMarkup([(sep) => html`<span class="pantry-product__min">${sep}${t('pantry.minimumShort', { quantity: quantityText({ quantity: product.minQuantity, unit: product.unit }) })}</span>`])
+    : nothing;
+  const main = html`<div class="list-row__main pantry-row__main"><span class="pantry-row__headline"><span class="list-row__name">${product.name}</span></span><span class="list-row__meta pantry-row__meta"><span class="pantry-row__quantity">${quantityText({ quantity: 0, unit: product.unit })}</span><span class="pantry-row__badges">${badge}</span>${minimum}</span></div>`;
 
   // Der Warenkorb schreibt in den EINKAUF: gefragt wird dessen Recht (#1265).
   const cartAllowed = product.id != null && mayTransferPantryToShopping();
-  if (cartAllowed || deletable) {
-    const actions = productCartActions(product, { cart: cartAllowed });
-    if (deletable) {
-      actions.insertAdjacentHTML('beforeend', rowMenuHtml({
-        id: `pantry-product-menu-${product.id}`,
-        label: t('common.moreActionsNamed', { name: product.name }),
-        items: [{ action: 'delete-product', id: product.id, icon: 'trash-2', label: t('common.delete'), danger: true }],
-      }));
-    }
-    row.appendChild(actions);
-  }
+  const menu = deletable ? foreign(rowMenuHtml({
+    id: `pantry-product-menu-${product.id}`,
+    label: t('common.moreActionsNamed', { name: product.name }),
+    items: [{ action: 'delete-product', id: product.id, icon: 'trash-2', label: t('common.delete'), danger: true }],
+  })) : nothing;
+  const actions = cartAllowed || deletable ? productCartActions(product, { cart: cartAllowed, menu }) : nothing;
 
-  li.appendChild(row);
-  return li;
+  return html`<li class="${stage}" data-product-key="${product.key}" data-swipe-id=${swipeId}>${deletable ? deleteReveal() : nothing}<div class="${rowClass}">${main}${actions}</div></li>`;
 }
 
 /**
@@ -207,19 +122,10 @@ export function emptyProductEl(product: PantryProductEntry): HTMLLIElement {
  * with its shortfall over all batches. `cart: false` keeps the slot empty (no
  * right to write Shopping), for a row that still needs the zone for its menu.
  */
-function productCartActions(product: PantryProductItem, { cart: withCart = true }: { cart?: boolean } = {}): HTMLElement {
-  const actions = document.createElement('div');
-  actions.className = 'list-row__actions pantry-product__actions';
-  const cartSlot = document.createElement('div');
-  cartSlot.className = 'pantry-row__cart-slot';
-  if (withCart && product.id != null && (product.stock.out || product.stock.low)) {
-    const cart = cartEl(product);
-    cart.dataset.action = 'to-shopping-product';
-    cart.dataset.productId = String(product.id);
-    cartSlot.appendChild(cart);
-  }
-  actions.appendChild(cartSlot);
-  return actions;
+function productCartActions(product: PantryProductItem, { cart: withCart = true, menu = nothing }: { cart?: boolean; menu?: unknown } = {}): Markup {
+  const cart = withCart && product.id != null && (product.stock.out || product.stock.low)
+    ? cartMarkup(product, product.name, product.id) : nothing;
+  return html`<div class="list-row__actions pantry-product__actions"><div class="pantry-row__cart-slot">${cart}</div>${menu}</div>`;
 }
 
 /**
@@ -248,7 +154,7 @@ export function toggleProduct(btn: HTMLElement) {
   toggleRegion(region, open);
 }
 
-/** A product as productEl draws it, found by its key (after a step). */
+/** A product as productMarkup draws it, found by its key (after a step). */
 export function productEntryOf(key: string): PantryProductItem | null {
   const byProduct = batchesByProduct();
   const batches: PantryItem[] = (byProduct.get(key) ?? []).filter((b: PantryItem) => !pendingDeletes.has(b.id));
@@ -281,12 +187,14 @@ export function refreshProductTotals(item: PantryItem, { speak = true }: { speak
   for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__total`)) el.textContent = text;
   for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__where`)) el.textContent = productWhereText(batches);
   const entry = productEntryOf(key);
-  for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__badges`)) fillProductBadge(el, batches, entry?.stock);
+  for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__badges`)) draw(el, html`${badgesMarkup(productBadges(batches, entry?.stock))}`);
   if (entry) {
-    for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__actions`)) el.replaceWith(productCartActions(entry));
+    for (const el of pantryMod._container.querySelectorAll(`${head} .pantry-product__actions`)) el.replaceWith(...elementsOf(productCartActions(entry)));
   }
   for (const el of pantryMod._container.querySelectorAll(`.pantry-row[data-product-key="${key}"] .pantry-row__total`)) {
-    el.textContent = ` · ${text}`;
+    // Its separator only where a part stands before it: as the first part the
+    // line's own one (`.pantry-row__lead-sep`, whereMarkup) is there already.
+    el.textContent = el.previousElementSibling?.classList.contains('pantry-row__lead-sep') ? text : ` · ${text}`;
   }
   // The one live region says the new total with the batch's quantity.
   if (speak && batches.length > 1) announce(`${item.name}: ${quantityText(item)}, ${text}`);
@@ -323,6 +231,4 @@ export function refreshRowQuantity(row: HTMLElement, item: PantryItem, { stepped
   // (eine Zeile weniger je Artikel); damit man nach „+" nicht sucht, WO sich
   // etwas geaendert hat, leuchtet die Menge kurz im Modulton auf.
   if (stepped) acknowledgeQuantity(row.querySelector('.pantry-row__quantity'));
-
-  if (window.lucide) window.lucide.createIcons({ el: row });
 }

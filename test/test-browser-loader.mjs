@@ -461,8 +461,9 @@ const STUBS = {
     export const acknowledgeCheck = (el, opts) => { globalThis.__acknowledgeCheckStub?.(el, opts); return Promise.resolve(); };
     // Austritt und Aufziehen (Abhaken, Gruppen) - ohne Layout gibt es nichts
     // zu bewegen, der Aufrufer wartet nur auf das Ende.
-    // Wer sehen will, WANN eine Zeile zu gehen beginnt, setzt globalThis.__collapseOutStub = (el) => {}.
-    export const collapseOut = (el) => { globalThis.__collapseOutStub?.(el); return Promise.resolve(); };
+    // Wer sehen will, WANN eine Zeile zu gehen beginnt, setzt globalThis.__collapseOutStub = (el) => {};
+    // gibt er ein Promise zurueck, dauert das Ausklappen bis dahin.
+    export const collapseOut = (el) => Promise.resolve(globalThis.__collapseOutStub?.(el));
     // Wer sehen will, WELCHE Zeile einzieht, setzt globalThis.__expandIn.
     export const expandIn = (el) => { globalThis.__expandIn?.(el); return Promise.resolve(); };
     // Token-Leser ohne Stylesheet: der Rueckfall ist der Wert (utils/flip.js).
@@ -616,7 +617,8 @@ const STUBS = {
   `,
   // renderKitchenTabsBar: der Essensplan-Harness (test/meals-harness.js) haengt
   // ueber __renderKitchenTabsBar die ECHTE Funktion ein; sonst bleibt sie still.
-  // __setKitchenTabsTrailing ebenso (der Einkauf-Harness zeichnet mit, was die Seite in die Zone legt).
+  // __setKitchenTabsTrailing ebenso (der Einkauf-Harness zeichnet mit, was die Seite in die Zone legt)
+  // und __mountKitchenSearchTrailing (der Vorrats-Harness).
   '/utils/kitchen-tabs.js': `
     export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
     export const refreshKitchenBadges = () => {};

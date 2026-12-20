@@ -181,7 +181,7 @@ export interface PantryItemPayload {
   min_quantity?: number | null;
 }
 
-/** The options rowEl() takes; rowOptions() fills all four, other callers fewer. */
+/** The options rowMarkup() takes; rowOptions() fills all four, other callers fewer. */
 export interface PantryRowOptions {
   batch: boolean;
   byDate?: boolean;

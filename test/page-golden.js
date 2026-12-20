@@ -304,8 +304,10 @@ export async function markModuleReadonly(permissionsPath, navModule) {
 /**
  * The computed-style master (phase 4, K4): the properties read for every
  * element of a state. Values that are the result of layout (width, height,
- * inset, grid tracks, transforms with percentages) stay out: they follow the
- * fonts of the machine, the markup master already records what is drawn.
+ * inset, transforms with percentages, the pixel widths a grid made of its
+ * tracks) stay out: they follow the fonts of the machine, the markup master
+ * already records what is drawn. The track LISTS of a grid are in instead:
+ * their computed value is what a container query steps (`repeat(2, ...)`).
  * The list is fixed; a cut or the move into cascade layers must leave every
  * value of it unchanged.
  */
@@ -362,6 +364,8 @@ export function serializeComputedStyle(props, inherited) {
   // Sizes keep their `ch` values stable only because the harness pins the font (PIN_FONT).
   // The track lists of a grid container come back as used pixels too (`400px 400px`); the
   // computed value (`repeat(2, minmax(0px, 1fr))`) is what a container-query step changes (#3243).
+  // Elements only: the pseudo-element loop below has no computedStyleMap() and reads every
+  // property as the used value, as it already does for margins and paddings.
   const usedValue = /^(?:margin-|padding-|grid-template-)/;
   /** @param {Element} el @param {CSSStyleDeclaration} cs @param {string} p */
   const valueOf = (el, cs, p) => (usedValue.test(p) && typeof el.computedStyleMap === 'function'

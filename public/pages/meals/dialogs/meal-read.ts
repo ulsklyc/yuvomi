@@ -26,7 +26,7 @@ import type { Meal } from '../types.ts';
 
 /**
  * Die Mahlzeit bei `meals: read`: Leseansicht, sonst nichts (Regel 9, Bauart
- * `itemReadHtml()` in pantry.js, `itemReadMarkup()` in
+ * `itemReadMarkup()` in pantry/dialogs/item.ts und in
  * shopping/dialogs/item-details.ts). Alles, was der
  * Bearbeiten-Dialog zeigt - Datum, Mahlzeit, Zutaten samt Menge und Kategorie,
  * das gespeicherte Rezept, Notizen, Rezept-Link und die Wiederholung -, als

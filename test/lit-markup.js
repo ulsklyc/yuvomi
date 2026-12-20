@@ -63,6 +63,25 @@ export function markupOf(value) {
   }
 }
 
+/**
+ * Ruft `fn` mit dem Dokument von lit-html als `document`: fuer einen Renderer,
+ * der fertige Knoten liefert (`elementsOf()` ohne eigenes Dokument), in einer
+ * Suite, deren `document` eine andere Attrappe ist (test/mini-dom.js). Synchron.
+ * @template T
+ * @param {() => T} fn
+ * @returns {T}
+ */
+export function inLitDocument(fn) {
+  const own = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
+  try {
+    return fn();
+  } finally {
+    if (own) Object.defineProperty(globalThis, 'document', own);
+    else delete (/** @type {any} */ (globalThis)).document;
+  }
+}
+
 /** Das Dokument von lit-html: fuer Attrappen, die ein `ownerDocument` brauchen, in das gezeichnet wird. */
 export { litDocument };
 

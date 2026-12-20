@@ -145,7 +145,6 @@ import { dictBlock, dictValue, decodeEntities, stripTags, unescapeJs } from './d
 import { eachRule } from './css-rules.js';
 import { probeAuth } from './helpers/auth-probe.js';
 import { PLACEHOLDER_PREFIX } from '../tools/installer/field-checks.js';
-import { pageSource } from './page-files.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = resolve(ROOT, 'docs');
@@ -3063,7 +3062,7 @@ const R2_CLAIMS = [
     what: 'Import-Dialog mit vorausgewaehlten sieben Tagen (public/pages/shopping/dialogs/meal-import.ts openMealPlanImport)' },
   // Vorrat
   { where: 'ho_4_b', says: { en: /^One tap puts it on the shopping list$/, de: /^Ein Tipp setzt es auf die Einkaufsliste$/ },
-    holds: (s) => /dataset\.action = 'to-shopping'/.test(s.pantryPage) && /\/import-pantry/.test(s.pantryPage),
+    holds: (s) => /data-action="\$\{productId == null \? 'to-shopping'/.test(s.pantryCart) && /\/import-pantry/.test(s.pantryTransfer),
     what: 'Warenkorb-Knopf der Vorratszeile (public/pages/pantry/views/row.ts, to-shopping -> import-pantry)' },
   { where: 'ho_4_d', says: { en: /reminds you before something expires/, de: /erinnert euch, bevor etwas abläuft/ },
     holds: (s) => /expires_on/.test(s.pantryReminders) && !/min_quantity/.test(s.pantryReminders),
@@ -3109,7 +3108,9 @@ const R2_NEVER = [
 function r2Sources() {
   const src = (p) => readFileSync(resolve(ROOT, p), 'utf8');
   return {
-    pantryPage: pageSource('pantry'),
+    // Kopplung an Knopf und Uebernahme; ihr Verhalten misst test:pantry-page.
+    pantryCart: src('public/pages/pantry/views/row.ts'),
+    pantryTransfer: src('public/pages/pantry/to-shopping.ts'),
     // Die Zusage haengt am Import-Dialog selbst (Kopplung); sein Verhalten misst test:shopping-page.
     shoppingPage: src('public/pages/shopping/dialogs/meal-import.ts'),
     pantryReminders: src('server/services/pantry-reminders.js'),

@@ -3,7 +3,7 @@
  * Zweck: Bestandsliste mit Lagerort-Gruppen, Ablauf-Badges und Mengen-Stepper
  */
 
-@layer legacy {
+@layer pages {
 
 .pantry-page {
   /* Geteilter Küchen-Akzent, siehe --module-kitchen in tokens.css. */
@@ -12,7 +12,7 @@
   flex-direction: column;
   /* Platz lesen, nicht nachrechnen: die Kette .app-content → .page-transition
    * reicht ihn durch, inklusive der FAB-Zone. Die Tab-Leiste zieht ihre Höhe
-   * zusätzlich ab (siehe .has-kitchen-tabs in kitchen-tabs.css). */
+   * zusätzlich ab (siehe .has-kitchen-tabs .pantry-page unten). */
   height: 100%;
   overflow: hidden;
 }
@@ -21,6 +21,14 @@
   .pantry-page {
     height: 100%;
   }
+}
+
+/* Unter der Kuechen-Tab-Leiste kuerzt die Seite um deren Hoehe. Stand in
+ * kitchen-tabs.css und gewann dort in `legacy` per Spezifitaet; in `pages`
+ * gewaenne `.pantry-page { height: 100% }` jede Spezifitaet, also steht die
+ * Regel jetzt bei ihrer Seite (Phase 4, Vorrat PR 2c, wie Mahlzeiten PR 2). */
+.has-kitchen-tabs .pantry-page {
+  height: calc(100% - var(--kitchen-tabs-height));
 }
 
 /* Der Kopf ist der kanonische .page-toolbar in der Variante --in-group
@@ -254,6 +262,12 @@
 
 .pantry-row__cart {
   color: var(--module-accent);
+}
+
+/* `.row-action:hover` (layout.css, `legacy`) verliert gegen den Akzent oben,
+ * seit dieses Blatt in `@layer pages` liegt. */
+.pantry-row__cart:hover {
+  color: var(--color-text-primary);
 }
 
 /* --------------------------------------------------------
@@ -529,7 +543,7 @@
   }
 }
 
-/* DER LOESCH-WISCH DER VORRATSZEILE (R16 Schritt 2b, pantry.js rowEl()).
+/* DER LOESCH-WISCH DER VORRATSZEILE (R16 Schritt 2b, pages/pantry/views/row.ts rowMarkup()).
  * Buehne und Reveal-Panel kommen aus layout.css (`.swipe-row`). Den Chevron
  * am Zeilenende zeigt der Vorrat nicht: dort steht der "+"-Knopf des Steppers,
  * und der Pfeil laege auf seinem Ring (gemessen 390px). Die Geste lernt man am
@@ -537,4 +551,4 @@
 .pantry-swipe::after {
   display: none;
 }
-} /* @layer legacy */
+} /* @layer pages */

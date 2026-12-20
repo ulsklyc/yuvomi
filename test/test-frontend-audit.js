@@ -3926,21 +3926,6 @@ test('die Küchen-Listen teilen eine Zeilen-Grammatik', () => {
     }
   }
 
-  const pantryCss = read('../public/styles/pantry.css');
-  const slot = pantryCss.match(/\.pantry-row__cart-slot\s*\{([^}]*)\}/)?.[1] ?? '';
-  assert.match(slot, /width:\s*var\(--target-lg\)/,
-    'wo ein Warenkorb liegt, muss der Slot die volle .row-action-Breite tragen');
-  assert.match(slot, /flex-shrink:\s*0/, 'der Slot darf nicht schrumpfen');
-  /* HIER STAND „pantry.js muss den Slot IMMER rendern, auch ohne Warenkorb -
-   * sonst springt der Stepper je Zeile". Am gerenderten Dokument nachgemessen
-   * (390x844, 12 Zeilen, 5 mit Warenkorb): die linke Kante des Minus-Knopfs
-   * liegt mit und ohne leeren Slot bei x=261. Seit die Bedienung im DOM HINTER
-   * dem Namen steht (2026-07-29), klebt sie an der Zeilenkante und der Stepper
-   * ist ihr letztes Kind - er kann gar nicht springen. Der leere Slot kostete
-   * nur 52px Textspalte. Zugesichert wird deshalb sein Wegfall. */
-  assert.match(pantryCss, /\.pantry-row__cart-slot:empty\s*\{\s*display:\s*none/,
-    'ein Warenkorb-Slot ohne Warenkorb reserviert 52px Textspalte fuer nichts');
-
   // Umbrechen statt abschneiden. Ein gekürzter Artikelname ("Broc…") war bei
   // 320px der Verlust des einzigen Zwecks der Einkaufsliste.
   const nameBlock = shared.match(/\.list-row__name\s*\{([^}]*)\}/)?.[1] ?? '';
@@ -6170,90 +6155,6 @@ test('das Shell-Material behält im Reduced-Transparency-Fallback seinen dunklen
 });
 
 /**
- * Die Bedienzone der Vorratszeile ist so breit wie ihre KNOEPFE, nie wie ihr
- * Inhalt.
- *
- * Anlass (Critique-Nachlauf 2026-07-30): der Stepper belegte bei 320px 167px der
- * 262px Zeilenbreite, davon 71px allein das Mengenfeld (`min-width: 7ch`). Fuer
- * den Namen blieben 31px - „Olivenoel extra vergine" auf 8 Zeilen, Zeilenhoehen
- * 89 bis 369px.
- *
- * DIE ANTWORT DARAUF WAR BIS ZUM 12.08.2026 EIN UMBRUCH: unter 30rem
- * Traegerbreite rueckte der Wert ueber die Knoepfe. Das rettete die Namensbreite
- * und kostete rund 25px Hoehe in JEDER Zeile (gemessen 89,4px bei 390x844). Die
- * Menge steht jetzt in der Metazeile, wo der Einkauf sie immer schon hat - die
- * Bedienzone kann damit gar nicht mehr mit dem Text wachsen, und die
- * Namensbreite haengt an keinem Breakpoint mehr.
- *
- * Geprueft wird deshalb die Zusage in ihrer neuen, staerkeren Form: in der
- * Bedienzone steht KEIN Text. Der alte Mechanismus ist ausdruecklich
- * ausgeschlossen - kaeme das Wertfeld zurueck, waere die Zusage still wieder
- * gebrochen.
- */
-test('die Bedienzone der Vorratszeile traegt keinen Text', () => {
-  const shared = read('../public/styles/list-row.css');
-  const pantryCss = read('../public/styles/pantry.css');
-  const pantryJs = read('../public/pages/pantry.js');
-
-  // Der geteilte Container bleibt: die Aufgabenzeile haengt ihr Etikett daran.
-  const rows = shared.match(/\.list-rows\s*\{([^}]*)\}/)?.[1] ?? '';
-  assert.match(rows, /container-type:\s*inline-size/,
-    '.list-rows muss abfragbarer Container sein - ein Container kann sich selbst nicht abfragen');
-  assert.match(rows, /container-name:\s*list-rows/, 'der Container braucht einen Namen');
-
-  // Der Stepper hat genau zwei Kinder, und beide sind Knoepfe.
-  assert.match(pantryJs, /stepper\.append\(minus,\s*plus\)/,
-    'in den Stepper gehoeren nur die beiden Knoepfe - ein Wert dazwischen macht seine Breite vom Text abhaengig');
-  /* UEBER DEN REGELSCANNER, NICHT UEBER EIN REGEX AUF DER DATEI: die Begruendung
-   * fuer den Umzug steht als KOMMENTAR in pantry.css und nennt den alten
-   * Selektor beim Namen. Ein `doesNotMatch` auf dem Dateitext las diesen
-   * Kommentar als Regel und meldete den Verstoss, den er beschreibt. */
-  const pantryRules = [...eachRule(pantryCss)];
-  const valueRule = pantryRules.find((r) => /\.pantry-stepper__value/.test(r.selector));
-  assert.equal(valueRule, undefined,
-    'das Wertfeld ist in die Metazeile gezogen; kaeme es zurueck, waere die Zusage still gebrochen');
-  const wrapping = pantryRules.filter((r) => /\.pantry-stepper\b/.test(r.selector) && /flex-wrap:\s*wrap/.test(r.body));
-  assert.deepEqual(wrapping.map((r) => r.selector), [],
-    'der Stepper darf nicht mehr umbrechen - der Umbruch war der Hoehentreiber der Zeile');
-
-  // Und die Menge steht wirklich in der Metazeile, nicht nur nicht mehr im
-  // Stepper: ohne diese Zeile waere sie ersatzlos verschwunden und der Guard
-  // trotzdem gruen.
-  assert.match(pantryJs, /quantity\.className = 'pantry-row__quantity'/,
-    'die Menge braucht einen eigenen Knoten in der Metazeile - der Stepper aktualisiert ihn');
-  assert.match(pantryJs, /meta\.appendChild\(quantity\)/,
-    'die Menge haengt in der Metazeile');
-  assert.match(pantryJs, /row\.querySelector\('\.pantry-row__quantity'\)/,
-    'refreshRowQuantity muss den neuen Knoten treffen, sonst friert die Anzeige beim Steppen ein');
-
-  /* WEGLASSEN STATT ABSCHNEIDEN. Auf einer Zeile mit Warenkorb bleiben 168px
-   * statt 220px, und „1 Flasche · MHD 23.12.2027" braucht 182px - mit Ellipse
-   * stand da „MHD 23.12….". Das MHD braucht dafuer einen EIGENEN Knoten; als
-   * Teil einer zusammengefuegten Zeichenkette kann CSS es nicht weglassen. */
-  assert.match(pantryJs, /expiry\.className = 'pantry-row__expiry'/,
-    'das MHD braucht einen eigenen Knoten, sonst kann es nur abgeschnitten statt weggelassen werden');
-  assert.match(pantryJs, /expiry\.textContent = ` · \$\{t\('pantry\.bestBefore'/,
-    'das Trennzeichen gehoert IN den Knoten - sonst bleibt beim Weglassen ein einsames Mittelpunkt-Zeichen stehen');
-  // R24 (Critique G3-Vorrat-P2-1): das MHD faellt nicht mehr weg - auf der
-  // schmalen Zeile mit Status rueckt es mit dem Ort in eine eigene Zeile
-  // (test-pantry-ux.js "R24: am Telefon rueckt ..."), an der Traegerbreite.
-  assert.match(
-    pantryCss,
-    /@container list-rows \(max-width:[^)]+\)\s*\{[^}]*\.pantry-row__meta:has\(\.pantry-badge\)\s*\{\s*white-space:\s*normal/,
-    'die schmale Zeile mit Status bricht die Metazeile um, statt das MHD wegzulassen',
-  );
-  assert.doesNotMatch(pantryCss, /\.pantry-row__expiry\s*\{\s*display:\s*none/, 'das MHD wird nirgends weggelassen');
-
-  // Eine Variable, zwei Zeigerklassen: die Knopfgroesse wechselt mit der
-  // Zeigerfaehigkeit und wird nicht doppelt gepflegt.
-  assert.match(pantryCss, /--pantry-step-btn:\s*var\(--target-md\)/, 'Zeiger: --target-md');
-  assert.match(pantryCss, /@media \(hover: none\)\s*\{\s*\.pantry-stepper\s*\{\s*--pantry-step-btn:\s*var\(--target-base\)/,
-    'Touch: --target-base, gesetzt an derselben Variable');
-  assert.doesNotMatch(pantryCss, /\.pantry-stepper__btn\s*\{[^}]*width:\s*var\(--target-md\)/,
-    'die Knopfgröße darf nicht doppelt gepflegt werden');
-});
-
-/**
  * Der Kreislauf lebt nicht mehr nur im Leerzustand.
  *
  * Die vier Leerzustands-Hinweise erzählten planen → kochen → einkaufen → lagern
@@ -6317,12 +6218,6 @@ test('die Küchen-Tab-Leiste trägt den Zustand des Kreislaufs', () => {
     'der Client: ein Produkt ohne Charge ist nur mit Minimum leer und nie knapp');
   assert.match(status, /for \(const entry of pantryProductStock\(items, products\)\.values\(\)\) \{\s*if \(entry\.low \|\| entry\.out\) counts\.low \+= 1;/,
     'der Chip "Fast leer" zaehlt Produkte wie die Leiste');
-  // The third place: the empty product row shows its minimum by the same
-  // function, not by a copy of the rule (review of #2118).
-  const pantryPage = read('../public/pages/pantry.js');
-  assert.match(pantryPage, /function emptyProductEl\([\s\S]*?if \(hasPantryMinimum\(product\.minQuantity\)\)/,
-    'die leere Produktzeile fragt hasPantryMinimum()');
-  assert.doesNotMatch(pantryPage, /Number\(product\.minQuantity\) > 0/, 'keine zweite Fassung der Regel');
 
   // Kein Badge auf dem aktiven Tab: dort sagt die Seite es vollständiger, und eine
   // Zahl dort müsste nach jeder Mutation nachgezogen werden.
@@ -10480,7 +10375,6 @@ test('audited profile, birthday, navigation, and budget controls meet mobile tou
   // 40px am Zeiger wie in Notizen, Inventar und Dokumenten, am Finger
   // --target-base (48px) ueber die `(hover: none)`-Regel der Variante.
   assert.match(pageSource('contacts'), /class="filter-chip filter-chip--sm contact-filter-chip/);
-  assert.match(read('../public/pages/pantry.js'), /class="filter-chip filter-chip--sm\$\{chip\.id === state\.filter/);
   assert.match(read('../public/styles/filter-chip.css'), /\.filter-chip\s*\{[\s\S]*min-height:\s*var\(--target-lg\)/);
   assert.match(read('../public/styles/filter-chip.css'), /@media \(hover: none\)\s*\{\s*\.filter-chip--sm\s*\{\s*min-height:\s*var\(--target-base\)/);
   assert.doesNotMatch(contacts, /\.contact-filter-chip\s*\{[^}]*min-height/);
@@ -11935,8 +11829,6 @@ test('D8: .btn > svg misst --icon-md, Zeilenglyphe und Chip-Glyphe aus Tokens', 
 
   const chip = [...eachRule(read('../public/styles/filter-chip.css'))].find((r) => sel(r).includes('.filter-chip > svg'));
   assert.ok(chip && /width:\s*var\(--icon-md\)/.test(chip.body), 'die Chip-Glyphe hat keine Groesse - 12px im Vorrat, 16px in Kontakten');
-  assert.doesNotMatch(read('../public/pages/pantry.js'), /class="filter-chip[^`]*?<i data-lucide="[^"]*" class="icon-sm"/,
-    'der Vorrat setzt seine Chip-Glyphe wieder auf --icon-sm');
 });
 
 // R22 (S4, D8): BEDIENELEMENTE EINER ZEILE TEILEN EINE HOEHE. Am Zeiger ab
@@ -16053,13 +15945,12 @@ test('offline.html declares only colours named in the DESIGN.md palette', () => 
 test('a row body that wraps the whole row carries no aria-label and no block elements', () => {
   const ROW_BODY = 'list-row__main--interactive';
   const BLOCK_IN_BUTTON = /<(h[1-6]|p|div)[\s>]/;
-  const pages = pageSourceFiles();
-  const offenders = [];
-  let markupSeen = 0;
-  let domSeen = 0;
-
-  for (const file of pages) {
-    const src = read(`../public/pages/${file}`).replace(/^\s*\/\/.*$/gm, '');
+  /** Liest EINE Quelle: ihre Verstoesse und wie viele Zeilenkoerper je Schreibweise. */
+  const scan = (/** @type {string} */ file, /** @type {string} */ src) => {
+    /** @type {string[]} */
+    const offenders = [];
+    let markupSeen = 0;
+    let domSeen = 0;
 
     // (a) Template-Markup: `<button ... class="... ROW_BODY ...">` bis zum
     // passenden `</button>`. Die Zaehlung der offenen `<button` haelt
@@ -16094,13 +15985,27 @@ test('a row body that wraps the whole row carries no aria-label and no block ele
       const label = new RegExp(`\\b${assign[1]}\\.(?:setAttribute\\(\\s*['"]aria-label|ariaLabel\\s*=)`);
       if (label.test(rest)) offenders.push(`${file}: aria-label am Zeilenkoerper (DOM)`);
     }
+    return { offenders, markupSeen, domSeen };
+  };
+
+  /** @type {string[]} */
+  const offenders = [];
+  let markupSeen = 0;
+  for (const file of pageSourceFiles()) {
+    const found = scan(file, read(`../public/pages/${file}`).replace(/^\s*\/\/.*$/gm, ''));
+    offenders.push(...found.offenders);
+    markupSeen += found.markupSeen;
   }
 
   // Reichweiten-Nachweis: findet der Scanner keinen Zeilenkoerper, prueft er
-  // nichts - und beide Schreibweisen muessen einzeln nachgewiesen sein, sonst
-  // deckt die eine die Blindheit der anderen zu.
-  assert.ok(markupSeen >= 1, `Kein Zeilenkoerper im Template-Markup gefunden (${ROW_BODY}) - der Scanner greift nicht mehr.`);
-  assert.ok(domSeen >= 2, `Nur ${domSeen} Zeilenkoerper ueber den DOM-Weg gefunden - der Scanner greift nicht mehr.`);
+  // nichts. Den DOM-Weg nimmt kaum noch eine Seite (sie zeichnen mit lit-html),
+  // deshalb belegt ihn eine Probe und nicht der Bestand; die Probe der anderen
+  // Schreibweise steht daneben, sonst deckt die eine die Blindheit der anderen zu.
+  assert.ok(markupSeen >= 3, `Nur ${markupSeen} Zeilenkoerper im Template-Markup gefunden (${ROW_BODY}) - der Scanner greift nicht mehr.`);
+  const dom = scan('probe', `main.className = 'list-row__main ${ROW_BODY}';\nmain.setAttribute('aria-label', name);`);
+  assert.deepEqual([dom.domSeen, dom.offenders.length], [1, 1], 'der DOM-Weg erkennt ein aria-label nicht mehr');
+  const markup = scan('probe', `<button class="${ROW_BODY}" aria-label="x"><p>y</p></button>`);
+  assert.deepEqual([markup.markupSeen, markup.offenders.length], [1, 2], 'der Markup-Weg erkennt aria-label und Block nicht mehr');
 
   assert.deepEqual(
     offenders,
@@ -18901,18 +18806,25 @@ function page016Consumers() {
  *
  * DER KUECHENKOPF ENDET BEWUSST AN DER KUECHEN-LEISTE (Re-Critique 2026-09-27,
  * D3): `page-toolbar--in-group` gehoert der Leiste darueber, und die
- * angedockte Primaeraktion springt beim Tabwechsel nicht. Die Rezepte tragen
- * darunter ihre Zeilen (`.row-carrier`) im Lesemass. Der Leser sah das erst,
- * als die Rezepte die Klasse als Markup schrieben (Rezepte PR 2c, vorher
+ * angedockte Primaeraktion springt beim Tabwechsel nicht. Rezepte und Vorrat
+ * tragen darunter ihre Zeilen (`.row-carrier`) im Lesemass. Der Leser sah das
+ * erst, als die Seiten die Klasse als Markup schrieben (je PR 2c, vorher
  * `className`). Eine weitere Seite kommt erst hinzu, wenn der Leser sie rot
  * misst - nicht vorab.
  */
 const PAGE016_EXCEPTIONS = [
   {
     header: 'page-toolbar--in-group',
-    pages: ['recipes.js'],
+    pages: ['recipes.js', 'pantry.js'],
     consumers: ['row-carrier'],
     why: 'D3: der Kuechenkopf endet an der Kuechen-Leiste',
+  },
+  // Die Gruppe um dieselben Zeilen (Gruppenkopf + `.row-carrier`) traegt dasselbe Lesemass; Rezepte haben keine.
+  {
+    header: 'page-toolbar--in-group',
+    pages: ['pantry.js'],
+    consumers: ['list-group'],
+    why: 'D3: wie oben, die Produktgruppe des Vorrats',
   },
 ];
 
@@ -18984,6 +18896,20 @@ test('PAGE-016: a page whose header runs full width puts nothing on the measure'
     'PAGE-016: no measured page with a full-width header left - drop this guard or its scope changed');
 });
 
+test('PAGE-016: die Ausnahme des Kuechenkopfs stellt am Vorrat nur Gruppe und Zeilen frei (Gegenprobe)', () => {
+  const consumers = page016Consumers();
+  const pantry = read('../public/pages/pantry.js');
+  const caps = (/** @type {string[]} */ hits) => hits.map((h) => h.match(/caps \.([\w-]+) /)?.[1]).sort();
+  // Ohne die Ausnahmen rot, genau an Gruppe und Zeilen; mit ihnen gruen.
+  assert.deepEqual(caps(page016Findings('pantry.js', pantry, consumers, []).hits), ['list-group', 'row-carrier']);
+  assert.deepEqual(page016Findings('pantry.js', pantry, consumers).hits, []);
+  // Sie haengen an der Seite, am Konsumenten und am Kuechenkopf, nicht am Muster.
+  assert.deepEqual(caps(page016Findings('notes.js', pantry, consumers).hits), ['list-group', 'row-carrier']);
+  assert.deepEqual(caps(page016Findings('recipes.js', pantry, consumers).hits), ['list-group'], 'Rezepte tragen keine Gruppe');
+  assert.deepEqual(caps(page016Findings('pantry.js', `${pantry}\nconst x = '<div class="list-rows"></div>';`, consumers).hits), ['list-rows']);
+  assert.deepEqual(caps(page016Findings('pantry.js', pantry.replaceAll('page-toolbar--in-group', 'page-toolbar--x'), consumers).hits), ['list-group', 'row-carrier']);
+});
+
 test('PAGE-016: die Ausnahme des Kuechenkopfs gilt nur fuer ihre Seiten und ihren Konsumenten (Gegenprobe)', () => {
   const consumers = page016Consumers();
   const recipes = read('../public/pages/recipes.js');
@@ -18995,10 +18921,8 @@ test('PAGE-016: die Ausnahme des Kuechenkopfs gilt nur fuer ihre Seiten und ihre
   // Mit ihr gruen.
   assert.deepEqual(page016Findings('recipes.js', recipes, consumers).hits, [], 'mit der Ausnahme gruen');
   // Dieselbe Quelle als andere Seite: die Ausnahme haengt an der Seite, nicht am Muster.
-  for (const other of ['notes.js', 'pantry.js']) {
-    assert.ok(carrier(page016Findings(other, recipes, consumers).hits),
-      `.row-carrier an ${other} bleibt rot, auch mit Kuechenkopf`);
-  }
+  assert.ok(carrier(page016Findings('notes.js', recipes, consumers).hits),
+    '.row-carrier an notes.js bleibt rot, auch mit Kuechenkopf');
   // Ein anderer Konsument auf der Rezeptseite: die Ausnahme stellt nur .row-carrier frei.
   const mehr = page016Findings('recipes.js', `${recipes}\nconst x = '<div class="list-rows"></div>';`, consumers);
   assert.ok(mehr.hits.some((h) => h.includes('caps .list-rows ')), 'ein anderer Konsument bleibt rot');
@@ -21504,8 +21428,7 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   mit('inventory.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   // Mahlzeiten zeichnen mit lit-html (PR 2): der Stern geht als fremdes Markup hinein.
   mit('meals.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
-  mit('pantry.js', /t\('common\.nameLabel'\)\)\}\$\{REQUIRED_MARK\}/);
-  // Rezepte zeichnen mit lit-html (PR 2c): wie Mahlzeiten.
+  mit('pantry.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   mit('recipes.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   mit('contacts.js', /t\('contacts\.nameGroupLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   for (const key of ['loanPrincipalLabel', 'loanAmountLabel', 'loanInstallmentsLabel', 'loanStartMonthLabel']) {
