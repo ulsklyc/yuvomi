@@ -506,7 +506,7 @@ test('normaliser: the address of the test server is a fixed name', { skip: !SHAR
     })()`));
     assert.match(text, /<a href="webcal:\/\/golden\.host\/feed\/x\.ics">/);
     assert.match(text, /http:\/\/golden\.host\/pair/);
-    assert.doesNotMatch(text, new RegExp(new URL(golden.baseUrl).host.replace(/\./g, '\\.')), 'no port of this run');
+    assert.ok(!text.includes(new URL(golden.baseUrl).host), 'no port of this run');
   } finally {
     await context.close();
   }

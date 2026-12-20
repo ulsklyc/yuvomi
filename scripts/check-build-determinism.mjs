@@ -103,8 +103,13 @@ function main() {
         filter: (p) => !/(?:^|[\\/])(?:\.git|node_modules|dist)(?:[\\/]|$)/.test(path.relative(src, p)),
       });
     } else {
-      const archive = run('git', ['archive', '--format=tar', ref], { cwd: REPO, encoding: 'buffer' });
-      run('tar', ['-x', '-C', dir], { input: archive.stdout, encoding: 'buffer' });
+      // Ueber eine Datei statt durch diesen Prozess: mit den Golden-Mastern der
+      // Einstellungen (Phase 4 R0) wuchs das Archiv ueber die 256 MiB von
+      // `maxBuffer` (297 MB, ENOBUFS), und es waechst mit jeder Seite weiter.
+      const tarFile = `${dir}.tar`;
+      run('git', ['archive', '--format=tar', '-o', tarFile, ref], { cwd: REPO });
+      run('tar', ['-x', '-f', tarFile, '-C', dir]);
+      rmSync(tarFile, { force: true });
     }
     symlinkSync(path.join(REPO, 'node_modules'), path.join(dir, 'node_modules'), 'dir');
     const started = Date.now();
