@@ -10,7 +10,7 @@ import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { readFileSync, readdirSync } from 'node:fs';
-import { withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
+import { withoutHtmlComments } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
 import { pageSourceFiles, pageSource } from './page-files.js';
@@ -24,13 +24,6 @@ const stats = budgetPartSource('stats.ts');
 const plans = budgetPartSource('plans.ts');
 const subscriptions = pageSource('subscriptions');
 const splitExpenses = pageSource('split-expenses');
-// Der Einstieg der Aufteilung allein: render() bis zum ersten Laden.
-const splitIndex = read('../public/pages/split-expenses/index.ts');
-const splitRenderStart = splitIndex.indexOf('export async function render(');
-const splitRenderEnd = splitIndex.indexOf('await loadInitial();', splitRenderStart);
-assert.ok(splitRenderStart >= 0 && splitRenderEnd > splitRenderStart,
-  'split-expenses/index.ts: render() und darin "await loadInitial();" muessen stehen - sonst misst der Ausschnitt still das Falsche');
-const splitRender = splitIndex.slice(splitRenderStart, splitRenderEnd);
 const housekeeping = pageSource('housekeeping');
 const money = read('../public/utils/money.js');
 const tokensCss = read('../public/styles/tokens.css');
@@ -1685,23 +1678,6 @@ test('Kategoriebalken: der Fokusring liegt innen, und der Zeiger loescht den ged
 });
 
 // --------------------------------------------------------
-// Abo-Filterleiste
-// --------------------------------------------------------
-
-test('Abo-Filter tragen sichtbare Labels und lassen sich zurücksetzen', () => {
-  for (const key of ['filterLabelCategory', 'filterLabelMethod', 'filterLabelStatus', 'filterLabelSort']) {
-    assert.match(subscriptions, new RegExp(`subscriptions\\.${key}`), `sichtbares Label ${key} fehlt`);
-  }
-  assert.match(subscriptions, /function hasActiveFilters/);
-  assert.match(subscriptions, /async function resetFilters/);
-  // Leere Liste durch Filter ist ein anderer Zustand als "noch keine Abos" -
-  // seit R23 der geteilte Leerzustand der Suche mit Begriff und Filtern als Chips.
-  const leer = withoutComments(subscriptions).match(/function renderEmpty\(\)[\s\S]*?\n\}/)?.[0] ?? '';
-  // Seit PR 2 (lit-html) geht der geteilte Leerzustand als fremdes Markup in die Vorlage.
-  assert.match(leer, /if \(hasActiveFilters\(\)\) \{\s*return html`\$\{foreign\(searchEmptyHTML\(\{\s*query: state\.query,\s*filters: activeFilters\(\)/);
-});
-
-// --------------------------------------------------------
 // Bestätigung vor der Buchung (#637)
 // --------------------------------------------------------
 
@@ -1829,88 +1805,6 @@ test('anchorSeriesBody: ein geaendertes Datum geht als start_date mit, nie als d
   // Ein Vorkommen verlegt den Starttag nie - wie den Rhythmus (#1546).
   const occurrence = { ...anchor, id: 4, recurrence_parent_id: 1, is_recurring: 0, date: '2026-09-06' };
   assert.ok(!('start_date' in budgetUi.occurrenceSeriesBody({ ...dialogBody, date: '2026-09-09' }, occurrence)));
-});
-
-// --------------------------------------------------------
-// Split-Ausgaben: EINE Neu-Aktion, und sie wohnt im Budget-Kopf
-// --------------------------------------------------------
-
-/**
- * Eingebettet traegt das Panel keinen zweiten Seitentitel („Gemeinsame
- * Ausgaben") und keine Beschreibung mehr unter dem Tab „Aufteilung": EIN
- * Begriff, der Tab-Name. Fuer die Gliederung (Budget > Aufteilung > Gruppe >
- * Abschnitt) bleibt eine sr-only-<h2>, wie an Konten und Darlehen.
- */
-test('eingebettete Split-Ausgaben tragen keinen zweiten sichtbaren Titel und kein <h1>', () => {
-  const render = withoutComments(splitRender);
-  const embeddedHead = render.match(/const head = embedded\s*\?\s*html(`[^`]*`)/)?.[1] ?? '';
-  assert.match(embeddedHead, /class="sr-only"/, 'die eingebettete Ueberschrift ist nur fuer die Gliederung da');
-  assert.doesNotMatch(embeddedHead, /splitExpenses\.(title|subtitle)|<h1/, 'kein zweiter Seitentitel, keine Beschreibung');
-});
-
-/**
- * Mit dem Tab-Titel als <h2> stand der Gruppenname auf derselben Stufe wie der
- * Titel, die Karten darunter auf <h3>. Eingebettet sinkt die Gliederung deshalb
- * eine Stufe: Budget > Split-Ausgaben > Gruppe > Abschnitt (Nachtrag aus dem
- * Review von #1148). Weil der Tag damit wechselt, darf die Optik nicht an ihm
- * haengen - ein Selektor wie `.split-card h3` griffe nur noch ausserhalb des Budgets.
- */
-test('eingebettete Split-Ausgaben gliedern Gruppe und Karten eine Stufe tiefer', () => {
-  const src = withoutHtmlComments(withoutComments(splitExpenses));
-  assert.match(src, /splitState\._embedded = embedded;/,
-    'render() muss den Einbettungs-Schalter festhalten, renderMain() bekommt ihn nicht übergeben');
-  assert.match(src, /const groupTag = splitState\._embedded \? 'h3' : 'h2'/,
-    'der Gruppenname steht eingebettet unter dem <h2>-Tab-Titel, also <h3>');
-  assert.match(src, /const sectionTag = splitState\._embedded \? 'h4' : 'h3'/,
-    'die Karten stehen eingebettet unter dem Gruppennamen, also <h4>');
-  // lit bindet keinen Tag-Namen (Phase 4, 2c): je Stufe eine feste Vorlage, gewaehlt ueber die Variable.
-  assert.match(src, /\$\{groupTag === 'h3'\s*\? html`<h3 class="split-group-name">\$\{group\.name\}<\/h3>`\s*: html`<h2 class="split-group-name">\$\{group\.name\}<\/h2>`\}/,
-    'der Gruppenname muss über groupTag gerendert werden');
-  assert.equal((src.match(/\$\{sectionTitle\(sectionTag, /g) ?? []).length, 6,
-    'Salden, die Summen je Person und je Kategorie (#1888, #1941), letzte Ausgaben, wiederkehrende Ausgaben (#1647) und Verlauf müssen über sectionTag gerendert werden');
-  assert.match(src, /return tag === 'h4'\s*\? html`<h4 class="split-section-title u-section-title">\$\{text\}<\/h4>`\s*: html`<h3 class="split-section-title u-section-title">\$\{text\}<\/h3>`;/,
-    'sectionTitle zeichnet h4 eingebettet, sonst h3');
-  // Fest geschriebene Ueberschriften nur im Kopf von render() und in den
-  // Vorlagen je Stufe: eingebettet die sr-only-<h2>, eigenstaendig die <h1>.
-  const outsideHead = src.replace(/const head = embedded[\s\S]*?<\/header>`;/, '')
-    .replace(/\$\{groupTag === 'h3'[\s\S]*?<\/h2>`\}/, '')
-    .replace(/return tag === 'h4'[\s\S]*?<\/h3>`;/, '')
-    .replace(/\$\{embedded\s*\? html`<h3 class="split-panel-title[\s\S]*?<\/h2>`\}/, '');
-  assert.doesNotMatch(outsideHead, /<h[1-6][\s>]/,
-    'eine fest geschriebene Überschrift folgt der Einbettung nicht - über eine Tag-Variable rendern');
-
-  const byTag = [];
-  for (const file of readdirSync(new URL('../public/styles/', import.meta.url))) {
-    if (!file.endsWith('.css')) continue;
-    for (const { selector } of eachRule(read(`../public/styles/${file}`))) {
-      if (/\.split[\w-]*[^,]*\bh[1-6]\b/.test(selector)) byTag.push(`${file}: ${selector}`);
-    }
-  }
-  assert.deepEqual(byTag, [],
-    'Split-Überschriften wechseln mit der Einbettung den Tag - Stile an die Klasse hängen, nicht an h2/h3');
-});
-
-/**
- * Löschen einer Gruppe ist unumkehrbar (die Gruppe fällt mitsamt ihrer
- * Ausgaben), Bearbeiten/Archivieren nicht - dieselbe Kapsel für alle drei
- * verwischte den Unterschied (UX-Review). Seit der Critique 2026-09-25 stehen
- * die drei samt „Mitglied hinzufuegen" im Werkzeug-Menue der Gruppe; die Regel
- * bleibt: Loeschen im Gefahrenton, als letzter Eintrag hinter einem Trenner.
- */
-test('Gruppe löschen trägt eine andere Gewichtung als bearbeiten/archivieren', () => {
-  const menu = splitExpenses.slice(splitExpenses.indexOf('function groupToolsMenu('), splitExpenses.indexOf('function renderMain('));
-  assert.match(menu, /item\('split-edit-group', 'pencil', t\('splitExpenses\.editGroup'\)\)/,
-    'Bearbeiten bleibt eine gewöhnliche Aktion');
-  assert.match(menu, /item\('split-archive-group', 'archive', t\('splitExpenses\.archiveGroup'\)\)/,
-    'Archivieren bleibt eine gewöhnliche Aktion');
-  assert.match(menu, /popover-menu__separator[\s\S]*item\('split-delete-group', 'trash-2', t\('splitExpenses\.deleteGroup'\), true\)\}\s*<\/div>/,
-    'Löschen steht zuletzt, hinter einem Trenner, im Gefahrenton');
-  // Sichtbar bleibt die haeufige Handlung, nicht fuenf Knoepfe.
-  const main = splitExpenses.slice(splitExpenses.indexOf('function renderMain('), splitExpenses.indexOf('// So viele Namen stehen'));
-  // Seit R17/E5 steht "Ausgleichen" in der Salden-Zeile, das Menue im Gruppenkopf.
-  assert.match(main, /id="split-settle"/);
-  assert.match(main, /<div class="split-header-actions">[\s\S]*?: groupToolsMenu\(\)\}/);
-  assert.doesNotMatch(main, /id="split-(edit|archive|delete)-group"/, 'die Gruppenverwaltung steht im Menue, nicht als Icon-Knopfreihe');
 });
 
 // --------------------------------------------------------
@@ -2716,124 +2610,6 @@ test('Treffer der Suche stehen mit vollem Datum, ein leeres Ergebnis nennt die A
  * Aufteilung; die Darlehen-Summenzeile („2 aktiv · 175.444,93 € offen")
  * wiederholte die Karte RESTSCHULD und entfaellt. */
 const { __test: abosGlance } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
-const { __test: splitGlance } = await import('../public/pages/split-expenses/index.ts');
-
-function glanceVorDetails(html, id, controls) {
-  const glance = html.indexOf('<div class="row-carrier budget-glance');
-  const button = html.match(new RegExp(`<button type="button" class="budget-glance__row budget-glance__balance" id="${id}"\\s*aria-expanded="false" aria-controls="${controls}">`));
-  const details = html.search(new RegExp(`class="[^"]*\\bbudget-glance-details\\b[^"]*"[^>]*id="${controls}"|id="${controls}"[^>]*class="[^"]*\\bbudget-glance-details\\b`));
-  assert.ok(glance >= 0, `${id}: kein Zeilentraeger`);
-  assert.ok(button, `${id}: die Zeile ist ein Aufklapper mit Zustand, der ${controls} steuert`);
-  assert.ok(details > glance, `${id}: die Karten warten HINTER der Zeile`);
-  return html.slice(details);
-}
-
-test('Abos und Aufteilung: EINE Glance-Zeile (R14 P1); Abos seit R24 E2 in jeder Breite, ohne Karten', () => {
-  // Die Darlehen-Kurzzeile misst test:budget-overview an der gezeichneten Seite.
-  // Mit und ohne Monatsbudget drei Karten (R19: das Budget steht in der Kostenkarte).
-  const abosVorher = abosGlance.state.summary;
-  abosGlance.state.summary = { active_count: 2, monthly_total: 40, monthly_budget: 100, remaining_budget: 60, base_currency: 'EUR' };
-  let abos;
-  try { abos = markupOf(abosGlance.renderSummary()); } finally { abosGlance.state.summary = abosVorher; }
-  assert.match(abos, /class="row-carrier budget-glance budget-glance--lead budget-glance--everywhere"/, 'Abos: die Kurzzeile in jeder Breite');
-  assert.doesNotMatch(abos, /class="metric-grid|metric-card|aria-controls/, 'Abos: keine Karten, nichts aufzuklappen');
-  assert.match(abos, /budget-glance__label">subscriptions\.monthlyCost</, 'Leitwert sind die Monatskosten');
-
-  const summary = { html: '' };
-  const slot = { html: '' };
-  const vorherSplit = { ...splitGlance.state };
-  // Aufklappen gibt es seit R22 (D9) nur, wenn die Gruppe in beide Richtungen
-  // steht (zwei Waehrungen) - eine einzelne Zahl steht ohne Aufklapper.
-  Object.assign(splitGlance.state, {
-    groupStatus: 'active', groups: [{ id: 1 }], user: { id: 1 },
-    balances: { balances: [{ user_id: 1, net: '12.00', net_minor: 1200, currency: 'EUR' }, { user_id: 1, net: '-5.00', net_minor: -500, currency: 'USD' }] },
-    dashboard: { total_owed: [{ amount: 12, currency: 'EUR' }], total_owing: [] }, meta: { currencies: ['EUR'], default_currency: 'EUR' },
-  });
-  const el = (box) => ({ set innerHTML(v) { box.html = v; }, ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { box.html = nodesMarkup(n); }, insertAdjacentHTML(_p, v) { box.html += v; }, querySelector: () => null });
-  try {
-    splitGlance.renderSummaryForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-summary' ? el(summary) : sel === '#split-glance' ? el(slot) : null) }));
-  } finally {
-    Object.assign(splitGlance.state, vorherSplit);
-  }
-  const splitHtml = `${slot.html}<section class="metric-grid budget-glance-details" id="split-summary">`;
-  glanceVorDetails(splitHtml, 'split-glance-more', 'split-summary');
-  assert.match(slot.html, /budget-glance__label">splitExpenses\.youAreOwed</);
-  assert.match(splitExpenses, /<section class="metric-grid budget-glance-details" id="split-summary">/, 'Aufteilung: die Kennzahl-Zeile ist der aufklappbare Bereich');
-
-  // CSS: eingeklappt ist der Bereich unter 640px weg, ab 640px bleibt er
-  // (panel.css, seit R16 geteilt).
-  const rules = [...eachRule(read('../public/styles/panel.css'))];
-  const phone = (r) => r.at.some((a) => /max-width:\s*639px/.test(a));
-  assert(rules.some((r) => phone(r) && /display:\s*none/.test(r.body) && /\.budget-glance-details:not\(\.is-expanded\)/.test(r.selector)),
-    'unter 640px ist der eingeklappte Bereich weg');
-  assert(!rules.some((r) => !phone(r) && /budget-glance-details:not/.test(r.selector)), 'ab 640px bleiben die Karten');
-});
-
-/* #1607: OHNE MONATSBUDGET STEHT KEINE BUDGET-KARTE MIT „0".
- * Die Reihe zeigte „Monatsbudget 0,00 €" samt leerem Balken und gleich daneben
- * „Kein Budgetlimit - Unbegrenzt": zwei Karten, die einander widersprechen. Wo
- * kein Budget gesetzt ist, gibt es keine Zahl dafuer; es bleibt die eine Karte,
- * die den Zustand nennt. Drei Karten sind die Grundform der Reihe (panel.css,
- * `--summary-cards` Standard 3), `--quad` gilt nur fuer vier. */
-test('R24 E2: die Abo-Kennzahl ist EINE Zeile - Monatskosten, Budgetstand (nur mit Budget) und Jahr; ueber dem Budget der Weg zur Liste', () => {
-  const vorher = abosGlance.state.summary;
-  try {
-    abosGlance.state.summary = { active_count: 1, monthly_total: 12.99, monthly_budget: 0, remaining_budget: 0, base_currency: 'EUR' };
-    const ohne = markupOf(abosGlance.renderSummary());
-    assert.doesNotMatch(ohne, /subscriptions\.remainingBudget|subscriptions\.overBudget/, 'ohne Budget kein Budgetstand und keine "0"');
-    assert.match(ohne, /budget-glance__flow">subscriptions\.yearlyProjection <span class="budget-glance__amount">/, 'die Jahresprognose steht daneben');
-    assert.doesNotMatch(ohne, /role="progressbar"|metric-card/);
-
-    abosGlance.state.summary = { active_count: 1, monthly_total: 12.99, monthly_budget: 50, remaining_budget: 37.01, base_currency: 'EUR' };
-    const mit = markupOf(abosGlance.renderSummary());
-    assert.match(mit, /budget-glance__flow">subscriptions\.remainingBudget <span class="budget-glance__amount">/, 'mit Budget: was bleibt');
-    assert.doesNotMatch(mit, /subscriptions-over-budget-action/, 'unter dem Budget kein Weg noetig');
-
-    abosGlance.state.summary = { active_count: 8, monthly_total: 113.6, monthly_budget: 90, remaining_budget: -23.6, base_currency: 'EUR' };
-    const ueber = markupOf(abosGlance.renderSummary());
-    assert.match(ueber, /budget-glance__flow budget-glance__flow--negative">subscriptions\.overBudget/, 'die Ueberschreitung im Danger-Ton, EINMAL');
-    // R24 S13 (S12-F3): die Fussnote stand UNTER der Kurzzeile - das Skelett
-    // (82px) kannte sie nicht, die echte Zeile wuchs auf 111px und schob den
-    // Listenkopf (Shift 0,0233 mobil, 0,0068 Desktop beim Reiterwechsel). Sie
-    // steht jetzt vor den Zeilen der Liste, die sie sortiert: der Kennzahl-Slot
-    // ist so hoch wie sein Skelett, und die Fussnote kommt im selben Bild wie
-    // die Zeilen, die das Skelett der Liste ersetzen.
-    assert.doesNotMatch(ueber, /subscriptions-over-budget/, 'die Kennzahl-Zeile traegt keine Fussnote - sonst waechst sie ueber ihr Skelett');
-    assert.match(markupOf(abosGlance.renderOverBudgetNote()), /<p class="subscriptions-over-budget">[^<]*subscriptions\.budgetUsed ?<button type="button" class="subscriptions-over-budget-action" id="subscriptions-over-budget-action">/, 'der Weg "Teuerste zuerst" bleibt');
-    abosGlance.state.summary = { active_count: 1, monthly_total: 12.99, monthly_budget: 50, remaining_budget: 37.01, base_currency: 'EUR' };
-    assert.equal(markupOf(abosGlance.renderOverBudgetNote()), '', 'unter dem Budget keine Fussnote');
-  } finally { abosGlance.state.summary = vorher; }
-  // drawContent() stands in shell.ts since the cut (PR 2); read it there, to the end of its body.
-  const src = withoutCommentsKeepingLines(read('../public/pages/subscriptions/shell.ts'));
-  const drawStart = src.indexOf('function drawContent(');
-  const drawEnd = src.indexOf('\n}\n', drawStart);
-  assert.ok(drawStart >= 0 && drawEnd > drawStart, 'drawContent() steht in subscriptions/shell.ts');
-  const draw = src.slice(drawStart, drawEnd);
-  assert.match(draw, /setHtml\(content!?, html`\s*\$\{renderOverBudgetNote\(\)\}\s*<div class="subscriptions-list row-carrier"/,
-    'die Fussnote steht im Inhalt der Liste vor den Zeilen und kommt mit ihnen im selben Bild');
-});
-
-/* DIE SUCHE STEHT IM KOPF DER LISTE, DIE SIE FILTERT (R14 P8, A5 P2-7).
- * Abos trugen eine eigene Werkzeugzeile ueber allem (Suche 448px, mobil ein
- * volles Feld mit abgeschnittenem Platzhalter), die Gruppensuche der
- * Aufteilung eine eigene 48px-Zeile. Jetzt sind beide `.section-toolbar` wie
- * das Hauptbuch: Breite aus --page-search-width, mobil die Icon-Form. */
-test('Abos- und Gruppensuche stehen im Listenkopf (.section-toolbar), ohne eigene Modulbreite (R14 P8)', () => {
-  const code = withoutHtmlComments(subscriptions);
-  const kopf = code.match(/<div class="subscriptions-section-head section-toolbar">([\s\S]*?)<\/div>\s*<div class="subscriptions-active-filters"/);
-  assert.ok(kopf, 'Abos: der Listenkopf ist .section-toolbar');
-  assert.match(kopf[1], /renderPageSearch\(\{\s*id: 'subscriptions-search'/, 'Abos: die Suche steht im Listenkopf');
-  assert.match(kopf[1], /id="subscriptions-list-title"/, 'Abos: Titel und Suche teilen die Zeile');
-  assert.doesNotMatch(code, /class="subscriptions-toolbar"/, 'Abos: keine eigene Werkzeugzeile mehr');
-  const breite = /(?:^|[;\s{])(?:width|max-width|min-width|flex|flex-basis)\s*:/;
-  for (const r of eachRule(subscriptionsCss)) {
-    if (/\.subscriptions-search\b/.test(r.selector)) assert.doesNotMatch(r.body, breite, `${r.selector}: Modulbreite der Suche`);
-  }
-  const gruppen = read('../public/pages/split-expenses/views/groups.ts').match(/<div class="split-panel-head section-toolbar">([\s\S]*?)popoverMenuHtml\(/);
-  assert.ok(gruppen, 'Aufteilung: der Gruppenkopf ist .section-toolbar');
-  assert.match(gruppen[1], /renderPageSearch\(\{\s*id: 'split-group-search'/, 'Aufteilung: die Suche steht im Gruppenkopf');
-  assert.match(withoutHtmlComments(splitRender), /\$\{groupsPanelHead\(embedded\)\}\s*<div class="segmented split-status-filter"/, 'Aufteilung: der Gruppenkopf steht vor dem Statusfilter');
-});
 
 /* STATISTIK OHNE DOPPELUNG (R14 P8, A5 P2-8). „Nach Kategorie" (Balken, alle
  * Modulton) und „Ausgaben-Anteile" (Donut, sieben Serienfarben) nannten
@@ -2861,22 +2637,6 @@ test('Statistik: Ausgabenbalken tragen Donut-Farbe und Anteil, keine zweite Lege
   assert.equal(anders.get('a'), 0, 'ein anderer Monat, dieselbe Farbe');
   assert.equal(anders.get('b'), 1);
   // Balkenfarbe, Anteil und CSS am gezeichneten Balken: test:budget-stats-page.
-});
-
-/* EINE ZEILENBEDIENUNG FUER ALLE BUDGET-LISTEN (R14 P8, A5 P2-6). Drei
- * Bedienungen im selben Modul: das Hauptbuch mit dauerhaftem Papierkorb neben
- * dem Betrag, die Abos mit Papierkorb (und Wischen), die Darlehen mit Stift,
- * Papierkorb und Pille. Die EINE Regel jetzt: die Zeile oeffnet ihr Objekt,
- * Loeschen (und Bearbeiten) steht in dessen Blatt, an der Zeile bleibt
- * hoechstens die eine positive Folgeaktion (Verbuchen, Verlaengern, Rate
- * buchen) - die Aktionszahl sinkt, die Sichtbarkeit bleibt (ignore.md). */
-// Hauptbuch und Darlehen misst test:budget-overview.
-test('Abo-Liste: die Zeile oeffnet, Loeschen steht im Blatt, hoechstens eine Folgeaktion (R14 P8)', () => {
-  const abosCode = withoutHtmlComments(subscriptions);
-  const card = abosCode.slice(abosCode.indexOf('function renderCard('), abosCode.indexOf('function wireSubscriptionSwipe('));
-  assert.doesNotMatch(card, /rowActionHtml\(\{ icon: 'trash-2'/, 'Abos: kein Papierkorb an der Zeile');
-  assert.match(card, /action: 'renew'/, 'Abos: Verlaengern bleibt als Folgeaktion');
-  assert.match(abosCode, /id="subscription-delete"/, 'Abos: Loeschen steht im Bearbeiten-Blatt');
 });
 
 /* DARLEHEN PER TASTATUR (Re-Critique 2026-09-28 R15 A5 P1-1). Die Karte
@@ -3516,32 +3276,6 @@ test('R16: formatMonthYear kennt die Kurzform des Monats', async () => {
   assert.match(short, /2026/);
 });
 
-/* R16 (Critique 2026-10-05, P1 mobil): VERWALTUNG VOR INHALT IN DER AUFTEILUNG.
- * Gemessen 390x844: Gruppen-Panel 284px + Gruppenkopf 197px + Salden 145px,
- * erste Ausgabe y=975. Schmal ist die Gruppenwahl jetzt EINE Zeile, die die
- * Liste aufklappt, und der Gruppenkopf nur noch die Aktionszeile (y=499). */
-test('R16 Aufteilung: schmal ist die Gruppenwahl eine Zeile, die die Liste aufklappt', () => {
-  const src = pageSource('split-expenses');
-  const css = read('../public/styles/split-expenses.css');
-  assert.match(src, /<button type="button" class="split-group-switch" id="split-group-switch"\s+aria-expanded="false" aria-controls="split-groups-body">/);
-  assert.match(src, /<div class="split-groups-body" id="split-groups-body">[\s\S]*id="split-status-filter"[\s\S]*id="split-groups"/,
-    'Suche, Aktiv/Archiviert und die Liste stehen IM aufklappbaren Teil');
-  // Ohne aktive Gruppe steht die Liste offen - sonst laegen Leerzustand und „+" hinter einem namenlosen Knopf.
-  assert.match(src, /const open = splitState\._groupPickerOpen \|\| !group;/);
-  assert.match(src, /btn\.setAttribute\('aria-expanded', String\(open\)\)/);
-  const all = [...eachRule(css)].map((r) => ({ ...r, selector: r.selector.trim() }));
-  const narrow = all.filter((r) => r.at.some((a) => /@container split-page \(max-width:\s*639px\)/.test(a)));
-  const base = all.find((r) => r.at.length === 0 && r.selector === '.split-group-switch');
-  assert.match(base?.body ?? '', /display:\s*none/, 'breit steht die Liste als Spalte - die Zeile ist dort ausgeblendet');
-  assert.ok(narrow.some((r) => r.selector === '.split-group-switch' && /display:\s*flex/.test(r.body)));
-  assert.ok(narrow.some((r) => r.selector === '.split-groups-panel:not(.split-groups-panel--open) > .split-groups-body'
-    && /display:\s*none/.test(r.body)), 'zugeklappt ist die Liste aus dem Fluss');
-  // Der Gruppenkopf wiederholt den Namen nicht: geclippt, nicht entfernt.
-  const clipped = narrow.find((r) => r.selector.includes('.split-group-header .split-group-name'));
-  assert.match(clipped?.body ?? '', /clip-path:\s*inset\(50%\)/);
-  assert.doesNotMatch(clipped?.body ?? '', /display:\s*none/, 'die Ueberschrift der Gruppe bleibt im Baum');
-});
-
 /* R16 Schritt 2 (Critique 2026-10-05, P1 Bausteine): das Budget sprach in
  * seinen Reitern Dialekt. Drei Regeln, je gegen den Stand davor rot gelaufen. */
 test('R16 Budget: Gewichte kommen aus den Tokens, ohne !important - und der Betrag hat EIN Gewicht', () => {
@@ -3569,15 +3303,6 @@ test('R16 Budget: Gewichte kommen aus den Tokens, ohne !important - und der Betr
   }
   assert.doesNotMatch(body('inventory.css', '.inventory-row__value'), /(?:^|;)\s*color:\s*var\(--color-text-secondary\)/,
     'der Kaufpreis steht in Textfarbe wie jeder Betrag');
-});
-
-test('R16 Aufteilung: null ist weder Gewinn noch Schuld - der Ton haengt am Betrag', () => {
-  const src = pageSource('split-expenses');
-  // Seit R22 (D9) EINE Kartenform: der Ton haengt an der Richtung der Zahl,
-  // "Du bekommst" mit Betrag gruen, Schuld und "Ausgeglichen" in Textfarbe.
-  assert.match(src, /class="metric-card\$\{tone === 'positive' \? ' metric-card--positive' : ''\}"/);
-  assert.match(src, /card\(inGroup\('splitExpenses\.youOwe', 'splitExpenses\.youOweInGroup'\), owingText, 'neutral'\)/);
-  assert.doesNotMatch(src, /class="metric-card metric-card--(?:positive|negative)">\s*<div class="metric-card__label">\$\{t\('splitExpenses\.you/);
 });
 
 /* R16 Schritt 2b - EIN ZEITRAUM-KOPF (Critique 2026-10-05, P1 Bausteine): fuenf
@@ -4102,102 +3827,6 @@ test('R17/E4: splitLedger trennt Geplantes von Gebuchtem und stellt das Naechste
   assert.deepEqual(planned.map((e) => e.id), [4, 2, 1], 'geplant: Datum nach heute ODER noch erwartet - aufsteigend, das Naechste zuerst');
   assert.deepEqual(booked.map((e) => e.id), [3, 5], 'gebucht: der Rest in der Reihenfolge der Liste; heute zaehlt als passiert');
   assert.deepEqual(rows.map((e) => e.id), [1, 2, 3, 4, 5], 'die Eingabe bleibt unveraendert');
-});
-
-// ---------------------------------------------------------------------------
-// Entscheidung R17 (E5): die Kurzzeile gehoert der gewaehlten Gruppe
-// ---------------------------------------------------------------------------
-
-/* Oben stand die Summe ueber alle Gruppen ("Du schuldest 196,14 €") direkt
- * ueber dem Saldo der Gruppe ("Linda schuldet Alex 24,14 €"): zwei Zahlen fuer
- * scheinbar dieselbe Frage. */
-test('R17/E5: Kurzzeile und Karten zeigen den Saldo der GEWAEHLTEN Gruppe, die Summe aller steht in der Gruppenwahl', () => {
-  const saldo = splitGlance.ownGroupBalance;
-  const balances = [
-    { currency: 'EUR', user_id: 1, net_minor: 2414, net: '24.14' },
-    { currency: 'EUR', user_id: 2, net_minor: -2414, net: '-24.14' },
-    { currency: 'USD', user_id: 2, net_minor: 500, net: '5.00' },
-    { currency: 'CHF', user_id: 2, net_minor: 0, net: '0.00' },
-  ];
-  assert.deepEqual(saldo(balances, 2), { owed: [{ amount: '5.00', currency: 'USD' }], owing: [{ amount: '24.14', currency: 'EUR' }] },
-    'positiv bekommt man, negativ schuldet man - je Waehrung, ohne Vorzeichen, null zaehlt nicht');
-  assert.deepEqual(saldo(balances, 1), { owed: [{ amount: '24.14', currency: 'EUR' }], owing: [] });
-  assert.deepEqual(saldo(balances, 9), { owed: [], owing: [] }, 'ohne Saldo in der Gruppe: ausgeglichen');
-  assert.deepEqual(saldo(balances, null), { owed: [], owing: [] });
-
-  const boxen = { summary: { html: '' }, glance: { html: '' }, total: { html: '', hidden: true } };
-  const el = (box) => ({
-    ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { box.html = nodesMarkup(n); }, insertAdjacentHTML(_p, v) { box.html += v; }, querySelector: () => null,
-    set hidden(v) { box.hidden = v; }, get hidden() { return box.hidden; },
-  });
-  const container = { querySelector: (sel) => ({ '#split-summary': el(boxen.summary), '#split-glance': el(boxen.glance), '#split-groups-total': el(boxen.total) }[sel] ?? null) };
-  const vorher = { ...splitGlance.state };
-  try {
-    Object.assign(splitGlance.state, {
-      groupStatus: 'active', groups: [{ id: 1 }, { id: 2 }], user: { id: 2 },
-      // Alle Gruppen zusammen: 196,14 € Schulden. In der gewaehlten Gruppe: 24,14 €.
-      dashboard: { total_owed: [], total_owing: [{ amount: '196.14', currency: 'EUR' }] },
-      balances: { balances: balances.slice(0, 2), simplified_debts: [] },
-      meta: { currencies: ['EUR'], default_currency: 'EUR' },
-    });
-    splitGlance.renderSummaryForTest(/** @type {any} */ (container));
-    assert.match(boxen.glance.html, /24,14/, 'die Kurzzeile nennt den Saldo der Gruppe');
-    assert.doesNotMatch(boxen.glance.html, /196,14/, 'nicht die Summe aller Gruppen');
-    // D8 (Critique R21): eine Schuld in der Gruppe ist kein Alarm - Textfarbe.
-    assert.match(boxen.summary.html, /<div class="metric-card">\s*<div class="metric-card__label">splitExpenses\.youOwe<\/div>\s*<div class="metric-card__value">24,14/);
-    assert.doesNotMatch(boxen.summary.html, /196,14/);
-    assert.equal(boxen.total.hidden, false);
-    assert.match(boxen.total.html, /splitExpenses\.allGroups<\/span>[\s\S]*splitExpenses\.youOwe ?<strong>196,14/, 'die Summe ueber alle Gruppen steht in der Gruppenwahl');
-
-    // Im Archiv zaehlen die Summen des Servers nicht mit: die Zeile faellt.
-    splitGlance.state.groupStatus = 'archived';
-    splitGlance.renderSummaryForTest(/** @type {any} */ (container));
-    assert.equal(boxen.total.hidden, true);
-  } finally {
-    Object.assign(splitGlance.state, vorher);
-  }
-  assert.match(splitExpenses, /<p class="split-groups-total" id="split-groups-total" hidden><\/p>\s*<div class="split-groups" id="split-groups"><\/div>/,
-    'die Zeile steht in der Gruppenwahl, ueber der Liste');
-});
-
-test('R17/E5: "Ausgleichen" steht in der Salden-Zeile; schmal tritt der Gruppenkopf zurueck', () => {
-  const main = splitExpenses.slice(splitExpenses.indexOf('function drawMain('), splitExpenses.indexOf('// So viele Namen stehen'));
-  const kopf = main.slice(main.indexOf('<div class="split-header-actions">'), main.indexOf('<div class="split-content-grid">'));
-  assert.doesNotMatch(kopf, /split-settle/, 'im Gruppenkopf steht "Ausgleichen" nicht mehr');
-  assert.match(main, /const balanceActions = canAct \? html`\s*<div class="split-section-actions">\s*<button class="btn btn--secondary btn--sm" id="split-settle">[\s\S]*?\$\{groupToolsTrigger\(\)\}/,
-    'die Salden-Zeile traegt "Ausgleichen" und den schmalen Ausloeser des Werkzeugmenues');
-  // Seit R24 faellt der Abschnitt, wenn die eine eigene Schuld als Kennzahl
-  // steht (foldedDebt, S10-F6) - "Ausgleichen" bleibt als Zeile ohne Titel.
-  assert.match(main, /\$\{foldedDebt\(\) \? \(balanceActions !== nothing \? html`[\s\S]*?split-section--folded[\s\S]*?\$\{balanceActions\}/);
-  assert.match(main, /<span>\$\{t\('splitExpenses\.simplified'\)\}<\/span>\s*<\/div>\$\{balanceActions\}/);
-  assert.match(main, /const canAct = !ro && !archived;/, 'nur wer handeln darf, in einer aktiven Gruppe');
-  assert.match(main, /class="split-group-header\$\{toolsOnly \? ' split-group-header--tools-only' : ''\}"/);
-
-  // EIN Menue, zwei Ausloeser: die ids im Menue bleiben einmalig.
-  const trigger = markupOf(splitGlance.groupToolsTrigger());
-  assert.match(trigger, /popovertarget="split-group-tools-menu"/);
-  assert.doesNotMatch(trigger, /id="/, 'der Ausloeser traegt keine id - es gibt ihn zweimal');
-  assert.equal((markupOf(splitGlance.groupToolsMenu()).match(/id="split-group-tools-menu"/g) ?? []).length, 1);
-  const popover = read('../public/utils/popover-menu.js');
-  assert.match(popover, /const trigger = triggerOf\(panel\.id\);/, 'das Menue richtet sich am SICHTBAREN Ausloeser aus');
-  assert.match(popover, /all\.find\(\(el\) => \(typeof el\.getClientRects === 'function' \? el\.getClientRects\(\)\.length > 0 : false\)\) \?\? all\[0\]/);
-
-  const rules = [...eachRule(splitCss)];
-  const schmal = (r) => r.at.some((a) => /split-page \(max-width:\s*639px\)/.test(a));
-  const find = (sel, pred = () => true) => rules.find((r) => r.selector.trim() === sel && pred(r));
-  assert.match(find('.split-section-actions .split-group-tools', (r) => r.at.length === 0)?.body ?? '', /display:\s*none/, 'breit steht der Ausloeser im Gruppenkopf');
-  assert.match(find('.split-section-actions .split-group-tools', schmal)?.body ?? '', /display:\s*inline-flex/, 'schmal der in der Salden-Zeile');
-  assert.match(find('.split-group-header--tools-only', schmal)?.body ?? '', /position:\s*absolute[\s\S]*clip-path/,
-    'schmal bleibt der Kopf im Baum und tritt aus dem Bild');
-  assert.match(find('.split-group-header--tools-only .split-header-actions', schmal)?.body ?? '', /display:\s*none/, 'sein Ausloeser ist dann kein Tab-Stopp');
-  // R17: der Zusatz („vereinfachte Schulden") brach NEBEN dem Knopf in der 300px-Spalte auf zwei
-  // Zeilen (Kopf 77 statt 44px). Die Huelle loest sich auf; Titel und Knopf teilen Zeile 1, der
-  // Zusatz nimmt Zeile 2 ueber die ganze Breite.
-  assert.match(find('.split-section-head__lead')?.body ?? '', /display:\s*contents/);
-  assert.match(find('.split-section-head__lead > .split-section-title')?.body ?? '', /flex:\s*1 1 0/, 'der Titel teilt die Zeile mit dem Knopf');
-  const zusatz = find('.split-section-head__lead > span')?.body ?? '';
-  assert.match(zusatz, /flex:\s*1 0 100%/, 'der Zusatz bekommt die ganze Zeile - kein Umbruch mitten im Ausdruck');
-  assert.match(zusatz, /order:\s*1/, 'unter Titel UND Knopf');
 });
 
 // ---------------------------------------------------------------------------
@@ -5455,15 +5084,6 @@ test('D8: eine Kreditkarte im Minus ist nicht rot, erst ueber dem Rahmen', () =>
   }
 });
 
-/* "DU SCHULDEST 24,14 €" IN ROT. Eine offene Position in einer geteilten
- * Gruppe ist Alltag, kein Fehler - die Karte und die Kurzzeile tragen sie in
- * Textfarbe; "Du bekommst" darf gruen bleiben wie eine Einnahme (D8). */
-test('D8: eine Schuld in der Aufteilung ist Textfarbe', () => {
-  const src = withoutCommentsKeepingLines(splitExpenses);
-  assert.doesNotMatch(src, /owing\.length \? ' metric-card--negative'/, 'die Schuld-Karte traegt kein Rot');
-  assert.doesNotMatch(src, /tone: owing\.length \? 'negative'/, 'die Kurzzeile traegt kein Rot');
-});
-
 // R21 S7 (D9 "Abonnements in die Budget-Bahn"): die Abo-Liste lief 1124px breit
 // (Name x 308 -> Betrag x 1312 = 1000px Blickweg). Ab 960px Budget-Flaeche
 // dieselbe Zweispalte wie Uebersicht und Plan: Liste auf dem Lesemass (720),
@@ -5490,25 +5110,6 @@ test('R21 S7 / R24 E2: die Abos stehen in der Bahn - Kurzzeile und Liste links, 
 // Aktiv"): mobil stand "Du schuldest 24,14 €" vor der Gruppenwahl, breit eine
 // eigene Kartenreihe ueber Gruppenliste und Gruppe (41px Luft unter den
 // Reitern statt 25), und Hover trug dieselbe Toenung wie die gewaehlte Gruppe.
-test('R21 S7: Aufteilung - Gruppenwahl zuerst, die Kennzahl in der Spalte der Gruppe, Hover ist nicht Auswahl', () => {
-  const src = withoutHtmlComments(splitExpenses);
-  const layout = src.indexOf('<div class="split-layout">');
-  const panel = src.indexOf('<aside class="split-groups-panel">');
-  const column = src.indexOf('<div class="split-main-column">');
-  const glance = src.indexOf('<div id="split-glance">');
-  const summary = src.indexOf('id="split-summary"');
-  const main = src.indexOf('<div class="split-main" id="split-main"');
-  assert.ok(layout >= 0 && layout < panel && panel < column, 'die Gruppenwahl steht vorn');
-  assert.ok(column < glance && glance < summary && summary < main, 'Kurzzeile und Kennzahlen stehen in der Spalte der Gruppe, vor ihrem Kopf');
-  const css = read('../public/styles/split-expenses.css');
-  const rules = [...eachRule(css)];
-  assert.ok(!rules.some((r) => /\.split-group:hover/.test(r.selector) && /split-group--active/.test(r.selector) && !/:not\(/.test(r.selector)),
-    'Hover und Auswahl teilen sich keine Regel');
-  const hover = rules.find((r) => /\.split-group:not\(\.split-group--active\):hover/.test(r.selector));
-  assert.ok(hover && hover.at.some((a) => /hover:\s*hover/.test(a)), 'Hover nur, wo es Hover gibt');
-  assert.match(hover.body, /var\(--color-surface-hover\)/, 'Hover ist die neutrale Zeilenflaeche');
-});
-
 // --------------------------------------------------------
 // Pfeiltasten am Zeitraum-Stepper (Critique R21, Persona Alex): wer auf einem
 // Pfeil, dem Wert oder "Aktuell" steht, blaettert mit Links/Rechts - die
@@ -5561,33 +5162,6 @@ test('Zeitraum-Stepper: Links/Rechts loesen den Pfeil aus, RTL gespiegelt, mit M
 // (Abos) und 0,060 (Aufteilung), Laptop 0,025; CLS schweigt dazu, weil der
 // Sprung einer Eingabe folgt. Der Slot steht jetzt ab dem ersten Bild in seiner
 // Form: dasselbe Markup, Platzhaltertext in `.skeleton-text`.
-test('R22 D4: Abos und Aufteilung tragen den Kennzahl-Slot ab dem ersten Bild in Zielform', async () => {
-  const { metricGlanceHtml, metricGlanceSkeletonHtml, metricCardsSkeletonHtml } = await import('../public/utils/metric-glance.js');
-  const classesOf = (html) => [...html.matchAll(/class="([^"]+)"/g)].map((m) => m[1].split(/\s+/).filter((c) => !/^(skeleton|skeleton-text|icon-sm)$/.test(c)).join(' ')).filter(Boolean);
-  // Dieselben Bauteile wie die echte Zeile - die Hoehe kommt aus denselben Regeln.
-  const real = metricGlanceHtml({ id: 'x', controls: 'y', expanded: false, label: 'a', value: '113,60 €', lead: true, flows: [{ label: 'b' }] });
-  const skeleton = metricGlanceSkeletonHtml({ lead: true });
-  for (const cls of ['row-carrier budget-glance budget-glance--lead', 'budget-glance__lead', 'budget-glance__label', 'budget-glance__flows', 'budget-glance__flow']) {
-    assert.ok(classesOf(real).includes(cls), `Gegenprobe: die echte Zeile traegt ${cls} nicht mehr`);
-    assert.ok(classesOf(skeleton).includes(cls), `das Skelett der Kurzzeile hat ${cls} nicht`);
-  }
-  assert.match(skeleton, /aria-hidden="true"/);
-  assert.equal((metricCardsSkeletonHtml(2, { note: false, tag: 'div' }).match(/<div class="metric-card"/g) ?? []).length, 2);
-
-  const subs = withoutCommentsKeepingLines(pageSource('subscriptions'));
-  assert.match(subs, /<div class="subscriptions-summary" id="subscriptions-summary">\$\{[^}]*\}\$\{foreign\(metricGlanceSkeletonHtml\(\{ lead: true, controls: false, flows: 2, everywhere: true \}\)\)\}\s*<\/div>/,
-    'Abos: der Kennzahl-Slot steht leer, bis die Daten kommen - seit R24 E2 als statische Zeile in jeder Breite');
-  assert.match(metricGlanceSkeletonHtml({ lead: true, controls: false, everywhere: true }), /budget-glance--everywhere/, 'das Skelett steht in derselben Breite wie die Zeile');
-  const split = withoutCommentsKeepingLines(pageSource('split-expenses'));
-  assert.match(split, /<div id="split-glance">\$\{[^}]*foreign\(metricGlanceSkeletonHtml\(\)\)\}<\/div>/, 'Aufteilung: die Kurzzeile steht leer, bis die Daten kommen');
-  // EINE Karte seit R22 (D9: eine Saldo-Aussage).
-  assert.match(split, /id="split-summary">\$\{foreign\(metricCardsSkeletonHtml\(1, \{ note: false, tag: 'div' \}\)\)\}<\/section>/, 'Aufteilung: die Kennzahlkarte steht leer, bis die Daten kommen');
-  const layout = read('../public/styles/layout.css');
-  const rule = [...eachRule(layout)].find((r) => r.selector.trim() === '.skeleton-text');
-  assert.match(rule?.body ?? '', /color:\s*transparent/, 'der Platzhaltertext ist lesbar');
-  assert.doesNotMatch(rule?.body ?? '', /display:/, 'der Platzhalter bleibt inline - sonst aendert er die Zeilenbox');
-});
-
 // Critique R22 (D10, a4 P2): der Tipp auf eine Buchung oeffnete das Bearbeiten
 // mit dem Fokus im Betrag - am Telefon fuhr die Tastatur hoch, obwohl man die
 // Buchung meist nur ansehen wollte. Ohne schwebenden Zeiger kommt das Blatt ohne

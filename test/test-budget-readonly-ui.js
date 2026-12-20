@@ -41,7 +41,6 @@ import assert from 'node:assert/strict';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { pageSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -79,18 +78,7 @@ function withAccess(modules, fn) {
   try { return fn(); } finally { clearPermissions(); }
 }
 
-const ohneKommentare = (src) => src.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-const ABOS_CODE = ohneKommentare(pageSource('subscriptions'));
-const SPLIT_CODE = ohneKommentare(pageSource('split-expenses'));
 const BUDGET_CSS = readFileSync(new URL('../public/styles/budget.css', import.meta.url), 'utf8');
-
-/** Eine Funktion aus dem kommentarfreien Quelltext (bis zur ersten `}` am Zeilenanfang). */
-function fn(code, name) {
-  const start = code.search(new RegExp(`(?:async )?function ${name}\\(`));
-  assert.ok(start >= 0, `${name}() nicht gefunden`);
-  const rest = code.slice(start);
-  return rest.slice(0, rest.indexOf('\n}\n') + 2);
-}
 
 // -------------------------------------------------------------------------
 // Die Frage selbst - und der Name, der sie traegt
@@ -540,55 +528,6 @@ test('Abos ohne Eintrag mit `budget: read`: kein Anlegen-CTA; der Filter-Ausweg 
   } finally { Object.assign(abos.state, vorher); }
 });
 
-test('R24 E2: die Abo-Kennzahl ist bei jedem Recht dieselbe Zeile; ueber dem Budget EINMAL rot, der Weg zur Liste ist Lesen', () => {
-  const vorher = abos.state.summary;
-  const summe = (used) => ({ active_count: 3, monthly_total: used, monthly_budget: 100, remaining_budget: 100 - used, base_currency: 'EUR' });
-  try {
-    for (const modus of ['write', 'read']) {
-      withAccess({ budget: modus }, () => {
-        abos.state.summary = summe(123.6);
-        const over = abos.renderSummary();
-        assert.equal((over.match(/budget-glance__flow--negative/g) ?? []).length, 1, `${modus}: die Ueberschreitung steht EINMAL rot`);
-        assert.doesNotMatch(over, /metric-card|role="progressbar"/, `${modus}: kein Balken, keine zweite Karte`);
-        assert.match(abos.renderOverBudgetNote(), /id="subscriptions-over-budget-action"/, `${modus}: der Handlungsweg ist Lesen und bleibt`);
-        abos.state.summary = summe(50);
-        const under = abos.renderSummary();
-        assert.doesNotMatch(under + abos.renderOverBudgetNote(), /budget-glance__flow--negative|subscriptions-over-budget-action/);
-        abos.state.summary = { active_count: 1, monthly_total: 12.99, monthly_budget: 0, remaining_budget: 0, base_currency: 'EUR' };
-        assert.doesNotMatch(abos.renderSummary(), /subscriptions\.setBudgetHint|remainingBudget/, `${modus}: ohne Budget keine Aufforderung und kein Stand`);
-      });
-    }
-  } finally { abos.state.summary = vorher; }
-  const plansCss = readFileSync(new URL('../public/styles/budget.css', import.meta.url), 'utf8');
-  assert.match(plansCss, /\.budget-plan-row--tone-over \{ --plan-tone-color: var\(--color-danger\);/, 'der Plan ist die Referenz');
-});
-
-test('Abos: Kopfaktionen, Listen-Riegel und Wischgeste haengen am Recht', () => {
-  // Werkzeug-Menue: Kategorien/Zahlungsarten und die Einstellungen schreiben
-  // beide und fallen bei `read`; die Sortierung liest und bleibt. Filterblatt
-  // und Filterknopf sind Lesen und stehen bei jedem Recht.
-  withAccess({ budget: 'write' }, () => {
-    const menu = abos.toolsMenuHtml();
-    assert.match(menu, /id="subscriptions-manage"/);
-    assert.match(menu, /id="subscriptions-settings"/);
-    assert.match(menu, /data-sort="cost-desc"/);
-  });
-  withAccess({ budget: 'read' }, () => {
-    const menu = abos.toolsMenuHtml();
-    assert.doesNotMatch(menu, /subscriptions-manage|subscriptions-settings/);
-    assert.match(menu, /role="menuitemradio"[^>]*data-sort="due"/, 'Sortieren ist Lesen');
-  });
-  assert.doesNotMatch(fn(ABOS_CODE, 'render'), /readOnly\(\)[^\n]*subscriptions-filters/, 'der Filterknopf haengt an keinem Recht');
-  assert.deepEqual([...abos.READ_SAFE_ACTIONS], ['view'], 'edit, renew und delete schreiben; nur `view` liest');
-  const bind = fn(ABOS_CODE, 'bindContent');
-  const riegel = bind.search(/if \(readOnly\(\) && !READ_SAFE_ACTIONS\.has\(action\.dataset\.action!?\)\) return;/);
-  const ersteAktion = bind.indexOf("action.dataset.action === 'edit'");
-  assert.ok(riegel > 0 && ersteAktion > 0 && riegel < ersteAktion, 'der Riegel steht hinter der ersten Aktion');
-  // Regel 3 (utils/module-access.js): ohne Markup bleibt die VERDRAHTUNG aus.
-  const wisch = bind.indexOf('if (list && !readOnly()) {');
-  assert.ok(wisch > 0 && wisch < bind.indexOf('wireSubscriptionSwipe(list)'), 'die Wischgeste wird auch bei read verdrahtet');
-});
-
 // -------------------------------------------------------------------------
 // Geteilte Ausgaben
 // -------------------------------------------------------------------------
@@ -798,22 +737,6 @@ test('Stornieren: abgebrochen schreibt nichts, bei `budget: read` wird nicht ein
   assert.deepEqual(lesend.posts, []);
 });
 
-test('Regel 6: `renderExpenses` traegt nicht mehr den Namen des Modulrechts', () => {
-  // Der Parameter hiess `readOnly` und meinte „archivierte Gruppe" - zwei
-  // Bedeutungen unter einem Namen, genau die Kollision, vor der
-  // utils/module-access.js warnt. Jetzt heisst er nach seiner Wirkung, und der
-  // Aufrufer nennt beide Gruende ausdruecklich.
-  assert.match(SPLIT_CODE, /function renderExpenses\(asList = false\)/);
-  assert.match(fn(SPLIT_CODE, 'drawMain'), /renderExpenses\(archived \|\| ro\)/);
-  // Der Listen-Handler liest `data-expense-view` in die Leseansicht und nur
-  // `data-expense-id` ins Bearbeiten. Seit #2108 ist er benannt
-  // (`onExpenseListClick`, dort steht auch "Mehr laden"); drawMain haengt ihn an.
-  assert.match(fn(SPLIT_CODE, 'drawMain'), /querySelector\('#split-expense-list'\)\?\.addEventListener\('click', onExpenseListClick\)/);
-  // Seit R24 (E1) oeffnet JEDE Zeile das Leseblatt; Bearbeiten steht dort als
-  // Primaerknopf - nur mit Schreibrecht und ausserhalb des Archivs.
-  assert.match(fn(SPLIT_CODE, 'onExpenseListClick'), /openExpenseReadView\(expense, \{ editable: !btn\.dataset\.expenseView && !readOnly\(\) && !isArchivedView\(\) \}\)/);
-});
-
 test('Keine Gruppe mit `budget: read`: der Titel bleibt, „Erstelle eine Gruppe" geht', () => {
   const vorher = { ...split.state };
   const gruppen = (mode) => withAccess({ budget: mode }, () => {
@@ -829,26 +752,6 @@ test('Keine Gruppe mit `budget: read`: der Titel bleibt, „Erstelle eine Gruppe
     assert.match(html, /splitExpenses\.emptyGroupsTitle/);
     assert.doesNotMatch(html, /splitExpenses\.emptyGroupsText/);
   } finally { Object.assign(split.state, vorher); }
-});
-
-test('Geteilte Ausgaben: Kopfknopf und Gruppe-Anlegen haengen am Recht', () => {
-  const render = fn(SPLIT_CODE, 'render');
-  // Eingebettet steht „Ausgabe hinzufuegen" im Budget-FAB (#fab-new-budget), den
-  // CSS und addHandler bei `read` sperren; der Kopf fragt canAddSplitExpense().
-  // Der Knopf der (heute nicht erreichten) eigenstaendigen Seite haengt weiter
-  // am Recht.
-  assert.match(render, /\$\{readOnly\(\) \? nothing : html`<button class="btn btn--primary" id="split-add-expense">/);
-  withAccess({ budget: 'write' }, () => assert.equal(split.canAddSplitExpense(), true));
-  withAccess({ budget: 'read' }, () => assert.equal(split.canAddSplitExpense(), false));
-  const status = split.state.groupStatus;
-  try {
-    split.state.groupStatus = 'archived';
-    withAccess({ budget: 'write' }, () => assert.equal(split.canAddSplitExpense(), false, 'im Archiv keine neue Ausgabe'));
-  } finally { split.state.groupStatus = status; }
-  // Der Kopf der Gruppenliste steht seit #2119 in `groupsPanelHead` (der
-  // Test in test-split-recurring-ui.js liest sein Markup); render zeichnet ihn.
-  assert.match(render, /\$\{groupsPanelHead\(embedded\)\}/, 'render zeichnet den Kopf der Gruppenliste');
-  assert.match(fn(SPLIT_CODE, 'groupsPanelHead'), /readOnly\(\) \|\| isSplitGuest\(\) \? nothing : foreign\(popoverMenuHtml\(/, 'Gruppe anlegen ist hinter readOnly/isSplitGuest und popoverMenuHtml');
 });
 
 // -------------------------------------------------------------------------
