@@ -8,7 +8,7 @@ import { html, nothing } from 'lit-html';
 import { REQUIRED_MARK } from '/utils/html.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
-import { openModal as openSharedModal, wireBlurValidation, closeModal as closeSharedModal, reportFieldError, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, wireBlurValidation, reportFieldError } from '/components/modal.js';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
 import { ingredientRowHTML } from '/utils/ingredient-row.js';
 import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-meal-types.js';
@@ -19,6 +19,7 @@ import { state, recipesMod } from '../state.ts';
 import { renderRecipeList } from '../views/list.ts';
 import { selectOwnRecipe } from '../views/select.ts';
 import { reportError } from '../errors.ts';
+import type { DialogHandle } from '/components/modal.js';
 import type { Recipe, RecipeIngredient } from '../types.ts';
 import { showToast } from '/utils/toast-show.js';
 
@@ -59,7 +60,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
   if (readOnly()) return;
   const isEdit = mode === 'edit';
 
-  openSharedModal({
+  const dialog: DialogHandle = openSharedModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('recipes.editRecipe') : t('recipes.addRecipe'),
     size: 'md',
@@ -236,12 +237,12 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         btn.closest('.ingredient-row')?.remove();
       });
 
-      panel.querySelector('#recipe-cancel')?.addEventListener('click', closeModal);
+      panel.querySelector('#recipe-cancel')?.addEventListener('click', () => dialog.close());
       panel.querySelector('#recipe-delete')?.addEventListener('click', () => {
-        closeModal({ force: true });
+        dialog.close({ force: true });
         removeRecipe(recipe!);
       });
-      panel.querySelector('#recipe-save')?.addEventListener('click', () => saveRecipe(panel, mode, recipe));
+      panel.querySelector('#recipe-save')?.addEventListener('click', () => saveRecipe(panel, mode, recipe, dialog));
       // Pflichtfelder melden sich beim Verlassen inline (geteiltes Muster).
       wireBlurValidation(panel);
 
@@ -250,13 +251,8 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
   });
 }
 
-// Reicht `context` durch (#1997): ein Wrapper, der nur `force` weitergibt,
-// schloesse nach einer spaeten Antwort wieder den Dialog, der gerade offen ist.
-function closeModal({ force = false, context = null }: { force?: boolean; context?: ReturnType<typeof captureModalContext> | null } = {}) {
-  return closeSharedModal({ force, context });
-}
-
-export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => string | null | undefined }, mode: string, recipe: Recipe | null) {
+/** `dialog` ist der Griff des Formulars: die spaete Antwort schliesst nur dieses (#1997). */
+export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => string | null | undefined }, mode: string, recipe: Recipe | null, dialog: DialogHandle) {
   // Die Rechte koennen sich aendern, waehrend der Dialog offen steht.
   if (readOnly()) return;
   const saveBtn = panel.querySelector<HTMLButtonElement>('#recipe-save')!;
@@ -294,7 +290,6 @@ export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => strin
   const bildFeld = bildStand === undefined ? {} : { image_data: bildStand };
 
   saveBtn.disabled = true;
-  const dialog = captureModalContext();
   const owner = recipesMod._container;
 
   try {
@@ -313,7 +308,7 @@ export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => strin
 
     // Nur diesen Dialog: einen inzwischen geoeffneten anderen laesst die
     // spaete Antwort stehen (#1997).
-    closeModal({ force: true, context: dialog });
+    dialog.close({ force: true });
     renderRecipeList({ repaint: true });
     // In der Spalte steht das neue Rezept gleich rechts - wie eine neue Notiz
     // in Notizen. Darunter bleibt die Liste, wie sie war.

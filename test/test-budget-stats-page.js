@@ -15,10 +15,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withBudget, entryRow, settle } from './budget-harness.js';
-import { stylesheet, token, DESKTOP } from './css-cascade.js';
+import { stylesheet, token, sheet, elementOf, DESKTOP, PHONE } from './css-cascade.js';
 import { mediaQueries } from './overview-harness/stage.js';
 import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, TEXTURED_SERIES } from '../public/utils/budget-category-colors.js';
 import { sharePercent } from '../public/utils/money.js';
+import { contrastRatio } from '../public/utils/contrast.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 /** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */
@@ -101,6 +102,15 @@ function grid(/** @type {Page} */ page) {
   const labels = $$(page, '#budget-stats-trend text.chart__axis--y');
   return labels.map((el) => ({ value: Number(String(el.textContent).replace(/[^\d]/g, '')), y: Number(el.getAttribute('y')) }));
 }
+
+test('Am Telefon stehen alle drei Abschnitte der Statistik: das Einklappen gehoert der Uebersicht', async () => {
+  const css = stylesheet('../public/styles/budget.css');
+  await withStats({ '2026-10': OKTOBER, '2026-09': SEPTEMBER }, async (page) => {
+    const sections = $$(page, '.budget-chart-section');
+    assert.equal(sections.length, 3);
+    for (const section of sections) assert.notEqual(css.value(section, 'display', { env: PHONE }), 'none', text(section.querySelector('h2')));
+  });
+});
 
 // --------------------------------------------------------
 // Verlauf: Textalternative, Achse im Bild, Ablesen ohne Zeigegeraet
@@ -598,4 +608,92 @@ test('die Buehne beantwortet keine Abfrage still falsch: unbekannte Syntax, Einh
   assert.equal(at('(pointer: coarse)').matches, false, 'ein vorgegebenes Merkmal mit anderem Wert ist nicht erfuellt');
   assert.throws(() => at('(orientation: portrait)'), /versteht die Buehne nicht/, 'ein Merkmal ohne Vorgabe');
   assert.throws(() => at('(min-width: 900px), (orientation: portrait)'), /versteht die Buehne nicht/, 'auch hinter einem Treffer');
+});
+
+test('Verlauf: "Heute" steht ueber der obersten Linie, Flaeche und Punktwerte sind lesbar, gestrichelt ist nur die Zukunft', async () => {
+  const css = stylesheet('../public/styles/budget.css');
+  await withStats(MONATE, async (page) => {
+    const value = (/** @type {string} */ sel, /** @type {string} */ prop) => css.value($(page, sel), prop, { env: DESKTOP });
+    const label = $(page, '.budget-stats__today-label');
+    const top = Math.min(...[...page.container.querySelectorAll('#budget-stats-trend svg line')].map((l) => Number(l.getAttribute('y1'))));
+    assert.ok(Number(label.getAttribute('y')) <= top && /^-/.test(String(label.getAttribute('dy'))), `${label.getAttribute('y')} gegen ${top}`);
+    assert.notEqual(label.getAttribute('dominant-baseline'), 'hanging');
+    assert.ok($(page, '.budget-stats__card .budget-stats__trend-wrap'), 'das Diagramm steht auf einem Traeger');
+    assert.deepEqual([value('.budget-stats__card', 'background-color'), value('.budget-stats__card', 'border-radius')], [token('--color-surface'), token('--radius-lg')]);
+    assert.equal($(page, '.budget-stats__area').getAttribute('fill'), `url(#${$(page, 'linearGradient').id})`);
+    assert.equal(value('.budget-stats__area-to', 'stop-opacity'), '0', 'die Flaeche laeuft auf 0 aus');
+    // Punkt mit Wert: in der Gruppe, die sich einzeichnet, in Textfarbe mit Hof.
+    assert.ok($(page, 'g.budget-stats__lines text.budget-stats__mark-value'));
+    assert.equal(value('.budget-stats__mark-value', 'fill'), token('--color-text-primary'));
+    assert.equal(value('.budget-stats__mark-value', 'paint-order'), 'stroke');
+    for (const [kind, tone] of /** @type {const} */ ([['income', '--color-success'], ['expense', '--color-text-secondary']])) {
+      const stroke = String(value(`.budget-stats__line--${kind}`, 'stroke'));
+      assert.equal(stroke, token(tone), kind);
+      assert.ok(Number(contrastRatio(stroke, token('--color-surface'))) >= 3, `${kind}: Grafikkontrast 3:1`);
+      const dark = elementOf('<html data-theme="dark"></html>', 'html');
+      const inDark = (/** @type {string} */ name) => sheet('tokens.css').resolve(`var(${name})`, dark);
+      assert.notEqual(inDark('--color-surface'), token('--color-surface'), 'Vorbedingung: die Werte des dunklen Themes');
+      assert.ok(Number(contrastRatio(inDark(tone), inDark('--color-surface'))) >= 3, `${kind}: 3:1 auch im dunklen Theme`);
+      assert.deepEqual([value(`.budget-stats__line--${kind}`, 'stroke-linejoin'), value(`.budget-stats__line--${kind}`, 'stroke-linecap')], ['round', 'round']);
+    }
+    for (const el of $$(page, '#budget-stats-trend *')) {
+      assert.equal(el.getAttribute('stroke-dasharray'), null, `${el.className}: das Strichmuster steht im Stylesheet`);
+      if (!el.classList.contains('budget-stats__future')) assert.equal(css.value(el, 'stroke-dasharray', { env: DESKTOP }) ?? 'none', 'none', String(el.className));
+      assert.doesNotMatch(String(css.value(el, 'border-top-style', { env: DESKTOP }) ?? ''), /dashed/, 'auch die Legende strichelt nicht');
+    }
+  });
+});
+
+test('Der Ring nennt seine Summe in der Mitte und was er teilt, mittig auf seinem Traeger', async () => {
+  const css = stylesheet('../public/styles/budget.css');
+  await withStats(MONATE, async (page) => {
+    assert.deepEqual([text($(page, '.budget-stats__donut-total')), text($(page, '.budget-stats__donut-label'))], ['1.050 €', 'budget.statsExpenses']);
+    assert.equal($(page, '.budget-stats__donut-total').getAttribute('text-anchor'), 'middle');
+    const value = (/** @type {string} */ sel, /** @type {string} */ prop) => css.value($(page, sel), prop, { env: DESKTOP });
+    assert.deepEqual([value('.budget-stats__donut-total', 'font-variant-numeric'), value('.budget-stats__donut-total', 'fill')], ['tabular-nums', token('--color-text-primary')]);
+    assert.equal(value('.budget-stats__donut-wrap', 'justify-content'), 'center');
+    assert.deepEqual($$(page, '#budget-stats-donut p').map((p) => p.className), ['sr-only'], 'kein sichtbarer Fliesstext daneben');
+  });
+});
+
+test('D8: eine Veraenderung traegt keine Warnfarbe, rot ist erst der ueberschrittene Plan', async () => {
+  const css = stylesheet('../public/styles/budget.css');
+  await withStats({ ...MONATE, '2026-10': { ...OKTOBER, plans: { housing: 800, food: 150 } } }, async (page) => {
+    const trends = $$(page, '.metric-card__trend');
+    assert.ok(trends.length >= 2);
+    for (const el of trends) assert.doesNotMatch(String(el.className), /--(good|bad|positive|negative)\b/, String(el.className));
+    const of = (/** @type {string} */ key) => /** @type {FakeEl} */ ($(page, `[data-bar-key="expenses:${key}"]`).closest('.budget-bar-row')?.querySelector('.budget-bar-row__of'));
+    assert.equal(css.value(of('housing'), 'color', { env: DESKTOP }), token('--color-danger'), '900 von 800');
+    assert.notEqual(css.value(of('food'), 'color', { env: DESKTOP }), token('--color-danger'), 'genau am Plan ist nicht darueber');
+  });
+});
+
+test('Der Planbalken traegt die Farbe seiner Kategorie wie die Uebersicht, der Zustand spricht mit Zeichen und Text', async () => {
+  const entries = [entryRow({ id: 1, category: 'housing', amount: -900, date: '2026-10-05' }), entryRow({ id: 2, category: 'food', amount: -100, date: '2026-10-06' })];
+  const css = stylesheet('../public/styles/budget.css');
+  /** @type {Record<string, unknown>} */
+  const want = {};
+  await withBudget({ entries }, async (page) => {
+    for (const key of ['housing', 'food']) want[key] = css.value($(page, `[data-bar-key="expenses:${key}"]`), 'background-color', { env: DESKTOP });
+  });
+  assert.notEqual(want.housing, want.food);
+  // Die Statistik teilt Farbe und Bahn, kuerzt aber nie: auch einspaltig stehen alle Zeilen.
+  await withStats(MONATE, async (page) => {
+    for (const key of ['housing', 'food']) {
+      const fill = $(page, `[data-bar-key="expenses:${key}"]`);
+      assert.equal(css.value(fill, 'background-color', { env: DESKTOP }), want[key], `Statistik: ${key}`);
+      assert.equal(css.value(/** @type {FakeEl} */ (fill.parentElement), 'background-color', { env: DESKTOP, pseudo: 'after' }), want[key], 'der Stummel am Bahnanfang');
+    }
+    for (const row of $$(page, '.budget-bar-row')) for (let n = row; n && n !== page.container; n = /** @type {FakeEl} */ (n.parentElement)) assert.notEqual(css.value(n, 'display', { env: NARROW }), 'none', String(n.className));
+  });
+  const plans = { plans: [{ category: 'housing', planned: 800, actual: 900, ratio: 1.125, over: true, remaining: -100 }, { category: 'food', planned: 400, actual: 100, ratio: 0.25, over: false, remaining: 300 }], savings: null, isCurrentMonth: true };
+  await withBudget({ entries, tab: 'plan', answers: { '/budget/plans': { data: plans } } }, async (page) => {
+    for (const key of ['housing', 'food']) {
+      const row = $(page, `.budget-plan-row[data-category="${key}"]`);
+      assert.equal(css.value(/** @type {FakeEl} */ (row.querySelector('.budget-plan-row__fill')), 'background-color', { env: DESKTOP }), want[key], key);
+    }
+    const icons = (/** @type {string} */ key) => $$(page, `.budget-plan-row[data-category="${key}"] .budget-plan-row__foot [data-lucide]`).map((el) => el.getAttribute('data-lucide'));
+    assert.deepEqual([icons('housing'), icons('food')], [['circle-alert'], []], 'der ueberschrittene Plan traegt ein Zeichen');
+    assert.match(text($(page, '.budget-plan-row[data-category="housing"] .budget-plan-row__foot')), /budget\.planOverBy/);
+  });
 });

@@ -37,8 +37,8 @@ function clockWidgetParts(now = new Date()) {
  *   Ihre IDs bleiben dieselben - der Minutentakt (`updateClockWidget`) findet
  *   sie so in beiden Zustaenden, statt ein zweites Mal geschrieben zu werden.
  */
-export function renderClockWidget({ wall = false, size = '2x1' }: { wall?: boolean; size?: string } = {}) {
-  const { time, date, machineTime } = clockWidgetParts();
+export function renderClockWidget({ wall = false, size = '2x1', now }: { wall?: boolean; size?: string; now?: Date } = {}) {
+  const { time, date, machineTime } = clockWidgetParts(now);
   const cls = wall ? 'clock-widget clock-widget--wall' : 'widget widget--clock clock-widget';
   // SPERRZONE FUER MELDUNGEN, NUR AN DER WAND (#1917): dort steht der Stapel
   // oben (#1559) und lag bis rund 834px Breite auf Uhrzeit und Datum. Das

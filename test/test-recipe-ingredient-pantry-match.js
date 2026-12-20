@@ -32,7 +32,6 @@ import express from 'express';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { freshTestDbPath } from './tmp-db.js';
-import { pageSource } from './page-files.js';
 
 // EINE DATEI, KEIN :memory:. Ein Test fragt, ob die Zuordnung einen Neustart
 // ueberlebt, und das laesst sich nur an einer Datenbank messen, die es nach dem
@@ -726,10 +725,7 @@ test('die Oberflaeche nennt den unzugeordneten Zustand unbekannt, nicht fehlend'
   assert.match(text, /nicht zugeordnet|nicht verknüpft|unbekannt/i, `"${text}" benennt den Zustand nicht als unbekannt`);
   assert.doesNotMatch(text, /fehlt|fehlend|nicht vorhanden|nicht da/i,
     `"${text}" liest sich wie eine Auskunft ueber den Bestand - die Zuordnung gibt keine`);
-
-  const seite = pageSource('recipes');
-  assert.match(seite, /recipes\.ingredientMatchNone/,
-    'public/pages/recipes/ zeigt den unzugeordneten Zustand nicht an');
+  // Wo der Satz steht (und wo nicht), misst test-recipes-page.js.
 });
 
 // =========================================================================
@@ -741,55 +737,10 @@ test('die Oberflaeche nennt den unzugeordneten Zustand unbekannt, nicht fehlend'
 // eine bestehende Zuordnung; der Weg zu den offenen ist EIN Knopf unter der
 // Liste, nur fuer Konten mit Schreibrecht am Vorrat. Und das Detail traegt echte
 // Abschnittskoepfe, eine Stufe unter dem Rezepttitel (<h2>).
-test('die Zeile nennt nur bestehende Zuordnungen, der Weg zu den offenen steht einmal', () => {
-  let seite = pageSource('recipes');
-  for (let prev = ''; prev !== seite;) {
-    prev = seite;
-    seite = seite.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  }
-  const body = (name) => {
-    const at = seite.indexOf(`function ${name}(`);
-    assert.ok(at >= 0, `${name} fehlt in recipes.js`);
-    return seite.slice(at, seite.indexOf('\n}\n', at));
-  };
-  const zeile = body('pantryMatchEl');
-  assert.doesNotMatch(zeile, /ingredientMatchNone/,
-    'pantryMatchEl schreibt den offenen Zustand wieder an jede Zeile');
-  assert.match(zeile, /const matched = Boolean\(ing\.pantry_product_id\)/,
-    'zugeordnet heisst: ein Produkt ist genannt (#1448 Teil 4), nicht eine Charge');
-  // Seit Rezepte PR 2c liefern beide eine Vorlage (lit); "nichts" ist `nothing`.
-  assert.match(zeile, /if \(!matched\) return nothing;/,
-    'eine offene Zutat bekommt an der Zeile kein Element');
-
-  const sammel = body('pantryMatchBulkEl');
-  // Seit #1265 fragt der Knopf BEIDE Rechte, die der Server verlangt (Pfad-Guard
-  // `meals: write`, Route `pantry: write`) - ueber `mayMatchIngredient()`. Das
-  // Verhalten je Rechtekombination faehrt test-kitchen-readonly-ui.js.
-  assert.match(sammel, /if \(!mayMatchIngredient\(recipe\.id\)\) return nothing/,
-    'der Sammelknopf ist eine Handlung - Nur-Lesende bekommen ihn nicht (#467)');
-  assert.match(sammel, /const open = openMatchIngredients\(recipe\)/, 'der Knopf zaehlt, was der Dialog fragt');
-  assert.match(body('openPantryBulkMatchModal'), /const open = openMatchIngredients\(recipe\)/);
-  const offen = body('openMatchIngredients');
-  assert.match(offen, /if \(ing\.pantry_product_id\) return false;/, 'offen ist eine Zutat ohne Produkt');
-  assert.match(offen, /if \(seen\.has\(key\)\) return false;/, 'je Schreibweise eine Frage (#1448 Teil 4)');
-  assert.match(body('mayMatchIngredient'), /return pantryAccess\(\) === 'write' && mayWritePath\(/,
-    'die Zuordnung braucht das Schreibrecht am Vorrat UND das der Kueche');
-  assert.match(sammel, /ingredientMatchOpen/, 'der Sammelknopf nennt die Zahl der offenen Zutaten');
-  assert.match(body('ingredientsSectionEl'), /pantryMatchBulkEl\(recipe\)/,
-    'der Zutaten-Abschnitt traegt den einen Sammelknopf');
-
-  // Beide Dialoge sagen, dass die Wahl fuer jedes Rezept gilt, und schicken das Produkt.
-  for (const name of ['openPantryMatchModal', 'openPantryBulkMatchModal']) {
-    assert.match(body(name), /pantryChoices\(await api\.get\('\/pantry'\)\)/, `${name} listet nicht die Produkte`);
-    assert.match(body(name), /pantryProductId/, `${name} schickt kein Produkt`);
-    assert.doesNotMatch(body(name), /pantryItemId/, `${name} schickt noch die abgekuendigte Charge`);
-  }
-
-  // Die Hinweise beider Dialoge sagen im selben Satz, dass die Wahl fuer jedes
-  // Rezept gilt; jede Sprache setzt ihren Abstand selbst, also keiner nach dem
-  // Satzzeichen der CJK-Sprachen (eine Verkettung im Code setzte ihn immer).
-  assert.match(body('openPantryMatchModal'), /<p class="form-hint">\$\{t\('recipes\.ingredientMatchHint'\)\}<\/p>/);
-  assert.match(body('openPantryBulkMatchModal'), /<p class="form-hint">\$\{t\('recipes\.ingredientMatchBulkHint'\)\}<\/p>/);
+test('die Hinweise beider Dialoge sagen im selben Satz, dass die Wahl fuer jedes Rezept gilt', () => {
+  // Zeile, Sammelknopf, Dialoge und was sie schicken: test-recipes-page.js und test-kitchen-readonly-ui.js.
+  // Jede Sprache setzt ihren Abstand selbst, also keiner nach dem Satzzeichen der CJK-Sprachen
+  // (eine Verkettung im Code setzte ihn immer).
   const sprache = (/** @type {string} */ loc) => JSON.parse(readFileSync(new URL(`../public/locales/${loc}.json`, import.meta.url), 'utf8')).recipes;
   for (const key of ['ingredientMatchHint', 'ingredientMatchBulkHint']) {
     assert.match(sprache('en')[key], /every recipe that names this ingredient the same way\.$/, `en ${key}`);
@@ -797,12 +748,6 @@ test('die Zeile nennt nur bestehende Zuordnungen, der Weg zu den offenen steht e
     for (const loc of ['ja', 'zh', 'zh-Hant']) assert.doesNotMatch(sprache(loc)[key], /。 /, `${loc} ${key}: kein Abstand nach dem Satzzeichen`);
   }
   assert.equal(sprache('en').ingredientMatchScope, undefined, 'der Satz steht in den Hinweisen, nicht daneben');
-
-  const kopf = body('detailSection');
-  assert.match(kopf, /<h3 class="recipe-detail__section-title /, 'Abschnittskopf ist eine echte Ueberschrift unter dem <h2>-Titel');
-  const detail = body('fillRecipeDetail');
-  assert.match(detail, /ingredientsSectionEl\(recipe\)/, 'Zutaten stehen im Abschnitt mit Kopf');
-  assert.match(detail, /detailSection\(t\('recipes\.notesLabel'\),/, 'Notizen stehen im Abschnitt mit Kopf');
 
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   for (const key of ['ingredientMatchOpen', 'ingredientMatchOpen_one', 'ingredientMatchBulkTitle', 'ingredientMatchBulkHint']) {

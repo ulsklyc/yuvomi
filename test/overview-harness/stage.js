@@ -179,6 +179,7 @@ export function mediaQueries(width, media, height = 900) {
  *   width?: number, height?: number, media?: Record<string, string>,
  *   local?: [string, string][], session?: [string, string][],
  *   computed?: (el: unknown) => Record<string, unknown>,
+ *   rect?: (el: any) => (import('../fake-dom.js').Rect | null),
  *   yuvomi?: Record<string, unknown>, globals?: Record<string, unknown>,
  * }} StageOptions
  */
@@ -192,8 +193,11 @@ export function mediaQueries(width, media, height = 900) {
  * @param {StageOptions} [options]
  * @returns {Stage}
  */
-export function stage({ width = 1280, height = 900, media = {}, local = [], session = [], computed, yuvomi = {}, globals = {} } = {}) {
+export function stage({ width = 1280, height = 900, media = {}, local = [], session = [], computed, rect, yuvomi = {}, globals = {} } = {}) {
   const doc = new FakeDocument();
+  // Kein Layout im Fake-DOM: wer Geometrie braucht, gibt sie je Element vor
+  // (`document.rectOf`), schon vor dem ersten Zeichnen.
+  if (rect) doc.rectOf = rect;
   const features = { pointer: 'fine', hover: 'hover', 'prefers-reduced-motion': 'no-preference', 'prefers-color-scheme': 'light', 'display-mode': 'browser', ...media };
   /** @type {ReturnType<typeof setTimeout>[]} */
   const timers = [];

@@ -1295,9 +1295,7 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
   assert.doesNotMatch(css, /#task-detail-finish > \.btn__label/, 'Erledigen mobil wieder als voller Knopf');
   assert.match(css, /\.detail-view__footer:has\(> \.task-detail__more\) > #detail-view-edit > \.btn__label \{/, 'Bearbeiten mobil als Stift ohne Wort');
   assert.match(task, /keepPrimary: true,/, 'die Aufgabe behaelt ihren Primaerknopf');
-  const recipes = pageSource('recipes');
-  const recipePane = recipes.slice(recipes.indexOf('function renderRecipePane('), recipes.indexOf('function openRecipeNarrow('));
-  assert.match(recipePane, /withPrimaryEdit\(/, 'die Rezeptspalte folgt derselben Regel');
+  // Die Rezeptspalte folgt derselben Regel: test-recipes-page.js, am gezeichneten Fuss.
 });
 
 // Re-Critique 2026-10-17 (A4 P3): im Inventar stand der 2px-Streifen im
@@ -1337,9 +1335,7 @@ test('Kontakt-Website und Rezept-URL laufen durch externalHref', async () => {
   const contacts = await pageSource('contacts');
   assert.match(contacts, /externalHref\(contact\.website\)/, 'contacts.js: Website');
   assert.doesNotMatch(contacts, /href: contact\.website\b/, 'contacts.js: roher Wert als href');
-  const recipes = pageSource('recipes');
-  assert.match(recipes, /externalHref\(recipe\.recipe_url\)/, 'recipes.js: Rezept-Link');
-  assert.doesNotMatch(recipes, /link\.href = recipe\.recipe_url/, 'recipes.js: roher Wert als href');
+  // Den Rezept-Link misst test-recipes-page.js, auch mit einer Adresse, die keine Web-Adresse ist.
   const meals = pageSource('meals');
   assert.match(meals, /externalHref\(meal\.recipe_url\)/, 'meals.js: Rezept-Knopf der Mahlzeitkarte');
   assert.doesNotMatch(meals, /href="\$\{esc\(meal\.recipe_url\)\}"/, 'meals.js: roher Wert als href');

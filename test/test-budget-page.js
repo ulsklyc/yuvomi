@@ -13,7 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { withBudget, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod, typeSearch } from './budget-harness.js';
+import { withBudget, renderBudget, entryRow, accountRow, deferred, settle, pristineBudgetMod, typeSearch, barsOf, arrowRight } from './budget-harness.js';
 import { stylesheet, token, elementOf, px, PHONE, DESKTOP, at } from './css-cascade.js';
 import { PlainEvent } from './overview-harness/stage.js';
 
@@ -160,29 +160,6 @@ test('Die Bereichswahl ist ein Menue mit Haken am Zeitraum; ein Haken laedt den 
   });
 });
 
-/**
- * Die Leisten, die eine Seite gezeichnet hat: jede Wahl (Sicht oder Wert) und jede
- * Sammelgruppe.
- * @param {FakeEl} root
- */
-const barsOf = (root) => [...root.querySelectorAll('[role="tablist"], [role="radiogroup"]')];
-
-/**
- * Pfeil nach rechts auf dem gewaehlten Eintrag einer Leiste; liefert, welcher Eintrag
- * danach gewaehlt ist (aria-selected bei einer Sicht, aria-checked bei einem Wert).
- * @param {FakeEl} bar
- */
-async function arrowRight(bar) {
-  const items = [...bar.querySelectorAll('[role="tab"], [role="radio"]')];
-  const attr = bar.getAttribute('role') === 'tablist' ? 'aria-selected' : 'aria-checked';
-  const chosen = () => items.findIndex((i) => i.getAttribute(attr) === 'true');
-  const before = chosen();
-  const from = items[before] ?? items[0];
-  bar.dispatchEvent(new PlainEvent('keydown', { key: 'ArrowRight', target: from, bubbles: true, preventDefault() {} }));
-  await settle(20);
-  return { before, after: chosen(), count: items.length };
-}
-
 test('Jede Leiste des Moduls benennt ihre Wahl und laesst sich mit den Pfeiltasten bedienen (geteilte Verhaltensschicht)', async () => {
   // Abgeleitet aus dem, was gezeichnet ist: eine neue Leiste ist automatisch erfasst.
   // Darlehensstatus und Gruppenstatus standen einmal als role="group" ohne Pfeiltasten da.
@@ -216,7 +193,7 @@ test('Jede Leiste des Moduls benennt ihre Wahl und laesst sich mit den Pfeiltast
     }
     // Der Scope und der Darlehensstatus sind dabei gewesen.
     assert.ok(seen.some((n) => /budget-scope/.test(n)), `der Scope-Umschalter fehlt (${seen})`);
-    assert.ok(seen.length >= 3, `zu wenige Leisten gesehen: ${seen}`);
+    for (const want of ['budget-tabs', 'budget-loans__filters', 'split-status-filter']) assert.ok(seen.some((n) => n.includes(want)), `${want} fehlt (${seen})`);
     // Und die Haupt-Tabs wechseln mit dem Pfeil den Reiter.
     await page.tap('#budget-tab-budget');
     await page.quiet();
@@ -647,10 +624,7 @@ test('keine Literale: auch die Dialoge von Buchung und Darlehensbericht sprechen
     await page.tap('.budget-loan-card__open[data-loan-id="1"]');
     await scan(page, 'Darlehensbericht', 'Autokredit');
   });
-  // BEKANNTER FEHLER, KEIN SOLL: das Umbuchungsformular zeigt die Unterkategorien mit
-  // ihrem englischen Namen aus der Datenbank statt ueber subcategoryLabel(). Genau diese
-  // fuenf stehen hier; wer sie uebersetzt, streicht die Liste.
-  assert.deepEqual(found, { Buchung: ['Loans / Interest', 'Bank fees', 'Insurance', 'Investments', 'Taxes'] }, 'Text im Dialog ohne t()');
+  assert.deepEqual(found, {}, 'Text im Dialog ohne t()');
 });
 
 test('keine Literale: der Vergleich mit dem Vormonat spricht ueber den Key, nicht ueber ein " vs. " im Template', async () => {

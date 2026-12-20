@@ -22,7 +22,7 @@
  * registrieren test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.js';
-import { apiStub, installGlobals, settle, stage } from './overview-harness/stage.js';
+import { apiStub, installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {import('./overview-harness/stage.js').StageOptions} StageOptions */
@@ -151,35 +151,6 @@ export async function renderWaste({
       s.restore();
     },
   };
-}
-
-/** Ein Ereignis als schlichtes Objekt: `type` und die Angaben aus `init`. */
-class PlainEvent {
-  /** @param {string} type @param {Record<string, unknown>} [init] */
-  constructor(type, init = {}) {
-    this.type = type;
-    Object.assign(this, init);
-  }
-}
-
-/**
- * Eine Uhr, die auf `now` steht (Ortszeit): `new Date()` und `Date.now()`
- * nennen diesen Zeitpunkt, jedes andere `new Date(x)` rechnet wie sonst.
- * @param {string} now
- * @returns {DateConstructor}
- */
-function frozenDate(now) {
-  const RealDate = Date;
-  const at = new RealDate(now).getTime();
-  class FrozenDate extends RealDate {
-    /** @param {any[]} args */
-    constructor(...args) {
-      if (args.length) super(.../** @type {[any]} */ (args));
-      else super(at);
-    }
-    static now() { return at; }
-  }
-  return /** @type {DateConstructor} */ (/** @type {unknown} */ (FrozenDate));
 }
 
 /**
