@@ -6613,6 +6613,7 @@
         "takenAll": "「{{name}}」已用完：取用了 {{quantity}}。",
         "takenNothing": "「{{name}}」已經沒有剩餘。",
         "parkedStepDropped": "你對「{{name}}」的變更未能在頁面關閉前送出。請檢查庫存。",
+        "stepDropped": "你對「{{name}}」的變更未套用，因為庫存在此期間已有變動。請檢查庫存。",
         "toShoppingAll": "全部加入購物清單",
         "bulkPillLabel": "{{count}} 件商品即將用完",
         "bulkPillLabel_one": "1 件商品即將用完",

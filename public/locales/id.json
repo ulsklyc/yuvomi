@@ -6613,6 +6613,7 @@
         "takenAll": "\"{{name}}\" habis: {{quantity}} diambil.",
         "takenNothing": "Tidak ada yang tersisa dari \"{{name}}\".",
         "parkedStepDropped": "Perubahan Anda pada \"{{name}}\" tidak dapat dikirim sebelum halaman ditutup. Silakan periksa stok.",
+        "stepDropped": "Perubahan Anda pada \"{{name}}\" tidak diterapkan karena stok telah berubah sementara itu. Silakan periksa stok.",
         "toShoppingAll": "Semua ke daftar belanja",
         "bulkPillLabel": "{{count}} item hampir habis",
         "bulkPillLabel_one": "1 item hampir habis",

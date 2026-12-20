@@ -16,6 +16,7 @@ import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
 import { writeTimedOut, hasQueuedWrite, queueWrite } from './write-queue.ts';
+import type { PantryIntent } from './types.ts';
 import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooOld, PAGE_INSTANCE, unparkStep, restoreParkedStep } from './outbox.ts';
 
 /**
@@ -33,19 +34,69 @@ import { takeParkedSteps, bookingLanded, stockAfterBooking, isNotice, parkedTooO
  * step by what the take moved counted it twice then (#3339/10: PATCH 90
  * instead of 120); the distance to `base` counts what the user stepped, once.
  * A batch that was unknown is known again.
+ *
+ * Was a step sent before this booking and never answered, the answer tells
+ * whether it was booked (landedOn, #3417). If it does not, someone else
+ * booked as well: the waiting step falls like on any unknown stock, and the
+ * list reads. The caller tells the user (`pantry.stepDropped`): only one
+ * message stands at a time, and a take has its own to show.
  * @param {number} id
  * @param {any} data
+ * @param {PantryBooking} booking what the server booked: the `taken` of a take, the amount of an undo
+ * @returns {boolean} whether the waiting step fell
  */
-export function applyServerQuantity(id: number, data: { quantity?: number | string | null } | null | undefined): void {
+export function applyServerQuantity(id: number, data: { quantity?: number | string | null } | null | undefined, booking: PantryBooking): boolean {
   const current = stateItem(id);
-  if (!current) return;
+  if (!current) return false;
   current.quantity = normalizePantryQuantity(data?.quantity, { fallback: Number(current.quantity) });
   unknownStock.delete(id);
-  rebaseWaitingStep(id, Number(current.quantity));
   settledAt.set(id, pantryMod._pantryLoadSeq);
+  const waiting = intents.get(id);
+  if (waiting?.sent.length) {
+    const before = landedOn(waiting, booking, Number(current.quantity));
+    if (before === null) {
+      markStockUnknown(id);
+      return true;
+    }
+    waiting.base = before;
+    waiting.sent.length = 0;
+  }
+  rebaseWaitingStep(id, Number(current.quantity));
   const row = liveRow(id, null);
   if (row) refreshRowQuantity(row, withIntent(current), { stepped: true });
   if (renderFilters().wasReset) pantryHooks.renderList!();
+  return false;
+}
+
+/** What a take or an undo moved, as the server booked it. */
+interface PantryBooking {
+  kind: 'take' | 'undo';
+  amount: number;
+}
+
+/**
+ * The stock a booking found, where steps sent before it got no answer
+ * (#3417): the stock the waiting step was counted from, or a value one of
+ * them sent - whichever the booking turns into `fresh`, its answer. 250 g, a
+ * step sends 150 and its answer is lost, 30 are taken: 120 left says the step
+ * was booked, 220 says it was not. `null` where none fits (someone else
+ * booked too), or where several do and the answer does not tell them apart
+ * (an undo that hit the maximum).
+ *
+ * Numbers only, no version. Two cases pass here that only the server could
+ * refuse (#3388): another device that sets the stock to exactly a value sent
+ * (150, the step not booked: it counts as booked, and the next step writes 20
+ * instead of 0), and a PATCH that arrives after its timeout, behind the next
+ * step (150 over the 50 of that step).
+ */
+function landedOn(waiting: PantryIntent, booking: PantryBooking, fresh: number): number | null {
+  // A take answers with what it really took, so adding it back is exact, also
+  // at 0. An undo is cut off at the maximum by the server: compare after it.
+  const fits = (stock: number) => (booking.kind === 'take'
+    ? stock === normalizePantryQuantity(fresh + booking.amount)
+    : normalizePantryQuantity(stock + booking.amount) === fresh);
+  const stocks = new Set([waiting.base, ...waiting.sent].filter(fits));
+  return stocks.size === 1 ? [...stocks][0] : null;
 }
 
 /**

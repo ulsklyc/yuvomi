@@ -12,7 +12,7 @@ import { readOnly, liveRow, stateItem } from './common.ts';
 import { loadPantry } from './data.ts';
 import { renderFilters } from './views/filters.ts';
 import { refreshRowQuantity } from './views/product.ts';
-import { settleUnknownStock, markStockUnknown, writeErrorSentence } from './stock.ts';
+import { settleUnknownStock, markStockUnknown, stockOutcomeOpen, writeErrorSentence } from './stock.ts';
 import { queueWrite, runningWrite, writesBehind, sendAlongside, writeTimedOut, type PantryRunningWrite } from './write-queue.ts';
 import { parkStep, unparkStep } from './outbox.ts';
 import type { PantryIntent, PantryItem } from './types.ts';
@@ -48,7 +48,14 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
   // The step's write failed: the intent falls, the row shows the server stock.
   const fail = (err: unknown) => {
     const aktuell = intents.get(item.id);
-    if (aktuell?.seq !== seq) return;
+    if (aktuell?.seq !== seq) {
+      // A later tap replaced this step and holds it in its target. Whether it
+      // was booked decides what that step counts from, so what went out is
+      // noted for the next booking's answer to tell (landedOn, #3417). Only
+      // what went out: a step given up while it still read sent nothing.
+      if (running.quantity != null && (writeTimedOut(err) || stockOutcomeOpen(err))) intent.sent.push(running.quantity);
+      return;
+    }
     // DIE ABSICHT FAELLT, mehr passiert nicht. Was die Zeile danach zeigt,
     // ist der Serverstand - der aktuellste, den wir haben. Es gibt keinen
     // gemerkten Ruecksprungwert mehr, der dabei veralten koennte.
@@ -62,7 +69,9 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // replaced (the return above): that one is absolute and holds this one,
     // and its write settles the batch; a read and a shift by the stock read
     // would count this step twice where it landed late.
-    if (writeTimedOut(err)) markStockUnknown(item.id);
+    // A step before this one may have been booked without an answer (#3417):
+    // nobody settles that any more once this step falls, so the list asks too.
+    if (writeTimedOut(err) || intent.sent.length) markStockUnknown(item.id);
     const current = state.items.find((i) => i.id === item.id);
     // Die Seite wurde inzwischen verlassen: kein Zurückzeichnen einer
     // abgehängten Zeile und kein Vorrats-Toast auf einer fremden Seite.
@@ -115,6 +124,9 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // keepalive once the page is going (flush): the request has to outlive
       // the document, the browser would end it with the page otherwise.
       const res = await api.patch(`/pantry/${item.id}`, { quantity: sending }, own.keepalive ? { keepalive: true, signal } : { signal });
+      // A 200 whose body broke off comes out of apiFetch() as `null`: booked
+      // or not, nothing was read. An open outcome, as for take and undo (#3417).
+      if (!res?.data) throw Object.assign(new Error('The step answered without a readable receipt.'), { status: 0 });
       // Ueberholt: ein spaeterer Schritt hat die Absicht ersetzt, sein Ausgang
       // entscheidet. Der Server steht trotzdem auf `sending` - das gehoert in den
       // SERVERSTAND, damit ein Fehlschlag des spaeteren nicht daran vorbei
@@ -132,6 +144,8 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
         // it counts from here, or a take or an undo between the two would move
         // it by this step a second time (rebaseWaitingStep, #3339/8).
         if (aktuell) aktuell.base = bestaetigt;
+        // Confirmed: whatever was open before this write is settled by it.
+        intent.sent.length = 0;
         return;
       }
       // Die eigene Absicht ist erfuellt und faellt - was die Zeile danach
@@ -170,6 +184,7 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
     // meanwhile by a load that settled nothing, and its stock is not what
     // the first step counted from.
     base: vorher ? vorher.base : Number(stateItem(item.id)?.quantity ?? item.quantity),
+    sent: vorher ? vorher.sent : [],
     // `flush` schickt den gedebouncten Wert sofort ab, wenn die Seite
     // verschwindet, mit keepalive. Auch er steht in der Warteschlange der
     // Charge (#3307): ein Rueckgaengig, das noch unterwegs ist, ueberholt er
@@ -203,12 +218,13 @@ export function adjustQuantity(item: PantryItem, direction: number, row: HTMLEle
       // step. It is parked for the next load, which decides it against the
       // stock (outbox.ts). Only behind exactly that one booking, with the
       // stock known: then the next load can tell where the booking leaves it.
-      // Anything else in front - more writes, or a stock nobody knows - and
+      // Anything else in front - more writes, a stock nobody knows, or a step
+      // before this one whose outcome is still open (`sent`, #3417) - and
       // the next load cannot tell where the step belongs: it parks a notice,
       // never written, only told (outbox.ts, PantryParkedNotice).
       const ahead = runningWrite(item.id);
       if (ahead && (ahead.kind === 'take' || ahead.kind === 'undo') && ahead.amount != null
-        && !unknownStock.has(item.id) && writesBehind(item.id) === (queued ? 1 : 0)) {
+        && !unknownStock.has(item.id) && !intent.sent.length && writesBehind(item.id) === (queued ? 1 : 0)) {
         parkStep({
           batch: item.id,
           base: intent.base,

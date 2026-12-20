@@ -6613,6 +6613,7 @@
         "takenAll": "\"{{name}}\" đã hết: đã lấy {{quantity}}.",
         "takenNothing": "\"{{name}}\" không còn gì để lấy.",
         "parkedStepDropped": "Thay đổi của bạn với \"{{name}}\" chưa thể được gửi trước khi trang đóng lại. Vui lòng kiểm tra tồn kho.",
+        "stepDropped": "Thay đổi của bạn với \"{{name}}\" không được áp dụng vì tồn kho đã thay đổi trong lúc đó. Vui lòng kiểm tra tồn kho.",
         "toShoppingAll": "Tất cả vào danh sách mua sắm",
         "bulkPillLabel": "{{count}} mục sắp hết",
         "bulkPillLabel_one": "{{count}} mục sắp hết",
