@@ -162,7 +162,7 @@
 ["paths /api/v1/recipes/{id}/ingredient-match","dec9dce8b63ecf1473c469667efa7326a50b4b3c40f582a1a5ae7f100acdfdb9"],
 ["paths /api/v1/recipes/{id}/image","d29940d94501ba9eb306b55dc6f47b1cf026d82156e758cca7dd848f88efc53d"],
 ["paths /api/v1/recipes/{id}/provider-thumbnail","35f71c5f94b61c95b430f42dbe2bf09d0934351b0967b525cc3c1f471873d795"],
-["paths /api/v1/pantry","bbbfbda20723034940720e14235ab5436f615b4f0487244196d361210dba6248"],
+["paths /api/v1/pantry","fd1385ee12ea57082579914de5fe1877ea76abc3e31ed2197da7e1a8da96e5c2"],
 ["paths /api/v1/pantry/locations","2762878db53e887491592e4e533afca2bb0f587a1eea4b5ff298403435cbfbcb"],
 ["paths /api/v1/pantry/locations/reorder","87a89586b245aa81b5961fb9cd2a475e9b41f1b234610479a6d44cf326ed4bfa"],
 ["paths /api/v1/pantry/locations/{locId}","e0ed10b4310bea5b3acb9525e9506ebfb9197478b6ae3bfdf3832d4a4de28999"],
@@ -837,5 +837,6 @@
 ["schemas ContactListEntry","9b785f7cc2290ef384255a9b19c68be562fb0be483dd2fed4ea55d13e1d283a2"],
 ["schemas Contact","22c59a32b93e1ece09112e74a74494a9959624cc83fb18fc2e6d6429b6e7b4d8"],
 ["schemas ContactsResponse","c1756fbb781826147eb30bbad5847bf4f88d55a57a0a01a45a6f823f8fa7881f"],
-["schemas ContactResponse","4d93d151011e082fe95443447b894a7a4d9ade4543283a6e4d0b4cc6ab65233d"]
+["schemas ContactResponse","4d93d151011e082fe95443447b894a7a4d9ade4543283a6e4d0b4cc6ab65233d"],
+["schemas PantryListResponse","fee50f5457c978db88e0abb9067f34d328df07d8f7f219f06c1e33d195bcfce1"]
 ]

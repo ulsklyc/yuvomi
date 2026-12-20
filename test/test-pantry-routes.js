@@ -17,6 +17,8 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import { buildOpenApiSpec } from '../server/openapi.js';
+import { responseValidator } from './openapi-response-validator.js';
 
 const dbmod = await import('../server/db.js');
 const { default: pantryRouter } = await import('../server/routes/pantry.js');
@@ -60,6 +62,11 @@ async function call(method, path, body) {
 }
 
 const itemRow = (id) => db.prepare('SELECT * FROM pantry_items WHERE id = ?').get(id);
+
+// #3346: ohne diesen Pruefer koennte die Antwort vom Dokument abweichen, ohne
+// dass ein Test es merkt - GET /pantry hatte bis dahin gar kein 200-Schema.
+const spec = buildOpenApiSpec({}, 'test');
+const validate = responseValidator(spec);
 
 // --------------------------------------------------------------------------
 // Lagerorte
@@ -191,6 +198,9 @@ test('GET /pantry: Ortlose ans Ende, Lagerorte in sort_order, Namen NOCASE', asy
   assert.equal(r.body.data[3].location_name, null);
   assert.ok(r.body.locations.length >= 5);
   assert.ok(r.body.categories.length >= 1);
+
+  const errors = validate({ $ref: '#/components/schemas/PantryListResponse' }, r.body);
+  assert.equal(errors.length, 0, `GET /pantry entspricht PantryListResponse: ${errors.join('; ')}`);
 });
 
 // --------------------------------------------------------------------------
