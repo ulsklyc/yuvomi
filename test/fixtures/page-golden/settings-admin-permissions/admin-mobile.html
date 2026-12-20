@@ -1,0 +1,1481 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/permissions/catalog 200
+# GET /api/v1/permissions/role/dad 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="settings-page settings-page--leaf" style="--settings-head-block: measured;">
+    <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="leaf">
+      <a aria-label="Zurück zu Einstellungen" class="settings-toolbar__back" href="/settings?view=domain&amp;domain=admin">
+        <i aria-hidden="true" class="settings-toolbar__back-icon" data-lucide="chevron-left">
+        </i>
+        <span class="settings-toolbar__back-label">
+          Einstellungen
+        </span>
+      </a>
+      <p class="page-toolbar__title settings-toolbar__module-title">
+        <span class="settings-toolbar__module-name">
+          Einstellungen
+        </span>
+        <span aria-hidden="true" class="settings-toolbar__leaf-name">
+          <span aria-hidden="true" class="settings-toolbar__leaf-seal vivid-mark" style="--seal-accent: var(--module-settings);">
+            <i aria-hidden="true" class="settings-toolbar__leaf-seal-glyph" data-lucide="shield-check">
+            </i>
+          </span>
+          <span class="settings-toolbar__leaf-label">
+            Rollen und Rechte
+          </span>
+        </span>
+      </p>
+    </div>
+    <div class="settings-page__body">
+      <div class="settings-shell">
+        <nav aria-label="Einstellungsnavigation" class="settings-shell__navigation">
+          <a class="settings-shell__skip sr-only" href="#settings-sheet">
+            Zur Einstellung springen
+          </a>
+          <label class="page-search settings-shell__navigation-search" for="settings-navigation-search">
+            <span class="page-search__label sr-only">
+              Einstellungen durchsuchen
+            </span>
+            <span class="page-search__control">
+              <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+              </i>
+              <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="settings-navigation-search" placeholder="Suchen" spellcheck="false" type="search">
+              <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                <i aria-hidden="true" data-lucide="x">
+                </i>
+              </button>
+            </span>
+          </label>
+          <p class="settings-shell__navigation-status" hidden role="status">
+          </p>
+          <ul class="settings-shell__navigation-list settings-shell__navigation-results" hidden>
+          </ul>
+          <div class="settings-shell__navigation-empty" hidden>
+          </div>
+          <section aria-labelledby="settings-navigation-personal" class="settings-shell__navigation-group" data-domain-id="personal">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-personal">
+              Konto
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-account" href="/settings/personal/account">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="circle-user">
+                    </i>
+                  </span>
+                  Konto
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-appearance" href="/settings/personal/appearance">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="palette">
+                    </i>
+                  </span>
+                  Darstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-device" href="/settings/personal/device">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="smartphone">
+                    </i>
+                  </span>
+                  Dieses Gerät
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-notifications" href="/settings/personal/notifications">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="bell">
+                    </i>
+                  </span>
+                  Benachrichtigungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-weather" href="/settings/personal/weather">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="cloud-sun">
+                    </i>
+                  </span>
+                  Mein Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-admin" class="settings-shell__navigation-group settings-shell__navigation-group--active" data-domain-id="admin">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-admin">
+              Haushalt
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-family" href="/settings/admin/family">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="users">
+                    </i>
+                  </span>
+                  Mitglieder
+                </a>
+              </li>
+              <li>
+                <a aria-current="page" class="settings-shell__navigation-link settings-shell__navigation-link--active" data-leaf-id="admin-permissions" href="/settings/admin/permissions">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="shield-check">
+                    </i>
+                  </span>
+                  Rollen und Rechte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-displays" href="/settings/admin/displays">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="tablet-smartphone">
+                    </i>
+                  </span>
+                  Wandtabletts
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-email" href="/settings/admin/email">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="mail">
+                    </i>
+                  </span>
+                  E-Mail (SMTP)
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-backup" href="/settings/admin/backup">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="database-backup">
+                    </i>
+                  </span>
+                  Backup und Wiederherstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-system" href="/settings/admin/system">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="info">
+                    </i>
+                  </span>
+                  System
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-api" href="/settings/admin/api">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="key-round">
+                    </i>
+                  </span>
+                  API-Zugriff
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-integrations" href="/settings/admin/integrations">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="plug">
+                    </i>
+                  </span>
+                  Fotos und Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-modules" class="settings-shell__navigation-group" data-domain-id="modules">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-modules">
+              Module
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-active" href="/settings/modules/active">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="toggle-right">
+                    </i>
+                  </span>
+                  Aktive Module
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-navigation" href="/settings/modules/navigation">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="panel-left">
+                    </i>
+                  </span>
+                  Navigation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-dashboard" href="/settings/modules/overview">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-dashboard);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="layout-dashboard">
+                    </i>
+                  </span>
+                  Übersicht
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar" href="/settings/modules/calendar">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="calendar">
+                    </i>
+                  </span>
+                  Kalender
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar-sync" href="/settings/modules/calendar-sync">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="refresh-cw">
+                    </i>
+                  </span>
+                  Kalender-Synchronisation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-tasks" href="/settings/modules/tasks">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-tasks);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="check-square">
+                    </i>
+                  </span>
+                  Aufgaben
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-rewards" href="/settings/modules/rewards">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-rewards);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="award">
+                    </i>
+                  </span>
+                  Belohnungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-schedule" href="/settings/modules/schedule">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-schedule);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="briefcase-business">
+                    </i>
+                  </span>
+                  Schichtplan
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-kitchen" href="/settings/modules/kitchen">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-kitchen);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="utensils">
+                    </i>
+                  </span>
+                  Küche
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-housekeeping" href="/settings/modules/housekeeping">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-housekeeping);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="paintbrush">
+                    </i>
+                  </span>
+                  Haushaltshilfe
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-waste" href="/settings/modules/waste">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-waste);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="trash-2">
+                    </i>
+                  </span>
+                  Entsorgung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-documents" href="/settings/modules/documents">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-documents);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="folder-lock">
+                    </i>
+                  </span>
+                  Dokumente
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-inventory" href="/settings/modules/inventory">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-inventory);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package">
+                    </i>
+                  </span>
+                  Inventar
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-contacts" href="/settings/modules/contacts">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-contacts);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="book-user">
+                    </i>
+                  </span>
+                  Kontakte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-health" href="/settings/modules/health">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-health);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="heart-pulse">
+                    </i>
+                  </span>
+                  Gesundheit
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-budget" href="/settings/modules/budget">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-budget);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="wallet">
+                    </i>
+                  </span>
+                  Budget
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-install" href="/settings/modules/install">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package-plus">
+                    </i>
+                  </span>
+                  Eigenes Modul hinzufügen
+                </a>
+              </li>
+            </ul>
+          </section>
+          <div aria-label="Gehe zu" class="settings-shell__navigation-index" role="group">
+            <button class="settings-shell__navigation-index-item" data-domain-id="personal" type="button">
+              Konto
+            </button>
+            <button class="is-current settings-shell__navigation-index-item" data-domain-id="admin" type="button">
+              Haushalt
+            </button>
+            <button class="settings-shell__navigation-index-item" data-domain-id="modules" type="button">
+              Module
+            </button>
+          </div>
+        </nav>
+        <div class="settings-shell__content" id="settings-sheet">
+          <nav aria-label="Navigationspfad" class="settings-breadcrumb">
+            <ol class="settings-breadcrumb__list">
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domains">
+                  Einstellungen
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domain&amp;domain=admin">
+                  Haushalt
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li aria-current="page" class="settings-breadcrumb__item settings-breadcrumb__item--current">
+                Rollen und Rechte
+              </li>
+            </ol>
+          </nav>
+          <header class="settings-leaf-header">
+            <h1 class="settings-leaf-header__title" id="settings-sheet-title-admin-permissions" tabindex="-1">
+              <span aria-hidden="true" class="module-seal settings-leaf-header__seal">
+                <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z">
+                  </path>
+                  <circle cx="12" cy="12" r="3">
+                  </circle>
+                </svg>
+              </span>
+              Rollen und Rechte
+            </h1>
+            <p class="settings-leaf-header__description">
+              Modul- und Widget-Zugriff pro Rolle und Mitglied festlegen.
+            </p>
+          </header>
+          <div class="settings-leaf">
+            <div class="settings-sheet-section" data-section-id="admin-permissions" id="settings-section-admin-permissions">
+              <section class="perm-page settings-section">
+                <div class="settings-hint-fold settings-section__intro">
+                  <p class="form-hint">
+                    Lege fest, welche Module und Widgets der Übersicht jede Familienrolle sehen und bearbeiten darf.
+                  </p>
+                  <details class="settings-hint-fold__more">
+                    <summary class="settings-hint-fold__summary">
+                      Mehr dazu
+                      <i aria-hidden="true" class="settings-hint-fold__icon" data-lucide="chevron-down">
+                      </i>
+                    </summary>
+                    <div class="settings-hint-fold__body">
+                      <p>
+                        Einzelne Mitglieder können vom Rollen-Standard abweichen. Ohne Einstellung hat jede Rolle vollen Zugriff; Administratoren immer.
+                      </p>
+                    </div>
+                  </details>
+                </div>
+                <div aria-label="Rechte festlegen nach" class="has-seg-indicator perm-mode segmented settings-segmented" role="tablist">
+                  <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+                  </span>
+                  <button aria-selected="true" class="is-active segmented__item" data-mode="role" data-seg-active role="tab" type="button">
+                    <i aria-hidden="true" data-lucide="users-round">
+                    </i>
+                    Nach Rolle
+                  </button>
+                  <button aria-selected="false" class="segmented__item" data-mode="user" role="tab" type="button">
+                    <i aria-hidden="true" data-lucide="user">
+                    </i>
+                    Nach Mitglied
+                  </button>
+                </div>
+                <div class="has-fade-end perm-subjects u-scroll-fade" id="perm-subjects">
+                  <button aria-pressed="true" class="is-active perm-chip" data-role="dad" type="button">
+                    Vater
+                  </button>
+                  <button aria-pressed="false" class="perm-chip" data-role="mom" type="button">
+                    Mutter
+                  </button>
+                  <button aria-pressed="false" class="perm-chip" data-role="parent" type="button">
+                    Elternteil
+                  </button>
+                  <button aria-pressed="false" class="perm-chip" data-role="child" type="button">
+                    Kind
+                  </button>
+                  <button aria-pressed="false" class="perm-chip" data-role="grandparent" type="button">
+                    Großelternteil
+                  </button>
+                  <button aria-pressed="false" class="perm-chip" data-role="relative" type="button">
+                    Verwandte/r
+                  </button>
+                  <button aria-pressed="false" class="perm-chip" data-role="other" type="button">
+                    Familienmitglied
+                  </button>
+                </div>
+                <div class="perm-matrix" id="perm-matrix">
+                  <div class="perm-matrix__head">
+                    <h2 class="perm-matrix__subject">
+                      Vater
+                    </h2>
+                    <p class="perm-matrix__hint">
+                      Diese Rechte gelten für alle Mitglieder mit dieser Familienrolle, sofern für das Mitglied keine eigene Ausnahme gesetzt ist.
+                    </p>
+                  </div>
+                  <div id="perm-summary">
+                    <div class="perm-summary perm-summary--full">
+                      <i aria-hidden="true" data-lucide="check">
+                      </i>
+                      <span>
+                        Voller Zugriff auf alle Module und Widgets.
+                      </span>
+                    </div>
+                  </div>
+                  <div class="perm-list row-carrier settings-group">
+                    <div class="perm-modgroup settings-group" data-module="calendar">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="calendar">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-calendar">
+                            Kalender
+                          </label>
+                          <button aria-controls="perm-more-calendar" aria-expanded="false" class="perm-row__more" data-perm-expand="calendar" type="button">
+                            Widgets und weitere Rechte
+                            <i aria-hidden="true" data-lucide="chevron-down">
+                            </i>
+                          </button>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Kalender" class="form-input perm-select" data-group="module:calendar" id="perm-module-calendar">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="perm-modgroup__more" hidden id="perm-more-calendar">
+                        <div class="perm-modgroup__widgets settings-group">
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="calendar">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-calendar">
+                                Kalender
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Kalender" class="form-input perm-select" data-group="widget:calendar" id="perm-widget-calendar">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="birthdays">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-birthdays">
+                                Geburtstage
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Geburtstage" class="form-input perm-select" data-group="widget:birthdays" id="perm-widget-birthdays">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="perm-modgroup__capabilities settings-group">
+                          <p class="perm-modgroup__capabilities-title">
+                            Weitere Berechtigungen
+                          </p>
+                          <div class="form-row perm-row perm-row--capability settings-setting-row" data-capability="calendar_edit_others">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-capability-calendar_edit_others">
+                                Termine anderer ändern
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Termine anderer ändern" class="form-input perm-select" data-group="capability:calendar_edit_others" id="perm-capability-calendar_edit_others">
+                                <option value="none">
+                                  Nicht erlaubt
+                                </option>
+                                <option :selected value="allow">
+                                  Erlaubt
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="tasks">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="tasks">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-tasks">
+                            Aufgaben
+                          </label>
+                          <button aria-controls="perm-more-tasks" aria-expanded="false" class="perm-row__more" data-perm-expand="tasks" type="button">
+                            Widgets und weitere Rechte
+                            <i aria-hidden="true" data-lucide="chevron-down">
+                            </i>
+                          </button>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Aufgaben" class="form-input perm-select" data-group="module:tasks" id="perm-module-tasks">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="perm-modgroup__more" hidden id="perm-more-tasks">
+                        <div class="perm-modgroup__widgets settings-group">
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="tasks">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-tasks">
+                                Aufgaben
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Aufgaben" class="form-input perm-select" data-group="widget:tasks" id="perm-widget-tasks">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="perm-modgroup__capabilities settings-group">
+                          <p class="perm-modgroup__capabilities-title">
+                            Weitere Berechtigungen
+                          </p>
+                          <div class="form-row perm-row perm-row--capability settings-setting-row" data-capability="tasks_reorder_family">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-capability-tasks_reorder_family">
+                                Reihenfolge der Familie ändern
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Reihenfolge der Familie ändern" class="form-input perm-select" data-group="capability:tasks_reorder_family" id="perm-capability-tasks_reorder_family">
+                                <option value="none">
+                                  Nicht erlaubt
+                                </option>
+                                <option :selected value="allow">
+                                  Erlaubt
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="notes">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="notes">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-notes">
+                            Notizen
+                          </label>
+                          <button aria-controls="perm-more-notes" aria-expanded="false" class="perm-row__more" data-perm-expand="notes" type="button">
+                            Widgets und weitere Rechte
+                            <i aria-hidden="true" data-lucide="chevron-down">
+                            </i>
+                          </button>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Notizen" class="form-input perm-select" data-group="module:notes" id="perm-module-notes">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="perm-modgroup__more" hidden id="perm-more-notes">
+                        <div class="perm-modgroup__widgets settings-group">
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="notes">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-notes">
+                                Notizen
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Notizen" class="form-input perm-select" data-group="widget:notes" id="perm-widget-notes">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="perm-modgroup__capabilities settings-group">
+                          <p class="perm-modgroup__capabilities-title">
+                            Weitere Berechtigungen
+                          </p>
+                          <div class="form-row perm-row perm-row--capability settings-setting-row" data-capability="notes_manage_household_categories">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-capability-notes_manage_household_categories">
+                                Gemeinsame Notizkategorien verwalten
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Gemeinsame Notizkategorien verwalten" class="form-input perm-select" data-group="capability:notes_manage_household_categories" id="perm-capability-notes_manage_household_categories">
+                                <option :selected value="none">
+                                  Nicht erlaubt
+                                </option>
+                                <option value="allow">
+                                  Erlaubt
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                          <div class="form-row perm-row perm-row--capability settings-setting-row" data-capability="notes_edit_others">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-capability-notes_edit_others">
+                                Notizen anderer ändern
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Notizen anderer ändern" class="form-input perm-select" data-group="capability:notes_edit_others" id="perm-capability-notes_edit_others">
+                                <option value="none">
+                                  Nicht erlaubt
+                                </option>
+                                <option :selected value="allow">
+                                  Erlaubt
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="contacts">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="contacts">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-contacts">
+                            Kontakte
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Kontakte" class="form-input perm-select" data-group="module:contacts" id="perm-module-contacts">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="meals">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="meals">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-meals">
+                            Küche
+                          </label>
+                          <button aria-controls="perm-more-meals" aria-expanded="false" class="perm-row__more" data-perm-expand="meals" type="button">
+                            Widgets und weitere Rechte
+                            <i aria-hidden="true" data-lucide="chevron-down">
+                            </i>
+                          </button>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Küche" class="form-input perm-select" data-group="module:meals" id="perm-module-meals">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="perm-modgroup__more" hidden id="perm-more-meals">
+                        <div class="perm-modgroup__widgets settings-group">
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="meals">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-meals">
+                                Mahlzeiten
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Mahlzeiten" class="form-input perm-select" data-group="widget:meals" id="perm-widget-meals">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="shopping">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="shopping">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-shopping">
+                            Einkauf
+                          </label>
+                          <button aria-controls="perm-more-shopping" aria-expanded="false" class="perm-row__more" data-perm-expand="shopping" type="button">
+                            Widgets und weitere Rechte
+                            <i aria-hidden="true" data-lucide="chevron-down">
+                            </i>
+                          </button>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Einkauf" class="form-input perm-select" data-group="module:shopping" id="perm-module-shopping">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="perm-modgroup__more" hidden id="perm-more-shopping">
+                        <div class="perm-modgroup__widgets settings-group">
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="shopping">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-shopping">
+                                Einkauf
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Einkauf" class="form-input perm-select" data-group="widget:shopping" id="perm-widget-shopping">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="pantry">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="pantry">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-pantry">
+                            Vorrat
+                          </label>
+                          <button aria-controls="perm-more-pantry" aria-expanded="false" class="perm-row__more" data-perm-expand="pantry" type="button">
+                            Widgets und weitere Rechte
+                            <i aria-hidden="true" data-lucide="chevron-down">
+                            </i>
+                          </button>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Vorrat" class="form-input perm-select" data-group="module:pantry" id="perm-module-pantry">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="perm-modgroup__more" hidden id="perm-more-pantry">
+                        <div class="perm-modgroup__widgets settings-group">
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="pantry">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-pantry">
+                                Läuft bald ab
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Läuft bald ab" class="form-input perm-select" data-group="widget:pantry" id="perm-widget-pantry">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="inventory">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="inventory">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-inventory">
+                            Inventar
+                          </label>
+                          <button aria-controls="perm-more-inventory" aria-expanded="false" class="perm-row__more" data-perm-expand="inventory" type="button">
+                            Widgets und weitere Rechte
+                            <i aria-hidden="true" data-lucide="chevron-down">
+                            </i>
+                          </button>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Inventar" class="form-input perm-select" data-group="module:inventory" id="perm-module-inventory">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="perm-modgroup__more" hidden id="perm-more-inventory">
+                        <div class="perm-modgroup__capabilities settings-group">
+                          <p class="perm-modgroup__capabilities-title">
+                            Weitere Berechtigungen
+                          </p>
+                          <div class="form-row perm-row perm-row--capability settings-setting-row" data-capability="inventory_edit_others">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-capability-inventory_edit_others">
+                                Gegenstände anderer ändern
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Gegenstände anderer ändern" class="form-input perm-select" data-group="capability:inventory_edit_others" id="perm-capability-inventory_edit_others">
+                                <option value="none">
+                                  Nicht erlaubt
+                                </option>
+                                <option :selected value="allow">
+                                  Erlaubt
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                          <div class="form-row perm-row perm-row--capability settings-setting-row" data-capability="inventory_view_prices">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-capability-inventory_view_prices">
+                                Kaufpreise sehen
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Kaufpreise sehen" class="form-input perm-select" data-group="capability:inventory_view_prices" id="perm-capability-inventory_view_prices">
+                                <option value="none">
+                                  Nicht erlaubt
+                                </option>
+                                <option :selected value="allow">
+                                  Erlaubt
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="budget">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="budget">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-budget">
+                            Budget
+                          </label>
+                          <button aria-controls="perm-more-budget" aria-expanded="false" class="perm-row__more" data-perm-expand="budget" type="button">
+                            Widgets und weitere Rechte
+                            <i aria-hidden="true" data-lucide="chevron-down">
+                            </i>
+                          </button>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Budget" class="form-input perm-select" data-group="module:budget" id="perm-module-budget">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="perm-modgroup__more" hidden id="perm-more-budget">
+                        <div class="perm-modgroup__widgets settings-group">
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="budget">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-budget">
+                                Budget
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Budget" class="form-input perm-select" data-group="widget:budget" id="perm-widget-budget">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="documents">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="documents">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-documents">
+                            Dokumente
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Dokumente" class="form-input perm-select" data-group="module:documents" id="perm-module-documents">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="housekeeping">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="housekeeping">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-housekeeping">
+                            Haushaltshilfe
+                          </label>
+                          <button aria-controls="perm-more-housekeeping" aria-expanded="false" class="perm-row__more" data-perm-expand="housekeeping" type="button">
+                            Widgets und weitere Rechte
+                            <i aria-hidden="true" data-lucide="chevron-down">
+                            </i>
+                          </button>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Haushaltshilfe" class="form-input perm-select" data-group="module:housekeeping" id="perm-module-housekeeping">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="perm-modgroup__more" hidden id="perm-more-housekeeping">
+                        <div class="perm-modgroup__widgets settings-group">
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="housekeeping">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-housekeeping">
+                                Haushaltshilfe
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Haushaltshilfe" class="form-input perm-select" data-group="widget:housekeeping" id="perm-widget-housekeeping">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="perm-modgroup__capabilities settings-group">
+                          <p class="perm-modgroup__capabilities-title">
+                            Weitere Berechtigungen
+                          </p>
+                          <div class="form-row perm-row perm-row--capability settings-setting-row" data-capability="housekeeping_view_amounts">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-capability-housekeeping_view_amounts">
+                                Löhne und Zahlungen sehen
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Löhne und Zahlungen sehen" class="form-input perm-select" data-group="capability:housekeeping_view_amounts" id="perm-capability-housekeeping_view_amounts">
+                                <option value="none">
+                                  Nicht erlaubt
+                                </option>
+                                <option :selected value="allow">
+                                  Erlaubt
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="waste">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="waste">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-waste">
+                            Entsorgung
+                          </label>
+                          <button aria-controls="perm-more-waste" aria-expanded="false" class="perm-row__more" data-perm-expand="waste" type="button">
+                            Widgets und weitere Rechte
+                            <i aria-hidden="true" data-lucide="chevron-down">
+                            </i>
+                          </button>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Entsorgung" class="form-input perm-select" data-group="module:waste" id="perm-module-waste">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="perm-modgroup__more" hidden id="perm-more-waste">
+                        <div class="perm-modgroup__widgets settings-group">
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="waste">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-waste">
+                                Entsorgung
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Entsorgung" class="form-input perm-select" data-group="widget:waste" id="perm-widget-waste">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="rewards">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="rewards">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-rewards">
+                            Belohnungen
+                          </label>
+                          <button aria-controls="perm-more-rewards" aria-expanded="false" class="perm-row__more" data-perm-expand="rewards" type="button">
+                            Widgets und weitere Rechte
+                            <i aria-hidden="true" data-lucide="chevron-down">
+                            </i>
+                          </button>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Belohnungen" class="form-input perm-select" data-group="module:rewards" id="perm-module-rewards">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="perm-modgroup__more" hidden id="perm-more-rewards">
+                        <div class="perm-modgroup__widgets settings-group">
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="rewards">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-rewards">
+                                Belohnungen
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Belohnungen" class="form-input perm-select" data-group="widget:rewards" id="perm-widget-rewards">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="health">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="health">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-health">
+                            Gesundheit
+                          </label>
+                          <button aria-controls="perm-more-health" aria-expanded="false" class="perm-row__more" data-perm-expand="health" type="button">
+                            Widgets und weitere Rechte
+                            <i aria-hidden="true" data-lucide="chevron-down">
+                            </i>
+                          </button>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Gesundheit" class="form-input perm-select" data-group="module:health" id="perm-module-health">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="perm-modgroup__more" hidden id="perm-more-health">
+                        <div class="perm-modgroup__widgets settings-group">
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="health">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-health">
+                                Gesundheit
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Gesundheit" class="form-input perm-select" data-group="widget:health" id="perm-widget-health">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="cycle">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-cycle">
+                                Zyklus
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Zyklus" class="form-input perm-select" data-group="widget:cycle" id="perm-widget-cycle">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="fasting">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-fasting">
+                                Fasten
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Fasten" class="form-input perm-select" data-group="widget:fasting" id="perm-widget-fasting">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="nutrition">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-nutrition">
+                                Nährwerte
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Nährwerte" class="form-input perm-select" data-group="widget:nutrition" id="perm-widget-nutrition">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="perm-modgroup__capabilities settings-group">
+                          <p class="perm-modgroup__capabilities-title">
+                            Weitere Berechtigungen
+                          </p>
+                          <div class="form-row perm-row perm-row--capability settings-setting-row" data-capability="health_use_fasting">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-capability-health_use_fasting">
+                                Fasten verwenden
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Fasten verwenden" class="form-input perm-select" data-group="capability:health_use_fasting" id="perm-capability-health_use_fasting">
+                                <option value="none">
+                                  Nicht erlaubt
+                                </option>
+                                <option :selected value="allow">
+                                  Erlaubt
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup settings-group" data-module="schedule">
+                      <div class="form-row perm-row perm-row--module settings-setting-row" data-module="schedule">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="perm-module-schedule">
+                            Schichtplan
+                          </label>
+                          <button aria-controls="perm-more-schedule" aria-expanded="false" class="perm-row__more" data-perm-expand="schedule" type="button">
+                            Widgets und weitere Rechte
+                            <i aria-hidden="true" data-lucide="chevron-down">
+                            </i>
+                          </button>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-label="Schichtplan" class="form-input perm-select" data-group="module:schedule" id="perm-module-schedule">
+                            <option value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Nur lesen
+                            </option>
+                            <option :selected value="write">
+                              Voll
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="perm-modgroup__more" hidden id="perm-more-schedule">
+                        <div class="perm-modgroup__widgets settings-group">
+                          <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="schedule">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="perm-widget-schedule">
+                                Schichtplan
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select aria-label="Schichtplan" class="form-input perm-select" data-group="widget:schedule" id="perm-widget-schedule">
+                                <option value="none">
+                                  Gesperrt
+                                </option>
+                                <option :selected value="allow">
+                                  Verfügbar
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-modgroup perm-modgroup--general settings-group">
+                      <p class="perm-modgroup__general-title">
+                        Widgets der Übersicht
+                      </p>
+                      <div class="perm-modgroup__widgets settings-group">
+                        <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="family">
+                          <div class="form-row__copy settings-setting-row__copy">
+                            <label class="form-row__label settings-setting-row__label" for="perm-widget-family">
+                              Familie
+                            </label>
+                          </div>
+                          <div class="form-row__control settings-setting-row__control">
+                            <select aria-label="Familie" class="form-input perm-select" data-group="widget:family" id="perm-widget-family">
+                              <option value="none">
+                                Gesperrt
+                              </option>
+                              <option :selected value="allow">
+                                Verfügbar
+                              </option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="weather">
+                          <div class="form-row__copy settings-setting-row__copy">
+                            <label class="form-row__label settings-setting-row__label" for="perm-widget-weather">
+                              Wetter
+                            </label>
+                          </div>
+                          <div class="form-row__control settings-setting-row__control">
+                            <select aria-label="Wetter" class="form-input perm-select" data-group="widget:weather" id="perm-widget-weather">
+                              <option value="none">
+                                Gesperrt
+                              </option>
+                              <option :selected value="allow">
+                                Verfügbar
+                              </option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="clock">
+                          <div class="form-row__copy settings-setting-row__copy">
+                            <label class="form-row__label settings-setting-row__label" for="perm-widget-clock">
+                              Uhr
+                            </label>
+                          </div>
+                          <div class="form-row__control settings-setting-row__control">
+                            <select aria-label="Uhr" class="form-input perm-select" data-group="widget:clock" id="perm-widget-clock">
+                              <option value="none">
+                                Gesperrt
+                              </option>
+                              <option :selected value="allow">
+                                Verfügbar
+                              </option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="metrics">
+                          <div class="form-row__copy settings-setting-row__copy">
+                            <label class="form-row__label settings-setting-row__label" for="perm-widget-metrics">
+                              Kennzahlen
+                            </label>
+                          </div>
+                          <div class="form-row__control settings-setting-row__control">
+                            <select aria-label="Kennzahlen" class="form-input perm-select" data-group="widget:metrics" id="perm-widget-metrics">
+                              <option value="none">
+                                Gesperrt
+                              </option>
+                              <option :selected value="allow">
+                                Verfügbar
+                              </option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="countdown">
+                          <div class="form-row__copy settings-setting-row__copy">
+                            <label class="form-row__label settings-setting-row__label" for="perm-widget-countdown">
+                              Stichtage
+                            </label>
+                          </div>
+                          <div class="form-row__control settings-setting-row__control">
+                            <select aria-label="Stichtage" class="form-input perm-select" data-group="widget:countdown" id="perm-widget-countdown">
+                              <option value="none">
+                                Gesperrt
+                              </option>
+                              <option :selected value="allow">
+                                Verfügbar
+                              </option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="form-row perm-row perm-row--widget settings-setting-row" data-widget="quicklinks">
+                          <div class="form-row__copy settings-setting-row__copy">
+                            <label class="form-row__label settings-setting-row__label" for="perm-widget-quicklinks">
+                              Schnellzugriffe
+                            </label>
+                          </div>
+                          <div class="form-row__control settings-setting-row__control">
+                            <select aria-label="Schnellzugriffe" class="form-input perm-select" data-group="widget:quicklinks" id="perm-widget-quicklinks">
+                              <option value="none">
+                                Gesperrt
+                              </option>
+                              <option :selected value="allow">
+                                Verfügbar
+                              </option>
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="perm-actions">
+                    <button class="btn btn--secondary" id="perm-reset" type="button">
+                      Auf Standard zurücksetzen
+                    </button>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>

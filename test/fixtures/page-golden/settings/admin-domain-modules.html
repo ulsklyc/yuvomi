@@ -1,0 +1,947 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/modules/install/info 200
+# GET /api/v1/modules?admin=1 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="settings-page settings-page--leaf" style="--settings-head-block: measured;">
+    <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="leaf">
+      <a aria-label="Zurück zu Einstellungen" class="settings-toolbar__back" href="/settings?view=domain&amp;domain=modules">
+        <i aria-hidden="true" class="settings-toolbar__back-icon" data-lucide="chevron-left">
+        </i>
+        <span class="settings-toolbar__back-label">
+          Einstellungen
+        </span>
+      </a>
+      <p class="page-toolbar__title settings-toolbar__module-title">
+        <span class="settings-toolbar__module-name">
+          Einstellungen
+        </span>
+        <span aria-hidden="true" class="settings-toolbar__leaf-name">
+          <span aria-hidden="true" class="settings-toolbar__leaf-seal vivid-mark" style="--seal-accent: var(--module-settings);">
+            <i aria-hidden="true" class="settings-toolbar__leaf-seal-glyph" data-lucide="toggle-right">
+            </i>
+          </span>
+          <span class="settings-toolbar__leaf-label">
+            Aktive Module
+          </span>
+        </span>
+      </p>
+    </div>
+    <div class="settings-page__body">
+      <div class="settings-shell">
+        <nav aria-label="Einstellungsnavigation" class="settings-shell__navigation settings-shell__navigation--overflowing">
+          <a class="settings-shell__skip sr-only" href="#settings-sheet">
+            Zur Einstellung springen
+          </a>
+          <label class="page-search settings-shell__navigation-search" for="settings-navigation-search">
+            <span class="page-search__label sr-only">
+              Einstellungen durchsuchen
+            </span>
+            <span class="page-search__control">
+              <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+              </i>
+              <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="settings-navigation-search" placeholder="Suchen" spellcheck="false" type="search">
+              <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                <i aria-hidden="true" data-lucide="x">
+                </i>
+              </button>
+            </span>
+          </label>
+          <p class="settings-shell__navigation-status" hidden role="status">
+          </p>
+          <ul class="settings-shell__navigation-list settings-shell__navigation-results" hidden>
+          </ul>
+          <div class="settings-shell__navigation-empty" hidden>
+          </div>
+          <section aria-labelledby="settings-navigation-personal" class="settings-shell__navigation-group" data-domain-id="personal">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-personal">
+              Konto
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-account" href="/settings/personal/account">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="circle-user">
+                    </i>
+                  </span>
+                  Konto
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-appearance" href="/settings/personal/appearance">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="palette">
+                    </i>
+                  </span>
+                  Darstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-device" href="/settings/personal/device">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="smartphone">
+                    </i>
+                  </span>
+                  Dieses Gerät
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-notifications" href="/settings/personal/notifications">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="bell">
+                    </i>
+                  </span>
+                  Benachrichtigungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-weather" href="/settings/personal/weather">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="cloud-sun">
+                    </i>
+                  </span>
+                  Mein Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-admin" class="settings-shell__navigation-group" data-domain-id="admin">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-admin">
+              Haushalt
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-family" href="/settings/admin/family">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="users">
+                    </i>
+                  </span>
+                  Mitglieder
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-permissions" href="/settings/admin/permissions">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="shield-check">
+                    </i>
+                  </span>
+                  Rollen und Rechte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-displays" href="/settings/admin/displays">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="tablet-smartphone">
+                    </i>
+                  </span>
+                  Wandtabletts
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-email" href="/settings/admin/email">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="mail">
+                    </i>
+                  </span>
+                  E-Mail (SMTP)
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-backup" href="/settings/admin/backup">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="database-backup">
+                    </i>
+                  </span>
+                  Backup und Wiederherstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-system" href="/settings/admin/system">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="info">
+                    </i>
+                  </span>
+                  System
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-api" href="/settings/admin/api">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="key-round">
+                    </i>
+                  </span>
+                  API-Zugriff
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-integrations" href="/settings/admin/integrations">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="plug">
+                    </i>
+                  </span>
+                  Fotos und Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-modules" class="settings-shell__navigation-group settings-shell__navigation-group--active" data-domain-id="modules">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-modules">
+              Module
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a aria-current="page" class="settings-shell__navigation-link settings-shell__navigation-link--active" data-leaf-id="modules-active" href="/settings/modules/active">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="toggle-right">
+                    </i>
+                  </span>
+                  Aktive Module
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-navigation" href="/settings/modules/navigation">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="panel-left">
+                    </i>
+                  </span>
+                  Navigation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-dashboard" href="/settings/modules/overview">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-dashboard);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="layout-dashboard">
+                    </i>
+                  </span>
+                  Übersicht
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar" href="/settings/modules/calendar">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="calendar">
+                    </i>
+                  </span>
+                  Kalender
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar-sync" href="/settings/modules/calendar-sync">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="refresh-cw">
+                    </i>
+                  </span>
+                  Kalender-Synchronisation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-tasks" href="/settings/modules/tasks">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-tasks);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="check-square">
+                    </i>
+                  </span>
+                  Aufgaben
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-rewards" href="/settings/modules/rewards">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-rewards);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="award">
+                    </i>
+                  </span>
+                  Belohnungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-schedule" href="/settings/modules/schedule">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-schedule);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="briefcase-business">
+                    </i>
+                  </span>
+                  Schichtplan
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-kitchen" href="/settings/modules/kitchen">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-kitchen);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="utensils">
+                    </i>
+                  </span>
+                  Küche
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-housekeeping" href="/settings/modules/housekeeping">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-housekeeping);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="paintbrush">
+                    </i>
+                  </span>
+                  Haushaltshilfe
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-waste" href="/settings/modules/waste">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-waste);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="trash-2">
+                    </i>
+                  </span>
+                  Entsorgung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-documents" href="/settings/modules/documents">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-documents);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="folder-lock">
+                    </i>
+                  </span>
+                  Dokumente
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-inventory" href="/settings/modules/inventory">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-inventory);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package">
+                    </i>
+                  </span>
+                  Inventar
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-contacts" href="/settings/modules/contacts">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-contacts);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="book-user">
+                    </i>
+                  </span>
+                  Kontakte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-health" href="/settings/modules/health">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-health);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="heart-pulse">
+                    </i>
+                  </span>
+                  Gesundheit
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-budget" href="/settings/modules/budget">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-budget);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="wallet">
+                    </i>
+                  </span>
+                  Budget
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-install" href="/settings/modules/install">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package-plus">
+                    </i>
+                  </span>
+                  Eigenes Modul hinzufügen
+                </a>
+              </li>
+            </ul>
+          </section>
+          <div aria-label="Gehe zu" class="settings-shell__navigation-index" role="group">
+            <button class="settings-shell__navigation-index-item" data-domain-id="personal" type="button">
+              Konto
+            </button>
+            <button class="settings-shell__navigation-index-item" data-domain-id="admin" type="button">
+              Haushalt
+            </button>
+            <button class="is-current settings-shell__navigation-index-item" data-domain-id="modules" type="button">
+              Module
+            </button>
+          </div>
+        </nav>
+        <div class="settings-shell__content" id="settings-sheet">
+          <nav aria-label="Navigationspfad" class="settings-breadcrumb">
+            <ol class="settings-breadcrumb__list">
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domains">
+                  Einstellungen
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domain&amp;domain=modules">
+                  Module
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li aria-current="page" class="settings-breadcrumb__item settings-breadcrumb__item--current">
+                Aktive Module
+              </li>
+            </ol>
+          </nav>
+          <header class="settings-leaf-header">
+            <h1 class="settings-leaf-header__title" id="settings-sheet-title-modules-active" tabindex="-1">
+              <span aria-hidden="true" class="module-seal settings-leaf-header__seal">
+                <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z">
+                  </path>
+                  <circle cx="12" cy="12" r="3">
+                  </circle>
+                </svg>
+              </span>
+              Aktive Module
+            </h1>
+            <p class="settings-leaf-header__description">
+              Festlegen, welche Module der Haushalt nutzt.
+            </p>
+          </header>
+          <div class="settings-leaf">
+            <div class="settings-sheet-section" data-popover-menus="true" data-section-id="modules-active" id="settings-section-modules-active">
+              <section class="settings-section">
+                <section class="settings-navigation-panel">
+                  <h2 class="settings-navigation-panel__title">
+                    Module des Haushalts
+                  </h2>
+                  <div class="settings-hint-fold">
+                    <p class="form-hint">
+                      Was hier aus ist, gibt es für niemanden im Haushalt.
+                    </p>
+                    <details class="settings-hint-fold__more">
+                      <summary class="settings-hint-fold__summary">
+                        Mehr dazu
+                        <i aria-hidden="true" class="settings-hint-fold__icon" data-lucide="chevron-down">
+                        </i>
+                      </summary>
+                      <div class="settings-hint-fold__body">
+                        <p>
+                          Wer ein Modul nur für sich aus der Navigation nehmen will, tut das unter Module → Navigation.
+                        </p>
+                      </div>
+                    </details>
+                  </div>
+                  <div class="settings-navigation-groups" id="module-toggles">
+                    <section class="settings-navigation-group" data-module-section="1">
+                      <h3 class="settings-navigation-group__title">
+                        Planen
+                      </h3>
+                      <div class="row-carrier settings-modules-list">
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="calendar">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-calendar);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                              </rect>
+                              <path d="M3.5 10h17">
+                              </path>
+                              <path d="M8 3.2v4.6M16 3.2v4.6">
+                              </path>
+                              <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                              </circle>
+                              <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                              </circle>
+                              <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                              </circle>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Kalender
+                              </strong>
+                            </div>
+                          </div>
+                          <label class="settings-module-row__toggle toggle-row toggle-row--switch">
+                            <span class="sr-only toggle-row__label">
+                              Kalender für den Haushalt aktivieren
+                            </span>
+                            <span class="toggle">
+                              <input :checked data-built-in-module-toggle="calendar" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="tasks">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-tasks);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                              </rect>
+                              <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Aufgaben
+                              </strong>
+                            </div>
+                          </div>
+                          <label class="settings-module-row__toggle toggle-row toggle-row--switch">
+                            <span class="sr-only toggle-row__label">
+                              Aufgaben für den Haushalt aktivieren
+                            </span>
+                            <span class="toggle">
+                              <input :checked data-built-in-module-toggle="tasks" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="rewards">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-rewards);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <circle cx="12" cy="9" r="5.5">
+                              </circle>
+                              <path d="M12 6.2l.9 1.8 2 .3-1.45 1.4.34 2L12 10.75 10.21 11.7l.34-2L9.1 8.3l2-.3z">
+                              </path>
+                              <path d="M8.7 14.1 7 21l5-2.8L17 21l-1.7-6.9">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Belohnungen
+                              </strong>
+                            </div>
+                          </div>
+                          <label class="settings-module-row__toggle toggle-row toggle-row--switch">
+                            <span class="sr-only toggle-row__label">
+                              Belohnungen für den Haushalt aktivieren
+                            </span>
+                            <span class="toggle">
+                              <input :checked data-built-in-module-toggle="rewards" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="notes">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-notes);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M5.5 4.5h9.5L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 19V6a1.5 1.5 0 0 1 1.5-1.5z">
+                              </path>
+                              <path d="M15 4.5V7a1.5 1.5 0 0 0 1.5 1.5H19">
+                              </path>
+                              <path d="M8 13h7M8 16.5h5">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Notizen
+                              </strong>
+                            </div>
+                          </div>
+                          <label class="settings-module-row__toggle toggle-row toggle-row--switch">
+                            <span class="sr-only toggle-row__label">
+                              Notizen für den Haushalt aktivieren
+                            </span>
+                            <span class="toggle">
+                              <input :checked data-built-in-module-toggle="notes" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="schedule">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-schedule);">
+                            <i aria-hidden="true" class="module-glyph" data-lucide="briefcase-business">
+                            </i>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Schichtplan
+                              </strong>
+                            </div>
+                          </div>
+                          <label class="settings-module-row__toggle toggle-row toggle-row--switch">
+                            <span class="sr-only toggle-row__label">
+                              Schichtplan für den Haushalt aktivieren
+                            </span>
+                            <span class="toggle">
+                              <input :checked data-built-in-module-toggle="schedule" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                      </div>
+                    </section>
+                    <section class="settings-navigation-group" data-module-section="2">
+                      <h3 class="settings-navigation-group__title">
+                        Haushalt
+                      </h3>
+                      <div class="row-carrier settings-modules-list">
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="documents">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-documents);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M3.5 7.5a2 2 0 0 1 2-2h3.4l2 2.2H18a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z">
+                              </path>
+                              <path d="M8 13.5h8M8 16.5h5">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Dokumente
+                              </strong>
+                            </div>
+                          </div>
+                          <label class="settings-module-row__toggle toggle-row toggle-row--switch">
+                            <span class="sr-only toggle-row__label">
+                              Dokumente für den Haushalt aktivieren
+                            </span>
+                            <span class="toggle">
+                              <input :checked data-built-in-module-toggle="documents" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="inventory">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-inventory);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z">
+                              </path>
+                              <path d="M4 7.5 12 11.5 20 7.5">
+                              </path>
+                              <path d="M12 11.5V20.5">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Inventar
+                              </strong>
+                            </div>
+                          </div>
+                          <label class="settings-module-row__toggle toggle-row toggle-row--switch">
+                            <span class="sr-only toggle-row__label">
+                              Inventar für den Haushalt aktivieren
+                            </span>
+                            <span class="toggle">
+                              <input :checked data-built-in-module-toggle="inventory" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="housekeeping">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-housekeeping);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="m4.5 19.5 7-7">
+                              </path>
+                              <path d="m14 6 4 4-3.5 3.5L10.5 9.5z">
+                              </path>
+                              <path d="M14 6 17 3l4 4-3 3">
+                              </path>
+                              <path d="M5 17.5c-.5 1-.5 1.8 0 2.5 1 .6 1.9.5 2.5 0">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Haushaltshilfe
+                              </strong>
+                            </div>
+                          </div>
+                          <label class="settings-module-row__toggle toggle-row toggle-row--switch">
+                            <span class="sr-only toggle-row__label">
+                              Haushaltshilfe für den Haushalt aktivieren
+                            </span>
+                            <span class="toggle">
+                              <input :checked data-built-in-module-toggle="housekeeping" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="waste">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-waste);">
+                            <i aria-hidden="true" class="module-glyph" data-lucide="trash-2">
+                            </i>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Entsorgung
+                              </strong>
+                            </div>
+                          </div>
+                          <label class="settings-module-row__toggle toggle-row toggle-row--switch">
+                            <span class="sr-only toggle-row__label">
+                              Entsorgung für den Haushalt aktivieren
+                            </span>
+                            <span class="toggle">
+                              <input :checked data-built-in-module-toggle="waste" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="kitchen">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-kitchen);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M7.5 3.5v8a2 2 0 0 1-2 2h-.5v7">
+                              </path>
+                              <path d="M5.5 3.5v6M7.5 3.5v6M9.5 3.5v6">
+                              </path>
+                              <path d="M17 3.5c-1.8 0-3 1.5-3 3.5v5h2.2v8.5h1.6V3.5z">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Küche
+                              </strong>
+                            </div>
+                            <button aria-controls="kitchen-children-active" aria-expanded="false" class="settings-disclosure__trigger settings-module-kitchen__trigger" data-kitchen-expand type="button">
+                              <span>
+                                4 Küchenmodule aktiv
+                              </span>
+                              <i aria-hidden="true" class="settings-disclosure__icon" data-lucide="chevron-down">
+                              </i>
+                            </button>
+                            <div class="settings-disclosure__panel settings-module-kitchen__children" data-kitchen-children hidden id="kitchen-children-active">
+                              <label class="settings-module-kitchen__child toggle-row toggle-row--switch">
+                                <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                                  <path d="M7.5 3.5v8a2 2 0 0 1-2 2h-.5v7">
+                                  </path>
+                                  <path d="M5.5 3.5v6M7.5 3.5v6M9.5 3.5v6">
+                                  </path>
+                                  <path d="M17 3.5c-1.8 0-3 1.5-3 3.5v5h2.2v8.5h1.6V3.5z">
+                                  </path>
+                                </svg>
+                                <span class="toggle-row__label">
+                                  Mahlzeiten
+                                </span>
+                                <span class="toggle">
+                                  <input :checked data-kitchen-child-toggle="meals" role="switch" type="checkbox">
+                                  <span aria-hidden="true" class="toggle__track">
+                                  </span>
+                                </span>
+                              </label>
+                              <label class="settings-module-kitchen__child toggle-row toggle-row--switch">
+                                <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                                  <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H18a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 19.5z">
+                                  </path>
+                                  <path d="M8 8h8M8 12h8M8 16h5">
+                                  </path>
+                                </svg>
+                                <span class="toggle-row__label">
+                                  Rezepte
+                                </span>
+                                <span class="toggle">
+                                  <input :checked data-kitchen-child-toggle="recipes" role="switch" type="checkbox">
+                                  <span aria-hidden="true" class="toggle__track">
+                                  </span>
+                                </span>
+                              </label>
+                              <label class="settings-module-kitchen__child toggle-row toggle-row--switch">
+                                <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                                  <path d="M3 4.5h2.4L7.5 16h10.2l2-7H7">
+                                  </path>
+                                  <circle cx="9" cy="19.2" r="1.4">
+                                  </circle>
+                                  <circle cx="17" cy="19.2" r="1.4">
+                                  </circle>
+                                </svg>
+                                <span class="toggle-row__label">
+                                  Einkauf
+                                </span>
+                                <span class="toggle">
+                                  <input :checked data-kitchen-child-toggle="shopping" role="switch" type="checkbox">
+                                  <span aria-hidden="true" class="toggle__track">
+                                  </span>
+                                </span>
+                              </label>
+                              <label class="settings-module-kitchen__child toggle-row toggle-row--switch">
+                                <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                                  <rect height="5" rx="1.8" width="18" x="3" y="3.5">
+                                  </rect>
+                                  <path d="M4.8 8.5v9.7a2.3 2.3 0 0 0 2.3 2.3h9.8a2.3 2.3 0 0 0 2.3-2.3V8.5">
+                                  </path>
+                                  <path d="M9.9 12.5h4.2">
+                                  </path>
+                                </svg>
+                                <span class="toggle-row__label">
+                                  Vorrat
+                                </span>
+                                <span class="toggle">
+                                  <input :checked data-kitchen-child-toggle="pantry" role="switch" type="checkbox">
+                                  <span aria-hidden="true" class="toggle__track">
+                                  </span>
+                                </span>
+                              </label>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                    <section class="settings-navigation-group" data-module-section="3">
+                      <h3 class="settings-navigation-group__title">
+                        Menschen
+                      </h3>
+                      <div class="row-carrier settings-modules-list">
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="contacts">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-contacts);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <rect height="16" rx="3" width="17" x="3.5" y="4">
+                              </rect>
+                              <circle cx="10" cy="11" r="2.4">
+                              </circle>
+                              <path d="M6.5 17.5c.6-2 2-3 3.5-3s2.9 1 3.5 3">
+                              </path>
+                              <path d="M16 9h2.5M16 12h2M16 15h2.5">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Kontakte
+                              </strong>
+                            </div>
+                          </div>
+                          <label class="settings-module-row__toggle toggle-row toggle-row--switch">
+                            <span class="sr-only toggle-row__label">
+                              Kontakte für den Haushalt aktivieren
+                            </span>
+                            <span class="toggle">
+                              <input :checked data-built-in-module-toggle="contacts" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="birthdays">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-birthdays);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M4 19.5h16">
+                              </path>
+                              <path d="M5.5 19.5v-6.2a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v6.2">
+                              </path>
+                              <path d="M5.5 15c1.2.8 1.8.8 3 0s1.8-.8 3 0 1.8.8 3 0 1.8-.8 3 0">
+                              </path>
+                              <path d="M12 7.5v3.8">
+                              </path>
+                              <path d="M12 4.5c.8.6.8 1.4 0 2-.8-.6-.8-1.4 0-2z" fill="currentColor" stroke="none">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Geburtstage
+                              </strong>
+                            </div>
+                          </div>
+                          <label class="settings-module-row__toggle toggle-row toggle-row--switch">
+                            <span class="sr-only toggle-row__label">
+                              Geburtstage für den Haushalt aktivieren
+                            </span>
+                            <span class="toggle">
+                              <input :checked data-built-in-module-toggle="birthdays" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="health">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-health);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z">
+                              </path>
+                              <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Gesundheit
+                              </strong>
+                            </div>
+                          </div>
+                          <label class="settings-module-row__toggle toggle-row toggle-row--switch">
+                            <span class="sr-only toggle-row__label">
+                              Gesundheit für den Haushalt aktivieren
+                            </span>
+                            <span class="toggle">
+                              <input :checked data-built-in-module-toggle="health" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                      </div>
+                    </section>
+                    <section class="settings-navigation-group" data-module-section="4">
+                      <h3 class="settings-navigation-group__title">
+                        Finanzen
+                      </h3>
+                      <div class="row-carrier settings-modules-list">
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed" data-module-row-id="budget">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-budget);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M4 8.5a2.5 2.5 0 0 1 2.5-2.5H17l1 2.5">
+                              </path>
+                              <rect height="12" rx="2.5" width="17" x="3.5" y="7.5">
+                              </rect>
+                              <circle cx="16.5" cy="13.5" r="1.3">
+                              </circle>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Budget
+                              </strong>
+                            </div>
+                          </div>
+                          <label class="settings-module-row__toggle toggle-row toggle-row--switch">
+                            <span class="sr-only toggle-row__label">
+                              Budget für den Haushalt aktivieren
+                            </span>
+                            <span class="toggle">
+                              <input :checked data-built-in-module-toggle="budget" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+                      </div>
+                    </section>
+                    <section class="settings-navigation-group" data-module-section="5">
+                      <h3 class="settings-navigation-group__title">
+                        Benutzerdefinierte Module
+                      </h3>
+                      <div class="empty-state empty-state--compact">
+                        <p class="empty-state__description">
+                          Noch kein eigenes Modul installiert. Füge eines von GitHub oder als ZIP-Datei hinzu.
+                        </p>
+                        <button class="btn btn--secondary empty-state__cta" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="package-plus">
+                          </i>
+                          Eigenes Modul hinzufügen
+                        </button>
+                      </div>
+                    </section>
+                  </div>
+                </section>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>

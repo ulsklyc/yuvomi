@@ -1,0 +1,801 @@
+# GET /api/v1/auth/2fa/overview 200
+# GET /api/v1/auth/invites 200
+# GET /api/v1/auth/me 200
+# GET /api/v1/auth/oidc/config 200
+# GET /api/v1/auth/users 200
+# GET /api/v1/permissions/catalog 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="settings-page settings-page--leaf" style="--settings-head-block: measured;">
+    <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="leaf">
+      <a aria-label="Zurück zu Einstellungen" class="settings-toolbar__back" href="/settings?view=domain&amp;domain=admin">
+        <i aria-hidden="true" class="settings-toolbar__back-icon" data-lucide="chevron-left">
+        </i>
+        <span class="settings-toolbar__back-label">
+          Einstellungen
+        </span>
+      </a>
+      <p class="page-toolbar__title settings-toolbar__module-title">
+        <span class="settings-toolbar__module-name">
+          Einstellungen
+        </span>
+        <span aria-hidden="true" class="settings-toolbar__leaf-name">
+          <span aria-hidden="true" class="settings-toolbar__leaf-seal vivid-mark" style="--seal-accent: var(--module-settings);">
+            <i aria-hidden="true" class="settings-toolbar__leaf-seal-glyph" data-lucide="users">
+            </i>
+          </span>
+          <span class="settings-toolbar__leaf-label">
+            Mitglieder
+          </span>
+        </span>
+      </p>
+    </div>
+    <div class="settings-page__body">
+      <div class="settings-shell">
+        <nav aria-label="Einstellungsnavigation" class="settings-shell__navigation settings-shell__navigation--overflowing">
+          <a class="settings-shell__skip sr-only" href="#settings-sheet">
+            Zur Einstellung springen
+          </a>
+          <label class="page-search settings-shell__navigation-search" for="settings-navigation-search">
+            <span class="page-search__label sr-only">
+              Einstellungen durchsuchen
+            </span>
+            <span class="page-search__control">
+              <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+              </i>
+              <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="settings-navigation-search" placeholder="Suchen" spellcheck="false" type="search">
+              <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                <i aria-hidden="true" data-lucide="x">
+                </i>
+              </button>
+            </span>
+          </label>
+          <p class="settings-shell__navigation-status" hidden role="status">
+          </p>
+          <ul class="settings-shell__navigation-list settings-shell__navigation-results" hidden>
+          </ul>
+          <div class="settings-shell__navigation-empty" hidden>
+          </div>
+          <section aria-labelledby="settings-navigation-personal" class="settings-shell__navigation-group" data-domain-id="personal">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-personal">
+              Konto
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-account" href="/settings/personal/account">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="circle-user">
+                    </i>
+                  </span>
+                  Konto
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-appearance" href="/settings/personal/appearance">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="palette">
+                    </i>
+                  </span>
+                  Darstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-device" href="/settings/personal/device">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="smartphone">
+                    </i>
+                  </span>
+                  Dieses Gerät
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-notifications" href="/settings/personal/notifications">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="bell">
+                    </i>
+                  </span>
+                  Benachrichtigungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-weather" href="/settings/personal/weather">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="cloud-sun">
+                    </i>
+                  </span>
+                  Mein Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-admin" class="settings-shell__navigation-group settings-shell__navigation-group--active" data-domain-id="admin">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-admin">
+              Haushalt
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a aria-current="page" class="settings-shell__navigation-link settings-shell__navigation-link--active" data-leaf-id="admin-family" href="/settings/admin/family">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="users">
+                    </i>
+                  </span>
+                  Mitglieder
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-permissions" href="/settings/admin/permissions">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="shield-check">
+                    </i>
+                  </span>
+                  Rollen und Rechte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-displays" href="/settings/admin/displays">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="tablet-smartphone">
+                    </i>
+                  </span>
+                  Wandtabletts
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-email" href="/settings/admin/email">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="mail">
+                    </i>
+                  </span>
+                  E-Mail (SMTP)
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-backup" href="/settings/admin/backup">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="database-backup">
+                    </i>
+                  </span>
+                  Backup und Wiederherstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-system" href="/settings/admin/system">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="info">
+                    </i>
+                  </span>
+                  System
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-api" href="/settings/admin/api">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="key-round">
+                    </i>
+                  </span>
+                  API-Zugriff
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-integrations" href="/settings/admin/integrations">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="plug">
+                    </i>
+                  </span>
+                  Fotos und Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-modules" class="settings-shell__navigation-group" data-domain-id="modules">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-modules">
+              Module
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-active" href="/settings/modules/active">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="toggle-right">
+                    </i>
+                  </span>
+                  Aktive Module
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-navigation" href="/settings/modules/navigation">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="panel-left">
+                    </i>
+                  </span>
+                  Navigation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-dashboard" href="/settings/modules/overview">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-dashboard);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="layout-dashboard">
+                    </i>
+                  </span>
+                  Übersicht
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar" href="/settings/modules/calendar">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="calendar">
+                    </i>
+                  </span>
+                  Kalender
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar-sync" href="/settings/modules/calendar-sync">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="refresh-cw">
+                    </i>
+                  </span>
+                  Kalender-Synchronisation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-tasks" href="/settings/modules/tasks">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-tasks);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="check-square">
+                    </i>
+                  </span>
+                  Aufgaben
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-rewards" href="/settings/modules/rewards">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-rewards);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="award">
+                    </i>
+                  </span>
+                  Belohnungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-schedule" href="/settings/modules/schedule">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-schedule);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="briefcase-business">
+                    </i>
+                  </span>
+                  Schichtplan
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-kitchen" href="/settings/modules/kitchen">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-kitchen);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="utensils">
+                    </i>
+                  </span>
+                  Küche
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-housekeeping" href="/settings/modules/housekeeping">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-housekeeping);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="paintbrush">
+                    </i>
+                  </span>
+                  Haushaltshilfe
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-waste" href="/settings/modules/waste">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-waste);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="trash-2">
+                    </i>
+                  </span>
+                  Entsorgung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-documents" href="/settings/modules/documents">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-documents);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="folder-lock">
+                    </i>
+                  </span>
+                  Dokumente
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-inventory" href="/settings/modules/inventory">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-inventory);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package">
+                    </i>
+                  </span>
+                  Inventar
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-contacts" href="/settings/modules/contacts">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-contacts);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="book-user">
+                    </i>
+                  </span>
+                  Kontakte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-health" href="/settings/modules/health">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-health);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="heart-pulse">
+                    </i>
+                  </span>
+                  Gesundheit
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-budget" href="/settings/modules/budget">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-budget);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="wallet">
+                    </i>
+                  </span>
+                  Budget
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-install" href="/settings/modules/install">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package-plus">
+                    </i>
+                  </span>
+                  Eigenes Modul hinzufügen
+                </a>
+              </li>
+            </ul>
+          </section>
+          <div aria-label="Gehe zu" class="settings-shell__navigation-index" role="group">
+            <button class="settings-shell__navigation-index-item" data-domain-id="personal" type="button">
+              Konto
+            </button>
+            <button class="is-current settings-shell__navigation-index-item" data-domain-id="admin" type="button">
+              Haushalt
+            </button>
+            <button class="settings-shell__navigation-index-item" data-domain-id="modules" type="button">
+              Module
+            </button>
+          </div>
+        </nav>
+        <div class="settings-shell__content" id="settings-sheet">
+          <nav aria-label="Navigationspfad" class="settings-breadcrumb">
+            <ol class="settings-breadcrumb__list">
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domains">
+                  Einstellungen
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domain&amp;domain=admin">
+                  Haushalt
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li aria-current="page" class="settings-breadcrumb__item settings-breadcrumb__item--current">
+                Mitglieder
+              </li>
+            </ol>
+          </nav>
+          <header class="settings-leaf-header">
+            <h1 class="settings-leaf-header__title" id="settings-sheet-title-admin-family" tabindex="-1">
+              <span aria-hidden="true" class="module-seal settings-leaf-header__seal">
+                <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z">
+                  </path>
+                  <circle cx="12" cy="12" r="3">
+                  </circle>
+                </svg>
+              </span>
+              Mitglieder
+            </h1>
+            <p class="settings-leaf-header__description">
+              Familienmitglieder, Familienrollen und Administratorrechte verwalten.
+            </p>
+          </header>
+          <div class="settings-leaf">
+            <div class="settings-sheet-section" data-section-id="admin-family" id="settings-section-admin-family">
+              <section class="settings-section">
+                <h2 class="settings-section__title">
+                  Familienmitglieder
+                </h2>
+                <div class="settings-card" id="members-card">
+                  <ul class="row-divided settings-members" data-order-wired="1" data-popover-menus="true" id="members-list">
+                    <li class="settings-member settings-member--orderable" data-id="1">
+                      <div class="settings-avatar settings-avatar--sm" style="background: rgb(219, 39, 119);" title="Admin">
+                        A
+                      </div>
+                      <div class="settings-member__info">
+                        <button aria-label="Admin bearbeiten" class="settings-member__name settings-member__open" data-edit-user="1" data-member-name type="button">
+                          Admin
+                          <span class="settings-member__self">
+                            Ich
+                          </span>
+                        </button>
+                        <span class="settings-member__meta">
+                          @admin · Familienmitglied · Systemadministrator
+                        </span>
+                      </div>
+                      <span aria-hidden="true" class="settings-member__slot">
+                      </span>
+                      <button aria-label="Reihenfolge ändern: Admin Ich, Position 1 von 6" class="row-action settings-member__drag" data-member-handle="1" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                        </i>
+                      </button>
+                    </li>
+                    <li class="settings-member settings-member--orderable" data-id="4">
+                      <div class="settings-avatar settings-avatar--sm" style="background: rgb(124, 58, 237);" title="caregiver">
+                        CA
+                      </div>
+                      <div class="settings-member__info">
+                        <button aria-label="caregiver bearbeiten" class="settings-member__name settings-member__open" data-edit-user="4" data-member-name type="button">
+                          caregiver
+                        </button>
+                        <span class="settings-member__meta">
+                          @caregiver · Elternteil
+                        </span>
+                      </div>
+                      <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für caregiver" class="popover-menu__trigger row-action row-action--more" popovertarget="settings-member-menu-4" title="Weitere Aktionen für caregiver" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                        </i>
+                      </button>
+                      <div class="popover-menu" id="settings-member-menu-4" popover role="menu">
+                        <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="4" data-name="caregiver" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                          </i>
+                          <span>
+                            caregiver entfernen
+                          </span>
+                        </button>
+                      </div>
+                      <button aria-label="Reihenfolge ändern: caregiver, Position 2 von 6" class="row-action settings-member__drag" data-member-handle="4" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                        </i>
+                      </button>
+                    </li>
+                    <li class="settings-member settings-member--orderable" data-id="3">
+                      <div class="settings-avatar settings-avatar--ink settings-avatar--sm" style="background: rgb(217, 119, 6);" title="child">
+                        CH
+                      </div>
+                      <div class="settings-member__info">
+                        <button aria-label="child bearbeiten" class="settings-member__name settings-member__open" data-edit-user="3" data-member-name type="button">
+                          child
+                        </button>
+                        <span class="settings-member__meta">
+                          @child · Kind
+                        </span>
+                      </div>
+                      <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für child" class="popover-menu__trigger row-action row-action--more" popovertarget="settings-member-menu-3" title="Weitere Aktionen für child" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                        </i>
+                      </button>
+                      <div class="popover-menu" id="settings-member-menu-3" popover role="menu">
+                        <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="3" data-name="child" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                          </i>
+                          <span>
+                            child entfernen
+                          </span>
+                        </button>
+                      </div>
+                      <button aria-label="Reihenfolge ändern: child, Position 3 von 6" class="row-action settings-member__drag" data-member-handle="3" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                        </i>
+                      </button>
+                    </li>
+                    <li class="settings-member" data-id="9">
+                      <div class="settings-avatar settings-avatar--sm" style="background: rgb(147, 51, 234);" title="helper">
+                        H
+                      </div>
+                      <div class="settings-member__info">
+                        <button aria-label="helper bearbeiten" class="settings-member__name settings-member__open" data-edit-user="9" data-member-name type="button">
+                          helper
+                        </button>
+                        <span class="settings-member__meta">
+                          @helper · Haushaltshilfe
+                        </span>
+                      </div>
+                      <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für helper" class="popover-menu__trigger row-action row-action--more" popovertarget="settings-member-menu-9" title="Weitere Aktionen für helper" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                        </i>
+                      </button>
+                      <div class="popover-menu" id="settings-member-menu-9" popover role="menu">
+                        <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="9" data-name="helper" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                          </i>
+                          <span>
+                            helper entfernen
+                          </span>
+                        </button>
+                      </div>
+                      <span aria-hidden="true" class="row-action settings-member__drag settings-member__drag--none">
+                        <i class="icon-md" data-lucide="grip-vertical">
+                        </i>
+                      </span>
+                    </li>
+                    <li class="settings-member settings-member--orderable" data-id="2">
+                      <div class="settings-avatar settings-avatar--ink settings-avatar--sm" style="background: rgb(5, 150, 105);" title="member">
+                        ME
+                      </div>
+                      <div class="settings-member__info">
+                        <button aria-label="member bearbeiten" class="settings-member__name settings-member__open" data-edit-user="2" data-member-name type="button">
+                          member
+                        </button>
+                        <span class="settings-member__meta">
+                          @member · Elternteil
+                        </span>
+                      </div>
+                      <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für member" class="popover-menu__trigger row-action row-action--more" popovertarget="settings-member-menu-2" title="Weitere Aktionen für member" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                        </i>
+                      </button>
+                      <div class="popover-menu" id="settings-member-menu-2" popover role="menu">
+                        <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="2" data-name="member" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                          </i>
+                          <span>
+                            member entfernen
+                          </span>
+                        </button>
+                      </div>
+                      <button aria-label="Reihenfolge ändern: member, Position 4 von 6" class="row-action settings-member__drag" data-member-handle="2" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                        </i>
+                      </button>
+                    </li>
+                    <li class="settings-member settings-member--orderable" data-id="5">
+                      <div class="settings-avatar settings-avatar--ink settings-avatar--sm" style="background: rgb(8, 145, 178);" title="member_none">
+                        MM
+                      </div>
+                      <div class="settings-member__info">
+                        <button aria-label="member_none bearbeiten" class="settings-member__name settings-member__open" data-edit-user="5" data-member-name type="button">
+                          member_none
+                        </button>
+                        <span class="settings-member__meta">
+                          @member_none · Familienmitglied
+                        </span>
+                      </div>
+                      <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für member_none" class="popover-menu__trigger row-action row-action--more" popovertarget="settings-member-menu-5" title="Weitere Aktionen für member_none" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                        </i>
+                      </button>
+                      <div class="popover-menu" id="settings-member-menu-5" popover role="menu">
+                        <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="5" data-name="member_none" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                          </i>
+                          <span>
+                            member_none entfernen
+                          </span>
+                        </button>
+                      </div>
+                      <button aria-label="Reihenfolge ändern: member_none, Position 5 von 6" class="row-action settings-member__drag" data-member-handle="5" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                        </i>
+                      </button>
+                    </li>
+                    <li class="settings-member settings-member--orderable" data-id="6">
+                      <div class="settings-avatar settings-avatar--sm" style="background: rgb(220, 38, 38);" title="member_read">
+                        MB
+                      </div>
+                      <div class="settings-member__info">
+                        <button aria-label="member_read bearbeiten" class="settings-member__name settings-member__open" data-edit-user="6" data-member-name type="button">
+                          member_read
+                        </button>
+                        <span class="settings-member__meta">
+                          @member_read · Familienmitglied
+                        </span>
+                      </div>
+                      <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für member_read" class="popover-menu__trigger row-action row-action--more" popovertarget="settings-member-menu-6" title="Weitere Aktionen für member_read" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                        </i>
+                      </button>
+                      <div class="popover-menu" id="settings-member-menu-6" popover role="menu">
+                        <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="6" data-name="member_read" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                          </i>
+                          <span>
+                            member_read entfernen
+                          </span>
+                        </button>
+                      </div>
+                      <button aria-label="Reihenfolge ändern: member_read, Position 6 von 6" class="row-action settings-member__drag" data-member-handle="6" title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                        </i>
+                      </button>
+                    </li>
+                    <li class="settings-member" data-id="7">
+                      <div class="settings-avatar settings-avatar--sm" style="background: rgb(75, 85, 99);" title="split_guest">
+                        S
+                      </div>
+                      <div class="settings-member__info">
+                        <button aria-label="split_guest bearbeiten" class="settings-member__name settings-member__open" data-edit-user="7" data-member-name type="button">
+                          split_guest
+                        </button>
+                        <span class="settings-member__meta">
+                          @split_guest · Familienmitglied
+                        </span>
+                      </div>
+                      <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für split_guest" class="popover-menu__trigger row-action row-action--more" popovertarget="settings-member-menu-7" title="Weitere Aktionen für split_guest" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                        </i>
+                      </button>
+                      <div class="popover-menu" id="settings-member-menu-7" popover role="menu">
+                        <button class="popover-menu__item popover-menu__item--danger" data-action="remove-member" data-delete-user="7" data-name="split_guest" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                          </i>
+                          <span>
+                            split_guest entfernen
+                          </span>
+                        </button>
+                      </div>
+                      <span aria-hidden="true" class="row-action settings-member__drag settings-member__drag--none">
+                        <i class="icon-md" data-lucide="grip-vertical">
+                        </i>
+                      </span>
+                    </li>
+                  </ul>
+                  <p class="form-hint" id="members-order-hint">
+                    Diese Reihenfolge gilt im ganzen Haushalt. Zum Ändern am Griff ziehen oder mit den Pfeiltasten verschieben.
+                  </p>
+                  <div aria-live="polite" class="sr-only" id="members-order-announce" role="status">
+                  </div>
+                  <div class="settings-member-actions">
+                    <button class="btn btn--secondary settings-add-btn" id="add-member-btn">
+                      <i aria-hidden="true" data-lucide="user-plus">
+                      </i>
+                      Mitglied hinzufügen
+                    </button>
+                  </div>
+                </div>
+                <div class="settings-card" id="invites-card">
+                  <h3 class="settings-card__title">
+                    Einladungen
+                  </h3>
+                  <p class="form-hint">
+                    Lade neue Mitglieder per Link ein. Ihr Passwort legen sie selbst fest.
+                  </p>
+                  <ul class="row-divided settings-members" data-popover-menus="true" id="invites-list">
+                    <li class="form-hint">
+                      Es ist keine Einladung offen.
+                    </li>
+                  </ul>
+                  <div class="settings-member-actions">
+                    <button class="btn btn--primary settings-add-btn" id="add-invite-btn">
+                      <i aria-hidden="true" data-lucide="mail-plus">
+                      </i>
+                      Einladung erstellen
+                    </button>
+                  </div>
+                </div>
+                <div id="two-factor-household-card">
+                  <h3 class="settings-card__title settings-group__title">
+                    Zwei-Faktor-Anmeldung
+                  </h3>
+                  <div class="row-carrier settings-group">
+                    <div class="settings-setting-row settings-setting-row--switch">
+                      <label class="toggle-row toggle-row--switch">
+                        <span class="toggle-row__label">
+                          Für alle verpflichtend
+                        </span>
+                        <span class="toggle">
+                          <input aria-describedby="two-factor-household-hint" id="two-factor-require" role="switch" type="checkbox">
+                          <span aria-hidden="true" class="toggle__track">
+                          </span>
+                        </span>
+                      </label>
+                      <p class="settings-setting-row__description" id="two-factor-household-hint">
+                        Wer im Haushalt bereits einen zweiten Faktor eingerichtet hat - und ob er für alle Pflicht ist.
+                      </p>
+                      <div class="form-error" hidden id="two-factor-household-error" role="alert">
+                      </div>
+                    </div>
+                    <div class="settings-2fa__row settings-setting-row settings-setting-row--stacked">
+                      <ul class="settings-2fa__members settings-setting-row__control" id="two-factor-members">
+                        <li class="settings-2fa__member">
+                          <i aria-hidden="true" class="settings-2fa__member-icon settings-2fa__member-icon--off" data-lucide="shield-off">
+                          </i>
+                          <span class="settings-2fa__member-name">
+                            Admin
+                          </span>
+                          <span class="settings-2fa__member-state">
+                            nicht eingerichtet
+                          </span>
+                        </li>
+                        <li class="settings-2fa__member">
+                          <i aria-hidden="true" class="settings-2fa__member-icon settings-2fa__member-icon--off" data-lucide="shield-off">
+                          </i>
+                          <span class="settings-2fa__member-name">
+                            caregiver
+                          </span>
+                          <span class="settings-2fa__member-state">
+                            nicht eingerichtet
+                          </span>
+                        </li>
+                        <li class="settings-2fa__member">
+                          <i aria-hidden="true" class="settings-2fa__member-icon settings-2fa__member-icon--off" data-lucide="shield-off">
+                          </i>
+                          <span class="settings-2fa__member-name">
+                            child
+                          </span>
+                          <span class="settings-2fa__member-state">
+                            nicht eingerichtet
+                          </span>
+                        </li>
+                        <li class="settings-2fa__member">
+                          <i aria-hidden="true" class="settings-2fa__member-icon settings-2fa__member-icon--off" data-lucide="shield-off">
+                          </i>
+                          <span class="settings-2fa__member-name">
+                            helper
+                          </span>
+                          <span class="settings-2fa__member-state">
+                            nicht eingerichtet
+                          </span>
+                        </li>
+                        <li class="settings-2fa__member">
+                          <i aria-hidden="true" class="settings-2fa__member-icon settings-2fa__member-icon--off" data-lucide="shield-off">
+                          </i>
+                          <span class="settings-2fa__member-name">
+                            matrix wall
+                          </span>
+                          <span class="settings-2fa__member-state">
+                            nicht eingerichtet
+                          </span>
+                        </li>
+                        <li class="settings-2fa__member">
+                          <i aria-hidden="true" class="settings-2fa__member-icon settings-2fa__member-icon--off" data-lucide="shield-off">
+                          </i>
+                          <span class="settings-2fa__member-name">
+                            member
+                          </span>
+                          <span class="settings-2fa__member-state">
+                            nicht eingerichtet
+                          </span>
+                        </li>
+                        <li class="settings-2fa__member">
+                          <i aria-hidden="true" class="settings-2fa__member-icon settings-2fa__member-icon--off" data-lucide="shield-off">
+                          </i>
+                          <span class="settings-2fa__member-name">
+                            member_none
+                          </span>
+                          <span class="settings-2fa__member-state">
+                            nicht eingerichtet
+                          </span>
+                        </li>
+                        <li class="settings-2fa__member">
+                          <i aria-hidden="true" class="settings-2fa__member-icon settings-2fa__member-icon--off" data-lucide="shield-off">
+                          </i>
+                          <span class="settings-2fa__member-name">
+                            member_read
+                          </span>
+                          <span class="settings-2fa__member-state">
+                            nicht eingerichtet
+                          </span>
+                        </li>
+                        <li class="settings-2fa__member">
+                          <i aria-hidden="true" class="settings-2fa__member-icon settings-2fa__member-icon--off" data-lucide="shield-off">
+                          </i>
+                          <span class="settings-2fa__member-name">
+                            split_guest
+                          </span>
+                          <span class="settings-2fa__member-state">
+                            nicht eingerichtet
+                          </span>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>

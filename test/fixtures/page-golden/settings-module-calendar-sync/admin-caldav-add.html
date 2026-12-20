@@ -1,0 +1,733 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/calendar/apple/status 200
+# GET /api/v1/calendar/caldav/accounts 200
+# GET /api/v1/calendar/google/status 200
+# GET /api/v1/calendar/outlook/status 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="settings-page settings-page--leaf" style="--settings-head-block: measured;">
+    <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="leaf">
+      <a aria-label="Zurück zu Einstellungen" class="settings-toolbar__back" href="/settings?view=domain&amp;domain=modules">
+        <i aria-hidden="true" class="settings-toolbar__back-icon" data-lucide="chevron-left">
+        </i>
+        <span class="settings-toolbar__back-label">
+          Einstellungen
+        </span>
+      </a>
+      <p class="page-toolbar__title settings-toolbar__module-title">
+        <span class="settings-toolbar__module-name">
+          Einstellungen
+        </span>
+        <span aria-hidden="true" class="settings-toolbar__leaf-name">
+          <span aria-hidden="true" class="settings-toolbar__leaf-seal vivid-mark" style="--seal-accent: var(--module-calendar);">
+            <i aria-hidden="true" class="settings-toolbar__leaf-seal-glyph" data-lucide="refresh-cw">
+            </i>
+          </span>
+          <span class="settings-toolbar__leaf-label">
+            Kalender-Synchronisation
+          </span>
+        </span>
+      </p>
+    </div>
+    <div class="settings-page__body">
+      <div class="settings-shell">
+        <nav aria-label="Einstellungsnavigation" class="settings-shell__navigation settings-shell__navigation--overflowing">
+          <a class="settings-shell__skip sr-only" href="#settings-sheet">
+            Zur Einstellung springen
+          </a>
+          <label class="page-search settings-shell__navigation-search" for="settings-navigation-search">
+            <span class="page-search__label sr-only">
+              Einstellungen durchsuchen
+            </span>
+            <span class="page-search__control">
+              <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+              </i>
+              <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="settings-navigation-search" placeholder="Suchen" spellcheck="false" type="search">
+              <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                <i aria-hidden="true" data-lucide="x">
+                </i>
+              </button>
+            </span>
+          </label>
+          <p class="settings-shell__navigation-status" hidden role="status">
+          </p>
+          <ul class="settings-shell__navigation-list settings-shell__navigation-results" hidden>
+          </ul>
+          <div class="settings-shell__navigation-empty" hidden>
+          </div>
+          <section aria-labelledby="settings-navigation-personal" class="settings-shell__navigation-group" data-domain-id="personal">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-personal">
+              Konto
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-account" href="/settings/personal/account">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="circle-user">
+                    </i>
+                  </span>
+                  Konto
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-appearance" href="/settings/personal/appearance">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="palette">
+                    </i>
+                  </span>
+                  Darstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-device" href="/settings/personal/device">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="smartphone">
+                    </i>
+                  </span>
+                  Dieses Gerät
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-notifications" href="/settings/personal/notifications">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="bell">
+                    </i>
+                  </span>
+                  Benachrichtigungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-weather" href="/settings/personal/weather">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="cloud-sun">
+                    </i>
+                  </span>
+                  Mein Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-admin" class="settings-shell__navigation-group" data-domain-id="admin">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-admin">
+              Haushalt
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-family" href="/settings/admin/family">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="users">
+                    </i>
+                  </span>
+                  Mitglieder
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-permissions" href="/settings/admin/permissions">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="shield-check">
+                    </i>
+                  </span>
+                  Rollen und Rechte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-displays" href="/settings/admin/displays">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="tablet-smartphone">
+                    </i>
+                  </span>
+                  Wandtabletts
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-email" href="/settings/admin/email">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="mail">
+                    </i>
+                  </span>
+                  E-Mail (SMTP)
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-backup" href="/settings/admin/backup">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="database-backup">
+                    </i>
+                  </span>
+                  Backup und Wiederherstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-system" href="/settings/admin/system">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="info">
+                    </i>
+                  </span>
+                  System
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-api" href="/settings/admin/api">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="key-round">
+                    </i>
+                  </span>
+                  API-Zugriff
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-integrations" href="/settings/admin/integrations">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="plug">
+                    </i>
+                  </span>
+                  Fotos und Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-modules" class="settings-shell__navigation-group settings-shell__navigation-group--active" data-domain-id="modules">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-modules">
+              Module
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-active" href="/settings/modules/active">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="toggle-right">
+                    </i>
+                  </span>
+                  Aktive Module
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-navigation" href="/settings/modules/navigation">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="panel-left">
+                    </i>
+                  </span>
+                  Navigation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-dashboard" href="/settings/modules/overview">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-dashboard);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="layout-dashboard">
+                    </i>
+                  </span>
+                  Übersicht
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar" href="/settings/modules/calendar">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="calendar">
+                    </i>
+                  </span>
+                  Kalender
+                </a>
+              </li>
+              <li>
+                <a aria-current="page" class="settings-shell__navigation-link settings-shell__navigation-link--active" data-leaf-id="module-calendar-sync" href="/settings/modules/calendar-sync">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="refresh-cw">
+                    </i>
+                  </span>
+                  Kalender-Synchronisation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-tasks" href="/settings/modules/tasks">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-tasks);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="check-square">
+                    </i>
+                  </span>
+                  Aufgaben
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-rewards" href="/settings/modules/rewards">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-rewards);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="award">
+                    </i>
+                  </span>
+                  Belohnungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-schedule" href="/settings/modules/schedule">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-schedule);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="briefcase-business">
+                    </i>
+                  </span>
+                  Schichtplan
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-kitchen" href="/settings/modules/kitchen">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-kitchen);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="utensils">
+                    </i>
+                  </span>
+                  Küche
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-housekeeping" href="/settings/modules/housekeeping">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-housekeeping);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="paintbrush">
+                    </i>
+                  </span>
+                  Haushaltshilfe
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-waste" href="/settings/modules/waste">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-waste);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="trash-2">
+                    </i>
+                  </span>
+                  Entsorgung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-documents" href="/settings/modules/documents">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-documents);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="folder-lock">
+                    </i>
+                  </span>
+                  Dokumente
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-inventory" href="/settings/modules/inventory">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-inventory);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package">
+                    </i>
+                  </span>
+                  Inventar
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-contacts" href="/settings/modules/contacts">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-contacts);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="book-user">
+                    </i>
+                  </span>
+                  Kontakte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-health" href="/settings/modules/health">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-health);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="heart-pulse">
+                    </i>
+                  </span>
+                  Gesundheit
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-budget" href="/settings/modules/budget">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-budget);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="wallet">
+                    </i>
+                  </span>
+                  Budget
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-install" href="/settings/modules/install">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package-plus">
+                    </i>
+                  </span>
+                  Eigenes Modul hinzufügen
+                </a>
+              </li>
+            </ul>
+          </section>
+          <div aria-label="Gehe zu" class="settings-shell__navigation-index" role="group">
+            <button class="settings-shell__navigation-index-item" data-domain-id="personal" type="button">
+              Konto
+            </button>
+            <button class="settings-shell__navigation-index-item" data-domain-id="admin" type="button">
+              Haushalt
+            </button>
+            <button class="is-current settings-shell__navigation-index-item" data-domain-id="modules" type="button">
+              Module
+            </button>
+          </div>
+        </nav>
+        <div class="settings-shell__content" id="settings-sheet">
+          <nav aria-label="Navigationspfad" class="settings-breadcrumb">
+            <ol class="settings-breadcrumb__list">
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domains">
+                  Einstellungen
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domain&amp;domain=modules">
+                  Module
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li aria-current="page" class="settings-breadcrumb__item settings-breadcrumb__item--current">
+                Kalender-Synchronisation
+              </li>
+            </ol>
+          </nav>
+          <header class="settings-leaf-header">
+            <h1 class="settings-leaf-header__title" id="settings-sheet-title-module-calendar-sync" tabindex="-1">
+              <span aria-hidden="true" class="module-seal settings-leaf-header__seal">
+                <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z">
+                  </path>
+                  <circle cx="12" cy="12" r="3">
+                  </circle>
+                </svg>
+              </span>
+              Kalender-Synchronisation
+            </h1>
+            <p class="settings-leaf-header__description">
+              Google, Apple, Outlook und CalDAV verbinden.
+            </p>
+          </header>
+          <div class="settings-leaf">
+            <div class="settings-sheet-section" data-section-id="sync-calendar" id="settings-section-sync-calendar">
+              <div id="sync-calendar-banner">
+              </div>
+              <section class="settings-section">
+                <h2 class="settings-section__title">
+                  CalDAV Kalender
+                </h2>
+                <div class="settings-card">
+                  <p class="settings-card-description">
+                    Verbinde mehrere CalDAV-Konten (iCloud, Nextcloud, Radicale, Baikal, etc.) und wähle, welche Kalender synchronisiert werden.
+                  </p>
+                  <div class="settings-sync-accounts" id="caldav-accounts">
+                    <p class="form-hint">
+                      Noch keine CalDAV-Konten verbunden. Füge dein erstes Konto hinzu, um zu starten.
+                    </p>
+                  </div>
+                  <div class="settings-form-actions">
+                    <button class="btn btn--primary" id="caldav-add-account-btn" type="button">
+                      CalDAV-Konto hinzufügen
+                    </button>
+                  </div>
+                </div>
+              </section>
+              <section class="settings-section">
+                <div id="sync-more-providers-container">
+                  <section class="settings-disclosure">
+                    <button aria-controls="sync-more-providers-panel" aria-expanded="false" class="settings-disclosure__trigger" id="sync-more-providers-trigger" type="button">
+                      Weitere Anbieter
+                      <i aria-hidden="true" class="settings-disclosure__icon" data-lucide="chevron-down">
+                      </i>
+                    </button>
+                    <div aria-labelledby="sync-more-providers-trigger" class="settings-disclosure__panel" hidden id="sync-more-providers-panel">
+                      <div class="settings-providers">
+                        <div class="settings-card settings-provider" id="sync-provider-google-panel">
+                          <div class="settings-provider__header">
+                            <h4 class="settings-provider__name">
+                              Google Calendar
+                            </h4>
+                            <span class="badge badge--neutral settings-provider__badge">
+                              Anbieterspezifisch
+                            </span>
+                          </div>
+                          <p class="settings-sync-info__status">
+                            Nicht konfiguriert (fehlende .env-Variablen)
+                          </p>
+                          <div class="settings-provider__setup">
+                            <p class="settings-provider-note settings-provider-note--hint">
+                              <i aria-hidden="true" data-lucide="key-round">
+                              </i>
+                              <span>
+                                Für den Abgleich braucht Yuvomi einen eigenen Zugang bei Google. In der .env fehlt noch:
+                                <code>
+                                  GOOGLE_CLIENT_ID
+                                </code>
+                                ,
+                                <code>
+                                  GOOGLE_CLIENT_SECRET
+                                </code>
+                                ,
+                                <code>
+                                  GOOGLE_REDIRECT_URI
+                                </code>
+                              </span>
+                            </p>
+                            <ol class="settings-provider__steps">
+                              <li>
+                                In einem Google-Cloud-Projekt die Google Calendar API aktivieren.
+                              </li>
+                              <li>
+                                Den OAuth-Zustimmungsbildschirm einrichten. Solange er im Status „Test“ steht, können sich nur eingetragene Testkonten verbinden, und Google trennt die Verbindung nach sieben Tagen.
+                              </li>
+                              <li>
+                                Einen OAuth-Client vom Typ „Webanwendung“ anlegen und diese Weiterleitungs-URI eintragen:
+                                <div class="settings-provider__copy-row">
+                                  <input :value="http://golden.host/api/v1/calendar/google/callback" aria-label="Weiterleitungs-URI für Google" class="form-input" id="google-setup-redirect-uri" readonly type="text">
+                                  <button class="btn btn--secondary" type="button">
+                                    Kopieren
+                                  </button>
+                                </div>
+                                <p class="form-hint">
+                                  Google nimmt nur HTTPS-Adressen mit Hostnamen an, keine IP-Adresse. Nimm die Adresse, unter der Yuvomi per HTTPS erreichbar ist.
+                                </p>
+                              </li>
+                              <li>
+                                Client-ID, Clientschlüssel und dieselbe Adresse in die .env eintragen und Yuvomi neu starten:
+                                <code>
+                                  GOOGLE_CLIENT_ID
+                                </code>
+                                ,
+                                <code>
+                                  GOOGLE_CLIENT_SECRET
+                                </code>
+                                ,
+                                <code>
+                                  GOOGLE_REDIRECT_URI
+                                </code>
+                              </li>
+                            </ol>
+                            <p class="settings-provider-note">
+                              <a href="https://github.com/ulsklyc/yuvomi/blob/main/docs/installation.md#google-calendar-sync-optional" rel="noopener noreferrer" target="_blank">
+                                Anleitung Schritt für Schritt
+                              </a>
+                            </p>
+                            <p class="settings-provider-note settings-provider-note--hint">
+                              <i aria-hidden="true" data-lucide="calendar-plus">
+                              </i>
+                              <span>
+                                Es geht auch ohne Google-Einrichtung: einen Google-Kalender über seine geheime iCal-Adresse abonnieren (nur lesen) oder ihn einmalig als .ics-Datei importieren.
+                              </span>
+                            </p>
+                            <div class="settings-sync-actions">
+                              <a class="btn btn--secondary" href="/settings/modules/calendar?section=personal-calendar-subscriptions">
+                                Kalender abonnieren oder importieren
+                              </a>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="settings-card settings-provider" id="sync-provider-outlook-panel">
+                          <div class="settings-provider__header">
+                            <h4 class="settings-provider__name">
+                              Outlook
+                            </h4>
+                            <span class="badge badge--neutral settings-provider__badge">
+                              Anbieterspezifisch
+                            </span>
+                          </div>
+                          <p class="form-hint">
+                            Termine mit Outlook-Ziel werden einseitig nach Outlook übertragen. Yuvomi bleibt führend - Änderungen in Outlook werden überschrieben.
+                          </p>
+                          <p class="form-hint">
+                            Nicht konfiguriert (fehlende .env-Variablen)
+                          </p>
+                        </div>
+                        <div class="settings-card settings-provider" id="sync-provider-apple-panel">
+                          <div class="settings-provider__header">
+                            <h4 class="settings-provider__name">
+                              Apple Calendar (iCloud)
+                            </h4>
+                            <span class="badge badge--warning settings-legacy-badge settings-provider__badge">
+                              Veraltet
+                            </span>
+                          </div>
+                          <p class="settings-sync-info__status">
+                            Nicht konfiguriert (fehlende .env-Variablen)
+                          </p>
+                          <p class="form-hint settings-legacy-hint">
+                            Die Apple-Synchronisation wird aus Kompatibilitätsgründen weiterhin unterstützt.
+                          </p>
+                          <form class="settings-form settings-form--compact" novalidate>
+                            <div class="row-carrier settings-group">
+                              <div class="form-row settings-setting-row">
+                                <div class="form-row__copy settings-setting-row__copy">
+                                  <label class="form-row__label settings-setting-row__label" for="apple-caldav-url">
+                                    CalDAV Server-URL
+                                    <span aria-hidden="true" class="required-marker">
+                                      *
+                                    </span>
+                                  </label>
+                                </div>
+                                <div class="form-row__control settings-setting-row__control">
+                                  <input :value class="form-input" id="apple-caldav-url" placeholder="https://caldav.icloud.com" required type="url">
+                                </div>
+                              </div>
+                              <div class="form-row settings-setting-row">
+                                <div class="form-row__copy settings-setting-row__copy">
+                                  <label class="form-row__label settings-setting-row__label" for="apple-username">
+                                    Apple-ID (E-Mail)
+                                    <span aria-hidden="true" class="required-marker">
+                                      *
+                                    </span>
+                                  </label>
+                                </div>
+                                <div class="form-row__control settings-setting-row__control">
+                                  <input :value autocomplete="off" class="form-input" id="apple-username" maxlength="254" required type="email">
+                                </div>
+                              </div>
+                              <div class="form-row settings-setting-row">
+                                <div class="form-row__copy settings-setting-row__copy">
+                                  <label class="form-row__label settings-setting-row__label" for="apple-password">
+                                    App-spezifisches Passwort
+                                    <span aria-hidden="true" class="required-marker">
+                                      *
+                                    </span>
+                                  </label>
+                                  <p class="form-row__description settings-setting-row__description" id="apple-password-hint">
+                                    Passwort unter account.apple.com → Anmelden und Sicherheit → App-spezifische Passwörter erstellen.
+                                  </p>
+                                </div>
+                                <div class="form-row__control settings-setting-row__control">
+                                  <input :value aria-describedby="apple-password-hint" autocomplete="new-password" class="form-input" id="apple-password" maxlength="4096" required type="password">
+                                </div>
+                              </div>
+                            </div>
+                            <div class="form-error" hidden id="apple-connect-error" role="alert">
+                            </div>
+                            <button class="btn btn--primary" id="apple-connect-btn" type="submit">
+                              Verbinden &amp; testen
+                            </button>
+                          </form>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              </section>
+              <section class="settings-section">
+                <h2 class="settings-section__title">
+                  Zuweisung nachtragen
+                </h2>
+                <div class="settings-card">
+                  <div class="settings-hint-fold">
+                    <p class="form-hint">
+                      Eine Standard-Zuweisung gilt nur für Termine, die nach dem Setzen übernommen werden. Hier lässt sie sich einmalig auf die schon übernommenen Termine aller Konten anwenden.
+                    </p>
+                    <details class="settings-hint-fold__more">
+                      <summary class="settings-hint-fold__summary">
+                        Mehr dazu
+                        <i aria-hidden="true" class="settings-hint-fold__icon" data-lucide="chevron-down">
+                        </i>
+                      </summary>
+                      <div class="settings-hint-fold__body">
+                        <p>
+                          Termine ohne Zuweisung bekommen sie direkt. Termine, die noch die Standard-Zuweisung eines anderen Kalenders tragen, stehen einzeln zur Auswahl. Jede andere Zuweisung bleibt unverändert.
+                        </p>
+                      </div>
+                    </details>
+                  </div>
+                  <div class="settings-form-actions">
+                    <button class="btn btn--secondary" id="sync-default-assignee-backfill-btn" type="button">
+                      Auf bestehende Termine anwenden
+                    </button>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel modal-panel--sm">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        CalDAV-Konto hinzufügen
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <form autocomplete="off" id="caldav-add-form" novalidate>
+        <div class="form-rows">
+          <div class="form-field form-row">
+            <div class="form-row__copy">
+              <label class="form-row__label" for="caldav-name">
+                Kontoname
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </label>
+            </div>
+            <div class="form-row__control">
+              <input :value class="form-input" id="caldav-name" maxlength="100" placeholder="z.B. Mein Radicale, iCloud, Nextcloud" required type="text">
+            </div>
+          </div>
+          <div class="form-field form-row">
+            <div class="form-row__copy">
+              <label class="form-row__label" for="caldav-url">
+                CalDAV Server-URL
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </label>
+              <p class="form-row__description" id="caldav-url-hint">
+                Die Basis-URL deines CalDAV-Servers
+              </p>
+            </div>
+            <div class="form-row__control">
+              <input :value aria-describedby="caldav-url-hint" class="form-input" id="caldav-url" placeholder="https://caldav.icloud.com" required type="url">
+            </div>
+          </div>
+          <div class="form-field form-row">
+            <div class="form-row__copy">
+              <label class="form-row__label" for="caldav-username">
+                Benutzername
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </label>
+            </div>
+            <div class="form-row__control">
+              <input :value autocomplete="off" class="form-input" id="caldav-username" required type="text">
+            </div>
+          </div>
+          <div class="form-field form-row">
+            <div class="form-row__copy">
+              <label class="form-row__label" for="caldav-password">
+                Passwort
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </label>
+              <p class="form-row__description" id="caldav-password-hint">
+                Für iCloud: App-spezifisches Passwort von account.apple.com verwenden
+              </p>
+            </div>
+            <div class="form-row__control">
+              <input :value aria-describedby="caldav-password-hint" autocomplete="new-password" class="form-input" id="caldav-password" maxlength="4096" required type="password">
+            </div>
+          </div>
+        </div>
+        <div class="form-error" hidden id="caldav-add-error" role="alert">
+        </div>
+      </form>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <button class="btn btn--secondary" form="caldav-add-form" id="caldav-add-cancel" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--primary" form="caldav-add-form" type="submit">
+        Hinzufügen
+      </button>
+    </div>
+  </div>
+</dialog>

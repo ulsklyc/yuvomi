@@ -1,0 +1,1363 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="settings-page settings-page--leaf" style="--settings-head-block: measured;">
+    <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="leaf">
+      <a aria-label="Zurück zu Einstellungen" class="settings-toolbar__back" href="/settings?view=domain&amp;domain=modules">
+        <i aria-hidden="true" class="settings-toolbar__back-icon" data-lucide="chevron-left">
+        </i>
+        <span class="settings-toolbar__back-label">
+          Einstellungen
+        </span>
+      </a>
+      <p class="page-toolbar__title settings-toolbar__module-title">
+        <span class="settings-toolbar__module-name">
+          Einstellungen
+        </span>
+        <span aria-hidden="true" class="settings-toolbar__leaf-name">
+          <span aria-hidden="true" class="settings-toolbar__leaf-seal vivid-mark" style="--seal-accent: var(--module-settings);">
+            <i aria-hidden="true" class="settings-toolbar__leaf-seal-glyph" data-lucide="panel-left">
+            </i>
+          </span>
+          <span class="settings-toolbar__leaf-label">
+            Navigation
+          </span>
+        </span>
+      </p>
+    </div>
+    <div class="settings-page__body">
+      <div class="settings-shell">
+        <nav aria-label="Einstellungsnavigation" class="settings-shell__navigation">
+          <a class="settings-shell__skip sr-only" href="#settings-sheet">
+            Zur Einstellung springen
+          </a>
+          <label class="page-search settings-shell__navigation-search" for="settings-navigation-search">
+            <span class="page-search__label sr-only">
+              Einstellungen durchsuchen
+            </span>
+            <span class="page-search__control">
+              <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+              </i>
+              <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="settings-navigation-search" placeholder="Suchen" spellcheck="false" type="search">
+              <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                <i aria-hidden="true" data-lucide="x">
+                </i>
+              </button>
+            </span>
+          </label>
+          <p class="settings-shell__navigation-status" hidden role="status">
+          </p>
+          <ul class="settings-shell__navigation-list settings-shell__navigation-results" hidden>
+          </ul>
+          <div class="settings-shell__navigation-empty" hidden>
+          </div>
+          <section aria-labelledby="settings-navigation-personal" class="settings-shell__navigation-group" data-domain-id="personal">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-personal">
+              Konto
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-account" href="/settings/personal/account">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="circle-user">
+                    </i>
+                  </span>
+                  Konto
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-appearance" href="/settings/personal/appearance">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="palette">
+                    </i>
+                  </span>
+                  Darstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-device" href="/settings/personal/device">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="smartphone">
+                    </i>
+                  </span>
+                  Dieses Gerät
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-notifications" href="/settings/personal/notifications">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="bell">
+                    </i>
+                  </span>
+                  Benachrichtigungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-weather" href="/settings/personal/weather">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="cloud-sun">
+                    </i>
+                  </span>
+                  Mein Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-modules" class="settings-shell__navigation-group settings-shell__navigation-group--active" data-domain-id="modules">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-modules">
+              Module
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a aria-current="page" class="settings-shell__navigation-link settings-shell__navigation-link--active" data-leaf-id="modules-navigation" href="/settings/modules/navigation">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="panel-left">
+                    </i>
+                  </span>
+                  Navigation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar" href="/settings/modules/calendar">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="calendar">
+                    </i>
+                  </span>
+                  Kalender
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-tasks" href="/settings/modules/tasks">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-tasks);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="check-square">
+                    </i>
+                  </span>
+                  Aufgaben
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-schedule" href="/settings/modules/schedule">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-schedule);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="briefcase-business">
+                    </i>
+                  </span>
+                  Schichtplan
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-waste" href="/settings/modules/waste">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-waste);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="trash-2">
+                    </i>
+                  </span>
+                  Entsorgung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-documents" href="/settings/modules/documents">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-documents);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="folder-lock">
+                    </i>
+                  </span>
+                  Dokumente
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-inventory" href="/settings/modules/inventory">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-inventory);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package">
+                    </i>
+                  </span>
+                  Inventar
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-health" href="/settings/modules/health">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-health);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="heart-pulse">
+                    </i>
+                  </span>
+                  Gesundheit
+                </a>
+              </li>
+            </ul>
+          </section>
+          <div aria-label="Gehe zu" class="settings-shell__navigation-index" role="group">
+            <button class="settings-shell__navigation-index-item" data-domain-id="personal" type="button">
+              Konto
+            </button>
+            <button class="is-current settings-shell__navigation-index-item" data-domain-id="modules" type="button">
+              Module
+            </button>
+          </div>
+        </nav>
+        <div class="settings-shell__content" id="settings-sheet">
+          <nav aria-label="Navigationspfad" class="settings-breadcrumb">
+            <ol class="settings-breadcrumb__list">
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domains">
+                  Einstellungen
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domain&amp;domain=modules">
+                  Module
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li aria-current="page" class="settings-breadcrumb__item settings-breadcrumb__item--current">
+                Navigation
+              </li>
+            </ol>
+          </nav>
+          <header class="settings-leaf-header">
+            <h1 class="settings-leaf-header__title" id="settings-sheet-title-modules-navigation" tabindex="-1">
+              <span aria-hidden="true" class="module-seal settings-leaf-header__seal">
+                <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z">
+                  </path>
+                  <circle cx="12" cy="12" r="3">
+                  </circle>
+                </svg>
+              </span>
+              Navigation
+            </h1>
+            <p class="settings-leaf-header__description">
+              Reihenfolge und eigene Sicht.
+            </p>
+          </header>
+          <div class="settings-leaf">
+            <div class="settings-sheet-section" data-section-id="modules-navigation" id="settings-section-modules-navigation">
+              <section class="settings-section">
+                <section class="settings-navigation-panel">
+                  <h2 class="settings-navigation-panel__title">
+                    Mobile Navigation
+                  </h2>
+                  <p class="form-hint">
+                    Wähle drei Ziele, die in der unteren Navigation zwischen Übersicht und Mehr erscheinen.
+                  </p>
+                  <div class="row-carrier settings-group settings-mobile-nav-slots">
+                    <div class="form-row settings-mobile-nav-slot settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <label class="form-row__label settings-setting-row__label" for="mobile-nav-slot-1">
+                          Position 1
+                        </label>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <select class="form-input" data-mobile-nav-slot id="mobile-nav-slot-1">
+                          <option :selected value="calendar">
+                            Kalender
+                          </option>
+                          <option disabled value="tasks">
+                            Aufgaben
+                          </option>
+                          <option value="rewards">
+                            Belohnungen
+                          </option>
+                          <option value="notes">
+                            Notizen
+                          </option>
+                          <option value="schedule">
+                            Schichtplan
+                          </option>
+                          <option disabled value="kitchen">
+                            Küche
+                          </option>
+                          <option value="documents">
+                            Dokumente
+                          </option>
+                          <option value="inventory">
+                            Inventar
+                          </option>
+                          <option value="housekeeping">
+                            Haushaltshilfe
+                          </option>
+                          <option value="waste">
+                            Entsorgung
+                          </option>
+                          <option value="contacts">
+                            Kontakte
+                          </option>
+                          <option value="birthdays">
+                            Geburtstage
+                          </option>
+                          <option value="health">
+                            Gesundheit
+                          </option>
+                          <option value="budget">
+                            Budget
+                          </option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="form-row settings-mobile-nav-slot settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <label class="form-row__label settings-setting-row__label" for="mobile-nav-slot-2">
+                          Position 2
+                        </label>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <select class="form-input" data-mobile-nav-slot id="mobile-nav-slot-2">
+                          <option disabled value="calendar">
+                            Kalender
+                          </option>
+                          <option :selected value="tasks">
+                            Aufgaben
+                          </option>
+                          <option value="rewards">
+                            Belohnungen
+                          </option>
+                          <option value="notes">
+                            Notizen
+                          </option>
+                          <option value="schedule">
+                            Schichtplan
+                          </option>
+                          <option disabled value="kitchen">
+                            Küche
+                          </option>
+                          <option value="documents">
+                            Dokumente
+                          </option>
+                          <option value="inventory">
+                            Inventar
+                          </option>
+                          <option value="housekeeping">
+                            Haushaltshilfe
+                          </option>
+                          <option value="waste">
+                            Entsorgung
+                          </option>
+                          <option value="contacts">
+                            Kontakte
+                          </option>
+                          <option value="birthdays">
+                            Geburtstage
+                          </option>
+                          <option value="health">
+                            Gesundheit
+                          </option>
+                          <option value="budget">
+                            Budget
+                          </option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="form-row settings-mobile-nav-slot settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <label class="form-row__label settings-setting-row__label" for="mobile-nav-slot-3">
+                          Position 3
+                        </label>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <select class="form-input" data-mobile-nav-slot id="mobile-nav-slot-3">
+                          <option disabled value="calendar">
+                            Kalender
+                          </option>
+                          <option disabled value="tasks">
+                            Aufgaben
+                          </option>
+                          <option value="rewards">
+                            Belohnungen
+                          </option>
+                          <option value="notes">
+                            Notizen
+                          </option>
+                          <option value="schedule">
+                            Schichtplan
+                          </option>
+                          <option :selected value="kitchen">
+                            Küche
+                          </option>
+                          <option value="documents">
+                            Dokumente
+                          </option>
+                          <option value="inventory">
+                            Inventar
+                          </option>
+                          <option value="housekeeping">
+                            Haushaltshilfe
+                          </option>
+                          <option value="waste">
+                            Entsorgung
+                          </option>
+                          <option value="contacts">
+                            Kontakte
+                          </option>
+                          <option value="birthdays">
+                            Geburtstage
+                          </option>
+                          <option value="health">
+                            Gesundheit
+                          </option>
+                          <option value="budget">
+                            Budget
+                          </option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                <section class="settings-navigation-panel">
+                  <h2 class="settings-navigation-panel__title">
+                    Module und Reihenfolge
+                  </h2>
+                  <p class="form-hint">
+                    Sortiere die Module innerhalb ihrer Gruppe.
+                  </p>
+                  <p class="form-hint">
+                    Ziehe Module am Griff oder verschiebe sie über „Weitere Aktionen“ - nur innerhalb der jeweiligen Gruppe.
+                  </p>
+                  <p class="form-hint">
+                    Ausgeblendete Module verschwinden nur aus deiner Navigation. Über Links und die Suche bleiben sie erreichbar.
+                  </p>
+                  <div class="settings-navigation-groups" data-popover-menus="true" id="module-toggles">
+                    <section class="settings-navigation-group" data-module-section="0">
+                      <h3 class="settings-navigation-group__title">
+                        Übersicht
+                      </h3>
+                      <div class="row-carrier settings-modules-list settings-modules-list--sortable" data-module-list>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed settings-module-row--locked settings-module-row--sortable" data-module-row-id="dashboard">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-dashboard);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <rect height="7.5" rx="2.2" width="7.5" x="3.5" y="3.5">
+                              </rect>
+                              <rect height="5" rx="2" width="7.5" x="13" y="3.5">
+                              </rect>
+                              <rect height="10" rx="2.2" width="7.5" x="13" y="10.5">
+                              </rect>
+                              <rect height="8" rx="2" width="7.5" x="3.5" y="12.5">
+                              </rect>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Übersicht
+                              </strong>
+                              <span class="settings-module-origin">
+                                Integriert
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                    <section class="settings-navigation-group" data-module-section="1">
+                      <h3 class="settings-navigation-group__title">
+                        Planen
+                      </h3>
+                      <div class="row-carrier settings-modules-list settings-modules-list--sortable" data-module-list>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--sortable" data-module-name="Kalender" data-module-order-id="calendar" data-module-row-id="calendar">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-calendar);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                              </rect>
+                              <path d="M3.5 10h17">
+                              </path>
+                              <path d="M8 3.2v4.6M16 3.2v4.6">
+                              </path>
+                              <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                              </circle>
+                              <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                              </circle>
+                              <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                              </circle>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Kalender
+                              </strong>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Kalender in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="calendar" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Kalender" class="popover-menu__trigger row-action row-action--more" popovertarget="module-order-menu-calendar" title="Weitere Aktionen für Kalender" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="module-order-menu-calendar" popover role="menu">
+                              <button class="popover-menu__item" data-action="module-move-up" disabled role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                                </i>
+                                <span>
+                                  Kalender nach oben
+                                </span>
+                              </button>
+                              <button class="popover-menu__item" data-action="module-move-down" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                                </i>
+                                <span>
+                                  Kalender nach unten
+                                </span>
+                              </button>
+                            </div>
+                            <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reihenfolge ändern: Kalender, Position 1 von 5" class="list-row__drag row-action settings-module-row__handle" data-module-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--sortable" data-module-name="Aufgaben" data-module-order-id="tasks" data-module-row-id="tasks">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-tasks);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                              </rect>
+                              <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Aufgaben
+                              </strong>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Aufgaben in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="tasks" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Aufgaben" class="popover-menu__trigger row-action row-action--more" popovertarget="module-order-menu-tasks" title="Weitere Aktionen für Aufgaben" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="module-order-menu-tasks" popover role="menu">
+                              <button class="popover-menu__item" data-action="module-move-up" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                                </i>
+                                <span>
+                                  Aufgaben nach oben
+                                </span>
+                              </button>
+                              <button class="popover-menu__item" data-action="module-move-down" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                                </i>
+                                <span>
+                                  Aufgaben nach unten
+                                </span>
+                              </button>
+                            </div>
+                            <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reihenfolge ändern: Aufgaben, Position 2 von 5" class="list-row__drag row-action settings-module-row__handle" data-module-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--sortable" data-module-name="Belohnungen" data-module-order-id="rewards" data-module-row-id="rewards">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-rewards);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <circle cx="12" cy="9" r="5.5">
+                              </circle>
+                              <path d="M12 6.2l.9 1.8 2 .3-1.45 1.4.34 2L12 10.75 10.21 11.7l.34-2L9.1 8.3l2-.3z">
+                              </path>
+                              <path d="M8.7 14.1 7 21l5-2.8L17 21l-1.7-6.9">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Belohnungen
+                              </strong>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Belohnungen in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="rewards" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Belohnungen" class="popover-menu__trigger row-action row-action--more" popovertarget="module-order-menu-rewards" title="Weitere Aktionen für Belohnungen" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="module-order-menu-rewards" popover role="menu">
+                              <button class="popover-menu__item" data-action="module-move-up" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                                </i>
+                                <span>
+                                  Belohnungen nach oben
+                                </span>
+                              </button>
+                              <button class="popover-menu__item" data-action="module-move-down" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                                </i>
+                                <span>
+                                  Belohnungen nach unten
+                                </span>
+                              </button>
+                            </div>
+                            <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reihenfolge ändern: Belohnungen, Position 3 von 5" class="list-row__drag row-action settings-module-row__handle" data-module-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--sortable" data-module-name="Notizen" data-module-order-id="notes" data-module-row-id="notes">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-notes);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M5.5 4.5h9.5L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 19V6a1.5 1.5 0 0 1 1.5-1.5z">
+                              </path>
+                              <path d="M15 4.5V7a1.5 1.5 0 0 0 1.5 1.5H19">
+                              </path>
+                              <path d="M8 13h7M8 16.5h5">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Notizen
+                              </strong>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Notizen in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="notes" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Notizen" class="popover-menu__trigger row-action row-action--more" popovertarget="module-order-menu-notes" title="Weitere Aktionen für Notizen" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="module-order-menu-notes" popover role="menu">
+                              <button class="popover-menu__item" data-action="module-move-up" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                                </i>
+                                <span>
+                                  Notizen nach oben
+                                </span>
+                              </button>
+                              <button class="popover-menu__item" data-action="module-move-down" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                                </i>
+                                <span>
+                                  Notizen nach unten
+                                </span>
+                              </button>
+                            </div>
+                            <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reihenfolge ändern: Notizen, Position 4 von 5" class="list-row__drag row-action settings-module-row__handle" data-module-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--sortable" data-module-name="Schichtplan" data-module-order-id="schedule" data-module-row-id="schedule">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-schedule);">
+                            <i aria-hidden="true" class="module-glyph" data-lucide="briefcase-business">
+                            </i>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Schichtplan
+                              </strong>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Schichtplan in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="schedule" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Schichtplan" class="popover-menu__trigger row-action row-action--more" popovertarget="module-order-menu-schedule" title="Weitere Aktionen für Schichtplan" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="module-order-menu-schedule" popover role="menu">
+                              <button class="popover-menu__item" data-action="module-move-up" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                                </i>
+                                <span>
+                                  Schichtplan nach oben
+                                </span>
+                              </button>
+                              <button class="popover-menu__item" data-action="module-move-down" disabled role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                                </i>
+                                <span>
+                                  Schichtplan nach unten
+                                </span>
+                              </button>
+                            </div>
+                            <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reihenfolge ändern: Schichtplan, Position 5 von 5" class="list-row__drag row-action settings-module-row__handle" data-module-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                    <section class="settings-navigation-group" data-module-section="2">
+                      <h3 class="settings-navigation-group__title">
+                        Haushalt
+                      </h3>
+                      <div class="row-carrier settings-modules-list settings-modules-list--sortable" data-module-list>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--kitchen settings-module-row--sortable" data-module-name="Küche" data-module-order-id="kitchen" data-module-row-id="kitchen">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-kitchen);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M7.5 3.5v8a2 2 0 0 1-2 2h-.5v7">
+                              </path>
+                              <path d="M5.5 3.5v6M7.5 3.5v6M9.5 3.5v6">
+                              </path>
+                              <path d="M17 3.5c-1.8 0-3 1.5-3 3.5v5h2.2v8.5h1.6V3.5z">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Küche
+                              </strong>
+                            </div>
+                            <button aria-controls="kitchen-children-navigation" aria-expanded="false" class="settings-disclosure__trigger settings-module-kitchen__trigger" data-kitchen-expand type="button">
+                              <span>
+                                4 Küchenmodule aktiv
+                              </span>
+                              <i aria-hidden="true" class="settings-disclosure__icon" data-lucide="chevron-down">
+                              </i>
+                            </button>
+                            <div class="settings-disclosure__panel settings-module-kitchen__children" data-kitchen-children hidden id="kitchen-children-navigation">
+                              <div class="settings-module-kitchen__child-row">
+                                <div class="settings-module-kitchen__child">
+                                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                                    <path d="M7.5 3.5v8a2 2 0 0 1-2 2h-.5v7">
+                                    </path>
+                                    <path d="M5.5 3.5v6M7.5 3.5v6M9.5 3.5v6">
+                                    </path>
+                                    <path d="M17 3.5c-1.8 0-3 1.5-3 3.5v5h2.2v8.5h1.6V3.5z">
+                                    </path>
+                                  </svg>
+                                  <span>
+                                    Mahlzeiten
+                                  </span>
+                                </div>
+                                <label class="settings-module-hide toggle-row toggle-row--switch">
+                                  <span class="sr-only toggle-row__label">
+                                    Mahlzeiten in meiner Navigation
+                                  </span>
+                                  <span class="toggle">
+                                    <input :checked data-module-hide="meals" role="switch" type="checkbox">
+                                    <span aria-hidden="true" class="toggle__track">
+                                    </span>
+                                  </span>
+                                </label>
+                              </div>
+                              <div class="settings-module-kitchen__child-row">
+                                <div class="settings-module-kitchen__child">
+                                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                                    <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H18a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 19.5z">
+                                    </path>
+                                    <path d="M8 8h8M8 12h8M8 16h5">
+                                    </path>
+                                  </svg>
+                                  <span>
+                                    Rezepte
+                                  </span>
+                                </div>
+                                <label class="settings-module-hide toggle-row toggle-row--switch">
+                                  <span class="sr-only toggle-row__label">
+                                    Rezepte in meiner Navigation
+                                  </span>
+                                  <span class="toggle">
+                                    <input :checked data-module-hide="recipes" role="switch" type="checkbox">
+                                    <span aria-hidden="true" class="toggle__track">
+                                    </span>
+                                  </span>
+                                </label>
+                              </div>
+                              <div class="settings-module-kitchen__child-row">
+                                <div class="settings-module-kitchen__child">
+                                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                                    <path d="M3 4.5h2.4L7.5 16h10.2l2-7H7">
+                                    </path>
+                                    <circle cx="9" cy="19.2" r="1.4">
+                                    </circle>
+                                    <circle cx="17" cy="19.2" r="1.4">
+                                    </circle>
+                                  </svg>
+                                  <span>
+                                    Einkauf
+                                  </span>
+                                </div>
+                                <label class="settings-module-hide toggle-row toggle-row--switch">
+                                  <span class="sr-only toggle-row__label">
+                                    Einkauf in meiner Navigation
+                                  </span>
+                                  <span class="toggle">
+                                    <input :checked data-module-hide="shopping" role="switch" type="checkbox">
+                                    <span aria-hidden="true" class="toggle__track">
+                                    </span>
+                                  </span>
+                                </label>
+                              </div>
+                              <div class="settings-module-kitchen__child-row">
+                                <div class="settings-module-kitchen__child">
+                                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                                    <rect height="5" rx="1.8" width="18" x="3" y="3.5">
+                                    </rect>
+                                    <path d="M4.8 8.5v9.7a2.3 2.3 0 0 0 2.3 2.3h9.8a2.3 2.3 0 0 0 2.3-2.3V8.5">
+                                    </path>
+                                    <path d="M9.9 12.5h4.2">
+                                    </path>
+                                  </svg>
+                                  <span>
+                                    Vorrat
+                                  </span>
+                                </div>
+                                <label class="settings-module-hide toggle-row toggle-row--switch">
+                                  <span class="sr-only toggle-row__label">
+                                    Vorrat in meiner Navigation
+                                  </span>
+                                  <span class="toggle">
+                                    <input :checked data-module-hide="pantry" role="switch" type="checkbox">
+                                    <span aria-hidden="true" class="toggle__track">
+                                    </span>
+                                  </span>
+                                </label>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Küche in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="kitchen" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Küche" class="popover-menu__trigger row-action row-action--more" popovertarget="module-order-menu-kitchen" title="Weitere Aktionen für Küche" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="module-order-menu-kitchen" popover role="menu">
+                              <button class="popover-menu__item" data-action="module-move-up" disabled role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                                </i>
+                                <span>
+                                  Küche nach oben
+                                </span>
+                              </button>
+                              <button class="popover-menu__item" data-action="module-move-down" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                                </i>
+                                <span>
+                                  Küche nach unten
+                                </span>
+                              </button>
+                            </div>
+                            <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reihenfolge ändern: Küche, Position 1 von 5" class="list-row__drag row-action settings-module-row__handle" data-module-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--sortable" data-module-name="Dokumente" data-module-order-id="documents" data-module-row-id="documents">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-documents);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M3.5 7.5a2 2 0 0 1 2-2h3.4l2 2.2H18a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z">
+                              </path>
+                              <path d="M8 13.5h8M8 16.5h5">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Dokumente
+                              </strong>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Dokumente in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="documents" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Dokumente" class="popover-menu__trigger row-action row-action--more" popovertarget="module-order-menu-documents" title="Weitere Aktionen für Dokumente" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="module-order-menu-documents" popover role="menu">
+                              <button class="popover-menu__item" data-action="module-move-up" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                                </i>
+                                <span>
+                                  Dokumente nach oben
+                                </span>
+                              </button>
+                              <button class="popover-menu__item" data-action="module-move-down" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                                </i>
+                                <span>
+                                  Dokumente nach unten
+                                </span>
+                              </button>
+                            </div>
+                            <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reihenfolge ändern: Dokumente, Position 2 von 5" class="list-row__drag row-action settings-module-row__handle" data-module-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--sortable" data-module-name="Inventar" data-module-order-id="inventory" data-module-row-id="inventory">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-inventory);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M12 3.5 20 7.5v9L12 20.5 4 16.5v-9z">
+                              </path>
+                              <path d="M4 7.5 12 11.5 20 7.5">
+                              </path>
+                              <path d="M12 11.5V20.5">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Inventar
+                              </strong>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Inventar in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="inventory" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Inventar" class="popover-menu__trigger row-action row-action--more" popovertarget="module-order-menu-inventory" title="Weitere Aktionen für Inventar" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="module-order-menu-inventory" popover role="menu">
+                              <button class="popover-menu__item" data-action="module-move-up" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                                </i>
+                                <span>
+                                  Inventar nach oben
+                                </span>
+                              </button>
+                              <button class="popover-menu__item" data-action="module-move-down" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                                </i>
+                                <span>
+                                  Inventar nach unten
+                                </span>
+                              </button>
+                            </div>
+                            <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reihenfolge ändern: Inventar, Position 3 von 5" class="list-row__drag row-action settings-module-row__handle" data-module-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--sortable" data-module-name="Haushaltshilfe" data-module-order-id="housekeeping" data-module-row-id="housekeeping">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-housekeeping);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="m4.5 19.5 7-7">
+                              </path>
+                              <path d="m14 6 4 4-3.5 3.5L10.5 9.5z">
+                              </path>
+                              <path d="M14 6 17 3l4 4-3 3">
+                              </path>
+                              <path d="M5 17.5c-.5 1-.5 1.8 0 2.5 1 .6 1.9.5 2.5 0">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Haushaltshilfe
+                              </strong>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Haushaltshilfe in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="housekeeping" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Haushaltshilfe" class="popover-menu__trigger row-action row-action--more" popovertarget="module-order-menu-housekeeping" title="Weitere Aktionen für Haushaltshilfe" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="module-order-menu-housekeeping" popover role="menu">
+                              <button class="popover-menu__item" data-action="module-move-up" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                                </i>
+                                <span>
+                                  Haushaltshilfe nach oben
+                                </span>
+                              </button>
+                              <button class="popover-menu__item" data-action="module-move-down" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                                </i>
+                                <span>
+                                  Haushaltshilfe nach unten
+                                </span>
+                              </button>
+                            </div>
+                            <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reihenfolge ändern: Haushaltshilfe, Position 4 von 5" class="list-row__drag row-action settings-module-row__handle" data-module-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--sortable" data-module-name="Entsorgung" data-module-order-id="waste" data-module-row-id="waste">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-waste);">
+                            <i aria-hidden="true" class="module-glyph" data-lucide="trash-2">
+                            </i>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Entsorgung
+                              </strong>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Entsorgung in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="waste" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Entsorgung" class="popover-menu__trigger row-action row-action--more" popovertarget="module-order-menu-waste" title="Weitere Aktionen für Entsorgung" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="module-order-menu-waste" popover role="menu">
+                              <button class="popover-menu__item" data-action="module-move-up" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                                </i>
+                                <span>
+                                  Entsorgung nach oben
+                                </span>
+                              </button>
+                              <button class="popover-menu__item" data-action="module-move-down" disabled role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                                </i>
+                                <span>
+                                  Entsorgung nach unten
+                                </span>
+                              </button>
+                            </div>
+                            <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reihenfolge ändern: Entsorgung, Position 5 von 5" class="list-row__drag row-action settings-module-row__handle" data-module-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--fixed settings-module-row--locked settings-module-row--sortable" data-module-row-id="settings">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-settings);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z">
+                              </path>
+                              <circle cx="12" cy="12" r="3">
+                              </circle>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Einstellungen
+                              </strong>
+                              <span class="settings-module-origin">
+                                Integriert
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                    <section class="settings-navigation-group" data-module-section="3">
+                      <h3 class="settings-navigation-group__title">
+                        Menschen
+                      </h3>
+                      <div class="row-carrier settings-modules-list settings-modules-list--sortable" data-module-list>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--sortable" data-module-name="Kontakte" data-module-order-id="contacts" data-module-row-id="contacts">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-contacts);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <rect height="16" rx="3" width="17" x="3.5" y="4">
+                              </rect>
+                              <circle cx="10" cy="11" r="2.4">
+                              </circle>
+                              <path d="M6.5 17.5c.6-2 2-3 3.5-3s2.9 1 3.5 3">
+                              </path>
+                              <path d="M16 9h2.5M16 12h2M16 15h2.5">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Kontakte
+                              </strong>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Kontakte in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="contacts" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Kontakte" class="popover-menu__trigger row-action row-action--more" popovertarget="module-order-menu-contacts" title="Weitere Aktionen für Kontakte" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="module-order-menu-contacts" popover role="menu">
+                              <button class="popover-menu__item" data-action="module-move-up" disabled role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                                </i>
+                                <span>
+                                  Kontakte nach oben
+                                </span>
+                              </button>
+                              <button class="popover-menu__item" data-action="module-move-down" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                                </i>
+                                <span>
+                                  Kontakte nach unten
+                                </span>
+                              </button>
+                            </div>
+                            <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reihenfolge ändern: Kontakte, Position 1 von 3" class="list-row__drag row-action settings-module-row__handle" data-module-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--sortable" data-module-name="Geburtstage" data-module-order-id="birthdays" data-module-row-id="birthdays">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-birthdays);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M4 19.5h16">
+                              </path>
+                              <path d="M5.5 19.5v-6.2a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v6.2">
+                              </path>
+                              <path d="M5.5 15c1.2.8 1.8.8 3 0s1.8-.8 3 0 1.8.8 3 0 1.8-.8 3 0">
+                              </path>
+                              <path d="M12 7.5v3.8">
+                              </path>
+                              <path d="M12 4.5c.8.6.8 1.4 0 2-.8-.6-.8-1.4 0-2z" fill="currentColor" stroke="none">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Geburtstage
+                              </strong>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Geburtstage in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="birthdays" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Geburtstage" class="popover-menu__trigger row-action row-action--more" popovertarget="module-order-menu-birthdays" title="Weitere Aktionen für Geburtstage" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="module-order-menu-birthdays" popover role="menu">
+                              <button class="popover-menu__item" data-action="module-move-up" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                                </i>
+                                <span>
+                                  Geburtstage nach oben
+                                </span>
+                              </button>
+                              <button class="popover-menu__item" data-action="module-move-down" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                                </i>
+                                <span>
+                                  Geburtstage nach unten
+                                </span>
+                              </button>
+                            </div>
+                            <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reihenfolge ändern: Geburtstage, Position 2 von 3" class="list-row__drag row-action settings-module-row__handle" data-module-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--sortable" data-module-name="Gesundheit" data-module-order-id="health" data-module-row-id="health">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-health);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z">
+                              </path>
+                              <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27">
+                              </path>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Gesundheit
+                              </strong>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Gesundheit in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="health" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Gesundheit" class="popover-menu__trigger row-action row-action--more" popovertarget="module-order-menu-health" title="Weitere Aktionen für Gesundheit" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="module-order-menu-health" popover role="menu">
+                              <button class="popover-menu__item" data-action="module-move-up" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                                </i>
+                                <span>
+                                  Gesundheit nach oben
+                                </span>
+                              </button>
+                              <button class="popover-menu__item" data-action="module-move-down" disabled role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                                </i>
+                                <span>
+                                  Gesundheit nach unten
+                                </span>
+                              </button>
+                            </div>
+                            <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reihenfolge ändern: Gesundheit, Position 3 von 3" class="list-row__drag row-action settings-module-row__handle" data-module-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                    <section class="settings-navigation-group" data-module-section="4">
+                      <h3 class="settings-navigation-group__title">
+                        Finanzen
+                      </h3>
+                      <div class="row-carrier settings-modules-list settings-modules-list--sortable" data-module-list>
+                        <div class="settings-module-row settings-module-row--enabled settings-module-row--sortable" data-module-name="Budget" data-module-order-id="budget" data-module-row-id="budget">
+                          <div class="settings-module-row__icon" style="--module-row-accent: var(--module-budget);">
+                            <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                              <path d="M4 8.5a2.5 2.5 0 0 1 2.5-2.5H17l1 2.5">
+                              </path>
+                              <rect height="12" rx="2.5" width="17" x="3.5" y="7.5">
+                              </rect>
+                              <circle cx="16.5" cy="13.5" r="1.3">
+                              </circle>
+                            </svg>
+                          </div>
+                          <div class="settings-module-row__body">
+                            <div class="settings-module-row__title">
+                              <strong class="settings-module-row__name">
+                                Budget
+                              </strong>
+                            </div>
+                          </div>
+                          <div class="settings-module-row__end">
+                            <label class="settings-module-hide toggle-row toggle-row--switch">
+                              <span class="sr-only toggle-row__label">
+                                Budget in meiner Navigation
+                              </span>
+                              <span class="toggle">
+                                <input :checked data-module-hide="budget" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                            <span aria-hidden="true" class="row-action settings-module-row__slot">
+                            </span>
+                            <span aria-hidden="true" class="list-row__drag row-action settings-module-row__handle settings-module-row__slot">
+                              <i class="icon-md" data-lucide="grip-vertical">
+                              </i>
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+                </section>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>

@@ -1,0 +1,870 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="settings-page" style="--settings-head-block: measured;">
+    <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="root">
+      <h1 class="page-toolbar__title">
+        Einstellungen
+      </h1>
+      <label class="page-search page-toolbar__center settings-toolbar__search" for="settings-search">
+        <span class="page-search__label sr-only">
+          Einstellungen durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="settings-search" placeholder="Einstellungen durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+    </div>
+    <div class="settings-page__body">
+      <div class="settings-shell">
+        <nav aria-label="Einstellungsnavigation" class="settings-shell__navigation">
+          <a class="settings-shell__skip sr-only" href="#settings-sheet">
+            Zur Einstellung springen
+          </a>
+          <label class="page-search settings-shell__navigation-search" for="settings-navigation-search">
+            <span class="page-search__label sr-only">
+              Einstellungen durchsuchen
+            </span>
+            <span class="page-search__control">
+              <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+              </i>
+              <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="settings-navigation-search" placeholder="Suchen" spellcheck="false" type="search">
+              <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                <i aria-hidden="true" data-lucide="x">
+                </i>
+              </button>
+            </span>
+          </label>
+          <p class="settings-shell__navigation-status" hidden role="status">
+          </p>
+          <ul class="settings-shell__navigation-list settings-shell__navigation-results" hidden>
+          </ul>
+          <div class="settings-shell__navigation-empty" hidden>
+          </div>
+          <section aria-labelledby="settings-navigation-personal" class="settings-shell__navigation-group" data-domain-id="personal">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-personal">
+              Konto
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-account" href="/settings/personal/account">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="circle-user">
+                    </i>
+                  </span>
+                  Konto
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-appearance" href="/settings/personal/appearance">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="palette">
+                    </i>
+                  </span>
+                  Darstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-device" href="/settings/personal/device">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="smartphone">
+                    </i>
+                  </span>
+                  Dieses Gerät
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-notifications" href="/settings/personal/notifications">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="bell">
+                    </i>
+                  </span>
+                  Benachrichtigungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-weather" href="/settings/personal/weather">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="cloud-sun">
+                    </i>
+                  </span>
+                  Mein Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-admin" class="settings-shell__navigation-group" data-domain-id="admin">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-admin">
+              Haushalt
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-family" href="/settings/admin/family">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="users">
+                    </i>
+                  </span>
+                  Mitglieder
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-permissions" href="/settings/admin/permissions">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="shield-check">
+                    </i>
+                  </span>
+                  Rollen und Rechte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-displays" href="/settings/admin/displays">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="tablet-smartphone">
+                    </i>
+                  </span>
+                  Wandtabletts
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-email" href="/settings/admin/email">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="mail">
+                    </i>
+                  </span>
+                  E-Mail (SMTP)
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-backup" href="/settings/admin/backup">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="database-backup">
+                    </i>
+                  </span>
+                  Backup und Wiederherstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-system" href="/settings/admin/system">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="info">
+                    </i>
+                  </span>
+                  System
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-api" href="/settings/admin/api">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="key-round">
+                    </i>
+                  </span>
+                  API-Zugriff
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-integrations" href="/settings/admin/integrations">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="plug">
+                    </i>
+                  </span>
+                  Fotos und Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-modules" class="settings-shell__navigation-group" data-domain-id="modules">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-modules">
+              Module
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-active" href="/settings/modules/active">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="toggle-right">
+                    </i>
+                  </span>
+                  Aktive Module
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-navigation" href="/settings/modules/navigation">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="panel-left">
+                    </i>
+                  </span>
+                  Navigation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-dashboard" href="/settings/modules/overview">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-dashboard);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="layout-dashboard">
+                    </i>
+                  </span>
+                  Übersicht
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar" href="/settings/modules/calendar">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="calendar">
+                    </i>
+                  </span>
+                  Kalender
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar-sync" href="/settings/modules/calendar-sync">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="refresh-cw">
+                    </i>
+                  </span>
+                  Kalender-Synchronisation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-tasks" href="/settings/modules/tasks">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-tasks);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="check-square">
+                    </i>
+                  </span>
+                  Aufgaben
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-rewards" href="/settings/modules/rewards">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-rewards);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="award">
+                    </i>
+                  </span>
+                  Belohnungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-schedule" href="/settings/modules/schedule">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-schedule);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="briefcase-business">
+                    </i>
+                  </span>
+                  Schichtplan
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-kitchen" href="/settings/modules/kitchen">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-kitchen);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="utensils">
+                    </i>
+                  </span>
+                  Küche
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-housekeeping" href="/settings/modules/housekeeping">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-housekeeping);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="paintbrush">
+                    </i>
+                  </span>
+                  Haushaltshilfe
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-waste" href="/settings/modules/waste">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-waste);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="trash-2">
+                    </i>
+                  </span>
+                  Entsorgung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-documents" href="/settings/modules/documents">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-documents);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="folder-lock">
+                    </i>
+                  </span>
+                  Dokumente
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-inventory" href="/settings/modules/inventory">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-inventory);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package">
+                    </i>
+                  </span>
+                  Inventar
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-contacts" href="/settings/modules/contacts">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-contacts);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="book-user">
+                    </i>
+                  </span>
+                  Kontakte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-health" href="/settings/modules/health">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-health);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="heart-pulse">
+                    </i>
+                  </span>
+                  Gesundheit
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-budget" href="/settings/modules/budget">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-budget);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="wallet">
+                    </i>
+                  </span>
+                  Budget
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-install" href="/settings/modules/install">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package-plus">
+                    </i>
+                  </span>
+                  Eigenes Modul hinzufügen
+                </a>
+              </li>
+            </ul>
+          </section>
+          <div aria-label="Gehe zu" class="settings-shell__navigation-index" role="group">
+            <button class="is-current settings-shell__navigation-index-item" data-domain-id="personal" type="button">
+              Konto
+            </button>
+            <button class="settings-shell__navigation-index-item" data-domain-id="admin" type="button">
+              Haushalt
+            </button>
+            <button class="settings-shell__navigation-index-item" data-domain-id="modules" type="button">
+              Module
+            </button>
+          </div>
+        </nav>
+        <div class="settings-shell__content" id="settings-sheet">
+          <section aria-label="Einstellungsnavigation" class="settings-overview">
+            <p class="settings-overview__status" hidden role="status">
+            </p>
+            <section aria-labelledby="settings-domain-personal-heading" class="settings-overview__section" data-domain-id="personal" id="settings-domain-personal">
+              <h2 class="settings-overview__heading" id="settings-domain-personal-heading">
+                Konto
+              </h2>
+              <div class="settings-overview__list">
+                <a class="settings-overview__row" data-leaf-id="personal-account" href="/settings/personal/account">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="circle-user">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Konto
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Profil, Kontaktdaten und Passwort verwalten.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="personal-appearance" href="/settings/personal/appearance">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="palette">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Darstellung
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Design, Sprache, Region, Währung sowie Datums- und Zeitformat wählen.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="personal-device" href="/settings/personal/device">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="smartphone">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Dieses Gerät
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Yuvomi installieren, Wand-Modus und Bildschirmschoner - alles, was nur für dieses Gerät gilt.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="personal-notifications" href="/settings/personal/notifications">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="bell">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Benachrichtigungen
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Push auf diesem Gerät und Benachrichtigungskanäle des Haushalts verwalten.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="personal-weather" href="/settings/personal/weather">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="cloud-sun">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Mein Wetter
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Eigenen Standort für das Wetter-Widget festlegen.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+              </div>
+            </section>
+            <section aria-labelledby="settings-domain-admin-heading" class="settings-overview__section" data-domain-id="admin" id="settings-domain-admin">
+              <h2 class="settings-overview__heading" id="settings-domain-admin-heading">
+                Haushalt
+              </h2>
+              <div class="settings-overview__list">
+                <a class="settings-overview__row" data-leaf-id="admin-family" href="/settings/admin/family">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="users">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Mitglieder
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Familienmitglieder, Familienrollen und Administratorrechte verwalten.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="admin-permissions" href="/settings/admin/permissions">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="shield-check">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Rollen und Rechte
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Modul- und Widget-Zugriff pro Rolle und Mitglied festlegen.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="admin-displays" href="/settings/admin/displays">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="tablet-smartphone">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Wandtabletts
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Ein Wandtablett anlegen, ein Gerät koppeln und seinen Zugang widerrufen.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="admin-email" href="/settings/admin/email">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="mail">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      E-Mail (SMTP)
+                    </span>
+                    <span class="settings-overview__row-description">
+                      SMTP-Zugang für Passwort-Zurücksetzen und Benachrichtigungen einrichten.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="admin-backup" href="/settings/admin/backup">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="database-backup">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Backup und Wiederherstellung
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Backups manuell und geplant erstellen, auf WebDAV sichern und wiederherstellen.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="admin-system" href="/settings/admin/system">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="info">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      System
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Anwendungsname ändern, Version und Lizenz einsehen.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="admin-api" href="/settings/admin/api">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="key-round">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      API-Zugriff
+                    </span>
+                    <span class="settings-overview__row-description">
+                      API-Tokens erstellen und widerrufen.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="admin-integrations" href="/settings/admin/integrations">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="plug">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Fotos und Wetter
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Immich für den Foto-Bildschirmschoner und den Wetter-Standort des Haushalts verbinden.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+              </div>
+            </section>
+            <section aria-labelledby="settings-domain-modules-heading" class="settings-overview__section" data-domain-id="modules" id="settings-domain-modules">
+              <h2 class="settings-overview__heading" id="settings-domain-modules-heading">
+                Module
+              </h2>
+              <div class="settings-overview__list">
+                <a class="settings-overview__row" data-leaf-id="modules-active" href="/settings/modules/active">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="toggle-right">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Aktive Module
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Festlegen, welche Module der Haushalt nutzt.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="modules-navigation" href="/settings/modules/navigation">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="panel-left">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Navigation
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Reihenfolge und eigene Sicht.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-dashboard" href="/settings/modules/overview">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-dashboard);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="layout-dashboard">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Übersicht
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Nachfrist für abgelaufene Countdowns auf der Übersicht festlegen.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-calendar" href="/settings/modules/calendar">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="calendar">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Kalender
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Eigene Termin-Vorgaben, Abos und Exporte, dazu Feiertage und Wochenstart.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-calendar-sync" href="/settings/modules/calendar-sync">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="refresh-cw">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Kalender-Synchronisation
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Google, Apple, Outlook und CalDAV verbinden.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-tasks" href="/settings/modules/tasks">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-tasks);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="check-square">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Aufgaben
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Eigene Erinnerungsliste für neue Aufgaben, Unteraufgaben und die Erinnerungs-Synchronisation.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-rewards" href="/settings/modules/rewards">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-rewards);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="award">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Belohnungen
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Freigaben und Standard-Punkte für neue Aufgaben festlegen.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-schedule" href="/settings/modules/schedule">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-schedule);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="briefcase-business">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Schichtplan
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Festlegen, welche Schnellstart-Vorlagen der Schichtplan anbietet.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-kitchen" href="/settings/modules/kitchen">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-kitchen);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="utensils">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Küche
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Sichtbare Mahlzeiten im Essensplan auswählen.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-housekeeping" href="/settings/modules/housekeeping">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-housekeeping);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="paintbrush">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Haushaltshilfe
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Zahlungsaufgaben für die Haushaltshilfe steuern.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-waste" href="/settings/modules/waste">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-waste);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="trash-2">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Entsorgung
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Anstehende Abholungen in der eigenen Kalender-App abonnieren.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-documents" href="/settings/modules/documents">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-documents);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="folder-lock">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Dokumente
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Speicherort für neue Dokumente und ein externes Dokumentenmanagement festlegen.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-inventory" href="/settings/modules/inventory">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-inventory);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="package">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Inventar
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Fristen aus deinem Inventar in der eigenen Kalender-App abonnieren.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-contacts" href="/settings/modules/contacts">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-contacts);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="book-user">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Kontakte
+                    </span>
+                    <span class="settings-overview__row-description">
+                      CardDAV-Konten und Adressbücher verwalten.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-health" href="/settings/modules/health">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-health);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="heart-pulse">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Gesundheit
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Eigene Ansichten, den Zyklus und die Vorsorge-Arten festlegen.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="module-budget" href="/settings/modules/budget">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-budget);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="wallet">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Budget
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Persönliche Budgets mit geteilten Einträgen einschalten.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+                <a class="settings-overview__row" data-leaf-id="modules-install" href="/settings/modules/install">
+                  <span aria-hidden="true" class="settings-overview__row-mark vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-overview__row-mark-glyph" data-lucide="package-plus">
+                    </i>
+                  </span>
+                  <span class="settings-overview__row-copy">
+                    <span class="settings-overview__row-title">
+                      Eigenes Modul hinzufügen
+                    </span>
+                    <span class="settings-overview__row-description">
+                      Eigene Module von GitHub oder als ZIP-Datei installieren.
+                    </span>
+                  </span>
+                  <i aria-hidden="true" class="settings-overview__row-chevron" data-lucide="chevron-right">
+                  </i>
+                </a>
+              </div>
+            </section>
+            <section aria-labelledby="settings-overview-options-heading" class="settings-overview__section settings-overview__section--options" hidden>
+              <h2 class="settings-overview__heading" id="settings-overview-options-heading">
+                Optionen
+              </h2>
+              <div class="settings-overview__list">
+              </div>
+            </section>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>

@@ -1,0 +1,973 @@
+# GET /api/v1/auth/api-tokens 500
+# GET /api/v1/auth/me 200
+# GET /api/v1/permissions/catalog 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="settings-page settings-page--leaf" style="--settings-head-block: measured;">
+    <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="leaf">
+      <a aria-label="Zurück zu Einstellungen" class="settings-toolbar__back" href="/settings?view=domain&amp;domain=admin">
+        <i aria-hidden="true" class="settings-toolbar__back-icon" data-lucide="chevron-left">
+        </i>
+        <span class="settings-toolbar__back-label">
+          Einstellungen
+        </span>
+      </a>
+      <p class="page-toolbar__title settings-toolbar__module-title">
+        <span class="settings-toolbar__module-name">
+          Einstellungen
+        </span>
+        <span aria-hidden="true" class="settings-toolbar__leaf-name">
+          <span aria-hidden="true" class="settings-toolbar__leaf-seal vivid-mark" style="--seal-accent: var(--module-settings);">
+            <i aria-hidden="true" class="settings-toolbar__leaf-seal-glyph" data-lucide="key-round">
+            </i>
+          </span>
+          <span class="settings-toolbar__leaf-label">
+            API-Zugriff
+          </span>
+        </span>
+      </p>
+    </div>
+    <div class="settings-page__body">
+      <div class="settings-shell">
+        <nav aria-label="Einstellungsnavigation" class="settings-shell__navigation settings-shell__navigation--overflowing">
+          <a class="settings-shell__skip sr-only" href="#settings-sheet">
+            Zur Einstellung springen
+          </a>
+          <label class="page-search settings-shell__navigation-search" for="settings-navigation-search">
+            <span class="page-search__label sr-only">
+              Einstellungen durchsuchen
+            </span>
+            <span class="page-search__control">
+              <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+              </i>
+              <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="settings-navigation-search" placeholder="Suchen" spellcheck="false" type="search">
+              <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                <i aria-hidden="true" data-lucide="x">
+                </i>
+              </button>
+            </span>
+          </label>
+          <p class="settings-shell__navigation-status" hidden role="status">
+          </p>
+          <ul class="settings-shell__navigation-list settings-shell__navigation-results" hidden>
+          </ul>
+          <div class="settings-shell__navigation-empty" hidden>
+          </div>
+          <section aria-labelledby="settings-navigation-personal" class="settings-shell__navigation-group" data-domain-id="personal">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-personal">
+              Konto
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-account" href="/settings/personal/account">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="circle-user">
+                    </i>
+                  </span>
+                  Konto
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-appearance" href="/settings/personal/appearance">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="palette">
+                    </i>
+                  </span>
+                  Darstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-device" href="/settings/personal/device">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="smartphone">
+                    </i>
+                  </span>
+                  Dieses Gerät
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-notifications" href="/settings/personal/notifications">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="bell">
+                    </i>
+                  </span>
+                  Benachrichtigungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-weather" href="/settings/personal/weather">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="cloud-sun">
+                    </i>
+                  </span>
+                  Mein Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-admin" class="settings-shell__navigation-group settings-shell__navigation-group--active" data-domain-id="admin">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-admin">
+              Haushalt
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-family" href="/settings/admin/family">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="users">
+                    </i>
+                  </span>
+                  Mitglieder
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-permissions" href="/settings/admin/permissions">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="shield-check">
+                    </i>
+                  </span>
+                  Rollen und Rechte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-displays" href="/settings/admin/displays">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="tablet-smartphone">
+                    </i>
+                  </span>
+                  Wandtabletts
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-email" href="/settings/admin/email">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="mail">
+                    </i>
+                  </span>
+                  E-Mail (SMTP)
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-backup" href="/settings/admin/backup">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="database-backup">
+                    </i>
+                  </span>
+                  Backup und Wiederherstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-system" href="/settings/admin/system">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="info">
+                    </i>
+                  </span>
+                  System
+                </a>
+              </li>
+              <li>
+                <a aria-current="page" class="settings-shell__navigation-link settings-shell__navigation-link--active" data-leaf-id="admin-api" href="/settings/admin/api">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="key-round">
+                    </i>
+                  </span>
+                  API-Zugriff
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-integrations" href="/settings/admin/integrations">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="plug">
+                    </i>
+                  </span>
+                  Fotos und Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-modules" class="settings-shell__navigation-group" data-domain-id="modules">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-modules">
+              Module
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-active" href="/settings/modules/active">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="toggle-right">
+                    </i>
+                  </span>
+                  Aktive Module
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-navigation" href="/settings/modules/navigation">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="panel-left">
+                    </i>
+                  </span>
+                  Navigation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-dashboard" href="/settings/modules/overview">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-dashboard);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="layout-dashboard">
+                    </i>
+                  </span>
+                  Übersicht
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar" href="/settings/modules/calendar">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="calendar">
+                    </i>
+                  </span>
+                  Kalender
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar-sync" href="/settings/modules/calendar-sync">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="refresh-cw">
+                    </i>
+                  </span>
+                  Kalender-Synchronisation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-tasks" href="/settings/modules/tasks">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-tasks);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="check-square">
+                    </i>
+                  </span>
+                  Aufgaben
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-rewards" href="/settings/modules/rewards">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-rewards);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="award">
+                    </i>
+                  </span>
+                  Belohnungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-schedule" href="/settings/modules/schedule">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-schedule);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="briefcase-business">
+                    </i>
+                  </span>
+                  Schichtplan
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-kitchen" href="/settings/modules/kitchen">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-kitchen);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="utensils">
+                    </i>
+                  </span>
+                  Küche
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-housekeeping" href="/settings/modules/housekeeping">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-housekeeping);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="paintbrush">
+                    </i>
+                  </span>
+                  Haushaltshilfe
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-waste" href="/settings/modules/waste">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-waste);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="trash-2">
+                    </i>
+                  </span>
+                  Entsorgung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-documents" href="/settings/modules/documents">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-documents);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="folder-lock">
+                    </i>
+                  </span>
+                  Dokumente
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-inventory" href="/settings/modules/inventory">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-inventory);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package">
+                    </i>
+                  </span>
+                  Inventar
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-contacts" href="/settings/modules/contacts">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-contacts);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="book-user">
+                    </i>
+                  </span>
+                  Kontakte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-health" href="/settings/modules/health">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-health);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="heart-pulse">
+                    </i>
+                  </span>
+                  Gesundheit
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-budget" href="/settings/modules/budget">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-budget);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="wallet">
+                    </i>
+                  </span>
+                  Budget
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-install" href="/settings/modules/install">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package-plus">
+                    </i>
+                  </span>
+                  Eigenes Modul hinzufügen
+                </a>
+              </li>
+            </ul>
+          </section>
+          <div aria-label="Gehe zu" class="settings-shell__navigation-index" role="group">
+            <button class="settings-shell__navigation-index-item" data-domain-id="personal" type="button">
+              Konto
+            </button>
+            <button class="is-current settings-shell__navigation-index-item" data-domain-id="admin" type="button">
+              Haushalt
+            </button>
+            <button class="settings-shell__navigation-index-item" data-domain-id="modules" type="button">
+              Module
+            </button>
+          </div>
+        </nav>
+        <div class="settings-shell__content" id="settings-sheet">
+          <nav aria-label="Navigationspfad" class="settings-breadcrumb">
+            <ol class="settings-breadcrumb__list">
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domains">
+                  Einstellungen
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domain&amp;domain=admin">
+                  Haushalt
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li aria-current="page" class="settings-breadcrumb__item settings-breadcrumb__item--current">
+                API-Zugriff
+              </li>
+            </ol>
+          </nav>
+          <header class="settings-leaf-header">
+            <h1 class="settings-leaf-header__title" id="settings-sheet-title-admin-api" tabindex="-1">
+              <span aria-hidden="true" class="module-seal settings-leaf-header__seal">
+                <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z">
+                  </path>
+                  <circle cx="12" cy="12" r="3">
+                  </circle>
+                </svg>
+              </span>
+              API-Zugriff
+            </h1>
+            <p class="settings-leaf-header__description">
+              API-Tokens erstellen und widerrufen.
+            </p>
+          </header>
+          <div class="settings-leaf">
+            <div class="settings-sheet-section" data-section-id="admin-api" id="settings-section-admin-api">
+              <section class="settings-section">
+                <h2 class="settings-section__title">
+                  API-Tokens
+                </h2>
+                <div class="settings-card">
+                  <h3 class="settings-card__title">
+                    Zugriffstoken
+                  </h3>
+                  <div class="settings-hint-fold">
+                    <p class="form-hint">
+                      Erstelle API-Tokens für externe Integrationen. Der vollständige Token wird nach der Erstellung nur einmal angezeigt.
+                    </p>
+                    <details class="settings-hint-fold__more">
+                      <summary class="settings-hint-fold__summary">
+                        Mehr dazu
+                        <i aria-hidden="true" class="settings-hint-fold__icon" data-lucide="chevron-down">
+                        </i>
+                      </summary>
+                      <div class="settings-hint-fold__body">
+                        <p class="form-hint">
+                          Diese Tokens funktionieren auch als Bearer-Token für den MCP-Endpoint unter /mcp (z. B. in Claude Desktop, um Aufgaben, Einkaufsartikel und Termine per KI anzulegen).
+                        </p>
+                      </div>
+                    </details>
+                  </div>
+                  <ul class="row-divided settings-members" id="api-token-list">
+                    <div class="settings-retry-state">
+                      <p class="settings-inline-error" role="alert">
+                        Serverfehler. Bitte versuche es später erneut.
+                      </p>
+                      <button class="btn btn--secondary settings-retry-state__button" type="button">
+                        Erneut versuchen
+                      </button>
+                    </div>
+                  </ul>
+                  <form autocomplete="off" class="settings-form" id="api-token-form" novalidate>
+                    <div class="row-carrier settings-group">
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-name">
+                            Tokenname
+                            <span aria-hidden="true" class="required-marker">
+                              *
+                            </span>
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <input :value class="form-input" id="api-token-name" maxlength="100" required type="text">
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-subject">
+                            Handelt als
+                            <span aria-hidden="true" class="required-marker">
+                              *
+                            </span>
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" id="api-token-subject" required>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-validity">
+                            Gültigkeit
+                          </label>
+                          <p class="form-row__description settings-setting-row__description" id="api-token-validity-hint">
+                            Gilt bis 09.06. 10:30 Uhr.
+                          </p>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-describedby="api-token-validity-hint" class="form-input" id="api-token-validity">
+                            <option value="30">
+                              30 Tage
+                            </option>
+                            <option :selected value="90">
+                              90 Tage
+                            </option>
+                            <option value="365">
+                              1 Jahr
+                            </option>
+                            <option value="custom">
+                              Eigenes Datum
+                            </option>
+                            <option value="never">
+                              Kein Ablauf
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row form-row--stacked settings-setting-row settings-setting-row--stacked" hidden id="api-token-expires-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-expires">
+                            Ablaufdatum
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <yuvomi-datepicker class="ydp ydp--datetime" id="api-token-expires" type="datetime">
+                            <div class="ydp__fields">
+                              <div class="ydp__sub ydp__sub--date">
+                                <input :value aria-invalid="false" aria-label="Ablaufdatum" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                                <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                                <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                                  <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                                    <rect height="18" rx="2" width="18" x="3" y="4">
+                                    </rect>
+                                    <path d="M16 2v4M8 2v4M3 10h18">
+                                    </path>
+                                  </svg>
+                                </button>
+                              </div>
+                              <div class="ydp__sub ydp__sub--time">
+                                <input :value aria-invalid="false" aria-label="Ablaufdatum" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="HH:MM" type="text">
+                                <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="time">
+                                <button aria-expanded="false" aria-haspopup="dialog" aria-label="Uhrzeit-Auswahl öffnen" class="ydp__trigger" type="button">
+                                  <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="9">
+                                    </circle>
+                                    <path d="M12 7v5l3 2">
+                                    </path>
+                                  </svg>
+                                </button>
+                              </div>
+                            </div>
+                          </yuvomi-datepicker>
+                        </div>
+                      </div>
+                      <div class="settings-setting-row settings-setting-row--switch">
+                        <label class="toggle-row toggle-row--switch">
+                          <span class="toggle-row__label">
+                            Auf ausgewählte Module beschränken
+                          </span>
+                          <span class="toggle">
+                            <input :checked aria-describedby="api-token-scope-hint" id="api-token-scope-limit" role="switch" type="checkbox">
+                            <span aria-hidden="true" class="toggle__track">
+                            </span>
+                          </span>
+                        </label>
+                        <p class="settings-setting-row__description" id="api-token-scope-hint">
+                          Wähle, was der Token lesen oder ändern darf. Ausgeschaltet darf er alles, was die gewählte Person darf.
+                        </p>
+                      </div>
+                    </div>
+                    <div aria-label="Modul" class="api-token-scopes row-carrier settings-group" id="api-token-scope-grid" role="group">
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-tasks">
+                            Aufgaben
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="tasks" id="api-token-scope-tasks">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-shopping">
+                            Einkauf
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="shopping" id="api-token-scope-shopping">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-meals">
+                            Mahlzeiten
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="meals" id="api-token-scope-meals">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-pantry">
+                            Vorrat
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="pantry" id="api-token-scope-pantry">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-inventory">
+                            Inventar
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="inventory" id="api-token-scope-inventory">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-calendar">
+                            Kalender
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="calendar" id="api-token-scope-calendar">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-notes">
+                            Notizen
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="notes" id="api-token-scope-notes">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-contacts">
+                            Kontakte
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="contacts" id="api-token-scope-contacts">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-schedule">
+                            Schichtplan
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="schedule" id="api-token-scope-schedule">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-budget">
+                            Budget
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="budget" id="api-token-scope-budget">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-documents">
+                            Dokumente
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="documents" id="api-token-scope-documents">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-health">
+                            Gesundheit
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="health" id="api-token-scope-health">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-rewards">
+                            Belohnungen
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="rewards" id="api-token-scope-rewards">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-housekeeping">
+                            Haushaltshilfe
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="housekeeping" id="api-token-scope-housekeeping">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-waste">
+                            Entsorgung
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="waste" id="api-token-scope-waste">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-weather">
+                            Wetter
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="weather" id="api-token-scope-weather">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-family">
+                            Familie
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="family" id="api-token-scope-family">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-dashboard">
+                            Übersicht
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="dashboard" id="api-token-scope-dashboard">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="api-token-scope-search">
+                            Suche
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" data-scope-module="search" id="api-token-scope-search">
+                            <option :selected value="none">
+                              Kein Zugriff
+                            </option>
+                            <option value="read">
+                              Lesen
+                            </option>
+                            <option value="write">
+                              Schreiben
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="settings-token-output" hidden id="api-token-created">
+                      <label class="form-label" for="api-token-created-value">
+                        Neuer API-Token
+                      </label>
+                      <div class="settings-token-output__row">
+                        <input :value class="form-input" id="api-token-created-value" readonly type="text">
+                        <button class="btn btn--secondary btn--sm" id="api-token-copy" type="button">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="copy">
+                          </i>
+                          Token kopieren
+                        </button>
+                      </div>
+                      <p class="form-hint">
+                        Speichere diesen Token sicher. Er kann nicht erneut angezeigt werden.
+                      </p>
+                    </div>
+                    <div class="form-error" hidden id="api-token-error" role="alert">
+                    </div>
+                    <div class="settings-form-actions">
+                      <button class="btn btn--primary" type="submit">
+                        Token erstellen
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </section>
+              <section class="settings-section" hidden id="api-token-inactive-section">
+                <h2 class="settings-section__title">
+                  Widerrufen oder abgelaufen
+                </h2>
+                <div class="settings-card">
+                  <p class="form-hint">
+                    Diese Tokens gewähren keinen Zugriff mehr. Ein entfernter Eintrag lässt sich nicht wiederherstellen.
+                  </p>
+                  <ul class="row-divided settings-members" id="api-token-inactive-list">
+                  </ul>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
