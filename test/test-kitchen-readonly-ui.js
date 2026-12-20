@@ -63,7 +63,7 @@ Object.defineProperty(MiniElement.prototype, 'classList', {
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
-const { __test: recipes } = await import('../public/pages/recipes.js');
+const { __test: recipes } = await import('../public/pages/recipes/index.ts');
 
 async function withAccess(modules, fn) {
   setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });

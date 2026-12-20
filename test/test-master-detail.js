@@ -1218,7 +1218,7 @@ test('„Bearbeiten" im Kopf der Spalte und Enter auf der Zeile legen das Formul
 test('Detailansicht und Rezepte geben „Bearbeiten" den Weg in die Spalte', () => {
   const view = readFileSync(new URL('../public/components/detail-view.js', import.meta.url), 'utf8');
   assert.match(view, /id: 'detail-pane-edit',[\s\S]{0,200}?dock: true,/, 'detail-view (Aufgaben, Kontakte, Inventar, Geburtstage)');
-  const recipes = readFileSync(new URL('../public/pages/recipes.js', import.meta.url), 'utf8');
+  const recipes = pageSource('recipes');
   assert.match(recipes, /id: 'recipes-detail-edit',[\s\S]{0,200}?dock: true,/, 'Rezepte bauen ihren Kopf selbst');
 });
 

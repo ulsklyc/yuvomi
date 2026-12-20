@@ -5,6 +5,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { scheduleUndoableDelete, collapseOut, expandIn } from '/utils/ux.js';
 import { pantryMod, pantryHooks, state, pendingDeletes, pendingProductDeletes } from './state.ts';
 import { readOnly } from './common.ts';
@@ -52,7 +53,7 @@ export async function removeItem(item: PantryItem): Promise<void> {
         rowEl_.style.overflow = '';
         expandIn(rowEl_);
       }
-      if (err) window.yuvomi?.showToast(errorSentence(err), 'danger');
+      if (err) showToast(errorSentence(err), 'danger');
     },
   });
 }
@@ -102,7 +103,7 @@ export function removeProduct(product: PantryProduct): void {
       }
       if (!err) return;
       // The sentence of the app, not the server's (#1909, CASE_MESSAGES).
-      window.yuvomi?.showToast(errorSentence(err, 'common.unknownError'), 'danger');
+      showToast(errorSentence(err, 'common.unknownError'), 'danger');
       if ((err as Error & { data?: { reason?: string } }).data?.reason === 'pantry_product_has_batches') {
         loadPantry().then(() => { renderFilters(); pantryHooks.renderList!(); }).catch(() => {});
       }
