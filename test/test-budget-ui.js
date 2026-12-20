@@ -4,7 +4,7 @@
  * Pinnt die Invarianten der Audit-Fixes fest, damit sie nicht stillschweigend
  * zurückfallen: eine Quelle für Monatsnavigation/Neu-Aktion je Untertab, das
  * Datum neuer Einträge folgt dem angezeigten Monat, Tab-Leisten tragen echtes
- * ARIA, Charts haben Textalternativen, keine Farb- oder Textliterale im JS.
+ * ARIA, Charts haben Textalternativen, keine Farbliterale im JS (Textliterale: test-budget-page.js).
  */
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +13,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
-import { pageSourceFiles, pageSource, budgetPartSource } from './page-files.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
+// A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
+const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 
@@ -263,26 +265,9 @@ test('updateTabs() verdrahtet syncCurrentButton() wirklich in den Render-Pfad', 
 // Datum neuer Einträge
 // --------------------------------------------------------
 
-test('neue Einträge landen im angezeigten Monat, nicht im heutigen', () => {
-  // GEPRÜFT WIRD DIE HERKUNFT, NICHT DIE SCHREIBWEISE. Die Vorgängerfassung
-  // verlangte die Zeile buchstabengetreu
-  // (`state.month === todayMonth ? today : ...`) und schlug deshalb an, als die
-  // Regel unverändert nach shared/date.js zog - ein Guard, der ein Refactoring
-  // ohne Verhaltensänderung als Verstoß meldet, hat die falsche Ebene.
-  // Verlangt wird jetzt: der Standardwert stammt aus der hausweiten Regel,
-  // angewandt auf den angezeigten Monat.
-  assert.match(budget, /defaultDateInPeriod/,
-    'das Standarddatum kommt nicht mehr aus defaultDateInPeriod() (shared/date.js)');
-  // Seit #1775 rechnet newEntryDefaultDate(): der Zeitraum des Aufrufers (die
-  // Statistik), sonst der angezeigte Monat - als Programm weiter unten geprueft.
-  assert.match(budget, /period\?\.from \? period : monthPeriodKeys\(month\)/,
-    'ohne eigenen Zeitraum ist es nicht mehr der angezeigte Monat');
-  assert.match(budget, /const defaultDate = newEntryDefaultDate\(period, state\.month, today\);/,
-    'defaultDate wird nicht mehr aus der Regel abgeleitet');
-  // Das Datumsfeld muss den abgeleiteten Wert nutzen, nicht mehr `today`.
-  assert.match(budget, /id="bm-date"\s*\n?\s*value="\$\{isEdit \? entry\.date : defaultDate\}"/);
-  assert.doesNotMatch(budget, /id="bm-date"[\s\S]{0,80}entry\.date : today\}/);
-});
+// Neue Eintraege landen im angezeigten Monat: als Verhalten in test:budget-dialogs
+// ("angezeigten Monat der Liste") und, fuer den Zeitraum der Statistik, in
+// test:budget-stats-page (#1775).
 
 // --------------------------------------------------------
 // Tab-Leisten und Filter-ARIA
@@ -316,7 +301,7 @@ test('jede Umschalter-Leiste des Moduls läuft durch die geteilte Verhaltensschi
   // der Tastaturnutzer nicht mehr herauskommen. Der Guard leitet die Leisten aus
   // dem Markup ab, statt sie aufzuzählen: eine neue Leiste ist automatisch erfasst.
   const wired = BUDGET_PAGES.flatMap(([, src]) =>
-    [...src.matchAll(/wireTablist\(\s*[^)]*?querySelector\('([^']+)'\)/g)].map((m) => m[1]));
+    [...src.matchAll(/wireTablist\(\s*[^)]*?querySelector(?:<\w+>)?\('([^']+)'\)/g)].map((m) => m[1]));
 
   for (const [file, src] of BUDGET_PAGES) {
     for (const bar of src.matchAll(/<div class="([^"]+)"([^>]*)role="(tablist|radiogroup)"/g)) {
@@ -379,40 +364,6 @@ test('Einfachauswahl-Leisten melden ihren Zustand über aria-checked', () => {
 // --------------------------------------------------------
 // Charts: Textalternative, Palette, Achsen
 // --------------------------------------------------------
-
-test('Trendkurve und Donut haben eine Textalternative mit Werten', () => {
-  // Rein visuelle Diagramme ohne sr-only-Zusammenfassung sind für
-  // Screenreader-Nutzer leer — der Budget-Tab macht es mit chartSummary vor.
-  assert.match(budget, /class="sr-only">\$\{chartSummary\(/);
-  assert.match(stats, /statsTrendSummary/);
-  assert.match(stats, /statsDonutSummary/);
-  assert.match(stats, /<p class="sr-only">\$\{summary\}<\/p>/);
-  // Die SVGs selbst sind dann dekorativ und dürfen nicht doppelt angesagt werden.
-  // Die Klassenliste darf wachsen (`chart` seit 2026-09-26), geprueft wird aria-hidden.
-  assert.match(stats, /class="(?:[^"]*\s)?budget-stats__trend"[\s\S]{0,120}aria-hidden="true"/);
-  assert.match(stats, /class="budget-stats__donut" aria-hidden="true"/);
-});
-
-test('Donut-Palette wiederholt keine Farbe und borgt keine Modul-Akzente', () => {
-  // Die Palette steht seit der Critique 2026-10-16 (D9) an EINER Stelle, die
-  // Uebersicht, Plan und Statistik teilen; die Statistik bezieht sie von dort.
-  const colorsSrc = read('../public/utils/budget-category-colors.js');
-  const palette = colorsSrc.match(/export const CATEGORY_SERIES_COLORS = Object\.freeze\(\[[\s\S]*?\]\);/);
-  assert.ok(palette, 'CATEGORY_SERIES_COLORS fehlt');
-  assert.match(stats, /const DONUT_COLORS = CATEGORY_SERIES_COLORS;/, 'die Statistik nimmt die geteilte Palette');
-  assert.doesNotMatch(palette[0], /--module-/, 'Modul-Akzente tragen eine andere Bedeutung');
-  const colors = [...palette[0].matchAll(/--chart-series-\d/g)].map((m) => m[0]);
-  assert.equal(new Set(colors).size, colors.length, 'doppelte Farbe in der Palette');
-  // Segmente über die Palettengröße hinaus werden gebündelt statt eingefärbt.
-  assert.match(stats, /const DONUT_SEGMENTS = DONUT_COLORS\.length/);
-  assert.match(stats, /statsOtherCategories/);
-  // R19: das Segment traegt die Farbe SEINER Kategorie (Katalogstelle), die
-  // Sammelscheibe die neutrale - kein Rang, kein Modulo-Recycling.
-  assert.match(stats, /stroke="\$\{e\.color\}"/, 'jedes Segment in der Farbe seiner Kategorie');
-  assert.match(stats, /color: categoryColor\(colors, c\.category\)/);
-  assert.match(stats, /value: restValue, color: CATEGORY_OTHER_COLOR/, 'die Sammelscheibe ist neutral');
-  assert.match(stats, /Math\.max\(frac \* C - gap, 0\.5\)/, '2px-Fugen zwischen den Segmenten');
-});
 
 /* R19 (Critique 2026-10-16, Ringpalette): bei Deuteranopie lagen Orange und
  * Ocker (dE2000 0,9) sowie Indigo und Blau (1,9) im hellen Thema praktisch
@@ -497,24 +448,7 @@ test('R20: die Schraffur folgt der Kategorie in Ring, Balken und Plan', async ()
   assert.equal(categoryTexture(index, 'a'), null);
   assert.equal(categoryTexture(index, 'c'), null, 'die Sammelscheibe bleibt glatt');
   assert.equal(categoryTexture(index, 'x'), null);
-  // Jede Stelle, die die Kategoriefarbe malt, setzt auch die Textur.
-  const budget = pageSource('budget');
-  assert.match(budget, /optionalAttr\('data-texture', kind === 'expenses' \? categoryTexture\(colors, r\.category\)/, 'Uebersicht: Kategoriebalken');
-  assert.match(budget, /optionalAttr\('data-texture', parentTexture/, 'Uebersicht: Unterkategorien');
-  assert.match(budget, /categoryTexture: \(category\) => categoryTexture\(/, 'Plan bekommt die Textur');
-  assert.match(budgetPartSource('plans.ts'), /optionalAttr\('data-texture', texture \?\? ''\)/, 'Planbalken');
-  assert.match(stats, /texture: categoryTexture\(colors, c\.category\)/, 'Donut-Segmente');
-  assert.match(stats, /stroke="url\(#budget-donut-\$\{e\.texture\}\)"/, 'das Segment malt das Muster');
-  assert.match(stats, /<pattern id="budget-donut-hatch"/);
-  assert.match(stats, /optionalAttr\('data-texture', texture \?\? ''\)/, 'Statistik: Kategoriebalken');
-  // Das CSS malt sie - in Balken und Plan, mit Ausgleich der scaleX-Stauchung.
-  const css = read('../public/styles/budget.css');
-  const rules = [...eachRule(css)];
-  const fill = rules.find((r) => r.selector.split(',').map((x) => x.trim()).includes('.budget-bar-row__fill[data-texture="hatch"]') && /background-image:/.test(r.body));
-  assert.ok(fill && /var\(--chart-texture-ink\)/.test(fill.body), 'Balken: Schraffur aus --chart-texture-ink');
-  assert.ok(fill.selector.includes('.budget-plan-row[data-texture="hatch"] .budget-plan-row__fill'), 'Planbalken in derselben Regel');
-  assert.ok(rules.some((r) => r.selector === '.budget-bar-row__fill[data-texture="hatch"]' && /background-size: calc\(var\(--chart-texture-tile\) \/ var\(--bar-scale\)\)/.test(r.body)), 'Kachel gegen scaleX ausgeglichen');
-  assert.ok(rules.some((r) => r.selector === '.budget-stats__hatch-line' && /fill: var\(--chart-texture-ink\)/.test(r.body)), 'Donut-Muster');
+  // Ring, Balken, Uebersicht, Unterkategorien und Plan: test:budget-stats-page.
 });
 
 test('die Datenreihen-Tokens existieren in beiden Themes', () => {
@@ -665,50 +599,6 @@ test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme ze
   assert.ok(checked >= 14, `Nur ${checked} Paare gemessen - erwartet werden 7 Serien x 2 Themes je Modul.`);
 });
 
-test('die Trendkurve beschriftet Skala und Zeitraum - IM Bild', () => {
-  // Die Zusage ist dieselbe geblieben, ihr Ort nicht. Hier stand die Pruefung
-  // auf `budget-stats__axis-max` und `__axis-x`, also auf Beschriftung
-  // AUSSERHALB des SVG. Die lag dort, weil `preserveAspectRatio="none"` jeden
-  // Text im Bild verzerrt haette - und genau diese Kausalitaet war verkehrt
-  // herum: ohne feste Raender gibt es keinen Platz fuer eine Achse im Bild.
-  // Draussen verschiebt sie sich gegen ihre eigenen Gitterlinien, sobald das
-  // Diagramm skaliert (gemessen: 600x180-viewBox auf 720x216 gestreckt).
-  //
-  // Seit der Extraktion nach `utils/chart.js` bringt die geteilte Geometrie
-  // ihren linken Gutter mit. Geprueft wird deshalb: die Achse kommt aus der
-  // geteilten Quelle, und das Streckungs-Attribut ist weg.
-  assert.match(stats, /chartGridMarkup\(0, axis\.max,/, 'die Werteachse kommt aus der geteilten Geometrie');
-  // Seit C4 (Re-Critique 2026-09-27) auf runder Skala: Gitter und Kurve lesen
-  // DIESELBE gerundete Obergrenze, sonst stuende die Kurve neben ihrer Achse.
-  // Seit R18 auf der ruhigen Skala (drei Linien, `calmAxis`) - weiter EINE Obergrenze fuer beide.
-  assert.match(stats, /const axis = calmAxis\(max\);/);
-  // Seit R17 mit der Geometrie der Flaeche (mobil hoeher): Raster und Kurve teilen auch sie.
-  assert.match(stats, /chartY\(v, 0, axis\.max, geo\)/);
-  assert.match(stats, /chartGridMarkup\(0, axis\.max, [^;]*, geo, axis\.steps\)/);
-  assert.match(stats, /chartXLabelsMarkup\(/, 'die Zeitachse kommt aus der geteilten Geometrie');
-  assert.doesNotMatch(stats, /preserveAspectRatio="none"/, 'eine Kurve mit Achse darf nicht gestreckt werden - der Text im Bild verzerrt mit');
-  assert.doesNotMatch(stats, /budget-stats__axis-(max|mid|x)/, 'die Achse steht im SVG, nicht als HTML daneben');
-});
-
-test('die Trendkurve macht Einzelwerte ohne Zeigegerät ablesbar', () => {
-  // Eine Kurve ohne Werte sagt nur "irgendwann war es viel". Der Wert muss im
-  // aria-label des Punktes stehen, nicht bloß in einem Hover-Tooltip.
-  assert.match(stats, /class="budget-stats__point"/);
-  assert.match(stats, /aria-label="\$\{label\}"/);
-  assert.match(stats, /statsPointLabel/);
-  assert.match(stats, /role="group" aria-label="\$\{t\('budget\.statsPointsLabel'\)\}"/);
-  // Ein Tabstopp für die ganze Kurve statt einem pro Tag: Roving-Tabindex.
-  assert.match(stats, /tabindex="\$\{i === s\.length - 1 \? '0' : '-1'\}"/);
-  const wiring = stats.match(/function wireTrendPoints[\s\S]*?\n\}/);
-  assert.ok(wiring, 'wireTrendPoints fehlt');
-  for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
-    assert.match(wiring[0], new RegExp(key), `Tastaturnavigation ohne ${key}`);
-  }
-  // Zeigen und Fokus führen beide zur selben Anzeige (Maus, Touch, Tastatur).
-  assert.match(wiring[0], /addEventListener\('focusin'/);
-  assert.match(wiring[0], /addEventListener\('pointerover'/);
-});
-
 test('die Datenreihen-Farben tragen ≥3:1 gegen den Seitengrund (WCAG 1.4.11)', () => {
   const hex = (value) => value.match(/[\da-f]{2}/gi).map((p) => parseInt(p, 16));
   const luminance = ([r, g, b]) => {
@@ -743,17 +633,8 @@ test('die Datenreihen-Farben tragen ≥3:1 gegen den Seitengrund (WCAG 1.4.11)',
   }
 });
 
-// --------------------------------------------------------
-// Hard Constraints: keine Literale
-// --------------------------------------------------------
-
-test('keine hartkodierten Anzeigetexte in den Budget-Views', () => {
-  assert.doesNotMatch(budget, /Loan repayment:/);
-  assert.doesNotMatch(budget, /'Geschenke & Transfers'/);
-  // Das Vergleichswort der Trendzeile gehört in den Locale-Key, nicht ins Template.
-  assert.doesNotMatch(budget, /\}\s*vs\.\s*\$\{prevLabel\}/);
-  assert.match(budget, /t\('budget\.trendDelta'/);
-});
+// Hard Constraints, keine Literale: als Regel ueber jeden gezeichneten Reiter in
+// test:budget-page ("keine Literale").
 
 // --------------------------------------------------------
 // Geteilte Bausteine des Moduls (Critique 2026-07-30, P0)
@@ -764,14 +645,15 @@ test('keine hartkodierten Anzeigetexte in den Budget-Views', () => {
 // Währungsformatierer vorbeigewachsen.
 // --------------------------------------------------------
 
-// Jede Page-Datei, die unter /budget rendert. Neue Untertabs kommen hierher.
+// Jede Page-Datei, die unter /budget rendert: jeder Teil des Ordners
+// public/pages/budget/ einzeln (ein neuer Teil faellt von selbst hinein) und die
+// zwei eingebetteten Untertabs. Neue Untertabs kommen hierher.
 const BUDGET_PAGES = [
-  ['budget.js', budget],
-  ['budget-stats.js', stats],
-  ['budget-plans.js', plans],
-  ['subscriptions.js', subscriptions],
-  ['split-expenses.js', splitExpenses],
+  ...pageSourceFiles().filter((file) => file.startsWith('budget/')).map((file) => [file, budgetPartSource(file.slice('budget/'.length))]),
+  ['subscriptions', subscriptions],
+  ['split-expenses', splitExpenses],
 ];
+assert.ok(BUDGET_PAGES.length > 20, 'Vorbedingung: der Budget-Ordner liegt in Teilen vor');
 
 // Die Stylesheets, in denen die Bauteile dieses Moduls stehen. panel.css ist
 // KEIN Budget-Stylesheet, aber .metric-card und .segmented wohnen dort - waere
@@ -812,8 +694,7 @@ const withoutComments = (src) => {
 // Stundensaetze ab, das Inventar fuehrt Kaufpreise, der Einkauf Preise).
 const inventory = pageSource('inventory');
 const transferDialog = budgetPartSource('dialogs/transfer.ts');
-const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], ['inventory.js', inventory],
-  ['dialogs/transfer.ts', transferDialog]];
+const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], ['inventory.js', inventory]];
 
 /** Alle .js- und .ts-Dateien unter public/, ohne vendor - die ganze App, keine Liste. */
 function publicSources() {
@@ -1101,7 +982,7 @@ test('Betragsfelder zeigen den Bestand in den Stellen der Waehrung (200,00 statt
     // Seit Budget PR 2c als lit-Zwilling amountAttrs (utils/amount-attrs.ts), derselbe Bestand.
     ['budget.js', budget, 'bm-amount', /amountAttrs\(entryCurrency, absAmount\)/], // #2302: Waehrung des Kontos
     ['budget.js', budget, 'cb-amount', /\$\{amountAttrs\(currency, absAmount\)\}/],
-    ['budget-plans.js', plans, 'plan-amount', /amountAttrs\(view\.ctx\.currency, value\)/],
+    ['budget-plans.js', plans, 'plan-amount', /amountAttrs\(view\.ctx!?\.currency, value\)/],
   ];
   for (const [file, src, id, value] of felder) {
     const field = withoutComments(src).match(new RegExp(`<input[^>]*id="${id}"[^>]*>`));
@@ -1381,10 +1262,10 @@ test('die Übersicht wird ab 960px Container zweispaltig: Buchungen links, Bilan
   }
   assert.ok([...eachRule(budgetCss)].some(({ selector, body }) => /\.budget-overview__aside--pinned/.test(selector) && /position:\s*sticky/.test(body)),
     'die angeheftete Seitenleiste ist nicht sticky');
-  const fit = budget.match(/function watchAsideFit\(panel\) \{[\s\S]*?\n\}/);
+  const fit = budget.match(/function watchAsideFit\(panel(?:: [^)]*)?\)(?:: void)? \{[\s\S]*?\n\}/);
   assert.ok(fit, 'watchAsideFit fehlt');
   assert.match(fit[0], /new ResizeObserver/);
-  assert.match(fit[0], /classList\.toggle\('budget-overview__aside--pinned', aside\.offsetHeight <= panel\.clientHeight\)/);
+  assert.match(fit[0], /classList\.toggle\('budget-overview__aside--pinned', aside\.offsetHeight <= panel!?\.clientHeight\)/);
   assert.match(fit[0], /_asideFit\?\.disconnect\(\)/, 'der alte Beobachter wird beim Neuzeichnen nicht getrennt');
   assert.match(budget, /watchAsideFit\(body\.querySelector\('\.budget-tab-panel--budget'\)\)/);
 
@@ -2761,7 +2642,7 @@ test('Loeschknoepfe nennen, WAS sie loeschen', () => {
   // Seit R14 P8 steht Loeschen einer Buchung nur noch in ihrem Blatt (die
   // Zeile traegt keinen Papierkorb mehr, siehe „EINE Zeilenbedienung" unten);
   // der Name mit Objekt gilt dort.
-  assert.match(budget, /id="bm-delete" aria-label="\$\{t\('budget\.deleteLabel', \{ title: entry\.title \}\)\}"/);
+  assert.match(budget, /id="bm-delete" aria-label="\$\{t\('budget\.deleteLabel', \{ title: entry!?\.title \}\)\}"/);
   const de = JSON.parse(read('../public/locales/de.json'));
   assert.match(de.budget.deleteLabel, /\{\{title\}\}/);
 });
@@ -2786,11 +2667,11 @@ test('Buchungsdialog: Betrag zuerst und gross, Seltenes hinter „Weitere Angabe
   // Seit R22 (D9) teilen Datum und Konto eine Zeile; die Zeile schaltet der Buchungstyp.
   assert.match(modal, /const accountField = hasAccounts \? html`\s*<div class="form-group">/, 'ohne Konten kein Feld, mit Konten eines');
   assert.match(modal, /<div class="budget-entry-pair js-entry-field">[\s\S]*?id="bm-date"[\s\S]*?\$\{accountField\}\s*<\/div>/, 'die Zeile aus Datum und Konto schaltet der Buchungstyp');
-  assert.doesNotMatch(modal, /entry\.account_id != null\s*\|\|/, 'ein gesetztes Konto oeffnet den Riegel nicht mehr - es steht davor');
+  assert.doesNotMatch(modal, /entry!?\.account_id != null\s*\|\|/, 'ein gesetztes Konto oeffnet den Riegel nicht mehr - es steht davor');
   // Der Aufklapper traegt den Namen des Bausteins ("Weitere Angaben", D15) -
   // kein eigenes Budget-Wort daneben.
   assert.doesNotMatch(modal, /budget\.moreDetails/);
-  assert.match(modal, /entry\.responsible_users\?\.length/, 'eine gesetzte Zustaendigkeit oeffnet den Riegel beim Bearbeiten');
+  assert.match(modal, /entry!?\.responsible_users\?\.length/, 'eine gesetzte Zustaendigkeit oeffnet den Riegel beim Bearbeiten');
   assert.match(modal, /size: 'md'/, '400px fuer zehn Felder waren schmaler als jeder andere Formulardialog');
   const input = [...eachRule(budgetCss)].find((r) => r.selector.trim() === '.budget-amount-input');
   assert.match(input.body, /font-variant-numeric:\s*tabular-nums/);
@@ -2814,21 +2695,6 @@ test('Darlehen: hoechstens ein Primaerknopf - die Rate buchen ist sekundaer', ()
   });
   assert.match(card, /data-action="loan-pay"/);
   assert.doesNotMatch(card, /btn--primary/, 'drei Darlehen zeigten drei violette Primaerknoepfe');
-});
-
-test('Statistik wiederholt die Uebersicht nicht: Vergleich je Kategorie und aufsummierter Verlauf', () => {
-  const src = withoutHtmlComments(stats);
-  assert.doesNotMatch(src, /class="metric-grid"|metric-card--income|metric-card--expenses/,
-    'die drei Kennzahl-Karten der Uebersicht standen hier 1:1 noch einmal');
-  assert.match(src, /api\.get\(`\/budget\/stats\?range=\$\{view\.range\}&anchor=\$\{addLocalDays\(data\.from, -1\)\}/,
-    'der Vorzeitraum kommt vom selben Endpunkt, verankert am Tag davor');
-  assert.match(src, /trendTemplate\(\{ delta, text/, 'die Veraenderung spricht die Trend-Sprache der Karten');
-  assert.match(src, /budgetMaxOwn|const max = Math\.max\(\.\.\.rows\.map/, 'jeder Block nach seinem eigenen Maximum');
-  assert.match(src, /const cumulative = s\.length > 0 && /);
-  assert.match(src, /cumulative \? running\(rawIncomes\) : rawIncomes/);
-  assert.match(src, /statsTrendTitleCumulative/);
-  const wiring = src.match(/function wireTrendPoints[\s\S]*?\n\}/)[0];
-  assert.match(wiring, /addEventListener\('pointermove'/, 'die ganze Flaeche waehlt den naechsten Tag - ein Punkt war 10-24px breit');
 });
 
 /**
@@ -2995,61 +2861,6 @@ test('Abo-Zeile: ein abgeschlossenes Abo zeigt keine naechste Zahlung', async ()
   assert.match(doneField, /<p class="form-hint"[^>]*>subscriptions\.nextPaymentCompletedHint<\/p>/, 'abgeschlossen: der Hinweis steht am Feld');
   assert.doesNotMatch(field(dialog(active)), /nextPaymentCompletedHint/, 'laufend: kein Hinweis');
   assert.doesNotMatch(dialog(null), /nextPaymentCompletedHint/, 'neu: kein Hinweis');
-});
-
-test('die Statistik steht ab 960px Container auf der Budget-Bahn: Verlauf und Vergleich links, Anteile rechts (A5 P2-5)', () => {
-  // Die drei Diagramme standen untereinander auf 720px und endeten 404px vor
-  // der Bahn, an der jeder andere Reiter endet (Critique 2026-09-26). Die
-  // Statistik nimmt dieselbe Zweispalte wie die Uebersicht - dieselbe Abfrage,
-  // dieselben Spalten, sonst springt die rechte Kante beim Reiterwechsel.
-  const cellOf = (id) => stats.match(new RegExp(`<div id="${id}" class="([^"]+)"`))?.[1];
-  const gridAt = stats.indexOf('class="budget-stats__grid"');
-  assert.ok(gridAt > 0, 'budget-stats.js baut kein .budget-stats__grid');
-  for (const id of ['budget-stats-trend', 'budget-stats-cat', 'budget-stats-donut']) {
-    assert.ok(stats.indexOf(`id="${id}"`) > gridAt, `#${id} steht nicht im Raster`);
-  }
-  assert.equal(cellOf('budget-stats-trend'), 'budget-stats__main');
-  assert.equal(cellOf('budget-stats-cat'), 'budget-stats__main budget-stats__main--wide');
-  assert.equal(cellOf('budget-stats-donut'), 'budget-stats__aside');
-
-  const rules = [...eachRule(budgetCss)];
-  const inQuery = (sel, re) => rules.find(({ selector, body, at }) => selector.trim() === sel && re.test(body)
-    && at.some((a) => /@container\s+budget-page\s*\(\s*min-width:\s*960px\s*\)/.test(a)));
-  const statsGrid = inQuery('.budget-stats__grid', /display:\s*grid/);
-  assert.ok(statsGrid, '.budget-stats__grid wird unter @container budget-page (min-width: 960px) nicht zum Raster');
-  const overview = inQuery('.budget-overview', /display:\s*grid/);
-  const columns = (body) => body.match(/grid-template-columns:([^;]+);/)?.[1].replace(/\s+/g, ' ').trim();
-  assert.ok(columns(statsGrid.body), 'das Raster der Statistik nennt keine Spalten');
-  assert.equal(columns(statsGrid.body), columns(overview.body),
-    'Statistik und Uebersicht teilen dieselben Spalten - sonst endet die Bahn je Reiter woanders');
-  const aside = inQuery('.budget-stats__aside', /grid-column:\s*2/);
-  assert.ok(aside, 'die Ausgaben-Anteile stehen ab 960px nicht in der zweiten Spalte');
-  const main = inQuery('.budget-stats__main', /grid-column:\s*1/);
-  assert.ok(main, 'Verlauf und Vergleich stehen ab 960px nicht in der ersten Spalte');
-});
-
-/* R16 Schritt 2b (Critique 2026-10-05): der Ring stand im Markup hinter den
- * Balken (mobil 874px entfernt, daneben 198px leer) und am Desktop in einer
- * Leiste ueber beide Zeilen, die unter ihm leer blieb. Dazu "0 EUR" 3px neben
- * dem ersten Datum und eine unbeschriftete Marke am letzten Datenpunkt.
- * Gegen den Stand davor rot gelaufen. */
-test('R16: der Anteilsring ist der Kopf der Kategorieliste - keine leere Leiste, kein Anheften', () => {
-  const order = ['budget-stats-trend', 'budget-stats-donut', 'budget-stats-cat'].map((id) => stats.indexOf(`id="${id}"`));
-  assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], 'Markup: Verlauf, Ring, Balken');
-  const rules = [...eachRule(budgetCss)];
-  const wide = (sel) => rules.filter(({ selector, at }) => selector.trim() === sel
-    && at.some((a) => /@container\s+budget-page\s*\(\s*min-width:\s*960px\s*\)/.test(a))).map((r) => r.body).join(';');
-  assert.match(wide('.budget-stats__aside'), /grid-row:\s*1\s*;/, 'der Ring endet mit der ersten Zeile');
-  assert.doesNotMatch(wide('.budget-stats__aside'), /position:\s*sticky|span 2/, 'keine Leiste ueber beide Zeilen');
-  assert.match(wide('.budget-stats__main--wide'), /grid-column:\s*1\s*\/\s*-1/, 'die Balken nehmen die ganze Bahn');
-  assert.match(wide('.budget-stats__main--wide .budget-chart-section'), /max-width:\s*none/);
-  // Der Satz zum Ring stand seit R16 sichtbar daneben. Seit R18 traegt der Ring
-  // seine Summe in der Mitte, der Satz ist wieder die zugaengliche Beschreibung
-  // (eigener Test unten: "R18: der Ring traegt seine Summe").
-  assert.match(stats, /<p class="sr-only">\$\{summary\}<\/p>\s*<div class="budget-stats__card budget-stats__donut-wrap">/);
-  // Die Marke erscheint erst auf Zeigen, Tippen oder Tastatur.
-  assert.match(stats, /show\(initial, \{ mark: false \}\);/);
-  assert.match(stats, /classList\.toggle\('is-active', mark && i === index\)/);
 });
 
 test('R16: der unterste Achsenwert sitzt auf seiner Linie statt in der Zeile der X-Beschriftung', async () => {
@@ -3270,11 +3081,11 @@ test('der Budget-Tab steht in der Adresse, ohne neuen Verlaufseintrag (R8 H5, A5
     globalThis.history = vorher.history;
   }
   // Verdrahtung: der Wechsel der Hauptleiste schreibt die Adresse.
-  const wire = budgetCode.slice(budgetCode.indexOf("_tablist = wireTablist(_container.querySelector('.budget-tabs')"));
+  const wire = budgetCode.slice(budgetCode.indexOf("budgetMod._tablist = wireTablist(budgetMod._container!.querySelector<HTMLElement>('.budget-tabs')"));
   const onChange = wire.slice(0, wire.indexOf('attachSegmentIndicator'));
   assert.match(onChange, /onChange:\s*changeTab,/, 'die Hauptleiste ruft changeTab()');
   const changeTab = budgetCode.slice(budgetCode.indexOf('async function changeTab('), budgetCode.indexOf('function wireNav()'));
-  assert.match(changeTab, /async function changeTab\(id[^\n]*\) \{[^}]*writeTabToUrl\(id\)/, 'der Tabwechsel schreibt nicht in die Adresse');
+  assert.match(changeTab, /async function changeTab\(id[^\n]*\)(?:: Promise<void>)? \{[^}]*writeTabToUrl\(id\)/, 'der Tabwechsel schreibt nicht in die Adresse');
 });
 
 test('die Bilanz rechnet eine geloeschte Buchung sofort heraus und beim Undo wieder hinein (R8 H6, A5 P3)', () => {
@@ -3316,8 +3127,8 @@ test('die Bilanz rechnet eine geloeschte Buchung sofort heraus und beim Undo wie
   const restore = delBody.slice(delBody.indexOf('restore:'));
   assert.match(restore, /state\.summary = summaryWith\(state\.summary, \[entry\], 1\)[\s\S]*redrawEntries\(\)/, 'Undo rechnet die Buchung nicht zurueck');
   // Beide zeichnen ueber renderBody() - mit Listenbewegung (utils/list-motion.js).
-  assert.match(budgetCode, /function redrawEntries\(\) \{[\s\S]{0,200}redrawList\(body, renderBody,/);
-  assert.match(budgetCode, /function collapseEntryThenRedraw\(id\) \{[\s\S]{0,300}redrawEntries\(\); \}\);\n\}/);
+  assert.match(budgetCode, /function redrawEntries\(\)(?:: void)? \{[\s\S]{0,200}redrawList\(body, budgetHooks\.renderBody!,/);
+  assert.match(budgetCode, /function collapseEntryThenRedraw\(id(?:: [^)]*)?\)(?:: void)? \{[\s\S]{0,300}redrawEntries\(\); \}\);\n\}/);
   const series = budgetCode.slice(budgetCode.indexOf('async function deleteEntrySeries('));
   const seriesBefore = series.slice(0, series.indexOf('scheduleUndoableDelete'));
   assert.match(seriesBefore, /state\.summary = summaryWith\(state\.summary, removed, -1\)/, 'Serie loeschen zeichnet die alte Bilanz');
@@ -3711,14 +3522,7 @@ test('Statistik: Ausgabenbalken tragen Donut-Farbe und Anteil, keine zweite Lege
   const anders = st.categoryColorIndex(zeitraum(false), katalog);
   assert.equal(anders.get('a'), 0, 'ein anderer Monat, dieselbe Farbe');
   assert.equal(anders.get('b'), 1);
-  const code = withoutHtmlComments(stats);
-  assert.match(code, /const color = kind === 'expenses' \? categoryColor\(colors, r\.category\) : null;\s*const fillColor = color \? `;--bar-fill:\$\{color\}` : '';/, 'der Balken nimmt die Farbe seiner Kategorie');
-  assert.match(code, /budget-bar-row__share/, 'der Balken nennt seinen Anteil');
-  assert.doesNotMatch(code, /budget-stats__legend budget-stats__legend--wrap/, 'die Donut-Legende zaehlt nicht alles ein zweites Mal auf');
-  const barFill = [...eachRule(budgetCss)].find((r) => r.selector.trim() === '.budget-bar-row__fill');
-  assert.match(barFill.body, /display:\s*block/);
-  const fill = [...eachRule(budgetCss)].find((r) => r.selector.trim() === '.budget-bar-row__fill--expenses');
-  assert.match(fill.body, /background-color:\s*var\(--bar-fill,\s*var\(--module-accent\)\)/);
+  // Balkenfarbe, Anteil und CSS am gezeichneten Balken: test:budget-stats-page.
 });
 
 /* EINE ZEILENBEDIENUNG FUER ALLE BUDGET-LISTEN (R14 P8, A5 P2-6). Drei
@@ -3810,7 +3614,7 @@ test('Darlehenskarte: ein fokussierbarer Knopf oeffnet den Bericht, die Karte bl
 
   const code = withoutHtmlComments(budget);
   const wire = code.slice(code.indexOf('function wireLoansPage('), code.indexOf('\n}\n', code.indexOf('function wireLoansPage(')));
-  assert.match(wire, /wireLoanCards\(_container\)/, 'die Seite ruft die Verdrahtung wirklich auf');
+  assert.match(wire, /wireLoanCards\(budgetMod\._container!\)/, 'die Seite ruft die Verdrahtung wirklich auf');
 });
 
 // --------------------------------------------------------
@@ -4975,11 +4779,7 @@ test('Anteil hinter dem Betrag: sharePercent ist eine Stelle fuer Uebersicht und
   const texts = shareTexts(html);
   assert.match(texts[1], /^&lt;1\s?%$/);
 
-  // Die Statistik rechnet nicht mehr selbst.
-  const code = withoutHtmlComments(stats);
-  assert.match(code, /import \{[^}]*\bsharePercent\b[^}]*\} from '\/utils\/money\.js'/, 'die Statistik nimmt dieselbe Funktion');
-  assert.match(code, /sharePercent\(r\.amount, absTotal\)/);
-  assert.doesNotMatch(code, /Math\.round\(\(Math\.abs\(r\.amount\) \/ absTotal\)/, 'keine zweite Prozentrechnung in der Statistik');
+  // Die Statistik rechnet ueber dieselbe Stelle: test:budget-stats-page ("<1 %").
   assert.doesNotMatch(withoutHtmlComments(budget), /function sharePercent/, 'keine zweite Kopie in der Uebersicht');
 });
 
@@ -5157,21 +4957,7 @@ test('R17: die Kurve teilt sich am heutigen Tag - nur wenn der Zeitraum eine Zuk
   // Luecken in der Reihe (Wochenraster): der letzte Punkt bis heute.
   assert.equal(st.futureStartIndex(['2026-10-01', '2026-10-08', '2026-10-15'], '2026-10-10'), 1);
 
-  const fn = stats.slice(stats.indexOf('function renderTrendChart()'), stats.indexOf('/** Die Flaeche des Verlaufs'));
-  assert.match(fn, /futureStartIndex\(s\.map\(\(p\) => p\.period\), todayKey\(\)\)/, 'heute ist der Tag der Haushaltszone (todayKey)');
-  assert.match(fn, /cumulative \? futureStartIndex/, 'nur die aufsummierte Tageskurve - das Jahr vergleicht Monate');
-  assert.equal(fn.match(/class="budget-stats__line budget-stats__line--(?:income|expense) budget-stats__future"/g)?.length, 2, 'beide Serien laufen ab heute punktiert weiter');
-  assert.match(fn, /points\(incomes, 0, lastPast\)[\s\S]*points\(expenses, 0, lastPast\)/, 'die gebuchte Kurve endet heute');
-  assert.match(fn, /points\(incomes, todayIndex\)/, 'die Zukunft beginnt am selben Punkt - keine Luecke in der Linie');
-  assert.match(fn, /todayMarkerMarkup\(/);
-  assert.match(stats, /class="chart__axis budget-stats__today-label"[^>]*>\$\{t\('common\.today'\)\}/, 'die Marke nennt den Tag');
-  // Schritt 2 hat das Einzeichnen eingebaut: die Zukunft steht IN der Gruppe, die sich einzeichnet.
-  const group = fn.slice(fn.indexOf('<g class="budget-stats__lines">'), fn.indexOf('</g>'));
-  assert.match(group, /budget-stats__future/);
-  assert.match(fn, /drawChartOnce\('budget-stats-trend', \{ lines: host\.querySelector\('\.budget-stats__lines'\) \}\)/);
-  const rules = [...eachRule(budgetCss)];
-  const future = rules.find(({ selector }) => selector.trim() === '.budget-stats__future');
-  assert.match(future?.body ?? '', /stroke-dasharray:/, 'die Zukunft ist gestrichelt');
+  // Die gezeichnete Teilung (Zukunft punktiert, Heute-Marke, Jahr ohne Teilung): test:budget-stats-page.
 });
 
 test('Verlauf: die Legende nennt den Wert des Heute-Punkts, der Rest steht als geplant daneben (Re-Critique 2026-10-17)', async () => {
@@ -5187,32 +4973,7 @@ test('Verlauf: die Legende nennt den Wert des Heute-Punkts, der Rest steht als g
   const vorbei = st.trendLegendFigures(cum, raw, 4, false);
   assert.equal(Math.round(vorbei.value * 100) / 100, 3046.11, 'ein abgeschlossener Zeitraum nennt seine Summe');
   assert.equal(vorbei.planned, 0);
-  const fn = stats.slice(stats.indexOf('function renderTrendChart()'), stats.indexOf('/** Die Flaeche des Verlaufs'));
-  assert.match(fn, /trendLegendFigures\(incomes, rawIncomes, markIndex, todayIndex >= 0\)/);
-  assert.match(fn, /trendLegendFigures\(expenses, rawExpenses, markIndex, todayIndex >= 0\)/);
-  assert.match(fn, /markMarkup\(\{ x: chartX\(markIndex, s\.length, geo\), income: incomes\[markIndex\], expenses: expenses\[markIndex\]/,
-    'Punkt und Legende lesen dieselbe Reihe am selben Index');
-  assert.match(fn, /wireTrendPoints\(host, shown, pointKey, s, todayIndex >= 0 \? markIndex : null\)/,
-    'auch die Ableselinie startet am beschrifteten Punkt');
-});
-
-test('Statistik: alle Bahnen eines Blocks sind gleich lang - eine Skala je Block (Re-Critique 2026-10-17)', () => {
-  // Jede Zeile war ihr eigenes Raster mit `auto` als Betragsspalte; die Bahnen
-  // liefen 171 bis 191px. Die Zeilen teilen sich jetzt per subgrid die Spalten
-  // ihres Blocks.
-  const rules = [...eachRule(budgetCss)];
-  const sel = '.budget-chart-block__rows:not(.budget-overview__aside .budget-chart-block__rows)';
-  const host = rules.find((r) => r.selector.trim() === sel);
-  const row = rules.find((r) => r.selector.trim() === `${sel} > .budget-bar-row`);
-  assert.ok(host && row, 'die Blockzeilen teilen sich ein Raster');
-  assert.match(host.body, /display:\s*grid/);
-  assert.match(host.body, /grid-template-columns:\s*168px minmax\(0, 1fr\) auto/, 'dieselben Spalten wie die Einzelzeile');
-  assert.match(row.body, /grid-template-columns:\s*subgrid/);
-  assert.match(row.body, /grid-column:\s*1 \/ -1/);
-  for (const r of [host, row]) {
-    assert.match(r.at.join(' '), /@container budget-page \(min-width: 480px\)/, 'erst ab der Dreispalten-Stufe');
-    assert.match(r.at.join(' '), /@supports \(grid-template-columns: subgrid\)/, 'ohne subgrid bleibt das Zeilenraster');
-  }
+  // Legende, Marke und Ableselinie am gezeichneten Verlauf: test:budget-stats-page.
 });
 
 test('R17: mobil rechnet der Verlauf auf einer hoeheren Flaeche (mindestens 160px bei 390px Fenster)', async () => {
@@ -5220,23 +4981,7 @@ test('R17: mobil rechnet der Verlauf auf einer hoeheren Flaeche (mindestens 160p
   // 390px Fenster: 358px Karte, davon 34px Achsenpolster - das SVG ist 324px breit.
   const height = 324 * st.TREND_CHART_NARROW.H / st.TREND_CHART_NARROW.W;
   assert.ok(height >= 160, `das Diagramm stuende bei ${Math.round(height)}px (vorher 108)`);
-  assert.match(stats, /matchMedia\?\.\('\(max-width: 639px\)'\)\?\.matches === true \? TREND_CHART_NARROW : CHART/);
-  const fn = stats.slice(stats.indexOf('function renderTrendChart()'), stats.indexOf('/** Die Flaeche des Verlaufs'));
-  assert.match(fn, /const ratio = H === CHART\.H \? '' : `aspect-ratio: \$\{W\} \/ \$\{H\}`;/,
-    '`.chart` traegt 600/200 als Seitenverhaeltnis - die hoehere Flaeche sagt ihres selbst an');
-  assert.match(fn, /viewBox="0 0 \$\{W\} \$\{H\}" \$\{optionalAttr\('style', ratio\)\}/);
-  assert.doesNotMatch(fn.replace(/H === CHART\.H/g, ''), /CHART\.(W|H)|chartX\(i, s\.length\)|chartXLabelsMarkup\([^;]*\)\)\)\}/,
-    'Kurve, Raster, Achse und Punkte rechnen mit derselben Geometrie');
-  // Seit R18 kurze Achsenlabels (`axisLabels`) - weiter in der Geometrie der Flaeche.
-  assert.match(fn, /chartXLabelsMarkup\(axisLabels\(s\.map\(\(p\) => p\.period\)\), geo\)/);
-  assert.match(fn, /chartX\(i, s\.length, geo\) \/ geo\.W/, 'auch die Ablesepunkte');
-});
-
-test('R17: der Leerzustand der Statistik traegt eine Handlung - nur fuer den, der schreiben darf', () => {
-  assert.match(stats, /action: typeof view\.ctx\.onAddEntry === 'function'\s*\? \{ label: t\('budget\.emptyAction'\), icon: 'plus', attrs: \{ id: 'budget-stats-empty-add' \} \}\s*: undefined/);
-  assert.match(stats, /querySelector\('#budget-stats-empty-add'\)\?\.addEventListener\('click', \(\) => view\.ctx\.onAddEntry\?\.\(/);
-  assert.match(budget, /onAddEntry: readOnly\(\) \? null : \(period\) => openBudgetModal\(\{ mode: 'create', period \}\)/,
-    'bei `read` reicht das Budget keine Handlung herein');
+  // Flaeche, Seitenverhaeltnis und Punkte am gezeichneten Verlauf: test:budget-stats-page.
 });
 
 test('#1775: der Eintrag aus dem Leerzustand der Statistik landet im gezeigten Zeitraum', () => {
@@ -5251,55 +4996,7 @@ test('#1775: der Eintrag aus dem Leerzustand der Statistik landet im gezeigten Z
   assert.equal(newEntryDefaultDate(null, '2026-03', '2026-10-07'), '2026-03-01',
     'ohne Zeitraum gilt weiter der Monat der Buchungsliste (FAB, Kopf-Knopf)');
   assert.equal(newEntryDefaultDate(null, '2026-10', '2026-10-07'), '2026-10-07');
-  // Verdrahtung: das Panel reicht den Zeitraum der GELADENEN Daten herein, und
-  // der Dialog rechnet sein Datum ueber genau diese Funktion.
-  assert.match(stats, /onAddEntry\?\.\(\s*(?:\/\/[^\n]*\n\s*)*view\.data \? \{ from: view\.data\.from, to: view\.data\.to \} : null,/);
-  const dialog = budget.slice(budget.indexOf('function openBudgetModal('), budget.indexOf('function openBudgetModal(') + 1600);
-  assert.match(dialog, /function openBudgetModal\(\{ mode, entry = null, initialType = '', period = null \}\)/);
-  assert.match(dialog, /const defaultDate = newEntryDefaultDate\(period, state\.month, today\);/);
-});
-
-test('R17: in der Statistik stehen Ausgaben und Einnahmen nebeneinander, der Name in der Zeilentypo', () => {
-  const rules = [...eachRule(budgetCss)];
-  const at = (re) => (r) => r.at.some((a) => re.test(a));
-  const wide = rules.find((r) => r.selector.trim() === '.budget-stats__main--wide .budget-chart' && at(/budget-page\s*\(\s*min-width:\s*960px\s*\)/)(r));
-  assert.match(wide?.body ?? '', /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
-    'zwei Bloecke je ~480-550px statt einer 830px langen Balkenbahn zwischen Name und Betrag');
-  const label = rules.find((r) => r.selector.trim() === '.budget-stats__main--wide .budget-bar-row__label' && at(/budget-page\s*\(\s*min-width:\s*480px\s*\)/)(r));
-  // R21 (D4): Lesetext ist Subheadline 15 - 14 ist die Stufe der Bedienelemente.
-  assert.match(label?.body ?? '', /font-size:\s*var\(--type-secondary\)/, '15px statt der 12px-Caption');
-  assert.match(label?.body ?? '', /color:\s*var\(--color-text-primary\)/);
-  // Die Seitenleiste der Uebersicht behaelt die kompakte Form - seit R21 (D4)
-  // in der Metazeile (Footnote 13) statt in der 12px-Caption der Badges.
-  const base = rules.find((r) => r.selector.trim() === '.budget-bar-row__label' && r.at.length === 0 && /font-size/.test(r.body));
-  assert.match(base?.body ?? '', /font-size:\s*var\(--type-caption\)/);
-  const amount = rules.find((r) => r.selector.trim() === '.budget-bar-row__amount' && r.at.length === 0 && /font-size/.test(r.body));
-  assert.match(amount?.body ?? '', /font-size:\s*var\(--type-caption\)/, 'der Betrag steht neben dem Namen in derselben Stufe');
-});
-
-// Review an #1767: zwei Stellen, die an der Fensterbreite haengen.
-test('R17: der Verlauf zeichnet neu, wenn das Fenster die Schwelle kreuzt; ein Menue setzt ALLE Ausloeser zurueck', () => {
-  const watch = stats.slice(stats.indexOf('function watchTrendBreakpoint(panel)'), stats.indexOf('function trendGeometry()'));
-  assert.ok(watch.length > 0, 'watchTrendBreakpoint fehlt');
-  assert.match(watch, /matchMedia\?\.\('\(max-width: 639px\)'\)/, 'dieselbe Schwelle wie trendGeometry()');
-  assert.match(stats, /trendGeometry\(\) \{\s*return globalThis\.window\?\.matchMedia\?\.\('\(max-width: 639px\)'\)/);
-  assert.match(watch, /addEventListener\('change', onChange\)/);
-  assert.match(watch, /if \(!panel\.isConnected\) \{\s*mql\.removeEventListener\('change', onChange\)/, 'meldet sich ab, wenn das Panel weg ist');
-  assert.match(watch, /trendWatch\?\.mql\.removeEventListener/, 'ein Lauscher, nicht einer je Aufbau');
-  assert.match(stats, /renderTrendChart\(\);\s*watchTrendBreakpoint\(view\.root\);/);
-  // Der Aufruf steht in renderBodyContent(body): dort gibt es KEIN `panel`.
-  // Die erste Fassung uebergab es trotzdem - ein ReferenceError bei jedem
-  // Aufbau mit Daten, nach dem Balken, Donut und Export nicht mehr liefen
-  // (Review an #1767; der Textvergleich des Aufrufs allein sah das nicht).
-  const bodyStart = stats.indexOf('function renderBodyContent(body)');
-  const bodyFn = stats.slice(bodyStart, stats.indexOf('\nfunction ', bodyStart + 10));
-  assert.ok(bodyStart !== -1 && bodyFn.length > 0, 'renderBodyContent nicht gefunden');
-  assert.doesNotMatch(bodyFn.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, ''), /\bpanel\b/, 'kein `panel` im Rumpf von renderBodyContent');
-
-  const menu = read('../public/utils/popover-menu.js');
-  const toggle = menu.slice(menu.indexOf('function onToggle(event)'));
-  assert.match(toggle, /querySelectorAll\(`\[popovertarget="\$\{panel\.id\}"\]`\)\) el\.setAttribute\('aria-expanded', 'false'\);[\s\S]*?trigger\?\.setAttribute\('aria-expanded', String\(event\.newState === 'open'\)\)/,
-    'erst alle auf false, dann der sichtbare auf den Zustand');
+  // Verdrahtung (Leerzustand -> Dialog mit dem Datum des gezeigten Zeitraums): test:budget-stats-page.
 });
 
 /* #1775 (Review): die Statistik laedt bei jedem Schritt neu, ohne auf die
@@ -5562,7 +5259,7 @@ test('R23 D12: die Leitzahl wird nur kleiner, wenn sie nicht passt (fitMetricLea
   // Die echten Aufrufer: jedes Zeichnen im Budget und in den Abos misst.
   for (const [file, src] of [['budget/index.ts', budget], ['subscriptions/common.ts', read('../public/pages/subscriptions/common.ts')]]) {
     // Die Abos zeichnen seit PR 2 Vorlagen (`markup`, typisiert), das Budget noch Strings (`html`).
-    assert.match(src, /function setHtml\(element(?:: \w+)?, (?:html|markup)(?:: \w+)?\) \{[\s\S]*?fitMetricLeads\(element\);\s*\}/, `${file}: setHtml misst die Leitzahl`);
+    assert.match(src, /function setHtml\(element(?:: \w+)?, (?:html|markup)(?:: \w+)?\)(?:: void)? \{[\s\S]*?fitMetricLeads\(element\);\s*\}/, `${file}: setHtml misst die Leitzahl`);
   }
 });
 
@@ -5652,7 +5349,7 @@ test('R18 Verlauf: drei Gitterlinien, kurze Zeitachse, EIN Strichmuster, Punkt m
 test('R18: der Ring traegt seine Summe in der Mitte, der Satz bleibt zugaenglich', () => {
   const fn = stats.slice(stats.indexOf('function renderDonut()'), stats.indexOf('function renderExport()'));
   assert.match(fn, /<svg viewBox="0 0 160 160" class="budget-stats__donut" aria-hidden="true">/, 'das Bild bleibt stumm - der Satz spricht');
-  assert.match(fn, /<text class="budget-stats__donut-total"[^>]*text-anchor="middle">\$\{formatMoneyAxis\(total, view\.ctx\.currency\)\}<\/text>/);
+  assert.match(fn, /<text class="budget-stats__donut-total"[^>]*text-anchor="middle">\$\{formatMoneyAxis\(total, view\.ctx!?\.currency\)\}<\/text>/);
   assert.match(fn, /<text class="budget-stats__donut-label"[^>]*>\$\{t\('budget\.statsExpenses'\)\}<\/text>/, 'zweite Zeile: was der Ring teilt');
   assert.match(fn, /<p class="sr-only">\$\{summary\}<\/p>/, 'Segmente, groesstes und die genaue Summe stehen weiter im Baum');
   assert.doesNotMatch(stats, /budget-stats__donut-note/, 'kein sichtbarer Fliesstext mehr neben dem Ring');
@@ -6072,7 +5769,7 @@ test('#1844: erwartete Abo-Zeile - erwartet gekennzeichnet, ohne id, ohne Verbuc
 });
 
 test('#1844: der Tipp auf die erwartete Abo-Zeile wechselt in den Abo-Reiter - auch bei Nur-lesen', () => {
-  const handler = budget.slice(budget.indexOf("_container.querySelector('#budget-list')?.addEventListener('click'"));
+  const handler = budget.slice(budget.indexOf("budgetMod._container!.querySelector('#budget-list')?.addEventListener('click'"));
   const riegel = handler.indexOf('if (action && readOnly() && !READ_SAFE_ACTIONS.has(action.dataset.action)) return;');
   const sprung = handler.indexOf("e.target.closest('[data-open-subscription]')");
   const zeile_ = handler.indexOf("e.target.closest('.budget-entry[data-id]')");
@@ -6158,9 +5855,9 @@ test('Critique 2026-10-16: Kurzzeile einzeilig bis aufgeklappt, Startsaldo beim 
   assert.match(bars, /;--bar-fill:var\(--chart-series-2\)">\s*<span class="budget-bar-row__fill[^>]*data-bar-key="expenses:food"/, 'Ernaehrung: Serie 2');
   // Plan: der Balken traegt die Kategoriefarbe, nicht den Zustand.
   const plans = budgetPartSource('plans.ts');
-  assert.match(plans, /const fill = view\.ctx\.categoryColor\?\.\(p\.category\);/);
+  assert.match(plans, /const fill = view\.ctx!?\.categoryColor\?\.\(p\.category\);/);
   assert.match(plans, /optionalAttr\('style', fill \? `--plan-fill:\$\{fill\}` : ''\)/);
-  assert.match(budgetJs, /categoryColor: \(category\) => categoryColor\(categoryColors\(state\.summary\?\.byCategory\), category\)/,
+  assert.match(budgetJs, /categoryColor: \(category(?:: string)?\) => categoryColor\(categoryColors\(state\.summary\?\.byCategory\), category\)/,
     'der Plan bekommt dieselbe Zuordnung wie die Uebersicht');
   const fillRule = css.find((r) => r.selector.trim() === '.budget-plan-row__fill');
   assert.match(fillRule?.body ?? '', /background-color:\s*var\(--plan-fill/, 'Planbalken: Kategoriefarbe');
@@ -7200,7 +6897,7 @@ test('R24: die Umbuchung - Betrag mit Waehrungszeichen, Von -> Auf in einer Zeil
 
 test('R24: der Typwechsel im Buchungsdialog haelt die Hoehe (kein Oberkantensprung), das Darlehen legt Titel, Konto, Waehrung, Notizen hinter "Weitere Angaben"', () => {
   const src = withoutComments(budget);
-  assert.match(src, /const setType = \(type\) => \{\n\s*if \(type !== currentType\) holdHeight\(\);/);
+  assert.match(src, /const setType = \(type(?:: string)?\) => \{\n\s*if \(type !== currentType\) holdHeight\(\);/);
   assert.match(src, /sheet\.style\.minBlockSize = `\$\{Math\.round\(height\)\}px`/);
   const loan = src.slice(src.indexOf('function loanFormFields('), src.indexOf('function wireLoanFormFields('));
   const more = loan.slice(loan.indexOf('${advancedSectionMarkup(html`'));

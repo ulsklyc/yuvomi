@@ -215,7 +215,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         if (mayBeReplay) {
           markStockUnknown(item.id);
         } else {
-          applyServerQuantity(item.id, answer.data, -normalizePantryQuantity(answer.taken, { fallback: 0 }));
+          applyServerQuantity(item.id, answer.data);
         }
         return answer;
       } catch (err) {
@@ -225,7 +225,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         if (!signal.aborted && stockOutcomeOpen(err)) markStockUnknown(item.id);
         throw err;
       }
-    }, { kind: 'take' });
+    }, { kind: 'take', amount });
     dialog?.close({ force: true });
     const taken = normalizePantryQuantity(res.taken, { fallback: 0 });
     const what = quantityText({ quantity: taken, unit: item.unit });
@@ -245,14 +245,14 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
         try {
           const back = await api.post(`/pantry/${item.id}/take/undo`, { amount: taken }, { signal });
           if (!back?.data) throw Object.assign(new Error('The undo answered without a readable receipt.'), { status: 0 });
-          applyServerQuantity(item.id, back.data, taken);
+          applyServerQuantity(item.id, back.data);
         } catch (err) {
           // Put back or not, nobody knows (the undo carries no key to ask
           // again with): the step falls, and the list asks the server.
           if (!signal.aborted && stockOutcomeOpen(err)) markStockUnknown(item.id);
           throw err;
         }
-      }, { kind: 'undo' }).catch((err) => {
+      }, { kind: 'undo', amount: taken }).catch((err) => {
         // Given up by the queue (#3339/2): an open outcome like a lost answer.
         if (writeTimedOut(err)) markStockUnknown(item.id);
         throw err;
@@ -265,9 +265,10 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
     if (writeTimedOut(err)) markStockUnknown(item.id);
     // An answer that never came (network, 5xx, still running): the take may
     // have been booked, so a second tap keeps the key. Any other refusal
-    // booked nothing, and a new tap is a new take.
+    // booked nothing, and a new tap is a new take. A 429 keeps the key but
+    // books nothing either: its retry is no possible replay (#3339/12).
     if (!outcomeUnknown(err as { status?: number })) attempt.key = randomIdempotencyKey();
-    else attempt.openKey = attempt.key;
+    else if (stockOutcomeOpen(err)) attempt.openKey = attempt.key;
     showToast(writeErrorSentence(err), 'danger');
     // The batch is gone (deleted elsewhere): the list shows what is there.
     if ((err as { status?: number })?.status === 404) {

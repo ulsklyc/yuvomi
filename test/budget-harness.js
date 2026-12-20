@@ -166,12 +166,29 @@ export async function renderBudget({
     },
     '/preferences': { data: { currency: 'EUR', ...preferences } },
     '/family/members': { data: [{ id: 1, display_name: 'Admin' }] },
+    // Die zwei eingebetteten Seiten (Abos, Aufteilung), leer in der Form ihrer Routen.
+    '/budget/subscriptions': { data: { subscriptions: [], summary: { active_count: 0, base_currency: 'EUR', monthly_total: 0, monthly_budget: 0, remaining_budget: null, by_category: [], by_payment_method: [] }, rates: null } },
+    '/budget/subscriptions/meta': { data: { categories: [], payment_methods: [], billing_cycles: ['weekly', 'monthly', 'quarterly', 'yearly'], accounts: [] } },
+    '/budget/subscriptions/settings': { data: { monthly_budget: 0, base_currency: 'EUR' } },
+    '/split-expenses/meta': { data: { default_currency: 'EUR', currencies: ['EUR', 'USD'], group_types: ['household', 'trip', 'other'] } },
+    '/split-expenses/dashboard': { data: { total_owed: [], total_owing: [] } },
+    '/split-expenses/groups': { data: [] },
     ...answers,
   };
-  /** @param {string} path */
+  /** Pfade, fuer die kein Fall eine Antwort nennt. @type {string[]} */
+  const unknown = [];
+  /**
+   * EIN UNBEKANNTER PFAD WIRFT. Frueher kam still `{ data: [] }` zurueck, und der
+   * Fall mass den Leerzustand, waehrend er "mit Daten" sagte. Die Seite faengt den
+   * Fehler womoeglich selbst ab, deshalb meldet withBudget() ihn am Ende noch einmal.
+   * @param {string} path
+   */
   const answer = (path) => {
     const bare = path.split('?')[0];
-    if (!(path in all) && !(bare in all)) return { data: [] };
+    if (!(path in all) && !(bare in all)) {
+      unknown.push(path);
+      throw new Error(`budget-harness: keine Antwort fuer GET ${path} (in \`answers\` nennen)`);
+    }
     const hit = path in all ? all[path] : all[bare];
     return typeof hit === 'function' ? hit(path) : structuredClone(hit);
   };
@@ -256,7 +273,7 @@ export async function renderBudget({
     throw err;
   }
   return {
-    container, doc: s.doc, asked, bodies, opened, toasts, undos, confirms, details, fieldErrors, stage: s, state: pageState, door: page.__test,
+    container, doc: s.doc, asked, unknown, bodies, opened, toasts, undos, confirms, details, fieldErrors, stage: s, state: pageState, door: page.__test,
     /** Der Aufbau der Seite (mit `waitForRender: false` noch unterwegs). */
     rendered,
     /** Betritt die Seite noch einmal, wie der Router beim Zurueckkommen (render() in denselben Container). */
@@ -332,6 +349,7 @@ export async function withBudget(options, fn) {
   try {
     const result = await fn(page);
     await page.quiet();
+    if (page.unknown.length) throw new Error(`budget-harness: keine Antwort fuer GET ${[...new Set(page.unknown)].join(', ')} (in \`answers\` nennen)`);
     return result;
   } finally {
     page.restore();
