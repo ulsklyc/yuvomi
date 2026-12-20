@@ -290,6 +290,30 @@ test('Anfrage und Buchung: das Datum der Anfrage, der Wunschtext an beiden', asy
   });
 });
 
+test('Mitglied-Dialog: die Buchungen tragen Datum und Wunschtext, eine Buchung ohne Text bleibt ohne', async () => {
+  const dayKey = `${new Date().getFullYear()}-06-08`;
+  const ledger = [
+    { id: 4, user_id: 2, type: 'redeem', delta: -20, reason: 'Eis', note: 'Samstag', user_name: 'Emma', created_at: dayKey },
+    { id: 3, user_id: 2, type: 'bonus', delta: 5, reason: 'Geholfen', note: null, user_name: 'Emma', created_at: dayKey },
+  ];
+  await withRewards({
+    ...WITH_KIDS, ledger,
+    globals: { __formatDayMonth: (/** @type {string} */ v) => `DM:${v}` },
+  }, async (page) => {
+    /** @type {any[]} */
+    const opened = [];
+    // installGlobals() des Harness stellt den Haken nach dem Fall wieder her.
+    hooks.__openModal = (/** @type {any} */ options) => { opened.push(options); };
+    await page.tap('[data-member="2"]');
+    assert.deepEqual(opened.map((o) => o.title), ['Emma'], 'der Tipp auf die Person oeffnet ihren Dialog');
+    assert.ok(page.asked.some((/** @type {string} */ p) => p.startsWith('/rewards/ledger?user_id=2')), 'gefragt sind die Buchungen dieser Person');
+    const body = /** @type {any} */ (page.doc.createElement('div'));
+    opened[0].mount(body);
+    const metas = [...body.querySelectorAll('.rw-ledger-row--compact .rw-ledger-row__meta')].map((el) => el.textContent.trim());
+    assert.deepEqual(metas, [`DM:${dayKey} · rewards.requestNote{"note":"Samstag"}`, `DM:${dayKey}`]);
+  });
+});
+
 /* EINE Rueckmeldung mit Rueckweg (Critique R23, D6): Freigeben und Ablehnen
  * fragen nicht nach; die Quittung nennt Praemie und Person, ihr Rueckgaengig
  * schickt `reopen` an dieselbe Anfrage. */
