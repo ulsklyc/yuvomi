@@ -1106,7 +1106,7 @@ test('Der Punkt einer Ausgabe traegt Farbe und Schraffur ihrer Kategorie wie der
       const color = /--bar-fill:([^;]+)/.exec(track.getAttribute('style'))?.[1];
       assert.ok(color, `${e.category}: die Bahn traegt die Farbe, der Stummel liest sie dort (#2084)`);
       assert.doesNotMatch(String(track.firstElementChild.getAttribute('style')), /--bar-fill/, 'das Fuell-Element erbt sie');
-      assert.match(dot(Number(e.id)).getAttribute('style'), new RegExp(`--entry-color:${color.trim().replace(/[()]/g, '\\$&')}`), String(e.category));
+      assert.equal(/--entry-color:([^;]+)/.exec(dot(Number(e.id)).getAttribute('style'))?.[1].trim(), color.trim(), String(e.category));
       assert.equal(dot(Number(e.id)).getAttribute('data-texture'), track.firstElementChild.getAttribute('data-texture') ?? track.getAttribute('data-texture'), `${e.category}: Schraffur`);
       colors.add(color.trim());
     }
