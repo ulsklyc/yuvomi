@@ -160,6 +160,11 @@ function stockPaths() {
         summary: 'List pantry items with storage locations and categories',
         description: PANTRY_LIST_DESCRIPTION,
         tag: 'Pantry',
+        responses: {
+          200: { description: 'Pantry items, products, locations and categories', content: { 'application/json': { schema: { $ref: '#/components/schemas/PantryListResponse' } } } },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
       }),
       post: op({
         summary: 'Create pantry item',
