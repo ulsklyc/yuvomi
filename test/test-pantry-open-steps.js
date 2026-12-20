@@ -212,24 +212,27 @@ test('#3417: the take found nothing and the waiting step falls: the one message 
 });
 
 test('#3417: the page was left before the take answered: the receipt is not shown, the fallen step still is', async () => {
-  const page = stage(250);
-  const server = stubServer(250);
-  try {
-    // As showToast does with a scope of a module that was left: nothing but a warning appears.
-    const show = G.window.yuvomi.showToast;
-    G.window.yuvomi.showToast = (/** @type {any[]} */ ...args) => (args[1] === 'warning' ? show(...args) : false);
-    P.setQuantityDebounceMsForTest(0);
-    const end1 = await stepInTransit(page, server);
-    submitTake(page);
-    P.adjustQuantity(butter(), -1, page.row);
-    await drain();
-    server.quantity = 400;
-    end1(false);
-    await until(() => server.reads.length === 1 && quiet(server)(), 'the read');
-    await drain();
-    assert.deepEqual(page.toasts.map((/** @type {any} */ toast) => toast.msg), [DROPPED]);
-  } finally {
-    cleanup();
+  // 400: 30 were taken. 0: the take found nothing, and its own message carries the step.
+  for (const [elsewhere, said] of /** @type {[number, string][]} */ ([[400, DROPPED], [0, `pantry.takenNothing{"name":"Butter"} ${DROPPED}`]])) {
+    const page = stage(250);
+    const server = stubServer(250);
+    try {
+      // As showToast does with a scope of a module that was left: nothing but a warning appears.
+      const show = G.window.yuvomi.showToast;
+      G.window.yuvomi.showToast = (/** @type {any[]} */ ...args) => (args[1] === 'warning' ? show(...args) : false);
+      P.setQuantityDebounceMsForTest(0);
+      const end1 = await stepInTransit(page, server);
+      submitTake(page);
+      P.adjustQuantity(butter(), -1, page.row);
+      await drain();
+      server.quantity = elsewhere;
+      end1(false);
+      await until(() => server.reads.length === 1 && quiet(server)(), 'the read');
+      await drain();
+      assert.deepEqual(page.toasts.map((/** @type {any} */ toast) => toast.msg), [said]);
+    } finally {
+      cleanup();
+    }
   }
 });
 
