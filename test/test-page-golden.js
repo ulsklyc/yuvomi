@@ -488,6 +488,30 @@ test('normaliser: the detail popover\'s placement is masked, a plain element\'s 
   }
 });
 
+test('normaliser: the address of the test server is a fixed name', { skip: !SHARED }, async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const text = /** @type {string} */ (await page.evaluate(`(() => {
+      const serialize = ${serializeDocument.toString()};
+      const root = document.getElementById('component-root');
+      const a = document.createElement('a');
+      a.href = 'webcal://' + location.host + '/feed/x.ics';
+      a.textContent = location.origin + '/pair';
+      root.replaceChildren(a);
+      return serialize();
+    })()`));
+    assert.match(text, /<a href="webcal:\/\/golden\.host\/feed\/x\.ics">/);
+    assert.match(text, /http:\/\/golden\.host\/pair/);
+    assert.doesNotMatch(text, new RegExp(new URL(golden.baseUrl).host.replace(/\./g, '\\.')), 'no port of this run');
+  } finally {
+    await context.close();
+  }
+});
+
 test('normaliser: a different text on one side is a different master', { skip: !SHARED }, async () => {
   const [asString, withLit] = await drawBothWays({ litText: 'Bread' });
   assert.notEqual(withLit, asString);

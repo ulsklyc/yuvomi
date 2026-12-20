@@ -12,12 +12,27 @@
  *            `shard`) draw every page in exactly one part: a part missing from the
  *            matrix drops its pages unseen, a part named twice or a job that does not
  *            pass PAGE_GOLDEN_SHARD draws pages twice; and no part holds more than
- *            MAX_DRAWS_PER_SHARD draws (test/page-golden-pages.js, PARTS).
+ *            MAX_DRAWS_PER_SHARD draws (test/page-golden-pages.js, PARTS);
+ *          - every settings sheet (SETTINGS_LEAVES, public/settings/registry.js, the list
+ *            test/document-guards-harness.js derives SETTINGS_ROUTES from) has its page file
+ *            `settings-<leaf id>.js`, drawn at the sheet's address (test/settings-golden.js):
+ *            a sheet added to the registry without one would go uncut-proof.
+ *          - no master names the address of the test server (127.0.0.1, localhost, [::1] or
+ *            any host with a port): the server takes a free port each run, so such a master
+ *            matches only the run that wrote it. The serializer writes the page's own address
+ *            as `golden.host` (test/page-golden.js); an address that reaches the markup another
+ *            way (a server answer) needs a fixed stub (test/settings-golden-stubs.js).
  * Run: npm run test:page-golden-pages
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+// The registry itself, not SETTINGS_ROUTES of the harness: that module starts a browser
+// and reads source text, and this suite runs in the `test` chain without either.
+import { SETTINGS_LEAVES } from '../public/settings/registry.js';
+import { SETTINGS_MODULE } from './settings-golden.js';
 import { PAGES, PAGE_FILES, checkNavModules, parseShard, assignShards, pagesOfShard, drawsOf, MAX_DRAWS_PER_SHARD } from './page-golden-pages.js';
 
 // The loader imports the page files by a computed path; test:db-isolation cannot
@@ -135,4 +150,57 @@ test('parseShard reads <index>/<count> and refuses anything else', () => {
   assert.equal(parseShard(''), null);
   assert.deepEqual(parseShard('2/4'), { index: 2, count: 4 });
   for (const bad of ['0/4', '5/4', '1/0', '2', 'a/b', '1/4 ']) assert.throws(() => parseShard(bad), /PAGE_GOLDEN_SHARD/, bad);
+});
+
+test('every settings sheet of SETTINGS_ROUTES has its page file, drawn at its address', () => {
+  const sheets = SETTINGS_LEAVES.map((leaf) => [`settings/${leaf.id}`, leaf.path]);
+  assert.ok(sheets.length > 0, 'the registry names the sheets');
+  for (const [route, path] of sheets) {
+    const name = route.replace(/^settings\//, 'settings-');
+    const spec = PAGES[name];
+    assert.ok(spec, `${route}: test/page-golden/${name}.js draws the sheet ${path}`);
+    assert.equal(spec.module, SETTINGS_MODULE, `${name}: drawn by the router's settings page`);
+    assert.equal(spec.navModule, 'settings', `${name}: read-only as the settings route`);
+    for (const [stateName, state] of Object.entries(spec.states)) {
+      assert.equal(state.path, path, `${name} / ${stateName}: at the sheet's address`);
+    }
+  }
+  const files = Object.keys(PAGES).filter((name) => name.startsWith('settings-'));
+  assert.deepEqual(files.sort(), sheets.map(([route]) => route.replace(/^settings\//, 'settings-')).sort(),
+    'no settings page file without its sheet');
+});
+
+/** Where a master names a real address of the test server: 127.0.0.1, localhost, [::1] or a host with a port. */
+const SERVER_ADDRESS = /127\.0\.0\.1|\blocalhost\b|\[::1\]|\/\/[\w.-]+:\d{2,5}\b/;
+
+/**
+ * The lines of a master that name the address of the test server.
+ * @param {string} text
+ * @returns {string[]}
+ */
+function addressLines(text) {
+  return text.split('\n').filter((line) => SERVER_ADDRESS.test(line)).map((line) => line.trim());
+}
+
+test('addressLines finds the server\'s address in every spelling, not a fixed name', () => {
+  assert.deepEqual(addressLines('<a href="http://127.0.0.1:50826/pair">'), ['<a href="http://127.0.0.1:50826/pair">']);
+  assert.deepEqual(addressLines('webcal://localhost/feed.ics'), ['webcal://localhost/feed.ics']);
+  assert.deepEqual(addressLines('http://[::1]/x'), ['http://[::1]/x']);
+  assert.deepEqual(addressLines('http://box.lan:3000/api'), ['http://box.lan:3000/api']);
+  assert.deepEqual(addressLines('http://golden.host/pair\nhttps://dav.example.test/caldav/\nhttps://...'), []);
+});
+
+test('no master names the address of the test server', () => {
+  const root = fileURLToPath(new URL('./fixtures/', import.meta.url));
+  const found = [];
+  for (const kind of ['page-golden', 'page-computed-style']) {
+    for (const page of readdirSync(join(root, kind))) {
+      for (const file of readdirSync(join(root, kind, page))) {
+        for (const line of addressLines(readFileSync(join(root, kind, page, file), 'utf8'))) {
+          found.push(`${kind}/${page}/${file}: ${line}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(found, [], 'a port of one run in a master: normalise it (test/page-golden.js) or stub the answer');
 });

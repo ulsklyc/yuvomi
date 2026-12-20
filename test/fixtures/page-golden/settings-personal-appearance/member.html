@@ -1,0 +1,1915 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="settings-page settings-page--leaf" style="--settings-head-block: measured;">
+    <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="leaf">
+      <a aria-label="Zurück zu Einstellungen" class="settings-toolbar__back" href="/settings?view=domain&amp;domain=personal">
+        <i aria-hidden="true" class="settings-toolbar__back-icon" data-lucide="chevron-left">
+        </i>
+        <span class="settings-toolbar__back-label">
+          Einstellungen
+        </span>
+      </a>
+      <p class="page-toolbar__title settings-toolbar__module-title">
+        <span class="settings-toolbar__module-name">
+          Einstellungen
+        </span>
+        <span aria-hidden="true" class="settings-toolbar__leaf-name">
+          <span aria-hidden="true" class="settings-toolbar__leaf-seal vivid-mark" style="--seal-accent: var(--module-settings);">
+            <i aria-hidden="true" class="settings-toolbar__leaf-seal-glyph" data-lucide="palette">
+            </i>
+          </span>
+          <span class="settings-toolbar__leaf-label">
+            Darstellung
+          </span>
+        </span>
+      </p>
+    </div>
+    <div class="settings-page__body">
+      <div class="settings-shell">
+        <nav aria-label="Einstellungsnavigation" class="settings-shell__navigation">
+          <a class="settings-shell__skip sr-only" href="#settings-sheet">
+            Zur Einstellung springen
+          </a>
+          <label class="page-search settings-shell__navigation-search" for="settings-navigation-search">
+            <span class="page-search__label sr-only">
+              Einstellungen durchsuchen
+            </span>
+            <span class="page-search__control">
+              <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+              </i>
+              <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="settings-navigation-search" placeholder="Suchen" spellcheck="false" type="search">
+              <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                <i aria-hidden="true" data-lucide="x">
+                </i>
+              </button>
+            </span>
+          </label>
+          <p class="settings-shell__navigation-status" hidden role="status">
+          </p>
+          <ul class="settings-shell__navigation-list settings-shell__navigation-results" hidden>
+          </ul>
+          <div class="settings-shell__navigation-empty" hidden>
+          </div>
+          <section aria-labelledby="settings-navigation-personal" class="settings-shell__navigation-group settings-shell__navigation-group--active" data-domain-id="personal">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-personal">
+              Konto
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-account" href="/settings/personal/account">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="circle-user">
+                    </i>
+                  </span>
+                  Konto
+                </a>
+              </li>
+              <li>
+                <a aria-current="page" class="settings-shell__navigation-link settings-shell__navigation-link--active" data-leaf-id="personal-appearance" href="/settings/personal/appearance">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="palette">
+                    </i>
+                  </span>
+                  Darstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-device" href="/settings/personal/device">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="smartphone">
+                    </i>
+                  </span>
+                  Dieses Gerät
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-notifications" href="/settings/personal/notifications">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="bell">
+                    </i>
+                  </span>
+                  Benachrichtigungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-weather" href="/settings/personal/weather">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="cloud-sun">
+                    </i>
+                  </span>
+                  Mein Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-modules" class="settings-shell__navigation-group" data-domain-id="modules">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-modules">
+              Module
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-navigation" href="/settings/modules/navigation">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="panel-left">
+                    </i>
+                  </span>
+                  Navigation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar" href="/settings/modules/calendar">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="calendar">
+                    </i>
+                  </span>
+                  Kalender
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-tasks" href="/settings/modules/tasks">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-tasks);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="check-square">
+                    </i>
+                  </span>
+                  Aufgaben
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-schedule" href="/settings/modules/schedule">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-schedule);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="briefcase-business">
+                    </i>
+                  </span>
+                  Schichtplan
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-waste" href="/settings/modules/waste">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-waste);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="trash-2">
+                    </i>
+                  </span>
+                  Entsorgung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-documents" href="/settings/modules/documents">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-documents);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="folder-lock">
+                    </i>
+                  </span>
+                  Dokumente
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-inventory" href="/settings/modules/inventory">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-inventory);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package">
+                    </i>
+                  </span>
+                  Inventar
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-health" href="/settings/modules/health">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-health);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="heart-pulse">
+                    </i>
+                  </span>
+                  Gesundheit
+                </a>
+              </li>
+            </ul>
+          </section>
+          <div aria-label="Gehe zu" class="settings-shell__navigation-index" role="group">
+            <button class="is-current settings-shell__navigation-index-item" data-domain-id="personal" type="button">
+              Konto
+            </button>
+            <button class="settings-shell__navigation-index-item" data-domain-id="modules" type="button">
+              Module
+            </button>
+          </div>
+        </nav>
+        <div class="settings-shell__content" id="settings-sheet">
+          <nav aria-label="Navigationspfad" class="settings-breadcrumb">
+            <ol class="settings-breadcrumb__list">
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domains">
+                  Einstellungen
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domain&amp;domain=personal">
+                  Konto
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li aria-current="page" class="settings-breadcrumb__item settings-breadcrumb__item--current">
+                Darstellung
+              </li>
+            </ol>
+          </nav>
+          <header class="settings-leaf-header">
+            <h1 class="settings-leaf-header__title" id="settings-sheet-title-personal-appearance" tabindex="-1">
+              <span aria-hidden="true" class="module-seal settings-leaf-header__seal">
+                <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z">
+                  </path>
+                  <circle cx="12" cy="12" r="3">
+                  </circle>
+                </svg>
+              </span>
+              Darstellung
+            </h1>
+            <p class="settings-leaf-header__description">
+              Design, Sprache, Region, Währung sowie Datums- und Zeitformat wählen.
+            </p>
+          </header>
+          <div class="settings-leaf">
+            <div class="settings-sheet-section" data-section-id="personal-appearance" id="settings-section-personal-appearance">
+              <section class="settings-section">
+                <h2 class="settings-section__title">
+                  Design
+                </h2>
+                <div class="row-carrier settings-group">
+                  <div class="settings-setting-row settings-setting-row--stacked">
+                    <div class="settings-setting-row__control">
+                      <div aria-label="Design" class="has-seg-indicator segmented settings-segmented u-scroll-fade" id="theme-toggle" role="radiogroup">
+                        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+                        </span>
+                        <button aria-checked="true" class="is-active segmented__item" data-seg-active data-tab-id="system" role="radio" tabindex="0" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="monitor">
+                          </i>
+                          System
+                        </button>
+                        <button aria-checked="false" class="segmented__item" data-tab-id="light" role="radio" tabindex="-1" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="sun">
+                          </i>
+                          Hell
+                        </button>
+                        <button aria-checked="false" class="segmented__item" data-tab-id="dark" role="radio" tabindex="-1" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="moon">
+                          </i>
+                          Dunkel
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <section class="settings-section">
+                <h2 class="settings-section__title">
+                  Sprache
+                </h2>
+                <div class="row-carrier settings-group">
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <label class="form-row__label settings-setting-row__label" for="locale-select">
+                        Sprache
+                      </label>
+                      <div class="form-error" hidden id="locale-error" role="alert">
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <select aria-describedby="locale-error" class="form-input locale-picker__select" id="locale-select">
+                        <option value="system">
+                          System
+                        </option>
+                        <option :selected value="de">
+                          Deutsch
+                        </option>
+                        <option value="en">
+                          Englisch
+                        </option>
+                        <option value="es">
+                          Spanisch
+                        </option>
+                        <option value="fr">
+                          Französisch
+                        </option>
+                        <option value="it">
+                          Italienisch
+                        </option>
+                        <option value="sv">
+                          Schwedisch
+                        </option>
+                        <option value="el">
+                          Griechisch
+                        </option>
+                        <option value="ru">
+                          Russisch
+                        </option>
+                        <option value="tr">
+                          Türkisch
+                        </option>
+                        <option value="zh">
+                          Chin. vereinfacht
+                        </option>
+                        <option value="zh-Hant">
+                          Chin. traditionell
+                        </option>
+                        <option value="ja">
+                          Japanisch
+                        </option>
+                        <option value="ar">
+                          Arabisch
+                        </option>
+                        <option value="hi">
+                          Hindi
+                        </option>
+                        <option value="pt-BR">
+                          Portugiesisch (BR)
+                        </option>
+                        <option value="pt">
+                          Portugiesisch
+                        </option>
+                        <option value="uk">
+                          Ukrainisch
+                        </option>
+                        <option value="pl">
+                          Polnisch
+                        </option>
+                        <option value="nl">
+                          Niederländisch
+                        </option>
+                        <option value="cs">
+                          Tschechisch
+                        </option>
+                        <option value="vi">
+                          Vietnamesisch
+                        </option>
+                        <option value="hu">
+                          Ungarisch
+                        </option>
+                        <option value="ko">
+                          Koreanisch
+                        </option>
+                        <option value="id">
+                          Indonesisch
+                        </option>
+                        <option value="fa">
+                          Persisch
+                        </option>
+                        <option value="fil">
+                          Filipino
+                        </option>
+                        <option value="nb">
+                          Norwegisch
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+                <p class="form-hint settings-group__footer">
+                  Die Sprache gespeicherter Einträge legen Administratoren fest.
+                </p>
+              </section>
+              <section class="settings-section">
+                <h2 class="settings-section__title">
+                  Region / Format
+                </h2>
+                <div class="row-carrier settings-group">
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label">
+                        Währung
+                      </span>
+                      <p class="form-row__description settings-setting-row__description">
+                        Euro
+                      </p>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <span class="settings-setting-row__value">
+                        EUR €
+                      </span>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row" id="timezone-card">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label">
+                        Zeitzone
+                      </span>
+                      <p class="form-row__description settings-setting-row__description">
+                        Die Zeitzone ändern nur Administratoren.
+                      </p>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <span class="settings-setting-row__value">
+                        Europe/Berlin
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <p class="form-hint settings-group__footer">
+                  Region und Währung ändern nur Administratoren.
+                </p>
+                <div class="row-carrier settings-group" id="custom-formats">
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <label class="form-row__label settings-setting-row__label" for="date-format-select">
+                        Bevorzugtes Datumsformat
+                      </label>
+                      <div class="form-error" hidden id="date-format-error" role="alert">
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <select aria-describedby="formats-household-hint date-format-error" class="form-input" id="date-format-select">
+                        <option value="mdy">
+                          MM/DD/YYYY
+                        </option>
+                        <option :selected value="dmy">
+                          DD.MM.YYYY
+                        </option>
+                        <option value="dmy_slash">
+                          DD/MM/YYYY
+                        </option>
+                        <option value="dmy_dash">
+                          DD-MM-YYYY
+                        </option>
+                        <option value="ymd">
+                          YYYY-MM-DD
+                        </option>
+                        <option value="mdy_dot">
+                          MM.DD.YYYY
+                        </option>
+                        <option value="ymd_dot">
+                          YYYY.MM.DD
+                        </option>
+                        <option value="ymd_slash">
+                          YYYY/MM/DD
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <label class="form-row__label settings-setting-row__label" for="time-format-select">
+                        Zeitformat
+                      </label>
+                      <div class="form-error" hidden id="time-format-error" role="alert">
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <select aria-describedby="formats-household-hint time-format-error" class="form-input" id="time-format-select">
+                        <option :selected value="24h">
+                          24 Stunden
+                        </option>
+                        <option value="12h">
+                          AM/PM
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+                <p class="form-hint settings-group__footer" id="formats-household-hint">
+                  Datums- und Zeitformat gelten für den ganzen Haushalt. Alle Mitglieder können sie ändern.
+                </p>
+              </section>
+              <section class="settings-section">
+                <h2 class="settings-section__title">
+                  Modulfarben
+                </h2>
+                <p class="form-hint settings-group__footer">
+                  Wähle für jedes Modul eine eigene Akzentfarbe - je eine für helles und dunkles Design. Die Wahl gilt nur für dich.
+                </p>
+                <div class="row-carrier settings-group" id="module-colors-group">
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-dashboard">
+                        Übersicht
+                      </span>
+                      <div aria-labelledby="module-color-label-dashboard" class="settings-module-color" hidden id="module-color-dashboard-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-dashboard-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-dashboard-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#6C3AED" role="radio" style="--swatch: #6C3AED;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#6c3aed" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-dashboard-light" type="hidden" value="#6C3AED">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-dashboard-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-dashboard-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#A78BFA" role="radio" style="--swatch: #A78BFA;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#a78bfa" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-dashboard-dark" type="hidden" value="#A78BFA">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-dashboard-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-dashboard-panel" aria-expanded="false" aria-labelledby="module-color-label-dashboard module-color-dashboard-toggle" class="settings-module-color__toggle" id="module-color-dashboard-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #6C3AED;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #A78BFA;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-tasks">
+                        Aufgaben
+                      </span>
+                      <div aria-labelledby="module-color-label-tasks" class="settings-module-color" hidden id="module-color-tasks-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-tasks-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-tasks-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#157F3D" role="radio" style="--swatch: #157F3D;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#157f3d" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-tasks-light" type="hidden" value="#157F3D">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-tasks-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-tasks-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#4ADE80" role="radio" style="--swatch: #4ADE80;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#4ade80" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-tasks-dark" type="hidden" value="#4ADE80">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-tasks-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-tasks-panel" aria-expanded="false" aria-labelledby="module-color-label-tasks module-color-tasks-toggle" class="settings-module-color__toggle" id="module-color-tasks-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #157F3D;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #4ADE80;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-calendar">
+                        Kalender
+                      </span>
+                      <div aria-labelledby="module-color-label-calendar" class="settings-module-color" hidden id="module-color-calendar-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-calendar-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-calendar-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#00668F" role="radio" style="--swatch: #00668F;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#00668f" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-calendar-light" type="hidden" value="#00668F">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-calendar-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-calendar-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#4CB8F0" role="radio" style="--swatch: #4CB8F0;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#4cb8f0" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-calendar-dark" type="hidden" value="#4CB8F0">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-calendar-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-calendar-panel" aria-expanded="false" aria-labelledby="module-color-label-calendar module-color-calendar-toggle" class="settings-module-color__toggle" id="module-color-calendar-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #00668F;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #4CB8F0;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-schedule">
+                        Schichtplan
+                      </span>
+                      <div aria-labelledby="module-color-label-schedule" class="settings-module-color" hidden id="module-color-schedule-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-schedule-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-schedule-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#00668F" role="radio" style="--swatch: #00668F;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#00668f" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-schedule-light" type="hidden" value="#00668F">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-schedule-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-schedule-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#4CB8F0" role="radio" style="--swatch: #4CB8F0;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#4cb8f0" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-schedule-dark" type="hidden" value="#4CB8F0">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-schedule-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-schedule-panel" aria-expanded="false" aria-labelledby="module-color-label-schedule module-color-schedule-toggle" class="settings-module-color__toggle" id="module-color-schedule-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #00668F;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #4CB8F0;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-kitchen">
+                        Küche
+                      </span>
+                      <div aria-labelledby="module-color-label-kitchen" class="settings-module-color" hidden id="module-color-kitchen-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-kitchen-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-kitchen-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#C2410C" role="radio" style="--swatch: #C2410C;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#c2410c" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-kitchen-light" type="hidden" value="#C2410C">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-kitchen-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-kitchen-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#FB923C" role="radio" style="--swatch: #FB923C;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#fb923c" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-kitchen-dark" type="hidden" value="#FB923C">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-kitchen-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-kitchen-panel" aria-expanded="false" aria-labelledby="module-color-label-kitchen module-color-kitchen-toggle" class="settings-module-color__toggle" id="module-color-kitchen-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #C2410C;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #FB923C;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-notes">
+                        Notizen
+                      </span>
+                      <div aria-labelledby="module-color-label-notes" class="settings-module-color" hidden id="module-color-notes-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-notes-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-notes-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#42587E" role="radio" style="--swatch: #42587E;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#42587e" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-notes-light" type="hidden" value="#42587E">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-notes-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-notes-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#7E9BCC" role="radio" style="--swatch: #7E9BCC;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#7e9bcc" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-notes-dark" type="hidden" value="#7E9BCC">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-notes-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-notes-panel" aria-expanded="false" aria-labelledby="module-color-label-notes module-color-notes-toggle" class="settings-module-color__toggle" id="module-color-notes-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #42587E;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #7E9BCC;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-contacts">
+                        Kontakte
+                      </span>
+                      <div aria-labelledby="module-color-label-contacts" class="settings-module-color" hidden id="module-color-contacts-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-contacts-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-contacts-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#CE2A63" role="radio" style="--swatch: #CE2A63;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#ce2a63" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-contacts-light" type="hidden" value="#CE2A63">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-contacts-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-contacts-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#FB7185" role="radio" style="--swatch: #FB7185;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#fb7185" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-contacts-dark" type="hidden" value="#FB7185">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-contacts-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-contacts-panel" aria-expanded="false" aria-labelledby="module-color-label-contacts module-color-contacts-toggle" class="settings-module-color__toggle" id="module-color-contacts-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #CE2A63;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #FB7185;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-birthdays">
+                        Geburtstage
+                      </span>
+                      <div aria-labelledby="module-color-label-birthdays" class="settings-module-color" hidden id="module-color-birthdays-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-birthdays-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-birthdays-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#CE2A63" role="radio" style="--swatch: #CE2A63;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#ce2a63" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-birthdays-light" type="hidden" value="#CE2A63">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-birthdays-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-birthdays-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#FB7185" role="radio" style="--swatch: #FB7185;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#fb7185" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-birthdays-dark" type="hidden" value="#FB7185">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-birthdays-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-birthdays-panel" aria-expanded="false" aria-labelledby="module-color-label-birthdays module-color-birthdays-toggle" class="settings-module-color__toggle" id="module-color-birthdays-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #CE2A63;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #FB7185;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-budget">
+                        Budget
+                      </span>
+                      <div aria-labelledby="module-color-label-budget" class="settings-module-color" hidden id="module-color-budget-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-budget-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-budget-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#0F766E" role="radio" style="--swatch: #0F766E;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#0f766e" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-budget-light" type="hidden" value="#0F766E">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-budget-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-budget-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#2DD4BF" role="radio" style="--swatch: #2DD4BF;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#2dd4bf" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-budget-dark" type="hidden" value="#2DD4BF">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-budget-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-budget-panel" aria-expanded="false" aria-labelledby="module-color-label-budget module-color-budget-toggle" class="settings-module-color__toggle" id="module-color-budget-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #0F766E;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #2DD4BF;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-documents">
+                        Dokumente
+                      </span>
+                      <div aria-labelledby="module-color-label-documents" class="settings-module-color" hidden id="module-color-documents-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-documents-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-documents-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#42587E" role="radio" style="--swatch: #42587E;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#42587e" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-documents-light" type="hidden" value="#42587E">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-documents-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-documents-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#7E9BCC" role="radio" style="--swatch: #7E9BCC;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#7e9bcc" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-documents-dark" type="hidden" value="#7E9BCC">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-documents-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-documents-panel" aria-expanded="false" aria-labelledby="module-color-label-documents module-color-documents-toggle" class="settings-module-color__toggle" id="module-color-documents-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #42587E;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #7E9BCC;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-housekeeping">
+                        Haushaltshilfe
+                      </span>
+                      <div aria-labelledby="module-color-label-housekeeping" class="settings-module-color" hidden id="module-color-housekeeping-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-housekeeping-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-housekeeping-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#157F3D" role="radio" style="--swatch: #157F3D;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#157f3d" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-housekeeping-light" type="hidden" value="#157F3D">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-housekeeping-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-housekeeping-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#4ADE80" role="radio" style="--swatch: #4ADE80;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#4ade80" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-housekeeping-dark" type="hidden" value="#4ADE80">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-housekeeping-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-housekeeping-panel" aria-expanded="false" aria-labelledby="module-color-label-housekeeping module-color-housekeeping-toggle" class="settings-module-color__toggle" id="module-color-housekeeping-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #157F3D;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #4ADE80;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-waste">
+                        Entsorgung
+                      </span>
+                      <div aria-labelledby="module-color-label-waste" class="settings-module-color" hidden id="module-color-waste-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-waste-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-waste-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#157F3D" role="radio" style="--swatch: #157F3D;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#157f3d" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-waste-light" type="hidden" value="#157F3D">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-waste-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-waste-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#4ADE80" role="radio" style="--swatch: #4ADE80;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#4ade80" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-waste-dark" type="hidden" value="#4ADE80">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-waste-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-waste-panel" aria-expanded="false" aria-labelledby="module-color-label-waste module-color-waste-toggle" class="settings-module-color__toggle" id="module-color-waste-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #157F3D;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #4ADE80;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-rewards">
+                        Belohnungen
+                      </span>
+                      <div aria-labelledby="module-color-label-rewards" class="settings-module-color" hidden id="module-color-rewards-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-rewards-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-rewards-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#157F3D" role="radio" style="--swatch: #157F3D;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#157f3d" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-rewards-light" type="hidden" value="#157F3D">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-rewards-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-rewards-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#4ADE80" role="radio" style="--swatch: #4ADE80;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#4ade80" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-rewards-dark" type="hidden" value="#4ADE80">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-rewards-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-rewards-panel" aria-expanded="false" aria-labelledby="module-color-label-rewards module-color-rewards-toggle" class="settings-module-color__toggle" id="module-color-rewards-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #157F3D;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #4ADE80;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-health">
+                        Gesundheit
+                      </span>
+                      <div aria-labelledby="module-color-label-health" class="settings-module-color" hidden id="module-color-health-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-health-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-health-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#9E1E88" role="radio" style="--swatch: #9E1E88;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#9e1e88" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-health-light" type="hidden" value="#9E1E88">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-health-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-health-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#DB60CB" role="radio" style="--swatch: #DB60CB;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#db60cb" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-health-dark" type="hidden" value="#DB60CB">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-health-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-health-panel" aria-expanded="false" aria-labelledby="module-color-label-health module-color-health-toggle" class="settings-module-color__toggle" id="module-color-health-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #9E1E88;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #DB60CB;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="form-row settings-setting-row">
+                    <div class="form-row__copy settings-setting-row__copy">
+                      <span class="form-row__label settings-setting-row__label" id="module-color-label-inventory">
+                        Inventar
+                      </span>
+                      <div aria-labelledby="module-color-label-inventory" class="settings-module-color" hidden id="module-color-inventory-panel" role="group">
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-inventory-light-label">
+                            Hell
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-inventory-light-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#42587E" role="radio" style="--swatch: #42587E;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#42587e" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-inventory-light" type="hidden" value="#42587E">
+                          </div>
+                        </div>
+                        <div class="settings-module-color__side">
+                          <span class="settings-module-color__theme-label" id="module-color-inventory-dark-label">
+                            Dunkel
+                          </span>
+                          <div class="color-picker" data-color-picker>
+                            <div aria-labelledby="module-color-inventory-dark-label" class="color-picker__swatches" role="radiogroup">
+                              <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#7E9BCC" role="radio" style="--swatch: #7E9BCC;" tabindex="0" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                              </button>
+                              <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                              </button>
+                            </div>
+                            <span class="color-picker__custom">
+                              <input :value="#7e9bcc" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                              </i>
+                            </span>
+                            <input id="module-color-inventory-dark" type="hidden" value="#7E9BCC">
+                          </div>
+                        </div>
+                        <div class="form-hint" hidden id="module-color-inventory-warn" role="status">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-row__control settings-setting-row__control">
+                      <button aria-controls="module-color-inventory-panel" aria-expanded="false" aria-labelledby="module-color-label-inventory module-color-inventory-toggle" class="settings-module-color__toggle" id="module-color-inventory-toggle" type="button">
+                        <span class="settings-module-color__dot" data-side="light" style="--swatch: #42587E;">
+                        </span>
+                        <span class="settings-module-color__dot" data-side="dark" style="--swatch: #7E9BCC;">
+                        </span>
+                        <i aria-hidden="true" class="icon-sm settings-module-color__chevron" data-lucide="chevron-down">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>

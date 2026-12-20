@@ -1,0 +1,839 @@
+# GET /api/v1/auth/2fa 200
+# GET /api/v1/auth/devices 200
+# GET /api/v1/auth/me 200
+# GET /api/v1/auth/me/sign-in-changes 200
+# GET /api/v1/auth/oidc/link 200
+# GET /api/v1/auth/passkeys 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="settings-page settings-page--leaf" style="--settings-head-block: measured;">
+    <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="leaf">
+      <a aria-label="Zurück zu Einstellungen" class="settings-toolbar__back" href="/settings?view=domain&amp;domain=personal">
+        <i aria-hidden="true" class="settings-toolbar__back-icon" data-lucide="chevron-left">
+        </i>
+        <span class="settings-toolbar__back-label">
+          Einstellungen
+        </span>
+      </a>
+      <p class="page-toolbar__title settings-toolbar__module-title">
+        <span class="settings-toolbar__module-name">
+          Einstellungen
+        </span>
+        <span aria-hidden="true" class="settings-toolbar__leaf-name">
+          <span aria-hidden="true" class="settings-toolbar__leaf-seal vivid-mark" style="--seal-accent: var(--module-settings);">
+            <i aria-hidden="true" class="settings-toolbar__leaf-seal-glyph" data-lucide="circle-user">
+            </i>
+          </span>
+          <span class="settings-toolbar__leaf-label">
+            Konto
+          </span>
+        </span>
+      </p>
+    </div>
+    <div class="settings-page__body">
+      <div class="settings-shell">
+        <nav aria-label="Einstellungsnavigation" class="settings-shell__navigation settings-shell__navigation--overflowing">
+          <a class="settings-shell__skip sr-only" href="#settings-sheet">
+            Zur Einstellung springen
+          </a>
+          <label class="page-search settings-shell__navigation-search" for="settings-navigation-search">
+            <span class="page-search__label sr-only">
+              Einstellungen durchsuchen
+            </span>
+            <span class="page-search__control">
+              <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+              </i>
+              <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="settings-navigation-search" placeholder="Suchen" spellcheck="false" type="search">
+              <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                <i aria-hidden="true" data-lucide="x">
+                </i>
+              </button>
+            </span>
+          </label>
+          <p class="settings-shell__navigation-status" hidden role="status">
+          </p>
+          <ul class="settings-shell__navigation-list settings-shell__navigation-results" hidden>
+          </ul>
+          <div class="settings-shell__navigation-empty" hidden>
+          </div>
+          <section aria-labelledby="settings-navigation-personal" class="settings-shell__navigation-group settings-shell__navigation-group--active" data-domain-id="personal">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-personal">
+              Konto
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a aria-current="page" class="settings-shell__navigation-link settings-shell__navigation-link--active" data-leaf-id="personal-account" href="/settings/personal/account">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="circle-user">
+                    </i>
+                  </span>
+                  Konto
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-appearance" href="/settings/personal/appearance">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="palette">
+                    </i>
+                  </span>
+                  Darstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-device" href="/settings/personal/device">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="smartphone">
+                    </i>
+                  </span>
+                  Dieses Gerät
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-notifications" href="/settings/personal/notifications">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="bell">
+                    </i>
+                  </span>
+                  Benachrichtigungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-weather" href="/settings/personal/weather">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="cloud-sun">
+                    </i>
+                  </span>
+                  Mein Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-admin" class="settings-shell__navigation-group" data-domain-id="admin">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-admin">
+              Haushalt
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-family" href="/settings/admin/family">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="users">
+                    </i>
+                  </span>
+                  Mitglieder
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-permissions" href="/settings/admin/permissions">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="shield-check">
+                    </i>
+                  </span>
+                  Rollen und Rechte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-displays" href="/settings/admin/displays">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="tablet-smartphone">
+                    </i>
+                  </span>
+                  Wandtabletts
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-email" href="/settings/admin/email">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="mail">
+                    </i>
+                  </span>
+                  E-Mail (SMTP)
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-backup" href="/settings/admin/backup">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="database-backup">
+                    </i>
+                  </span>
+                  Backup und Wiederherstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-system" href="/settings/admin/system">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="info">
+                    </i>
+                  </span>
+                  System
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-api" href="/settings/admin/api">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="key-round">
+                    </i>
+                  </span>
+                  API-Zugriff
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-integrations" href="/settings/admin/integrations">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="plug">
+                    </i>
+                  </span>
+                  Fotos und Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-modules" class="settings-shell__navigation-group" data-domain-id="modules">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-modules">
+              Module
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-active" href="/settings/modules/active">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="toggle-right">
+                    </i>
+                  </span>
+                  Aktive Module
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-navigation" href="/settings/modules/navigation">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="panel-left">
+                    </i>
+                  </span>
+                  Navigation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-dashboard" href="/settings/modules/overview">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-dashboard);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="layout-dashboard">
+                    </i>
+                  </span>
+                  Übersicht
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar" href="/settings/modules/calendar">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="calendar">
+                    </i>
+                  </span>
+                  Kalender
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar-sync" href="/settings/modules/calendar-sync">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="refresh-cw">
+                    </i>
+                  </span>
+                  Kalender-Synchronisation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-tasks" href="/settings/modules/tasks">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-tasks);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="check-square">
+                    </i>
+                  </span>
+                  Aufgaben
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-rewards" href="/settings/modules/rewards">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-rewards);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="award">
+                    </i>
+                  </span>
+                  Belohnungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-schedule" href="/settings/modules/schedule">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-schedule);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="briefcase-business">
+                    </i>
+                  </span>
+                  Schichtplan
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-kitchen" href="/settings/modules/kitchen">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-kitchen);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="utensils">
+                    </i>
+                  </span>
+                  Küche
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-housekeeping" href="/settings/modules/housekeeping">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-housekeeping);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="paintbrush">
+                    </i>
+                  </span>
+                  Haushaltshilfe
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-waste" href="/settings/modules/waste">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-waste);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="trash-2">
+                    </i>
+                  </span>
+                  Entsorgung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-documents" href="/settings/modules/documents">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-documents);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="folder-lock">
+                    </i>
+                  </span>
+                  Dokumente
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-inventory" href="/settings/modules/inventory">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-inventory);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package">
+                    </i>
+                  </span>
+                  Inventar
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-contacts" href="/settings/modules/contacts">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-contacts);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="book-user">
+                    </i>
+                  </span>
+                  Kontakte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-health" href="/settings/modules/health">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-health);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="heart-pulse">
+                    </i>
+                  </span>
+                  Gesundheit
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-budget" href="/settings/modules/budget">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-budget);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="wallet">
+                    </i>
+                  </span>
+                  Budget
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-install" href="/settings/modules/install">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package-plus">
+                    </i>
+                  </span>
+                  Eigenes Modul hinzufügen
+                </a>
+              </li>
+            </ul>
+          </section>
+          <div aria-label="Gehe zu" class="settings-shell__navigation-index" role="group">
+            <button class="is-current settings-shell__navigation-index-item" data-domain-id="personal" type="button">
+              Konto
+            </button>
+            <button class="settings-shell__navigation-index-item" data-domain-id="admin" type="button">
+              Haushalt
+            </button>
+            <button class="settings-shell__navigation-index-item" data-domain-id="modules" type="button">
+              Module
+            </button>
+          </div>
+        </nav>
+        <div class="settings-shell__content" id="settings-sheet">
+          <nav aria-label="Navigationspfad" class="settings-breadcrumb">
+            <ol class="settings-breadcrumb__list">
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domains">
+                  Einstellungen
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domain&amp;domain=personal">
+                  Konto
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li aria-current="page" class="settings-breadcrumb__item settings-breadcrumb__item--current">
+                Konto
+              </li>
+            </ol>
+          </nav>
+          <header class="settings-leaf-header">
+            <h1 class="settings-leaf-header__title" id="settings-sheet-title-personal-account" tabindex="-1">
+              <span aria-hidden="true" class="module-seal settings-leaf-header__seal">
+                <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z">
+                  </path>
+                  <circle cx="12" cy="12" r="3">
+                  </circle>
+                </svg>
+              </span>
+              Konto
+            </h1>
+            <p class="settings-leaf-header__description">
+              Profil, Kontaktdaten und Passwort verwalten.
+            </p>
+          </header>
+          <div class="settings-leaf">
+            <div class="settings-sheet-section" data-section-id="personal-account" id="settings-section-personal-account">
+              <section class="settings-section">
+                <h2 class="settings-section__title sr-only">
+                  Mein Konto
+                </h2>
+                <div class="settings-card">
+                  <h3 class="settings-card__title">
+                    Profil
+                  </h3>
+                  <form class="settings-form" id="profile-form" novalidate>
+                    <div class="settings-profile-editor">
+                      <div class="settings-avatar-editor">
+                        <span class="media-picker">
+                          <button aria-label="Bild hochladen" class="settings-avatar-button" id="profile-avatar-preview" type="button">
+                            <div class="settings-avatar settings-avatar--lg" style="background: rgb(219, 39, 119);" title="Admin">
+                              A
+                            </div>
+                          </button>
+                          <span aria-hidden="true" class="media-picker__badge">
+                            <i data-lucide="pencil">
+                            </i>
+                          </span>
+                        </span>
+                        <input accept="image/png,image/jpeg,image/webp" aria-describedby="profile-error" aria-label="Bild hochladen" class="sr-only" id="profile-avatar-file" tabindex="-1" type="file">
+                        <div class="settings-avatar-actions">
+                          <button class="btn btn--ghost btn--sm media-picker__remove" hidden id="profile-avatar-remove" type="button">
+                            Bild entfernen
+                          </button>
+                        </div>
+                      </div>
+                      <div class="row-carrier settings-group settings-profile-editor__fields">
+                        <div class="form-field form-row settings-setting-row">
+                          <div class="form-row__copy settings-setting-row__copy">
+                            <label class="form-row__label settings-setting-row__label" for="profile-display-name">
+                              Anzeigename
+                              <span aria-hidden="true" class="required-marker">
+                                *
+                              </span>
+                            </label>
+                          </div>
+                          <div class="form-row__control settings-setting-row__control">
+                            <input :value="Admin" aria-describedby="profile-error" autocomplete="name" class="form-input" id="profile-display-name" maxlength="128" required type="text">
+                          </div>
+                        </div>
+                        <div class="form-row form-row--stacked settings-setting-row settings-setting-row--stacked">
+                          <div class="form-row__copy settings-setting-row__copy">
+                            <span class="form-row__label settings-setting-row__label" id="profile-avatar-color-label">
+                              Farbe
+                            </span>
+                          </div>
+                          <div class="form-row__control settings-setting-row__control">
+                            <div class="color-picker" data-color-picker>
+                              <div aria-labelledby="profile-avatar-color-label" class="color-picker__swatches" role="radiogroup">
+                                <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                                </button>
+                                <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                                </button>
+                                <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                                </button>
+                                <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                                </button>
+                                <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                                </button>
+                                <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                                </button>
+                                <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                                </button>
+                                <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                                </button>
+                                <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                                </button>
+                                <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                                </button>
+                                <button aria-checked="true" aria-label="Eigene Farbe" class="color-swatch color-swatch--active" data-color="#DB2777" data-color-custom role="radio" style="--swatch: #DB2777;" tabindex="0" type="button">
+                                </button>
+                              </div>
+                              <span class="color-picker__custom">
+                                <input :value="#db2777" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                                <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                                </i>
+                              </span>
+                              <input id="profile-avatar-color" type="hidden" value="#DB2777">
+                            </div>
+                          </div>
+                        </div>
+                        <div class="form-row settings-setting-row">
+                          <div class="form-row__copy settings-setting-row__copy">
+                            <span class="form-row__label settings-setting-row__label" id="profile-username-label">
+                              Benutzername
+                            </span>
+                            <p class="form-row__description settings-setting-row__description" id="profile-username-hint">
+                              Der Benutzername lässt sich nicht ändern.
+                            </p>
+                          </div>
+                          <div class="form-row__control settings-setting-row__control">
+                            <span aria-describedby="profile-username-hint" aria-labelledby="profile-username-label" class="settings-setting-row__value" id="profile-username">
+                              @admin
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <fieldset class="settings-fieldset">
+                      <legend class="settings-fieldset__legend">
+                        Kontaktdaten
+                      </legend>
+                      <div class="row-carrier settings-group">
+                        <div class="form-row settings-setting-row">
+                          <div class="form-row__copy settings-setting-row__copy">
+                            <label class="form-row__label settings-setting-row__label" for="profile-phone">
+                              Telefonnummer (optional)
+                            </label>
+                          </div>
+                          <div class="form-row__control settings-setting-row__control">
+                            <input :value aria-describedby="profile-error" autocomplete="tel" class="form-input" id="profile-phone" type="tel">
+                          </div>
+                        </div>
+                        <div class="form-field form-row settings-setting-row">
+                          <div class="form-row__copy settings-setting-row__copy">
+                            <label class="form-row__label settings-setting-row__label" for="profile-email">
+                              E-Mail (optional)
+                            </label>
+                          </div>
+                          <div class="form-row__control settings-setting-row__control">
+                            <input :value aria-describedby="profile-error" autocomplete="email" class="form-input" id="profile-email" type="email">
+                          </div>
+                        </div>
+                        <div class="form-field form-row settings-setting-row">
+                          <div class="form-row__copy settings-setting-row__copy">
+                            <label class="form-row__label settings-setting-row__label" for="profile-birth-date" id="profile-birth-date-label">
+                              Geburtstag (optional)
+                            </label>
+                          </div>
+                          <div class="form-row__control settings-setting-row__control">
+                            <div class="birth-date-field" data-birth-date-field="profile-birth-date">
+                              <yuvomi-datepicker aria-describedby="profile-error" class="ydp" id="profile-birth-date" type="date" value>
+                                <div class="ydp__fields">
+                                  <div class="ydp__sub ydp__sub--date">
+                                    <input :value aria-describedby="profile-error" aria-invalid="false" aria-label="Geburtstag (optional)" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
+                                    <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="date">
+                                    <button aria-expanded="false" aria-haspopup="dialog" aria-label="Kalender öffnen" class="ydp__trigger" type="button">
+                                      <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                                        <rect height="18" rx="2" width="18" x="3" y="4">
+                                        </rect>
+                                        <path d="M16 2v4M8 2v4M3 10h18">
+                                        </path>
+                                      </svg>
+                                    </button>
+                                  </div>
+                                </div>
+                              </yuvomi-datepicker>
+                              <div aria-labelledby="profile-birth-date-label" class="birth-date-field__yearless" hidden id="profile-birth-date-yearless" role="group">
+                                <select aria-label="Monat des Geburtstags" class="birth-date-field__select form-input" id="profile-birth-date-month">
+                                  <option :selected value>
+                                    Monat
+                                  </option>
+                                  <option value="01">
+                                    Januar
+                                  </option>
+                                  <option value="02">
+                                    Februar
+                                  </option>
+                                  <option value="03">
+                                    März
+                                  </option>
+                                  <option value="04">
+                                    April
+                                  </option>
+                                  <option value="05">
+                                    Mai
+                                  </option>
+                                  <option value="06">
+                                    Juni
+                                  </option>
+                                  <option value="07">
+                                    Juli
+                                  </option>
+                                  <option value="08">
+                                    August
+                                  </option>
+                                  <option value="09">
+                                    September
+                                  </option>
+                                  <option value="10">
+                                    Oktober
+                                  </option>
+                                  <option value="11">
+                                    November
+                                  </option>
+                                  <option value="12">
+                                    Dezember
+                                  </option>
+                                </select>
+                                <select aria-label="Tag des Geburtstags" class="birth-date-field__select form-input" disabled id="profile-birth-date-day">
+                                  <option :selected value>
+                                    Tag
+                                  </option>
+                                </select>
+                              </div>
+                              <label class="birth-date-field__toggle toggle">
+                                <input id="profile-birth-date-year-unknown" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                                <span>
+                                  Jahr unbekannt
+                                </span>
+                              </label>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <p class="form-hint settings-group__footer">
+                        Dieses Mitglied wird automatisch mit Kontakten und Geburtstagen synchronisiert.
+                      </p>
+                    </fieldset>
+                    <div class="form-error" hidden id="profile-error" role="alert">
+                    </div>
+                    <div class="settings-form-actions">
+                      <button class="btn btn--primary" type="submit">
+                        Speichern
+                      </button>
+                    </div>
+                  </form>
+                </div>
+                <div class="settings-card">
+                  <h3 class="settings-card__title">
+                    Passwort ändern
+                  </h3>
+                  <p class="form-hint" id="password-passkeys-hint">
+                    Wenn du dein Passwort änderst, werden alle deine Passkeys entfernt. Richte sie danach erneut ein.
+                  </p>
+                  <form class="settings-form" id="password-form" novalidate>
+                    <div class="row-carrier settings-group">
+                      <div class="form-field form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="current-password">
+                            Aktuelles Passwort
+                            <span aria-hidden="true" class="required-marker">
+                              *
+                            </span>
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <input :value aria-describedby="password-error password-passkeys-hint" autocomplete="current-password" class="form-input" id="current-password" required type="password">
+                        </div>
+                      </div>
+                      <div class="form-field form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="new-password">
+                            Neues Passwort
+                            <span aria-hidden="true" class="required-marker">
+                              *
+                            </span>
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <input :value aria-describedby="password-error" autocomplete="new-password" class="form-input" id="new-password" minlength="8" required type="password">
+                        </div>
+                      </div>
+                      <div class="form-field form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="confirm-password">
+                            Neues Passwort bestätigen
+                            <span aria-hidden="true" class="required-marker">
+                              *
+                            </span>
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <input :value aria-describedby="password-error" autocomplete="new-password" class="form-input" id="confirm-password" minlength="8" required type="password">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-error" hidden id="password-error" role="alert">
+                    </div>
+                    <div class="settings-form-actions">
+                      <button class="btn btn--primary" type="submit">
+                        Passwort speichern
+                      </button>
+                    </div>
+                  </form>
+                </div>
+                <div id="passkeys-card">
+                  <div class="settings-card">
+                    <h3 class="settings-card__title">
+                      Passkeys
+                    </h3>
+                    <p class="form-hint">
+                      Melde dich mit Fingerabdruck, Gesichtserkennung oder Geräte-PIN an. Behalte dein Passwort oder SSO als Rückweg.
+                    </p>
+                    <p class="form-hint">
+                      Passkeys benötigen eine feste HTTPS-Adresse als BASE_URL.
+                    </p>
+                    <div class="row-carrier settings-group" hidden>
+                    </div>
+                    <p class="form-hint">
+                      Noch keine Passkeys hinterlegt.
+                    </p>
+                    <p aria-live="polite" class="form-hint" id="passkey-status" role="status">
+                    </p>
+                  </div>
+                </div>
+                <div class="settings-card" id="two-factor-card">
+                  <h3 class="settings-card__title">
+                    Zwei-Faktor-Anmeldung
+                  </h3>
+                  <p class="form-hint">
+                    Zusätzlich zum Passwort ein Code aus einer Authenticator-App. Empfohlen, wenn Yuvomi aus dem Internet erreichbar ist.
+                  </p>
+                  <div class="settings-2fa__actions settings-form-actions">
+                    <button class="btn btn--secondary" id="two-factor-start" type="button">
+                      Einrichten
+                    </button>
+                  </div>
+                  <div class="form-error settings-2fa__note" hidden id="two-factor-error" role="alert">
+                  </div>
+                </div>
+                <section aria-labelledby="sign-in-changes-title" class="settings-card">
+                  <h3 class="settings-card__title" id="sign-in-changes-title">
+                    Änderungen an der Anmeldung
+                  </h3>
+                  <div aria-live="polite" id="sign-in-changes">
+                    <p class="form-hint">
+                      Es gab zuletzt keine Änderungen an deinen Anmeldemethoden.
+                    </p>
+                  </div>
+                </section>
+                <div class="settings-card settings-devices" id="signed-in-devices">
+                  <h3 class="settings-card__title">
+                    Angemeldete Geräte
+                  </h3>
+                  <p class="form-hint">
+                    Telefone mit der Yuvomi-App, die mit deinem Konto angemeldet sind.
+                  </p>
+                  <ul class="row-divided settings-members" id="devices-list">
+                    <li class="form-hint">
+                      Noch kein Gerät angemeldet.
+                    </li>
+                  </ul>
+                  <div class="form-error" hidden id="devices-error" role="alert">
+                  </div>
+                  <div class="settings-pairing settings-token-output" hidden id="device-pairing">
+                    <div class="settings-pairing__body" id="device-pairing-body">
+                      <div class="settings-pairing__intro">
+                        <p class="settings-pairing__warning">
+                          Dieser Code meldet ein Gerät als du an. Zeige ihn niemandem.
+                        </p>
+                        <p class="form-hint">
+                          Scanne den QR-Code mit der Yuvomi-App, tippe auf diesem Telefon auf „In der App öffnen“ oder gib den Code in der App ein.
+                        </p>
+                      </div>
+                      <div class="settings-pairing__qr" id="device-pairing-qr">
+                      </div>
+                      <div class="settings-pairing__code-block">
+                        <p class="form-label" id="device-pairing-code-label">
+                          Kopplungscode
+                        </p>
+                        <p>
+                          <code aria-labelledby="device-pairing-code-label" class="settings-pairing__code" dir="ltr" id="device-pairing-code" translate="no">
+                          </code>
+                        </p>
+                        <p class="form-hint" id="device-pairing-expiry">
+                        </p>
+                        <a class="btn btn--primary" href="#" id="device-pairing-open">
+                          In der App öffnen
+                        </a>
+                      </div>
+                    </div>
+                    <p class="form-hint settings-pairing__status" id="device-pairing-status" role="status">
+                    </p>
+                  </div>
+                  <div class="settings-form-actions">
+                    <button class="btn btn--secondary" id="device-pair-btn" type="button">
+                      Gerät koppeln
+                    </button>
+                  </div>
+                </div>
+                <div class="settings-card settings-sessions">
+                  <h3 class="settings-card__title">
+                    Andere Geräte
+                  </h3>
+                  <p class="form-hint">
+                    Meldet dein Konto auf allen anderen Geräten und Browsern ab. Dieses Gerät bleibt angemeldet. API-Tokens und gekoppelte Wandtabletts sind davon nicht betroffen. Angemeldete Geräte werden ebenfalls abgemeldet.
+                  </p>
+                  <p class="form-hint settings-sessions__status" id="logout-others-status" role="status">
+                  </p>
+                  <div class="form-error settings-sessions__error" hidden id="logout-others-error" role="alert">
+                  </div>
+                  <div class="settings-form-actions settings-sessions__actions">
+                    <button class="btn btn--danger-outline" id="logout-others-btn" type="button">
+                      Auf anderen Geräten abmelden
+                    </button>
+                  </div>
+                </div>
+              </section>
+              <section class="settings-section">
+                <button class="btn btn--danger-outline settings-logout-btn" id="logout-btn">
+                  Abmelden
+                </button>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel modal-panel--sm">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Auf allen anderen Geräten abmelden?
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <p class="modal-confirm__detail">
+        Wer dort mit deinem Konto angemeldet ist, muss sich neu anmelden. Dieses Gerät bleibt angemeldet.
+      </p>
+    </div>
+    <div class="modal-panel__footer">
+      <button class="btn btn--secondary" id="confirm-modal-cancel" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--danger" id="confirm-modal-ok" type="button">
+        Auf anderen Geräten abmelden
+      </button>
+    </div>
+  </div>
+</dialog>

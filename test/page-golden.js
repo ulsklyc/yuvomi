@@ -113,6 +113,10 @@ export function serializeDocument() {
     });
   };
   const unrandom = randomIdNames(/** @type {any} */ (window).__goldenRandoms ?? []);
+  // The test server listens on a free port, another one each run; a page that shows its
+  // own address (a pairing link, a feed URL, an OAuth redirect URI) would draw it into
+  // the master. The address is one fixed name instead.
+  const unhost = (/** @type {string} */ value) => value.split(location.host).join('golden.host');
   const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
   /** Inputs whose `value` attribute is the default the user can type over. */
   const TYPED = new Set(['', 'text', 'search', 'email', 'url', 'tel', 'password', 'number', 'date', 'time', 'datetime-local', 'month', 'week', 'color', 'range']);
@@ -166,7 +170,7 @@ export function serializeDocument() {
     if (tag === 'textarea') out.push([':value', /** @type {HTMLTextAreaElement} */ (el).value]);
     // Named after sorting: the order of the attributes in the element is the
     // renderer's, the numbering must not follow it.
-    return out.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([n, v]) => [n, unrandom(v)]);
+    return out.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([n, v]) => [n, unhost(unrandom(v))]);
   }
 
   /**
@@ -180,7 +184,7 @@ export function serializeDocument() {
     let text = '';
     const flush = () => {
       const collapsed = text.replace(/\s+/g, ' ').trim();
-      if (collapsed) lines.push(`${'  '.repeat(depth)}${escText(collapsed)}`);
+      if (collapsed) lines.push(`${'  '.repeat(depth)}${escText(unhost(collapsed))}`);
       text = '';
     };
     for (const node of nodes) {

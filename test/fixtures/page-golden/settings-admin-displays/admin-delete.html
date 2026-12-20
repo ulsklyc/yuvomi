@@ -1,0 +1,792 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/displays 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="settings-page settings-page--leaf" style="--settings-head-block: measured;">
+    <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="leaf">
+      <a aria-label="Zurück zu Einstellungen" class="settings-toolbar__back" href="/settings?view=domain&amp;domain=admin">
+        <i aria-hidden="true" class="settings-toolbar__back-icon" data-lucide="chevron-left">
+        </i>
+        <span class="settings-toolbar__back-label">
+          Einstellungen
+        </span>
+      </a>
+      <p class="page-toolbar__title settings-toolbar__module-title">
+        <span class="settings-toolbar__module-name">
+          Einstellungen
+        </span>
+        <span aria-hidden="true" class="settings-toolbar__leaf-name">
+          <span aria-hidden="true" class="settings-toolbar__leaf-seal vivid-mark" style="--seal-accent: var(--module-settings);">
+            <i aria-hidden="true" class="settings-toolbar__leaf-seal-glyph" data-lucide="tablet-smartphone">
+            </i>
+          </span>
+          <span class="settings-toolbar__leaf-label">
+            Wandtabletts
+          </span>
+        </span>
+      </p>
+    </div>
+    <div class="settings-page__body">
+      <div class="settings-shell">
+        <nav aria-label="Einstellungsnavigation" class="settings-shell__navigation settings-shell__navigation--overflowing">
+          <a class="settings-shell__skip sr-only" href="#settings-sheet">
+            Zur Einstellung springen
+          </a>
+          <label class="page-search settings-shell__navigation-search" for="settings-navigation-search">
+            <span class="page-search__label sr-only">
+              Einstellungen durchsuchen
+            </span>
+            <span class="page-search__control">
+              <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+              </i>
+              <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="settings-navigation-search" placeholder="Suchen" spellcheck="false" type="search">
+              <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                <i aria-hidden="true" data-lucide="x">
+                </i>
+              </button>
+            </span>
+          </label>
+          <p class="settings-shell__navigation-status" hidden role="status">
+          </p>
+          <ul class="settings-shell__navigation-list settings-shell__navigation-results" hidden>
+          </ul>
+          <div class="settings-shell__navigation-empty" hidden>
+          </div>
+          <section aria-labelledby="settings-navigation-personal" class="settings-shell__navigation-group" data-domain-id="personal">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-personal">
+              Konto
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-account" href="/settings/personal/account">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="circle-user">
+                    </i>
+                  </span>
+                  Konto
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-appearance" href="/settings/personal/appearance">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="palette">
+                    </i>
+                  </span>
+                  Darstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-device" href="/settings/personal/device">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="smartphone">
+                    </i>
+                  </span>
+                  Dieses Gerät
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-notifications" href="/settings/personal/notifications">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="bell">
+                    </i>
+                  </span>
+                  Benachrichtigungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="personal-weather" href="/settings/personal/weather">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="cloud-sun">
+                    </i>
+                  </span>
+                  Mein Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-admin" class="settings-shell__navigation-group settings-shell__navigation-group--active" data-domain-id="admin">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-admin">
+              Haushalt
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-family" href="/settings/admin/family">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="users">
+                    </i>
+                  </span>
+                  Mitglieder
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-permissions" href="/settings/admin/permissions">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="shield-check">
+                    </i>
+                  </span>
+                  Rollen und Rechte
+                </a>
+              </li>
+              <li>
+                <a aria-current="page" class="settings-shell__navigation-link settings-shell__navigation-link--active" data-leaf-id="admin-displays" href="/settings/admin/displays">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="tablet-smartphone">
+                    </i>
+                  </span>
+                  Wandtabletts
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-email" href="/settings/admin/email">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="mail">
+                    </i>
+                  </span>
+                  E-Mail (SMTP)
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-backup" href="/settings/admin/backup">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="database-backup">
+                    </i>
+                  </span>
+                  Backup und Wiederherstellung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-system" href="/settings/admin/system">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="info">
+                    </i>
+                  </span>
+                  System
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-api" href="/settings/admin/api">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="key-round">
+                    </i>
+                  </span>
+                  API-Zugriff
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="admin-integrations" href="/settings/admin/integrations">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="plug">
+                    </i>
+                  </span>
+                  Fotos und Wetter
+                </a>
+              </li>
+            </ul>
+          </section>
+          <section aria-labelledby="settings-navigation-modules" class="settings-shell__navigation-group" data-domain-id="modules">
+            <h2 class="settings-shell__navigation-heading" id="settings-navigation-modules">
+              Module
+            </h2>
+            <ul class="settings-shell__navigation-list">
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-active" href="/settings/modules/active">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="toggle-right">
+                    </i>
+                  </span>
+                  Aktive Module
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-navigation" href="/settings/modules/navigation">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="panel-left">
+                    </i>
+                  </span>
+                  Navigation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-dashboard" href="/settings/modules/overview">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-dashboard);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="layout-dashboard">
+                    </i>
+                  </span>
+                  Übersicht
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar" href="/settings/modules/calendar">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="calendar">
+                    </i>
+                  </span>
+                  Kalender
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-calendar-sync" href="/settings/modules/calendar-sync">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-calendar);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="refresh-cw">
+                    </i>
+                  </span>
+                  Kalender-Synchronisation
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-tasks" href="/settings/modules/tasks">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-tasks);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="check-square">
+                    </i>
+                  </span>
+                  Aufgaben
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-rewards" href="/settings/modules/rewards">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-rewards);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="award">
+                    </i>
+                  </span>
+                  Belohnungen
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-schedule" href="/settings/modules/schedule">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-schedule);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="briefcase-business">
+                    </i>
+                  </span>
+                  Schichtplan
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-kitchen" href="/settings/modules/kitchen">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-kitchen);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="utensils">
+                    </i>
+                  </span>
+                  Küche
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-housekeeping" href="/settings/modules/housekeeping">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-housekeeping);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="paintbrush">
+                    </i>
+                  </span>
+                  Haushaltshilfe
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-waste" href="/settings/modules/waste">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-waste);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="trash-2">
+                    </i>
+                  </span>
+                  Entsorgung
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-documents" href="/settings/modules/documents">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-documents);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="folder-lock">
+                    </i>
+                  </span>
+                  Dokumente
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-inventory" href="/settings/modules/inventory">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-inventory);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package">
+                    </i>
+                  </span>
+                  Inventar
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-contacts" href="/settings/modules/contacts">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-contacts);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="book-user">
+                    </i>
+                  </span>
+                  Kontakte
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-health" href="/settings/modules/health">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-health);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="heart-pulse">
+                    </i>
+                  </span>
+                  Gesundheit
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="module-budget" href="/settings/modules/budget">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-budget);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="wallet">
+                    </i>
+                  </span>
+                  Budget
+                </a>
+              </li>
+              <li>
+                <a class="settings-shell__navigation-link" data-leaf-id="modules-install" href="/settings/modules/install">
+                  <span aria-hidden="true" class="settings-shell__navigation-link-icon vivid-mark" style="--seal-accent: var(--module-settings);">
+                    <i aria-hidden="true" class="settings-shell__navigation-link-icon-glyph" data-lucide="package-plus">
+                    </i>
+                  </span>
+                  Eigenes Modul hinzufügen
+                </a>
+              </li>
+            </ul>
+          </section>
+          <div aria-label="Gehe zu" class="settings-shell__navigation-index" role="group">
+            <button class="settings-shell__navigation-index-item" data-domain-id="personal" type="button">
+              Konto
+            </button>
+            <button class="is-current settings-shell__navigation-index-item" data-domain-id="admin" type="button">
+              Haushalt
+            </button>
+            <button class="settings-shell__navigation-index-item" data-domain-id="modules" type="button">
+              Module
+            </button>
+          </div>
+        </nav>
+        <div class="settings-shell__content" id="settings-sheet">
+          <nav aria-label="Navigationspfad" class="settings-breadcrumb">
+            <ol class="settings-breadcrumb__list">
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domains">
+                  Einstellungen
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li class="settings-breadcrumb__item">
+                <a class="settings-breadcrumb__link" href="/settings?view=domain&amp;domain=admin">
+                  Haushalt
+                </a>
+              </li>
+              <li aria-hidden="true" class="settings-breadcrumb__separator">
+                /
+              </li>
+              <li aria-current="page" class="settings-breadcrumb__item settings-breadcrumb__item--current">
+                Wandtabletts
+              </li>
+            </ol>
+          </nav>
+          <header class="settings-leaf-header">
+            <h1 class="settings-leaf-header__title" id="settings-sheet-title-admin-displays" tabindex="-1">
+              <span aria-hidden="true" class="module-seal settings-leaf-header__seal">
+                <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                  <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z">
+                  </path>
+                  <circle cx="12" cy="12" r="3">
+                  </circle>
+                </svg>
+              </span>
+              Wandtabletts
+            </h1>
+            <p class="settings-leaf-header__description">
+              Ein Wandtablett anlegen, ein Gerät koppeln und seinen Zugang widerrufen.
+            </p>
+          </header>
+          <div class="settings-leaf">
+            <div class="settings-sheet-section" data-section-id="admin-displays" id="settings-section-admin-displays">
+              <section class="settings-section">
+                <div class="settings-card">
+                  <div class="settings-hint-fold">
+                    <p class="form-hint">
+                      Ein Wandtablett bekommt ein eigenes Konto, das nur dieses Gerät benutzen kann. Es ist kein Familienmitglied, meldet sich nicht an und sieht nur, was für den Haushalt sichtbar ist.
+                    </p>
+                    <details class="settings-hint-fold__more">
+                      <summary class="settings-hint-fold__summary">
+                        Mehr dazu
+                        <i aria-hidden="true" class="settings-hint-fold__icon" data-lucide="chevron-down">
+                        </i>
+                      </summary>
+                      <div class="settings-hint-fold__body">
+                        <p class="form-hint">
+                          Seine Übersicht folgt der Vorgabe des Haushalts, sonst der Standardanordnung. Der Wand-Modus folgt ihr nicht: Er zeigt immer Uhrzeit, Tagesprogramm, wer heute dran ist und das Wetter.
+                        </p>
+                        <p class="form-hint" id="display-areas-hint">
+                          Es zeigt Kalender, Aufgaben, Belohnungen und Wetter.
+                        </p>
+                        <p class="form-hint" id="display-wall-mode">
+                          Den Wand-Modus schaltest du auf dem Tablett selbst ein.
+                          <a href="/settings/personal/device" id="display-wall-mode-link">
+                            Dieses Gerät
+                          </a>
+                        </p>
+                      </div>
+                    </details>
+                  </div>
+                  <ol class="settings-provider__steps" id="display-pair-steps">
+                    <li>
+                      Lege hier ein Wandtablett an und erzeuge einen Kopplungscode.
+                    </li>
+                    <li>
+                      Öffne auf dem Tablett diese Adresse und tippe den Code dort ein:
+                      <code dir="ltr" id="display-pair-address">
+                        http://golden.host/pair
+                      </code>
+                    </li>
+                  </ol>
+                  <ul class="settings-cards" id="display-list">
+                    <li class="settings-card" data-display="8">
+                      <h3 class="settings-card__title">
+                        matrix wall
+                      </h3>
+                      <p class="form-hint">
+                        Gekoppelt
+                      </p>
+                      <ul class="settings-members">
+                        <li class="settings-members__item">
+                          <span class="settings-members__name">
+                            Unbenanntes Gerät
+                          </span>
+                          <span class="form-hint">
+                            Noch nie verbunden
+                          </span>
+                          <button class="btn btn--secondary btn--sm" data-device="1" data-display-revoke="8" type="button">
+                            Widerrufen
+                          </button>
+                        </li>
+                      </ul>
+                      <div class="row-divided settings-group">
+                        <div class="settings-setting-row settings-setting-row--switch">
+                          <label class="toggle-row toggle-row--switch">
+                            <i aria-hidden="true" class="module-glyph" data-lucide="image">
+                            </i>
+                            <span class="toggle-row__label">
+                              Foto-Bildschirmschoner zeigen
+                            </span>
+                            <span class="toggle">
+                              <input aria-describedby="display-screensaver-hint-8" data-display-screensaver="8" data-name="matrix wall" id="display-screensaver-8" role="switch" type="checkbox">
+                              <span aria-hidden="true" class="toggle__track">
+                              </span>
+                            </span>
+                          </label>
+                          <p class="settings-setting-row__description" id="display-screensaver-hint-8">
+                            Wenn eine Weile niemand dieses Tablett berührt, zeigt es Fotos aus Immich über der Wandanzeige. Aus, bis du es hier einschaltest. Wirkt erst, wenn Immich verbunden ist.
+                          </p>
+                        </div>
+                      </div>
+                      <form class="settings-form" data-display-device-settings="8" data-name="matrix wall" id="display-options-8-form" novalidate>
+                        <p class="form-hint">
+                          Diese Auswahl gilt nur für dieses Tablett. Online übernimmt es Änderungen automatisch; Uhr und Bildfüllung gelten beim nächsten Start des Bildschirmschoners.
+                        </p>
+                        <p class="form-hint" data-display-local-hint>
+                          Hier noch nicht gespeichert. Bis zum Speichern behält das Tablett seine lokalen Einstellungen.
+                        </p>
+                        <div class="row-divided settings-group">
+                          <div class="form-row settings-setting-row">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <span class="form-row__label settings-setting-row__label" id="display-options-8-night-label">
+                                Nachtstunden
+                              </span>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <span aria-labelledby="display-options-8-night-label" class="form-composite" role="group">
+                                <select aria-label="Abdunkeln ab" class="form-input" name="night_from">
+                                  <option value="0">
+                                    00:00
+                                  </option>
+                                  <option value="1">
+                                    01:00
+                                  </option>
+                                  <option value="2">
+                                    02:00
+                                  </option>
+                                  <option value="3">
+                                    03:00
+                                  </option>
+                                  <option value="4">
+                                    04:00
+                                  </option>
+                                  <option value="5">
+                                    05:00
+                                  </option>
+                                  <option disabled value="6">
+                                    06:00
+                                  </option>
+                                  <option value="7">
+                                    07:00
+                                  </option>
+                                  <option value="8">
+                                    08:00
+                                  </option>
+                                  <option value="9">
+                                    09:00
+                                  </option>
+                                  <option value="10">
+                                    10:00
+                                  </option>
+                                  <option value="11">
+                                    11:00
+                                  </option>
+                                  <option value="12">
+                                    12:00
+                                  </option>
+                                  <option value="13">
+                                    13:00
+                                  </option>
+                                  <option value="14">
+                                    14:00
+                                  </option>
+                                  <option value="15">
+                                    15:00
+                                  </option>
+                                  <option value="16">
+                                    16:00
+                                  </option>
+                                  <option value="17">
+                                    17:00
+                                  </option>
+                                  <option value="18">
+                                    18:00
+                                  </option>
+                                  <option value="19">
+                                    19:00
+                                  </option>
+                                  <option value="20">
+                                    20:00
+                                  </option>
+                                  <option value="21">
+                                    21:00
+                                  </option>
+                                  <option :selected value="22">
+                                    22:00
+                                  </option>
+                                  <option value="23">
+                                    23:00
+                                  </option>
+                                </select>
+                                <span aria-hidden="true" class="form-composite__sep">
+                                  -
+                                </span>
+                                <select aria-label="Abdunkeln bis" class="form-input" name="night_until">
+                                  <option value="0">
+                                    00:00
+                                  </option>
+                                  <option value="1">
+                                    01:00
+                                  </option>
+                                  <option value="2">
+                                    02:00
+                                  </option>
+                                  <option value="3">
+                                    03:00
+                                  </option>
+                                  <option value="4">
+                                    04:00
+                                  </option>
+                                  <option value="5">
+                                    05:00
+                                  </option>
+                                  <option :selected value="6">
+                                    06:00
+                                  </option>
+                                  <option value="7">
+                                    07:00
+                                  </option>
+                                  <option value="8">
+                                    08:00
+                                  </option>
+                                  <option value="9">
+                                    09:00
+                                  </option>
+                                  <option value="10">
+                                    10:00
+                                  </option>
+                                  <option value="11">
+                                    11:00
+                                  </option>
+                                  <option value="12">
+                                    12:00
+                                  </option>
+                                  <option value="13">
+                                    13:00
+                                  </option>
+                                  <option value="14">
+                                    14:00
+                                  </option>
+                                  <option value="15">
+                                    15:00
+                                  </option>
+                                  <option value="16">
+                                    16:00
+                                  </option>
+                                  <option value="17">
+                                    17:00
+                                  </option>
+                                  <option value="18">
+                                    18:00
+                                  </option>
+                                  <option value="19">
+                                    19:00
+                                  </option>
+                                  <option value="20">
+                                    20:00
+                                  </option>
+                                  <option value="21">
+                                    21:00
+                                  </option>
+                                  <option disabled value="22">
+                                    22:00
+                                  </option>
+                                  <option value="23">
+                                    23:00
+                                  </option>
+                                </select>
+                              </span>
+                            </div>
+                          </div>
+                          <div class="form-row settings-setting-row">
+                            <div class="form-row__copy settings-setting-row__copy">
+                              <label class="form-row__label settings-setting-row__label" for="display-options-8-idle">
+                                Bildschirmschoner starten nach
+                              </label>
+                            </div>
+                            <div class="form-row__control settings-setting-row__control">
+                              <select class="form-input" id="display-options-8-idle" name="idle_seconds">
+                                <option value="60">
+                                  1 Minute
+                                </option>
+                                <option value="120">
+                                  2 Minuten
+                                </option>
+                                <option :selected value="300">
+                                  5 Minuten
+                                </option>
+                                <option value="600">
+                                  10 Minuten
+                                </option>
+                                <option value="900">
+                                  15 Minuten
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                          <div class="settings-setting-row settings-setting-row--switch">
+                            <label class="toggle-row toggle-row--switch">
+                              <span class="toggle-row__label">
+                                Uhrzeit im Bildschirmschoner anzeigen
+                              </span>
+                              <span class="toggle">
+                                <input :checked id="display-options-8-clock" name="show_clock" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                          </div>
+                          <div class="settings-setting-row settings-setting-row--switch">
+                            <label class="toggle-row toggle-row--switch">
+                              <span class="toggle-row__label">
+                                Foto füllt den Bildschirm
+                              </span>
+                              <span class="toggle">
+                                <input id="display-options-8-cover" name="cover_photo" role="switch" type="checkbox">
+                                <span aria-hidden="true" class="toggle__track">
+                                </span>
+                              </span>
+                            </label>
+                          </div>
+                        </div>
+                        <p aria-live="polite" class="form-hint" data-display-settings-status role="status">
+                        </p>
+                        <div class="settings-form-actions">
+                          <button class="btn btn--primary" type="submit">
+                            Speichern
+                          </button>
+                        </div>
+                      </form>
+                      <div class="settings-token-output" data-display-code="8" hidden>
+                        <p class="form-label">
+                          Kopplungscode
+                        </p>
+                        <p class="settings-token-output__row">
+                          <code data-display-code-value="8">
+                          </code>
+                        </p>
+                        <p class="form-hint">
+                          15 Minuten gültig, gilt genau einmal. Öffne auf dem Tablet /pair und tippe ihn dort ein. Er wird nur jetzt angezeigt.
+                        </p>
+                      </div>
+                      <div class="settings-actions">
+                        <button class="btn btn--secondary btn--sm" data-display-pair="8" type="button">
+                          Kopplungscode erzeugen
+                        </button>
+                        <button class="btn btn--ghost btn--sm" data-display-delete="8" data-name="matrix wall" type="button">
+                          Löschen
+                        </button>
+                      </div>
+                    </li>
+                  </ul>
+                  <form autocomplete="off" class="settings-form" id="display-form" novalidate>
+                    <div class="row-carrier settings-group">
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="display-name">
+                            Name des Tablets
+                          </label>
+                          <p class="form-row__description settings-setting-row__description" id="display-name-hint">
+                            Zum Beispiel „Küche“ oder „Flur“ - nur zur Unterscheidung in dieser Liste.
+                          </p>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <input :value aria-describedby="display-name-hint" class="form-input" id="display-name" maxlength="128" required type="text">
+                        </div>
+                      </div>
+                    </div>
+                    <div class="form-error" hidden id="display-error" role="alert">
+                    </div>
+                    <div class="settings-form-actions">
+                      <button class="btn btn--primary" type="submit">
+                        Wandtablett anlegen
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel modal-panel--sm">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        „matrix wall“ löschen?
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <p class="modal-confirm__detail">
+        Das Konto und alle gekoppelten Geräte werden entfernt. Das lässt sich nicht rückgängig machen.
+      </p>
+    </div>
+    <div class="modal-panel__footer">
+      <button class="btn btn--secondary" id="confirm-modal-cancel" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--danger" id="confirm-modal-ok" type="button">
+        Bestätigen
+      </button>
+    </div>
+  </div>
+</dialog>
