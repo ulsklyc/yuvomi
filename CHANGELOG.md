@@ -129,6 +129,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **The transfer form in Budget names its subcategories in your language.** The built-in
+  subcategories (Loans / Interest, Bank fees, Insurance and the others) stood there in English
+  whatever the language; the form for an income or expense had them right. Subcategories you added
+  yourself keep the name you gave them.
 - **Pantry: a change that hangs no longer blocks the item, and the list catches up when you are
   back online** (#3339). A quantity change, a take or its undo that gets no answer for 20 seconds
   is given up with the message that it took too long; only the time the app was on screen counts,

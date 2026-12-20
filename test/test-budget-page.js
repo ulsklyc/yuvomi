@@ -647,10 +647,7 @@ test('keine Literale: auch die Dialoge von Buchung und Darlehensbericht sprechen
     await page.tap('.budget-loan-card__open[data-loan-id="1"]');
     await scan(page, 'Darlehensbericht', 'Autokredit');
   });
-  // BEKANNTER FEHLER, KEIN SOLL: das Umbuchungsformular zeigt die Unterkategorien mit
-  // ihrem englischen Namen aus der Datenbank statt ueber subcategoryLabel(). Genau diese
-  // fuenf stehen hier; wer sie uebersetzt, streicht die Liste.
-  assert.deepEqual(found, { Buchung: ['Loans / Interest', 'Bank fees', 'Insurance', 'Investments', 'Taxes'] }, 'Text im Dialog ohne t()');
+  assert.deepEqual(found, {}, 'Text im Dialog ohne t()');
 });
 
 test('keine Literale: der Vergleich mit dem Vormonat spricht ueber den Key, nicht ueber ein " vs. " im Template', async () => {

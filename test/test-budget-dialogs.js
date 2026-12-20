@@ -13,7 +13,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBudget, entryRow, accountRow, settle } from './budget-harness.js';
+import { withBudget, entryRow, accountRow, settle, META } from './budget-harness.js';
 import { stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -372,6 +372,22 @@ async function newTransfer(/** @type {Page} */ page) {
   set(panel, 'bt-date', '2026-10-06');
   return panel;
 }
+
+test('Umbuchung: mitgelieferte Unterkategorien stehen uebersetzt da, eigene mit ihrem Namen', async () => {
+  const own = { key: 'financial_other_depot', category_key: 'financial_other', name: 'Depot Oma', sort_order: 9 };
+  const meta = { ...META, subcategories: { ...META.subcategories, financial_other: [...META.subcategories.financial_other, own] } };
+  await withBudget({ entries: [], accounts: ZWEI_KONTEN, answers: { '/budget/meta': { data: meta } } }, async (page) => {
+    const panel = await newTransfer(page);
+    set(panel, 'bt-category', 'financial_other');
+    const shown = Object.fromEntries([...panel.querySelectorAll('#bt-subcategory option')].map((o) => [o.getAttribute('value'), o.textContent.trim()]));
+    assert.deepEqual(shown, {
+      '': 'budget.subcategoryPlaceholder',
+      loans_interest: 'budget.subcatLoansInterest', bank_fees: 'budget.subcatBankFees', insurance_other: 'budget.subcatInsuranceOther',
+      investments: 'budget.subcatInvestments', taxes: 'budget.subcatTaxes', saving: 'budget.catSaving',
+      financial_other_depot: 'Depot Oma',
+    });
+  });
+});
 
 test('#3342: eine Umbuchung braucht zwei verschiedene Konten - dasselbe zweimal steht am Zielfeld und geht nicht raus', async () => {
   await withBudget({ entries: [], accounts: ZWEI_KONTEN }, async (page) => {
