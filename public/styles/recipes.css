@@ -3,7 +3,7 @@
  * Zweck: Styles fuer gespeicherte Rezepte und Aktionskarten
  */
 
-@layer legacy {
+@layer pages {
 
 .recipes-page {
   /* Geteilter Küchen-Akzent, siehe --module-kitchen in tokens.css. */
@@ -20,6 +20,14 @@
   .recipes-page {
     height: 100%;
   }
+}
+
+/* Unter der Kuechen-Tab-Leiste kuerzt die Seite um deren Hoehe. Stand in
+ * kitchen-tabs.css und gewann dort in `legacy` per Spezifitaet; in `pages`
+ * gewaenne `.recipes-page { height: 100% }` jede Spezifitaet, also steht die
+ * Regel jetzt bei ihrer Seite (Phase 4, Rezepte PR 2c, wie Mahlzeiten PR 2). */
+.has-kitchen-tabs .recipes-page {
+  height: calc(100% - var(--kitchen-tabs-height));
 }
 
 /* Scroller, Lesemaß, FAB-Auslauf und Gruppen-Abstand kommen aus .list-scroller
@@ -681,4 +689,4 @@ button.recipe-detail__ingredient-match:hover {
   gap: var(--space-4);
   padding: 0;
 }
-} /* @layer legacy */
+} /* @layer pages */

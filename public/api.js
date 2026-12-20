@@ -9,6 +9,7 @@ import { setPermissions, clearPermissions } from '/permissions.js';
 import { setHouseholdSize, setOtherReaders, clearHouseholdSize } from '/utils/household.js';
 import { setInitialsRoster, clearInitialsRoster } from '/utils/initials.js';
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.js';
+import { forgetParkedSteps } from '/utils/pantry-outbox.js';
 import { t } from '/i18n.js';
 import { REFUSAL_MESSAGES } from '/utils/friendly-error.js';
 import { currentPushFingerprint, SIGN_IN_CHANGE_PATH } from '/utils/push-fingerprint.js';
@@ -113,6 +114,10 @@ async function apiFetch(path, options = {}, _retried = false) {
       // ein 401 schickt den Auth-Guard in navigate() zur Anmeldung, jeder
       // andere Fehler der Sitzungspruefung zeigt den Fehlerzustand der Shell.
       const expired = Object.assign(new Error('Sitzung abgelaufen.'), { status: 401 });
+      // Ein im Vorrat geparkter Schritt (#3339/3) gehoert der Sitzung, die
+      // hier endet - auch der stillen des Starts: angemeldet wird danach
+      // vielleicht jemand anderes.
+      forgetParkedSteps();
       if (quietExpiry) throw expired;
       window.dispatchEvent(new CustomEvent('auth:expired'));
       throw expired;
@@ -425,6 +430,8 @@ const auth = {
       // Anordnung jeder Person gehört (#585), sagt er am geteilten Tablett
       // sonst das Raster des vorigen Nutzers voraus.
       forgetLayoutHint();
+      // Und ein im Vorrat geparkter Schritt (#3339/3): er gehoert dieser Sitzung.
+      forgetParkedSteps();
     }
   },
   // opts nur fuer den Start des Routers (`quietExpiry`, siehe apiFetch).

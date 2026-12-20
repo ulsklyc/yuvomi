@@ -231,12 +231,12 @@
   }
 }
 
-/* Mahlzeiten + Rezepte: Viewport-Höhe um Tab-Leiste reduzieren (Mobile).
- * Ohne diese Reduktion ist die Seite um --kitchen-tabs-height zu hoch und
- * der äußere .app-content-Scrollcontainer läuft über → beim Scrollen wandert
- * die gesamte Seite (z.B. week-nav + Tages-Header) statt nur des inneren
- * Scrollbereichs. .meals-page und .recipes-page teilen dieselbe Basisformel. */
-/* Die vier Küchen-Seiten füllen den Platz UNTER der Tab-Leiste.
+/* Vorrat: Höhe um die Tab-Leiste reduzieren. Ohne diese Reduktion ist die
+ * Seite um --kitchen-tabs-height zu hoch und der äußere
+ * .app-content-Scrollcontainer läuft über → beim Scrollen wandert die gesamte
+ * Seite statt nur des inneren Scrollbereichs. Die drei anderen Küchen-Seiten
+ * tragen dieselbe Regel in ihrem eigenen Stylesheet (siehe unten). */
+/* Die Küchen-Seiten füllen den Platz UNTER der Tab-Leiste.
  *
  * Vorher rechneten diese beiden Blöcke die Viewport-Höhe nach
  * (`100dvh - safe-top - nav - safe-bottom - tabs`), und zwar in zwei leicht
@@ -249,16 +249,15 @@
  * `100%` liest den Platz, statt ihn zu erraten - die Kette .app-content →
  * .page-transition → Seite reicht ihn durch. Jede künftige Änderung an der
  * Shell wirkt damit automatisch hier. */
-.has-kitchen-tabs .recipes-page,
 .has-kitchen-tabs .pantry-page {
   /* `.meals-page` steht seit Mahlzeiten PR 2 in meals.css, `.shopping-page`
-   * seit Einkauf PR 2 in shopping.css (beide `@layer pages`). */
+   * seit Einkauf PR 2 in shopping.css, `.recipes-page` seit Rezepte PR 2c in
+   * recipes.css (alle `@layer pages`). */
   height: calc(100% - var(--kitchen-tabs-height));
 }
 
-/* Rezepte + Vorrat: Viewport-Höhe (Desktop) */
+/* Vorrat: Viewport-Höhe (Desktop) */
 @media (min-width: 1024px) {
-  .has-kitchen-tabs .recipes-page,
   .has-kitchen-tabs .pantry-page {
     height: calc(100% - var(--kitchen-tabs-height));
   }

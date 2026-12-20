@@ -6612,6 +6612,7 @@
         "taken": "{{quantity}} tatt ut av «{{name}}».",
         "takenAll": "«{{name}}» er brukt opp: {{quantity}} tatt ut.",
         "takenNothing": "Det var ikke noe igjen av «{{name}}».",
+        "parkedStepDropped": "Endringen din på «{{name}}» kunne ikke sendes før siden ble lukket. Sjekk beholdningen.",
         "toShoppingAll": "Legg alt i handlelisten",
         "bulkPillLabel": "{{count}} varer er snart tomme",
         "bulkPillLabel_one": "1 vare er snart tom",

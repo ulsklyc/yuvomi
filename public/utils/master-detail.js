@@ -235,6 +235,15 @@ export function setSelectionBulk(handle, spec) {
  *        schreibt keine Adresse; `?open=` ist dort nur der Einstieg.
  * @param {boolean} [opts.deepLinkNarrow=false]
  *        `?open=` auch unter der Schwelle einloesen (oeffnet `openNarrow`).
+ * @param {() => void} [opts.onDeselect]
+ *        Die Auswahl ist zu Ende: Esc, Zurueck/Vor auf eine Adresse ohne
+ *        Auswahl, die gewaehlte Zeile ist weg (`refresh`, Suche, Loeschen),
+ *        `clear()`, eine ID, die es nicht gibt, oder unter der Schwelle das
+ *        Blatt zu, das `?open=` mitnimmt. Nicht bei einem Wechsel auf einen
+ *        anderen Eintrag (den zeichnet `renderDetail`) und nicht beim
+ *        Neuzeichnen desselben. Fuer Seiten, die auf eine Antwort warten, um
+ *        fuer den gewaehlten Eintrag etwas zu oeffnen (Rezepte: die Zuordnung
+ *        einer Zutat, #1997) - der Wunsch endet mit der Auswahl.
  * @param {(id: string) => void} [opts.onNarrowSync]
  *        Unter der Schwelle OHNE `deepLinkNarrow`: Zurueck/Vor auf `?open=`
  *        hat Auswahl und Adresse bewegt, die Seite zeigt den Eintrag auf ihre
@@ -271,7 +280,7 @@ export function setSelectionBulk(handle, spec) {
  */
 export function mountMasterDetail({
   root, list, param = 'open', renderDetail, openNarrow, onEnter, onModeChange,
-  narrow = 'sheet', deepLinkNarrow = false, claimInitial = true, onNarrowSync,
+  narrow = 'sheet', deepLinkNarrow = false, claimInitial = true, onNarrowSync, onDeselect,
   preselect = true, address = null, signal, splitMedia = null,
 } = {}) {
   if (!root) throw new TypeError('mountMasterDetail: root fehlt');
@@ -289,6 +298,7 @@ export function mountMasterDetail({
   // der Nutzer jetzt steht - Zurueck und Fensterwechsel liefen ins Leere.
   if (!root.isConnected || signal?.aborted) return inertHandle();
 
+  /** @type {string|null} */
   let selected = null;
   let renderSeq = 0;
   let renderAbort = null;
@@ -431,6 +441,7 @@ export function mountMasterDetail({
       markSelection();
       showEmpty();
       writeHistory('replace', hrefFor, null);
+      onDeselect?.();
       return;
     }
     if (window.lucide) window.lucide.createIcons({ el: bodyEl });
@@ -483,12 +494,14 @@ export function mountMasterDetail({
    *   Ohne `repick` bleibt es beim Leerzustand (Esc: der Nutzer hat abgewaehlt).
    */
   function clear({ history: mode = 'replace', repick = false } = {}) {
+    const ended = selected != null;
     selected = null;
     renderSeq += 1;
     markSelection();
     showEmpty();
     writeHistory(mode, hrefFor, null);
     if (repick) autoPick = preselect !== false;
+    if (ended) onDeselect?.();
   }
 
   /** Ein laufendes Oeffnen unter der Schwelle ist ueberholt. */
@@ -516,6 +529,7 @@ export function mountMasterDetail({
       if (readAddress() !== shown) return;
       selected = null;
       writeHistory('replace', hrefFor, null);
+      onDeselect?.();
     }, { signal: narrowSignal });
   }
 

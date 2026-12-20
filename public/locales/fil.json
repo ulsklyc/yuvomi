@@ -6612,6 +6612,7 @@
         "taken": "Kinuha ang {{quantity}} mula sa \"{{name}}\".",
         "takenAll": "Ubos na ang \"{{name}}\": kinuha ang {{quantity}}.",
         "takenNothing": "Wala nang natira sa \"{{name}}\".",
+        "parkedStepDropped": "Hindi naipadala ang pagbabago mo sa \"{{name}}\" bago isara ang pahina. Pakisuri ang stock.",
         "toShoppingAll": "Idagdag lahat sa listahan ng pamimili",
         "bulkPillLabel": "{{count}} item ang nauubos na",
         "bulkPillLabel_one": "{{count}} item ang nauubos na",

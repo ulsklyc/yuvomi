@@ -2,7 +2,11 @@
  * Part of the recipes page; the entry and the order of the layers: recipes/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
+import { elementsOf, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
+import { safeUrl } from '/utils/safe-url.ts';
 import { externalHref } from '/utils/html.js';
 import { categoryLabel } from '/utils/shopping-categories.js';
 import { mayTransferRecipeToShopping } from '/utils/kitchen-transfer.js';
@@ -31,6 +35,8 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
   // ist weg - am Desktop stand es als 480px breiter Stummel ueber den Zutaten,
   // und den Titel traegt der Kopf des Rahmens ohnehin. Scheitert ein Bild beim
   // Laden, nimmt es seinen Rahmen mit (keine Luecke, kein Ersatz).
+  // Das Bild baut utils/recipe-thumb.js als Knoten (samt Fehler-Zuhoerer): es
+  // steht vor dem gezeichneten Inhalt, nicht als Wert darin.
   const hero = recipeHeroEl({ recipeId: recipe.id, hasOwnImage: recipe.has_own_image as boolean });
   if (hero) detail.appendChild(hero);
 
@@ -43,51 +49,28 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
   // die Mahlzeiten als Chips, und wer es nicht oeffnen darf, saehe „gilt fuer
   // alle" sonst nur daran, dass hier nichts steht.
   const showMealTypeBadges = mealTypes.length && (readOnly() || mealTypes.length < mealTypeOptions().length);
+  //
+  // Keine Mahlzeit ist eine Aussage und braucht ein Wort: Das Rezept fällt
+  // aus Menüplan und Zufallsauswahl heraus (#750). Ohne Hinweis wäre der
+  // Zustand von „gilt für alle" nur daran zu unterscheiden, dass hier
+  // nichts steht - und genau diese Stille war der gemeldete Fehler.
+  let mealTypeBadges: Markup = nothing;
   if (showMealTypeBadges) {
-    const badges = document.createElement('div');
-    badges.className = 'recipe-card__meal-types';
-    badges.append(...mealTypeOptions()
+    mealTypeBadges = html`<div class="recipe-card__meal-types">${mealTypeOptions()
       .filter((option) => mealTypes.includes(option.key))
-      .map((option) => {
-        const badge = document.createElement('span');
-        badge.className = `meal-type-badge meal-type-badge--${option.key}`;
-        badge.textContent = option.label;
-        return badge;
-      }));
-    detail.appendChild(badges);
+      .map((option) => html`<span class="meal-type-badge meal-type-badge--${option.key}">${option.label}</span>`)}</div>`;
   } else if (!mealTypes.length) {
-    // Keine Mahlzeit ist eine Aussage und braucht ein Wort: Das Rezept fällt
-    // aus Menüplan und Zufallsauswahl heraus (#750). Ohne Hinweis wäre der
-    // Zustand von „gilt für alle" nur daran zu unterscheiden, dass hier
-    // nichts steht - und genau diese Stille war der gemeldete Fehler.
-    const none = document.createElement('div');
-    none.className = 'recipe-card__meal-types';
-    const badge = document.createElement('span');
-    badge.className = 'meal-type-badge meal-type-badge--none';
-    badge.textContent = t('recipes.mealTypeNone');
-    none.appendChild(badge);
-    detail.appendChild(none);
+    mealTypeBadges = html`<div class="recipe-card__meal-types"><span class="meal-type-badge meal-type-badge--none">${t('recipes.mealTypeNone')}</span></div>`;
   }
 
   // VOLLSTÄNDIGE Zutatenliste, nicht die ersten vier: das Kürzen war nur
   // nötig, um die Kartenhöhe zu bändigen. Ein Detail, das sich öffnet, hat
   // keinen Grund, etwas zu verschweigen.
-  if (ingredients.length) {
-    detail.appendChild(ingredientsSectionEl(recipe));
-    wireServingsSteppers(detail, (stepper: HTMLElement, value: number, factor: number) => {
-      state.servingsChoice.set(recipe.id, value);
-      rescaleIngredientSections(recipe, value, factor);
-    });
-  }
+  const ingredientsPart = ingredients.length ? ingredientsSectionEl(recipe) : nothing;
 
-  if (recipe.notes) {
-    const section = detailSectionEl(t('recipes.notesLabel'));
-    const notes = document.createElement('p');
-    notes.className = 'recipe-detail__notes';
-    notes.textContent = recipe.notes;
-    section.appendChild(notes);
-    detail.appendChild(section);
-  }
+  const notes = recipe.notes
+    ? detailSection(t('recipes.notesLabel'), html`<p class="recipe-detail__notes">${recipe.notes}</p>`)
+    : nothing;
 
   // Die beiden Kreislauf-Ausgänge stehen im Detail, nicht in der Zeile, und
   // sind dort BESCHRIFTET. Grund: derselbe Weg hieß im Modul dreimal etwas
@@ -96,49 +79,37 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
   // sich fürs Einplanen, nachdem man gesehen hat, was drin ist. Der Preis
   // ist ein zusätzlicher Tap für den häufigsten Weg; die Zeile bleibt dafür
   // scanbar und auf 393px ohne fünf konkurrierende Bedienelemente.
-  const detailActions = document.createElement('div');
-  detailActions.className = 'recipe-detail__actions';
-  // Fuer syncPantryTakeButton(): die erste Zuordnung bringt den Knopf mit.
-  detailActions.dataset.recipeId = String(recipe.id);
-
+  //
+  // `data-recipe-id` fuer syncPantryTakeButton(): die erste Zuordnung bringt
+  // den Knopf mit.
+  //
   // „In den Essensplan" legt eine Mahlzeit an - ohne Schreibrecht entfaellt
   // der Knopf (Regel 2), der Riegel dazu steht in planRecipe().
   // SEKUNDAER (R19): der Fuss von Leseblatt und Detailspalte traegt
   // Bearbeiten als den EINEN Primaerknopf (withPrimaryEdit); zwei gefuellte
   // Knoepfe in einer Ansicht stritten um die Hauptaktion.
-  if (mayPlanRecipe()) {
-    const addToMeals = document.createElement('button');
-    addToMeals.className = 'btn btn--secondary';
-    addToMeals.type = 'button';
-    addToMeals.dataset.action = 'add-to-meals';
-    addToMeals.dataset.id = String(recipe.id);
-    addToMeals.textContent = t('recipes.addToMeals');
-    detailActions.appendChild(addToMeals);
-  }
-
+  const addToMeals = mayPlanRecipe()
+    ? html`<button class="btn btn--secondary" type="button" data-action="add-to-meals" data-id="${recipe.id}">${t('recipes.addToMeals')}</button>`
+    : nothing;
   const addToShopping = shoppingTransferButton(recipe, ingredients);
-  if (addToShopping) detailActions.appendChild(addToShopping);
-
   const takeFromPantry = pantryTakeButton(recipe, ingredients);
-  if (takeFromPantry) detailActions.appendChild(takeFromPantry);
-
   const recipeHref = externalHref(recipe.recipe_url);
-  if (recipeHref) {
-    const link = document.createElement('a');
-    link.className = 'btn btn--ghost';
-    link.href = recipeHref;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.insertAdjacentHTML('beforeend',
-      '<i data-lucide="external-link" class="icon-md" aria-hidden="true"></i>');
-    const linkLabel = document.createElement('span');
-    linkLabel.textContent = t('recipes.openLink');
-    link.appendChild(linkLabel);
-    detailActions.appendChild(link);
-  }
+  const link = recipeHref
+    ? html`<a class="btn btn--ghost" href=${safeUrl(recipeHref)} target="_blank" rel="noopener noreferrer"><i data-lucide="external-link" class="icon-md" aria-hidden="true"></i><span>${t('recipes.openLink')}</span></a>`
+    : nothing;
 
   // Bei `read` ohne Einkaufsrecht und ohne Link bliebe eine leere Leiste.
-  if (detailActions.childNodes.length) detail.appendChild(detailActions);
+  const actions = [addToMeals, addToShopping, takeFromPantry, link].every((part) => part === nothing)
+    ? nothing
+    : html`<div class="recipe-detail__actions" data-recipe-id="${recipe.id}">${addToMeals}${addToShopping}${takeFromPantry}${link}</div>`;
+
+  detail.append(...elementsOf(html`${mealTypeBadges}${ingredientsPart}${notes}${actions}`, detail.ownerDocument));
+  if (ingredients.length) {
+    wireServingsSteppers(detail, (stepper: HTMLElement, value: number, factor: number) => {
+      state.servingsChoice.set(recipe.id, value);
+      rescaleIngredientSections(recipe, value, factor);
+    });
+  }
 }
 
 /* ABSCHNITTSKOEPFE, DIE MAN ANSPRINGEN KANN (Re-Critique 2026-09-27, W2).
@@ -151,23 +122,15 @@ export function fillRecipeDetail(detail: HTMLElement, recipe: Recipe) {
  * dem Rezepttitel: der ist im Aufklapper wie in der Detailspalte ein <h2>
  * (`recipe-row__heading`, `detailPaneHeaderEl`). Die Worte sind die Feldnamen
  * des Formulars - dieselbe Sache heisst an beiden Stellen gleich. */
-function detailSectionEl(title: string, { headExtraHtml = '' }: { headExtraHtml?: string } = {}) {
-  const section = document.createElement('section');
-  section.className = 'recipe-detail__section';
-  const heading = document.createElement('h3');
-  heading.className = 'recipe-detail__section-title u-section-title u-compact';
-  heading.textContent = title;
-  if (!headExtraHtml) {
-    section.appendChild(heading);
-    return section;
-  }
+function detailSection(title: string, content: Markup, { headExtraHtml = '', extraClass = '', recipeId = null }: {
+  headExtraHtml?: string; extraClass?: string; recipeId?: number | null;
+} = {}) {
+  const heading = html`<h3 class="recipe-detail__section-title u-section-title u-compact">${title}</h3>`;
   // Ueberschrift plus Werkzeug in EINER Zeile (Portionen-Stepper, R24 E12).
-  const head = document.createElement('div');
-  head.className = 'recipe-detail__section-head';
-  head.appendChild(heading);
-  head.insertAdjacentHTML('beforeend', headExtraHtml);
-  section.appendChild(head);
-  return section;
+  const head = headExtraHtml
+    ? html`<div class="recipe-detail__section-head">${heading}${foreign(headExtraHtml)}</div>`
+    : heading;
+  return html`<section class="recipe-detail__section${extraClass}" data-recipe-id=${recipeId ?? nothing}>${head}${content}</section>`;
 }
 
 /**
@@ -181,51 +144,28 @@ function ingredientsSectionEl(recipe: Recipe) {
   // Der Stepper rechnet die Mengen darunter live um; ohne gespeicherte
   // Portionen in Vielfachen (utils/servings-stepper.js).
   const factor = chosenFactor(recipe);
-  const section = detailSectionEl(t('recipes.ingredientsLabel'), {
-    headExtraHtml: servingsStepperHtml({
-      id: `recipe-servings-${recipe.id}-${++recipesMod._stepperSeq}`,
-      base: recipe.servings ?? null,
-      value: chosenServings(recipe),
-    }),
+  const headExtraHtml = servingsStepperHtml({
+    id: `recipe-servings-${recipe.id}-${++recipesMod._stepperSeq}`,
+    base: recipe.servings ?? null,
+    value: chosenServings(recipe),
   });
-  section.classList.add('recipe-detail__ingredients-section');
-  section.dataset.recipeId = String(recipe.id);
-  const ul = document.createElement('ul');
-  ul.className = 'recipe-detail__ingredients';
-  for (const ing of ingredients) {
-    const item = document.createElement('li');
-    item.className = 'recipe-detail__ingredient';
-    const label = document.createElement('span');
-    label.className = 'recipe-detail__ingredient-name';
-    // DIE MENGE HAT IHRE EIGENE SPALTE (Critique R18): rechtsbuendig und in
-    // gleich breiten Ziffern vor dem Namen, sodass "200 g", "1 EL" und "2"
-    // an EINER Kante enden und die Namen an einer beginnen. Vorher stand sie
-    // im selben Text ("200 g · Mehl") - jede Zeile begann woanders. Die Zelle
-    // steht auch ohne Menge da (leer), damit der Name seine Spalte haelt.
-    const quantity = document.createElement('span');
-    quantity.className = 'recipe-detail__ingredient-quantity';
-    quantity.dataset.quantity = ing.quantity ?? '';
-    quantity.textContent = scaleQuantityText(ing.quantity ?? '', factor) ?? '';
-    item.appendChild(quantity);
-    label.textContent = ing.name;
-    item.appendChild(label);
-    // Die Einkaufskategorie steht sonst NUR im Formular. Bei `read` deshalb
-    // hier, wo der Tipp landet (Regel 9) - als Text, nicht als Auswahl.
-    // IM Namen statt als drittes Kind: die Zeile verteilt ihre Kinder auf die
-    // beiden Raender (Zutat links, Zuordnung rechts, recipes.css).
-    if (readOnly() && ing.category) {
-      const category = document.createElement('span');
-      category.className = 'recipe-detail__ingredient-category';
-      category.textContent = categoryLabel(ing.category);
-      label.append(' ', category);
-    }
-    item.appendChild(pantryMatchEl(recipe, ing));
-    ul.appendChild(item);
-  }
-  section.appendChild(ul);
+  // DIE MENGE HAT IHRE EIGENE SPALTE (Critique R18): rechtsbuendig und in
+  // gleich breiten Ziffern vor dem Namen, sodass "200 g", "1 EL" und "2"
+  // an EINER Kante enden und die Namen an einer beginnen. Vorher stand sie
+  // im selben Text ("200 g · Mehl") - jede Zeile begann woanders. Die Zelle
+  // steht auch ohne Menge da (leer), damit der Name seine Spalte haelt.
+  //
+  // Die Einkaufskategorie steht sonst NUR im Formular. Bei `read` deshalb
+  // hier, wo der Tipp landet (Regel 9) - als Text, nicht als Auswahl.
+  // IM Namen statt als drittes Kind: die Zeile verteilt ihre Kinder auf die
+  // beiden Raender (Zutat links, Zuordnung rechts, recipes.css).
+  const row = (ing: RecipeIngredient) => html`<li class="recipe-detail__ingredient"><span class="recipe-detail__ingredient-quantity" data-quantity="${ing.quantity ?? ''}">${scaleQuantityText(ing.quantity ?? '', factor) ?? ''}</span><span class="recipe-detail__ingredient-name">${ing.name}${readOnly() && ing.category
+    ? html` <span class="recipe-detail__ingredient-category">${categoryLabel(ing.category)}</span>`
+    : nothing}</span>${pantryMatchEl(recipe, ing)}</li>`;
   const bulk = pantryMatchBulkEl(recipe);
-  if (bulk) section.appendChild(bulk);
-  return section;
+  return detailSection(t('recipes.ingredientsLabel'),
+    html`<ul class="recipe-detail__ingredients">${ingredients.map(row)}</ul>${bulk}`,
+    { headExtraHtml, extraClass: ' recipe-detail__ingredients-section', recipeId: recipe.id });
 }
 
 /**
@@ -247,8 +187,8 @@ function rescaleIngredientSections(recipe: Recipe, value: number, factor: number
 export function renderIngredientSections(recipe: Recipe) {
   const sections = recipesMod._container?.querySelectorAll(
     `.recipe-detail__ingredients-section[data-recipe-id="${CSS.escape(String(recipe.id))}"]`) ?? [];
-  for (const el of sections) el.replaceWith(ingredientsSectionEl(recipe));
-  if (sections.length && window.lucide) window.lucide.createIcons({ el: recipesMod._container });
+  // Die Icons des neuen Abschnitts bringt elementsOf() mit (ingredientsSectionEl).
+  for (const el of sections) el.replaceWith(...elementsOf(ingredientsSectionEl(recipe), el.ownerDocument));
   syncPantryTakeButton(recipe);
 }
 
@@ -265,7 +205,8 @@ function syncPantryTakeButton(recipe: Recipe) {
     `.recipe-detail__actions[data-recipe-id="${CSS.escape(String(recipe.id))}"]`) ?? [];
   for (const bar of bars) {
     const current = bar.querySelector('[data-action="take-from-pantry"]');
-    const wanted = pantryTakeButton(recipe, recipe.ingredients ?? []);
+    const markup = pantryTakeButton(recipe, recipe.ingredients ?? []);
+    const wanted = markup === nothing ? null : elementsOf(markup, bar.ownerDocument)[0];
     if (current && !wanted) current.remove();
     if (current || !wanted) continue;
     // Vor dem Link zur Quelle, wie beim ersten Zeichnen (fillRecipeDetail).
@@ -283,15 +224,9 @@ function syncPantryTakeButton(recipe: Recipe) {
  * `state.lists` trotzdem - die Liste allein ist also keine Erlaubnis.
  */
 export function shoppingTransferButton(recipe: Recipe, ingredients: RecipeIngredient[]) {
-  if (!state.lists.length || !ingredients.length) return null;
-  if (!mayTransferRecipeToShopping(recipe.id)) return null;
-  const btn = document.createElement('button');
-  btn.className = 'btn btn--secondary';
-  btn.type = 'button';
-  btn.dataset.action = 'to-shopping';
-  btn.dataset.id = String(recipe.id);
-  btn.textContent = t('common.toShoppingList');
-  return btn;
+  if (!state.lists.length || !ingredients.length) return nothing;
+  if (!mayTransferRecipeToShopping(recipe.id)) return nothing;
+  return html`<button class="btn btn--secondary" type="button" data-action="to-shopping" data-id="${recipe.id}">${t('common.toShoppingList')}</button>`;
 }
 
 /**
@@ -302,13 +237,7 @@ export function shoppingTransferButton(recipe: Recipe, ingredients: RecipeIngred
  * @param {{ pantry_product_id?: number | null }[]} ingredients
  */
 function pantryTakeButton(recipe: Recipe, ingredients: RecipeIngredient[]) {
-  if (!ingredients.some((ing) => ing.pantry_product_id)) return null;
-  if (!mayTakeFromPantry(recipe.id)) return null;
-  const btn = document.createElement('button');
-  btn.className = 'btn btn--secondary';
-  btn.type = 'button';
-  btn.dataset.action = 'take-from-pantry';
-  btn.dataset.id = String(recipe.id);
-  btn.textContent = t('recipes.takeFromPantry');
-  return btn;
+  if (!ingredients.some((ing) => ing.pantry_product_id)) return nothing;
+  if (!mayTakeFromPantry(recipe.id)) return nothing;
+  return html`<button class="btn btn--secondary" type="button" data-action="take-from-pantry" data-id="${recipe.id}">${t('recipes.takeFromPantry')}</button>`;
 }

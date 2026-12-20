@@ -6612,6 +6612,7 @@
         "taken": "Uttaget: {{quantity}} ur ”{{name}}”.",
         "takenAll": "”{{name}}” är slut. Uttaget: {{quantity}}.",
         "takenNothing": "Det fanns inget kvar av ”{{name}}”.",
+        "parkedStepDropped": "Din ändring av ”{{name}}” kunde inte skickas innan sidan stängdes. Kontrollera lagret.",
         "toShoppingAll": "Allt till inköpslistan",
         "bulkPillLabel": "{{count}} varor nästan slut",
         "bulkPillLabel_one": "1 vara nästan slut",
