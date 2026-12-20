@@ -61,7 +61,9 @@
  * (test/page-golden-pages.js says how the files are collected).
  *
  * Run: npm run test:page-golden (builds the test layout first). Runs in CI as
- * its own job "Page golden master" and in test:document-guards.
+ * its own job "Page golden master", in parts (PAGE_GOLDEN_SHARD=<index>/<count>,
+ * test/page-golden-pages.js PARTS: each part draws its pages, the first one the
+ * checks beside them as well), and whole in test:document-guards.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -72,7 +74,7 @@ import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
 import { openComponentPage } from './component-harness.js';
 import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, markModuleReadonly, ROUTER_COMPONENTS, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
 import { DEVICES } from './document-guards-harness.js';
-import { PAGES, PAGE_DIR } from './page-golden-pages.js';
+import { PAGES, PAGE_DIR, parseShard, pagesOfShard } from './page-golden-pages.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
 // cannot tell them from a Node import that might reach server/db.js.
@@ -82,6 +84,12 @@ const FIXTURE_DIR = new URL('./fixtures/page-golden/', import.meta.url);
 const STYLE_DIR = new URL('./fixtures/page-computed-style/', import.meta.url);
 const APP_STYLES = appStylesheets(readFileSync(new URL('../public/index.html', import.meta.url), 'utf8'));
 const UPDATE = process.env.UPDATE_GOLDEN === '1';
+/** The part CI gave this job (test/page-golden-pages.js, PARTS); null draws every page. */
+const SHARD = parseShard(process.env.PAGE_GOLDEN_SHARD);
+/** The pages this run draws. */
+const DRAWN = pagesOfShard(PAGES, SHARD);
+/** The checks beside the pages (normaliser, fonts, router context, widths) run in the first part. */
+const SHARED = SHARD === null || SHARD.index === 1;
 const LOCALE = 'de';
 
 /**
@@ -317,7 +325,7 @@ function lineDiff(actual, expected) {
   return report.join('\n');
 }
 
-test('every page file has both master directories, and every master directory a page file', { skip: UPDATE }, () => {
+test('every page file has both master directories, and every master directory a page file', { skip: UPDATE || !SHARED }, () => {
   const dirs = (/** @type {URL} */ root) => readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
   const files = readdirSync(PAGE_DIR).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -'.js'.length)).sort();
   assert.ok(files.length > 0, 'test/page-golden/ holds the pages');
@@ -326,7 +334,7 @@ test('every page file has both master directories, and every master directory a 
   assert.deepEqual(dirs(STYLE_DIR), files, 'test/fixtures/page-computed-style/<page>/ <-> test/page-golden/<page>.js');
 });
 
-for (const [pageName, spec] of Object.entries(PAGES)) {
+for (const [pageName, spec] of Object.entries(DRAWN)) {
   const dir = new URL(`${pageName}/`, FIXTURE_DIR);
 
   test(`${pageName}: the fixture directory holds exactly one master per state`, { skip: UPDATE }, () => {
@@ -352,7 +360,7 @@ for (const [pageName, spec] of Object.entries(PAGES)) {
   }
 }
 
-for (const [pageName, spec] of Object.entries(PAGES)) {
+for (const [pageName, spec] of Object.entries(DRAWN)) {
   const dir = new URL(`${pageName}/`, STYLE_DIR);
 
   test(`${pageName}: one computed-style master per state`, { skip: UPDATE }, () => {
@@ -423,7 +431,7 @@ async function drawBothWays({ litText = 'Milk' } = {}) {
   }
 }
 
-test('normaliser: a string template and a lit-html template of the same form give the same master', async () => {
+test('normaliser: a string template and a lit-html template of the same form give the same master', { skip: !SHARED }, async () => {
   const [asString, withLit] = await drawBothWays();
   assert.equal(withLit, asString);
   assert.match(asString, /<input :value="Milk" class="field" id="n" type="text">/, 'the field shows its value as the user sees it');
@@ -431,7 +439,7 @@ test('normaliser: a string template and a lit-html template of the same form giv
   assert.match(asString, /<option :selected value="2">/);
 });
 
-test('normaliser: a measured custom property is masked, a fixed length is not', async () => {
+test('normaliser: a measured custom property is masked, a fixed length is not', { skip: !SHARED }, async () => {
   const context = await browser.createBrowserContext();
   try {
     const { page } = await openComponentPage(
@@ -452,7 +460,7 @@ test('normaliser: a measured custom property is masked, a fixed length is not', 
   }
 });
 
-test('normaliser: the detail popover\'s placement is masked, a plain element\'s is not', async () => {
+test('normaliser: the detail popover\'s placement is masked, a plain element\'s is not', { skip: !SHARED }, async () => {
   const context = await browser.createBrowserContext();
   try {
     const { page } = await openComponentPage(
@@ -480,12 +488,12 @@ test('normaliser: the detail popover\'s placement is masked, a plain element\'s 
   }
 });
 
-test('normaliser: a different text on one side is a different master', async () => {
+test('normaliser: a different text on one side is a different master', { skip: !SHARED }, async () => {
   const [asString, withLit] = await drawBothWays({ litText: 'Bread' });
   assert.notEqual(withLit, asString);
 });
 
-test('font: a machine with other default fonts draws the same master', { skip: UPDATE }, async () => {
+test('font: a machine with other default fonts draws the same master', { skip: UPDATE || !SHARED }, async () => {
   // The phone stage measures how many rows fit above the fold
   // (measurePhoneProgram); the macOS and the Linux defaults differ by a row.
   const other = 'Verdana';
@@ -495,7 +503,7 @@ test('font: a machine with other default fonts draws the same master', { skip: U
   assertSameMaster(text, readFileSync(new URL('dashboard/admin-mobile.html', FIXTURE_DIR), 'utf8'), 'dashboard/admin-mobile with other system fonts');
 });
 
-test('font: a machine with other default fonts gives the same computed-style master', { skip: UPDATE }, async () => {
+test('font: a machine with other default fonts gives the same computed-style master', { skip: UPDATE || !SHARED }, async () => {
   // The list leaves out what layout decides (width, height, used track sizes); a
   // value that still follows the fonts would differ between macOS and Linux.
   const other = 'Verdana';
@@ -529,7 +537,7 @@ function styleBlock(styles, label) {
   return block;
 }
 
-test('router context: a read-only state draws under html[data-module-readonly], the page FAB hidden as in the app (#3284)', { skip: UPDATE }, async () => {
+test('router context: a read-only state draws under html[data-module-readonly], the page FAB hidden as in the app (#3284)', { skip: UPDATE || !SHARED }, async () => {
   // public/router.js applyModuleReadonly(): `navModuleAccess(module) === 'read'` sets the
   // attribute, and layout.css hides `.page-fab` under it. Without it the masters of every
   // read-only state recorded a FAB the app never shows.
@@ -539,7 +547,7 @@ test('router context: a read-only state draws under html[data-module-readonly], 
   assert.ok(!styleBlock(write, /^button#fab-new-note\.page-fab$/).includes('display: none'), 'admin: the FAB shows');
 });
 
-test('router context: <yuvomi-datepicker> is defined, a date field draws its input and gives its value (#3286)', { skip: UPDATE }, async () => {
+test('router context: <yuvomi-datepicker> is defined, a date field draws its input and gives its value (#3286)', { skip: UPDATE || !SHARED }, async () => {
   // Only public/router.js imports /components/datepicker.js; a page relies on it. Undefined,
   // the element stays empty, `.value` is undefined and the meal-plan import never asks for
   // its preview.
@@ -551,7 +559,7 @@ test('router context: <yuvomi-datepicker> is defined, a date field draws its inp
   assert.match(text, /^# POST \/api\/v1\/shopping\/\d+\/import-meal-plan 200$/m, 'the dialog asks for its preview with the dates of the fields');
 });
 
-test('normaliser: a random id is named by its order, not by the stream it came from (#3289)', async () => {
+test('normaliser: a random id is named by its order, not by the stream it came from (#3289)', { skip: !SHARED }, async () => {
   const context = await browser.createBrowserContext();
   try {
     const { page } = await openComponentPage(
@@ -607,7 +615,7 @@ test('normaliser: a random id is named by its order, not by the stream it came f
   }
 });
 
-test('widths: the notes masters see every column step of notes.css (#3274)', { skip: UPDATE }, () => {
+test('widths: the notes masters see every column step of notes.css (#3274)', { skip: UPDATE || !SHARED }, () => {
   // The grid steps by its container (public/styles/notes.css, `@container notes-page`):
   // 2 columns from 520 px, 3 from 720, 4 from 1200. A state per step range, or a mutant on
   // a step nobody draws survives (#3243 killed only the one at 1200). The steps are named

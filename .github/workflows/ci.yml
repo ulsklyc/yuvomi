@@ -211,10 +211,19 @@ jobs:
   # 1.5 minutes each) and pushed that job past its 30 minutes. Not a required
   # check, like the fasting job's other suites; it builds the test layout
   # through its own `pretest:` script.
+  # In parts since 20.12.2026: one job took 22-25 minutes at a limit of 25.
+  # Each part draws the pages test/page-golden-pages.js assigns it (PARTS, by
+  # their number of states); test:page-golden-pages holds that this matrix
+  # draws every page in exactly one part and that no part outgrows its budget.
+  # A new part is one more entry here, every entry with the same count.
   page-golden:
-    name: Page golden master (Node.js 24.x)
+    name: Page golden master (Node.js 24.x, part ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/4', '2/4', '3/4', '4/4']
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -230,6 +239,8 @@ jobs:
 
       - name: Run the page golden master
         run: npm run test:page-golden
+        env:
+          PAGE_GOLDEN_SHARD: ${{ matrix.shard }}
 
   # Restore-Drill (Phase 1b, Abschnitt B): jede Korpus-DB der Releases ueber den
   # echten Restore-Weg einspielen und auf den Kopf DIESES Stands migrieren - eine
