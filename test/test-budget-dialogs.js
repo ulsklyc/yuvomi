@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { withBudget, entryRow, accountRow, settle, META, barsOf, arrowRight } from './budget-harness.js';
 import { stylesheet, token, DESKTOP, PHONE } from './css-cascade.js';
 import { setPermissions } from '../public/permissions.js';
+import { nodesMarkup } from './lit-markup.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 /** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */
@@ -749,13 +750,29 @@ test('neue Eintraege landen im angezeigten Monat der Liste, nicht im heutigen; d
  * Ein Rechtewechsel erreicht eine Seite, die schon steht, und einen Dialog, der
  * schon offen ist. Jeder Fall laeuft deshalb zweimal auf derselben Seite: nach dem
  * Entzug darf nichts geschehen - kein Dialog, keine Rueckfrage, kein Loeschen mit
- * Rueckgaengig, keine Anfrage an den Server -, und mit dem Recht zurueck MUSS
- * derselbe Griff etwas tun (sonst misst der Fall nichts).
+ * Rueckgaengig, keine Anfrage an den Server, kein Toast, keine Meldung am Feld und
+ * kein anderes Bild (Seite wie Dialog) -, und mit dem Recht zurueck MUSS derselbe
+ * Griff genau die Spur ziehen, die in seiner Zeile steht (sonst misst der Fall
+ * nichts, oder zwei vertauschte Knoepfe fallen nicht auf).
+ *
+ * NICHT HIER: der Kategorien-Verwalter (eigenes Element, test:category-manager), die
+ * Logo-Suche im Abo-Dialog, ein Rechteentzug bei schon offener Rueckfrage und das
+ * Rueckgaengig im Toast.
  */
 const darf = (/** @type {'write' | 'read'} */ access) => setPermissions({ admin: false, modules: { budget: access }, widgets: {}, capabilities: {} });
-const getan = (/** @type {Page} */ page) => page.bodies.length + page.opened.length + page.confirms.length + page.undos.length
-  + page.doc.querySelectorAll('.budget-inline-modal').length
-  + page.asked.filter((path) => path.startsWith('/budget?loan_id=')).length; // die Rate laedt ihre Buchung nach
+/** Was die Seite bisher getan hat, je Art in ihrer Reihenfolge. */
+const spur = (/** @type {Page} */ page) => [
+  ...page.bodies.map(([method, path]) => `${method} ${path}`),
+  ...page.opened.map((o) => `Dialog ${o.title}`),
+  ...page.confirms.map((frage) => `Frage ${frage}`),
+  ...page.undos.map((u) => `Undo ${u.message}`),
+  ...[...page.doc.querySelectorAll('.budget-inline-modal')].map(() => 'Overlay'),
+  ...page.asked.filter((path) => path.startsWith('/budget?loan_id=')).map((path) => `GET ${path}`), // die Rate laedt ihre Buchung nach
+];
+/** Was davon seit `before` dazukam. @param {string[]} before @param {string[]} after */
+const neu = (before, after) => { const rest = [...before]; return after.filter((x) => { const i = rest.indexOf(x); if (i >= 0) rest.splice(i, 1); return i < 0; }); };
+/** Was man sieht: Seite und Dialog als Markup, dazu die Meldungen. */
+const bild = (/** @type {Page} */ page) => ({ markup: nodesMarkup([...page.doc.body.children]), toasts: page.toasts.length, fieldErrors: page.fieldErrors.length });
 /** Was `new FormData(form)` im Browser laese: die benannten Felder, ohne gesperrte und nicht gesetzte. */
 class FormularDaten {
   /** @param {FakeEl} form */
@@ -811,66 +828,76 @@ const gruppeDialog = () => import(`${seiten}/split-expenses/dialogs/group.ts`);
 const mitglied = () => import(`${seiten}/split-expenses/dialogs/member.ts`);
 
 /**
- * Faehrt `open` mit Schreibrecht, dann `act` nach dem Entzug und noch einmal mit dem Recht zurueck.
+ * Faehrt `open` mit Schreibrecht, dann `act` nach dem Entzug (traegt `open` ein `fill`: erst leer, dann
+ * ausgefuellt) und noch einmal mit dem Recht zurueck.
  * @param {string} name
  * @param {Record<string, unknown>} options
- * @param {((page: Page) => unknown) | null} open
+ * @param {(((page: Page) => unknown) & { fill?: (panel: FakeEl) => unknown }) | null} open
  * @param {(page: Page, panel: FakeEl) => unknown} act
  * @param {string} fault
+ * @param {string[]} want die Spur mit Schreibrecht
  */
-async function nurMitRecht(name, options, open, act, fault) {
+async function nurMitRecht(name, options, open, act, fault, want) {
   await withBudget({ entries: [ERWARTET, ...SERIE_IM_MONAT], accounts: [accountRow({ id: 3, name: 'Giro', entry_count: 1 }), accountRow({ id: 4, name: 'Tagesgeld', sort_order: 1 })], globals: { FormData: FormularDaten }, ...options }, async (page) => {
     if (page.state.activeTab !== 'budget') await page.quiet();
     const panel = /** @type {FakeEl} */ (await open?.(page));
-    /** @type {number[]} */
-    const done = [];
-    for (const access of /** @type {const} */ (['read', 'write'])) {
-      darf(access);
-      const before = getan(page);
+    const still = async (/** @type {string} */ wo) => {
+      const before = spur(page);
+      const seen = bild(page);
       await act(page, panel);
       await settle(40);
-      done.push(getan(page) - before);
-    }
-    assert.equal(done[0], 0, `${name}: ${fault}`);
-    assert.ok(done[1] > 0, `Vorbedingung: ${name} tut mit Schreibrecht etwas`);
+      const now = bild(page);
+      assert.deepEqual(neu(before, spur(page)), [], `${name}${wo}: ${fault}`);
+      assert.ok(now.markup === seen.markup, `${name}${wo}: ${fault} (das Bild aendert sich)`);
+      assert.deepEqual([now.toasts, now.fieldErrors], [seen.toasts, seen.fieldErrors], `${name}${wo}: ${fault} (Toast oder Meldung am Feld)`);
+    };
+    darf('read');
+    // Erst unausgefuellt: ein Riegel HINTER der Pruefung meldete hier ein Pflichtfeld.
+    if (open?.fill) { await still(' (leer)'); await open.fill(panel); }
+    await still('');
+    darf('write');
+    const before = spur(page);
+    await act(page, panel);
+    await settle(40);
+    assert.deepEqual(neu(before, spur(page)), want, `${name}: die Spur mit Schreibrecht`);
   });
 }
 const SERIE_IM_MONAT = [entryRow({ id: 5, title: 'Strom', amount: -60, date: '2026-10-02', is_recurring: 1, account_id: 3 }), entryRow({ id: 8, title: 'Brot', amount: -3, date: '2026-10-03' })];
 
-/** @type {Array<[string, () => Record<string, unknown>, (page: Page) => unknown]>} */
+/** Name, Seite, Griff, Spur mit Schreibrecht. @type {Array<[string, () => Record<string, unknown>, (page: Page) => unknown, string[]]>} */
 const EINSTIEGE = [
-  ['Konto', () => ({}), async () => (await konto()).openAccountModal(null)],
-  ['Darlehen', () => ({}), async () => (await darlehen()).openLoanModal(null)],
-  ['Rate buchen', mitDarlehen, async () => (await darlehen()).markLoanPayment(9)],
-  ['Darlehen loeschen', mitDarlehen, async () => (await darlehen()).deleteLoan(9)],
-  ['Rate loeschen', mitDarlehen, async () => (await darlehen()).deleteLoanPayment(9, 31)],
-  ['Bestaetigen', () => ({}), async () => (await buchung()).openConfirmBookingModal(ERWARTET.id)],
-  ['Buchung loeschen', () => ({}), async () => (await buchung()).deleteEntry(8)],
-  ['Serie loeschen', () => ({}), async () => (await import(`${seiten}/budget/dialogs/series.ts`)).deleteEntrySeries(5)],
-  ['Kategorien', () => ({}), async () => (await import(`${seiten}/budget/dialogs/category-manager.ts`)).openCategoryManager()],
-  ['Neue Buchung', () => ({}), async () => (await formular()).openBudgetModal({ mode: 'create' })],
-  ['Buchung bearbeiten', () => ({}), async (page) => (await formular()).openBudgetModal({ mode: 'edit', entry: page.state.entries[0] })],
-  ['Plan anlegen', mitPlan, async () => (await plan()).openAddPlan()],
-  ['Abo verlaengern', mitAbos, async () => (await aboTat()).renewSubscription(/** @type {any} */ (ABO))],
-  ['Abo loeschen', mitAbos, async () => (await aboTat()).deleteSubscription(/** @type {any} */ (ABO))],
-  ['Abo-Einstellungen', mitAbos, async () => (await import(`${seiten}/subscriptions/dialogs/settings.ts`)).openSettingsModal()],
-  ['Abo-Metadaten', mitAbos, async () => (await aboMeta()).openMetadataModal()],
-  ['Abo', mitAbos, async () => (await import(`${seiten}/subscriptions/dialogs/subscription.ts`)).openSubscriptionModal(/** @type {any} */ (ABO))],
-  ['Gruppe archivieren', mitAufteilung, async () => (await gruppeTat()).archiveGroup(1)],
-  ['Gruppe zurueckholen', mitAufteilung, async () => (await gruppeTat()).restoreGroup(1)],
-  ['Gruppe loeschen', mitAufteilung, async () => (await gruppeTat()).deleteGroup(1)],
-  ['Zahlung stornieren', mitAufteilung, async () => (await gruppeTat()).reverseSettlement(6)],
-  ['Gruppe', mitAufteilung, async () => (await gruppeDialog()).openGroupModal(null)],
-  ['Zahlung', mitAufteilung, async () => (await import(`${seiten}/split-expenses/dialogs/settlement.ts`)).openSettlementModal()],
-  ['Mitglied', mitAufteilung, async () => (await mitglied()).openMemberModal()],
-  ['Gast', mitAufteilung, async () => (await mitglied()).openGuestModal()],
-  ['Ausgabe', mitAufteilung, async () => (await import(`${seiten}/split-expenses/dialogs/expense.ts`)).openExpenseModal(/** @type {any} */ (AUSGABE))],
-  ['Dauerausgabe', mitAufteilung, async () => (await import(`${seiten}/split-expenses/dialogs/recurring.ts`)).openRecurringModal(null)],
+  ['Konto', () => ({}), async () => (await konto()).openAccountModal(null), ['Dialog budget.newAccount']],
+  ['Darlehen', () => ({}), async () => (await darlehen()).openLoanModal(null), ['Dialog budget.newLoan']],
+  ['Rate buchen', mitDarlehen, async () => (await darlehen()).markLoanPayment(9), ['POST /budget/loans/9/payments']],
+  ['Darlehen loeschen', mitDarlehen, async () => (await darlehen()).deleteLoan(9), ['Undo budget.loanDeletedToast']],
+  ['Rate loeschen', mitDarlehen, async () => (await darlehen()).deleteLoanPayment(9, 31), ['Undo budget.deletedToast']],
+  ['Bestaetigen', () => ({}), async () => (await buchung()).openConfirmBookingModal(ERWARTET.id), ['Dialog budget.confirmTitle']],
+  ['Buchung loeschen', () => ({}), async () => (await buchung()).deleteEntry(8), ['Undo budget.deletedToast']],
+  ['Serie loeschen', () => ({}), async () => (await import(`${seiten}/budget/dialogs/series.ts`)).deleteEntrySeries(5), ['Undo budget.recurringSeriesDeleted']],
+  ['Kategorien', () => ({}), async () => (await import(`${seiten}/budget/dialogs/category-manager.ts`)).openCategoryManager(), ['Dialog budget.manageCategories']],
+  ['Neue Buchung', () => ({}), async () => (await formular()).openBudgetModal({ mode: 'create' }), ['Dialog budget.newEntry']],
+  ['Buchung bearbeiten', () => ({}), async (page) => (await formular()).openBudgetModal({ mode: 'edit', entry: page.state.entries[0] }), ['Dialog budget.editEntry']],
+  ['Plan anlegen', mitPlan, async () => (await plan()).openAddPlan(), ['Dialog budget.planAddBudget']],
+  ['Abo verlaengern', mitAbos, async () => (await aboTat()).renewSubscription(/** @type {any} */ (ABO)), ['POST /budget/subscriptions/4/renew']],
+  ['Abo loeschen', mitAbos, async () => (await aboTat()).deleteSubscription(/** @type {any} */ (ABO)), ['Undo common.deletedNamed{"name":"Streaming"}']],
+  ['Abo-Einstellungen', mitAbos, async () => (await import(`${seiten}/subscriptions/dialogs/settings.ts`)).openSettingsModal(), ['Dialog subscriptions.settingsTitle']],
+  ['Abo-Metadaten', mitAbos, async () => (await aboMeta()).openMetadataModal(), ['Dialog subscriptions.manageMetadata']],
+  ['Abo', mitAbos, async () => (await import(`${seiten}/subscriptions/dialogs/subscription.ts`)).openSubscriptionModal(/** @type {any} */ (ABO)), ['Dialog subscriptions.editTitle']],
+  ['Gruppe archivieren', mitAufteilung, async () => (await gruppeTat()).archiveGroup(1), ['POST /split-expenses/groups/1/archive', 'Frage splitExpenses.archiveGroupConfirm']],
+  ['Gruppe zurueckholen', mitAufteilung, async () => (await gruppeTat()).restoreGroup(1), ['POST /split-expenses/groups/1/unarchive']],
+  ['Gruppe loeschen', mitAufteilung, async () => (await gruppeTat()).deleteGroup(1), ['DELETE /split-expenses/groups/1', 'Frage splitExpenses.deleteGroupConfirm']],
+  ['Zahlung stornieren', mitAufteilung, async () => (await gruppeTat()).reverseSettlement(6), ['POST /split-expenses/groups/1/settlements/6/reverse', 'Frage splitExpenses.reversePaymentConfirm']],
+  ['Gruppe', mitAufteilung, async () => (await gruppeDialog()).openGroupModal(null), ['Dialog splitExpenses.addGroup']],
+  ['Zahlung', mitAufteilung, async () => (await import(`${seiten}/split-expenses/dialogs/settlement.ts`)).openSettlementModal(), ['Dialog splitExpenses.registerPayment']],
+  ['Mitglied', mitAufteilung, async () => (await mitglied()).openMemberModal(), ['Dialog splitExpenses.addMember']],
+  ['Gast', mitAufteilung, async () => (await mitglied()).openGuestModal(), ['Dialog splitExpenses.createGuest']],
+  ['Ausgabe', mitAufteilung, async () => (await import(`${seiten}/split-expenses/dialogs/expense.ts`)).openExpenseModal(/** @type {any} */ (AUSGABE)), ['Dialog splitExpenses.editExpense']],
+  ['Dauerausgabe', mitAufteilung, async () => (await import(`${seiten}/split-expenses/dialogs/recurring.ts`)).openRecurringModal(null), ['Dialog splitExpenses.recurring.add']],
 ];
 
 test('Nur-lesen: jeder Einstieg in einen Schreibweg (Budget, Abos, Aufteilung) tut nach dem Entzug des Rechts nichts mehr', async () => {
-  for (const [name, options, enter] of EINSTIEGE) {
-    await nurMitRecht(name, options(), null, enter, 'der Einstieg fragt nicht nach dem Recht');
+  for (const [name, options, enter, want] of EINSTIEGE) {
+    await nurMitRecht(name, options(), null, enter, 'der Einstieg fragt nicht nach dem Recht', want);
   }
 });
 
@@ -880,58 +907,63 @@ const dialogVon = (/** @type {string} */ name) => async (/** @type {Page} */ pag
   await settle(20);
   return page.dialog();
 };
-const klick = (/** @type {string} */ selector) => async (/** @type {Page} */ _page, /** @type {FakeEl} */ panel) => {
+// Der Griff traegt seinen Selektor: daraus liest der Vollstaendigkeitsfall unten, was gemessen ist.
+const klick = (/** @type {string} */ selector) => Object.assign(async (/** @type {Page} */ _page, /** @type {FakeEl} */ panel) => {
   const el = /** @type {any} */ (panel.querySelector(selector));
   assert.ok(el, `${selector} fehlt im Dialog`);
   el.click();
-};
-const absenden = (/** @type {string} */ selector) => async (/** @type {Page} */ _page, /** @type {FakeEl} */ panel) => {
+}, { selector });
+const absenden = (/** @type {string} */ selector) => Object.assign(async (/** @type {Page} */ _page, /** @type {FakeEl} */ panel) => {
   const form = /** @type {FakeEl} */ (panel.querySelector(selector));
   assert.ok(form, `${selector} fehlt im Dialog`);
   form.dispatchEvent(event('submit', form));
-};
+}, { selector });
 /** @template {(page: Page) => Promise<FakeEl>} F @param {F} open @param {(panel: FakeEl) => unknown} fill */
-const gefuellt = (open, fill) => async (/** @type {Page} */ page) => { const panel = await open(page); await fill(panel); return panel; };
+const gefuellt = (open, fill) => Object.assign((/** @type {Page} */ page) => open(page), { fill });
 const feld = (/** @type {FakeEl} */ panel, /** @type {string} */ selector, /** @type {string} */ value) => {
   const el = /** @type {any} */ (panel.querySelector(selector));
   assert.ok(el, `${selector} fehlt im Dialog`);
   el.value = value;
 };
 
-/** @type {Array<[string, () => Record<string, unknown>, (page: Page) => unknown, (page: Page, panel: FakeEl) => unknown]>} */
+/** Name, Seite, Dialog oeffnen, Griff, Spur mit Schreibrecht. @type {Array<[string, () => Record<string, unknown>, ((page: Page) => unknown) & { fill?: (panel: FakeEl) => unknown }, ((page: Page, panel: FakeEl) => unknown) & { selector?: string }, string[]]>} */
 const SPEICHERN = [
-  ['Buchung #bm-save', () => ({}), gefuellt(dialogVon('Neue Buchung'), fillExpense), klick('#bm-save')],
-  ['Kategorie im Buchungsdialog', () => ({}), dialogVon('Neue Buchung'), klick('#bm-add-category')],
-  ['Unterkategorie im Buchungsdialog', () => ({}), gefuellt(dialogVon('Neue Buchung'), fillExpense), klick('#bm-add-subcategory')],
-  ['Konto #am-save', () => ({}), gefuellt(dialogVon('Konto'), (panel) => set(panel, 'am-name', 'Bar')), klick('#am-save')],
-  ['Konto #am-archive', () => ({}), kontoDialog, klick('#am-archive')],
-  ['Konto #am-delete', () => ({}), kontoDialog, klick('#am-delete')],
-  ['Bestaetigen #cb-save', () => ({}), dialogVon('Bestaetigen'), klick('#cb-save')],
-  ['Darlehen #lm-save', () => ({}), gefuellt(dialogVon('Darlehen'), (panel) => { set(panel, 'lm-borrower', 'Bank'); set(panel, 'lm-amount', '1200'); set(panel, 'lm-installments', '12'); }), klick('#lm-save')],
-  ['Plan #plan-save', mitPlan, gefuellt(dialogVon('Plan anlegen'), (panel) => set(panel, 'plan-amount', '100')), klick('#plan-save')],
-  ['Plan #plan-delete', mitPlan, planEditor, klick('#plan-delete')],
-  ['Umbuchung #bt-save', mitUmbuchung, umbuchungDialog, klick('#bt-save')],
-  ['Umbuchung #bt-delete', mitUmbuchung, umbuchungDialog, klick('#bt-delete')],
+  ['Buchung #bm-save', () => ({}), gefuellt(dialogVon('Neue Buchung'), fillExpense), klick('#bm-save'), ['POST /budget']],
+  ['Buchung #bm-delete', () => ({}), async (page) => { (await formular()).openBudgetModal({ mode: 'edit', entry: page.state.entries.find((e) => e.id === 8) }); await settle(20); return page.dialog(); }, klick('#bm-delete'), ['Undo budget.deletedToast']],
+  ['Kategorie im Buchungsdialog', () => ({}), dialogVon('Neue Buchung'), klick('#bm-add-category'), ['Overlay']],
+  ['Unterkategorie im Buchungsdialog', () => ({}), gefuellt(dialogVon('Neue Buchung'), fillExpense), klick('#bm-add-subcategory'), ['Overlay']],
+  ['Konto #am-save', () => ({}), gefuellt(dialogVon('Konto'), (panel) => set(panel, 'am-name', 'Bar')), klick('#am-save'), ['POST /budget/accounts']],
+  ['Konto #am-archive', () => ({}), kontoDialog, klick('#am-archive'), ['PUT /budget/accounts/3']],
+  ['Konto #am-delete', () => ({}), kontoDialog, klick('#am-delete'), ['DELETE /budget/accounts/3']],
+  ['Bestaetigen #cb-save', () => ({}), dialogVon('Bestaetigen'), klick('#cb-save'), ['PATCH /budget/41/confirm']],
+  ['Darlehen #lm-save', () => ({}), gefuellt(dialogVon('Darlehen'), (panel) => { set(panel, 'lm-borrower', 'Bank'); set(panel, 'lm-amount', '1200'); set(panel, 'lm-installments', '12'); }), klick('#lm-save'), ['POST /budget/loans']],
+  ['Plan #plan-save', mitPlan, gefuellt(dialogVon('Plan anlegen'), (panel) => set(panel, 'plan-amount', '100')), klick('#plan-save'), ['PUT /budget/plans/housing']],
+  ['Plan #plan-delete', mitPlan, planEditor, klick('#plan-delete'), ['DELETE /budget/plans/food']],
+  ['Umbuchung #bt-save', mitUmbuchung, umbuchungDialog, klick('#bt-save'), ['PUT /budget/transfers/61']],
+  ['Umbuchung #bt-delete', mitUmbuchung, umbuchungDialog, klick('#bt-delete'), ['Undo budget.deletedToast']],
   // Ein Knoten aus einem aelteren Bild haengt nicht mehr unter dem Riegel am Panel.
-  ['Planzeile aus einem aelteren Bild', mitPlan, abgehaengt('.budget-plan-row'), (_page, row) => { /** @type {any} */ (row).click(); }],
-  ['Rate bearbeiten aus einem aelteren Bild', mitDarlehen, abgehaengt('[data-action="loan-payment-edit"][data-payment-id="31"]'), (_page, button) => { /** @type {any} */ (button).click(); }],
-  ['Abo', mitAbos, gefuellt(dialogVon('Abo'), (panel) => { /** @type {any} */ (panel.querySelector('#subscription-logo')).files = []; }), absenden('#subscription-form')],
-  ['Abo-Einstellungen', mitAbos, dialogVon('Abo-Einstellungen'), absenden('#subscriptions-settings-form')],
-  ['Abo-Kategorie anlegen', mitAbos, gefuellt(dialogVon('Abo-Metadaten'), (panel) => feld(panel, '#subscription-new-category', 'Sport')), klick('#subscription-add-category')],
-  ['Zahlungsart anlegen', mitAbos, gefuellt(dialogVon('Abo-Metadaten'), (panel) => feld(panel, '#subscription-new-method', 'Bar')), klick('#subscription-add-method')],
-  ['Abo-Kategorie umbenennen', mitAbos, gefuellt(dialogVon('Abo-Metadaten'), (panel) => feld(panel, '.subscriptions-metadata-edit-name', 'Klang')), klick('[data-act="save"]')],
-  ['Abo-Kategorie loeschen', mitAbos, dialogVon('Abo-Metadaten'), klick('[data-act="delete"]')],
+  ['Planzeile aus einem aelteren Bild', mitPlan, abgehaengt('.budget-plan-row'), (_page, row) => { /** @type {any} */ (row).click(); }, ['Dialog budget.categoryFood']],
+  ['Rate bearbeiten aus einem aelteren Bild', mitDarlehen, abgehaengt('[data-action="loan-payment-edit"][data-payment-id="31"]'), (_page, button) => { /** @type {any} */ (button).click(); }, ['Dialog budget.editEntry', 'GET /budget?loan_id=9']],
+  ['Abo', mitAbos, gefuellt(dialogVon('Abo'), (panel) => { /** @type {any} */ (panel.querySelector('#subscription-logo')).files = []; }), absenden('#subscription-form'), ['PUT /budget/subscriptions/4']],
+  ['Abo #subscription-delete', mitAbos, dialogVon('Abo'), klick('#subscription-delete'), ['Undo common.deletedNamed{"name":"Streaming"}']],
+  ['Abo-Einstellungen', mitAbos, dialogVon('Abo-Einstellungen'), absenden('#subscriptions-settings-form'), ['PUT /budget/subscriptions/settings']],
+  ['Abo-Kategorie anlegen', mitAbos, gefuellt(dialogVon('Abo-Metadaten'), (panel) => feld(panel, '#subscription-new-category', 'Sport')), klick('#subscription-add-category'), ['POST /budget/subscriptions/categories', 'Dialog subscriptions.manageMetadata']],
+  ['Zahlungsart anlegen', mitAbos, gefuellt(dialogVon('Abo-Metadaten'), (panel) => feld(panel, '#subscription-new-method', 'Bar')), klick('#subscription-add-method'), ['POST /budget/subscriptions/payment-methods', 'Dialog subscriptions.manageMetadata']],
+  ['Abo-Kategorie umbenennen', mitAbos, gefuellt(dialogVon('Abo-Metadaten'), (panel) => feld(panel, '.subscriptions-metadata-edit-name', 'Klang')), klick('[data-act="save"]'), ['PUT /budget/subscriptions/categories/1', 'Dialog subscriptions.manageMetadata']],
+  ['Abo-Kategorie loeschen', mitAbos, dialogVon('Abo-Metadaten'), klick('[data-act="delete"]'), ['DELETE /budget/subscriptions/categories/1', 'Dialog subscriptions.manageMetadata']],
+  ['Abo-Kategorie nach unten', mitAbos, dialogVon('Abo-Metadaten'), klick('[data-move="1"]'), ['PUT /budget/subscriptions/meta/order', 'Dialog subscriptions.manageMetadata']],
+  ['Abo-Kategorie nach oben', mitAbos, dialogVon('Abo-Metadaten'), klick('[data-id="2"] [data-move="-1"]'), ['PUT /budget/subscriptions/meta/order', 'Dialog subscriptions.manageMetadata']],
   ['Abo-Kategorien ordnen', mitAbos, dialogVon('Abo-Metadaten'), async (_page, panel) => {
     await (await import(`${seiten}/subscriptions/dialogs/metadata-rows.ts`)).persistMetaOrder(/** @type {any} */ (panel.querySelector('#subscription-category-list')), [2, 1]);
-  }],
-  ['Gruppe', mitAufteilung, gefuellt(dialogVon('Gruppe'), (panel) => feld(panel, '[name="name"]', 'Urlaub')), absenden('#split-group-form')],
-  ['Mitglied', mitAufteilung, dialogVon('Mitglied'), absenden('#split-member-form')],
-  ['Gast', mitAufteilung, gefuellt(dialogVon('Gast'), (panel) => { feld(panel, '[name="display_name"]', 'Gast'); feld(panel, '[name="password"]', 'test-passwort'); }), absenden('#split-guest-form')],
-  ['Zahlung', mitAufteilung, gefuellt(dialogVon('Zahlung'), (panel) => { feld(panel, '[name="amount"]', '5'); feld(panel, '[name="payer_id"]', '1'); feld(panel, '[name="payee_id"]', '2'); }), absenden('#split-settlement-form')],
-  ['Ausgabe', mitAufteilung, dialogVon('Ausgabe'), absenden('#split-expense-form')],
-  ['Ausgabe loeschen', mitAufteilung, dialogVon('Ausgabe'), klick('#split-delete-expense')],
-  ['Dauerausgabe', mitAufteilung, gefuellt(dauerDialog, (panel) => feld(panel, '[name="title"]', 'Fenster')), absenden('#split-recurring-form')],
-  ['Dauerausgabe loeschen', mitAufteilung, dauerDialog, klick('#split-delete-recurring')],
+  }, ['PUT /budget/subscriptions/meta/order', 'Dialog subscriptions.manageMetadata']],
+  ['Gruppe', mitAufteilung, gefuellt(dialogVon('Gruppe'), (panel) => feld(panel, '[name="name"]', 'Urlaub')), absenden('#split-group-form'), ['POST /split-expenses/groups']],
+  ['Mitglied', mitAufteilung, dialogVon('Mitglied'), absenden('#split-member-form'), ['POST /split-expenses/groups/1/members']],
+  ['Gast', mitAufteilung, gefuellt(dialogVon('Gast'), (panel) => { feld(panel, '[name="display_name"]', 'Gast'); feld(panel, '[name="password"]', 'test-passwort'); }), absenden('#split-guest-form'), ['POST /split-expenses/groups/1/guests']],
+  ['Zahlung', mitAufteilung, gefuellt(dialogVon('Zahlung'), (panel) => { feld(panel, '[name="amount"]', '5'); feld(panel, '[name="payer_id"]', '1'); feld(panel, '[name="payee_id"]', '2'); }), absenden('#split-settlement-form'), ['POST /split-expenses/groups/1/settlements']],
+  ['Ausgabe', mitAufteilung, dialogVon('Ausgabe'), absenden('#split-expense-form'), ['PUT /split-expenses/expenses/12']],
+  ['Ausgabe loeschen', mitAufteilung, dialogVon('Ausgabe'), klick('#split-delete-expense'), ['Undo common.deletedNamed{"name":"Pizza"}']],
+  ['Dauerausgabe', mitAufteilung, gefuellt(dauerDialog, (panel) => feld(panel, '[name="title"]', 'Fenster')), absenden('#split-recurring-form'), ['PUT /split-expenses/recurring/13']],
+  ['Dauerausgabe loeschen', mitAufteilung, dauerDialog, klick('#split-delete-recurring'), ['DELETE /split-expenses/recurring/13']],
 ];
 /** @param {Page} page */
 async function kontoDialog(page) { (await konto()).openAccountModal(page.state.accounts[0]); return page.dialog(); }
@@ -951,10 +983,62 @@ async function planEditor(page) { await page.tap('.budget-plan-row'); return pag
 /** @param {Page} page */
 async function dauerDialog(page) { (await import(`${seiten}/split-expenses/dialogs/recurring.ts`)).openRecurringModal(/** @type {any} */ (DAUER)); return page.dialog(); }
 
-test('Nur-lesen: jedes Speichern und Loeschen im schon offenen Dialog (Budget, Abos, Aufteilung) fragt auch', async () => {
-  for (const [name, options, open, act] of SPEICHERN) {
-    await nurMitRecht(name, options(), open, act, 'schreibt, ohne nach dem Recht zu fragen');
+test('Nur-lesen: Speichern und Loeschen im schon offenen Dialog (Budget, Abos, Aufteilung) fragt auch - je Griff der Tabelle', async () => {
+  for (const [name, options, open, act, want] of SPEICHERN) {
+    await nurMitRecht(name, options(), open, act, 'schreibt, ohne nach dem Recht zu fragen', want);
   }
+});
+
+/** Griffe in den Dialogen, die nichts schreiben; "Abbrechen" erkennt der Fall an seiner Beschriftung. @type {Record<string, string>} */
+const OHNE_SCHREIBEN = {
+  '#type-expense': 'Typwahl im Formular', '#type-income': 'Typwahl im Formular', '#type-loan': 'Typwahl im Formular', '#type-transfer': 'Typwahl im Formular',
+  '.color-swatch': 'Farbwahl im Formular', '[role="option"]': 'Auswahl im Formular', '.doc-attach__action': 'Belegwahl: geschrieben wird mit dem Formular',
+  '#subscription-logo-button': 'oeffnet die Dateiauswahl', '#subscription-find-logo': 'oeffnet die Logo-Suche (Grenze im Kopf des Abschnitts)',
+  '#split-new-guest': 'oeffnet den Gast-Dialog (Einstieg "Gast")', '#subscriptions-metadata-close': 'schliesst',
+  '[data-act="edit"]': 'klappt die Zeile zum Bearbeiten auf', '.popover-menu__trigger': 'oeffnet das Zeilenmenue',
+  '.subscriptions-metadata-row__handle': 'Ziehen und Pfeiltasten enden in persistMetaOrder (Zeile "Abo-Kategorien ordnen")',
+};
+/** Der Name eines Griffs: id, sonst sein Haken, sonst die Klasse, an der OHNE_SCHREIBEN ihn kennt. @param {FakeEl} el */
+const griff = (el) => {
+  if (el.id) return `#${el.id}`;
+  for (const attr of ['data-act', 'data-move']) if (el.getAttribute(attr) != null) return `[${attr}="${el.getAttribute(attr)}"]`;
+  if (el.getAttribute('role') === 'option') return '[role="option"]';
+  const classes = String(el.className).split(' ').map((c) => `.${c}`);
+  return classes.find((c) => c in OHNE_SCHREIBEN) ?? classes.join('');
+};
+
+test('Nur-lesen: jedes Formular und jeder Knopf eines Dialogs steht in der Tabelle der Schreibgriffe oder als Ausnahme', async () => {
+  // Ein neuer Schreibgriff in einem bekannten Dialog faellt sonst still aus der Messung oben.
+  const measured = new Set(SPEICHERN.flatMap(([, , , act]) => act.selector?.split(' ').at(-1) ?? []));
+  /** @type {Array<[string, () => Record<string, unknown>, (page: Page) => unknown]>} */
+  const dialoge = [
+    ...EINSTIEGE.filter(([name]) => name !== 'Kategorien').map(([name, options]) => /** @type {[string, () => Record<string, unknown>, (page: Page) => unknown]} */ ([name, options, async (page) => {
+      await /** @type {any} */ (EINSTIEGE.find(([n]) => n === name))[2](page);
+      await settle(20);
+      return page.opened.length ? page.dialog() : null; // Loeschen, Archivieren: kein Dialog
+    }])),
+    ['Konto bearbeiten', () => ({}), kontoDialog], ['Umbuchung', mitUmbuchung, umbuchungDialog],
+    ['Plan bearbeiten', mitPlan, planEditor], ['Dauerausgabe bearbeiten', mitAufteilung, dauerDialog],
+  ];
+  /** @type {Set<string>} */
+  const seen = new Set();
+  /** @type {string[]} */
+  const missing = [];
+  for (const [name, options, open] of dialoge) {
+    await withBudget({ entries: [ERWARTET, ...SERIE_IM_MONAT], accounts: ZWEI_KONTEN, globals: { FormData: FormularDaten }, ...options() }, async (page) => {
+      const panel = /** @type {FakeEl | null} */ (await open(page));
+      for (const el of panel?.querySelectorAll('form, button') ?? []) {
+        // Der Absende-Knopf gehoert zu seinem Formular.
+        if (el.tagName.toLowerCase() === 'button' && el.getAttribute('type') === 'submit' && el.closest('form')) continue;
+        if (String(el.textContent).trim() === 'common.cancel' || el.getAttribute('aria-label') === 'common.cancel') continue;
+        const key = griff(el);
+        seen.add(key);
+        if (!measured.has(key) && !(key in OHNE_SCHREIBEN)) missing.push(`${name}: ${key}`);
+      }
+    });
+  }
+  assert.deepEqual([...new Set(missing)], [], 'in SPEICHERN messen, oder mit Grund in OHNE_SCHREIBEN nennen');
+  assert.deepEqual([...measured, ...Object.keys(OHNE_SCHREIBEN)].filter((key) => !seen.has(/** @type {string} */ (key))), [], 'ein genannter Griff steht in keinem Dialog mehr');
 });
 
 // --------------------------------------------------------

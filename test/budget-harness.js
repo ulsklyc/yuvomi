@@ -246,7 +246,10 @@ export async function renderBudget({
   let budgetStart = null;
   /** @type {Promise<void>} */
   let rendered = Promise.resolve();
+  /** Geloeschte, deren Rueckgaengig noch offen ist (Abos, Aufteilung): Modulzustand wie budgetMod. @type {Set<number>[]} */
+  let pending = [];
   const undo = () => {
+    for (const set of pending) set.clear();
     if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
     if (budgetMod && budgetStart) Object.assign(budgetMod, structuredClone(budgetStart));
     clearPermissions();
@@ -260,6 +263,10 @@ export async function renderBudget({
     page = await import('../public/pages/budget/index.ts');
     ({ budgetMod } = await import('../public/pages/budget/state.ts'));
     budgetStart = await pristineBudgetMod();
+    pending = [
+      (await import('../public/pages/subscriptions/state.ts')).pendingDeletes,
+      (await import('../public/pages/split-expenses/data.ts')).pendingExpenseDeletes,
+    ];
     pageState = page.__test.state;
     pageStart ??= structuredClone(pageState);
     Object.assign(pageState, structuredClone(pageStart), { activeTab: tab });

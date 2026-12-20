@@ -582,12 +582,14 @@ test('jede Gedankenstrich-Ausnahme trifft einen Wert, der den Strich wirklich tr
 
 // Ein leerer Wert steht als leere Beschriftung in der Oberflaeche; Schluessel und
 // Platzhalter stimmen dabei. Die eine Ausnahme ist ein Zusatz, den nur manche Sprachen
-// haben (timeSuffix: "Uhr").
-test('kein Locale-Wert ist leer', () => {
+// haben (timeSuffix: "Uhr") - in de, der Referenz und Rueckfall-Locale, steht er. Ein
+// Wert, der kein Text ist (null, Zahl, Liste), zeichnete sich als "null" oder "3".
+test('jeder Locale-Wert ist Text und nicht leer', () => {
   const hits = [];
   for (const locale of LOCALES) {
     for (const [key, value] of flatten(JSON.parse(readLocale(locale)))) {
-      if (key !== 'calendar.timeSuffix' && !String(value).trim()) hits.push(`${locale}: ${key}`);
+      const mayBeEmpty = key === 'calendar.timeSuffix' && locale !== 'de';
+      if (typeof value !== 'string' || (!mayBeEmpty && !value.trim())) hits.push(`${locale}: ${key}`);
     }
   }
   assert.deepEqual(hits, []);
