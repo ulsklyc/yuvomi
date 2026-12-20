@@ -12,7 +12,7 @@
   flex-direction: column;
   /* Platz lesen, nicht nachrechnen: die Kette .app-content → .page-transition
    * reicht ihn durch, inklusive der FAB-Zone. Die Tab-Leiste zieht ihre Höhe
-   * zusätzlich ab (siehe .has-kitchen-tabs in kitchen-tabs.css). */
+   * zusätzlich ab (siehe .has-kitchen-tabs .pantry-page unten). */
   height: 100%;
   overflow: hidden;
 }
