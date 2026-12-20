@@ -99,6 +99,13 @@ export interface PantryIntent {
   timer: ReturnType<typeof setTimeout> | undefined;
   keepalive: boolean;
   base: number;
+  /**
+   * What the steps before this one sent and got no answer for (#3417): the
+   * stock is `base` or one of these. One array per chain of steps, shared by
+   * every step that replaced another; a step tapped on a settled row starts
+   * a new one.
+   */
+  sent: number[];
   flush: () => void;
 }
 

@@ -6,6 +6,7 @@
  * it sets the globals the page modules read when they load.
  */
 import assert from 'node:assert/strict';
+import { MAX_PANTRY_QUANTITY } from '../public/shared/pantry-units.js';
 
 /** The stubs read globals; untyped on purpose, like the API answers they stand for. */
 export const G = /** @type {any} */ (globalThis);
@@ -188,7 +189,7 @@ export function stubServer(quantity) {
       try {
         if (path.endsWith('/take/undo')) {
           await transit('undo');
-          server.quantity += body.amount;
+          server.quantity = Math.min(MAX_PANTRY_QUANTITY, server.quantity + body.amount);
           server.log.push(`undo +${body.amount} -> ${server.quantity}`);
           return await answerOf('undo', { data: row() });
         }
@@ -205,7 +206,7 @@ export function stubServer(quantity) {
           return await answerOf('take', seenKeys.get(key));
         }
         const taken = Math.min(server.quantity, body.amount);
-        server.quantity -= taken;
+        server.quantity = Math.round((server.quantity - taken) * 100) / 100;
         server.log.push(`take -${taken} -> ${server.quantity}`);
         const answer = { data: row(), taken };
         if (key) seenKeys.set(key, answer);
@@ -239,7 +240,7 @@ export function stubServer(quantity) {
           server.cut.patch = false;
           throw Object.assign(new Error('connection lost'), { status: 0, data: {} });
         }
-        return { data: row() };
+        return await answerOf('patch', { data: row() });
       } finally {
         server.open -= 1;
       }

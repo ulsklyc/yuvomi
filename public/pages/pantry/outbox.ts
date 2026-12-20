@@ -169,6 +169,11 @@ export function takeParkedSteps(user: number | null, stays: (entry: PantryParked
   return list.filter((e) => !kept.includes(e) && e.user === user);
 }
 
+/** Whether a step of this user for the batch is still parked, left for a later load. */
+export function stillParked(batch: number, user: number | null): boolean {
+  return readAll().some((e) => e.batch === batch && e.user === user);
+}
+
 /** Whether a parked step is too old (or from a clock ahead) to be written; it is only told then. */
 export function parkedTooOld(entry: PantryParkedStep, now: number): boolean {
   return now - entry.at < 0 || now - entry.at > OUTBOX_MAX_AGE_MS;

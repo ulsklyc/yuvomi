@@ -6613,6 +6613,8 @@
         "takenAll": "‘{{name}}’ is op: {{quantity}} afgenomen.",
         "takenNothing": "Er was niets meer over van ‘{{name}}’.",
         "parkedStepDropped": "Je wijziging aan ‘{{name}}’ kon niet worden verzonden voordat de pagina werd gesloten. Controleer de voorraad.",
+        "parkedStepsDropped": "Je wijzigingen aan {{names}} konden niet worden verzonden voordat de pagina werd gesloten. Controleer de voorraad.",
+        "stepDropped": "Je wijziging aan ‘{{name}}’ is niet doorgevoerd, omdat de voorraad intussen is veranderd. Controleer de voorraad.",
         "toShoppingAll": "Alles op de boodschappenlijst",
         "bulkPillLabel": "{{count}} artikelen bijna op",
         "bulkPillLabel_one": "1 artikel bijna op",
