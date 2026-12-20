@@ -19801,7 +19801,35 @@ const SCHLIESS_FASSADEN = ['closeDetailView'];
  */
 const ERGEBNIS_DIALOGE = ['promptModal', 'confirmModal', 'selectModal', 'confirmOverModal'];
 
-function schliessNamen(lines) {
+/**
+ * Die Namen, unter denen ein Stueck TypeScript den Griff eines Dialogs fuehrt,
+ * an ihrem Typ erkannt: `dialog?: DialogHandle`, `let handle: DialogHandle | null`.
+ * @param {string} ts der Quelltext MIT seinen Typen
+ * @returns {string[]}
+ */
+const griffNamen = (ts) => [...ts.matchAll(/\b([A-Za-z_]\w*)\??\s*:\s*DialogHandle\b/g)].map((m) => m[1]);
+
+/**
+ * Dieselben Namen fuer eine Seite. `read()` liefert einen Seitenordner ohne
+ * Typen, ein Griff, der als Parameter ankommt (`submitTake(..., dialog)` im
+ * Vorrat), ist dort nicht mehr zu erkennen - also aus den Dateien selbst.
+ * @type {Map<string, string[]>}
+ */
+const griffeJeSeite = new Map();
+/** @param {string} datei @returns {string[]} */
+function seitenGriffe(datei) {
+  const ordner = datei in BUDGET_FORMER_FILES ? 'budget' : datei.replace(/\.js$/, '');
+  if (!griffeJeSeite.has(ordner)) {
+    const dir = `../public/pages/${ordner}/`;
+    /** @type {string[]} */
+    const teile = existsSync(new URL(dir, import.meta.url)) ? walkFrontendFiles(dir).filter((/** @type {string} */ f) => f.endsWith('.ts')) : [];
+    griffeJeSeite.set(ordner, teile.flatMap((f) => griffNamen(readFileSync(new URL(f, import.meta.url), 'utf8'))));
+  }
+  return griffeJeSeite.get(ordner) ?? [];
+}
+
+/** @param {string[]} lines @param {string[]} [griffe] Namen, die schon als Griff bekannt sind (seitenGriffe) */
+function schliessNamen(lines, griffe = []) {
   const namen = new Set(['closeModal', ...SCHLIESS_FASSADEN, ...ERGEBNIS_DIALOGE]);
   const quelle = lines.join('\n');
   // Every import of modal.js: a folder page read as one text (pageSource) imports it once per part.
@@ -19818,9 +19846,9 @@ function schliessNamen(lines) {
   }
   // DER GRIFF EINES DIALOGS (Phase 4, B3): `openModal()` gibt ihn zurueck, und
   // `dialog.close({ force: true })` schliesst genau diesen. Gezaehlt wird nur ein
-  // Name, der diese Rueckgabe bekommt - `source.close()` gehoert nicht dazu. Die
-  // Typen sind hier schon abgestreift; ein Griff, der nur als Parameter unter
-  // einem ANDEREN Namen ankommt, bleibt ungesehen.
+  // Name, der diese Rueckgabe bekommt oder den die Seite als DialogHandle typt
+  // (`griffe`) - `source.close()` gehoert nicht dazu.
+  for (const name of griffe) namen.add(`${name}\\??\\.close`);
   const oeffner = ['openModal', ...[...quelle.matchAll(/\bopenModal\s+as\s+([A-Za-z_]\w*)/g)].map((m) => m[1])];
   for (const m of quelle.matchAll(new RegExp(`\\b([A-Za-z_]\\w*)\\s*=\\s*(?:${oeffner.join('|')})\\s*\\(`, 'g'))) {
     namen.add(`${m[1]}\\??\\.close`);
@@ -19833,7 +19861,7 @@ function schliessNamen(lines) {
  *
  * Kein Methodenaufruf: seit `close` dazugehoert, waere `source.close()` sonst ein
  * Schliessen dieser Schicht. Die eine Ausnahme ist der Griff eines Dialogs, den
- * schliessNamen() an seiner Herkunft erkennt und samt `.close` nennt.
+ * schliessNamen() an Herkunft oder Typ erkennt und samt `.close` nennt.
  */
 function istSchliessen(zeile, namen) {
   for (const n of namen) if (new RegExp(`(?<![.\\w$])${n}\\s*\\(`).test(zeile)) return true;
@@ -20122,7 +20150,7 @@ const DEKLARATIONS_KOPF = /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?functio
 function fokusLuecken(datei, lines) {
   const fehlend = [];
   const wrapper = rendererIn(lines);
-  const schliesst = schliessNamen(lines);
+  const schliesst = schliessNamen(lines, seitenGriffe(datei));
   // Ein Schliessen ist kein Neuaufbau. `abgewarteteParameter` sammelt das
   // `close` einer Detailansicht-Aktion als abgewarteten Rueckruf ein - im
   // Einzeiler `async ({ close }) => { await close(…); … }` hielte der Guard das
@@ -20276,7 +20304,7 @@ test('ein Handler, der bei offenem Dialog asynchron rendert, zieht den Fokus nac
           const fenster = blockAb(lines, j);
           if (!fenster.some((x) => istNeuaufbau(x, wrapper))) continue;
           // closeModal dazwischen: der synchrone Fall, den der Frame abdeckt.
-          if (fenster.some((x) => istSchliessen(x, schliessNamen(lines)))) continue;
+          if (fenster.some((x) => istSchliessen(x, schliessNamen(lines, seitenGriffe(datei))))) continue;
           if (fenster.some((x) => /refocusAfterRender\s*\(/.test(x))) continue;
           fehlend.push(`${datei}:${j + 1} (${lines[j].trim().slice(0, 44)})`);
         }
@@ -20397,7 +20425,7 @@ test('kein refocusAfterRender ohne ein Schliessen, auf das es sich beziehen kann
     const basis = new URL(`${dir}/`, import.meta.url);
     for (const datei of flatJsWithFolderPages(dir, basis)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
-      const schliesst = schliessNamen(lines);
+      const schliesst = schliessNamen(lines, seitenGriffe(datei));
       const grenzen = [];
       lines.forEach((l, i) => { if (/^(?:export )?(?:async )?function [A-Za-z_]/.test(l)) grenzen.push(i); });
       lines.forEach((zeile, i) => {
@@ -20805,6 +20833,13 @@ test('Ergebnis-Dialoge zaehlen als Schliessen, abgewartete Parameter als Neuaufb
   assert.ok(istSchliessen('    dialog?.close({ force: true });', griff));
   assert.ok(!istSchliessen('    source.close();', griff));
   assert.ok(!istSchliessen('    this.dialog.close();', griff));
+
+  // Als Parameter kommt er nur mit seinem Typ an, und den kennt die Seite.
+  const getypt = griffNamen('export async function f(a: A | null, dialog: DialogHandle | null = null, b?: B) {}\nlet handle: DialogHandle;');
+  assert.deepEqual(getypt, ['dialog', 'handle']);
+  assert.ok(istSchliessen('    dialog?.close({ force: true });', schliessNamen([], getypt)));
+  // Der Vorrat schliesst in submitTake() ueber einen solchen Parameter.
+  assert.ok(istSchliessen('    dialog?.close({ force: true });', schliessNamen([], seitenGriffe('pantry.js'))));
 
   const quelle = [
     'function renderKonto(container, konto, refresh) {',

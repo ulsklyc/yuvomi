@@ -134,12 +134,14 @@ test('Zuordnen: der Sammeldialog schickt das Produkt je gewaehlter Zutat, danach
   await withRecipes({ answers }, async ({ pane, tap, openDialog, asked, bodies }) => {
     await tap('[data-action="match-ingredients"]', pane());
     const { panel } = await openDialog();
-    at(panel, '#pantry-bulk-match-0').value = '34';
-    at(panel, '#pantry-bulk-match-1').value = '';
+    // Das ERSTE Feld bleibt leer: wer nach der Stelle in der Auswahl statt nach dem Feld zaehlt, trifft die falsche Zutat.
+    at(panel, '#pantry-bulk-match-0').value = '';
+    at(panel, '#pantry-bulk-match-1').value = '34';
     await tap('#pantry-bulk-match-save', panel);
     assert.deepEqual(asked.filter((path) => path.startsWith('PUT')), ['PUT /recipes/12/ingredient-match'], 'die leere Auswahl schickt nichts');
-    assert.deepEqual(bodies.at(-1), { name: 'Kokosmilch', pantryProductId: 34 });
-    assert.deepEqual(all(pane(), '.recipe-detail__ingredient-match').map((el) => el.textContent), ['Rote Linsen', 'Kokosmilch']);
+    assert.deepEqual(bodies.at(-1), { name: 'Limette', pantryProductId: 34 });
+    assert.deepEqual(all(pane(), '.recipe-detail__ingredient').map((row) => row.querySelector('.recipe-detail__ingredient-match')?.textContent ?? null),
+      ['Rote Linsen', null, 'Kokosmilch']);
     assert.equal(at(pane(), '[data-action="match-ingredients"]').textContent, 'recipes.ingredientMatchOpen{"count":1}');
   });
 });
@@ -232,6 +234,11 @@ test('R24 S9: „Diese Woche geplant" steht nur, wenn nicht alle Rezepte geplant
   });
   await withRecipes({ meals: [{ recipe_id: 8 }, { recipe_id: 12 }, { recipe_id: 5 }] }, ({ container }) => {
     assert.deepEqual(plannedRows(container), []);
+  });
+  // Gemessen an der ganzen Sammlung, nicht an der Suche: ein Treffer verliert sein Wort nicht, weil er allein steht.
+  await withRecipes({ meals: [{ recipe_id: 8 }], preset: { query: 'Nudeln' } }, ({ container, rows }) => {
+    assert.deepEqual(rows(), ['Auflauf'], 'Vorbedingung: die Suche laesst eine Zeile');
+    assert.deepEqual(plannedRows(container), ['Auflauf']);
   });
 });
 
@@ -339,10 +346,51 @@ test('Formular: „Zutat hinzufuegen" ist der sekundaere Knopf mit dem Plus zuer
     const { panel } = await openDialog();
     const add = at(panel, '#recipe-add-ingredient');
     assert.deepEqual([...add.classList].filter((cls) => cls.startsWith('btn')), ['btn', 'btn--secondary']);
-    assert.equal(at(add, ':scope > *').dataset.lucide, 'plus');
+    // Der erste Knoten mit Inhalt, Text eingeschlossen; Kommentare sind die Marken von lit.
+    const first = [...add.childNodes].find((node) => node.nodeType !== 8 && (node.nodeType !== 3 || node.textContent.trim()));
+    assert.equal(first.dataset?.lucide, 'plus');
     assert.equal(all(panel, '.ingredient-row').length, 3);
     await tap('#recipe-add-ingredient', panel);
     assert.deepEqual(all(panel, '.ingredient-row__name').map((el) => el.value), ['Linsen', 'Kokosmilch', 'Limette', '']);
+  });
+});
+
+// ── Schliessen ohne Anfrage ─────────────────────────────────────────────────
+
+test('Abbrechen schliesst jeden Dialog OHNE force: die Frage nach ungespeicherten Aenderungen bleibt (#1997: nur den eigenen)', async () => {
+  for (const [open, cancel] of [
+    ['#recipes-detail-edit', '#recipe-cancel'],
+    ['[data-action="match-ingredient"]', '#pantry-match-cancel'],
+    ['[data-action="match-ingredients"]', '#pantry-bulk-match-cancel'],
+  ]) {
+    await withRecipes({}, async ({ pane, tap, openDialog, closed, asked }) => {
+      await tap(open, pane());
+      const { panel } = await openDialog();
+      const before = asked.length;
+      assert.deepEqual(closed, [], `${cancel}: Vorbedingung: noch offen`);
+      await tap(cancel, panel);
+      assert.deepEqual(closed, [{ context: 'test-modal-context' }], cancel);
+      assert.equal(asked.length, before, `${cancel}: keine Anfrage`);
+    });
+  }
+});
+
+test('Loeschen im Formular und ein Sammeldialog ohne Auswahl schliessen MIT force, ohne Anfrage', async () => {
+  await withRecipes({}, async ({ container, pane, tap, openDialog, closed, asked }) => {
+    await tap('#recipes-detail-edit', pane());
+    const { panel } = await openDialog();
+    await tap('#recipe-delete', panel);
+    assert.deepEqual(closed, [{ force: true, context: 'test-modal-context' }]);
+    assert.deepEqual(all(container, '.recipe-row-item').filter((row) => row.style.display === 'none').map((row) => row.dataset.id), ['12'], 'seine Zeile ist sofort weg');
+    assert.deepEqual(asked.filter((path) => path.startsWith('DELETE')), [], 'geloescht wird erst nach der Frist');
+  });
+  await withRecipes({}, async ({ pane, tap, openDialog, closed, asked }) => {
+    await tap('[data-action="match-ingredients"]', pane());
+    const { panel } = await openDialog();
+    for (const field of ['#pantry-bulk-match-0', '#pantry-bulk-match-1']) at(panel, field).value = '';
+    await tap('#pantry-bulk-match-save', panel);
+    assert.deepEqual(closed, [{ force: true, context: 'test-modal-context' }]);
+    assert.deepEqual(asked.filter((path) => path.startsWith('PUT')), []);
   });
 });
 

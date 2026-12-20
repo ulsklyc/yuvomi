@@ -10,7 +10,7 @@
  * weil die Lader der Seite jeden Fehler fangen, merkt sich `unknown` ihn dazu:
  * withRecipes() scheitert daran, auch wenn die Seite weiterlaeuft. Ob die
  * Detailspalte steht, entscheidet `split`. `opened` sammelt, was openModal()
- * bekam, `sheets` jede Leseansicht, `toasts` jeden Toast. Einen Dialog zeichnet
+ * bekam, `closed` die Optionen jedes Schliessens samt dem Dialog (`context`), `sheets` jede Leseansicht, `toasts` jeden Toast. Einen Dialog zeichnet
  * `openDialog()`. `disabled` nennt die abgeschalteten Module. Layout gibt es nicht.
  *
  * Ausfuehren: keine eigene Suite - Helfer von test-recipes-page.js (Loader
@@ -163,6 +163,8 @@ export async function renderRecipes({
   /** @type {any[]} */
   const opened = [];
   /** @type {any[]} */
+  const closed = [];
+  /** @type {any[]} */
   const sheets = [];
   /** @type {unknown[]} */
   const docked = [];
@@ -175,7 +177,7 @@ export async function renderRecipes({
     __mountKitchenSearchTrailing: kitchenTabs.mountKitchenSearchTrailing,
     __apiStub: { get: call('GET'), post: call('POST'), put: call('PUT'), patch: call('PATCH'), delete: call('DELETE') },
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },
-    __closeModal: () => true,
+    __closeModal: (/** @type {unknown} */ opts) => { closed.push(opts ?? {}); return true; },
     __openDetailView: (/** @type {unknown} */ opts) => { sheets.push(opts); },
     __dockNextModal: (/** @type {unknown} */ el) => { docked.push(el); },
     __reportFieldError: (/** @type {unknown} */ el, /** @type {string} */ message) => { fieldErrors.push([el, message]); },
@@ -184,12 +186,15 @@ export async function renderRecipes({
   const page = await import('../public/pages/recipes/index.ts');
   const state = /** @type {any} */ (page.__test.state);
   Object.assign(state, freshState(), preset);
+  // Ein Loeschen, dessen Frist kein Fall abwartet, verbirgt sein Rezept sonst im naechsten.
+  const { _pendingDeleteIds } = await import('../public/pages/recipes/state.ts');
+  _pendingDeleteIds.clear();
   const controller = new AbortController();
   await page.render(/** @type {any} */ (container), { signal: controller.signal });
   await settle();
 
   return {
-    container, doc: s.doc, asked, bodies, unknown, opened, sheets, docked, fieldErrors, toasts, state, recipes: page.__test,
+    container, doc: s.doc, asked, bodies, unknown, opened, closed, sheets, docked, fieldErrors, toasts, state, recipes: page.__test,
     /** Die Titel der Liste in ihrer Reihenfolge. */
     rows: () => container.querySelectorAll('.recipe-row-item .list-row__name').map((/** @type {FakeElement} */ el) => el.textContent),
     /** Die Detailspalte. */

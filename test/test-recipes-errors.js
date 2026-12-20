@@ -401,7 +401,7 @@ test('Seite: eine Zutat zuordnen - der Fall wird sein Satz; "gibt es nicht mehr"
     }));
     const label = `${err.status} ${err.data.reason ?? ''}`;
     assert.deepEqual(toasts, [[expected, 'danger']], label);
-    assert.equal(closed.length, art === 'gone' ? 1 : 0, `${label}: geschlossen`);
+    assert.deepEqual(closed.map((/** @type {any} */ c) => c.force), art === 'gone' ? [true] : [], `${label}: geschlossen, ohne Rueckfrage`);
     assert.equal(reloaded(gets), false, `${label}: nachgeladen ${gets.join(', ')}`);
     assert.deepEqual(stand, standNach(was), `${label}: der Stand danach`);
     const select = panel.querySelector('#pantry-match-select');
@@ -463,7 +463,7 @@ test('Seite: mehrere Zutaten zuordnen - derselbe Weg; die weggefallene Vorratsze
     }));
     const label = `${err.status} ${err.data.reason ?? ''}`;
     assert.deepEqual(toasts, [[expected, 'danger']], label);
-    assert.equal(closed.length, art === 'gone' ? 1 : 0, `${label}: geschlossen`);
+    assert.deepEqual(closed.map((/** @type {any} */ c) => c.force), art === 'gone' ? [true] : [], `${label}: geschlossen, ohne Rueckfrage`);
     assert.equal(reloaded(gets), false, `${label}: nachgeladen ${gets.join(', ')}`);
     // Gescheitert ist die erste gewaehlte Zutat (Mehl): genau sie faellt weg.
     assert.deepEqual(stand, standNach(was), `${label}: der Stand danach`);
@@ -500,7 +500,7 @@ test('Seite: ein Rezept speichern - "gibt es nicht mehr" schliesst den Dialog un
       () => page.saveRecipe(panel, 'edit', rezept(), griff())));
     const label = `${err.status} ${err.data.reason ?? ''}`;
     assert.deepEqual(toasts, [[expected, 'danger']], label);
-    assert.equal(closed.length, gone ? 1 : 0, `${label}: geschlossen`);
+    assert.deepEqual(closed.map((/** @type {any} */ c) => c.force), gone ? [true] : [], `${label}: geschlossen, ohne Rueckfrage`);
     assert.equal(reloaded(gets), false, `${label}: nachgeladen ${gets.join(', ')}`);
     assert.deepEqual(stand, standNach(gone ? 'rezept' : null), `${label}: der Stand danach`);
     assert.equal(panel.querySelector('#recipe-save').disabled, false, `${label}: Speichern geht wieder`);
@@ -547,7 +547,7 @@ test('Seite: in den Essensplan - ein Rezept, das es nicht mehr gibt, schliesst d
     }));
     const label = `${err.status} ${err.data.reason ?? ''}`;
     assert.deepEqual(toasts, [[expected, 'danger']], label);
-    assert.equal(closed.length, gone ? 1 : 0, `${label}: geschlossen`);
+    assert.deepEqual(closed.map((/** @type {any} */ c) => c.force), gone ? [true] : [], `${label}: geschlossen, ohne Rueckfrage`);
     assert.equal(reloaded(gets), false, `${label}: nachgeladen ${gets.join(', ')}`);
     assert.deepEqual(stand, standNach(gone ? 'rezept' : null), `${label}: der Stand danach`);
     assert.equal(panel.querySelector('#plan-confirm').disabled, false, `${label}: der Knopf geht wieder`);
