@@ -15,7 +15,8 @@
  * sich die naechste gebaut. Diese eine ist so genau wie die genaueste davon.
  *
  * GRENZEN: kein Browser. Kein Layout: `getBoundingClientRect()` liefert, was
- * der Fall ueber `document.rectOf` je Element vorgibt (sonst 0x0 an 0/0),
+ * der Fall ueber `document.rectOf` je Element vorgibt (sonst 0x0 an 0/0;
+ * dort auch scrollHeight/scrollWidth eines Ports),
  * `animate()` schreibt nur mit (`document.animations`, `document.onAnimate`).
  * Leerer Text zwischen Tags faellt weg. Der Inhalt eines <template> steht in
  * `content`, nicht im Baum. Raeumt die Buehne ab (`document.closed`), haengt
@@ -34,7 +35,7 @@
 
 const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 
-/** @typedef {{ left: number, top: number, width: number, height: number }} Rect */
+/** @typedef {{ left: number, top: number, width: number, height: number, scrollWidth?: number, scrollHeight?: number }} Rect */
 /** @typedef {{ combinator: string, compound: string }} SelectorStep */
 /** @typedef {{ type: string, name: string, op?: string, value?: string, arg?: string }} SelectorPart */
 /** Pseudoklassen je Element (`hover`) - oder, in DOM-Abfragen, eine Funktion, die sie live beantwortet. */
@@ -442,6 +443,25 @@ export class FakeElement {
     return up === this.ownerDocument.documentElement && !this.ownerDocument.closed;
   }
 
+  // `type` und `name` wie im Browser gespiegelt: ohne Attribut gilt der
+  // Standard des Elements, und Formular-Leser (serializeForm im Modal) sehen
+  // eine Checkbox als Checkbox. An Elementen ohne diese Eigenschaft bleibt sie
+  // undefined, solange das Attribut fehlt.
+  /** @returns {string | undefined} */
+  get type() {
+    const given = this.getAttribute('type')?.toLowerCase();
+    if (this.tag === 'input') return given || 'text';
+    if (this.tag === 'button') return given || 'submit';
+    if (this.tag === 'select') return this.hasAttribute('multiple') ? 'select-multiple' : 'select-one';
+    if (['textarea', 'fieldset', 'output'].includes(this.tag)) return this.tag;
+    return given;
+  }
+  set type(v) { this.setAttribute('type', v); }
+  /** @returns {string | undefined} */
+  get name() {
+    return this.getAttribute('name') ?? (['input', 'button', 'select', 'textarea', 'fieldset', 'output', 'form'].includes(this.tag) ? '' : undefined);
+  }
+  set name(v) { this.setAttribute('name', v); }
   get id() { return this.getAttribute('id') ?? ''; }
   set id(v) { this.setAttribute('id', v); }
   get className() { return this.getAttribute('class') ?? ''; }
@@ -455,6 +475,36 @@ export class FakeElement {
   set webkitdirectory(v) { this.toggleAttribute('webkitdirectory', Boolean(v)); }
   get checked() { return this.hasAttribute('checked'); }
   set checked(v) { this.toggleAttribute('checked', Boolean(v)); }
+  // Wie HTMLFormElement.elements: die Steuerelemente des Formulars in
+  // Dokumentreihenfolge, dazu Zugriff ueber `name` oder `id` (bei mehreren
+  // Treffern, etwa Radios, eine Liste mit `value` des gewaehlten) und namedItem().
+  // Ein benanntes Custom Element zaehlt mit: im Browser stehen
+  // formular-assoziierte Elemente (yuvomi-datepicker) in `elements`, und der
+  // Fake-DOM kennt ihre Klasse nicht - dieselbe Regel wie FormData im Harness.
+  get elements() {
+    if (this.tagName !== 'FORM') return undefined;
+    const controls = /** @type {any} */ ([...this.descendants()].filter((/** @type {FakeElement} */ n) => n instanceof FakeElement
+      && (['input', 'select', 'textarea', 'button', 'fieldset', 'output'].includes(n.tag) || (n.tag.includes('-') && n.hasAttribute('name')))));
+    const named = (/** @type {string} */ key) => {
+      const hits = controls.filter((/** @type {FakeElement} */ c) => c.getAttribute('name') === key || c.id === key);
+      if (hits.length < 2) return hits[0] ?? null;
+      return Object.assign(hits, { get value() { return hits.find((/** @type {FakeElement} */ c) => c.checked)?.getAttribute('value') ?? ''; } });
+    };
+    controls.namedItem = named;
+    controls.item = (/** @type {number} */ i) => controls[i] ?? null;
+    // Wie HTMLFormControlsCollection: nur deren eigene Glieder (length, item,
+    // namedItem) und Indizes gehen vor; jeder andere Name ist ein Feld oder
+    // nichts - Array-Methoden wie filter hat die Sammlung im Browser nicht.
+    const own = new Set(['length', 'item', 'namedItem']);
+    return new Proxy(controls, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && !own.has(key) && !/^\d+$/.test(key)) {
+          return named(key) ?? /** @type {any} */ (Object.prototype)[key];
+        }
+        return Reflect.get(target, key, receiver);
+      },
+    });
+  }
   // Wie im Browser waehlt `option.selected = true` die Option (die Auswahl liest
   // sie ueber `value`); ohne den Setzer blieb es eine lose Eigenschaft.
   get selected() { return this.hasAttribute('selected'); }
@@ -467,12 +517,14 @@ export class FakeElement {
   get options() {
     return this.tag === 'select' ? [...this.descendants()].filter((n) => n.tag === 'option') : undefined;
   }
+  /** @returns {string} */
   get value() {
     // Eine Auswahl ohne gesetzten Wert hat den der gewaehlten Option, sonst den
-    // der ersten - wie im Browser; ein gesetzter Wert steht als Attribut.
+    // der ersten, die nicht gesperrt ist (auch nicht ueber ihre <optgroup>) - wie im
+    // Browser; sind alle gesperrt, ist nichts gewaehlt. Ein gesetzter Wert steht als Attribut.
     if (this.tag === 'select' && !this.hasAttribute('value')) {
       const options = [...this.descendants()].filter((n) => n.tag === 'option');
-      const pick = options.find((o) => o.hasAttribute('selected')) ?? options[0];
+      const pick = options.find((o) => o.hasAttribute('selected')) ?? options.find((o) => !o.disabled && !o.closest('optgroup[disabled]'));
       return pick ? (pick.getAttribute('value') ?? pick.textContent) : '';
     }
     return this.getAttribute('value') ?? '';
@@ -516,7 +568,10 @@ export class FakeElement {
   get offsetHeight() { return this.getBoundingClientRect().height; }
   get clientWidth() { return this.getBoundingClientRect().width; }
   get clientHeight() { return this.getBoundingClientRect().height; }
-  get scrollHeight() { return this.getBoundingClientRect().height; }
+  // Die Inhaltsgroesse eines Ports: was der Fall in `rectOf` als
+  // scrollHeight/scrollWidth vorgibt, sonst die eigene Groesse (nichts zu rollen).
+  get scrollHeight() { return this.ownerDocument.rectOf(this)?.scrollHeight ?? this.getBoundingClientRect().height; }
+  get scrollWidth() { return this.ownerDocument.rectOf(this)?.scrollWidth ?? this.getBoundingClientRect().width; }
 
   get classList() {
     const el = this;
@@ -669,7 +724,13 @@ export class FakeElement {
   /** @param {any[]} nodes */
   after(...nodes) { const next = this.parentElement?.childNodes[this.parentElement.childNodes.indexOf(this) + 1] ?? null; for (const n of nodes) this.parentElement?.insertBefore(n, next); }
   /** @param {any[]} nodes */
-  replaceChildren(...nodes) { this.detachChildren(); this.append(...nodes); }
+  replaceChildren(...nodes) {
+    // Neue Optionen, neue Wahl: der Wert einer Auswahl haengt im Browser an der
+    // gewaehlten Option und geht mit ihr.
+    if (this.tag === 'select') this.removeAttribute('value');
+    this.detachChildren();
+    this.append(...nodes);
+  }
   /** @param {any[]} nodes */
   replaceWith(...nodes) { const parent = this.parentElement; if (!parent) return; this.before(...nodes); parent.removeChild(this); }
   remove() { this.parentElement?.removeChild(this); }
@@ -737,6 +798,19 @@ export class FakeElement {
     return !ev.defaultPrevented;
   }
   click() { this.dispatchEvent({ type: 'click', detail: 1, button: 0 }); }
+  /** Markiert den Inhalt eines Felds - ohne Wirkung, die ein Test saehe. */
+  select() {}
+  /**
+   * Wie HTMLFormElement.requestSubmit(): ein abbrechbares, aufsteigendes
+   * `submit` am Formular. Die Constraint-Pruefung des Browsers laeuft hier nur
+   * mit `novalidate` gleich (das tragen die Formulare, die es nutzen); ohne
+   * wirft der Aufruf, statt still anders zu senden als der Browser.
+   */
+  requestSubmit() {
+    if (this.tagName !== 'FORM') throw new TypeError('requestSubmit gibt es nur am Formular');
+    if (!this.hasAttribute('novalidate')) throw new Error('fake-dom: requestSubmit ohne novalidate pruefte der Browser erst - hier nicht nachgebaut');
+    this.dispatchEvent({ type: 'submit', bubbles: true, cancelable: true });
+  }
   /** @param {unknown} [options] */
   focus(options) {
     this.ownerDocument.activeElement = this;

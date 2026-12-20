@@ -76,6 +76,11 @@ const { __test: page } = await import('../public/pages/recipes/index.ts');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 const crop = await import('../public/utils/avatar-crop.js');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+// Der Stub des Loaders: nur der Pfad der App fuehrt zu ihm, und den kennt tsc nicht.
+const MODAL = '/components/modal.js';
+const { openModal } = await import(MODAL);
+/** Der Griff des offenen Formulars, wie openRecipeModal() ihn an saveRecipe() gibt: gebunden an den Dialog von jetzt. */
+const griff = () => openModal({});
 
 // ---------------------------------------------------------------------------
 // Server
@@ -396,7 +401,7 @@ test('Seite: eine Zutat zuordnen - der Fall wird sein Satz; "gibt es nicht mehr"
     }));
     const label = `${err.status} ${err.data.reason ?? ''}`;
     assert.deepEqual(toasts, [[expected, 'danger']], label);
-    assert.equal(closed.length, art === 'gone' ? 1 : 0, `${label}: geschlossen`);
+    assert.deepEqual(closed.map((/** @type {any} */ c) => c.force), art === 'gone' ? [true] : [], `${label}: geschlossen, ohne Rueckfrage`);
     assert.equal(reloaded(gets), false, `${label}: nachgeladen ${gets.join(', ')}`);
     assert.deepEqual(stand, standNach(was), `${label}: der Stand danach`);
     const select = panel.querySelector('#pantry-match-select');
@@ -458,7 +463,7 @@ test('Seite: mehrere Zutaten zuordnen - derselbe Weg; die weggefallene Vorratsze
     }));
     const label = `${err.status} ${err.data.reason ?? ''}`;
     assert.deepEqual(toasts, [[expected, 'danger']], label);
-    assert.equal(closed.length, art === 'gone' ? 1 : 0, `${label}: geschlossen`);
+    assert.deepEqual(closed.map((/** @type {any} */ c) => c.force), art === 'gone' ? [true] : [], `${label}: geschlossen, ohne Rueckfrage`);
     assert.equal(reloaded(gets), false, `${label}: nachgeladen ${gets.join(', ')}`);
     // Gescheitert ist die erste gewaehlte Zutat (Mehl): genau sie faellt weg.
     assert.deepEqual(stand, standNach(was), `${label}: der Stand danach`);
@@ -492,10 +497,10 @@ test('Seite: ein Rezept speichern - "gibt es nicht mehr" schliesst den Dialog un
   ]) {
     const panel = formular({ '#recipe-title': 'Suppe' });
     const { gets, closed, stand } = await mitSeite({}, () => mit({ put: async () => { throw err; } },
-      () => page.saveRecipe(panel, 'edit', rezept())));
+      () => page.saveRecipe(panel, 'edit', rezept(), griff())));
     const label = `${err.status} ${err.data.reason ?? ''}`;
     assert.deepEqual(toasts, [[expected, 'danger']], label);
-    assert.equal(closed.length, gone ? 1 : 0, `${label}: geschlossen`);
+    assert.deepEqual(closed.map((/** @type {any} */ c) => c.force), gone ? [true] : [], `${label}: geschlossen, ohne Rueckfrage`);
     assert.equal(reloaded(gets), false, `${label}: nachgeladen ${gets.join(', ')}`);
     assert.deepEqual(stand, standNach(gone ? 'rezept' : null), `${label}: der Stand danach`);
     assert.equal(panel.querySelector('#recipe-save').disabled, false, `${label}: Speichern geht wieder`);
@@ -510,7 +515,7 @@ test('Seite: ein Rezept speichern - wechselt der Dialog zwischen Anfrage und Ant
     const panel = formular({ '#recipe-title': 'Suppe' });
     const { closed } = await mitSeite({}, () => mit({
       put: async () => { kontext = 'anderer'; throw fehler(404, 'recipes_recipe_not_found'); },
-    }, () => page.saveRecipe(panel, 'edit', rezept())));
+    }, () => page.saveRecipe(panel, 'edit', rezept(), griff())));
     assert.deepEqual(toasts, [['recipes.errorRecipeGone', 'danger']]);
     assert.deepEqual(closed, []);
   } finally {
@@ -542,7 +547,7 @@ test('Seite: in den Essensplan - ein Rezept, das es nicht mehr gibt, schliesst d
     }));
     const label = `${err.status} ${err.data.reason ?? ''}`;
     assert.deepEqual(toasts, [[expected, 'danger']], label);
-    assert.equal(closed.length, gone ? 1 : 0, `${label}: geschlossen`);
+    assert.deepEqual(closed.map((/** @type {any} */ c) => c.force), gone ? [true] : [], `${label}: geschlossen, ohne Rueckfrage`);
     assert.equal(reloaded(gets), false, `${label}: nachgeladen ${gets.join(', ')}`);
     assert.deepEqual(stand, standNach(gone ? 'rezept' : null), `${label}: der Stand danach`);
     assert.equal(panel.querySelector('#plan-confirm').disabled, false, `${label}: der Knopf geht wieder`);
@@ -897,7 +902,7 @@ test('Seite: Zuordnen haengt, das Rezept wird inzwischen gespeichert - die spaet
         await oeffne(panel, () => oeffnen(page.state.recipes[0]));
         const zuordnen = panel.querySelector(speichernKnopf).handlers.click();
         // Waehrend das Zuordnen haengt, speichert der Nutzer das Rezept.
-        await page.saveRecipe(formular({ '#recipe-title': 'Suppe' }), 'edit', page.state.recipes[0]);
+        await page.saveRecipe(formular({ '#recipe-title': 'Suppe' }), 'edit', page.state.recipes[0], griff());
         freigeben();
         await zuordnen;
       });
@@ -990,7 +995,7 @@ test('Seite: Erfolg nach Dialogwechsel - jeder Erfolgsweg schliesst nur mit dem 
       await oeffne(panel, () => page.openPantryBulkMatchModal(page.state.recipes[0]));
       await panel.querySelector('#pantry-bulk-match-save').handlers.click();
     }],
-    ['speichern', () => page.saveRecipe(formular({ '#recipe-title': 'Suppe' }), 'edit', page.state.recipes[0])],
+    ['speichern', () => page.saveRecipe(formular({ '#recipe-title': 'Suppe' }), 'edit', page.state.recipes[0], griff())],
     ['einplanen', async () => {
       const panel = formular({ '#plan-date': '20.10.2026', '#plan-type': 'dinner' });
       await oeffne(panel, () => page.planRecipe(page.state.recipes[0], null));

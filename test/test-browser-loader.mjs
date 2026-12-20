@@ -221,7 +221,7 @@ const STUBS = {
       return {
         signal: new AbortController().signal,
         close: async (opts = {}) => globalThis.__closeModal?.({ ...opts, context }),
-        isOpen: () => true,
+        isOpen: () => isOwnModalOpen(context),
       };
     };
     // Die letzte Eingabe (Taste oder Zeiger); wer den Tastaturweg meint, setzt
@@ -413,7 +413,11 @@ const STUBS = {
         btn.className = 'btn btn--' + (action.variant ?? 'secondary');
         if (action.id) btn.id = action.id;
         btn.textContent = action.label ?? '';
-        if (typeof action.onClick === 'function') btn.addEventListener('click', () => action.onClick({ close: () => {}, button: btn }));
+        if (typeof action.onClick === 'function') btn.addEventListener('click', () => {
+          // Wie das Original (R19): das Formular legt sich in die Detailspalte.
+          if (action.dock) globalThis.__dockNextModal?.(btn.closest('.split-view__detail'));
+          action.onClick({ close: () => {}, button: btn });
+        });
         footer.appendChild(btn);
       }
       return footer;

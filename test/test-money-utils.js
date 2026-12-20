@@ -588,6 +588,7 @@ test('ein unbrauchbarer Waehrungscode faellt auf die Haushaltswaehrung zurueck',
       assert.equal(currencySymbol(bad), currencySymbol('CHF'));
     }
     assert.equal(formatMoney(5, 'USD'), formatMoney(5, 'USD'), 'ein gueltiger Code bleibt');
+    assert.equal(currencySymbol('XYZ'), 'XYZ', 'wohlgeformt, aber ohne Zeichen: der Code selbst');
     assert.notEqual(formatMoney(5, 'USD'), formatMoney(5, 'CHF'));
   } finally {
     setFallbackCurrency('EUR');

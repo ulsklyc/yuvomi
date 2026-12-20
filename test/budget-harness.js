@@ -246,7 +246,10 @@ export async function renderBudget({
   let budgetStart = null;
   /** @type {Promise<void>} */
   let rendered = Promise.resolve();
+  /** Geloeschte, deren Rueckgaengig noch offen ist (Abos, Aufteilung): Modulzustand wie budgetMod. @type {Set<number>[]} */
+  let pending = [];
   const undo = () => {
+    for (const set of pending) set.clear();
     if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
     if (budgetMod && budgetStart) Object.assign(budgetMod, structuredClone(budgetStart));
     clearPermissions();
@@ -260,6 +263,10 @@ export async function renderBudget({
     page = await import('../public/pages/budget/index.ts');
     ({ budgetMod } = await import('../public/pages/budget/state.ts'));
     budgetStart = await pristineBudgetMod();
+    pending = [
+      (await import('../public/pages/subscriptions/state.ts')).pendingDeletes,
+      (await import('../public/pages/split-expenses/data.ts')).pendingExpenseDeletes,
+    ];
     pageState = page.__test.state;
     pageStart ??= structuredClone(pageState);
     Object.assign(pageState, structuredClone(pageStart), { activeTab: tab });
@@ -379,3 +386,26 @@ export async function typeSearch(input, value) {
 }
 
 export { settle };
+
+/**
+ * Die Leisten, die eine Seite oder ein Dialog gezeichnet hat: jede Wahl (Sicht oder Wert) und jede
+ * Sammelgruppe.
+ * @param {import('./fake-dom.js').FakeElement} root
+ */
+export const barsOf = (root) => [...root.querySelectorAll('[role="tablist"], [role="radiogroup"]')];
+
+/**
+ * Pfeil nach rechts auf dem gewaehlten Eintrag einer Leiste; liefert, welcher Eintrag
+ * danach gewaehlt ist (aria-selected bei einer Sicht, aria-checked bei einem Wert).
+ * @param {import('./fake-dom.js').FakeElement} bar
+ */
+export async function arrowRight(bar) {
+  const items = [...bar.querySelectorAll('[role="tab"], [role="radio"]')];
+  const attr = bar.getAttribute('role') === 'tablist' ? 'aria-selected' : 'aria-checked';
+  const chosen = () => items.findIndex((i) => i.getAttribute(attr) === 'true');
+  const before = chosen();
+  const from = items[before] ?? items[0];
+  bar.dispatchEvent(new PlainEvent('keydown', { key: 'ArrowRight', target: from, bubbles: true, preventDefault() {} }));
+  await settle(20);
+  return { before, after: chosen(), count: items.length };
+}

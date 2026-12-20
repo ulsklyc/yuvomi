@@ -1,0 +1,710 @@
+/**
+ * Tests: die zwei eingebetteten Reiter der Budget-Seite, Abos und Aufteilung, als Verhalten (Budget PR 3e-3, Phase 4).
+ * Modul: public/pages/subscriptions/ und public/pages/split-expenses/ ueber test/budget-harness.js,
+ *        die Regeln aus ihren Blaettern ueber test/css-cascade.js
+ *
+ * WARUM: Hier standen Text-Leser in test-budget-ui.js und test-budget-readonly-ui.js
+ * (pageSource('subscriptions'), Ausschnitte aus drawMain, Regex auf das Blatt). Sie fragten, WIE
+ * die Reiter geschrieben sind. Diese Faelle oeffnen den Reiter mit den Antworten des Servers,
+ * tippen und lesen, was gezeichnet ist, was gefragt wurde und was die Kaskade ausrechnet.
+ *
+ * GRENZE: Layout gibt es nicht. Dass eine Zeile in 300px passt, misst die Sichtpruefung.
+ *
+ * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-budget-embedded-tabs.js
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { withBudget, deferred, settle } from './budget-harness.js';
+import { FakeElement } from './fake-dom.js';
+import { stylesheet, token, at, DESKTOP, PHONE } from './css-cascade.js';
+
+/** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
+/** @typedef {Awaited<ReturnType<typeof import('./budget-harness.js').renderBudget>>} Page */
+/** @typedef {import('./budget-harness.js').BudgetRenderOptions} Options */
+
+const seiten = '../public/pages';
+const q = (/** @type {{ querySelector: (sel: string) => any } | Page} */ root, /** @type {string} */ sel) => {
+  const el = /** @type {any} */ ('container' in root ? root.container.querySelector(sel) : root.querySelector(sel));
+  assert.ok(el, `${sel} fehlt`);
+  return /** @type {any} */ (el);
+};
+const alle = (/** @type {Page} */ page, /** @type {string} */ sel) => [...page.container.querySelectorAll(sel)];
+const text = (/** @type {any} */ el) => String(el.textContent).replace(/\s+/g, ' ').trim();
+/** Steht `a` im Dokument vor `b`? */
+const vor = (/** @type {Page} */ page, /** @type {string} */ a, /** @type {string} */ b) => {
+  const folge = alle(page, '*');
+  return folge.indexOf(q(page, a)) < folge.indexOf(q(page, b));
+};
+/**
+ * Das Fenster mit einer Breite fuer JEDEN Container der beiden Reiter. Ohne `containers` gilt
+ * keine einzige @container-Regel, und die Messung saehe ihren Bruch nicht.
+ */
+const inBreite = (/** @type {typeof DESKTOP} */ env, /** @type {number} */ breite) => ({ ...env, containers: Object.fromEntries(['budget-page', 'split-page', 'split-main', 'subscriptions-page', 'subscriptions-list'].map((c) => [c, breite])) });
+const SPALTEN = inBreite(DESKTOP, 1100);
+const SCHMAL = inBreite(PHONE, 390);
+/** Die zwei Seiten der Grenze, an der die Aufteilung umbaut. */
+const KNAPP_SCHMAL = inBreite(at(PHONE, { width: 639 }), 639);
+const KNAPP_BREIT = inBreite(at(PHONE, { width: 640 }), 640);
+const ereignis = (/** @type {string} */ type, /** @type {Record<string, unknown>} */ init = {}) => Object.assign(new (/** @type {any} */ (globalThis).Event)(type, { bubbles: true }), { preventDefault() {}, ...init });
+
+// --------------------------------------------------------
+// Abos
+// --------------------------------------------------------
+
+const abo = (/** @type {Record<string, unknown>} */ over = {}) => ({
+  id: 4, name: 'Streaming', amount: 12, monthly_base: 12, currency: 'EUR', billing_cycle: 'monthly', cycle_interval: 1, next_payment_date: '2026-11-01',
+  start_date: '2026-01-01', status: 'active', enabled: true, reminder_enabled: true, reminder_days: 3, category_id: 1, payment_method_id: 1, ...over,
+});
+const ABO_META = {
+  categories: [{ id: 1, name: 'Musik', color: '#123456', usage_count: 1 }, { id: 2, name: 'Film', color: '#654321', usage_count: 0 }],
+  payment_methods: [{ id: 1, name: 'Karte', usage_count: 1 }, { id: 2, name: 'Bank', usage_count: 0 }], billing_cycles: ['weekly', 'monthly', 'quarterly', 'yearly'], accounts: [],
+};
+const summe = (/** @type {Record<string, unknown>} */ over = {}) => ({
+  active_count: 2, base_currency: 'EUR', monthly_total: 40, monthly_budget: 0, remaining_budget: null, by_category: [], by_payment_method: [], ...over,
+});
+const ZWEI = [abo(), abo({ id: 5, name: 'Zeitung', amount: 28, monthly_base: 28, next_payment_date: '2026-11-20' })];
+/** Der Server: ohne Filter die Abos, mit `q` oder einem Filter nur, was passt. */
+const aboServer = (/** @type {Record<string, unknown>[]} */ rows, /** @type {Record<string, unknown>} */ summary) => (/** @type {string} */ path) => {
+  const p = new URL(path, 'http://x').searchParams;
+  const hits = rows.filter((r) => String(r.name).toLowerCase().includes((p.get('q') ?? '').toLowerCase())
+    && (!p.get('category_id') || String(r.category_id) === p.get('category_id')) && (!p.get('status') || r.status === p.get('status')));
+  return { data: { subscriptions: structuredClone(hits), summary, rates: null } };
+};
+
+/**
+ * Der Reiter Abos; Suche, Filter und Sortierung leben im Modul und werden danach zurueckgenommen.
+ * @param {Options & { rows?: Record<string, unknown>[], summary?: Record<string, unknown> }} options
+ * @param {(page: Page) => unknown} fn
+ */
+async function mitAbos({ rows = ZWEI, summary = summe(), answers = {}, ...options }, fn) {
+  const { clearSubscriptionFilters } = await import(`${seiten}/subscriptions/filter-actions.ts`);
+  const { state } = await import(`${seiten}/subscriptions/state.ts`);
+  try {
+    await withBudget({ tab: 'subscriptions', ...options, answers: { '/budget/subscriptions': aboServer(rows, summary), '/budget/subscriptions/meta': { data: ABO_META }, ...answers } }, fn);
+  } finally {
+    clearSubscriptionFilters();
+    state.sort = 'due';
+  }
+}
+const listenFrage = (/** @type {Page} */ page) => page.asked.filter((p) => p.startsWith('/budget/subscriptions?')).at(-1);
+const namen = (/** @type {Page} */ page) => alle(page, '.subscription-card__name').map(text);
+
+test('Abo-Filter: drei beschriftete Felder; trifft nichts, steht der Leerzustand der Suche mit Begriff und Filtern, und sein Knopf nimmt beides zurueck', async () => {
+  await mitAbos({}, async (page) => {
+    await page.tap('#subscriptions-filters');
+    const panel = await page.dialog();
+    for (const [id, label] of [['category', 'Category'], ['method', 'Method'], ['status', 'Status']]) {
+      assert.equal(text(q(panel, `label[for="subscriptions-${id}-filter"]`)), `subscriptions.filterLabel${label}`);
+      assert.ok(panel.querySelector(`select#subscriptions-${id}-filter`), `${id}: das Feld zum Label`);
+    }
+    assert.equal(text(q(page, '#subscriptions-tools-sort-label')), 'subscriptions.filterLabelSort', 'die Sortierung steht beschriftet im Menue');
+
+    await page.tap('#subscriptions-tools-menu [data-sort="cost-desc"]'); // nicht der Vorgabewert: sonst fiele ein Zuruecksetzen der Sortierung nicht auf
+    const { openFilterSheet } = await import(`${seiten}/subscriptions/dialogs/filter-sheet.ts`);
+    openFilterSheet(); // verdrahtet das gezeichnete Blatt: im Browser steht es beim Oeffnen schon da
+    const feld = q(panel, '#subscriptions-category-filter');
+    feld.value = '2';
+    feld.dispatchEvent(ereignis('change', { target: feld }));
+    await page.quiet();
+    assert.equal(listenFrage(page), '/budget/subscriptions?category_id=2');
+    assert.deepEqual(namen(page), []);
+    assert.equal(q(page, '#subscriptions-active-filters').hidden, false, 'der Filter steht als Chip ueber der Liste');
+
+    const suche = q(page, '#subscriptions-search');
+    suche.value = 'xyz';
+    suche.dispatchEvent(ereignis('input', { target: suche }));
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    await page.quiet();
+    assert.deepEqual([...q(page, '#subscriptions-list').querySelectorAll('.empty-state__term-text')].map(text), ['xyz', 'Film'], 'der Leerzustand nennt Begriff und Filter');
+    assert.ok(!page.container.querySelector('#subscriptions-empty-add'), 'und bietet kein Anlegen an, als gaebe es keine Abos');
+
+    await page.tap('#subscriptions-empty-reset');
+    await page.quiet();
+    assert.equal(listenFrage(page), '/budget/subscriptions?', 'gefragt wird ohne Begriff und Filter');
+    assert.equal(suche.value, '', 'das Suchfeld ist leer');
+    assert.equal(feld.value, '', 'das offene Blatt zeigt "Alle"');
+    assert.deepEqual(namen(page), ['Zeitung', 'Streaming'], 'wieder alle, in der gewaehlten Sortierung');
+  });
+});
+
+test('Ohne Abos und ohne Filter laedt der Leerzustand zum Anlegen ein, nicht zum Zuruecksetzen', async () => {
+  await mitAbos({ rows: [] }, async (page) => {
+    q(page, '#subscriptions-empty-add');
+    assert.ok(!page.container.querySelector('#subscriptions-empty-reset'));
+  });
+});
+
+test('Abo-Kennzahl: EINE statische Zeile mit Monatskosten, Budgetstand (nur mit Budget) und Jahr, keine Karten', async () => {
+  /** @type {Array<[Record<string, unknown>, string[], boolean]>} */
+  const faelle = [
+    [{}, ['subscriptions.yearlyProjection'], false],
+    [{ monthly_budget: 100, remaining_budget: 60 }, ['subscriptions.remainingBudget', 'subscriptions.yearlyProjection'], false],
+    [{ monthly_budget: 30, remaining_budget: -10 }, ['subscriptions.overBudget', 'subscriptions.yearlyProjection'], true],
+  ];
+  for (const access of /** @type {const} */ (['write', 'read'])) for (const [over, flows, rot] of faelle) {
+    await mitAbos({ access, summary: summe(over) }, async (page) => {
+      const slot = q(page, '#subscriptions-summary');
+      assert.equal(slot.querySelectorAll('.budget-glance').length, 1, 'eine Zeile');
+      assert.equal(text(q(slot, '.budget-glance__label')), 'subscriptions.monthlyCost', 'die Monatskosten fuehren');
+      assert.match(text(q(slot, '.budget-glance__value')), /40,00/);
+      const werte = [...slot.querySelectorAll('.budget-glance__flow')];
+      assert.deepEqual(werte.map((f) => text(f).split(' ')[0]), flows);
+      assert.match(text(werte.at(-1)), /480,00/, 'das Jahr sind zwoelf Monate');
+      assert.deepEqual(alle(page, '#subscriptions-summary [class*="--negative"]').map((el) => werte.indexOf(el)), rot ? [0] : [], 'EINMAL rot: nur die Ueberschreitung');
+      for (const env of rot ? [PHONE, DESKTOP] : []) assert.equal(stylesheet('../public/styles/panel.css').value(q(werte[0], '.budget-glance__amount'), 'color', { env }), token('--color-danger'), 'im Ton der ueberzogenen Plan-Kategorie');
+      assert.ok(!slot.querySelector('.metric-card, [role="progressbar"], button'), 'keine Karten, kein Balken, nichts aufzuklappen');
+      const zeile = q(slot, '.budget-glance');
+      for (const css of [stylesheet('../public/styles/panel.css'), stylesheet('../public/styles/budget.css')]) {
+        for (const env of [PHONE, DESKTOP]) assert.notEqual(css.value(zeile, 'display', { env }), 'none', 'sichtbar in jeder Breite');
+      }
+    });
+  }
+});
+
+test('Ueber dem Budget steht der Weg "Teuerste zuerst" vor den Zeilen der Liste; er sortiert und fuehrt zum Listenkopf', async () => {
+  // Sortieren ist Lesen: der Weg steht bei jedem Recht.
+  for (const access of /** @type {const} */ (['write', 'read'])) await mitAbos({ access, summary: summe({ monthly_budget: 30, remaining_budget: -10 }) }, async (page) => {
+    const note = q(page, '#subscriptions-content .subscriptions-over-budget');
+    assert.match(text(note), /^133\s?% ?subscriptions\.budgetUsed ?subscriptions\.overBudgetAction$/, 'die echte Auslastung');
+    assert.ok(!page.container.querySelector('#subscriptions-summary .subscriptions-over-budget'), 'nicht in der Kennzahl-Zeile: die waechst sonst ueber ihr Skelett');
+    assert.ok(vor(page, '.subscriptions-over-budget', '#subscriptions-list'), 'vor den Zeilen');
+    assert.deepEqual(namen(page), ['Streaming', 'Zeitung'], 'vorher nach Faelligkeit');
+    await page.tap('#subscriptions-over-budget-action');
+    assert.deepEqual(namen(page), ['Zeitung', 'Streaming']);
+    assert.ok(page.doc.activeElement === q(page, '#subscriptions-list-title'), 'der Fokus steht am Kopf der Liste');
+  });
+  await mitAbos({ summary: summe({ monthly_budget: 100, remaining_budget: 60 }) }, (page) => {
+    assert.ok(!page.container.querySelector('.subscriptions-over-budget'), 'unter dem Budget keine Fussnote');
+  });
+});
+
+test('Abos: Titel, Suche und Filter teilen den Listenkopf; die Suche hat keine eigene Breite', async () => {
+  const css = stylesheet('../public/styles/subscriptions.css');
+  await mitAbos({}, (page) => {
+    const kopf = q(page, '.subscriptions-list-section > .section-toolbar');
+    for (const sel of ['#subscriptions-list-title', '#subscriptions-search', '#subscriptions-filters', '.subscriptions-tools']) q(kopf, sel);
+    assert.ok(vor(page, '#subscriptions-search', '#subscriptions-content'), 'ueber den Zeilen, die sie filtert');
+    assert.equal(page.container.querySelectorAll('.section-toolbar').length, 1, 'keine zweite Werkzeugzeile');
+    for (const env of [SCHMAL, KNAPP_SCHMAL, KNAPP_BREIT, SPALTEN]) {
+      for (const prop of ['width', 'max-width', 'min-width', 'flex', 'flex-basis']) assert.equal(css.value(q(kopf, '.subscriptions-search'), prop, { env }), null, `${prop}: Modulbreite der Suche`);
+    }
+  });
+});
+
+test('Abo-Zeile: der Koerper oeffnet, Verlaengern ist die eine Handlung, Loeschen steht im Menue und im Bearbeiten-Blatt', async () => {
+  await mitAbos({}, async (page) => {
+    const zeile = q(page, '.subscription-card[data-id="4"]');
+    const direkt = [...zeile.querySelectorAll('.row-actions > button[data-action]')].map((b) => b.getAttribute('data-action'));
+    assert.deepEqual(direkt, ['renew'], 'sichtbar an der Zeile nur das Verlaengern, kein Papierkorb');
+    assert.deepEqual([...page.menu('subscription-menu-4').querySelectorAll('[data-action]')].map((b) => b.getAttribute('data-action')), ['renew', 'delete']);
+    await page.tap('.subscription-card[data-id="4"] .subscription-card__main');
+    assert.equal(page.details.length, 1, 'der Zeilenkoerper oeffnet das Leseblatt');
+    (await import(`${seiten}/subscriptions/dialogs/subscription.ts`)).openSubscriptionModal(abo());
+    await page.dialog();
+    await page.tap('#subscription-delete');
+    assert.equal(page.undos.length + page.confirms.length, 1, 'Loeschen im Blatt fragt oder laesst sich zuruecknehmen');
+  });
+});
+
+/** Wischt die Karte `id` um `dx`; sagt, ob die Zeile dem Finger folgte. */
+async function wisch(/** @type {Page} */ page, /** @type {number} */ id, /** @type {number} */ dx) {
+  const row = q(page, `.swipe-row[data-swipe-id="${id}"]`);
+  const touch = (/** @type {string} */ type, /** @type {number} */ x) => row.dispatchEvent(ereignis(type, { target: row, touches: [{ clientX: x, clientY: 0 }] }));
+  touch('touchstart', 200); touch('touchmove', 200 + dx / 2); touch('touchmove', 200 + dx);
+  const bewegt = row.classes.has('swipe-row--swiping');
+  touch('touchend', 200 + dx);
+  await settle(20);
+  return bewegt;
+}
+
+test('Abos mit `read`: Filter und Sortierung bleiben, Verwaltung faellt; ein alter Knopf und die Wischgeste bewirken nichts', async () => {
+  for (const access of /** @type {const} */ (['write', 'read'])) {
+    const schreibt = access === 'write';
+    await mitAbos({ access }, async (page) => {
+      for (const id of ['subscriptions-manage', 'subscriptions-settings']) assert.equal(Boolean(page.container.querySelector(`#${id}`)), schreibt, `${access}: #${id}`);
+      await page.tap('#subscriptions-filters');
+      assert.equal(page.opened.length, 1, `${access}: Filtern ist Lesen`);
+      const gewaehlt = () => alle(page, '#subscriptions-tools-menu [role="menuitemradio"][aria-checked="true"]').map((el) => el.getAttribute('data-sort'));
+      assert.deepEqual(gewaehlt(), ['due']);
+      await page.tap('#subscriptions-tools-menu [data-sort="name"]');
+      assert.deepEqual(gewaehlt(), ['name'], `${access}: das Menue meldet die neue Wahl`);
+      await page.tap('#subscriptions-tools-menu [data-sort="cost-desc"]');
+      assert.deepEqual(gewaehlt(), ['cost-desc']);
+      assert.ok(alle(page, '#subscriptions-tools-menu [data-sort]').every((el) => el.getAttribute('role') === 'menuitemradio' && el.hasAttribute('aria-checked')), 'eine Einfachauswahl');
+      assert.deepEqual(namen(page), ['Zeitung', 'Streaming'], `${access}: Sortieren ist Lesen`);
+
+      const spur = () => page.asked.filter((p) => /^[A-Z]+ /.test(p)).length + page.confirms.length + page.undos.length + page.opened.length - 1;
+      assert.equal(await wisch(page, 4, 120), schreibt, `${access}: die Zeile folgt dem Finger nur, wenn die Geste etwas tut`);
+      assert.equal(spur() > 0, schreibt, `${access}: die Geste nach rechts`);
+      const nachWisch = spur();
+      await wisch(page, 5, -120);
+      assert.equal(spur() > nachWisch, schreibt, `${access}: die Geste nach links`);
+
+      // Ein Knopf aus einem aelteren Bild: jede Aktion ausser dem Ansehen bleibt bei `read` ohne Wirkung.
+      for (const action of ['edit', 'renew', 'delete']) {
+        const vorher = spur() + page.details.length;
+        const main = alle(page, '.subscription-card__main')[0];
+        if (!main) throw new Error(`${action}: keine Zeile mehr`);
+        main.setAttribute('data-action', action);
+        main.click();
+        await page.quiet();
+        assert.equal(spur() + page.details.length > vorher, schreibt, `${access}: ${action}`);
+        alle(page, '.subscription-card__main').forEach((m) => m.setAttribute('data-action', 'view'));
+      }
+      if (!schreibt) {
+        await page.tap('.subscription-card__main');
+        assert.equal(page.details.length, 1, 'Ansehen geht bei `read`');
+        assert.equal(page.details[0].actions.length, 0, 'das Blatt bietet kein Bearbeiten an');
+      }
+    });
+  }
+});
+
+// --------------------------------------------------------
+// Aufteilung
+// --------------------------------------------------------
+
+const gruppe = (/** @type {Record<string, unknown>} */ over = {}) => ({ id: 1, name: 'WG', type: 'household', description: '', member_count: 2, default_currency: 'EUR', ...over });
+const ausgabe = (/** @type {Record<string, unknown>} */ over = {}) => ({
+  id: 12, title: 'Pizza', amount: '20.00', currency: 'EUR', payer_id: 1, payer_name: 'Alex', split_method: 'equal', expense_date: '2026-10-02', budget_category: null, splits: [], can_edit: true, ...over,
+});
+const ZWEI_GRUPPEN = [gruppe(), gruppe({ id: 2, name: 'Urlaub', type: 'travel', member_count: 3 })];
+/** Salden einer Gruppe: ich (id 1) und jemand anderes; `schuld` nennt die vereinfachten Schulden. */
+const salden = (/** @type {number} */ netto, /** @type {Record<string, unknown>} */ over = {}) => ({ data: {
+  balances: [{ user_id: 1, net: netto.toFixed(2), net_minor: netto * 100, currency: 'EUR' }, { user_id: 2, net: (-netto).toFixed(2), net_minor: -netto * 100, currency: 'EUR' }],
+  simplified_debts: [], member_totals: [], budget_category_totals: [], ...over,
+} });
+const ZWEI_SCHULDEN = [
+  { from_user_id: 1, to_user_id: 2, from_name: 'Ich', to_name: 'Alex', amount: '24.14', currency: 'EUR' },
+  { from_user_id: 3, to_user_id: 2, from_name: 'Emma', to_name: 'Alex', amount: '5.00', currency: 'EUR' },
+];
+const EINE_EIGENE = ZWEI_SCHULDEN.slice(0, 1);
+const BEIDE_WEGE = { data: { balances: [{ user_id: 1, net: '12.00', net_minor: 1200, currency: 'EUR' }, { user_id: 1, net: '-5.00', net_minor: -500, currency: 'USD' }], simplified_debts: [] } };
+
+/**
+ * Der Reiter Aufteilung; Gruppenwahl, Suche und Status leben im Modul und werden danach zurueckgenommen.
+ * @param {Options & { groups?: Record<string, unknown>[], archiv?: Record<string, unknown>[], balances?: unknown, expenses?: Record<string, unknown>[], dashboard?: Record<string, unknown> }} options
+ * @param {(page: Page) => unknown} fn
+ */
+async function mitAufteilung({ groups = ZWEI_GRUPPEN, archiv = [], balances = salden(-24.14, { simplified_debts: ZWEI_SCHULDEN }), expenses = [ausgabe()], dashboard = { total_owed: [], total_owing: [] }, answers = {}, ...options }, fn) {
+  const { state, splitState } = await import(`${seiten}/split-expenses/state.ts`);
+  const start = structuredClone(state);
+  /** @type {Record<string, unknown>} */
+  const jeGruppe = {};
+  for (const { id } of [...groups, ...archiv]) {
+    Object.assign(jeGruppe, {
+      [`/split-expenses/groups/${id}/expenses`]: { data: expenses }, [`/split-expenses/groups/${id}/balances`]: balances,
+      [`/split-expenses/groups/${id}/activity`]: { data: [] }, [`/split-expenses/groups/${id}/member-candidates`]: { data: [] }, [`/split-expenses/groups/${id}/recurring`]: { data: [] },
+      [`/split-expenses/groups/${id}/members`]: { data: [{ user_id: 1, display_name: 'Ich', role: 'admin' }, { user_id: 2, display_name: 'Alex', role: 'member' }] },
+    });
+  }
+  const liste = (/** @type {string} */ path) => {
+    const p = new URL(path, 'http://x').searchParams;
+    const rows = p.get('status') === 'archived' ? archiv : groups;
+    return { data: structuredClone(rows.filter((g) => String(g.name).toLowerCase().includes((p.get('q') ?? '').toLowerCase()))) };
+  };
+  try {
+    await withBudget({ tab: 'split-expenses', ...options, answers: { '/split-expenses/groups': liste, '/split-expenses/dashboard': { data: dashboard }, ...jeGruppe, ...answers } }, fn);
+  } finally {
+    for (const key of Object.keys(state)) delete state[key];
+    Object.assign(state, start);
+    splitState._groupPickerOpen = false;
+    splitState._container = null;
+  }
+}
+const split = () => stylesheet('../public/styles/split-expenses.css');
+/** Geclippt, aber im Baum: kein Bild, doch vorgelesen. */
+const geclippt = (/** @type {ReturnType<typeof stylesheet>} */ css, /** @type {any} */ el, /** @type {any} */ env) => css.value(el, 'clip-path', { env }) === 'inset(50%)' && css.value(el, 'display', { env }) !== 'none';
+
+const VOLL = { groups: ZWEI_GRUPPEN, balances: salden(-24.14, { simplified_debts: ZWEI_SCHULDEN,
+  member_totals: [{ user_id: 1, display_name: 'Ich', share: '10.00', paid: '0.00', currency: 'EUR' }], budget_category_totals: [{ budget_category: 'food', total: '20.00', currency: 'EUR' }] }) };
+const ABSCHNITTE = ['splitExpenses.balances', 'splitExpenses.recentExpenses', 'splitExpenses.totalsByMember', 'splitExpenses.totalsByCategory', 'budget.recurringLabel', 'splitExpenses.activity'];
+/** Die Ueberschriften der Seite als [Stufe, Text], ohne die Zahl hinter dem Titel. */
+const gliederung = (/** @type {any} */ root) => [...root.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((h) => [h.tag, text(h).replace(/ ?\d+$/, '')]);
+
+test('Aufteilung: eingebettet eine sr-only-h2 und alles darunter eine Stufe tiefer, eigenstaendig h1 bis h3; jede Klasse sieht in beiden gleich aus', async () => {
+  const blaetter = ['split-expenses.css', 'panel.css', 'layout.css', 'typography.css', 'budget.css'].map((f) => stylesheet(`../public/styles/${f}`));
+  const aussehen = (/** @type {any} */ el) => blaetter.map((css) => ['font-size', 'font-weight', 'line-height', 'margin', 'margin-block-start', 'margin-block-end', 'color', 'flex', 'letter-spacing'].flatMap((prop) => [SPALTEN, SCHMAL].map((env) => css.value(el, prop, { env }))));
+  await mitAufteilung(VOLL, async (page) => {
+    const seite = q(page, '.split-page');
+    assert.deepEqual(gliederung(seite), [['h2', 'splitExpenses.tabLabel'], ['h3', 'splitExpenses.groups'], ['h3', 'WG'], ...ABSCHNITTE.map((a) => ['h4', a])]);
+    assert.ok(q(seite, 'h2').classes.has('sr-only'), 'der Reiter nennt seinen Namen schon, die h2 steht nur fuer die Gliederung');
+    assert.doesNotMatch(text(seite), /splitExpenses\.(title|subtitle)\b/, 'kein zweiter Seitentitel, keine Beschreibung');
+    assert.ok(!page.container.querySelector('#split-add-expense, #split-fab'), 'Anlegen steht im Budget-Kopf');
+    const klassen = ['.split-panel-title', '.split-group-name', '.split-section-title'];
+    const stile = (/** @type {any} */ root) => klassen.map((k) => [...root.querySelectorAll(k)].map(aussehen));
+    const eingebettet = stile(seite);
+    assert.deepEqual(eingebettet.map((e) => e.length), [1, 1, ABSCHNITTE.length], 'jeder Titel ist gemessen');
+
+    const { render } = await import(`${seiten}/split-expenses/index.ts`);
+    const panel = q(page, '#budget-split-expenses-panel');
+    await render(panel, { user: { id: 1 }, embedded: false });
+    const allein = q(page, '.split-page');
+    assert.deepEqual(gliederung(allein), [['h1', 'splitExpenses.title'], ['h2', 'splitExpenses.groups'], ['h2', 'WG'], ...ABSCHNITTE.map((a) => ['h3', a])]);
+    assert.deepEqual(stile(allein), eingebettet, 'die Stile haengen an der Klasse, nicht an der Stufe');
+    q(allein, '#split-add-expense');
+  });
+  await mitAufteilung({ ...VOLL, access: 'read' }, async (page) => {
+    const { render } = await import(`${seiten}/split-expenses/index.ts`);
+    await render(q(page, '#budget-split-expenses-panel'), { user: { id: 1 }, embedded: false });
+    assert.ok(!page.container.querySelector('#split-add-expense'), 'bei `read` faellt auch der eigene Knopf');
+  });
+});
+
+test('Aufteilung: die Gruppenverwaltung steht im Menue - Loeschen zuletzt, hinter einem Trenner, im Gefahrenton - und jeder Eintrag tut seins', async () => {
+  await mitAufteilung({}, async (page) => {
+    const menue = q(page, '#split-group-tools-menu');
+    const folge = [...menue.children].map((el) => (el.getAttribute('role') === 'separator' ? '---' : `${el.id} ${text(el)}${el.classes.has('popover-menu__item--danger') ? ' (Gefahr)' : ''}`));
+    assert.deepEqual(folge, ['split-invite splitExpenses.addMember', 'split-edit-group splitExpenses.editGroup', 'split-archive-group splitExpenses.archiveGroup', '---', 'split-delete-group splitExpenses.deleteGroup (Gefahr)']);
+    const kopf = q(page, '.split-header-actions');
+    assert.equal([...kopf.children].filter((el) => el.tag === 'button').length, 1, 'im Kopf ein Ausloeser, keine Knopfreihe');
+    await page.tap('#split-invite');
+    await page.quiet();
+    assert.equal(page.opened.at(-1)?.title, 'splitExpenses.addMember');
+    await page.tap('#split-edit-group');
+    assert.equal(page.opened.at(-1).title, 'splitExpenses.editGroup');
+    await page.tap('#split-archive-group');
+    await page.quiet();
+    assert.deepEqual(page.confirms, ['splitExpenses.archiveGroupConfirm']);
+    assert.ok(page.asked.includes('POST /split-expenses/groups/1/archive'));
+    await page.tap('#split-delete-group');
+    await page.quiet();
+    assert.ok(page.asked.includes('DELETE /split-expenses/groups/1'));
+  });
+});
+
+test('Aufteilung: "Ausgleichen" steht in der Salden-Zeile, auch wenn die eine eigene Schuld schon die Kennzahl ist; im Archiv und bei `read` faellt es', async () => {
+  /** @type {Array<[string, Record<string, unknown>, boolean, boolean]>} Fall, Optionen, Titel "Salden", Knopf */
+  const faelle = [
+    ['zwei Schulden', {}, true, true],
+    ['eine eigene Schuld', { balances: salden(-24.14, { simplified_debts: EINE_EIGENE }) }, false, true],
+    ['nur lesen', { access: 'read' }, true, false],
+    ['nur lesen, eine eigene Schuld', { access: 'read', balances: salden(-24.14, { simplified_debts: EINE_EIGENE }) }, false, false],
+  ];
+  for (const [fall, options, titel, knopf] of faelle) {
+    await mitAufteilung(options, async (page) => {
+      const abschnitt = page.container.querySelector('.split-section--balances');
+      assert.equal(Boolean(abschnitt), titel || knopf, `${fall}: Abschnitt`);
+      assert.equal(Boolean(abschnitt?.querySelector('.split-section-title')), titel, `${fall}: Titel`);
+      assert.equal(Boolean(page.container.querySelector('#split-balances')), titel, `${fall}: die Schuld steht nicht zweimal`);
+      assert.equal(Boolean(abschnitt?.querySelector('.split-section-head .split-section-actions #split-settle')), knopf, `${fall}: Ausgleichen`);
+      assert.ok(!page.container.querySelector('.split-header-actions #split-settle'), `${fall}: nicht im Gruppenkopf`);
+      if (!titel && abschnitt) assert.equal(abschnitt.getAttribute('aria-label'), 'splitExpenses.balances', `${fall}: ohne Titel traegt der Abschnitt den Namen`);
+      if (knopf) {
+        await page.tap('#split-settle');
+        assert.equal(page.opened.at(-1).title, 'splitExpenses.registerPayment');
+      }
+    });
+  }
+  await mitAufteilung({ archiv: [gruppe({ id: 7, name: 'Alt' })] }, async (page) => {
+    await page.tap('#split-status-filter [data-tab-id="archived"]');
+    await page.quiet();
+    assert.equal(text(q(page, '.split-group-name')), 'Alt');
+    assert.ok(!page.container.querySelector('#split-settle, .split-section-actions, #split-group-tools-menu'), 'im Archiv kein Ausgleichen und keine Verwaltung');
+    q(page, '#split-restore-group');
+    assert.ok(!q(page, '.split-group-header').classes.has('split-group-header--tools-only'), 'der Kopf bleibt schmal sichtbar: er nennt das Archiv');
+  });
+});
+
+test('Aufteilung: EIN Werkzeugmenue mit zwei Ausloesern, je Breite einer sichtbar; gemeldet wird "offen" am sichtbaren', async () => {
+  const css = split();
+  // onToggle fragt `instanceof HTMLElement`; die Harness setzt dort nur eine leere Klasse.
+  await mitAufteilung({ globals: { HTMLElement: FakeElement } }, async (page) => {
+    const ausloeser = alle(page, '[popovertarget="split-group-tools-menu"]');
+    const [oben, unten] = ['.split-header-actions', '.split-section-actions'].map((ort) => q(page, `${ort} .split-group-tools`));
+    assert.equal(ausloeser.length, 2);
+    assert.equal(alle(page, '#split-group-tools-menu').length, 1, 'ein Menue');
+    assert.deepEqual(ausloeser.map((a) => a.id), ['', ''], 'kein Ausloeser traegt eine id, es gibt ihn zweimal');
+    const kopf = q(page, '.split-group-header');
+    for (const env of [SPALTEN, KNAPP_BREIT]) {
+      assert.equal(css.value(unten, 'display', { env }), 'none', 'breit steht er im Gruppenkopf');
+      assert.notEqual(css.value(q(page, '.split-header-actions'), 'display', { env }), 'none');
+      assert.equal(geclippt(css, kopf, env), false);
+    }
+    for (const env of [SCHMAL, KNAPP_SCHMAL]) {
+      assert.equal(css.value(unten, 'display', { env }), 'inline-flex', 'schmal in der Salden-Zeile');
+      assert.equal(css.value(q(page, '.split-header-actions'), 'display', { env }), 'none', 'der andere ist dann kein Tab-Stopp');
+      assert.equal(geclippt(css, kopf, env), true, 'der Kopf tritt aus dem Bild und bleibt im Baum');
+    }
+    assert.equal(css.value(kopf, 'position', { env: SCHMAL }), 'absolute');
+
+    const menue = q(page, '#split-group-tools-menu');
+    for (const [sichtbar, verborgen] of [[unten, oben], [oben, unten]]) {
+      verborgen.getClientRects = () => [];
+      delete sichtbar.getClientRects;
+      for (const zustand of ['open', 'closed']) {
+        menue.dispatchEvent(ereignis('toggle', { target: menue, newState: zustand }));
+        assert.equal(sichtbar.getAttribute('aria-expanded'), String(zustand === 'open'), `${zustand}: der sichtbare`);
+        assert.equal(verborgen.getAttribute('aria-expanded'), 'false', `${zustand}: der verborgene`);
+      }
+    }
+    // Die Breite wechselt bei offenem Menue: geschlossen meldet dann auch der nicht mehr sichtbare "zu".
+    menue.dispatchEvent(ereignis('toggle', { target: menue, newState: 'open' }));
+    assert.equal(oben.getAttribute('aria-expanded'), 'true');
+    oben.getClientRects = () => [];
+    delete unten.getClientRects;
+    menue.dispatchEvent(ereignis('toggle', { target: menue, newState: 'closed' }));
+    assert.deepEqual([oben, unten].map((a) => a.getAttribute('aria-expanded')), ['false', 'false'], 'nach dem Breitenwechsel');
+  });
+});
+
+test('Aufteilung: im Werkzeugmenue geht ein Pfeil einen Eintrag weiter, eingebettet (die Budget-Wurzel verdrahtet) wie eigenstaendig', async () => {
+  await mitAufteilung({ globals: { HTMLElement: FakeElement } }, async (page) => {
+    const pfeil = (/** @type {any} */ wurzel, /** @type {string} */ fall) => {
+      const menue = q(wurzel, '#split-group-tools-menu');
+      const eintraege = [...menue.querySelectorAll('.popover-menu__item')];
+      menue.dispatchEvent(ereignis('toggle', { target: menue, newState: 'open' }));
+      assert.equal(eintraege.indexOf(page.doc.activeElement), 0, `${fall}: der Fokus geht ins Menue`);
+      eintraege[0].dispatchEvent(ereignis('keydown', { target: eintraege[0], key: 'ArrowDown', preventDefault() {} }));
+      assert.equal(eintraege.indexOf(page.doc.activeElement), 1, `${fall}: ein Eintrag weiter`);
+    };
+    pfeil(page.container, 'eingebettet');
+    const { render } = await import(`${seiten}/split-expenses/index.ts`);
+    const allein = /** @type {any} */ (page.doc.createElement('div'));
+    page.doc.body.append(allein);
+    await render(allein, { user: { id: 1 }, embedded: false });
+    pfeil(allein, 'eigenstaendig');
+  });
+});
+
+test('Aufteilung: der Zusatz "vereinfacht" bekommt die ganze Zeile unter Titel und Knopf', async () => {
+  const css = split();
+  await mitAufteilung({}, (page) => {
+    const huelle = q(page, '.split-section--balances .split-section-head__lead');
+    const zusatz = q(huelle, 'span');
+    assert.equal(text(zusatz), 'splitExpenses.simplified');
+    assert.equal(css.value(huelle, 'display', { env: SPALTEN }), 'contents', 'Titel, Zusatz und Knopf liegen im selben Umbruch');
+    assert.equal(css.value(q(huelle, '.split-section-title'), 'flex-grow', { env: SPALTEN }), '1');
+    assert.equal(css.value(q(huelle, '.split-section-title'), 'flex-basis', { env: SPALTEN }), '0', 'der Titel teilt die Zeile mit dem Knopf');
+    assert.equal(css.value(zusatz, 'flex-basis', { env: SPALTEN }), '100%', 'kein Umbruch mitten im Ausdruck');
+    assert.equal(css.value(zusatz, 'flex-shrink', { env: SPALTEN }), '0');
+    assert.equal(css.value(zusatz, 'order', { env: SPALTEN }), '1', 'unter Titel UND Knopf');
+    assert.equal(css.value(q(page, '.split-section-actions'), 'order', { env: SPALTEN }), null);
+  });
+});
+
+test('Aufteilung: Gruppenwahl zuerst, dann Kurzzeile, Kennzahlen und Gruppe in einer Spalte; die Summe aller Gruppen steht ueber der Liste', async () => {
+  await mitAufteilung({ dashboard: { total_owed: [], total_owing: [{ amount: '196.14', currency: 'EUR' }] }, archiv: [gruppe({ id: 7, name: 'Alt' })] }, async (page) => {
+    assert.deepEqual([...q(page, '.split-layout').children].map((el) => el.className), ['split-groups-panel', 'split-main-column']);
+    assert.deepEqual([...q(page, '.split-main-column').children].map((el) => el.id), ['split-glance', 'split-summary', 'split-main']);
+    assert.equal(split().value(q(page, '#split-glance'), 'display', { env: SPALTEN }), 'contents', 'der Traeger der Kurzzeile setzt breit keinen Abstand vor die Karten');
+    assert.deepEqual([...q(page, '#split-groups-body').children].map((el) => el.id || [...el.classes][0]),
+      ['split-panel-head', 'split-status-filter', 'split-groups-total', 'split-groups'], 'Kopf mit Suche, Status, Summe, Liste stehen im aufklappbaren Teil');
+    assert.ok(q(page, '.split-panel-head').classes.has('section-toolbar'));
+    q(page, '.split-panel-head #split-group-search');
+    q(page, '.split-panel-head .split-section-tools');
+    assert.match(text(q(page, '#split-glance')), /24,14/, 'die Kurzzeile nennt den Saldo der Gruppe');
+    assert.doesNotMatch(text(q(page, '.split-main-column')), /196,14/, 'nicht die Summe aller Gruppen');
+    const summeAller = q(page, '#split-groups-total');
+    assert.equal(summeAller.hidden, false);
+    assert.match(text(summeAller), /^splitExpenses\.allGroups ?splitExpenses\.youOwe ?196,14/);
+    await page.tap('#split-status-filter [data-tab-id="archived"]');
+    await page.quiet();
+    assert.equal(summeAller.hidden, true, 'im Archiv zaehlen die Summen des Servers nicht mit');
+  });
+});
+
+test('Der eigene Saldo der Gruppe: je Waehrung, ohne Vorzeichen, null zaehlt nicht, ohne Nutzer ausgeglichen', async () => {
+  const { ownGroupBalance } = await import(`${seiten}/split-expenses/views/summary.ts`);
+  const rows = /** @type {any} */ ([
+    { currency: 'EUR', user_id: 1, net_minor: 2414, net: '24.14' }, { currency: 'EUR', user_id: 2, net_minor: -2414, net: '-24.14' },
+    { currency: 'USD', user_id: 2, net_minor: 500, net: '5.00' }, { currency: 'CHF', user_id: 2, net_minor: 0, net: '0.00' },
+  ]);
+  assert.deepEqual(ownGroupBalance(rows, 2), { owed: [{ amount: '5.00', currency: 'USD' }], owing: [{ amount: '24.14', currency: 'EUR' }] });
+  assert.deepEqual(ownGroupBalance(rows, 1), { owed: [{ amount: '24.14', currency: 'EUR' }], owing: [] });
+  assert.deepEqual(ownGroupBalance(rows, 9), { owed: [], owing: [] });
+  assert.deepEqual(ownGroupBalance(rows, null), { owed: [], owing: [] });
+});
+
+test('Aufteilung: der Ton haengt am Betrag - nur ein Guthaben ist gruen, Schuld und null stehen in Textfarbe, rot ist nichts', async () => {
+  // Je Fall die Karten als [Label, Betrag, gruen?]; die erste fuehrt auch die Kurzzeile, die zweite ist ihr Nebenwert.
+  /** @type {Array<[string, unknown, Array<[string, string, boolean]>]>} */
+  const faelle = [
+    ['Schuld', salden(-24.14, { simplified_debts: ZWEI_SCHULDEN }), [['splitExpenses.youOwe', '24,14 €', false]]],
+    ['Guthaben', salden(24.14), [['splitExpenses.youAreOwed', '24,14 €', true]]],
+    ['null', salden(0), [['splitExpenses.balanced', '0,00 €', false]]],
+    ['eine eigene Schuld', salden(-24.14, { simplified_debts: EINE_EIGENE }), [['splitExpenses.debtYouOwe', '24,14 €', false]]],
+    ['beide Richtungen', BEIDE_WEGE, [['splitExpenses.youAreOwed', '12,00 €', true], ['splitExpenses.youOwe', '5,00 $', false]]],
+  ];
+  const css = stylesheet('../public/styles/panel.css');
+  const ton = (/** @type {any} */ el) => [...el.classes].filter((/** @type {string} */ c) => /--(positive|negative)$/.test(c)).map((/** @type {string} */ c) => c.split('--')[1]);
+  const textfarbe = token('--color-text-primary');
+  for (const [fall, balances, erwartet] of faelle) {
+    await mitAufteilung({ balances }, (page) => {
+      const karten = alle(page, '#split-summary .metric-card');
+      assert.equal(karten.length, erwartet.length, `${fall}: je Richtung EINE Aussage`);
+      for (const [i, [label, betrag, gruen]] of erwartet.entries()) {
+        const wert = q(karten[i], '.metric-card__value');
+        assert.ok(text(q(karten[i], '.metric-card__label')).startsWith(label), `${fall}: Karte ${label}`);
+        assert.equal(text(wert), betrag, `${fall}: Betrag der Karte`);
+        assert.deepEqual(ton(karten[i]), gruen ? ['positive'] : [], `${fall}: Karte`);
+        for (const env of [DESKTOP, PHONE]) assert.equal((css.value(wert, 'color', { env }) ?? textfarbe) === textfarbe, !gruen, `${fall}: nur ein Guthaben hebt sich ab`);
+      }
+      const [[label, betrag, gruen], nebenwert] = erwartet;
+      const glance = q(page, '#split-glance');
+      assert.ok(text(q(glance, '.budget-glance__label')).startsWith(label), `${fall}: Karte und Kurzzeile sagen dasselbe`);
+      assert.equal(text(q(glance, '.budget-glance__value')), betrag, `${fall}: Betrag der Kurzzeile`);
+      assert.deepEqual(ton(q(glance, '.budget-glance__value')), gruen ? ['positive'] : [], `${fall}: Kurzzeile`);
+      const neben = [...glance.querySelectorAll('.budget-glance__flow')];
+      assert.equal(neben.length, nebenwert ? 1 : 0, `${fall}: Nebenwert`);
+      if (nebenwert) {
+        assert.ok(text(neben[0]).startsWith(nebenwert[0]) && text(neben[0]).endsWith(nebenwert[1]), text(neben[0]));
+        assert.deepEqual(ton(neben[0]), [], `${fall}: eine Schuld ist kein Alarm`);
+      }
+      assert.equal(Boolean(glance.querySelector('button')), Boolean(nebenwert), `${fall}: aufzuklappen gibt es nur zwei Karten`);
+    });
+  }
+});
+
+test('Aufteilung: steht man in beide Richtungen, klappt die Kurzzeile unter 640px die zwei Karten auf; breit stehen sie immer', async () => {
+  await mitAufteilung({ balances: BEIDE_WEGE }, async (page) => {
+    const knopf = q(page, '#split-glance-more');
+    const bereich = q(page, '#split-summary');
+    assert.equal(bereich.querySelectorAll('.metric-card').length, 2);
+    assert.equal(knopf.getAttribute('aria-controls'), bereich.id);
+    assert.equal(knopf.getAttribute('aria-expanded'), 'false');
+    const anzeige = (/** @type {any} */ env) => stylesheet('../public/styles/panel.css').value(bereich, 'display', { env });
+    for (const env of [PHONE, KNAPP_SCHMAL]) assert.equal(anzeige(env), 'none');
+    for (const env of [KNAPP_BREIT, DESKTOP]) assert.notEqual(anzeige(env), 'none');
+    await page.tap('#split-glance-more');
+    assert.equal(knopf.getAttribute('aria-expanded'), 'true');
+    assert.notEqual(anzeige(PHONE), 'none');
+    assert.ok(vor(page, '#split-glance-more', '#split-summary'), 'der Knopf steht vor dem, was er aufklappt');
+    (await import(`${seiten}/split-expenses/views/summary.ts`)).renderSummary();
+    assert.equal(q(page, '#split-glance-more').getAttribute('aria-expanded'), 'true', 'nach dem Neuzeichnen noch offen');
+    assert.notEqual(anzeige(PHONE), 'none');
+  });
+});
+
+test('Aufteilung: schmal ist die Gruppenwahl eine Zeile, die die Liste aufklappt; ohne Gruppe steht sie offen', async () => {
+  const anzeige = (/** @type {Page} */ page, /** @type {string} */ sel, /** @type {any} */ env) => split().value(q(page, sel), 'display', { env });
+  await mitAufteilung({}, async (page) => {
+    const knopf = q(page, '#split-group-switch');
+    const steht = (/** @type {boolean} */ offen, /** @type {string} */ wann) => {
+      assert.equal(knopf.getAttribute('aria-expanded'), String(offen), wann);
+      for (const env of [SCHMAL, KNAPP_SCHMAL]) assert.equal(anzeige(page, '#split-groups-body', env) !== 'none', offen, wann);
+      for (const env of [KNAPP_BREIT, SPALTEN]) assert.notEqual(anzeige(page, '#split-groups-body', env), 'none', `${wann}: breit steht die Liste immer`);
+    };
+    assert.equal(knopf.getAttribute('aria-controls'), 'split-groups-body');
+    for (const env of [KNAPP_BREIT, SPALTEN]) assert.equal(anzeige(page, '#split-group-switch', env), 'none', 'breit gibt es die Zeile nicht');
+    for (const env of [SCHMAL, KNAPP_SCHMAL]) assert.equal(anzeige(page, '#split-group-switch', env), 'flex');
+    assert.match(text(knopf), /WG/, 'sie nennt die Gruppe');
+    steht(false, 'mit Gruppe');
+    await page.tap('#split-group-switch');
+    steht(true, 'nach dem Tipp');
+    await page.tap('#split-groups [data-group-id="2"]');
+    await page.quiet();
+    steht(false, 'nach der Wahl');
+    assert.match(text(knopf), /Urlaub/);
+  });
+  await mitAufteilung({ groups: [] }, (page) => {
+    assert.equal(q(page, '#split-group-switch').getAttribute('aria-expanded'), 'true', 'ohne Gruppe laegen Leerzustand und "+" hinter einem namenlosen Knopf');
+    assert.notEqual(anzeige(page, '#split-groups-body', SCHMAL), 'none');
+  });
+  // Bei `read` steht der Gruppenkopf schmal im Bild, sein Name nicht: ihn nennt schon die Zeile darueber.
+  await mitAufteilung({ access: 'read' }, (page) => {
+    const css = split();
+    assert.equal(geclippt(css, q(page, '.split-group-name'), SCHMAL), true);
+    assert.equal(geclippt(css, q(page, '.split-group-name'), SPALTEN), false);
+  });
+});
+
+test('Aufteilung: Hover ist nicht Auswahl - die gewaehlte Gruppe behaelt ihren Ton, die anderen zeigen die neutrale Flaeche, und nur am Zeiger', async () => {
+  const css = split();
+  await mitAufteilung({}, (page) => {
+    const [gewaehlt, andere] = alle(page, '#split-groups .split-group');
+    const ton = (/** @type {any} */ el, /** @type {any} */ env, hover = false) => css.value(el, 'background-color', { env, ...(hover ? { state: new Map([[el, new Set(['hover'])]]) } : {}) });
+    assert.equal(ton(gewaehlt, DESKTOP, true), ton(gewaehlt, DESKTOP), 'gewaehlt bleibt gewaehlt');
+    assert.equal(ton(andere, DESKTOP, true), token('--color-surface-hover'));
+    assert.notEqual(ton(andere, DESKTOP), token('--color-surface-hover'));
+    assert.equal(ton(andere, PHONE, true), ton(andere, PHONE), 'am Finger klebt kein Hover');
+  });
+});
+
+test('Aufteilung: jede Ausgabe oeffnet das Leseblatt; Bearbeiten bietet es nur mit Schreibrecht und ausserhalb des Archivs', async () => {
+  const oeffne = async (/** @type {Page} */ page, /** @type {boolean} */ bearbeitbar, /** @type {string} */ fall, alsAnsicht = !bearbeitbar) => {
+    assert.equal(q(page, '#split-expense-list .split-expense').hasAttribute('data-expense-view'), alsAnsicht, `${fall}: die Zeile ist zum Ansehen gezeichnet`);
+    await page.tap('#split-expense-list .split-expense');
+    assert.equal(page.details.length, 1, `${fall}: das Leseblatt`);
+    assert.equal(page.details[0].actions?.length > 0, bearbeitbar, `${fall}: Bearbeiten`);
+    assert.equal(page.opened.length, 0, `${fall}: kein Formular`);
+  };
+  await mitAufteilung({}, (page) => oeffne(page, true, 'Schreibrecht'));
+  await mitAufteilung({ access: 'read' }, (page) => oeffne(page, false, 'nur lesen'));
+  await mitAufteilung({ archiv: [gruppe({ id: 7, name: 'Alt' })] }, async (page) => {
+    await page.tap('#split-status-filter [data-tab-id="archived"]');
+    await page.quiet();
+    await oeffne(page, false, 'Archiv');
+  });
+  // Eine Zeile aus der Zeit mit Schreibrecht: nach dem Entzug bietet auch sie kein Bearbeiten an.
+  await mitAufteilung({}, async (page) => {
+    const { setPermissions } = await import('../public/permissions.js');
+    setPermissions({ admin: false, modules: { budget: 'read' }, widgets: {}, capabilities: {} });
+    await oeffne(page, false, 'Recht entzogen', false);
+  });
+});
+
+test('Aufteilung: eine Gruppe anlegen kann nur, wer schreibt und kein Gast ist; eine Ausgabe nicht im Archiv', async () => {
+  const { canAddSplitExpense } = await import(`${seiten}/split-expenses/shell.ts`);
+  const gast = { id: 1, role: 'member', access_scope: 'split_guest' };
+  /** @type {Array<[string, Options, boolean, boolean]>} */
+  const faelle = [['Schreibrecht', {}, true, true], ['nur lesen', { access: 'read' }, false, false], ['Gast', { user: gast }, false, true]];
+  for (const [fall, options, anlegen, ausgabeGeht] of faelle) {
+    await mitAufteilung({ ...options, archiv: [] }, async (page) => {
+      assert.equal(Boolean(page.container.querySelector('#split-section-tools')), anlegen, fall);
+      assert.equal(canAddSplitExpense(), ausgabeGeht, `${fall}: Ausgabe`);
+      assert.equal(alle(page, '.split-group-tools, #split-group-tools-menu').length, anlegen ? 3 : 0, `${fall}: Gruppenmenue und seine zwei Ausloeser`);
+      if (anlegen) {
+        page.menu('split-section-tools').querySelector('[data-action="add-group"]')?.click();
+        await settle(20);
+        assert.equal(page.opened.at(-1)?.title, 'splitExpenses.addGroup');
+      }
+      await page.tap('#split-status-filter [data-tab-id="archived"]');
+      await page.quiet();
+      assert.equal(canAddSplitExpense(), false, `${fall}: im Archiv keine neue Ausgabe`);
+    });
+  }
+});
+
+// --------------------------------------------------------
+// Beide: der Kennzahl-Slot ab dem ersten Bild
+// --------------------------------------------------------
+
+/** Die Bauteile eines Slots: je Element mit Klasse die Klassen, jedes gezaehlt, ohne das Skelett-Zeug, den Ton und den Betrag im Nebenwert (er steht im selben Text). */
+const bauteile = (/** @type {any} */ slot) => [...slot.querySelectorAll('[class]')]
+  .map((el) => [...el.classes].filter((/** @type {string} */ c) => !/^(skeleton|skeleton-text|icon-sm|budget-glance__amount)$/.test(c) && !/--(neutral|positive|negative)$/.test(c)).join(' ')).filter(Boolean).sort();
+
+test('Abos und Aufteilung: solange geladen wird, steht im Kennzahl-Slot dieselbe Zeile als Skelett, stumm und unlesbar', async () => {
+  const css = stylesheet('../public/styles/layout.css');
+  const warten = deferred();
+  const abos = { data: { subscriptions: ZWEI, summary: summe({ monthly_budget: 100, remaining_budget: 60 }), rates: null } };
+  await mitAbos({ waitForRender: false, answers: { '/budget/subscriptions': () => warten.promise } }, async (page) => {
+    await settle(20);
+    const slot = q(page, '#subscriptions-summary');
+    const skelett = q(slot, '.budget-glance');
+    assert.equal(skelett.getAttribute('aria-hidden'), 'true');
+    const vorher = bauteile(slot);
+    const platzhalter = q(slot, '.skeleton-text');
+    assert.equal(css.value(platzhalter, 'color', { env: DESKTOP }), 'transparent', 'der Platzhaltertext ist nicht lesbar');
+    assert.equal(css.value(platzhalter, 'display', { env: DESKTOP }), null, 'und bleibt inline, sonst aendert er die Zeilenbox');
+    warten.resolve(abos);
+    await page.quiet();
+    assert.match(text(slot), /subscriptions\.monthlyCost/);
+    assert.deepEqual(vorher, bauteile(slot), 'Abos: die Bauteile der echten Zeile');
+  });
+
+  const gruppen = deferred();
+  await mitAufteilung({ waitForRender: false, balances: BEIDE_WEGE, answers: { '/split-expenses/groups': () => gruppen.promise } }, async (page) => {
+    await settle(20);
+    const [kurz, karten] = [q(page, '#split-glance'), q(page, '#split-summary')];
+    assert.equal(q(kurz, '.budget-glance').getAttribute('aria-hidden'), 'true');
+    assert.equal(karten.querySelectorAll('.metric-card[aria-hidden="true"]').length, 1, 'EINE Karte: eine Saldo-Aussage');
+    const [kurzVorher, kartenVorher] = [bauteile(kurz), bauteile(karten)];
+    gruppen.resolve({ data: ZWEI_GRUPPEN });
+    await page.quiet();
+    assert.match(text(kurz), /splitExpenses\.youAreOwed/);
+    assert.deepEqual(kurzVorher, bauteile(kurz), 'Aufteilung: die Bauteile der Kurzzeile');
+    // Wer in beide Richtungen steht, bekommt zwei Karten: jede mit den Bauteilen der einen im Skelett.
+    assert.deepEqual([...kartenVorher, ...kartenVorher].sort(), bauteile(karten), 'Aufteilung: die Bauteile der Karte');
+  });
+});

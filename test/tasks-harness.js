@@ -20,7 +20,7 @@
  * registrieren test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.js';
-import { installGlobals, settle, stage } from './overview-harness/stage.js';
+import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
 /** @typedef {import('./overview-harness/stage.js').StageOptions} StageOptions */
@@ -180,15 +180,6 @@ export async function rowsDrawn(container) {
     if (!container.querySelector('.row-pending')) return;
     if (Date.now() > until) throw new Error('die Liste zeichnet ihre Zeilen nicht');
     await new Promise((resolve) => { setTimeout(resolve, 10); });
-  }
-}
-
-/** Ein Ereignis als schlichtes Objekt: `type` und die Angaben aus `init`. */
-class PlainEvent {
-  /** @param {string} type @param {Record<string, unknown>} [init] */
-  constructor(type, init = {}) {
-    this.type = type;
-    Object.assign(this, init);
   }
 }
 
