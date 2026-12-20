@@ -153,7 +153,8 @@ test('parseShard reads <index>/<count> and refuses anything else', () => {
 });
 
 test('every settings sheet of SETTINGS_ROUTES has its page file, drawn at its address', () => {
-  const sheets = SETTINGS_LEAVES.map((leaf) => [`settings/${leaf.id}`, leaf.path]);
+  /** @type {Array<[string, string]>} */
+  const sheets = SETTINGS_LEAVES.map((/** @type {{ id: string, path: string }} */ leaf) => [`settings/${leaf.id}`, leaf.path]);
   assert.ok(sheets.length > 0, 'the registry names the sheets');
   for (const [route, path] of sheets) {
     const name = route.replace(/^settings\//, 'settings-');
@@ -192,6 +193,7 @@ test('addressLines finds the server\'s address in every spelling, not a fixed na
 
 test('no master names the address of the test server', () => {
   const root = fileURLToPath(new URL('./fixtures/', import.meta.url));
+  /** @type {string[]} */
   const found = [];
   for (const kind of ['page-golden', 'page-computed-style']) {
     for (const page of readdirSync(join(root, kind))) {
