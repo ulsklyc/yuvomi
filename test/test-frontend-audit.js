@@ -19805,7 +19805,7 @@ const griffNamen = (ts) => [...ts.matchAll(/\b([A-Za-z_]\w*)\??\s*:\s*DialogHand
 const griffeJeSeite = new Map();
 /** @param {string} datei @returns {string[]} */
 function seitenGriffe(datei) {
-  const ordner = datei in BUDGET_FORMER_FILES ? 'budget' : datei.replace(/\.js$/, '');
+  const ordner = datei.replace(/\.js$/, '');
   if (!griffeJeSeite.has(ordner)) {
     const dir = `../public/pages/${ordner}/`;
     /** @type {string[]} */
