@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, BUDGET_FORMER_FILES, budgetPartSource, formerPageName } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -28,17 +28,9 @@ const folderPage = (path) => {
   const m = /^\.\.\/public\/pages\/([\w-]+)\.js$/.exec(path);
   return m && !existsSync(new URL(path, import.meta.url)) && existsSync(new URL(`../public/pages/${m[1]}/index.ts`, import.meta.url)) ? m[1] : null;
 };
-// The budget parts that were files of their own (budget-stats.js, budget-plans.js,
-// budget-transfer-dialog.js) answer to their former name under pages/, as one part each.
-/** @param {string} path */
-const formerBudgetFile = (path) => {
-  const m = /^\.\.\/public\/pages\/([\w-]+\.js)$/.exec(path);
-  return m && Object.hasOwn(BUDGET_FORMER_FILES, m[1]) && !existsSync(new URL(path, import.meta.url)) ? BUDGET_FORMER_FILES[/** @type {keyof typeof BUDGET_FORMER_FILES} */ (m[1])] : null;
-};
 const read = (path) => {
   const page = folderPage(path);
-  const part = formerBudgetFile(path);
-  return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : part ? budgetPartSource(part) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
+  return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
 };
 /**
  * One top-level function of a page folder read as a whole: from its signature to the next
@@ -82,7 +74,7 @@ function walkJsFiles(dir) {
 function flatJsWithFolderPages(dir, basis) {
   const names = readdirSync(basis).filter((f) => f.endsWith('.js'));
   if (!/\/public\/pages\/?$/.test(dir)) return names;
-  return [...names, ...pageEntries().filter((e) => e.includes('/')).map((e) => `${e.split('/')[0]}.js`), ...Object.keys(BUDGET_FORMER_FILES)];
+  return [...names, ...pageEntries().filter((e) => e.includes('/')).map((e) => `${e.split('/')[0]}.js`)];
 }
 
 function walkFrontendFiles(dir) {
@@ -319,8 +311,6 @@ const LATE_MODAL_BESTAND = {
   close: {
     'components/quick-links-manager.ts': 0,
     'pages/birthdays.js': 0,
-    'pages/budget-plans.js': 0,
-    'pages/budget.js': 0,
     'pages/contacts.js': 0,
     'pages/housekeeping.js': 0,
     'pages/inventory.js': 0,
@@ -339,7 +329,6 @@ const LATE_MODAL_BESTAND = {
     'settings/pages/sync-contacts.js': 0,
   },
   open: {
-    'components/budget-transfer-dialog.js': 0,
     'components/quick-links-manager.ts': 0,
     'pages/birthdays.js': 0,
     'pages/contacts.js': 0,
@@ -10207,10 +10196,8 @@ test('modal lifecycle uses an explicit state machine, not the old _isClosing fla
 });
 
 test('budget chart exposes a screen-reader summary (audit 1.7)', () => {
-  const src = read('../public/pages/budget.js');
-  assert.match(src, /<p class="sr-only">\$\{chartSummary\(/, 'chart must render an .sr-only summary');
-  assert.match(src, /function chartSummary\(byCategory\)/, 'expected a chartSummary helper');
-
+  // The drawn summary (an .sr-only sentence before the chart, with count, top and share) is
+  // measured on the rendered overview: test:budget-stats-page, "Textalternative".
   for (const file of LOCALES) {
     const json = JSON.parse(read(`../public/locales/${file}`));
     assert.ok(json.budget?.chartSummary, `${file} must define budget.chartSummary`);
