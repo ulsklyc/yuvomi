@@ -6612,6 +6612,7 @@
         "taken": "「{{name}}」から{{quantity}}を取り出しました。",
         "takenAll": "「{{name}}」を使い切りました。{{quantity}}を取り出しました。",
         "takenNothing": "「{{name}}」はもう残っていませんでした。",
+        "parkedStepDropped": "「{{name}}」への変更は、ページが閉じる前に送信できませんでした。在庫を確認してください。",
         "toShoppingAll": "すべて買い物リストへ",
         "bulkPillLabel": "{{count}} 件が残りわずか",
         "bulkPillLabel_one": "1 件が残りわずか",

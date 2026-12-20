@@ -217,8 +217,9 @@ test('die Module, die ein Zeitraum-Standarddatum brauchen, importieren es auch',
   // fest, dass die beiden bekannten Aufrufer den geteilten Weg wirklich gehen.
   // Ohne sie wäre die Regel auch dann grün, wenn beide die Vorbelegung stillschweigend
   // ganz verlören.
-  for (const name of ['budget.js', 'calendar.js']) {
-    const src = name === 'budget.js' || name === 'calendar.js' || name === 'health.js' ? pageSource(name.slice(0, -3)) : readFileSync(new URL(`../public/pages/${name}`, import.meta.url), 'utf8');
+  // Budget: als Verhalten in test:budget-dialogs ("angezeigten Monat der Liste").
+  for (const name of ['calendar.js']) {
+    const src = pageSource(name.slice(0, -3));
     assert.ok(/defaultDateInPeriod/.test(src), `${name} ruft defaultDateInPeriod() nicht mehr`);
     assert.ok(/from '\/shared\/date\.js'/.test(src), `${name} importiert nicht aus shared/date.js`);
   }

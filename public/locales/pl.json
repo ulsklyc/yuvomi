@@ -6921,6 +6921,7 @@
         "taken": "Pobrano {{quantity}} z „{{name}}”.",
         "takenAll": "Zapas „{{name}}” się skończył: pobrano {{quantity}}.",
         "takenNothing": "Z „{{name}}” nic już nie zostało.",
+        "parkedStepDropped": "Twoja zmiana w „{{name}}” nie mogła zostać wysłana przed zamknięciem strony. Sprawdź zapas.",
         "toShoppingAll": "Wszystko na listę zakupów",
         "bulkPillLabel": "{{count}} artykułów prawie wyczerpanych",
         "bulkPillLabel_one": "1 artykuł prawie wyczerpany",

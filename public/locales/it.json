@@ -6612,6 +6612,7 @@
         "taken": "{{quantity}} in meno in «{{name}}».",
         "takenAll": "«{{name}}» è finito: {{quantity}} in meno.",
         "takenNothing": "Di «{{name}}» non restava nulla.",
+        "parkedStepDropped": "Non è stato possibile inviare la modifica a «{{name}}» prima della chiusura della pagina. Controlla la scorta.",
         "toShoppingAll": "Tutto nella lista della spesa",
         "bulkPillLabel": "{{count}} articoli quasi esauriti",
         "bulkPillLabel_one": "1 articolo quasi esaurito",

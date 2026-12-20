@@ -138,6 +138,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the list reads the stock again and the next change counts from there; before, one hanging
   request held every later change of that item. A stock that could not be read while offline is
   read again as soon as the connection is back.
+- **Pantry: a quantity change made just before the app closed is not lost without a word**
+  (#3339). When you changed a quantity right after a take or its undo and the app closed before
+  that booking had gone through, the change was never sent. Now the app keeps it and decides on
+  the next opening within two hours: if the booking arrived and nothing else changed the item, your
+  change is saved on top of it; otherwise nothing is written and the app tells you your change
+  could not be sent, so you can check the stock. Signing out or another person signing in on the
+  device discards it.
 - **A shopping item priced at 0 shows its price** (#3295). A free item showed no amount, as if
   it had no price, an estimate of 0 from an earlier purchase was dropped, and a list of only free
   items hid the price summary. It now shows 0.00, "~ 0.00" for an estimate, and the summary.

@@ -12,8 +12,10 @@
  * kein `window` mehr. Die Buehne merkt sich jeden Timer und loescht ihn beim
  * Aufraeumen.
  *
- * GRENZEN: `matchMedia` beantwortet Breite (`min-/max-width` in px) und die
- * Merkmale aus `media`; alles andere ist nicht erfuellt. `getComputedStyle`
+ * GRENZEN: `matchMedia` beantwortet Breite und Hoehe (`min-/max-width`,
+ * `min-/max-height` in px oder rem) und die Merkmale aus `media`. Was sie nicht
+ * versteht - andere Syntax, andere Einheit, ein Merkmal ohne Vorgabe -, WIRFT,
+ * statt still "nicht erfuellt" zu sagen. `getComputedStyle`
  * hat kein Layout: es liefert, was der Fall vorgibt (`computed`), sonst leere
  * Werte. Ein Bild (`requestAnimationFrame`) laeuft einen Takt spaeter.
  *
@@ -107,24 +109,26 @@ export function memoryStore(entries = []) {
 }
 
 /**
- * `matchMedia` eines Fensters dieser Breite und dieser Merkmale.
+ * `matchMedia` eines Fensters dieser Groesse und dieser Merkmale.
  * @param {number} width
  * @param {Record<string, string>} media etwa `{ pointer: 'coarse', 'prefers-reduced-motion': 'reduce' }`
+ * @param {number} [height] wie die Vorgabe von `stage()`
  */
-export function mediaQueries(width, media) {
-  const screen = { width };
+export function mediaQueries(width, media, height = 900) {
+  const screen = { width, height };
   /** @type {Set<{ query: string, matches: boolean, listeners: Set<(e: { matches: boolean, media: string }) => void> }>} */
   const lists = new Set();
-  /** Eine Breite in px; rem rechnet mit 16px. Jede andere Einheit wirft. @param {string} value @param {string} query */
-  const widthOf = (value, query) => {
+  /** Eine Laenge in px; rem rechnet mit 16px. Jede andere Einheit wirft. @param {string} value @param {string} query */
+  const lengthOf = (value, query) => {
     const w = /^(\d+(?:\.\d+)?)(px|rem)$/.exec(value);
-    if (!w) throw new Error(`mediaQueries: die Breite "${value}" in "${query}" versteht die Buehne nicht (px oder rem)`);
+    if (!w) throw new Error(`mediaQueries: die Laenge "${value}" in "${query}" versteht die Buehne nicht (px oder rem)`);
     return Number(w[1]) * (w[2] === 'rem' ? 16 : 1);
   };
   /**
    * EINE BEDINGUNG, DIE DIE BUEHNE NICHT VERSTEHT, WIRFT. Frueher fiel sie still auf
    * `false`: eine Abfrage in Range-Syntax (`(width < 640px)`) oder in em haette nie
    * gepasst, und jeder Fall dahinter haette blind die andere Seite gemessen.
+   * Dasselbe gilt fuer ein Merkmal, das niemand vorgegeben hat.
    * @param {string} feature
    */
   const holds = (feature) => {
@@ -132,11 +136,16 @@ export function mediaQueries(width, media) {
     if (part === 'screen' || part === 'all') return true;
     const m = /^\(\s*([\w-]+)\s*:\s*([^)]+?)\s*\)$/.exec(part);
     if (!m) throw new Error(`mediaQueries: die Bedingung "${part}" versteht die Buehne nicht ((merkmal: wert), screen, all)`);
-    if (m[1] === 'min-width') return screen.width >= widthOf(m[2], part);
-    if (m[1] === 'max-width') return screen.width <= widthOf(m[2], part);
+    if (m[1] === 'min-width') return screen.width >= lengthOf(m[2], part);
+    if (m[1] === 'max-width') return screen.width <= lengthOf(m[2], part);
+    if (m[1] === 'min-height') return screen.height >= lengthOf(m[2], part);
+    if (m[1] === 'max-height') return screen.height <= lengthOf(m[2], part);
+    if (!Object.hasOwn(media, m[1])) throw new Error(`mediaQueries: das Merkmal "${m[1]}" versteht die Buehne nicht (in \`media\` vorgeben)`);
     return media[m[1]] === m[2];
   };
-  const evaluate = (/** @type {string} */ query) => query.split(',').some((q) => q.split(/\s+and\s+/).every(holds));
+  // Erst jede Bedingung beantworten, dann verknuepfen: `some`/`every` allein
+  // hoerten beim ersten Treffer auf und uebergingen eine unverstandene dahinter.
+  const evaluate = (/** @type {string} */ query) => query.split(',').map((q) => q.split(/\s+and\s+/).map(holds).every(Boolean)).some(Boolean);
   /** @param {string} query */
   const matchMedia = (query) => {
     const list = { query, matches: evaluate(query), listeners: new Set() };
@@ -189,7 +198,7 @@ export function stage({ width = 1280, height = 900, media = {}, local = [], sess
   // Kein Layout im Fake-DOM: wer Geometrie braucht, gibt sie je Element vor
   // (`document.rectOf`), schon vor dem ersten Zeichnen.
   if (rect) doc.rectOf = rect;
-  const features = { pointer: 'fine', hover: 'hover', 'prefers-reduced-motion': 'no-preference', 'prefers-color-scheme': 'light', ...media };
+  const features = { pointer: 'fine', hover: 'hover', 'prefers-reduced-motion': 'no-preference', 'prefers-color-scheme': 'light', 'display-mode': 'browser', ...media };
   /** @type {ReturnType<typeof setTimeout>[]} */
   const timers = [];
   const realSetTimeout = globalThis.setTimeout;
@@ -214,7 +223,7 @@ export function stage({ width = 1280, height = 900, media = {}, local = [], sess
   const history = { state: null, pushState(state, _title, url) { this.state = state; follow(url); }, replaceState(state, _title, url) { this.state = state; follow(url); }, back() {}, go() {} };
   const localStore = memoryStore(local);
   const sessionStore = memoryStore(session);
-  const queries = mediaQueries(width, features);
+  const queries = mediaQueries(width, features, height);
   const win = element({
     innerWidth: width, innerHeight: height, devicePixelRatio: 1, scrollY: 0,
     matchMedia: queries,
