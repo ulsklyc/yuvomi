@@ -264,6 +264,12 @@
   color: var(--module-accent);
 }
 
+/* `.row-action:hover` (layout.css, `legacy`) verliert gegen den Akzent oben,
+ * seit dieses Blatt in `@layer pages` liegt. */
+.pantry-row__cart:hover {
+  color: var(--color-text-primary);
+}
+
 /* --------------------------------------------------------
  * Mengen-Stepper
  * -------------------------------------------------------- */

@@ -855,6 +855,17 @@ test('#1448: ein Produkt mit EINER Charge ist die heutige Zeile, mit ihrem Ort i
   assert.equal(byClass(el, 'pantry-product__toggle').length, 0, 'und kein Aufklappen');
 });
 
+// pantry.css liegt in `@layer pages` und schlaegt `.row-action:hover` (layout.css, `legacy`)
+// unabhaengig von der Spezifitaet: der Akzent des Warenkorbs braucht seinen Hover selbst.
+test('Vorrat: der Warenkorb nimmt unter dem Zeiger die Farbe jeder Zeilenaktion an', async () => {
+  const { eachRule } = await import('./css-rules.js');
+  const colorOf = (/** @type {string} */ css, /** @type {string} */ selector) => [...eachRule(css)]
+    .find((r) => r.selector.trim() === selector)?.body.match(/(?:^|[;\s])color:\s*([^;]+)/)?.[1].trim();
+  const shared = colorOf(readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8'), '.row-action:hover');
+  assert.ok(shared, 'layout.css faerbt die Zeilenaktion unter dem Zeiger');
+  assert.equal(colorOf(readFileSync(new URL('../public/styles/pantry.css', import.meta.url), 'utf8'), '.pantry-row__cart:hover'), shared);
+});
+
 test('#1448: mehrere Chargen - eine Produktzeile mit Summe, zugeklappt, die Chargen darunter als heutige Zeilen', () => {
   groupedPantry();
   const milk = __test.productSections(__test.state.items)[0].products[1];
