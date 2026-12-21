@@ -147,7 +147,7 @@ function familyNameList(names: string[]) {
 
 /* „VERWALTEN" FUEHRT AN EIN FESTES BLATT, ODER NIRGENDWOHIN (Re-Critique
  * 2026-09-27, A7 P1-1). Der Link zeigte auf `/settings`, und die Wurzel stellt
- * das zuletzt besuchte Blatt wieder her (pages/settings.js): nach einem Besuch
+ * das zuletzt besuchte Blatt wieder her (pages/settings/index.ts): nach einem Besuch
  * der Darstellung landete „Verwalten" dort. Das Ziel ist deshalb das Blatt
  * selbst, und ob es erscheint, entscheidet DERSELBE Guard, der das Blatt
  * oeffnet (`findSettingsLeaf`) - wer es nicht oeffnen darf, bekaeme sonst einen
