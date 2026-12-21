@@ -526,7 +526,7 @@ const { parseHtml, FakeElement } = await import('./fake-dom.js');
 const { installMiniDom } = await import('./mini-dom.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { __test: health } = await import('../public/pages/health/index.ts');
-const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.js');
+const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.ts');
 const { FLOW_LEVELS } = await import('../public/shared/health-cycle.js');
 
 /** Ein paar Takte, bis Antworten und Folge-Renders durch sind. */

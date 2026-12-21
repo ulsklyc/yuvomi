@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';

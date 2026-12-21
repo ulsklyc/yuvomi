@@ -1,5 +1,5 @@
 /**
- * Modul: Kontakt-Grenzen (public/shared/contact-limits.js)
+ * Modul: Kontakt-Grenzen (public/shared/contact-limits.ts)
  * Zweck: Wie lang eine Telefonnummer eines Kontakts sein darf - EINE Zahl fuer
  *        das Einzelfeld `phone`, die Liste `phones[]` und das Eingabefeld des
  *        Formulars.

@@ -1,6 +1,6 @@
 import { api } from '/api.js';
 import { getLocale, t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { isImeComposing } from '/utils/ux.js';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { clearFieldError, reportFieldError } from '/components/modal.js';

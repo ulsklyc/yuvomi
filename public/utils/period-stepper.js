@@ -34,7 +34,7 @@
  * daran); dazu kommen die geteilten Klassen `period-stepper__*`, an denen die
  * Shell-Regeln haengen (layout.css).
  */
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { swapContent } from '/utils/content-swap.js';
 
 function attrsHtml(attrs = {}) {

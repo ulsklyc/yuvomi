@@ -21,7 +21,7 @@
 import { api } from '/api.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { holdUntilStyled } from '/utils/component-style.js';

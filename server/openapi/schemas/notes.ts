@@ -4,7 +4,7 @@
  *          the document by server/openapi/schemas.js. Moved unchanged from
  *          there; the document order is the order of this object.
  */
-import { NOTE_CATEGORY_NAME_MAX_LENGTH } from '../../../public/shared/note-category-name.js';
+import { NOTE_CATEGORY_NAME_MAX_LENGTH } from '../../../public/shared/note-category-name.ts';
 import { MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { MAX_ORDER_ROWS } from '../array-limits.js';
 import { optionalHexColor } from './helpers.ts';

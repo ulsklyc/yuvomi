@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { stagger } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { searchEmptyEl } from '/utils/empty-state.js';

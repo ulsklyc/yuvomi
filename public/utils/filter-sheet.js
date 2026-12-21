@@ -27,7 +27,7 @@
  *   wird nicht neu gebaut, damit Fokus und Kollaps-Messung stehen bleiben.
  */
 
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { t } from '/i18n.js';
 import { openModal, closeModal } from '/components/modal.js';
 import { durationToken } from '/utils/ux.js';

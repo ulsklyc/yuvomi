@@ -28,7 +28,7 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { iconNames, iconElement } from '/utils/lucide-icons.js';
 import { attachOverlay, dropOverlay } from '/utils/overlay-history.js';

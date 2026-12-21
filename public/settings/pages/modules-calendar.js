@@ -1,8 +1,8 @@
 import { api } from '/api.js';
 import { getLocale, setWeekStart, t } from '/i18n.js';
 import { dateTimeText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
-import { weekStartIndex, weekdayOrder } from '/shared/date.js';
+import { esc } from '/utils/html.ts';
+import { weekStartIndex, weekdayOrder } from '/shared/date.ts';
 import { bindInstantSwitch, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
 import { wireTablist } from '/utils/tablist.js';

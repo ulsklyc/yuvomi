@@ -173,7 +173,7 @@ test('die Kennzahlen-Reihe hat eine Ueberschrift', () => {
 // ── Re-Critique 2026-09-27 (R8): Ziele, die luegen oder schweigen ─────────────
 
 const { familyManageHref, customizeHasChanges, todayMoreRoute, renderDashboardOverview, renderTodayCockpit } = __test;
-const { toLocalDateKey } = await import('../public/shared/date.js');
+const { toLocalDateKey } = await import('../public/shared/date.ts');
 
 test('„Verwalten" am Familie-Widget fuehrt an das Familienblatt - und nur, wer es oeffnen darf, sieht ihn (H1)', async () => {
   ensureWindow();

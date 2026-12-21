@@ -30,7 +30,7 @@
  *    dieser Fall auf denselben Platzhalter.
  */
 
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 
 /**
  * @param {object}  opts

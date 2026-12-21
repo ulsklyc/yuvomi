@@ -5,9 +5,9 @@
 
 import { api } from '/api.js';
 import { t, getLocale, formatMonthYear } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { swapPeriod } from '/utils/period-stepper.js';
-import { weekdayOrder } from '/shared/date.js';
+import { weekdayOrder } from '/shared/date.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.js';
 import { dayHeading } from '/utils/day-label.js';
 import { emptyStateHTML } from '/utils/empty-state.js';

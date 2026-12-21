@@ -7,7 +7,7 @@
  *          /utils/form-row.js, /utils/friendly-error.js, /utils/hint-fold.js (re-export).
  */
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { toggleRowHtml, type ToggleRowOptions } from '/components/toggle-row.ts';
 import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
 import { formRowHtml } from '/utils/form-row.js';

@@ -9,7 +9,7 @@
  * Abhaengigkeiten: /i18n.js, /utils/html.js, /components/modal.js
  */
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { promptModal } from '/components/modal.js';
 
 // Feste Presets statt eines freien Zahlenfelds: der Server deckelt ohnehin auf

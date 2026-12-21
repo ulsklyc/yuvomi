@@ -3,7 +3,7 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { openModal, closeModal } from '/components/modal.js';
 import { normalizeShoppingListSelection, normalizeCalendarSelection } from '/utils/dashboard-widgets.js';
-import { EVENT_LIMIT_STEPS, clampEventLimit, EVENT_LIMIT_DEFAULT } from '/shared/dashboard-event-limit.js';
+import { EVENT_LIMIT_STEPS, clampEventLimit, EVENT_LIMIT_DEFAULT } from '/shared/dashboard-event-limit.ts';
 import { getExtensionWidgetMeta } from '/utils/extension-widgets.js';
 import { optionFieldLabel } from '/utils/extension-i18n.js';
 import { showToast } from '/utils/toast-show.js';

@@ -256,7 +256,7 @@ export const ROUTER_COMPONENTS = ['/components/datepicker.js'];
  * returns the render context. Runs in the page.
  * @param {string} apiPath '/api.js'
  * @param {string} i18nPath '/i18n.js' (setWeekStart)
- * @param {string} zonePath '/shared/timezone.js' (setDisplayTimeZone)
+ * @param {string} zonePath '/shared/timezone.ts' (setDisplayTimeZone)
  * @param {string[]} shellPaths the built '/shell/*.js' modules a page imports
  * @param {string[]} componentPaths ROUTER_COMPONENTS, imported first as the router does
  */

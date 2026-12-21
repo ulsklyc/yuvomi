@@ -11,7 +11,7 @@
  * Dependencies: /nav-icons.js (module icons), /utils/html.js, /utils/color.js, /utils/html-attrs.ts.
  */
 import { moduleIconHTML } from '/nav-icons.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { getReadableTextColor, safeHexColor } from '/utils/color.js';
 import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
 

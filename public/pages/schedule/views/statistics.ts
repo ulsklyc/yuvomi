@@ -8,7 +8,7 @@ import { dateText } from '/utils/date-format.js';
 import { foreign, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { shiftTypeLabel } from '/utils/shift-label.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { emptyStateHTML, loadErrorHTML } from '/utils/empty-state.js';
 import { STATISTICS_RANGES, scheduleMod, scheduleHooks } from '../state.ts';
 import { shiftMinutes, statisticBounds, DEFAULT_WEEKLY_HOURS, overtimeInfo, monthKey, formatHours } from '../model.ts';

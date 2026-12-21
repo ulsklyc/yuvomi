@@ -315,7 +315,7 @@ test('each of the other layer rules fires, and an unresolved local import is key
     writeFileSync(join(dir, 'public', 'shared', 'digits.js'), "import { z } from './zero.js';\nexport const d = z + 1;\n");
     writeFileSync(join(dir, 'public', 'shared', 'zero.js'), 'export const z = 0;\n');
     writeFileSync(join(dir, 'public', 'utils', 'u.js'), 'export const u = 1;\n');
-    writeFileSync(join(dir, 'server', 'services', 'ok.js'), "import { d } from '../../public/shared/digits.js';\nexport const ok = () => d;\n");
+    writeFileSync(join(dir, 'server', 'services', 'ok.js'), "import { d } from '../../public/shared/digits.ts';\nexport const ok = () => d;\n");
     assert.equal(run(dir, '--init').code, 0);
     assert.deepEqual(baselineOf(dir), {}, 'importing from public/shared/, also a module there that imports its neighbour, is allowed');
     writeFileSync(join(dir, 'public', 'utils', 's.js'), "import { ok } from '../../server/services/ok.js';\nexport const s = ok;\n");

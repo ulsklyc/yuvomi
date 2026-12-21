@@ -8,7 +8,7 @@ import { dateRangeText } from '/utils/date-format.js';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { shiftTypeLabel } from '/utils/shift-label.js';
-import { addLocalDays } from '/shared/date.js';
+import { addLocalDays } from '/shared/date.ts';
 import { emptyStateHTML } from '/utils/empty-state.js';
 import { scheduleMod } from '../state.ts';
 import { sameFieldValues } from '../model.ts';

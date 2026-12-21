@@ -7,7 +7,7 @@
 import { api, auth } from '/api.js';
 import { usePasskey, passkeyErrorText, passkeysSupported } from '/utils/passkeys.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { authHeroHtml, authErrorHtml, wirePasswordToggle, showAuthError } from '/utils/auth-ui.js';
 
 const VERSION_URL = '/api/v1/version';

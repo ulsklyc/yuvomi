@@ -13,7 +13,7 @@ import { renderAvatarStack } from '/components/user-multi-select.js';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.js';
 import { isSoloHousehold } from '/utils/household.js';
 import { personChipsHtml } from '/utils/filter-sheet.js';
-import { zonedDateKey } from '/shared/timezone.js';
+import { zonedDateKey } from '/shared/timezone.ts';
 import { historyDayLabel } from '/utils/day-label.js';
 import { taskState, taskHooks, state } from '../state.ts';
 import { mdRowIds, syncHistoryPane } from '../pane-sync.ts';

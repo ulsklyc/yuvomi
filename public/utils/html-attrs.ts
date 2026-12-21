@@ -9,7 +9,7 @@
  *          their files (R5).
  * Dependencies: /utils/html.js (esc).
  */
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 
 /** An attribute value; `true` writes a boolean attribute, `false` and `null` leave it out. */
 export type AttrValue = string | number | boolean | null | undefined;

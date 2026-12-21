@@ -1,6 +1,6 @@
 /** Recorded fasting days as bounded, separated SVG traces. */
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { fastingDialModel } from '/utils/health-fasting.js';
 
 /* EIN RING, DER SICH BEWEGT, STATT JEDE MINUTE NEU GEZEICHNET ZU WERDEN

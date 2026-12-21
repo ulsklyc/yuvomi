@@ -6,7 +6,7 @@ import type { Contact, ContactAddress, OnBirthdayLinked } from '../types.ts';
 import { refocusAfterRender } from '/components/modal.js';
 import { openDetailView } from '/components/detail-view.js';
 import { t } from '/i18n.js';
-import { externalHref } from '/utils/html.js';
+import { externalHref } from '/utils/html.ts';
 import { birthDateText } from '/utils/birth-date.js';
 import { draw } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';

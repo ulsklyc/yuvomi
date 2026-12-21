@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { vitalMetric } from '/utils/health-vitals.js';
 import { summarizeReport } from '/utils/health-labs.js';
 import { activityType } from '/utils/health-activity.js';

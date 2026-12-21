@@ -12,7 +12,7 @@ import { clearApiCache, onServiceWorkerUpdate, UPDATE_RELOAD_DELAY_MS } from '/s
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.js';
 import { initI18n, getLocale, t, formatTime, setWeekStart } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { initials } from '/utils/initials.js';
 import { emptyHintEl, emptyStateEl } from '/utils/empty-state.js';
 import { wireScrollFade, wireCollapsingHeader, watchNavCapsuleHeight, bindNavMinimize } from '/utils/ux.js';
@@ -35,7 +35,7 @@ import { applyModuleColorOverrides } from '/utils/module-color-overrides.js';
 import { init as initReminders, stop as stopReminders } from '/reminders.js';
 import { initPush, stopPush, reportWallPauseState } from '/push.js';
 import { numberLocaleFor } from '/utils/region-presets.ts';
-import { setDisplayTimeZone, zonedDateKey } from '/shared/timezone.js';
+import { setDisplayTimeZone, zonedDateKey } from '/shared/timezone.ts';
 import { rememberZonePrefs, forgetZonePrefs, noteZoneDecision } from '/utils/household-zone-hint.js';
 import { isKitchenRoute, getLastKitchenRoute } from '/utils/kitchen-tabs.js';
 import { ensurePopoverApi } from '/utils/popover-support.js';

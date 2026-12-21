@@ -22,7 +22,7 @@
  * Tastaturwege des Kalenders haengen an ihnen, und ein Baustein, der beim
  * Teilen seinen Namen wechselt, waere ein zweiter.
  */
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { formatTime } from '/i18n.js';
 
 /** Der Name der Stundenhoehe (tokens.css). */

@@ -58,7 +58,7 @@ global.document = {
 };
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const { budgetDoor: budgetUi } = await import('./budget-door.js');
-const { todayKey } = await import('../public/shared/date.js');
+const { todayKey } = await import('../public/shared/date.ts');
 
 // --------------------------------------------------------
 // Monatsnavigation und Neu-Aktion je Untertab
@@ -809,7 +809,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   //    deutsche Oberflaeche "4.5");
   //  - KEIN `numberingSystem`-Zwang mehr: bis v2.65 stand hier `latn`, weil der
   //    Server nur ASCII lesen konnte und eine Menge in persischen Ziffern aus der
-  //    Summierung fiel. Seit er dieselbe Umschrift benutzt (shared/digits.js), ist
+  //    Summierung fiel. Seit er dieselbe Umschrift benutzt (shared/digits.ts), ist
   //    der Grund entfallen - und eine skalierte Zeile mischt nicht mehr zwei
   //    Schriften. Gemessen wird das in test-money-utils.js gegen den ECHTEN
   //    parseQuantity statt gegen einen Nachbau seiner Regex;
@@ -3361,7 +3361,7 @@ test('R16: Kalender, Essensplan, Haushaltshilfe und Schichtplan bauen ihren Step
 // Faelligkeitstag am Darlehen (#1631)
 // --------------------------------------------------------
 
-const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
+const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
 
 /** Uhr und Haushaltszone der SEITE fuer die Dauer von `fn` stellen. */
 async function seiteAm(iso, zone, fn) {
@@ -5273,8 +5273,8 @@ test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', 
 // Bis 30 Tage genau, darueber die grobe Stufe wie jeder Abstand der App.
 test('R23: die Abo-Faelligkeit nennt ueber einen Monat Wochen, Monate oder Jahre', async () => {
   const { __test: abos } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
-  const { todayKey } = await import('/shared/date.js');
-  const { addLocalDays } = await import('/shared/date.js');
+  const { todayKey } = await import('/shared/date.ts');
+  const { addLocalDays } = await import('/shared/date.ts');
   const { daysFromTodayText } = await import('/utils/date-format.js');
   const due = (/** @type {any} */ days) => abos.dueLabel({ next_payment_date: addLocalDays(todayKey(), days) });
   assert.match(due(6), /subscriptions\.dueInDays/, 'bis 30 Tage genau');
@@ -5351,7 +5351,7 @@ test('R24: die Umbuchung - Betrag mit Waehrungszeichen, Von -> Auf in einer Zeil
 test('Budget-Trendzeile: trendTemplate zeichnet dasselbe Markup wie trendMarkup (Paritaet)', async () => {
   const { trendTemplate } = await import('../public/pages/budget/format.ts');
   const { trendMarkup } = await import('../public/utils/metric-card.js');
-  const { esc } = await import('../public/utils/html.js');
+  const { esc } = await import('../public/utils/html.ts');
   // Attribute in fester Reihenfolge: lit setzt gebundene Attribute hinter die statischen.
   const sorted = (/** @type {string} */ markup) => markup.replace(/<(\w+)((?:\s+[\w-]+="[^"]*")+)\s*>/g, (/** @type {string} */ _m, /** @type {string} */ tag, /** @type {string} */ attrs) =>
     `<${tag} ${[...attrs.matchAll(/[\w-]+="[^"]*"/g)].map((a) => a[0]).sort().join(' ')}>`);

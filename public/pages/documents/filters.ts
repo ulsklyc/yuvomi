@@ -3,9 +3,9 @@
  */
 
 import { getLocale } from '/i18n.js';
-import { subtreeIds } from '/shared/folder-tree.js';
+import { subtreeIds } from '/shared/folder-tree.ts';
 import { dateStatus } from '/utils/date-status.js';
-import { documentExpiryStatus } from '/shared/document-expiry.js';
+import { documentExpiryStatus } from '/shared/document-expiry.ts';
 import { matchesDocumentQuery, sortDocuments as sortDocumentList } from '/utils/document-facets.js';
 import { state } from './state.ts';
 import type { FamilyDocument } from './types.ts';

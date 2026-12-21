@@ -5,7 +5,7 @@ import { overviewState } from '../state.ts';
 import { createPageController } from '/utils/page-lifecycle.js';
 import { isWallActive, syncWallMode } from '/utils/wall-mode.js';
 import { overviewMemoKey, overviewSignature, staleOnReturn, usableOverviewMemo, watchOverviewWrites } from '../overview-memo.ts';
-import { todayKey as householdToday } from '/shared/date.js';
+import { todayKey as householdToday } from '/shared/date.ts';
 import { headHint, layoutHintQuery, rememberLayoutHint } from '/utils/dashboard-layout-hint.js';
 import { applyRowFill, drawnSpanOf, onPhoneStage, viewportKey } from '../tile-grid.ts';
 import { setCountdownAvailability, setWeatherAvailability, weatherAvailable } from '../widgets.ts';

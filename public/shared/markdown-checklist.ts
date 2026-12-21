@@ -12,6 +12,19 @@
  * dasselbe wie bei pantry-units.js und contact-name.js.
  */
 
+/** Eine Checklisten-Zeile, in ihre Teile zerlegt. */
+export type ChecklistLine = {
+  checked: boolean;
+  prefix: string;
+  suffix: string;
+  text: string;
+};
+
+/** Ergebnis von toggleChecklistLine(). */
+export type ToggleChecklistResult =
+  | { ok: true; content: string; changed: boolean }
+  | { ok: false; reason: 'out_of_range' | 'not_a_checklist_line' | 'stale' };
+
 /**
  * Eine Checklisten-Zeile: bis zu drei Leerzeichen Einzug, ein Listenzeichen,
  * das Kaestchen, dann der Text. Die drei Gruppen sind so geschnitten, dass
@@ -22,10 +35,9 @@ const CHECKLIST_RE = /^( {0,3}[-*+]\s+\[)([ xX])(\]\s+.*)$/;
 /**
  * Zerlegt eine Zeile, wenn sie ein Checklisten-Eintrag ist.
  *
- * @param {string} line
- * @returns {{ checked: boolean, prefix: string, suffix: string, text: string }|null}
+ * @param line
  */
-export function matchChecklistLine(line) {
+export function matchChecklistLine(line: string | null | undefined): ChecklistLine | null {
   const m = String(line ?? '').match(CHECKLIST_RE);
   if (!m) return null;
   return {
@@ -49,10 +61,10 @@ export function matchChecklistLine(line) {
  * Zeile i liegt auf `parts[i * 2]`; das entspricht genau der Zaehlung des
  * Renderers, der vorher auf `\n` normalisiert.
  *
- * @param {string} content
- * @returns {string[]} Wechselnd Zeile, Trenner, Zeile, ...
+ * @param content
+ * @returns Wechselnd Zeile, Trenner, Zeile, ...
  */
-export function splitKeepingLineEndings(content) {
+export function splitKeepingLineEndings(content: string): string[] {
   return String(content ?? '').split(/(\r\n|\n|\r)/);
 }
 
@@ -65,14 +77,12 @@ export function splitKeepingLineEndings(content) {
  * Zeile. Genau deshalb wird ueber den Index geschrieben und nicht ueber den
  * Text gesucht: zwei Eintraege "Milch" sind sonst nicht auseinanderzuhalten.
  *
- * @param {string} content Der vollstaendige Notiztext
- * @param {number} line Nullbasierter Zeilenindex aus dem Renderer
- * @param {boolean} checked Zielzustand
- * @param {string} [expect] Erwarteter Zeileninhalt (roh, ohne Trenner)
- * @returns {{ ok: true, content: string, changed: boolean }
- *          |{ ok: false, reason: 'out_of_range'|'not_a_checklist_line'|'stale' }}
+ * @param content Der vollstaendige Notiztext
+ * @param line Nullbasierter Zeilenindex aus dem Renderer
+ * @param checked Zielzustand
+ * @param expect Erwarteter Zeileninhalt (roh, ohne Trenner)
  */
-export function toggleChecklistLine(content, line, checked, expect) {
+export function toggleChecklistLine(content: string, line: number, checked: boolean, expect?: string | null): ToggleChecklistResult {
   if (!Number.isInteger(line) || line < 0) return { ok: false, reason: 'out_of_range' };
 
   const parts = splitKeepingLineEndings(content);

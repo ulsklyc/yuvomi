@@ -5,7 +5,7 @@
 
 import { t } from '/i18n.js';
 import { assignLanesByPerson, memberRank } from '/utils/overlap-lanes.js';
-import { nowFields } from '/shared/timezone.js';
+import { nowFields } from '/shared/timezone.ts';
 import { clockText, timeSpanText } from '/utils/date-format.js';
 import { state } from './state.ts';
 import type { CalendarEvent } from './state.ts';

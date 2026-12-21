@@ -1,6 +1,6 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { reminderOffsetOptions, pickCustomReminderOffset } from '/utils/schedule-reminder-offset.js';
 import { errorSentence } from '/utils/friendly-error.js';

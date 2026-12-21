@@ -8,11 +8,17 @@
  * Abhängigkeiten: keine (isomorph, freigegeben in test/test-layer-boundary.js).
  */
 
+/** Conversion between a unit and its metric's base unit. */
+type VitalUnitConversion = {
+  toBase: (value: number) => number;
+  fromBase: (value: number) => number;
+};
+
 /**
  * Die im Dialog waehlbaren Einheiten je Messart (`metric.units`); die erste ist
  * der Default. Stimmung ist eine Stufe und fuehrt keine Einheit.
  */
-export const VITAL_UNITS = Object.freeze({
+export const VITAL_UNITS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   bp: Object.freeze(['mmHg']),
   glucose: Object.freeze(['mg/dL', 'mmol/L']),
   weight: Object.freeze(['kg', 'lb']),
@@ -29,12 +35,12 @@ export const VITAL_UNITS = Object.freeze({
 // und traegt deshalb Hin- und Rueckweg. Zwei Schreibweisen derselben Einheit
 // teilen sich EIN Objekt: vitalLimitReading() erkennt daran, dass nichts
 // umzurechnen ist und die Grenzen der gelisteten Schreibweise gelten.
-const linear = (factor) => ({ toBase: (v) => v * factor, fromBase: (v) => v / factor });
+const linear = (factor: number): VitalUnitConversion => ({ toBase: (v) => v * factor, fromBase: (v) => v / factor });
 const POUND = linear(0.45359237);
 const CELSIUS = linear(1);
-const FAHRENHEIT = { toBase: (v) => (v - 32) * 5 / 9, fromBase: (v) => v * 9 / 5 + 32 };
-const LENGTH_UNITS = { cm: linear(1), mm: linear(0.1), m: linear(100), in: linear(2.54) };
-const UNIT_CONVERSIONS = Object.freeze({
+const FAHRENHEIT: VitalUnitConversion = { toBase: (v) => (v - 32) * 5 / 9, fromBase: (v) => v * 9 / 5 + 32 };
+const LENGTH_UNITS: Readonly<Record<string, VitalUnitConversion>> = { cm: linear(1), mm: linear(0.1), m: linear(100), in: linear(2.54) };
+const UNIT_CONVERSIONS: Readonly<Record<string, Readonly<Record<string, VitalUnitConversion>>>> = Object.freeze({
   // 1 stone = 14 lb.
   weight: { kg: linear(1), g: linear(0.001), lb: POUND, lbs: POUND, stone: linear(0.45359237 * 14) },
   height: LENGTH_UNITS,
@@ -46,17 +52,18 @@ const UNIT_CONVERSIONS = Object.freeze({
 
 // `type` und `unit` kommen frei vom Client: nur EIGENE Schluessel zaehlen, sonst
 // findet "constructor" eine geerbte Eigenschaft (Review #2049).
-const ownEntry = (table, key) => (table && key != null && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined);
-const fold = (unit) => String(unit).trim().toLowerCase();
+const ownEntry = <T>(table: Readonly<Record<string, T>> | null | undefined, key: string | null | undefined): T | undefined =>
+  (table && key != null && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined);
+const fold = (unit: unknown): string => String(unit).trim().toLowerCase();
 
 /** Die Umrechnung einer Einheit dieser Messart, Schreibweise egal. */
-function unitConversion(type, unit) {
+function unitConversion(type: string, unit: unknown): VitalUnitConversion | undefined {
   if (unit === null || unit === undefined) return undefined;
   return ownEntry(ownEntry(UNIT_CONVERSIONS, type), fold(unit));
 }
 
 /** Kennt die Umrechnung diese Einheit? Sonst bleibt der Wert stehen, wie er ist. */
-export function isConvertibleVitalUnit(type, unit) {
+export function isConvertibleVitalUnit(type: string, unit: unknown): boolean {
   return Boolean(unitConversion(type, unit));
 }
 
@@ -65,7 +72,7 @@ export function isConvertibleVitalUnit(type, unit) {
  * bekannte Umrechnung (fremde Einheit, Einheit fehlt) kommt der Wert
  * unveraendert zurueck - raten waere schlimmer als stehen lassen.
  */
-export function convertVitalValue(type, value, fromUnit, toUnit) {
+export function convertVitalValue<T>(type: string, value: T, fromUnit: unknown, toUnit: unknown): T | number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return value;
   const from = unitConversion(type, fromUnit);
   const to = unitConversion(type, toUnit);
@@ -81,7 +88,7 @@ export function convertVitalValue(type, value, fromUnit, toUnit) {
  * auf Gross-/Kleinschreibung - sonst haette "KG" im Diagramm einen Platz und an
  * der API keinen.
  */
-export function acceptedVitalUnits(type) {
+export function acceptedVitalUnits(type: string): string[] | null {
   const listed = ownEntry(VITAL_UNITS, type);
   if (!listed) return null;
   const known = new Set(listed.map(fold));
@@ -90,7 +97,7 @@ export function acceptedVitalUnits(type) {
 }
 
 /** Nimmt der Server diese Einheit fuer diese Messart an? */
-export function isAcceptedVitalUnit(type, unit) {
+export function isAcceptedVitalUnit(type: string, unit: unknown): boolean {
   const accepted = acceptedVitalUnits(type);
   return !accepted || accepted.some((u) => fold(u) === fold(unit));
 }
@@ -100,10 +107,8 @@ export function isAcceptedVitalUnit(type, unit) {
  * "LB" und "lbs" sind `lb`, ohne Rechnung; "g" und "stone" haben keine eigenen
  * Grenzen und werden in die erste Einheit der Messart umgerechnet. Eine Einheit,
  * die niemand kennt (Altzeile), kommt unveraendert zurueck und findet keine Grenze.
- *
- * @returns {{unit: string|null|undefined, value: number|null|undefined}}
  */
-export function vitalLimitReading(type, unit, value) {
+export function vitalLimitReading(type: string, unit: string | null | undefined, value?: number | null): { unit: string | null | undefined; value: number | null | undefined } {
   const listed = ownEntry(VITAL_UNITS, type);
   if (!listed || unit === null || unit === undefined) return { unit, value };
   const same = listed.find((u) => fold(u) === fold(unit));

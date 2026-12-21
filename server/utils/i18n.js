@@ -25,7 +25,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveKoreanParticles } from '../../public/shared/korean-particles.js';
+import { resolveKoreanParticles } from '../../public/shared/korean-particles.ts';
 
 const LOCALES_DIR = fileURLToPath(new URL('../../public/locales/', import.meta.url));
 

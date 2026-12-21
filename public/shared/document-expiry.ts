@@ -15,6 +15,35 @@
  * diese Datei liest statt die Regel nachzubauen.
  */
 
+export type ExpiryState = 'valid' | 'expiring' | 'expired';
+
+/** Das Feld am Dokument, das den Vorlauf traegt. */
+export type ExpiryDocument = {
+  expiry_reminder_days?: number | null;
+};
+
+/** Ergebnis von dateStatus() mit dem Vorlauf des Dokuments. */
+export type ExpiryStatus = {
+  state: ExpiryState;
+  endDateKey: string;
+  days: number;
+};
+
+/** Chip auf Zeile und Karte. */
+export type ExpiryChipSpec = {
+  tone: 'unavailable' | 'expiring';
+  key: string;
+  params: { count: number };
+  shortKey: string;
+};
+
+/** Viewer-Meta zum Ablaufdatum. */
+export type ExpiryViewerSpec = {
+  tone: 'unavailable' | 'expiring' | null;
+  key: string;
+  dateKey: string;
+};
+
 /**
  * Ohne eigenen Vorlauf gilt die Schwelle aus date-status.js
  * (`DATE_STATUS_ALERT_DAYS`). Dort nicht importierbar, weil sie ueber den
@@ -25,31 +54,28 @@ export const DEFAULT_EXPIRY_LEAD_DAYS = 30;
 /**
  * Der Vorlauf eines Dokuments in Tagen. Ein explizites `0` bleibt `0`: "am Tag
  * selbst" ist eine Wahl, keine Luecke.
- * @param {{ expiry_reminder_days?: number|null }} doc
- * @returns {number}
+ * @param doc
  */
-export function expiryLeadDays(doc) {
-  return Number.isInteger(doc?.expiry_reminder_days) ? doc.expiry_reminder_days : DEFAULT_EXPIRY_LEAD_DAYS;
+export function expiryLeadDays(doc: ExpiryDocument): number {
+  return Number.isInteger(doc?.expiry_reminder_days) ? doc.expiry_reminder_days as number : DEFAULT_EXPIRY_LEAD_DAYS;
 }
 
 /**
  * Ist diese Frist "bald"? Auch vergangene Tage zaehlen: die Nachfrist und die
  * Anzeige "abgelaufen" entscheiden die Aufrufer.
- * @param {number} daysUntil
- * @param {{ expiry_reminder_days?: number|null }} doc
- * @returns {boolean}
+ * @param daysUntil
+ * @param doc
  */
-export function expiryDueSoon(daysUntil, doc) {
+export function expiryDueSoon(daysUntil: number, doc: ExpiryDocument): boolean {
   return daysUntil <= expiryLeadDays(doc);
 }
 
 /**
  * dateStatus() mit dem Vorlauf dieses Dokuments statt der festen Schwelle.
- * @param {{ state: 'valid'|'expiring'|'expired', endDateKey: string, days: number } | null} status
- * @param {{ expiry_reminder_days?: number|null }} doc
- * @returns {{ state: 'valid'|'expiring'|'expired', endDateKey: string, days: number } | null}
+ * @param status
+ * @param doc
  */
-export function documentExpiryStatus(status, doc) {
+export function documentExpiryStatus(status: ExpiryStatus | null, doc: ExpiryDocument): ExpiryStatus | null {
   if (!status || status.state === 'expired') return status;
   return { ...status, state: expiryDueSoon(status.days, doc) ? 'expiring' : 'valid' };
 }
@@ -64,10 +90,9 @@ export function documentExpiryStatus(status, doc) {
  * "Noch 5 Tage") - mit denselben Parametern, damit beide Fassungen dieselbe
  * Zahl nennen.
  *
- * @param {{ state: 'valid'|'expiring'|'expired', days: number } | null} status
- * @returns {{ tone: string, key: string, params: { count: number }, shortKey: string } | null}
+ * @param status
  */
-export function expiryChipSpec(status) {
+export function expiryChipSpec(status: Pick<ExpiryStatus, 'state' | 'days'> | null): ExpiryChipSpec | null {
   if (!status || status.state === 'valid') return null;
   return status.state === 'expired'
     ? { tone: 'unavailable', key: 'documents.expiredDays', params: { count: Math.abs(status.days) }, shortKey: 'documents.expiredShort' }
@@ -80,10 +105,9 @@ export function expiryChipSpec(status) {
  * Ausweis gilt. Er nennt das Datum selbst; die relative Angabe ("in 5 Tagen")
  * traegt schon der Chip der Zeile.
  *
- * @param {{ state: 'valid'|'expiring'|'expired', endDateKey: string } | null} status
- * @returns {{ tone: string|null, key: string, dateKey: string } | null}
+ * @param status
  */
-export function expiryViewerSpec(status) {
+export function expiryViewerSpec(status: Pick<ExpiryStatus, 'state' | 'endDateKey'> | null): ExpiryViewerSpec | null {
   if (!status) return null;
   const dateKey = status.endDateKey;
   if (status.state === 'expired') return { tone: 'unavailable', key: 'documents.expiryEndedOn', dateKey };

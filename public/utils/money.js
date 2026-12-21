@@ -26,7 +26,7 @@
 
 import { getNumberFormat } from '/i18n.js';
 import { REGION_CODES } from '/utils/region-presets.ts';
-import { asciiDigit, asciiSeparator } from '/shared/digits.js';
+import { asciiDigit, asciiSeparator } from '/shared/digits.ts';
 
 /** Erlaubte Rollen. Wird vom Guard in test-budget-ui.js gegen die Aufrufe geprüft. */
 export const MONEY_ROLES = ['flow', 'total', 'balance', 'plain'];

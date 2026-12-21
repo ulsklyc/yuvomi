@@ -1001,11 +1001,11 @@
           "error",
           {
             "selector": "Literal[value=80]",
-            "message": "NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.js, shared with the form; no number of its own."
+            "message": "NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.ts, shared with the form; no number of its own."
           },
           {
             "selector": ":matches(Literal[value=/\\b80\\b/], TemplateElement[value.raw=/\\b80\\b/])",
-            "message": "NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.js, shared with the form; no number of its own."
+            "message": "NOTE-NAME-LIMIT: the name limit is NOTE_CATEGORY_NAME_MAX_LENGTH from public/shared/note-category-name.ts, shared with the form; no number of its own."
           }
         ]
       }

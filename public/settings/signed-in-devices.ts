@@ -13,7 +13,7 @@ import { t } from '/i18n.js';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { clockText, dateTimeText } from '/utils/date-format.js';
 import { errorSentence } from '/utils/friendly-error.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 
 type SignedInDevice = { id: number; name: string; platform: string; last_used_at: string | null; current?: boolean };
 

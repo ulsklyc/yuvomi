@@ -4,10 +4,10 @@
  */
 
 import { t, formatTime, timeSuffix, parseDateInput } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { monthPeriodKeys, startOfLocalWeekKey, addLocalDays, defaultDateInPeriod } from '/shared/date.js';
+import { esc } from '/utils/html.ts';
+import { monthPeriodKeys, startOfLocalWeekKey, addLocalDays, defaultDateInPeriod } from '/shared/date.ts';
 import { CUSTOM_EVENT_ICON_PATHS, eventIconName, hasEventIcon, eventIconHtml } from '/utils/event-icon.js';
-import { zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
+import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { dateText } from '/utils/date-format.js';
 import { calState, state } from './state.ts';
 import type { CalendarEvent, CalendarView } from './state.ts';

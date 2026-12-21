@@ -56,7 +56,7 @@ import {
 } from '../public/settings/pages/modules-calendar.js';
 import { persistCurrencySelection } from '../public/settings/currency.ts';
 import { currencyName, currencyShortLabel } from '../public/components/currency-select.ts';
-import { CURRENCY_CODES } from '../public/shared/currency-codes.js';
+import { CURRENCY_CODES } from '../public/shared/currency-codes.ts';
 import {
   hasValidWeatherCoords,
   isConnectedWeatherControl,
@@ -2132,12 +2132,12 @@ test('Budget persistence restores the previous currency on failure', async () =>
 // Die Waehrungsliste lebte in vier woertlichen Kopien (Einstellungen, Abos,
 // Preferences-Route, Geteilte Ausgaben); zwei Guards hielten sie per Regex
 // ueber den Quelltext deckungsgleich. Seit #841 gibt es sie einmal, in
-// public/shared/currency-codes.js. Der Guard prueft deshalb nicht mehr die
+// public/shared/currency-codes.ts. Der Guard prueft deshalb nicht mehr die
 // Gleichheit von Kopien, sondern DASS ES KEINE ZWEITE LISTE GIBT - eine Regel
 // ueber alle Dateien statt einer Aufzaehlung der drei, die man damals kannte.
 test('the currency list exists exactly once in the repo', async () => {
   const ROOT = new URL('../', import.meta.url);
-  const SHARED = 'public/shared/currency-codes.js';
+  const SHARED = 'public/shared/currency-codes.ts';
   const files = [];
   const walk = async (dir) => {
     for (const entry of await readdir(new URL(dir, ROOT), { withFileTypes: true })) {

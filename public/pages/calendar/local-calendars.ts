@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, confirmOverModal, askOverModal, promptModal, reportFieldError, refocusAfterRender, beginModalOpen, dialogInitialFocus } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { USER_COLOR_DEFAULT } from '/utils/color.js';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';

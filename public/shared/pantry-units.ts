@@ -24,14 +24,14 @@ export const DEFAULT_PANTRY_UNIT = 'pcs';
  * ganzes Kilo und bei Zucker ein einzelnes Gramm - beides unbrauchbar.
  * Zählbares geht in Einerschritten, Gewicht und Volumen in Haushaltsportionen.
  */
-export const PANTRY_UNIT_STEP = Object.freeze({
+export const PANTRY_UNIT_STEP: Readonly<Record<string, number>> = Object.freeze({
   pcs: 1, g: 100, kg: 0.5, ml: 100, l: 0.5,
   pkg: 1, can: 1, bottle: 1, jar: 1, bag: 1,
   tube: 1, roll: 1, box: 1, portion: 1,
 });
 
 /** Schrittweite einer Einheit; unbekannte Einheiten schreiten um 1. */
-export function pantryUnitStep(unit) {
+export function pantryUnitStep(unit: unknown): number {
   return PANTRY_UNIT_STEP[normalizePantryUnit(unit)] ?? 1;
 }
 
@@ -44,10 +44,10 @@ const UNIT_SET = new Set(PANTRY_UNITS);
  * Unbekannte oder leere Einheit → Default. Bewusst kein Fehler: die Einheit ist
  * Beiwerk der Menge, ein 400 dafür würde ein Speichern blockieren, dessen
  * eigentliche Nutzlast (Name + Menge) in Ordnung ist.
- * @param {any} value
- * @returns {string}
+ * @param value
+ * @returns
  */
-export function normalizePantryUnit(value) {
+export function normalizePantryUnit(value: unknown): string {
   const key = String(value ?? '').trim();
   return UNIT_SET.has(key) ? key : DEFAULT_PANTRY_UNIT;
 }
@@ -56,15 +56,21 @@ export function normalizePantryUnit(value) {
  * Menge auf zwei Nachkommastellen runden, auf [0, MAX_PANTRY_QUANTITY] klemmen.
  * Ohne das Runden schreibt der ±-Stepper Fließkomma-Artefakte in die DB
  * (0.1 + 0.2 = 0.30000000000000004) und die Zeile zeigt sie an.
- * @param {any} value
- * @param {{ fallback?: number }} [opts]
- * @returns {number}
+ * @param value
+ * @param [opts]
+ * @returns
  */
-export function normalizePantryQuantity(value, { fallback = 1 } = {}) {
+export function normalizePantryQuantity(value: unknown, { fallback = 1 }: { fallback?: number } = {}): number {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(MAX_PANTRY_QUANTITY, Math.max(0, Math.round(n * 100) / 100));
 }
+
+/** The translation and number-formatting functions the label comes from. */
+export type PantryQuantityDeps = {
+  t: (key: string, params?: object) => string;
+  formatNumber: (n: number) => string;
+};
 
 /**
  * Menge mit Einheit fuer die Anzeige: „6 Dosen", „1 Dose", „1,5 kg".
@@ -80,12 +86,12 @@ export function normalizePantryQuantity(value, { fallback = 1 } = {}) {
  * `t` und `formatNumber` kommen vom Aufrufer, damit diese Datei importfrei und
  * damit fuer den Server ladbar bleibt (siehe Dateikopf).
  *
- * @param {number|string} quantity
- * @param {string} unit
- * @param {{ t: (key: string, params?: object) => string, formatNumber: (n: number) => string }} deps
- * @returns {string}
+ * @param quantity
+ * @param unit
+ * @param deps
+ * @returns
  */
-export function pantryQuantityLabel(quantity, unit, { t, formatNumber }) {
+export function pantryQuantityLabel(quantity: number | string, unit: string, { t, formatNumber }: PantryQuantityDeps): string {
   const amount = Number(quantity) || 0;
   const key = `pantry.units.${unit}`;
   const label = t(key, { count: amount });
@@ -99,19 +105,19 @@ export function pantryQuantityLabel(quantity, unit, { t, formatNumber }) {
  * Paare rechnen ineinander: 500 g passen zu einem Kilo im Regal, eine Dose
  * passt zu nichts als einer Dose - wie viel in ihr steckt, weiss der Vorrat nicht.
  */
-const UNIT_BASE = Object.freeze({
+const UNIT_BASE: Readonly<Record<string, readonly [string, number]>> = Object.freeze({
   g: ['g', 1], kg: ['g', 1000], ml: ['ml', 1], l: ['ml', 1000],
 });
 
 /**
  * Eine Menge in eine andere Einheit umrechnen, oder null, wenn die beiden
  * nicht zusammenpassen. Gleiche Einheit ist immer vertraeglich.
- * @param {number} quantity
- * @param {string} from
- * @param {string} to
- * @returns {number|null}
+ * @param quantity
+ * @param from
+ * @param to
+ * @returns
  */
-export function convertPantryQuantity(quantity, from, to) {
+export function convertPantryQuantity(quantity: number, from: string, to: string): number | null {
   const a = normalizePantryUnit(from);
   const b = normalizePantryUnit(to);
   if (a === b) return Number(quantity);
@@ -133,8 +139,7 @@ export function convertPantryQuantity(quantity, from, to) {
  * Prise"), wird NICHT abgebucht und als „Einheit passt nicht" gemeldet. Ein
  * geratener Abzug waere schlimmer als einer, den man von Hand nachholt.
  */
-/** @type {Map<string, [string, number]>} */
-const UNIT_ALIASES = new Map(Object.entries({
+const UNIT_ALIASES: Map<string, [string, number]> = new Map(Object.entries({
   g: ['g', 1], gr: ['g', 1], gramm: ['g', 1], gram: ['g', 1], grams: ['g', 1],
   kg: ['kg', 1], kilo: ['kg', 1], kilogramm: ['kg', 1], kilogram: ['kg', 1], kilograms: ['kg', 1],
   ml: ['ml', 1], milliliter: ['ml', 1], millilitre: ['ml', 1], milliliters: ['ml', 1], millilitres: ['ml', 1],
@@ -154,7 +159,7 @@ const UNIT_ALIASES = new Map(Object.entries({
   roll: ['roll', 1], rolls: ['roll', 1], rolle: ['roll', 1], rollen: ['roll', 1],
   box: ['box', 1], boxes: ['box', 1], boxen: ['box', 1], schachtel: ['box', 1], schachteln: ['box', 1],
   portion: ['portion', 1], portions: ['portion', 1], portionen: ['portion', 1],
-}).map(([word, [unit, factor]]) => [word, [String(unit), Number(factor)]]));
+}).map(([word, [unit, factor]]): [string, [string, number]] => [word, [String(unit), Number(factor)]]));
 
 /** Einheiten, die zaehlen statt messen: eine Menge ohne Einheit („3") meint sie. */
 const COUNT_UNITS = new Set(['pcs', 'pkg', 'can', 'bottle', 'jar', 'bag', 'tube', 'roll', 'box', 'portion']);
@@ -163,10 +168,10 @@ const COUNT_UNITS = new Set(['pcs', 'pkg', 'can', 'bottle', 'jar', 'bag', 'tube'
  * Eine geschriebene Einheit („Gramm", „Dosen", „dl") als Vorratseinheit samt
  * Faktor, oder null, wenn sie keiner entspricht. Gelesen wird nur das ERSTE
  * Wort: „Dosen à 400 g" ist eine Dose.
- * @param {string} text
- * @returns {{ unit: string, factor: number } | null}
+ * @param text
+ * @returns
  */
-export function pantryUnitFromText(text) {
+export function pantryUnitFromText(text: string | null | undefined): { unit: string; factor: number } | null {
   const word = String(text ?? '').trim().split(/\s+/)[0]?.toLowerCase().replace(/\.$/, '') ?? '';
   const hit = UNIT_ALIASES.get(word);
   return hit ? { unit: hit[0], factor: hit[1] } : null;
@@ -177,12 +182,12 @@ export function pantryUnitFromText(text) {
  * Vorratszeile, oder null, wenn beide nicht zusammenpassen. Ohne Einheit
  * („3 Eier") passt die Zahl nur zu einer zaehlenden Vorratseinheit - drei
  * WAS von einem Liter Milch, liesse sich nicht sagen.
- * @param {number} amount
- * @param {string} unitText  die geschriebene Einheit, leer fuer keine
- * @param {string} pantryUnit
- * @returns {number|null}
+ * @param amount
+ * @param unitText  die geschriebene Einheit, leer fuer keine
+ * @param pantryUnit
+ * @returns
  */
-export function ingredientAmountInPantryUnit(amount, unitText, pantryUnit) {
+export function ingredientAmountInPantryUnit(amount: number, unitText: string | null | undefined, pantryUnit: string): number | null {
   const target = normalizePantryUnit(pantryUnit);
   if (!String(unitText ?? '').trim()) return COUNT_UNITS.has(target) ? Number(amount) : null;
   const written = pantryUnitFromText(unitText);

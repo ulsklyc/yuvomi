@@ -14,6 +14,14 @@
  * Dependencies: keine (reine Funktion, kein DOM, kein Node)
  */
 
+/** One double form and the particles it resolves to. */
+export interface KoreanParticleForm {
+  form: string;
+  consonant: string;
+  vowel: string;
+  rieulAsVowel?: boolean;
+}
+
 /**
  * Die Doppelformen, die ko.json tatsaechlich schreibt - nicht mehr. Eine neue
  * Schreibweise (`와(과)`, `(이)나`) gehoert hierher UND wird von
@@ -23,7 +31,7 @@
  * 서울으로). Das gilt nur fuer (으)로, die anderen behandeln ㄹ wie jeden
  * Konsonanten.
  */
-export const KOREAN_PARTICLE_FORMS = [
+export const KOREAN_PARTICLE_FORMS: KoreanParticleForm[] = [
   { form: '을(를)', consonant: '을', vowel: '를' },
   { form: '이(가)', consonant: '이', vowel: '가' },
   { form: '은(는)', consonant: '은', vowel: '는' },
@@ -31,7 +39,7 @@ export const KOREAN_PARTICLE_FORMS = [
   { form: '(으)로', consonant: '으로', vowel: '로', rieulAsVowel: true },
 ];
 
-const BY_FORM = new Map(KOREAN_PARTICLE_FORMS.map((entry) => [entry.form, entry]));
+const BY_FORM: Map<string, KoreanParticleForm> = new Map(KOREAN_PARTICLE_FORMS.map((entry): [string, KoreanParticleForm] => [entry.form, entry]));
 
 /**
  * Ein Muster, das genau die uebergebenen Schreibweisen woertlich trifft. Jedes
@@ -41,7 +49,7 @@ const BY_FORM = new Map(KOREAN_PARTICLE_FORMS.map((entry) => [entry.form, entry]
  * Exportiert, damit der Test Formen hindurchschicken kann, die der Bestand
  * nicht hat.
  */
-export function buildFormPattern(forms) {
+export function buildFormPattern(forms: string[]): RegExp {
   return new RegExp(
     forms.map((form) => form.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')).join('|'),
     'g',
@@ -75,7 +83,7 @@ const CLOSING_QUOTES = new Set(['"', "'", '”', '’', '」', '』']);
  * der Aussprache ("3" ist 삼, "API" endet auf 이); geraten laege das gelegentlich
  * falsch, und eine falsche Partikel ist schlechter als die ehrliche Doppelform.
  */
-function pickForm(entry, before) {
+function pickForm(entry: KoreanParticleForm, before: string): string {
   let i = before.length - 1;
   while (i >= 0 && CLOSING_QUOTES.has(before[i])) i -= 1;
   if (i < 0) return entry.form;
@@ -96,19 +104,18 @@ function pickForm(entry, before) {
  * Aufgabentitel, der selbst "이(가)" enthaelt, bleibt, wie der Nutzer ihn
  * geschrieben hat.
  *
- * @param {string} template  Uebersetzungstext, Platzhalter noch nicht eingesetzt
- * @param {(segment: string) => string} [fill]  setzt Platzhalter ein
- * @returns {string}
+ * @param template  Uebersetzungstext, Platzhalter noch nicht eingesetzt
+ * @param [fill]  setzt Platzhalter ein
  */
-export function resolveKoreanParticles(template, fill = (segment) => segment) {
+export function resolveKoreanParticles(template: string, fill: (segment: string) => string = (segment) => segment): string {
   // Jede Doppelform traegt eine Klammer. Die meisten Texte haben keine.
   if (!template.includes('(')) return fill(template);
   let out = '';
   let last = 0;
   for (const match of template.matchAll(FORM_PATTERN)) {
     out += fill(template.slice(last, match.index));
-    out += pickForm(BY_FORM.get(match[0]), out);
-    last = match.index + match[0].length;
+    out += pickForm(BY_FORM.get(match[0]) as KoreanParticleForm, out);
+    last = (match.index as number) + match[0].length;
   }
   return out + fill(template.slice(last));
 }

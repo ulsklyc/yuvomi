@@ -16,7 +16,7 @@
  *   `tabindex="-1"`, `role="alert"` mit `aria-live="polite"` (ein Widerspruch:
  *   alert ist assertiv) und beides gemischt.
  */
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { brandMarkSvg } from '/utils/brand-mark.js';
 
 const DEFAULT_APP_NAME = 'Yuvomi';

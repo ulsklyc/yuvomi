@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { renderMarkdownLight } from '/utils/html.js';
+import { renderMarkdownLight } from '/utils/html.ts';
 import { TILE_PARTS, fillRows, isTallSize, listMoreLine, listRowCap, listTotal, tileColumns, tileSpan } from '../tile-grid.ts';
 import { widgetEmpty, widgetHeader } from '../tile-parts.ts';
 import { foreign } from '../markup.ts';

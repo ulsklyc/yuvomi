@@ -10,7 +10,7 @@ import { collectErrors, date as validateDate, id as validateId, str, MAX_TEXT, M
 import { isAdminRequest } from '../../middleware/require-admin.js';
 import { documentViewer } from '../../services/document-links.js';
 import { nextRunNotBefore } from '../../services/split-expenses-scheduler.js';
-import { CURRENCY_CODES } from '../../../public/shared/currency-codes.js';
+import { CURRENCY_CODES } from '../../../public/shared/currency-codes.ts';
 import {
   householdMemberSql, memberOrderOverColumnsSql, memberOrderSql, memberPositionSql, newNonMembers, staffMessage,
 } from '../../services/household-members.js';

@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { setWeekStart } from '/i18n.js';
-import { todayKey, addLocalDays, weekStartIndex, startOfLocalWeekKey } from '/shared/date.js';
+import { todayKey, addLocalDays, weekStartIndex, startOfLocalWeekKey } from '/shared/date.ts';
 import { initialOverviewSelection, loadSavedOverviewSelection, hasSavedOverviewSelection, scheduleMod } from './state.ts';
 import { statisticBounds } from './model.ts';
 import type { SchedulePattern, SchedulePerson } from './types.ts';

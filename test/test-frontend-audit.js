@@ -878,7 +878,7 @@ test('install prompt waits for initial translations before rendering text', () =
 });
 
 test('date helpers produce local YYYY-MM-DD keys without toISOString slicing', async () => {
-  const { toLocalDateKey } = await import('../public/shared/date.js');
+  const { toLocalDateKey } = await import('../public/shared/date.ts');
   const date = new Date(2026, 4, 24, 2, 30, 0);
   assert.equal(toLocalDateKey(date), '2026-05-24');
 });
@@ -16494,7 +16494,7 @@ test('die Herkuenfte des Erinnerungs-Toasts sind die entity_type des Servers', (
 // einem anderen, und keiner der beiden Tage ist erklaerbar.
 //
 // Geteilt werden koennen sie nicht: public/utils/pantry-status.js und
-// public/utils/inventory-warranty.js importieren `/shared/date.js` als
+// public/utils/inventory-warranty.js importieren `/shared/date.ts` als
 // Browser-Wurzelpfad und laufen in Node nicht. Beide Kommentarkoepfe behaupten
 // die Gleichheit ("identisch zum server-seitigen Erinnerungs-Vorlauf") - bis zu
 // diesem Guard hat sie niemand geprueft.
@@ -17226,8 +17226,8 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
   assert.match(core, /DEFAULT_FROM = 22;/);
   assert.match(core, /DEFAULT_TO = 6;/);
 
-  // Derselbe Zonen-Schluessel wie shared/timezone.js.
-  const zoneKey = read('../public/shared/timezone.js').match(/const STORAGE_KEY = '([^']+)'/)?.[1];
+  // Derselbe Zonen-Schluessel wie shared/timezone.ts.
+  const zoneKey = read('../public/shared/timezone.ts').match(/const STORAGE_KEY = '([^']+)'/)?.[1];
   assert.equal(zoneKey, 'yuvomi-timezone');
   assert.ok(core.includes(`var ZONE_KEY = '${zoneKey}'`), 'night-hours.js liest dieselbe Haushaltszone');
 
@@ -17253,7 +17253,7 @@ test('the early screensaver delay in theme-init.js does not drift from utils/scr
   assert.equal(modKey, 'yuvomi-screensaver-idle', 'the key lives in screensaver-idle.js');
   assert.ok(init.includes(`'${modKey}'`), `theme-init.js reads the same key (${modKey})`);
 
-  const { DISPLAY_IDLE_STEPS: modSteps } = await import('../public/shared/display-device-settings.js');
+  const { DISPLAY_IDLE_STEPS: modSteps } = await import('../public/shared/display-device-settings.ts');
   assert.match(mod, /export const SCREENSAVER_IDLE_STEPS = DISPLAY_IDLE_STEPS/, 'the device reader uses the shared display steps');
   const initSteps = init.match(/\[([\d,\s]+)\]\.indexOf\(Number\(idle\)\)/)?.[1];
   assert.ok(initSteps, 'theme-init.js checks the stored value against a list of steps');
@@ -21417,7 +21417,7 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
     walk(JSON.parse(read(`../public/locales/${file}`)), '');
     assert.deepStrictEqual(sterne, [], `${file}: der Text nennt das Feld, der Stern ist Markup`);
   }
-  assert.match(read('../public/utils/html.js'),
+  assert.match(read('../public/utils/html.ts'),
     /export const REQUIRED_MARK = '<span class="required-marker" aria-hidden="true"> \*<\/span>';/);
   // Keine Seite baut den Stern von Hand nach (eine Ausnahme: der schaltbare
   // Stern der Unterkategorie im Budget traegt zusaetzlich `hidden`).

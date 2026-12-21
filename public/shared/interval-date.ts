@@ -18,7 +18,13 @@
  * dasselbe Vorbild wie server/utils/reminder-schedule.js.
  */
 
-export function dateKey(date) {
+/** Der naechste Termin einer Serie und die uebergangenen Termine. */
+export type IntervalRun = {
+  date: string;
+  skipped: number;
+};
+
+export function dateKey(date: Date): string {
   return [
     date.getUTCFullYear(),
     String(date.getUTCMonth() + 1).padStart(2, '0'),
@@ -26,7 +32,7 @@ export function dateKey(date) {
   ].join('-');
 }
 
-export function parseDateKey(value) {
+export function parseDateKey(value: string): Date {
   const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) throw new Error('Date must be in YYYY-MM-DD format.');
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
@@ -35,7 +41,7 @@ export function parseDateKey(value) {
 }
 
 /** `value` (YYYY-MM-DD) + `months`, Tag geklemmt auf den letzten Tag des Zielmonats. */
-export function addMonthsClamped(value, months) {
+export function addMonthsClamped(value: string, months: number): string {
   const date = parseDateKey(value);
   const day = date.getUTCDate();
   date.setUTCDate(1);
@@ -46,7 +52,7 @@ export function addMonthsClamped(value, months) {
 }
 
 /** `value` (YYYY-MM-DD) + `years`, Tag geklemmt (29. Feb + 1 Jahr -> 28. Feb). */
-export function addYearsClamped(value, years) {
+export function addYearsClamped(value: string, years: number): string {
   const date = parseDateKey(value);
   const month = date.getUTCMonth();
   const day = date.getUTCDate();
@@ -70,11 +76,11 @@ export function addYearsClamped(value, years) {
  * Ohne brauchbaren Anker (NULL, keine ganze Zahl von 1 bis 31) bleibt `value`,
  * wie es ist: dann gilt das Klemmen allein.
  */
-export function liftToAnchorDay(value, anchorDay) {
-  if (!Number.isInteger(anchorDay) || anchorDay < 1 || anchorDay > 31) return value;
+export function liftToAnchorDay(value: string, anchorDay: unknown): string {
+  if (!Number.isInteger(anchorDay) || (anchorDay as number) < 1 || (anchorDay as number) > 31) return value;
   const date = parseDateKey(value);
   const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
-  const day = Math.min(anchorDay, lastDay);
+  const day = Math.min(anchorDay as number, lastDay);
   if (day <= date.getUTCDate()) return value;
   date.setUTCDate(day);
   return dateKey(date);
@@ -104,11 +110,11 @@ export function liftToAnchorDay(value, anchorDay) {
 // scheitern, ohne sie je zu pausieren. Was auch `Date` nicht liest
 // ("2026-13-01"), wirft hier wie zuvor.
 /**
- * @param {string} dateText
- * @param {string} frequency
- * @param {number | null} [anchorDay]
+ * @param dateText
+ * @param frequency
+ * @param [anchorDay]
  */
-export function addInterval(dateText, frequency, anchorDay = null) {
+export function addInterval(dateText: string, frequency: string, anchorDay: number | null = null): string {
   const from = dateKey(new Date(`${dateText}T00:00:00Z`));
   if (frequency === 'monthly') return liftToAnchorDay(addMonthsClamped(from, 1), anchorDay);
   if (frequency === 'yearly') return liftToAnchorDay(addYearsClamped(from, 1), anchorDay);
@@ -130,19 +136,19 @@ export function addInterval(dateText, frequency, anchorDay = null) {
 // `skipped` zaehlt die uebergangenen Termine. Ein Termin am Tag `today` gilt
 // nicht als versaeumt: der naechste Lauf bucht ihn.
 /**
- * @param {string} dateText
- * @param {string} frequency
- * @param {string} today
- * @param {number | null} [anchorDay]
+ * @param dateText
+ * @param frequency
+ * @param today
+ * @param [anchorDay]
  */
-export function nextRunNotBefore(dateText, frequency, today, anchorDay = null) {
+export function nextRunNotBefore(dateText: string, frequency: string, today: string, anchorDay: number | null = null): IntervalRun {
   // Ein Datum, das keins ist, oder ein Rhythmus, der nicht vorrueckt, bleibt
   // stehen, statt zu werfen oder endlos zu zaehlen.
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateText)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(today))) return { date: dateText, skipped: 0 };
   let date = dateText;
   let skipped = 0;
   while (date < today) {
-    let next;
+    let next: string;
     // "2026-13-01" hat die Form eines Datums und ist keins.
     try { next = addInterval(date, frequency, anchorDay); } catch { break; }
     if (!(next > date)) break;
