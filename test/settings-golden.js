@@ -5,7 +5,7 @@
  *          its own, `settings-<leaf id>.js`, beside `settings.js` for the overview at
  *          /settings. Phase 4 R1/R2 cut the settings frame and every sheet; each cut keeps
  *          the masters of the sheets it touches. The router draws every sheet through the one
- *          page module /pages/settings.js, which reads the sheet from the address: a state
+ *          page module /pages/settings/index.ts, which reads the sheet from the address: a state
  *          therefore carries the sheet's path (`path`, test/test-page-golden.js), and this
  *          module adds it to every state of a sheet.
  *
@@ -25,7 +25,7 @@
  */
 
 /** The page module the router draws every settings address with (public/router.js ROUTES). */
-export const SETTINGS_MODULE = '/pages/settings.js';
+export const SETTINGS_MODULE = '/pages/settings/index.ts';
 /** The page sheet the router loads for the settings (route module `settings`). */
 export const SETTINGS_STYLE = '/styles/settings.css';
 

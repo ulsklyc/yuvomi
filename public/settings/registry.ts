@@ -3,7 +3,7 @@
  * Purpose: the single list of what the settings show and where. The sidebar and the root read the
  *          sheets, the router the paths, `searchSettings()` the sections and options; the old
  *          addresses (`MOVED_SETTINGS_PATHS` and friends) redirect to today's sheet. Used by
- *          router.js, shell.js, pages/settings.js and the settings sheets.
+ *          router.js, shell/, pages/settings/index.ts and the settings sheets.
  * Dependencies: ../shell/module-order.ts, ../permissions.js, ../utils/extension-i18n.js.
  */
 import { sortNavigationItems } from '../shell/module-order.ts';

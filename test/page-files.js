@@ -403,3 +403,27 @@ export function recipesSource() {
       .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( +\/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => init === 'undefined' ? `let ${name};${comment}` : `let ${name} = ${init};${comment}`)
       .replace(/^ {2}/gm, ''));
 }
+
+/**
+ * The parts of the settings shell in the order their code mostly stood in settings/shell.js
+ * before the cut (phase 4 R1, 1b). A part that is missing here throws in settingsShellSource().
+ */
+export const SETTINGS_SHELL_PART_ORDER = ['common.ts', 'navigation.ts', 'overview.ts', 'leaf-header.ts', 'reveal.ts', 'leaf.ts', 'index.ts'];
+
+/**
+ * TRANSITIONAL: the settings shell as the suites that read settings/shell.js as text knew it,
+ * before it was cut into public/settings/shell/ (phase 4 R1, 1b). The parts in
+ * SETTINGS_SHELL_PART_ORDER, the heads of all parts (comment, imports) first, typed code with the
+ * room of the types closed up, and the `export ` the cut put before a shared name dropped (the
+ * shell exported renderSettingsShell and __test). Goes with the shell text readers (R1, 3a/3b).
+ * @returns {string}
+ */
+export function settingsShellSource() {
+  const dir = fileURLToPath(new URL('../public/settings/shell/', import.meta.url));
+  const missing = pageSourceFiles(dir).filter((file) => !SETTINGS_SHELL_PART_ORDER.includes(file));
+  if (missing.length) throw new Error(`settingsShellSource: parts without a place in SETTINGS_SHELL_PART_ORDER: ${missing.join(', ')}`);
+  const parts = SETTINGS_SHELL_PART_ORDER.map((file) => partHeadAndBody(typesClosedUp(readFileSync(join(dir, file), 'utf8'))));
+  return [...parts.map((p) => p.head), ...parts.map((p) => p.body)]
+    .join('\n')
+    .replace(/^export (?!async function renderSettingsShell\b|const __test\b)/gm, '');
+}
