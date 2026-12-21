@@ -14,6 +14,7 @@ import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { clockText, dateTimeText } from '/utils/date-format.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { esc } from '/utils/html.js';
+import { showToast } from '/utils/toast-show.js';
 
 type SignedInDevice = { id: number; name: string; platform: string; last_used_at: string | null; current?: boolean };
 
@@ -285,9 +286,9 @@ export function bindSignedInDevices(container: HTMLElement) {
       await api.delete(`/auth/devices/${id}`);
       fill((known ?? []).filter((device) => device.id !== id));
       refocusAfterRender();
-      window.yuvomi?.showToast(t('settings.devicesRevokedToast', { name }), 'default');
+      showToast(t('settings.devicesRevokedToast', { name }), 'default');
     } catch (error: any) {
-      window.yuvomi?.showToast(errorSentence(error), 'danger');
+      showToast(errorSentence(error), 'danger');
       load();
     }
   });
