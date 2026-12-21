@@ -65,7 +65,7 @@ export { hintFoldHtml } from '/utils/hint-fold.js';
  * Re-Critique 2026-09-28 R15 A7 P1-1). Auch wenn er in einem Formular mit
  * "Speichern" steht: umlegen speichert, ein Fehler legt ihn zurueck. Das
  * Element traegt dazu `data-instant-save` im Markup - daran erkennt der
- * Verlassen-Schutz (settings/dirty-guard.js), dass er keinen offenen Stand
+ * Verlassen-Schutz (settings/dirty-guard.ts), dass er keinen offenen Stand
  * hinterlaesst. Dasselbe Muster wie die Sofort-Speicherer in
  * modules-options.js, nur einmal statt je Blatt.
  *

@@ -66,7 +66,7 @@ async function inlineFixture() {
   browser.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
   const { installMiniDom } = await import('./mini-dom.js'); installMiniDom();
   window.isSecureContext = true; browser.PublicKeyCredential = class {};
-  const { renderPasskeyCard } = await import('../public/settings/passkeys.js');
+  const { renderPasskeyCard } = await import('../public/settings/passkeys.ts');
   const name = node({ value:'My Bitwarden key' }); const button = node(); const status = node();
   const form = node({ querySelector: /** @param {string} selector */ selector => selector === 'button' ? button : name });
   const container = { replaceChildren() {}, insertAdjacentHTML() {}, querySelectorAll: () => [],
@@ -234,7 +234,7 @@ async function removalFixture(confirm = true) {
   browser.HTMLElement ??= class {};
   browser.customElements ??= {define(){},get(){}};
   const {installMiniDom}=await import('./mini-dom.js');installMiniDom();
-  const {renderPasskeyCard}=await import('../public/settings/passkeys.js');
+  const {renderPasskeyCard}=await import('../public/settings/passkeys.ts');
   /** @type {{id:number,name:string}[]} */ let keys=[{id:7,name:'Lost phone'}]; const requests = /** @type {any[]} */ ([]); const events = /** @type {CustomEvent[]} */ ([]); const status=node(); const button=node({dataset:{removePasskey:'7'}});
   const container={replaceChildren(){},insertAdjacentHTML(){},dispatchEvent(/** @type {any} */ event){events.push(event);},
     querySelector:/** @param {string} selector */ selector =>selector==='#passkey-status'?status:null,

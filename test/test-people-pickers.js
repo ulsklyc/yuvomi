@@ -540,7 +540,7 @@ test('privacy: with one member, the protective fields stay while another account
 const { __test: icsSettings } = await import('../public/settings/pages/personal-calendar-subscriptions.js');
 
 test('settings: saving a calendar subscription keeps a stored assignee that is not on offer', () => {
-  // Die Personen laden im Knopf nach (settings/assignee-menu.js). Bis dahin -
+  // Die Personen laden im Knopf nach (settings/assignee-menu.ts). Bis dahin -
   // oder wenn das Laden scheitert - traegt der Knopf die gespeicherte Menge,
   // und solange niemand sie anfasst, bleibt das Feld aus der Anfrage: ein
   // Speichern von Name oder Farbe traegt nichts ein, was nicht angeboten war.
@@ -556,7 +556,7 @@ test('settings: saving a calendar subscription keeps a stored assignee that is n
     'an answer in the earlier form still names its person');
 });
 
-const assigneeMenu = await import('../public/settings/assignee-menu.js');
+const assigneeMenu = await import('../public/settings/assignee-menu.ts');
 
 test('settings: the default-assignee menu keeps the order of the choice and names everyone (#1897)', () => {
   // Die erste Person wird die primaere Zuweisung eines neuen Termins (ihre

@@ -22,12 +22,12 @@
  * `<label>` um den Sync-Haken. Ein Klick auf die Polsterung eines Panels darin
  * schaltete den Kalender um.
  *
- * Abhängigkeiten: /i18n.js, /utils/popover-menu.js, /settings/family-users.js
+ * Abhängigkeiten: /i18n.js, /utils/popover-menu.js, /settings/family-users.ts
  */
 
 import { t } from '/i18n.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
-import { loadFamilyUsers } from '/settings/family-users.js';
+import { loadFamilyUsers } from '/settings/family-users.ts';
 import { sharedSurname } from '/components/user-multi-select.js';
 
 let menuSeq = 0;

@@ -13,7 +13,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 // Der Loader stubbt /i18n.js mit `t(key, params) => key + JSON.stringify(params)`.
 // Geprüft wird damit die Musterzuordnung und die Parameterbelegung; die Texte
 // selbst deckt die Locale-Vollständigkeit weiter unten ab.
-const { formatCronSchedule, cronScheduleIntervalMs } = await import('../public/settings/cron-label.js');
+const { formatCronSchedule, cronScheduleIntervalMs } = await import('../public/settings/cron-label.ts');
 const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
 
 // Die Haushaltszone, in der die Karte ihre Uhrzeit nennt. localStorage gibt es

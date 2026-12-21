@@ -378,7 +378,7 @@ test('devices: the iOS app adds, lists and signs out a device; pairing from the 
   const gone = await call('DELETE', `/devices/${added.body.data.id}`, { session });
   assert.equal(gone.status, 200);
 
-  // public/settings/signed-in-devices.js
+  // public/settings/signed-in-devices.ts
   const pair = await call('POST', '/devices/pair', { session, json: { server: origin } });
   assert.equal(pair.status, 201, JSON.stringify(pair.body));
   refused(await call('POST', '/devices/pair', { session, json: { server: 5 } }), 'body/server', 'type');

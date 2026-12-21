@@ -1192,7 +1192,7 @@ const SHAPE_EXEMPT = new Map([
   // ganz auf `.segmented__item` lief - seine eigene Regel ist entfallen.
   ['ydp__trigger', 'Griff: Feld-Oeffner des Datepickers, traegt Feldkante'],
   ['more-sheet__search', 'Griff: Suchfeld des More-Sheets, traegt Feldkante'],
-  // Die Personenwahl (settings/assignee-menu.js) ist seit #2316 ein Knopf, der
+  // Die Personenwahl (settings/assignee-menu.ts) ist seit #2316 ein Knopf, der
   // ein Menue oeffnet, wo vorher ein <select> stand. Sie traegt .form-input und
   // damit die Feldkante des Auswahlfelds, das sie ersetzt - dieselbe Lage wie
   // der Datepicker-Griff. Eine Kapsel waere ein Knopf zwischen Feldern.

@@ -1,5 +1,5 @@
 import { t } from '/i18n.js';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.js';
+import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { settingRowHtml } from '/settings/components.js';
 import { errorSentence } from '/utils/friendly-error.js';
 

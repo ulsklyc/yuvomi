@@ -2,7 +2,7 @@
  * Module: currency labels and the currency select (phase 4, R1)
  * Purpose: The names and short labels of the selectable currencies (CURRENCY_CODES) in the
  *          interface language, and the options of a currency select built from them. Moved out
- *          of settings/currency.js: the budget's loan form fills its select from here as well,
+ *          of settings/currency.ts: the budget's loan form fills its select from here as well,
  *          so the list is a shared component; only the saving of the household currency stays
  *          in the settings.
  * Dependencies: /i18n.js (getLocale), /shared/currency-codes.js.

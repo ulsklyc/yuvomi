@@ -1,6 +1,6 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.js';
+import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import {
   HOUSEHOLD_WEATHER_SCOPE as SCOPE,
   bindWeatherLocationEvents,
@@ -9,7 +9,7 @@ import {
   readWeatherLocation,
   reportMissingWeatherPlace,
   weatherLocationFieldsHtml,
-} from '/settings/weather-location.js';
+} from '/settings/weather-location.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 
 /**
@@ -17,7 +17,7 @@ import { errorSentence } from '/utils/friendly-error.js';
  * `modules-dashboard` neben dem Anwendungsnamen, unter dem Label "Übersicht" -
  * ein Blatt, das keine einzige Widget-Einstellung trug (Critique 2026-07-27).
  * Das Gegenstück je Mitglied ist `personal-weather`; beide teilen sich das
- * Standortformular aus `/settings/weather-location.js`.
+ * Standortformular aus `/settings/weather-location.ts`.
  */
 function providerLabel(weatherSource) {
   const { source, provider } = weatherSource;

@@ -6,7 +6,7 @@ import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { emptyStateEl } from '/utils/empty-state.js';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.js';
+import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { bindDisclosure, createDisclosure, createInfoList, hintFoldHtml, thirdPartyStatusLabel } from '/settings/components.js';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import {
@@ -22,7 +22,7 @@ import {
 import { MODULE_ICON, moduleIconHTML } from '/nav-icons.js';
 import { moduleAccentVar } from '/utils/module-accent.js';
 import { moduleDisplayLabel } from '/utils/extension-i18n.js';
-import { deleteErrorText, installErrorText } from '/settings/module-install-errors.js';
+import { deleteErrorText, installErrorText } from '/settings/module-install-errors.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
 

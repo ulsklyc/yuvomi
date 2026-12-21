@@ -582,7 +582,7 @@ const FRONTEND_CALLS = [
   ['admin-email.js save all env-locked', 'PUT', '/api/v1/email', '/config', { body: {} }],
   ['admin-email.js test', 'POST', '/api/v1/email', '/test', { body: {} }],
   ['api.js test with recipient', 'POST', '/api/v1/email', '/test', { body: { to: 'me@example' } }],
-  // public/pages/dashboard.js and public/settings/weather-location.js
+  // public/pages/dashboard.js and public/settings/weather-location.ts
   ['dashboard.js weather', 'GET', '/api/v1/weather', '/', { query: { lang: 'de' } }],
   ['weather-location.js geocode', 'GET', '/api/v1/weather', '/geocode', { query: { name: 'Wien', lang: 'pt-BR' } }],
   ['dashboard.js icon', 'GET', '/api/v1/weather', '/icon/:code', { params: { code: '10d' } }],

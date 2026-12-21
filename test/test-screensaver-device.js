@@ -573,7 +573,7 @@ test('without Immich the device sheet shows one row instead of three dead option
     const c = { dataset: { part: 'device' }, html: '', replaceChildren() { this.html = ''; }, insertAdjacentHTML(_, h) { this.html += h; }, querySelector: () => null, querySelectorAll: () => [] };
     return c;
   };
-  const { resetPreferencesCache } = await import('../public/settings/preferences-cache.js');
+  const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
   try {
     for (const [enabled, role] of [[false, 'member'], [false, 'admin'], [true, 'member']]) {
       resetPreferencesCache();

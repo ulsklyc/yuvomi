@@ -10,7 +10,7 @@ import {
 import { withBusy } from '/utils/ux.js';
 import { errorSentence, errorSentenceWithDetail, loadErrorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { buildAssigneeMenu } from '/settings/assignee-menu.js';
+import { buildAssigneeMenu } from '/settings/assignee-menu.ts';
 
 function formatSyncTime(value) {
   if (!value) return null;

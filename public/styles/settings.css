@@ -1249,7 +1249,7 @@
 /* Die Erklaerung mit "Mehr dazu" (`.settings-hint-fold`) steht seit R24 in
  * layout.css: auch die Dokumente falten ihre Hilfen damit. */
 
-/* ORTSSUCHE IM STANDORTFORMULAR (R20, settings/weather-location.js). Feld und
+/* ORTSSUCHE IM STANDORTFORMULAR (R20, settings/weather-location.ts). Feld und
  * Knopf teilen eine Zeile, die Treffer stehen als Liste darunter: Name in
  * Primaerfarbe, Region und Land als Sekundaerzeile - wie die Ortsauswahl in
  * Apple Wetter. Jeder Treffer ist ein Knopf ueber die volle Breite. */
@@ -3090,7 +3090,7 @@
 }
 
 /* MEHRERE PERSONEN (#1897): das Feld ist ein Knopf, der ein Menue oeffnet
- * (settings/assignee-menu.js) - in der Kalender- und Listenzeile wie im
+ * (settings/assignee-menu.ts) - in der Kalender- und Listenzeile wie im
  * Formular. Er traegt die Namen in der Reihenfolge der Wahl und kuerzt am
  * Ende, wie das Auswahlfeld vorher; der Pfeil sagt "hier geht etwas auf" wie
  * dessen Pfeil. */

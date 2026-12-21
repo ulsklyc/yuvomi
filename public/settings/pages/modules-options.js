@@ -1,6 +1,6 @@
 import { t } from '/i18n.js';
 import { settingSwitchRowHtml } from '/settings/components.js';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.js';
+import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 
 /**

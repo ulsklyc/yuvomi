@@ -1,7 +1,7 @@
 import { api } from '/api.js';
 import { t, formatUnit } from '/i18n.js';
 import { esc } from '/utils/html.js';
-import { savePreferences } from '/settings/preferences-cache.js';
+import { savePreferences } from '/settings/preferences-cache.ts';
 import {
   createInfoList,
   createRetryState,

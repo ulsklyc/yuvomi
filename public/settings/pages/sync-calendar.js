@@ -25,8 +25,8 @@ import {
 import { withBusy } from '/utils/ux.js';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
-import { loadFamilyUsers } from '/settings/family-users.js';
-import { buildAssigneeMenu } from '/settings/assignee-menu.js';
+import { loadFamilyUsers } from '/settings/family-users.ts';
+import { buildAssigneeMenu } from '/settings/assignee-menu.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { CASE_MESSAGES, errorSentence, loadErrorSentence, errorSentenceWithDetail } from '/utils/friendly-error.js';
 

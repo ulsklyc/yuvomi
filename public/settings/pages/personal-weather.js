@@ -1,6 +1,6 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.js';
+import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import {
   PERSONAL_WEATHER_SCOPE as SCOPE,
   bindWeatherLocationEvents,
@@ -9,13 +9,13 @@ import {
   readWeatherLocation,
   reportMissingWeatherPlace,
   weatherLocationFieldsHtml,
-} from '/settings/weather-location.js';
+} from '/settings/weather-location.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 
 /**
  * Persönlicher Standort je Mitglied; überschreibt den Haushaltsstandort aus
  * `admin-weather`. Beide Blätter teilen sich das Standortformular aus
- * `/settings/weather-location.js`.
+ * `/settings/weather-location.ts`.
  */
 function hasOwnLocation(wu) {
   return Boolean(wu && (wu.lat !== null || wu.lon !== null));
