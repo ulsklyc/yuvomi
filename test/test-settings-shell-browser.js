@@ -446,3 +446,57 @@ test('with a little overflow the index row marks the first group at the very top
     await settings.page.setViewport(DESKTOP);
   }
 });
+
+// ---------------------------------------------------------------------------
+// The frame draws what the role sees: list, sheet, sidebar and search.
+// Replaces: the shell part of test-settings-navigation.js "S1: Admin-Abschnitte
+// bleiben fuer Nicht-Admins verborgen - im Blatt, in der Liste und in der Suche"
+// (the registry part stays a Node test there).
+// ---------------------------------------------------------------------------
+
+const MIXED_SHEET = '/settings/modules/tasks';
+/** A sheet of the modules area (which members see) that only an admin may open. */
+const ADMIN_ONLY_SHEET = '/settings/modules/active';
+
+/** The section ids a sheet drew, and the sidebar's sheet links. */
+function roleView(frame) {
+  return frame.page.evaluate(() => ({
+    sections: [...document.querySelectorAll('.settings-leaf [id^="settings-section-"]')].map((el) => el.id).sort(),
+    sidebar: [...document.querySelectorAll('.settings-shell__navigation-group a')].map((a) => a.getAttribute('href')),
+  }));
+}
+
+test('a sheet with household sections draws them for the admin and leaves them out for a member', async () => {
+  await settings.draw(MIXED_SHEET, { waitFor: '.settings-leaf' });
+  await settings.page.waitForSelector('#settings-section-options-tasks', { timeout: 6000 });
+  const admin = await roleView(settings);
+  assert.ok(admin.sections.includes('settings-section-options-tasks'), 'the admin sees the household section');
+  assert.ok(admin.sidebar.some((href) => href.startsWith('/settings/admin/')), 'and the household sheets in the sidebar');
+  // An area both roles see still holds sheets only the admin may open.
+  assert.ok(admin.sidebar.includes(ADMIN_ONLY_SHEET), 'and the household sheets of the modules area');
+  await settings.clear();
+
+  await settings.draw(MIXED_SHEET, { role: 'member', waitFor: '.settings-leaf' });
+  await settings.page.waitForSelector('#settings-section-personal-tasks', { timeout: 6000 });
+  const member = await roleView(settings);
+  assert.deepEqual(member.sections, ['settings-section-personal-tasks'], 'a member sees only the own section');
+  assert.deepEqual(member.sidebar.filter((href) => href.startsWith('/settings/admin/')), [], 'no household sheet in the sidebar');
+  assert.ok(!member.sidebar.includes(ADMIN_ONLY_SHEET), 'not even in an area the member sees');
+  assert.ok(member.sidebar.some((href) => href.startsWith('/settings/modules/')), 'the modules area itself stays');
+
+  await searchSidebar('Einladung');
+  const { results } = await sidebarState();
+  assert.deepEqual(results.filter((hit) => /^\/settings\/admin\//.test(hit.href ?? '')), [], 'the search finds no household option for a member');
+});
+
+test('the root list of a member holds no household sheet', async () => {
+  await phone.draw('/settings', { role: 'member', waitFor: '.settings-overview' });
+  const { rows } = await rootState(phone);
+  assert.ok(rows.length > 3, 'the member has a list');
+  assert.deepEqual(rows.filter((row) => row.href?.startsWith('/settings/admin/') || row.href === ADMIN_ONLY_SHEET).map((row) => row.href), []);
+  await phone.clear();
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  const adminRows = (await rootState(phone)).rows;
+  assert.ok(adminRows.some((row) => row.href?.startsWith('/settings/admin/')), 'the admin list has them');
+  assert.ok(adminRows.some((row) => row.href === ADMIN_ONLY_SHEET), 'also those of the modules area');
+});
