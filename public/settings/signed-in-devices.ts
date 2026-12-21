@@ -258,11 +258,11 @@ export function bindSignedInDevices(container: HTMLElement) {
       panel.hidden = false;
       pairButton.textContent = t('settings.devicesPairNewCode');
       pairing = { deadline, timer: setInterval(tick, PAIRING_POLL_MS) };
-    } catch (error: any) {
+    } catch (error) {
       // Staff and guests sign in, but get no device (`mayHaveDevice()` in
       // server/auth.js). The reason stands here verbatim, because test:api searches
       // the 403 reasons in the page that reads them.
-      showError(error?.data?.reason === 'not_a_household_member'
+      showError((error as { data?: { reason?: string } } | null)?.data?.reason === 'not_a_household_member'
         ? t('settings.devicesPairNotMember')
         : errorSentence(error, 'settings.devicesPairError'));
     } finally {
@@ -287,7 +287,7 @@ export function bindSignedInDevices(container: HTMLElement) {
       fill((known ?? []).filter((device) => device.id !== id));
       refocusAfterRender();
       showToast(t('settings.devicesRevokedToast', { name }), 'default');
-    } catch (error: any) {
+    } catch (error) {
       showToast(errorSentence(error), 'danger');
       load();
     }
