@@ -4,7 +4,7 @@ import { rowsArriving, rowsLeaving, shownRowKeys } from '../rebuild.ts';
 import { overviewSignature } from '../overview-memo.ts';
 import { todayKey as householdToday } from '/shared/date.ts';
 import { api } from '/api.js';
-import { dashboardQuery } from '/utils/dashboard-widgets.js';
+import { dashboardQuery } from '/utils/dashboard-widgets.ts';
 import { loadPendingReminders } from './helpers.ts';
 import { localizeEventLists } from '../events.ts';
 import { setCountdownAvailability } from '../widgets.ts';

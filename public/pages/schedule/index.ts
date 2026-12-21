@@ -4,7 +4,7 @@ import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
 import { createPageFab } from '/utils/fab.js';
-import { mountLoadError } from '/utils/empty-state.js';
+import { mountLoadError } from '/utils/empty-state.ts';
 import { wireScrollFade } from '/utils/ux.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';

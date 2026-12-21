@@ -1,7 +1,7 @@
 /**
  * Modul: Passwort-vergessen-Seite
  * Zweck: Benutzername/E-Mail entgegennehmen und Reset-Link anfordern (anti-enumeration).
- * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.js, /shell/navigation.ts
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts, /shell/navigation.ts
  *
  * Gezeichnet mit lit-html (docs/frontend-templates.md). Die Stringbauer aus
  * utils/auth-ui.js (Kopf, Fehlerfeld) kommen als fremdes Markup über `foreign()`
@@ -11,7 +11,7 @@ import { html } from 'lit-html';
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { authHeroHtml, authErrorHtml, flagField, hideAuthError } from '/utils/auth-ui.js';
+import { authHeroHtml, authErrorHtml, flagField, hideAuthError } from '/utils/auth-ui.ts';
 import { navigate } from '/shell/navigation.ts';
 
 function wireLinks(container: HTMLElement) {

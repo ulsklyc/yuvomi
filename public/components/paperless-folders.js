@@ -3,7 +3,7 @@ import { paperlessControl, paperlessApiError } from '/components/paperless-dom.j
 import { api } from '/api.js';
 import { openPaperlessTags } from '/components/paperless-tags.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { popoverMenuHtml, installPopoverMenus } from '/utils/popover-menu.js';

@@ -8,7 +8,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { flattenFolderTree } from '/shared/folder-tree.ts';
-import { categoryFacetCounts, folderFacetCounts, folderRowLead } from '/utils/document-facets.js';
+import { categoryFacetCounts, folderFacetCounts, folderRowLead } from '/utils/document-facets.ts';
 import { docState, state } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { CATEGORIES, categoryLabels, CATEGORY_ICONS } from '../common.ts';

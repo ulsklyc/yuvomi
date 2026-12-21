@@ -11,7 +11,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { metricGlanceHtml } from '/utils/metric-glance.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
-import { emptyStateEl, searchEmptyOptions } from '/utils/empty-state.js';
+import { emptyStateEl, searchEmptyOptions } from '/utils/empty-state.ts';
 import { formatMoney } from '/utils/money.js';
 import { canSeeInventoryPrices } from '/permissions.js';
 import { countUpcomingDeadlines, deadlineChipSpec } from '/utils/inventory-warranty.js';
@@ -25,7 +25,7 @@ import { readOnly, itemCategoryLabel, categoryLabel, mayChangeItem, statusLabel 
 import { loadItems } from '../data.ts';
 import { isShownCategory, writeFilterAddress, scrollListToTop, categoryChips, categoryFromAddress, visibleGroups } from '../filters.ts';
 import type { InventoryItem, ItemGroup } from '../types.ts';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { repeat } from 'lit-html/directives/repeat.js';
 
 /** Geteilte Gruppen-Grammatik (styles/list-row.css), identisch zu

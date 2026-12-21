@@ -1,6 +1,6 @@
 import { recipeProviders } from '/api.js';
 import { t } from '/i18n.js';
-import { dateTimeText } from '/utils/date-format.js';
+import { dateTimeText } from '/utils/date-format.ts';
 import { captureModalContext, closeModal, confirmModal, openModal, refocusAfterRender } from '/components/modal.js';
 import {
   createInlineError,

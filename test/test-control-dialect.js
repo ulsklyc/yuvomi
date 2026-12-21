@@ -865,7 +865,7 @@ export function scanHoverReveal(css) {
  * ihr Label traegt `bulk`/`select` in der Klasse oder `data-select(-id)`.
  * Formularfelder ("Wiederkehrend", "Gesperrt") und Auswahllisten in Dialogen
  * sind keine Listenzeilen und zaehlen nicht; ein Schalter (`role="switch"`)
- * auch nicht. Kanon: Auswahlkreis statt Statuskreis + `utils/bulk-pill.js`.
+ * auch nicht. Kanon: Auswahlkreis statt Statuskreis + `utils/bulk-pill.ts`.
  */
 export function scanRowCheckbox(src) {
   const found = [];
@@ -1012,7 +1012,7 @@ export function scanNativeDate(src, file = '') {
  * (Konto, Kalender-Import) neben fuenf Swatch-Reihen.
  */
 export function scanNativeColor(src, file = '') {
-  if (file === 'public/utils/color-picker.js') return [];
+  if (file === 'public/utils/color-picker.ts') return [];
   const found = [];
   const re = /<input\b[^>]*\btype=(["'])color\1[^>]*>|\.type\s*=\s*(["'])color\2|setAttribute\(\s*(["'])type\3\s*,\s*(["'])color\4\s*\)/g;
   let m;
@@ -1030,7 +1030,7 @@ export function scanNativeColor(src, file = '') {
  * eigenen Ring. Gezaehlt wird jede Klasse auf `-swatch`, die als Radio waehlt.
  */
 export function scanSwatchDialect(src, file = '') {
-  if (file === 'public/utils/color-picker.js') return [];
+  if (file === 'public/utils/color-picker.ts') return [];
   const found = [];
   const re = /<(?:div|button|span)\b[^>]*>/g;
   let m;
@@ -1694,7 +1694,7 @@ test('Scanner: native-color faengt das native Farbfeld (Template und DOM) und la
     // <input type="color"> stand hier bis R24
     <input type="text" class="form-input">`;
   assert.deepEqual(scanNativeColor(good, 'public/pages/x.js'), []);
-  assert.deepEqual(scanNativeColor(bad, 'public/utils/color-picker.js'), [], 'der Baustein selbst zaehlt nicht');
+  assert.deepEqual(scanNativeColor(bad, 'public/utils/color-picker.ts'), [], 'der Baustein selbst zaehlt nicht');
 });
 
 test('Scanner: swatch-dialect faengt die eigene Swatch-Klasse als Radio und laesst .color-swatch und Schmuck durch', () => {
@@ -2532,7 +2532,7 @@ async function withPillDom(run) {
     createElement: (tag) => new PillEl(tag),
   };
   try {
-    const { setBulkPill } = await import('../public/utils/bulk-pill.js');
+    const { setBulkPill } = await import('../public/utils/bulk-pill.ts');
     await run({ setBulkPill, layer });
   } finally {
     globalThis.document = saved;

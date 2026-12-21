@@ -9,7 +9,7 @@ import {
   settingRowHtml,
 } from '/settings/components.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
-import { dateTimeText } from '/utils/date-format.js';
+import { dateTimeText } from '/utils/date-format.ts';
 
 const APP_NAME_STORAGE_KEY = 'yuvomi-app-name';
 const DEFAULT_APP_NAME = 'Yuvomi';

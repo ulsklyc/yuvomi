@@ -871,7 +871,7 @@ test('eventWhenText: mehrtägiges Zeit-Event nennt Enddatum und Enduhrzeit', () 
 // R18: der Kopf der Leseansicht nennt die Zeit in Worten. Relativ wird nur der
 // EINTAEGIGE Termin; eine Spanne behaelt die Fassung von eventWhenText.
 // (`test()` dieser Datei wartet nicht - die Importe stehen deshalb davor.)
-const { dayHeading, dayHeadingLabel } = await import('/utils/day-label.js');
+const { dayHeading, dayHeadingLabel } = await import('/utils/day-label.ts');
 const { todayKey: headToday } = await import('/shared/timezone.ts');
 const { addLocalDays: headAddDays } = await import('/shared/date.ts');
 test('eventWhenRelative: der eintägige Termin nennt den Tag in Worten, die Spanne bleibt absolut', () => {

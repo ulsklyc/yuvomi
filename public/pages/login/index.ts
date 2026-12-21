@@ -1,7 +1,7 @@
 /**
  * Modul: Login-Seite
  * Zweck: Anmeldeformular mit Username/Passwort, Fehlerbehandlung, Session-Start
- * Abhängigkeiten: /api.js, /utils/passkeys.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.js,
+ * Abhängigkeiten: /api.js, /utils/passkeys.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts,
  *                 /shell/navigation.ts
  *
  * Gezeichnet mit lit-html (docs/frontend-templates.md). Die Stringbauer aus
@@ -14,7 +14,7 @@ import { api, auth } from '/api.js';
 import { usePasskey, passkeyErrorText, passkeysSupported } from '/utils/passkeys.js';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { authHeroHtml, authErrorHtml, wirePasswordToggle, showAuthError } from '/utils/auth-ui.js';
+import { authHeroHtml, authErrorHtml, wirePasswordToggle, showAuthError } from '/utils/auth-ui.ts';
 import { navigate } from '/shell/navigation.ts';
 
 /** Was `/auth/oidc/config` über die Anmeldewege sagt. */

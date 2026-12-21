@@ -6,7 +6,7 @@
 import { hourOffset, alignedHourScroll, hourGutterLabel, compactHourLabel } from '/utils/time-grid.js';
 import { resolveEventColor } from '/shared/event-color.ts';
 import { eventIconName, hasEventIcon, eventIconHtml } from '/utils/event-icon.js';
-import { timeSpanText } from '/utils/date-format.js';
+import { timeSpanText } from '/utils/date-format.ts';
 import { calState, state } from './state.ts';
 import { EVENT_COLORS, UNASSIGNED, colorToSave, pickerColors, readOnly, sameColor } from './constants.ts';
 import { attachmentUrls, calendarReminderIconHtml, calendarRepeatIconHtml, dayDeepLinkDate, deepLinkTargetDate, defaultCalendarViewFromState, eventGlyphsHtml, findDeepLinkedOccurrence, getMonthRange, getRangeForView, getWeekRange, hasAttachment, monthDayTapAction, monthGridSpan, monthStepCursor, neighborCursor, newEventDate, newEventDefaultDate, normalizeCalendarView, openDeepLink, periodArrowLabels, periodStepOf, validDateParam } from './dates.ts';

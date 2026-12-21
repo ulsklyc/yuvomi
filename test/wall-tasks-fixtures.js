@@ -16,7 +16,7 @@
  * Ausfuehren: keine eigene Suite - Helfer von test-wall-tasks.js.
  */
 import { mock } from 'node:test';
-import { WIDGET_IDS } from '../public/utils/dashboard-widgets.js';
+import { WIDGET_IDS } from '../public/utils/dashboard-widgets.ts';
 import { elementOf, parseHtml, sheet } from './css-cascade.js';
 import { renderOverview, settle, withStage } from './overview-harness/index.js';
 
@@ -62,7 +62,7 @@ const DUE = { data: [{ id: 5, entity_type: 'task', entity_id: 9, entity_title: '
  */
 export async function bellAndOverview() {
   const bell = await import('../public/reminders.js');
-  const { forgetPendingReminders } = await import('../public/utils/dashboard-widgets.js');
+  const { forgetPendingReminders } = await import('../public/utils/dashboard-widgets.ts');
   forgetPendingReminders();
   /** @param {(() => void) | null} [before] */
   const draw = (before = null) => renderOverview({ user: ADMIN_USER, answers: { '/reminders/pending': DUE }, before });

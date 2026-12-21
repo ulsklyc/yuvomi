@@ -33,10 +33,10 @@
  */
 
 import { esc } from '/utils/html.ts';
-import { emptyStateEl, mountLoadError } from '/utils/empty-state.js';
+import { emptyStateEl, mountLoadError } from '/utils/empty-state.ts';
 import { t } from '/i18n.js';
-import { swapContent } from '/utils/content-swap.js';
-import { setBulkPill, clearBulkPill, setBulkPane } from '/utils/bulk-pill.js';
+import { swapContent } from '/utils/content-swap.ts';
+import { setBulkPill, clearBulkPill, setBulkPane } from '/utils/bulk-pill.ts';
 import { dockNextModal } from '/components/modal.js';
 import { onceOverlaysClosed } from '/utils/overlay-history.js';
 

@@ -300,7 +300,7 @@ test('einzelne Messung → letzter Wert, aber kein Delta', () => {
 const { installMiniDom } = await import('./mini-dom.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { readFileSync } = await import('node:fs');
-const { CHART, chartScales } = await import('../public/utils/chart.js');
+const { CHART, chartScales } = await import('../public/utils/chart.ts');
 const { __test: health } = await import('../public/pages/health/index.ts');
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
@@ -476,7 +476,7 @@ test('M3: Bearbeiten aus dem Blatt fuehrt im selben Zug zurueck ins Blatt - auss
 // Plotkanten unter einem Kopf "01.09. - 30.09."), bei den Laborbefunden nach
 // Nummer (Januar, Februar, Dezember in gleichen Abstaenden).
 
-const { niceDomain } = await import('../public/utils/chart.js');
+const { niceDomain } = await import('../public/utils/chart.ts');
 
 /** Ist `step` 1, 2, 2,5 oder 5 mal eine Zehnerpotenz? */
 const rund = (step) => {
@@ -543,7 +543,7 @@ test('Laborbefunde liegen nach ihrem Datum, nicht nach ihrer Nummer', () => {
 // Review R11: die Nullspannen-Regel steht zentral in chartTimePositions - der
 // Laborverlauf hatte sie selbst, der Kilometerstand im Inventar nicht.
 test('Befunde am selben Tag: die Zeitachse verteilt nach dem Index statt auf die linke Kante', async () => {
-  const { chartTimePositions } = await import('../public/utils/chart.js');
+  const { chartTimePositions } = await import('../public/utils/chart.ts');
   const { left, right } = chartScales();
   assert.deepEqual(chartTimePositions([]), []);
   assert.deepEqual(chartTimePositions(['2026-03-01']), [left]);

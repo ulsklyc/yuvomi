@@ -1,10 +1,10 @@
 import { api } from '/api.js';
 import { getLocale, setWeekStart, t } from '/i18n.js';
-import { dateTimeText } from '/utils/date-format.js';
+import { dateTimeText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
 import { weekStartIndex, weekdayOrder } from '/shared/date.ts';
 import { bindInstantSwitch, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
-import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
+import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';

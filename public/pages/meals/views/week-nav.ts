@@ -4,7 +4,7 @@
  */
 
 import { t, formatDayMonth } from '/i18n.js';
-import { dateRangeText } from '/utils/date-format.js';
+import { dateRangeText } from '/utils/date-format.ts';
 import { periodStepperHtml, syncPeriodReset, periodArrowKeys } from '/utils/period-stepper.js';
 import { todayKey } from '/shared/date.ts';
 import { state, mealsState } from '../state.ts';

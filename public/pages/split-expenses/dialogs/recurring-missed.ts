@@ -5,7 +5,7 @@
 
 import { openModal as openSharedModal, closeModal, askOverModal } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { todayKey } from '/shared/date.ts';
 import { nextRunNotBefore } from '/shared/interval-date.ts';

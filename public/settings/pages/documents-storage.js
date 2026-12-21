@@ -1,6 +1,6 @@
-import { wirePasswordToggle } from "/utils/auth-ui.js";
+import { wirePasswordToggle } from "/utils/auth-ui.ts";
 import { api } from "/api.js";
-import { dateTimeText } from '/utils/date-format.js';
+import { dateTimeText } from '/utils/date-format.ts';
 import { t } from "/i18n.js";
 import { confirmModal, refocusAfterRender } from "/components/modal.js";
 import {

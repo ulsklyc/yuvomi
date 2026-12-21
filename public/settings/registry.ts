@@ -74,6 +74,9 @@ export interface ExtensionModule {
   capabilities?: { permissionModule?: { labelKey?: string } | null } | null;
 }
 
+/** An enabled extension module with a settings entry (the filter in setExtensionSettingsModules). */
+type EnabledExtensionModule = ExtensionModule & { settings: NonNullable<ExtensionModule['settings']> };
+
 /** A sheet: a sidebar entry and a route. Extension sheets carry `extensionModule` and no i18n keys. */
 export interface SettingsLeaf {
   id: string;
@@ -165,7 +168,7 @@ let extensionSettingsSections: SettingsSection[] = [];
 /** Refresh settings sheets from the same enabled module list used by navigation. */
 export function setExtensionSettingsModules(modules: ReadonlyArray<ExtensionModule | null> | null | undefined): void {
   const enabled = (Array.isArray(modules) ? modules : [])
-    .filter((module) => module?.enabled && module.status === 'enabled' && module.settings?.entry) as ExtensionModule[];
+    .filter((module) => module?.enabled && module.status === 'enabled' && module.settings?.entry) as EnabledExtensionModule[];
   extensionSettingsLeaves = enabled.map((module) => Object.freeze({
     id: `extension-${module.id}`,
     domainId: 'modules',
@@ -175,13 +178,13 @@ export function setExtensionSettingsModules(modules: ReadonlyArray<ExtensionModu
     module: `third-party-${module.id}`,
     extensionModule: module,
   }));
-  extensionSettingsSections = enabled.flatMap((module) => module.settings!.sections.map((scope) => Object.freeze({
+  extensionSettingsSections = enabled.flatMap((module) => module.settings.sections.map((scope) => Object.freeze({
     id: `extension-${module.id}-${scope}`,
     sheetId: `extension-${module.id}`,
     scope,
     adminOnly: scope === 'household',
     // A third-party module under /api/v1/modules/assets/: resolved at runtime, not at build time.
-    loader: () => import(/* @vite-ignore */ module.settings!.entry),
+    loader: () => import(/* @vite-ignore */ module.settings.entry),
   })));
 }
 

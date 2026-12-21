@@ -187,7 +187,7 @@ function birthdayReminderAt(birthDate, offsetMin = 0, today = todayKey(null), tz
 // clientseitige Übersetzung (#631, #632). Vorher stand hier ein fest englischer
 // Titel, den nur die Web-UI über birthday_name übersetzt hat (#524).
 //
-// Die clientseitige Übersetzung in public/utils/birthday-event.js bleibt: sie ist
+// Die clientseitige Übersetzung in public/utils/birthday-event.ts bleibt: sie ist
 // jetzt der Override für Nutzer, deren Anzeigesprache von der Datensprache des
 // Haushalts abweicht.
 function eventTitle(name, locale) {

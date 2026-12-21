@@ -16,7 +16,7 @@ import { renderSkeletonList } from '/utils/skeleton.js';
 import { renderPageSearch } from '/utils/page-search.js';
 import { findPageFab } from '/utils/fab.js';
 import { createPageController } from '/utils/page-lifecycle.js';
-import { browserThumbRenderers, createDocumentThumbs } from '/utils/document-thumbs.js';
+import { browserThumbRenderers, createDocumentThumbs } from '/utils/document-thumbs.ts';
 import { mountPaperlessFolders } from '/components/paperless-folders.js';
 import { docState, docHooks, state } from './state.ts';
 import { readOnly } from './access.ts';

@@ -1,6 +1,6 @@
 import { durationToken, easingToken } from '/utils/ux.js';
-import { SWAP_FROM_OPACITY } from '/utils/content-swap.js';
-import { nearestPreset } from '/utils/dashboard-widgets.js';
+import { SWAP_FROM_OPACITY } from '/utils/content-swap.ts';
+import { nearestPreset } from '/utils/dashboard-widgets.ts';
 import { isExtensionWidget } from '/utils/extension-widgets.js';
 import { renderWidgetSizeMenu } from './customize/controls.ts';
 import { renderSizeMiniGridCells } from './customize/options-data.ts';

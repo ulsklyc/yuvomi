@@ -5,14 +5,14 @@
 import { html, nothing } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { t } from '/i18n.js';
-import { clockText, dateRangeText, dateText } from '/utils/date-format.js';
+import { clockText, dateRangeText, dateText } from '/utils/date-format.ts';
 import { draw, foreign, lazyImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { periodStepperHtml, periodArrowKeys } from '/utils/period-stepper.js';
 import { initials } from '/utils/initials.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { todayKey, addLocalDays, parseLocalDateKey, weekStartIndex, startOfLocalWeekKey } from '/shared/date.ts';
-import { emptyStateHTML, loadErrorHTML } from '/utils/empty-state.js';
+import { emptyStateHTML, loadErrorHTML } from '/utils/empty-state.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { renderAvatarStack, sharedSurname } from '/components/user-multi-select.js';
 import { openFilterSheet, filterChipsHtml } from '/utils/filter-sheet.js';
