@@ -840,7 +840,7 @@ test('der abgewiesene Fall bekommt einen eigenen Grund, keine Sammelmeldung', ()
   // wer sie liest, sucht den Fehler bei seinem Passwort statt bei seinem Admin.
   // Dass der Callback diesen Grund nennt, prueft test-staff-sign-in.js am
   // echten Callback ("SSO bei abgeschalteter Selbstanlage").
-  const login = readFileSync(new URL('../public/pages/login.js', import.meta.url), 'utf8');
+  const login = readFileSync(new URL('../public/pages/login/index.ts', import.meta.url), 'utf8');
 
   assert(login.includes('oidc_signup_disabled') && login.includes('ssoNoAccount'),
     'die Anmeldeseite kennt den Grund nicht und zeigt weiter die Sammelmeldung');
@@ -849,7 +849,7 @@ test('der abgewiesene Fall bekommt einen eigenen Grund, keine Sammelmeldung', ()
 test('die beiden Absagen der E-Mail-Verknuepfung haben eigene, uebersetzte Meldungen (GHSA-6pmj-w42g-g6qv)', () => {
   // "SSO-Anmeldung fehlgeschlagen, bitte erneut versuchen" liesse den Nutzer
   // einen Weg wiederholen, der genauso endet. Jede Absage nennt den Ausweg.
-  const login = readFileSync(new URL('../public/pages/login.js', import.meta.url), 'utf8');
+  const login = readFileSync(new URL('../public/pages/login/index.ts', import.meta.url), 'utf8');
   for (const [reason, key] of [['oidc_email_ambiguous', 'ssoEmailAmbiguous'], ['oidc_link_required', 'ssoLinkRequired']]) {
     assert(new RegExp(`\\['${reason}', \\(\\) => t\\('login\\.${key}'\\)\\]`).test(login),
       `die Anmeldeseite bildet ${reason} nicht auf login.${key} ab`);

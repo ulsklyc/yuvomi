@@ -1,14 +1,39 @@
 /**
  * Modul: Login-Seite
  * Zweck: Anmeldeformular mit Username/Passwort, Fehlerbehandlung, Session-Start
- * Abhängigkeiten: /api.js
+ * Abhängigkeiten: /api.js, /utils/passkeys.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.js,
+ *                 /shell/navigation.ts
+ *
+ * Gezeichnet mit lit-html (docs/frontend-templates.md). Die Stringbauer aus
+ * utils/auth-ui.js (Kopf, Fehlerfeld) kommen als fremdes Markup über `foreign()`
+ * hinein; das Pfeil-Symbol des Feststelltasten-Hinweises zeichnet `draw()` mit.
  */
 
+import { html, nothing } from 'lit-html';
 import { api, auth } from '/api.js';
 import { usePasskey, passkeyErrorText, passkeysSupported } from '/utils/passkeys.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.ts';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { authHeroHtml, authErrorHtml, wirePasswordToggle, showAuthError } from '/utils/auth-ui.js';
+import { navigate } from '/shell/navigation.ts';
+
+/** Was `/auth/oidc/config` über die Anmeldewege sagt. */
+interface OidcConfig {
+  enabled?: boolean;
+  provider?: string;
+  password_login_enabled?: boolean;
+  guest_password_login_enabled?: boolean;
+}
+
+/** Was `/version` für die Anmeldeseite mitbringt. */
+interface VersionInfo {
+  app_name?: string;
+  version?: string;
+  password_reset_enabled?: boolean;
+}
+
+/** Die Absage einer Anmeldung (ApiError aus /api.js): Status und Grund. */
+type LoginFailure = { status?: number; data?: { reason?: string } } | null | undefined;
 
 const VERSION_URL = '/api/v1/version';
 const DEFAULT_APP_NAME = 'Yuvomi';
@@ -18,18 +43,15 @@ function getStoredAppName() {
   return localStorage.getItem(APP_NAME_STORAGE_KEY) || DEFAULT_APP_NAME;
 }
 
-function setAppBranding(appName) {
+function setAppBranding(appName: unknown) {
   const name = String(appName || '').trim() || DEFAULT_APP_NAME;
   document.title = name;
   const titleEl = document.querySelector('.auth-hero__title');
   if (titleEl) titleEl.textContent = name;
 }
 
-/**
- * Rendert die Login-Seite in den gegebenen Container.
- * @param {HTMLElement} container
- */
-export async function render(container) {
+/** Rendert die Login-Seite in den gegebenen Container. */
+export async function render(container: HTMLElement): Promise<void> {
   const storedAppName = getStoredAppName();
 
   // SSO-Kapabilität VOR dem ersten Paint ermitteln, damit der SSO-Block nicht
@@ -52,25 +74,24 @@ export async function render(container) {
   // er beantwortet sie mit einem Bit, nicht mit einer Gaesteliste.
   const guestPasswordLoginEnabled = oidc?.guest_password_login_enabled === true;
 
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <main class="auth-page" id="main-content">
-      ${authHeroHtml({ appName: storedAppName, tagline: t('login.tagline') })}
+      ${foreign(authHeroHtml({ appName: storedAppName, tagline: t('login.tagline') }))}
       <div class="auth-card card card--padded">
-        ${!passwordLoginEnabled ? `
+        ${!passwordLoginEnabled ? html`
         <div class="auth-form" id="sso-only-block">
-          <p class="auth-form__sso-only">${esc(t('login.ssoOnlyHint'))}</p>
-          <a href="/api/v1/auth/oidc/start" class="btn btn--primary auth-form__submit">${esc(ssoLabel)}</a>
-          ${guestPasswordLoginEnabled ? `
+          <p class="auth-form__sso-only">${t('login.ssoOnlyHint')}</p>
+          <a href="/api/v1/auth/oidc/start" class="btn btn--primary auth-form__submit">${ssoLabel}</a>
+          ${guestPasswordLoginEnabled ? html`
           <p class="auth-form__forgot">
-            <button type="button" class="auth-linkish" id="show-password-form">${esc(t('login.guestPasswordLogin'))}</button>
+            <button type="button" class="auth-linkish" id="show-password-form">${t('login.guestPasswordLogin')}</button>
           </p>
-          ` : ''}
+          ` : nothing}
         </div>
-        ` : ''}
-        <form class="auth-form" id="auth-form" novalidate ${!passwordLoginEnabled ? 'hidden' : ''}>
+        ` : nothing}
+        <form class="auth-form" id="auth-form" novalidate ?hidden=${!passwordLoginEnabled}>
           <div class="form-group">
-            <label class="label" for="username">${esc(t('login.usernameLabel'))}</label>
+            <label class="label" for="username">${t('login.usernameLabel')}</label>
             <input
               class="input"
               type="text"
@@ -84,7 +105,7 @@ export async function render(container) {
           </div>
 
           <div class="form-group">
-            <label class="label" for="password">${esc(t('login.passwordLabel'))}</label>
+            <label class="label" for="password">${t('login.passwordLabel')}</label>
             <input
               class="input"
               type="password"
@@ -95,27 +116,27 @@ export async function render(container) {
             />
             <p class="auth-capslock" id="auth-capslock" role="status" hidden>
               <i data-lucide="arrow-up" aria-hidden="true"></i>
-              <span>${esc(t('login.capsLockWarning'))}</span>
+              <span>${t('login.capsLockWarning')}</span>
             </p>
           </div>
 
-          ${authErrorHtml('form-error')}
+          ${foreign(authErrorHtml('form-error'))}
 
           <button type="submit" class="btn btn--primary auth-form__submit" id="auth-btn">
-            <span class="auth-btn__label">${esc(t('login.loginButton'))}</span>
+            <span class="auth-btn__label">${t('login.loginButton')}</span>
           </button>
-          ${ssoEnabled && passwordLoginEnabled ? `
-          <div class="auth-divider">${esc(t('login.orDivider'))}</div>
-          <a href="/api/v1/auth/oidc/start" class="btn btn--secondary auth-form__submit">${esc(ssoLabel)}</a>
-          ` : ''}
+          ${ssoEnabled && passwordLoginEnabled ? html`
+          <div class="auth-divider">${t('login.orDivider')}</div>
+          <a href="/api/v1/auth/oidc/start" class="btn btn--secondary auth-form__submit">${ssoLabel}</a>
+          ` : nothing}
           <p class="auth-form__forgot" hidden>
-            <a href="/forgot-password" data-link>${esc(t('login.forgotPassword'))}</a>
+            <a href="/forgot-password" data-link>${t('login.forgotPassword')}</a>
           </p>
         </form>
-        ${passkeysSupported() ? `<div class="auth-form auth-passkeys--pending" id="passkey-login-slot">
-          <button type="button" class="btn btn--secondary auth-form__submit" id="passkey-login" disabled>${esc(t('passkeys.signIn'))}</button>
-          ${authErrorHtml('passkey-login-error')}
-        </div>` : ''}
+        ${passkeysSupported() ? html`<div class="auth-form auth-passkeys--pending" id="passkey-login-slot">
+          <button type="button" class="btn btn--secondary auth-form__submit" id="passkey-login" disabled>${t('passkeys.signIn')}</button>
+          ${foreign(authErrorHtml('passkey-login-error'))}
+        </div>` : nothing}
       </div>
       <p class="auth-version" id="auth-version"></p>
     </main>
@@ -132,12 +153,14 @@ export async function render(container) {
     return;
   }
 
-  const form = container.querySelector('#auth-form');
-  const errorEl = container.querySelector('#form-error');
-  const submitBtn = container.querySelector('#auth-btn');
+  const form = container.querySelector<HTMLFormElement>('#auth-form')!;
+  const errorEl = container.querySelector<HTMLElement>('#form-error')!;
+  const submitBtn = container.querySelector<HTMLButtonElement>('#auth-btn')!;
+  const usernameInput = form.querySelector<HTMLInputElement>('#username')!;
+  const passwordInput = form.querySelector<HTMLInputElement>('#password')!;
 
-  container.querySelectorAll('a[data-link]').forEach((a) =>
-    a.addEventListener('click', (e) => { e.preventDefault(); window.yuvomi.navigate(a.getAttribute('href')); }));
+  container.querySelectorAll<HTMLAnchorElement>('a[data-link]').forEach((a) =>
+    a.addEventListener('click', (e) => { e.preventDefault(); navigate(a.getAttribute('href')!); }));
 
   // OIDC-Fehlermeldung aus URL-Parameter anzeigen (z.B. ?error=oidc_failed nach gescheitertem Callback)
   const urlParams = new URLSearchParams(window.location.search);
@@ -153,7 +176,7 @@ export async function render(container) {
     // Zwei Absagen, bei denen die Adresse kein Konto eindeutig und sicher
     // benennt (GHSA-6pmj-w42g-g6qv): beide nennen den Weg, der weiterhilft,
     // statt "bitte erneut versuchen" - ein neuer Versuch endet genauso.
-    const ssoMessage = new Map([
+    const ssoMessage = new Map<string, () => string>([
       ['oidc_signup_disabled', () => t('login.ssoNoAccount')],
       ['oidc_sign_in_blocked', () => t('login.accountCannotSignIn')],
       ['oidc_email_ambiguous', () => t('login.ssoEmailAmbiguous')],
@@ -168,23 +191,21 @@ export async function render(container) {
   // also braucht die Oberflaeche einen Weg fuer sie. Ein zweiter Klick ist der
   // Preis dafuer, dass der Haushalt SSO als DEN Weg sieht.
   container.querySelector('#show-password-form')?.addEventListener('click', (e) => {
-    const form = container.querySelector('#auth-form');
-    if (form) form.hidden = false;
-    e.currentTarget.closest('p')?.remove();
-    form?.querySelector('#username')?.focus();
+    form.hidden = false;
+    (e.currentTarget as Element).closest('p')?.remove();
+    usernameInput.focus();
   });
 
   // K3: Passwort-Sichtbarkeits-Toggle - der geteilte Baustein (utils/auth-ui.js).
-  const passwordInput = form.querySelector('#password');
   wirePasswordToggle(passwordInput, { show: t('login.showPassword'), hide: t('login.hidePassword') });
 
   // Caps-Lock-Hinweis: eine aktive Feststelltaste ist die häufigste Ursache für
   // vermeintlich falsche Passwörter. Nur am Passwortfeld, nur solange aktiv.
-  const capslockEl = container.querySelector('#auth-capslock');
-  if (window.lucide) lucide.createIcons({ el: capslockEl });
-  const updateCapsLock = (e) => {
-    if (typeof e.getModifierState !== 'function') return;
-    capslockEl.hidden = !e.getModifierState('CapsLock');
+  // Das Pfeil-Symbol darin hat `draw()` schon gezeichnet (utils/lit-draw.ts).
+  const capslockEl = container.querySelector<HTMLElement>('#auth-capslock')!;
+  const updateCapsLock = (e: KeyboardEvent | Event) => {
+    if (typeof (e as KeyboardEvent).getModifierState !== 'function') return;
+    capslockEl.hidden = !(e as KeyboardEvent).getModifierState('CapsLock');
   };
   passwordInput.addEventListener('keydown', updateCapsLock);
   passwordInput.addEventListener('keyup', updateCapsLock);
@@ -196,7 +217,7 @@ export async function render(container) {
   // auf Touch sofort die virtuelle Tastatur hochzureißen und Hero/Branding zu
   // verdecken, bevor der Nutzer sich orientiert hat.
   if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) {
-    container.querySelector('#username').focus();
+    usernameInput.focus();
   }
 
   hydrateFromVersion(container, storedAppName);
@@ -205,12 +226,11 @@ export async function render(container) {
     e.preventDefault();
     errorEl.hidden = true;
 
-    const username = form.username.value.trim();
-    const password = form.password.value;
+    const username = usernameInput.value.trim();
+    const password = passwordInput.value;
 
-    const usernameInput = form.querySelector('#username');
-    const usernameGroup = usernameInput.closest('.form-group');
-    const passwordGroup = passwordInput.closest('.form-group');
+    const usernameGroup = usernameInput.closest('.form-group')!;
+    const passwordGroup = passwordInput.closest('.form-group')!;
 
     usernameGroup.classList.toggle('form-group--error', !username);
     passwordGroup.classList.toggle('form-group--error', !password);
@@ -224,8 +244,8 @@ export async function render(container) {
       return;
     }
 
-    const labelEl = submitBtn.querySelector('.auth-btn__label');
-    let pendingError = null;
+    const labelEl = submitBtn.querySelector<HTMLElement>('.auth-btn__label')!;
+    let pendingError: { sentence: string; field: HTMLInputElement | null } | null = null;
 
     submitBtn.disabled = true;
     usernameInput.disabled = true;
@@ -245,8 +265,9 @@ export async function render(container) {
         renderSecondFactor(container, { recoveryAvailable: result.recoveryAvailable === true });
         return;
       }
-      window.yuvomi.navigate('/', result.user);
-    } catch (err) {
+      navigate('/', result.user);
+    } catch (caught) {
+      const err = caught as LoginFailure;
       // Die Seite hat sich fuer das Formular entschieden, der Server lehnt es
       // ab: dann lagen ihr die Anmeldewege beim Zeichnen nicht vor (#847). Das
       // passiert, wenn `/auth/oidc/config` in ihr Zeitfenster nicht geantwortet
@@ -262,32 +283,32 @@ export async function render(container) {
       // Konto der Haushaltshilfe gehoert - das ist eine dauerhafte Absage, und
       // ein Neuzeichnen wuerde sie verschlucken und den Nutzer vor dasselbe
       // Formular stellen, ohne ihm je zu sagen, warum es nicht geht.
-      if (err.status === 403 && err.data?.reason === 'password_login_disabled') {
+      if (err?.status === 403 && err.data?.reason === 'password_login_disabled') {
         return render(container);
       }
 
       // Fehler-Ehrlichkeit: nur 401 heißt „falsche Zugangsdaten". 429 ist die
       // Sperre; alles andere (Status 0 = offline, 5xx = Serverfehler) ist ein
       // Verbindungsproblem – der Nutzer darf nicht fälschlich an sich zweifeln.
-      let message;
+      let message: string;
       // Ohne Zuruecksetzen per Mail (kein SMTP, Critique R24 G6-Zugang-P3-1)
       // stand nach falschen Zugangsdaten kein Weg da: der Satz sagt, wer hilft.
-      const resetOffered = form.querySelector('.auth-form__forgot')?.hidden === false;
-      if (err.status === 429) message = t('login.tooManyAttempts');
-      else if (err.status === 401) message = t(resetOffered ? 'login.invalidCredentials' : 'login.invalidCredentialsAskAdmin');
+      const resetOffered = form.querySelector<HTMLElement>('.auth-form__forgot')?.hidden === false;
+      if (err?.status === 429) message = t('login.tooManyAttempts');
+      else if (err?.status === 401) message = t(resetOffered ? 'login.invalidCredentials' : 'login.invalidCredentialsAskAdmin');
       // Eine Absage ist kein Verbindungsproblem: wer „Verbindung fehlgeschlagen"
       // liest, versucht es weiter, statt sich an seine Verwaltung zu wenden.
-      else if (err.status === 403) message = t('login.accountCannotSignIn');
+      else if (err?.status === 403) message = t('login.accountCannotSignIn');
       else message = t('login.networkError');
 
-      if (err.status === 401) {
+      if (err?.status === 401) {
         // Beide Felder markieren (welches falsch ist, verrät der Server aus
         // Sicherheitsgründen nicht) und den Recovery-Weg sichtbar betonen.
         usernameGroup.classList.add('form-group--error');
         passwordGroup.classList.add('form-group--error');
         usernameInput.setAttribute('aria-invalid', 'true');
         passwordInput.setAttribute('aria-invalid', 'true');
-        const forgot = container.querySelector('.auth-form__forgot');
+        const forgot = container.querySelector<HTMLElement>('.auth-form__forgot');
         if (forgot && !forgot.hidden) forgot.classList.add('auth-form__forgot--emphasis');
       }
 
@@ -297,7 +318,7 @@ export async function render(container) {
       // dem Kasten unter dem Formular. Sperre und Verbindung gehoeren keinem
       // Feld - dort steht die Meldung vor dem Knopf und nimmt den Fokus.
       // `finally` gibt die Felder erst danach wieder frei: der Fokus folgt dort.
-      pendingError = { sentence: message, field: err.status === 401 ? passwordInput : null };
+      pendingError = { sentence: message, field: err?.status === 401 ? passwordInput : null };
     } finally {
       submitBtn.disabled = false;
       usernameInput.disabled = false;
@@ -306,48 +327,42 @@ export async function render(container) {
       spinner.remove();
       if (pendingError) {
         showAuthError(errorEl, pendingError.sentence, pendingError.field);
-        pendingError.field?.select?.();
+        pendingError.field?.select();
       }
     }
   });
 
-  form.querySelector('#username').addEventListener('input', (e) => {
-    e.currentTarget.closest('.form-group').classList.remove('form-group--error');
-    e.currentTarget.removeAttribute('aria-invalid');
-  });
-  form.querySelector('#password').addEventListener('input', (e) => {
-    e.currentTarget.closest('.form-group').classList.remove('form-group--error');
-    e.currentTarget.removeAttribute('aria-invalid');
-  });
+  for (const field of [usernameInput, passwordInput]) {
+    field.addEventListener('input', () => {
+      field.closest('.form-group')!.classList.remove('form-group--error');
+      field.removeAttribute('aria-invalid');
+    });
+  }
 
   void enablePasskeySignIn(container, form);
 
 }
 
-/**
- * Enables the separate username-less sign-in after password submission is wired.
- * @param {HTMLElement} container
- * @param {Element|null} form
- */
-async function enablePasskeySignIn(container, form) {
+/** Enables the separate username-less sign-in after password submission is wired. */
+async function enablePasskeySignIn(container: HTMLElement, form: Element | null) {
   if (!passkeysSupported()) return;
   try {
     const { data: state } = await api.get('/auth/passkeys/config');
     if (!form?.isConnected) return;
     if (state?.enabled && state?.login_enabled) {
-      const slot = /** @type {HTMLElement|null} */ (container.querySelector('#passkey-login-slot'));
+      const slot = container.querySelector<HTMLElement>('#passkey-login-slot');
       if (!slot) return;
-      const button = /** @type {HTMLButtonElement|null} */ (slot.querySelector('#passkey-login'));
+      const button = slot.querySelector<HTMLButtonElement>('#passkey-login');
       if (!button) return;
       button.addEventListener('click', async () => {
-        const error = /** @type {HTMLElement} */ (slot.querySelector('#passkey-login-error'));
+        const error = slot.querySelector<HTMLElement>('#passkey-login-error')!;
         error.hidden = true; button.disabled = true;
         try {
           const { data: options } = await api.post('/auth/passkeys/login/options', {});
           const credential = await usePasskey(options);
           const result = await auth.loginWithPasskey(credential);
           if (result.twoFactorRequired) renderSecondFactor(container, { recoveryAvailable: result.recoveryAvailable === true });
-          else window.yuvomi.navigate('/', result.user);
+          else navigate('/', result.user);
         } catch (failure) { showAuthError(error, passkeyErrorText(failure)); }
         finally { button.disabled = false; }
       });
@@ -365,20 +380,16 @@ async function enablePasskeySignIn(container, form) {
  * blieben sie sichtbar und aenderbar, waere unklar, worauf ein erneutes
  * Absenden sich bezieht - und der Passwortmanager wuerde ein zweites Mal
  * anbieten, dieselben Zugangsdaten zu speichern.
- *
- * @param {HTMLElement} container
- * @param {{ recoveryAvailable: boolean }} options
  */
-function renderSecondFactor(container, { recoveryAvailable }) {
+function renderSecondFactor(container: HTMLElement, { recoveryAvailable }: { recoveryAvailable: boolean }) {
   const card = container.querySelector('.auth-card');
   if (!card) return;
 
-  card.replaceChildren();
-  card.insertAdjacentHTML('beforeend', `
+  draw(card, html`
     <form class="auth-form" id="two-factor-form" novalidate>
-      <p class="auth-form__lead">${esc(t('login.twoFactorLead'))}</p>
+      <p class="auth-form__lead">${t('login.twoFactorLead')}</p>
       <div class="form-group">
-        <label class="label" for="two-factor-code">${esc(t('login.twoFactorCodeLabel'))}</label>
+        <label class="label" for="two-factor-code">${t('login.twoFactorCodeLabel')}</label>
         <input
           class="input auth-form__code"
           type="text"
@@ -392,23 +403,23 @@ function renderSecondFactor(container, { recoveryAvailable }) {
           required
           aria-describedby="two-factor-hint"
         >
-        <p class="form-hint" id="two-factor-hint">${esc(t(recoveryAvailable ? 'login.twoFactorHintRecovery' : 'login.twoFactorHint'))}</p>
+        <p class="form-hint" id="two-factor-hint">${t(recoveryAvailable ? 'login.twoFactorHintRecovery' : 'login.twoFactorHint')}</p>
       </div>
-      ${authErrorHtml('two-factor-error')}
+      ${foreign(authErrorHtml('two-factor-error'))}
       <button type="submit" class="btn btn--primary auth-form__submit" id="two-factor-btn">
-        <span class="auth-btn__label">${esc(t('login.twoFactorSubmit'))}</span>
+        <span class="auth-btn__label">${t('login.twoFactorSubmit')}</span>
       </button>
       <p class="auth-form__forgot">
-        <a href="/login" data-link>${esc(t('login.twoFactorCancel'))}</a>
+        <a href="/login" data-link>${t('login.twoFactorCancel')}</a>
       </p>
     </form>
   `);
 
-  const form   = card.querySelector('#two-factor-form');
-  const input  = card.querySelector('#two-factor-code');
-  const error  = card.querySelector('#two-factor-error');
-  const button = card.querySelector('#two-factor-btn');
-  const label  = button.querySelector('.auth-btn__label');
+  const form   = card.querySelector<HTMLFormElement>('#two-factor-form')!;
+  const input  = card.querySelector<HTMLInputElement>('#two-factor-code')!;
+  const error  = card.querySelector<HTMLElement>('#two-factor-error')!;
+  const button = card.querySelector<HTMLButtonElement>('#two-factor-btn')!;
+  const label  = button.querySelector<HTMLElement>('.auth-btn__label')!;
 
   input.focus();
   input.addEventListener('input', () => {
@@ -438,15 +449,16 @@ function renderSecondFactor(container, { recoveryAvailable }) {
 
     try {
       const result = await auth.verifyTwoFactor(code);
-      window.yuvomi.navigate('/', result.user);
-    } catch (err) {
+      navigate('/', result.user);
+    } catch (caught) {
+      const err = caught as LoginFailure;
       // 401 heisst hier zweierlei: falscher Code oder abgelaufener Wartezustand.
       // Der Unterschied zaehlt, weil das zweite nur durch einen neuen Anlauf
       // von vorn zu beheben ist.
-      let message;
-      if (err.status === 429) message = t('login.tooManyAttempts');
-      else if (err.status === 401 && err.data?.reason === 'two_factor_no_pending_sign_in') message = t('login.twoFactorExpired');
-      else if (err.status === 401) message = t('login.twoFactorInvalid');
+      let message: string;
+      if (err?.status === 429) message = t('login.tooManyAttempts');
+      else if (err?.status === 401 && err.data?.reason === 'two_factor_no_pending_sign_in') message = t('login.twoFactorExpired');
+      else if (err?.status === 401) message = t('login.twoFactorInvalid');
       else message = t('login.networkError');
       showError(error, message);
       input.setAttribute('aria-invalid', 'true');
@@ -460,7 +472,7 @@ function renderSecondFactor(container, { recoveryAvailable }) {
   });
 }
 
-function showError(el, message) {
+function showError(el: HTMLElement, message: string) {
   el.textContent = message;
   el.hidden = false;
 }
@@ -472,17 +484,15 @@ function showError(el, message) {
  *
  * Geteilt von beiden Fassungen der Seite - der mit Formular und der mit
  * ausschliesslich SSO (#847). Der Reset-Link existiert in der zweiten gar
- * nicht, das `if` unten faellt dort schlicht ins Leere.
- *
- * @param {HTMLElement} container
- * @param {string} storedAppName  bereits angewandter Name, gegen Titel-Flackern
+ * nicht, das `if` unten faellt dort schlicht ins Leere. `storedAppName` ist der
+ * bereits angewandte Name, gegen Titel-Flackern.
  */
-function hydrateFromVersion(container, storedAppName) {
+function hydrateFromVersion(container: HTMLElement, storedAppName: string) {
   fetch(VERSION_URL, { cache: 'no-store' })
     .then((r) => r.json())
-    .then((d) => {
+    .then((d: VersionInfo | null) => {
       if (d?.app_name) {
-        try { localStorage.setItem(APP_NAME_STORAGE_KEY, d.app_name); } catch (_) {}
+        try { localStorage.setItem(APP_NAME_STORAGE_KEY, d.app_name); } catch {}
         // Nur neu anwenden, wenn sich der Name tatsächlich geändert hat –
         // verhindert ein sichtbares Titel-Flackern bei jedem Aufruf.
         if (d.app_name !== storedAppName) setAppBranding(d.app_name);
@@ -490,10 +500,10 @@ function hydrateFromVersion(container, storedAppName) {
       // „Passwort vergessen?" wie SSO gaten: nur anbieten, wenn der Server eine
       // Reset-Mail tatsächlich zustellen kann (SMTP + BASE_URL). Sonst Sackgasse.
       if (d?.password_reset_enabled) {
-        const forgot = container.querySelector('.auth-form__forgot');
+        const forgot = container.querySelector<HTMLElement>('.auth-form__forgot');
         if (forgot) forgot.hidden = false;
       }
-      const versionEl = container.querySelector('#auth-version');
+      const versionEl = container.querySelector<HTMLElement>('#auth-version');
       if (versionEl) {
         versionEl.textContent = d?.version ? t('login.version', { version: d.version }) : '';
       }
@@ -506,16 +516,14 @@ function hydrateFromVersion(container, storedAppName) {
  * SSO-Block bereits beim ersten Paint an Ort und Stelle ist (kein Layout-Shift).
  * Per AbortController-Timeout gebändigt: schlägt der Request fehl oder hängt er,
  * wird ohne SSO gerendert – das Passwort-Login darf nie am OIDC-Endpunkt hängen.
- * @param {number} timeoutMs
- * @returns {Promise<{enabled?: boolean, provider?: string}|null>}
  */
-function fetchOidcConfig(timeoutMs = 2000) {
+function fetchOidcConfig(timeoutMs = 2000): Promise<OidcConfig | null> {
   return new Promise((resolve) => {
     const controller = new AbortController();
     const timer = setTimeout(() => { controller.abort(); resolve(null); }, timeoutMs);
     fetch('/api/v1/auth/oidc/config', { cache: 'no-store', signal: controller.signal })
       .then((r) => r.json())
-      .then((data) => { clearTimeout(timer); resolve(data); })
+      .then((data: OidcConfig) => { clearTimeout(timer); resolve(data); })
       .catch(() => { clearTimeout(timer); resolve(null); });
   });
 }

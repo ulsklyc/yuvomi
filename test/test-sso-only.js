@@ -918,22 +918,22 @@ test('die Anmeldeseite behaelt einen Weg fuer Gastkonten', () => {
   // Der Server laesst Gaeste der geteilten Ausgaben ausdruecklich weiter herein.
   // Eine Oberflaeche ohne Formular haette diesen Zugang trotzdem unbrauchbar
   // gemacht - der eigene Fix ohne seine Folge (Review zu #849).
-  const login = readFileSync(new URL('../public/pages/login.js', import.meta.url), 'utf8');
+  const login = readFileSync(new URL('../public/pages/login/index.ts', import.meta.url), 'utf8');
   assert.match(login, /show-password-form/,
     'es gibt keinen Weg, das Formular hervorzuholen');
   assert.match(login, /guestPasswordLogin/);
   // Das Formular wird versteckt, nicht weggelassen: sonst haette der Umschalter
-  // nichts einzublenden.
-  assert.match(login, /id="auth-form" novalidate \$\{!passwordLoginEnabled \? 'hidden' : ''\}/);
+  // nichts einzublenden. Seit Phase 4 R4 eine boolesche lit-Bindung.
+  assert.match(login, /id="auth-form" novalidate \?hidden=\$\{!passwordLoginEnabled\}/);
 });
 
 test('nur die Absage wegen abgeschalteter Anmeldung zeichnet neu', () => {
   // POST /login antwortet auch fuer Konten der Haushaltshilfe mit 403. Ein
   // pauschales Neuzeichnen verschluckte diese dauerhafte Absage und stellte den
   // Nutzer vor dasselbe Formular, ohne ihm je den Grund zu nennen.
-  const login = readFileSync(new URL('../public/pages/login.js', import.meta.url), 'utf8');
+  const login = readFileSync(new URL('../public/pages/login/index.ts', import.meta.url), 'utf8');
   // Erkannt am Grund, nicht am englischen Text (#1909).
-  assert.match(login, /err\.status === 403 && err\.data\?\.reason === 'password_login_disabled'/);
+  assert.match(login, /err\?\.status === 403 && err\.data\?\.reason === 'password_login_disabled'/);
   assert.match(login, /accountCannotSignIn/,
     'die andere 403-Absage braucht eine eigene Meldung, kein "Verbindungsproblem"');
 });
@@ -947,7 +947,7 @@ test('der neue Schalter erreicht auch ein Unraid-Deployment', () => {
 test('die Anmeldeseite fragt beide Wege in EINEM Aufruf ab', () => {
   // Ein zweiter blockierender Aufruf vor dem ersten Paint waere ein zweiter
   // Grund, warum die Anmeldeseite haengt.
-  const login = readFileSync(new URL('../public/pages/login.js', import.meta.url), 'utf8');
+  const login = readFileSync(new URL('../public/pages/login/index.ts', import.meta.url), 'utf8');
   assert.match(login, /password_login_enabled/,
     'die Seite liest die Angabe nicht');
   assert.match(login, /!\(ssoEnabled && oidc\?\.password_login_enabled === false\)/,
@@ -1037,7 +1037,7 @@ test('steht der Passwort-Login offen, ist die Gast-Frage gegenstandslos', async 
 test('die Anmeldeseite zeigt den Gast-Knopf nur unter dieser Antwort', () => {
   // Der Server kann richtig antworten, waehrend die Seite die Antwort nicht
   // liest - genau so stand es vor #962 da.
-  const loginSrc = readFileSync(new URL('../public/pages/login.js', import.meta.url), 'utf8');
+  const loginSrc = readFileSync(new URL('../public/pages/login/index.ts', import.meta.url), 'utf8');
   const flag = loginSrc.match(/const guestPasswordLoginEnabled = ([^;]+);/);
   assert.ok(flag, 'login.js leitet das Flag nicht aus der Server-Antwort ab');
   assert.match(flag[1], /guest_password_login_enabled/,
@@ -1045,7 +1045,7 @@ test('die Anmeldeseite zeigt den Gast-Knopf nur unter dieser Antwort', () => {
 
   // Der Knopf steht INNERHALB der Bedingung: die blosse Anwesenheit beider
   // Namen in der Datei hiesse gar nichts.
-  const block = loginSrc.match(/\$\{guestPasswordLoginEnabled \? `([\s\S]*?)` : ''\}/);
+  const block = loginSrc.match(/\$\{guestPasswordLoginEnabled \? html`([\s\S]*?)` : nothing\}/);
   assert.ok(block, 'der Gast-Knopf haengt an keiner Bedingung');
   assert.match(block[1], /id="show-password-form"/,
     'die Bedingung umschliesst nicht den Gast-Knopf');
