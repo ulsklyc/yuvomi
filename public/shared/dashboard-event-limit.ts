@@ -19,9 +19,9 @@ export const EVENT_LIMIT_STEPS = Object.freeze([5, 8, 12]);
 export const EVENT_LIMIT_DEFAULT = EVENT_LIMIT_STEPS[0];
 
 /**
- * @param {unknown} value Zahl aus den Widget-Optionen oder Text aus der Query
- * @returns {number} eine der Stufen, sonst die Vorgabe
+ * @param value Zahl aus den Widget-Optionen oder Text aus der Query
+ * @returns eine der Stufen, sonst die Vorgabe
  */
-export function clampEventLimit(value) {
+export function clampEventLimit(value: unknown): number {
   return EVENT_LIMIT_STEPS.find((step) => value === step || value === String(step)) ?? EVENT_LIMIT_DEFAULT;
 }

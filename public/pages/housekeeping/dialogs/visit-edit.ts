@@ -16,7 +16,7 @@ import { amountAttrs } from '/utils/amount-attrs.ts';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
 import { holdDocumentAttachStyle } from '/components/document-attach.js';
 import { pathAccess, mayWritePath } from '/utils/module-access.js';
-import { zonedDateKey } from '/shared/timezone.js';
+import { zonedDateKey } from '/shared/timezone.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';

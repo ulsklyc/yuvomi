@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';

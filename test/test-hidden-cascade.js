@@ -792,7 +792,8 @@ function publicSources(dir = PUBLIC, prefix = '') {
     // The shopping, budget, schedule, pantry and recipes folder pages (phase 4, E1) were shopping.js,
     // budget.js, schedule.js, pantry.js and recipes.js before the cut: their .ts parts stay in the tree.
     // Opening .ts for every folder page is a measurement change of its own (#3305).
-    const cutPart = /^pages\/(?:shopping|budget|schedule|pantry|recipes)\//.test(prefix) && entry.name.endsWith('.ts');
+    // public/shared/ and public/utils/ became TypeScript in phase 4, R5 under the same rule: read on under the new name.
+    const cutPart = /^(?:pages\/(?:shopping|budget|schedule|pantry|recipes)\/|shared\/|utils\/)/.test(prefix) && entry.name.endsWith('.ts');
     if ((!/\.(?:js|html)$/.test(entry.name) && !cutPart) || entry.name === 'lucide.min.js') return [];
     const raw = readFileSync(new URL(entry.name, dir), 'utf8');
     const html = entry.name.endsWith('.html');

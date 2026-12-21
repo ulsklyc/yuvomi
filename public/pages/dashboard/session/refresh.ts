@@ -2,7 +2,7 @@
 import type { OverviewSession } from './types.ts';
 import { rowsArriving, rowsLeaving, shownRowKeys } from '../rebuild.ts';
 import { overviewSignature } from '../overview-memo.ts';
-import { todayKey as householdToday } from '/shared/date.js';
+import { todayKey as householdToday } from '/shared/date.ts';
 import { api } from '/api.js';
 import { dashboardQuery } from '/utils/dashboard-widgets.js';
 import { loadPendingReminders } from './helpers.ts';

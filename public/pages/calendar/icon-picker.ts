@@ -6,7 +6,7 @@
 import { attachOverlay } from '/utils/overlay-history.js';
 import { inertOutside } from '/utils/background-inert.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { EVENT_ICON_CATEGORIES, eventIconHtml } from '/utils/event-icon.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { emptyHintHTML } from '/utils/empty-state.js';

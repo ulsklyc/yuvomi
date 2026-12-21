@@ -5,7 +5,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { todayKey, addLocalDays } from '/shared/date.js';
+import { todayKey, addLocalDays } from '/shared/date.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { saveOverviewViewMode, scheduleMod, scheduleHooks } from './state.ts';

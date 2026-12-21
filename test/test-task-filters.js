@@ -594,7 +594,7 @@ test('das Werkzeugmenue: Verwalten nur mit Schreibrecht, Auswahl nur in der List
 // Knopf mit, steht im Blatt als Schalter und nimmt beim Ausschalten auch die
 // Adresse wieder mit - sonst stuende er nach dem Neuladen wieder da.
 // ---------------------------------------------------------------------------
-const { todayKey: dueTodayKey, toLocalDateKey } = await import('../public/shared/date.js');
+const { todayKey: dueTodayKey, toLocalDateKey } = await import('../public/shared/date.ts');
 
 function dayOffset(days) {
   const d = new Date(`${dueTodayKey()}T12:00:00`);

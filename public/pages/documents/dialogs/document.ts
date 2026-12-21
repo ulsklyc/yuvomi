@@ -6,7 +6,7 @@ import { html, nothing } from 'lit-html';
 import { openModal as openSharedModal } from '/components/modal.js';
 import { advancedSectionMarkup, hintFoldMarkup } from '/utils/fold-markup.ts';
 import { t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
 import { bindUserMultiSelect } from '/components/user-multi-select.js';
 import { maxUploadBytes } from '/utils/upload-limit.js';

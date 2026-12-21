@@ -9,7 +9,7 @@ import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { parseAmountInput } from '/utils/money.js';
 import { amountFieldError, amountFieldHtml } from '/utils/amount-field.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';

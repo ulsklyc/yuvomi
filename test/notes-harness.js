@@ -12,7 +12,7 @@
  * Ausfuehren: nur als Helfer (test-notes-page.js und die Suiten, die die Seite messen).
  */
 import { setPermissions, clearPermissions } from '../public/permissions.js';
-import { renderMarkdownLight } from '../public/utils/html.js';
+import { renderMarkdownLight } from '../public/utils/html.ts';
 import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
 
 // category-manager.js (aus dem Kategorie-Dialog) erbt beim Laden von HTMLElement.

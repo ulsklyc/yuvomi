@@ -3,7 +3,7 @@
  * Zweck: Die Zutaten eines gekochten Rezepts vom Vorrat abziehen - ueber die
  *        bestaetigten Zuordnungen Zutat -> Produkt des Haushalts (#1314,
  *        #1448 Teil 4) und ueber die Chargen dieses Produkts.
- * Abhaengigkeiten: public/shared/pantry-units.js, public/shared/digits.js,
+ * Abhaengigkeiten: public/shared/pantry-units.ts, public/shared/digits.ts,
  *        server/services/shopping-import.js (parseQuantity),
  *        server/services/pantry-reminders.js
  *
@@ -30,8 +30,8 @@
  * /pantry/import-shopping/undo.
  */
 
-import { asciiDigit, toAsciiDigits } from '../../public/shared/digits.js';
-import { ingredientAmountInPantryUnit, normalizePantryQuantity } from '../../public/shared/pantry-units.js';
+import { asciiDigit, toAsciiDigits } from '../../public/shared/digits.ts';
+import { ingredientAmountInPantryUnit, normalizePantryQuantity } from '../../public/shared/pantry-units.ts';
 import { parseQuantity } from './shopping-import.js';
 import { syncPantryExpiryReminder, resolvePantryAccess } from './pantry-reminders.js';
 import { todayKey as householdToday } from '../utils/timezone.js';

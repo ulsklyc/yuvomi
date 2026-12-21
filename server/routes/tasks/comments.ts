@@ -5,7 +5,7 @@
 
 import { visibleWhere } from '../../authorize/index.ts';
 import * as db from '../../db.js';
-import { mentionedUserIds } from '../../../public/shared/mentions.js';
+import { mentionedUserIds } from '../../../public/shared/mentions.ts';
 import { actorForUser, authorize, taskReader } from '../../authorize/index.ts';
 import { isAdminRequest } from '../../middleware/require-admin.js';
 import { householdMemberSql } from '../../services/household-members.js';

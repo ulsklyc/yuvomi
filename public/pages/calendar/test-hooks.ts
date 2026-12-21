@@ -4,7 +4,7 @@
  */
 
 import { hourOffset, alignedHourScroll, hourGutterLabel, compactHourLabel } from '/utils/time-grid.js';
-import { resolveEventColor } from '/shared/event-color.js';
+import { resolveEventColor } from '/shared/event-color.ts';
 import { eventIconName, hasEventIcon, eventIconHtml } from '/utils/event-icon.js';
 import { timeSpanText } from '/utils/date-format.js';
 import { calState, state } from './state.ts';

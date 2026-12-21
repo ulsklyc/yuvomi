@@ -18,6 +18,17 @@
  * Haushalt der seltene Fall sind, ist die Verwechslung der kleinere Preis.
  */
 
+/** A member a mention can resolve to. */
+export interface MentionUser {
+  id: number;
+  display_name: string;
+}
+
+/** One piece of the split text: plain text or a resolved mention. */
+export type MentionSegment =
+  | { type: 'text'; text: string }
+  | { type: 'mention'; text: string; user: MentionUser };
+
 // Vor dem @ darf kein Wortzeichen stehen - sonst würde in "info@example.org"
 // der Teil hinter dem Klammeraffen als Erwähnung gelesen.
 const BOUNDARY = /[\p{L}\p{N}_]/u;
@@ -29,18 +40,17 @@ const BOUNDARY = /[\p{L}\p{N}_]/u;
  * „Anna Maria", meint „@Anna Maria" die zweite. Groß-/Kleinschreibung spielt
  * keine Rolle, der Abschnitt trägt aber den Namen so, wie er getippt wurde.
  *
- * @param {string} text
- * @param {Array<{id:number, display_name:string}>} users
- * @returns {Array<{type:'text', text:string}|{type:'mention', text:string, user:object}>}
+ * @param text
+ * @param users
  */
-export function splitMentions(text, users) {
+export function splitMentions(text: string | null | undefined, users: MentionUser[] | null | undefined): MentionSegment[] {
   const raw = String(text ?? '');
   const list = (Array.isArray(users) ? users : [])
     .filter((u) => u && u.display_name)
     // Von lang nach kurz, damit der erste Treffer schon der längste ist.
     .sort((a, b) => String(b.display_name).length - String(a.display_name).length);
 
-  const segments = [];
+  const segments: MentionSegment[] = [];
   let plain = '';
   let i = 0;
 
@@ -87,12 +97,11 @@ export function splitMentions(text, users) {
 /**
  * Die erwähnten Mitglieder, ohne Wiederholung und in der Reihenfolge des Textes.
  *
- * @param {string} text
- * @param {Array<{id:number, display_name:string}>} users
- * @returns {number[]}
+ * @param text
+ * @param users
  */
-export function mentionedUserIds(text, users) {
-  const ids = [];
+export function mentionedUserIds(text: string | null | undefined, users: MentionUser[] | null | undefined): number[] {
+  const ids: number[] = [];
   for (const segment of splitMentions(text, users)) {
     if (segment.type !== 'mention') continue;
     if (!ids.includes(segment.user.id)) ids.push(segment.user.id);
@@ -119,13 +128,13 @@ export function mentionedUserIds(text, users) {
  *   - Das Leerzeichen hinter dem Namen kommt nur, wenn dort keines und kein
  *     Satzzeichen schon steht.
  *
- * @param {string} text        - der ganze Eingabetext
- * @param {number} caret       - Cursorposition darin
- * @param {string} displayName - der gewaehlte Anzeigename (ohne @)
- * @returns {{ text:string, caret:number }|null} null, wenn links vom Cursor
+ * @param text        - der ganze Eingabetext
+ * @param caret       - Cursorposition darin
+ * @param displayName - der gewaehlte Anzeigename (ohne @)
+ * @returns null, wenn links vom Cursor
  *          gar keine angefangene Erwaehnung steht.
  */
-export function applyMention(text, caret, displayName) {
+export function applyMention(text: string | null | undefined, caret: number, displayName: string | null | undefined): { text: string; caret: number } | null {
   const value = String(text ?? '');
   const name = String(displayName ?? '');
   if (!name) return null;

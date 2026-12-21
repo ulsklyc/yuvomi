@@ -24,7 +24,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateTimeText } from '/utils/date-format.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { captureModalContext, closeModal, confirmModal, openModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { settingRowHtml, settingSwitchRowHtml, fileDropzoneHtml, wireFileDropzone } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';

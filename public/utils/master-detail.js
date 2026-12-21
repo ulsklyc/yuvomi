@@ -32,7 +32,7 @@
  *        in der Spalte als „N ausgewaehlt" (Muster Mail), darunter als Pille
  */
 
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { emptyStateEl, mountLoadError } from '/utils/empty-state.js';
 import { t } from '/i18n.js';
 import { swapContent } from '/utils/content-swap.js';

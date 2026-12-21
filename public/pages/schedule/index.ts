@@ -2,7 +2,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { createPageFab } from '/utils/fab.js';
 import { mountLoadError } from '/utils/empty-state.js';
 import { wireScrollFade } from '/utils/ux.js';

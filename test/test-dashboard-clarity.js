@@ -26,7 +26,7 @@ import { markupOf } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
-const tz = await import('/shared/timezone.js');
+const tz = await import('/shared/timezone.ts');
 const { __test, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
 const { renderBudgetWidget } = await import('../public/pages/dashboard/tiles/budget.ts');
 

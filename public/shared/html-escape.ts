@@ -4,7 +4,7 @@
  * Abhaengigkeiten: keine
  *
  * EIGENES MODUL, WEIL DER SERVER ES MITBENUTZT. `esc()` sass in
- * `utils/html.js` und wird von dort weiterhin re-exportiert - kein Aufrufer im
+ * `utils/html.ts` und wird von dort weiterhin re-exportiert - kein Aufrufer im
  * Frontend aendert sich. Aber jene Datei traegt auch `renderMarkdownLight()`
  * mit den CSS-Klassennamen des Notiz-Renderers; sie ist Frontend-Code, der
  * zufaellig ohne DOM auskommt, und kein geteiltes Util. Der Mail-Versand
@@ -15,7 +15,7 @@
  * darauf ankommt.
  */
 
-const ESCAPE_MAP = {
+const ESCAPE_MAP: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
   '>': '&gt;',
@@ -29,10 +29,10 @@ const ESCAPE_RE = /[&<>"']/g;
  * Escapet einen String fuer die sichere Einbettung in HTML.
  * Gibt fuer null/undefined einen Leerstring zurueck.
  *
- * @param {*} str - Beliebiger Wert (wird zu String konvertiert)
- * @returns {string} HTML-sicherer String
+ * @param str - Beliebiger Wert (wird zu String konvertiert)
+ * @returns HTML-sicherer String
  */
-export function esc(str) {
+export function esc(str: unknown): string {
   if (str == null) return '';
   return String(str).replace(ESCAPE_RE, (ch) => ESCAPE_MAP[ch]);
 }

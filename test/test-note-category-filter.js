@@ -8,7 +8,7 @@ import {
   pruneMissingNoteCategoryIds,
   removeNoteCategoryFromState,
 } from '../public/utils/note-category-filter.js';
-import * as noteCategoryNameContract from '../public/shared/note-category-name.js';
+import * as noteCategoryNameContract from '../public/shared/note-category-name.ts';
 import { categoryNameKey } from '../server/services/note-categories.js';
 import { schemas as openApiSchemas } from '../server/openapi/schemas.js';
 import { notesPaths as buildNotePaths } from '../server/openapi/paths/notes.js';

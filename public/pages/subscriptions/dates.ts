@@ -4,7 +4,7 @@
  */
 
 import { getLocale, t } from '/i18n.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { dateText, daysFromTodayText } from '/utils/date-format.js';
 import { COUNTDOWN_EXACT_DAYS } from '/utils/countdown.js';
 import { UNIT_SENTENCE_KEYS } from '/utils/interval-sentence.js';

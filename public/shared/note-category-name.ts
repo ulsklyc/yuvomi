@@ -5,7 +5,7 @@
  */
 export const NOTE_CATEGORY_NAME_MAX_LENGTH = 80;
 
-export function categoryNameKey(name) {
+export function categoryNameKey(name: string): string {
   return String(name)
     .normalize('NFKC')
     .toUpperCase().toLowerCase()

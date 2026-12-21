@@ -32,20 +32,35 @@
  * eines Bestandshaushalts ändern.
  */
 
+/** Wall-clock fields of a value in one zone. */
+export interface ZonedFields {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+}
+
+/** One possible instant for a wall time, with its offset from UTC. */
+export interface WallTimeCandidate {
+  instant: string;
+  offsetMinutes: number;
+}
+
 const STORAGE_KEY = 'yuvomi-timezone';
 
 /** Gecachte Formatter je Zone - `new Intl.DateTimeFormat` pro Wert wäre teuer. */
-const _formatterCache = new Map();
+const _formatterCache = new Map<string, Intl.DateTimeFormat>();
 
-let _cachedZone;   // undefined = noch nicht gelesen, null = keine Einstellung
+let _cachedZone: string | null | undefined;   // undefined = noch nicht gelesen, null = keine Einstellung
 
 /**
  * Ist `zone` eine von dieser Browser-/ICU-Version gekannte IANA-Zone?
  * Spiegel von `isValidTimeZone` in server/utils/timezone.js.
- * @param {unknown} zone
- * @returns {boolean}
+ * @param zone
  */
-export function isValidTimeZone(zone) {
+export function isValidTimeZone(zone: unknown): zone is string {
   if (typeof zone !== 'string' || !zone.trim()) return false;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: zone });
@@ -64,9 +79,9 @@ const UNTELLING_ZONES = new Set(['UTC', 'Etc/UTC', 'Etc/GMT', 'GMT', 'Etc/Unknow
  * nennt. Die eine Stelle für diese Frage: die Ersteinrichtung schickt die Zone
  * mit (pages/setup.js), der Zonen-Hinweis vergleicht sie mit der des Haushalts
  * (household-zone-hint.js).
- * @returns {string|null} IANA-Zone
+ * @returns IANA-Zone
  */
-export function browserTimeZone() {
+export function browserTimeZone(): string | null {
   try {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return isValidTimeZone(zone) && !UNTELLING_ZONES.has(zone) ? zone : null;
@@ -78,11 +93,11 @@ export function browserTimeZone() {
 /**
  * Die Zone, in der diese Oberfläche Zeiten anzeigt - oder `null` für „die des
  * Browsers", was dem Verhalten vor #829 entspricht.
- * @returns {string|null} IANA-Zone oder null
+ * @returns IANA-Zone oder null
  */
-export function displayTimeZone() {
+export function displayTimeZone(): string | null {
   if (_cachedZone !== undefined) return _cachedZone;
-  let stored = null;
+  let stored: string | null = null;
   try { stored = localStorage.getItem(STORAGE_KEY); } catch { stored = null; }
   _cachedZone = isValidTimeZone(stored) ? stored : null;
   return _cachedZone;
@@ -94,9 +109,9 @@ export function displayTimeZone() {
  * `null`/leer entfernt sie wieder - das ist die Automatik-Stellung des
  * Auswahlfelds und muss die Anzeige zurück auf den Browser stellen, sonst bliebe
  * eine abgewählte Zone bis zum nächsten Neuladen aktiv.
- * @param {string|null|undefined} zone
+ * @param zone
  */
-export function setDisplayTimeZone(zone) {
+export function setDisplayTimeZone(zone: string | null | undefined): void {
   const next = isValidTimeZone(zone) ? zone : null;
   _cachedZone = next;
   try {
@@ -106,7 +121,7 @@ export function setDisplayTimeZone(zone) {
 }
 
 /** Nur für Tests: den gelesenen Wert vergessen, damit der nächste Aufruf neu liest. */
-export function _resetDisplayTimeZoneCache() {
+export function _resetDisplayTimeZoneCache(): void {
   _cachedZone = undefined;
 }
 
@@ -114,15 +129,14 @@ export function _resetDisplayTimeZoneCache() {
  * Trägt dieser Zeitwert seine Zone selbst?
  * Spiegel von `hasExplicitZone` in server/utils/timezone.js - dieselbe Frage,
  * dieselbe Antwort, damit Server und Anzeige denselben Wert gleich einordnen.
- * @param {unknown} value
- * @returns {boolean}
+ * @param value
  */
-export function hasExplicitZone(value) {
+export function hasExplicitZone(value: unknown): boolean {
   return /(?:Z|[+-]\d{2}:?\d{2})$/.test(String(value ?? ''));
 }
 
 /** Ein reines Datum ohne Uhrzeit ('YYYY-MM-DD'). */
-export function isDateOnly(value) {
+export function isDateOnly(value: unknown): boolean {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
 }
 
@@ -132,16 +146,15 @@ export function isDateOnly(value) {
  * Genau dann, wenn er einen ZEITPUNKT bezeichnet: ein `Date`-Objekt oder ein
  * String mit eigener Zone. Zonenlose Strings und reine Daten sind bereits
  * Wanduhrzeit und werden nur gelesen.
- * @param {unknown} value
- * @returns {boolean}
+ * @param value
  */
-export function isInstant(value) {
+export function isInstant(value: unknown): boolean {
   if (value instanceof Date) return true;
   if (typeof value === 'number') return true;
   return typeof value === 'string' && hasExplicitZone(value);
 }
 
-function formatterFor(zone) {
+function formatterFor(zone: string): Intl.DateTimeFormat {
   let fmt = _formatterCache.get(zone);
   if (!fmt) {
     fmt = new Intl.DateTimeFormat('en-US', {
@@ -161,11 +174,13 @@ function formatterFor(zone) {
  * 12h/24h, Locale) gehört nach public/i18n.js und hat mit der Zone nichts zu
  * tun.
  *
- * @param {Date|string|number|null|undefined} value
- * @returns {{year:number,month:number,day:number,hour:number,minute:number,second:number}|null}
+ * @param value
+ * @returns
  *          `null`, wenn der Wert nicht lesbar ist
  */
-export function zonedFields(value, timeZone = displayTimeZone()) {
+export function zonedFields(value: Date, timeZone?: string | null): ZonedFields;
+export function zonedFields(value: Date | string | number | null | undefined, timeZone?: string | null): ZonedFields | null;
+export function zonedFields(value: Date | string | number | null | undefined, timeZone = displayTimeZone()): ZonedFields | null {
   if (value === null || value === undefined || value === '') return null;
 
   // Wanduhrzeit: direkt lesen. Ein Umweg über `new Date()` wäre hier nicht nur
@@ -194,7 +209,7 @@ export function zonedFields(value, timeZone = displayTimeZone()) {
   }
 
   const parts = formatterFor(zone).formatToParts(d);
-  const g = (type) => {
+  const g = (type: string): number => {
     const p = parts.find((x) => x.type === type);
     return p ? Number(p.value) : 0;
   };
@@ -208,26 +223,26 @@ export function zonedFields(value, timeZone = displayTimeZone()) {
   };
 }
 
-const pad2 = (n) => String(n).padStart(2, '0');
+const pad2 = (n: number): string => String(n).padStart(2, '0');
 
 /** Editable wall time in an explicit recorded zone, never the browser zone. */
-export function wallTimeValue(value, zone) {
+export function wallTimeValue(value: Date | string | number | null | undefined, zone: string): string {
   const f = zonedFields(value, zone);
   return f ? `${String(f.year).padStart(4, '0')}-${pad2(f.month)}-${pad2(f.day)}T${pad2(f.hour)}:${pad2(f.minute)}:${pad2(f.second)}` : '';
 }
 
-function wallEpoch(value) {
+function wallEpoch(value: string): number {
   const date = new Date(`${value}Z`);
   return date.getTime();
 }
 
 /** Enumerate valid offsets; round-trip rejects DST gaps and malformed dates. */
-export function wallTimeCandidates(value, zone) {
+export function wallTimeCandidates(value: string, zone: string): WallTimeCandidate[] {
   if (!isValidTimeZone(zone) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value)) return [];
   const wall = /T\d{2}:\d{2}$/.test(value) ? `${value}:00` : value;
   const epoch = wallEpoch(wall);
   if (!Number.isFinite(epoch)) return [];
-  const offsets = new Set();
+  const offsets = new Set<number>();
   for (let hours = -36; hours <= 36; hours += 6) {
     const sample = epoch + hours * 3600000;
     offsets.add(wallEpoch(wallTimeValue(sample, zone)) - sample);
@@ -238,7 +253,7 @@ export function wallTimeCandidates(value, zone) {
 }
 
 /** Retain an existing fold's offset, including exact unchanged milliseconds. */
-export function wallTimeInstant(value, zone, original = null, offsetMinutes = null) {
+export function wallTimeInstant(value: string, zone: string, original: string | null = null, offsetMinutes: number | null = null): string {
   const wall = /T\d{2}:\d{2}$/.test(value) ? `${value}:00` : value;
   if (original && wallTimeValue(original, zone) === wall && offsetMinutes === null) return original;
   const candidates = wallTimeCandidates(wall, zone);
@@ -255,7 +270,7 @@ export function wallTimeInstant(value, zone, original = null, offsetMinutes = nu
  * Bruchteil daneben - der Aufrufer rechnete ihn dann ein zweites Mal dazu
  * (#1658, dieselbe Regel wie `wholeSecondMs` in server/utils/timezone.js).
  */
-function offsetMsAt(ms, zone) {
+function offsetMsAt(ms: number, zone: string): number {
   const whole = Math.floor(ms / 1000) * 1000;
   return wallEpoch(wallTimeValue(whole, zone)) - whole;
 }
@@ -283,11 +298,11 @@ function offsetMsAt(ms, zone) {
  * Ohne gesetzte Haushaltszone bleibt es beim Browser - dieselbe Regel wie
  * ueberall in dieser Datei.
  *
- * @param {string} value  'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM[:SS]' oder mit Zone
- * @param {string|null} [timeZone] IANA-Zone; Vorgabe ist die Anzeigezone
- * @returns {number|null} ms seit Epoch, oder null bei unlesbarem Wert
+ * @param value  'YYYY-MM-DD', 'YYYY-MM-DDTHH:MM[:SS]' oder mit Zone
+ * @param [timeZone] IANA-Zone; Vorgabe ist die Anzeigezone
+ * @returns ms seit Epoch, oder null bei unlesbarem Wert
  */
-export function wallTimeToInstantMs(value, timeZone = displayTimeZone()) {
+export function wallTimeToInstantMs(value: string | null | undefined, timeZone = displayTimeZone()): number | null {
   const raw = String(value ?? '').trim();
   if (!raw) return null;
   if (hasExplicitZone(raw)) {
@@ -318,20 +333,20 @@ export function wallTimeToInstantMs(value, timeZone = displayTimeZone()) {
 
 /**
  * Der Kalendertag eines Zeitwerts in der Anzeigezone (YYYY-MM-DD).
- * @param {Date|string|number} value
- * @returns {string} '' bei unlesbarem Wert
+ * @param value
+ * @returns '' bei unlesbarem Wert
  */
-export function zonedDateKey(value) {
+export function zonedDateKey(value: Date | string | number | null | undefined): string {
   const f = zonedFields(value);
   return f ? `${f.year}-${pad2(f.month)}-${pad2(f.day)}` : '';
 }
 
 /**
  * Die Uhrzeit eines Zeitwerts in der Anzeigezone (HH:MM).
- * @param {Date|string|number} value
- * @returns {string} '' bei unlesbarem Wert
+ * @param value
+ * @returns '' bei unlesbarem Wert
  */
-export function zonedTimeKey(value) {
+export function zonedTimeKey(value: Date | string | number | null | undefined): string {
   const f = zonedFields(value);
   return f ? `${pad2(f.hour)}:${pad2(f.minute)}` : '';
 }
@@ -340,17 +355,17 @@ export function zonedTimeKey(value) {
  * Der Kalendertag, der für diesen Haushalt gerade „heute" ist.
  *
  * Das Gegenstück zu `todayKey(database)` auf dem Server. `toLocalDateKey()` aus
- * public/shared/date.js bleibt daneben bestehen und ist etwas anderes: ein
+ * public/shared/date.ts bleibt daneben bestehen und ist etwas anderes: ein
  * KONVERTER von einem `Date` der Browser-Wanduhr auf einen Key. Die beiden dürfen
  * nicht verschmelzen - `parseLocalDateKey`/`toLocalDateKey` bilden ein Paar, das
  * seinen Schlüssel unverändert zurückgeben muss, und das tut es nur, wenn beide
  * Seiten dieselbe Zone lesen. Die Zone des Haushalts braucht genau eine Frage:
  * welcher Tag ist jetzt.
  *
- * @param {Date} [now] Ersetzbar für Tests
- * @returns {string} YYYY-MM-DD
+ * @param [now] Ersetzbar für Tests
+ * @returns YYYY-MM-DD
  */
-export function todayKey(now = new Date()) {
+export function todayKey(now: Date = new Date()): string {
   return zonedDateKey(now);
 }
 
@@ -364,10 +379,9 @@ export function todayKey(now = new Date()) {
  * sie hat dieselbe Antwort, sonst begrüßt ein Gerät in einer anderen Zone mit
  * „Guten Morgen", während im Haushalt Abend ist.
  *
- * @param {Date} [now] Ersetzbar für Tests
- * @returns {{year:number,month:number,day:number,hour:number,minute:number,second:number}}
+ * @param [now] Ersetzbar für Tests
  */
-export function nowFields(now = new Date()) {
+export function nowFields(now: Date = new Date()): ZonedFields {
   return zonedFields(now);
 }
 
@@ -376,10 +390,9 @@ export function nowFields(now = new Date()) {
  * Anzeigezone. Für Vorbelegungen, die der Server als Wanduhr des Haushalts
  * liest - aus `toLocalDateKey()` plus `getHours()` gebaut, stünde dort die Uhr
  * des Geräts.
- * @param {Date} [now] Ersetzbar für Tests
- * @returns {string}
+ * @param [now] Ersetzbar für Tests
  */
-export function nowDateTimeValue(now = new Date()) {
+export function nowDateTimeValue(now: Date = new Date()): string {
   const f = nowFields(now);
   if (!f) return '';
   return `${String(f.year).padStart(4, '0')}-${pad2(f.month)}-${pad2(f.day)}T${pad2(f.hour)}:${pad2(f.minute)}`;
@@ -396,10 +409,9 @@ export function nowDateTimeValue(now = new Date()) {
  *
  * NUR ZUM FORMATIEREN. Als Zeitpunkt gelesen ist dieses Date um den Offset der
  * Zone falsch - das ist der Preis dafür, dass Intl keine Felder entgegennimmt.
- * @param {Date|string|number} value
- * @returns {Date|null}
+ * @param value
  */
-export function zonedUTCProxy(value) {
+export function zonedUTCProxy(value: Date | string | number | null | undefined): Date | null {
   const f = zonedFields(value);
   if (!f) return null;
   return new Date(Date.UTC(f.year, f.month - 1, f.day, f.hour, f.minute, f.second));
@@ -411,10 +423,10 @@ export function zonedUTCProxy(value) {
  * Bewusst aus den Kalenderfeldern gerechnet statt über `Intl`-Wochentagsnamen:
  * `Date.UTC` auf Jahr/Monat/Tag ist zonenfrei, ein Name müsste erst wieder
  * zurückübersetzt werden.
- * @param {Date|string|number} value
- * @returns {number|null} 0-6, oder null bei unlesbarem Wert
+ * @param value
+ * @returns 0-6, oder null bei unlesbarem Wert
  */
-export function zonedWeekday(value) {
+export function zonedWeekday(value: Date | string | number | null | undefined): number | null {
   const f = zonedFields(value);
   if (!f) return null;
   return new Date(Date.UTC(f.year, f.month - 1, f.day)).getUTCDay();

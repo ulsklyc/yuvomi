@@ -4,7 +4,7 @@
  *        Vorrat ab - nur ueber bestaetigte Zuordnungen, nur mit rechenbarer
  *        Menge und passender Einheit, nie unter 0 (dann `short`). Dazu das
  *        Rueckgaengig POST /pantry/take/undo und die Einheitenlese in
- *        public/shared/pantry-units.js bzw. server/services/pantry-take.js.
+ *        public/shared/pantry-units.ts bzw. server/services/pantry-take.js.
  * Ausfuehren: npm run test:recipe-take-from-pantry
  */
 
@@ -21,8 +21,8 @@ const { default: recipesRouter } = await import('../server/routes/recipes.js');
 const { default: pantryRouter } = await import('../server/routes/pantry.js');
 const { default: idempotencyMiddleware } = await import('../server/middleware/idempotency.js');
 const { resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
-const { ingredientMatchKey } = await import('../public/shared/ingredient-match-key.js');
-const { pantryUnitFromText, ingredientAmountInPantryUnit } = await import('../public/shared/pantry-units.js');
+const { ingredientMatchKey } = await import('../public/shared/ingredient-match-key.ts');
+const { pantryUnitFromText, ingredientAmountInPantryUnit } = await import('../public/shared/pantry-units.ts');
 const { parseIngredientAmount, neededFromPantry } = await import('../server/services/pantry-take.js');
 const { assignPantryProduct } = await import('../server/services/pantry-products.js');
 const db = dbmod.get();

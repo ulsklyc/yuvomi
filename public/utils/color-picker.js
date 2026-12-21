@@ -29,7 +29,7 @@
  * nur noch in dieser Datei.
  */
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { USER_COLORS } from '/utils/color.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;

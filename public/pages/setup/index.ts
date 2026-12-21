@@ -15,7 +15,7 @@ import { auth, ApiError } from '/api.js';
 import { getLocale, t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { authHeroHtml, authErrorHtml, wirePasswordToggle, passwordRuleHtml, flagField, hideAuthError, showAuthError } from '/utils/auth-ui.js';
-import { browserTimeZone } from '/shared/timezone.js';
+import { browserTimeZone } from '/shared/timezone.ts';
 import { navigate } from '/shell/navigation.ts';
 
 const VERSION_URL = '/api/v1/version';

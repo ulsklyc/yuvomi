@@ -6,10 +6,10 @@
  *        Jahr dann nie zeigen duerfen: die Anzeige und das Eingabefeld im
  *        Editor. Geteilt von Geburtstagen und Kontakten, damit dasselbe Datum
  *        in beiden gleich aussieht und gleich eingegeben wird.
- * Abhaengigkeiten: /i18n.js, /utils/html.js
+ * Abhaengigkeiten: /i18n.js, /utils/html.ts
  */
 import { t, formatDate, formatDayMonth, getLocale } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { esc, REQUIRED_MARK } from '/utils/html.ts';
 
 /** Spiegel von YEAR_UNKNOWN_PLACEHOLDER in server/services/birthdays.js. */
 export const YEAR_UNKNOWN_PLACEHOLDER = 2000;

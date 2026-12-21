@@ -1,6 +1,6 @@
 /** Fasting-only tap/focus disclosure, following the repository's info-help pattern. */
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 
 let sequence = 0;
 /**

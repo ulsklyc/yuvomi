@@ -20,12 +20,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { readFile, readdir } from 'node:fs/promises';
-import { renderMarkdownLight } from '../public/utils/html.js';
+import { renderMarkdownLight } from '../public/utils/html.ts';
 import {
   toggleChecklistLine,
   matchChecklistLine,
   splitKeepingLineEndings,
-} from '../public/shared/markdown-checklist.js';
+} from '../public/shared/markdown-checklist.ts';
 import { pageSource } from './page-files.js';
 
 // --------------------------------------------------------------------------

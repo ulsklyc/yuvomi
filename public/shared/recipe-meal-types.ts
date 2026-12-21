@@ -1,5 +1,10 @@
 const RECIPE_MEAL_TYPE_KEYS = Object.freeze(['breakfast', 'lunch', 'dinner', 'snack']);
 
+/** A recipe as the meal-type helpers read it: the stored meal-type filter. */
+type RecipeMealTypesSource = {
+  meal_types?: string[] | string | null;
+};
+
 /**
  * Die Mahlzeiten eines Rezepts als geprüfte Liste.
  *
@@ -15,10 +20,10 @@ const RECIPE_MEAL_TYPE_KEYS = Object.freeze(['breakfast', 'lunch', 'dinner', 'sn
  * Migration NOT NULL mit allen vier als Vorgabe, ein leerer Wert kann also nur
  * aus einer bewussten Abwahl stammen.
  *
- * @param {string[]|string|null|undefined} value Kommaliste, Array oder nichts
- * @returns {string[]} bekannte Mahlzeiten-Schlüssel, ohne Dubletten
+ * @param value Kommaliste, Array oder nichts
+ * @returns bekannte Mahlzeiten-Schlüssel, ohne Dubletten
  */
-function normalizeRecipeMealTypes(value) {
+function normalizeRecipeMealTypes(value: string[] | string | null | undefined): string[] {
   if (value === null || value === undefined) return [...RECIPE_MEAL_TYPE_KEYS];
   const source = Array.isArray(value)
     ? value
@@ -34,8 +39,8 @@ function normalizeRecipeMealTypes(value) {
  * Nutzers auswählt - der Zufallsvorschlag des Menüplans vor allem. Ein Rezept
  * ohne Mahlzeit erklärt keine und kommt dort nicht mehr vor (#750).
  */
-function recipeSupportsMealType(recipe, mealType) {
-  return normalizeRecipeMealTypes(recipe?.meal_types).includes(mealType);
+function recipeSupportsMealType(recipe: RecipeMealTypesSource | null | undefined, mealType: string | null | undefined): boolean {
+  return normalizeRecipeMealTypes(recipe?.meal_types).includes(mealType as string);
 }
 
 /**
@@ -47,9 +52,9 @@ function recipeSupportsMealType(recipe, mealType) {
  * Entscheidung ja gerade getroffen. Ohne diese Trennung wäre ein Rezept ohne
  * Mahlzeit weder auswählbar noch einplanbar - nur noch Text in einer Liste.
  */
-function recipeAllowsMealType(recipe, mealType) {
+function recipeAllowsMealType(recipe: RecipeMealTypesSource | null | undefined, mealType: string | null | undefined): boolean {
   const types = normalizeRecipeMealTypes(recipe?.meal_types);
-  return types.length === 0 || types.includes(mealType);
+  return types.length === 0 || types.includes(mealType as string);
 }
 
 export {
