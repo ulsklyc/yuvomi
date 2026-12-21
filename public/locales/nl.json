@@ -3742,7 +3742,8 @@
         "ssoOnlyHint": "Aanmelden bij dit huishouden gaat uitsluitend via SSO.",
         "guestPasswordLogin": "Gastaanmelding met wachtwoord",
         "accountCannotSignIn": "Dit account kan zich niet aanmelden. Neem contact op met de beheerder van je huishouden.",
-        "invalidCredentialsAskAdmin": "Ongeldige inloggegevens. Wachtwoord vergeten? De beheerder van je huishouden kan een nieuw instellen."
+        "invalidCredentialsAskAdmin": "Ongeldige inloggegevens. Wachtwoord vergeten? De beheerder van je huishouden kan een nieuw instellen.",
+        "pairWallTablet": "Dit apparaat als wandtablet koppelen"
     },
     "setup": {
         "title": "Welkom bij Yuvomi",

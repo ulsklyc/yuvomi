@@ -284,6 +284,30 @@
   color: var(--color-accent);
 }
 
+/* Leiser Nebenweg zum Koppeln eines Wandtabletts (#3146): im installierten
+ * Vollbild-Modus (iPadOS Home-Screen-App) fehlt die Adresszeile, ueber die
+ * sonst /pair aufgerufen wird. */
+.auth-card__pair {
+  margin-top: var(--space-2);
+  text-align: center;
+  font-size: var(--text-sm);
+}
+
+.auth-card__pair a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--target-base);
+  padding-inline: var(--space-2);
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.auth-card__pair a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .auth-version {
   margin-top: var(--space-3);
   /* Platz reservieren, damit die spät nachgeladene Version das zentrierte

@@ -3742,7 +3742,8 @@
         "ssoOnlyHint": "O acesso a este agregado familiar é feito exclusivamente através de SSO.",
         "guestPasswordLogin": "Início de sessão de convidado com senha",
         "accountCannotSignIn": "Esta conta não pode iniciar sessão. Contacte o administrador do seu agregado familiar.",
-        "invalidCredentialsAskAdmin": "Credenciais inválidas. Esqueceste a senha? O administrador do teu agregado familiar pode definir uma nova."
+        "invalidCredentialsAskAdmin": "Credenciais inválidas. Esqueceste a senha? O administrador do teu agregado familiar pode definir uma nova.",
+        "pairWallTablet": "Emparelhar este dispositivo como tablet de parede"
     },
     "setup": {
         "title": "Bem-vindo ao Yuvomi",

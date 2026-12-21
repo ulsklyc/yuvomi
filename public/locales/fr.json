@@ -3742,7 +3742,8 @@
         "ssoOnlyHint": "La connexion à ce foyer se fait exclusivement via le SSO.",
         "guestPasswordLogin": "Connexion invité avec mot de passe",
         "accountCannotSignIn": "Ce compte ne peut pas se connecter. Contactez l'administrateur de votre foyer.",
-        "invalidCredentialsAskAdmin": "Identifiants invalides. Mot de passe oublié ? L'administrateur de votre foyer peut en définir un nouveau."
+        "invalidCredentialsAskAdmin": "Identifiants invalides. Mot de passe oublié ? L'administrateur de votre foyer peut en définir un nouveau.",
+        "pairWallTablet": "Appairer cet appareil comme tablette murale"
     },
     "setup": {
         "title": "Bienvenue sur Yuvomi",

@@ -116,6 +116,9 @@ export async function render(container) {
           <button type="button" class="btn btn--secondary auth-form__submit" id="passkey-login" disabled>${esc(t('passkeys.signIn'))}</button>
           ${authErrorHtml('passkey-login-error')}
         </div>` : ''}
+        <p class="auth-card__pair">
+          <a href="/pair" data-link>${esc(t('login.pairWallTablet'))}</a>
+        </p>
       </div>
       <p class="auth-version" id="auth-version"></p>
     </main>

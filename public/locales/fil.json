@@ -3760,7 +3760,8 @@
         "ssoOnlyHint": "Ang pag-sign in sa sambahayang ito ay eksklusibong sa pamamagitan ng SSO.",
         "guestPasswordLogin": "Pag-sign in ng bisita gamit ang password",
         "accountCannotSignIn": "Hindi makakapag-sign in ang account na ito. Makipag-ugnayan sa administrador ng iyong sambahayan.",
-        "invalidCredentialsAskAdmin": "Hindi wastong kredensyal. Nakalimutan ang password? Makakapagtakda ng bago ang administrator ng inyong sambahayan."
+        "invalidCredentialsAskAdmin": "Hindi wastong kredensyal. Nakalimutan ang password? Makakapagtakda ng bago ang administrator ng inyong sambahayan.",
+        "pairWallTablet": "Ipares ang device na ito bilang wall tablet"
     },
     "setup": {
         "title": "Maligayang pagdating sa Yuvomi",

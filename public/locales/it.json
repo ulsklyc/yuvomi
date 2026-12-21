@@ -3742,7 +3742,8 @@
         "ssoOnlyHint": "L'accesso a questa famiglia avviene esclusivamente tramite SSO.",
         "guestPasswordLogin": "Accesso ospite con password",
         "accountCannotSignIn": "Questo account non può accedere. Contatta l'amministratore della tua famiglia.",
-        "invalidCredentialsAskAdmin": "Credenziali non valide. Password dimenticata? L'amministratore della tua famiglia può impostarne una nuova."
+        "invalidCredentialsAskAdmin": "Credenziali non valide. Password dimenticata? L'amministratore della tua famiglia può impostarne una nuova.",
+        "pairWallTablet": "Associa questo dispositivo come tablet da parete"
     },
     "setup": {
         "title": "Ti diamo il benvenuto in Yuvomi",
