@@ -20,19 +20,27 @@ import { MAX_TYPE } from '../../services/health-fields.js';
 const router = express.Router();
 
 // GET /vitals?user_id=&type=&from=&to=
-router.get('/vitals', validateRequest(), (req, res) => {
-  const viewer   = viewerId(req);
-  const personId = req.query.user_id ? parseInt(req.query.user_id, 10) : null;
+/**
+ * The rows of GET /vitals; also read by GET /summary (summary.ts).
+ * @param {number} viewer
+ * @param {any} query
+ */
+export function listVitals(viewer, query) {
+  const personId = query.user_id ? parseInt(query.user_id, 10) : null;
   const clause   = careAwareClause('v', viewer, personId);
   const params   = [...clause.params];
   let sql = `SELECT v.* FROM health_vitals v WHERE ${clause.sql}`;
 
-  if (req.query.type) { sql += ' AND v.type = ?'; params.push(String(req.query.type)); }
-  if (req.query.from) { sql += ' AND v.measured_at >= ?'; params.push(String(req.query.from)); }
-  if (req.query.to)   { sql += ' AND v.measured_at <= ?'; params.push(String(req.query.to)); }
+  if (query.type) { sql += ' AND v.type = ?'; params.push(String(query.type)); }
+  if (query.from) { sql += ' AND v.measured_at >= ?'; params.push(String(query.from)); }
+  if (query.to)   { sql += ' AND v.measured_at <= ?'; params.push(String(query.to)); }
 
   sql += ' ORDER BY v.measured_at DESC, v.id DESC';
-  res.json({ data: db.get().prepare(sql).all(...params) });
+  return db.get().prepare(sql).all(...params);
+}
+
+router.get('/vitals', validateRequest(), (req, res) => {
+  res.json({ data: listVitals(viewerId(req), req.query) });
 });
 
 // POST /vitals

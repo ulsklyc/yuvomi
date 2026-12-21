@@ -232,6 +232,17 @@ router.delete('/nutrition/entries/:id', validateRequest(), (req, res) => {
  * Antwort braucht: zwei Rechnungen waeren zwei Zahlen, und die Kachel wuerde
  * dem Tab widersprechen.
  */
+/**
+ * The answer of GET /nutrition/summary without `date`, today's; also read by
+ * GET /summary (summary.ts).
+ * @param {number} viewer
+ * @param {any} query
+ */
+export function readNutritionToday(viewer, query) {
+  const ownerId = query.user_id ? parseInt(query.user_id, 10) : viewer;
+  return nutritionSummaryFor(db.get(), viewer, ownerId, todayKey(db.get()));
+}
+
 router.get('/nutrition/summary', validateRequest(), (req, res) => {
   const viewer  = viewerId(req);
   // `user_id` ist eine ganze Zahl ab 1 oder fehlt: das Schema (#2810).

@@ -3,7 +3,6 @@
  * Part of the health page; the entry and the order of the parts: health/index.ts.
  */
 
-import { api } from '/api.js';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
@@ -17,6 +16,7 @@ import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
 import { isPhone } from '../charts.ts';
 import { canEditFor, readOnly } from '../access.ts';
 import { OVERVIEW_ADHERENCE_DAYS, OVERVIEW_EXPORT_DAYS, overview } from './overview-model.ts';
+import { loadHealthSummary, readRoute, readSummary, type AreaRead } from '../summary.ts';
 import { disclaimerMarkup, readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
 import { vitals } from '../vitals-state.ts';
 import { visibleRows } from '../undo-delete.ts';
@@ -61,10 +61,10 @@ async function mountOverview() {
         : overview.meId);
     if (person) {
       overview.personId = person;
-      await Promise.all([loadHealthMembers(overview, healthState.healthUser), loadOverview()]);
+      await Promise.all([loadHealthMembers(overview, healthState.healthUser), loadOverview(entryRead())]);
     } else {
       await loadHealthMembers(overview, healthState.healthUser);
-      await loadOverview();
+      await loadOverview(entryRead());
     }
     overview.error = false;
   } catch (err) {
@@ -75,7 +75,17 @@ async function mountOverview() {
   renderOverviewShell();
 }
 
-async function loadOverview() {
+/**
+ * Entering reads the overview from the summary (#2360). The own account asks
+ * without a person, the request the area list shares, and keeps its own rows:
+ * what `?user_id=<me>` answers (test/test-health-summary.js).
+ */
+function entryRead(): AreaRead {
+  const own = overview.personId === overview.meId;
+  return readSummary(loadHealthSummary(own ? null : overview.personId, { fresh: true }), own ? overview.meId : null);
+}
+
+async function loadOverview(read: AreaRead = readRoute) {
   const startedAt = Date.now();
   const query = overview.personId ? `?user_id=${encodeURIComponent(overview.personId)}` : '';
 
@@ -86,7 +96,6 @@ async function loadOverview() {
   // im Zyklus-Tab selbst - fuer eine fremde Person bleibt es bei der aus
   // ihrer Perioden-Historie abgeleiteten Standardvorhersage.
   const ownView = overview.personId === overview.meId;
-  const empty = { data: [] };
 
   // EINE WELLE (Critique R18). Vitalwerte, Medikamente und die drei
   // Zyklus-Abrufe haengen nicht voneinander ab, liefen aber in drei Wellen
@@ -95,17 +104,17 @@ async function loadOverview() {
   // weiter dieselbe Regel wie oben - sie waehlt nur noch, welche Abrufe in der
   // Welle stehen. Ein Fehler bei den Einstellungen bleibt folgenlos (leere
   // Einstellungen), jeder andere bricht das Laden ab wie vorher.
-  const [vRes, mRes, cpRes, clRes, cycleSettings] = await Promise.all([
-    api.get(`/health/vitals${query}`),
-    api.get(medsWithPlansPath(query, OVERVIEW_ADHERENCE_DAYS)),
-    healthState.cycleEnabled ? api.get(`/health/cycle/periods${query}`) : empty,
-    healthState.cycleEnabled ? api.get(`/health/cycle/logs${query}`) : empty,
+  const [vRows, mRows, periods, logs, cycleSettings] = await Promise.all([
+    read('vitals', `/health/vitals${query}`),
+    read('medications', medsWithPlansPath(query, OVERVIEW_ADHERENCE_DAYS)),
+    healthState.cycleEnabled ? read('cycle_periods', `/health/cycle/periods${query}`) : [],
+    healthState.cycleEnabled ? read('cycle_logs', `/health/cycle/logs${query}`) : [],
     healthState.cycleEnabled && ownView
-      ? api.get('/health/cycle/settings').then((res) => res.data || {}, () => ({}))
+      ? read('cycle_settings', '/health/cycle/settings').then((data) => data || {}, () => ({}))
       : null,
   ]);
-  overview.vitals = vRes.data || [];
-  const medPlans = splitMedPlans(mRes.data, OVERVIEW_ADHERENCE_DAYS);
+  overview.vitals = vRows || [];
+  const medPlans = splitMedPlans(mRows, OVERVIEW_ADHERENCE_DAYS);
   overview.meds = medPlans.list;
   overview.schedulesByMed = medPlans.schedulesByMed;
   // Ein Dosis-Eintrag in der Loeschfrist fehlt auch hier (R23 S11, Rest aus
@@ -113,8 +122,8 @@ async function loadOverview() {
   // Eintrag noch - er stand fuenf Sekunden weiter in Zaehlern und Liste.
   overview.logsByMed = Object.fromEntries(Object.entries(medPlans.logsByMed)
     .map(([id, rows]) => [id, visibleRows('medLogs', rows)]));
-  overview.cyclePeriods = cpRes.data || [];
-  overview.cycleLogs = clRes.data || [];
+  overview.cyclePeriods = periods || [];
+  overview.cycleLogs = logs || [];
   overview.cycleSettings = cycleSettings;
 
   doseAttempts.confirmedBy(startedAt, overview.meds.map((m) => m.id));

@@ -70,6 +70,20 @@ router.get('/fasting/state', requireCapability, validateRequest(), (req, res) =>
   try { return res.json({ data: getFastingState(db.get(), { id: viewerId(req) }, subject(req)) }); } catch (error) { return sendError(res, error); }
 });
 
+/**
+ * The answer of GET /fasting/state for GET /summary (summary.ts): the same
+ * subject and the same service checks; `undefined` where the route would refuse.
+ * @param {any} req
+ */
+export function readableFastingState(req) {
+  try {
+    return getFastingState(db.get(), { id: viewerId(req) }, subject(req));
+  } catch (error) {
+    if (error instanceof FastingError) return undefined;
+    throw error;
+  }
+}
+
 function history(req, res) {
   try {
     const page = getFastingHistory(db.get(), { id: viewerId(req) }, subject(req), {

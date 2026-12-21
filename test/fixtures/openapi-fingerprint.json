@@ -445,6 +445,7 @@
 ["paths /api/v1/notifications/channels","38f3240376b45bbaf4cca27967e475f8ebab3370ab426fd978bfecfa58479ac5"],
 ["paths /api/v1/notifications/channels/{id}","356ceea7bdd6acb29df5b00e881b0c3298f43c18cd19c9ef06690cb5e3c77bb6"],
 ["paths /api/v1/notifications/channels/{id}/test","0efa61c29822c0211575e879929fe1ca78d7fdfadfe620081123be8e3c4a1c9e"],
+["paths /api/v1/health/summary","f2715c107a02c5a7645a0fb9be4cc8f7d4e02043a70befe860816af5e6754027"],
 ["paths /api/v1/health/vitals","6ce761996738a3a0e4bcea8f56d9fdf1767c80f0adbf85d33eb90a60518e3c95"],
 ["paths /api/v1/health/vitals/{id}","6cacaba1c7700c75d17df6d6e970002b6d9cc64166a881d899b38aa8210096b4"],
 ["paths /api/v1/health/medications","c7f270ca3ba23b8f8da1d5a5a94d128a370b17cff969880838b192592d8190ee"],

@@ -434,12 +434,12 @@ test('overview: members and data load side by side once the person is known', as
     }
   };
   const ich = await einstieg();
-  assert.ok(ich.erste.includes('/family/members') && ich.erste.includes('/health/vitals'), `ohne Sitzungsperson in einer Welle: ${ich.erste}`);
+  assert.ok(ich.erste.includes('/family/members') && ich.erste.includes('/health/summary'), `ohne Sitzungsperson in einer Welle: ${ich.erste}`);
   const fremd = await einstieg({ gespeichert: 9 });
   assert.deepEqual(fremd.erste, ['/family/members'], 'fremde Person in der Sitzung, Liste unbekannt: erst die Liste');
-  assert.ok(fremd.zweite.some((p) => p.startsWith('/health/vitals?user_id=9')), `dann die Daten der geprueften Person: ${fremd.zweite}`);
+  assert.ok(fremd.zweite.some((p) => p.startsWith('/health/summary?user_id=9&')), `dann die Daten der geprueften Person: ${fremd.zweite}`);
   const bekannt = await einstieg({ gespeichert: 9, mitglieder: [{ id: 4, display_name: 'Ada' }, { id: 9, display_name: 'Bo' }] });
-  assert.ok(bekannt.anfragen.some((p) => p.startsWith('/health/vitals?user_id=9')), `Liste bekannt: gleich die Daten der Person: ${bekannt.anfragen}`);
+  assert.ok(bekannt.anfragen.some((p) => p.startsWith('/health/summary?user_id=9&')), `Liste bekannt: gleich die Daten der Person: ${bekannt.anfragen}`);
   assert.ok(!bekannt.anfragen.includes('/family/members'), 'und keine zweite Mitgliederliste');
 });
 
@@ -463,4 +463,41 @@ test('2c: die Bedarfszeile zeigt die Zweitangabe nach einer Einnahme, vorher nic
     h.setViewStateForTest('meds', { logsByMed: {} });
     abraeumen();
   }
+});
+
+// #2360: entering asks GET /health/summary once; the area routes stay the fallback.
+const ROW_ROUTES = ['/health/vitals', '/health/medications', '/health/labs', '/health/activities', '/health/prevention/due', '/health/nutrition/summary', '/health/cycle/periods'];
+
+test('entering: one summary request fills the list, and the overview keeps only the own rows of it', async () => {
+  const { withHealth } = await import('./health-harness.js');
+  const data = {
+    vitals: [
+      { id: 1, user_id: 1, type: 'weight', value_num: 70, unit: 'kg', measured_at: '2026-01-01T07:00' },
+      { id: 2, user_id: 9, type: 'weight', value_num: 95, unit: 'kg', measured_at: '2026-02-01T07:00' },
+    ],
+    medications: [{ id: 3, user_id: 9, name: 'Foreignol', active: 1 }],
+    cycle_periods: [], cycle_logs: [], cycle_settings: {}, fasting: { active: null },
+    prevention_due: [], labs: [{ id: 4, user_id: 1, report_date: '2026-03-04', results: [] }], activities: [], nutrition: { totals: {} },
+  };
+  await withHealth({ answers: { '/health/summary': { data } } }, ({ asked, container }) => {
+    const paths = asked.map((a) => a.split('?')[0]);
+    assert.equal(paths.filter((p) => p === '/health/summary').length, 1, `${asked}`);
+    assert.deepEqual(paths.filter((p) => ROW_ROUTES.includes(p)), [], 'no area route on entry');
+    assert.match(container.querySelector('[data-health-area-status="labs"]')?.textContent ?? '', /2026/, 'a status from the summary');
+    const overviewText = container.querySelector('[data-overview-root]')?.textContent ?? '';
+    assert.ok(overviewText.includes('70') && !overviewText.includes('95') && !overviewText.includes('Foreignol'), 'another member\'s rows are not drawn as the own overview');
+  });
+});
+
+test('entering: without a summary every area asks its own route', async () => {
+  const { withHealth } = await import('./health-harness.js');
+  const answers = {
+    '/health/summary': () => { throw Object.assign(new Error('nope'), { status: 500 }); },
+    '/health/labs': { data: [{ id: 4, user_id: 1, report_date: '2026-03-04', results: [] }] },
+  };
+  await withHealth({ answers }, ({ asked, container }) => {
+    const paths = asked.map((a) => a.split('?')[0]);
+    for (const route of ROW_ROUTES) assert.ok(paths.includes(route), `${route}: ${asked}`);
+    assert.match(container.querySelector('[data-health-area-status="labs"]')?.textContent ?? '', /2026/);
+  });
 });

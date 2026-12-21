@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Entering Health takes 11 requests instead of 20** (#2360). The new
+  `GET /api/v1/health/summary` answers in one request what the page asked area by area, under each
+  area's own visibility and permission rules, so a household behind one address reaches the request
+  limit later and the area list no longer waits for the slowest of several answers.
 - **`GET /api/v1/pantry` documents its 200 answer with a schema** (#3346). It only promised
   "Successful response" before, so `data`, `products`, `locations` and `categories` could not be
   validated against the document - the pantry page's golden master (#3348) had to check its stub
