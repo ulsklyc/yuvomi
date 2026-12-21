@@ -1,6 +1,6 @@
 # Frontend templates with lit-html
 
-How Yuvomi draws a component with [lit-html](https://lit.dev/docs/libraries/standalone-templates/) instead of markup strings. The first user was the quick-links manager (`public/components/quick-links-manager.ts`); since Phase 4 most pages cut into folders under `public/pages/<module>/` draw with it too, one page at a time. Most conventions below are held by a lint rule (seen red against a fixture) or by a browser test, named with the convention. Two are prose only, marked as such: no free text in `style`, and no `value=` attribute on a field.
+How Yuvomi draws a component with [lit-html](https://lit.dev/docs/libraries/standalone-templates/) instead of markup strings. The first user was the quick-links manager (`public/components/quick-links-manager.ts`); since Phase 4 the pages (`public/pages/<name>/`) draw with it too, except the calendar and the settings, which still build markup strings. The settings sheets and the remaining components follow one at a time. Most conventions below are held by a lint rule (seen red against a fixture) or by a browser test, named with the convention. Two are prose only, marked as such: no free text in `style`, and no `value=` attribute on a field.
 
 lit-html is a template library, not a framework: no virtual DOM, no components, no build step of its own. It is pinned exactly (`package.json`, `IMPORTED_PACKAGES` in `test/test-vendor-policy.js`) and bundled by Vite like any other import.
 
@@ -63,7 +63,7 @@ A `style` binding takes only values the schema already restricts (the quick-link
 
 ## Foreign markup
 
-Code that only exists as a markup string (the shared colour picker, `utils/color-picker.js`) enters a template as one node: the string is parsed into a holder with `insertAdjacentHTML` - the same escaping rules as any string markup - and the node is bound as a child value. lit owns the slot, the helper owns its subtree. Icons are nodes as well, bound inside `guard()` so they are created once.
+Code that only exists as a markup string (the shared colour picker, `utils/color-picker.js`) enters a template in child position through `foreign(markup)` (`public/utils/lit-draw.ts`), inside an `<svg>` through `foreignSvg(markup)`. Both parse the string into nodes, so the escaping rules of string markup still hold inside the helper that built it. lit owns the slot, the helper owns its subtree. Icons are nodes as well, bound inside `guard()` so they are created once.
 
 ## Icons arrive with the draw
 
