@@ -4,7 +4,7 @@
  */
 
 import { dateWithDistanceText } from '/utils/date-format.js';
-import { todayKey, parseLocalDateKey, toLocalDateKey } from '/shared/date.js';
+import { todayKey, parseLocalDateKey, toLocalDateKey } from '/shared/date.ts';
 import { DAY_INDEX, WEEKDAY_CODES } from './constants.ts';
 
 /** Same nth/last-weekday-of-month math as recurrence.js's own nthWeekdayOfMonth, for anchor pre-fill only.

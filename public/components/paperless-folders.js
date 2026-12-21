@@ -4,7 +4,7 @@ import { api } from '/api.js';
 import { openPaperlessTags } from '/components/paperless-tags.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { popoverMenuHtml, installPopoverMenus } from '/utils/popover-menu.js';
 import { renderUserMultiSelect, bindUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.js';

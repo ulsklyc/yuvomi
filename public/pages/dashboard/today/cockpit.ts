@@ -2,7 +2,7 @@ import { formatTime, t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { safeUrl } from '/utils/safe-url.ts';
-import { zonedTimeKey, zonedDateKey } from '/shared/timezone.js';
+import { zonedTimeKey, zonedDateKey } from '/shared/timezone.ts';
 import { moduleIconHTML } from '/nav-icons.js';
 import { foreign } from '../markup.ts';
 import type { Markup } from '../markup.ts';

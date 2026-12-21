@@ -32,6 +32,21 @@
  * erst dadurch ist diese Rangfolge eine echte.
  */
 
+/** A person whose colour an event can borrow. */
+interface EventColorPerson {
+  id: number | string;
+  color?: string | null;
+}
+
+/** The colour-bearing fields an event can carry. */
+export interface EventColorSource {
+  color?: string | null;
+  cal_color?: string | null;
+  local_calendar_color?: string | null;
+  assigned_to?: number | string | null;
+  assigned_users?: EventColorPerson[] | null;
+}
+
 /** Letzte Instanz, wenn keine der drei Quellen etwas hergibt. */
 export const EVENT_FALLBACK_COLOR = '#8E8E93';
 
@@ -54,7 +69,7 @@ export const EVENT_FALLBACK_COLOR = '#8E8E93';
  * Mitglied gehoeren als dem, das die Zuweisung meint - und beim Neuladen
  * wechseln koennen, ohne dass jemand etwas geaendert hat.
  */
-export function resolveEventColor(ev) {
+export function resolveEventColor(ev: EventColorSource | null | undefined): string {
   return resolveEventColorOrNull(ev) ?? EVENT_FALLBACK_COLOR;
 }
 
@@ -68,7 +83,7 @@ export function resolveEventColor(ev) {
  * Regel trotzdem: eine zweite Rangfolge daneben waere genau das Auseinander-
  * laufen, das #891 an drei Stellen aufgeraeumt hat.
  */
-export function resolveEventColorOrNull(ev) {
+export function resolveEventColorOrNull(ev: EventColorSource | null | undefined): string | null {
   if (!ev) return null;
   if (ev.color) return ev.color;
   const assignees = ev.assigned_users ?? [];

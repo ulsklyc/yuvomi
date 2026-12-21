@@ -38,7 +38,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageSource } from './page-files.js';
 
-const tz = await import('../public/shared/timezone.js');
+const tz = await import('../public/shared/timezone.ts');
 test('explicit recorded zone retains fold offset and rejects a missing local hour', () => {
   assert.equal(typeof tz.wallTimeInstant, 'function');
   assert.equal(tz.wallTimeInstant('2025-10-26T02:35:00', 'Europe/Prague', '2025-10-26T01:30:00Z'), '2025-10-26T01:35:00.000Z');
@@ -47,7 +47,7 @@ test('explicit recorded zone retains fold offset and rejects a missing local hou
   assert.equal(tz.wallTimeValue('2025-10-26T01:30:00.123Z', 'Europe/Prague'), '2025-10-26T02:30:00');
   assert.equal(tz.wallTimeInstant('2025-10-26T02:30:00', 'Europe/Prague', '2025-10-26T01:30:00.123Z'), '2025-10-26T01:30:00.123Z');
 });
-const dateUtils = await import('../public/shared/date.js');
+const dateUtils = await import('../public/shared/date.ts');
 
 const {
   displayTimeZone, hasExplicitZone, isInstant, isValidTimeZone,
@@ -334,14 +334,14 @@ test('formatDate/formatTime bekommen keinen Date-Umweg um einen Datums-Key', () 
   assert.deepEqual(offenders, [], 'Datums-Key direkt an formatDate() uebergeben');
 });
 
-test('ausser shared/timezone.js liest kein Modul eine Uhrzeit aus einem Instant', () => {
+test('ausser shared/timezone.ts liest kein Modul eine Uhrzeit aus einem Instant', () => {
   // Die Formulierung `new Date(irgendwas).getHours()` (oder getDate/getFullYear)
   // ist die Browser-Uhr - genau die sechste Uhr, die Teil 3 abgeschafft hat.
   // Erlaubt bleibt sie auf einem Date, das aus lokalen Kalenderfeldern gebaut
   // wurde (`new Date(y, m, d)`), denn das IST Browser-Wanduhrzeit.
   const pattern = /new Date\(\s*(?:[A-Za-z_$][\w$.?[\]]*|`[^`]*`|'[^']*'|"[^"]*")\s*\)\s*\.\s*get(?:Hours|Minutes|Date|FullYear|Month|Day)\(/;
   const allowed = new Set([
-    path.join('shared', 'timezone.js'),
+    path.join('shared', 'timezone.ts'),
     path.join('shared', 'date.js'),        // parseLocalDateKey: Browser-Wanduhr ist dort die Absicht
   ]);
   const offenders = SOURCES
@@ -374,14 +374,14 @@ test('ausser shared/timezone.js liest kein Modul eine Uhrzeit aus einem Instant'
  * Zonen mit halben und viertel Stunden (Indien +05:30, Nepal +05:45).
  *
  * Ohne Ausnahmeliste, mit einer Ausnahme, die keine ist:
- *   - shared/timezone.js beantwortet die Frage, es darf sie stellen.
+ *   - shared/timezone.ts beantwortet die Frage, es darf sie stellen.
  * theme-init.js stand bis #2234 auch hier, fuer seine Geraeteuhr beim
  * Nachtthema. Seitdem fragt es /night-hours.js nach der Haushaltszone wie die
  * Wand, und die Ausnahme ist weg.
  */
 test('kein Frontend-Modul baut sich sein eigenes "jetzt" aus der Browser-Uhr', () => {
   const allowed = new Set([
-    path.join('shared', 'timezone.js'),
+    path.join('shared', 'timezone.ts'),
   ]);
 
   const offenders = [];
@@ -426,7 +426,7 @@ test('kein Frontend-Modul baut sich sein eigenes "jetzt" aus der Browser-Uhr', (
 test('kein Frontend-Modul vergleicht Kalendertage ueber toDateString()', () => {
   const offenders = [];
   for (const s of SOURCES) {
-    if (s.rel === path.join('shared', 'timezone.js')) continue;
+    if (s.rel === path.join('shared', 'timezone.ts')) continue;
     s.code.split('\n').forEach((line, i) => {
       if (/\.toDateString\(\s*\)/.test(line)) offenders.push(`${s.rel}:${i + 1}`);
     });
@@ -450,7 +450,7 @@ test('der Guard erkennt die Schreibweise, an der er vorbeigesehen hat', () => {
     'eine Wanduhrzeit mit Uhrzeit ist kein Datums-Key');
 });
 
-test('shared/timezone.js ist die einzige Stelle mit einem zonenbehafteten Formatter', () => {
+test('shared/timezone.ts ist die einzige Stelle mit einem zonenbehafteten Formatter', () => {
   // Ein zweiter `Intl.DateTimeFormat` mit eigenem `timeZone` waere eine zweite
   // Uhr. Erlaubt ist `timeZone: 'UTC'` - das ist keine Zone, sondern die
   // Zusicherung, NICHT umzurechnen (i18n.js formatiert damit die bereits in der
@@ -458,9 +458,9 @@ test('shared/timezone.js ist die einzige Stelle mit einem zonenbehafteten Format
   //
   // EINE Ausnahme mit Gegenprobe: /night-hours.js (#2234) laeuft als
   // klassisches Skript vor jedem Modul, fuer das erste Bild der Wand, und kann
-  // shared/timezone.js nicht importieren. Dass seine Stunde dieselbe ist wie
+  // shared/timezone.ts nicht importieren. Dass seine Stunde dieselbe ist wie
   // `nowFields().hour`, haelt der Test direkt darunter.
-  const allowed = new Set([path.join('shared', 'timezone.js'), 'night-hours.js']);
+  const allowed = new Set([path.join('shared', 'timezone.ts'), 'night-hours.js']);
   const offenders = [];
   for (const s of SOURCES) {
     if (allowed.has(s.rel)) continue;
@@ -469,7 +469,7 @@ test('shared/timezone.js ist die einzige Stelle mit einem zonenbehafteten Format
       if (value !== "'UTC'" && value !== '"UTC"') offenders.push(`${s.rel}: ${value}`);
     }
   }
-  assert.deepEqual(offenders, [], 'zweiter zonenbehafteter Formatter neben shared/timezone.js');
+  assert.deepEqual(offenders, [], 'zweiter zonenbehafteter Formatter neben shared/timezone.ts');
 });
 
 test('/night-hours.js liest dieselbe Stunde wie nowFields() (#2234)', async () => {
@@ -477,7 +477,7 @@ test('/night-hours.js liest dieselbe Stunde wie nowFields() (#2234)', async () =
   // Bild abdunkelt, ist die, nach der der Router es danach tut.
   await import('../public/night-hours.js');
   const core = globalThis.yuvomiNightHours;
-  const tz = await import('../public/shared/timezone.js');
+  const tz = await import('../public/shared/timezone.ts');
   const zones = ['Europe/Berlin', 'Asia/Kolkata', 'Asia/Kathmandu', 'America/St_Johns', 'Pacific/Chatham', 'UTC'];
   const off = [];
   for (const zone of zones) {
@@ -651,7 +651,7 @@ test('wallTimeToInstantMs: Formen, Rueckfall und unlesbare Werte', () => {
  * Zonendifferenz verschobenen Zeitpunkt, oft auf dem falschen Tag.
  */
 test('nowDateTimeValue: "jetzt" fuer ein datetime-local-Feld in der Anzeigezone', () => {
-  assert.equal(typeof tz.nowDateTimeValue, 'function', 'shared/timezone.js exportiert nowDateTimeValue');
+  assert.equal(typeof tz.nowDateTimeValue, 'function', 'shared/timezone.ts exportiert nowDateTimeValue');
   // 2026-06-15 02:30 UTC: in Toronto (Browser) noch der 14., in Tokio 11:30 am 15.
   const instant = new Date(Date.UTC(2026, 5, 15, 2, 30, 0));
   withZone('Asia/Tokyo', () => {

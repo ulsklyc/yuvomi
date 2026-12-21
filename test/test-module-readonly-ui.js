@@ -80,7 +80,7 @@ const miniDomAbraeumen = installMiniDom();
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { canEditTaskDefinition } = await import('../public/utils/task-fields.js');
 const { __test: detail } = await import('../public/components/task-detail.js');
-const { renderMarkdownLight } = await import('../public/utils/html.js');
+const { renderMarkdownLight } = await import('../public/utils/html.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
@@ -111,7 +111,7 @@ const { overview: overviewView } = await import('../public/pages/health/views/ov
 const { healthState: healthPageState } = await import('../public/pages/health/state.ts');
 const { handleDose, handlePrnDose } = await import('../public/pages/health/views/meds-doses.ts');
 const { handleOverviewDose } = await import('../public/pages/health/views/overview-tiles.ts');
-const { todayKey } = await import('../public/shared/date.js');
+const { todayKey } = await import('../public/shared/date.ts');
 const { requireFastingWrite } = await import('../public/components/fasting-controls.js');
 
 /** Ein Modul auf 'read' stellen und danach wieder aufräumen. */
@@ -971,7 +971,7 @@ test('eine Geld-Anfrage in der Liste: Betrag in Geld, nicht in Punkten - und nur
 // Server-Betrag - mit dem ECHTEN Parser des Servers und fuer JEDE waehlbare
 // Waehrung, nicht fuer drei Beispiele.
 test('Taschengeld: ein Betrag ueberlebt den Rundlauf durch das Feld, in jeder waehlbaren Waehrung', async () => {
-  const { CURRENCY_CODES } = await import('../public/shared/currency-codes.js');
+  const { CURRENCY_CODES } = await import('../public/shared/currency-codes.ts');
   const { minorUnit, parseMoneyToMinor } = await import('../server/services/split-expenses.js');
   const { toDecimalString, currencyFractionDigits } = await import('../public/utils/money.js');
   assert.ok(CURRENCY_CODES.length >= 20, 'die Liste der Waehrungen ist da');

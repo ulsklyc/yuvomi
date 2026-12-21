@@ -6,7 +6,7 @@
 import { api, auth } from '/api.js';
 import { t } from '/i18n.js';
 import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { html, nothing } from 'lit-html';
 import { draw, fieldDefault, foreign, namedImage } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';

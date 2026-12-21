@@ -4,7 +4,7 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { hourGutterLabel, timeGridDayHeadHtml, timeGridHoursHtml, timeGridHourLinesHtml, timeGridNowLineHtml } from '/utils/time-grid.js';
 import { getReadableTextColor } from '/utils/color.js';
 import { state } from '../state.ts';

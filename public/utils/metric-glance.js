@@ -14,7 +14,7 @@
  * 640px und blendet dort den eingeklappten Bereich (`.budget-glance-details`)
  * aus. Ab 640px bleibt die Kennzahl-Zeile stehen, die Zeile gibt es nicht.
  */
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 
 /**
  * OHNE `controls` IST DIE ZEILE EIN ZEICHEN, KEIN KNOPF (R16 Schritt 2b):

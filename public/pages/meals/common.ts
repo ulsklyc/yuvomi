@@ -4,8 +4,8 @@
  */
 
 import { t, formatDayMonth } from '/i18n.js';
-import { addLocalDays, startOfLocalWeekKey, todayKey } from '/shared/date.js';
-import { zonedWeekday } from '/shared/timezone.js';
+import { addLocalDays, startOfLocalWeekKey, todayKey } from '/shared/date.ts';
+import { zonedWeekday } from '/shared/timezone.ts';
 import { mealTypeList } from '/utils/meal-types.js';
 import { state } from './state.ts';
 

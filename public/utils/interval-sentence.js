@@ -28,7 +28,7 @@
  * das Geschlecht ("Tous les [2] jours", "Toutes les [2] semaines").
  */
 import { t, getLocale } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 
 const PLACEHOLDER = '{{count}}';
 

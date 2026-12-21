@@ -40,10 +40,10 @@ const SEPARATORS = new Map([
 ]);
 
 /** Ziffernzeichen -> ASCII-Ziffer. Einmal gebaut, danach nur gelesen. */
-let digitMap = null;
+let digitMap: Map<string, string> | null = null;
 
-function buildDigitMap() {
-  const map = new Map();
+function buildDigitMap(): Map<string, string> {
+  const map = new Map<string, string>();
   // `Intl.supportedValuesOf` ist ES2022. Auf dem Server ist es garantiert (Node
   // >= 22), im BROWSER nicht - und seit diese Datei auch dort laeuft, haette ein
   // ungeschuetzter Aufruf einen TypeError durch `toDecimalString` nach oben
@@ -58,14 +58,14 @@ function buildDigitMap() {
   //
   // Dieselbe Absicherung wie bei `Intl.supportedValuesOf('timeZone')` in
   // settings/pages/personal-appearance.js.
-  let systems = [];
+  let systems: string[] = [];
   try {
     systems = Intl.supportedValuesOf('numberingSystem');
   } catch {
     return map;
   }
   for (const system of systems) {
-    let digits;
+    let digits: string[];
     try {
       const format = new Intl.NumberFormat('en', { numberingSystem: system, useGrouping: false });
       digits = Array.from({ length: 10 }, (_, i) => format.format(i));
@@ -108,10 +108,9 @@ function buildDigitMap() {
  * `toDecimalString` kommt mit UTF-16 aus, weil die 69 waehlbaren Regionen alle
  * BMP-Ziffern fuehren; hier gilt die staerkere Zusicherung.
  *
- * @param {unknown} value
- * @returns {string}
+ * @param value
  */
-export function toAsciiDigits(value) {
+export function toAsciiDigits(value: unknown): string {
   const text = String(value ?? '');
   if (!text) return '';
   if (!digitMap) digitMap = buildDigitMap();
@@ -128,18 +127,18 @@ export function toAsciiDigits(value) {
  * Zeichen entscheiden - utils/money.js gibt den Ziffern der eingestellten Region
  * den Vortritt und faellt nur hier herein zurueck.
  */
-export function asciiDigit(char) {
+export function asciiDigit(char: string): string | null {
   if (!digitMap) digitMap = buildDigitMap();
   return digitMap.get(char) ?? null;
 }
 
 /** Die ASCII-Entsprechung eines fremden Trennzeichens, oder null. */
-export function asciiSeparator(char) {
+export function asciiSeparator(char: string): string | null {
   return SEPARATORS.get(char) ?? null;
 }
 
 /** Nur fuer Tests: die Groesse der abgeleiteten Zuordnung. */
-export function digitMapSize() {
+export function digitMapSize(): number {
   if (!digitMap) digitMap = buildDigitMap();
   return digitMap.size;
 }

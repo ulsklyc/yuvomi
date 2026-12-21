@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { dateText } from '/utils/date-format.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { parseAmountInput } from '/utils/money.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { state, budgetHooks } from '../state.ts';

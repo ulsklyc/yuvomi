@@ -17,18 +17,83 @@
 
 export const SYNC_TARGET_LOCAL = '';
 
-/** @returns {string} Kennung eines Google-Kalenders. */
-export function googleTargetValue(calendarId) {
+/** Ein Google-Kalender, wie /calendar/sync-targets ihn liefert. */
+type GoogleSyncTarget = {
+  id: string;
+  summary?: string | null;
+  defaultAssigneeUserIds?: number[] | null;
+  defaultAssigneeUserId?: number | null;
+};
+
+/** Ein CalDAV-Kalender, wie /calendar/sync-targets ihn liefert. */
+type CaldavSyncTarget = {
+  accountId: number;
+  accountName: string;
+  calendarUrl: string;
+  calendarName?: string | null;
+  defaultAssigneeUserIds?: number[] | null;
+  defaultAssigneeUserId?: number | null;
+};
+
+/** Ein Outlook-Kalender, wie /calendar/sync-targets ihn liefert. */
+type OutlookSyncTarget = {
+  accountId: number;
+  accountName: string;
+  calendarId: string;
+  calendarName?: string | null;
+  defaultAssigneeUserIds?: number[] | null;
+  defaultAssigneeUserId?: number | null;
+};
+
+/** Die Antwort von /calendar/sync-targets, nach Anbieter gruppiert. */
+export type SyncTargets = {
+  google?: GoogleSyncTarget[] | null;
+  caldav?: CaldavSyncTarget[] | null;
+  outlook?: OutlookSyncTarget[] | null;
+};
+
+/** Die uebersetzten Beschriftungen der Auswahlliste. */
+export type SyncTargetLabels = {
+  local: string;
+  google: string;
+  caldav: string;
+  outlook?: string;
+  unavailable: string;
+};
+
+/** Eine Option der Ziel-Auswahlliste. */
+export type SyncTargetOption = {
+  value: string;
+  label: string;
+  group: string | null;
+};
+
+/** Zerlegte Kennung eines Sync-Ziels. */
+export type SyncTargetValue =
+  | { kind: 'local' }
+  | { kind: 'google'; calendarId: string }
+  | { kind: 'caldav'; accountId: number; calendarUrl: string }
+  | { kind: 'outlook'; accountId: number; calendarId: string };
+
+/** Ergebnis der Zielwahl ueber die Zuweisung. */
+export type AssigneeSyncTargetResult = {
+  value: string | null;
+  ambiguous: boolean;
+  severalAssignees: boolean;
+};
+
+/** Kennung eines Google-Kalenders. */
+export function googleTargetValue(calendarId: string): string {
   return `google:${calendarId}`;
 }
 
-/** @returns {string} Kennung eines CalDAV-Kalenders. */
-export function caldavTargetValue(accountId, calendarUrl) {
+/** Kennung eines CalDAV-Kalenders. */
+export function caldavTargetValue(accountId: number, calendarUrl: string): string {
   return `caldav:${accountId}|${calendarUrl}`;
 }
 
-/** @returns {string} Kennung eines Outlook-Kalenders. */
-export function outlookTargetValue(accountId, calendarId) {
+/** Kennung eines Outlook-Kalenders. */
+export function outlookTargetValue(accountId: number, calendarId: string): string {
   return `outlook:${accountId}|${calendarId}`;
 }
 
@@ -38,13 +103,9 @@ export function outlookTargetValue(accountId, calendarId) {
  * Die CalDAV-URL wird nur am ERSTEN '|' abgetrennt: Ein Pipe-Zeichen ist in
  * einer URL zulässig, und ein Split über alle Vorkommen würde sie abschneiden.
  *
- * @returns {{kind: 'local'}
- *          |{kind: 'google', calendarId: string}
- *          |{kind: 'caldav', accountId: number, calendarUrl: string}
- *          |{kind: 'outlook', accountId: number, calendarId: string}
- *          |null} null bei unbekanntem Format.
+ * @returns null bei unbekanntem Format.
  */
-export function parseSyncTargetValue(value) {
+export function parseSyncTargetValue(value: string | null | undefined): SyncTargetValue | null {
   const raw = (value ?? '').trim();
   if (!raw) return { kind: 'local' };
 
@@ -84,13 +145,12 @@ export function parseSyncTargetValue(value) {
  * Option nach: sonst zeigte die Oberfläche "Lokal speichern" an, während in der
  * Datenbank etwas anderes steht.
  *
- * @param {{google?: Array, caldav?: Array, outlook?: Array}} targets
- * @param {{local: string, google: string, caldav: string, outlook?: string, unavailable: string}} labels
- * @param {string} current
- * @returns {Array<{value: string, label: string, group: string|null}>}
+ * @param targets
+ * @param labels
+ * @param current
  */
-export function buildSyncTargetOptions(targets, labels, current = '') {
-  const options = [{ value: SYNC_TARGET_LOCAL, label: labels.local, group: null }];
+export function buildSyncTargetOptions(targets: SyncTargets | null | undefined, labels: SyncTargetLabels, current = ''): SyncTargetOption[] {
+  const options: SyncTargetOption[] = [{ value: SYNC_TARGET_LOCAL, label: labels.local, group: null }];
 
   for (const cal of targets?.google || []) {
     options.push({
@@ -124,7 +184,7 @@ export function buildSyncTargetOptions(targets, labels, current = '') {
 }
 
 /** Die Standard-Personen eines Ziels: die Menge, sonst (aeltere Antwort) die eine Person. */
-function defaultSetOf(cal) {
+function defaultSetOf(cal: GoogleSyncTarget | CaldavSyncTarget | null | undefined): number[] {
   if (Array.isArray(cal?.defaultAssigneeUserIds)) {
     return cal.defaultAssigneeUserIds.map(Number).filter((id) => Number.isInteger(id) && id > 0);
   }
@@ -152,11 +212,10 @@ function defaultSetOf(cal) {
  * - Nur Google und CalDAV: Apple kennt kein Zielformat, Outlook keine
  *   Standard-Zuweisung.
  *
- * @param {{google?: Array, caldav?: Array}} targets  Antwort von /calendar/sync-targets
- * @param {Array<number|string>} assigneeIds
- * @returns {{value: string|null, ambiguous: boolean, severalAssignees: boolean}}
+ * @param targets  Antwort von /calendar/sync-targets
+ * @param assigneeIds
  */
-export function assigneeSyncTarget(targets, assigneeIds) {
+export function assigneeSyncTarget(targets: SyncTargets | null | undefined, assigneeIds: Array<number | string> | null | undefined): AssigneeSyncTargetResult {
   // Keine gueltige Id ist niemand - und muss es bleiben: Number(null) ist 0.
   const ids = [...new Set((assigneeIds ?? []).map(Number))].filter((id) => Number.isInteger(id) && id > 0);
   if (!ids.length) return { value: null, ambiguous: false, severalAssignees: false };

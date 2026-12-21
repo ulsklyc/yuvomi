@@ -1322,7 +1322,7 @@ test('overviewFetchRange() fetches Schedule entries from one day before the visi
 
 test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten Zeitraster', async () => {
   const { scheduleDoor: __test } = await import('./schedule-door.js');
-  const { todayKey } = await import('../public/shared/date.js');
+  const { todayKey } = await import('../public/shared/date.ts');
   __test.setOwnerContext({ users: [{ id: 7, display_name: 'Ada Lovelace' }, { id: 8, display_name: 'Bo Lovelace' }], people: [{ id: 7, display_name: 'Ada Lovelace' }, { id: 8, display_name: 'Bo Lovelace' }], patterns: [{ id: 1 }], me: 7 });
   const st = __test.scheduleState();
   const before = { types: st.types };

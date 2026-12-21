@@ -1,6 +1,6 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { createInlineError, createRetryState, settingRowHtml } from '/settings/components.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
 

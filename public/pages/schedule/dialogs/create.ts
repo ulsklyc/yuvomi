@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, reportFieldErrors, constraintErrors } from '/components/modal.js';

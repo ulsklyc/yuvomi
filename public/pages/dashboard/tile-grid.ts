@@ -1,6 +1,6 @@
 import { t } from '/i18n.js';
 import { WIDGET_SIZE_PRESETS, contentSpanRows, dashboardQuery, suggestGridHoleFill, fillGridSpans, fillRowCount } from '/utils/dashboard-widgets.js';
-import { clampEventLimit } from '/shared/dashboard-event-limit.js';
+import { clampEventLimit } from '/shared/dashboard-event-limit.ts';
 import { rememberLayoutHint, rememberHeadHint } from '/utils/dashboard-layout-hint.js';
 import { widgetSizeClass } from './customize/options-data.ts';
 import { widgetLabel } from './widgets.ts';

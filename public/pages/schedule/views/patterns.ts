@@ -6,7 +6,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { memberRanks, memberRankOf } from '/utils/member-order.js';
 import { emptyStateHTML } from '/utils/empty-state.js';
 import { rowActionHtml } from '/utils/row-action.js';

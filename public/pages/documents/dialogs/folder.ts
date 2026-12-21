@@ -13,7 +13,7 @@ import {
 } from '/components/modal.js';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { docState, state, persistExpandedFolders } from '../state.ts';

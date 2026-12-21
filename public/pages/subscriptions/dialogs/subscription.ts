@@ -6,11 +6,11 @@
 import { html, nothing } from 'lit-html';
 import { closeModal, openModal } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, fieldDefault, foreign, imageSource } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
-import { todayKey } from '/shared/date.js';
-import { CURRENCY_CODES } from '/shared/currency-codes.js';
+import { todayKey } from '/shared/date.ts';
+import { CURRENCY_CODES } from '/shared/currency-codes.ts';
 import { amountFieldHtml, setAmountCurrency } from '/utils/amount-field.js';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.js';
 import { toggleRowHtml, formSwitchRowHtml } from '/components/toggle-row.ts';

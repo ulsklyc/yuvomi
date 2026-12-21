@@ -45,6 +45,14 @@ export const ALLOWED_QUICK_LINK_PROTOCOLS = ['http:', 'https:'];
 /** Deckel, damit eine Adresse keine Datenablage wird. */
 export const MAX_QUICK_LINK_URL_LENGTH = 2000;
 
+/** Why an address was refused - a key the page translates, not a sentence. */
+type QuickLinkRejectionReason = 'empty' | 'too-long' | 'malformed' | 'protocol';
+
+/** Outcome of normalizing an address. */
+export type QuickLinkUrlResult =
+  | { ok: true; url: string }
+  | { ok: false; reason: QuickLinkRejectionReason };
+
 // Ein Schema nach RFC 3986 §3.1. Bewusst am Anfang verankert und ohne `://`:
 // genau daran hängt, dass `javascript:` als Schema gilt und nicht als Hostname.
 const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
@@ -52,19 +60,19 @@ const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
 /**
  * Normalisiert eine eingetippte Adresse und prüft sie.
  *
- * @param {unknown} raw
- * @returns {{ ok: true, url: string } | { ok: false, reason: 'empty'|'too-long'|'malformed'|'protocol' }}
+ * @param raw
+ * @returns
  *   `reason` ist ein Schlüssel, kein Text: die Seite übersetzt ihn, der Server
  *   macht eine Fehlermeldung daraus.
  */
-export function normalizeQuickLinkUrl(raw) {
+export function normalizeQuickLinkUrl(raw: unknown): QuickLinkUrlResult {
   const input = typeof raw === 'string' ? raw.trim() : '';
   if (!input) return { ok: false, reason: 'empty' };
   if (input.length > MAX_QUICK_LINK_URL_LENGTH) return { ok: false, reason: 'too-long' };
 
   const candidate = SCHEME_RE.test(input) ? input : `https://${input}`;
 
-  let parsed;
+  let parsed: URL;
   try {
     parsed = new URL(candidate);
   } catch {
@@ -87,10 +95,10 @@ export function normalizeQuickLinkUrl(raw) {
 /**
  * Der Hostname einer bereits normalisierten Adresse - das, was unter dem Namen
  * einer Kachel steht, damit sichtbar ist, wohin sie führt.
- * @param {string} url
- * @returns {string} Hostname oder '' wenn nicht parsebar
+ * @param url
+ * @returns Hostname oder '' wenn nicht parsebar
  */
-export function quickLinkHost(url) {
+export function quickLinkHost(url: string): string {
   try {
     return new URL(String(url)).host;
   } catch {

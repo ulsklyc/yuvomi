@@ -16,8 +16,8 @@
 
 import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { parseLocalDateKey } from '/shared/date.js';
-import { nowFields } from '/shared/timezone.js';
+import { parseLocalDateKey } from '/shared/date.ts';
+import { nowFields } from '/shared/timezone.ts';
 import { isPreviewable } from '/utils/document-preview.js';
 import { isNavModuleReadOnly } from '/permissions.js';
 

@@ -1,5 +1,5 @@
 /**
- * Modul: Kontakt-Namensteile (public/shared/contact-name.js)
+ * Modul: Kontakt-Namensteile (public/shared/contact-name.ts)
  * Zweck: Strukturierte vCard-N-Komponenten (Vorname/Nachname/…) in einen
  *        einheitlichen Anzeigenamen überführen (#535).
  * Abhängigkeiten: keine (isomorph: Frontend und Server teilen dieses Modul,
@@ -11,8 +11,38 @@
  * leitet die Anzeige daraus ab, damit Liste und Sortierung konsistent bleiben.
  */
 
+/** Rohe oder normalisierte Komponenten eines Kontaktnamens. */
+export type ContactNameParts = {
+  firstName?: unknown;
+  lastName?: unknown;
+  middleName?: unknown;
+  namePrefix?: unknown;
+  nameSuffix?: unknown;
+};
+
+/** Die fünf N-Komponenten, auf `null` oder getrimmt normalisiert. */
+export type NormalizedContactNameParts = {
+  firstName: string | null;
+  lastName: string | null;
+  middleName: string | null;
+  namePrefix: string | null;
+  nameSuffix: string | null;
+};
+
+/** Vor- und Nachname aus einem vorhandenen Anzeigenamen. */
+export type DisplayNameParts = {
+  firstName: string | null;
+  lastName: string | null;
+};
+
+/** Ein Kontakt, wie ihn die Sortierung liest. */
+export type ContactNameRow = {
+  last_name?: string | null;
+  name?: string | null;
+};
+
 /** Leerer/whitespace-only Wert → null, sonst getrimmter String. */
-function clean(value) {
+function clean(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   const trimmed = String(value).trim();
   return trimmed || null;
@@ -20,10 +50,9 @@ function clean(value) {
 
 /**
  * Normalisiert die fünf N-Komponenten auf `null`-oder-getrimmt.
- * @param {Object} parts
- * @returns {{firstName: string|null, lastName: string|null, middleName: string|null, namePrefix: string|null, nameSuffix: string|null}}
+ * @param parts
  */
-export function normalizeNameParts(parts = {}) {
+export function normalizeNameParts(parts: ContactNameParts = {}): NormalizedContactNameParts {
   return {
     firstName:  clean(parts.firstName),
     lastName:   clean(parts.lastName),
@@ -37,10 +66,10 @@ export function normalizeNameParts(parts = {}) {
  * Baut den Anzeigenamen aus den Komponenten: immer `Vorname [Zweitname] Nachname`.
  * Titel (Prefix) und Suffix bleiben gespeichert, aber aus der Anzeige heraus —
  * genau das macht die Liste über verschiedene Quellen hinweg einheitlich.
- * @param {Object} parts - Rohe oder normalisierte Komponenten
- * @returns {string|null} Anzeigename oder null, wenn keine Komponente gesetzt ist
+ * @param parts - Rohe oder normalisierte Komponenten
+ * @returns Anzeigename oder null, wenn keine Komponente gesetzt ist
  */
-export function composeDisplayName(parts = {}) {
+export function composeDisplayName(parts: ContactNameParts = {}): string | null {
   const n = normalizeNameParts(parts);
   const joined = [n.firstName, n.middleName, n.lastName].filter(Boolean).join(' ');
   return joined || null;
@@ -52,10 +81,9 @@ export function composeDisplayName(parts = {}) {
  * (Altbestand): letzter Namensteil = Nachname, alles davor = Vorname. Ein
  * einzelnes Wort bleibt Vorname, damit composeDisplayName es unverändert
  * zurückgibt.
- * @param {string|null} name
- * @returns {{firstName: string|null, lastName: string|null}}
+ * @param name
  */
-export function splitDisplayName(name) {
+export function splitDisplayName(name: string | null | undefined): DisplayNameParts {
   const value = clean(name);
   if (!value) return { firstName: null, lastName: null };
 
@@ -70,9 +98,8 @@ export function splitDisplayName(name) {
 
 /**
  * Sortierschlüssel eines Kontakts: Nachname, sonst der Anzeigename.
- * @param {{last_name?: string|null, name?: string|null}} contact
- * @returns {string}
+ * @param contact
  */
-export function contactSortKey(contact = {}) {
+export function contactSortKey(contact: ContactNameRow = {}): string {
   return clean(contact.last_name) || clean(contact.name) || '';
 }

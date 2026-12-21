@@ -317,7 +317,7 @@ test('#1457: /calendar/upcoming und MCP (ohne fromToday) bleiben „ab jetzt"', 
 
 // --- dieselben Termine im Browser: Kachel, Tagesprogramm, Familienkarte ---
 
-const tz = await import('/shared/timezone.js');
+const tz = await import('/shared/timezone.ts');
 const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 

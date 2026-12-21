@@ -1,6 +1,6 @@
 import { t, formatTime } from '/i18n.js';
-import { parseLocalDateKey, addLocalDays } from '/shared/date.js';
-import { zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
+import { parseLocalDateKey, addLocalDays } from '/shared/date.ts';
+import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.js';
 import type { OverviewData, OverviewEvent } from './state.ts';
 

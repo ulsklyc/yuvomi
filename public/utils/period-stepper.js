@@ -3,7 +3,7 @@
  * Zweck: DER EINE Zeitraum-Kopf der App - Markup und Reset-Regel fuer
  *        Kalender, Essensplan, Budget, Berichte der Haushaltshilfe und den
  *        Vergleich im Schichtplan.
- * Abhaengigkeiten: /utils/html.js
+ * Abhaengigkeiten: /utils/html.ts
  *
  * WARUM (Critique 2026-10-05, R16 P1 "Bausteine werden nicht vererbt"):
  * fuenf Module bauten denselben Stepper je selbst - fuenf Markups, vier Kopien
@@ -34,7 +34,7 @@
  * daran); dazu kommen die geteilten Klassen `period-stepper__*`, an denen die
  * Shell-Regeln haengen (layout.css).
  */
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { swapContent } from '/utils/content-swap.js';
 
 function attrsHtml(attrs = {}) {

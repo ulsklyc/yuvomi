@@ -8,7 +8,7 @@ import { dateText } from '/utils/date-format.js';
 import { html, nothing } from 'lit-html';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { state, housekeepingHooks } from '../state.ts';
 import { avatarFace } from '../common.ts';
 import { mayManageWorkers, readOnly } from '../access.ts';

@@ -24,9 +24,9 @@
  */
 
 /**
- * @param {unknown} name Zutatenname, wie ihn der Haushalt geschrieben hat.
- * @returns {string} Der Schluessel, oder '' wenn nichts uebrig bleibt.
+ * @param name Zutatenname, wie ihn der Haushalt geschrieben hat.
+ * @returns Der Schluessel, oder '' wenn nichts uebrig bleibt.
  */
-export function ingredientMatchKey(name) {
+export function ingredientMatchKey(name: unknown): string {
   return String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 }

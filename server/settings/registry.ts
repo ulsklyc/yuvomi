@@ -90,10 +90,10 @@ import {
 } from './values.ts';
 // Shared isomorphic util (#620, allowlist in test/test-layer-boundary.js): the
 // same id format the event modal and the settings use.
-import { parseSyncTargetValue } from '../../public/shared/sync-target.js';
+import { parseSyncTargetValue } from '../../public/shared/sync-target.ts';
 // The selectable currencies - one list for server and browser (#841, allowlist
 // in test/test-layer-boundary.js).
-import { CURRENCY_CODES } from '../../public/shared/currency-codes.js';
+import { CURRENCY_CODES } from '../../public/shared/currency-codes.ts';
 import { withTx, type TxDatabase } from '../db/tx.ts';
 
 // --------------------------------------------------------------------------

@@ -7,11 +7,11 @@ import { openModal as openSharedModal, closeModal, reportFieldErrors, captureMod
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { t, parseDateInput, isDateInputValid } from '/i18n.js';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { birthDateFieldHtml, wireBirthDateField } from '/utils/birth-date.js';
 import { state } from '../state.ts';

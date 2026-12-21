@@ -2,7 +2,7 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
-import { SAVINGS_CHART_CATEGORY } from '/shared/budget-chart-category.js';
+import { SAVINGS_CHART_CATEGORY } from '/shared/budget-chart-category.ts';
 import { t, getLocale } from '/i18n.js';
 import { html } from 'lit-html';
 import type { Markup } from '/utils/lit-draw.ts';

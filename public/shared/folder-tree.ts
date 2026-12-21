@@ -21,6 +21,18 @@
  * Guards: test/test-folder-tree.js
  */
 
+/** Ein Ordner, wie ihn die flache Liste fuehrt. */
+export type Folder = { id: number; name?: string; parent_id?: number | null };
+
+/** Ein Ordner mit seinen Kindern im Baum. */
+export type FolderTreeNode<F extends Folder = Folder> = { folder: F; children: Array<FolderTreeNode<F>> };
+
+/** Eine Zeile der flachen Anzeigeliste: der Baumknoten plus Tiefe. */
+export type FlattenedFolder<F extends Folder = Folder> = FolderTreeNode<F> & { depth: number };
+
+/** Grund, warum `folderId` nicht unter `parentId` darf, oder null. */
+export type FolderMoveIssue = 'self' | 'descendant' | 'missing-parent' | 'too-deep' | null;
+
 /**
  * So tief darf der Baum werden.
  *
@@ -43,19 +55,15 @@ export const MAX_FOLDER_DEPTH = 5;
  */
 const MAX_HOPS = 64;
 
-/** @typedef {{id: number, name?: string, parent_id?: number|null}} Folder */
-
 /**
  * Kinder je Elternteil - die eine Vorbereitung, auf der alles andere steht.
- * @param {Folder[]} folders
- * @returns {Map<number, Folder[]>}
  */
-function childrenByParent(folders) {
-  const map = new Map();
+function childrenByParent(folders: Folder[]): Map<number, Folder[]> {
+  const map = new Map<number, Folder[]>();
   for (const folder of folders) {
     if (folder.parent_id == null) continue;
     if (!map.has(folder.parent_id)) map.set(folder.parent_id, []);
-    map.get(folder.parent_id).push(folder);
+    map.get(folder.parent_id)!.push(folder);
   }
   return map;
 }
@@ -69,16 +77,14 @@ function childrenByParent(folders) {
  * und darunter "Wohnung/Miete" mit zwölf Dokumenten hat, bekäme eine leere
  * Ansicht und müsste raten, wo die Dokumente sind.
  *
- * @param {Folder[]} folders
- * @param {number} folderId
- * @returns {Set<number>} immer mindestens `{folderId}`, auch wenn es ihn nicht gibt
+ * @returns immer mindestens `{folderId}`, auch wenn es ihn nicht gibt
  */
-export function subtreeIds(folders, folderId) {
+export function subtreeIds(folders: Folder[], folderId: number): Set<number> {
   const children = childrenByParent(folders);
   const seen = new Set([folderId]);
   const queue = [folderId];
   while (queue.length) {
-    for (const child of children.get(queue.shift()) ?? []) {
+    for (const child of children.get(queue.shift()!) ?? []) {
       if (seen.has(child.id)) continue;
       seen.add(child.id);
       queue.push(child.id);
@@ -89,16 +95,14 @@ export function subtreeIds(folders, folderId) {
 
 /**
  * Die Kette von der Wurzel bis zu diesem Ordner, Wurzel zuerst.
- * @param {Folder[]} folders
- * @param {number} folderId
- * @returns {Folder[]} leer, wenn es den Ordner nicht gibt
+ * @returns leer, wenn es den Ordner nicht gibt
  */
-export function folderPath(folders, folderId) {
-  const byId = new Map(folders.map((f) => [f.id, f]));
-  const chain = [];
-  let current = folderId;
+export function folderPath(folders: Folder[], folderId: number): Folder[] {
+  const byId = new Map<number | null | undefined, Folder>(folders.map((f) => [f.id, f]));
+  const chain: Folder[] = [];
+  let current: number | null | undefined = folderId;
   for (let hops = 0; byId.has(current) && hops < MAX_HOPS; hops += 1) {
-    const folder = byId.get(current);
+    const folder: Folder = byId.get(current)!;
     chain.unshift(folder);
     current = folder.parent_id;
   }
@@ -112,18 +116,16 @@ export function folderPath(folders, folderId) {
  * dreistufigen Zweig zwei Ebenen tief einhängt, hat fünf - die Grenze muss das
  * mitzählen, sonst hält sie nur beim Verschieben einzelner Blätter.
  *
- * @param {Folder[]} folders
- * @param {number} folderId
- * @returns {number} mindestens 1
+ * @returns mindestens 1
  */
-export function subtreeHeight(folders, folderId) {
+export function subtreeHeight(folders: Folder[], folderId: number): number {
   const children = childrenByParent(folders);
   let height = 0;
-  let level = [folderId];
+  let level: number[] = [folderId];
   const seen = new Set(level);
   while (level.length && height < MAX_HOPS) {
     height += 1;
-    const next = [];
+    const next: number[] = [];
     for (const id of level) {
       for (const child of children.get(id) ?? []) {
         if (seen.has(child.id)) continue;
@@ -148,12 +150,10 @@ export function subtreeHeight(folders, folderId) {
  * eine Meldung, die Oberfläche eine Auswahl, die den Fall gar nicht erst
  * anbietet. Beide brauchen zu wissen, WARUM.
  *
- * @param {Folder[]} folders
- * @param {number|null} folderId  null = ein neuer Ordner, der noch nirgends hängt
- * @param {number|null} parentId  null = Wurzelebene, immer erlaubt
- * @returns {'self'|'descendant'|'missing-parent'|'too-deep'|null}
+ * @param folderId  null = ein neuer Ordner, der noch nirgends hängt
+ * @param parentId  null = Wurzelebene, immer erlaubt
  */
-export function folderMoveIssue(folders, folderId, parentId) {
+export function folderMoveIssue(folders: Folder[], folderId: number | null, parentId: number | null): FolderMoveIssue {
   if (parentId == null) return null;
   if (folderId != null && parentId === folderId) return 'self';
   if (!folders.some((f) => f.id === parentId)) return 'missing-parent';
@@ -176,13 +176,10 @@ export function folderMoveIssue(folders, folderId, parentId) {
  * oder eine Zeile, die an der API vorbei geschrieben wurde - in beiden Fällen
  * ist ein sichtbarer Ordner an der falschen Stelle besser als ein unsichtbarer
  * an der richtigen.
- *
- * @param {Folder[]} folders
- * @returns {Array<{folder: Folder, children: Array}>}
  */
-export function buildFolderTree(folders) {
-  const byId = new Map(folders.map((f) => [f.id, { folder: f, children: [] }]));
-  const roots = [];
+export function buildFolderTree<F extends Folder>(folders: F[]): Array<FolderTreeNode<F>> {
+  const byId = new Map<number | null | undefined, FolderTreeNode<F>>(folders.map((f) => [f.id, { folder: f, children: [] }]));
+  const roots: Array<FolderTreeNode<F>> = [];
   for (const node of byId.values()) {
     const parent = node.folder.parent_id != null ? byId.get(node.folder.parent_id) : null;
     if (parent && parent !== node) parent.children.push(node);
@@ -194,14 +191,11 @@ export function buildFolderTree(folders) {
 /**
  * Der Baum als flache Liste in Anzeigereihenfolge, mit Tiefe je Zeile.
  *
- * @template {Folder} F
- * @param {F[]} folders
- * @param {{expanded?: Set<number>|null}} [opts]  `null` = alles aufgeklappt
- * @returns {Array<{folder: F, children: Array, depth: number}>}
+ * @param opts  `null` = alles aufgeklappt
  */
-export function flattenFolderTree(folders, { expanded = null } = {}) {
-  const rows = [];
-  const walk = (nodes, depth) => {
+export function flattenFolderTree<F extends Folder>(folders: F[], { expanded = null }: { expanded?: Set<number> | null } = {}): Array<FlattenedFolder<F>> {
+  const rows: Array<FlattenedFolder<F>> = [];
+  const walk = (nodes: Array<FolderTreeNode<F>>, depth: number) => {
     if (depth > MAX_HOPS) return;
     for (const node of nodes) {
       rows.push({ ...node, depth });

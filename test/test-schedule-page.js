@@ -574,7 +574,7 @@ test('die Uebersicht oeffnet auf der laufenden Stunde und auf heute; Blaettern b
 // Geraet kann mit beiden am selben Tag sein, der Fall haengt also nicht an der
 // Zone des Testlaufs. 08:30 UTC ist dort 21:30 am 13. und 22:30 am 14.
 test('die Ausrichtung folgt der Haushaltsuhr, nicht der Uhr des Geraets', async () => {
-  const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.ts');
   const { hourOffset } = await import('../public/utils/time-grid.js');
   const saved = process.env.TZ;
   try {

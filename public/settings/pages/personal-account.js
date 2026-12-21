@@ -6,7 +6,7 @@ import {
   parseDateInput,
   t,
 } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { initials } from '/utils/initials.js';
 import { confirmModal, reportFieldError, reportFieldErrors } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';

@@ -5,7 +5,7 @@
 
 import { openModal as openSharedModal } from '/components/modal.js';
 import { t, getLocale, formatTime } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { initials } from '/utils/initials.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { hourOffset } from '/utils/time-grid.js';

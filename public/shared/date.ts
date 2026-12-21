@@ -5,7 +5,13 @@
 // Relative, not browser-absolute: the server and test-date-utils.js load this file
 // without the loader of test-browser-loader.mjs, where '/shared/...' would be the file
 // system root. public/shared/ imports only its neighbours (shared-is-self-contained).
-import { todayKey as zonedTodayKey } from './timezone.js';
+import { todayKey as zonedTodayKey } from './timezone.ts';
+
+/** Ein Zeitraum aus zwei Tages-Keys (YYYY-MM-DD). */
+export type DateKeyPeriod = {
+  from: string;
+  to: string;
+};
 
 /**
  * Welcher Kalendertag ist gerade „heute" (#829 Teil 3).
@@ -24,13 +30,13 @@ import { todayKey as zonedTodayKey } from './timezone.js';
  *
  * Das Gegenstück auf dem Server heißt genauso: `todayKey(database)` in
  * server/utils/timezone.js.
- * @returns {string} YYYY-MM-DD
+ * @returns YYYY-MM-DD
  */
-export function todayKey() {
+export function todayKey(): string {
   return zonedTodayKey();
 }
 
-export function toLocalDateKey(value = new Date()) {
+export function toLocalDateKey(value: Date | string | number = new Date()): string {
   const date = value instanceof Date ? value : new Date(value);
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -38,18 +44,18 @@ export function toLocalDateKey(value = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-export function parseLocalDateKey(dateKey) {
+export function parseLocalDateKey(dateKey: string): Date {
   const [year, month, day] = String(dateKey).split('-').map(Number);
   return new Date(year, month - 1, day);
 }
 
-export function addLocalDays(dateKey, days) {
+export function addLocalDays(dateKey: string, days: number): string {
   const date = parseLocalDateKey(dateKey);
   date.setDate(date.getDate() + days);
   return toLocalDateKey(date);
 }
 
-export function startOfLocalWeekKey(dateKey, weekStartsOn = 1) {
+export function startOfLocalWeekKey(dateKey: string, weekStartsOn: number = 1): string {
   const date = parseLocalDateKey(dateKey);
   const day = date.getDay();
   const diff = (day - weekStartsOn + 7) % 7;
@@ -64,7 +70,7 @@ export function startOfLocalWeekKey(dateKey, weekStartsOn = 1) {
  * Vormonat, und als Zeitraum für einen neuen Eintrag gelesen ergäbe das
  * für September den 31. August.
  */
-export function monthPeriodKeys(dateKey) {
+export function monthPeriodKeys(dateKey: string): DateKeyPeriod {
   const from = `${String(dateKey).slice(0, 7)}-01`;
   const date = parseLocalDateKey(from);
   date.setMonth(date.getMonth() + 1);
@@ -87,7 +93,7 @@ export function monthPeriodKeys(dateKey) {
  * Zeitraum (kein `from`) bleibt es bei heute, und ein Zeitraum ohne Ende gilt
  * als der eine Tag `from`.
  */
-export function defaultDateInPeriod(from, to, today = todayKey()) {
+export function defaultDateInPeriod(from: string | null | undefined, to?: string | null, today: string = todayKey()): string {
   if (!from) return today;
   return (today >= from && today <= (to || from)) ? today : from;
 }
@@ -96,10 +102,10 @@ export function defaultDateInPeriod(from, to, today = todayKey()) {
  * Wochenstart-Präferenz (haushaltweit) → JS-getDay()-Index (0=So … 6=Sa).
  * Unbekannte Werte fallen auf Montag (1) zurück, den bisherigen Fixwert.
  */
-export const WEEK_START_INDEX = { monday: 1, sunday: 0, saturday: 6 };
+export const WEEK_START_INDEX: Record<string, number> = { monday: 1, sunday: 0, saturday: 6 };
 
-export function weekStartIndex(value) {
-  return WEEK_START_INDEX[value] ?? 1;
+export function weekStartIndex(value: string | null | undefined): number {
+  return WEEK_START_INDEX[value as string] ?? 1;
 }
 
 /**
@@ -109,7 +115,7 @@ export function weekStartIndex(value) {
  * bei Wochenstart Montag stimmte: bei Sonntag- oder Samstag-Start tönte es die
  * letzten beiden Spalten und damit die falschen Tage (#780).
  */
-export function isWeekendKey(dateKey) {
+export function isWeekendKey(dateKey: string): boolean {
   const day = parseLocalDateKey(dateKey).getDay();
   return day === 0 || day === 6;
 }
@@ -119,7 +125,7 @@ export function isWeekendKey(dateKey) {
  * Wochenstart. `weekStart` darf ein Index (0/1/6) oder eine Präferenz ('monday'
  * …) sein. Beispiel: weekStart='sunday' → [0,1,2,3,4,5,6].
  */
-export function weekdayOrder(weekStart = 1) {
+export function weekdayOrder(weekStart: number | string = 1): number[] {
   const start = typeof weekStart === 'number' ? weekStart : weekStartIndex(weekStart);
   return Array.from({ length: 7 }, (_, i) => (start + i) % 7);
 }
@@ -128,12 +134,12 @@ export function weekdayOrder(weekStart = 1) {
  * Verschiebt einen End-Datums-Key um dieselbe Tagesdifferenz, um die der Start
  * gewandert ist – so bleibt die Dauer eines Termins erhalten, wenn der Nutzer
  * das Startdatum ändert (analog zum Verhalten von Google Calendar).
- * @param {string} oldStartKey - vorheriges Startdatum (YYYY-MM-DD)
- * @param {string} newStartKey - neues Startdatum (YYYY-MM-DD)
- * @param {string} endKey      - aktuelles Enddatum (YYYY-MM-DD)
- * @returns {string} neues Enddatum (YYYY-MM-DD)
+ * @param oldStartKey - vorheriges Startdatum (YYYY-MM-DD)
+ * @param newStartKey - neues Startdatum (YYYY-MM-DD)
+ * @param endKey      - aktuelles Enddatum (YYYY-MM-DD)
+ * @returns neues Enddatum (YYYY-MM-DD)
  */
-export function shiftEndDateKey(oldStartKey, newStartKey, endKey) {
+export function shiftEndDateKey(oldStartKey: string, newStartKey: string, endKey: string): string {
   const from = parseLocalDateKey(oldStartKey);
   const to = parseLocalDateKey(newStartKey);
   const deltaDays = Math.round((to.getTime() - from.getTime()) / 86400000);
@@ -146,11 +152,8 @@ export function shiftEndDateKey(oldStartKey, newStartKey, endKey) {
  * erzeugt – auch gemischt (getimter Start, datumsreines Ende). Das Datum zählt
  * zuerst; die Uhrzeit nur bei gleichem Tag und nur, wenn beide eine Uhrzeit
  * tragen. Ein fehlendes Ende gilt nie als ungültig.
- * @param {string} startDatetime
- * @param {string|null|undefined} endDatetime
- * @returns {boolean}
  */
-export function isEndBeforeStart(startDatetime, endDatetime) {
+export function isEndBeforeStart(startDatetime: string, endDatetime: string | null | undefined): boolean {
   if (!endDatetime) return false;
   const [startDay, startTime] = String(startDatetime).split('T');
   const [endDay, endTime] = String(endDatetime).split('T');
