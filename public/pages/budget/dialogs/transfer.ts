@@ -9,7 +9,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { budgetCategoryLabel } from '/utils/category-labels.ts';
 import { todayKey, monthPeriodKeys, defaultDateInPeriod } from '/shared/date.ts';
-import { parseAmountInput, amountToInput } from '/utils/money.js';
+import { parseAmountInput, amountToInput } from '/utils/money.ts';
 import { amountFieldHtml, setAmountUnit, amountFieldError } from '/utils/amount-field.ts';
 import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.js';
 import { subcategoryLabel } from '../categories.ts';

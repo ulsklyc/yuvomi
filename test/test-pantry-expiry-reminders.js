@@ -58,7 +58,7 @@ function addDays(key, days) {
 }
 
 /**
- * Der Vorlauf steht hier als Zahl, nicht als Import: public/utils/pantry-status.js
+ * Der Vorlauf steht hier als Zahl, nicht als Import: public/utils/pantry-status.ts
  * importiert `/shared/date.ts` als Browser-Wurzelpfad und laesst sich in Node
  * nicht laden. Diese Suite prueft deshalb den konkreten Wert; dass Client und
  * Server DIESELBE Zahl meinen, haelt der Guard in test/test-frontend-audit.js
@@ -146,7 +146,7 @@ test('POST mit MHD legt genau eine Erinnerung an, mit dem Vorlauf des Chips', as
   assert.equal(reminder.created_by, A, 'die Meldung gehört dem, der den Artikel eingetragen hat');
   assert.equal(countReminders(res.body.data.id), 1);
 
-  // Der Vorlauf ist die Zahl aus public/utils/pantry-status.js, nicht irgendeine.
+  // Der Vorlauf ist die Zahl aus public/utils/pantry-status.ts, nicht irgendeine.
   assert.equal(reminder.remind_at, `${dateKeyInDays(30)}T09:00`,
     `der Termin muss ${EXPIRY_SOON_DAYS} Tage vor dem MHD liegen`);
   // Naiv-UTC, kein Zeitzonen-Suffix - sonst rechnet public/utils/reminder-offset.js

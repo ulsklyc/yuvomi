@@ -171,7 +171,7 @@ export async function renderRecipes({
   /** @type {Array<[any, string]>} */
   const fieldErrors = [];
   // Die ECHTE Kuechen-Leiste (relativ geladen, am Stub des Loaders vorbei).
-  const kitchenTabs = await import('../public/utils/kitchen-tabs.js');
+  const kitchenTabs = await import('../public/utils/kitchen-tabs.ts');
   const restoreHooks = installGlobals({
     __renderKitchenTabsBar: kitchenTabs.renderKitchenTabsBar,
     __mountKitchenSearchTrailing: kitchenTabs.mountKitchenSearchTrailing,

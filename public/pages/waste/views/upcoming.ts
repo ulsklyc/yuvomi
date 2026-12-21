@@ -11,7 +11,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { emptyStateHTML } from '/utils/empty-state.ts';
-import { redrawList } from '/utils/list-motion.js';
+import { redrawList } from '/utils/list-motion.ts';
 import { pickupWhenLabel } from '../dates.ts';
 import { state, wasteState } from '../state.ts';
 import { readOnly } from '../common.ts';

@@ -5,7 +5,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { stagger } from '/utils/ux.js';
-import { redrawList } from '/utils/list-motion.js';
+import { redrawList } from '/utils/list-motion.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';

@@ -10,7 +10,7 @@ import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
-import { amountPlaceholder, amountToInput } from '/utils/money.js';
+import { amountPlaceholder, amountToInput } from '/utils/money.ts';
 import { state, splitHooks } from '../state.ts';
 import { dialogBody, readOnly } from '../common.ts';
 import { loadGroupData, refreshDashboard } from '../data.ts';

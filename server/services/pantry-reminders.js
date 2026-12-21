@@ -31,7 +31,7 @@ const log = createLogger('PantryReminders');
 /**
  * Vorlauf der Ablauf-Erinnerung in Tagen.
  *
- * BEWUSST DIESELBE ZAHL wie `EXPIRY_SOON_DAYS` in public/utils/pantry-status.js,
+ * BEWUSST DIESELBE ZAHL wie `EXPIRY_SOON_DAYS` in public/utils/pantry-status.ts,
  * die den Chip "läuft bald ab" gelb färbt: die Meldung kündigt genau diesen
  * Zustandswechsel an. Zwei Zahlen dafür wären zwei Wahrheiten - der Haushalt
  * bekäme die Nachricht an einem anderen Tag, als die Liste den Artikel

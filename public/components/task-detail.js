@@ -47,7 +47,7 @@ import { parseRemindAtAsUtc } from '/utils/reminder-offset.js';
 import { isNavModuleReadOnly, navModuleAccess } from '/permissions.js';
 import { isSoloHousehold } from '/utils/household.js';
 import { clearTaskDue, ownRemindAts } from '/utils/task-due.js';
-import { pathAccess } from '/utils/module-access.js';
+import { pathAccess } from '/utils/module-access.ts';
 import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.js';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { historyDayLabel } from '/utils/day-label.ts';

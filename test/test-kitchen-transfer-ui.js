@@ -9,7 +9,7 @@
  *          - Einkauf <- Essensplan (`POST /shopping/:listId/import-meal-plan`):
  *            der Pfad-Guard misst `shopping`, die Route verlangt dazu `meals`.
  *        Fehlt EINES der beiden, endet der Knopf im 403. Die Oberflaeche bietet
- *        ihn dann nicht an (Regel 2 in public/utils/module-access.js: die
+ *        ihn dann nicht an (Regel 2 in public/utils/module-access.ts: die
  *        Handlung geht weg), und der Handler loest den Aufruf auch nicht aus,
  *        falls ihn doch jemand erreicht.
  *

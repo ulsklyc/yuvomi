@@ -26,22 +26,22 @@ import * as shellModules from '/shell/modules.ts';
 import * as shellTheme from '/shell/theme.ts';
 import { unknownPathDetour, publicPathDetour, detourPaths } from '/utils/unknown-route.js';
 import { createNavigate, prefetchPathOf, focusMainAfterNavigation, unlessAborted, isCurrentAddress } from '/utils/router-navigate.js';
-import { pageMountTarget } from '/utils/page-mount.js';
+import { pageMountTarget } from '/utils/page-mount.ts';
 import { unhandledErrorSentence } from '/utils/friendly-error.js';
 import { BULK_PILL_LAYER, clearBulkPill } from '/utils/bulk-pill.ts';
 import { dismissFilterPopovers } from '/utils/filter-sheet.js';
 import { watchToastPlacement } from '/utils/toast-placement.js';
-import { COMPOSITION_MODES } from '/utils/page-layout.js';
-import { applyModuleColorOverrides } from '/utils/module-color-overrides.js';
+import { COMPOSITION_MODES } from '/utils/page-layout.ts';
+import { applyModuleColorOverrides } from '/utils/module-color-overrides.ts';
 import { init as initReminders, stop as stopReminders } from '/reminders.js';
 import { initPush, stopPush, reportWallPauseState } from '/push.js';
 import { numberLocaleFor } from '/utils/region-presets.ts';
 import { setDisplayTimeZone, zonedDateKey } from '/shared/timezone.ts';
 import { rememberZonePrefs, forgetZonePrefs, noteZoneDecision } from '/utils/household-zone-hint.js';
-import { isKitchenRoute, getLastKitchenRoute } from '/utils/kitchen-tabs.js';
+import { isKitchenRoute, getLastKitchenRoute } from '/utils/kitchen-tabs.ts';
 import { ensurePopoverApi } from '/utils/popover-support.js';
 import { swapPage, swapTheme } from '/utils/view-transition.js';
-import { moduleAccentToken, moduleAccentVar } from '/utils/module-accent.js';
+import { moduleAccentToken, moduleAccentVar } from '/utils/module-accent.ts';
 import { brandMarkSvg } from '/utils/brand-mark.ts';
 import { getLastHealthRoute, HEALTH_ROUTES } from '/utils/health-tabs.js';
 import { SCHEDULE_ROUTES } from '/utils/schedule-tabs.js';
@@ -53,22 +53,22 @@ import {
 } from '/utils/search-sections.js';
 import { buildHelpRows } from '/utils/help.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
-import { wirePaletteCombobox } from '/utils/palette-combobox.js';
+import { wirePaletteCombobox } from '/utils/palette-combobox.ts';
 import { triggerPageFab, syncFabName, fabActionLabel } from '/utils/fab.js';
-import { hasLeaveGuard, mayLeave } from '/utils/leave-guard.js';
+import { hasLeaveGuard, mayLeave } from '/utils/leave-guard.ts';
 import { createUpdateFlow, isUserBusy } from '/utils/app-update.ts';
 import { createStartHandoff } from '/utils/start-handoff.js';
 import { showSessionUnreachable, showPageUnreachable, isUnreachableFailure } from '/utils/session-unreachable.js';
-import { createOfflineSession } from '/utils/offline-session.js';
+import { createOfflineSession } from '/utils/offline-session.ts';
 import { wireSheetDrag } from '/utils/sheet-drag.js';
 import {
   handleBackNavigation, closeAllOverlays, consumeOverlayMarker,
   pushOverlay, dropOverlay, whenHistorySettled, historyStepPending, hasOpenOverlay,
-} from '/utils/overlay-history.js';
+} from '/utils/overlay-history.ts';
 import {
   applyNavBadges, setNavBadge, resetNavBadges, navBadgeRoutes,
   moduleCountsFrom, navBadgeCountsFrom,
-} from '/utils/nav-badges.js';
+} from '/utils/nav-badges.ts';
 import { isNewerVersion, displayVersion, releasesNewForMe, pendingUpdateFor, changelogReleasesToShow } from '/utils/version.js';
 import { setMaxUploadBytes } from '/utils/upload-limit.js';
 import { syncWallMode, onWallActiveChange, isWallActive } from '/utils/wall-mode.js';
@@ -89,7 +89,7 @@ import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { placeSidebarNavItems, splitPinnedNavItems } from '/utils/sidebar-pinned.js';
 import { prefersInkText } from '/utils/contrast.ts';
-import { handleMasterDetailPopstate } from '/utils/master-detail.js';
+import { handleMasterDetailPopstate } from '/utils/master-detail.ts';
 import '/components/datepicker.js';
 import { NAV_ICONS, MODULE_ICON, moduleIconEl } from '/nav-icons.js';
 import {
@@ -4395,7 +4395,7 @@ function renderSearchResults(container, data, onClose, { local = { places: [], a
  * Die Seitenwurzel eines Erweiterungsmoduls: `.app-page` im erklaerten Modus,
  * mit `--page-measure` gesetzt und `page.width` als Verfeinerung daran
  * (layout.css). Das Modul bekommt DIESE Wurzel als `container` und baut darin
- * Kopf und Koerper mit den Helfern aus /utils/page-layout.js - Geometrie
+ * Kopf und Koerper mit den Helfern aus /utils/page-layout.ts - Geometrie
  * gehoert dem Kern, nicht dem Modul.
  *
  * Der Modus ist serverseitig normalisiert (services/modules.js); der Rueckfall
@@ -4777,7 +4777,7 @@ async function disableFailedThirdPartyModule(moduleId) {
   }
 }
 
-/* Der Auflöser Modul → Ton steht in `/utils/module-accent.js`. Er war bis
+/* Der Auflöser Modul → Ton steht in `/utils/module-accent.ts`. Er war bis
  * 2026-08-18 hier privat, und deshalb hatte die Modul-Liste der Einstellungen
  * keinen - Begründung dort. Die Aussage bleibt dieselbe: die Küche ist im
  * ROUTING vier Module (vier Einträge in ROUTES mit vier eigenen

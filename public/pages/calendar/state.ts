@@ -4,7 +4,7 @@
  */
 
 import type { wireTablist } from '/utils/tablist.js';
-import type { mountMasterDetail } from '/utils/master-detail.js';
+import type { mountMasterDetail } from '/utils/master-detail.ts';
 import { createCalendarLoadCoordinator } from '/utils/calendar-delete.ts';
 
 // --------------------------------------------------------

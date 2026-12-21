@@ -3,7 +3,7 @@ import { t } from '/i18n.js';
 import { lastInputWasKeyboard } from '/components/modal.js';
 import { swapContent } from '/utils/content-swap.ts';
 import { brandMarkSvg } from '/utils/brand-mark.ts';
-import { attachOverlay } from '/utils/overlay-history.js';
+import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from './markup.ts';

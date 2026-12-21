@@ -494,7 +494,7 @@ test('Liste + Detail, unter der Schwelle: Zurueck/Vor auf ?open= oeffnet das Rez
     const doc = await renderFresh(DISHES, { split: false, path: '/recipes' });
     await settle();
     assert.deepEqual(opened, [], 'vorher zu - sonst misst der Test nichts');
-    const { handleMasterDetailPopstate } = await import('../public/utils/master-detail.js');
+    const { handleMasterDetailPopstate } = await import('../public/utils/master-detail.ts');
     history.pushState(null, '', '/recipes?open=2');
     assert.equal(handleMasterDetailPopstate(), true, 'die Geste gehoert dem Baustein - sonst misst der Test den Seitenneubau');
     await settle();
@@ -572,7 +572,7 @@ test('Auswahl weg: Zurueck auf einen Eintrag ohne ?open= - die Zuordnung geht ni
   await renderFresh(DISHES, { split: true, path: '/recipes' });
   await settle();
   history.pushState(null, '', '/recipes?open=2');
-  const { handleMasterDetailPopstate } = await import('../public/utils/master-detail.js');
+  const { handleMasterDetailPopstate } = await import('../public/utils/master-detail.ts');
   assert.equal(handleMasterDetailPopstate(), true);
   await settle();
   const match = await pendingMatch(2);

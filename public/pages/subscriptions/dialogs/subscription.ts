@@ -12,7 +12,7 @@ import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { todayKey } from '/shared/date.ts';
 import { CURRENCY_CODES } from '/shared/currency-codes.ts';
 import { amountFieldHtml, setAmountCurrency } from '/utils/amount-field.ts';
-import { mediaPickerBadgeHtml } from '/utils/media-picker.js';
+import { mediaPickerBadgeHtml } from '/utils/media-picker.ts';
 import { toggleRowHtml, formSwitchRowHtml } from '/components/toggle-row.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { intervalSentenceHtml } from '/utils/interval-sentence.js';

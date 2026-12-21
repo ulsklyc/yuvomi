@@ -11,7 +11,7 @@ import { html, nothing } from 'lit-html';
 import { draw, fieldDefault, foreign, namedImage } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, dialogInitialFocus } from '/components/modal.js';
-import { parseAmountInput, amountToInput } from '/utils/money.js';
+import { parseAmountInput, amountToInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';

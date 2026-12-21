@@ -2325,7 +2325,7 @@ test('jedes Suchfeld aus renderPageSearch ist verdrahtet: wirePageSearch mit der
   const idOf = (m) => m[1].trim();
   const offenders = [];
   for (const { file, src } of JS_PAGES) {
-    if (file.endsWith('page-search.js')) continue;
+    if (file.endsWith('page-search.ts')) continue;
     const rendered = [...src.matchAll(/renderPageSearch\(\{[\s\S]*?\bid:\s*([^,\n}]+)/g)].map(idOf);
     if (!rendered.length) continue;
     const wired = new Set([...src.matchAll(/wirePageSearch\([^,]+,\s*\{[\s\S]*?\bid:\s*([^,\n}]+)/g)].map(idOf));

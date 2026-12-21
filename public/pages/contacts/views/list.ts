@@ -7,7 +7,7 @@ import { stagger } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { popoverMenuHtml } from '/utils/popover-menu.js';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
-import { redrawList } from '/utils/list-motion.js';
+import { redrawList } from '/utils/list-motion.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';

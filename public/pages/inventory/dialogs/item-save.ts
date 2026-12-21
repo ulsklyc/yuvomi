@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { closeModal as closeSharedModal, reportFieldError, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
-import { parseAmountInput } from '/utils/money.js';
+import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import type { bindDocumentAttachField } from '/components/document-attach.js';

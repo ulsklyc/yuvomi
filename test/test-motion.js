@@ -1398,7 +1398,7 @@ test('swapContent: ein neuer Aufruf bricht die laufende Blende ab; ein werfender
 test('redrawList: ein Aufbau aus dem Leeren staffelt - einmal je Traeger - und klappt nichts auf', async () => {
   const restore = motionEnv();
   try {
-    const { redrawList } = await import('../public/utils/list-motion.js');
+    const { redrawList } = await import('../public/utils/list-motion.ts');
     const host = motionHost([]);
     let renders = 0;
     const opts = { selector: '.row', keyAttr: 'data-key' };
@@ -1429,7 +1429,7 @@ test('redrawList: ein Aufbau aus dem Leeren staffelt - einmal je Traeger - und k
 test('redrawList: eine neue Zeile klappt ein (ohne FLIP darueber), eine reine Umsortierung gleitet', async () => {
   const restore = motionEnv();
   try {
-    const { redrawList } = await import('../public/utils/list-motion.js');
+    const { redrawList } = await import('../public/utils/list-motion.ts');
     const opts = { selector: '.row', keyAttr: 'data-key' };
     const host = motionHost([motionEl('a', 0), motionEl('b', 48)]);
     redrawList(host, () => {}, opts); // erster Aufbau
@@ -1460,7 +1460,7 @@ test('redrawList: eine neue Zeile klappt ein (ohne FLIP darueber), eine reine Um
 test('redrawList/collapseRow: unter reduzierter Bewegung laeuft nur das Neuzeichnen', async () => {
   const restore = motionEnv({ reduced: true });
   try {
-    const { redrawList, collapseRow } = await import('../public/utils/list-motion.js');
+    const { redrawList, collapseRow } = await import('../public/utils/list-motion.ts');
     const opts = { selector: '.row', keyAttr: 'data-key' };
     const a = motionEl('a', 0);
     const host = motionHost([a]);
@@ -1593,7 +1593,7 @@ test('collapseOut R21 (D3): erst gleiten, dann schliessen - die Karte geht mit, 
 test('collapseRow: klappt die Zeile aus, mit der letzten Zeile die Gruppe - und loest auch ohne finish auf', async () => {
   const restore = motionEnv();
   try {
-    const { collapseRow } = await import('../public/utils/list-motion.js');
+    const { collapseRow } = await import('../public/utils/list-motion.ts');
     await collapseRow(null); // nichts zu tun
 
     const row = motionEl('a');
@@ -1753,7 +1753,7 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
 const publicSource = (path) => (path === 'settings/shell.js' ? settingsShellSource() : readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8'));
 
 test('Liste + Detail: ein Wechsel der Auswahl blendet die Detailspalte, ein Neuzeichnen derselben nicht', () => {
-  const md = publicSource('utils/master-detail.js');
+  const md = publicSource('utils/master-detail.ts');
   // Nur select() mit einer ANDEREN Auswahl blendet ...
   assert.match(md, /if \(!same \|\| bodyEl\.hidden\) paint\(selected, \{ swap: !same \}\);/);
   // ... und zwar NACH dem Zeichnen, ohne Richtung (nur opacity: ein transform

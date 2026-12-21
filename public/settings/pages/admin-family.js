@@ -10,7 +10,7 @@ import { initials } from '/utils/initials.js';
 import { prefersInkText } from '/utils/contrast.ts';
 import { USER_COLORS, USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
-import { sortMembers } from '/utils/member-order.js';
+import { sortMembers } from '/utils/member-order.ts';
 import { makeSortable } from '/utils/sortable.js';
 import { vibrate } from '/utils/ux.js';
 import { rowMenuHtml } from '/utils/row-action.js';
@@ -20,7 +20,7 @@ import { createRetryState, settingSwitchRowHtml } from '/settings/components.ts'
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
 import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.ts';
-import { mediaPickerBadgeHtml } from '/utils/media-picker.js';
+import { mediaPickerBadgeHtml } from '/utils/media-picker.ts';
 import { errorSentence, isGone, loadErrorSentence } from '/utils/friendly-error.js';
 import {
   renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect,

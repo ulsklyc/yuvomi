@@ -4,7 +4,7 @@ import { paperlessControl, paperlessApiError } from '/components/paperless-dom.j
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { openModal, closeModal, refocusAfterRender, captureModalContext, isModalContextCurrent } from '/components/modal.js';
 
 const ROOT = '/documents/dms/paperless';

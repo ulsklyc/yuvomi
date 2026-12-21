@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.js';
+import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.ts';
 import { beginRowFill, drawRowIcons } from '/utils/row-fill.js';
 import { stagger } from '/utils/ux.js';
 import { t } from '/i18n.js';

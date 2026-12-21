@@ -11,7 +11,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { todayKey } from '/shared/date.ts';
-import { parseAmountInput } from '/utils/money.js';
+import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldHtml, setAmountUnit } from '/utils/amount-field.ts';
 import { appendCurrencyOptions } from '/components/currency-select.ts';
 import { state } from '../state.ts';

@@ -189,7 +189,7 @@ test('PUT: empty object is a no-op (PATCH semantics)', async () => {
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 
-const overrides = await import('../public/utils/module-color-overrides.js');
+const overrides = await import('../public/utils/module-color-overrides.ts');
 const TOKENS_CSS = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
 
 /** tokens.css als Liste `{ selector, conditions, decls }`, wie readThemeDeclarations() sie aus dem CSSOM baut. */

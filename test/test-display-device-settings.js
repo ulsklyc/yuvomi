@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DISPLAY_DEVICE_DEFAULTS, DISPLAY_IDLE_STEPS, normalizeDisplayDeviceSettings } from '../public/shared/display-device-settings.ts';
 import { applyDisplayDeviceSettings, getDisplayDeviceSettings } from '../public/utils/display-device-state.ts';
-import { getNightHours } from '../public/utils/night-hours.js';
+import { getNightHours } from '../public/utils/night-hours.ts';
 import { getScreensaverIdleSeconds, isScreensaverClockOn, isScreensaverCoverOn, SCREENSAVER_IDLE_STEPS } from '../public/utils/screensaver-idle.js';
 import { createDisplaySettingsSync } from '../public/utils/display-settings-sync.ts';
 

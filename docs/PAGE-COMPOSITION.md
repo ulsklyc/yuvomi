@@ -3,7 +3,7 @@
 Spatial composition standard for Yuvomi application pages and third-party extension modules.
 
 **Visual language** lives in [`DESIGN.md`](../DESIGN.md) and [`public/styles/tokens.css`](../public/styles/tokens.css).  
-**Spatial composition** lives here, in layout primitives, and in [`public/utils/page-layout.js`](../public/utils/page-layout.js).
+**Spatial composition** lives here, in layout primitives, and in [`public/utils/page-layout.ts`](../public/utils/page-layout.ts).
 
 ```text
 DESIGN SYSTEM
@@ -208,7 +208,7 @@ module CSS sizing the page.
 
 ### JavaScript helpers
 
-[`public/utils/page-layout.js`](../public/utils/page-layout.js):
+[`public/utils/page-layout.ts`](../public/utils/page-layout.ts):
 
 | Export | Role |
 |--------|------|

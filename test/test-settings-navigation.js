@@ -1054,7 +1054,7 @@ async function withGuardEnv(fn) {
   let antwort = false;
   globalThis.__confirmModal = async (title, options) => { gefragt.push({ title, options }); return antwort; };
   const guard = await import('/settings/dirty-guard.ts');
-  const leave = await import('/utils/leave-guard.js');
+  const leave = await import('/utils/leave-guard.ts');
   try {
     await fn({ guard, leave, gefragt, geschrieben, antworte: (a) => { antwort = a; } });
   } finally {

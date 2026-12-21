@@ -250,7 +250,7 @@ const NUMBER_FORMAT_PLACES = [
     why: 'Zahlen und Beträge in der Format-Locale der Region (#521)' },
   { file: 'public/i18n.js', fn: 'formatUnit',
     why: 'Wert mit Einheit: Wort aus der UI-Sprache, Zahl aus der Region (#1365)' },
-  { file: 'public/utils/money.js', fn: 'numberSeparators',
+  { file: 'public/utils/money.ts', fn: 'numberSeparators',
     why: 'misst Dezimal- und Gruppentrenner JEDER Region für die Eingabe, zeigt nichts an' },
   { file: 'public/shared/digits.ts', fn: 'buildDigitMap',
     why: 'liest die Ziffern jedes Ziffernsystems über das neutrale en, zeigt nichts an' },

@@ -1,6 +1,6 @@
 /**
  * Tests: Liste + Detail - der geteilte Baustein des Breitenregimes
- * Modul: /public/utils/master-detail.js (DESIGN.md, "Die Breitenregel")
+ * Modul: /public/utils/master-detail.ts (DESIGN.md, "Die Breitenregel")
  *
  * VERHALTENSTEST, KEIN TEXTGUARD. Der Baustein verspricht eine Bedienung -
  * Auswahl in der Adresse, Zurueck-Taste, Pfeiltasten, Enter/Esc, Leerzustand,
@@ -134,7 +134,7 @@ global.window = {};
 global.CSS = { escape: (s) => String(s) };
 global.getComputedStyle = (node) => ({ display: node.display });
 
-const md = await import('../public/utils/master-detail.js');
+const md = await import('../public/utils/master-detail.ts');
 
 /**
  * Eine Seite mit fuenf Zeilen, die dritte ausgeblendet (Filter). Jede Zeile
@@ -1307,7 +1307,7 @@ test('die ausgewaehlte Zeile der Spaltenform traegt den Modulton, nicht den Akze
  * (overlay-history), die History eine kleine Attrappe mit Stapel, damit der
  * Marker des Blatts wirklich zurueckgegeben wird. */
 test('unter der Schwelle nimmt das Schliessen des Blatts `?open=` per replaceState weg', async () => {
-  const ov = await import('../public/utils/overlay-history.js');
+  const ov = await import('../public/utils/overlay-history.ts');
   const original = { ...global.history };
   const stack = [];
   Object.assign(global.history, {
@@ -1404,7 +1404,7 @@ test('onDeselect: Esc, Zurueck ohne Auswahl, Zeile weg, clear() und eine unbekan
 });
 
 test('onDeselect: geht unter der Schwelle das Blatt zu und nimmt `?open=` mit, endet die Auswahl', async () => {
-  const ov = await import('../public/utils/overlay-history.js');
+  const ov = await import('../public/utils/overlay-history.ts');
   const original = { ...global.history };
   /** @type {string[]} */
   const stack = [];
@@ -1475,7 +1475,7 @@ test('R23: ohne etwas zu waehlen steht keine Aufforderung in der Spalte', async 
   assert.ok(rule.at.some((at) => /@container module-surface \(min-width: 65rem\)/.test(at)), 'nur in der Spaltenform');
   // Die Klasse des Leerzustands der Spalte selbst darf die Regel nicht ausloesen:
   // sie steht in der Detailspalte, nicht in der Liste.
-  const md = readFileSync(new URL('../public/utils/master-detail.js', import.meta.url), 'utf8');
+  const md = readFileSync(new URL('../public/utils/master-detail.ts', import.meta.url), 'utf8');
   assert.match(md, /<div class="split-view__empty" data-md-empty>/);
 });
 

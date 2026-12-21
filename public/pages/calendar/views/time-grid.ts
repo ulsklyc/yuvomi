@@ -7,7 +7,7 @@ import { vibrate } from '/utils/ux.js';
 import { t, formatTime } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { hourOffset, scrollGridToNow } from '/utils/time-grid.js';
-import { assignLanes } from '/utils/overlap-lanes.js';
+import { assignLanes } from '/utils/overlap-lanes.ts';
 import { nowFields } from '/shared/timezone.ts';
 import { chipAssigneeStack, chipAssigneeTitleSuffix, eventSurfaceStyle } from '../colors.ts';
 import { eventGlyphsHtml, localDate } from '../dates.ts';

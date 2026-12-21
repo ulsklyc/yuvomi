@@ -6,7 +6,7 @@
  *        Quick-Add und FAB, neue Liste und das ganze Listenmenue. Der Server
  *        antwortete 403, und das optimistische Abhaken sprang zurueck.
  *
- *        Die Regel (Kopf von public/utils/module-access.js):
+ *        Die Regel (Kopf von public/utils/module-access.ts):
  *          - Der Haken zeigt ZUSTAND und bleibt, als `span role="img"`, dessen
  *            Beschriftung den Zustand nennt - nicht als `disabled`-Knopf.
  *          - Handlungen verschwinden; Wischen und Ziehen haben kein Markup und

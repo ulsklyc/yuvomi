@@ -10,7 +10,7 @@ import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { dateText } from '/utils/date-format.ts';
 import { todayKey } from '/shared/date.ts';
-import { parseAmountInput } from '/utils/money.js';
+import { parseAmountInput } from '/utils/money.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { state, budgetHooks } from '../state.ts';
 import type { BudgetLoan } from '../types.ts';
