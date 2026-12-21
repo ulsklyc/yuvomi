@@ -36,7 +36,11 @@
  *     and navigation are the shell's, not the page's markup.
  *   - Settled: after `render()` resolved, no request in flight, no view
  *     transition running and no DOM change for SETTLE_QUIET_MS; a page that does not settle within
- *     SETTLE_LIMIT_MS fails instead of being recorded half drawn.
+ *     SETTLE_LIMIT_MS fails instead of being recorded half drawn (the timeout names the requests
+ *     still pending). A request that was answered SETTLE_QUIET_MS ago no longer counts as in
+ *     flight: a body nobody reads never finishes (the early reads of public/boot-fetch.js that the
+ *     router does not take, on the sign-in page or the unreachable session). This holds for every
+ *     page; the second snapshot after SETTLE_STABLE_MS still catches a late change.
  *
  * WHAT THE MASTER HOLDS (`serializeDocument`, runs in the page)
  * The body of the document after the state settled: the page in the
