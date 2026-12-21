@@ -2650,6 +2650,28 @@ textarea.task-comment__input::placeholder {
   color: var(--color-text-tertiary);
 }
 
+.detail-tap-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.detail-tap-link__url {
+  width: 100%;
+}
+
+.detail-tap-link__qr {
+  max-width: 100%;
+  height: auto;
+}
+
+.detail-tap-link__hint {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
 .detail-history__empty {
   margin: 0;
   color: var(--color-text-tertiary);

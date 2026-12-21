@@ -1138,6 +1138,8 @@ function renderTaskDetail(task, reminders = [], ctx) {
       ? { icon: 'history', label: t('tasks.historySeriesTitle'), node: seriesHistoryNode(task), multiline: true }
       : null,
     creatorDetailRow(task, ctx),
+    // Der stabile Link fuer NFC-Tag oder QR-Code (#1712), nur an Hauptaufgaben.
+    task.parent_task_id ? null : { icon: 'link', label: t('tasks.tapLinkLabel'), node: tapLinkNode(task), multiline: true },
     // Ganz unten und immer sichtbar: die Unterhaltung ist der einzige Abschnitt,
     // der auch dann etwas anbietet, wenn er leer ist - nämlich das Eingabefeld.
     { icon: 'message-square', label: t('tasks.commentsLabel'), node: commentsNode(task, ctx), multiline: true },
@@ -1714,6 +1716,69 @@ async function toggleTaskArchive(task, button, ctx, close = closeDetailView) {
   // Derselbe Grund wie beim Status: ein gescheitertes Nachladen gibt den
   // Ablage-Knopf nicht frei - er zeigte den alten Stand und schaltete zurueck.
   await afterConfirmedWrite(ctx, close);
+}
+
+/**
+ * Der Tipp-Link der Aufgabe bzw. ihrer Serie (#1712). Erst auf Wunsch geholt:
+ * die meisten oeffnen eine Aufgabe, um sie abzuhaken, nicht um ein Tag zu
+ * beschreiben. Lesen darf ihn jeder, der die Aufgabe sieht - er oeffnet nur,
+ * was diese Person ohnehin darf.
+ *
+ * @param {{ id: number }} task
+ */
+function tapLinkNode(task) {
+  const box = document.createElement('div');
+  box.className = 'detail-tap-link';
+  const show = document.createElement('button');
+  show.type = 'button';
+  show.className = 'btn btn--secondary detail-tap-link__show';
+  show.textContent = t('tasks.tapLinkShow');
+  box.appendChild(show);
+  show.addEventListener('click', async () => {
+    show.disabled = true;
+    let link;
+    try {
+      ({ data: link } = await api.get(`/tasks/${task.id}/tap-link?origin=${encodeURIComponent(location.origin)}`));
+    } catch (err) {
+      show.disabled = false;
+      showToast(errorSentence(err), 'danger');
+      return;
+    }
+    const field = document.createElement('input');
+    field.type = 'text';
+    field.readOnly = true;
+    field.className = 'input detail-tap-link__url';
+    field.value = link.url;
+    field.setAttribute('aria-label', t('tasks.tapLinkLabel'));
+    field.addEventListener('focus', () => field.select());
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'btn btn--secondary';
+    copy.textContent = t('tasks.tapLinkCopy');
+    copy.addEventListener('click', async () => {
+      // Ueber http im Heimnetz gibt es `navigator.clipboard` nicht: dann bleibt
+      // das markierte Feld zum Kopieren von Hand.
+      try {
+        await navigator.clipboard.writeText(link.url);
+        showToast(t('tasks.tapLinkCopied'), 'success');
+      } catch {
+        field.focus();
+        field.select();
+      }
+    });
+    const code = document.createElement('img');
+    code.className = 'detail-tap-link__qr';
+    code.src = link.qr;
+    code.alt = t('tasks.tapLinkQrAlt');
+    code.width = 200;
+    code.height = 200;
+    const hint = document.createElement('p');
+    hint.className = 'detail-tap-link__hint';
+    hint.textContent = t('tasks.tapLinkHint');
+    box.replaceChildren(field, copy, code, hint);
+    field.focus();
+  });
+  return box;
 }
 
 /**

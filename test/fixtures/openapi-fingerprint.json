@@ -109,6 +109,8 @@
 ["paths /api/v1/tasks/{id}/archive","9d998435d55d4b6fd203995167dd9836d3436df25689e54e9f1404d5e1552c1f"],
 ["paths /api/v1/tasks/{id}/check","d06b36486ed46e854341d60fc4fd68b29c19a6d72811c9d8550fa021d0bd2ca2"],
 ["paths /api/v1/tasks/{id}/documents","a9697c82007152628e3db9ea27cf36eec218876678da4e79cffee92222177940"],
+["paths /api/v1/tasks/tap/{id}","e633e92dc9733da754155306b89cd6ab2fc3f1c921f2c659d25845d12f1b2483"],
+["paths /api/v1/tasks/{id}/tap-link","dc0848614a2a6fceadfb70047fe5ecb96bb979ffd802e844267b143449f27de4"],
 ["paths /api/v1/tasks/{id}/completions","e771425b6deed0d96027cea7c3f81ef4bbe6da883adf8e30b2f472a0c5c7a037"],
 ["paths /api/v1/tasks/{id}/comments","2bffa21f9ddf01ab0621f801259761da58f28d6e63bc48ee57447569e29cc57b"],
 ["paths /api/v1/tasks/{id}/comments/{commentId}","9a618bd2d07b0081f9914ca784bc3fa4e0ed83706bbd09d602a0c429be8b202a"],

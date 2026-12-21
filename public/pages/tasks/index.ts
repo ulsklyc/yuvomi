@@ -35,6 +35,7 @@ import { updateBulkActionsBar, wireBulkEscape, archiveTaskIds } from './bulk.ts'
 import { wireViewToggle, wireToolbar, wireNewTaskBtn } from './views/chrome.ts';
 import { openTaskView, openTaskSheet, mountTaskSplit } from './master-detail.ts';
 import { wireTaskList } from './list-events.ts';
+import { openTapLink } from './tap-confirm.ts';
 import { renderTaskList } from './views/list.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { pageSkeleton } from './views/skeleton.ts';
@@ -394,6 +395,9 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   // `loadHistory` faengt seinen Fehler selbst ab und wirft nie.
   if (state.viewMode === 'history') await firstPaint;
   mountTaskSplit(container, signal);
+  // `?tap=<id>` (#1712): der Tipp-Link eines NFC-Tags oder QR-Codes. Nicht
+  // abgewartet - die Seite ist fertig, die Rueckfrage legt sich darueber.
+  void openTapLink(container, signal);
 }
 
 // The calls from a lower part up into a higher one (state.ts, taskHooks).

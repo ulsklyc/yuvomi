@@ -215,6 +215,24 @@ export function tasksPaths() {
       get: op({ summary: 'List documents linked to a task', tag: 'Tasks', params: [idParam()], description: 'Returns family documents linked to the task that are visible to the current user. Needs access to the Documents module (for API tokens a `documents:read` scope): without it the answer is 403, after the task itself was found (an invisible task stays 404). A paired display sees only tasks with visibility `all` (the wall rule), even one that names it as an assignee: any other task answers 404 like an unknown id.', responses: { 200: { description: 'Successful response' }, 401: { $ref: '#/components/responses/Unauthorized' }, 403: { description: 'No access to the Documents module.' }, 404: { description: 'Task not found.' }, 500: { $ref: '#/components/responses/InternalServerError' } } }),
       put: op({ summary: 'Set documents linked to a task', tag: 'Tasks', params: [idParam()], stateChanging: true, documentDeleteConflict: true, documentLinkRefusal: true, requestBody: jsonBody('#/components/schemas/TaskDocumentsInput'), responses: answers(200, 'Successful response', { 404: NO_TASK }), description: `Replace-set of document_ids; only documents visible to the user are linked. \`document_ids\` is required; \`[]\` removes every visible link. Attachments are part of the task definition, so a locked task answers 403 for anyone but its creator and administrators. ${DOCUMENT_LINK_REFUSAL} Without that access the response \`data\` is \`null\`.` }),
     },
+    '/api/v1/tasks/tap/{id}': {
+      get: op({
+        summary: 'Resolve a tap link to the occurrence it stands for',
+        tag: 'Tasks',
+        params: [idParam()],
+        responses: answers(200, 'Successful response', { 404: NO_TASK }),
+        description: 'Behind `/tasks?tap={id}` (#1712). `id` is a task id or, for a recurring series, the id of its first occurrence (which may be deleted by now). Returns `{ data: { task_id, state, done_today } }`: `task_id` is the open occurrence with the earliest due date (`state: "open"`), or with none left the newest one (`state: "done"` or `"archived"`); `done_today` says that an occurrence was already completed on the household\'s current day. Only reads: ticking off is PATCH /tasks/{id}/status. A task the caller cannot see, a deleted one, a subtask and an unknown id answer the same 404.',
+      }),
+    },
+    '/api/v1/tasks/{id}/tap-link': {
+      get: op({
+        summary: 'The stable tap link of a task or series, with its QR code',
+        tag: 'Tasks',
+        params: [idParam(), { name: 'origin', in: 'query', required: true, schema: { type: 'string', maxLength: 180, pattern: '^https?://[^/?#\\s]+$' }, description: 'The origin the client is on, such as `https://yuvomi.example`.' }],
+        responses: answers(200, 'Successful response', { 404: NO_TASK }),
+        description: 'Returns `{ data: { path, url, qr } }`: `path` is `/tasks?tap={series or task id}`, the same for every occurrence of a series, `url` is `origin` plus that path and `qr` an SVG data URL of it. The link carries no credential: opening it needs a sign-in. Top-level tasks only.',
+      }),
+    },
     '/api/v1/tasks/{id}/completions': {
       get: op({
         summary: 'List completions of this task and its repetition chain',
@@ -280,6 +298,8 @@ const CASE_REASONS = {
   '/api/v1/tasks/sync-targets': { get: '`cross_module_access` (403, the list is only for callers who may write tasks - for API tokens a `tasks:write` scope)' },
   '/api/v1/tasks/categories': { post: CAT_EXISTS },
   '/api/v1/tasks/categories/{key}': { put: `${CAT_GONE}, ${CAT_EXISTS}`, delete: `${CAT_GONE}, ${CAT_DELETE}` },
+  '/api/v1/tasks/tap/{id}': { get: TASK_GONE },
+  '/api/v1/tasks/{id}/tap-link': { get: TASK_GONE },
   '/api/v1/tasks/{id}/completions': { get: TASK_GONE },
   '/api/v1/tasks/{id}/comments': { get: TASK_GONE, post: TASK_GONE },
   '/api/v1/tasks/{id}/comments/{commentId}': { patch: COMMENT_GONE, delete: COMMENT_GONE },
