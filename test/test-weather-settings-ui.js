@@ -19,8 +19,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 globalThis.window = globalThis.window ?? {};
 
-const { resetPreferencesCache } = await import('../public/settings/preferences-cache.js');
-const { HOUSEHOLD_WEATHER_SCOPE, PERSONAL_WEATHER_SCOPE } = await import('../public/settings/weather-location.js');
+const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
+const { HOUSEHOLD_WEATHER_SCOPE, PERSONAL_WEATHER_SCOPE } = await import('../public/settings/weather-location.ts');
 
 const SHEETS = [
   { name: 'Haushalt', module: '../public/settings/pages/admin-weather.js', scope: HOUSEHOLD_WEATHER_SCOPE },
@@ -113,7 +113,7 @@ test('der Fehlersatz ist in jeder Sprache ein Satz und nicht aus den Feldnamen g
 // Ortssuche (R20, Ulas 2026-10-17): der Ort wird gesucht, Breite und Laenge
 // stehen nur noch als Rueckfall unter "Koordinaten von Hand".
 // --------------------------------------------------------
-const weatherLocation = await import('../public/settings/weather-location.js');
+const weatherLocation = await import('../public/settings/weather-location.ts');
 
 /** Ein Element-Stub, der Attribute und hidden haelt. */
 function el(extra = {}) {

@@ -2,7 +2,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateTimeText } from '/utils/date-format.js';
 import { confirmModal, whenModalClosed } from '/components/modal.js';
-import { cronScheduleIntervalMs, formatCronSchedule } from '/settings/cron-label.js';
+import { cronScheduleIntervalMs, formatCronSchedule } from '/settings/cron-label.ts';
 import { wirePasswordToggle } from '/utils/auth-ui.js';
 import { errorSentenceWithDetail, errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
 import {
@@ -11,7 +11,7 @@ import {
   keyFieldAfterError,
   keyFieldDescribedBy,
   restoreErrorText,
-} from '/settings/backup-key.js';
+} from '/settings/backup-key.ts';
 import {
   createDisclosure,
   createInfoRow,

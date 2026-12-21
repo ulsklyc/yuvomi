@@ -490,7 +490,7 @@ const DEVICE_SETTINGS = { night_from: 22, night_until: 6, idle_seconds: 300, sho
 const FRONTEND_CALLS = [
   // family-users.js, split-expenses.js, documents.js, health.js, health-fasting.js,
   // meals.js, budget.js, calendar.js: the member list without parameters
-  ['family-users.js members', 'GET', '/api/v1/family', '/members', {}],
+  ['family-users.ts members', 'GET', '/api/v1/family', '/members', {}],
   // admin-family.js: Number(row.dataset.id), filtered to integers
   ['admin-family.js reorder', 'PATCH', '/api/v1/family', '/members/reorder', { body: { order: [3, 1, 2] } }],
   // the address in a list row (services/person-avatar.js), an <img> and sw.js

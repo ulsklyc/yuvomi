@@ -2,7 +2,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { captureOpenContext, confirmModal, isModalContextCurrent } from '/components/modal.js';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.js';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.js';
+import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 
 // Spiegelt MAX_POINTS in server/routes/tasks.js.

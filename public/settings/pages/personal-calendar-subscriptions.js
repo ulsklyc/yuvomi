@@ -30,7 +30,7 @@ import { settingRowHtml, settingSwitchRowHtml, fileDropzoneHtml, wireFileDropzon
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.js';
 import { USER_COLOR_DEFAULT } from '/utils/color.js';
-import { assigneeIdsOf, buildAssigneeMenu } from '/settings/assignee-menu.js';
+import { assigneeIdsOf, buildAssigneeMenu } from '/settings/assignee-menu.ts';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
 import { rowActionEl } from '/utils/row-action.js';
 import { loadErrorSentence, errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';

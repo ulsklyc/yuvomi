@@ -67,7 +67,7 @@ class LiveElement extends MiniElement {
 /** @type {any} */ (globalThis.document).createElement = (/** @type {string} */ tag) => new LiveElement(tag);
 
 const { backupErrorRow, backupStatusTone, backupSuccessOverdue, render } = await import('../public/settings/pages/admin-backup.js');
-const { cronScheduleIntervalMs } = await import('../public/settings/cron-label.js');
+const { cronScheduleIntervalMs } = await import('../public/settings/cron-label.ts');
 const { dateTimeText } = await import('../public/utils/date-format.js');
 const { setDisplayTimeZone, zonedTimeKey } = await import('../public/shared/timezone.js');
 

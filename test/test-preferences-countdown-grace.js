@@ -150,7 +150,7 @@ test('das Einstellungsformular fällt auf denselben Standard zurück wie der Ser
     put: async (_path, body) => { saved.push(body); return { data: body }; },
   };
   try {
-    const { resetPreferencesCache } = await import('../public/settings/preferences-cache.js');
+    const { resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
     const { render } = await import('../public/settings/pages/modules-countdowns.js');
     resetPreferencesCache();
 

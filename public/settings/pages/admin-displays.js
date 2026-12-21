@@ -13,7 +13,7 @@
 
 import { api, auth } from '/api.js';
 import { formatUnit, getLocale, t } from '/i18n.js';
-import { nightHourOptions } from '/settings/night-hour-options.js';
+import { nightHourOptions } from '/settings/night-hour-options.ts';
 import { dateTimeText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';
 import { confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';

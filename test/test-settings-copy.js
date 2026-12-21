@@ -57,7 +57,7 @@ const translationKeysIn = (source) => [...source.matchAll(/\bt\(\s*['"]([\w.]+)[
  * Titel (die Shell rendert ihn als h1, er gehört zu dem, was der Nutzer sieht).
  *
  * Geteilte Bausteine unter `/settings/` zählen mit: seit die beiden
- * Wetter-Blätter sich `weather-location.js` teilen, steht ein Teil ihres
+ * Wetter-Blätter sich `weather-location.ts` teilen, steht ein Teil ihres
  * sichtbaren Vokabulars nicht mehr in der Blattdatei. Eine Ebene tief, ohne
  * Rekursion - der Guard soll das Blatt prüfen, nicht den halben Baum.
  */
@@ -68,7 +68,7 @@ function renderedVocabulary(leaf) {
   for (const section of settingsSheetSections(leaf, null, { all: true })) {
     const source = readFileSync(sectionSourcePath(section), 'utf8');
     keys.push(...translationKeysIn(source));
-    for (const match of source.matchAll(/from\s+'\/settings\/([\w/-]+\.js)'/g)) {
+    for (const match of source.matchAll(/from\s+'\/settings\/([\w/-]+\.(?:js|ts))'/g)) {
       const shared = new URL(`../public/settings/${match[1]}`, import.meta.url);
       keys.push(...translationKeysIn(readFileSync(shared, 'utf8')));
     }
@@ -145,7 +145,7 @@ test('jede Such-Option einer Leaf wird auf genau dieser Leaf gerendert', () => {
       ...[...text.matchAll(/['"]([a-z][\w]*\.[\w.]+)['"]/g)].map((m) => m[1]),
     ];
     const keys = new Set(keysIn(source));
-    for (const match of source.matchAll(/from\s+'\/settings\/([\w/-]+\.js)'/g)) {
+    for (const match of source.matchAll(/from\s+'\/settings\/([\w/-]+\.(?:js|ts))'/g)) {
       const shared = new URL(`../public/settings/${match[1]}`, import.meta.url);
       for (const key of keysIn(readFileSync(shared, 'utf8'))) keys.add(key);
     }

@@ -8,11 +8,11 @@ import {
 } from '/i18n.js';
 import { api } from '/api.js';
 import { esc } from '/utils/html.js';
-import { nightHourOptions } from '/settings/night-hour-options.js';
-import { persistCurrencySelection } from '/settings/currency.js';
+import { nightHourOptions } from '/settings/night-hour-options.ts';
+import { persistCurrencySelection } from '/settings/currency.ts';
 import { currencyName, currencyShortLabel } from '/components/currency-select.ts';
 import { CURRENCY_CODES } from '/shared/currency-codes.js';
-import { getPreferences, resetPreferencesCache, savePreferences } from '/settings/preferences-cache.js';
+import { getPreferences, resetPreferencesCache, savePreferences } from '/settings/preferences-cache.ts';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.js';
 import { KITCHEN_CHILD_IDS } from '/shell/module-order.ts';
 import {

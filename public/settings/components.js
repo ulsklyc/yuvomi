@@ -65,7 +65,7 @@ export { hintFoldHtml } from '/utils/hint-fold.js';
  * Re-Critique 2026-09-28 R15 A7 P1-1). Auch wenn er in einem Formular mit
  * "Speichern" steht: umlegen speichert, ein Fehler legt ihn zurueck. Das
  * Element traegt dazu `data-instant-save` im Markup - daran erkennt der
- * Verlassen-Schutz (settings/dirty-guard.js), dass er keinen offenen Stand
+ * Verlassen-Schutz (settings/dirty-guard.ts), dass er keinen offenen Stand
  * hinterlaesst. Dasselbe Muster wie die Sofort-Speicherer in
  * modules-options.js, nur einmal statt je Blatt.
  *
@@ -126,6 +126,9 @@ export function createToggleRow(options) {
  * @param {string} [options.control]        Markup des Bedienelements
  * @param {string} [options.extra]          Markup unter dem Text (Fehlerzeile, verborgener Zusatzhinweis)
  * @param {boolean} [options.stacked]       Bedienelement UNTER dem Text: Segmente und Chip-Gruppen, die neben einem Label nicht stehen koennen
+ * @param {boolean} [options.field]         die Zeile traegt den Feldfehler (siehe unten)
+ * @param {string} [options.className]
+ * @param {Record<string, string|number|boolean|null>} [options.attrs]
  */
 export function settingRowHtml({
   label,
@@ -163,6 +166,8 @@ export function settingRowHtml({
  *
  * Nimmt dieselben Optionen wie `toggleRowHtml()`, dazu `description`,
  * `descriptionId` und `extra`.
+ *
+ * @param {{ description?: string, descriptionId?: string|null, extra?: string, rowAttrs?: Record<string, string|number|boolean|null>, [option: string]: any }} options
  */
 export function settingSwitchRowHtml({ description = '', descriptionId = null, extra = '', rowAttrs = {}, ...toggle }) {
   const attrs = { ...(toggle.attrs ?? {}) };

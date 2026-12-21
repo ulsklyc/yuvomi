@@ -7,7 +7,7 @@ import { bindInstantSwitch, settingRowHtml, settingSwitchRowHtml } from '/settin
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.js';
+import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
 
 // Wochenstart-Optionen; Labels aus dem bestehenden Kalender-i18n (kein neuer

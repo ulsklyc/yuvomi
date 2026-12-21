@@ -2815,7 +2815,7 @@ Zielgroessen-Regel halten (**Ebene 3**, `die Groesse des Icon-Knopfs gehoert der
   mit Inhaltsangabe; Bearbeiten `initialFocus: 'edit'`; der Primaerknopf ist nie gesperrt -
   das Absenden nennt den Grund am Feld (Aufteilung: niemand beteiligt, Anteile gehen nicht
   auf).
-- **Ortssuche (R20, Wetter-Standort, `settings/weather-location.js`):** gestapelte Zeile
+- **Ortssuche (R20, Wetter-Standort, `settings/weather-location.ts`):** gestapelte Zeile
   "Ort" mit Textfeld (`enterkeyhint="search"`, kein Seitenfilter-`type="search"`) und
   `btn--secondary` "Suchen"; gesucht wird erst auf Enter/Knopf (Server-Proxy
   `GET /weather/geocode`, Open-Meteo). Treffer als Knopfliste (Name primaer, Region und Land

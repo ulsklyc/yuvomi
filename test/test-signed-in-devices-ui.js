@@ -15,7 +15,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const devices = await import('../public/settings/signed-in-devices.js');
+const devices = await import('../public/settings/signed-in-devices.ts');
 
 test('der Code steht in Fuenfergruppen, wie die App ihn zeigt', () => {
   assert.equal(devices.groupPairingCode('ACDEFGHJK3'), 'ACDEF GHJK3');

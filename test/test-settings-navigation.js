@@ -54,13 +54,13 @@ import {
   runHolidayDiscovery,
   shouldApplySubdivisionResponse,
 } from '../public/settings/pages/modules-calendar.js';
-import { persistCurrencySelection } from '../public/settings/currency.js';
+import { persistCurrencySelection } from '../public/settings/currency.ts';
 import { currencyName, currencyShortLabel } from '../public/components/currency-select.ts';
 import { CURRENCY_CODES } from '../public/shared/currency-codes.js';
 import {
   hasValidWeatherCoords,
   isConnectedWeatherControl,
-} from '../public/settings/weather-location.js';
+} from '../public/settings/weather-location.ts';
 import {
   persistMealTypeSelection,
 } from '../public/settings/pages/modules-kitchen.js';
@@ -987,7 +987,7 @@ test('the live Settings controller contains no page-specific endpoint strings', 
 });
 
 test('ungespeicherte Eingaben gehen beim Blattwechsel nicht still verloren', async () => {
-  const guard = await readFile(new URL('../public/settings/dirty-guard.js', import.meta.url), 'utf8');
+  const guard = await readFile(new URL('../public/settings/dirty-guard.ts', import.meta.url), 'utf8');
   const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
 
   // Nur echte Nutzereingaben zaehlen: Daten aus der API und Re-Renders eines
@@ -1056,7 +1056,7 @@ async function withGuardEnv(fn) {
   const gefragt = [];
   let antwort = false;
   globalThis.__confirmModal = async (title, options) => { gefragt.push({ title, options }); return antwort; };
-  const guard = await import('/settings/dirty-guard.js');
+  const guard = await import('/settings/dirty-guard.ts');
   const leave = await import('/utils/leave-guard.js');
   try {
     await fn({ guard, leave, gefragt, geschrieben, antworte: (a) => { antwort = a; } });
@@ -1170,7 +1170,7 @@ test('Einstellungen: ein Sofort-Schalter im Formular hinterlaesst keinen offenen
 // keinen Nutzer und ist seit R24 S12 entfallen: offen ist nur ein Formular
 // mit eigenem Absenden (die Tests darueber).
 test('Einstellungen: kein Blatt meldet einen Entwurf ohne Formular an - die Rechte-Matrix speichert sofort (R24 E11, S12)', async () => {
-  const guard = await import('/settings/dirty-guard.js');
+  const guard = await import('/settings/dirty-guard.ts');
   assert.equal('trackLeafEdits' in guard, false, 'der Anmeldeweg ohne Formular ist entfallen');
   const src = await readFile(new URL('../public/settings/pages/admin-permissions.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /trackLeafEdits|state\.dirty/, 'kein Entwurf, keine Anmeldung');
@@ -1240,7 +1240,7 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
   const dir = new URL('../public/settings/', import.meta.url);
   const files = [
     ...(await readdir(new URL('pages/', dir))).map((f) => `pages/${f}`),
-    'weather-location.js',
+    'weather-location.ts',
   ];
   const sources = Object.fromEntries(await Promise.all(files.map(async (f) => [f, await readFile(new URL(f, dir), 'utf8')])));
   const gefunden = [];
@@ -1254,7 +1254,7 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
       // R19: ein Schalter ist auch die Schalterzeile der Gruppe
       // (`settingSwitchRowHtml`, immer ein Schalter).
       const calls = [...body.matchAll(/(?:toggleRowHtml|settingSwitchRowHtml|switchRowHtml)\(\{[\s\S]*?\}\)/g)].map((c) => c[0])
-        .concat(/weatherLocationFieldsHtml\(/.test(body) ? [sources['weather-location.js']] : []);
+        .concat(/weatherLocationFieldsHtml\(/.test(body) ? [sources['weather-location.ts']] : []);
       for (const call of calls) {
         if (!/control: 'switch'|settingSwitchRowHtml\(|switchRowHtml\(/.test(call)) continue;
         gefunden.push(key);
@@ -2587,7 +2587,7 @@ function rewardsSheet() {
 
 test('Belohnungen: das Punktefeld speichert wie die Schalter - ohne eigenen Knopf, beim Verlassen (H12)', async () => {
   const { render } = await import('/settings/pages/modules-rewards.js');
-  const { resetPreferencesCache } = await import('/settings/preferences-cache.js');
+  const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
   const puts = [];
   const toasts = [];
   const prevWindow = globalThis.window;
@@ -2642,7 +2642,7 @@ test('Belohnungen: das Punktefeld speichert wie die Schalter - ohne eigenen Knop
 // Quittung wie das Punktefeld der Belohnungen.
 test('Uebersicht: die Nachfrist speichert beim Verlassen und mit Enter - ohne eigenen Knopf', async () => {
   const { render } = await import('/settings/pages/modules-countdowns.js');
-  const { resetPreferencesCache } = await import('/settings/preferences-cache.js');
+  const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
   const puts = [];
   const toasts = [];
   const prevWindow = globalThis.window;
@@ -2754,7 +2754,7 @@ const walkNodes = (nodes) => nodes.flatMap((node) => [node, ...walkNodes(node.ch
 
 async function withTasksDefaults({ preferences = {}, syncTargets, householdSize = 2, otherReaders = [] }, run) {
   const { render } = await import('/settings/pages/personal-tasks.js');
-  const { resetPreferencesCache } = await import('/settings/preferences-cache.js');
+  const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
   const { setHouseholdSize, setOtherReaders, clearHouseholdSize } = await import('/utils/household.js');
   const prev = { window: globalThis.window, document: globalThis.document, error: console.error };
   const navigations = [];
@@ -3985,7 +3985,7 @@ let sheetProbe = null;
 function probeSheets() {
   sheetProbe ??= (async () => {
     const { SETTINGS_SECTIONS } = await import('../public/settings/registry.js');
-    const { resetPreferencesCache } = await import('/settings/preferences-cache.js');
+    const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
     const prev = { window: globalThis.window, document: globalThis.document, api: globalThis.__apiStub };
     const storage = { getItem: () => null, setItem() {}, removeItem() {} };
     globalThis.window = {
@@ -4331,9 +4331,9 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // DMS, Speicher, API-Zugriff, Modul installieren, App-Name, Schichtplan- und
   // Aufgaben-Vorgaben, Feiertage, Wetter-Standort.
   const sheets = [
-    'pages/admin-backup.js', 'backup-key.js', 'pages/admin-immich.js', 'pages/documents-dms.js',
+    'pages/admin-backup.js', 'backup-key.ts', 'pages/admin-immich.js', 'pages/documents-dms.js',
     'pages/documents-storage.js', 'pages/admin-api.js', 'pages/modules-install.js', 'pages/admin-system.js',
-    'pages/personal-schedule.js', 'pages/personal-tasks.js', 'pages/modules-calendar.js', 'weather-location.js',
+    'pages/personal-schedule.js', 'pages/personal-tasks.js', 'pages/modules-calendar.js', 'weather-location.ts',
   ];
   for (const file of sheets) {
     const src = await readFile(new URL(`../public/settings/${file}`, import.meta.url), 'utf8');
@@ -4458,7 +4458,7 @@ test('Eigenes Modul hinzufuegen: adminOnly, am Ende, Fehler je reason lokalisier
   ]) {
     assert.equal(installErrorText({ status: 400, data: { reason, error: 'English' } }), `settings.${key}`, reason);
   }
-  const { deleteErrorText } = await import('/settings/module-install-errors.js');
+  const { deleteErrorText } = await import('/settings/module-install-errors.ts');
   assert.equal(deleteErrorText({ status: 409, data: { reason: 'not_web_installed', error: 'English' } }),
     'settings.moduleDeleteErrorNotWebInstalled', 'beim Loeschen der Satz ohne "dann neu installieren"');
   for (const reason of ['not_found', 'bad_id', 'not_a_module', 'busy', 'module_web_install_disabled']) {
@@ -4471,7 +4471,7 @@ test('Eigenes Modul hinzufuegen: adminOnly, am Ende, Fehler je reason lokalisier
   // Schalter-Toast die Install-Abbildung (PATCH enabled:true kann 409 busy und
   // 503 not_writable nennen, Review Runde 4).
   const activeSrc = await readFile(new URL('../public/settings/pages/modules-active.js', import.meta.url), 'utf8');
-  assert.match(activeSrc, /import \{ deleteErrorText, installErrorText \} from '\/settings\/module-install-errors\.js'/);
+  assert.match(activeSrc, /import \{ deleteErrorText, installErrorText \} from '\/settings\/module-install-errors\.ts'/);
   assert.match(activeSrc, /showToast\(error\?\.data\?\.reason \? deleteErrorText\(error\)/, 'Loeschen-Toast');
   assert.match(activeSrc, /showToast\(error\?\.data\?\.reason \? installErrorText\(error\)/, 'Schalter-Toast');
   assert.equal(installErrorText({ status: 400, data: { reason: 'new_thing', error: 'Server says' }, message: 'Server says' }),
@@ -5377,7 +5377,7 @@ const APPEARANCE_PREFS = {
 /** Rendert das Blatt Darstellung mit diesen Preferences und liefert das Markup. */
 async function renderAppearance(preferences, role = 'admin') {
   const { render } = await import('/settings/pages/personal-appearance.js');
-  const { resetPreferencesCache } = await import('/settings/preferences-cache.js');
+  const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
   const prev = { window: globalThis.window, document: globalThis.document, api: globalThis.__apiStub };
   globalThis.window = { yuvomi: { showToast() {} }, addEventListener() {}, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
   globalThis.document = fakeDocument();
@@ -5472,7 +5472,7 @@ test('C4: ein Mitglied sieht die Waehrung nur lesend, ein Admin die Auswahl', as
 
 test('R21 S9c: die Hinweiszeile folgt der Auswahl und der Automatik', async () => {
   const { refreshDataLanguageOptions, refreshTimezone } = await import('/settings/pages/personal-appearance.js');
-  const { resetPreferencesCache } = await import('/settings/preferences-cache.js');
+  const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
   const el = () => ({ html: '', textContent: '', replaceChildren() { this.html = ''; }, insertAdjacentHTML(_p, h) { this.html += h; } });
   const nodes = { '#data-language-select': el(), '#data-language-hint': el(), '#timezone-select': el(), '#timezone-hint': el() };
   const container = { querySelector: (sel) => nodes[sel] ?? null };

@@ -2495,7 +2495,7 @@ test('administration-domain leaves exist and export async render functions', () 
     // (preferences-cache, weather-location) - nie über rohes fetch.
     assert.match(
       source,
-      /import \{ api(?:,\s*auth)? \} from '\/api\.js'|from '\/settings\/(?:preferences-cache|weather-location)\.js'/,
+      /import \{ api(?:,\s*auth)? \} from '\/api\.js'|from '\/settings\/(?:preferences-cache|weather-location)\.ts'/,
       `${file} must import the shared API client`,
     );
   }
@@ -2586,7 +2586,7 @@ test('personal-calendar leaf owns only the per-user event defaults', () => {
 // requestLocation samt Koordinatenvalidierung lag zweimal im Baum
 // (Critique 2026-07-27).
 test('beide Wetter-Blätter rendern dasselbe Standortformular', () => {
-  const shared = read('../public/settings/weather-location.js');
+  const shared = read('../public/settings/weather-location.ts');
   for (const field of ['lat', 'lon', 'city', 'units', 'auto-locate', 'locate-btn']) {
     assert.match(shared, new RegExp(`id="\\$\\{scope\\}-${field}"|id: \`\\$\\{scope\\}-${field}\``));
   }
@@ -2597,7 +2597,7 @@ test('beide Wetter-Blätter rendern dasselbe Standortformular', () => {
   // Genau ein requestLocation im ganzen Settings-Baum.
   const owners = walkFrontendFiles('../public/settings/')
     .filter((path) => /function requestLocation\(/.test(read(path)));
-  assert.deepEqual(owners, ['../public/settings/weather-location.js']);
+  assert.deepEqual(owners, ['../public/settings/weather-location.ts']);
 
   for (const leaf of ['admin-weather', 'personal-weather']) {
     const source = read(`../public/settings/pages/${leaf}.js`);
@@ -12042,7 +12042,7 @@ test('Settings-Schalter kommen aus createToggleRow, nicht aus handgeschriebenem 
 test('Settings-Blätter lesen und schreiben Preferences über den geteilten Cache', () => {
   const offenders = [];
   for (const path of walkFrontendFiles('../public/settings/')) {
-    if (path.endsWith('preferences-cache.js')) continue;
+    if (path.endsWith('preferences-cache.ts')) continue;
     const src = read(path);
     for (const match of src.matchAll(/api\.(get|put)\(\s*['"]\/preferences['"]/g)) {
       offenders.push(`${path}:${src.slice(0, match.index).split('\n').length}`);
@@ -12050,7 +12050,7 @@ test('Settings-Blätter lesen und schreiben Preferences über den geteilten Cach
   }
   assert.deepEqual(offenders, [], 'getPreferences()/savePreferences() aus preferences-cache.js verwenden');
 
-  const cache = read('../public/settings/preferences-cache.js');
+  const cache = read('../public/settings/preferences-cache.ts');
   assert.match(cache, /export function resetPreferencesCache\(/);
   // Der Cache muss beim Schreiben fallen, sonst rendert das nächste Blatt einen
   // Stand, den der Server nicht mehr hat.
@@ -12067,10 +12067,10 @@ test('jedes Settings-Blatt importiert die geteilten Helfer, die es aufruft', () 
   const sharedModules = [
     'settings/components.js',
     'components/toggle-row.ts',
-    'settings/preferences-cache.js',
-    'settings/weather-location.js',
+    'settings/preferences-cache.ts',
+    'settings/weather-location.ts',
     'shell/module-order.ts',
-    'settings/currency.js',
+    'settings/currency.ts',
     'components/currency-select.ts',
     'utils/region-presets.ts',
   ];
@@ -22360,12 +22360,12 @@ const SERVER_TEXT_OWNERS = new Set([
 // des Kalender-Managers sind abgeraeumt (calendar 7 -> 5), danach Speichern,
 // ICS-Zuruecksetzen und die drei Loeschwege eines Termins (calendar 5 -> 0).
 //
-// `settings/module-install-errors.js` liest den Text nur noch an EINER Stelle,
+// `settings/module-install-errors.ts` liest den Text nur noch an EINER Stelle,
 // und bewusst: `bad_manifest` setzt die Angabe des Modul-Laders (welches Feld
 // in module.json fehlt) in einen uebersetzten Satz - eine Angabe zum Modul fuer
 // den, der es installiert, kein Satz an seiner Stelle (#1909).
 const SERVER_TEXT_OPEN = new Map([
-  ['settings/module-install-errors.js', 1],
+  ['settings/module-install-errors.ts', 1],
 ]);
 
 test('der Leser fuer den Servertext sieht jede Schreibweise und keinen Kommentar (#1909)', () => {
@@ -23293,7 +23293,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
     'pages/login.js', 'pages/setup.js', 'pages/join.js', 'pages/reset-password.js',
     'pages/forgot-password.js', 'pages/split-expenses.js',
     'settings/pages/personal-account.js', 'settings/pages/admin-family.js',
-    'settings/passkeys.js', // Current Yuvomi password for inline reauthentication.
+    'settings/passkeys.ts', // Current Yuvomi password for inline reauthentication.
   ]);
   const root = fileURLToPath(new URL('../public/', import.meta.url));
   const offenders = [];

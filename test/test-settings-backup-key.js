@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tempDir } from './tmp-dir.js';
 
-const { backupKeyFieldHtml, keyFieldAfterError, keyFieldDescribedBy, encodeBackupKey } = await import('../public/settings/backup-key.js');
+const { backupKeyFieldHtml, keyFieldAfterError, keyFieldDescribedBy, encodeBackupKey } = await import('../public/settings/backup-key.ts');
 
 function describedIds(html) {
   const input = html.match(/<input[^>]*id="backup-restore-key"[^>]*>/s)?.[0];
@@ -288,7 +288,7 @@ test('Fehlertext: der Grund wird zum uebersetzten Text, nicht zur englischen Ser
 });
 
 test('Fehlertext: jeder bekannte Grund hat einen eigenen Key, ein unbekannter den allgemeinen', async () => {
-  const { restoreErrorText } = await import('../public/settings/backup-key.js');
+  const { restoreErrorText } = await import('../public/settings/backup-key.ts');
   // Der Stub von t() liefert den Key; mehrteilige Texte kommen als Folge von Keys.
   const expected = {
     backup_key_required: ['settings.backupRestoreErrorKeyRequired'],

@@ -27,14 +27,14 @@ import { esc } from '/utils/html.js';
 import { captureOpenContext, confirmModal, isModalContextCurrent } from '/components/modal.js';
 import { moduleDisplayLabel } from '/utils/extension-i18n.js';
 import { createDisclosure, createRetryState, createStatusSummary, settingRowHtml } from '/settings/components.js';
-import { installErrorText } from '/settings/module-install-errors.js';
+import { installErrorText } from '/settings/module-install-errors.ts';
 import { loadErrorSentence } from '/utils/friendly-error.js';
 
 const ACTIVE_MODULES_PATH = '/settings/modules/active';
 const MODULES_GUIDE_URL = 'https://github.com/ulsklyc/yuvomi/blob/main/MODULES.md';
 const DEFAULT_MAX_ZIP_MB = 20;
 
-// Die Abbildung reason -> Meldung liegt in /settings/module-install-errors.js,
+// Die Abbildung reason -> Meldung liegt in /settings/module-install-errors.ts,
 // weil auch der Loeschen-Toast in modules-active.js sie braucht. Hier
 // re-exportiert, damit Tests und Aufrufer sie weiter an dieser Stelle finden.
 export { installErrorText };

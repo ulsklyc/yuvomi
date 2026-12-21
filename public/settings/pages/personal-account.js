@@ -1,6 +1,6 @@
 import { api, auth } from '/api.js';
-import { renderPasskeyCard } from '/settings/passkeys.js';
-import { renderSignInChanges, signInChangesCardHtml } from '/settings/sign-in-changes.js';
+import { renderPasskeyCard } from '/settings/passkeys.ts';
+import { renderSignInChanges, signInChangesCardHtml } from '/settings/sign-in-changes.ts';
 import {
   isDateInputValid,
   parseDateInput,
@@ -15,7 +15,7 @@ import { settingRowHtml } from '/settings/components.js';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
 import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.js';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.js';
-import { bindSignedInDevices, signedInDevicesCardHtml } from '/settings/signed-in-devices.js';
+import { bindSignedInDevices, signedInDevicesCardHtml } from '/settings/signed-in-devices.ts';
 
 function avatarHtml(user, className = 'settings-avatar') {
   const safeName = esc(user?.display_name || '');

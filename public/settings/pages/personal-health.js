@@ -2,7 +2,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.js';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.js';
+import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { VITAL_METRICS } from '/utils/health-vitals.js';
 import { canUseFasting } from '/permissions.js';
 import { errorSentence } from '/utils/friendly-error.js';

@@ -874,10 +874,10 @@ const REASONS_READ_BY_A_PAGE = new Map([
   // Installieren, Loeschen und Einschalten eines Moduls mit einem API-Token:
   // beide Blaetter (Eigenes Modul hinzufuegen, Aktive Module) nehmen den Satz
   // aus dieser Datei.
-  ['module_session_required', 'settings/module-install-errors.js'],
+  ['module_session_required', 'settings/module-install-errors.ts'],
   // Der Betreiber hat MODULES_ALLOW_WEB_INSTALL nicht gesetzt (DECISIONS.md 12):
   // das Blatt zeigt dann den Weg von Hand, mit demselben Satzvorrat.
-  ['module_web_install_disabled', 'settings/module-install-errors.js'],
+  ['module_web_install_disabled', 'settings/module-install-errors.ts'],
 ]);
 
 const REASONS_WITHOUT_SENTENCE = new Set([
