@@ -14,7 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { COPY_LIST, NOT_COPIED, OFFLINE_EXCLUDED, matchesEntry } from '../scripts/build/static-files.ts';
+import { CLASSIC_SCRIPTS, COPY_LIST, FACADES, NOT_COPIED, OFFLINE_EXCLUDED, matchesEntry } from '../scripts/build/static-files.ts';
 import { copiedFiles, sourceFiles } from '../scripts/build/vite-plugins.ts';
 import { withoutHtmlComments } from './source-text.js';
 import { DIST, distModules } from './dist-build.js';
@@ -98,4 +98,54 @@ test('jeder Verweis von index.html und offline.html ausser Modulen zeigt auf ein
   assert.deepEqual(built, source, 'dist/index.html laedt andere Blaetter, Icons oder Skripte als die Quelle');
   const hashed = refsOf(readFileSync(DIST + 'index.html', 'utf8')).filter((url) => url.startsWith('/assets/'));
   assert.deepEqual(hashed, [], 'Vite hat Tags aus <head> verarbeitet, die die Kopierliste liefert');
+});
+
+/**
+ * Module, die noch auf der obersten Ebene von public/ liegen, bis R4 sie nach
+ * TypeScript bringt (docs/plans/2026-12-20-phase-4-rest.md). Die Liste
+ * schrumpft nur: ein umgezogenes Modul faellt hier heraus, ein neues .js
+ * daneben ist entweder ein klassisches Skript (CLASSIC_SCRIPTS) oder gehoert
+ * als .ts in einen Ordner.
+ */
+const TOP_LEVEL_JS_PENDING = ['nav-icons.js', 'permissions.js', 'push.js', 'reminders.js', 'router.js', 'rrule-ui.js', 'sw-register.js'];
+
+test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten, Kopierliste und die oberste Ebene', () => {
+  /** @param {string} rel */
+  const json = (rel) => JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
+  // Das eigene Projekt prueft genau diese Dateien, gegen ES5 und mit checkJs.
+  const classic = json('../public/tsconfig.classic.json');
+  /** @type {string[]} */
+  const projectFiles = classic.files;
+  assert.deepEqual(projectFiles.filter((f) => f.endsWith('.js')).map((f) => f.replace(/^\.\//, '')).sort(), [...CLASSIC_SCRIPTS].sort(),
+    'public/tsconfig.classic.json prueft andere Dateien als CLASSIC_SCRIPTS (scripts/build/static-files.ts)');
+  assert.equal(classic.compilerOptions.checkJs, true, 'tsconfig.classic.json: checkJs');
+  assert.equal(classic.compilerOptions.strict, true, 'tsconfig.classic.json: strict');
+  assert.deepEqual(classic.compilerOptions.lib, ['es2015', 'dom'], 'tsconfig.classic.json: die Skripte vor der Untergrenze laufen auch auf einem alten Browser, keine API juenger als ES2015');
+  /** @type {Array<{ path: string }>} */
+  const references = json('../tsconfig.json').references;
+  assert.ok(references.some((r) => r.path === './public/tsconfig.classic.json'), 'npm run typecheck (tsc --build) erreicht tsconfig.classic.json nicht');
+  /** @type {string[]} */
+  const appExclude = json('../public/tsconfig.json').exclude;
+  for (const file of CLASSIC_SCRIPTS) {
+    assert.ok(appExclude.includes(`./${file}`), `${file}: public/tsconfig.json prueft es ein zweites Mal, gegen esnext`);
+    assert.match(readFileSync(PUBLIC + file, 'utf8'), /^\/\/ @ts-check\n/, `${file}: ohne // @ts-check in der ersten Zeile`);
+    assert.ok(COPY_LIST.some((entry) => entry.path === file), `${file}: nicht auf der Kopierliste`);
+  }
+  // Was die HTML-Seiten klassisch laden, steht auf der Liste - und umgekehrt.
+  const loaded = new Set();
+  for (const page of ['index.html', 'offline.html', 'browser-too-old.html']) {
+    for (const m of withoutHtmlComments(readFileSync(PUBLIC + page, 'utf8')).matchAll(/<script\b([^>]*)>/gi)) {
+      if (/type="module"/i.test(m[1])) continue;
+      const src = m[1].match(/\bsrc="\/([^"]+)"/i)?.[1];
+      assert.ok(src, `${page}: ein klassisches Skript ohne src: ${m[0]}`);
+      loaded.add(src);
+    }
+  }
+  assert.deepEqual([...loaded].sort(), [...CLASSIC_SCRIPTS, 'lucide.min.js'].sort(),
+    'die HTML-Seiten laden andere klassische Skripte als CLASSIC_SCRIPTS (plus das Icon-Buendel)');
+  // Die oberste Ebene: klassische Skripte, Fassaden, Worker-Vorlage, Icon-Buendel, und was noch umzieht.
+  for (const file of TOP_LEVEL_JS_PENDING) assert.ok(files.includes(file), `${file} ist umgezogen - aus TOP_LEVEL_JS_PENDING streichen`);
+  const expected = [...CLASSIC_SCRIPTS, ...FACADES.filter((f) => !f.includes('/')), 'sw.js', 'lucide.min.js', ...TOP_LEVEL_JS_PENDING];
+  assert.deepEqual(files.filter((rel) => !rel.includes('/') && rel.endsWith('.js')).sort(), expected.sort(),
+    'ein neues .js auf der obersten Ebene von public/: ein klassisches Skript gehoert nach CLASSIC_SCRIPTS, ein Modul als .ts in einen Ordner');
 });

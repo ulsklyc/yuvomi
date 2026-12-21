@@ -23,7 +23,7 @@
  *      "Werte inline" hat ein Verfallsdatum an beiden Enden: der Anlass - kein
  *      App-Stylesheet - und die Gleichheit der Werte).
  * Ausfuehren: npm run test:browser-floor-page
- * Abhaengigkeiten: keine (liest Quelltexte, fuehrt die Probe in node:vm aus)
+ * Abhaengigkeiten: acorn (devDependency); liest Quelltexte, fuehrt die Probe in node:vm aus
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,8 +31,9 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
+import { parse } from 'acorn';
 import { eachRule } from './css-rules.js';
-import { withoutCommentsKeepingLines, withoutHtmlComments } from './source-text.js';
+import { withoutHtmlComments } from './source-text.js';
 import { COPY_LIST, copyEntryFor } from '../scripts/build/static-files.ts';
 
 const REPO = new URL('../', import.meta.url);
@@ -51,88 +52,74 @@ const STATIC_PAGES = ['public/browser-too-old.html', 'public/offline.html'];
  * ────────────────────────────────────────────────────────────────────────── */
 
 /**
- * ES2015+-Formen, die ein Browser an der ES5-Grenze nicht parst. Eine Naeherung
- * ueber den Text (ohne Kommentare und Literale), keine Parserpruefung: sie
- * trifft die Schreibweisen, die man in einer kleinen Datei hinschreibt.
- */
-const ES2015_FORMS = [
-  { form: 'Pfeilfunktion (=>)', pattern: /=>/ },
-  { form: 'const', pattern: /\bconst\b/ },
-  { form: 'let', pattern: /\blet(?:\s+[\w$]|\s*[[{])/ },
-  { form: 'class', pattern: /\bclass\b/ },
-  { form: 'Spread/Rest (...)', pattern: /\.\.\./ },
-  { form: 'for...of', pattern: /\bfor\s*\([^)]*\bof\b/ },
-  { form: 'async/await', pattern: /\basync\s+function\b|\basync\s*\(|\bawait\b/ },
-  { form: 'import/export', pattern: /^\s*(?:import|export)\b|\bimport\s*\(/m },
-  { form: 'Optional Chaining (?.)', pattern: /\?\.(?!\d)/ },
-  { form: 'Nullish Coalescing (??)', pattern: /\?\?/ },
-  { form: 'Potenz (**)', pattern: /\*\*/ },
-  // Review auf #2640: `function (a = 1) { var o = { m() {} }; var {b} = o; }`
-  // blieb gruen. Default-Parameter, Methoden-Kurzform und Destrukturierung.
-  { form: 'Default-Parameter', pattern: /\bfunction\b[\w$\s]*\([^)]*[^=!<>]=(?!=)[^)]*\)/ },
-  { form: 'Methoden-Kurzform', pattern: /[{,]\s*(?!(?:if|for|while|switch|catch|function|with|return)\b)[\w$]+\s*\([^)]*\)\s*\{/ },
-  { form: 'Destrukturierung', pattern: /\b(?:var|let|const)\s*[[{]|\bfunction\b[\w$\s]*\((?:[^)]*,)?\s*[[{]|(?:^|[;{}(])\s*\(?\s*[[{][\w$\s,:]*[\]}]\s*=(?!=)/m },
-];
-
-/**
- * Template-Literale: ein Backtick im Code, nicht in einem String.
+ * Ein Browser an der ES5-Grenze parst nur ES5. acorn mit `ecmaVersion: 5`
+ * ist genau dieser Parser (devDependency mit exaktem Pin): klein, ohne
+ * Abhaengigkeiten, das Standardwerkzeug fuer eine ES-Versionspruefung. Er
+ * meldet die erste Stelle, die ein ES5-Parser nicht versteht, mit Zeile und
+ * Spalte - jede Form, auch die Kurzform-Eigenschaft `{ a }`, die eine
+ * Naeherung ueber den Text nie ganz traf.
  * @param {string} source
+ * @returns {string[]}  leer, oder die eine Stelle als "Zeile:Spalte Meldung"
  */
-function hasTemplateLiteral(source) {
-  const code = withoutCommentsKeepingLines(source)
-    .replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g, '""');
-  return code.includes('`');
+function es5Findings(source) {
+  try {
+    parse(source, { ecmaVersion: 5, sourceType: 'script' });
+    return [];
+  } catch (error) {
+    assert.ok(error instanceof SyntaxError, `acorn warf etwas anderes als einen Syntaxfehler: ${String(error)}`);
+    return [error.message];
+  }
 }
 
-/**
- * Die ES2015+-Formen einer Quelle, je Form einmal.
- * @param {string} source
- */
-function es2015Findings(source) {
-  const code = withoutCommentsKeepingLines(source, { blankLiterals: true });
-  const found = ES2015_FORMS.filter(({ pattern }) => pattern.test(code)).map(({ form }) => form);
-  if (hasTemplateLiteral(source)) found.push('Template-Literal');
-  return found;
-}
-
-test('Leser: erkennt ES2015+-Formen, nicht ihre Doppelgaenger in Kommentaren und Strings (erfundene Faelle)', () => {
-  assert.deepEqual(es2015Findings('var a = function (x) { return x; };'), []);
-  assert.deepEqual(es2015Findings('var f = (x) => x;'), ['Pfeilfunktion (=>)']);
-  assert.deepEqual(es2015Findings('const a = 1;'), ['const']);
-  assert.deepEqual(es2015Findings('let a = 1;'), ['let']);
-  assert.deepEqual(es2015Findings('class A {}'), ['class']);
-  assert.deepEqual(es2015Findings('f(...xs);'), ['Spread/Rest (...)']);
-  assert.deepEqual(es2015Findings('for (var x of xs) {}'), ['for...of']);
-  assert.deepEqual(es2015Findings('var s = `a`;'), ['Template-Literal']);
-  assert.deepEqual(es2015Findings('var v = a?.b;'), ['Optional Chaining (?.)']);
-  assert.deepEqual(es2015Findings('var v = a ?? b;'), ['Nullish Coalescing (??)']);
-  assert.deepEqual(es2015Findings('import x from "/x.js";'), ['import/export']);
-  assert.deepEqual(es2015Findings('var f = function (a = 1) {};'), ['Default-Parameter']);
-  assert.deepEqual(es2015Findings('function g(a, b = {}) { return b; }'), ['Default-Parameter']);
-  assert.deepEqual(es2015Findings('var o = { m() { return 1; } };'), ['Methoden-Kurzform']);
-  assert.deepEqual(es2015Findings('var o = { a: 1, m(x) {} };'), ['Methoden-Kurzform']);
-  assert.deepEqual(es2015Findings('var {b} = o;'), ['Destrukturierung']);
-  assert.deepEqual(es2015Findings('var [x, y] = list;'), ['Destrukturierung']);
-  assert.deepEqual(es2015Findings('function h({ a }) { return a; }'), ['Destrukturierung']);
-  assert.deepEqual(es2015Findings('function h(a) { ({ a } = o); }'), ['Destrukturierung']);
-  // Der Mutant aus dem Review, als Ganzes.
-  assert.deepEqual(es2015Findings('(function (a = 1) { var o = { m() {} }; var {b} = o; })();'),
-    ['Default-Parameter', 'Methoden-Kurzform', 'Destrukturierung']);
+test('Leser: acorn ecmaVersion 5 lehnt jede ES2015+-Form ab, ES5 und ihre Doppelgaenger nicht (erfundene Faelle)', () => {
+  const ES2015 = [
+    'var f = (x) => x;',
+    'const a = 1;',
+    'let a = 1;',
+    'class A {}',
+    'f(...xs);',
+    'var b = [...xs];',
+    'for (var x of xs) {}',
+    'async function g() {}',
+    'function* g() {}',
+    'import x from "/x.js";',
+    'var a = import("/x.js");',
+    'var s = `a`;',
+    'var v = a?.b;',
+    'var v = a ?? b;',
+    'var x = 2 ** 3;',
+    'var n = 1n;',
+    'var r = /a/u;',
+    'var f = function (a = 1) {};',
+    'var o = { m() { return 1; } };',
+    'var o = { [k]: 1 };',
+    'var o = { a };',
+    'var {b} = o;',
+    'var [x, y] = list;',
+    'function h({ a }) { return a; }',
+    // Der Mutant aus dem Review auf #2640, als Ganzes.
+    '(function (a = 1) { var o = { m() {} }; var {b} = o; })();',
+  ];
+  for (const source of ES2015) {
+    const found = es5Findings(source);
+    assert.equal(found.length, 1, `${source}: als ES5 durchgegangen`);
+    assert.match(found[0], /\(\d+:\d+\)$/, `${source}: ohne Stelle: ${found[0]}`);
+  }
+  assert.deepEqual(es5Findings('var s = 1;\nconst a = 2;'), ["The keyword 'const' is reserved (2:0)"]);
   // Erlaubt: dieselben Zeichen in Kommentaren, Strings und Regex-Literalen,
-  // der Ternaer-Operator mit einer Zahl, `letter` als Bezeichner.
-  assert.deepEqual(es2015Findings([
+  // der Ternaer-Operator mit einer Zahl, `letter` als Bezeichner, ES5-Getter.
+  assert.deepEqual(es5Findings([
     '// const a = () => `x`;',
     '/* class A { ...b } */',
     "var s = 'a => b, const, `tick`, ...rest';",
     'var r = /=>/.test(s);',
     'var v = ok ?.5 : 1;',
     'var letter = 1; letter = 2;',
-    // ES5-Doppelgaenger: Vergleich in Klammern, Bloecke nach if/for/while,
-    // Objekt- und Array-Literale, Getter, Zuweisung an ein Element.
     'function k(a, b) { if (a == b) { return a !== b; } for (var i = 0; i < 1; i++) { while (b) { b = 0; } } }',
-    'var o = { a: 1, b: [1, 2], c: function () {} }; var g = { get x() { return 1; } };',
+    'var o = { a: 1, b: [1, 2], c: function () {}, "d-e": 3, 4: 5 }; var g = { get x() { return 1; } };',
     'var list = [1, 2]; list[0] = 3; o.a = { x: 1 };',
     'try { k(); } catch (e) { k(); }',
+    'var w = { from: from, to: to };',
   ].join('\n')), []);
 });
 
@@ -145,7 +132,7 @@ test('alle fuenf klassischen Skripte, die auf der Hinweisseite oder vor ihr lauf
   assert.deepEqual(notice, ['/browser-floor.js', '/night-hours.js', '/theme-init.js', '/lang-init.js', '/static-page-title.js'],
     'die Skripte der Hinweisseite - eine neue Datei hier gehoert in diese Pruefung');
   for (const src of notice) {
-    assert.deepEqual(es2015Findings(read(`public${src}`)), [], `${src} traegt Syntax ueber ES5`);
+    assert.deepEqual(es5Findings(read(`public${src}`)), [], `${src} traegt Syntax ueber ES5`);
   }
 });
 
@@ -153,7 +140,7 @@ test('die Probe ist eine klassische ES5-Datei, die node parst', () => {
   assert.ok(existsSync(new URL(PROBE, REPO)), `${PROBE} fehlt`);
   const check = spawnSync(process.execPath, ['--check', fileURLToPath(new URL(PROBE, REPO))], { encoding: 'utf8' });
   assert.equal(check.status, 0, `node --check ${PROBE}: ${check.stderr}`);
-  assert.deepEqual(es2015Findings(read(PROBE)), [], `${PROBE} traegt Syntax, die ein zu alter Browser nicht parst`);
+  assert.deepEqual(es5Findings(read(PROBE)), [], `${PROBE} traegt Syntax, die ein zu alter Browser nicht parst`);
 });
 
 /**
@@ -250,7 +237,7 @@ test('die Hinweisseite ist statisch: kein Modul, kein App-Stylesheet, die Probe 
       assert.ok(src, `${file}: kein Inline-Skript (CSP script-src 'self'): ${tag}`);
       assert.doesNotMatch(tag, /\b(?:async|defer)\b/, `${file}: ${src} laeuft blockierend`);
       const source = read(`public${src}`);
-      assert.deepEqual(es2015Findings(source), [], `${file} laedt ${src}, und das traegt Syntax ueber ES5`);
+      assert.deepEqual(es5Findings(source), [], `${file} laedt ${src}, und das traegt Syntax ueber ES5`);
     }
   }
   // Die Hinweisseite laedt die Probe als erstes Skript, aber nur mit dem
