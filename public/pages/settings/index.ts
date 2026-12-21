@@ -1,10 +1,10 @@
 /**
- * Modul: Einstellungen (Settings) — Controller
- * Zweck: Dünner Controller für die Settings-Sektion. Löst Auth-Refresh,
- *        State-Migration, Rollen-Guards und die Wahl des Ziel-Blatts auf und
- *        delegiert das Rendern vollständig an die Settings-Shell. Jede
- *        seitenspezifische Logik (inkl. API-Endpunkte) lebt in den Blatt-Modulen.
- * Abhängigkeiten: /api.js, /settings/registry.ts, /settings/shell/index.ts
+ * Module: Settings - controller
+ * Purpose: Thin controller for the settings section. Resolves auth refresh,
+ *          state migration, role guards and the choice of the target sheet and
+ *          delegates all rendering to the settings shell. Every page-specific
+ *          logic (including API endpoints) lives in the sheet modules.
+ * Dependencies: /api.js, /settings/registry.ts, /settings/shell/index.ts
  */
 
 import { auth } from '/api.js';
@@ -14,22 +14,22 @@ import {
   filterSettingsDomains,
   findSettingsLeaf,
   movedSettingsUrl,
-  readStoredSettingsDestination, settingsOverviewShown, markSettingsOverviewEntry,
+  readStoredSettingsDestination, settingsOverviewShown, markSettingsOverviewEntry, type SettingsUser,
 } from '/settings/registry.ts';
 import { renderSettingsShell } from '/settings/shell/index.ts';
 
 const SETTINGS_ROOT = '/settings';
 const ACCOUNT_LEAF = '/settings/personal/account';
 const SYNC_CALENDAR_LEAF = '/settings/modules/calendar-sync';
-const SYNC_CALENDAR_SECTION = 'sync-calendar'; // seit R23 ein eigenes Blatt (D14)
-const OVERVIEW_VIEWS = new Set(['domains', 'domain']);
+const SYNC_CALENDAR_SECTION = 'sync-calendar'; // since R23 its own sheet (D14)
+const OVERVIEW_VIEWS = new Set<string | null>(['domains', 'domain']);
 
-// Container der zuletzt gemounteten Shell — Basis für das Soft-Update (update()).
-let mountedContainer = null;
-// Sprache der zuletzt gerenderten Shell; ein Wechsel erzwingt vollen Re-Render.
-let renderedLocale = null;
+// Container of the last mounted shell - the basis for the soft update (update()).
+let mountedContainer: HTMLElement | null = null;
+// Language of the last rendered shell; a change forces a full re-render.
+let renderedLocale: string | null = null;
 
-async function refreshUser(user) {
+async function refreshUser(user: SettingsUser | null | undefined): Promise<SettingsUser | null | undefined> {
   if (user) return user;
 
   try {
@@ -41,17 +41,17 @@ async function refreshUser(user) {
   return user;
 }
 
-// Aufgerufen aus render(), waehrend der Router noch in navigate() steckt (dort
-// waere ein direkter navigate()-Aufruf ein No-op): History sofort korrigieren,
-// die Navigation auf den naechsten Macrotask verschieben.
-function redirectTo(target) {
+// Called from render() while the router is still inside navigate() (there a direct
+// navigate() call would be a no-op): correct the history at once and move the
+// navigation to the next macrotask.
+function redirectTo(target: string): void {
   history.replaceState({ path: target }, '', target);
   setTimeout(() => {
     window.yuvomi?.navigate(target, false);
   }, 0);
 }
 
-export async function render(container, { user } = {}) {
+export async function render(container: HTMLElement, { user }: { user?: SettingsUser | null } = {}): Promise<void> {
   try {
     mountedContainer = container;
     renderedLocale = getLocale();
@@ -61,8 +61,8 @@ export async function render(container, { user } = {}) {
     const query = new URLSearchParams(window.location.search);
     const view = query.get('view');
 
-    // OAuth-Callback (?sync_ok / ?sync_error) landet auf /settings und gehört in
-    // das Kalender-Sync-Blatt, das den Banner aus der Query rendert.
+    // OAuth callback (?sync_ok / ?sync_error) lands on /settings and belongs in the
+    // calendar sync sheet, which renders the banner from the query.
     const hasOAuthResult = query.has('sync_ok') || query.has('sync_error');
 
     if (path === SETTINGS_ROOT) {
@@ -74,9 +74,9 @@ export async function render(container, { user } = {}) {
         }
       }
 
-      // Zuletzt besuchtes Blatt wiederherstellen; ohne gespeichertes Ziel bleibt
-      // es bei der Übersicht, statt den ersten Besuch wortlos in einem Formular
-      // landen zu lassen (Critique 2026-07-27).
+      // Restore the last visited sheet; without a stored target it stays on the
+      // overview, instead of letting the first visit silently land in a form
+      // (Critique 2026-07-27).
       const destination = OVERVIEW_VIEWS.has(view) || settingsOverviewShown(history.state)
         ? null
         : readStoredSettingsDestination(currentUser);
@@ -94,22 +94,22 @@ export async function render(container, { user } = {}) {
       return;
     }
 
-    // Direkter Aufruf eines Blatts: Rollen-Guard + Persistenz.
+    // Direct call of a sheet: role guard + persistence.
     const leaf = findSettingsLeaf(path, currentUser);
     if (!leaf) {
       sessionStorage.setItem('yuvomi:settings:notice', 'accessRedirected');
       await redirectTo(ACCOUNT_LEAF);
       return;
     }
-    // Verschobenes Blatt oder ausgemusterte Option: aufs heutige Blatt samt
-    // Abschnitt (S2); die uebrigen Parameter (OAuth-Ergebnis) reisen mit.
+    // Moved sheet or retired option: to today's sheet with its section (S2); the
+    // other parameters (OAuth result) travel along.
     const moved = movedSettingsUrl(path, window.location.search);
     if (leaf.path !== path || moved) { await redirectTo(moved ?? leaf.path); return; }
 
     try {
       sessionStorage.setItem(SETTINGS_STORAGE_KEY, leaf.path);
     } catch {
-      // Persistenz ist optional; ein fehlschlagender Storage darf nichts blockieren.
+      // Persistence is optional; a failing storage must not block anything.
     }
 
     await renderSettingsShell(container, { user: currentUser, leaf, query });
@@ -119,15 +119,15 @@ export async function render(container, { user } = {}) {
   }
 }
 
-// Soft-Navigation innerhalb der Einstellungen (vom Router aufgerufen): tauscht
-// nur den Detailbereich der bestehenden Shell aus — Sidebar bleibt montiert,
-// keine Slide-Transition, kein erneuter Auth-Refresh. Rückgabe false signalisiert
-// dem Router, regulär (voll) zu rendern (Root-Redirect, OAuth, unbekanntes Blatt).
-export async function update({ user, path, query } = {}) {
+// Soft navigation inside the settings (called by the router): swaps only the detail
+// area of the existing shell - the sidebar stays mounted, no slide transition, no new
+// auth refresh. Returning false tells the router to render in full (root redirect,
+// OAuth, unknown sheet).
+export async function update({ user, path, query }: { user?: SettingsUser | null; path?: string; query?: URLSearchParams } = {}): Promise<boolean> {
   if (!mountedContainer?.isConnected) return false;
 
-  // Bei locale-changed bliebe inkrementell die Sidebar/der Seitenkopf in der alten
-  // Sprache — ein Locale-Wechsel erzwingt daher ein volles Neu-Rendern der Shell.
+  // With a locale change an incremental update would leave sidebar and page header in the
+  // old language - so a locale change forces a full re-render of the shell.
   const currentLocale = getLocale();
   const localeChanged = renderedLocale !== currentLocale;
   renderedLocale = currentLocale;
@@ -137,7 +137,7 @@ export async function update({ user, path, query } = {}) {
   const hasOAuthResult = search.has('sync_ok') || search.has('sync_error');
 
   if (path === SETTINGS_ROOT) {
-    if (hasOAuthResult) return false; // sonst folgt /settings der Adresse (R22, D2)
+    if (hasOAuthResult) return false; // otherwise /settings follows the address (R22, D2)
     const domainId = view === 'domain' ? search.get('domain') : null;
     const domains = filterSettingsDomains(user);
     const resolvedView = view === 'domain' && domains.some((domain) => domain.id === domainId)
@@ -155,13 +155,13 @@ export async function update({ user, path, query } = {}) {
   }
 
   const leaf = findSettingsLeaf(path, user);
-  // Verschoben (Blatt oder Option): nicht inkrementell, der reguläre Pfad leitet um.
-  if (!leaf || leaf.path !== path || movedSettingsUrl(path, search)) return false;
+  // Moved (sheet or option): not incremental; the regular path redirects.
+  if (!leaf || leaf.path !== path || movedSettingsUrl(path as string, search)) return false;
 
   try {
     sessionStorage.setItem(SETTINGS_STORAGE_KEY, leaf.path);
   } catch {
-    // Persistenz ist optional; ein fehlschlagender Storage darf nichts blockieren.
+    // Persistence is optional; a failing storage must not block anything.
   }
 
   await renderSettingsShell(mountedContainer, { user, leaf, query: search, incremental: !localeChanged });

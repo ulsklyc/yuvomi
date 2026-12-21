@@ -3,35 +3,51 @@
  */
 import { swapRegion } from '/utils/content-swap.js';
 import { resetPreferencesCache } from '../preferences-cache.ts';
-import { filterSettingsDomains, findSettingsLeaf, firstSettingsSheet } from '../registry.ts';
+import { filterSettingsDomains, findSettingsLeaf, firstSettingsSheet, type SettingsLeaf, type SettingsUser } from '../registry.ts';
 import { hydrateIcons } from './common.ts';
 import { createNavigation, revealActiveNavigationLink, updateNavigationActiveState } from './navigation.ts';
 import { renderOverview, revealOverviewSection } from './overview.ts';
 import { renderToolbar } from './leaf-header.ts';
 import { SECTION_WAIT_MS, awaitSections, renderLeafContent, revealSectionsInOrder } from './leaf.ts';
 
-/**
- * LISTE + DETAIL AB DER SPLIT-SCHWELLE (S3). Ob die Seitenleiste steht,
- * entscheidet das CSS (settings.css, `@container settings-surface`), nicht
- * diese Datei - wie beim Baustein (utils/master-detail.js): `matchMedia`
- * kennt keine Container Queries, und eine zweite Schwelle hier liefe der im
- * Stylesheet davon. Gefragt wird die gerechnete Darstellung der Seitenleiste.
- */
-function isSplit(shell) {
-  const navigation = shell?.querySelector(':scope > .settings-shell__navigation');
-  return Boolean(navigation?.isConnected) && getComputedStyle(navigation).display !== 'none';
+/** The options of renderSettingsShell. */
+interface SettingsShellOptions {
+  user: SettingsUser | null | undefined;
+  leaf?: SettingsLeaf | null;
+  view?: string | null;
+  domainId?: string | null;
+  query?: URLSearchParams;
+  incremental?: boolean;
 }
 
-let splitObserver = null;
+/** The user and the domain that decide which sheet is preselected. */
+interface PreselectScope {
+  user: SettingsUser | null | undefined;
+  domainId: string | null;
+}
 
 /**
- * DAS ERSTE BLATT VORWAEHLEN (S3, L2): am Desktop gibt es keine Wurzel-Liste
- * neben der Seitenleiste - die WAERE dieselbe Liste zweimal. Ohne Blatt in der
- * Adresse zeigt die rechte Spalte deshalb das erste Blatt (des Bereichs aus
- * `?view=domain&domain=x`, sonst Konto). `replaceState`, kein neuer
- * History-Eintrag, kein Fokuswechsel; mobil nie - dort IST die Liste die Seite.
+ * LIST + DETAIL FROM THE SPLIT THRESHOLD ON (S3). Whether the sidebar is shown is
+ * decided by the CSS (settings.css, `@container settings-surface`), not by this
+ * file - like the building block (utils/master-detail.js): `matchMedia` does not
+ * know container queries, and a second threshold here would drift away from the
+ * one in the stylesheet. What is asked is the computed display of the sidebar.
  */
-function preselectSheet(container, { user, domainId }) {
+function isSplit(shell: Element | null | undefined): boolean {
+  const navigation = shell?.querySelector<HTMLElement>(':scope > .settings-shell__navigation');
+  return Boolean(navigation?.isConnected) && getComputedStyle(navigation as HTMLElement).display !== 'none';
+}
+
+let splitObserver: ResizeObserver | null = null;
+
+/**
+ * PRESELECT THE FIRST SHEET (S3, L2): on desktop there is no root list next to the
+ * sidebar - that WOULD be the same list twice. Without a sheet in the address the
+ * right column therefore shows the first sheet (of the area from
+ * `?view=domain&domain=x`, otherwise the account). `replaceState`, no new history
+ * entry, no focus change; never on mobile - there the list IS the page.
+ */
+function preselectSheet(container: HTMLElement, { user, domainId }: PreselectScope): boolean {
   const sheet = firstSettingsSheet(user, domainId);
   if (!sheet) return false;
   history.replaceState({ ...(history.state ?? {}), path: sheet.path }, '', sheet.path);
@@ -41,11 +57,11 @@ function preselectSheet(container, { user, domainId }) {
 }
 
 /**
- * Wird das Fenster breiter, waehrend die Wurzel-Liste steht, rutscht sie in
- * die Seitenleiste - und rechts gehoert ein Blatt hin. Umgekehrt bleibt das
- * Blatt stehen: mobil ist ein Blatt mit Zurueck genau die Push-Navigation.
+ * If the window gets wider while the root list is showing, the list slides into
+ * the sidebar - and a sheet belongs on the right. Conversely the sheet stays: on
+ * mobile a sheet with a back link is exactly the push navigation.
  */
-function watchSplit(container, page, { user, domainId }) {
+function watchSplit(container: HTMLElement, page: HTMLElement, { user, domainId }: PreselectScope): void {
   splitObserver?.disconnect();
   splitObserver = null;
   if (typeof ResizeObserver !== 'function') return;
@@ -62,18 +78,18 @@ function watchSplit(container, page, { user, domainId }) {
 }
 
 /**
- * DIE SEITENLEISTE KLEBT UNTER DEM KOPF, NICHT DARUNTER (Re-Critique
- * 2026-10-16). Seit der Kopf am Desktop den Modulnamen traegt (D8), klebt er
- * 69px hoch ueber dem Scrollport. Die Leiste klebte weiter bei `--space-4`:
- * gescrollt lagen ihre ersten 53px unter dem Kopf, in Ruhe ragte sie 69px
- * unter das Fenster, und der aktive Link eines Modul-Blatts stand bei y=929
- * von 900 - `revealActiveNavigationLink` hielt ihn nur in der Leiste sichtbar,
- * nicht im Fenster. Gemessen statt als Token, wie im Inventar: der Kopf
- * bricht in langen Locales um und ist unter 1024px ein anderer.
+ * THE SIDEBAR STICKS BELOW THE HEAD, NOT UNDER IT (re-critique 2026-10-16). Since
+ * the head on desktop carries the module name (D8), it sticks above the scrollport,
+ * 69px tall. The sidebar still stuck at `--space-4`: scrolled, its first 53px lay
+ * under the head, at rest it reached 69px below the window, and the active link of
+ * a module sheet stood at y=929 of 900 - `revealActiveNavigationLink` only kept it
+ * visible in the sidebar, not in the window. Measured rather than taken from a
+ * token, as in the inventory: the head wraps in long locales and is a different
+ * height below 1024px.
  */
-let headObserver = null;
+let headObserver: ResizeObserver | null = null;
 
-function watchHeadBlock(page, toolbar) {
+function watchHeadBlock(page: HTMLElement, toolbar: HTMLElement): void {
   headObserver?.disconnect();
   headObserver = null;
   const sync = () => page.style.setProperty('--settings-head-block', `${toolbar.offsetHeight}px`);
@@ -91,41 +107,40 @@ function watchHeadBlock(page, toolbar) {
 }
 
 /**
- * @param {HTMLElement} container
- * @param {{ user: any, leaf?: ReturnType<typeof findSettingsLeaf>, view?: string | null, domainId?: string | null, query?: URLSearchParams, incremental?: boolean }} options
+ * @param container
+ * @param options
  */
-export async function renderSettingsShell(container, {
+export async function renderSettingsShell(container: HTMLElement, {
   user,
   leaf = null,
   view = null,
   domainId = null,
   query = new URLSearchParams(),
   incremental = false,
-}) {
+}: SettingsShellOptions): Promise<void> {
   const domains = filterSettingsDomains(user);
   const activeLeaf = leaf?.path ? findSettingsLeaf(leaf.path, user) : null;
 
-  // Inkrementell: Wenn bereits eine Shell montiert ist, bleiben Seitenkopf und
-  // Sidebar stehen - wir tauschen nur den Aktivzustand und den Detailbereich.
-  const existingShell = incremental ? container.querySelector('.settings-shell') : null;
-  let shell;
-  let content;
+  // Incremental: if a shell is already mounted, the page header and the sidebar
+  // stay - we only swap the active state and the detail area.
+  const existingShell = incremental ? container.querySelector<HTMLElement>('.settings-shell') : null;
+  let shell: HTMLElement;
+  let content: HTMLElement;
 
   if (existingShell) {
     shell = existingShell;
-    content = shell.querySelector('.settings-shell__content');
+    content = shell.querySelector<HTMLElement>('.settings-shell__content')!;
     updateNavigationActiveState(
       shell.querySelector('.settings-shell__navigation'),
       activeLeaf,
     );
   } else {
-    // Frische Shell: der geteilte Preferences-Cache gilt genau fuer einen
-    // Settings-Besuch.
+    // Fresh shell: the shared preferences cache applies to exactly one settings visit.
     resetPreferencesCache();
 
-    // Kopf und Koerper sind Geschwister: der Kopf ist full-bleed und polstert
-    // sich ueber --page-inline-pad selbst (#577), der Koerper traegt dieselbe
-    // Kante. Die Seite ist der Container, an dem die Split-Schwelle misst.
+    // Header and body are siblings: the header is full-bleed and pads itself via
+    // --page-inline-pad (#577), the body carries the same edge. The page is the
+    // container the split threshold measures against.
     const page = document.createElement('div');
     page.className = 'settings-page';
 
@@ -146,36 +161,35 @@ export async function renderSettingsShell(container, {
     page.append(toolbar, body);
     container.replaceChildren(page);
     watchHeadBlock(page, toolbar);
-    // Sidebar-Icons einmalig bei der Montage hydrieren; die Detail-Icons werden
-    // pro Render separat (nur im Content-Bereich) hydriert.
+    // Sidebar icons are hydrated once at mount; the detail icons are hydrated
+    // separately on each render (only in the content area).
     hydrateIcons(navigation);
     requestAnimationFrame(() => revealActiveNavigationLink(navigation));
   }
 
-  const page = shell.closest('.settings-page');
+  const page = shell.closest<HTMLElement>('.settings-page');
   const wasLeaf = Boolean(page?.classList.contains('settings-page--leaf'));
-  // Die Ebene markieren (Titelhierarchie, Kopf). Beim Drill-down erst IM
-  // Wechsel (Critique R21): vorher stand die Marke schon im alten Bild.
+  // Mark the level (title hierarchy, header). On drill-down only IN the transition
+  // (Critique R21): before, the mark already stood in the old picture.
   const markLeaf = () => page?.classList.toggle('settings-page--leaf', Boolean(activeLeaf));
-  // DRILL-DOWN MIT RICHTUNG (Critique R18, Bewegung). Ohne Seitenleiste ist die
-  // Uebersicht die Seite und ein Blatt eine Ebene tiefer - der Wechsel war ein
-  // harter Schnitt (gemessen mobil: 0 Animationen, der Soft-Update-Zweig des
-  // Routers startet keine View Transition). Hinein kommt das Blatt von der
-  // Seite, zu der man geht (+1), zurueck die Uebersicht von der anderen (-1);
-  // der Helfer spiegelt in RTL und laesst unter reduzierter Bewegung nur die
-  // Blende. Neben der Seitenleiste (Split) gibt es keine Ebene: dort bleibt die
-  // Blattwechsel-Blende aus renderLeafContent. Der erste Aufbau kommt mit der
-  // Seitenblende des Routers.
+  // DRILL-DOWN WITH DIRECTION (Critique R18, motion). Without the sidebar the
+  // overview is the page and a sheet one level deeper - the change was a hard cut
+  // (measured on mobile: 0 animations, the soft-update branch of the router starts
+  // no View Transition). Going in, the sheet comes from the side of the page you
+  // are going to (+1), going back the overview comes from the other side (-1); the
+  // helper mirrors in RTL and under reduced motion keeps only the fade. Next to the
+  // sidebar (split) there is no level: there the leaf-change fade from
+  // renderLeafContent applies. The first build comes with the page fade of the router.
   const drill = existingShell && !isSplit(shell) && wasLeaf !== Boolean(activeLeaf)
     ? (activeLeaf ? 1 : -1)
     : 0;
   if (!drill) markLeaf();
-  const toolbar = page?.querySelector(':scope > .page-toolbar');
+  const toolbar = page?.querySelector<HTMLElement>(':scope > .page-toolbar');
 
   const focusDomain = view === 'domain'
     ? domains.find((entry) => entry.id === domainId)
     : null;
-  // Die Wurzel am Desktop: erstes Blatt statt einer zweiten Liste (S3).
+  // The root on desktop: first sheet instead of a second list (S3).
   if (!activeLeaf && page && isSplit(shell) && preselectSheet(container, { user, domainId: focusDomain?.id ?? null })) return;
 
   const leafDomain = activeLeaf
@@ -188,24 +202,22 @@ export async function renderSettingsShell(container, {
   }
 
   if (activeLeaf && leafDomain) {
-    // Kopf zuerst: der Rueckweg steht, bevor das Blatt geladen ist.
-    // Die Bewegung haengt am TRAEGER und startet vor dem Laden: der synchrone
-    // Teil von renderLeafContent setzt Kopf und Blatt noch in diesem Takt ein,
-    // das Blatt gleitet also mit seinem Geruest herein, nicht erst nach den
-    // Abschnitten.
+    // Header first: the way back stands before the sheet has loaded.
+    // The motion hangs on the CARRIER and starts before loading: the synchronous
+    // part of renderLeafContent places header and sheet in this same tick, so the
+    // sheet glides in with its scaffolding, not only after the sections.
     //
-    // SEIT R19 MIT ALTEM BILD (swapRegion, utils/content-swap.js): hinein
-    // schiebt sich das Blatt ueber die Uebersicht, zurueck schiebt es sich
-    // hinaus - vorher kam nur das neue Bild 8px von der Seite, die alte Ebene
-    // war schlagartig weg. Der synchrone Teil laeuft im Wechsel, das Laden
-    // danach wie bisher.
+    // SINCE R19 WITH THE OLD PICTURE (swapRegion, utils/content-swap.js): going in,
+    // the sheet slides over the overview; going back, it slides out. Before, only
+    // the new picture came in 8px from the edge, and the old level was simply gone.
+    // The synchronous part runs in the transition, loading afterwards as before.
     //
-    // SEIT R21 OHNE ZWISCHENBILD: das neue Bild wartet auf das Blatt
-    // (hoechstens FIRST_RENDER_WAIT_MS, swapRegion), und der Kopf blendet an
-    // Ort und Stelle ueber (`fade`). Vorher stand im ersten Frame schon
-    // "< Einstellungen" ueber der auf zwei Zeilen gekappten Uebersicht.
+    // SINCE R21 WITHOUT AN INTERMEDIATE PICTURE: the new picture waits for the sheet
+    // (at most FIRST_RENDER_WAIT_MS, swapRegion), and the header fades in place
+    // (`fade`). Before, the first frame already showed "< Settings" above the
+    // overview, cut to two lines.
     if (drill) {
-      let loading = null;
+      let loading: Promise<void> | null = null;
       await swapRegion(content, () => {
         markLeaf();
         if (toolbar) renderToolbar(toolbar, content, { activeLeaf, domain: leafDomain });
@@ -222,7 +234,7 @@ export async function renderSettingsShell(container, {
   const paintOverview = () => {
     renderOverview(content, domains, user);
     hydrateIcons(content);
-    if (toolbar) renderToolbar(toolbar, content, {});
+    if (toolbar) renderToolbar(toolbar, content, {} as Parameters<typeof renderToolbar>[2]);
   };
   if (drill) {
     await swapRegion(content, () => {
@@ -234,5 +246,5 @@ export async function renderSettingsShell(container, {
   if (page) watchSplit(container, page, { user, domainId: focusDomain?.id ?? null });
 }
 
-/** Nur fuer Tests (test-settings-navigation.js). */
+/** Only for tests (test-settings-navigation.js). */
 export const __test = { awaitSections, SECTION_WAIT_MS, revealActiveNavigationLink, renderLeafContent, revealSectionsInOrder };

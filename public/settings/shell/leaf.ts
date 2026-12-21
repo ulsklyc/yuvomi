@@ -5,56 +5,53 @@ import { t } from '/i18n.js';
 import { renderSkeletonList, placeSkeletonUntilContent } from '/utils/skeleton.js';
 import { createRetryState } from '../components.ts';
 import { watchLeafForms } from '../dirty-guard.ts';
-import { settingsSheetSections } from '../registry.ts';
+import { settingsSheetSections, type SettingsDomain, type SettingsLeaf, type SettingsSection, type SettingsUser } from '../registry.ts';
 import { hydrateIcons } from './common.ts';
 import { createBreadcrumb, createLeafHeader, createModuleStatus } from './leaf-header.ts';
 import { revealSettingsOption, sheetSectionId, revealSheetSection, createSheetJump, syncJumpLabels } from './reveal.ts';
 
-// Unter dieser Schwelle ist ein Blatt gefuehlt sofort da; ein Skelett waere
-// dort nur ein Aufblitzen.
+// Below this threshold a leaf feels instant; a skeleton would only flash there.
 const SKELETON_DELAY_MS = 120;
 
 /**
- * So lange wartet die Shell hoechstens auf die Abschnitte eines Blatts, bevor
- * sie zurueckkehrt. Der Router haelt waehrend eines Soft-Updates seine
- * Navigationssperre, bis renderSettingsShell aufloest: ein haengender Abschnitt
- * (Push ohne Service Worker, Re-Critique 2026-09-28, A7 P1-2) nahm damit JEDER
- * weiteren Navigation den Weg. Das Blatt wird trotzdem fertig, nur im
- * Hintergrund.
+ * So long the shell waits at most for the sections of a leaf before it returns.
+ * The router holds its navigation lock during a soft update until
+ * renderSettingsShell resolves: a hanging section (push without a service worker,
+ * re-critique 2026-09-28, A7 P1-2) would have taken EVERY further navigation down
+ * that path. The leaf still finishes, just in the background.
  */
 export const SECTION_WAIT_MS = 4000;
 
 /**
- * Wartet auf alle Abschnitte, aber hoechstens SECTION_WAIT_MS. `onSettled`
- * laeuft genau einmal, sobald ALLE stehen - ohne Haenger also noch vor der
- * Rueckkehr, wie bisher.
- * @param {Promise<unknown>[]} pending
- * @param {() => void} onSettled
- * @returns {Promise<void>}
+ * Waits for all sections, but at most SECTION_WAIT_MS. `onSettled` runs exactly
+ * once, as soon as ALL are in - without a hang therefore still before the return,
+ * as before.
+ * @param pending
+ * @param onSettled
  */
-export function awaitSections(pending, onSettled) {
+export function awaitSections(pending: Promise<unknown>[], onSettled: () => void): Promise<void> {
   const settled = Promise.allSettled(pending).then(() => onSettled());
-  let timer;
-  const cap = new Promise((resolve) => { timer = setTimeout(resolve, SECTION_WAIT_MS); });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cap = new Promise<void>((resolve) => { timer = setTimeout(resolve, SECTION_WAIT_MS); });
   return Promise.race([settled, cap]).finally(() => clearTimeout(timer));
 }
 
 /**
- * Rendert EINEN Abschnitt in seinen Traeger. Ein Fehler bleibt im Abschnitt:
- * scheitert die Kalender-Synchronisation, stehen die Termin-Vorgaben darueber
- * trotzdem (vorher war ein Blatt ein Abschnitt, und der Fehler nahm das Blatt).
+ * Renders ONE section into its carrier. An error stays in the section: if the
+ * calendar sync fails, the event defaults above it still stand (before, a sheet
+ * was one section and the error took the whole sheet along).
  */
-async function renderSheetSection(host, section, user, query) {
-  const loadAndRender = async ({ focusRetry = false } = {}) => {
+async function renderSheetSection(host: HTMLElement, section: SettingsSection, user: SettingsUser | null | undefined, query: URLSearchParams | undefined): Promise<void> {
+  const loadAndRender = async ({ focusRetry = false }: { focusRetry?: boolean } = {}): Promise<void> => {
     try {
       const module = await section.loader();
       if (typeof module.render !== 'function') throw new TypeError('Settings leaf must export render()');
       host.replaceChildren();
       await module.render(host, { user, query, section: section.scope });
       hydrateIcons(host);
-      // Jeder fertige Abschnitt zieht seine Sprungmarke nach - auch einer, der
-      // erst nach der Wartefrist des Blatts ankommt.
-      syncJumpLabels(host.closest?.('.settings-leaf'));
+      // Every finished section pulls its jump mark along - also one that only
+      // arrives after the leaf's wait has run out.
+      syncJumpLabels(host.closest?.<HTMLElement>('.settings-leaf'));
     } catch (error) {
       console.error(`[Settings] Failed to render ${section.id}:`, error);
       const retryState = createRetryState({
@@ -64,7 +61,7 @@ async function renderSheetSection(host, section, user, query) {
       host.replaceChildren(retryState);
       hydrateIcons(host);
       if (focusRetry) {
-        const retryButton = retryState.querySelector('.settings-retry-state__button');
+        const retryButton = retryState.querySelector<HTMLButtonElement>('.settings-retry-state__button');
         requestAnimationFrame(() => {
           if (retryButton?.isConnected && host.contains(retryButton)) {
             retryButton.focus({ preventScroll: true });
@@ -77,34 +74,34 @@ async function renderSheetSection(host, section, user, query) {
 }
 
 /**
- * EIN BLATT JE MODUL (S1): Statuszeile, dann die Abschnitte "Fuer mich", dann
- * "Fuer den Haushalt". Jeder Abschnitt ist ein frueheres Blatt mit seinem
- * eigenen Loader und rendert in seinen eigenen Traeger - dieselben Endpunkte,
- * dieselben Schluessel, nur ein anderer Ort. Die Reichweiten-Ueberschriften
- * stehen nur auf Modulblaettern: im Konto ist alles meins, im Haushalt alles
- * des Haushalts, und die Ueberschrift saegte dort nur Platz ab.
+ * ONE SHEET PER MODULE (S1): status line, then the sections "For me", then
+ * "For the household". Each section is an earlier sheet with its own loader and
+ * renders into its own carrier - the same endpoints, the same keys, only another
+ * place. The scope headings stand only on module sheets: in the account everything
+ * is mine, in the household everything belongs to the household, and the heading
+ * only sawed off room there.
  */
-export async function renderLeafContent(content, leaf, domain, user, query) {
-  // Den Fokus nur nachziehen, wenn er schon in den Einstellungen lag (Klick in
-  // der Seitenleiste, Breadcrumb, Suchtreffer, Vor/Zurueck). Eine Vorwahl ohne
-  // Geste (S3) nimmt ihn niemandem weg.
+export async function renderLeafContent(content: HTMLElement, leaf: SettingsLeaf, domain: SettingsDomain, user: SettingsUser | null | undefined, query: URLSearchParams | undefined): Promise<void> {
+  // Only pull the focus along if it already lay in the settings (click in the
+  // sidebar, breadcrumb, search hit, back/forward). A preselection without a
+  // gesture (S3) takes it from nobody.
   const page = content.closest('.settings-page');
   const quiet = !page?.contains(document.activeElement);
-  // Der mobile Rueckweg steht nicht hier, sondern im klebenden Kopf
-  // (renderToolbar): als Textlink im Inhalt scrollte er mit weg.
+  // The mobile way back is not here, but in the sticky head (renderToolbar): as a
+  // text link in the content it scrolled away with the content.
   const breadcrumb = createBreadcrumb(domain, leaf);
 
-  // Der Leaf-Header wird zentral aus der Registry gerendert (Prio 5/B1): die
-  // Abschnitte liefern nur noch Content.
+  // The leaf header is rendered centrally from the registry (prio 5/B1): the
+  // sections deliver only content now.
   const header = createLeafHeader(leaf, user);
-  const heading = header.querySelector('.settings-leaf-header__title');
+  const heading = header.querySelector<HTMLElement>('.settings-leaf-header__title')!;
 
   const leafContainer = document.createElement('div');
   leafContainer.className = 'settings-leaf';
-  // DER BLATTWECHSEL BLENDET (R14, A7 P3): er schnitt hart, waehrend jeder
-  // andere Wechsel der App ueberblendet. Nur ein WECHSEL - der erste Aufbau
-  // kommt schon mit der Seitenblende des Routers. Die neuen Knoten tragen die
-  // Klasse, also laeuft die Animation je Wechsel neu (settings.css).
+  // THE LEAF CHANGE FADES (R14, A7 P3): it used to cut hard, while every other
+  // change in the app cross-faded. Only a CHANGE counts - the first build comes
+  // with the page fade of the router. The new nodes carry the class, so the
+  // animation runs anew on each change (settings.css).
   const swapping = Boolean(content.querySelector(':scope > .settings-leaf'));
   content.replaceChildren(breadcrumb, header, leafContainer);
   if (swapping) {
@@ -112,35 +109,33 @@ export async function renderLeafContent(content, leaf, domain, user, query) {
   }
 
   const sections = settingsSheetSections(leaf, user);
-  // REICHWEITEN-UEBERSCHRIFTEN NUR, WO ES ZWEI REICHWEITEN GIBT (R19,
-  // Critique 2026-10-16: "gestapelte Ueberschriften"). Ein Modulblatt mit nur
-  // EINER Reichweite trug sie trotzdem - "Fuer den Haushalt" ueber
-  // "Essensplan" ueber "Sichtbare Mahlzeiten": drei Koepfe, von denen der
-  // oberste nichts unterschied. Ob ein Blatt ganz dem Haushalt gehoert, sagt
-  // dort schon die Statuszeile darueber.
+  // SCOPE HEADINGS ONLY WHERE THERE ARE TWO SCOPES (R19, Critique 2026-10-16:
+  // "stacked headings"). A module sheet with only ONE scope still carried them -
+  // "For the household" above "Meal plan" above "Visible meals": three heads, of
+  // which the top one distinguished nothing. Whether a sheet belongs entirely to
+  // the household is already said by the status line above it.
   const scoped = Boolean(leaf.module) && new Set(sections.map((section) => section.scope)).size > 1;
   const status = createModuleStatus(leaf, user);
   if (status) leafContainer.appendChild(status);
-  // Sprungmarken (R16): nur in Blaettern mit mehr als drei Abschnitten.
+  // Jump marks (R16): only in sheets with more than three sections.
   if (!heading.id) heading.id = `settings-sheet-title-${leaf.id}`;
   const jump = createSheetJump(leaf, user, leafContainer, heading.id);
   if (jump) {
-    // Die Marken nehmen ihren Namen aus den Ueberschriften der Abschnitte, und
-    // die stehen erst nach dem Laden: bis dahin haelt die Zeile ihren Platz,
-    // ohne den Rueckfallnamen kurz zu zeigen (settings.css).
+    // The marks take their names from the headings of the sections, and those only
+    // appear after loading: until then the row keeps its place without briefly
+    // showing the fallback name (settings.css).
     jump.classList.add('settings-sheet-jump--pending');
     leafContainer.appendChild(jump);
-    // Die Marken nennen, was im Blatt steht - mobil ersetzen sie die
-    // Beschreibung im Bild (settings.css, `.settings-leaf-header--jump`).
+    // The marks name what is in the sheet - on mobile they replace the description
+    // in the header (settings.css, `.settings-leaf-header--jump`).
     header.classList.add('settings-leaf-header--jump');
   }
 
-  /** @type {Array<[HTMLDivElement, ReturnType<typeof settingsSheetSections>[number]]>} */
-  const hosts = [];
+  const hosts: Array<[HTMLDivElement, SettingsSection]> = [];
   for (const scope of ['mine', 'household']) {
     const inScope = sections.filter((section) => section.scope === scope);
     if (!inScope.length) continue;
-    let parent = leafContainer;
+    let parent: HTMLElement = leafContainer;
     if (scoped) {
       const group = document.createElement('section');
       group.className = `settings-scope settings-scope--${scope}`;
@@ -166,12 +161,12 @@ export async function renderLeafContent(content, leaf, domain, user, query) {
     }
   }
 
-  // Der Blattwechsel laedt Module und danach deren Daten. aria-busy gilt
-  // sofort; das Skelett kommt erst nach einer kurzen Frist, damit ein Blatt aus
-  // dem Modul-Cache nicht kurz aufblitzt.
-  // Das Skelett raeumt sich selbst, sobald ein Abschnitt Inhalt hat - auch
-  // wenn der Abschnitt seinen Inhalt HINTER das Skelett haengt, statt den
-  // Traeger zu ersetzen (Critique R19, placeSkeletonUntilContent).
+  // The leaf change loads modules and then their data. aria-busy applies at once;
+  // the skeleton comes only after a short delay, so that a leaf from the module
+  // cache does not flash briefly.
+  // The skeleton clears itself as soon as a section has content - also when the
+  // section hangs its content BEHIND the skeleton instead of replacing the carrier
+  // (critique R19, placeSkeletonUntilContent).
   leafContainer.setAttribute('aria-busy', 'true');
   const reveal = revealSectionsInOrder(hosts.map(([host]) => host), leafContainer);
   const skeletonTimer = setTimeout(reveal.placeSkeleton, SKELETON_DELAY_MS);
@@ -179,8 +174,8 @@ export async function renderLeafContent(content, leaf, domain, user, query) {
   const finishLeaf = () => {
     clearTimeout(skeletonTimer);
     reveal.all();
-    // Kam das Blatt erst nach einem Wechsel zu Ende, steht schon ein anderes:
-    // dann weder Fokus noch Formularwache fuer ein abgehaengtes Blatt.
+    // If the leaf only finished after a change, another one is already standing:
+    // then neither focus nor the form guard for a detached leaf.
     if (!leafContainer.isConnected) return;
     leafContainer.removeAttribute('aria-busy');
     levelScopedHeadings(leafContainer);
@@ -189,9 +184,9 @@ export async function renderLeafContent(content, leaf, domain, user, query) {
     watchLeafForms(leafContainer);
     hydrateIcons(content);
 
-    // Ein Suchtreffer endet an der Option, eine Umleitung am Abschnitt, sonst die
-    // Ueberschrift des Blatts - ausser das Blatt wurde vorgewaehlt (S3): dann
-    // bleibt der Fokus, wo er war, wie bei jeder Vorwahl ohne Geste.
+    // A search hit ends at the option, a redirect at the section, otherwise the
+    // heading of the leaf - unless the leaf was preselected (S3): then the focus
+    // stays where it was, as with every preselection without a gesture.
     heading.tabIndex = -1;
     if (revealSettingsOption(leafContainer, query?.get?.('option'))) return;
     if (revealSheetSection(leafContainer, query?.get?.('section'))) return;
@@ -200,42 +195,42 @@ export async function renderLeafContent(content, leaf, domain, user, query) {
       if (!leafContainer.contains(document.activeElement)) heading.focus({ preventScroll: true });
     });
   };
-  // Nicht blockierend: ein haengender Abschnitt haelt weder die Shell noch die
-  // Navigationssperre des Routers (siehe SECTION_WAIT_MS).
+  // Not blocking: a hanging section holds neither the shell nor the router's
+  // navigation lock (see SECTION_WAIT_MS).
   await awaitSections(
     hosts.map(([host, section]) => renderSheetSection(host, section, user, query).finally(() => reveal.done(host))),
     finishLeaf,
   );
-  // Nach der Frist stehen die Marken in jedem Fall, notfalls mit dem
-  // Rueckfallnamen eines Abschnitts, der noch laedt - und jeder Abschnitt
-  // steht im Fluss, ein haengender mit seinem eigenen Skelett.
+  // After the wait the marks stand in any case, if need be with the fallback name
+  // of a section that is still loading - and every section stands in the flow, a
+  // hanging one with its own skeleton.
   clearTimeout(skeletonTimer);
   reveal.all({ skeletons: true });
   jump?.classList.remove('settings-sheet-jump--pending');
 }
 
 /**
- * EIN ABSCHNITT ERSCHEINT GANZ UND IN DER REIHENFOLGE DES BLATTS (Critique R22,
- * D4). Die Traeger standen leer im Blatt und fuellten sich, wie ihre Daten
- * kamen: jeder fertige Abschnitt schob die darunter weg (Kaltstart mobil
- * Mitglieder CLS 0,25, Kalender 0,53, Gesundheit 0,20; Desktop Kalender 0,13).
- * Jetzt liegt ein Traeger, bis sein render() fertig ist UND alle darueber
- * stehen, ausserhalb des Flusses (`[data-pending]`, settings.css: absolut,
- * unsichtbar, voll breit - er misst sich beim Aufbau wie im Fluss). Erscheinen
- * kann so nur, was unter allem Sichtbaren liegt, und nichts Sichtbares rueckt.
- * Ein Reichweitenblock folgt seinem ersten Traeger. Das Skelett steht an der
- * Kante zum ersten wartenden Traeger und ist bei jedem Schritt ein NEUER Knoten
- * - ein verschobenes Skelett waere selbst ein Sprung.
+ * A SECTION APPEARS WHOLE AND IN THE ORDER OF THE LEAF (Critique R22, D4). The
+ * carriers stood empty in the sheet and filled up as their data arrived: every
+ * finished section pushed the ones below it away (cold start on mobile: members
+ * CLS 0.25, calendar 0.53, health 0.20; desktop calendar 0.13). Now a carrier lies
+ * there until its render() is done AND all carriers above it stand, outside the
+ * flow (`[data-pending]`, settings.css: absolute, invisible, full width - it
+ * measures itself during the build as it does in the flow). Appearing can thus
+ * only be what lies under everything visible, and nothing visible moves.
+ * A scope block follows its first carrier. The skeleton stands at the edge to the
+ * first waiting carrier and is a NEW node at each step - a moved skeleton would
+ * itself be a jump.
  *
- * @param {HTMLElement[]} hosts  Traeger in Dokumentreihenfolge
- * @param {HTMLElement} leafContainer
+ * @param hosts carriers in document order
+ * @param leafContainer
  */
-export function revealSectionsInOrder(hosts, leafContainer) {
-  const finished = new Set();
+export function revealSectionsInOrder(hosts: HTMLElement[], leafContainer: HTMLElement) {
+  const finished = new Set<HTMLElement>();
   let next = 0;
-  let skeleton = null;
+  let skeleton: Element | null = null;
   let skeletonDue = false;
-  const show = (host) => {
+  const show = (host: HTMLElement) => {
     delete host.dataset.pending;
     const group = host.parentElement;
     if (group && group !== leafContainer) delete group.dataset.pending;
@@ -251,7 +246,7 @@ export function revealSectionsInOrder(hosts, leafContainer) {
     skeleton = anchor.previousElementSibling;
   };
   return {
-    done(host) {
+    done(host: HTMLElement) {
       finished.add(host);
       if (hosts[next] !== host) return;
       while (next < hosts.length && finished.has(hosts[next])) show(hosts[next++]);
@@ -274,20 +269,19 @@ export function revealSectionsInOrder(hosts, leafContainer) {
 }
 
 /**
- * DIE EBENE FOLGT DER TIEFE (R16, Stufenleiter des Einstellungsblatts).
+ * THE LEVEL FOLLOWS THE DEPTH (R16, step ladder of the settings sheet).
  *
- * Die Abschnitte eines Blatts bringen ihre Titel als <h2>/<h3> mit - richtig,
- * solange sie direkt unter dem Blatt stehen. In einem Blatt MIT Reichweiten
- * ("Fuer mich" / "Fuer den Haushalt", je eine <h2>) stehen sie eine Ebene
- * tiefer: im Kalender-Blatt gab es "Termine" zweimal als <h2>, auf derselben
- * Ebene wie die Reichweite, die sie unterscheidet. `aria-level` setzt die
- * Ebene im Baum, ohne dass 65 Abschnitts-Vorlagen ihren Tag kennen muessen;
- * die Groesse dazu steht in typography.css. Abschnitte bauen sich nach dem
- * Speichern neu - der Beobachter zieht nach.
+ * The sections of a leaf bring their titles as <h2>/<h3> - right, as long as they
+ * stand directly under the leaf. In a leaf WITH scopes ("For me" / "For the
+ * household", one <h2> each) they stand one level deeper: in the calendar sheet
+ * "Appointments" stood twice as an <h2>, on the same level as the scope that
+ * tells them apart. `aria-level` sets the level in the tree without the 65
+ * section templates having to know their tag; the size for it lives in
+ * typography.css. Sections rebuild after saving - the observer follows.
  */
-let scopedHeadingObserver = null;
+let scopedHeadingObserver: MutationObserver | null = null;
 
-function levelScopedHeadings(leafContainer) {
+function levelScopedHeadings(leafContainer: HTMLElement): void {
   scopedHeadingObserver?.disconnect();
   scopedHeadingObserver = null;
   if (!leafContainer?.querySelector?.('.settings-scope')) return;

@@ -11,20 +11,28 @@ import {
   settingsSheetsForDomain,
   settingsLeafLabel,
   settingsLeafDescription,
+  type SettingsDomain,
+  type SettingsLeaf,
+  type SettingsUser,
 } from '../registry.ts';
-import { createIcon, createLeafMark, hydrateIcons, createLink, resetSearchField } from './common.ts';
+import {
+  createIcon,
+  createLeafMark,
+  hydrateIcons,
+  createLink,
+  resetSearchField,
+} from './common.ts';
 
 /**
- * EINE gruppierte Liste aller Blaetter - die Wurzel der Einstellungen UNTER der
- * Split-Schwelle (Kopfregel mobil, 2026-09-26; Critique A7 P1). Darueber ist
- * dieselbe Liste die Seitenleiste, und rechts steht ein Blatt (S3).
+ * ONE GROUPED LIST OF ALL SHEETS - the root of the settings BELOW the split threshold (mobile header
+ * rule, 2026-09-26; Critique A7 P1). Above it the same list is the sidebar, and a sheet stands on the
+ * right (S3).
  *
- * DIE BEREICHSEBENE GIBT ES NICHT MEHR. Ein Deep-Link `?view=domain&domain=x`
- * (Breadcrumb, Rueckweg aus dem Blatt, alte Lesezeichen) landet auf derselben
- * Liste, gescrollt auf den Abschnitt - am Desktop auf dem ersten Blatt des
- * Bereichs.
+ * THE AREA LEVEL NO LONGER EXISTS. A deep link `?view=domain&domain=x` (breadcrumb, way back from a
+ * sheet, old bookmarks) lands on the same list, scrolled to the section - on the desktop on the first
+ * sheet of the area.
  */
-function createOverviewRow(entry, user) {
+function createOverviewRow(entry: SettingsLeaf, user: SettingsUser | null | undefined): HTMLAnchorElement {
   const link = createLink(entry.path, 'settings-overview__row');
   link.dataset.leafId = entry.id;
   link.appendChild(createLeafMark(entry, 'settings-overview__row-mark'));
@@ -48,18 +56,18 @@ function createOverviewRow(entry, user) {
   return link;
 }
 
-/** Id des Abschnitts eines Bereichs - Sprungziel der Deep-Links. */
-function overviewSectionId(domainId) {
+/** Id of an area's section - the jump target of the deep links. */
+function overviewSectionId(domainId: string): string {
   return `settings-domain-${domainId}`;
 }
 
-export function renderOverview(content, domains, user) {
+export function renderOverview(content: HTMLElement, domains: readonly SettingsDomain[], user: SettingsUser | null | undefined): HTMLElement {
   const overview = document.createElement('section');
   overview.className = 'settings-overview';
   overview.setAttribute('aria-label', t('settings.navigationLabel'));
 
-  // Trefferzahl der Kopf-Suche (Live-Region). Leer und versteckt, solange
-  // nicht gesucht wird.
+  // Hit count of the header search (live region). Empty and hidden while
+  // nothing is searched.
   const status = document.createElement('p');
   status.className = 'settings-overview__status';
   status.setAttribute('role', 'status');
@@ -79,8 +87,8 @@ export function renderOverview(content, domains, user) {
     const heading = document.createElement('h2');
     heading.className = 'settings-overview__heading';
     heading.id = `${section.id}-heading`;
-    // Ohne Glyphe (R24): die Gruppe spricht wie in der Spalte und der
-    // Seitenleiste, das Zeichen tragen ihre Blaetter.
+    // Without a glyph (R24): the group speaks as in the column and the sidebar,
+    // its sheets carry the mark.
     heading.textContent = domainLabel;
     section.setAttribute('aria-labelledby', heading.id);
 
@@ -92,10 +100,8 @@ export function renderOverview(content, domains, user) {
     overview.appendChild(section);
   }
 
-  // Treffer auf fruehere Blaetter (heute Abschnitte) und EINZELNE Optionen. Ein
-  // eigener Abschnitt unter den Blaettern, gefuellt nur waehrend der Suche: die
-  // Zeile nennt den Treffer und darunter sein Blatt, der Sprung landet an der
-  // Stelle.
+  // Hits on earlier sheets (today sections) and SINGLE options. Its own section below the sheets,
+  // filled only while searching: the row names the hit and below it its sheet; the jump lands on the spot.
   const optionsSection = document.createElement('section');
   optionsSection.className = 'settings-overview__section settings-overview__section--options';
   optionsSection.hidden = true;
@@ -114,11 +120,17 @@ export function renderOverview(content, domains, user) {
   return overview;
 }
 
-/** Nutzer der gerenderten Wurzel - die Suche filtert nach seinen Rechten. */
-const overviewUsers = new WeakMap();
+/** User of the rendered root - the search filters by their rights. */
+const overviewUsers = new WeakMap<HTMLElement, SettingsUser | null | undefined>();
 
-/** Treffer auf einen Abschnitt oder eine Option: die Beschriftung, darunter ihr Blatt. */
-function createOptionRow({ leaf, href, label }) {
+interface OptionRowOptions {
+  leaf: SettingsLeaf;
+  href: string;
+  label: string;
+}
+
+/** Hit on a section or an option: the label, below it its sheet. */
+function createOptionRow({ leaf, href, label }: OptionRowOptions): HTMLAnchorElement {
   const link = createLink(href, 'settings-overview__row settings-overview__row--option');
   link.dataset.leafId = leaf.id;
   link.appendChild(createLeafMark(leaf, 'settings-overview__row-mark'));
@@ -136,21 +148,20 @@ function createOptionRow({ leaf, href, label }) {
 }
 
 /**
- * Filtert die Liste der Wurzel nach der Kopf-Suche. Ein Abschnitt ohne Treffer
- * faellt mit weg, damit keine leeren Ueberschriften stehen bleiben; die Zahl
- * geht in die Live-Region, ein leeres Ergebnis nennt der geteilte Leerzustand.
- * Gesucht wird ueber dieselbe Funktion wie in der Seitenleiste (searchSettings).
+ * Filters the list of the root by the header search. A section without hits drops out too, so no
+ * empty headings remain; the count goes into the live region, an empty result is named by the shared
+ * empty state. Searching uses the same function as in the sidebar (searchSettings).
  */
-export function filterOverview(content, value) {
-  const overview = content.querySelector('.settings-overview');
+export function filterOverview(content: HTMLElement, value: string | null | undefined): void {
+  const overview = content.querySelector<HTMLElement>('.settings-overview');
   if (!overview) return;
   const query = String(value ?? '').trim();
   const hits = searchSettings(query, { user: overviewUsers.get(overview), translate: t });
-  const leafIds = new Set(hits.leaves.map((leaf) => leaf.id));
-  const status = overview.querySelector('.settings-overview__status');
-  for (const section of overview.querySelectorAll('.settings-overview__section:not(.settings-overview__section--options)')) {
+  const leafIds = new Set<string | undefined>(hits.leaves.map((leaf) => leaf.id));
+  const status = overview.querySelector<HTMLElement>('.settings-overview__status');
+  for (const section of overview.querySelectorAll<HTMLElement>('.settings-overview__section:not(.settings-overview__section--options)')) {
     let visible = 0;
-    for (const row of section.querySelectorAll('.settings-overview__row')) {
+    for (const row of section.querySelectorAll<HTMLElement>('.settings-overview__row')) {
       const match = !query || leafIds.has(row.dataset.leafId);
       row.hidden = !match;
       if (match) visible += 1;
@@ -158,23 +169,23 @@ export function filterOverview(content, value) {
     section.hidden = visible === 0;
   }
 
-  const optionsSection = overview.querySelector('.settings-overview__section--options');
+  const optionsSection = overview.querySelector<HTMLElement>('.settings-overview__section--options');
   const ordered = orderSettingsHits(hits, query, t);
   const extra = ordered
     .filter((hit) => hit.kind !== 'leaf')
     .map(({ kind, leaf, section, key, label }) => ({
       leaf,
       label,
-      href: kind === 'section' ? settingsSectionUrl(leaf, section.id) : settingsOptionUrl(leaf, key),
+      href: kind === 'section' ? settingsSectionUrl(leaf, section!.id) : settingsOptionUrl(leaf, key),
     }));
   if (optionsSection) {
-    const list = optionsSection.querySelector('.settings-overview__list');
+    const list = optionsSection.querySelector<HTMLElement>('.settings-overview__list')!;
     list.replaceChildren(...extra.map(createOptionRow));
     optionsSection.hidden = extra.length === 0;
     hydrateIcons(list);
-    // Heisst eine Option so wie das Gesuchte und kein Blatt (Rang, R24), steht
-    // ihr Abschnitt VOR den Blaettern: "passwort" zeigt zuerst "Passwort
-    // aendern", nicht Konto und E-Mail (SMTP), die nur ihre Beschreibung traf.
+    // If an option is named like the query and no sheet is (rank, R24), its section stands BEFORE the
+    // sheets: "passwort" shows "Passwort aendern" first, not Konto and E-Mail (SMTP), which only matched
+    // in their description.
     const firstLeaf = ordered.findIndex((hit) => hit.kind === 'leaf');
     const firstOther = ordered.findIndex((hit) => hit.kind !== 'leaf');
     const optionsFirst = firstOther >= 0 && (firstLeaf < 0 || firstOther < firstLeaf);
@@ -189,22 +200,22 @@ export function filterOverview(content, value) {
 
   if (!status) return;
   const count = hits.leaves.length + extra.length;
-  // OHNE TREFFER DER LEERZUSTAND DER APP (R24, G6-Einst-P3-5) - wie in der
-  // Seitenleiste; die Zahlzeile schweigt, der Leerzustand ist die Ansage.
+  // NO HITS, THE APP'S EMPTY STATE (R24, G6-Einst-P3-5) - as in the sidebar; the count line stays
+  // silent, the empty state is the announcement.
   status.hidden = !query || count === 0;
   status.textContent = query && count ? t('settings.searchResults', { count }) : '';
   const empty = emptyOf(overview);
   empty.hidden = !query || count > 0;
   empty.replaceChildren(...(query && !count ? [searchEmptyEl({
     query,
-    onReset: () => resetSearchField(document.getElementById('settings-search')),
+    onReset: () => resetSearchField(document.getElementById('settings-search') as HTMLInputElement | null),
   })] : []));
   if (query && !count) hydrateIcons(empty);
 }
 
-/** Der Platz des Leerzustands am Ende der Wurzel (legt ihn beim ersten Mal an). */
-function emptyOf(overview) {
-  let empty = overview.querySelector(':scope > .settings-overview__empty');
+/** The place of the empty state at the end of the root (creates it the first time). */
+function emptyOf(overview: HTMLElement): HTMLDivElement {
+  let empty = overview.querySelector<HTMLDivElement>(':scope > .settings-overview__empty');
   if (!empty) {
     empty = document.createElement('div');
     empty.className = 'settings-overview__empty';
@@ -215,13 +226,12 @@ function emptyOf(overview) {
 }
 
 /**
- * Scrollt die Wurzel auf den Abschnitt eines Bereichs (Deep-Link).
+ * Scrolls the root to the section of an area (deep link).
  *
- * NACH DEM ROUTER, NICHT IM RENDER: der Router setzt den Scrollport nach einer
- * Soft-Navigation erst NACH `update()` zurueck (router.js, Soft-Update) - ein
- * Sprung im Render waere sofort wieder kassiert.
+ * AFTER THE ROUTER, NOT IN THE RENDER: after a soft navigation the router resets the scroll port only
+ * AFTER `update()` (router.js, soft update) - a jump in the render would be undone at once.
  */
-export function revealOverviewSection(content, domainId) {
+export function revealOverviewSection(content: HTMLElement, domainId: string | null | undefined): void {
   if (!domainId) return;
   setTimeout(() => {
     const section = content.querySelector(`#${overviewSectionId(domainId)}`);

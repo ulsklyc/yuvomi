@@ -76,7 +76,7 @@ import {
 import {
   parseGraceDaysInput,
 } from '../public/settings/pages/modules-countdowns.js';
-import { healthSource, settingsShellSource } from './page-files.js';
+import { healthSource, settingsShellSource, settingsPageSource } from './page-files.js';
 
 const member = { role: 'member' };
 const admin = { role: 'admin' };
@@ -520,10 +520,7 @@ test('two-factor card: every line and the button row keep a token gap, in every 
 });
 
 test('settings reuse the authenticated router user instead of blocking on auth.me', async () => {
-  const source = await readFile(
-    new URL('../public/pages/settings/index.ts', import.meta.url),
-    'utf8',
-  );
+  const source = settingsPageSource();
 
   assert.match(
     source,
@@ -892,7 +889,7 @@ test('readStoredSettingsDestination liefert null bei leerem Speicher', () => {
 // nur ein vorhandenes Ziel loest eine Umleitung aus, alles andere faellt in den
 // Shell-Render mit 'domains'.
 test('der Settings-Controller rendert ohne gespeichertes Ziel die Uebersicht', async () => {
-  const source = await readFile(new URL('../public/pages/settings/index.ts', import.meta.url), 'utf8');
+  const source = settingsPageSource();
   assert.match(source, /if \(destination\) \{ await redirectTo\(destination\); return; \}/);
   assert.match(source, /view: known \? 'domain' : 'domains'/);
   assert.doesNotMatch(source, /await redirectTo\(readStoredSettingsDestination/);
@@ -908,7 +905,7 @@ test('der Settings-Controller rendert ohne gespeichertes Ziel die Uebersicht', a
  * Einstieg. Gemessen im Browser (s1/probes/settings.mjs): vorher C =
  * /settings/personal/appearance, nachher /settings mit Liste. */
 test('Zurueck aus einem Einstellungsblatt fuehrt auf die Uebersicht, nicht zurueck ins Blatt', async () => {
-  const source = await readFile(new URL('../public/pages/settings/index.ts', import.meta.url), 'utf8');
+  const source = settingsPageSource();
   const update = source.slice(source.indexOf('export async function update('));
   const root = update.slice(update.indexOf('if (path === SETTINGS_ROOT) {'), update.indexOf('const leaf = findSettingsLeaf'));
   assert.match(root, /if \(hasOAuthResult\) return false;/, 'nur das OAuth-Ergebnis braucht den vollen Weg');
@@ -962,10 +959,7 @@ test('every approved settings leaf is registered as an exact SPA route', async (
 });
 
 test('the live Settings controller contains no page-specific endpoint strings', async () => {
-  const source = await readFile(
-    new URL('../public/pages/settings/index.ts', import.meta.url),
-    'utf8',
-  );
+  const source = settingsPageSource();
   const forbiddenEndpoints = [
     '/preferences',
     '/auth/api-tokens',
@@ -1430,20 +1424,14 @@ test('der Blattwechsel zeigt einen Ladezustand statt eines leeren Kastens', asyn
 });
 
 test('the former Shopping category tab and handlers are absent from Settings', async () => {
-  const source = await readFile(
-    new URL('../public/pages/settings/index.ts', import.meta.url),
-    'utf8',
-  );
+  const source = settingsPageSource();
   assert.doesNotMatch(source, /data-panel="shopping"/);
   assert.doesNotMatch(source, /CATEGORY_I18N/);
   assert.doesNotMatch(source, /catLabel/);
 });
 
 test('the Settings controller delegates to the shell instead of rendering tab panels', async () => {
-  const source = await readFile(
-    new URL('../public/pages/settings/index.ts', import.meta.url),
-    'utf8',
-  );
+  const source = settingsPageSource();
   assert.match(source, /renderSettingsShell/);
   assert.match(source, /readStoredSettingsDestination/);
   assert.doesNotMatch(source, /settings-tab-panel/);
@@ -1451,10 +1439,7 @@ test('the Settings controller delegates to the shell instead of rendering tab pa
 });
 
 test('the Settings controller forces a full shell render when the locale changes', async () => {
-  const source = await readFile(
-    new URL('../public/pages/settings/index.ts', import.meta.url),
-    'utf8',
-  );
+  const source = settingsPageSource();
   // Locale muss aus i18n importiert und beim Mount sowie im Soft-Update verglichen
   // werden, damit ein Sprachwechsel die Sidebar/den Seitenkopf nicht stale lässt.
   assert.match(source, /import\s*\{\s*getLocale\s*\}\s*from\s*'\/i18n\.js'/);
@@ -3085,7 +3070,7 @@ test('S2: Mitglieder landen an ihren Abschnitten, Admin-Adressen bleiben zu', ()
 });
 
 test('S2: der Controller leitet Alt-Adressen samt Abschnitt und Parametern um', async () => {
-  const source = await readFile(new URL('../public/pages/settings/index.ts', import.meta.url), 'utf8');
+  const source = settingsPageSource();
   // Am Programm statt an der Schreibweise: der Controller fuehrt die Adresse
   // samt Parametern ueber movedSettingsUrl weiter.
   assert.deepEqual((await runSettingsController('/settings/sync/calendar', '?sync_ok=google')).replaced,

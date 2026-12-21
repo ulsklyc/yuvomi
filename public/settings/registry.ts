@@ -20,7 +20,7 @@ export const LEGACY_SETTINGS_STORAGE_KEY = 'yuvomi:settings:tab';
 const freezeEntries = <T extends object>(entries: readonly T[]): readonly Readonly<T>[] => Object.freeze(entries.map((entry) => Object.freeze(entry)));
 
 /** One of the three areas of the sidebar (account, household, modules). */
-interface SettingsDomain {
+export interface SettingsDomain {
   id: string;
   labelKey: string;
   icon: string;
@@ -48,7 +48,7 @@ interface SettingsSheetModule {
 }
 
 /** A section of a sheet. Extension sections have no i18n keys of their own. */
-interface SettingsSection {
+export interface SettingsSection {
   id: string;
   sheetId: string;
   scope: string;
@@ -61,12 +61,13 @@ interface SettingsSection {
 }
 
 /** A third-party module as the settings read it (the fields used here, of the module list). */
-interface ExtensionModule {
+export interface ExtensionModule {
   id: string;
   name?: string;
   enabled?: boolean;
   status?: string;
   icon?: string;
+  accent?: string;
   description?: string;
   menu?: { icon?: string; labelKey?: string } | null;
   settings?: { entry: string; sections: string[]; labelKey?: string } | null;
@@ -74,7 +75,7 @@ interface ExtensionModule {
 }
 
 /** A sheet: a sidebar entry and a route. Extension sheets carry `extensionModule` and no i18n keys. */
-interface SettingsLeaf {
+export interface SettingsLeaf {
   id: string;
   domainId: string;
   path: string;
@@ -89,7 +90,7 @@ interface SettingsLeaf {
 }
 
 /** The signed-in user as the settings read it (GET /auth/me); other fields pass through. */
-interface SettingsUser {
+export interface SettingsUser {
   role?: string;
   sso_only?: boolean;
   [key: string]: unknown;

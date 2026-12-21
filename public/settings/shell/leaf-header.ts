@@ -5,26 +5,42 @@ import { t } from '/i18n.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { MODULE_ICON, moduleIconHTML } from '/nav-icons.js';
 import { KITCHEN_CHILD_IDS } from '../../shell/module-order.ts';
-import { settingsOverviewUrl, settingsLeafLabel, settingsLeafDescription } from '../registry.ts';
-import { createIcon, createLeafMark, hydrateIcons, createLink } from './common.ts';
+import {
+  settingsOverviewUrl,
+  settingsLeafLabel,
+  settingsLeafDescription,
+  type SettingsDomain,
+  type SettingsLeaf,
+  type SettingsUser,
+} from '../registry.ts';
+import {
+  createIcon,
+  createLeafMark,
+  hydrateIcons,
+  createLink,
+} from './common.ts';
 import { filterOverview } from './overview.ts';
 
-// Der eine Ort, an dem ein Modul an- und ausgeht (registry.js, modules-active).
+// The one place where a module switches on and off (registry.js, modules-active).
 const ACTIVE_MODULES_PATH = '/settings/modules/active';
 
+interface ToolbarOptions {
+  activeLeaf?: SettingsLeaf | null;
+  domain?: SettingsDomain | null;
+}
+
 /**
- * Der Seitenkopf der Einstellungen ist der geteilte Modulkopf (`.page-toolbar`,
- * vom Router verdrahtet). Er kennt zwei Zustaende:
+ * The header of the settings is the shared module header (`.page-toolbar`, wired by the router).
+ * It knows two states:
  *
- *   WURZEL: Titel + Suche (mobil als Such-Icon, Kopfregel mobil Regel 4).
- *   BLATT: nur der Rueckweg - Apples Navigationsleiste mit „< Einstellungen".
- *     Ab 768px traegt der Breadcrumb den Rueckweg, ab der Split-Schwelle die
- *     Seitenleiste; dort blendet settings.css den Kopf auf Blaettern aus.
+ *   ROOT: title + search (on mobile as a search icon, mobile header rule 4).
+ *   LEAF: only the way back - Apple's navigation bar with "< Settings".
+ *     From 768px the breadcrumb carries the way back, from the split threshold the sidebar;
+ *     there settings.css hides the header on sheets.
  *
- * Neu gebaut wird nur beim Zustandswechsel: eine getippte Suche ueberlebt den
- * Deep-Link-Sprung innerhalb der Wurzel.
+ * It is rebuilt only on a state change: a typed search survives the deep-link jump within the root.
  */
-export function renderToolbar(toolbar, content, { activeLeaf, domain }) {
+export function renderToolbar(toolbar: HTMLElement, content: HTMLElement, { activeLeaf, domain }: ToolbarOptions): void {
   if (activeLeaf && domain) {
     const back = createLink(settingsOverviewUrl(domain.id), 'settings-toolbar__back');
     back.setAttribute('aria-label', t('settings.backToSettings'));
@@ -32,26 +48,23 @@ export function renderToolbar(toolbar, content, { activeLeaf, domain }) {
     label.className = 'settings-toolbar__back-label';
     label.textContent = t('settings.title');
     back.append(createIcon('chevron-left', 'settings-toolbar__back-icon'), label);
-    // DER MODULKOPF WIE UEBERALL (D8, Critique 2026-10-16). Am Desktop stand
-    // ueber einem Blatt kein Kopf - die Einstellungen waren das einzige Modul
-    // ohne Siegel und Titelzeile, und ihr Blatt begann 12px hoeher als jedes
-    // andere Modul. Ab 1024px traegt der Kopf jetzt den Modulnamen (settings.css
-    // blendet je Breite Rueckweg ODER Titel aus). Kein <h1>: auf einem Blatt
-    // ist der Blatt-Titel die eine Hauptueberschrift (test:typography); der
-    // Name hier ist die Ortsangabe der Shell wie in jedem Modul.
+    // THE MODULE HEADER AS EVERYWHERE ELSE (D8, Critique 2026-10-16). On the desktop there was no header
+    // above a sheet - the settings were the only module without a seal and title line, and their sheet
+    // started 12px higher than every other module. From 1024px the header now carries the module name
+    // (settings.css hides either the way back OR the title, depending on width). No <h1>: on a sheet the
+    // sheet title is the one main heading (test:typography); the name here is the shell's location
+    // marker, as in every module.
     const moduleTitle = document.createElement('p');
     moduleTitle.className = 'page-toolbar__title settings-toolbar__module-title';
     const moduleName = document.createElement('span');
     moduleName.className = 'settings-toolbar__module-name';
     moduleName.textContent = t('settings.title');
-    // DIE LEISTE TRAEGT DEN LARGE TITLE (R24, E4, Ulas 2026-10-28). Mobil
-    // stand „< Einstellungen" allein in einer 65px-Zeile, darunter Zahnrad,
-    // Large Title und Beschreibung - die erste Karte bei y180, die Rechte erst
-    // bei y750 bedienbar. Jetzt EINE Zeile wie im Gesundheitsbereich: Rueckweg,
-    // das Zeichen des BLATTS (nicht das Zahnrad) und sein Name im Large Title;
-    // der Kopf ist einzeilig (Kopfregel 1a) und steht in jedem Scrollstand
-    // gleich. Der Name hier ist Bild, die Ueberschrift bleibt das <h1> des
-    // Blatts (mobil im Baum, settings.css) - darum aria-hidden.
+    // THE BAR CARRIES THE LARGE TITLE (R24, E4, Ulas 2026-10-28). On mobile "< Settings" stood alone in
+    // a 65px row, below it gear, large title and description - the first card at y180, the rights only
+    // reachable at y750. Now ONE row as in the health area: way back, the mark of the SHEET (not the
+    // gear) and its name in the large title; the header is single-line (header rule 1a) and stands the
+    // same in every scroll state. The name here is picture, the heading stays the sheet's <h1> (mobile
+    // in the tree, settings.css) - hence aria-hidden.
     const leafName = document.createElement('span');
     leafName.className = 'settings-toolbar__leaf-name';
     leafName.setAttribute('aria-hidden', 'true');
@@ -68,7 +81,7 @@ export function renderToolbar(toolbar, content, { activeLeaf, domain }) {
   }
 
   if (toolbar.dataset.mode === 'root') {
-    filterOverview(content, toolbar.querySelector('#settings-search')?.value);
+    filterOverview(content, toolbar.querySelector<HTMLInputElement>('#settings-search')?.value);
     return;
   }
 
@@ -76,8 +89,8 @@ export function renderToolbar(toolbar, content, { activeLeaf, domain }) {
   title.className = 'page-toolbar__title';
   title.textContent = t('settings.title');
   toolbar.dataset.mode = 'root';
-  // Die Wurzel traegt nur das Such-Icon: es steht mobil am Ende der
-  // Titelzeile statt auf einer eigenen (Kopfregel mobil 1a, layout.css).
+  // The root carries only the search icon: on mobile it sits at the end of the title row instead of on
+  // its own row (mobile header rule 1a, layout.css).
   toolbar.classList.add('page-toolbar--title-tools');
   toolbar.replaceChildren(title);
   toolbar.insertAdjacentHTML('beforeend', renderPageSearch({
@@ -94,7 +107,7 @@ export function renderToolbar(toolbar, content, { activeLeaf, domain }) {
   hydrateIcons(toolbar);
 }
 
-export function createBreadcrumb(domain, leaf) {
+export function createBreadcrumb(domain: SettingsDomain, leaf: SettingsLeaf): HTMLElement {
   const breadcrumb = document.createElement('nav');
   breadcrumb.className = 'settings-breadcrumb';
   breadcrumb.setAttribute('aria-label', t('settings.breadcrumbLabel'));
@@ -137,21 +150,19 @@ export function createBreadcrumb(domain, leaf) {
   return breadcrumb;
 }
 
-export function createLeafHeader(leaf, user) {
+export function createLeafHeader(leaf: SettingsLeaf, user: SettingsUser | null | undefined): HTMLElement {
   const header = document.createElement('header');
   header.className = 'settings-leaf-header';
 
   const heading = document.createElement('h1');
   heading.className = 'settings-leaf-header__title';
-  // DAS SIEGEL STEHT AM TITEL, NICHT AM RUECKWEG (R22, D13; Critique a5).
-  // Mobil stand das Zahnrad im Kopf neben "< Einstellungen" - der Kopf
-  // blendet dort den Modulnamen aus, und das Siegel haengte an einem Wort,
-  // das nicht mehr stand. Wie im Gesundheitsbereich ("< Gesundheit", darunter
-  // Siegel + Large Title) traegt es jetzt der Blatt-Titel; settings.css zeigt
-  // es nur dort, wo der Kopf es nicht traegt (unter 1024px). Die Kopfrolle
-  // (`module-seal--head`) baut nur die Shell; dieses Siegel nennt seine
-  // Herkunft (settings.css) und hat den Large-Title-Rang. Dekor: der
-  // Titel daneben und der Rueckweg nennen das Modul schon.
+  // THE SEAL SITS AT THE TITLE, NOT AT THE WAY BACK (R22, D13; Critique a5). On mobile the gear stood
+  // in the header next to "< Settings" - there the header hides the module name, and the seal hung on
+  // a word that was no longer there. As in the health area ("< Health", below it seal + large title)
+  // the sheet title now carries it; settings.css shows it only where the header does not carry it
+  // (below 1024px). The header role (`module-seal--head`) is built only by the shell; this seal names
+  // its origin (settings.css) and has the large-title rank. Decoration: the title beside it and the
+  // way back already name the module.
   const seal = document.createElement('span');
   seal.className = 'module-seal settings-leaf-header__seal';
   seal.setAttribute('aria-hidden', 'true');
@@ -171,28 +182,27 @@ export function createLeafHeader(leaf, user) {
 }
 
 /**
- * Ist das Modul des Blatts fuer den Haushalt an? Die Kueche fasst vier Module
- * zusammen und ist an, solange eines davon es ist (wie in Aktive Module).
- * Ohne Router-Zustand (Tests, Frueh-Render) gilt es als an.
+ * Is the module of the sheet on for the household? The kitchen groups four modules together and is on
+ * as long as one of them is (as in Active Modules). Without router state (tests, early render) it
+ * counts as on.
  */
-function moduleEnabled(moduleId) {
-  const disabled = (id) => Boolean(window.yuvomi?.isModuleDisabled?.(id));
+function moduleEnabled(moduleId: string): boolean {
+  const disabled = (id: string) => Boolean(window.yuvomi?.isModuleDisabled?.(id));
   if (moduleId === 'kitchen') return KITCHEN_CHILD_IDS.some((id) => !disabled(id));
   return !disabled(moduleId);
 }
 
 /**
- * DIE STATUSZEILE EINES MODULBLATTS (S1). Ob ein Modul fuer den Haushalt an
- * ist, entscheidet NUR Aktive Module - bis R10 stand der Schalter fuer
- * Belohnungen ein zweites Mal im Belohnungsblatt. Hier steht der Zustand als
- * Zeichen fuer alle (Nur-lesen-Regel: der Zustand bleibt, die Handlung geht),
- * der Weg zum Schalter nur fuer Admins, die ihn bedienen duerfen.
- * Uebersicht und Einstellungen sind gesperrt (nie aus) und bekommen keine Zeile.
+ * THE STATUS LINE OF A MODULE SHEET (S1). Whether a module is on for the household is decided ONLY by
+ * Active Modules - up to R10 the switch for rewards stood a second time in the rewards sheet. Here the
+ * state stands as a sign for everyone (read-only rule: the state stays, the action drops out), the way
+ * to the switch only for admins who may operate it. Overview and settings are locked (never off) and
+ * get no line.
  */
-export function createModuleStatus(leaf, user) {
+export function createModuleStatus(leaf: SettingsLeaf, user: SettingsUser | null | undefined): HTMLElement | null {
   if (!leaf.module || leaf.module === 'dashboard' || leaf.extensionModule) return null;
-  // Ein zweites Blatt desselben Moduls (R23 D14, Kalender-Synchronisation)
-  // nennt den Zustand nicht noch einmal - und nicht mit seinem eigenen Namen.
+  // A second sheet of the same module (R23 D14, Calendar sync) does not name the state again - and not
+  // with its own name.
   if (leaf.moduleStatus === false) return null;
   const enabled = moduleEnabled(leaf.module);
   const row = document.createElement('div');

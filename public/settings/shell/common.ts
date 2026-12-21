@@ -2,8 +2,9 @@
  * Small building blocks the settings shell shares: icons, leaf marks, links that navigate in the app, and the search field reset.
  */
 import { moduleAccentVar } from '/utils/module-accent.js';
+import type { SettingsLeaf } from '../registry.ts';
 
-export function createIcon(name, className) {
+export function createIcon(name: string, className: string): HTMLElement {
   const icon = document.createElement('i');
   icon.className = className;
   icon.dataset.lucide = name;
@@ -12,30 +13,30 @@ export function createIcon(name, className) {
 }
 
 /**
- * Das Zeichen eines Blattes in seiner Marke.
+ * The mark of a leaf in its brand.
  *
- * WER EIN MODUL NENNT, TRAEGT SEINEN TON - die anderen bleiben neutral. Das ist
- * die Vollton-Regel (DESIGN.md, Colors): „Konto", „Darstellung" oder „Backup"
- * nennen kein Modul, also nennen sie auch keine Farbe.
+ * WHOEVER NAMES A MODULE CARRIES ITS TONE - the others stay neutral. That is
+ * the full-tone rule (DESIGN.md, Colors): "Account", "Appearance" or "Backup"
+ * name no module, so they name no colour either.
  *
- * Die Zuordnung steht im `module`-Feld der Registry, nicht hier - sonst waere
- * es die zwoelfte Liste, die mit der Modulliste driften kann.
+ * The assignment lives in the `module` field of the registry, not here - otherwise
+ * it would be a twelfth list that can drift from the module list.
  *
- * @param {object} entry     Blatt aus SETTINGS_LEAVES
- * @param {string} className Klasse der Marke in ihrem Umfeld (Geometrie)
- * @returns {HTMLElement}
+ * @param entry     Leaf from SETTINGS_LEAVES
+ * @param className Class of the mark in its surroundings (geometry)
+ * @returns The mark element.
  */
-/* EINE FORM FUER JEDE MARKE (R19, Critique 2026-10-16: "gemischte Icon-Stile
- * in der Einstellungsliste"). Module standen als gefuellte Kachel im Vollton,
- * alles andere (Konto, Haushalt, System) als blasse Mulde mit grauer Glyphe -
- * zwei Formen in einer Liste. Jetzt ist jede Marke eine gefuellte Kachel wie
- * in den iOS-Einstellungen; die FARBE bleibt die Aussage der Vollton-Regel:
- * ein Modul traegt seinen Ton, Konfiguration ohne Modul das Grau der
- * Einstellungen (--module-settings). */
-export function createLeafMark(entry, className) {
+/* ONE SHAPE FOR EVERY MARK (R19, Critique 2026-10-16: "mixed icon styles
+ * in the settings list"). Modules stood as filled tiles in full tone, everything
+ * else (Account, Household, System) as a pale well with a grey glyph -
+ * two shapes in one list. Now every mark is a filled tile, as in the
+ * iOS settings; the COLOUR stays the statement of the full-tone rule:
+ * a module carries its tone, configuration without a module the grey of the
+ * settings (--module-settings). */
+export function createLeafMark(entry: SettingsLeaf, className: string): HTMLElement {
   const mark = document.createElement('span');
   mark.className = `${className} vivid-mark`;
-  if (entry.extensionModule) mark.style.setProperty('--seal-accent', entry.extensionModule.accent);
+  if (entry.extensionModule) mark.style.setProperty('--seal-accent', entry.extensionModule.accent as string);
   else if (entry.module) mark.style.setProperty('--seal-accent', moduleAccentVar(entry.module));
   else mark.style.setProperty('--seal-accent', 'var(--module-settings)');
   mark.setAttribute('aria-hidden', 'true');
@@ -43,11 +44,11 @@ export function createLeafMark(entry, className) {
   return mark;
 }
 
-export function hydrateIcons(container) {
+export function hydrateIcons(container: HTMLElement): void {
   if (window.lucide) window.lucide.createIcons({ el: container });
 }
 
-function bindSpaNavigation(link, href) {
+function bindSpaNavigation(link: HTMLAnchorElement, href: string): void {
   link.addEventListener('click', (event) => {
     if (
       event.defaultPrevented
@@ -61,16 +62,16 @@ function bindSpaNavigation(link, href) {
       return;
     }
     event.preventDefault();
-    // Seitenleiste, Suchtreffer, Breadcrumb, Statuszeile und der Zurueck-Link
-    // enden in navigate() - und dort fragt der Verlassen-Schutz, bei dem sich
-    // der Blatt-Guard anmeldet, solange etwas offen ist (dirty-guard.js). EINE
-    // Stelle fuer alle Wege, auch Browser-Zurueck und Befehlspalette, die an
-    // diesen Links nie vorbeikamen (R15 A7 P1-1).
+    // Sidebar, search hits, breadcrumb, status line and the back link
+    // end in navigate() - and there the leave guard asks, where the leaf guard
+    // registers itself while anything is open (dirty-guard.js). ONE place for all
+    // routes, including browser back and the command palette, which never passed
+    // these links (R15 A7 P1-1).
     window.yuvomi.navigate(href);
   });
 }
 
-export function createLink(href, className) {
+export function createLink(href: string, className: string): HTMLAnchorElement {
   const link = document.createElement('a');
   link.href = href;
   link.className = className;
@@ -79,12 +80,12 @@ export function createLink(href, className) {
 }
 
 /**
- * "Suche zuruecksetzen" im Leerzustand: das Feld leeren wie sein eigenes X
- * (`input` laesst wirePageSearch den Leeren-Knopf verstecken und die Liste
- * zurueckholen) und den Fokus dort lassen, wo weitergetippt wird.
- * @param {HTMLInputElement|null} input
+ * "Reset search" in the empty state: clear the field like its own X
+ * (`input` lets wirePageSearch hide the clear button and bring the list
+ * back) and leave the focus where typing continues.
+ * @param input
  */
-export function resetSearchField(input) {
+export function resetSearchField(input: HTMLInputElement | null): void {
   if (!input) return;
   input.value = '';
   input.dispatchEvent(new Event('input', { bubbles: true }));
