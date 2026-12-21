@@ -1,5 +1,5 @@
 import { api } from '/api.js';
-import { settingRowHtml } from '/settings/components.js';
+import { settingRowHtml } from '/settings/components.ts';
 import { t } from '/i18n.js';
 import { dateTimeText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';

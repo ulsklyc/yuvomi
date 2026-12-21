@@ -3,7 +3,7 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { openModal as openHostModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent, confirmModal as confirmHostModal, constraintErrors, reportFieldErrors } from '/components/modal.js';
-import { settingRowHtml } from '/settings/components.js';
+import { settingRowHtml } from '/settings/components.ts';
 import { createPasskey, usePasskey, passkeyErrorText, passkeysSupported } from '/utils/passkeys.js';
 
 // Describe the host modal's existing runtime options at this call boundary.

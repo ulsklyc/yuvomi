@@ -25,7 +25,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { SETTINGS_LEAVES, SETTINGS_SECTIONS, settingsSheetSections } from '../public/settings/registry.js';
+import { SETTINGS_LEAVES, SETTINGS_SECTIONS, settingsSheetSections } from '../public/settings/registry.ts';
 
 const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 const translate = (key) => key.split('.').reduce((value, segment) => value?.[segment], de);

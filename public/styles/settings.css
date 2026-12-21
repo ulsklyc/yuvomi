@@ -1029,7 +1029,7 @@
  * Breitenregel; sie traegt jetzt die geteilte Form der Formularzeile
  * (`.form-row__control > select.form-input`, layout.css): Wert in
  * Sekundaerfarbe, rechtsbuendig, dahinter das Zeichen. Die Zeile ist eine
- * `.settings-setting-row.form-row` (settings/components.js). Bis dahin sass am
+ * `.settings-setting-row.form-row` (settings/components.ts). Bis dahin sass am
  * Zeilenende ein Kasten mit Kontur, 143 bis 360px breit je nach Wert. */
 
 /* Ein Kurzfeld (Zahl) traegt die Breite seines Werts, nicht die der Zeile. Es

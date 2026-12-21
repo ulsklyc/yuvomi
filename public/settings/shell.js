@@ -6,7 +6,7 @@ import { swapRegion } from '/utils/content-swap.js';
 import { wireScrollFade } from '/utils/ux.js';
 import { searchEmptyEl } from '/utils/empty-state.js';
 import { MODULE_ICON, moduleIconHTML } from '/nav-icons.js';
-import { createRetryState } from './components.js';
+import { createRetryState } from './components.ts';
 import { watchLeafForms } from './dirty-guard.ts';
 import { KITCHEN_CHILD_IDS } from '../shell/module-order.ts';
 import { resetPreferencesCache } from './preferences-cache.ts';
@@ -23,7 +23,7 @@ import {
   settingsSheetSections,
   settingsSheetsForDomain,
   settingsLeafLabel, settingsLeafDescription,
-} from './registry.js';
+} from './registry.ts';
 
 // Unter dieser Schwelle ist ein Blatt gefuehlt sofort da; ein Skelett waere
 // dort nur ein Aufblitzen.
@@ -1217,6 +1217,7 @@ async function renderLeafContent(content, leaf, domain, user, query) {
     header.classList.add('settings-leaf-header--jump');
   }
 
+  /** @type {Array<[HTMLDivElement, ReturnType<typeof settingsSheetSections>[number]]>} */
   const hosts = [];
   for (const scope of ['mine', 'household']) {
     const inScope = sections.filter((section) => section.scope === scope);
@@ -1465,6 +1466,10 @@ function watchHeadBlock(page, toolbar) {
   headObserver.observe(toolbar);
 }
 
+/**
+ * @param {HTMLElement} container
+ * @param {{ user: any, leaf?: ReturnType<typeof findSettingsLeaf>, view?: string | null, domainId?: string | null, query?: URLSearchParams, incremental?: boolean }} options
+ */
 export async function renderSettingsShell(container, {
   user,
   leaf = null,

@@ -1,13 +1,24 @@
+/**
+ * Module: settings components - the row, switch, dropzone, status and disclosure builders
+ * Purpose: the markup helpers of the settings sheets (public/settings/pages/*.js). The `*Html()`
+ *          helpers return strings, `createSettingRow()` and the `create*()` helpers return DOM
+ *          nodes; `bindInstantSwitch()`, `wireFileDropzone()` and `bindDisclosure()` attach behaviour.
+ * Dependencies: /i18n.js, /utils/html.js, /components/toggle-row.ts, /utils/html-attrs.ts,
+ *          /utils/form-row.js, /utils/friendly-error.js, /utils/hint-fold.js (re-export).
+ */
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
-import { toggleRowHtml } from '/components/toggle-row.ts';
-import { attrsHtml } from '/utils/html-attrs.ts';
+import { toggleRowHtml, type ToggleRowOptions } from '/components/toggle-row.ts';
+import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
 import { formRowHtml } from '/utils/form-row.js';
 import { errorSentence } from '/utils/friendly-error.js';
 
+/** Anything `appendContent()` writes into a container: a node, or a value that becomes text. */
+type ContentValue = Node | string | number | boolean | null | undefined;
+
 let settingRowIdCounter = 0;
 
-function appendContent(container, content) {
+function appendContent(container: HTMLElement, content: ContentValue): void {
   if (content == null) return;
   if (typeof content === 'object' && typeof content.nodeType === 'number') {
     container.appendChild(content);
@@ -16,12 +27,19 @@ function appendContent(container, content) {
   container.appendChild(document.createTextNode(String(content)));
 }
 
+interface DisclosureOptions {
+  id: string;
+  summary: ContentValue;
+  expanded?: boolean;
+  content: ContentValue;
+}
+
 export function createDisclosure({
   id,
   summary,
   expanded = false,
   content,
-}) {
+}: DisclosureOptions): HTMLElement {
   const section = document.createElement('section');
   section.className = 'settings-disclosure';
 
@@ -56,26 +74,31 @@ export function createDisclosure({
   return section;
 }
 
-// Die Erklaerung mit "Mehr dazu" ist seit R24 ein geteilter Baustein
-// (utils/hint-fold.js); die Einstellungen importieren ihn weiter von hier.
+// The explanation with "Mehr dazu" (more about it) has been a shared building block since R24
+// (utils/hint-fold.js); the settings keep importing it from here.
 export { hintFoldHtml } from '/utils/hint-fold.js';
 
 /**
- * EIN SCHALTER WIRKT SOFORT (Komponenten-Kanon "Schalter in Einstellungen",
- * Re-Critique 2026-09-28 R15 A7 P1-1). Auch wenn er in einem Formular mit
- * "Speichern" steht: umlegen speichert, ein Fehler legt ihn zurueck. Das
- * Element traegt dazu `data-instant-save` im Markup - daran erkennt der
- * Verlassen-Schutz (settings/dirty-guard.ts), dass er keinen offenen Stand
- * hinterlaesst. Dasselbe Muster wie die Sofort-Speicherer in
- * modules-options.js, nur einmal statt je Blatt.
+ * A SWITCH TAKES EFFECT AT ONCE (component canon "Schalter in Einstellungen", re-critique
+ * 2026-09-28 R15 A7 P1-1). Even when it sits in a form with "Speichern" (Save): flipping it saves,
+ * and an error flips it back. The element carries `data-instant-save` in its markup for this: the
+ * leave guard (settings/dirty-guard.ts) recognises it by that and does not treat it as an open,
+ * unsaved state. The same pattern as the instant savers in modules-options.js, only once instead
+ * of per sheet.
  *
- * @param {HTMLInputElement|null} input
- * @param {object} options
- * @param {(checked: boolean) => Promise<unknown>} options.save
- * @param {string} options.savedMessage  Toast nach dem Speichern
- * @param {(checked: boolean) => void} [options.onRevert]  Folgezustand nach dem Zuruecklegen nachziehen
+ * @param input the switch element (null when there is none)
+ * @param options.save persists the new value; a rejected promise flips the switch back
+ * @param options.savedMessage toast shown after saving
+ * @param options.onRevert brings the dependent state in line after a flip-back (optional)
  */
-export function bindInstantSwitch(input, { save, savedMessage, onRevert = () => {} }) {
+export function bindInstantSwitch(
+  input: HTMLInputElement | null,
+  { save, savedMessage, onRevert = () => {} }: {
+    save: (checked: boolean) => Promise<unknown>;
+    savedMessage: string;
+    onRevert?: (checked: boolean) => void;
+  },
+): void {
   if (!input) return;
   input.addEventListener('change', async () => {
     const value = input.checked;
@@ -93,42 +116,53 @@ export function bindInstantSwitch(input, { save, savedMessage, onRevert = () => 
   });
 }
 
-export function createToggleRow(options) {
+export function createToggleRow(options: ToggleRowOptions): Element | null {
   const host = document.createElement('div');
   host.insertAdjacentHTML('afterbegin', toggleRowHtml(options));
   return host.firstElementChild;
 }
 
+interface SettingRowOptions {
+  label: string;
+  labelFor?: string | null;
+  labelId?: string | null;
+  labelExtra?: string;
+  description?: string;
+  descriptionId?: string | null;
+  control?: string;
+  extra?: string;
+  stacked?: boolean;
+  field?: boolean;
+  className?: string;
+  attrs?: Record<string, string | number | boolean | null>;
+}
+
 /**
- * DIE GRUPPIERTE ZEILE ALS MARKUP (Critique 2026-10-07, R17 E9).
+ * THE GROUPED ROW AS MARKUP (critique 2026-10-07, R17 E9).
  *
- * Bis dahin trug in den Einstellungen jede Option ihre eigene Karte: das Blatt
- * Darstellung zeigte zehn Einstellungen in acht Karten (1650px, drei davon im
- * ersten Bild), waehrend "Aktive Module" daneben laengst die Form hatte, die
- * Apples Einstellungen fuehren - EIN Traeger je Abschnitt, darin Zeilen mit
- * dem Label links und dem Bedienelement rechts. Diese zwei Helfer sind die
- * Zeile dazu; der Traeger ist `<div class="row-carrier settings-group">`, ein
- * Hinweis fuer die ganze Gruppe steht als `.settings-group__footer` darunter
- * auf dem Grund.
+ * Until then every option in the settings carried its own card: the Darstellung (appearance) sheet
+ * showed ten settings in eight cards (1650px, three of them on the first screen), while "Aktive
+ * Module" (active modules) next to it already had the form that Apple's Settings use - ONE carrier
+ * per section, with rows inside it that have the label on the left and the control on the right.
+ * These two helpers are that row; the carrier is `<div class="row-carrier settings-group">`, and a
+ * hint for the whole group sits underneath it as `.settings-group__footer`.
  *
- * `createSettingRow()` darunter baut dieselbe Zeile als Knoten; die Blaetter
- * schreiben ihr Markup als Zeichenkette, also gibt es sie auch so. Texte
- * (`label`, `description`) laufen durch `esc()`; `control` und `extra` sind
- * Markup des Aufrufers.
+ * `createSettingRow()` below builds the same row as a node; the sheets write their markup as a
+ * string, so there is a string form too. Texts (`label`, `description`) go through `esc()`;
+ * `control` and `extra` are markup from the caller.
  *
- * @param {object} options
- * @param {string} options.label
- * @param {string|null} [options.labelFor]  id des Bedienelements - dann ist das Label ein `<label for>`
- * @param {string} [options.labelExtra]  rohes HTML hinter dem Label, etwa `REQUIRED_MARK`
- * @param {string|null} [options.labelId]   id am Label, fuer `aria-labelledby` einer Gruppe
- * @param {string} [options.description]    Sekundaerzeile: ein Hinweis, der nur DIESE Zeile betrifft
- * @param {string|null} [options.descriptionId]
- * @param {string} [options.control]        Markup des Bedienelements
- * @param {string} [options.extra]          Markup unter dem Text (Fehlerzeile, verborgener Zusatzhinweis)
- * @param {boolean} [options.stacked]       Bedienelement UNTER dem Text: Segmente und Chip-Gruppen, die neben einem Label nicht stehen koennen
- * @param {boolean} [options.field]         die Zeile traegt den Feldfehler (siehe unten)
- * @param {string} [options.className]
- * @param {Record<string, string|number|boolean|null>} [options.attrs]
+ * @param options.label
+ * @param options.labelFor id of the control - then the label is a `<label for>`
+ * @param options.labelExtra raw HTML after the label, e.g. `REQUIRED_MARK`
+ * @param options.labelId id on the label, for `aria-labelledby` of a group
+ * @param options.description secondary line: a hint that concerns THIS row only
+ * @param options.descriptionId
+ * @param options.control markup of the control
+ * @param options.extra markup under the text (error line, hidden extra hint)
+ * @param options.stacked the control goes UNDER the text: segments and chip groups, which cannot stand next to a label
+ * @param options.field the row carries the field error (see below)
+ * @param options.className
+ * @param options.attrs
  */
 export function settingRowHtml({
   label,
@@ -143,33 +177,36 @@ export function settingRowHtml({
   field = false,
   className = '',
   attrs = {},
-}) {
-  // `field`: die Zeile ist der Traeger eines Feldfehlers (reportFieldError,
-  // components/modal.js) - die Meldung steht dann unter der Zeile, ueber beide
-  // Spalten, statt das Feld zu quetschen (layout.css, `.form-row`).
-  // DIE EINSTELLUNGSZEILE IST EINE FORMULARZEILE (R18, 2026-10-07): derselbe
-  // Baustein wie in den Erfassungsdialogen (utils/form-row.js). Die Klassen
-  // `settings-setting-row*` bleiben vorn - unter ihnen fuehrt settings.css die
-  // Masse des Blatts -, `form-row*` kommt dazu und bringt, was in der Zeile
-  // steht: die randlose Auswahl, das Datum als Wert, das zusammengesetzte Feld.
+}: SettingRowOptions): string {
+  // `field`: the row carries a field error (reportFieldError, components/modal.js) - the message
+  // then stands under the row, across both columns, instead of squeezing the field (layout.css,
+  // `.form-row`).
+  // THE SETTINGS ROW IS A FORM ROW (R18, 2026-10-07): the same building block as in the entry
+  // dialogs (utils/form-row.js). The classes `settings-setting-row*` stay in front - settings.css
+  // takes the sheet's measures from them - `form-row*` comes along and brings what the row holds:
+  // the borderless select, the date as a value, the composite field.
   return formRowHtml({
     label, labelFor, labelId, labelExtra, description, descriptionId, control, extra, stacked, field, className, attrs,
     variant: 'settings-setting-row',
   });
 }
 
+interface SettingSwitchRowOptions extends ToggleRowOptions {
+  description?: string;
+  descriptionId?: string | null;
+  extra?: string;
+  rowAttrs?: Record<string, AttrValue>;
+  [option: string]: any;
+}
+
 /**
- * Die Schalterzeile einer Gruppe: `toggleRowHtml({ control: 'switch' })` bleibt
- * das Label und damit die Trefferflaeche der ganzen Zeile; die Sekundaerzeile
- * steht DARUNTER und ausserhalb des Labels, sonst laese ein Screenreader den
- * Hinweis als Teil des Namens. Verknuepft wird sie ueber `aria-describedby`.
+ * The switch row of a group: `toggleRowHtml({ control: 'switch' })` stays the label and therefore
+ * the hit area of the whole row; the secondary line sits BELOW it and outside the label, otherwise a
+ * screen reader would read the hint as part of the name. It is linked through `aria-describedby`.
  *
- * Nimmt dieselben Optionen wie `toggleRowHtml()`, dazu `description`,
- * `descriptionId` und `extra`.
- *
- * @param {{ description?: string, descriptionId?: string|null, extra?: string, rowAttrs?: Record<string, string|number|boolean|null>, [option: string]: any }} options
+ * Takes the same options as `toggleRowHtml()`, plus `description`, `descriptionId` and `extra`.
  */
-export function settingSwitchRowHtml({ description = '', descriptionId = null, extra = '', rowAttrs = {}, ...toggle }) {
+export function settingSwitchRowHtml({ description = '', descriptionId = null, extra = '', rowAttrs = {}, ...toggle }: SettingSwitchRowOptions): string {
   const attrs = { ...(toggle.attrs ?? {}) };
   if (description && descriptionId && !attrs['aria-describedby']) attrs['aria-describedby'] = descriptionId;
   const descriptionHtml = description
@@ -183,14 +220,27 @@ export function settingSwitchRowHtml({ description = '', descriptionId = null, e
 }
 
 /**
- * EINE DATEIWAHL (Critique R23, D8, G6-2): die Ablagezone der Sicherung - ein
- * grosses Label ueber dem versteckten `input[type=file]`, mit Ablage per Ziehen
- * und der gewaehlten Datei darunter. Das native Feld ("Datei auswaehlen, keine
- * ausgewaehlt") stand daneben als zweiter Dialekt. Texte laufen durch `esc()`.
+ * ONE FILE PICKER (critique R23, D8, G6-2): the drop zone of the backup - a large label over the
+ * hidden `input[type=file]`, with dropping by drag and the chosen file underneath. The native field
+ * ("choose file, none selected") stood next to it as a second dialect. Texts go through `esc()`.
  *
- * @param {{ id: string, inputId: string, accept: string, title: string, titleTouch?: string, hint?: string, icon?: string }} opts
+ * @param opts.id
+ * @param opts.inputId
+ * @param opts.accept
+ * @param opts.title
+ * @param opts.titleTouch title on touch devices
+ * @param opts.hint
+ * @param opts.icon Lucide icon name
  */
-export function fileDropzoneHtml({ id, inputId, accept, title, titleTouch = title, hint = '', icon = 'upload-cloud' }) {
+export function fileDropzoneHtml({ id, inputId, accept, title, titleTouch = title, hint = '', icon = 'upload-cloud' }: {
+  id: string;
+  inputId: string;
+  accept: string;
+  title: string;
+  titleTouch?: string;
+  hint?: string;
+  icon?: string;
+}): string {
   return `<label class="settings-backup-dropzone" id="${esc(id)}" for="${esc(inputId)}">`
     + `<i data-lucide="${esc(icon)}" aria-hidden="true"></i>`
     + `<span><span class="u-pointer-only">${esc(title)}</span><span class="u-touch-only">${esc(titleTouch)}</span></span>`
@@ -201,16 +251,19 @@ export function fileDropzoneHtml({ id, inputId, accept, title, titleTouch = titl
 }
 
 /**
- * Verdrahtet `fileDropzoneHtml`: Ziehen hebt die Zone hervor, Ablegen setzt die
- * Datei ins Feld, und die gewaehlte Datei steht unter der Zone. `onFile(file|null)`
- * bekommt jede Aenderung. Gibt `reset()` zurueck (nach `form.reset()` aufrufen).
+ * Wires `fileDropzoneHtml`: dragging highlights the zone, dropping puts the file into the field,
+ * and the chosen file stands under the zone. `onFile(file|null)` gets every change. Returns
+ * `reset()` (call it after `form.reset()`).
  */
-export function wireFileDropzone(root, inputId, { onFile = () => {}, describe = (file) => file.name } = {}) {
-  const input = root.querySelector(`#${inputId}`);
-  const dropzone = input?.previousElementSibling;
-  const selected = root.querySelector(`[data-dropzone-file="${inputId}"]`);
+export function wireFileDropzone(root: ParentNode, inputId: string, { onFile = () => {}, describe = (file) => file.name }: {
+  onFile?: (file: File | null) => void;
+  describe?: (file: File) => string;
+} = {}): { reset(): void } {
+  const input = root.querySelector<HTMLInputElement>(`#${inputId}`);
+  const dropzone = input?.previousElementSibling as HTMLElement | null | undefined;
+  const selected = root.querySelector<HTMLElement>(`[data-dropzone-file="${inputId}"]`);
   if (!input || !dropzone) return { reset() {} };
-  const show = (file) => {
+  const show = (file: File | null | undefined) => {
     if (selected) {
       selected.hidden = !file;
       selected.textContent = file ? describe(file) : '';
@@ -236,7 +289,11 @@ export function wireFileDropzone(root, inputId, { onFile = () => {}, describe = 
   return { reset: () => show(null) };
 }
 
-export function createSettingRow({ label, description, control }) {
+export function createSettingRow({ label, description, control }: {
+  label: string | null | undefined;
+  description?: string | null;
+  control?: Element | null;
+}): HTMLElement {
   const rowId = `settings-setting-row-${++settingRowIdCounter}`;
   const formControl = control?.matches?.('input, select, textarea, button')
     ? control
@@ -246,14 +303,14 @@ export function createSettingRow({ label, description, control }) {
     formControl.id = `${rowId}-control`;
   }
 
-  // Dieselben Klassenpaare wie `settingRowHtml()` (utils/form-row.js).
+  // The same class pairs as `settingRowHtml()` (utils/form-row.js).
   const row = document.createElement('div');
   row.className = 'settings-setting-row form-row';
 
   const copy = document.createElement('div');
   copy.className = 'settings-setting-row__copy form-row__copy';
 
-  const title = document.createElement(formControl ? 'label' : 'div');
+  const title = document.createElement(formControl ? 'label' : 'div') as HTMLLabelElement;
   title.className = 'settings-setting-row__label form-row__label';
   title.textContent = String(label ?? '');
   if (formControl) title.htmlFor = formControl.id;
@@ -289,11 +346,17 @@ export function createStatusSummary({
   details = [],
   action = null,
   tone = 'neutral',
-  // Überschriftenebene, nicht Größe: die trägt `settings-status-summary__title`.
-  // Blätter, in denen die Zusammenfassung direkt unter dem Leaf-Titel sitzt,
-  // brauchen 2, sonst springt das Outline von h1 auf h3.
+  // Heading level, not size: the size comes from `settings-status-summary__title`. Sheets where the
+  // summary sits directly under the leaf title need 2, otherwise the outline jumps from h1 to h3.
   level = 3,
-}) {
+}: {
+  title: string | null | undefined;
+  status: string | null | undefined;
+  details?: Array<string | { text?: string; key?: string }>;
+  action?: Node | null;
+  tone?: string;
+  level?: number;
+}): HTMLElement {
   const allowedTones = new Set(['neutral', 'success', 'warning', 'danger']);
   const resolvedTone = allowedTones.has(tone) ? tone : 'neutral';
   const summary = document.createElement('section');
@@ -314,9 +377,8 @@ export function createStatusSummary({
     list.className = 'settings-status-summary__details';
     for (const detail of details) {
       const item = document.createElement('li');
-      // Details sind entweder ein String oder { text, key }. Der Key macht eine
-      // Zeile adressierbar, damit Aufrufer sie später gezielt aktualisieren
-      // können, ohne die Karte neu zu bauen.
+      // Details are either a string or { text, key }. The key makes a row addressable, so callers
+      // can update it later without rebuilding the card.
       if (detail && typeof detail === 'object') {
         item.textContent = String(detail.text ?? '');
         if (detail.key) item.dataset.key = detail.key;
@@ -338,8 +400,15 @@ export function createStatusSummary({
   return summary;
 }
 
-/** @param {{ label?: unknown, value?: unknown, tone?: 'success' | 'danger' | 'warning' | null, code?: boolean }} params */
-export function createInfoRow({ label, value, tone = null, code = false }) {
+/** One line of an info grid: a label, a value (text, a node, or code), and an optional tone. */
+interface InfoRowOptions {
+  label?: unknown;
+  value?: unknown;
+  tone?: 'success' | 'danger' | 'warning' | null;
+  code?: boolean;
+}
+
+export function createInfoRow({ label, value, tone = null, code = false }: InfoRowOptions): HTMLDivElement {
   const row = document.createElement('div');
   row.className = 'settings-info-row';
 
@@ -352,9 +421,9 @@ export function createInfoRow({ label, value, tone = null, code = false }) {
   const allowedTones = new Set(['success', 'danger', 'warning']);
   if (tone != null && allowedTones.has(tone)) valueEl.classList.add(`settings-info-value--${tone}`);
 
-  const maybeNode = /** @type {{ nodeType?: unknown } | null} */ (value);
+  const maybeNode = value as { nodeType?: unknown } | null;
   if (maybeNode != null && typeof maybeNode === 'object' && typeof maybeNode.nodeType === 'number') {
-    valueEl.appendChild(/** @type {Node} */ (value));
+    valueEl.appendChild(value as Node);
   } else if (code) {
     const codeEl = document.createElement('code');
     codeEl.textContent = String(value ?? '');
@@ -367,17 +436,17 @@ export function createInfoRow({ label, value, tone = null, code = false }) {
   return row;
 }
 
-export function createInfoList(rows = []) {
+export function createInfoList(rows: Array<InfoRowOptions | Node | null | undefined> = []): HTMLElement {
   const grid = document.createElement('div');
   grid.className = 'settings-info-grid';
   for (const row of rows) {
     if (row == null) continue;
-    grid.appendChild(typeof row.nodeType === 'number' ? row : createInfoRow(row));
+    grid.appendChild(typeof (row as Node).nodeType === 'number' ? (row as Node) : createInfoRow(row as InfoRowOptions));
   }
   return grid;
 }
 
-export function createInlineError(message) {
+export function createInlineError(message: string | null | undefined): HTMLElement {
   const error = document.createElement('p');
   error.className = 'settings-inline-error';
   error.setAttribute('role', 'alert');
@@ -385,7 +454,10 @@ export function createInlineError(message) {
   return error;
 }
 
-export function createRetryState({ message, onRetry }) {
+export function createRetryState({ message, onRetry }: {
+  message: string | null | undefined;
+  onRetry?: () => unknown;
+}): HTMLElement {
   const state = document.createElement('div');
   state.className = 'settings-retry-state';
   state.appendChild(createInlineError(message));
@@ -410,19 +482,22 @@ export function createRetryState({ message, onRetry }) {
 }
 
 /**
- * Aufklappbares Feld einer Modulzeile verdrahten (Kueche).
+ * Wires the expandable field of a module row (kitchen).
  *
- * Stand kurz in beiden Modul-Blaettern wortgleich (Audit 2026-08-16). Es ist
- * kein Blatt-Detail, sondern das Verhalten einer geteilten Komponente: derselbe
- * Ausloeser, dasselbe Panel, dieselbe `aria-expanded`-Kopplung.
+ * The same code stood word for word in both module sheets (audit 2026-08-16). It is not a sheet
+ * detail but the behaviour of a shared component: the same trigger, the same panel, the same
+ * `aria-expanded` coupling.
  *
- * `aria-controls` gehoert dazu und fehlte in beiden Fassungen: der Ausloeser
- * sagte "ich bin aufgeklappt", nannte aber nicht, WAS. Die Id wird hier
- * vergeben, damit kein Blatt sie selbst erfinden muss.
+ * `aria-controls` belongs to it and was missing from both versions: the trigger said "I am
+ * expanded" but not WHAT. The id is assigned here, so that no sheet has to invent one itself.
  */
-export function bindDisclosure(container, { triggerSelector, panelSelector, id }) {
-  const trigger = container.querySelector(triggerSelector);
-  const panel = container.querySelector(panelSelector);
+export function bindDisclosure(container: ParentNode, { triggerSelector, panelSelector, id }: {
+  triggerSelector: string;
+  panelSelector: string;
+  id?: string;
+}): void {
+  const trigger = container.querySelector<HTMLElement>(triggerSelector);
+  const panel = container.querySelector<HTMLElement>(panelSelector);
   if (!trigger || !panel) return;
 
   if (id && !panel.id) {
@@ -438,13 +513,12 @@ export function bindDisclosure(container, { triggerSelector, panelSelector, id }
 }
 
 /**
- * Statuswort einer Drittanbieter-Modulzeile.
+ * Status word of a third-party module row.
  *
- * Liegt hier und nicht in einem der zwei Modul-Blaetter: beide zeigen dieselbe
- * Zeile, nur mit verschiedenen Bedienelementen. Ein Blatt, das vom anderen
- * importiert, zoege beim Oeffnen das falsche Modul mit.
+ * It lives here and not in one of the two module sheets: both show the same row, only with different
+ * controls. A sheet that imported it from the other one would also pull in the wrong module when opened.
  */
-export function thirdPartyStatusLabel(module) {
+export function thirdPartyStatusLabel(module: { status?: string | null; enabled?: boolean | null }): string {
   if (module.status === 'error') return t('settings.thirdPartyModulesStatusError');
   return module.enabled
     ? t('settings.thirdPartyModulesStatusEnabled')

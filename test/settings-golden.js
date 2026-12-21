@@ -1,6 +1,6 @@
 /**
  * Module: the settings sheets of the page golden master (test/page-golden/settings*.js)
- * Purpose: every sheet of SETTINGS_LEAVES (public/settings/registry.js, the list
+ * Purpose: every sheet of SETTINGS_LEAVES (public/settings/registry.ts, the list
  *          test/document-guards-harness.js derives SETTINGS_ROUTES from) is a page file of
  *          its own, `settings-<leaf id>.js`, beside `settings.js` for the overview at
  *          /settings. Phase 4 R1/R2 cut the settings frame and every sheet; each cut keeps

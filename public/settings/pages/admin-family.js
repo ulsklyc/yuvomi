@@ -16,7 +16,7 @@ import { vibrate } from '/utils/ux.js';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { openModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent, confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { createRetryState, settingSwitchRowHtml } from '/settings/components.js';
+import { createRetryState, settingSwitchRowHtml } from '/settings/components.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
 import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.js';

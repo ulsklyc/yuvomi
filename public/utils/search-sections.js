@@ -212,7 +212,7 @@ export function markSegments(text, query) {
  * @param {Array<{ label: string, route: string, module: string, icon?: string }>} input.places
  *        sichtbare Navigationsziele (router.js navItems)
  * @param {Array<{ label: string, route: string, context?: string }>} [input.settings]
- *        Treffer aus der Einstellungssuche (settings/registry.js searchSettings)
+ *        Treffer aus der Einstellungssuche (settings/registry.ts searchSettings)
  * @param {Array<{ label: string, route: string, module: string, context?: string }>} [input.actions]
  *        die Anlege-Aktionen, die der Betrachter ausfuehren darf
  * @param {Array<{ label: string, run: Function }>} [input.commands]
