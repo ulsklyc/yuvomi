@@ -1454,7 +1454,7 @@ test('the real lint-baseline.json is sorted, has no hard rule and names only exi
   const stale = [];
   for (const key of keys) {
     const [file, rule] = key.split('\t');
-    assert.match(rule, /^(oxlint|directive|depcruise|knip)\/[\w/-]+$/, `key without a tool and rule: ${key}`);
+    assert.match(rule, /^(oxlint|directive|depcruise|knip|css)\/[\w/-]+$/, `key without a tool and rule: ${key}`);
     assert.ok(Number.isInteger(baseline[key]) && baseline[key] > 0, `count invalid: ${key}`);
     assert.ok(!HARD_KEYS.has(rule), `hard rule in the baseline: ${key}`);
     assert.ok(!file.includes('/vendor/') && !file.startsWith('test/fixtures/lint/'), `excluded file in the baseline: ${file}`);
