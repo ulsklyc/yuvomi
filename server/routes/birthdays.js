@@ -191,8 +191,8 @@ function sortHydrated(rows) {
  * Index trotzdem einen Doppelgriff (zweiter Prozess), wird daraus dieselbe 409
  * (`isContactLinkConflict`).
  *
- * Das DATUM folgt dem Kontakt NICHT (#2124 bleibt eigenstaendig): die
- * Verknuepfung ist ein Weg zwischen zwei Eintraegen, keine Synchronisation.
+ * Linking by hand never copies or follows a date: only the import sets
+ * `date_follows_contact` (#2124).
  */
 function checkContactLink(req, raw, existing = null) {
   if (raw === undefined) return { value: undefined };
@@ -422,6 +422,13 @@ router.put('/:id', validateRequest(), (req, res) => {
     const vPhoto = req.body.photo_data !== undefined ? validatePhotoData(req.body.photo_data) : { value: undefined };
     const vNameDay = req.body.name_day !== undefined ? validateNameDay(req.body.name_day) : { value: undefined };
 
+    // The date stops following the contact once it, or the link itself, is
+    // changed here (#2124). The same value sent back is not a change.
+    const dateChanged = (birthDate !== undefined && birthDate !== existing.birth_date)
+      || yearUnknown !== (existing.year_unknown === 1);
+    const linkChanged = link.value !== undefined && link.value !== existing.contact_id;
+    const follows = dateChanged || linkChanged ? 0 : existing.date_follows_contact;
+
     db.get().prepare(`
       UPDATE birthdays
       SET name = COALESCE(?, name),
@@ -434,6 +441,7 @@ router.put('/:id', validateRequest(), (req, res) => {
           reminder_custom_amount = ?,
           reminder_custom_unit = ?,
           contact_id = ?,
+          date_follows_contact = ?,
           updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
       WHERE id = ?
     `).run(
@@ -447,6 +455,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       vReminder.amount.value !== undefined ? vReminder.amount.value : existing.reminder_custom_amount,
       vReminder.unit.value !== undefined ? vReminder.unit.value : existing.reminder_custom_unit,
       link.value !== undefined ? link.value : existing.contact_id,
+      follows,
       id,
     );
 

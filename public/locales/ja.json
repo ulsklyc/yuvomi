@@ -3990,6 +3990,7 @@
         "contactLinkLabel": "連絡先とリンク",
         "contactLinkNone": "なし",
         "contactLinkHint": "2つの項目が互いにたどれるようになります。日付は別々のままです。",
+        "contactLinkHintFollows": "ここで変更するまで、日付は連絡先に合わせて更新されます。",
         "contactSuggestLabel": "連絡先",
         "contactSuggestValue": "同じ名前の連絡先がありますが、リンクされていません。",
         "linkContact": "リンク",

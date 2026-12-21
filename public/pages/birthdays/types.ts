@@ -23,6 +23,8 @@ export interface Birthday {
   reminder_custom_amount?: string | number | null;
   reminder_custom_unit?: string | null;
   contact_id?: number | null;
+  /** 1 while the date is taken over from the linked contact (#2124). */
+  date_follows_contact?: number;
   /** The name of the linked contact (routes/birthdays.js). */
   contact_name?: string | null;
   /** One unlinked contact of the same name, with read access to contacts. */

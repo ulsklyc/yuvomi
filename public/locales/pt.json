@@ -3990,6 +3990,7 @@
         "contactLinkLabel": "Ligar a um contacto",
         "contactLinkNone": "Nenhum",
         "contactLinkHint": "Assim as duas entradas remetem uma para a outra. A data mantém-se separada.",
+        "contactLinkHintFollows": "A data acompanha o contacto até a alterar aqui.",
         "contactSuggestLabel": "Contacto",
         "contactSuggestValue": "Um contacto tem o mesmo nome, mas não está ligado.",
         "linkContact": "Ligar",

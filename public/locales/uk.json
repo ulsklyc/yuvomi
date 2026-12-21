@@ -4263,6 +4263,7 @@
         "contactLinkLabel": "Пов’язати з контактом",
         "contactLinkNone": "Немає",
         "contactLinkHint": "Тоді обидва записи вестимуть один до одного. Дата залишається окремою.",
+        "contactLinkHintFollows": "Дата оновлюється за контактом, доки ви не зміните її тут.",
         "contactSuggestLabel": "Контакт",
         "contactSuggestValue": "Контакт із таким самим іменем не пов’язаний.",
         "linkContact": "Пов’язати",

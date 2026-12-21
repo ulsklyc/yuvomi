@@ -12,7 +12,7 @@ import { uniqueKey } from '../utils/category-slug.js';
 import { composeDisplayName, normalizeNameParts } from '../../public/shared/contact-name.ts';
 import { CONTACT_PHONE_MAX_LENGTH } from '../../public/shared/contact-limits.ts';
 import { toE164, defaultCountryFromConfig } from '../utils/phone.js';
-import { birthDateInput, placeholderBirthDate, validateYearUnknown, birthdayLinkSuggestion, contactBirthdayMatch } from '../services/birthdays.js';
+import { birthDateInput, placeholderBirthDate, validateYearUnknown, birthdayLinkSuggestion, contactBirthdayMatch, followContactBirthday } from '../services/birthdays.js';
 import { mayReadModule } from '../authorize/index.ts';
 import { createHash } from 'node:crypto';
 import { dataUrlContentMatches, contentMatchesMime } from '../utils/file-signature.js';
@@ -977,6 +977,8 @@ router.put('/:id', validateRequest(), (req, res) => {
       nameParts.provided ? nameParts.parts.nameSuffix : contact.name_suffix,
       id
     );
+    // An imported birthday takes the date over, in this request (#2124).
+    followContactBirthday(db.get(), id);
 
     // Replace phones (delete all, insert new). value_e164 additiv mitberechnen
     // (Phase 2), value bleibt der rohe Eingabewert.

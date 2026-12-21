@@ -3951,6 +3951,7 @@
         "contactLinkLabel": "پیوند با مخاطب",
         "contactLinkNone": "هیچ‌کدام",
         "contactLinkHint": "آن‌گاه هر دو مورد به یکدیگر راه می‌برند. تاریخ جدا می‌ماند.",
+        "contactLinkHintFollows": "تا وقتی تاریخ را اینجا تغییر ندهید، از مخاطب پیروی می‌کند.",
         "contactSuggestLabel": "مخاطب",
         "contactSuggestValue": "مخاطبی با همین نام هست، اما پیوند ندارد.",
         "linkContact": "پیوند",

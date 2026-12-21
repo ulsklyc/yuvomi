@@ -3990,6 +3990,7 @@
         "contactLinkLabel": "Koppla till kontakt",
         "contactLinkNone": "Ingen",
         "contactLinkHint": "Då leder båda posterna till varandra. Datumet hålls separat.",
+        "contactLinkHintFollows": "Datumet följer kontakten tills du ändrar det här.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "En kontakt har samma namn men är inte kopplad.",
         "linkContact": "Koppla",

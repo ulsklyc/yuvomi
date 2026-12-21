@@ -4179,6 +4179,7 @@
         "contactLinkLabel": "Połącz z kontaktem",
         "contactLinkNone": "Brak",
         "contactLinkHint": "Oba wpisy będą wtedy prowadzić do siebie nawzajem. Data pozostaje osobna.",
+        "contactLinkHintFollows": "Data jest zgodna z kontaktem, dopóki nie zmienisz jej tutaj.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "Kontakt o tej samej nazwie nie jest połączony.",
         "linkContact": "Połącz",

@@ -4851,6 +4851,7 @@
         "contactLinkLabel": "Propojit s kontaktem",
         "contactLinkNone": "Žádný",
         "contactLinkHint": "Oba záznamy pak vedou jeden k druhému. Datum zůstává oddělené.",
+        "contactLinkHintFollows": "Datum se řídí kontaktem, dokud ho tady nezměníte.",
         "contactSuggestLabel": "Kontakt",
         "contactSuggestValue": "Kontakt se stejným jménem není propojený.",
         "linkContact": "Propojit",

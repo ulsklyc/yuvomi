@@ -3990,6 +3990,7 @@
         "contactLinkLabel": "Kişiye bağla",
         "contactLinkNone": "Hiçbiri",
         "contactLinkHint": "İki kayıt böylece birbirine yönlendirir. Tarih ayrı kalır.",
+        "contactLinkHintFollows": "Burada değiştirene kadar tarih kişiyi takip eder.",
         "contactSuggestLabel": "Kişi",
         "contactSuggestValue": "Aynı ada sahip bir kişi var ama bağlı değil.",
         "linkContact": "Bağla",

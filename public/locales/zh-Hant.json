@@ -3990,6 +3990,7 @@
         "contactLinkLabel": "連結聯絡人",
         "contactLinkNone": "無",
         "contactLinkHint": "兩個項目將可互相跳轉。日期仍各自獨立。",
+        "contactLinkHintFollows": "在你於此處修改之前，日期會隨聯絡人更新。",
         "contactSuggestLabel": "聯絡人",
         "contactSuggestValue": "有一位同名聯絡人，但尚未連結。",
         "linkContact": "連結",
