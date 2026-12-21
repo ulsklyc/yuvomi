@@ -37,6 +37,19 @@ const RICH_STUBS = [
 ];
 const OPEN_26 = '[data-action="open-task"][data-id="26"]';
 
+/**
+ * The tag manager lists the tags of the visible tasks with their count (GET /tasks/tags,
+ * server/routes/tasks/tags.ts: `{ data: [{ tag, count }] }`, count first, then the name). The
+ * seed tags no task, so without this the manager drew only its empty line and no row of it
+ * stood in a master. Two tags of RICH with different counts: the rows, their counts and the
+ * order.
+ * @type {Array<[string, string, unknown, number]>}
+ */
+const TAG_STUBS = [
+  ['GET', '/api/v1/tasks/tags', { data: [{ tag: 'golden-tag', count: 2 }, { tag: 'golden-other', count: 1 }] }, 200],
+];
+const MANAGE_TAGS = '.popover-menu__item[data-action="manage-tags"]';
+
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
   module: '/pages/tasks/index.js',
@@ -44,8 +57,8 @@ export const spec = {
   navModule: 'tasks',
   states: {
     // The width state every page draws, here with the tag manager open on the tablet.
-    'admin-tablet': { role: 'admin', device: 'tablet', actions: ['.popover-menu__item[data-action="manage-tags"]'] },
-    'admin-tag-manager': { role: 'admin', actions: ['.popover-menu__item[data-action="manage-tags"]'] },
+    'admin-tablet': { role: 'admin', device: 'tablet', stubs: TAG_STUBS, actions: [MANAGE_TAGS] },
+    'admin-tag-manager': { role: 'admin', stubs: TAG_STUBS, actions: [MANAGE_TAGS] },
     'admin-category-manager': { role: 'admin', actions: ['.popover-menu__item[data-action="manage-categories"]'] },
     'admin-attach-picker': { role: 'admin', actions: [...TASK_FORM_MORE, '[data-doc-attach-pick]'] },
     'admin-attach-chip': {

@@ -38,6 +38,10 @@ export const spec = {
     'admin-paperless': { role: 'admin', stubs: PAPERLESS },
     'admin-paperless-folder': { role: 'admin', stubs: PAPERLESS, actions: [FOLDER] },
     'admin-paperless-tags': { role: 'admin', stubs: PAPERLESS, actions: [FOLDER, '[data-pl-tags="101"]'] },
+    // The editor of folder 1, and of a new folder with its account and saved-view source. The
+    // tag source of a new folder (its filter list, the filter-tags read) opens only on a change
+    // of the source select, a step the click trail cannot take yet.
     'admin-paperless-editor': { role: 'admin', stubs: PAPERLESS, actions: ['[data-pl-edit="1"]'] },
+    'admin-paperless-new': { role: 'admin', stubs: PAPERLESS, actions: ['[data-pl-add]'] },
   },
 };
