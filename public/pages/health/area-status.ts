@@ -14,6 +14,7 @@ import { PHASE, predictCycle } from '/shared/health-cycle.js';
 import { HEALTH_AREAS, HEALTH_OVERVIEW_ID } from '/utils/health-tabs.js';
 import { formatFastingDuration } from '/utils/health-fasting.js';
 import { healthPersonIsOther } from '/utils/health-person.js';
+import { medicationCurrentOn } from '/utils/health-meds.js';
 import { healthState } from './state.ts';
 import type { CyclePrediction } from './views/cycle-model.ts';
 import type { ActivityRow, CycleDayLogRow, CyclePeriodRow, CycleSettingsRow, LabReportRow, MedicationRow, PreventionRecordRow, VitalRow } from './types.ts';
@@ -48,7 +49,8 @@ function vitalsStatusText(rows: VitalRow[]) {
 
 /** Die aktiven Medikamente beim Namen - was man sucht, wenn man hineingeht. */
 function medsStatusText(list: MedicationRow[]) {
-  return (list || []).filter((m) => m.active).map((m) => m.name).filter(Boolean).join(', ');
+  const today = todayKey();
+  return (list || []).filter((m) => medicationCurrentOn(m, today)).map((m) => m.name).filter(Boolean).join(', ');
 }
 
 /** Zyklustag und Phase - dieselbe Vorhersage wie Ring und Uebersicht. */

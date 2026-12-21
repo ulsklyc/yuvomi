@@ -5429,6 +5429,7 @@
             "deleteConfirmDetail": "所有已確認的服藥記錄也會一併消失，依從性統計今後將不再計入這些資料。這些內容都無法恢復。",
             "doseSaved": "記錄已更新。",
             "doseError": "無法儲存記錄。",
+            "endDateInvalid": "请输入有效日期或留空。",
             "nameRequired": "名稱為必填項。",
             "noMeds": "暫無藥物。",
             "logTitle": "服藥記錄",
@@ -5453,6 +5454,7 @@
                 "pending": "待處理"
             },
             "badge": {
+                "ended": "已结束",
                 "prn": "按需",
                 "inactive": "已停用"
             },
@@ -5462,6 +5464,8 @@
                 "out": "已用完"
             },
             "field": {
+                "endDate": "服用至",
+                "endDateHint": "最后一天服用的日期。之后不再有剂量或提醒。",
                 "name": "名稱",
                 "dosageText": "劑量",
                 "form": "劑型",

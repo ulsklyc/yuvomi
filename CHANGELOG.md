@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A medication can carry an end date, the last day it is taken** (#1942). The medication dialog
+  has a "Take until" field. After that day there are no due doses, reminders or refill note; the
+  medication stays in the list marked "Ended", with its history, and is current again when the date
+  is moved or cleared. Doses of the days in between are not created afterwards. Adherence and the
+  streak count the days up to the end date and none after. `POST` and `PATCH
+  /api/v1/health/medications` accept `end_date`.
 - **`GET /api/v1/pantry` documents its 200 answer with a schema** (#3346). It only promised
   "Successful response" before, so `data`, `products`, `locations` and `categories` could not be
   validated against the document - the pantry page's golden master (#3348) had to check its stub

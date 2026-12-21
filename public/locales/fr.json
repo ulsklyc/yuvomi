@@ -5429,6 +5429,7 @@
             "deleteConfirmDetail": "Toutes les prises confirmées disparaissent aussi, et le suivi de l'observance sera calculé sans elles. Rien de tout cela ne peut être récupéré.",
             "doseSaved": "Entrée mise à jour.",
             "doseError": "Impossible d'enregistrer l'entrée.",
+            "endDateInvalid": "Saisissez une date valide ou laissez le champ vide.",
             "nameRequired": "Le nom est obligatoire.",
             "noMeds": "Aucun médicament pour l'instant.",
             "logTitle": "Journal des prises",
@@ -5453,6 +5454,7 @@
                 "pending": "En attente"
             },
             "badge": {
+                "ended": "Terminé",
                 "prn": "Au besoin",
                 "inactive": "Inactif"
             },
@@ -5462,6 +5464,8 @@
                 "out": "Épuisé"
             },
             "field": {
+                "endDate": "À prendre jusqu’au",
+                "endDateHint": "Le dernier jour de prise. Ensuite, plus de doses ni de rappels.",
                 "name": "Nom",
                 "dosageText": "Dose",
                 "form": "Forme",

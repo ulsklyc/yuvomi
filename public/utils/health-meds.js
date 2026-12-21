@@ -9,6 +9,7 @@
  */
 
 import { parseLocalDateKey, addLocalDays } from '/shared/date.ts';
+import { medicationEndedOn } from '/shared/medication-end.ts';
 
 // Wochentags-Konvention der days_mask: Bit 0 = Montag … Bit 6 = Sonntag.
 // NULL/undefined = täglich (jeder Wochentag). 0 = kein Wochentag.
@@ -61,11 +62,14 @@ export function indicesToDaysMask(indices) {
  *
  * Sie steht EINMAL hier und nicht an jedem Leser: wer wissen will, ob ein
  * Medikament Dosen erzeugt, fragt diese Funktion oder nimmt `currentSchedules()`.
- * Eine weitere Bedingung (etwa ein Enddatum) gehoert in diese Funktion.
+ * Das Enddatum (#1942) gehoert bewusst NICHT hier hinein: es gilt je Tag, und
+ * ein beendetes Medikament bleibt mit den Tagen bis dahin in Einnahmetreue und
+ * Serie. Die Grenze ziehen `currentSchedules()` und `courseLogs()`; wer nach
+ * "heute noch" fragt, nimmt `medicationCurrentOn()`.
  *
  * `active` am PLAN ist eine andere Frage und bleibt bei `computeDueDoses()`.
  *
- * @param {Object|null|undefined} med - Medikamenten-Zeile mit `active`.
+ * @param {Record<string, any>|null|undefined} med - Medikamenten-Zeile mit `active`.
  * @returns {boolean}
  */
 export function medicationCountsToday(med) {
@@ -73,18 +77,51 @@ export function medicationCountsToday(med) {
 }
 
 /**
+ * Zaehlt das Medikament UND ist sein letzter Einnahmetag nicht vorbei? Die Frage
+ * jeder Flaeche, die etwas fuer heute anbietet (Bedarfsliste, Statuszeile).
+ *
+ * @param {Record<string, any>|null|undefined} med
+ * @param {string} dateKey - Tag (YYYY-MM-DD).
+ * @returns {boolean}
+ */
+export function medicationCurrentOn(med, dateKey) {
+  return medicationCountsToday(med) && !medicationEndedOn(med, dateKey);
+}
+
+/**
  * Die Einnahmeplaene der Medikamente, die heute zaehlen - der eine Eingang fuer
  * jeden Leser der Faelligkeit (Heute faellig, naechste Erinnerungen,
  * Einnahmetreue, Serie).
  *
- * @param {Array<Object>} meds - Medikamenten-Zeilen, wie die Seite sie laedt.
- * @param {Object<string, Array<Object>>} schedulesByMed - Plaene je Medikamenten-Id.
+ * Das Ende des Medikaments (#1942) kommt als Obergrenze auf das Fenster jedes
+ * Plans: das fruehere der beiden Enden gewinnt.
+ *
+ * @param {Array<Record<string, any>>} meds - Medikamenten-Zeilen, wie die Seite sie laedt.
+ * @param {Record<string, Array<Record<string, any>>>} schedulesByMed - Plaene je Medikamenten-Id.
  * @returns {Array<Object>}
  */
 export function currentSchedules(meds, schedulesByMed) {
   return (Array.isArray(meds) ? meds : [])
     .filter(medicationCountsToday)
-    .flatMap((m) => (schedulesByMed && schedulesByMed[m.id]) || []);
+    .flatMap((m) => {
+      const plans = (schedulesByMed && schedulesByMed[m.id]) || [];
+      if (!m.end_date) return plans;
+      return plans.map((s) => (s.end_date && s.end_date < m.end_date ? s : { ...s, end_date: m.end_date }));
+    });
+}
+
+/**
+ * Die geplanten Dosen eines Medikaments, die in Einnahmetreue und Serie
+ * eingehen: keine nach dem letzten Einnahmetag (#1942). Ohne diese Grenze
+ * stuende eine solche Buchung im Zaehler, ihr Plan aber nicht im Nenner, und sie
+ * deckte die ausgelassene Dosis eines anderen Medikaments.
+ *
+ * @param {{ end_date?: string|null }} med
+ * @param {Array<Object>} logs
+ * @returns {Array<Object>}
+ */
+export function courseLogs(med, logs) {
+  return scheduledLogs(logs).filter((l) => !medicationEndedOn(med, String(l.scheduled_at).slice(0, 10)));
 }
 
 /**

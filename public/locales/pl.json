@@ -5699,6 +5699,7 @@
             "deleteConfirmDetail": "Znikną też wszystkie potwierdzone przyjęcia, a systematyczność będzie liczona już bez nich. Niczego z tego nie da się odzyskać.",
             "doseSaved": "Wpis zaktualizowany.",
             "doseError": "Nie udało się zapisać wpisu.",
+            "endDateInvalid": "Wpisz poprawną datę lub zostaw pole puste.",
             "nameRequired": "Nazwa jest wymagana.",
             "noMeds": "Brak leków.",
             "logTitle": "Dziennik przyjmowania",
@@ -5723,6 +5724,7 @@
                 "pending": "Oczekuje"
             },
             "badge": {
+                "ended": "Zakończone",
                 "prn": "W razie potrzeby",
                 "inactive": "Nieaktywny"
             },
@@ -5732,6 +5734,8 @@
                 "out": "Brak"
             },
             "field": {
+                "endDate": "Przyjmować do",
+                "endDateHint": "Ostatni dzień przyjmowania. Potem nie ma już dawek ani przypomnień.",
                 "name": "Nazwa",
                 "dosageText": "Dawka",
                 "form": "Postać",

@@ -194,6 +194,7 @@ const MED_FIELDS = {
   note: NOTE,
   visibility: VISIBILITY,
   active: flag('Taken currently; left out on create: active. Until #2810 an invalid value on create became the default silently.'),
+  end_date: { ...OPTIONAL_DAY, description: 'Last day of intake (`YYYY-MM-DD`, household calendar; a past day is allowed): no doses or reminders after it. `null` or `""` means no end. Independent of `active`; a schedule\'s own `end_date` still applies, the earlier one wins.' },
   prn: flag('As-needed medication; left out on create: not as-needed. Until #2810 an invalid value on create became the default silently.'),
   min_interval_hours: number(`As-needed: the least gap between two doses in hours, above 0 and at most ${MAX_INTERVAL_HOURS}.`, { exclusiveMinimum: 0, maximum: MAX_INTERVAL_HOURS }),
   prn_dose_qty: number('As-needed: the dose, not negative.', { minimum: 0 }),

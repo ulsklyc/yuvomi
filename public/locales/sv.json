@@ -5429,6 +5429,7 @@
             "deleteConfirmDetail": "Även alla bekräftade doser försvinner, och följsamheten räknas hädanefter utan dem. Ingenting av det går att återställa.",
             "doseSaved": "Post uppdaterad.",
             "doseError": "Posten kunde inte sparas.",
+            "endDateInvalid": "Ange ett giltigt datum eller lämna fältet tomt.",
             "nameRequired": "Namn krävs.",
             "noMeds": "Inga mediciner ännu.",
             "logTitle": "Intagslogg",
@@ -5453,6 +5454,7 @@
                 "pending": "Väntar"
             },
             "badge": {
+                "ended": "Avslutad",
                 "prn": "Vid behov",
                 "inactive": "Inaktiv"
             },
@@ -5462,6 +5464,8 @@
                 "out": "Slut"
             },
             "field": {
+                "endDate": "Tas till och med",
+                "endDateHint": "Sista dagen den tas. Därefter inga doser eller påminnelser.",
                 "name": "Namn",
                 "dosageText": "Dos",
                 "form": "Form",
