@@ -643,9 +643,8 @@ export function placeToastStack(stack) {
   };
   const gap = pxProperty(stack, '--toast-dock-gap');
   // AUSGERICHTET WIRD AM DIALOG NUR, WENN DER STAPEL IHN BERUEHRT. Weicht er
-  // allein einer Sperrzone (#1917), behaelt er Breite und Mitte seines Platzes
-  // und springt nur senkrecht - sonst wanderte der Hinweis der Wand quer durchs
-  // Bild. Ohne Sperrzone ist der Fall derselbe wie zuvor: beruehrt der Stapel
+  // allein einer Sperrzone (#1917), behaelt er die Breite seines Platzes und
+  // rueckt nur neben die Zone (#1955) oder senkrecht in seiner Mitte. Ohne Sperrzone ist der Fall derselbe wie zuvor: beruehrt der Stapel
   // keinen Dialog, bleibt er stehen, gleich in welcher Breite gemessen wurde.
   const atDialog = dialogs.some((d) => intersects(rect, d));
   const primary = atDialog ? primaryEl.getBoundingClientRect() : rect;
