@@ -2459,7 +2459,7 @@ main#component-root
                           min-height: auto
               section#notification-channels-section.settings-section
                 box-sizing: border-box
-                margin-bottom: 24px
+                margin-bottom: 32px
                 h2.settings-section__title
                   box-sizing: border-box
                   margin-top: 0px
@@ -2559,6 +2559,131 @@ main#component-root
                       min-width: auto
                       max-width: 280px
                       min-height: auto
+                      margin-top: 0px
+                      margin-bottom: 0px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+              section#shopping-webhook-section.settings-section
+                box-sizing: border-box
+                margin-bottom: 24px
+                h2.settings-section__title
+                  box-sizing: border-box
+                  margin-top: 0px
+                  margin-bottom: 12px
+                  margin-left: 4px
+                  font-size: 20px
+                  font-weight: 600
+                  line-height: 26px
+                p.form-hint
+                  box-sizing: border-box
+                  max-width: 361.499px
+                  margin-top: 0px
+                  margin-bottom: 0px
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+                p.form-hint
+                  box-sizing: border-box
+                  max-width: 361.499px
+                  margin-top: 0px
+                  margin-bottom: 0px
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+                form#shopping-webhook-form
+                  box-sizing: border-box
+                  div.settings-setting-row.settings-setting-row--stacked
+                    display: grid
+                    box-sizing: border-box
+                    min-width: 0px
+                    grid-template-columns: minmax(0px, 1fr) auto
+                    column-gap: 16px
+                    row-gap: 16px
+                    align-items: center
+                    padding-top: 16px
+                    padding-bottom: 16px
+                    border-bottom-width: 1px
+                    border-bottom-style: solid
+                    border-bottom-color: rgb(237, 234, 227)
+                    label.form-label.settings-setting-row__label
+                      box-sizing: border-box
+                      color: rgb(43, 40, 36)
+                      font-weight: 600
+                    div.settings-form-actions.settings-setting-row__control
+                      display: flex
+                      box-sizing: border-box
+                      min-width: 0px
+                      flex-wrap: wrap
+                      justify-content: flex-end
+                      row-gap: 8px
+                      column-gap: 8px
+                      input#shopping-webhook-url.form-input
+                        display: block
+                        box-sizing: border-box
+                        max-width: 100%
+                        min-height: 40px
+                        padding-top: 8px
+                        padding-right: 12px
+                        padding-bottom: 8px
+                        padding-left: 12px
+                        border-top-width: 1px
+                        border-right-width: 1px
+                        border-bottom-width: 1px
+                        border-left-width: 1px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgb(140, 136, 128)
+                        border-right-color: rgb(140, 136, 128)
+                        border-bottom-color: rgb(140, 136, 128)
+                        border-left-color: rgb(140, 136, 128)
+                        border-top-left-radius: 10px
+                        border-top-right-radius: 10px
+                        border-bottom-right-radius: 10px
+                        border-bottom-left-radius: 10px
+                        line-height: 20.8px
+                      button.btn.btn--primary
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: 40px
+                        padding-top: 8px
+                        padding-right: 16px
+                        padding-bottom: 8px
+                        padding-left: 16px
+                        border-top-width: 1px
+                        border-right-width: 1px
+                        border-bottom-width: 1px
+                        border-left-width: 1px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgb(108, 58, 237)
+                        border-right-color: rgb(108, 58, 237)
+                        border-bottom-color: rgb(108, 58, 237)
+                        border-left-color: rgb(108, 58, 237)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(108, 58, 237)
+                        justify-content: center
+                        align-items: center
+                        row-gap: 8px
+                        column-gap: 8px
+                        color: rgb(255, 255, 255)
+                        font-size: 14px
+                        font-weight: 500
+                        line-height: 20.58px
+                        text-align: center
+                        white-space: nowrap
+                        cursor: pointer
+                    p#shopping-webhook-status.form-hint
+                      box-sizing: border-box
+                      max-width: 361.499px
                       margin-top: 0px
                       margin-bottom: 0px
                       color: rgb(99, 97, 91)

@@ -793,6 +793,32 @@
                   </form>
                 </div>
               </section>
+              <section class="settings-section" id="shopping-webhook-section">
+                <h2 class="settings-section__title">
+                  Einkaufslisten-Webhook
+                </h2>
+                <p class="form-hint">
+                  Sendet die offenen Artikel einer Liste als JSON an diese URL. Nur Admins können das Ziel setzen; jedes Mitglied kann dann über das Listenmenü senden.
+                </p>
+                <p class="form-hint">
+                  Ein Ziel im eigenen Netz (Home Assistant, ein lokales n8n) funktioniert nur, wenn der Server mit NOTIFICATION_ALLOW_PRIVATE_NETWORK=true gestartet wurde.
+                </p>
+                <form id="shopping-webhook-form" novalidate>
+                  <div class="settings-setting-row settings-setting-row--stacked">
+                    <label class="form-label settings-setting-row__label" for="shopping-webhook-url">
+                      Webhook-URL
+                    </label>
+                    <div class="settings-form-actions settings-setting-row__control">
+                      <input :value autocomplete="off" class="form-input" id="shopping-webhook-url" placeholder="https://n8n.example.com/webhook/…" type="url">
+                      <button class="btn btn--primary" type="submit">
+                        Speichern
+                      </button>
+                    </div>
+                    <p aria-live="polite" class="form-hint" id="shopping-webhook-status" role="status">
+                    </p>
+                  </div>
+                </form>
+              </section>
             </div>
           </div>
         </div>
