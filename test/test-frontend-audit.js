@@ -23289,26 +23289,39 @@ test('Knopf-Zustaende setzen ihre Farben ueber button.<zustand>:is(:enabled, :di
  * Familienmitglied, Gastkonto.
  */
 test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
-  const ownAccountForms = new Set([
-    'pages/login.js', 'pages/setup.js', 'pages/join.js', 'pages/reset-password.js',
-    'pages/forgot-password.js', 'pages/split-expenses.js',
-    'settings/pages/personal-account.js', 'settings/pages/admin-family.js',
-    'settings/passkeys.ts', // Current Yuvomi password for inline reauthentication.
-  ]);
+  // Nach Pfad ohne Endung (login.js wird login.ts) und Ordnerseiten als Ordner
+  // (split-expenses/): der Guard las bis 21.12.2026 flach und nur .js und sah
+  // weder eine Ordnerseite noch eine .ts-Datei - gruen, ohne zu pruefen (R4).
+  const ownAccountForms = [
+    'pages/login.', 'pages/setup.', 'pages/join.', 'pages/reset-password.',
+    'pages/forgot-password.', 'pages/split-expenses/',
+    'settings/pages/personal-account.', 'settings/pages/admin-family.',
+    'settings/passkeys.', // Current Yuvomi password for inline reauthentication.
+  ];
   const root = fileURLToPath(new URL('../public/', import.meta.url));
+  /** @param {string} dir @returns {string[]} */
+  const walk = (dir) => readdirSync(root + dir, { withFileTypes: true }).flatMap((entry) => {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) return walk(rel);
+    return /\.(?:js|ts)$/.test(entry.name) ? [rel] : [];
+  });
+  const files = ['pages', 'settings', 'components'].flatMap(walk);
+  // Reichweite: eine Ordnerseite und eine .ts-Datei unter settings muessen dabei
+  // sein, sonst ist der Guard wieder blind.
+  assert.ok(files.includes('pages/split-expenses/dialogs/member.ts'), 'der Guard liest die Ordnerseiten');
+  assert.ok(files.includes('settings/backup-key.ts'), 'der Guard liest die .ts-Dateien der Einstellungen');
+  /** @type {string[]} */
   const offenders = [];
-  for (const dir of ['pages', 'settings/pages', 'settings', 'components']) {
-    for (const name of readdirSync(root + dir)) {
-      const rel = `${dir}/${name}`;
-      if (!name.endsWith('.js') || ownAccountForms.has(rel)) continue;
-      const src = read(`../public/${rel}`);
-      const lineOf = (index) => src.slice(0, index).split('\n').length;
-      src.split('\n').forEach((line, i) => {
-        if (/autocomplete="(?:current-password|username)"/.test(line)) offenders.push(`${rel}:${i + 1} (Anmeldewert)`);
-      });
-      for (const input of src.matchAll(/<input[^>]*type="password"[^>]*>/g)) {
-        if (!/autocomplete="new-password"/.test(input[0])) offenders.push(`${rel}:${lineOf(input.index)} (Passwortfeld ohne new-password)`);
-      }
+  for (const rel of files) {
+    if (ownAccountForms.some((own) => rel.startsWith(own))) continue;
+    const src = read(`../public/${rel}`);
+    /** @param {number} index */
+    const lineOf = (index) => src.slice(0, index).split('\n').length;
+    src.split('\n').forEach((line, i) => {
+      if (/autocomplete="(?:current-password|username)"/.test(line)) offenders.push(`${rel}:${i + 1} (Anmeldewert)`);
+    });
+    for (const input of src.matchAll(/<input[^>]*type="password"[^>]*>/g)) {
+      if (!/autocomplete="new-password"/.test(input[0])) offenders.push(`${rel}:${lineOf(input.index ?? 0)} (Passwortfeld ohne new-password)`);
     }
   }
   assert.deepEqual(offenders, [], 'Feld eines fremden Dienstes mit Anmelde-Autofill');
