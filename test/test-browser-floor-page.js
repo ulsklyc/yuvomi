@@ -405,6 +405,9 @@ test('unter der Untergrenze: der Kopf von index.html laeuft durch, bis die Probe
     .filter((tag) => !/type="module"|\bdefer\b/i.test(tag)).map(srcOf).map((src) => String(src).slice(1));
   assert.deepEqual(head, ['browser-floor.js', 'night-hours.js', 'theme-init.js', 'lang-init.js', 'boot-fetch.js'],
     'die blockierenden Skripte von index.html - ein neues gehoert in diesen Lauf');
+  // Sie laufen im alten Browser, also muessen sie dort auch parsen: boot-fetch
+  // steht nur hier, auf keiner der statischen Seiten (Review auf #3444).
+  for (const src of head) assert.deepEqual(es5Findings(read(`public/${src}`)), [], `index.html laedt ${src} vor der Umleitung, und das traegt Syntax ueber ES5`);
   const run = runBelowFloor(head, { pathname: '/', htmlAttrs: {}, lang: 'de', languages: ['fr-CA'], storage: BUSY_STORAGE });
   assert.deepEqual(run.calls.filter((c) => c.startsWith('replace ')), [`replace ${NOTICE_URL}`], 'die Probe leitet genau einmal um');
   assert.ok(run.calls.includes('attr data-wall-mode='), `theme-init nahm den Wand-Zweig: ${run.calls.join(', ')}`);
