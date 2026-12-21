@@ -37,7 +37,7 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
-import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource } from './page-files.js';
+import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource, settingsShellSource } from './page-files.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
@@ -1758,7 +1758,7 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
   assert.deepEqual(bare, [], `Zeile ohne Wiedererkennungs-Attribut:\n  ${bare.join('\n  ')}`);
 });
 
-const publicSource = (path) => readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8');
+const publicSource = (path) => (path === 'settings/shell.js' ? settingsShellSource() : readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8'));
 
 test('Liste + Detail: ein Wechsel der Auswahl blendet die Detailspalte, ein Neuzeichnen derselben nicht', () => {
   const md = publicSource('utils/master-detail.js');
@@ -3053,7 +3053,7 @@ test('swapRegion D1: das neue Bild wartet auf die Ebene, der Kopf blendet an Ort
   }
   // Die Einstellungen geben ihr Laden zurueck, markieren die Ebene erst im
   // Wechsel und lassen den Kopf blenden - hinein wie zurueck.
-  const shell = stripComments(readFileSync(new URL('../public/settings/shell.js', import.meta.url), 'utf8'));
+  const shell = stripComments(settingsShellSource());
   assert.match(shell, /await swapRegion\(content, \(\) => \{\s*markLeaf\(\);[\s\S]*?loading = renderLeafContent\([^)]*\);\s*return loading;\s*\}, \{ direction: drill, fade: toolbar \}\);/,
     'der Drill hinein wartet nicht auf das Blatt oder blendet den Kopf nicht');
   assert.match(shell, /await swapRegion\(content, \(\) => \{\s*markLeaf\(\);\s*paintOverview\(\);\s*\}, \{ direction: drill, fade: toolbar \}\);/,

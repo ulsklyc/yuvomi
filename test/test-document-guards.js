@@ -62,7 +62,7 @@ let harness;
  * ──────────────────────────────────────────────────────────────────────────── */
 const LEAVES_SKIPPED = new Map([
   ['Sonde 1', 'misst `.page-toolbar`. Ein Settings-Blatt traegt keine - sein Kopf ist '
-    + '`.settings-leaf-header` (settings/shell.js:509), und das ist die Leisten-Regel (§2) '
+    + '`.settings-leaf-header` (settings/shell/leaf-header.ts:142), und das ist die Leisten-Regel (§2) '
     + 'und keine Auslassung: `/settings` fuehrt der Router als EINE Route mit einem '
     + 'Modulkopf, die Blaetter darunter sind Detailseiten. Die Sonde faende dort null '
     + 'Leisten und meldete 69 gruene Zustaende, die nie gemessen wurden. Den '
