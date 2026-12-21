@@ -46,10 +46,6 @@ export function isKitchenRoute(path) {
   return KITCHEN_ROUTES.includes(path);
 }
 
-export function isKitchenModule(mod) {
-  return !!mod && KITCHEN_MODULES.includes(mod);
-}
-
 // --------------------------------------------------------
 // Kreislauf-Zustand in der Leiste
 // --------------------------------------------------------
