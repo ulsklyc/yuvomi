@@ -22,7 +22,7 @@
 
 import { api, auth } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { initials } from '/utils/initials.js';
 import { prefersInkText } from '/utils/contrast.js';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';

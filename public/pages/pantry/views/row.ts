@@ -9,7 +9,7 @@ import { dateText } from '/utils/date-format.js';
 import { readRowHintEl } from '/utils/read-row.js';
 import { mayTransferPantryToShopping } from '/utils/kitchen-transfer.js';
 import { durationToken, easingToken } from '/utils/ux.js';
-import { pantryUnitStep } from '/shared/pantry-units.js';
+import { pantryUnitStep } from '/shared/pantry-units.ts';
 import { pantryStockStatus } from '/utils/pantry-status.js';
 import { state } from '../state.ts';
 import { quantityText, expiryBadge, stockBadge } from '../format.ts';

@@ -12,7 +12,7 @@ import { growBars, drawChartOnce } from '/utils/ux.js';
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.js';
 import { CHART, chartX, chartY, chartGridMarkup, chartXLabelsMarkup, calmDomain } from '/utils/chart.js';
 import { formatMoneyAxis, formatSignedAmount, sharePercent, roundToCurrency } from '/utils/money.js';
-import { addLocalDays, todayKey } from '/shared/date.js';
+import { addLocalDays, todayKey } from '/shared/date.ts';
 import { safeUrl } from '/utils/safe-url.ts';
 import { draw, foreign, foreignSvg } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';

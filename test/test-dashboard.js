@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import * as nodeAssert from 'node:assert/strict';
 import { openSchemaDb } from './helpers/schema-db.js';
-import { addLocalDays, toLocalDateKey } from '../public/shared/date.js';
+import { addLocalDays, toLocalDateKey } from '../public/shared/date.ts';
 import { eachRule } from './css-rules.js';
 import { elementOf, px, select, sheet, token } from './css-cascade.js';
 import { element, gestureSession, gestureStyle, overviewMarkup, overviewSession, withGlobals, withStage } from './overview-harness/index.js';
@@ -273,7 +273,7 @@ test('Today-Highlights wählt die Mahlzeit passend zur Tageszeit', async () => {
  * Zone und Uhr stehen still (Europe/Berlin, Juli = UTC+2), ohne `await`
  * zwischen Stellen und Zuruecksetzen - die Tests laufen verschraenkt. */
 test('Today-Highlights: ein geplanter Snack erscheint (#2206)', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const { __test } = await import('../public/pages/dashboard/index.ts');
 
   // Ab hier synchron.
@@ -412,11 +412,11 @@ test('formatDueDate: „Morgen fällig" erfindet ohne due_time keine Uhrzeit', a
  * ueber "heute"/"morgen".
  *
  * Der Test setzt die Zone ueber DENSELBEN Spezifizierer, den dashboard.js
- * benutzt (`/shared/timezone.js`) - ueber den Repo-Pfad importiert waere es eine
+ * benutzt (`/shared/timezone.ts`) - ueber den Repo-Pfad importiert waere es eine
  * zweite Modulinstanz mit eigenem Zonen-Cache, und der Test liefe an seinem
  * eigenen Gegenstand vorbei. */
 test('formatDueDate liest due_date/due_time in der Anzeigezone, nicht im Browser', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const p2 = (n) => String(n).padStart(2, '0');
   const stamp = (f) => `${f.year}-${p2(f.month)}-${p2(f.day)}`;
@@ -502,7 +502,7 @@ test('formatDueDate liest due_date/due_time in der Anzeigezone, nicht im Browser
  * uebergaebe einer anderen Probe eine gestellte Uhr und eine fremde Zone.
  */
 test('formatDueDate: die Faelligkeitsgrenze haelt an jeder Minute des Tages', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const { __test } = await import('../public/pages/dashboard/index.ts');
 
   // Ab hier synchron.
@@ -583,7 +583,7 @@ test('formatDueDate: die Faelligkeitsgrenze haelt an jeder Minute des Tages', as
  * also ein Instant mit eigener Zone: ein Geraet in einer anderen Zone nannte
  * denselben Termin „Heute", waehrend er im Haushalt morgen liegt. Anders als bei
  * `formatDueDate` wird hier wirklich UMGERECHNET, denn ein Instant traegt seine
- * Zone selbst - das ist der Unterschied, den shared/timezone.js fuehrt.
+ * Zone selbst - das ist der Unterschied, den shared/timezone.ts fuehrt.
  *
  * Geprueft wird die EIGENSCHAFT ueber ein Raster, nicht ein konstruierter
  * Einzelfall: „das Label heisst genau dann heute, wenn der Tag des Zeitpunkts in
@@ -592,7 +592,7 @@ test('formatDueDate: die Faelligkeitsgrenze haelt an jeder Minute des Tages', as
  * heute, also unterschied er die Fassungen nicht. Ein Raster ueber zwei Tage
  * trifft die Abweichung zwangslaeufig, sobald die Zonen auseinanderliegen. */
 test('relativeDateLabel benennt einen Zeitpunkt in der Anzeigezone', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const shiftDay = (key, days) => {
     const [y, m, d] = key.split('-').map(Number);
@@ -651,7 +651,7 @@ test('relativeDateLabel benennt einen Zeitpunkt in der Anzeigezone', async () =>
  * gab), sondern an den Stellen, die vorher ein Date daraus bauten. Ein Test auf
  * die Funktion allein waere gruen und blind gewesen - gemessen, nicht vermutet. */
 test('die Termin-Auswahl "heute" folgt der Anzeigezone, nicht dem Browser', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const { __test } = await import('../public/pages/dashboard/index.ts');
   try {
     for (const zone of ['Pacific/Honolulu', 'Pacific/Kiritimati']) {
@@ -680,7 +680,7 @@ test('die Termin-Auswahl "heute" folgt der Anzeigezone, nicht dem Browser', asyn
 });
 
 test('relativeDateLabel benennt einen Datums-Key ohne ihn umzurechnen', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const { __test } = await import('../public/pages/dashboard/index.ts');
   try {
     for (const zone of ['Pacific/Honolulu', 'Pacific/Kiritimati']) {
@@ -1018,7 +1018,7 @@ test('Heute-Blatt: die Coda faellt, wenn alles Offene erledigt ist', () => withS
  * sondern davor. Die Zone ist hier fest auf Honolulu gestellt, damit der Fall
  * auch in einer CI in UTC rot werden kann. */
 test('Heute-Blatt: die Haushaltshilfe sortiert nach der Haushaltsuhr, nicht nach UTC', async () => {
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   await withSheetEnv({}, (__test) => {
     tz.setDisplayTimeZone('Pacific/Honolulu');
     try {
@@ -2903,7 +2903,7 @@ test('Wand-Modus: das Nachtfenster läuft über Mitternacht (22:00 bis 06:00)', 
  */
 test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', async () => {
   const wall = await import('../public/utils/wall-mode.js');
-  const tz = await import('/shared/timezone.js');
+  const tz = await import('/shared/timezone.ts');
   const themeInit = readFileSync(new URL('../public/theme-init.js', import.meta.url), 'utf8');
 
   function makeStorage(entries) {
@@ -4142,7 +4142,7 @@ test('R21 D5: auf dem Telefon zeigt das Blatt so viele Zeilen, wie in den ersten
   // Der naechste Aufbau zeichnet gleich mit diesem Deckel. Die Geometrie ist
   // die gemessene von oben (390x844: Kapsel ab y772, erste Zeile y226, 64px,
   // "+N weitere" 48px); die Fensterhoehe 811 hat nur dieser Fall.
-  const { toLocalDateKey: dayKey } = await import('../public/shared/date.js');
+  const { toLocalDateKey: dayKey } = await import('../public/shared/date.ts');
   const data = { urgentTasks: Array.from({ length: 9 }, (_, i) => ({ id: i + 1, title: `T${i}`, priority: 'none', status: 'open', due_date: dayKey(new Date()), assigned_users: [] })), upcomingEvents: [] };
   /** @type {string[]} */
   const log = [];
@@ -6641,7 +6641,7 @@ test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup),
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const { sameMarkup } = await import('../public/utils/lit-draw.ts');
   const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-  const { nowFields } = await import('../public/shared/timezone.js');
+  const { nowFields } = await import('../public/shared/timezone.ts');
   const savedWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { yuvomi: { isModuleDisabled: () => false } } });
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });

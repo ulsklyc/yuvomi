@@ -5,7 +5,7 @@
 
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { externalHref } from '/utils/html.js';
+import { externalHref } from '/utils/html.ts';
 import { foreign, type Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
 import { recipeThumbHtml } from '/utils/recipe-thumb.js';

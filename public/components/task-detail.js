@@ -37,11 +37,11 @@ import { closeModal, btnLoading, refocusAfterRender } from '/components/modal.js
 import { recurrenceRow } from '/rrule-ui.js';
 import { scheduleUndoableDelete, acknowledgeCheck, isImeComposing, offerUndo } from '/utils/ux.js';
 import { rowActionEl } from '/utils/row-action.js';
-import { renderMarkdownLight } from '/utils/html.js';
-import { splitKeepingLineEndings } from '/shared/markdown-checklist.js';
+import { renderMarkdownLight } from '/utils/html.ts';
+import { splitKeepingLineEndings } from '/shared/markdown-checklist.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
-import { splitMentions, applyMention } from '/shared/mentions.js';
+import { splitMentions, applyMention } from '/shared/mentions.ts';
 import { refresh as refreshReminders } from '/reminders.js';
 import { parseRemindAtAsUtc } from '/utils/reminder-offset.js';
 import { isNavModuleReadOnly, navModuleAccess } from '/permissions.js';
@@ -49,7 +49,7 @@ import { isSoloHousehold } from '/utils/household.js';
 import { clearTaskDue, ownRemindAts } from '/utils/task-due.js';
 import { pathAccess } from '/utils/module-access.js';
 import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.js';
-import { zonedDateKey } from '/shared/timezone.js';
+import { zonedDateKey } from '/shared/timezone.ts';
 import { historyDayLabel } from '/utils/day-label.js';
 import {
   FALLBACK_CATEGORY, PRIORITY_LABELS, STATUS_LABELS, statusLabel,
@@ -1147,7 +1147,7 @@ function renderTaskDetail(task, reminders = [], ctx) {
 /**
  * Die Notiz als gerendertes Markdown (#731).
  *
- * `renderMarkdownLight` liegt seit Langem in utils/html.js und wird von den
+ * `renderMarkdownLight` liegt seit Langem in utils/html.ts und wird von den
  * Notizen und vom Dashboard benutzt - die Aufgaben waren die einzige Stelle, die
  * denselben Freitext als rohen String ausgab. Es ist also kein neuer Baustein,
  * sondern ein nicht angeschlossener; entsprechend teilen sich beide auch die

@@ -31,7 +31,7 @@ const read = (/** @type {string} */ rel) => readFileSync(join(ROOT, rel), 'utf8'
 const { withHealth, settle } = await import('./health-harness.js');
 const { parseHtml } = await import('./fake-dom.js');
 const { __test: health } = await import('../public/pages/health/index.ts');
-const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.js');
+const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.ts');
 
 /** Ein paar Takte, bis Antworten und Folge-Renders durch sind. */
 const zug = () => settle(20);
@@ -699,7 +699,7 @@ test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dass
   const { formRowsHtml, formRowHtml, formCompositeHtml } = await import('../public/utils/form-row.js');
   const { formRowsTemplate, formRowTemplate, formCompositeTemplate } = await import('../public/pages/health/form-rows.ts');
   const { foreign } = await import('../public/utils/lit-draw.ts');
-  const { REQUIRED_MARK } = await import('../public/utils/html.js');
+  const { REQUIRED_MARK } = await import('../public/utils/html.ts');
   const { markupOf } = await import('./lit-markup.js');
   /** @param {any} node @returns {string} */
   const kanon = (node) => {

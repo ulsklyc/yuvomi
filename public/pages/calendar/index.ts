@@ -51,12 +51,12 @@
 import { api } from '/api.js';
 import { releaseAddressOnClose } from '/utils/master-detail.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { wirePeriodSwipe } from '/utils/period-swipe.js';
 import { localizeBirthdayEvent } from '/utils/birthday-event.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { findPageFab } from '/utils/fab.js';
-import { todayKey } from '/shared/timezone.js';
+import { todayKey } from '/shared/timezone.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';
 import { MONTH_TITLES_KEY, PERIOD_SWIPE_VIEWS, SCHEDULE_DISPLAY_KEY, readOnly } from './constants.ts';

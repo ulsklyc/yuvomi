@@ -7,7 +7,7 @@
  * zeigt. Ein Baustein, damit es bei einer Bauart bleibt.
  */
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { initials } from '/utils/initials.js';
 import { getReadableTextColor, safeHexColor } from '/utils/color.js';
 

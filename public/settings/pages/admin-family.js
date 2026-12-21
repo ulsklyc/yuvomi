@@ -5,7 +5,7 @@ import {
   t,
 } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { initials } from '/utils/initials.js';
 import { prefersInkText } from '/utils/contrast.js';
 import { USER_COLORS, USER_COLOR_DEFAULT } from '/utils/color.js';

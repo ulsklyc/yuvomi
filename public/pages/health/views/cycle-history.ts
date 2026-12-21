@@ -6,7 +6,7 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { flowLevel, cycleStats, periodFlowSummary } from '/shared/health-cycle.js';
 import { fmtNum } from '../format.ts';
 import { cycle, cycleSettings } from './cycle-model.ts';

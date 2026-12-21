@@ -29,7 +29,7 @@
  * `mountEmptyState({ variant: 'error' })` - siehe dort.
  */
 
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 // Nur fuer `mountLoadError` (Critique R19): der Satz zur Ursache und das Wort
 // fuer die Details. Der Rest des Renderers bleibt i18n-frei, siehe oben.
 import { t } from '/i18n.js';

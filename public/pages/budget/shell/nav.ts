@@ -14,7 +14,7 @@ import { wirePeriodSwipe } from '/utils/period-swipe.js';
 import { openNewSplitExpense } from '/pages/split-expenses/index.ts';
 import { openSubscriptionModal } from '/pages/subscriptions/index.ts';
 import { openAddPlan } from '../plans.ts';
-import { parseLocalDateKey, todayKey } from '/shared/date.js';
+import { parseLocalDateKey, todayKey } from '/shared/date.ts';
 import { findPageFab } from '/utils/fab.js';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { tabCaps, writeTabToUrl } from '../tabs.ts';

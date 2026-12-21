@@ -2,13 +2,13 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { openModal, closeModal, reportFieldErrors, refocusAfterRender, captureModalContext, beginModalOpen } from '/components/modal.js';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { budgetCategoryLabel } from '/utils/category-labels.js';
-import { todayKey, monthPeriodKeys, defaultDateInPeriod } from '/shared/date.js';
+import { todayKey, monthPeriodKeys, defaultDateInPeriod } from '/shared/date.ts';
 import { parseAmountInput, amountToInput } from '/utils/money.js';
 import { amountFieldHtml, setAmountUnit, amountFieldError } from '/utils/amount-field.js';
 import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.js';

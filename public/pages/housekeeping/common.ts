@@ -11,8 +11,8 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { initials } from '/utils/initials.js';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { canSeeHousekeepingAmounts } from '/permissions.js';
-import { todayKey } from '/shared/date.js';
-import { displayTimeZone } from '/shared/timezone.js';
+import { todayKey } from '/shared/date.ts';
+import { displayTimeZone } from '/shared/timezone.ts';
 import { state } from './state.ts';
 import type { HousekeepingVisit, HousekeepingWorker, TaskTemplate } from './types.ts';
 

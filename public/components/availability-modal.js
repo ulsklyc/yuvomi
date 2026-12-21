@@ -4,10 +4,10 @@
  *  pulling in the whole overview page just to open one dialog. */
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 import { openModal, closeModal, captureModalContext } from '/components/modal.js';
-import { nowFields, wallTimeToInstantMs } from '/shared/timezone.js';
+import { nowFields, wallTimeToInstantMs } from '/shared/timezone.ts';
 import { showToast } from '/utils/toast-show.js';
 
 /**

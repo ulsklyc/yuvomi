@@ -8,7 +8,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { toLocalDateKey, parseLocalDateKey, todayKey } from '/shared/date.js';
+import { toLocalDateKey, parseLocalDateKey, todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
 import { predictCycle, pmsWindow } from '/shared/health-cycle.js';

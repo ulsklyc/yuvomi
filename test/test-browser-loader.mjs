@@ -660,21 +660,35 @@ const STUBS = {
       return globalThis.__pdfjs.getDocument(...args);
     };
   `,
-  // /shared/timezone.js steht ebenfalls nicht hier - localStorage ist dort in
+  // /shared/timezone.ts steht ebenfalls nicht hier - localStorage ist dort in
   // try/catch gekapselt, in Node faellt der ReferenceError also auf 'keine Zone'
   // zurueck, und genau das ist das Verhalten ohne Einstellung.
-  // /shared/date.js steht bewusst NICHT hier: die Datei hat keine DOM- oder
+  // /shared/date.ts steht bewusst NICHT hier: die Datei hat keine DOM- oder
   // i18n-Abhängigkeit und wird vom Pfad-Fallback unten direkt geladen. Der
   // Nachbau, der hier stand, war schon auseinandergelaufen (er kannte den
   // Default-Parameter von toLocalDateKey() nicht) - ein Stub für ein Modul,
   // das im Node-Kontext ohnehin läuft, kann nur driften.
 };
 
+/**
+ * Der Stub zu einem Specifier, gleich ob er `.js` oder `.ts` nennt. Phase 4 R5 benennt
+ * public/utils und public/shared nach .ts um: ein Importeur fragt dann `/utils/x.ts`,
+ * der Schluessel hier heisst vielleicht noch `/utils/x.js` (oder umgekehrt). Ohne diese
+ * Bruecke liefe das echte Modul still statt des Stubs, und die Suite saehe gruen aus.
+ * @param {string} specifier
+ */
+function stubFor(specifier) {
+  if (Object.hasOwn(STUBS, specifier)) return STUBS[specifier];
+  const twin = specifier.replace(/\.(js|ts)$/, (_, ext) => (ext === 'js' ? '.ts' : '.js'));
+  return twin !== specifier && Object.hasOwn(STUBS, twin) ? STUBS[twin] : undefined;
+}
+
 export async function resolve(specifier, context, nextResolve) {
-  if (STUBS[specifier]) {
+  const stub = stubFor(specifier);
+  if (stub) {
     return {
       shortCircuit: true,
-      url: `data:text/javascript,${encodeURIComponent(STUBS[specifier])}`,
+      url: `data:text/javascript,${encodeURIComponent(stub)}`,
     };
   }
   // lit-html liest `document` beim Laden (test/lit-document.mjs): jedes

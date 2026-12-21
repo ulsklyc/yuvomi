@@ -6,7 +6,7 @@ import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { readRowHtml } from '/utils/read-row.js';
 import { openModal, closeModal, captureModalContext, reportFieldError } from '/components/modal.js';
 import { categoryLabel } from '/utils/shopping-categories.js';

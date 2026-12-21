@@ -2,7 +2,7 @@
  * Modul: Rezept-Vorschaubild
  * Zweck: Das Bild eines Provider-Rezepts (Mealie, Tandoor) als Element, mit
  *        Platzhalter, wo es keins gibt (#1059).
- * Abhaengigkeiten: utils/html.js
+ * Abhaengigkeiten: utils/html.ts
  *
  * Steht hier und nicht in recipes.js, weil DREI Flaechen dasselbe Bild zeigen:
  * die Rezeptliste, der Essensplaner und die Kachel "Mahlzeiten heute". Der
@@ -30,7 +30,7 @@
  *    dieser Fall auf denselben Platzhalter.
  */
 
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 
 /**
  * @param {object}  opts

@@ -2,7 +2,7 @@
  * Modul: Beleg-Feld (Dokumente anhängen)
  * Zweck: Ein Formularfeld, das Dokumente aus dem Dokumente-Modul an einen
  *        Datensatz hängt - vorhandene verknüpfen oder neue hochladen.
- * Abhängigkeiten: /api.js, /i18n.js, /utils/html.js
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/html.ts
  *
  * Warum geteilt: Kalender, Hauswirtschaft und Dokumente führten je eine eigene
  * Dropzone, und keine davon konnte ein bereits abgelegtes Dokument auswählen -
@@ -49,7 +49,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { isPreviewable } from '/utils/document-preview.js';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';

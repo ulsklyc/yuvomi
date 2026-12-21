@@ -1,4 +1,4 @@
-import { DISPLAY_IDLE_STEPS } from '../shared/display-device-settings.js';
+import { DISPLAY_IDLE_STEPS } from '../shared/display-device-settings.ts';
 import { getDisplayDeviceSettings } from './display-device-state.js';
 /**
  * How long a device stays idle before the photo screensaver starts (#885).

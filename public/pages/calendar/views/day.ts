@@ -4,7 +4,7 @@
  */
 
 import { t } from '/i18n.js';
-import { esc, fmtLocation } from '/utils/html.js';
+import { esc, fmtLocation } from '/utils/html.ts';
 import { hourOffset, hourGutterLabel, timeGridHoursHtml, timeGridHourLinesHtml } from '/utils/time-grid.js';
 import { getReadableTextColor } from '/utils/color.js';
 import { calState, state } from '../state.ts';

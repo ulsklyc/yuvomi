@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext } from '/components/modal.js';
-import { addLocalDays, todayKey } from '/shared/date.js';
+import { addLocalDays, todayKey } from '/shared/date.ts';
 import { mayImportMealPlan, announceTransfer, transferMessage } from '/utils/kitchen-transfer.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';

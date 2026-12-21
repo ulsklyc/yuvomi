@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { setWeekStart } from '/i18n.js';
-import { weekStartIndex, addLocalDays } from '/shared/date.js';
+import { weekStartIndex, addLocalDays } from '/shared/date.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { applyPendingCalendarDeleteOverlay } from '/utils/calendar-delete.js';

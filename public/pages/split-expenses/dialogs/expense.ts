@@ -9,13 +9,13 @@ import { renderDocumentAttachField, bindDocumentAttachField, attachmentLinksNode
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { html, nothing } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { amountFieldHtml } from '/utils/amount-field.js';
 import { keptConversion } from '/utils/split-conversion.js';
 import { state, splitHooks } from '../state.ts';

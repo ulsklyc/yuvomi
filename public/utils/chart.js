@@ -28,7 +28,7 @@
  * andere Formen, keine anderen Fassungen dieser Form.
  */
 
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 
 /**
  * Der linke Gutter trägt die Y-Wert-Labels, der untere die X-Labels.

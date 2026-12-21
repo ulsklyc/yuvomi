@@ -23,7 +23,7 @@
 
 import { api } from '/api.js';
 import { formatUnit, t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { captureOpenContext, confirmModal, isModalContextCurrent } from '/components/modal.js';
 import { moduleDisplayLabel } from '/utils/extension-i18n.js';
 import { createDisclosure, createRetryState, createStatusSummary, settingRowHtml } from '/settings/components.ts';

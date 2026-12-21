@@ -2,7 +2,7 @@
  * Modul: Generischer Category-Manager Web Component
  * Zweck: Wiederverwendbare Verwaltung von Kategorien (und optional Subkategorien)
  *        für Budget, Tasks, Contacts. Konfiguration per configure().
- * Abhängigkeiten: /api.js, /i18n.js, /utils/html.js
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/html.ts
  *
  * Verhalten:
  *   - configure({ basePath, groups, groupField, supportsSubcategories, labelResolver, titleKey, hintKey,
@@ -56,7 +56,7 @@
  */
 import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { makeSortable, isDragActive } from '/utils/sortable.js';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
 import { rowMenuHtml } from '/utils/row-action.js';
