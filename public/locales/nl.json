@@ -3705,7 +3705,9 @@
         "remoteErrorStatus": "De server antwoordde met status {{status}}.",
         "remoteErrorUnreachable": "De server is niet bereikbaar. Controleer het adres en of de server draait.",
         "remoteErrorFailed": "Het verzoek aan de server is mislukt.",
-        "caldavErrorAccountChanged": "Het account is zojuist elders gewijzigd. Sla opnieuw op."
+        "caldavErrorAccountChanged": "Het account is zojuist elders gewijzigd. Sla opnieuw op.",
+        "caldavErrorAccountGone": "Dit CalDAV-account bestaat niet meer.",
+        "outlookErrorAccountGone": "Dit Outlook-account bestaat niet meer."
     },
     "login": {
         "tagline": "Welkom terug. Je huishouden op één plek.",

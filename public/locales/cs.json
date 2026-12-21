@@ -3823,7 +3823,9 @@
         "remoteErrorStatus": "Server odpověděl stavem {{status}}.",
         "remoteErrorUnreachable": "Server není dostupný. Zkontrolujte adresu a zda server běží.",
         "remoteErrorFailed": "Požadavek na server selhal.",
-        "caldavErrorAccountChanged": "Účet byl právě změněn jinde. Uložte prosím znovu."
+        "caldavErrorAccountChanged": "Účet byl právě změněn jinde. Uložte prosím znovu.",
+        "caldavErrorAccountGone": "Tento účet CalDAV už neexistuje.",
+        "outlookErrorAccountGone": "Tento účet Outlook už neexistuje."
     },
     "login": {
         "tagline": "Vítejte zpět. Váš domov na jednom místě.",

@@ -3705,7 +3705,9 @@
         "remoteErrorStatus": "Servern svarade med status {{status}}.",
         "remoteErrorUnreachable": "Servern kan inte nås. Kontrollera adressen och att servern är igång.",
         "remoteErrorFailed": "Begäran till servern misslyckades.",
-        "caldavErrorAccountChanged": "Kontot ändrades nyss någon annanstans. Spara igen."
+        "caldavErrorAccountChanged": "Kontot ändrades nyss någon annanstans. Spara igen.",
+        "caldavErrorAccountGone": "Det här CalDAV-kontot finns inte längre.",
+        "outlookErrorAccountGone": "Det här Outlook-kontot finns inte längre."
     },
     "login": {
         "tagline": "Välkommen tillbaka. Ditt hem samlat på ett ställe.",

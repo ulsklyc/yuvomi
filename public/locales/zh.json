@@ -3705,7 +3705,9 @@
         "remoteErrorStatus": "服务器返回的状态为 {{status}}。",
         "remoteErrorUnreachable": "无法连接到服务器。请检查地址以及服务器是否正在运行。",
         "remoteErrorFailed": "对服务器的请求失败。",
-        "caldavErrorAccountChanged": "此账户刚在其他地方被更改。请再保存一次。"
+        "caldavErrorAccountChanged": "此账户刚在其他地方被更改。请再保存一次。",
+        "caldavErrorAccountGone": "此 CalDAV 账户已不存在。",
+        "outlookErrorAccountGone": "此 Outlook 账户已不存在。"
     },
     "login": {
         "tagline": "欢迎回来。您的家，尽在一处。",

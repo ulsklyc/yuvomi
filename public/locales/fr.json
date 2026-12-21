@@ -3705,7 +3705,9 @@
         "remoteErrorStatus": "Le serveur a répondu avec le statut {{status}}.",
         "remoteErrorUnreachable": "Le serveur est injoignable. Vérifiez l’adresse et que le serveur est en marche.",
         "remoteErrorFailed": "La requête vers le serveur a échoué.",
-        "caldavErrorAccountChanged": "Le compte vient d’être modifié ailleurs. Veuillez enregistrer à nouveau."
+        "caldavErrorAccountChanged": "Le compte vient d’être modifié ailleurs. Veuillez enregistrer à nouveau.",
+        "caldavErrorAccountGone": "Ce compte CalDAV n’existe plus.",
+        "outlookErrorAccountGone": "Ce compte Outlook n’existe plus."
     },
     "login": {
         "tagline": "Bon retour. Votre foyer, au même endroit.",
