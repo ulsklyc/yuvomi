@@ -112,7 +112,8 @@ const TOP_LEVEL_JS_PENDING = ['nav-icons.js', 'permissions.js', 'push.js', 'remi
 test('die klassischen Skripte: eine Liste fuer Typpruefung, HTML-Seiten, Kopierliste und die oberste Ebene', () => {
   /** @param {string} rel */
   const json = (rel) => JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
-  // Das eigene Projekt prueft genau diese Dateien, gegen ES5 und mit checkJs.
+  // Das eigene Projekt prueft genau diese Dateien mit checkJs, gegen lib es2015 (die
+  // Typen der APIs); die ES5-Grenze fuer Syntax und APIs setzt test-browser-floor-page.js.
   const classic = json('../public/tsconfig.classic.json');
   /** @type {string[]} */
   const projectFiles = classic.files;
