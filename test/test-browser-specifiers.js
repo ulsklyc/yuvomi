@@ -98,11 +98,14 @@ function testFiles() {
 
 /** Ein statischer relativer Import oder Re-Export einer Datei unter test/. */
 const STATIC_IMPORT = /\b(?:import|export)\s+(?:[^'"`;]*?\sfrom\s+)?['"](\.{1,2}\/[^'"]+\.m?js)['"]/g;
+/** Ein dynamischer Import mit festem relativem Pfad (`await import('./mini-dom.js')`). */
+const DYNAMIC_IMPORT = /\bimport\(\s*['"](\.{1,2}\/[^'"]+\.m?js)['"]\s*\)/g;
 /** Ein Ordner-Lader: `new URL('./<ordner>/', import.meta.url)`, per readdirSync gelesen und per import() geladen. */
 const DIR_LOADER = /new URL\(\s*['"]\.\/([\w-]+)\/['"]\s*,\s*import\.meta\.url\s*\)/g;
 
 /**
- * Was eine Datei unter test/ laedt: ihre statischen relativen Importe und, wenn sie einen
+ * Was eine Datei unter test/ laedt: ihre relativen Importe (statisch und `import('./x.js')` mit
+ * festem Pfad; ein Treffer im Kommentar zieht hoechstens eine Datei zu viel in die Pruefung) und, wenn sie einen
  * Ordner per readdir und import() einliest, jede .js-Datei darin (test/page-golden/<page>.js).
  * @param {string} file  Repo-Pfad
  * @param {string} source
@@ -112,7 +115,7 @@ const DIR_LOADER = /new URL\(\s*['"]\.\/([\w-]+)\/['"]\s*,\s*import\.meta\.url\s
 function loads(file, source, known) {
   const dir = file.slice(0, file.lastIndexOf('/') + 1);
   const norm = (/** @type {string} */ p) => relative(ROOT, join(ROOT, dir, p)).split(sep).join('/');
-  const out = [...source.matchAll(STATIC_IMPORT)].map((m) => norm(m[1]));
+  const out = [...source.matchAll(STATIC_IMPORT), ...source.matchAll(DYNAMIC_IMPORT)].map((m) => norm(m[1]));
   if (/\breaddirSync\b/.test(source) && /\bimport\(/.test(source)) {
     for (const [, sub] of source.matchAll(DIR_LOADER)) {
       const prefix = norm(sub) + '/';
@@ -178,7 +181,8 @@ test('die Regel: modules-Build will .js, der rohe Baum den Quellnamen', () => {
 test('eine Datei erbt die Welt der Browser-Suite, die sie laedt', () => {
   const sources = new Map([
     ['test/test-a-browser.js', "import { h } from './a-harness.js';\nimport { PAGES } from './pages.js';\nawait page.evaluate(() => 1);"],
-    ['test/test-b-browser.js', "import { serveTs } from './serve-public.js';\nexport { h } from './a-harness.js';\nlaunchBrowser();"],
+    ['test/test-b-browser.js', "import { serveTs } from './serve-public.js';\nexport { h } from './a-harness.js';\nconst { d } = await import('./dyn.js');\nlaunchBrowser();"],
+    ['test/dyn.js', "export const d = '/shared/y.js';"],
     ['test/a-harness.js', "export const h = '/shared/x.js';"],
     ['test/serve-public.js', 'export const serveTs = 1;'],
     ['test/pages.js', "import { readdirSync } from 'node:fs';\nconst DIR = new URL('./specs/', import.meta.url);\nfor (const f of readdirSync(DIR)) await import(new URL(f, DIR).href);"],
@@ -190,6 +194,7 @@ test('eine Datei erbt die Welt der Browser-Suite, die sie laedt', () => {
   const worlds = browserWorlds(sources);
   const of = (/** @type {string} */ f) => [...(worlds.get(f) ?? [])].sort();
   assert.deepEqual(of('test/a-harness.js'), ['built', 'raw'], 'ein Helfer zweier Suiten traegt beide Welten (auch ueber export ... from)');
+  assert.deepEqual(of('test/dyn.js'), ['raw'], 'ein dynamischer Import mit festem Pfad vererbt wie ein statischer');
   assert.deepEqual(of('test/specs/one.js'), ['built'], 'ein per readdir und import() geladener Ordner gehoert zur Welt der Suite');
   assert.deepEqual(of('test/specs/deep/two.js'), [], 'nur die direkte Ebene des Ordners, wie readdirSync ohne recursive');
   assert.deepEqual(of('test/lonely.js'), [], 'was nur eine Node-Suite laedt, ist keine Browser-Welt');
