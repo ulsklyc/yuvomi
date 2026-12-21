@@ -112,16 +112,17 @@ async function pinPageClockAndChance(page, now, locale) {
 }
 
 /**
- * Opens the one page the cases share.
- * @param {{ baseUrl: string, context: import('puppeteer').BrowserContext, cookies?: any[], touched?: boolean }} harness from startHarness()
- * @param {{ locale?: string, styles?: string[], device?: keyof typeof DEVICES, signedIn?: boolean, frozenNow?: number | null }} [opts]
- *   `frozenNow`: pin clock, chance and Intl locale before any script runs (test:page-golden)
+/**
+ * The browser page both openers share: device, zone, stubs, the errors it
+ * reports, the cookies of the role, the pinned clock and the locale, all set
+ * before the first script of the document runs.
+ * @param {{ baseUrl: string, context: import('puppeteer').BrowserContext, cookies?: any[], touched?: boolean }} harness
+ * @param {{ locale: string, device: keyof typeof DEVICES, signedIn: boolean, frozenNow: number | null }} opts
+ * @param {((req: import('puppeteer').HTTPRequest, path: string) => boolean) | null} servePage
+ *   answers a request itself (the empty harness document) and says so
  */
-export async function openComponentPage(harness, { locale = 'en', styles = [], device = 'desktop', signedIn = true, frozenNow = null } = {}) {
+async function openBarePage(harness, { locale, device, signedIn, frozenNow }, servePage) {
   harness.touched = true;
-  const csp = (await fetch(`${harness.baseUrl}/`)).headers.get('content-security-policy');
-  if (!csp) throw new Error('the server sent no Content-Security-Policy - the harness would test without it');
-
   const page = await harness.context.newPage();
   await page.setViewport(DEVICES[device]);
   await page.emulateTimezone('Europe/Berlin');
@@ -130,10 +131,7 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], d
   const stubs = new Map();
   page.on('request', (req) => {
     const path = new URL(req.url()).pathname;
-    if (path === PAGE_PATH) {
-      req.respond({ status: 200, contentType: 'text/html', headers: { 'Content-Security-Policy': csp }, body: pageHtml(locale, styles) });
-      return;
-    }
+    if (servePage?.(req, path)) return;
     const key = `${req.method()} ${path}`;
     const stubbed = stubs.get(key);
     if (stubbed) {
@@ -152,6 +150,23 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], d
   await page.evaluateOnNewDocument((l) => {
     try { localStorage.setItem('yuvomi-locale', l); } catch { /* opaque origin */ }
   }, locale);
+  return { page, stubs, errors };
+}
+
+/**
+ * Opens the one page the cases share.
+ * @param {{ baseUrl: string, context: import('puppeteer').BrowserContext, cookies?: any[], touched?: boolean }} harness from startHarness()
+ * @param {{ locale?: string, styles?: string[], device?: keyof typeof DEVICES, signedIn?: boolean, frozenNow?: number | null }} [opts]
+ *   `frozenNow`: pin clock, chance and Intl locale before any script runs (test:page-golden)
+ */
+export async function openComponentPage(harness, { locale = 'en', styles = [], device = 'desktop', signedIn = true, frozenNow = null } = {}) {
+  const csp = (await fetch(`${harness.baseUrl}/`)).headers.get('content-security-policy');
+  if (!csp) throw new Error('the server sent no Content-Security-Policy - the harness would test without it');
+  const { page, stubs, errors } = await openBarePage(harness, { locale, device, signedIn, frozenNow }, (req, path) => {
+    if (path !== PAGE_PATH) return false;
+    req.respond({ status: 200, contentType: 'text/html', headers: { 'Content-Security-Policy': csp }, body: pageHtml(locale, styles) });
+    return true;
+  });
   await page.goto(`${harness.baseUrl}${PAGE_PATH}`, { waitUntil: 'domcontentloaded' });
   // i18n once per page: every module after it reads the same messages.
   await page.evaluate(async (path) => {
@@ -222,6 +237,53 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], d
 
     async close() {
       await page.close();
+    },
+  };
+}
+
+/**
+ * Opens the app itself - public/index.html with the router - instead of the
+ * empty harness document (test:page-golden, the `shell` page: the states the
+ * router draws around a page). Same page setup as openComponentPage(); the
+ * document is not loaded yet, so a caller attaches its listeners and stubs
+ * first and then calls `goto(path)`. The service worker stays off (as in
+ * test/document-guards-harness.js): a worker caching between states would make
+ * the second state depend on the first.
+ * @param {{ baseUrl: string, context: import('puppeteer').BrowserContext, cookies?: any[], touched?: boolean }} harness
+ * @param {{ locale?: string, device?: keyof typeof DEVICES, signedIn?: boolean, frozenNow?: number | null }} [opts]
+ */
+export async function openAppPage(harness, { locale = 'en', device = 'desktop', signedIn = true, frozenNow = null } = {}) {
+  const { page, stubs, errors } = await openBarePage(harness, { locale, device, signedIn, frozenNow }, null);
+  await page.evaluateOnNewDocument(() => {
+    // The platform of the machine is part of the master: the router names the search
+    // shortcut after it (Meta+K and the command sign on a Mac, Control+K elsewhere), and
+    // public/router.js isApplePlatform() reads exactly these two fields,
+    // `navigator.userAgentData?.platform || navigator.platform`. Masters made on a Mac were
+    // red in CI (#3448). Every app state draws on one fixed platform, the CI runner's.
+    Object.defineProperty(Navigator.prototype, 'platform', { configurable: true, get: () => 'Linux x86_64' });
+    const uaData = /** @type {any} */ (globalThis).NavigatorUAData;
+    if (uaData) Object.defineProperty(uaData.prototype, 'platform', { configurable: true, get: () => 'Linux' });
+    if (typeof ServiceWorkerContainer === 'undefined') return;
+    const off = () => Promise.reject(new Error('page-golden: no service worker'));
+    ServiceWorkerContainer.prototype.register = off;
+    Object.defineProperty(ServiceWorkerContainer.prototype, 'ready', { configurable: true, get: off });
+  });
+  return {
+    page,
+    /**
+     * Answers `method pathname` with `body` (JSON, status 200 unless named).
+     * @param {string} method @param {string} pathname @param {unknown} body @param {number} [status]
+     */
+    stub(method, pathname, body, status = 200) {
+      stubs.set(`${method} ${pathname}`, { status, body });
+    },
+    /** Errors the page reported since the last `takeErrors()`. */
+    takeErrors() {
+      return errors.splice(0);
+    },
+    /** Loads the app at `path` (a hard load, as a link or a reload). @param {string} path */
+    async goto(path) {
+      await page.goto(`${harness.baseUrl}${path}`, { waitUntil: 'domcontentloaded' });
     },
   };
 }

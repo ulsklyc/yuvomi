@@ -65,14 +65,15 @@ function walkJsFiles(dir) {
 }
 
 /**
- * The `.js` files of one directory; under pages/ also each folder page by its former file name
- * (`calendar.js`), which read() reads as the whole page. A guard that lists the directory flat
- * lost a page the moment it was cut into a folder (phase 4, C).
+ * The `.js` and `.ts` files of one directory; under pages/ also each folder page by its former
+ * file name (`calendar.js`), which read() reads as the whole page. A guard that lists the
+ * directory flat lost a page the moment it was cut into a folder (phase 4, C), and a file the
+ * moment it became `.ts` (R4: the sign-in pages, R5: utils; measured 21.12.2026).
  * @param {string} dir
  * @param {URL} basis
  */
 function flatJsWithFolderPages(dir, basis) {
-  const names = readdirSync(basis).filter((f) => f.endsWith('.js'));
+  const names = readdirSync(basis).filter((f) => /\.(?:js|ts)$/.test(f));
   if (!/\/public\/pages\/?$/.test(dir)) return names;
   return [...names, ...pageEntries().filter((e) => e.includes('/')).map((e) => `${e.split('/')[0]}.js`)];
 }
@@ -20015,6 +20016,7 @@ function rumpfAb(lines, i, baut, grenze = 2000) {
  */
 test('jede Seite, die nach einem await neu rendert, zieht den Fokus nach', () => {
   const dirs = ['../public/pages', '../public/components', '../public/settings/pages'];
+  /** @type {string[]} */
   const fehlend = [];
   for (const dir of dirs) {
     const basis = new URL(`${dir}/`, import.meta.url);
@@ -20024,10 +20026,32 @@ test('jede Seite, die nach einem await neu rendert, zieht den Fokus nach', () =>
       fehlend.push(...fokusLuecken(datei, lines));
     }
   }
-  assert.deepEqual(fehlend, [],
+  // AUSGENOMMEN MIT GRUND, BENANNTE DATEI (R4 PR 1, 21.12.2026): der Guard las bis
+  // hier nur .js (flatJsWithFolderPages) und sucht eine Code-Gestalt, den Aufruf
+  // refocusAfterRender() nach dem Rendern. quick-links-manager.ts gibt den Fokus
+  // seit #3042 auf einem anderen Weg zurueck: afterForm oeffnet den Manager neu mit
+  // open(focusFor(items, index)), initialFocus auf der Zeile, von der die Aenderung
+  // kam (Dialogmuster der WAI-ARIA APG); ist kein Wunsch da, bleibt er bewusst zu.
+  // Das Verhalten haelt ein Browser-Test, nicht diese Gestalt.
+  /** @type {Map<string, { test: string, haelt: string[] }>} */
+  const AUSGENOMMEN = new Map([
+    ['quick-links-manager.ts', {
+      test: 'test-quick-links-browser.js',
+      haelt: ["'the focus is on the row that was added'", "'the focus is back on the row that was edited'"],
+    }],
+  ]);
+  for (const [datei, { test: suite, haelt }] of AUSGENOMMEN) {
+    // Beide Enden: die Datei hat die Gestalt noch (sonst ist die Ausnahme ueberfluessig),
+    // und der Verhaltenstest prueft den Fokus noch.
+    assert.ok(fehlend.some((f) => f.startsWith(`${datei}:`)), `${datei}: keine Fokusluecke mehr - Ausnahme streichen`);
+    const quelle = readFileSync(new URL(suite, import.meta.url), 'utf8');
+    for (const satz of haelt) assert.ok(quelle.includes(satz), `${suite} prueft ${satz} nicht mehr - dann haelt nichts den Fokus von ${datei}`);
+  }
+  const unbekannt = fehlend.filter((f) => !AUSGENOMMEN.has(f.split(':')[0]));
+  assert.deepEqual(unbekannt, [],
     'Diese Stellen rendern nach einem await erneut, ohne den Fokus nachzuziehen - '
     + 'der Focus-Restore aus closeModal() wird dort weggerendert und landet auf document.body. '
-    + `Nach dem Rendern refocusAfterRender() rufen:\n  ${fehlend.join('\n  ')}`);
+    + `Nach dem Rendern refocusAfterRender() rufen:\n  ${unbekannt.join('\n  ')}`);
 });
 
 /**
@@ -23556,7 +23580,7 @@ test('every custom aria-modal layer makes its background inert and releases it',
  * die Anmeldeseiten, deren Felder alle Pflicht sind.
  */
 test('a starred label marks a required field, and a required field in a mixed form carries the star', () => {
-  const AUTH = /\/(login|setup|join|reset-password|forgot-password)\.js$/;
+  const AUTH = /\/(login|setup|join|reset-password|forgot-password)\.(?:js|ts)$/;
   const SINGLE_FIELD = new Set([
     'public/settings/pages/personal-account.js #two-factor-code', // nur der Code
     'public/settings/pages/personal-account.js #two-factor-confirm-code', // nur der Code

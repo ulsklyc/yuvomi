@@ -47,6 +47,19 @@
  * shows it before `render()` runs, as after a reload or a link. Without `path`
  * the page opens at the harness address, as every state did before.
  *
+ * A page BEFORE THE SIGN-IN (login, setup, join, the password pages; R4) draws as
+ * `role: 'anonymous'` (ANONYMOUS): no cookie, and the router context asks neither
+ * `/auth/me` nor `/preferences`, as the router does not on those routes. Its width
+ * state is `anonymous-tablet`, and `navModule: null` leaves html[data-module-readonly]
+ * off, as on a route without a module.
+ *
+ * THE SHELL (R4: router.js is cut and moved to TypeScript). A page with `app: true`
+ * loads the app itself - public/index.html with the router - at each state's `path`
+ * instead of rendering a module into the harness document: sidebar, tab bar, more
+ * sheet, search, the auth guard, the error card. The trail starts with the router's
+ * own reads. A state with `offline: true` drops the connection once it stood, before
+ * its `actions` (the offline banner).
+ *
  * COMPUTED STYLE (phase 4, K4). Each state is drawn a second time with the
  * app's stylesheets and the page's own; the values of a fixed property list
  * (STYLE_PROPS in test/page-golden.js) go to
@@ -71,7 +84,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
-import { openComponentPage } from './component-harness.js';
+import { openComponentPage, openAppPage } from './component-harness.js';
 import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, markModuleReadonly, ROUTER_COMPONENTS, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
 import { DEVICES } from './document-guards-harness.js';
 import { PAGES, PAGE_DIR, parseShard, pagesOfShard } from './page-golden-pages.js';
@@ -86,10 +99,19 @@ const APP_STYLES = appStylesheets(readFileSync(new URL('../public/index.html', i
 const UPDATE = process.env.UPDATE_GOLDEN === '1';
 /** The part CI gave this job (test/page-golden-pages.js, PARTS); null draws every page. */
 const SHARD = parseShard(process.env.PAGE_GOLDEN_SHARD);
-/** The pages this run draws. */
-const DRAWN = pagesOfShard(PAGES, SHARD);
-/** The checks beside the pages (normaliser, fonts, router context, widths) run in the first part. */
-const SHARED = SHARD === null || SHARD.index === 1;
+/**
+ * The pages this run draws.
+ * PAGE_GOLDEN_PAGES=<page>,<page>: draws only these pages (a local run while a page's
+ * states are written, and the mutant runs of scripts/mutate.mjs, which run the suite once
+ * a mutant). A name without a page file throws instead of drawing nothing. CI never sets it.
+ */
+const ONLY = process.env.PAGE_GOLDEN_PAGES ? process.env.PAGE_GOLDEN_PAGES.split(',').map((n) => n.trim()).filter(Boolean) : null;
+for (const name of ONLY ?? []) if (!(name in PAGES)) throw new Error(`PAGE_GOLDEN_PAGES: no page file test/page-golden/${name}.js`);
+const DRAWN = ONLY === null
+  ? pagesOfShard(PAGES, SHARD)
+  : Object.fromEntries(Object.entries(pagesOfShard(PAGES, SHARD)).filter(([name]) => ONLY.includes(name)));
+/** The checks beside the pages (normaliser, fonts, router context, widths) run in the first part, not with PAGE_GOLDEN_PAGES. */
+const SHARED = ONLY === null && (SHARD === null || SHARD.index === 1);
 const LOCALE = 'de';
 
 /**
@@ -121,10 +143,20 @@ after(async () => {
 });
 
 /**
+ * The role of a state without a session: the pages before the sign-in (login,
+ * setup, join, the password pages, the display pairing). No cookie, and the
+ * router context asks neither `/auth/me` nor `/preferences`, as the router
+ * does not on those routes (public/router.js, start: "die Anmeldeseite hat nie
+ * `/auth/me` gefragt").
+ */
+export const ANONYMOUS = 'anonymous';
+
+/**
  * The cookies of a role, for `page.setCookie`.
  * @param {string} role
  */
 function cookiesOf(role) {
+  if (role === ANONYMOUS) return [];
   const header = golden.authHeaders(role).Cookie ?? '';
   return header.split(/;\s*/).filter(Boolean).map((pair) => {
     const at = pair.indexOf('=');
@@ -149,10 +181,13 @@ function cookiesOf(role) {
 export async function drawState(spec, state, { systemFonts, styled = false } = {}) {
   const context = await browser.createBrowserContext();
   try {
-    const components = await openComponentPage(
-      { baseUrl: golden.baseUrl, context, cookies: cookiesOf(state.role) },
-      { locale: LOCALE, device: state.device ?? 'desktop', frozenNow: FROZEN_NOW, styles: [...APP_STYLES, spec.style] },
-    );
+    const signedIn = state.role !== ANONYMOUS;
+    const harness = { baseUrl: golden.baseUrl, context, cookies: cookiesOf(state.role) };
+    const opts = { locale: LOCALE, device: state.device ?? 'desktop', frozenNow: FROZEN_NOW, signedIn };
+    // An app state (`spec.app`, the `shell` page) loads public/index.html with the router;
+    // every other state the empty harness document with the page's module.
+    const app = spec.app ? await openAppPage(harness, opts) : null;
+    const components = app ?? await openComponentPage(harness, { ...opts, styles: [...APP_STYLES, spec.style] });
     const { page } = components;
     // Each state is one client: its reads count against its own address, as
     // golden-server.js http() does for its callers. Two pages with all their
@@ -169,17 +204,29 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     if (systemFonts) await (await page.createCDPSession()).send('Page.setFontFamilies', { fontFamilies: systemFonts });
     for (const [method, path, body, status] of state.stubs ?? []) components.stub(method, path, body, status);
     // The page lays out at the width of the device it names: a phone state
-    // that lays out at Chromium's default 980 px draws the wide stage.
+    // that lays out at Chromium's default 980 px draws the wide stage. An app
+    // state has no document yet (about:blank has no viewport line): it is
+    // checked after the load.
     const device = DEVICES[state.device ?? 'desktop'];
-    assert.equal(await page.evaluate('window.innerWidth'), device.width, 'the page lays out at the device width');
-    assert.equal(await page.evaluate(`matchMedia('(hover: hover) and (pointer: fine)').matches`), !device.hasTouch,
-      'a desktop state draws with a mouse, a phone state with touch');
+    const checkDevice = async () => {
+      assert.equal(await page.evaluate('window.innerWidth'), device.width, 'the page lays out at the device width');
+      assert.equal(await page.evaluate(`matchMedia('(hover: hover) and (pointer: fine)').matches`), !device.hasTouch,
+        'a desktop state draws with a mouse, a phone state with touch');
+    };
+    if (!app) await checkDevice();
 
     // A set, not a counter: a stylesheet requested before these listeners
     // finishes after them, and a counter would drop to -1 and never settle.
     /** @type {Set<import('puppeteer').HTTPRequest>} */
     const open = new Set();
     page.on('request', (req) => { open.add(req); });
+    // A response whose body nobody reads never finishes: the shell's early reads
+    // (public/boot-fetch.js) that the router does not take, on the sign-in page or the
+    // unreachable session, stood "in flight" for good (first run of the shell states).
+    // An answer the page left lying for the quiet window is no longer pending.
+    /** @type {Map<import('puppeteer').HTTPRequest, number>} */
+    const answered = new Map();
+    page.on('response', (res) => { answered.set(res.request(), performance.now()); });
     page.on('requestfinished', (req) => { open.delete(req); });
     page.on('requestfailed', (req) => { open.delete(req); });
     /** @type {Set<string>} */
@@ -189,7 +236,11 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       if (url.pathname.startsWith('/api/')) reads.add(`${res.request().method()} ${url.pathname}${url.search} ${res.status()}`);
     });
 
-    await page.evaluate(`(async () => {
+    // What every state sets before its page draws: the machine-dependent parts
+    // switched off, the first-run guides marked seen, and view transitions counted.
+    // An app state sets it before the first script of the document, as the router
+    // draws on load; a page state right before its render().
+    const machine = `
       // Web Share is part of the machine: Chrome on macOS has navigator.share and
       // canShare, headless Chrome on Linux has neither, and the documents viewer then
       // reads the file for sharing and draws its share button only on the Mac (first
@@ -199,9 +250,10 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       // The first-run guides (onboarding, the customise hint) are dialogs of
       // their own that a timer opens after the render; a state records them on
       // purpose or not at all. Same markers as document-guards-harness.js.
-      localStorage.setItem('yuvomi-onboarded', '1');
-      localStorage.setItem('yuvomi-dash-customize-hint', '1');
-      await (${pinFont.toString()})(${JSON.stringify(PIN_FONT.regular)}, ${JSON.stringify(PIN_FONT.bold)});
+      try {
+        localStorage.setItem('yuvomi-onboarded', '1');
+        localStorage.setItem('yuvomi-dash-customize-hint', '1');
+      } catch { /* opaque origin */ }
       window.__goldenLastChange = performance.now();
       // A view transition changes no DOM while it runs and takes its names off
       // when it ends (utils/content-swap.js swapRegion): on a slower machine
@@ -220,9 +272,28 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
           return transition;
         };
       }
+    `;
+    const watch = `
+      await (${pinFont.toString()})(${JSON.stringify(PIN_FONT.regular)}, ${JSON.stringify(PIN_FONT.bold)});
+      window.__goldenLastChange = performance.now();
       new MutationObserver(() => { window.__goldenLastChange = performance.now(); })
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js'], ${JSON.stringify(ROUTER_COMPONENTS)});
+    `;
+    if (app) {
+      // The shell's install prompt (components/yuvomi-install-prompt.js) is a dialog
+      // of its own, like the guides; document-guards-harness.js sets the same mark.
+      await page.evaluateOnNewDocument(`(() => {
+        ${machine}
+        try { localStorage.setItem('yuvomi-install-dismissed', String(Date.now())); } catch { /* opaque origin */ }
+      })()`);
+      await app.goto(state.path ?? '/');
+      await checkDevice();
+      await page.evaluate(`(async () => { window.__goldenRejected = null; ${watch} })()`);
+    } else {
+      await page.evaluate(`(async () => {
+      ${machine}
+      ${watch}
+      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js'], ${JSON.stringify(ROUTER_COMPONENTS)}, ${JSON.stringify(signedIn)});
       const path = ${JSON.stringify(state.path ?? null)};
       if (path !== null) history.replaceState(history.state, '', path);
       const mod = await import(${JSON.stringify(spec.module)});
@@ -236,9 +307,12 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
         window.__goldenRejected = String(err);
       }
       // As the router: after a render that resolved, not after one that rejected
-      // (the router then draws its error card instead).
-      if (window.__goldenRejected === null) await (${markModuleReadonly.toString()})('/permissions.js', ${JSON.stringify(spec.navModule)});
+      // (the router then draws its error card instead). A page without a module
+      // of its own (the routes before the sign-in, \`navModule: null\`) gets no mark.
+      const navModule = ${JSON.stringify(spec.navModule ?? null)};
+      if (window.__goldenRejected === null && navModule !== null) await (${markModuleReadonly.toString()})('/permissions.js', navModule);
     })()`);
+    }
     const rejected = /** @type {string | null} */ (await page.evaluate('window.__goldenRejected'));
     if (state.rejects) {
       assert.ok(rejected !== null, `render() rejects (${state.rejects})`);
@@ -252,14 +326,24 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       for (;;) {
         const { quietFor, transitions } = /** @type {{ quietFor: number, transitions: number }} */ (await page.evaluate(
           '({ quietFor: performance.now() - window.__goldenLastChange, transitions: window.__goldenTransitions })'));
-        if (open.size === 0 && transitions === 0 && quietFor >= SETTLE_QUIET_MS) break;
+        const now = performance.now();
+        const pending = [...open].filter((req) => !(answered.has(req) && now - /** @type {number} */ (answered.get(req)) >= SETTLE_QUIET_MS));
+        if (pending.length === 0 && transitions === 0 && quietFor >= SETTLE_QUIET_MS) break;
         if (performance.now() - started > SETTLE_LIMIT_MS) {
-          throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${open.size} request(s) in flight, ${transitions} view transition(s) running)`);
+          const names = pending.map((req) => `${req.method()} ${new URL(req.url()).pathname}`).join(', ');
+          throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${pending.length} request(s) in flight${names ? `: ${names}` : ''}, ${transitions} view transition(s) running)`);
         }
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
     };
     await settle();
+    // The connection drops after the page stood (`offline`): the shell's banner for it
+    // (public/router.js initOfflineBanner) answers the browser's `offline` event.
+    if (state.offline) {
+      await page.setOfflineMode(true);
+      await page.evaluate('window.__goldenLastChange = performance.now()');
+      await settle();
+    }
     for (const selector of state.actions ?? []) {
       // A click through the DOM, not the mouse: an entry of a closed popover
       // menu is a step too, and the pointer position is no part of the state.
@@ -507,6 +591,31 @@ test('normaliser: the address of the test server is a fixed name', { skip: !SHAR
     assert.match(text, /<a href="webcal:\/\/golden\.host\/feed\/x\.ics">/);
     assert.match(text, /http:\/\/golden\.host\/pair/);
     assert.ok(!text.includes(new URL(golden.baseUrl).host), 'no port of this run');
+  } finally {
+    await context.close();
+  }
+});
+
+test('normaliser: the frames of a stack from this origin are one mark, the message stays', { skip: !SHARED }, async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const text = /** @type {string} */ (await page.evaluate(`(() => {
+      const serialize = ${serializeDocument.toString()};
+      const root = document.getElementById('component-root');
+      const own = document.createElement('pre');
+      own.textContent = 'ApiError: Internal server error.\\n    at y (' + location.origin + '/api.js:1:2698)\\n    at async Module.S (' + location.origin + '/pages/notes/index.js:1:950)';
+      const foreign = document.createElement('p');
+      foreign.textContent = 'Meet at noon (https://example.org/x.js:1:2)';
+      root.replaceChildren(own, foreign);
+      return serialize();
+    })()`));
+    assert.match(text, /ApiError: Internal server error\. \[stack\]/);
+    assert.ok(!/api\.js:1:2698|Module\.S/.test(text), 'no frame of the bundle stays');
+    assert.match(text, /Meet at noon \(https:\/\/example\.org\/x\.js:1:2\)/, 'a text without a frame of this origin stays as it is');
   } finally {
     await context.close();
   }
