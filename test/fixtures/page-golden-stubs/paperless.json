@@ -1,0 +1,190 @@
+{
+ "_why": "Paperless answers cannot come from the seed (no Paperless server in the golden run). Shapes as the routes write them: meta/options captured from the golden server with one DMS account in the shape of server/routes/documents/items.ts (SELECT id, name, provider FROM dms_accounts); folders, documents, tags, filter-tags and saved-views as server/routes/paperless-folders.js and paperless-tags.js answer (types/paperless.d.ts).",
+ "meta": {
+  "data": {
+   "categories": [
+    "medical",
+    "school",
+    "identity",
+    "insurance",
+    "finance",
+    "home",
+    "vehicle",
+    "legal",
+    "travel",
+    "pets",
+    "warranty",
+    "taxes",
+    "work",
+    "other"
+   ],
+   "visibilities": [
+    "family",
+    "restricted",
+    "private"
+   ],
+   "statuses": [
+    "active",
+    "archived"
+   ],
+   "max_file_size": 5242880,
+   "allowed_mime_types": [
+    "application/pdf",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "text/plain",
+    "text/csv",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+   ],
+   "storage_providers": [
+    "local",
+    "external"
+   ],
+   "active_upload_backend": "local",
+   "is_admin": true,
+   "dms_accounts": [
+    {
+     "id": 1,
+     "name": "golden.paperless",
+     "provider": "paperless"
+    }
+   ]
+  }
+ },
+ "folders": {
+  "data": [
+   {
+    "id": 1,
+    "name": "golden.paperless.folder",
+    "account_id": 1,
+    "view_id": null,
+    "tag_filter": {
+     "tag_ids": [
+      3
+     ],
+     "match": "any"
+    },
+    "created_by": 1,
+    "visibility": "family",
+    "allowed_member_ids": [],
+    "can_manage": true
+   }
+  ]
+ },
+ "documents": {
+  "data": [
+   {
+    "id": "101",
+    "title": "golden.paperless.invoice",
+    "filename": "invoice.pdf",
+    "url": "https://paperless.example.test/documents/101/details",
+    "created": "2026-03-02",
+    "display": {
+     "created": "2026-03-02T09:00:00Z",
+     "correspondent": "golden.correspondent",
+     "document_type": "Rechnung",
+     "archive_serial_number": 42
+    }
+   },
+   {
+    "id": "102",
+    "title": "golden.paperless.letter",
+    "filename": "letter.pdf",
+    "created": null,
+    "display": {
+     "created": null,
+     "correspondent": null,
+     "document_type": null,
+     "archive_serial_number": null
+    }
+   }
+  ],
+  "meta": {
+   "page": 1,
+   "count": 2,
+   "has_more": false,
+   "display_fields": [
+    "created",
+    "correspondent",
+    "document_type",
+    "archive_serial_number"
+   ]
+  }
+ },
+ "documentTags": {
+  "data": {
+   "tags": [
+    {
+     "id": 3,
+     "name": "golden.tag.finance"
+    },
+    {
+     "id": 7,
+     "name": "#7"
+    }
+   ],
+   "tag_ids": [
+    3,
+    7
+   ],
+   "unresolved_tag_ids": [
+    7
+   ],
+   "can_edit": true,
+   "account_id": 1,
+   "catalogue_folder_id": 1,
+   "editable_tag_ids": null
+  }
+ },
+ "tagCatalogue": {
+  "data": [
+   {
+    "id": 3,
+    "name": "golden.tag.finance"
+   },
+   {
+    "id": 4,
+    "name": "golden.tag.home"
+   }
+  ],
+  "meta": {
+   "page": 1,
+   "count": 2,
+   "has_more": false
+  }
+ },
+ "filterTags": {
+  "data": [
+   {
+    "id": 3,
+    "name": "golden.tag.finance"
+   },
+   {
+    "id": 4,
+    "name": "golden.tag.home"
+   }
+  ],
+  "meta": {
+   "page": 1,
+   "count": 2,
+   "has_more": false
+  }
+ },
+ "savedViews": {
+  "data": [
+   {
+    "id": 9,
+    "name": "golden.saved.view"
+   }
+  ],
+  "meta": {
+   "page": 1,
+   "count": 1,
+   "has_more": false
+  }
+ }
+}
