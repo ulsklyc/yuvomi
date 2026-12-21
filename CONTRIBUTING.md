@@ -255,7 +255,9 @@ whose JSDoc tags it `public`, `beta` or `alias`; such a tag counts like a disabl
 (`directive/knip-tag`). The script also counts CSS tombstones (`css/tombstone`, one key per
 file): a comment block under `public/styles/` that only records what used to be there ("removed",
 "Hier stand", and the other words at `TOMBSTONE` in the script). Their number only sinks; say what
-a rule does, not what it replaced. In the same job zizmor
+a rule does, not what it replaced. A stylesheet that is split or renamed takes its tombstone keys
+along like any other key (see below): the counts move to the new paths by hand, split across the
+files where the blocks land, and their sum does not rise. In the same job zizmor
 audits `.github/`; a finding that stays is listed in `.github/zizmor.yml` with its reason, per file
 and audit.
 Each pattern rule (a tag such as `TX-DRIVER`, the start of its message) is an oxlint rule of its
