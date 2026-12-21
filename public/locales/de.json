@@ -1007,6 +1007,7 @@
         "attachmentUploadRefused": "Einen Anhang hinzufügen darf nur, wer Dokumente bearbeiten darf.",
         "newEvent": "Neuer Termin",
         "editEvent": "Termin bearbeiten",
+        "duplicateEvent": "Duplizieren",
         "addEvent": "Termin hinzufügen",
         "deleteEvent": "Termin löschen",
         "noEvents": "Keine Termine im gewählten Zeitraum.",

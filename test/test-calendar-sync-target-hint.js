@@ -567,3 +567,32 @@ test('#1840: ein gespeichertes CalDAV-Ziel, das die Liste nicht mehr nennt, blei
   assert.equal(target(panel), `caldav:4|${sharedUrl}`, 'das gespeicherte Ziel bleibt gewaehlt');
   assert.equal(panel.querySelectorAll('option').filter((o) => o.value === `caldav:4|${sharedUrl}`).length, 1);
 });
+
+// --------------------------------------------------------------------------
+// #1632: die Kopie eines Termins
+// --------------------------------------------------------------------------
+
+const FOUR = /** @type {never[]} */ (/** @type {unknown} */ ([4]));
+const EMMA_REF = { ...TARGETS, google: TARGETS.google.map((c, i) => ({ ...c, calendarRefId: 21 + i })) };
+const copyOf = (/** @type {Record<string, unknown>} */ extra) => /** @type {null} */ (/** @type {unknown} */ ({
+  title: 'Elternabend', start_datetime: '2026-10-02T19:00', end_datetime: '2026-10-02T20:30',
+  all_day: 0, assigned_users: [{ id: 4 }], ...extra,
+}));
+
+test('#1632: die Kopie waehlt den Kalender des Originals und behaelt ihn bei neuer Zuweisung', async () => {
+  const panel = await openForm({
+    targets: EMMA_REF, assigned: FOUR,
+    event: copyOf({ external_source: 'google', source_calendar_ref_id: 21 }),
+  });
+  assert.equal(target(panel), EMMA, 'vor dem Kalender der zugewiesenen Person und dem eigenen Standard');
+  await userAssigns(panel, 4, false);
+  assert.equal(target(panel), EMMA);
+});
+
+test('#1632: ohne schreibbaren Originalkalender gilt die Regel fuer neue Termine', async () => {
+  const event = copyOf({ external_source: 'ics', source_calendar_ref_id: null });
+  const assignee = await openForm({ targets: EMMA_REF, assigned: FOUR, event });
+  assert.equal(target(assignee), LEO, 'der Kalender der einen zugewiesenen Person');
+  const standard = await openForm({ targets: EMMA_REF, event: copyOf({ assigned_users: [] }) });
+  assert.equal(target(standard), FAMILIE, 'der eigene Standard');
+});

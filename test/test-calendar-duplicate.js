@@ -1,0 +1,215 @@
+/**
+ * Test: Einen Termin duplizieren (#1632)
+ * Zweck: "Duplizieren" in der Termin-Leseansicht oeffnet das Formular im
+ *        Anlegemodus, vorbefuellt. Gemessen AM AUFRUFER: `openEventDetail`
+ *        bietet die Aktion an, ihr Klick baut das Formular, und geprueft wird,
+ *        was darin steht - und was nicht (Wiederholung, Stichtag, Anhang,
+ *        fremde Kennungen). Nichts wird dabei geschrieben.
+ * Ausfuehren: npm run test:calendar-duplicate
+ */
+// remind_at ist naive UTC, die Termine sind Wanduhrzeit: beides in einer Zone.
+process.env.TZ = 'UTC';
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+/** Die Haken des Loaders haengen an globalThis. */
+const hooks = /** @type {any} */ (globalThis);
+globalThis.window = globalThis.window ?? {};
+globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {unknown} */ ({ showToast: () => {} }));
+
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
+const { openEventDetail } = await import('../public/pages/calendar/detail.ts');
+const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { copiedSyncTarget } = await import('../public/shared/sync-target.ts');
+
+// Der Kalender-Chip der Leseansicht wird als Knoten gebaut.
+globalThis.document = globalThis.document ?? /** @type {any} */ ({
+  createElement: () => ({ style: { setProperty() {} }, dataset: {}, append() {}, appendChild() {}, setAttribute() {} }),
+  createTextNode: (/** @type {string} */ text) => text,
+});
+
+// Der Loader stubt utils/html.ts; hier gilt die eine Regel, auf die es ankommt.
+hooks.__fmtLocation = (/** @type {string} */ raw) => String(raw).replace(/\n+/g, ', ');
+
+const ME = 1;
+const MEMBERS = [{ id: 1, display_name: 'Ana' }, { id: 2, display_name: 'Ben' }];
+
+/** Ein Vorkommen einer woechentlichen Serie, das Ben angelegt hat. */
+const OCCURRENCE = {
+  id: 7, title: 'Training', description: 'Bring shoes', location: 'Hall 1\nMain Street 2',
+  start_datetime: '2026-10-09T18:00', end_datetime: '2026-10-09T19:30', all_day: 0,
+  color: null, icon: 'calendar', visibility: 'assignees', countdown: 1, created_by: 2,
+  recurrence_rule: 'FREQ=WEEKLY', is_recurring_instance: 1, external_source: 'local',
+  external_calendar_id: 'ext-123', local_calendar_id: 3,
+  attachment_name: 'plan.pdf', attachment_document_id: 5,
+  reminder_anchor_start: '2026-10-02T18:00', reminder_owner_id: 7,
+  assigned_users: [{ id: 1 }, { id: 2 }, { id: 99 }],
+};
+
+// 1 Tag und 90 Minuten vor dem Serienbeginn, dazu eine NACH dem Beginn
+// (naive UTC wie aus /reminders/all; die Haushaltszone der Suite ist UTC).
+const REMINDERS = [
+  { remind_at: '2026-10-01T18:00:00' },
+  { remind_at: '2026-10-02T16:30:00' },
+  { remind_at: '2026-10-02T19:00:00' },
+];
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/**
+ * @param {any} event
+ * @param {{ modules?: Record<string, string>, reminders?: any[] }} [options]
+ */
+async function detailOf(event, { modules = {}, reminders = [] } = {}) {
+  setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });
+  calendar.state.currentUserId = ME;
+  calendar.state.users = MEMBERS;
+  calendar.state.localCalendars = /** @type {any} */ ([{ id: 3, name: 'Home' }, { id: 4, name: 'Club' }]);
+  calendar.state.defaultReminders = [15];
+  calendar.state.defaultAssignMe = true;
+  /** @type {string[]} */
+  const writes = [];
+  hooks.__apiStub = {
+    get: async (/** @type {string} */ path) => (path.startsWith('/reminders/all') ? { data: reminders } : { data: [] }),
+    post: async (/** @type {string} */ path) => { writes.push(path); return { data: {} }; },
+    put: async (/** @type {string} */ path) => { writes.push(path); return { data: {} }; },
+  };
+  /** @type {any} */
+  let view = null;
+  hooks.__openDetailView = (/** @type {any} */ options) => { view = options; };
+  await openEventDetail(event);
+  delete hooks.__openDetailView;
+  return { view, writes, action: view.actions.find((/** @type {any} */ a) => a.id === 'detail-duplicate') };
+}
+
+/**
+ * Klickt "Duplizieren" und liefert, womit das Formular aufging.
+ * @param {any} event
+ * @param {Parameters<typeof detailOf>[1]} [options]
+ * @returns {Promise<{ title: string, content: string }>}
+ */
+async function duplicate(event, options = undefined) {
+  const { action, writes } = await detailOf(event, options);
+  assert.ok(action, 'die Leseansicht bietet "Duplizieren" an');
+  /** @type {any} */
+  let modal = null;
+  let closed = false;
+  hooks.__openModal = (/** @type {any} */ opts) => { modal = opts; };
+  await action.onClick({ close: async () => { closed = true; } });
+  await settle();
+  delete hooks.__openModal;
+  delete hooks.__apiStub;
+  clearPermissions();
+  assert.ok(closed, 'die Leseansicht geht zu');
+  assert.ok(modal, 'das Formular geht auf');
+  assert.deepEqual(writes, [], 'vor "Speichern" wird nichts angelegt');
+  return modal;
+}
+
+const fieldValue = (/** @type {string} */ html, /** @type {string} */ id) => new RegExp(`id="${id}"[^>]*?value="([^"]*)"`).exec(html)?.[1];
+const reminderRows = (/** @type {string} */ html) => [...html.matchAll(/<div class="reminder-row" data-reminder-row[\s\S]*?(?=<div class="reminder-row" data-reminder-row|<button type="button" class="btn btn--secondary btn--sm")/g)]
+  .map(([row]) => ({
+    offset: /<option value="(\w+)" selected/.exec(row)?.[1],
+    amount: /js-reminder-custom-amount"[^>]*value="(\d+)"/.exec(row)?.[1],
+    unit: /<option value="(minutes|hours|days|weeks)" selected/.exec(row)?.[1],
+  }));
+
+test('das Formular ist ein neuer Termin mit den Werten des Vorkommens', async () => {
+  const modal = await duplicate(OCCURRENCE, { reminders: REMINDERS });
+  const html = modal.content;
+  assert.equal(modal.title, 'calendar.newEvent');
+  assert.equal(fieldValue(html, 'modal-title'), 'Training');
+  assert.match(html, />Bring shoes<\/textarea>/);
+  assert.equal(fieldValue(html, 'modal-location'), 'Hall 1, Main Street 2', 'mehrzeiliger Ort klebt nicht zusammen');
+  assert.equal(fieldValue(html, 'modal-start-date'), '2026-10-09', 'Beginn des Vorkommens, nicht der Serie');
+  assert.equal(fieldValue(html, 'modal-start-time'), '18:00');
+  assert.equal(fieldValue(html, 'modal-end-date'), '2026-10-09');
+  assert.equal(fieldValue(html, 'modal-end-time'), '19:30');
+  assert.match(html, /<option value="assignees" selected/);
+});
+
+test('nicht kopiert: Wiederholung, Stichtag, Anhang, Loeschen', async () => {
+  /** @type {string | null} */
+  let rule = 'unset';
+  hooks.__renderRRuleFields = (/** @type {string} */ _prefix, /** @type {string | null} */ value) => { rule = value; return ''; };
+  const { content } = await duplicate(OCCURRENCE);
+  delete hooks.__renderRRuleFields;
+  assert.equal(rule, null, 'keine Regel');
+  assert.doesNotMatch(content, /id="modal-countdown"[^>]*checked/);
+  assert.doesNotMatch(content, /plan\.pdf/);
+  assert.doesNotMatch(content, /id="modal-delete"/);
+});
+
+test('eigene Erinnerungen reisen als Abstand zum Beginn mit; eine nach dem Beginn faellt weg', async () => {
+  const { content } = await duplicate(OCCURRENCE, { reminders: REMINDERS });
+  assert.deepEqual(reminderRows(content).map((r) => r.offset), ['1440', 'custom']);
+  assert.deepEqual(reminderRows(content)[1], { offset: 'custom', amount: '90', unit: 'minutes' });
+  assert.doesNotMatch(content, /data-reminder-stored-at/, 'kein Zeitpunkt des Originals');
+});
+
+test('ohne eigene Erinnerung bekommt die Kopie auch keine Standard-Erinnerung', async () => {
+  const { content } = await duplicate(OCCURRENCE);
+  assert.doesNotMatch(content, /id="modal-reminder-toggle"[^>]*checked/);
+});
+
+test('ganztaegig ueber mehrere Tage bleibt ganztaegig; ohne Ende endet er am Starttag', async () => {
+  const base = { ...OCCURRENCE, recurrence_rule: null, is_recurring_instance: 0, reminder_anchor_start: null, all_day: 1 };
+  const multi = (await duplicate({ ...base, start_datetime: '2026-10-09', end_datetime: '2026-10-11' })).content;
+  assert.match(multi, /id="modal-allday"[^>]*checked/);
+  assert.equal(fieldValue(multi, 'modal-allday-start'), '2026-10-09');
+  assert.equal(fieldValue(multi, 'modal-allday-end'), '2026-10-11');
+  const open = (await duplicate({ ...base, start_datetime: '2026-10-09', end_datetime: null })).content;
+  assert.equal(fieldValue(open, 'modal-allday-end'), '2026-10-09');
+});
+
+test('Rechte: folgt dem Schreibrecht am Kalender, nicht dem Recht am Original', async () => {
+  // `calendar_edit_others` fehlt: Bens Termin ist fuer Ana gesperrt.
+  const foreign = { ...OCCURRENCE, assigned_users: [] };
+  const writer = await detailOf(foreign, { modules: { calendar: 'write' } });
+  assert.ok(writer.action, 'wer schreiben darf, darf duplizieren');
+  assert.equal(writer.action.more, true, 'seltene Handlung: wie bei Rezepten im Mehr-Menue');
+  // Nur-lesen-Mitglied und Wandtablett (dessen Rechte stehen auf read).
+  const reader = await detailOf(foreign, { modules: { calendar: 'read' } });
+  assert.equal(reader.action, undefined);
+  clearPermissions();
+  delete hooks.__apiStub;
+});
+
+// --------------------------------------------------------------------------
+// Welcher Kalender vorausgewaehlt ist
+// --------------------------------------------------------------------------
+
+const TARGETS = {
+  google: [{ id: 'club@g', summary: 'Club', calendarRefId: 11 }],
+  caldav: [
+    { accountId: 4, accountName: 'A', calendarUrl: 'https://dav/x/', calendarRefId: 12 },
+    { accountId: 5, accountName: 'B', calendarUrl: 'https://dav/x/', calendarRefId: 12 },
+  ],
+  outlook: [{ accountId: 6, accountName: 'O', calendarId: 'AQ' }],
+};
+
+test('ein aus Google uebernommener Termin waehlt seinen Google-Kalender', () => {
+  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'google', source_calendar_ref_id: 11 }), 'google:club@g');
+});
+
+test('CalDAV: bei derselben URL in zwei Konten entscheidet das Konto des Termins, sonst nichts', () => {
+  const from = { external_source: 'caldav', source_calendar_ref_id: 12 };
+  assert.equal(copiedSyncTarget(TARGETS, { ...from, caldav_account_id: 5 }), 'caldav:5|https://dav/x/');
+  assert.equal(copiedSyncTarget(TARGETS, from), null);
+});
+
+test('die Zielfelder des Originals gelten, wenn das Ziel noch angeboten wird', () => {
+  assert.equal(copiedSyncTarget(TARGETS, { target_google_calendar_id: 'club@g' }), 'google:club@g');
+  assert.equal(copiedSyncTarget(TARGETS, { target_caldav_account_id: 4, target_caldav_calendar_url: 'https://dav/x/' }), 'caldav:4|https://dav/x/');
+  assert.equal(copiedSyncTarget(TARGETS, { target_outlook_account_id: 6, target_outlook_calendar_id: 'AQ' }), 'outlook:6|AQ');
+  assert.equal(copiedSyncTarget(TARGETS, { target_google_calendar_id: 'gone@g' }), null);
+});
+
+test('Abo, lokaler Termin und nur lesbare Quelle: die Regel fuer neue Termine gilt', () => {
+  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'ics', source_calendar_ref_id: null }), null);
+  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'local' }), null);
+  // Die Quelle wird nicht (mehr) angeboten; ein altes Zielfeld nennt einen
+  // anderen Kalender als den, in dem der Termin liegt.
+  assert.equal(copiedSyncTarget(TARGETS, { external_source: 'google', source_calendar_ref_id: 99, target_google_calendar_id: 'club@g' }), null);
+});

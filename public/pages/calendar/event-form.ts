@@ -16,7 +16,7 @@ import { withChosenPeople } from '/utils/people-picker.js';
 import { othersCanRead } from '/utils/household.js';
 // See the note on this import in ./reminders.ts.
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { assigneeSyncTarget } from '/shared/sync-target.ts';
+import { assigneeSyncTarget, copiedSyncTarget } from '/shared/sync-target.ts';
 import { nowFields } from '/shared/timezone.ts';
 import { holdDocumentAttachStyle } from '/components/document-attach.js';
 import { pathAccess } from '/utils/module-access.js';
@@ -45,6 +45,12 @@ export interface CalendarEventDetail extends CalendarEvent {
   assigned_name?: string | null;
   attachment_size?: number | null;
   attachment_locked?: boolean;
+  /** Where the event goes besides `target_google_calendar_id` and the CalDAV account. */
+  target_caldav_calendar_url?: string | null;
+  target_outlook_account_id?: number | null;
+  target_outlook_calendar_id?: string | null;
+  /** The CalDAV account a synced event came from. */
+  caldav_account_id?: number | null;
 }
 
 
@@ -265,7 +271,7 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
     else                      { timeFields.style.display = '';     alldayFields.style.display = 'none'; }
     recurrenceBinding.refreshStartDate();
   });
-  if (isEdit && event?.all_day) { timeFields.style.display = 'none'; alldayFields.style.display = ''; }
+  if (event?.all_day) { timeFields.style.display = 'none'; alldayFields.style.display = ''; }
 
   const iconInput = panel.querySelector<HTMLInputElement>('#modal-icon');
   const iconTrigger = panel.querySelector<HTMLElement>('#modal-icon-trigger');
@@ -379,8 +385,18 @@ export function wireEventForm(panel: HTMLElement, { mode, event = null, reminder
     // Einen Tick spaeter lesen: bindUserMultiSelect raeumt "Niemand" im selben change ab.
     panel.querySelector('.user-ms[data-ms-name="cal_assigned"]')
       ?.addEventListener('change', () => setTimeout(zielNachZuweisung, 0));
-    loadSyncTargets(syncTargetSelect, event).then((geladen) => {
+    // Beim Anlegen ist `event` die Vorlage einer Kopie (#1632): ihr Ziel wird
+    // nicht nachgetragen, sondern nur gewaehlt, wenn die Liste es anbietet.
+    loadSyncTargets(syncTargetSelect, isEdit ? event : null).then((geladen) => {
       ziele = geladen ?? null;
+      if (!isEdit && event && ziele && !zielVonHand) {
+        const original = copiedSyncTarget(ziele, event);
+        if (original && Array.from(syncTargetSelect.options).some((o) => o.value === original)) {
+          syncTargetSelect.value = original;
+          // Wie eine Wahl von Hand: eine neue Zuweisung zieht die Kopie nicht um.
+          zielVonHand = true;
+        }
+      }
       zielNachZuweisung();
       syncOutlookHint();
       // Das Laden stellt das bestehende Ziel erst jetzt ein (auch ueber eine
@@ -594,26 +610,29 @@ export function eventAdvancedTopics({ visibilityOffered = true, attachment = tru
 
 export function buildEventModalContent({ mode, event, date, reminder = null, time = null }: { mode: 'create' | 'edit'; event: CalendarEventDetail; date?: string | null; reminder?: CalendarReminder[] | null; time?: string | null }) {
   const isEdit = mode === 'edit';
+  // Womit die Felder vorbefuellt sind: der bearbeitete Termin, oder beim
+  // Anlegen die Vorlage einer Kopie (#1632). Ohne beides ein leeres Formular.
+  const from = event as CalendarEventDetail | null;
   const today  = date || state.today;
 
-  const startDate = isEdit ? localDate(event.start_datetime) : today;
-  const startTime = isEdit && event.start_datetime.length > 10
-    ? localTime(event.start_datetime) : (time ?? defaultNewEventTime(today));
+  const startDate = from ? localDate(from.start_datetime) : today;
+  const startTime = from && from.start_datetime.length > 10
+    ? localTime(from.start_datetime) : (time ?? defaultNewEventTime(today));
   // Standard-Termindauer aus den Präferenzen: neue Termine erhalten ein Ende,
   // das um die konfigurierte Dauer nach dem Start liegt (#441).
   const durationMin = state.defaultDuration || 60;
   const derivedEnd  = addDurationToDateTime(startDate, startTime, durationMin);
-  const endDate   = isEdit && event.end_datetime ? localDate(event.end_datetime) : derivedEnd.date;
-  const endTime   = isEdit && event.end_datetime && event.end_datetime.length > 10
-    ? localTime(event.end_datetime)
+  const endDate   = from?.end_datetime ? localDate(from.end_datetime) : derivedEnd.date;
+  const endTime   = from?.end_datetime && from.end_datetime.length > 10
+    ? localTime(from.end_datetime)
     : derivedEnd.time;
-  const selectedIcon = eventIconName(isEdit ? event.icon : 'calendar');
+  const selectedIcon = eventIconName(from ? from.icon : 'calendar');
 
   // Neue Termine: optional den aktuellen Nutzer vorbelegen (#498).
-  const selectedUserIds = isEdit
-    ? (event.assigned_users?.map((u) => u.id) ?? (event.assigned_to ? [event.assigned_to] : []))
+  const selectedUserIds = from
+    ? (from.assigned_users?.map((u) => u.id) ?? (from.assigned_to ? [from.assigned_to] : []))
     : (state.defaultAssignMe && state.currentUserId != null ? [state.currentUserId] : []);
-  const visibility = (isEdit ? event.visibility : null) || 'all';
+  const visibility = from?.visibility || 'all';
 
   // WAS OFT GEBRAUCHT WIRD, STEHT OBEN (Critique 2026-09-24, P2). Die
   // Reihenfolge folgt der Haeufigkeit: Titel, Wann, Wer, Wiederholung,
@@ -628,12 +647,12 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
   // selbst, dafuer muss niemand aufklappen.
   const visibilityOffered = state.users.length > 1 || othersCanRead('calendar');
   const attachmentHtml = eventAttachmentFieldHtml(isEdit ? event : null);
-  const advancedFieldsOpen = isEdit && (
-    Boolean(event.description?.trim())
+  const advancedFieldsOpen = Boolean(from) && (
+    Boolean(from!.description?.trim())
     || (visibilityOffered && visibility !== 'all')
-    || !!event.countdown
-    || hasAttachment(event)
-    || event.attachment_locked === true
+    || !!from!.countdown
+    || hasAttachment(from)
+    || from!.attachment_locked === true
   );
   // Der Aufklapper nennt, was hinter ihm liegt - sonst faende den Stichtag
   // nur, wer schon weiss, dass es ihn gibt (#647). Aus denselben Beschriftungen
@@ -648,7 +667,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
     <div class="form-group">
       <label class="form-label" for="modal-description">${t('calendar.descriptionLabel')}</label>
       <textarea class="form-input" id="modal-description" rows="2"
-                placeholder="${t('calendar.descriptionPlaceholder')}">${esc(isEdit && event.description ? event.description : '')}</textarea>
+                placeholder="${t('calendar.descriptionPlaceholder')}">${esc(from?.description ? from.description : '')}</textarea>
     </div>
 
     <!-- Verborgen, nicht entfernt: der Speicherpfad liest
@@ -694,11 +713,11 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
       <div id="event-color-picker">
         ${colorPickerHtml({
           id: 'modal-color',
-          value: isEdit ? (event?.color || COLOR_INHERIT) : COLOR_INHERIT,
+          value: from?.color || COLOR_INHERIT,
           labelledBy: 'event-color-label',
           options: [
             { value: COLOR_INHERIT, paint: '', label: t('calendar.colorInherit'), title: t('calendar.colorInheritHint'), className: 'color-swatch--inherit' },
-            ...pickerColors(isEdit ? event : null).map((c) => ({ value: c, label: EVENT_COLOR_NAMES()[c] ?? t('calendar.colorCurrent') })),
+            ...pickerColors(from).map((c) => ({ value: c, label: EVENT_COLOR_NAMES()[c] ?? t('calendar.colorCurrent') })),
           ],
         })}
       </div>
@@ -742,7 +761,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
     <div class="form-group">
       <label class="form-label" for="modal-title">${t('calendar.titleLabel')}${REQUIRED_MARK}</label>
       <input type="text" class="form-input" id="modal-title" required
-             placeholder="${t('calendar.titlePlaceholder')}" value="${esc(isEdit ? event.title : '')}">
+             placeholder="${t('calendar.titlePlaceholder')}" value="${esc(from ? from.title : '')}">
     </div>
 
     ${state.localCalendars.length > 1 && (!isEdit || event.local_calendar_id) ? `<div class="form-group">
@@ -752,7 +771,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
     </div>` : ''}
 
     <div class="form-group">
-      ${formSwitchRowHtml({ label: t('calendar.allDayToggle'), checked: Boolean(isEdit && event.all_day), attrs: { id: 'modal-allday' } })}
+      ${formSwitchRowHtml({ label: t('calendar.allDayToggle'), checked: Boolean(from?.all_day), attrs: { id: 'modal-allday' } })}
     </div>
 
     <div class="cal-when" id="time-fields">
@@ -774,7 +793,7 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
       ? `<p class="form-hint" id="event-local-calendar-upload-hint" hidden>${t('calendar.localCalendarUploadsHint')}</p>` : ''}
 
     <div class="form-group">
-      ${renderUserMultiSelect(withChosenPeople(state.users, isEdit ? event.assigned_users : []) as { id: number; display_name: string; avatar_color: string }[], selectedUserIds, 'cal_assigned', 'calendar.assignedLabel')}
+      ${renderUserMultiSelect(withChosenPeople(state.users, from?.assigned_users ?? []) as { id: number; display_name: string; avatar_color: string }[], selectedUserIds, 'cal_assigned', 'calendar.assignedLabel')}
     </div>
 
     ${renderRRuleFields('event', isEdit ? event.recurrence_rule : null, {
@@ -795,12 +814,12 @@ export function buildEventModalContent({ mode, event, date, reminder = null, tim
         <span>${t('calendar.wholeSeriesOnlyNotice')}</span>
       </p>` : ''}
 
-    ${renderCalendarReminderSection(reminder, event, isEdit ? [] : state.defaultReminders)}
+    ${renderCalendarReminderSection(reminder, event, from ? [] : state.defaultReminders)}
 
     <div class="form-group">
       <label class="form-label" for="modal-location">${t('calendar.locationLabel')}</label>
       <input type="text" class="form-input" id="modal-location"
-             placeholder="${t('calendar.locationPlaceholder')}" value="${esc(isEdit && event.location ? event.location : '')}">
+             placeholder="${t('calendar.locationPlaceholder')}" value="${esc(from?.location ? from.location : '')}">
     </div>
 
     ${advancedSection(advancedFieldsHtml, { open: advancedFieldsOpen, hint: advancedTopics })}

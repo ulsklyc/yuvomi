@@ -987,6 +987,7 @@
         "attachmentRemove": "Remover anexo",
         "newEvent": "Novo evento",
         "editEvent": "Editar evento",
+        "duplicateEvent": "Duplicar",
         "addEvent": "Adicionar evento",
         "deleteEvent": "Excluir evento",
         "noEvents": "Nenhum evento no período selecionado.",

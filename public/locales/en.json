@@ -989,6 +989,7 @@
         "attachmentUploadRefused": "Only members who may edit documents can add an attachment.",
         "newEvent": "New Event",
         "editEvent": "Edit Event",
+        "duplicateEvent": "Duplicate",
         "addEvent": "Add event",
         "deleteEvent": "Delete event",
         "noEvents": "No events in the selected period.",

@@ -222,7 +222,7 @@
 ["paths /api/v1/calendar/calendars/{id}","f6dbba6a23cbf14d254c1599fe5a1d848f594a3dbeeb96a3d158db1adaa3dbdc"],
 ["paths /api/v1/calendar/calendars/{id}/feed/regenerate","302766ef8be022d65e40007252f2fbfafe7ca26dec4776cd7bf964f02368d80b"],
 ["paths /api/v1/calendar/calendars/{id}/feed","ba0a791bc8c18db20f0626c00451792ee3d10d20d399b669430befd2c6b84bba"],
-["paths /api/v1/calendar/sync-targets","b9b4921a3ae181b87232469e9a450d468ba13bcb8984777d049ed3cf21754dc3"],
+["paths /api/v1/calendar/sync-targets","76aa58c57fe58e16281adea0fd33402b19db67ab1e8f23733cbf27feed32d5ff"],
 ["paths /api/v1/calendar/caldav/accounts","d3bf81e0e31f5a880a220cb2c6ea883ea2f8af91881a070fdab1880c2e245cec"],
 ["paths /api/v1/calendar/caldav/accounts/{id}","6e4da56ff55b80ca6c386faf1eaed34018f4b69d984d311c372bd61b313f56c2"],
 ["paths /api/v1/calendar/caldav/accounts/{id}/calendars","ef470e8c5fe1624b38b82caec45f21ef1c39607a49607e773ac0dd267ea483d1"],

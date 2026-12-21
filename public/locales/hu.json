@@ -989,6 +989,7 @@
         "attachmentUploadRefused": "Mellékletet csak az adhat hozzá, aki szerkesztheti a dokumentumokat.",
         "newEvent": "Új esemény",
         "editEvent": "Esemény szerkesztése",
+        "duplicateEvent": "Másolat",
         "addEvent": "Esemény hozzáadása",
         "deleteEvent": "Esemény törlése",
         "noEvents": "Nincs esemény a kiválasztott időszakban.",

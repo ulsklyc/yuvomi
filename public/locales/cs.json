@@ -1067,6 +1067,7 @@
         "attachmentUploadRefused": "Přílohu může přidat jen ten, kdo smí upravovat dokumenty.",
         "newEvent": "Nová událost",
         "editEvent": "Upravit událost",
+        "duplicateEvent": "Duplikovat",
         "addEvent": "Přidat událost",
         "deleteEvent": "Smazat událost",
         "noEvents": "V vybraném období nejsou žádné události.",

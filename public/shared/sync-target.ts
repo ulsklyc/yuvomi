@@ -21,6 +21,7 @@ export const SYNC_TARGET_LOCAL = '';
 type GoogleSyncTarget = {
   id: string;
   summary?: string | null;
+  calendarRefId?: number | null;
   defaultAssigneeUserIds?: number[] | null;
   defaultAssigneeUserId?: number | null;
 };
@@ -31,6 +32,7 @@ type CaldavSyncTarget = {
   accountName: string;
   calendarUrl: string;
   calendarName?: string | null;
+  calendarRefId?: number | null;
   defaultAssigneeUserIds?: number[] | null;
   defaultAssigneeUserId?: number | null;
 };
@@ -231,4 +233,50 @@ export function assigneeSyncTarget(targets: SyncTargets | null | undefined, assi
   if (treffer.length > 1) return { value: null, ambiguous: true, severalAssignees: false };
   const severalAssignees = ids.length > 1 && calendars.some(({ set }) => set.some((id) => wanted.has(id)));
   return { value: null, ambiguous: false, severalAssignees };
+}
+
+/** Was die Kopie eines Termins ueber den Kalender ihres Originals weiss (#1632). */
+export type CopiedEventCalendar = {
+  external_source?: string | null;
+  source_calendar_ref_id?: number | null;
+  caldav_account_id?: number | null;
+  target_google_calendar_id?: string | null;
+  target_caldav_account_id?: number | null;
+  target_caldav_calendar_url?: string | null;
+  target_outlook_account_id?: number | null;
+  target_outlook_calendar_id?: string | null;
+};
+
+/**
+ * Das Ziel, mit dem die Kopie eines Termins aufgeht (#1632): der Kalender des
+ * Originals, wenn er unter den schreibbaren Zielen steht, sonst `null` - dann
+ * gilt die Regel fuer neue Termine.
+ *
+ * Zuerst die aufgeloeste Quelle: sie sagt, wo der Termin WIRKLICH liegt, auch
+ * wenn er beim Anbieter umgezogen ist und das Zielfeld noch den alten Kalender
+ * nennt. Nur ein Termin, der nicht aus Google oder CalDAV stammt (oder keine
+ * Quelle kennt), wird ueber seine Zielfelder gelesen.
+ */
+export function copiedSyncTarget(targets: SyncTargets | null | undefined, from: CopiedEventCalendar): string | null {
+  const ref = from.source_calendar_ref_id;
+  if (ref != null) {
+    const google = (targets?.google ?? []).find((cal) => cal.calendarRefId === ref);
+    if (google) return googleTargetValue(google.id);
+    // Dieselbe URL in zwei Konten teilt sich eine Kalenderzeile: das Konto des
+    // Termins entscheidet, und ohne es wird nicht geraten.
+    const caldav = (targets?.caldav ?? []).filter((cal) => cal.calendarRefId === ref);
+    const own = caldav.find((cal) => cal.accountId === from.caldav_account_id)
+      ?? (caldav.length === 1 ? caldav[0] : null);
+    if (own) return caldavTargetValue(own.accountId, own.calendarUrl);
+    if (from.external_source === 'google' || from.external_source === 'caldav') return null;
+  }
+  const offered = new Set(buildSyncTargetOptions(targets, { local: '', google: '', caldav: '', unavailable: '' }).map((o) => o.value));
+  const own = [
+    from.target_google_calendar_id && googleTargetValue(from.target_google_calendar_id),
+    from.target_caldav_account_id && from.target_caldav_calendar_url
+      && caldavTargetValue(from.target_caldav_account_id, from.target_caldav_calendar_url),
+    from.target_outlook_account_id && from.target_outlook_calendar_id
+      && outlookTargetValue(from.target_outlook_account_id, from.target_outlook_calendar_id),
+  ];
+  return own.find((value): value is string => Boolean(value) && offered.has(value as string)) ?? null;
 }

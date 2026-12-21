@@ -527,7 +527,9 @@ const STUBS = {
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
       .replaceAll("'", '&#039;');
-    export const fmtLocation = (value) => String(value ?? '');
+    // Wer pruefen will, DASS ein Ort durch den Formatierer geht, setzt
+    // globalThis.__fmtLocation - dasselbe Muster wie __formatTime.
+    export const fmtLocation = (value) => (globalThis.__fmtLocation ?? String)(value ?? '');
     // Der Pflichtstern (R16): dieselbe Zeichenkette wie in public/utils/html.js;
     // test-frontend-audit.js haelt das Original fest.
     export const REQUIRED_MARK = '<span class="required-marker" aria-hidden="true"> *</span>';

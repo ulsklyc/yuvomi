@@ -989,6 +989,7 @@
         "attachmentUploadRefused": "Yalnızca belgeleri düzenleyebilenler ek ekleyebilir.",
         "newEvent": "Yeni Etkinlik",
         "editEvent": "Etkinliği Düzenle",
+        "duplicateEvent": "Çoğalt",
         "addEvent": "Etkinlik ekle",
         "deleteEvent": "Etkinliği sil",
         "noEvents": "Seçilen dönemde etkinlik yok.",

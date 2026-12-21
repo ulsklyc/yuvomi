@@ -989,6 +989,7 @@
         "attachmentUploadRefused": "只有可以编辑文档的成员才能添加附件。",
         "newEvent": "新建日程",
         "editEvent": "编辑日程",
+        "duplicateEvent": "复制",
         "addEvent": "添加日程",
         "deleteEvent": "删除日程",
         "noEvents": "所选时间段内暂无日程。",

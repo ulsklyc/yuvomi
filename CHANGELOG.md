@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A calendar event can be duplicated** (#1632). "Duplicate" in the event view opens the new-event
+  form pre-filled with title, description, times, all-day, location, colour, icon, assigned people
+  and visibility; nothing is created before you save. The repeat rule, the countdown and the
+  attachment are not copied, and one occurrence of a series becomes a single event. Your own
+  reminders keep their distance from the start, and the original's calendar is selected when you
+  can write to it. `GET /api/v1/calendar/sync-targets` now returns `calendarRefId` for Google and
+  CalDAV targets.
 - **`GET /api/v1/pantry` documents its 200 answer with a schema** (#3346). It only promised
   "Successful response" before, so `data`, `products`, `locations` and `categories` could not be
   validated against the document - the pantry page's golden master (#3348) had to check its stub

@@ -1439,6 +1439,20 @@ Three per-user preferences prefill the new-event dialog (stored in `sync_config`
 
 All three are configured in Settings → Modules → Calendar → Event defaults and apply only when creating an event (never on edit); a date-based sync default assignee still takes precedence for imported events. Per-user rather than household-wide by design: which calendar a person feeds is a personal decision, and the inverse mapping already exists as `external_calendars.default_assignee_user_id` (which person imported events from a calendar are assigned to).
 
+### Duplicating an event (#1632)
+"Duplicate" in the event view (behind "More" next to Delete and Edit) opens the event form in create
+mode; nothing is created before Save. It follows the right to write to the calendar, not the right to
+edit the original: read-only members and display accounts have no such action, while another member's
+or a subscribed event can be copied. Pre-filled: title, description, start and end, all-day,
+location, colour, icon, assigned household members, visibility, and the local calendar of a local
+event. Not copied: the repeat rule, the countdown flag, the attachment, other people's reminders and
+external ids. One occurrence of a series becomes a single event at that occurrence's times. The
+actor's reminders keep their distance from the start; one that lies after the start is left out, and
+the per-user default reminders do not apply. The sync target is the original's calendar when it is
+among the writable targets (its resolved source `source_calendar_ref_id`, matched against
+`calendarRefId` of `/calendar/sync-targets`, else its target fields) and then stays when assignees
+change; otherwise the rules for a new event apply.
+
 ### Task defaults for new tasks (per-user)
 - **`tasks_default_target`** (#695) — the CalDAV reminder list a new task starts out pointing at, in the same identifier format as `calendar_default_target` (`''` or `caldav:<accountId>|<listUrl>`; a `google:` value is rejected, because the VTODO sync runs over CalDAV only). The server validates the shape here and the *eligibility* in `POST/PUT /api/v1/tasks` — a list that was deselected in the meantime must not make the setting unsavable, but it must not silently park a task in a queue that will never drain either.
 - **`tasks_default_visibility`** and **`tasks_default_locked`** (#2125) - the visibility (`all` | `assignees` | `private`, default `all`; anything else is a 400) and the lock (boolean, stored as `'1'`/`'0'`, default off) the new-task dialog opens with. They only prefill the dialog: an edit keeps the task's own values, every new task can still pick others, and `POST /api/v1/tasks` applies neither, so API and MCP clients keep sending their own.

@@ -989,6 +989,7 @@
         "attachmentUploadRefused": "Bara den som får redigera dokument kan lägga till en bilaga.",
         "newEvent": "Ny händelse",
         "editEvent": "Redigera händelse",
+        "duplicateEvent": "Duplicera",
         "addEvent": "Lägg till händelse",
         "deleteEvent": "Ta bort händelse",
         "noEvents": "Inga händelser under den valda perioden.",
