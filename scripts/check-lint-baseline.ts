@@ -147,8 +147,8 @@ const HARD = new Set([
 // Rules whose baseline is not a debt list but a list of exceptions: every key says in
 // lint-baseline-reasons.json why it may stand. ERROR-TEXT took over the allow-list of
 // test-client-error-text-guard.js (phase 1b, section E): the text in the response is our own.
-// RIGHTS-SQL (phase 2, B5): a visibility literal in SQL outside server/authorize/ stands
-// only as a write, never a read. RIGHTS-ROW (phase 2, B8c): a visibility level compared in
+// RIGHTS-SQL (phase 2, B5; scope literals #2988): a visibility or scope literal in SQL outside
+// server/authorize/ stands only as a write, never a read. RIGHTS-ROW (phase 2, B8c): a visibility level compared in
 // JavaScript there stands only as a write filter or data upkeep, never a read rule.
 // SQL-IN-LIST (Refs #2810): a fixed column list built with one placeholder per column
 // stands only with its reason; a list of values goes through sqlInList().

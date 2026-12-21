@@ -20,6 +20,7 @@ import { budgetVisibilityWhere } from './budget.ts';
 import { documentVisibleWhere, paperlessFolderVisibleWhere, filterVisibleIds } from './documents.ts';
 import { icsSubscriptionVisibleWhere } from './ics-subscriptions.ts';
 import { categoryVisibleWhere, noteVisibleWhere } from './notes.ts';
+import { notificationChannelVisibleWhere } from './notification-channels.ts';
 import { quickLinkRowVisible, quickLinkVisibleWhere } from './quick-links.ts';
 import { reminderTargetVisibleSql } from './reminders.ts';
 
@@ -34,7 +35,8 @@ type RowType =
   | 'budget'
   | 'reminders'
   | 'ics_subscriptions'
-  | 'quick_links';
+  | 'quick_links'
+  | 'notification_channels';
 
 /**
  * `mode` is the household budget mode (required for 'budget'); `database` is the
@@ -77,6 +79,7 @@ const ROW_RULES: Readonly<Record<RowType, RowRule>> = Object.freeze({
     reminderTargetVisibleSql(required(database, 'options.database', 'reminders'), alias, viewer),
   ics_subscriptions: (alias, viewer = '?') => icsSubscriptionVisibleWhere(alias, viewer),
   quick_links: (alias, viewer = '@me') => quickLinkVisibleWhere(alias, viewer),
+  notification_channels: (alias, viewer = '?') => notificationChannelVisibleWhere(alias, viewer),
 });
 
 /**
@@ -91,6 +94,7 @@ const ROW_TABLES: Readonly<Partial<Record<RowType, string>>> = Object.freeze({
   documents: 'family_documents',
   paperless_folders: 'paperless_view_folders',
   quick_links: 'quick_links',
+  notification_channels: 'notification_channels',
 });
 
 /**

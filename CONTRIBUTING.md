@@ -219,7 +219,7 @@ outside it no module imports anything but `server/authorize/index.ts`
 `server/db.js` (`authorize-not-to-db`), and no file under `server/` outside `server/authorize/`,
 the schema (`server/db.js`, `server/migrations/`) and the API docs (`server/openapi/`)
 compares a module level in dot notation (`x.modules.y`) with `'none'` (`RIGHTS-MODULE`), all
-three hard; a visibility literal in SQL there (`RIGHTS-SQL`) and a visibility level compared
+three hard; a visibility or scope literal in SQL there (`RIGHTS-SQL`) and a visibility level compared
 with a string literal in JavaScript (`RIGHTS-ROW`: `row.visibility === 'all'`, also reversed,
 loose, behind `?.` or `['visibility']`, on a variable named `visibility`, a `case` of a switch on
 it, `['all', ...].includes(it)`, one side of a `||` or `??`) stand only as listed exceptions with their reason, like

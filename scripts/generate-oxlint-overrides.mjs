@@ -101,7 +101,7 @@ const WEBPUSH = 'PUSH-SEND: web-push is called only in server/services/push.js, 
 // (`VISIBILITIES.includes`, `new Set([...]).has`), indexOf, some(), a regex, a level passed through a call first (`String(row.visibility)`,
 // `row.visibility.toLowerCase()`), a list whose first element is no literal, a lookup table keyed by the
 // level (`MAP[row.visibility]`), a comparison in SQL (that is RIGHTS-SQL's).
-const RIGHTS_SQL = 'RIGHTS-SQL: a visibility literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason.';
+const RIGHTS_SQL = 'RIGHTS-SQL: a visibility or scope literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason.';
 const RIGHTS_MODULE = "RIGHTS-MODULE: a module level compared with 'none' outside server/authorize/; ask authorize(actor, 'read' | 'write' | 'receive', { module }).";
 const RIGHTS_ROW = 'RIGHTS-ROW: a visibility level compared in JavaScript outside server/authorize/; ask rowVisible(), householdVisible() or a named rule of server/authorize/index.ts. A write filter or data upkeep, never a read rule, stands in lint-baseline-reasons.json with its reason.';
 /**
@@ -130,11 +130,13 @@ const visibilityAt = (path) => `:matches(${[
 const levelAt = (path) => `[${path}.type='Literal'][${path}.value=/./]`;
 const looseOrStrict = '[operator=/^[!=]==?$/]';
 // Case-insensitive (the `i` flag passes the esquery bridge, measured 13 Nov 2026).
-const sqlVisibility = "/visibility\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i";
+// `\b` keeps compound columns such as `access_scope` out of reach while matching
+// bare (`scope = 'household'`) and qualified (`nc.scope = 'household'`, `${alias}.scope`).
+const sqlVisibility = "/\\b(visibility|scope)\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i";
 const RIGHTS_SELECTORS = [
-  // `... t.visibility = 'all' ...`, `${alias}.visibility IN ('a', 'b')`, `not in (`, also over a line break
+  // `... t.visibility = 'all' ...`, `scope = 'household'`, `${alias}.visibility IN ('a', 'b')`, `not in (`, also over a line break
   { selector: `TemplateElement[value.raw=${sqlVisibility}]`, message: RIGHTS_SQL },
-  // "... q.visibility <> 'private'"
+  // "... q.visibility <> 'private'", "... nc.scope <> 'personal'"
   { selector: `Literal[value=${sqlVisibility}]`, message: RIGHTS_SQL },
   // perms.modules.health === 'none', resolve(u).modules.tasks != 'none'
   { selector: "BinaryExpression[operator=/^[!=]==?$/][left.type='MemberExpression'][left.object.type='MemberExpression'][left.object.property.name='modules'][right.value='none']", message: RIGHTS_MODULE },

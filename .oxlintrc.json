@@ -166,12 +166,12 @@
         "yv/rights-sql": [
           "error",
           {
-            "selector": "TemplateElement[value.raw=/visibility\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i]",
-            "message": "RIGHTS-SQL: a visibility literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason."
+            "selector": "TemplateElement[value.raw=/\\b(visibility|scope)\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i]",
+            "message": "RIGHTS-SQL: a visibility or scope literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason."
           },
           {
-            "selector": "Literal[value=/visibility\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i]",
-            "message": "RIGHTS-SQL: a visibility literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason."
+            "selector": "Literal[value=/\\b(visibility|scope)\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i]",
+            "message": "RIGHTS-SQL: a visibility or scope literal in SQL outside server/authorize/; ask visibleWhere()/filterVisible() or a named rule of server/authorize/index.ts. A write, never a read, stands in lint-baseline-reasons.json with its reason."
           }
         ],
         "yv/rights-module": [
