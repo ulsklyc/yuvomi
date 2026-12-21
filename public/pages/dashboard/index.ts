@@ -4,7 +4,7 @@
  * Abhängigkeiten: /api.js
  */
 
-import { relativeDateLabel } from '/utils/day-label.js';
+import { relativeDateLabel } from '/utils/day-label.ts';
 import { WALL_ROW_CAP } from './clock.ts';
 import { mergePhoneDisplayCfg, renderWidgetCustomizeControls, renderWidgetSizeMenu, renderWidgetTileMenu } from './customize/controls.ts';
 import { loadCalendarSources, loadShoppingLists } from './customize/options-data.ts';

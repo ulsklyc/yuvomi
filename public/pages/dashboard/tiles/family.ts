@@ -1,11 +1,11 @@
 import { html, nothing } from 'lit-html';
 import { t, formatTime, getLocale, getNumberFormat } from '/i18n.js';
-import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.js';
-import { relativeDateLabel } from '/utils/day-label.js';
+import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.ts';
+import { relativeDateLabel } from '/utils/day-label.ts';
 import { initials } from '/utils/initials.js';
 import { todayKey as householdToday } from '/shared/date.ts';
 import { findSettingsLeaf } from '/settings/registry.ts';
-import { TILE_GEOMETRY } from '/utils/dashboard-widgets.js';
+import { TILE_GEOMETRY } from '/utils/dashboard-widgets.ts';
 import { MODULE_ICON } from '/nav-icons.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { eventHasEnded, householdNowStamp, householdStamp, overviewEventSpan } from '../events.ts';

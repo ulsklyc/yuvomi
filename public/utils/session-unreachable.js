@@ -18,7 +18,7 @@
  * dieses Modul zeichnet nur und plant den naechsten Versuch.
  */
 import { t } from '/i18n.js';
-import { emptyStateEl } from '/utils/empty-state.js';
+import { emptyStateEl } from '/utils/empty-state.ts';
 import { isServiceWorkerOffline, loadErrorSentence } from '/utils/friendly-error.js';
 
 /**

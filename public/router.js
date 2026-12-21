@@ -9,16 +9,16 @@ import { canAccessNavModule, navModuleAccess, setExtensionNavMap } from '/permis
 import { setExtensionModules, selectThirdPartyModuleList } from '/utils/extension-widgets.js';
 import { initExtensionI18n, moduleDisplayLabel, reloadExtensionLocales } from '/utils/extension-i18n.js';
 import { clearApiCache, onServiceWorkerUpdate, UPDATE_RELOAD_DELAY_MS } from '/sw-register.js';
-import { forgetLayoutHint } from '/utils/dashboard-layout-hint.js';
+import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { initI18n, getLocale, t, formatTime, setWeekStart } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
 import { initials } from '/utils/initials.js';
-import { emptyHintEl, emptyStateEl } from '/utils/empty-state.js';
+import { emptyHintEl, emptyStateEl } from '/utils/empty-state.ts';
 import { wireScrollFade, wireCollapsingHeader, watchNavCapsuleHeight, bindNavMinimize } from '/utils/ux.js';
 import { glideSidebar } from '/utils/sidebar-glide.js';
 import { TOAST_SURFACES } from '/utils/toast-surface.js';
-import { inertOutside } from '/utils/background-inert.js';
+import { inertOutside } from '/utils/background-inert.ts';
 import { showToast, endModuleFeedback, feedbackScope } from '/utils/toast-show.js';
 import * as shellNavigation from '/shell/navigation.ts';
 import * as shellModules from '/shell/modules.ts';
@@ -27,7 +27,7 @@ import { unknownPathDetour, publicPathDetour, detourPaths } from '/utils/unknown
 import { createNavigate, prefetchPathOf, focusMainAfterNavigation, unlessAborted, isCurrentAddress } from '/utils/router-navigate.js';
 import { pageMountTarget } from '/utils/page-mount.js';
 import { unhandledErrorSentence } from '/utils/friendly-error.js';
-import { BULK_PILL_LAYER, clearBulkPill } from '/utils/bulk-pill.js';
+import { BULK_PILL_LAYER, clearBulkPill } from '/utils/bulk-pill.ts';
 import { dismissFilterPopovers } from '/utils/filter-sheet.js';
 import { watchToastPlacement } from '/utils/toast-placement.js';
 import { COMPOSITION_MODES } from '/utils/page-layout.js';
@@ -41,11 +41,11 @@ import { isKitchenRoute, getLastKitchenRoute } from '/utils/kitchen-tabs.js';
 import { ensurePopoverApi } from '/utils/popover-support.js';
 import { swapPage, swapTheme } from '/utils/view-transition.js';
 import { moduleAccentToken, moduleAccentVar } from '/utils/module-accent.js';
-import { brandMarkSvg } from '/utils/brand-mark.js';
+import { brandMarkSvg } from '/utils/brand-mark.ts';
 import { getLastHealthRoute, HEALTH_ROUTES } from '/utils/health-tabs.js';
 import { SCHEDULE_ROUTES } from '/utils/schedule-tabs.js';
 import { activityType } from '/utils/health-activity.js';
-import { localizeBirthdayEvent } from '/utils/birthday-event.js';
+import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import {
   SEARCH_SECTIONS, NEW_ACTIONS, searchResultCount, markSegments, paletteCommands, paletteStatusText,
   readRecent, rememberRecent, visibleRecent, forgetAllRecent, RECENT_MAX,
@@ -55,7 +55,7 @@ import { renderSkeletonList } from '/utils/skeleton.js';
 import { wirePaletteCombobox } from '/utils/palette-combobox.js';
 import { triggerPageFab, syncFabName, fabActionLabel } from '/utils/fab.js';
 import { hasLeaveGuard, mayLeave } from '/utils/leave-guard.js';
-import { createUpdateFlow, isUserBusy } from '/utils/app-update.js';
+import { createUpdateFlow, isUserBusy } from '/utils/app-update.ts';
 import { createStartHandoff } from '/utils/start-handoff.js';
 import { showSessionUnreachable, showPageUnreachable, isUnreachableFailure } from '/utils/session-unreachable.js';
 import { createOfflineSession } from '/utils/offline-session.js';
@@ -83,11 +83,11 @@ import {
   noteRestoringScroll,
 } from '/utils/scroll-restore.js';
 import { openModal, confirmModal, closeModal, bindModalsToPage, leaveModalRoute } from '/components/modal.js';
-import { createDisplaySettingsSync } from '/utils/display-settings-sync.js';
+import { createDisplaySettingsSync } from '/utils/display-settings-sync.ts';
 import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { placeSidebarNavItems, splitPinnedNavItems } from '/utils/sidebar-pinned.js';
-import { prefersInkText } from '/utils/contrast.js';
+import { prefersInkText } from '/utils/contrast.ts';
 import { handleMasterDetailPopstate } from '/utils/master-detail.js';
 import '/components/datepicker.js';
 import { NAV_ICONS, MODULE_ICON, moduleIconEl } from '/nav-icons.js';
@@ -575,7 +575,7 @@ function loadPageModule(pagePath) {
 // Veraltete Shell nach SW-Update (#616)
 //
 // Der Browser führt pro Dokument genau eine Modul-Map. Ist ein geteiltes Modul
-// (z. B. /utils/empty-state.js) einmal geladen, wird jeder spätere Import
+// (z. B. /utils/empty-state.ts) einmal geladen, wird jeder spätere Import
 // dagegen gebunden - auch der eines Seitenmoduls, das der neue Service Worker
 // frisch vom Netz geholt hat. Nach einem Update im laufenden Tab trifft dann
 // neues Seitenmodul auf alte Abhängigkeit, und ein in der neuen Version

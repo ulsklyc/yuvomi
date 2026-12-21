@@ -27,7 +27,7 @@
 import { esc } from '/utils/html.ts';
 import { compactInitials } from '/utils/initials.js';
 import { isSoloHousehold } from '/utils/household.js';
-import { getReadableTextColor, safeHexColor } from '/utils/color.js';
+import { getReadableTextColor, safeHexColor } from '/utils/color.ts';
 
 /**
  * Haengt einem fertigen Siegel den Avatar seines Beteiligten an.

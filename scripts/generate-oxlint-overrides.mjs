@@ -672,7 +672,7 @@ export function exceptions(senders) {
     { files: ['server/services/account-state.js', 'server/services/user-removal.js'], off: ['account-active'] },
     { files: ['server/utils/caldav-client.js'], off: ['caldav-client'] },
     // What limits something else than an upload, and the two homes of the limit.
-    { files: ['server/mcp/tools.js', 'server/services/subscription-logo.js', 'server/utils/upload-limit.js', 'public/utils/upload-limit.js', 'public/utils/avatar-crop.js', 'server/routes/backup.js'], off: ['upload-limit'] },
+    { files: ['server/mcp/tools.js', 'server/services/subscription-logo.js', 'server/utils/upload-limit.js', 'public/utils/upload-limit.js', 'public/utils/avatar-crop.ts', 'server/routes/backup.js'], off: ['upload-limit'] },
     { files: [CHANNEL_DELIVERY], off: ['channel-send'] },
     { files: senders, off: ['push-send-user'] },
     { files: [PUSH_SERVICE], off: ['push-send-user', 'push-send-web'] },

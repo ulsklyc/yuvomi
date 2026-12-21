@@ -9,7 +9,7 @@ import { html } from 'lit-html';
 import { directive } from 'lit-html/directive.js';
 import { t } from '/i18n.js';
 import { amountPlaceholder, amountToInput, parseAmountInput } from '/utils/money.js';
-import { setAmountCurrency, amountFieldError } from '/utils/amount-field.js';
+import { setAmountCurrency, amountFieldError } from '/utils/amount-field.ts';
 import { ElementAttributes } from '/utils/lit-draw.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';

@@ -7,7 +7,7 @@ import { refocusAfterRender } from '/components/modal.js';
 import { openDetailView } from '/components/detail-view.js';
 import { t } from '/i18n.js';
 import { externalHref } from '/utils/html.ts';
-import { birthDateText } from '/utils/birth-date.js';
+import { birthDateText } from '/utils/birth-date.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 import { catByKey, catLabel, contactAvatar, contactById, readOnly } from '../common.ts';

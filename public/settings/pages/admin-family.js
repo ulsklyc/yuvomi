@@ -4,12 +4,12 @@ import {
   parseDateInput,
   t,
 } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { initials } from '/utils/initials.js';
-import { prefersInkText } from '/utils/contrast.js';
-import { USER_COLORS, USER_COLOR_DEFAULT } from '/utils/color.js';
-import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
+import { prefersInkText } from '/utils/contrast.ts';
+import { USER_COLORS, USER_COLOR_DEFAULT } from '/utils/color.ts';
+import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { sortMembers } from '/utils/member-order.js';
 import { makeSortable } from '/utils/sortable.js';
 import { vibrate } from '/utils/ux.js';
@@ -19,7 +19,7 @@ import { openModal, closeModal, captureModalContext, captureOpenContext, isModal
 import { createRetryState, settingSwitchRowHtml } from '/settings/components.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
-import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.js';
+import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.ts';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.js';
 import { errorSentence, isGone, loadErrorSentence } from '/utils/friendly-error.js';
 import {
@@ -1152,7 +1152,7 @@ async function openEditMemberModal(member, currentUser, users, container) {
         // mehr, und „nochmal anders zuschneiden" täte gar nichts.
         fileInput.value = '';
         try {
-          const { pickCroppedImage } = await import('/utils/avatar-crop.js');
+          const { pickCroppedImage } = await import('/utils/avatar-crop.ts');
           const avatarData = await pickCroppedImage(file);
           if (avatarData === undefined) return; // abgebrochen: bisheriges Bild bleibt
           state.avatarData = avatarData;

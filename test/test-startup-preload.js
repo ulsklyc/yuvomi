@@ -269,7 +269,7 @@ test('wer Klassen eines nachgeladenen Blatts rendert, stellt das Blatt sicher', 
       for (const m of selector.matchAll(/\.([\w-]+)/g)) if (!always.has(m[1])) own.add(m[1]);
     }
     for (const [file, src] of code) {
-      if (owners.includes(file) || file === '/utils/component-style.js') continue;
+      if (owners.includes(file) || file === '/utils/component-style.ts') continue;
       const used = [...own].filter((cls) => new RegExp(`['"\`\\s.]${cls}(?![\\w-])`).test(src));
       if (!used.length) continue;
       const ensures = src.includes(`/styles/${name}.css`) && /\b(ensureStyle|holdUntilStyled)\(/.test(src);
@@ -291,7 +291,7 @@ test('auth.css ist das Seitenblatt jeder Zugangsseite', () => {
 
 test('der Service Worker haelt jedes nachgeladene Blatt offline bereit', () => {
   for (const name of [...Object.keys(LAZY), 'auth']) assert.ok(isPrecachedSource(`/styles/${name}.css`), `${name}.css fehlt im Precache`);
-  assert.ok(isPrecachedSource('/utils/component-style.js'));
+  assert.ok(isPrecachedSource('/utils/component-style.ts'));
 });
 
 // Ein kleines Dokument: genau das, was component-style.js anfasst.
@@ -334,7 +334,7 @@ test('ensureStyle: einmal je Blatt, vor dem Platzhalter, aufgeloest bei load und
   const doc = fakeDocument();
   globalThis.document = doc;
   try {
-    const { ensureStyle, holdUntilStyled, isStyleReady } = await import(`../public/utils/component-style.js?t=${Date.now()}`);
+    const { ensureStyle, holdUntilStyled, isStyleReady } = await import(`../public/utils/component-style.ts?t=${Date.now()}`);
     const a = ensureStyle('/styles/datepicker.css');
     const b = ensureStyle('/styles/datepicker.css');
     assert.equal(a, b, 'derselbe Abruf zweimal');
@@ -373,7 +373,7 @@ test('ensureStyle: nach einem Ladefehler versucht der naechste Aufruf es neu', a
   const doc = fakeDocument();
   globalThis.document = doc;
   try {
-    const { ensureStyle, holdUntilStyled, isStyleReady } = await import(`../public/utils/component-style.js?t=${Date.now()}-retry`);
+    const { ensureStyle, holdUntilStyled, isStyleReady } = await import(`../public/utils/component-style.ts?t=${Date.now()}-retry`);
     const href = '/styles/icon-picker.css';
     const field = doc.createElement('yuvomi-icon-picker');
     const held = holdUntilStyled(field, href);
@@ -431,7 +431,7 @@ test('lendPageStyle: am Ende von <head>, einmal je Blatt, geht mit dem Signal de
   const doc = fakeDocument();
   globalThis.document = doc;
   try {
-    const { lendPageStyle } = await import(`../public/utils/component-style.js?t=${Date.now()}-lend`);
+    const { lendPageStyle } = await import(`../public/utils/component-style.ts?t=${Date.now()}-lend`);
     const page = new AbortController();
     const a = lendPageStyle('/styles/calendar.css', page.signal);
     const b = lendPageStyle('/styles/calendar.css', page.signal);

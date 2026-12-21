@@ -3007,7 +3007,7 @@ test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', a
 });
 
 // --------------------------------------------------------
-// Widget-Konfiguration (public/utils/dashboard-widgets.js)
+// Widget-Konfiguration (public/utils/dashboard-widgets.ts)
 //
 // ANLASS: `normalizeDashboardConfig` sortiert eine inzwischen neu bekannte
 // Widget-Id an ihrer Default-Position ein, nicht hinten. Bis 2026-09-23 hing
@@ -3016,7 +3016,7 @@ test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', a
 // dicht, die Einsortierung bleibt der Ort, an dem ein Neuzugang erscheint.
 // --------------------------------------------------------
 
-const widgets = await import('../public/utils/dashboard-widgets.js');
+const widgets = await import('../public/utils/dashboard-widgets.ts');
 
 // Ein Bestandslayout, dem genau `missing` fehlt - sonst der unveraenderte
 // Default, so wie es ein Haushalt gespeichert hat, bevor es diese Id gab.
@@ -3101,7 +3101,8 @@ test('Widget-Optionen reisen durch die Normalisierung, ohne dass sie jemand kenn
   ));
   const merged = widgets.normalizeDashboardConfig(gespeichert);
   const tasks = merged.find((w) => w.id === 'tasks');
-  assert(tasks.options?.categories?.[0] === 'household', 'die Auswahl ist unterwegs verlorengegangen');
+  // options ist eine freie Form (Record<string, unknown>); diese Suite setzt categories als string[].
+  assert(/** @type {string[] | undefined} */ (tasks?.options?.categories)?.[0] === 'household', 'die Auswahl ist unterwegs verlorengegangen');
   assert(tasks.options?.erfunden === true,
     'eine unbekannte Option muss durchgehen - sonst steht hier eine zweite Registry');
   // Und ein Widget ohne Optionen bekommt keine leere Klammer angehaengt.
@@ -4434,7 +4435,7 @@ test('das Schedule-Widget wird an der periodischen Refresh-Stelle zurueckgesetzt
 });
 
 test('das Schedule-Widget ist in der Anpassen-Standardliste als Opt-in eingetragen', async () => {
-  const widgets = await import('../public/utils/dashboard-widgets.js');
+  const widgets = await import('../public/utils/dashboard-widgets.ts');
   assert(widgets.WIDGET_IDS.includes('schedule'), 'WIDGET_IDS fehlt schedule');
   assert(widgets.DEFAULT_HIDDEN_WIDGETS.has('schedule'),
     'schedule muss wie rewards/health/housekeeping erst im Anpassen-Tray auftauchen, nicht ab Werk sichtbar sein');
@@ -4452,7 +4453,7 @@ test('das Schedule-Widget ist in der Anpassen-Standardliste als Opt-in eingetrag
 // --------------------------------------------------------
 
 test('die Schedule-Kachel defaultet auf 1x2 wie family, nicht auf 1x1', async () => {
-  const widgets = await import('../public/utils/dashboard-widgets.js');
+  const widgets = await import('../public/utils/dashboard-widgets.ts');
   nodeAssert.equal(widgets.defaultWidgetSize('schedule'), '1x2',
     'eine Mitglieder-Liste braucht Hoehe, nicht Breite (PR #930 review)');
 });
@@ -4549,7 +4550,7 @@ test('Kennzahlreihe fuehrt mit den Modulen, die sonst kein Widget zeigen', async
 });
 
 test('Kennzahlreihe ist eine Zeile, kein Block', async () => {
-  const widgets = await import('../public/utils/dashboard-widgets.js');
+  const widgets = await import('../public/utils/dashboard-widgets.ts');
   // 671px hoch fuer vier Zahlen war der Anlass; die Mitteilung zum Bau sagte
   // „in der Hoehe, die ein Widget-Kopf kostet".
   assert(widgets.defaultWidgetSize('metrics') === '2x1',
@@ -5832,7 +5833,7 @@ test('DW-P2-5: das Skelett traegt Kopf und Heute-Blatt, seine Kacheln sind die g
   } });
   try {
     const { __test } = await import('../public/pages/dashboard/index.ts');
-    const hint = await import('../public/utils/dashboard-layout-hint.js');
+    const hint = await import('../public/utils/dashboard-layout-hint.ts');
     const user = /** @type {DashboardUser} */ ({ display_name: 'Linda Johnson' });
 
     // 1. Die Form: Kopfband mit Datum, Gruss und Werkzeugen, darunter das

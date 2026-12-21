@@ -5,13 +5,13 @@
 
 import { api } from '/api.js';
 import { t, getNumberFormat } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { parseAmountInput } from '/utils/money.js';
-import { amountFieldError } from '/utils/amount-field.js';
+import { amountFieldError } from '/utils/amount-field.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
 import { holdDocumentAttachStyle } from '/components/document-attach.js';

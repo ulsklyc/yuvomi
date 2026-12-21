@@ -1,7 +1,7 @@
 /**
  * Modul: Passwort-zuruecksetzen-Seite
  * Zweck: Token aus der URL lesen, neues Passwort setzen.
- * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/friendly-error.js, /utils/auth-ui.js,
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/friendly-error.js, /utils/auth-ui.ts,
  *                 /shell/navigation.ts
  *
  * Gezeichnet mit lit-html (docs/frontend-templates.md). Die Stringbauer aus
@@ -13,7 +13,7 @@ import { auth } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { errorSentence } from '/utils/friendly-error.js';
-import { authHeroHtml, authErrorHtml, wirePasswordToggle, passwordRuleHtml, flagField, hideAuthError } from '/utils/auth-ui.js';
+import { authHeroHtml, authErrorHtml, wirePasswordToggle, passwordRuleHtml, flagField, hideAuthError } from '/utils/auth-ui.ts';
 import { navigate } from '/shell/navigation.ts';
 
 function wireLinks(container: HTMLElement) {

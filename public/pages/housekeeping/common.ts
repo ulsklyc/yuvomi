@@ -4,7 +4,7 @@
  */
 
 import { t, getLocale, getNumberFormat } from '/i18n.js';
-import { dateText, timeSpanText } from '/utils/date-format.js';
+import { dateText, timeSpanText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { draw, namedImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';

@@ -1,6 +1,6 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { nearestPreset, WIDGET_SIZE_PRESETS } from '/utils/dashboard-widgets.js';
+import { nearestPreset, WIDGET_SIZE_PRESETS } from '/utils/dashboard-widgets.ts';
 import { allWidgetIds } from '/utils/extension-widgets.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { popoverMenuHtml } from '/utils/popover-menu.js';

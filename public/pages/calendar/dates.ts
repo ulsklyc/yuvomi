@@ -8,7 +8,7 @@ import { esc } from '/utils/html.ts';
 import { monthPeriodKeys, startOfLocalWeekKey, addLocalDays, defaultDateInPeriod } from '/shared/date.ts';
 import { CUSTOM_EVENT_ICON_PATHS, eventIconName, hasEventIcon, eventIconHtml } from '/utils/event-icon.js';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { calState, state } from './state.ts';
 import type { CalendarEvent, CalendarView } from './state.ts';
 import { ATTACHMENT_IMAGE_MIME, CALENDAR_VIEW_STORAGE_KEY, DATE_KEY_RE, DAY_NAMES_LONG, DAY_NAMES_SHORT, DAY_RAIL_DAYS, LEGACY_CALENDAR_VIEW_STORAGE_KEY, MOBILE_MEDIA_QUERY, VIEWS } from './constants.ts';

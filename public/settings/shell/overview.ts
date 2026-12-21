@@ -2,7 +2,7 @@
  * The overview on the settings root: one group per domain with a row per leaf, and its filter.
  */
 import { t } from '/i18n.js';
-import { searchEmptyEl } from '/utils/empty-state.js';
+import { searchEmptyEl } from '/utils/empty-state.ts';
 import {
   searchSettings,
   orderSettingsHits,

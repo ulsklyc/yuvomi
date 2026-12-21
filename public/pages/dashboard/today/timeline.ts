@@ -6,7 +6,7 @@ import { zonedTimeKey, zonedDateKey } from '/shared/timezone.ts';
 import { sharedSurname, renderAvatarStack } from '/components/user-multi-select.js';
 import { isSoloHousehold } from '/utils/household.js';
 import { toggleRegion } from '/utils/ux.js';
-import { swapContent } from '/utils/content-swap.js';
+import { swapContent } from '/utils/content-swap.ts';
 import { MODULE_ICON } from '/nav-icons.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { layoutTodayTimeline, timelineHourCovered, timelineScale } from '/utils/today-timeline.js';

@@ -1321,7 +1321,7 @@ const motionHost = (rows) => {
 test('swapContent: der Tausch laeuft einmal und VOR der Blende, die Blende beginnt bei 0,4 ohne Versatz', async () => {
   const restore = motionEnv();
   try {
-    const { swapContent, SWAP_FROM_OPACITY } = await import('../public/utils/content-swap.js');
+    const { swapContent, SWAP_FROM_OPACITY } = await import('../public/utils/content-swap.ts');
     const host = motionHost([]);
     const log = [];
     const origAnimate = host.animate;
@@ -1337,7 +1337,7 @@ test('swapContent: der Tausch laeuft einmal und VOR der Blende, die Blende begin
 });
 
 test('swapContent: gerichtet kommt der Inhalt von der Seite, zu der man blaettert - in RTL gespiegelt', async () => {
-  const { swapContent, SWAP_SHIFT_PX } = await import('../public/utils/content-swap.js');
+  const { swapContent, SWAP_SHIFT_PX } = await import('../public/utils/content-swap.ts');
   for (const [dir, direction, expected] of [['', 1, SWAP_SHIFT_PX], ['', -1, -SWAP_SHIFT_PX], ['', 7, SWAP_SHIFT_PX], ['rtl', 1, -SWAP_SHIFT_PX], ['rtl', -1, SWAP_SHIFT_PX]]) {
     const restore = motionEnv({ dir });
     try {
@@ -1351,7 +1351,7 @@ test('swapContent: gerichtet kommt der Inhalt von der Seite, zu der man blaetter
 test('swapContent: reduzierte Bewegung nimmt den Versatz, die kurze Blende bleibt', async () => {
   const restore = motionEnv({ reduced: true });
   try {
-    const { swapContent } = await import('../public/utils/content-swap.js');
+    const { swapContent } = await import('../public/utils/content-swap.ts');
     let ran = 0;
     const anim = swapContent(motionHost([]), () => { ran += 1; }, { direction: 1 });
     assert.equal(ran, 1);
@@ -1362,7 +1362,7 @@ test('swapContent: reduzierte Bewegung nimmt den Versatz, die kurze Blende bleib
 });
 
 test('swapContent: ohne Blende (verdeckt, kein animate, animate:false, kein Traeger) steht der Inhalt trotzdem', async () => {
-  const { swapContent } = await import('../public/utils/content-swap.js');
+  const { swapContent } = await import('../public/utils/content-swap.ts');
   const cases = [
     ['verdeckter Tab', { visibility: 'hidden' }, () => motionHost([]), {}],
     ['kein animate', {}, () => ({ style: {} }), {}],
@@ -1385,7 +1385,7 @@ test('swapContent: ohne Blende (verdeckt, kein animate, animate:false, kein Trae
 test('swapContent: ein neuer Aufruf bricht die laufende Blende ab; ein werfender Tausch startet keine', async () => {
   const restore = motionEnv();
   try {
-    const { swapContent } = await import('../public/utils/content-swap.js');
+    const { swapContent } = await import('../public/utils/content-swap.ts');
     const host = motionHost([]);
     swapContent(host, () => {});
     assert.equal(host.cancelled, 0);
@@ -2886,7 +2886,7 @@ test('Diagramme der Gesundheit zeichnen sich einmal ein: Mini-Trends, Aktivitaet
 test('Leerzustand: unter der Seitenblende spielt empty-state-in nicht noch einmal (Critique 2026-10-16, A5)', () => {
   // Textguard; der Lauf steht im Browserbeleg (impl-G5/measure-after.json:
   // /tasks nach dem Wechsel `animationName: none`, vorher `empty-state-in`).
-  const src = publicSource('utils/empty-state.js');
+  const src = publicSource('utils/empty-state.ts');
   const el = src.slice(src.indexOf('export function emptyStateEl('), src.indexOf('export function mountEmptyState('));
   assert.match(el, /classList\?\.contains\('page-swapping'\)\)\s*\{\s*box\.style\.animationName = 'none';/,
     'entsteht der Leerzustand unter der Seitenblende, ist sie sein Einblenden');
@@ -2999,7 +2999,7 @@ function regionEnv({ api = true, types = true, modal = false } = {}) {
 test('swapRegion: altes Bild per View Transition, Richtung als Typ, Name nur fuer die Dauer', async () => {
   const env = regionEnv();
   try {
-    const { swapRegion, regionSwapType } = await import('../public/utils/content-swap.js');
+    const { swapRegion, regionSwapType } = await import('../public/utils/content-swap.ts');
     assert.deepEqual([1, -1, 0, 3, -2].map(regionSwapType), ['region-forward', 'region-back', 'region-fade', 'region-forward', 'region-back']);
     let ran = 0;
     const { transition, finished } = await swapRegion(env.host, () => { ran += 1; env.log.push('update'); }, { direction: 1 });
@@ -3028,7 +3028,7 @@ test('swapRegion: altes Bild per View Transition, Richtung als Typ, Name nur fue
 test('swapRegion D1: das neue Bild wartet auf die Ebene, der Kopf blendet an Ort und Stelle', async () => {
   const env = regionEnv();
   try {
-    const { swapRegion } = await import('../public/utils/content-swap.js');
+    const { swapRegion } = await import('../public/utils/content-swap.ts');
     const head = { style: {}, isConnected: true };
     let named = null;
     const t0 = Date.now();
@@ -3087,7 +3087,7 @@ test('swapRegion und swapPage: wer zuerst endet, nimmt dem anderen die Chrome-Na
       return { updateCallbackDone, ready: updateCallbackDone, finished, skipTransition: () => resolve() };
     };
     try {
-      const { swapRegion } = await import('../public/utils/content-swap.js');
+      const { swapRegion } = await import('../public/utils/content-swap.ts');
       const { swapPage } = await import('../public/utils/view-transition.js');
       const content = { querySelector: () => null };
       const started = {};
@@ -3115,7 +3115,7 @@ test('swapRegion: ohne Typen-Unterstuetzung oder API faellt es auf swapContent z
   for (const opts of [{ types: false }, { api: false }]) {
     const env = regionEnv(opts);
     try {
-      const { swapRegion } = await import('../public/utils/content-swap.js');
+      const { swapRegion } = await import('../public/utils/content-swap.ts');
       let ran = 0;
       const { transition } = await swapRegion(env.host, () => { ran += 1; }, { direction: -1 });
       assert.equal(transition, false, JSON.stringify(opts));
@@ -3137,7 +3137,7 @@ test('swapRegion: ohne Typen-Unterstuetzung oder API faellt es auf swapContent z
 test('swapRegion: hinter einem offenen Dialog kein Wechsel per View Transition', async () => {
   const env = regionEnv({ modal: true });
   try {
-    const { swapRegion } = await import('../public/utils/content-swap.js');
+    const { swapRegion } = await import('../public/utils/content-swap.ts');
     let ran = 0;
     const { transition } = await swapRegion(env.host, () => { ran += 1; }, { direction: 1 });
     assert.equal(transition, false, 'ein Dialog liegt ueber der Region - keine Transition, die seine Tipps schluckt');

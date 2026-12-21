@@ -1,7 +1,7 @@
 import { getLocale, formatTime, formatDate, t } from '/i18n.js';
 import { html } from 'lit-html';
 import { nowFields, zonedUTCProxy } from '/shared/timezone.ts';
-import { nearestPreset } from '/utils/dashboard-widgets.js';
+import { nearestPreset } from '/utils/dashboard-widgets.ts';
 import { TILE_PARTS, tileSpan } from './tile-grid.ts';
 import { widgetHeader } from './tile-parts.ts';
 

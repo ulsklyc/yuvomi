@@ -5,13 +5,13 @@
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, captureModalContext, confirmOverModal, reportFieldErrors, refocusAfterRender } from '/components/modal.js';
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
-import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
+import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { parseAmountInput } from '/utils/money.js';
-import { amountFieldError, amountFieldHtml } from '/utils/amount-field.js';
+import { amountFieldError, amountFieldHtml } from '/utils/amount-field.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { writeTabToUrl } from '../tabs.ts';

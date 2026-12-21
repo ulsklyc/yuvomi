@@ -12,7 +12,7 @@ import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { todayKey } from '/shared/date.ts';
 import { parseAmountInput } from '/utils/money.js';
-import { amountFieldHtml, setAmountUnit } from '/utils/amount-field.js';
+import { amountFieldHtml, setAmountUnit } from '/utils/amount-field.ts';
 import { appendCurrencyOptions } from '/components/currency-select.ts';
 import { state } from '../state.ts';
 import { isBorrowedLoan, formatAmount } from '../format.ts';

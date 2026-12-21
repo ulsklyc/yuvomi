@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const undoModule = await import('../public/utils/document-folder-delete.js');
+const undoModule = await import('../public/utils/document-folder-delete.ts');
 const {
   applyPendingFolderDeleteOverlay,
   beginOptimisticFolderDelete,
@@ -249,7 +249,7 @@ test('scheduler Undo restores state without calling DELETE', () => {
     folderIds: new Set([1]),
     message: 'Deleted',
     schedule: (options) => { scheduled = options; },
-    requestDelete: async () => { requests += 1; },
+    requestDelete: async () => { requests += 1; return { folder_deleted: true }; },
     isViewActive: () => true,
     applyResult: async () => {},
     handleError: async () => {},
@@ -312,7 +312,7 @@ test('pagehide commit forwards keepalive without touching an inactive view', asy
   assert.equal(applies, 0);
 });
 
-for (const [label, result] of [
+for (const [label, result] of /** @type {Array<[string, { folder_deleted: boolean, contents_changed: boolean, failed_documents: Array<{ id: number, failure_stage: string }> }]>} */ ([
   ['storage failure', {
     folder_deleted: false,
     contents_changed: false,
@@ -328,7 +328,7 @@ for (const [label, result] of [
     contents_changed: true,
     failed_documents: [{ id: 11, failure_stage: 'concurrency' }],
   }],
-]) {
+])) {
   test(`inactive view reconciles a partial folder deletion after ${label}`, async () => {
     const state = makeState();
     let scheduled;
