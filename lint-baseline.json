@@ -88,7 +88,6 @@
  "public/settings/pages/sync-calendar.js\toxlint/no-restricted-syntax/SHELL-GLOBAL": 7,
  "public/settings/pages/sync-contacts.js\toxlint/no-restricted-syntax/SHELL-GLOBAL": 1,
  "public/settings/pages/sync-reminders.js\toxlint/no-restricted-syntax/SHELL-GLOBAL": 1,
- "public/settings/passkeys.ts\toxlint/no-restricted-syntax/MODAL-TOKEN": 2,
  "public/settings/registry.ts\toxlint/no-unused-vars": 1,
  "public/settings/signed-in-devices.ts\tknip/exports": 1,
  "public/settings/signed-in-devices.ts\toxlint/no-unused-expressions": 1,
