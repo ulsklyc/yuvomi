@@ -125,6 +125,8 @@
  "DELETE /api/v1/tasks/categories/:key [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/tasks [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/tasks/:id [validateRequestMiddleware, <anonymous>]",
+ "GET /api/v1/tasks/tap/:id [validateRequestMiddleware, <anonymous>]",
+ "GET /api/v1/tasks/:id/tap-link [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/tasks [validateRequestMiddleware, <anonymous>]",
  "PUT /api/v1/tasks/:id [validateRequestMiddleware, <anonymous>]",
  "PATCH /api/v1/tasks/:id/status [validateRequestMiddleware, <anonymous>]",

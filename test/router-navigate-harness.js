@@ -18,6 +18,7 @@
  */
 import { unknownPathDetour, publicPathDetour, detourPaths } from '../public/utils/unknown-route.js';
 import { createNavigate, unlessAborted } from '../public/utils/router-navigate.js';
+import { rememberTapLink, takeTapLink } from '../public/utils/tap-link.ts';
 
 /** Routen wie in der Tabelle des Routers: Pfad, Anmeldepflicht, Modul. */
 export const HARNESS_ROUTES = Object.freeze([
@@ -43,7 +44,7 @@ export const HARNESS_ROUTES = Object.freeze([
  * @param {boolean} [options.setupRequired]
  * @param {(module: string) => boolean} [options.canAccess]
  * @param {Iterable<string>} [options.disabledModules]
- * @param {{ search?: string, hash?: string }} [options.location]
+ * @param {{ pathname?: string, search?: string, hash?: string }} [options.location]
  * @param {() => Promise<boolean>} [options.leaveGuard] - Verlassen-Schutz; fehlt er, gibt es keinen
  * @param {(route: object) => Promise<void>} [options.onRender] - haelt das Rendern an
  * @param {(route: object) => Promise<void>} [options.onPageRender] - der Rest von
@@ -114,6 +115,9 @@ export function createNavigateHarness({
     historyStepPending: () => false,
     consumeOverlayMarker: () => false,
     leaveModalRoute: () => {},
+    // ── Rueckweg eines Tipp-Links: der echte, Speicher aus globalThis ──
+    rememberTapLink: (/** @type {{ pathname?: string, search?: string }} */ loc) => rememberTapLink(loc),
+    takeTapLink: () => takeTapLink(),
     // ── Sitzung ──
     auth: {
       me: async () => {

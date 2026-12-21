@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A task or a recurring series has a tap link that opens it to tick it off** (#1712). The task
+  view shows the link and its QR code, for an NFC tag or a printout. Opening it asks first; one tap
+  then completes the open occurrence as the signed-in person, who is recorded as the one who did it
+  and gets the points. The link carries no token, a signed-out phone signs in first and comes back
+  to the task, and a series link keeps working after every completion.
 - **`GET /api/v1/pantry` documents its 200 answer with a schema** (#3346). It only promised
   "Successful response" before, so `data`, `products`, `locations` and `categories` could not be
   validated against the document - the pantry page's golden master (#3348) had to check its stub

@@ -16,6 +16,7 @@ import { registerReorderRoutes } from './reorder.ts';
 import { registerTaskReadRoutes, registerTaskCreateRoute, registerTaskUpdateRoute, registerTaskDeleteRoute } from './crud.ts';
 import { registerDocumentRoutes } from './documents.ts';
 import { registerCommentRoutes } from './comments.ts';
+import { registerTapLinkRoutes } from './tap.ts';
 
 const router = express.Router();
 
@@ -28,6 +29,7 @@ registerCategoryCreateRoutes(router);
 registerReorderRoutes(router);
 registerCategoryEditRoutes(router);
 registerTaskReadRoutes(router);
+registerTapLinkRoutes(router);
 registerTaskCreateRoute(router);
 registerTaskUpdateRoute(router);
 registerStatusRoute(router);

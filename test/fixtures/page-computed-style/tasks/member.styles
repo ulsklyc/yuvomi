@@ -13033,6 +13033,91 @@ main#component-root
                         font-size: 13px
                         font-weight: 500
                         line-height: 19.11px
+                      div.detail-row__value.detail-tap-link
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        flex-direction: column
+                        align-items: flex-start
+                        row-gap: 8px
+                        column-gap: 8px
+                        font-size: 17px
+                        line-height: 24.99px
+                        white-space: pre-wrap
+                        overflow-wrap: anywhere
+                        button.btn.btn--secondary.detail-tap-link__show
+                          display: flex
+                          min-width: auto
+                          min-height: 40px
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-right-width: 1px
+                          border-bottom-width: 1px
+                          border-left-width: 1px
+                          border-top-style: solid
+                          border-right-style: solid
+                          border-bottom-style: solid
+                          border-left-style: solid
+                          border-top-color: rgb(228, 224, 215)
+                          border-right-color: rgb(228, 224, 215)
+                          border-bottom-color: rgb(228, 224, 215)
+                          border-left-color: rgb(228, 224, 215)
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          justify-content: center
+                          align-items: center
+                          row-gap: 8px
+                          column-gap: 8px
+                          color: rgb(108, 58, 237)
+                          font-size: 14px
+                          font-weight: 500
+                          line-height: 20.58px
+                          text-align: center
+                          white-space: nowrap
+                          cursor: pointer
+                  div.detail-row.detail-row--multiline
+                    display: flex
+                    box-sizing: border-box
+                    min-height: auto
+                    align-items: flex-start
+                    row-gap: 12px
+                    column-gap: 12px
+                    i.detail-row__icon
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      margin-top: 2px
+                      flex-shrink: 0
+                      color: rgb(107, 103, 95)
+                      font-style: italic
+                    div.detail-row__text
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      flex-direction: column
+                      flex-grow: 1
+                      flex-basis: 0%
+                      align-items: flex-start
+                      row-gap: 1px
+                      column-gap: 1px
+                      span.detail-row__label
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        color: rgb(107, 103, 95)
+                        font-size: 13px
+                        font-weight: 500
+                        line-height: 19.11px
                       div.detail-row__value.task-comments
                         display: flex
                         box-sizing: border-box
