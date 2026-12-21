@@ -3209,7 +3209,8 @@ async function runSettingsController(pathname, search, { soft = false } = {}) {
   const navigated = [];
   globalThis.window = {
     location: { pathname, search },
-    yuvomi: { navigate: (...args) => navigated.push(args) },
+    // What the router receives: the address and the pushState flag (shell/navigation.ts).
+    yuvomi: { navigate: (path, pushState) => navigated.push([path, pushState]) },
   };
   globalThis.history = { replaceState: (_state, _title, url) => replaced.push(url) };
   globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
