@@ -1,5 +1,5 @@
 {
- "_why": "Paperless answers cannot come from the seed (no Paperless server in the golden run). Shapes as the routes write them: meta/options captured from the golden server with one DMS account in the shape of server/routes/documents/items.ts (SELECT id, name, provider FROM dms_accounts); folders, documents, tags, filter-tags and saved-views as server/routes/paperless-folders.js and paperless-tags.js answer (types/paperless.d.ts).",
+ "_why": "Paperless answers cannot come from the seed (no Paperless server in the golden run): one DMS account and one tag folder of the admin, with two documents. test/test-page-golden-stubs.js writes both through the routes, answers the adapter in the shape of the Paperless-ngx API and holds every answer here against its route.",
  "meta": {
   "data": {
    "categories": [
@@ -69,6 +69,8 @@
      "match": "any"
     },
     "created_by": 1,
+    "created_at": "2026-03-09T09:30:01Z",
+    "updated_at": "2026-03-09T09:30:01Z",
     "visibility": "family",
     "allowed_member_ids": [],
     "can_manage": true
@@ -81,10 +83,10 @@
     "id": "101",
     "title": "golden.paperless.invoice",
     "filename": "invoice.pdf",
-    "url": "https://paperless.example.test/documents/101/details",
+    "url": "https://paperless.example.test/documents/101",
     "created": "2026-03-02",
     "display": {
-     "created": "2026-03-02T09:00:00Z",
+     "created": "2026-03-02",
      "correspondent": "golden.correspondent",
      "document_type": "Rechnung",
      "archive_serial_number": 42
@@ -94,6 +96,7 @@
     "id": "102",
     "title": "golden.paperless.letter",
     "filename": "letter.pdf",
+    "url": "https://paperless.example.test/documents/102",
     "created": null,
     "display": {
      "created": null,
