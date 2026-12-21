@@ -21,7 +21,7 @@ import {
   hintFoldHtml,
   settingRowHtml,
   settingSwitchRowHtml,
-} from '/settings/components.js';
+} from '/settings/components.ts';
 import { withBusy } from '/utils/ux.js';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';

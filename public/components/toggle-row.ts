@@ -4,7 +4,7 @@
  *          the switch row of a dialog with its hint underneath. Before, each settings sheet had
  *          a form of its own (`toggle-row`, `settings-toggle`, the iOS switch of
  *          `toggle`/`toggle__track`, bare checkboxes) for the same choice (critique 2026-07-27).
- *          Moved out of settings/components.js: filter sheets, dialogs and the fasting controls
+ *          Moved out of settings/components.ts: filter sheets, dialogs and the fasting controls
  *          use these rows as well, so they are a shared component, not part of the settings.
  *          The rows are strings because their callers still build markup as strings; they
  *          move to lit-html with those callers.
@@ -104,7 +104,7 @@ export interface FormSwitchRowOptions extends ToggleRowOptions {
 /**
  * The switch row of a DIALOG (R19, settings B7): `toggleRowHtml` as a row of the dialog's
  * `.form-rows` carrier (utils/form-row.js), the hint underneath and linked through
- * `aria-describedby`. The counterpart of `settingSwitchRowHtml` (settings/components.js) for
+ * `aria-describedby`. The counterpart of `settingSwitchRowHtml` (settings/components.ts) for
  * the sheets, where the group (`.settings-group`) carries its own measures.
  */
 export function formSwitchRowHtml({ hint = '', hintId = null, ...toggle }: FormSwitchRowOptions): string {

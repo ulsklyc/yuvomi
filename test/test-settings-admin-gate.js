@@ -159,7 +159,7 @@ function collectHandlers() {
 }
 
 function collectLeaves() {
-  const registry = read('public/settings/registry.js');
+  const registry = read('public/settings/registry.ts');
   return [...registry.matchAll(
     /\{[^{}]*?id:\s*'([^']+)'[\s\S]*?adminOnly:\s*(true|false),\s*loader:\s*\(\)\s*=>\s*import\('([^']+)'\)/g,
   )].map((m) => ({ id: m[1], adminOnly: m[2] === 'true', file: 'public' + m[3] }));

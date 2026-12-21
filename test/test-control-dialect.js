@@ -746,7 +746,7 @@ export function scanFooterIconDelete(src) {
 const SETTINGS_SELECTION = /class="(?:[^"]*\s)?(?:api-token-scopes__cell|backfill-moved__[\w-]+)(?:\s[^"]*)?"[^<]*$/;
 export function scanSettingsCheckbox(src, file) {
   const found = [];
-  if (!file.startsWith('public/settings/') || file === 'public/settings/components.js') return found;
+  if (!file.startsWith('public/settings/') || file === 'public/settings/components.ts') return found;
   let m;
   const callRe = /\btoggleRowHtml\s*\(/g;
   while ((m = callRe.exec(src))) {
@@ -2600,7 +2600,7 @@ test('Pillen-Rueckfrage: die Detailzeile nimmt eine ganze Zeile und bricht innen
 // standen drei Bauformen nebeneinander - die nackte `.toggle`-Bahn mit Text
 // rechts (ohne role=switch), `.rw-switch`/`.form-check` als System-Checkbox und
 // der Settings-Schalter. Jetzt: Moduldialoge bauen ihn mit formSwitchRowHtml
-// (settings/components.js, Label links, role=switch). Eine freistehende
+// (settings/components.ts, Label links, role=switch). Eine freistehende
 // `.toggle`-Bahn bleibt nur, wo eine Zeile ihren Namen schon traegt (Teilnehmer,
 // Overlay-Feld, Jahr unbekannt) - dann aber mit role=switch.
 test('D8: kein Moduldialog baut einen Schalter von Hand (role=switch, keine System-Checkbox als Schalter)', () => {

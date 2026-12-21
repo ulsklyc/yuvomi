@@ -2,7 +2,7 @@ import { paperlessControl, paperlessApiError } from '/components/paperless-dom.j
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
-import { settingRowHtml, settingSwitchRowHtml, bindInstantSwitch, createInlineError, createRetryState } from '/settings/components.js';
+import { settingRowHtml, settingSwitchRowHtml, bindInstantSwitch, createInlineError, createRetryState } from '/settings/components.ts';
 import { reportFieldErrors, constraintErrors } from '/components/modal.js';
 
 const ROOT = '/documents/dms/paperless';

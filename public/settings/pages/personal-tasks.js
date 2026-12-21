@@ -3,7 +3,7 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { caldavTargetValue, SYNC_TARGET_LOCAL } from '/shared/sync-target.js';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
-import { createRetryState, settingRowHtml, settingSwitchRowHtml } from '/settings/components.js';
+import { createRetryState, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 import { hidesPrivacyControls } from '/utils/household.js';
 

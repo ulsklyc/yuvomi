@@ -1,5 +1,5 @@
 import { t } from '/i18n.js';
-import { settingSwitchRowHtml } from '/settings/components.js';
+import { settingSwitchRowHtml } from '/settings/components.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 

@@ -6,7 +6,7 @@ import {
   createRetryState,
   createSettingRow,
   createStatusSummary,
-} from '/settings/components.js';
+} from '/settings/components.ts';
 import { withBusy } from '/utils/ux.js';
 import { errorSentence, errorSentenceWithDetail, loadErrorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';

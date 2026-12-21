@@ -7,7 +7,7 @@ import { rowMenuHtml } from '/utils/row-action.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { emptyStateEl } from '/utils/empty-state.js';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
-import { bindDisclosure, createDisclosure, createInfoList, hintFoldHtml, thirdPartyStatusLabel } from '/settings/components.js';
+import { bindDisclosure, createDisclosure, createInfoList, hintFoldHtml, thirdPartyStatusLabel } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import {
   BUILT_IN_MODULES,

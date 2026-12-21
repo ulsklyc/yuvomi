@@ -1,45 +1,170 @@
+/**
+ * Module: settings registry - the domains, sheets (leaves), sections and options of the settings
+ * Purpose: the single list of what the settings show and where. The sidebar and the root read the
+ *          sheets, the router the paths, `searchSettings()` the sections and options; the old
+ *          addresses (`MOVED_SETTINGS_PATHS` and friends) redirect to today's sheet. Used by
+ *          router.js, shell.js, pages/settings.js and the settings sheets.
+ * Dependencies: ../shell/module-order.ts, ../permissions.js, ../utils/extension-i18n.js.
+ */
 import { sortNavigationItems } from '../shell/module-order.ts';
-// Relativ und nicht '/permissions.js': diese Datei laden auch Node-Suiten ohne
-// den Browser-Loader (test:frontend-audit, test:settings-copy, test:typography),
-// und dort zeigte ein absoluter Pfad auf die Dateisystem-Wurzel. Im Browser
-// loest beides auf dieselbe Adresse auf, es bleibt also EIN Rechte-Speicher.
+// Relative and not '/permissions.js': this file is also loaded by Node suites without the browser
+// loader (test:frontend-audit, test:settings-copy, test:typography), and there an absolute path
+// pointed at the file system root. In the browser both resolve to the same address, so there is
+// ONE permission store.
 import { canAccessNavModule } from '../permissions.js';
 import { moduleDisplayLabel, resolveExtensionLabel } from '../utils/extension-i18n.js';
 
 export const SETTINGS_STORAGE_KEY = 'yuvomi:settings:path';
 export const LEGACY_SETTINGS_STORAGE_KEY = 'yuvomi:settings:tab';
 
-const freezeEntries = (entries) => Object.freeze(entries.map((entry) => Object.freeze(entry)));
+const freezeEntries = <T extends object>(entries: readonly T[]): readonly Readonly<T>[] => Object.freeze(entries.map((entry) => Object.freeze(entry)));
+
+/** One of the three areas of the sidebar (account, household, modules). */
+interface SettingsDomain {
+  id: string;
+  labelKey: string;
+  icon: string;
+  adminOnly: boolean;
+}
+
+/** A setting of a section: an i18n key, or an object with its search aliases. */
+type SettingsOption = string | {
+  key: string;
+  also?: string[];
+  terms?: string[];
+  synonyms?: string;
+};
+
+/** What a sheet's module exports: `render()`, which shell.js calls with the host and the context. */
+interface SettingsRenderParams {
+  user?: SettingsUser | null;
+  query?: URLSearchParams;
+  section?: string;
+  signal?: AbortSignal;
+}
+
+interface SettingsSheetModule {
+  render(host: HTMLElement, params: SettingsRenderParams): unknown;
+}
+
+/** A section of a sheet. Extension sections have no i18n keys of their own. */
+interface SettingsSection {
+  id: string;
+  sheetId: string;
+  scope: string;
+  labelKey?: string;
+  descriptionKey?: string;
+  options?: SettingsOption[];
+  adminOnly: boolean;
+  loader: () => Promise<SettingsSheetModule>;
+  props?: { part: string };
+}
+
+/** A third-party module as the settings read it (the fields used here, of the module list). */
+interface ExtensionModule {
+  id: string;
+  name?: string;
+  enabled?: boolean;
+  status?: string;
+  icon?: string;
+  description?: string;
+  menu?: { icon?: string; labelKey?: string } | null;
+  settings?: { entry: string; sections: string[]; labelKey?: string } | null;
+  capabilities?: { permissionModule?: { labelKey?: string } | null } | null;
+}
+
+/** A sheet: a sidebar entry and a route. Extension sheets carry `extensionModule` and no i18n keys. */
+interface SettingsLeaf {
+  id: string;
+  domainId: string;
+  path: string;
+  icon: string;
+  labelKey?: string;
+  descriptionKey?: string;
+  ssoOnlyDescriptionKey?: string;
+  module?: string;
+  moduleStatus?: boolean;
+  placement?: 'end';
+  extensionModule?: ExtensionModule;
+}
+
+/** The signed-in user as the settings read it (GET /auth/me); other fields pass through. */
+interface SettingsUser {
+  role?: string;
+  sso_only?: boolean;
+  [key: string]: unknown;
+}
+
+/** An old address's target: the sheet (`path`), the section on it, and whether an option was dissolved into it. */
+interface SettingsTarget {
+  path: string;
+  section: string;
+  dissolved?: boolean;
+}
+
+/** An option in the uniform form that `optionEntry()` returns. */
+interface SettingsOptionEntry {
+  key: string;
+  also: string[];
+  terms: string[];
+  synonyms?: string | null;
+}
+
+interface SettingsSectionHit {
+  leaf: SettingsLeaf;
+  section: SettingsSection;
+  label: string;
+}
+
+interface SettingsOptionHit {
+  leaf: SettingsLeaf;
+  section: SettingsSection;
+  key: string;
+  label: string;
+}
+
+interface SettingsSearchHits {
+  leaves: SettingsLeaf[];
+  sections: SettingsSectionHit[];
+  options: SettingsOptionHit[];
+}
+
+interface SettingsHit {
+  kind: 'leaf' | 'section' | 'option';
+  rank: number;
+  label: string;
+  leaf: SettingsLeaf;
+  section?: SettingsSection;
+  key?: string;
+}
 
 /**
- * DREI BEREICHE, JE MODUL EIN BLATT (Re-Critique 2026-09-27, A7 P1-3).
+ * THREE AREAS, ONE SHEET PER MODULE (re-critique 2026-09-27, A7 P1-3).
  *
- * Bis R10 lagen 32 Blaetter in vier Bereichen, und ein Modul war an bis zu fuenf
- * Orten eingestellt (Kalender: Termin-Vorgaben, Kalender-Abos, Feed-Abos,
- * Module > Kalender, Sync > Kalender). Jetzt gilt Apples Einstellungen > App:
- * Konto (meine Sachen), Haushalt (Administration) und Module - darin je Modul
- * EIN Blatt mit den Abschnitten "Fuer mich" und "Fuer den Haushalt".
+ * Up to R10, 32 sheets lay in four areas, and a module was set up in up to five places (calendar:
+ * appointment defaults, calendar subscriptions, feed subscriptions, Module > Kalender, Sync >
+ * Kalender). Now Apple's Settings > App applies: Konto (account, my things), Haushalt (household,
+ * administration) and Module - in each module ONE sheet with the sections "Fuer mich" (for me) and
+ * "Fuer den Haushalt" (for the household).
  *
- * Die IDs bleiben der Pfad-Namensraum (`/settings/personal/...`,
- * `/settings/admin/...`): die Blaetter, die 1:1 weiterleben, behalten ihre
- * Adresse, und keine Lesezeichen gehen verloren. Nur die Beschriftung zeigt
- * den neuen Schnitt. Ein Bereich erscheint, sobald eines seiner Blaetter
- * sichtbar ist - `modules` ist deshalb nicht mehr adminOnly: Navigation und die
- * "Fuer mich"-Abschnitte von Kalender, Aufgaben und Gesundheit gehoeren allen.
+ * The IDs stay the path namespace (`/settings/personal/...`, `/settings/admin/...`): the sheets that
+ * live on 1:1 keep their address, so no bookmarks get lost. Only the label shows the new cut. An area
+ * appears as soon as one of its sheets is visible - `modules` is therefore no longer adminOnly:
+ * navigation and the "Fuer mich" sections of calendar, tasks and health belong to everyone.
  */
-export const SETTINGS_DOMAINS = freezeEntries([
+export const SETTINGS_DOMAINS = freezeEntries<SettingsDomain>([
   { id: 'personal', labelKey: 'settings.domainAccount', icon: 'user', adminOnly: false },
   { id: 'admin', labelKey: 'settings.domainHousehold', icon: 'house', adminOnly: true },
   { id: 'modules', labelKey: 'settings.domainModules', icon: 'layout-grid', adminOnly: false },
 ]);
 
-let extensionSettingsLeaves = [];
-let extensionSettingsSections = [];
+let extensionSettingsLeaves: SettingsLeaf[] = [];
+let extensionSettingsSections: SettingsSection[] = [];
 
 /** Refresh settings sheets from the same enabled module list used by navigation. */
-export function setExtensionSettingsModules(modules) {
+export function setExtensionSettingsModules(modules: ReadonlyArray<ExtensionModule | null> | null | undefined): void {
   const enabled = (Array.isArray(modules) ? modules : [])
-    .filter((module) => module?.enabled && module.status === 'enabled' && module.settings?.entry);
+    .filter((module) => module?.enabled && module.status === 'enabled' && module.settings?.entry) as ExtensionModule[];
   extensionSettingsLeaves = enabled.map((module) => Object.freeze({
     id: `extension-${module.id}`,
     domainId: 'modules',
@@ -49,75 +174,70 @@ export function setExtensionSettingsModules(modules) {
     module: `third-party-${module.id}`,
     extensionModule: module,
   }));
-  extensionSettingsSections = enabled.flatMap((module) => module.settings.sections.map((scope) => Object.freeze({
+  extensionSettingsSections = enabled.flatMap((module) => module.settings!.sections.map((scope) => Object.freeze({
     id: `extension-${module.id}-${scope}`,
     sheetId: `extension-${module.id}`,
     scope,
     adminOnly: scope === 'household',
-    // Ein Drittmodul unter /api/v1/modules/assets/: zur Laufzeit, nicht im Build.
-    loader: () => import(/* @vite-ignore */ module.settings.entry),
+    // A third-party module under /api/v1/modules/assets/: resolved at runtime, not at build time.
+    loader: () => import(/* @vite-ignore */ module.settings!.entry),
   })));
 }
 
-export function extensionSettingsPaths() {
+export function extensionSettingsPaths(): string[] {
   return extensionSettingsLeaves.map((leaf) => leaf.path);
 }
 
-export function settingsLeafLabel(leaf, translate) {
+export function settingsLeafLabel(leaf: SettingsLeaf, translate: (key: string) => string): string {
   const module = leaf?.extensionModule;
-  if (!module) return translate(leaf.labelKey);
+  if (!module) return translate(leaf.labelKey!);
   // Same name as the navigation unless the sheet has its own translated title.
-  return resolveExtensionLabel(module.id, { labelKey: module.settings.labelKey, fallback: moduleDisplayLabel(module) });
+  return resolveExtensionLabel(module.id, { labelKey: module.settings!.labelKey, fallback: moduleDisplayLabel(module) } as { fallback: string });
 }
 
 /**
- * Die Unterzeile eines Blatts. `ssoOnlyDescriptionKey` ersetzt sie fuer ein
- * Konto ohne Passwort (#1703): "Konto" verspricht sonst ein Passwort, das das
- * Blatt diesem Konto gar nicht mehr anbietet. Wie bei der Passwort-Karte nur
- * auf ein ausdrueckliches `sso_only === true` aus GET /auth/me.
- * @param {object} leaf
- * @param {(key: string) => string} translate
- * @param {{ sso_only?: boolean }|null} [user]
- * @returns {string}
+ * The secondary line of a sheet. `ssoOnlyDescriptionKey` replaces it for an account without a
+ * password (#1703): otherwise "Konto" (account) promises a password that the sheet no longer offers
+ * this account. As with the password card, only on an explicit `sso_only === true` from GET /auth/me.
+ *
+ * @param leaf the sheet
+ * @param translate i18n lookup
+ * @param user the signed-in user, or null
+ * @returns the description text, or '' when there is none
  */
-export function settingsLeafDescription(leaf, translate, user = null) {
+export function settingsLeafDescription(leaf: SettingsLeaf, translate: (key: string) => string, user: SettingsUser | null = null): string {
   if (leaf?.extensionModule?.description) return leaf.extensionModule.description;
   const key = (user?.sso_only === true && leaf?.ssoOnlyDescriptionKey) || leaf?.descriptionKey;
   return key ? translate(key) : '';
 }
 
-function allSettingsLeaves() { return [...SETTINGS_LEAVES, ...extensionSettingsLeaves]; }
-function allSettingsSections() { return [...SETTINGS_SECTIONS, ...extensionSettingsSections]; }
+function allSettingsLeaves(): SettingsLeaf[] { return [...SETTINGS_LEAVES, ...extensionSettingsLeaves]; }
+function allSettingsSections(): SettingsSection[] { return [...SETTINGS_SECTIONS, ...extensionSettingsSections]; }
 
-/** Reichweite eines Abschnitts: meine Vorgaben oder die des ganzen Haushalts. */
+/** Scope of a section: my own settings or those of the whole household. */
 export const SETTINGS_SCOPES = Object.freeze(['mine', 'household']);
 
 /**
- * DIE ABSCHNITTE - jedes Blatt von vor R10 ist genau einer (gleiche `id`,
- * gleicher Loader, gleiche Rechte, gleiche Datenhaltung), ausser
- * `modules-options`, das in einen Abschnitt je Modul zerfaellt (`part`).
- * `sheetId` sagt, in welchem Blatt er steht, `scope`, fuer wen er gilt.
+ * THE SECTIONS - each sheet from before R10 is exactly one of them (same `id`, same loader, same
+ * rights, same data storage), except `modules-options`, which splits into one section per module
+ * (`part`). `sheetId` says which sheet it sits on, `scope` for whom it applies.
  *
- * `options` - DIE EINZELNEN EINSTELLUNGEN fuer die Stichwortsuche (Critique
- * 2026-09-26, A7 P1). Jede Option ist der i18n-Schluessel ihrer SICHTBAREN
- * Beschriftung im Abschnitt - daraus entsteht der Treffer, und dieselbe
- * Beschriftung sucht die Shell nach dem Sprung im Blatt, um die Stelle zu
- * zeigen (shell.js, revealSettingsOption). Als Objekt: `also` sind weitere
- * Schluessel, die nur mitgesucht werden (die drei Werte des Theme-Segments),
- * `terms` Produktnamen, die in keiner Sprache uebersetzt werden (Mealie,
- * CalDAV) und deshalb kein Schluessel sind. `synonyms` ist ein Schluessel mit
- * den Woertern, die man in der eigenen Sprache dafuer tippt (R23). `test:settings-copy` haelt, dass
- * jeder Schluessel in SEINEM Abschnitt gerendert wird.
+ * `options` - THE INDIVIDUAL SETTINGS for the keyword search (critique 2026-09-26, A7 P1). Each option
+ * is the i18n key of its VISIBLE label in the section - from that the hit is built, and the shell
+ * searches the same label after the jump to find the spot inside the sheet (shell.js,
+ * revealSettingsOption). As an object: `also` are further keys that are searched too (the three
+ * values of the theme segment), `terms` are product names that are not translated into any language
+ * (Mealie, CalDAV) and therefore no key. `synonyms` is a key with the words one types for it in one's
+ * own language (R23). `test:settings-copy` holds that every key is rendered in ITS section.
  *
- * `labelKey`/`descriptionKey` sind die Namen der frueheren Blaetter: die Suche
- * findet "Feed-Abos" oder "Kalender-Synchronisation" weiter und springt an den
- * Abschnitt.
+ * `labelKey`/`descriptionKey` are the names of the earlier sheets: the search still finds "Feed-Abos"
+ * or "Kalender-Synchronisation" and jumps to the section.
  *
- * `adminOnly` UND `loader` stehen je Eintrag direkt hintereinander:
- * test:settings-admin-gate liest genau diese Form aus dem Quelltext.
+ * `adminOnly` AND `loader` each stand directly one after another per entry: test:settings-admin-gate
+ * reads exactly this form from the source text.
  */
-export const SETTINGS_SECTIONS = freezeEntries([
-  // ── Konto ──────────────────────────────────────────────────────────────────
+export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
+  // ── Account ────────────────────────────────────────────────────────────────
   {
     id: 'personal-account',
     sheetId: 'personal-account',
@@ -170,8 +290,8 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/personal-device.js'),
   },
   {
-    // Geraetelokal wie die Installation (R19): Wand-Modus und Bildschirmschoner
-    // stehen im Blatt "Dieses Geraet", gerendert von personal-appearance.js.
+    // Device-local like the installation (R19): wall mode and screensaver stand in the sheet
+    // "Dieses Geraet" (this device), rendered by personal-appearance.js.
     id: 'device-display',
     sheetId: 'personal-device',
     scope: 'mine',
@@ -215,7 +335,7 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/personal-weather.js'),
   },
 
-  // ── Haushalt ───────────────────────────────────────────────────────────────
+  // ── Household ──────────────────────────────────────────────────────────────
   {
     id: 'admin-family',
     sheetId: 'admin-family',
@@ -243,8 +363,8 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/admin-permissions.js'),
   },
   {
-    // Ein Wandtablett anzulegen heisst, einem Geraet dauerhaft Zugang zum
-    // Haushalt zu geben; jede Route des Blatts traegt `requireAdmin` (#1208).
+    // Adding a wall tablet means permanently giving a device access to the household; every route of
+    // the sheet carries `requireAdmin` (#1208).
     id: 'admin-displays',
     sheetId: 'admin-displays',
     scope: 'household',
@@ -311,7 +431,7 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/admin-api.js'),
   },
   {
-    // Serverweite Dienstanbindung, deren Zugangsdaten der Browser nie sieht (#693).
+    // Server-wide service connection whose credentials the browser never sees (#693).
     id: 'admin-immich',
     sheetId: 'admin-integrations',
     scope: 'household',
@@ -324,8 +444,8 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/admin-immich.js'),
   },
   {
-    // Der Haushalts-Standardstandort des Wetters - eine haushaltweite Quelle;
-    // das Gegenstueck je Mitglied ist `personal-weather` im Konto.
+    // The household's default location for the weather - a household-wide source; its per-member
+    // counterpart is `personal-weather` in the account.
     id: 'admin-weather',
     sheetId: 'admin-integrations',
     scope: 'household',
@@ -338,11 +458,10 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/admin-weather.js'),
   },
 
-  // ── Module: Querschnitt ────────────────────────────────────────────────────
+  // ── Modules: cross-cutting ─────────────────────────────────────────────────
   {
-    // Der EINE Ort, an dem ein Modul fuer den Haushalt an- und ausgeht. Die
-    // Modulblaetter zeigen den Zustand und verlinken hierher (shell.js,
-    // Statuszeile) - kein Schalter steht doppelt (A7 P1-3).
+    // The ONE place where a module is switched on and off for the household. The module sheets show
+    // the state and link here (shell.js, status line) - no switch exists twice (A7 P1-3).
     id: 'modules-active',
     sheetId: 'modules-active',
     scope: 'household',
@@ -355,8 +474,8 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/modules-active.js'),
   },
   {
-    // Reihenfolge und Mobil-Slots sind per-user (cfgUserSet, kein Admin-Check in
-    // server/routes/preferences.js) - das Blatt gehoert allen.
+    // Order and mobile slots are per user (cfgUserSet, no admin check in server/routes/preferences.js) -
+    // the sheet belongs to everyone.
     id: 'modules-navigation',
     sheetId: 'modules-navigation',
     scope: 'mine',
@@ -370,10 +489,9 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/modules-navigation.js'),
   },
   {
-    // Ein Modul ist Code vom selben Ursprung, der mit der Sitzung jedes
-    // Mitglieds laeuft, das es oeffnet. Es ueber die Oberflaeche zu
-    // installieren ist dasselbe wie einen Ordner auf den Server zu kopieren -
-    // jede Route traegt `requireAdmin` (server/routes/modules.js).
+    // A module is code from the same origin that runs with the session of every member who opens it.
+    // Installing it through the interface is the same as copying a folder onto the server - every
+    // route carries `requireAdmin` (server/routes/modules.js).
     id: 'modules-install',
     sheetId: 'modules-install',
     scope: 'household',
@@ -387,9 +505,9 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/modules-install.js'),
   },
 
-  // ── Module: je Modul ein Blatt ─────────────────────────────────────────────
+  // ── Modules: one sheet per module ──────────────────────────────────────────
   {
-    // Die Nachfrist der Stichtag-Kachel ist haushaltweit und admin-only (#969).
+    // The grace period of the deadline tile is household-wide and admin-only (#969).
     id: 'modules-countdowns',
     sheetId: 'module-dashboard',
     scope: 'household',
@@ -402,8 +520,8 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/modules-countdowns.js'),
   },
   {
-    // `calendar_default_reminders` und `calendar_default_assign_me` schreiben per
-    // `cfgUserSet` pro Nutzer (Critique 2026-07-27).
+    // `calendar_default_reminders` and `calendar_default_assign_me` write per user via `cfgUserSet`
+    // (critique 2026-07-27).
     id: 'personal-calendar',
     sheetId: 'module-calendar',
     scope: 'mine',
@@ -418,9 +536,9 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/personal-calendar.js'),
   },
   {
-    // Der Server ist hier eigentuemerbasiert: `GET /calendar/subscriptions`
-    // liefert `shared = 1 OR created_by = ich`, PATCH/DELETE/sync antworten 403
-    // fuer fremde Abos - jedes Mitglied verwaltet sein eigenes Abo (#772).
+    // The server is owner-based here: `GET /calendar/subscriptions` returns `shared = 1 OR
+    // created_by = me`, PATCH/DELETE/sync answer 403 for others' subscriptions - every member manages
+    // their own subscription (#772).
     id: 'personal-calendar-subscriptions',
     sheetId: 'module-calendar',
     scope: 'mine',
@@ -434,16 +552,15 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/personal-calendar-subscriptions.js'),
   },
   {
-    // Beide Feed-Tokens haengen an der eigenen users-Zeile, beide Routen tragen
-    // bewusst keinen Admin-Check (#770).
+    // Both feed tokens hang on the member's own users row; both routes deliberately carry no admin
+    // check (#770).
     id: 'personal-feeds',
     sheetId: 'module-calendar',
     scope: 'mine',
     labelKey: 'settings.pageFeeds',
     descriptionKey: 'settings.pageFeedsDescription',
-    // Nur noch der Kalender-Feed (R14, A7 P2-3): die Exporte der anderen
-    // Module stehen im Blatt ihres Moduls (`feed-*` unten), dieselbe Datei
-    // rendert je Abschnitt einen Feed (`props.part`).
+    // Only the calendar feed now (R14, A7 P2-3): the exports of the other modules stand in the sheet
+    // of their module (`feed-*` below); the same file renders one feed per section (`props.part`).
     options: [
       { key: 'settings.feedExportTitle', terms: ['ICS', 'iCal'] },
       'settings.feedExportShowAssignees',
@@ -480,12 +597,10 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/modules-calendar.js'),
   },
   {
-    // CalDAV und Google/Apple haengen an Zugangsdaten des Haushalts, ihre
-    // Routen tragen `requireAdmin`.
+    // CalDAV and Google/Apple hang on the household's credentials; their routes carry `requireAdmin`.
     id: 'sync-calendar',
-    // EIN EIGENES BLATT (R23 D14, Critique G6 P2: Kalender-Blatt 3473px, 12
-    // Karten). Konten, Anbieter und die nachtraegliche Zuweisung sind eine
-    // eigene Aufgabe des Haushalts, keine Vorgabe des Kalenders.
+    // ITS OWN SHEET (R23 D14, critique G6 P2: calendar sheet 3473px, 12 cards). Accounts, providers
+    // and the later assignment are a task of the household of their own, not a default of the calendar.
     sheetId: 'module-calendar-sync',
     scope: 'household',
     labelKey: 'settings.pageSyncCalendar',
@@ -499,10 +614,9 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/sync-calendar.js'),
   },
   {
-    // Vorlauf, Ueberstunden und Wochenstunden haengen an der eigenen users-
-    // Zeile (server/routes/schedule-preferences.js), die Route traegt keinen
-    // Admin-Check. Bis R14 stand das als Karte im Tab "Auswertung"
-    // (Re-Critique 2026-09-28, A2 P2-3).
+    // Lead time, overtime and weekly hours hang on the member's own users row
+    // (server/routes/schedule-preferences.js), and the route carries no admin check. Until R14 this
+    // stood as a card in the tab "Auswertung" (evaluation) (Re-Critique 2026-09-28, A2 P2-3).
     id: 'personal-schedule',
     sheetId: 'module-schedule',
     scope: 'mine',
@@ -530,8 +644,8 @@ export const SETTINGS_SECTIONS = freezeEntries([
     props: { part: 'schedule' },
   },
   {
-    // `tasks_default_target` schreibt per `cfgUserSet` pro Nutzer: in welche
-    // Erinnerungsliste MEINE neuen Aufgaben laufen, entscheide ich (#695).
+    // `tasks_default_target` writes per user via `cfgUserSet`: which reminder list MY new tasks go
+    // into, I decide (#695).
     id: 'personal-tasks',
     sheetId: 'module-tasks',
     scope: 'mine',
@@ -560,7 +674,7 @@ export const SETTINGS_SECTIONS = freezeEntries([
     props: { part: 'tasks' },
   },
   {
-    // Welche Erinnerungslisten der Haushalt abgleicht, entscheidet der Admin.
+    // Which reminder lists the household syncs, the admin decides.
     id: 'sync-reminders',
     sheetId: 'module-tasks',
     scope: 'household',
@@ -612,8 +726,8 @@ export const SETTINGS_SECTIONS = freezeEntries([
     props: { part: 'budget' },
   },
   {
-    // Dateiname und ID bleiben `documents-*`: interne Bezeichner, die sonst den
-    // sw.js-Precache und zwei Test-Dateien mitziehen.
+    // File name and ID stay `documents-*`: internal identifiers that would otherwise drag along the
+    // sw.js precache and two test files.
     id: 'documents-storage',
     sheetId: 'module-documents',
     scope: 'household',
@@ -662,8 +776,8 @@ export const SETTINGS_SECTIONS = freezeEntries([
     props: { part: 'housekeeping' },
   },
   {
-    // Ohne den frueheren Schalter "Belohnungen aktivieren": der war ein
-    // zweiter An/Aus neben Aktive Module (A7 P1-3).
+    // Without the earlier switch "Belohnungen aktivieren" (enable rewards): that was a second on/off
+    // next to active modules (A7 P1-3).
     id: 'modules-rewards',
     sheetId: 'module-rewards',
     scope: 'household',
@@ -678,8 +792,8 @@ export const SETTINGS_SECTIONS = freezeEntries([
     loader: () => import('/settings/pages/modules-rewards.js'),
   },
   {
-    // Ob ICH den Zyklus sehen will, entscheide ich (#760) - ob der Haushalt ihn
-    // fuehrt, steht in `options-health` darunter.
+    // Whether I want to see the cycle is my decision (#760) - whether the household keeps it is in
+    // `options-health` below.
     id: 'personal-health',
     sheetId: 'module-health',
     scope: 'mine',
@@ -687,10 +801,9 @@ export const SETTINGS_SECTIONS = freezeEntries([
     descriptionKey: 'settings.pageHealthPersonalDescription',
     options: [
       'settings.healthCyclePersonalLabel',
-      // Die Zyklusvorgaben wohnen im Dialog der Zyklusseite; das Blatt fuehrt
-      // dorthin, und die Suche findet den Weg ueber den Satz davor, der die
-      // Vorgaben aufzaehlt (R21, D7). Beides steht auf dem Blatt
-      // (test:settings-copy).
+      // The cycle targets live in the dialog of the cycle page; the sheet leads there, and the search
+      // finds the way via the sentence before it that lists the targets (R21, D7). Both stand on the
+      // sheet (test:settings-copy).
       { key: 'health.cycle.settings.title', also: ['settings.healthCycleSettingsHint'] },
       'settings.healthPreventionNotifyCaregiversLabel',
       'settings.healthVisibilityTitle',
@@ -712,7 +825,7 @@ export const SETTINGS_SECTIONS = freezeEntries([
     props: { part: 'health' },
   },
   {
-    // Der Vorsorge-Typregister ist ein Haushaltskatalog ohne Voreinstellung (D2).
+    // The prevention type register is a household catalogue without a default (D2).
     id: 'modules-health',
     sheetId: 'module-health',
     scope: 'household',
@@ -724,11 +837,10 @@ export const SETTINGS_SECTIONS = freezeEntries([
     adminOnly: true,
     loader: () => import('/settings/pages/modules-health.js'),
   },
-  // DIE EXPORTE STEHEN IM BLATT IHRES MODULS (R14, A7 P2-3). Oma Ingrid sucht
-  // den Schichtplan-Export im Blatt Schichtplan, nicht unter Kalender. Jeder
-  // Token haengt an der eigenen users-Zeile, keine Route traegt einen
-  // Admin-Check (#770) - deshalb "Fuer mich". Inventar und Entsorgung hatten
-  // kein Blatt; ihr Feed ist ihr erster Abschnitt.
+  // THE EXPORTS STAND IN THE SHEET OF THEIR MODULE (R14, A7 P2-3). Grandma Ingrid searches for the
+  // shift-plan export in the sheet Schichtplan (shift plan), not under calendar. Each token hangs on
+  // the member's own users row; no route carries an admin check (#770) - hence "Fuer mich" (for me).
+  // Inventory and waste had no sheet; their feed is their first section.
   {
     id: 'feed-schedule',
     sheetId: 'module-schedule',
@@ -776,23 +888,22 @@ export const SETTINGS_SECTIONS = freezeEntries([
 ]);
 
 /**
- * DIE BLAETTER - was die Seitenleiste und die Wurzel zeigen und was der Router
- * als Route kennt (`SETTINGS_LEAVES.map(({ path }) => ...)`, router.js). Ein
- * Blatt hat keine eigenen Rechte: es ist sichtbar, sobald einer seiner
- * Abschnitte es ist. Die Abschnitte stehen in SETTINGS_SECTIONS (Reihenfolge
- * dort = Reihenfolge im Blatt, "Fuer mich" vor "Fuer den Haushalt").
+ * THE SHEETS - what the sidebar and the root show and what the router knows as a route
+ * (`SETTINGS_LEAVES.map(({ path }) => ...)`, router.js). A sheet has no rights of its own: it is
+ * visible as soon as one of its sections is. The sections stand in SETTINGS_SECTIONS (their order
+ * there = their order in the sheet, "Fuer mich" before "Fuer den Haushalt").
  *
- * `module` macht ein Blatt zum Modulblatt: Markenfarbe (shell.js,
- * createLeafMark), Statuszeile des Moduls und die Scope-Ueberschriften.
+ * `module` makes a sheet a module sheet: brand colour (shell.js, createLeafMark), status line of the
+ * module and the scope headings.
  */
-export const SETTINGS_LEAVES = freezeEntries([
-  // Konto
+export const SETTINGS_LEAVES = freezeEntries<SettingsLeaf>([
+  // Account
   { id: 'personal-account', domainId: 'personal', path: '/settings/personal/account', labelKey: 'settings.pageAccount', descriptionKey: 'settings.pageAccountDescription', ssoOnlyDescriptionKey: 'settings.pageAccountDescriptionSsoOnly', icon: 'circle-user' },
   { id: 'personal-appearance', domainId: 'personal', path: '/settings/personal/appearance', labelKey: 'settings.pageAppearance', descriptionKey: 'settings.pageAppearanceDescription', icon: 'palette' },
   { id: 'personal-device', domainId: 'personal', path: '/settings/personal/device', labelKey: 'settings.pageDevice', descriptionKey: 'settings.pageDeviceDescription', icon: 'smartphone' },
   { id: 'personal-notifications', domainId: 'personal', path: '/settings/personal/notifications', labelKey: 'settings.pageNotifications', descriptionKey: 'settings.pageNotificationsDescription', icon: 'bell' },
   { id: 'personal-weather', domainId: 'personal', path: '/settings/personal/weather', labelKey: 'settings.pageWeather', descriptionKey: 'settings.pageWeatherDescription', icon: 'cloud-sun' },
-  // Haushalt
+  // Household
   { id: 'admin-family', domainId: 'admin', path: '/settings/admin/family', labelKey: 'settings.pageFamilyRoles', descriptionKey: 'settings.pageFamilyRolesDescription', icon: 'users' },
   { id: 'admin-permissions', domainId: 'admin', path: '/settings/admin/permissions', labelKey: 'settings.pagePermissions', descriptionKey: 'settings.pagePermissionsDescription', icon: 'shield-check' },
   { id: 'admin-displays', domainId: 'admin', path: '/settings/admin/displays', labelKey: 'settings.pageDisplays', descriptionKey: 'settings.pageDisplaysDescription', icon: 'tablet-smartphone' },
@@ -801,14 +912,14 @@ export const SETTINGS_LEAVES = freezeEntries([
   { id: 'admin-system', domainId: 'admin', path: '/settings/admin/system', labelKey: 'settings.pageSystem', descriptionKey: 'settings.pageSystemDescription', icon: 'info' },
   { id: 'admin-api', domainId: 'admin', path: '/settings/admin/api', labelKey: 'settings.pageApiAccess', descriptionKey: 'settings.pageApiAccessDescription', icon: 'key-round' },
   { id: 'admin-integrations', domainId: 'admin', path: '/settings/admin/integrations', labelKey: 'settings.pageIntegrations', descriptionKey: 'settings.pageIntegrationsDescription', icon: 'plug' },
-  // Module - in der Reihenfolge der Seitenleiste ohne eigene Anordnung
-  // (settingsSheetsForDomain sortiert nach Gruppe und Haushalts-Reihenfolge).
+  // Modules - in the order of the sidebar, without an order of their own
+  // (settingsSheetsForDomain sorts by group and household order).
   { id: 'modules-active', domainId: 'modules', path: '/settings/modules/active', labelKey: 'settings.pageActiveModules', descriptionKey: 'settings.pageActiveModulesDescription', icon: 'toggle-right' },
   { id: 'modules-navigation', domainId: 'modules', path: '/settings/modules/navigation', labelKey: 'settings.pageNavigation', descriptionKey: 'settings.pageNavigationDescription', icon: 'panel-left' },
   { id: 'module-dashboard', domainId: 'modules', path: '/settings/modules/overview', labelKey: 'nav.dashboard', descriptionKey: 'settings.sheetDashboardDescription', icon: 'layout-dashboard', module: 'dashboard' },
   { id: 'module-calendar', domainId: 'modules', path: '/settings/modules/calendar', labelKey: 'nav.calendar', descriptionKey: 'settings.sheetCalendarDescription', icon: 'calendar', module: 'calendar' },
-  // Direkt hinter dem Kalender (gleiches Modul, stabile Sortierung), eigene
-  // Adresse: die OAuth-Rueckkehr und die Alt-Pfade landen hier.
+  // Directly behind the calendar (same module, stable sort), own address: the OAuth return and the
+  // old paths land here.
   { id: 'module-calendar-sync', domainId: 'modules', path: '/settings/modules/calendar-sync', labelKey: 'settings.pageSyncCalendar', descriptionKey: 'settings.pageSyncCalendarDescription', icon: 'refresh-cw', module: 'calendar', moduleStatus: false },
   { id: 'module-tasks', domainId: 'modules', path: '/settings/modules/tasks', labelKey: 'nav.tasks', descriptionKey: 'settings.sheetTasksDescription', icon: 'check-square', module: 'tasks' },
   { id: 'module-rewards', domainId: 'modules', path: '/settings/modules/rewards', labelKey: 'nav.rewards', descriptionKey: 'settings.sheetRewardsDescription', icon: 'award', module: 'rewards' },
@@ -821,28 +932,25 @@ export const SETTINGS_LEAVES = freezeEntries([
   { id: 'module-contacts', domainId: 'modules', path: '/settings/modules/contacts', labelKey: 'nav.contacts', descriptionKey: 'settings.pageSyncContactsDescription', icon: 'book-user', module: 'contacts' },
   { id: 'module-health', domainId: 'modules', path: '/settings/modules/health', labelKey: 'nav.health', descriptionKey: 'settings.sheetHealthDescription', icon: 'heart-pulse', module: 'health' },
   { id: 'module-budget', domainId: 'modules', path: '/settings/modules/budget', labelKey: 'nav.budget', descriptionKey: 'settings.sheetBudgetDescription', icon: 'wallet', module: 'budget' },
-  // `placement: 'end'` haelt das Blatt hinter den sortierten Modulblaettern
-  // (settingsSheetsForDomain): "Hinzufuegen" schliesst die Liste ab, egal wie
-  // der Haushalt seine Module anordnet.
+  // `placement: 'end'` keeps the sheet behind the sorted module sheets (settingsSheetsForDomain):
+  // "Hinzufuegen" (add) closes the list, no matter how the household arranges its modules.
   { id: 'modules-install', domainId: 'modules', path: '/settings/modules/install', labelKey: 'settings.pageInstallModule', descriptionKey: 'settings.pageInstallModuleDescription', icon: 'package-plus', placement: 'end' },
 ]);
 
 /**
- * JEDE ADRESSE VON VOR R10 LEBT WEITER (S2). Blaetter, die 1:1 weiterleben,
- * behalten ihren Pfad und stehen hier nicht. Alles andere: altes Blatt ->
- * neues Blatt plus Abschnitt, an den die Shell springt (`?section=`; der
- * Router kennt keine `#`-Anker - sein Pfadvergleich endet am `?`).
+ * EVERY ADDRESS FROM BEFORE R10 KEEPS WORKING (S2). Sheets that live on 1:1 keep their path and are
+ * not listed here. Everything else: old sheet -> new sheet plus section, to which the shell jumps
+ * (`?section=`; the router knows no `#` anchors - its path match ends at the `?`).
  *
- * Mit darin: die Alt-Pfade aelterer Umbauten (Domaene `documents`,
- * `modules-dashboard`) - sie zeigen direkt aufs heutige Ziel, nicht auf einen
- * Zwischenstand. `/settings/modules/budget` und `/housekeeping` waren Alias
- * auf `modules-options` und sind jetzt wieder eigene Blaetter.
+ * Including the old addresses of earlier reworks (domain `documents`, `modules-dashboard`) - they
+ * point straight at today's target, not at an intermediate state. `/settings/modules/budget` and
+ * `/housekeeping` were an alias for `modules-options` and are now sheets of their own again.
  */
-const MOVED_SETTINGS_PATHS = Object.freeze({
+const MOVED_SETTINGS_PATHS: Readonly<Record<string, SettingsTarget>> = Object.freeze({
   '/settings/personal/calendar': { path: '/settings/modules/calendar', section: 'personal-calendar' },
   '/settings/personal/calendar-subscriptions': { path: '/settings/modules/calendar', section: 'personal-calendar-subscriptions' },
-  // Seit R14 aufgeteilt (A7 P2-3): eine mitgegebene Option folgt ihrem Feed
-  // in das Blatt seines Moduls (`dissolved`, movedSettingsUrl).
+  // Split since R14 (A7 P2-3): a passed option follows its feed into the sheet of its module
+  // (`dissolved`, movedSettingsUrl).
   '/settings/personal/feeds': { path: '/settings/modules/calendar', section: 'personal-feeds', dissolved: true },
   '/settings/personal/tasks': { path: '/settings/modules/tasks', section: 'personal-tasks' },
   '/settings/personal/health': { path: '/settings/modules/health', section: 'personal-health' },
@@ -856,34 +964,32 @@ const MOVED_SETTINGS_PATHS = Object.freeze({
   '/settings/sync/dms': { path: '/settings/modules/documents', section: 'documents-dms' },
   '/settings/admin/weather': { path: '/settings/admin/integrations', section: 'admin-weather' },
   '/settings/admin/immich': { path: '/settings/admin/integrations', section: 'admin-immich' },
-  // Aeltere Umbauten (Critique 2026-07-27).
+  // Older reworks (critique 2026-07-27).
   '/settings/documents/storage': { path: '/settings/modules/documents', section: 'documents-storage' },
   '/settings/documents/dms': { path: '/settings/modules/documents', section: 'documents-dms' },
   '/settings/modules/dashboard': { path: '/settings/admin/integrations', section: 'admin-weather' },
 });
 
 /**
- * AUSGEMUSTERTE OPTIONEN. Ein Suchtreffer traegt seine Option in der Adresse
- * (`?option=<key>`), und Lesezeichen von vor R10 leben weiter (S2). Gibt es
- * die Option nicht mehr, weil ihr Schalter in einem anderen Blatt aufging,
- * fuehrt die Adresse dorthin - egal, von welchem Blatt sie kommt. Sonst
- * landete der Link auf seinem alten Blatt, ohne die Option und ohne Hinweis.
+ * RETIRED OPTIONS. A search hit carries its option in the address (`?option=<key>`), and bookmarks
+ * from before R10 keep working (S2). If the option no longer exists because its switch went into
+ * another sheet, the address leads there - whichever sheet it comes from. Otherwise the link landed
+ * on its old sheet without the option and without a hint.
  */
-const RETIRED_SETTINGS_OPTIONS = Object.freeze({
-  // Der zweite An/Aus neben Aktive Module (A7 P1-3): an und aus geht ein
-  // Modul nur dort.
+const RETIRED_SETTINGS_OPTIONS: Readonly<Record<string, SettingsTarget>> = Object.freeze({
+  // The second on/off next to active modules (A7 P1-3): a module is switched on and off only there.
   'settings.rewardsEnableLabel': { path: '/settings/modules/active', section: 'modules-active' },
 });
 
 /**
- * Die Sessions-Tabs von vor dem Blatt-Umbau (2026-06). Historisch: Tab-Name ->
- * Blatt von damals; `currentSettingsPath` hebt es aufs heutige Ziel.
+ * The session tabs from before the sheet rework (2026-06). Historical: tab name -> sheet of that
+ * time; `currentSettingsPath` lifts it to today's target.
  */
-const LEGACY_SETTINGS_PATHS = Object.freeze({
+const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = Object.freeze({
   general: '/settings/personal/appearance',
   meals: '/settings/modules/kitchen',
   budget: '/settings/modules/budget',
-  // Kategorienpflege lebt bewusst im Modul, neben ihren Daten.
+  // Category maintenance deliberately lives in the module, next to its data.
   shopping: '/shopping?manage=categories',
   calendar: '/settings/modules/calendar',
   sync: '/settings/sync/calendar',
@@ -893,53 +999,48 @@ const LEGACY_SETTINGS_PATHS = Object.freeze({
   backup: '/settings/admin/backup',
 });
 
-const isAdminUser = (user) => user?.role === 'admin';
+const isAdminUser = (user: SettingsUser | null | undefined): boolean => user?.role === 'admin';
 
-function sectionVisible(section, user) {
+function sectionVisible(section: SettingsSection, user: SettingsUser | null | undefined): boolean {
   return !section.adminOnly || isAdminUser(user);
 }
 
-/** Die Abschnitte eines Blatts in Anzeigereihenfolge: erst "Fuer mich", dann der Haushalt. */
-export function settingsSheetSections(sheet, user = /** @type {{role?: string} | null} */ (null), { all = false } = {}) {
+/** The sections of a sheet in display order: first "Fuer mich" (for me), then the household. */
+export function settingsSheetSections(sheet: SettingsLeaf | null | undefined, user: SettingsUser | null = null, { all = false }: { all?: boolean } = {}): SettingsSection[] {
   const sections = allSettingsSections().filter((section) => section.sheetId === sheet?.id
     && (all || sectionVisible(section, user)));
   return SETTINGS_SCOPES.flatMap((scope) => sections.filter((section) => section.scope === scope));
 }
 
 /**
- * Ein Modulblatt folgt dem Modulrecht (#1607). Bis dahin fragten die
- * Einstellungen nur nach der Rolle: ein Mitglied mit `health: none` sah das
- * Gesundheitsblatt offen und bedienbar, waehrend die Seitenleiste das Modul
- * laengst nicht mehr zeigte und der Server jeden Aufruf mit 403 abwies.
+ * A module sheet follows the module right (#1607). Until then the settings asked only for the role:
+ * a member with `health: none` saw the health sheet open and operable, while the sidebar had long
+ * stopped showing the module and the server refused every call with 403.
  *
- * `none` blendet aus - dieselbe Auskunft, die der Router fuer die Navigation
- * nimmt (`canAccessNavModule`), also auch dieselben Ausnahmen: Admins und die
- * Uebersicht sind nie gesperrt, ohne geladene Rechte gilt Vollzugriff. `read`
- * bleibt sichtbar; dass die Blaetter dort noch bedienbar sind, ist offen
- * (#1265).
+ * `none` hides - the same answer the router takes for the navigation (`canAccessNavModule`), and
+ * therefore also the same exceptions: admins and the overview are never locked, and without loaded
+ * rights full access applies. `read` stays visible; whether the sheets there are still operable is
+ * open (#1265).
  *
- * Die Kueche hat kein eigenes Recht (sie fasst meals, shopping und pantry
- * zusammen) und bleibt deshalb immer stehen. Das traegt, solange ihr Blatt nur
- * Admin-Abschnitte fuehrt - Admins sind nie eingeschraenkt. Bekommt es einen
- * Abschnitt fuer Mitglieder, braucht es hier die Regel "offen, solange eines
- * der vier Module offen ist".
+ * The kitchen has no right of its own (it combines meals, shopping and pantry) and therefore always
+ * stays. That holds as long as its sheet only shows admin sections - admins are never restricted.
+ * Once it gets a section for members, the rule "open as long as one of the four modules is open" is
+ * needed here.
  */
-function sheetModuleAccessible(sheet) {
+function sheetModuleAccessible(sheet: SettingsLeaf | null | undefined): boolean {
   return !sheet?.module || canAccessNavModule(sheet.module);
 }
 
-function sheetVisible(sheet, user) {
+function sheetVisible(sheet: SettingsLeaf, user: SettingsUser | null | undefined): boolean {
   return sheetModuleAccessible(sheet) && settingsSheetSections(sheet, user).length > 0;
 }
 
-/* DIE MODULBLAETTER FOLGEN DER SEITENLEISTE (R14, A7 P3). Sie standen in
- * der Reihenfolge dieser Datei - Budget vor Gesundheit, Kontakte vor
- * Dokumenten -, waehrend die Seitenleiste daneben Gruppen und die Anordnung
- * des Haushalts zeigt. Dieselbe Sortierung wie dort (sortNavigationItems:
- * Gruppe, dann die gewaehlte Reihenfolge), dieselbe Quelle (der Router haelt
- * sie, `window.yuvomi.moduleOrder`). Ohne Router (Tests) gilt die Reihenfolge
- * dieser Datei innerhalb der Gruppen. */
-function currentModuleOrder() {
+/* THE MODULE SHEETS FOLLOW THE SIDEBAR (R14, A7 P3). They stood in the order of this file - budget
+ * before health, contacts before documents -, while the sidebar next to them shows groups and the
+ * household's arrangement. The same sorting as there (sortNavigationItems: group, then the chosen
+ * order), the same source (the router holds it, `window.yuvomi.moduleOrder`). Without a router
+ * (tests) the order of this file applies within the groups. */
+function currentModuleOrder(): string[] {
   try {
     return globalThis.window?.yuvomi?.moduleOrder?.() ?? [];
   } catch {
@@ -948,11 +1049,11 @@ function currentModuleOrder() {
 }
 
 /**
- * Die Blaetter eines Bereichs, die diese Rolle sieht: erst die allgemeinen,
- * dann die Modulblaetter in der Reihenfolge der Seitenleiste, zuletzt die mit
- * `placement: 'end'` ("Eigenes Modul hinzufuegen" schliesst die Liste ab).
+ * The sheets of an area that this role sees: first the general ones, then the module sheets in the
+ * order of the sidebar, last those with `placement: 'end'` ("Eigenes Modul hinzufuegen" (add own
+ * module) closes the list).
  */
-export function settingsSheetsForDomain(domainId, user, { moduleOrder = currentModuleOrder() } = {}) {
+export function settingsSheetsForDomain(domainId: string, user: SettingsUser | null | undefined, { moduleOrder = currentModuleOrder() }: { moduleOrder?: readonly string[] } = {}): SettingsLeaf[] {
   const visible = allSettingsLeaves().filter((sheet) => sheet.domainId === domainId && sheetVisible(sheet, user));
   const end = visible.filter((sheet) => sheet.placement === 'end');
   const sheets = visible.filter((sheet) => sheet.placement !== 'end');
@@ -964,42 +1065,39 @@ export function settingsSheetsForDomain(domainId, user, { moduleOrder = currentM
   ];
 }
 
-export function filterSettingsDomains(user) {
+export function filterSettingsDomains(user: SettingsUser | null | undefined): SettingsDomain[] {
   return SETTINGS_DOMAINS.filter((domain) => (isAdminUser(user) || !domain.adminOnly)
     && settingsSheetsForDomain(domain.id, user).length > 0);
 }
 
 /**
- * Die verschobenen Alt-Pfade. Der Router muss sie als Routen kennen, sonst
- * matcht ein direkter Aufruf (Bookmark, geteilter Link) ueberhaupt nichts und
- * die Umleitung kaeme nie zum Zug.
+ * The renamed old paths. The router must know them as routes, otherwise a direct call (bookmark,
+ * shared link) matches nothing at all and the redirect would never take effect.
  */
 export const RENAMED_SETTINGS_SOURCE_PATHS = Object.freeze(Object.keys(MOVED_SETTINGS_PATHS));
 
-/** Loest einen verschobenen Pfad auf sein heutiges Blatt auf; sonst unveraendert. */
-export function currentSettingsPath(path) {
+/** Resolves a moved path to its sheet of today; otherwise unchanged. */
+export function currentSettingsPath(path: string): string {
   return MOVED_SETTINGS_PATHS[path]?.path ?? path;
 }
 
-/** Der Abschnitt, auf den ein Alt-Pfad zeigt (oder null). */
-export function movedSettingsSection(path) {
+/** The section that an old path points to (or null). */
+export function movedSettingsSection(path: string): string | null {
   return MOVED_SETTINGS_PATHS[path]?.section ?? null;
 }
 
 /**
- * Die volle neue Adresse eines Alt-Pfads: Blatt + `?section=`, die uebrigen
- * Parameter (OAuth-Ergebnis, `?option=`) bleiben. Ein aufgeloestes Blatt
- * (`modules-options`) folgt einer mitgegebenen Option in den Abschnitt, der sie
- * heute fuehrt - der Suchtreffer von gestern landet an der richtigen Stelle.
- * Eine ausgemusterte Option (RETIRED_SETTINGS_OPTIONS) fuehrt auch von einem
- * lebenden Blatt weg, an den Ort, der sie heute traegt; sie selbst faellt aus
- * der Adresse.
+ * The full new address of an old path: sheet + `?section=`; the remaining parameters (OAuth result,
+ * `?option=`) stay. A resolved sheet (`modules-options`) follows a passed option into the section
+ * that holds it today - yesterday's search hit lands at the right spot. A retired option
+ * (RETIRED_SETTINGS_OPTIONS) also leads away from a living sheet, to the place that carries it
+ * today; the option itself drops out of the address.
  *
- * @param {string} path
- * @param {URLSearchParams|string} [search]
- * @returns {string|null} null, wenn weder Pfad noch Option verschoben sind
+ * @param path the old path
+ * @param search the query string or its parameters
+ * @returns the new address, or null when neither the path nor the option was moved
  */
-export function movedSettingsUrl(path, search = '') {
+export function movedSettingsUrl(path: string, search: URLSearchParams | string = ''): string | null {
   const params = new URLSearchParams(search);
   const option = params.get('option');
   const retired = option ? RETIRED_SETTINGS_OPTIONS[option] : null;
@@ -1011,46 +1109,45 @@ export function movedSettingsUrl(path, search = '') {
     const owner = SETTINGS_SECTIONS.find((section) => (section.options ?? [])
       .some((entry) => (typeof entry === 'string' ? entry : entry.key) === option));
     const sheet = owner && SETTINGS_LEAVES.find((entry) => entry.id === owner.sheetId);
-    if (sheet) target = { path: sheet.path, section: owner.id };
+    if (sheet) target = { path: sheet.path, section: owner!.id };
   }
   params.delete('section');
   const rest = params.toString();
   return `${target.path}?section=${encodeURIComponent(target.section)}${rest ? `&${rest}` : ''}`;
 }
 
-export function findSettingsLeaf(path, user) {
-  const target = currentSettingsPath(path);
+export function findSettingsLeaf(path: string | null | undefined, user: unknown): SettingsLeaf | null {
+  const target = currentSettingsPath(path as string);
   const sheet = allSettingsLeaves().find((entry) => entry.path === target);
-  if (!sheet || !sheetVisible(sheet, user)) return null;
+  if (!sheet || !sheetVisible(sheet, user as SettingsUser | null | undefined)) return null;
   return sheet;
 }
 
-export function settingsOverviewUrl(domainId = null) {
+export function settingsOverviewUrl(domainId: string | null = null): string {
   return domainId
     ? `/settings?view=domain&domain=${encodeURIComponent(domainId)}`
     : '/settings?view=domains';
 }
 
-/** Adresse eines Abschnitts in seinem Blatt. */
-export function settingsSectionUrl(sheet, sectionId) {
+/** Address of a section on its sheet. */
+export function settingsSectionUrl(sheet: SettingsLeaf, sectionId: string): string {
   return `${sheet.path}?section=${encodeURIComponent(sectionId)}`;
 }
 
-/** Ab wie vielen Abschnitten ein Blatt Sprungmarken fuehrt: MEHR als drei. */
+/** From how many sections a sheet shows jump marks: MORE than three. */
 export const SHEET_JUMP_MIN_SECTIONS = 4;
 
 /**
- * Die Sprungmarken eines Blatts: je sichtbarem Abschnitt Id, Name und Adresse.
+ * The jump marks of a sheet: per visible section its id, name and address.
  *
- * NUR FUER LANGE BLAETTER (Critique 2026-10-05, R16). Das Kalender-Blatt mass
- * mobil 4319px, fuenf Abschnitte untereinander; das Sprungziel `?section=` gab
- * es laengst, aber keinen Weg dorthin, der im Blatt steht. Drei Abschnitte
- * sind ein Blick - darunter gibt es keine Marken, sonst stuende vor jedem
- * kurzen Blatt eine Navigation, die laenger ist als ihr Weg.
+ * ONLY FOR LONG SHEETS (critique 2026-10-05, R16). The calendar sheet measured 4319px on mobile, with
+ * five sections one below the other. The jump target `?section=` existed, but there was no way to it
+ * that stands in the sheet. Three sections are one glance - below that there are no marks, otherwise
+ * every short sheet would get a navigation that is longer than its path.
  *
- * @returns {Array<{ id: string, labelKey: string, url: string }>}
+ * @returns the id, label key and address of each section; empty for short sheets
  */
-export function settingsSheetJumpTargets(sheet, user = null) {
+export function settingsSheetJumpTargets(sheet: SettingsLeaf, user: SettingsUser | null = null): Array<{ id: string; labelKey?: string; url: string }> {
   const sections = settingsSheetSections(sheet, user);
   if (sections.length < SHEET_JUMP_MIN_SECTIONS) return [];
   return sections.map((section) => ({
@@ -1061,32 +1158,31 @@ export function settingsSheetJumpTargets(sheet, user = null) {
 }
 
 /**
- * Das Blatt, das am Desktop vorgewaehlt wird, wenn die Adresse keines nennt
- * (S3): das erste sichtbare des gewuenschten Bereichs, sonst das erste
- * ueberhaupt.
+ * The sheet that is preselected on desktop when the address names none (S3): the first visible one of
+ * the wanted area, otherwise the first one at all.
  */
-export function firstSettingsSheet(user, domainId = null) {
+export function firstSettingsSheet(user: SettingsUser | null | undefined, domainId: string | null = null): SettingsLeaf | null {
   const domains = filterSettingsDomains(user);
   const domain = domains.find((entry) => entry.id === domainId) ?? domains[0];
   return domain ? settingsSheetsForDomain(domain.id, user)[0] ?? null : null;
 }
 
-export function resolveSettingsDestination(path, user, storedPath) {
+export function resolveSettingsDestination(path: string, user: SettingsUser | null | undefined, storedPath?: string | null): string {
   if (path !== '/settings') return findSettingsLeaf(path, user)?.path ?? '/settings/personal/account';
   return findSettingsLeaf(storedPath, user)?.path ?? '/settings/personal/account';
 }
 
-export function migrateLegacySettingsTab(value) {
-  const legacy = LEGACY_SETTINGS_PATHS[value];
-  // Die Tabelle bleibt historisch (Tab-Name -> Blatt von damals); dass ein Blatt
-  // seither weitergezogen ist, weiss nur `currentSettingsPath`.
+export function migrateLegacySettingsTab(value: string | null | undefined): string | null {
+  const legacy = LEGACY_SETTINGS_PATHS[value as string];
+  // The table stays historical (tab name -> sheet of that time); that a sheet has been moved on since,
+  // only `currentSettingsPath` knows.
   return legacy ? currentSettingsPath(legacy) : null;
 }
 
-export function readStoredSettingsDestination(user, storage = sessionStorage) {
+export function readStoredSettingsDestination(user: SettingsUser | null | undefined, storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = sessionStorage): string | null {
   const current = storage.getItem(SETTINGS_STORAGE_KEY);
-  // Den kanonischen Pfad zurueckgeben, nicht den gespeicherten: ein vor dem
-  // IA-Umbau abgelegtes Ziel soll am neuen Ort landen, nicht auf der alten URL.
+  // Return the canonical path, not the stored one: a target stored before the IA rework should land at
+  // the new place, not on the old URL.
   const leaf = findSettingsLeaf(current, user);
   if (leaf) return leaf.path;
   const legacy = storage.getItem(LEGACY_SETTINGS_STORAGE_KEY);
@@ -1098,110 +1194,103 @@ export function readStoredSettingsDestination(user, storage = sessionStorage) {
     }
     return migrated;
   }
-  // `null` statt eines erfundenen Ziels: wer noch nie in den Einstellungen war,
-  // hat kein "zuletzt besuchtes Blatt" (Critique 2026-07-27). Der Aufrufer
-  // entscheidet (mobil die Uebersicht, am Desktop das erste Blatt).
+  // `null` instead of an invented target: whoever has never been in the settings has no "last visited
+  // sheet" (critique 2026-07-27). The caller decides (on mobile the overview, on desktop the first sheet).
   return null;
 }
 
 /**
- * DIESER EINTRAG ZEIGTE DIE UEBERSICHT (Critique R22, D2). Das zuletzt
- * besuchte Blatt wird nur beim Einstieg von aussen wiederhergestellt; ein
- * Zurueck auf einen Eintrag, der die Uebersicht zeigte, folgt der Adresse.
- * Vorher sprang Zurueck aus einem Blatt auf `/settings` - und die
- * Wiederherstellung schickte sofort wieder ins Blatt: Uebersicht ->
- * Darstellung -> Zurueck blieb auf /settings/personal/appearance (gemessen
- * mobil, a5 P1). Der Merker steht im History-State, nicht im Speicher: er
- * gilt genau fuer diesen Eintrag und ueberlebt ein Neuladen. Der uebrige
- * State (`path`, `scrollKey`) bleibt.
+ * THIS ENTRY SHOWED THE OVERVIEW (critique R22, D2). The last visited sheet is restored only when
+ * entering from outside; a back navigation to an entry that showed the overview follows the address.
+ * Before, going back from a sheet jumped to `/settings` - and the restoration immediately sent it back
+ * into the sheet: overview -> appearance -> back stayed on /settings/personal/appearance (measured on
+ * mobile, a5 P1). The mark sits in the history state, not in storage: it applies exactly to this entry
+ * and survives a reload. The rest of the state (`path`, `scrollKey`) stays.
  */
 export const SETTINGS_OVERVIEW_MARK = 'settingsOverview';
 
-export function settingsOverviewShown(state) {
+export function settingsOverviewShown(state: Record<string, unknown> | null | undefined): boolean {
   return Boolean(state && typeof state === 'object' && state[SETTINGS_OVERVIEW_MARK] === true);
 }
 
-export function withSettingsOverviewMark(state) {
+export function withSettingsOverviewMark(state: Record<string, unknown> | null | undefined): Record<string, unknown> {
   return { ...(state && typeof state === 'object' ? state : {}), [SETTINGS_OVERVIEW_MARK]: true };
 }
 
 /**
- * Merkt den laufenden Eintrag als Uebersicht - nur, solange er `/settings`
- * IST: am Desktop hat preselectSheet() die Adresse schon auf das erste Blatt
- * gestellt, dann ist der Eintrag keine Uebersicht mehr.
+ * Marks the current entry as the overview - only while it IS `/settings`: on desktop preselectSheet()
+ * has already set the address to the first sheet, and then the entry is no longer an overview.
  */
-export function markSettingsOverviewEntry(hist = globalThis.history, loc = globalThis.location) {
+export function markSettingsOverviewEntry(
+  hist: Pick<History, 'state' | 'replaceState'> | null | undefined = globalThis.history,
+  loc: Pick<Location, 'pathname'> | null | undefined = globalThis.location,
+): void {
   if (!hist || loc?.pathname !== '/settings' || settingsOverviewShown(hist.state)) return;
   try {
     hist.replaceState(withSettingsOverviewMark(hist.state), '');
   } catch {
-    // Ohne Merker stellt ein spaeteres Zurueck wieder her - wie bisher.
+    // Without the mark, a later back navigation restores the sheet - as before.
   }
 }
 
 /**
- * Vergleichsform der Suche: Kleinschreibung, Diakritika weg, damit "wetter"
- * auch "Wetter" findet und "prazdniny" auch "prázdniny".
+ * Comparison form of the search: lower case, diacritics removed, so that "wetter" also finds "Wetter"
+ * and "prazdniny" also "prázdniny".
  */
-export function normalizeSettingsSearch(value) {
+export function normalizeSettingsSearch(value: string | null | undefined): string {
   return String(value ?? '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '');
 }
 
-/** Eine Option aus `options` in einheitlicher Form. */
-function optionEntry(option) {
+/** One option from `options`, in a uniform form. */
+function optionEntry(option: SettingsOption): SettingsOptionEntry {
   return typeof option === 'string'
     ? { key: option, also: [], terms: [] }
     : { key: option.key, also: option.also ?? [], terms: option.terms ?? [], synonyms: option.synonyms ?? null };
 }
 
 /**
- * Stichwortsuche ueber Blaetter, ihre Abschnitte UND deren einzelne Optionen -
- * die EINE Suche der Einstellungen, von der Wurzel (Kopf-Suche) und der
- * Seitenleiste gleich benutzt. Rein und ohne DOM: `translate` kommt vom
- * Aufrufer (im Browser `t`, im Test das de-Locale).
+ * Keyword search across sheets, their sections AND their individual options - THE ONE search of the
+ * settings, used by the root (header search) and the sidebar alike. Pure and without DOM: `translate`
+ * comes from the caller (in the browser `t`, in the test the de locale).
  *
- * Ein Blatt trifft ueber Titel, Beschreibung und Bereich; ein Abschnitt ueber
- * den Namen und die Beschreibung des frueheren Blatts ("Feed-Abos"), sofern er
- * nicht schon ueber sein Blatt trifft; eine Option ueber ihre Beschriftung,
- * ihre `also`-Schluessel und ihre `terms`.
+ * A sheet hits via title, description and area; a section via the name and the description of the
+ * earlier sheet ("Feed-Abos"), provided it does not already hit via its sheet; an option via its
+ * label, its `also` keys and its `terms`.
  *
- * @param {string} query
- * @param {{ user?: object, translate: (key: string) => string }} opts
- * @returns {{ leaves: object[], sections: { leaf: object, section: object, label: string }[],
- *   options: { leaf: object, section: object, key: string, label: string }[] }}
+ * @param query the search text
+ * @param opts.user the signed-in user, or null
+ * @param opts.translate i18n lookup
  */
-export function searchSettings(query, { user, translate }) {
+export function searchSettings(query: string | null | undefined, { user, translate }: { user?: SettingsUser | null; translate: (key: string) => string }): SettingsSearchHits {
   const needle = normalizeSettingsSearch(String(query ?? '').trim());
   if (!needle) return { leaves: [], sections: [], options: [] };
-  const domainLabels = new Map(filterSettingsDomains(user).map((domain) => [domain.id, translate(domain.labelKey)]));
+  const domainLabels = new Map(filterSettingsDomains(user).map((domain): [string, string] => [domain.id, translate(domain.labelKey)]));
   const visible = allSettingsLeaves().filter((leaf) => domainLabels.has(leaf.domainId) && sheetVisible(leaf, user));
-  const hit = (text) => normalizeSettingsSearch(text).includes(needle);
+  const hit = (text: string) => normalizeSettingsSearch(text).includes(needle);
 
   const leaves = visible.filter((leaf) => hit(
     `${settingsLeafLabel(leaf, translate)} ${settingsLeafDescription(leaf, translate)} ${domainLabels.get(leaf.domainId)}`,
   ));
   const leafIds = new Set(leaves.map((leaf) => leaf.id));
 
-  const sections = [];
-  const options = [];
+  const sections: SettingsSectionHit[] = [];
+  const options: SettingsOptionHit[] = [];
   for (const leaf of visible) {
     for (const section of settingsSheetSections(leaf, user)) {
-      const label = leaf.extensionModule ? settingsLeafLabel(leaf, translate) : translate(section.labelKey);
-      // Ein Abschnitt, der sein Blatt IST (Konto, Haushalt), traegt denselben
-      // Namen - der Treffer staende doppelt da.
+      const label = leaf.extensionModule ? settingsLeafLabel(leaf, translate) : translate(section.labelKey!);
+      // A section that IS its sheet (account, household) carries the same name - the hit would appear twice.
       if (!leafIds.has(leaf.id) && section.id !== leaf.id
-        && hit(`${label} ${leaf.extensionModule ? settingsLeafDescription(leaf, translate) : translate(section.descriptionKey)}`)) {
+        && hit(`${label} ${leaf.extensionModule ? settingsLeafDescription(leaf, translate) : translate(section.descriptionKey!)}`)) {
         sections.push({ leaf, section, label });
       }
       for (const option of (section.options ?? []).map(optionEntry)) {
         const optionLabel = translate(option.key);
-        // SYNONYME (R23 S10, Critique G6 P3 "Suche ohne Synonyme"): "Dark
-        // Mode" fand kein "Design", "Kennwort" kein "Passwort aendern". Ein
-        // Schluessel je Option mit den Woertern, die Menschen in DIESER
-        // Sprache dafuer tippen - uebersetzt, anders als `terms`.
+        // SYNONYMS (R23 S10, critique G6 P3 "search without synonyms"): "Dark Mode" found no "Design",
+        // and "Kennwort" (password) found no "Passwort aendern" (change password). One key per option,
+        // with the words people type for it in THIS language - translated, unlike `terms`.
         const haystack = [optionLabel, ...option.also.map(translate), ...option.terms, option.synonyms ? translate(option.synonyms) : ''].join(' ');
         if (hit(haystack)) options.push({ leaf, section, key: option.key, label: optionLabel });
       }
@@ -1211,29 +1300,27 @@ export function searchSettings(query, { user, translate }) {
 }
 
 /**
- * DER TREFFER, DER SO HEISST, STEHT VORN (Critique R24, G6-Einst-P3-5). "passwort"
- * fand die Blaetter Konto und E-Mail (SMTP) ueber ihre Beschreibung und reihte
- * die Option "Passwort aendern" dahinter - die Zeile, die genau so heisst wie
- * das Gesuchte, stand zuletzt. Rang 0: die Beschriftung beginnt mit dem
- * Begriff, 1: sie enthaelt ihn, 2: nur Beschreibung, Bereich oder Synonym.
- * Innerhalb eines Rangs bleibt die Reihenfolge (Blatt, Abschnitt, Option).
+ * THE HIT THAT IS CALLED SO COMES FIRST (critique R24, G6-Einst-P3-5). "passwort" found the sheets
+ * Konto and E-Mail (SMTP) via their description and listed the option "Passwort aendern" behind
+ * them - the row that is named exactly like the search term stood last. Rank 0: the label starts with
+ * the term; 1: it contains it; 2: only description, area or synonym. Within a rank the order stays
+ * (sheet, section, option).
  *
- * @param {{ leaves: object[], sections: object[], options: object[] }} hits  aus searchSettings
- * @param {string} query
- * @param {(key: string) => string} translate
- * @returns {{ kind: 'leaf'|'section'|'option', rank: number, label: string, leaf: object, section?: object, key?: string }[]}
+ * @param hits the result of searchSettings
+ * @param query the search text
+ * @param translate i18n lookup
  */
-export function orderSettingsHits(hits, query, translate) {
+export function orderSettingsHits(hits: SettingsSearchHits, query: string | null | undefined, translate: (key: string) => string): SettingsHit[] {
   const needle = normalizeSettingsSearch(String(query ?? '').trim());
-  const rank = (label) => {
+  const rank = (label: string) => {
     const text = normalizeSettingsSearch(label);
     if (needle && text.startsWith(needle)) return 0;
     return needle && text.includes(needle) ? 1 : 2;
   };
   const all = [
-    ...hits.leaves.map((leaf) => ({ kind: 'leaf', leaf, label: settingsLeafLabel(leaf, translate) })),
-    ...hits.sections.map(({ leaf, section, label }) => ({ kind: 'section', leaf, section, label })),
-    ...hits.options.map(({ leaf, section, key, label }) => ({ kind: 'option', leaf, section, key, label })),
+    ...hits.leaves.map((leaf) => ({ kind: 'leaf' as const, leaf, label: settingsLeafLabel(leaf, translate) })),
+    ...hits.sections.map(({ leaf, section, label }) => ({ kind: 'section' as const, leaf, section, label })),
+    ...hits.options.map(({ leaf, section, key, label }) => ({ kind: 'option' as const, leaf, section, key, label })),
   ];
   return all
     .map((hit, index) => ({ ...hit, rank: rank(hit.label), index }))
@@ -1241,7 +1328,7 @@ export function orderSettingsHits(hits, query, translate) {
     .map(({ index, ...hit }) => hit);
 }
 
-/** Sprungziel eines Options-Treffers: das Blatt, mit der Option als Anker. */
-export function settingsOptionUrl(leaf, key) {
-  return `${leaf.path}?option=${encodeURIComponent(key)}`;
+/** Jump target of an option hit: the sheet, with the option as its anchor. */
+export function settingsOptionUrl(leaf: SettingsLeaf, key: string | undefined): string {
+  return `${leaf.path}?option=${encodeURIComponent(key as string)}`;
 }

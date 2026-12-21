@@ -133,11 +133,12 @@ test('mit Passwort bleibt die Karte, samt Formular und aktuellem Passwort', () =
 // (3) Was die Seite sonst noch ueber das Passwort sagt.
 // --------------------------------------------------------------------------
 
-const { SETTINGS_LEAVES, settingsLeafDescription } = await import('../public/settings/registry.js');
+const { SETTINGS_LEAVES, settingsLeafDescription } = await import('../public/settings/registry.ts');
 const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 
 test('die Unterzeile nennt fuer ein Konto ohne Passwort kein Passwort', () => {
   const leaf = SETTINGS_LEAVES.find((l) => l.id === 'personal-account');
+  assert.ok(leaf);
   const key = (k) => k;
   assert.equal(settingsLeafDescription(leaf, key, { sso_only: true }), 'settings.pageAccountDescriptionSsoOnly');
   for (const user of [{ sso_only: false }, {}, null, undefined]) {
@@ -145,6 +146,7 @@ test('die Unterzeile nennt fuer ein Konto ohne Passwort kein Passwort', () => {
   }
   // Ein anderes Blatt bleibt unberuehrt, auch fuer ein SSO-Konto.
   const other = SETTINGS_LEAVES.find((l) => l.id === 'personal-appearance');
+  assert.ok(other);
   assert.equal(settingsLeafDescription(other, key, { sso_only: true }), other.descriptionKey);
   assert.equal(typeof de.settings.pageAccountDescriptionSsoOnly, 'string');
   assert.doesNotMatch(de.settings.pageAccountDescriptionSsoOnly, /Passwort/);
