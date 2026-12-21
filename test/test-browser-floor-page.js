@@ -21,9 +21,12 @@
  *   5. beide Seiten stehen mit precache auf der Kopierliste;
  *   6. ihre gespiegelten Token-Werte sind die von tokens.css (die Ausnahme
  *      "Werte inline" hat ein Verfallsdatum an beiden Enden: der Anlass - kein
- *      App-Stylesheet - und die Gleichheit der Werte).
+ *      App-Stylesheet - und die Gleichheit der Werte);
+ *   7. die Skripte der Hinweisseite und der blockierende Kopf von index.html
+ *      laufen in einer ES5-Welt (node:vm ohne jede API ueber ES5) bis zum Ende
+ *      durch - die Syntax haelt acorn, die APIs dieser Lauf.
  * Ausfuehren: npm run test:browser-floor-page
- * Abhaengigkeiten: acorn (devDependency); liest Quelltexte, fuehrt die Probe in node:vm aus
+ * Abhaengigkeiten: acorn (devDependency); liest Quelltexte, fuehrt die Skripte in node:vm aus
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -207,6 +210,207 @@ test('keine Umleitungsschleife: jeder Browser kommt nach hoechstens einem Sprung
 const scriptTags = (html) => [...withoutHtmlComments(html).matchAll(/<script\b[^>]*>/gi)].map((m) => m[0]);
 /** @param {string} tag */
 const srcOf = (tag) => tag.match(/\bsrc=["']([^"']+)["']/)?.[1] ?? null;
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * Unter der Untergrenze: die Skripte als Programm in einer ES5-Welt
+ * ────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Was eine ES5-Engine (samt ECMA-402 erster Ausgabe) kennt, je Objekt die
+ * eigenen Namen. Alles andere entfernt der Lauf unten aus dem node:vm-Kontext,
+ * bevor ein Skript laeuft: Map, Set, WeakMap, Promise, Symbol, Proxy, Reflect,
+ * globalThis, Array.from/of, Object.assign/entries/values/hasOwn,
+ * [].includes/find, ''.includes/startsWith/padStart, formatToParts ... Ein
+ * Skript, das eines davon braucht, wirft dort - wie im alten Browser.
+ * Syntax prueft acorn oben; das hier prueft die APIs.
+ */
+const ES5_OWN = {
+  '': ['NaN', 'Infinity', 'undefined', 'eval', 'parseInt', 'parseFloat', 'isNaN', 'isFinite', 'decodeURI',
+    'decodeURIComponent', 'encodeURI', 'encodeURIComponent', 'escape', 'unescape', 'Object', 'Function', 'Array',
+    'String', 'Boolean', 'Number', 'Math', 'Date', 'RegExp', 'Error', 'EvalError', 'RangeError', 'ReferenceError',
+    'SyntaxError', 'TypeError', 'URIError', 'JSON', 'Intl'],
+  Object: ['length', 'name', 'prototype', 'getPrototypeOf', 'getOwnPropertyDescriptor', 'getOwnPropertyNames', 'create',
+    'defineProperty', 'defineProperties', 'seal', 'freeze', 'preventExtensions', 'isSealed', 'isFrozen', 'isExtensible', 'keys'],
+  'Object.prototype': ['constructor', 'toString', 'toLocaleString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf',
+    'propertyIsEnumerable', '__proto__', '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__'],
+  Function: ['length', 'name', 'prototype'],
+  'Function.prototype': ['length', 'name', 'constructor', 'toString', 'apply', 'call', 'bind', 'arguments', 'caller'],
+  Array: ['length', 'name', 'prototype', 'isArray'],
+  'Array.prototype': ['length', 'constructor', 'toString', 'toLocaleString', 'concat', 'join', 'pop', 'push', 'reverse',
+    'shift', 'slice', 'sort', 'splice', 'unshift', 'indexOf', 'lastIndexOf', 'every', 'some', 'forEach', 'map', 'filter',
+    'reduce', 'reduceRight'],
+  String: ['length', 'name', 'prototype', 'fromCharCode'],
+  'String.prototype': ['length', 'constructor', 'toString', 'valueOf', 'charAt', 'charCodeAt', 'concat', 'indexOf',
+    'lastIndexOf', 'localeCompare', 'match', 'replace', 'search', 'slice', 'split', 'substring', 'substr', 'toLowerCase',
+    'toLocaleLowerCase', 'toUpperCase', 'toLocaleUpperCase', 'trim'],
+  Boolean: ['length', 'name', 'prototype'],
+  'Boolean.prototype': ['constructor', 'toString', 'valueOf'],
+  Number: ['length', 'name', 'prototype', 'MAX_VALUE', 'MIN_VALUE', 'NaN', 'NEGATIVE_INFINITY', 'POSITIVE_INFINITY'],
+  'Number.prototype': ['constructor', 'toString', 'toLocaleString', 'valueOf', 'toFixed', 'toExponential', 'toPrecision'],
+  Math: ['E', 'LN10', 'LN2', 'LOG2E', 'LOG10E', 'PI', 'SQRT1_2', 'SQRT2', 'abs', 'acos', 'asin', 'atan', 'atan2', 'ceil',
+    'cos', 'exp', 'floor', 'log', 'max', 'min', 'pow', 'random', 'round', 'sin', 'sqrt', 'tan'],
+  Date: ['length', 'name', 'prototype', 'parse', 'UTC', 'now'],
+  'Date.prototype': ['constructor', 'toString', 'toDateString', 'toTimeString', 'toLocaleString', 'toLocaleDateString',
+    'toLocaleTimeString', 'valueOf', 'getTime', 'getFullYear', 'getUTCFullYear', 'getMonth', 'getUTCMonth', 'getDate',
+    'getUTCDate', 'getDay', 'getUTCDay', 'getHours', 'getUTCHours', 'getMinutes', 'getUTCMinutes', 'getSeconds',
+    'getUTCSeconds', 'getMilliseconds', 'getUTCMilliseconds', 'getTimezoneOffset', 'setTime', 'setMilliseconds',
+    'setUTCMilliseconds', 'setSeconds', 'setUTCSeconds', 'setMinutes', 'setUTCMinutes', 'setHours', 'setUTCHours',
+    'setDate', 'setUTCDate', 'setMonth', 'setUTCMonth', 'setFullYear', 'setUTCFullYear', 'toUTCString', 'toISOString',
+    'toJSON', 'getYear', 'setYear', 'toGMTString'],
+  RegExp: ['length', 'name', 'prototype'],
+  // source/global/ignoreCase/multiline waren in ES5 Eigenschaften der Instanz, heute Getter am Prototyp.
+  'RegExp.prototype': ['constructor', 'exec', 'test', 'toString', 'compile', 'source', 'global', 'ignoreCase', 'multiline'],
+  JSON: ['parse', 'stringify'],
+  Intl: ['Collator', 'NumberFormat', 'DateTimeFormat'],
+  'Intl.DateTimeFormat': ['length', 'name', 'prototype', 'supportedLocalesOf'],
+  'Intl.DateTimeFormat.prototype': ['constructor', 'format', 'resolvedOptions'],
+};
+
+/**
+ * Laeuft im Kontext, bevor ein Skript laeuft: entfernt, was ES5_OWN nicht
+ * nennt, und legt danach die Stubs der Seite an - mit den Intrinsics, die
+ * dann noch da sind (ein Stub aus dem Wirt braechte dessen Array.prototype
+ * mit includes und Co. mit).
+ */
+const STRIP_TO_ES5 = `(function (g, own) {
+  function path(name) { var o = g; var parts = name ? name.split('.') : []; for (var i = 0; i < parts.length; i++) o = o[parts[i]]; return o; }
+  var names = Object.keys(own);
+  // Tiefe zuerst: 'Intl.DateTimeFormat.prototype' vor 'Intl', solange der Weg noch steht.
+  names.sort(function (a, b) { return b.split('.').length - a.split('.').length; });
+  for (var n = 0; n < names.length; n++) {
+    var target = path(names[n]);
+    var keep = own[names[n]];
+    var props = Object.getOwnPropertyNames(target);
+    for (var p = 0; p < props.length; p++) {
+      if (keep.indexOf(props[p]) === -1 && props[p] !== '__STUBS__') delete target[props[p]];
+    }
+  }
+})(this, __ES5_OWN__);`;
+
+/**
+ * Die Seite fuer die Skripte: <html> mit Attributen, ein Storage, Metas,
+ * navigator, location. Alles ES5, im Kontext gebaut. `calls` sammelt, was die
+ * Skripte taten, als Nachweis, dass sie bis zum Ende liefen.
+ */
+const PAGE_STUBS = `(function (g, page) {
+  var calls = [];
+  function attrs(initial) {
+    var a = {};
+    for (var k in initial) a[k] = initial[k];
+    return {
+      hasAttribute: function (n) { return Object.prototype.hasOwnProperty.call(a, n); },
+      getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(a, n) ? a[n] : null; },
+      setAttribute: function (n, v) { a[n] = String(v); calls.push('attr ' + n + '=' + String(v)); },
+      removeAttribute: function (n) { delete a[n]; calls.push('attr -' + n); },
+    };
+  }
+  function storage(initial) {
+    var data = {}; var keys = [];
+    for (var k in initial) { data[k] = initial[k]; keys.push(k); }
+    return {
+      get length() { return keys.length; },
+      key: function (i) { return i < keys.length ? keys[i] : null; },
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null; },
+      setItem: function (k, v) { if (!Object.prototype.hasOwnProperty.call(data, k)) keys.push(k); data[k] = String(v); calls.push('set ' + k); },
+      removeItem: function (k) { delete data[k]; var i = keys.indexOf(k); if (i !== -1) keys.splice(i, 1); calls.push('remove ' + k); },
+    };
+  }
+  var html = attrs(page.htmlAttrs);
+  html.lang = page.lang;
+  html.dir = '';
+  var themeMetas = [attrs({ content: '#F5F3ED' }), attrs({ content: '#191816' })];
+  var copies = [attrs({ lang: 'de', 'data-title': 'Browser zu alt' }), attrs({ lang: 'en', 'data-title': 'Browser too old' })];
+  var colorScheme = attrs({ content: 'light dark' });
+  var doc = {
+    documentElement: html,
+    title: '',
+    head: { appendChild: function (el) { calls.push('head ' + el.rel + ' ' + el.href); } },
+    createElement: function (tag) { return { tagName: tag }; },
+    querySelector: function (sel) { return sel === 'meta[name="color-scheme"]' ? colorScheme : null; },
+    querySelectorAll: function (sel) {
+      if (sel === 'meta[name="theme-color"]') return themeMetas;
+      if (sel === '.copy[data-title]') return copies;
+      return [];
+    },
+  };
+  g.window = g;
+  g.document = doc;
+  g.location = { pathname: page.pathname, replace: function (url) { calls.push('replace ' + url); } };
+  g.navigator = { languages: page.languages, language: page.languages[0] };
+  g.localStorage = storage(page.storage);
+  g.sessionStorage = storage({});
+  g.__STUBS__ = { calls: calls, html: html, doc: doc };
+})(this, __PAGE__);`;
+
+/**
+ * Laedt Skripte nacheinander in einer ES5-Welt, wie ein alter Browser die Seite.
+ * Wirft eines, scheitert der Lauf mit Datei und Meldung.
+ * @param {string[]} scripts  Pfade unter public/, in der Reihenfolge der Seite
+ * @param {{ pathname: string, htmlAttrs: Record<string, string>, lang: string, languages: string[], storage: Record<string, string> }} page
+ * @returns {{ calls: string[], lang: string, title: string }}
+ */
+function runBelowFloor(scripts, page) {
+  const context = createContext({});
+  runInContext(STRIP_TO_ES5.replace('__ES5_OWN__', JSON.stringify(ES5_OWN)), context);
+  runInContext(PAGE_STUBS.replace('__PAGE__', JSON.stringify(page)), context);
+  // Die Welt ist wirklich ES5 - sonst prueft der Lauf nichts.
+  const leaks = runInContext(`[typeof Map, typeof Set, typeof WeakMap, typeof Promise, typeof Symbol, typeof Proxy,
+    typeof Reflect, typeof globalThis, typeof Array.from, typeof Object.assign, typeof Object.entries, typeof Object.hasOwn,
+    typeof [].includes, typeof [].find, typeof ''.includes, typeof ''.startsWith,
+    typeof Intl.DateTimeFormat.prototype.formatToParts].join()`, context);
+  assert.equal(leaks, Array(17).fill('undefined').join(), 'der Kontext traegt noch APIs ueber ES5');
+  for (const src of scripts) {
+    try {
+      runInContext(read(`public/${src}`), context, { filename: src });
+    } catch (error) {
+      assert.fail(`${src} wirft in einem Browser unter der Untergrenze: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`);
+    }
+  }
+  /** @type {{ calls: string[], html: { lang: string }, doc: { title: string } }} */
+  const stubs = runInContext('__STUBS__', context);
+  return { calls: [...stubs.calls], lang: stubs.html.lang, title: stubs.doc.title };
+}
+
+/** Ein Geraet, das jeden Zweig der Skripte nimmt: Altschluessel, Thema, Wand, Schoner. */
+const BUSY_STORAGE = {
+  'oikos-theme': 'dark',
+  'yuvomi-theme': 'dark',
+  'yuvomi-wall-mode': '1',
+  'yuvomi-night-hours': '22-6',
+  'yuvomi-timezone': 'Europe/Berlin',
+  'yuvomi-screensaver-idle': '300',
+};
+
+test('unter der Untergrenze: die Skripte der Hinweisseite laufen ohne jede API ueber ES5 durch', () => {
+  // Die Hinweisseite ist genau fuer diese Browser da: dort laufen alle fuenf.
+  const notice = scriptTags(withoutHtmlComments(read(NOTICE))).map(srcOf).map((src) => String(src).slice(1));
+  const run = runBelowFloor(notice, {
+    pathname: NOTICE_URL,
+    htmlAttrs: { [NOTICE_FLAG]: '', 'data-no-locale-preload': '' },
+    lang: 'en',
+    languages: ['de-AT', 'en'],
+    storage: BUSY_STORAGE,
+  });
+  assert.equal(run.lang, 'de', 'lang-init lief bis zum Ende');
+  assert.equal(run.title, 'Browser zu alt', 'static-page-title lief bis zum Ende');
+  assert.ok(run.calls.includes('attr data-theme=dark'), `theme-init lief bis zum Ende: ${run.calls.join(', ')}`);
+  assert.ok(run.calls.includes('attr data-screensaver-idle=300'), 'theme-init lief bis zum letzten Block');
+  assert.ok(!run.calls.some((c) => c.startsWith('replace ')), 'die Probe bleibt auf der Hinweisseite stehen');
+});
+
+test('unter der Untergrenze: der Kopf von index.html laeuft durch, bis die Probe umleitet', () => {
+  // Bis die Navigation greift, laufen die Skripte danach weiter: night-hours,
+  // theme-init, lang-init, boot-fetch (ohne fetch kehrt es um). Werfen darf keines.
+  const head = scriptTags(withoutHtmlComments(read('public/index.html')))
+    .filter((tag) => !/type="module"|\bdefer\b/i.test(tag)).map(srcOf).map((src) => String(src).slice(1));
+  assert.deepEqual(head, ['browser-floor.js', 'night-hours.js', 'theme-init.js', 'lang-init.js', 'boot-fetch.js'],
+    'die blockierenden Skripte von index.html - ein neues gehoert in diesen Lauf');
+  const run = runBelowFloor(head, { pathname: '/', htmlAttrs: {}, lang: 'de', languages: ['fr-CA'], storage: BUSY_STORAGE });
+  assert.deepEqual(run.calls.filter((c) => c.startsWith('replace ')), [`replace ${NOTICE_URL}`], 'die Probe leitet genau einmal um');
+  assert.ok(run.calls.includes('attr data-wall-mode='), `theme-init nahm den Wand-Zweig: ${run.calls.join(', ')}`);
+  assert.ok(run.calls.includes('head preload /locales/fr.json'), `lang-init lief bis zum Vorab-Hinweis: ${run.calls.join(', ')}`);
+  assert.equal(run.lang, 'fr');
+});
 
 test('index.html und offline.html laden die Probe vor jedem anderen Skript, klassisch und blockierend', () => {
   for (const file of ['public/index.html', 'public/offline.html']) {

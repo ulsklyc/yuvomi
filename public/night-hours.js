@@ -148,4 +148,7 @@
     hourIn: hourIn,
     isNight: isNight,
   });
-})(globalThis);
+// globalThis ist ES2020; die Hinweisseite laedt diese Datei gerade in Browsern
+// ohne es. Dort ist `this` hier oben das window des klassischen Skripts; als
+// Modul (utils/night-hours.js) gibt es globalThis immer.
+})(typeof globalThis !== 'undefined' ? globalThis : this);
