@@ -93,7 +93,7 @@ import '/components/datepicker.js';
 import { NAV_ICONS, MODULE_ICON, moduleIconEl } from '/nav-icons.js';
 import {
   RENAMED_SETTINGS_SOURCE_PATHS, SETTINGS_LEAVES, extensionSettingsPaths, findSettingsLeaf, setExtensionSettingsModules, settingsLeafLabel, searchSettings, settingsOptionUrl, settingsSectionUrl,
-} from '/settings/registry.js';
+} from '/settings/registry.ts';
 import {
   NAV_SECTION,
   navSectionEntryCounts,
@@ -6014,7 +6014,7 @@ shellNavigation.registerNavigation({
 shellModules.registerModules({
   isModuleDisabled,
   // Die Anordnung der Seitenleiste, fuer die Modulblaetter der Einstellungen
-  // (settings/registry.js, settingsSheetsForDomain) - eine Reihenfolge, zwei Orte.
+  // (settings/registry.ts, settingsSheetsForDomain) - eine Reihenfolge, zwei Orte.
   moduleOrder: () => _moduleOrder.slice(),
   setDisabledModules,
   setHiddenModules,

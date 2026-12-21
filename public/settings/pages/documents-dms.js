@@ -8,7 +8,7 @@ import {
   createRetryState,
   createStatusSummary,
   settingRowHtml,
-} from '/settings/components.js';
+} from '/settings/components.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
 

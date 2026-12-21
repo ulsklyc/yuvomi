@@ -8,7 +8,7 @@ import {
   createStatusSummary,
   settingRowHtml,
   settingSwitchRowHtml,
-} from '/settings/components.js';
+} from '/settings/components.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
 import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.js';

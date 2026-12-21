@@ -17,7 +17,7 @@ import { nightHourOptions } from '/settings/night-hour-options.ts';
 import { dateTimeText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';
 import { confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { hintFoldHtml, settingRowHtml, settingSwitchRowHtml } from '/settings/components.js';
+import { hintFoldHtml, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { DISPLAY_DEVICE_DEFAULTS, DISPLAY_IDLE_STEPS, normalizeDisplayDeviceSettings } from '/shared/display-device-settings.js';
 import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';

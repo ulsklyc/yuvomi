@@ -4,7 +4,7 @@
  *        State-Migration, Rollen-Guards und die Wahl des Ziel-Blatts auf und
  *        delegiert das Rendern vollständig an die Settings-Shell. Jede
  *        seitenspezifische Logik (inkl. API-Endpunkte) lebt in den Blatt-Modulen.
- * Abhängigkeiten: /api.js, /settings/registry.js, /settings/shell.js
+ * Abhängigkeiten: /api.js, /settings/registry.ts, /settings/shell.js
  */
 
 import { auth } from '/api.js';
@@ -15,7 +15,7 @@ import {
   findSettingsLeaf,
   movedSettingsUrl,
   readStoredSettingsDestination, settingsOverviewShown, markSettingsOverviewEntry,
-} from '/settings/registry.js';
+} from '/settings/registry.ts';
 import { renderSettingsShell } from '/settings/shell.js';
 
 const SETTINGS_ROOT = '/settings';

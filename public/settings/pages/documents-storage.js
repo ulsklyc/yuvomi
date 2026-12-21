@@ -11,7 +11,7 @@ import {
   createStatusSummary,
   settingRowHtml,
   settingSwitchRowHtml
-} from "/settings/components.js";
+} from "/settings/components.ts";
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { errorSentenceWithDetail, loadErrorSentence } from "/utils/friendly-error.js";
 

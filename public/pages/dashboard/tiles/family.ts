@@ -4,7 +4,7 @@ import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.js';
 import { relativeDateLabel } from '/utils/day-label.js';
 import { initials } from '/utils/initials.js';
 import { todayKey as householdToday } from '/shared/date.js';
-import { findSettingsLeaf } from '/settings/registry.js';
+import { findSettingsLeaf } from '/settings/registry.ts';
 import { TILE_GEOMETRY } from '/utils/dashboard-widgets.js';
 import { MODULE_ICON } from '/nav-icons.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';

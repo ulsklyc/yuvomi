@@ -392,7 +392,7 @@ test('Settings-Blätter wiederholen ihren eigenen Titel nicht als Unterüberschr
   // war grün und der Defekt drei Critique-Läufe lang vorhanden (2026-07-27).
   // Seit R10 besteht ein Blatt aus Abschnitten (fruehere Blaetter, je ein
   // Loader): geprueft wird jeder Abschnitt gegen den Titel SEINES Blatts.
-  const { SETTINGS_LEAVES, settingsSheetSections } = await import('../public/settings/registry.js');
+  const { SETTINGS_LEAVES, settingsSheetSections } = await import('../public/settings/registry.ts');
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   const translate = (key) => key.split('.').reduce((value, segment) => value?.[segment], de);
   const normalize = (value) => String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');

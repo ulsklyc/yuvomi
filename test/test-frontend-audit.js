@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { SETTINGS_DOMAINS, SETTINGS_LEAVES } from '../public/settings/registry.js';
+import { SETTINGS_DOMAINS, SETTINGS_LEAVES } from '../public/settings/registry.ts';
 import { eachRule } from './css-rules.js';
 import { keySetDiff } from './i18n-plural-keys.js';
 import { withoutHtmlComments, withoutBlockComments, withoutCommentsKeepingLines } from './source-text.js';
@@ -2268,7 +2268,7 @@ test('sync-calendar leaf loads CalDAV, Google, and Apple with independent status
 
 test('die Kalender-Abos liegen im persoenlichen Blatt, nicht hinter dem Admin-Gate', () => {
   const source = read('../public/settings/pages/personal-calendar-subscriptions.js');
-  const registry = read('../public/settings/registry.js');
+  const registry = read('../public/settings/registry.ts');
 
   // Die vier Endpunkte, die der Server eigentuemerbasiert schuetzt: lesen liefert
   // `shared = 1 OR created_by = ich`, schreiben antwortet 403 fuer fremde Abos.
@@ -2863,14 +2863,14 @@ test('responsive settings shell defines desktop and mobile navigation layouts', 
 });
 
 test('settings disclosure exposes its expanded state and controlled panel', () => {
-  const source = read('../public/settings/components.js');
+  const source = read('../public/settings/components.ts');
 
   assert.match(source, /aria-expanded/);
   assert.match(source, /aria-controls/);
 });
 
 test('settings rows programmatically label form controls and preserve descriptions', () => {
-  const source = read('../public/settings/components.js');
+  const source = read('../public/settings/components.ts');
 
   assert.match(source, /let settingRowIdCounter\s*=\s*0/);
   assert.match(source, /control\?\.matches\?\.\(['"]input,\s*select,\s*textarea,\s*button['"]\)/);
@@ -12000,13 +12000,13 @@ test('der neutralisierte Modal-Footer ist eine Klasse, kein Inline-Style', () =>
 // Komponenten-Set - solange `components.js` keinen Schalter anbot, erfand jedes
 // neue Blatt eine weitere Variante.
 test('Settings-Schalter kommen aus createToggleRow, nicht aus handgeschriebenem Markup', () => {
-  const components = read('../public/settings/components.js');
+  const components = read('../public/settings/components.ts');
   assert.match(read('../public/components/toggle-row.ts'), /export function toggleRowHtml\(/);
   assert.match(components, /export function createToggleRow\(/);
 
   const offenders = [];
   for (const path of walkFrontendFiles('../public/settings/')) {
-    if (path.endsWith('components.js')) continue;
+    if (path.endsWith('settings/components.ts')) continue;
     const src = read(path);
 
     // Handgeschriebenes `<label class="toggle-row">` und die drei Ausweich-
@@ -12066,7 +12066,7 @@ test('Settings-Blätter lesen und schreiben Preferences über den geteilten Cach
 // bleibt grün. Genau so ist toggleRowHtml in modules-navigation durchgerutscht.
 test('jedes Settings-Blatt importiert die geteilten Helfer, die es aufruft', () => {
   const sharedModules = [
-    'settings/components.js',
+    'settings/components.ts',
     'components/toggle-row.ts',
     'settings/preferences-cache.ts',
     'settings/weather-location.ts',
@@ -12132,7 +12132,7 @@ test('Rechtevergabe ist auf dem Telefon beschriftet und mit dem Finger bedienbar
 // 2026-07-27), waehrend admin-system es nebenan richtig machte.
 test('admin-backup sagt bei Ladefehlern, dass der Stand unbekannt ist', () => {
   const source = read('../public/settings/pages/admin-backup.js');
-  assert.match(source, /import \{[\s\S]*?createRetryState[\s\S]*?\} from '\/settings\/components\.js'/);
+  assert.match(source, /import \{[\s\S]*?createRetryState[\s\S]*?\} from '\/settings\/components\.ts'/);
 
   // Kein catch darf nur noch loggen.
   const silentCatches = [...source.matchAll(/catch \((\w+)\) \{\s*console\.error\([^)]*\);?\s*\}/g)];
@@ -23610,7 +23610,7 @@ test('a starred label marks a required field, and a required field in a mixed fo
   // Parameterobjekt es nennt.
   const takesLabelExtra = new Set();
   for (const file of files) {
-    for (const m of read(file).matchAll(/function (\w+)\(\{([^)]*?)\}\s*=?\s*\{?\}?\)/g)) {
+    for (const m of read(file).matchAll(/function (\w+)\(\{([^)]*?)\}(?:\s*:\s*\w+)?\s*=?\s*\{?\}?\)/g)) {
       if (/\blabelExtra\b/.test(m[2])) takesLabelExtra.add(m[1]);
     }
   }

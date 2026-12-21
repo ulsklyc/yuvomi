@@ -250,7 +250,7 @@ test('jedes Settings-Blatt der Registry ist precacht', () => {
   // Ein Blatt wird per dynamischem `loader: () => import(...)` geladen und
   // steht in keinem statischen Importbaum; gemessen am 2026-08-15 fehlten
   // sechs von 28. Kanonische Quelle ist die Registry, nicht das Verzeichnis.
-  const registry = readFileSync(PUBLIC_DIR + 'settings/registry.js', 'utf8');
+  const registry = readFileSync(PUBLIC_DIR + 'settings/registry.ts', 'utf8');
   const leaves = [...registry.matchAll(/loader:\s*\(\)\s*=>\s*import\(\s*(['"`])([^'"`]+)\1\s*\)/g)].map((m) => m[2]);
   assert.ok(leaves.length >= 20, `Nur ${leaves.length} Blätter in der Registry gefunden - das Muster greift nicht mehr`);
   const missing = leaves.filter((path) => {

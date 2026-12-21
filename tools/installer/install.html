@@ -3963,7 +3963,7 @@ function onEnterStep(name) {
     // an DIESEM Schritt haengen und nicht an dem einen Weg dorthin.
     const appUrl = S.BASE_URL || deriveBaseUrl();
     $('done-link').href = appUrl;
-    // Nur echte Blaetter aus public/settings/registry.js, keine Alt-Pfade:
+    // Nur echte Blaetter aus public/settings/registry.ts, keine Alt-Pfade:
     // /settings/modules/options leitet seit #1489 ins Budget-Blatt weiter, der
     // Link "Module waehlen" landete damit bei den Budget-Optionen. Der Guard in
     // test-installer-static.js prueft jedes Ziel gegen die Registry.

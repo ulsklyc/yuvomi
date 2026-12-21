@@ -7,7 +7,7 @@ import {
   createRetryState,
   createStatusSummary,
   settingRowHtml,
-} from '/settings/components.js';
+} from '/settings/components.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
 import { dateTimeText } from '/utils/date-format.js';
 
