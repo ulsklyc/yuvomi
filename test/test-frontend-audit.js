@@ -20025,19 +20025,28 @@ test('jede Seite, die nach einem await neu rendert, zieht den Fokus nach', () =>
       fehlend.push(...fokusLuecken(datei, lines));
     }
   }
-  // BEKANNT, NICHT ERLAUBT (R4 PR 1, 21.12.2026): der Guard las bis hier nur .js
-  // (flatJsWithFolderPages) und sah die .ts-Komponenten nicht. quick-links-manager
-  // zog vor #3042 nach jedem `await onDone()` den Fokus nach; die .ts-Fassung tut es
-  // an drei Stellen nicht mehr. Die Reparatur gehoert zu R3 (Komponenten). Die Zahl
-  // sinkt nur: eine vierte Stelle oder eine andere Datei ist rot, eine behobene auch,
-  // bis sie hier gestrichen ist.
-  /** @type {Record<string, number>} */
-  const BEKANNT = { 'quick-links-manager.ts': 3 };
-  for (const [datei, anzahl] of Object.entries(BEKANNT)) {
-    const treffer = fehlend.filter((f) => f.startsWith(`${datei}:`)).length;
-    assert.equal(treffer, anzahl, `${datei}: ${treffer} bekannte Fokusluecken statt ${anzahl} - die Zahl in BEKANNT nachziehen (nur nach unten)`);
+  // AUSGENOMMEN MIT GRUND, BENANNTE DATEI (R4 PR 1, 21.12.2026): der Guard las bis
+  // hier nur .js (flatJsWithFolderPages) und sucht eine Code-Gestalt, den Aufruf
+  // refocusAfterRender() nach dem Rendern. quick-links-manager.ts gibt den Fokus
+  // seit #3042 auf einem anderen Weg zurueck: afterForm oeffnet den Manager neu mit
+  // open(focusFor(items, index)), initialFocus auf der Zeile, von der die Aenderung
+  // kam (Dialogmuster der WAI-ARIA APG); ist kein Wunsch da, bleibt er bewusst zu.
+  // Das Verhalten haelt ein Browser-Test, nicht diese Gestalt.
+  /** @type {Map<string, { test: string, haelt: string[] }>} */
+  const AUSGENOMMEN = new Map([
+    ['quick-links-manager.ts', {
+      test: 'test-quick-links-browser.js',
+      haelt: ["'the focus is on the row that was added'", "'the focus is back on the row that was edited'"],
+    }],
+  ]);
+  for (const [datei, { test: suite, haelt }] of AUSGENOMMEN) {
+    // Beide Enden: die Datei hat die Gestalt noch (sonst ist die Ausnahme ueberfluessig),
+    // und der Verhaltenstest prueft den Fokus noch.
+    assert.ok(fehlend.some((f) => f.startsWith(`${datei}:`)), `${datei}: keine Fokusluecke mehr - Ausnahme streichen`);
+    const quelle = readFileSync(new URL(suite, import.meta.url), 'utf8');
+    for (const satz of haelt) assert.ok(quelle.includes(satz), `${suite} prueft ${satz} nicht mehr - dann haelt nichts den Fokus von ${datei}`);
   }
-  const unbekannt = fehlend.filter((f) => !(f.split(':')[0] in BEKANNT));
+  const unbekannt = fehlend.filter((f) => !AUSGENOMMEN.has(f.split(':')[0]));
   assert.deepEqual(unbekannt, [],
     'Diese Stellen rendern nach einem await erneut, ohne den Fokus nachzuziehen - '
     + 'der Focus-Restore aus closeModal() wird dort weggerendert und landet auf document.body. '
