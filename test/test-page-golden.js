@@ -204,17 +204,29 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     if (systemFonts) await (await page.createCDPSession()).send('Page.setFontFamilies', { fontFamilies: systemFonts });
     for (const [method, path, body, status] of state.stubs ?? []) components.stub(method, path, body, status);
     // The page lays out at the width of the device it names: a phone state
-    // that lays out at Chromium's default 980 px draws the wide stage.
+    // that lays out at Chromium's default 980 px draws the wide stage. An app
+    // state has no document yet (about:blank has no viewport line): it is
+    // checked after the load.
     const device = DEVICES[state.device ?? 'desktop'];
-    assert.equal(await page.evaluate('window.innerWidth'), device.width, 'the page lays out at the device width');
-    assert.equal(await page.evaluate(`matchMedia('(hover: hover) and (pointer: fine)').matches`), !device.hasTouch,
-      'a desktop state draws with a mouse, a phone state with touch');
+    const checkDevice = async () => {
+      assert.equal(await page.evaluate('window.innerWidth'), device.width, 'the page lays out at the device width');
+      assert.equal(await page.evaluate(`matchMedia('(hover: hover) and (pointer: fine)').matches`), !device.hasTouch,
+        'a desktop state draws with a mouse, a phone state with touch');
+    };
+    if (!app) await checkDevice();
 
     // A set, not a counter: a stylesheet requested before these listeners
     // finishes after them, and a counter would drop to -1 and never settle.
     /** @type {Set<import('puppeteer').HTTPRequest>} */
     const open = new Set();
     page.on('request', (req) => { open.add(req); });
+    // A response whose body nobody reads never finishes: the shell's early reads
+    // (public/boot-fetch.js) that the router does not take, on the sign-in page or the
+    // unreachable session, stood "in flight" for good (first run of the shell states).
+    // An answer the page left lying for the quiet window is no longer pending.
+    /** @type {Map<import('puppeteer').HTTPRequest, number>} */
+    const answered = new Map();
+    page.on('response', (res) => { answered.set(res.request(), performance.now()); });
     page.on('requestfinished', (req) => { open.delete(req); });
     page.on('requestfailed', (req) => { open.delete(req); });
     /** @type {Set<string>} */
@@ -275,6 +287,7 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
         try { localStorage.setItem('yuvomi-install-dismissed', String(Date.now())); } catch { /* opaque origin */ }
       })()`);
       await app.goto(state.path ?? '/');
+      await checkDevice();
       await page.evaluate(`(async () => { window.__goldenRejected = null; ${watch} })()`);
     } else {
       await page.evaluate(`(async () => {
@@ -313,9 +326,12 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       for (;;) {
         const { quietFor, transitions } = /** @type {{ quietFor: number, transitions: number }} */ (await page.evaluate(
           '({ quietFor: performance.now() - window.__goldenLastChange, transitions: window.__goldenTransitions })'));
-        if (open.size === 0 && transitions === 0 && quietFor >= SETTLE_QUIET_MS) break;
+        const now = performance.now();
+        const pending = [...open].filter((req) => !(answered.has(req) && now - /** @type {number} */ (answered.get(req)) >= SETTLE_QUIET_MS));
+        if (pending.length === 0 && transitions === 0 && quietFor >= SETTLE_QUIET_MS) break;
         if (performance.now() - started > SETTLE_LIMIT_MS) {
-          throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${open.size} request(s) in flight, ${transitions} view transition(s) running)`);
+          const names = pending.map((req) => `${req.method()} ${new URL(req.url()).pathname}`).join(', ');
+          throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${pending.length} request(s) in flight${names ? `: ${names}` : ''}, ${transitions} view transition(s) running)`);
         }
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
@@ -575,6 +591,31 @@ test('normaliser: the address of the test server is a fixed name', { skip: !SHAR
     assert.match(text, /<a href="webcal:\/\/golden\.host\/feed\/x\.ics">/);
     assert.match(text, /http:\/\/golden\.host\/pair/);
     assert.ok(!text.includes(new URL(golden.baseUrl).host), 'no port of this run');
+  } finally {
+    await context.close();
+  }
+});
+
+test('normaliser: the frames of a stack from this origin are one mark, the message stays', { skip: !SHARED }, async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const text = /** @type {string} */ (await page.evaluate(`(() => {
+      const serialize = ${serializeDocument.toString()};
+      const root = document.getElementById('component-root');
+      const own = document.createElement('pre');
+      own.textContent = 'ApiError: Internal server error.\\n    at y (' + location.origin + '/api.js:1:2698)\\n    at async Module.S (' + location.origin + '/pages/notes/index.js:1:950)';
+      const foreign = document.createElement('p');
+      foreign.textContent = 'Meet at noon (https://example.org/x.js:1:2)';
+      root.replaceChildren(own, foreign);
+      return serialize();
+    })()`));
+    assert.match(text, /ApiError: Internal server error\. \[stack\]/);
+    assert.ok(!/api\.js:1:2698|Module\.S/.test(text), 'no frame of the bundle stays');
+    assert.match(text, /Meet at noon \(https:\/\/example\.org\/x\.js:1:2\)/, 'a text without a frame of this origin stays as it is');
   } finally {
     await context.close();
   }

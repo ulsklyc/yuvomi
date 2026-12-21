@@ -21,8 +21,16 @@ const VERSION = ['GET', '/api/v1/version', { version: '1.0.0', app_name: 'Yuvomi
 /** No release notes: the update check reads `/changelog` and would show a dot for a newer one. */
 /** @type {[string, string, unknown, number]} */
 const CHANGELOG = ['GET', '/api/v1/changelog', { data: { current_version: '1.0.0', latest_version: '1.0.0', releases: [] } }, 200];
+/**
+ * No due reminders: the seed has some, and their toast is drawn by a retry 500 ms after
+ * the first poll found no toast region yet (public/reminders.js processReminders) - later
+ * than the quiet window, so it landed before or after the snapshot by machine (first run
+ * of `admin-unknown`). The toast is reminders.js's, not the shell's.
+ */
+/** @type {[string, string, unknown, number]} */
+const NO_REMINDERS = ['GET', '/api/v1/reminders/pending', { data: [] }, 200];
 /** @type {Array<[string, string, unknown, number]>} */
-const BASE = [VERSION, CHANGELOG];
+const BASE = [VERSION, CHANGELOG, NO_REMINDERS];
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
@@ -46,7 +54,7 @@ export const spec = {
       role: 'admin',
       path: '/notes',
       stubs: [...BASE, ['GET', '/api/v1/notes', { error: 'Internal server error.', code: 500 }, 500]],
-      console: [/^\[Notes\] Laden fehlgeschlagen: ApiError: Internal server error\.$/],
+      console: [/^\[Notes\] Laden fehlgeschlagen: ApiError: Internal server error\.$/, /^\[Router\] Seiten-Render-Fehler: ApiError: Internal server error\.$/],
     },
     // The session check fails without a 401: the unreachable state, not the sign-in.
     'admin-session-unreachable': {
