@@ -259,15 +259,19 @@ export const ROUTER_COMPONENTS = ['/components/datepicker.js'];
  * @param {string} zonePath '/shared/timezone.js' (setDisplayTimeZone)
  * @param {string[]} shellPaths the built '/shell/*.js' modules a page imports
  * @param {string[]} componentPaths ROUTER_COMPONENTS, imported first as the router does
+ * @param {boolean} signedIn false for the routes before the sign-in: the router asks
+ *   neither `/auth/me` nor `/preferences` there, and the page draws without a user
  */
-export async function prepareRouterContext(apiPath, i18nPath, zonePath, shellPaths = [], componentPaths = []) {
+export async function prepareRouterContext(apiPath, i18nPath, zonePath, shellPaths = [], componentPaths = [], signedIn = true) {
   for (const path of componentPaths) await import(path);
   const { auth, api } = await import(apiPath);
-  const me = await auth.me();
+  const me = signedIn ? await auth.me() : null;
   const user = me?.user ?? null;
   /** @type {any} */
   let prefs = null;
-  try { prefs = await api.get('/preferences'); } catch { /* the router ignores a failed read as well */ }
+  if (signedIn) {
+    try { prefs = await api.get('/preferences'); } catch { /* the router ignores a failed read as well */ }
+  }
   const data = prefs?.data ?? {};
   if (data.date_format) localStorage.setItem('yuvomi-date-format', data.date_format);
   if (data.time_format) localStorage.setItem('yuvomi-time-format', data.time_format);

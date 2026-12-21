@@ -65,14 +65,15 @@ function walkJsFiles(dir) {
 }
 
 /**
- * The `.js` files of one directory; under pages/ also each folder page by its former file name
- * (`calendar.js`), which read() reads as the whole page. A guard that lists the directory flat
- * lost a page the moment it was cut into a folder (phase 4, C).
+ * The `.js` and `.ts` files of one directory; under pages/ also each folder page by its former
+ * file name (`calendar.js`), which read() reads as the whole page. A guard that lists the
+ * directory flat lost a page the moment it was cut into a folder (phase 4, C), and a file the
+ * moment it became `.ts` (R4: the sign-in pages, R5: utils; measured 21.12.2026).
  * @param {string} dir
  * @param {URL} basis
  */
 function flatJsWithFolderPages(dir, basis) {
-  const names = readdirSync(basis).filter((f) => f.endsWith('.js'));
+  const names = readdirSync(basis).filter((f) => /\.(?:js|ts)$/.test(f));
   if (!/\/public\/pages\/?$/.test(dir)) return names;
   return [...names, ...pageEntries().filter((e) => e.includes('/')).map((e) => `${e.split('/')[0]}.js`)];
 }
@@ -20014,6 +20015,7 @@ function rumpfAb(lines, i, baut, grenze = 2000) {
  */
 test('jede Seite, die nach einem await neu rendert, zieht den Fokus nach', () => {
   const dirs = ['../public/pages', '../public/components', '../public/settings/pages'];
+  /** @type {string[]} */
   const fehlend = [];
   for (const dir of dirs) {
     const basis = new URL(`${dir}/`, import.meta.url);
@@ -20023,10 +20025,23 @@ test('jede Seite, die nach einem await neu rendert, zieht den Fokus nach', () =>
       fehlend.push(...fokusLuecken(datei, lines));
     }
   }
-  assert.deepEqual(fehlend, [],
+  // BEKANNT, NICHT ERLAUBT (R4 PR 1, 21.12.2026): der Guard las bis hier nur .js
+  // (flatJsWithFolderPages) und sah die .ts-Komponenten nicht. quick-links-manager
+  // zog vor #3042 nach jedem `await onDone()` den Fokus nach; die .ts-Fassung tut es
+  // an drei Stellen nicht mehr. Die Reparatur gehoert zu R3 (Komponenten). Die Zahl
+  // sinkt nur: eine vierte Stelle oder eine andere Datei ist rot, eine behobene auch,
+  // bis sie hier gestrichen ist.
+  /** @type {Record<string, number>} */
+  const BEKANNT = { 'quick-links-manager.ts': 3 };
+  for (const [datei, anzahl] of Object.entries(BEKANNT)) {
+    const treffer = fehlend.filter((f) => f.startsWith(`${datei}:`)).length;
+    assert.equal(treffer, anzahl, `${datei}: ${treffer} bekannte Fokusluecken statt ${anzahl} - die Zahl in BEKANNT nachziehen (nur nach unten)`);
+  }
+  const unbekannt = fehlend.filter((f) => !(f.split(':')[0] in BEKANNT));
+  assert.deepEqual(unbekannt, [],
     'Diese Stellen rendern nach einem await erneut, ohne den Fokus nachzuziehen - '
     + 'der Focus-Restore aus closeModal() wird dort weggerendert und landet auf document.body. '
-    + `Nach dem Rendern refocusAfterRender() rufen:\n  ${fehlend.join('\n  ')}`);
+    + `Nach dem Rendern refocusAfterRender() rufen:\n  ${unbekannt.join('\n  ')}`);
 });
 
 /**
@@ -23542,7 +23557,7 @@ test('every custom aria-modal layer makes its background inert and releases it',
  * die Anmeldeseiten, deren Felder alle Pflicht sind.
  */
 test('a starred label marks a required field, and a required field in a mixed form carries the star', () => {
-  const AUTH = /\/(login|setup|join|reset-password|forgot-password)\.js$/;
+  const AUTH = /\/(login|setup|join|reset-password|forgot-password)\.(?:js|ts)$/;
   const SINGLE_FIELD = new Set([
     'public/settings/pages/personal-account.js #two-factor-code', // nur der Code
     'public/settings/pages/personal-account.js #two-factor-confirm-code', // nur der Code
