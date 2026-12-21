@@ -40,7 +40,7 @@ import { esc } from '/utils/html.ts';
  *        es gibt dann keine Karten, die sie aufklappen koennte.
  */
 export function metricGlanceHtml({ id, controls, expanded, label, value, tone = 'neutral', flows = [], lead: leads = false, everywhere = false }) {
-  const carrier = `row-carrier budget-glance${leads ? ` ${glanceLeadClass(value)}` : ''}${everywhere && !controls ? ' budget-glance--everywhere' : ''}`;
+  const carrier = `row-carrier budget-glance${leads ? ` ${glanceLeadClass()}` : ''}${everywhere && !controls ? ' budget-glance--everywhere' : ''}`;
   const side = flows.filter(Boolean).slice(0, 2);
   const flowsHtml = side.length ? `
         <span class="budget-glance__flows">${side.map((f) => `
@@ -124,7 +124,7 @@ export function metricGlanceSkeletonHtml({ lead = false, controls = true, flows 
           <span class="budget-glance__flow">${bar('0000000 00,00')}</span>`).join('')}
         </span>` : '';
   return `
-    <div class="row-carrier budget-glance${lead ? ` ${glanceLeadClass('000,00')}` : ''}${everywhere && !controls ? ' budget-glance--everywhere' : ''}" aria-hidden="true">
+    <div class="row-carrier budget-glance${lead ? ` ${glanceLeadClass()}` : ''}${everywhere && !controls ? ' budget-glance--everywhere' : ''}" aria-hidden="true">
       <div class="budget-glance__row${controls ? ' budget-glance__balance' : ' budget-glance__row--static'}">
         <span class="budget-glance__lead">
           <span class="budget-glance__label">${bar('0000000000')}</span>
