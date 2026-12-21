@@ -11474,7 +11474,7 @@ test('shopping hides its FAB exactly where the quick-add row opens', () => {
 });
 
 test('login keeps username-style input hints, not email (audit 1.6 — login is by username)', () => {
-  const src = read('../public/pages/login.js');
+  const src = read('../public/pages/login/index.ts');
   const input = src.match(/<input[\s\S]*?id="username"[\s\S]*?\/>/);
   assert.ok(input, 'expected a username input');
   assert.match(input[0], /type="text"/, 'username field stays type=text (login is by username, not email)');
@@ -20595,7 +20595,7 @@ test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
   const WECHSEL = [
     { datei: '../public/api.js', was: 'Abmelden und Sitzungsende' },
     { datei: '../public/router.js', was: 'der Rueckweg auf die Anmeldeseite' },
-    { datei: '../public/pages/pair-display.js', was: 'die Kopplung eines Wandtabletts' },
+    { datei: '../public/pages/pair-display/index.ts', was: 'die Kopplung eines Wandtabletts' },
   ];
   const fehlend = [];
   for (const { datei, was } of WECHSEL) {
@@ -20618,7 +20618,7 @@ test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
   assert.match(worker, /port\.postMessage/, 'und quittiert darueber');
   const register = withoutCommentsKeepingLines(read('../public/sw-register.js'));
   assert.match(register, /new MessageChannel\(\)/, 'clearApiCache oeffnet den Kanal');
-  const kopplung = withoutCommentsKeepingLines(read('../public/pages/pair-display.js'));
+  const kopplung = withoutCommentsKeepingLines(read('../public/pages/pair-display/index.ts'));
   assert.match(kopplung, /await clearApiCache\(/, 'die Kopplung wartet auf die Quittung');
 });
 
@@ -21764,9 +21764,9 @@ const ALIAS_PENDING = new Set([
   '../public/pages/rewards/dialogs/reward.ts', '../public/pages/rewards/money/account.ts',
   '../public/pages/rewards/money/book.ts', '../public/pages/rewards/money/format.ts',
   '../public/pages/rewards/money/plan.ts', '../public/pages/rewards/money/request.ts',
-  '../public/pages/calendar/event-form.ts', '../public/pages/setup.js',
-  '../public/pages/join.js', '../public/pages/login.js', '../public/pages/reset-password.js',
-  '../public/pages/forgot-password.js', '../public/components/user-multi-select.js',
+  '../public/pages/calendar/event-form.ts', '../public/pages/setup/index.ts',
+  '../public/pages/join/index.ts', '../public/pages/login/index.ts', '../public/pages/reset-password/index.ts',
+  '../public/pages/forgot-password/index.ts', '../public/components/user-multi-select.js',
   '../public/components/tag-manager.js',
 ]);
 
@@ -23318,8 +23318,9 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
   // (split-expenses/): der Guard las bis 21.12.2026 flach und nur .js und sah
   // weder eine Ordnerseite noch eine .ts-Datei - gruen, ohne zu pruefen (R4).
   const ownAccountForms = [
-    'pages/login.', 'pages/setup.', 'pages/join.', 'pages/reset-password.',
-    'pages/forgot-password.', 'pages/split-expenses/',
+    // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
+    'pages/login/', 'pages/setup/', 'pages/join/', 'pages/reset-password/',
+    'pages/forgot-password/', 'pages/split-expenses/',
     'settings/pages/personal-account.', 'settings/pages/admin-family.',
     'settings/passkeys.', // Current Yuvomi password for inline reauthentication.
   ];
@@ -23580,12 +23581,13 @@ test('every custom aria-modal layer makes its background inert and releases it',
  * die Anmeldeseiten, deren Felder alle Pflicht sind.
  */
 test('a starred label marks a required field, and a required field in a mixed form carries the star', () => {
-  const AUTH = /\/(login|setup|join|reset-password|forgot-password)\.(?:js|ts)$/;
+  // Die Konto-Seiten sind seit Phase 4 R4 Ordner (pages/login/index.ts).
+  const AUTH = /\/pages\/(login|setup|join|reset-password|forgot-password)\/index\.ts$/;
   const SINGLE_FIELD = new Set([
     'public/settings/pages/personal-account.js #two-factor-code', // nur der Code
     'public/settings/pages/personal-account.js #two-factor-confirm-code', // nur der Code
     'public/settings/pages/admin-displays.js #display-name', // das Koppelformular hat nur den Namen
-    'public/pages/pair-display.js #pair-code', // /pair fragt nur den Code (R24: der Stern dort war der einzige auf einer Zugangsseite)
+    'public/pages/pair-display/index.ts #pair-code', // /pair fragt nur den Code (R24: der Stern dort war der einzige auf einer Zugangsseite)
     'public/pages/waste/occurrence-actions.ts #wmm-date', // Abholung verschieben: nur das neue Datum
   ]);
   const files = walkJsFiles('../public/').filter((f) => !f.includes('/vendor/') && !AUTH.test(f));

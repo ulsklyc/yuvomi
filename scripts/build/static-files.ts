@@ -76,10 +76,10 @@ export const COPY_LIST: readonly CopyEntry[] = [
  * that make no sense offline, and stylesheets that were never precached.
  */
 export const OFFLINE_EXCLUDED: readonly string[] = [
-  'pages/join.js',
-  'pages/forgot-password.js',
-  'pages/reset-password.js',
-  'pages/setup.js',
+  'pages/join/index.ts',
+  'pages/forgot-password/index.ts',
+  'pages/reset-password/index.ts',
+  'pages/setup/index.ts',
   'pages/waste/index.ts',
   'pages/schedule/index.ts',
   'pages/housekeeping/index.ts',
