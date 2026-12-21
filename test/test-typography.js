@@ -15,7 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles, pageSource } from './page-files.js';
+import { pageSourceFiles, pageSource, settingsShellSource } from './page-files.js';
 
 const STYLES_DIR = new URL('../public/styles/', import.meta.url);
 
@@ -365,7 +365,7 @@ test('sichtbare Split-Expense-Überschriften besitzen explizite Rollen', () => {
 });
 
 test('Settings zeigen auf Leaf-Seiten nur den Leaf-Titel als sichtbare Hauptüberschrift', () => {
-  const shell = readFileSync(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
+  const shell = settingsShellSource();
   const settingsCss = readFileSync(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
 
   assert.match(

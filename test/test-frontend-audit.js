@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsShellSource } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -2824,7 +2824,7 @@ test('wer an der Frische haengt UND offline gecacht wird, liest ueber getWithSou
 });
 
 test('legacy settings page remains available during the leaf migration', () => {
-  assert.equal(existsSync(new URL('../public/pages/settings.js', import.meta.url)), true);
+  assert.equal(existsSync(new URL('../public/pages/settings/index.ts', import.meta.url)), true);
 });
 
 test('user multi-select option is the containing block of its hidden checkbox (#483)', () => {
@@ -2918,7 +2918,7 @@ test('notification settings report real delivery and self-heal once', () => {
 });
 
 test('settings shell marks and focuses the active page', () => {
-  const source = read('../public/settings/shell.js');
+  const source = settingsShellSource();
 
   assert.match(source, /setAttribute\('aria-current',\s*'page'\)/);
   assert.match(source, /\.tabIndex\s*=\s*-1/);
@@ -2926,7 +2926,7 @@ test('settings shell marks and focuses the active page', () => {
 });
 
 test('settings retry focus only moves to a connected replacement button after retry failure', () => {
-  const source = read('../public/settings/shell.js');
+  const source = settingsShellSource();
 
   assert.match(source, /const loadAndRender = async \(\{\s*focusRetry = false\s*\} = \{\}\) =>/);
   assert.match(source, /onRetry:\s*\(\) => loadAndRender\(\{\s*focusRetry:\s*true\s*\}\)/);
@@ -2938,7 +2938,7 @@ test('settings retry focus only moves to a connected replacement button after re
 });
 
 test('settings shell falls back to the domains overview for orphaned active leaves', () => {
-  const source = read('../public/settings/shell.js');
+  const source = settingsShellSource();
 
   // Ein Blatt ohne verfuegbaren Bereich meldet sich und faellt auf die Wurzel
   // (die gruppierte Liste) zurueck, statt ein Blatt ohne Rueckweg zu rendern.
@@ -7427,7 +7427,7 @@ test('phase 4 locales include More active accessible label', () => {
 test('phase 4 touched icon markup uses icon classes instead of inline icon sizing', () => {
   const files = [
     '../public/router.js',
-    '../public/pages/settings.js',
+    '../public/pages/settings/index.ts',
     '../public/pages/meals.js',
     // Die Rezepte als Ordner: jede Datei fuer sich.
     ...pageSourceFiles().filter((file) => file.startsWith('recipes/')).map((file) => `../public/pages/${file}`),
@@ -7530,7 +7530,7 @@ test('⌘K bei offener Suche: kein zweiter Focus-Trap, und Schliessen gibt den F
 });
 
 test('settings cutover: the controller is a thin shell delegate without the legacy monolith', () => {
-  const settingsPage = read('../public/pages/settings.js');
+  const settingsPage = read('../public/pages/settings/index.ts');
 
   assert.match(settingsPage, /renderSettingsShell/, 'controller must delegate rendering to the shell');
   assert.match(settingsPage, /readStoredSettingsDestination/, 'controller must read & migrate stored settings state');
@@ -12057,7 +12057,7 @@ test('Settings-Blätter lesen und schreiben Preferences über den geteilten Cach
   assert.match(cache, /finally\s*\{\s*pending = null;/);
 
   // Und die Shell muss ihn beim Mounten einer frischen Shell verwerfen.
-  assert.match(read('../public/settings/shell.js'), /resetPreferencesCache\(\)/);
+  assert.match(settingsShellSource(), /resetPreferencesCache\(\)/);
 });
 
 // Ein fehlender Import ist im Blatt ein ReferenceError zur Render-Zeit, den
@@ -12245,7 +12245,7 @@ test('settings.css haelt Zeilenlaenge, Token-Disziplin und keine toten Regeln', 
     !/^\s*\.settings-breadcrumb__current\b/m.test(css),
     'shell.js erzeugt settings-breadcrumb__item--current, nicht __current',
   );
-  const shell = read('../public/settings/shell.js');
+  const shell = settingsShellSource();
   for (const cls of ['settings-breadcrumb__item--current', 'settings-breadcrumb__link']) {
     assert.ok(shell.includes(cls), `${cls} muss im Markup vorkommen, sonst ist die CSS-Regel tot`);
   }
@@ -14445,7 +14445,8 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
     try { pageSrc = folder ? pageSource(folder[1]) : read(`../public${pagePath}`); } catch { return []; }
     const out = [pageSrc];
     for (const m of pageSrc.matchAll(/from\s+'(\/(?:utils|settings)\/[\w./-]+\.(?:js|ts))'/g)) {
-      try { out.push(read(`../public${m[1]}`)); } catch { /* nicht aufloesbar - ueberspringen */ }
+      // The settings shell is a folder (R1, 1b): its entry is read with all its parts.
+      try { out.push(m[1] === '/settings/shell/index.ts' ? settingsShellSource() : read(`../public${m[1]}`)); } catch { /* nicht aufloesbar - ueberspringen */ }
     }
     return out;
   };
@@ -21482,9 +21483,9 @@ test('R16/R24: das Einstellungsblatt hat eine Stufenleiter - Blatt 22, Abschnitt
     const body = settingsRules.filter((rule) => selectorsOf(rule).includes(sel)).map((rule) => rule.body).join(';');
     assert.doesNotMatch(body, /font-size:|font-weight:/, `settings.css setzt ${sel} keine eigene Groesse entgegen`);
   }
-  assert.doesNotMatch(read('../public/settings/shell.js'), /settings-overview__heading-icon/, 'die Gruppe der Uebersicht traegt keine eigene Glyphe');
+  assert.doesNotMatch(settingsShellSource(), /settings-overview__heading-icon/, 'die Gruppe der Uebersicht traegt keine eigene Glyphe');
   // Die Ebene im Baum: Abschnitte und Karten in einer Reichweite stehen eine Ebene tiefer.
-  const shell = read('../public/settings/shell.js');
+  const shell = settingsShellSource();
   assert.match(shell, /levelScopedHeadings\(leafContainer\);/);
   assert.match(shell, /'\.settings-scope \.settings-section__title:not\(\[aria-level\]\)'\)\) \{\s*el\.setAttribute\('aria-level', '3'\);/);
   assert.match(shell, /'\.settings-scope \.settings-card__title:not\(\[aria-level\]\)'\)\) \{\s*el\.setAttribute\('aria-level', '4'\);/);
@@ -23122,7 +23123,7 @@ test('R20: ein leerer Tag gibt den Fokus an seinen Hinweis, nicht an den Reiter'
 // Seitenleiste) vor dem ersten Feld eines Einstellungsblatts. Eine Sprungmarke
 // steht als erster Stopp der Leiste und fuehrt ins Blatt.
 test('R20: die Einstellungsleiste beginnt mit einer Sprungmarke ins Blatt', () => {
-  const shell = read('../public/settings/shell.js');
+  const shell = settingsShellSource();
   const nav = shell.slice(shell.indexOf('function createNavigation('), shell.indexOf('function createSheetSkipLink('));
   assert.match(nav, /createNavigationSearch\([^)]*\);\s*navigation\.prepend\(createSheetSkipLink\(\)\);/, 'VOR der Suche, also der erste Stopp');
   const skip = shell.slice(shell.indexOf('function createSheetSkipLink('), shell.indexOf('const SKIP_TARGET'));

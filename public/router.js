@@ -162,11 +162,11 @@ const ROUTES = [
 // Sicht innerhalb der Sektion, kein eigener Ort - dieselbe Begründung, aus der
 // beide auch nur einen `module:`-Wert tragen.
 const SETTINGS_ROUTES = [
-  { path: '/settings', page: '/pages/settings.js', requiresAuth: true, module: 'settings', titleKey: 'nav.settings' },
-  ...SETTINGS_LEAVES.map(({ path }) => ({ path, page: '/pages/settings.js', requiresAuth: true, module: 'settings', titleKey: 'nav.settings' })),
+  { path: '/settings', page: '/pages/settings/index.ts', requiresAuth: true, module: 'settings', titleKey: 'nav.settings' },
+  ...SETTINGS_LEAVES.map(({ path }) => ({ path, page: '/pages/settings/index.ts', requiresAuth: true, module: 'settings', titleKey: 'nav.settings' })),
   // Vom IA-Umbau verschobene Blätter: als Route registriert, damit ein alter
   // Bookmark überhaupt matcht. settings.js leitet dann auf den neuen Pfad um.
-  ...RENAMED_SETTINGS_SOURCE_PATHS.map((path) => ({ path, page: '/pages/settings.js', requiresAuth: true, module: 'settings', titleKey: 'nav.settings' })),
+  ...RENAMED_SETTINGS_SOURCE_PATHS.map((path) => ({ path, page: '/pages/settings/index.ts', requiresAuth: true, module: 'settings', titleKey: 'nav.settings' })),
 ];
 
 ROUTES.push(...SETTINGS_ROUTES);
@@ -1179,7 +1179,7 @@ function allRoutes() {
       thirdPartyModule: module,
     }));
   const settingsRoutes = extensionSettingsPaths().map((path) => ({
-    path, page: '/pages/settings.js', requiresAuth: true, module: 'settings', titleKey: 'nav.settings',
+    path, page: '/pages/settings/index.ts', requiresAuth: true, module: 'settings', titleKey: 'nav.settings',
   }));
   return [...ROUTES, ...settingsRoutes, ...moduleRoutes];
 }

@@ -184,7 +184,7 @@ test('„Verwalten" am Familie-Widget fuehrt an das Familienblatt - und nur, wer
       { id: 2, display_name: 'Leo', role: 'member' },
     ];
     const cfg = [{ id: 'family', visible: true, size: '1x2' }];
-    // Die Wurzel stellt das zuletzt besuchte Blatt her (pages/settings.js):
+    // Die Wurzel stellt das zuletzt besuchte Blatt her (pages/settings/index.ts):
     // ein Link dorthin landet irgendwo. Ohne Ziel gibt es keinen Link.
     const bare = familyWidgetOf(markupOf(renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ (/** @type {Partial<OverviewMember>[]} */ (users)) }, null, 'EUR')));
     assert.doesNotMatch(bare, /href="\/settings"/, 'nie die Einstellungs-Wurzel');
