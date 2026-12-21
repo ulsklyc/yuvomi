@@ -13,7 +13,7 @@ import { todayKey } from '/shared/date.js';
 import { CURRENCY_CODES } from '/shared/currency-codes.js';
 import { amountFieldHtml, setAmountCurrency } from '/utils/amount-field.js';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.js';
-import { toggleRowHtml, formSwitchRowHtml } from '/settings/components.js';
+import { toggleRowHtml, formSwitchRowHtml } from '/components/toggle-row.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
 import { intervalSentenceHtml } from '/utils/interval-sentence.js';
 import { showToast } from '/utils/toast-show.js';

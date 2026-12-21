@@ -41,7 +41,7 @@ import {
   normalizeMobileNavOrder,
   resolveMobileNavOrder,
   sortNavigationItems,
-} from '../public/settings/module-order.js';
+} from '../public/shell/module-order.ts';
 import {
   applyHolidaySubdivisionSelection,
   countrySchoolHolidaysAvailable,
@@ -54,11 +54,8 @@ import {
   runHolidayDiscovery,
   shouldApplySubdivisionResponse,
 } from '../public/settings/pages/modules-calendar.js';
-import {
-  currencyName,
-  currencyShortLabel,
-  persistCurrencySelection,
-} from '../public/settings/currency.js';
+import { persistCurrencySelection } from '../public/settings/currency.js';
+import { currencyName, currencyShortLabel } from '../public/components/currency-select.ts';
 import { CURRENCY_CODES } from '../public/shared/currency-codes.js';
 import {
   hasValidWeatherCoords,
@@ -622,7 +619,7 @@ test('navigation settings leaf reuses the canonical module-order helpers', async
   assert.match(source, /expandModuleOrder/);
   assert.match(source, /sortNavigationItems/);
   assert.match(source, /resolveMobileNavOrder/);
-  assert.match(source, /from\s*'\/settings\/module-order\.js'/);
+  assert.match(source, /from\s*'\/shell\/module-order\.ts'/);
 });
 
 test('navigation settings expose separate mobile slots and grouped desktop lists', async () => {
@@ -1598,14 +1595,14 @@ test('navigation sections match the grouped desktop information architecture', (
 // bei 390x844 unter die Falz. Das Blatt liest jetzt dieselbe Regel wie die
 // Seitenleiste, gezaehlt an SEINER Liste.
 test('R23 D13: auch im Mehr-Blatt bekommt eine Sektion erst ab zwei Eintraegen einen Kopf', async () => {
-  const { navSectionLabelKey } = await import('../public/settings/module-order.js');
+  const { navSectionLabelKey } = await import('../public/shell/module-order.ts');
   assert.equal(navSectionLabelKey(NAV_SECTION.finance, 1, { standalone: true }), null,
     'kein Sonderweg mehr: Budget allein steht auch im Blatt ohne "Finanzen"');
   assert.equal(navSectionLabelKey.length, 2, 'die Regel kennt keine Option mehr');
 });
 
 test('R19: eine Sektion mit nur einem Eintrag hat keinen Namen in der Navigation', async () => {
-  const { navSectionLabelKey, navSectionEntryCounts } = await import('../public/settings/module-order.js');
+  const { navSectionLabelKey, navSectionEntryCounts } = await import('../public/shell/module-order.ts');
   assert.equal(navSectionLabelKey(NAV_SECTION.finance, 1), null, 'Budget allein: kein "Finanzen"');
   assert.equal(navSectionLabelKey(NAV_SECTION.finance, 2), 'nav.sectionFinance');
   assert.equal(navSectionLabelKey(NAV_SECTION.plan, 5), 'nav.sectionPlan');
@@ -4404,7 +4401,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
     assert.ok(at > 0 && /formRowsHtml\(\[/.test(family.slice(at, at + 4000)), `${form}: Zeilen im Dialog-Traeger`);
   }
   assert.match(family, /formSwitchRowHtml\(\{/, 'Schalter mit Hinweis ueber den geteilten Baustein');
-  const components = await readFile(new URL('../public/settings/components.js', import.meta.url), 'utf8');
+  const components = await readFile(new URL('../public/components/toggle-row.ts', import.meta.url), 'utf8');
   assert.match(components, /export function formSwitchRowHtml\(/);
   assert.match(layout, /\.form-rows > \.form-switch > \.toggle-row \{|\.form-rows > \.form-switch > \.toggle-row,?\s*\{?/, 'die Schalterzeile im Dialog-Traeger');
 });
@@ -5540,7 +5537,7 @@ test('R21 S9c: in jeder Sprache ist "Automatisch" ein Wort, das in die Zeile pas
 });
 
 test('R21 S9c: Regionen heissen nach ihrem Land, mehrsprachige mit Sprache - und keine zwei gleich', async () => {
-  const { REGION_CODES, regionLabel, regionKeepsLanguage } = await import('../public/settings/region-presets.js');
+  const { REGION_CODES, regionLabel, regionKeepsLanguage } = await import('../public/utils/region-presets.ts');
   const keeps = REGION_CODES.filter(regionKeepsLanguage).sort();
   assert.deepEqual(keeps, ['de-CH', 'en-CA', 'en-PH', 'fil-PH', 'fr-CA'],
     'Laender mit mehreren Voreinstellungen und die Schweiz behalten ihre Sprache');
@@ -5590,7 +5587,7 @@ const fillPlaceholders = (template, values) => template.replace(/\{\{(\w+)\}\}/g
 test('#2151: jede Region und jede Sprache passt in jeder Sprache in die geschlossene Auswahl - und keine zwei heissen gleich', async () => {
   const {
     REGION_CODES, SHORT_NAME_COUNTRIES, SHORT_NAME_LANGUAGES, regionShortLabel, languageShortLabel, languageShortKey,
-  } = await import('../public/settings/region-presets.js');
+  } = await import('../public/utils/region-presets.ts');
   const dir = new URL('../public/locales/', import.meta.url);
   const files = (await readdir(dir)).filter((f) => f.endsWith('.json'));
   const locales = files.map((f) => f.replace(/\.json$/, ''));
@@ -5626,7 +5623,7 @@ test('#2151: jede Region und jede Sprache passt in jeder Sprache in die geschlos
 // Der volle Name (Hinweiszeile) nennt die Schrift, und in jeder Sprache heissen
 // die beiden Chinesisch voll wie kurz verschieden.
 test('D#1320: beide Chinesisch nennen ihre Schrift, voll und kurz, in jeder Sprache', async () => {
-  const { languageLabel, languageShortLabel, languageShortKey } = await import('../public/settings/region-presets.js');
+  const { languageLabel, languageShortLabel, languageShortKey } = await import('../public/utils/region-presets.ts');
   assert.equal(languageLabel('zh', 'en'), 'Simplified Chinese');
   assert.equal(languageLabel('zh-Hant', 'en'), 'Traditional Chinese');
   assert.equal(languageLabel('zh', 'de'), 'Chinesisch (vereinfacht)');
@@ -5980,11 +5977,12 @@ test('#2166: Darstellung - Waehrung und Zone stehen kurz in der Auswahl, voll vo
     withValues('settings.hintWithCurrent', { value: name('en', 'AED'), hint: 'settings.currencyHint' }));
 
   // Der Kreditdialog im Budget hat die volle Breite und behaelt "Code - Name".
-  const { appendCurrencyOptions } = await import('../public/settings/currency.js');
+  const { appendCurrencyOptions } = await import('../public/components/currency-select.ts');
   const select = { children: [], appendChild(c) { this.children.push(c); } };
   const prevDoc = globalThis.document;
   globalThis.document = fakeDocument();
-  try { appendCurrencyOptions(select, 'AED'); } finally { globalThis.document = prevDoc; }
+  // A stand-in for the select: the test needs only appendChild.
+  try { appendCurrencyOptions(/** @type {HTMLSelectElement} */ (/** @type {unknown} */ (select)), 'AED'); } finally { globalThis.document = prevDoc; }
   assert.equal(select.children.find((o) => o.value === 'AED').textContent, `AED - ${name('en', 'AED')}`);
 
   // Die Hinweiszeile folgt der Auswahl: beim Wechsel sofort, beim

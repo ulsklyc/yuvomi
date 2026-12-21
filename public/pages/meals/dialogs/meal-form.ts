@@ -8,7 +8,7 @@ import { live } from 'lit-html/directives/live.js';
 import { fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
 import { t, formatDateInput } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.js';
-import { formSwitchRowHtml } from '/settings/components.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
 import { mayTransferMealToShopping } from '/utils/kitchen-transfer.js';
 import { ingredientRowHTML } from '/utils/ingredient-row.js';

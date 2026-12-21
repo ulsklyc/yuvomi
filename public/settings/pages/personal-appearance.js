@@ -9,11 +9,12 @@ import {
 import { api } from '/api.js';
 import { esc } from '/utils/html.js';
 import { nightHourOptions } from '/settings/night-hour-options.js';
-import { currencyName, currencyShortLabel, persistCurrencySelection } from '/settings/currency.js';
+import { persistCurrencySelection } from '/settings/currency.js';
+import { currencyName, currencyShortLabel } from '/components/currency-select.ts';
 import { CURRENCY_CODES } from '/shared/currency-codes.js';
 import { getPreferences, resetPreferencesCache, savePreferences } from '/settings/preferences-cache.js';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.js';
-import { KITCHEN_CHILD_IDS } from '/settings/module-order.js';
+import { KITCHEN_CHILD_IDS } from '/shell/module-order.ts';
 import {
   BUILTIN_COLOR_MODULES,
   applyModuleColorOverrides,
@@ -53,7 +54,7 @@ import {
   SHORT_NAME_COUNTRIES,
   SHORT_NAME_LANGUAGES,
   numberLocaleFor,
-} from '/settings/region-presets.js';
+} from '/utils/region-presets.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
 

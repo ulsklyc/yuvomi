@@ -7365,9 +7365,9 @@ test('phase 4 keeps Kitchen navigation identity stable', () => {
 
 test('global navigation groups domains with translated section labels', () => {
   const routerSource = read('../public/router.js');
-  // R19: die Namen-Tabelle steht nur noch in settings/module-order.js (der
+  // R19: die Namen-Tabelle steht nur noch in shell/module-order.ts (der
   // Router hatte eine Abschrift); der Router loest sie ueber navSectionLabelKey.
-  const orderSource = read('../public/settings/module-order.js');
+  const orderSource = read('../public/shell/module-order.ts');
   assert.match(routerSource, /navSectionLabelKey\(/);
   for (const key of ['sectionOverview', 'sectionPlan', 'sectionHousehold', 'sectionPeople', 'sectionFinance', 'sectionCustomModules']) {
     assert.match(orderSource, new RegExp(`'nav\\.${key}'`));
@@ -7390,8 +7390,8 @@ test('global navigation derives exactly one Kitchen destination', () => {
 test('navigation settings leaf reuses the canonical module-order helpers', () => {
   const leaf = read('../public/settings/pages/modules-navigation.js');
 
-  assert.match(leaf, /import\s*\{[^}]*normalizeModuleOrder[^}]*\}\s*from\s*'\/settings\/module-order\.js'/s);
-  assert.match(leaf, /import\s*\{[^}]*expandModuleOrder[^}]*\}\s*from\s*'\/settings\/module-order\.js'/s);
+  assert.match(leaf, /import\s*\{[^}]*normalizeModuleOrder[^}]*\}\s*from\s*'\/shell\/module-order\.ts'/s);
+  assert.match(leaf, /import\s*\{[^}]*expandModuleOrder[^}]*\}\s*from\s*'\/shell\/module-order\.ts'/s);
 });
 
 test('phase 4 keeps More bottom-nav identity stable while exposing active section accessibly', () => {
@@ -12000,7 +12000,7 @@ test('der neutralisierte Modal-Footer ist eine Klasse, kein Inline-Style', () =>
 // neue Blatt eine weitere Variante.
 test('Settings-Schalter kommen aus createToggleRow, nicht aus handgeschriebenem Markup', () => {
   const components = read('../public/settings/components.js');
-  assert.match(components, /export function toggleRowHtml\(/);
+  assert.match(read('../public/components/toggle-row.ts'), /export function toggleRowHtml\(/);
   assert.match(components, /export function createToggleRow\(/);
 
   const offenders = [];
@@ -12065,16 +12065,18 @@ test('Settings-Blätter lesen und schreiben Preferences über den geteilten Cach
 // bleibt grün. Genau so ist toggleRowHtml in modules-navigation durchgerutscht.
 test('jedes Settings-Blatt importiert die geteilten Helfer, die es aufruft', () => {
   const sharedModules = [
-    'components.js',
-    'preferences-cache.js',
-    'weather-location.js',
-    'module-order.js',
-    'currency.js',
-    'region-presets.js',
+    'settings/components.js',
+    'components/toggle-row.ts',
+    'settings/preferences-cache.js',
+    'settings/weather-location.js',
+    'shell/module-order.ts',
+    'settings/currency.js',
+    'components/currency-select.ts',
+    'utils/region-presets.ts',
   ];
   const owners = new Map();
   for (const mod of sharedModules) {
-    const src = read(`../public/settings/${mod}`);
+    const src = read(`../public/${mod}`);
     for (const match of src.matchAll(/export (?:async )?function (\w+)|export const (\w+)/g)) {
       owners.set(match[1] ?? match[2], mod);
     }
@@ -16835,7 +16837,7 @@ test('ein Modul fuehrt EIN Zeichen, und die Zuordnung steht an einer Stelle', ()
   // (b) Und keine der Abschriften kommt zurueck. Es waren FUENF: navItems()
   //     (Router), widgetIcon() und jede widgetHeader()-Aufrufstelle
   //     (Dashboard), BUILT_IN_MODULES und KITCHEN_CHILD_ICONS
-  //     (settings/module-order.js). Jede einzelne ist hier benannt, weil jede
+  //     (shell/module-order.ts). Jede einzelne ist hier benannt, weil jede
   //     einzeln zurueckkommen kann.
   const dashboard = overviewBuildSource();
   // Core-Widgets: eine Quelle (MODULE_ICON). Extension-Widgets: Icon aus dem
@@ -16855,7 +16857,7 @@ test('ein Modul fuehrt EIN Zeichen, und die Zuordnung steht an einer Stelle', ()
     'widgetHeader nimmt die Widget-Id (ein Schluessel von MODULE_ICON), nicht einen Icon-Namen.\n'
     + fremdeArgs.join('\n'));
 
-  const moduleOrder = read('../public/settings/module-order.js');
+  const moduleOrder = read('../public/shell/module-order.ts');
   assert.doesNotMatch(moduleOrder, /icon:/,
     'BUILT_IN_MODULES/KITCHEN_CHILD_ICONS fuehren wieder eigene Zeichen - das war die vierte Abschrift');
   for (const leaf of ['modules-active', 'modules-navigation']) {

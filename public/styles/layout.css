@@ -12046,7 +12046,7 @@ textarea.input { resize: vertical; }
 }
 
 /* EIN EINTRAG OHNE SEKTIONSKOPF (R19): eine Sektion mit nur einem Modul
- * bekommt keinen Namen (navSectionLabelKey, settings/module-order.js) - Budget
+ * bekommt keinen Namen (navSectionLabelKey, shell/module-order.ts) - Budget
  * stand allein unter „Finanzen". Der Eintrag behaelt die Luft, die eine
  * Gruppe vor ihrem Kopf hat, damit er sich nicht an die Gruppe davor haengt,
  * als gehoere er zu ihr. */

@@ -19,7 +19,7 @@ import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
 import { REQUIRED_MARK } from '/utils/html.js';
-import { formSwitchRowHtml } from '/settings/components.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { prefillSplitExpense } from '/pages/split-expenses/index.ts';
 import { monthPeriodKeys, defaultDateInPeriod, todayKey } from '/shared/date.js';
 import { currencySymbol, parseAmountInput } from '/utils/money.js';

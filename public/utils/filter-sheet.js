@@ -224,7 +224,7 @@ export function personChipsHtml({ filter, label, people, isActive, all = null, a
  * „Aenderungen verwerfen?"-Waechter (Begruendung an openCalendarFilters).
  *
  * Gruppen-HTML baut der Aufrufer, fuer Schalter mit `toggleRowHtml()`
- * (settings/components.js), fuer eine Einfachauswahl (Gruppierung) mit dem
+ * (components/toggle-row.ts), fuer eine Einfachauswahl (Gruppierung) mit dem
  * `.segmented`-Segment. Werte darin sind vom Aufrufer escaped.
  *
  * @param {object} opts

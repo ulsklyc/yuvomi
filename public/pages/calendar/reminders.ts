@@ -13,7 +13,7 @@ import { parseRemindAtAsUtc, naiveUtc } from '/utils/reminder-offset.js';
 // Einstellungs-Bauteil. Eine Kopie im Kalender waeren zwei Wahrheiten ueber
 // dieselbe Form; der Umzug nach `/utils/` beruehrt zehn Blaetter und gehoert
 // in eine eigene Runde. Der Import benennt die Schuld, statt sie zu umgehen.
-import { formSwitchRowHtml } from '/settings/components.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { wallTimeToInstantMs } from '/shared/timezone.js';
 import { dateTimeText } from '/utils/date-format.js';
 import { state } from './state.ts';

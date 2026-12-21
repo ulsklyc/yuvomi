@@ -23,7 +23,7 @@
  *   Datum     `yuvomi-datepicker` in der Zeile steht als Wert, rechtsbuendig.
  *   Paar      `formCompositeHtml()` - mehrere Teilfelder mit Trenner und
  *                               Einheit ("120 / 80 mmHg").
- *   Schalter  `toggleRowHtml({ control: 'switch' })` (settings/components.js)
+ *   Schalter  `toggleRowHtml({ control: 'switch' })` (components/toggle-row.ts)
  *                               IST schon eine Zeile dieses Traegers.
  *
  * WAS ER NICHT IST: ein Feld fuer Freitext. Titel, Notiz und Beschreibung

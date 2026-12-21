@@ -222,7 +222,7 @@ test('Settings-Toggle: health in BUILT_IN_MODULES', () => {
   // im geteilten module-order.js - zwei Blaetter lesen sie. Ein `icon` fuehrt
   // sie seit 2026-08-17 nicht mehr: das war die vierte Abschrift der Zuordnung
   // Modul -> Zeichen, und die Blaetter holen sie sich aus MODULE_ICON.
-  const src = read('public/settings/module-order.js');
+  const src = read('public/shell/module-order.ts');
   assert.match(src, /\{ id: 'health', labelKey: 'nav\.health' \}/);
 });
 

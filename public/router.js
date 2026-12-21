@@ -34,7 +34,7 @@ import { COMPOSITION_MODES } from '/utils/page-layout.js';
 import { applyModuleColorOverrides } from '/utils/module-color-overrides.js';
 import { init as initReminders, stop as stopReminders } from '/reminders.js';
 import { initPush, stopPush, reportWallPauseState } from '/push.js';
-import { numberLocaleFor } from '/settings/region-presets.js';
+import { numberLocaleFor } from '/utils/region-presets.ts';
 import { setDisplayTimeZone, zonedDateKey } from '/shared/timezone.js';
 import { rememberZonePrefs, forgetZonePrefs, noteZoneDecision } from '/utils/household-zone-hint.js';
 import { isKitchenRoute, getLastKitchenRoute } from '/utils/kitchen-tabs.js';
@@ -100,7 +100,7 @@ import {
   navSectionLabelKey,
   resolveMobileNavOrder,
   sortNavigationItems,
-} from '/settings/module-order.js';
+} from '/shell/module-order.ts';
 
 /** Haelt die Minimier-Logik der Kapsel (bindNavMinimize); jeder Seitenwechsel faehrt sie aus. */
 let navMinimizer = null;
@@ -767,7 +767,7 @@ let _moduleRefreshTimer = null;
 const MOBILE_FAVORITE_COUNT = 3;
 
 // Domänen-Gruppierung der Haupt-Navigation: Sektionen und ihre Namen stehen
-// in settings/module-order.js (NAV_SECTION, navSectionLabelKey). Hier stand
+// in shell/module-order.ts (NAV_SECTION, navSectionLabelKey). Hier stand
 // eine Abschrift der Namen-Tabelle - die dritte Stelle neben den beiden
 // Modul-Blaettern, und die erste, die eine neue Regel (kein Kopf ueber nur
 // einem Eintrag, R19) nicht mitbekommen haette.

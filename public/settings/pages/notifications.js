@@ -9,7 +9,8 @@ import { esc } from '/utils/html.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { emptyStateHTML } from '/utils/empty-state.js';
 import { getPwaInstallState } from '/utils/pwa-install.js';
-import { toggleRowHtml, settingSwitchRowHtml } from '/settings/components.js';
+import { settingSwitchRowHtml } from '/settings/components.js';
+import { toggleRowHtml } from '/components/toggle-row.ts';
 
 const DEFAULT_PROVIDERS = [
   { id: 'gotify', name: 'Gotify' },

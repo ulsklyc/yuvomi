@@ -10,7 +10,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import { addLocalDays, todayKey } from '/shared/date.js';
 import { openModal, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
-import { formSwitchRowHtml } from '/settings/components.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { cycleStats, CONTRACEPTION_TYPES } from '/shared/health-cycle.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';

@@ -8,7 +8,7 @@ import { scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { formSwitchRowHtml } from '/settings/components.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
 import { refreshKitchenBadges } from '/utils/kitchen-tabs.js';
 import { mayTransferShoppingToPantry } from '/utils/kitchen-transfer.js';

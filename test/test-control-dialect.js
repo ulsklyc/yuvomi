@@ -1988,7 +1988,7 @@ test('rowActionHtml: Anrufen als Link, ohne data-action, unbekannter Ton faellt 
   assert.doesNotMatch(html, /data-action|type=/);
 });
 
-const { toggleRowHtml } = await import('../public/settings/components.js');
+const { toggleRowHtml } = await import('../public/components/toggle-row.ts');
 
 test('toggleRowHtml({ control: \'switch\' }): Label links, geteilte .toggle-Bahn rechts, role=switch; ohne Option bleibt die Haken-Zeile', () => {
   const sw = toggleRowHtml({ label: 'Push <an>', checked: true, control: 'switch', attrs: { id: 'push-on' } });

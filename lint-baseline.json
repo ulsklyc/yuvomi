@@ -44,7 +44,6 @@
  "public/router.js\toxlint/no-unused-vars": 2,
  "public/settings/backup-key.js\tknip/exports": 2,
  "public/settings/components.js\toxlint/no-restricted-syntax/SHELL-GLOBAL": 2,
- "public/settings/currency.js\tknip/exports": 1,
  "public/settings/pages/admin-api.js\toxlint/no-restricted-syntax/SHELL-GLOBAL": 8,
  "public/settings/pages/admin-backup.js\toxlint/no-restricted-syntax/SHELL-GLOBAL": 11,
  "public/settings/pages/admin-backup.js\toxlint/no-unused-vars": 1,

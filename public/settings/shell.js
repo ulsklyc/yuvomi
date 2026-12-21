@@ -8,7 +8,7 @@ import { searchEmptyEl } from '/utils/empty-state.js';
 import { MODULE_ICON, moduleIconHTML } from '/nav-icons.js';
 import { createRetryState } from './components.js';
 import { watchLeafForms } from './dirty-guard.js';
-import { KITCHEN_CHILD_IDS } from './module-order.js';
+import { KITCHEN_CHILD_IDS } from '../shell/module-order.ts';
 import { resetPreferencesCache } from './preferences-cache.js';
 import {
   filterSettingsDomains,
