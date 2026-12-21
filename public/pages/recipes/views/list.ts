@@ -212,7 +212,7 @@ function recipeRow(recipe: Recipe, allPlanned: boolean) {
   // Bei `read` hat JEDE Zeile ein Detail: dort stehen dann immer die
   // Mahlzeiten (fillRecipeDetail), und der Weg „ohne Detail direkt ins
   // Formular" ist zu - die Zeile waere sonst ein Knopf, der nichts tut.
-  const hasDetail = ro || Boolean(ingredients.length || recipe.notes || recipe.recipe_url);
+  const hasDetail = ro || Boolean(ingredients.length || recipe.preparation || recipe.notes || recipe.recipe_url);
 
   // Hat die Zeile ein Detail, oeffnet sie das Rezept. KEIN Chevron (R21, D10
   // Zeilen-Endzone): ein Wegweiser steht nur an reiner Navigation (Bereiche der

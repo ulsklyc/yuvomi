@@ -3950,6 +3950,8 @@
         "titlePlaceholder": "bijv. Pasta Carbonara",
         "notesLabel": "Notities",
         "notesPlaceholder": "Optioneel...",
+        "preparationLabel": "Bereiding",
+        "preparationPlaceholder": "Eén stap per regel",
         "urlLabel": "Receptlink",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingrediënten",

@@ -3950,6 +3950,8 @@
         "titlePlaceholder": "ví dụ: Mì Carbonara",
         "notesLabel": "Ghi chú",
         "notesPlaceholder": "Tùy chọn...",
+        "preparationLabel": "Cách làm",
+        "preparationPlaceholder": "Mỗi dòng một bước",
         "urlLabel": "Liên kết công thức",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Nguyên liệu",

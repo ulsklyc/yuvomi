@@ -3833,6 +3833,8 @@
         "titlePlaceholder": "例：パスタカルボナーラ",
         "notesLabel": "メモ",
         "notesPlaceholder": "オプション...",
+        "preparationLabel": "作り方",
+        "preparationPlaceholder": "1行に1ステップ",
         "urlLabel": "レシピリンク",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "材料",

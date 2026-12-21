@@ -150,6 +150,40 @@ test('POST /: zu lange Notizen → 400 (kein Rezept angelegt)', async () => {
 });
 
 // --------------------------------------------------------------------------
+// preparation (#1751): eine Klartextspalte, ein Schritt je Zeile
+// --------------------------------------------------------------------------
+const preparationOf = async (/** @type {number} */ id) => (await call('GET', '/')).body.data
+  .find((/** @type {{ id: number }} */ r) => r.id === id).preparation;
+
+test('preparation: gespeichert und gelesen; fehlt das Feld beim PUT, bleibt es; null oder leer loescht (#1751)', async () => {
+  const created = await call('POST', '/', { title: 'Zubereitet', preparation: '  Zwiebeln hacken.\nAnbraten.  ' });
+  assert.equal(created.status, 201);
+  const id = created.body.data.id;
+  assert.equal(created.body.data.preparation, 'Zwiebeln hacken.\nAnbraten.');
+  assert.equal(await preparationOf(id), 'Zwiebeln hacken.\nAnbraten.');
+
+  // Ein Client, der das Feld noch nicht kennt, darf es nicht abraeumen.
+  assert.equal((await call('PUT', `/${id}`, { title: 'Zubereitet' })).body.data.preparation, 'Zwiebeln hacken.\nAnbraten.');
+  assert.equal((await call('PUT', `/${id}`, { title: 'Zubereitet', preparation: 'Kochen.' })).body.data.preparation, 'Kochen.');
+  for (const empty of [null, '   ']) {
+    await call('PUT', `/${id}`, { title: 'Zubereitet', preparation: 'x' });
+    assert.equal((await call('PUT', `/${id}`, { title: 'Zubereitet', preparation: empty })).body.data.preparation, null);
+  }
+  db.prepare('DELETE FROM recipes WHERE id = ?').run(id);
+});
+
+test('preparation: ueber 20000 Zeichen ist 400 und schreibt nichts (#1751)', async () => {
+  const ok = await call('POST', '/', { title: 'Lang', preparation: 'a'.repeat(20000) });
+  assert.equal(ok.status, 201);
+  const id = ok.body.data.id;
+  const before = db.prepare('SELECT COUNT(*) AS n FROM recipes').get().n;
+  assert.equal((await call('POST', '/', { title: 'X', preparation: 'a'.repeat(20001) })).status, 400);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM recipes').get().n, before);
+  assert.equal((await call('PUT', `/${id}`, { title: 'Lang', preparation: 'a'.repeat(20001) })).status, 400);
+  db.prepare('DELETE FROM recipes WHERE id = ?').run(id);
+});
+
+// --------------------------------------------------------------------------
 // GET / (Aggregation, Join, Sortierung)
 // --------------------------------------------------------------------------
 test('GET /: Creator-Join, Zutaten aggregiert, NOCASE-Sortierung, meal_types normalisiert', async () => {

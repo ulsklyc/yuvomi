@@ -3969,6 +3969,8 @@
         "titlePlaceholder": "z. B. Pasta Carbonara",
         "notesLabel": "Notizen",
         "notesPlaceholder": "Optional…",
+        "preparationLabel": "Zubereitung",
+        "preparationPlaceholder": "Ein Schritt je Zeile",
         "urlLabel": "Rezept-Link",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Zutaten",

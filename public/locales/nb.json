@@ -3950,6 +3950,8 @@
         "titlePlaceholder": "f.eks. Pasta Carbonara",
         "notesLabel": "Notater",
         "notesPlaceholder": "Valgfritt...",
+        "preparationLabel": "Fremgangsmåte",
+        "preparationPlaceholder": "Ett trinn per linje",
         "urlLabel": "Oppskriftslenke",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredienser",

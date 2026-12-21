@@ -4915,6 +4915,8 @@
         "titlePlaceholder": "např. Pasta Carbonara",
         "notesLabel": "Poznámky",
         "notesPlaceholder": "Volitelné…",
+        "preparationLabel": "Postup",
+        "preparationPlaceholder": "Jeden krok na řádek",
         "urlLabel": "Odkaz na recept",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Ingredience",

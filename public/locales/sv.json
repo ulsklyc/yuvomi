@@ -3833,6 +3833,8 @@
         "titlePlaceholder": "ex. Pasta Carbonara",
         "notesLabel": "Notering",
         "notesPlaceholder": "Valfritt...",
+        "preparationLabel": "Tillagning",
+        "preparationPlaceholder": "Ett steg per rad",
         "urlLabel": "Receptlänk",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredienser",
