@@ -14,7 +14,7 @@ const preview = (/** @type {unknown} */ body, status = 200) => ['GET', '/api/v1/
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/join/index.ts',
+  module: '/pages/join/index.js',
   style: '/styles/auth.css',
   navModule: null,
   states: {

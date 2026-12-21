@@ -10,7 +10,7 @@ export const order = 57;
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/pair-display/index.ts',
+  module: '/pages/pair-display/index.js',
   style: '/styles/auth.css',
   navModule: null,
   states: {

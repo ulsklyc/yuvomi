@@ -13,7 +13,7 @@ const VERSION = ['GET', '/api/v1/version', { version: '1.0.0', app_name: 'Yuvomi
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/setup/index.ts',
+  module: '/pages/setup/index.js',
   style: '/styles/auth.css',
   navModule: null,
   states: {

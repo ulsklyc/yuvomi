@@ -13,7 +13,7 @@ const check = (/** @type {boolean} */ valid) => ['POST', '/api/v1/auth/reset-pas
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/reset-password/index.ts',
+  module: '/pages/reset-password/index.js',
   style: '/styles/auth.css',
   navModule: null,
   states: {

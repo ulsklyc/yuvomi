@@ -13,7 +13,7 @@ const version = (/** @type {boolean} */ reset) => ['GET', '/api/v1/version',
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/forgot-password/index.ts',
+  module: '/pages/forgot-password/index.js',
   style: '/styles/auth.css',
   navModule: null,
   states: {
