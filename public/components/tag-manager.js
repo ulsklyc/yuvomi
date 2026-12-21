@@ -1,7 +1,7 @@
 /**
  * Modul: Tag-Manager Web Component (<yuvomi-tag-manager>)
  * Zweck: Aufgaben-Tags haushaltsweit umbenennen, zusammenführen und entfernen (#586).
- * Abhängigkeiten: /api.js, /i18n.js, /utils/html.js
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/html.ts
  *
  * Bewusst NICHT der generische category-manager, obwohl die Zeilen ähnlich
  * aussehen. Der verwaltet eine Registry: er legt an, sortiert und sperrt das

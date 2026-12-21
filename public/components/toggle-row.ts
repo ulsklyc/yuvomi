@@ -8,7 +8,7 @@
  *          use these rows as well, so they are a shared component, not part of the settings.
  *          The rows are strings because their callers still build markup as strings; they
  *          move to lit-html with those callers.
- * Dependencies: /nav-icons.js (module icons), /utils/html.js, /utils/color.js, /utils/html-attrs.ts.
+ * Dependencies: /nav-icons.js (module icons), /utils/html.ts, /utils/color.js, /utils/html-attrs.ts.
  */
 import { moduleIconHTML } from '/nav-icons.js';
 import { esc } from '/utils/html.ts';

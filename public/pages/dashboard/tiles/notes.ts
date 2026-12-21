@@ -80,7 +80,7 @@ export function renderPinnedNotes(allNotes: Note[], size: string, total: number 
   // damit das ganze color-mix ungueltig macht. Uebrig blieb der nackte
   // Traegergrund: drei graubeige Kaesten, die wie deaktiviert aussahen. Ohne die
   // Deklaration greift der Fallback im Stylesheet (der Notizen-Ton).
-  // Die Vorschau rendert utils/html.js als Markdown-Markup: fremdes Markup (foreign).
+  // Die Vorschau rendert utils/html.ts als Markdown-Markup: fremdes Markup (foreign).
   const items = notes.map((n, index) => html`
     <div class="note-item" data-route=${`/notes?open=${encodeURIComponent(String(n.id))}`}
          style=${n.color ? `--note-color:${n.color};` : nothing} ?data-fill-row=${index >= cap}>

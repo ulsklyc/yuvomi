@@ -3,7 +3,7 @@
  * Zweck: DER EINE Zeitraum-Kopf der App - Markup und Reset-Regel fuer
  *        Kalender, Essensplan, Budget, Berichte der Haushaltshilfe und den
  *        Vergleich im Schichtplan.
- * Abhaengigkeiten: /utils/html.js
+ * Abhaengigkeiten: /utils/html.ts
  *
  * WARUM (Critique 2026-10-05, R16 P1 "Bausteine werden nicht vererbt"):
  * fuenf Module bauten denselben Stepper je selbst - fuenf Markups, vier Kopien

@@ -1,7 +1,7 @@
 /**
  * Modul: Passwort-vergessen-Seite
  * Zweck: Benutzername/E-Mail entgegennehmen und Reset-Link anfordern (anti-enumeration).
- * Abhängigkeiten: /api.js, /i18n.js, /utils/html.js
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/html.ts
  */
 import { auth } from '/api.js';
 import { t } from '/i18n.js';

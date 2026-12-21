@@ -1147,7 +1147,7 @@ function renderTaskDetail(task, reminders = [], ctx) {
 /**
  * Die Notiz als gerendertes Markdown (#731).
  *
- * `renderMarkdownLight` liegt seit Langem in utils/html.js und wird von den
+ * `renderMarkdownLight` liegt seit Langem in utils/html.ts und wird von den
  * Notizen und vom Dashboard benutzt - die Aufgaben waren die einzige Stelle, die
  * denselben Freitext als rohen String ausgab. Es ist also kein neuer Baustein,
  * sondern ein nicht angeschlossener; entsprechend teilen sich beide auch die

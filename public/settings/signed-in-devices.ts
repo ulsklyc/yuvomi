@@ -5,7 +5,7 @@
  *          household with SSO only has no password that somebody could type into an
  *          app (docs/SPEC.md, signed-in devices).
  * Dependencies: /api.js, /i18n.js, /components/modal.js, /utils/date-format.js,
- * /utils/friendly-error.js, /utils/html.js.
+ * /utils/friendly-error.js, /utils/html.ts.
  */
 
 import { api } from '/api.js';

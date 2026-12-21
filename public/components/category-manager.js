@@ -2,7 +2,7 @@
  * Modul: Generischer Category-Manager Web Component
  * Zweck: Wiederverwendbare Verwaltung von Kategorien (und optional Subkategorien)
  *        für Budget, Tasks, Contacts. Konfiguration per configure().
- * Abhängigkeiten: /api.js, /i18n.js, /utils/html.js
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/html.ts
  *
  * Verhalten:
  *   - configure({ basePath, groups, groupField, supportsSubcategories, labelResolver, titleKey, hintKey,

@@ -5,7 +5,7 @@
  *        Pfeil runter im Feld und am Finger ein Tipp ins Feld öffnen ein
  *        Glass-Popover (Kalender-Grid / Spalten Stunde | Minute, #2671). Nur
  *        ohne Popover-API greift auf Touch das native OS-Sheet (showPicker()).
- * Abhängigkeiten: /i18n.js (Format/Parse/Locale), /utils/html.js (esc)
+ * Abhängigkeiten: /i18n.js (Format/Parse/Locale), /utils/html.ts (esc)
  *
  * API (an nativem Input orientiert, damit der Umstieg mechanisch ist):
  *   type="date" | "time" | "datetime"   (default: date)

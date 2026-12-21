@@ -7,7 +7,7 @@
  *          escape path. utils/form-row.js, period-stepper.js, row-action.js and time-grid.js
  *          still carry private copies with the same behaviour; they move to this module with
  *          their files (R5).
- * Dependencies: /utils/html.js (esc).
+ * Dependencies: /utils/html.ts (esc).
  */
 import { esc } from '/utils/html.ts';
 

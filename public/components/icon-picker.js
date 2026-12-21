@@ -2,7 +2,7 @@
  * Modul: Symbol auswählen (#873)
  * Zweck: Ein Dialog, der die Symbole zeigt, die die App ohnehin schon mitbringt -
  *        durchsuchbar, tastaturbedienbar, ohne einen einzigen Byte Nachschub.
- * Abhängigkeiten: /i18n.js, /utils/html.js, /utils/lucide-icons.js,
+ * Abhängigkeiten: /i18n.js, /utils/html.ts, /utils/lucide-icons.js,
  *                 /utils/overlay-history.js
  *
  * WARUM LUCIDE UND NICHT EINE SAMMLUNG VON DIENST-LOGOS. Der Wunsch in #873

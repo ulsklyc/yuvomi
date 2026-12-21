@@ -2,7 +2,7 @@
  * Modul: Kopplungsseite fuer ein Wandtablett (#1208)
  * Zweck: Den Kopplungscode entgegennehmen und gegen das Geraete-Credential
  *        tauschen. Danach ist dieses Geraet ein Display.
- * Abhaengigkeiten: /api.js, /i18n.js, /utils/html.js
+ * Abhaengigkeiten: /api.js, /i18n.js, /utils/html.ts
  *
  * SIE BRAUCHT KEINE ANMELDUNG, UND ZWAR AUS DEMSELBEN GRUND WIE /login: ein
  * frisch aufgehaengtes Tablett hat nichts, womit es sich ausweisen koennte. Was

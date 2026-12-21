@@ -1,7 +1,7 @@
 /**
  * Modul: Settings – E-Mail (SMTP)
  * Zweck: Admin-Konfiguration des SMTP-Servers inkl. Verbindungstest.
- * Abhängigkeiten: /api.js (email), /i18n.js, /utils/html.js
+ * Abhängigkeiten: /api.js (email), /i18n.js, /utils/html.ts
  */
 import { email } from '/api.js';
 import { t } from '/i18n.js';

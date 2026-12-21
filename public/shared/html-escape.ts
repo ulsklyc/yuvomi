@@ -4,7 +4,7 @@
  * Abhaengigkeiten: keine
  *
  * EIGENES MODUL, WEIL DER SERVER ES MITBENUTZT. `esc()` sass in
- * `utils/html.js` und wird von dort weiterhin re-exportiert - kein Aufrufer im
+ * `utils/html.ts` und wird von dort weiterhin re-exportiert - kein Aufrufer im
  * Frontend aendert sich. Aber jene Datei traegt auch `renderMarkdownLight()`
  * mit den CSS-Klassennamen des Notiz-Renderers; sie ist Frontend-Code, der
  * zufaellig ohne DOM auskommt, und kein geteiltes Util. Der Mail-Versand

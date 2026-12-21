@@ -3,7 +3,7 @@
  * Purpose: the markup helpers of the settings sheets (public/settings/pages/*.js). The `*Html()`
  *          helpers return strings, `createSettingRow()` and the `create*()` helpers return DOM
  *          nodes; `bindInstantSwitch()`, `wireFileDropzone()` and `bindDisclosure()` attach behaviour.
- * Dependencies: /i18n.js, /utils/html.js, /components/toggle-row.ts, /utils/html-attrs.ts,
+ * Dependencies: /i18n.js, /utils/html.ts, /components/toggle-row.ts, /utils/html-attrs.ts,
  *          /utils/form-row.js, /utils/friendly-error.js, /utils/hint-fold.js (re-export).
  */
 import { t } from '/i18n.js';

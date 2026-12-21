@@ -5,7 +5,7 @@
  *        laufenden Stunde. Kalender (Woche) und Schichtplan (Uebersicht)
  *        bauen ihr Raster daraus; das Aussehen steht in styles/time-grid.css,
  *        das beide Seitenblaetter einbinden.
- * Abhaengigkeiten: /utils/html.js
+ * Abhaengigkeiten: /utils/html.ts
  *
  * WARUM (Critique R22, a3 P2 "zwei Wochenraster", D6): der Schichtplan baute
  * sein Raster selbst - Kopf "Mo 19.10." linksbuendig, eine verdichtete

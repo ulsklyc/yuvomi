@@ -2,7 +2,7 @@
  * Modul: Bausteine der Auth-Seiten (auth-ui)
  * Zweck: EIN Kopf, EIN Passwortfeld, EIN Fehlerfeld fuer Anmeldung,
  *        Ersteinrichtung, Einladung und Passwort-Reset.
- * Abhaengigkeiten: /utils/html.js, /utils/brand-mark.js
+ * Abhaengigkeiten: /utils/html.ts, /utils/brand-mark.js
  *
  * WARUM (Critique 2026-10-05, R16 "Bausteine werden nicht vererbt"): die fuenf
  * Seiten vor der Anmeldung bauten dieselben drei Dinge je selbst.
