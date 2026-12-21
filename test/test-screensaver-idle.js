@@ -649,7 +649,7 @@ test('the router disarms where every session ends and hands navigate() the armin
 
 test('the setting sits next to wall mode in Appearance, not under the Immich connection', () => {
   const appearance = read('../public/settings/pages/personal-appearance.js');
-  assert.match(appearance, /from '\/utils\/screensaver-idle\.js'/);
+  assert.match(appearance, /from '\/utils\/screensaver-idle\.(?:js|ts)'/);
   assert.match(appearance, /id="screensaver-idle-select"/);
   assert.ok(appearance.indexOf('wall-mode-toggle') < appearance.indexOf('screensaver-idle-select'),
     'rendered right after the wall mode card');

@@ -438,7 +438,7 @@ test('Kontozeile der Seitenleiste (router.js)', () => {
   // router.js laesst sich hier nicht laden (der Loader stubt seine Nachbarn),
   // also laeuft die Funktion selbst: ihr Quelltext, mit dem ECHTEN Helfer.
   const router = read('router.js');
-  assert.match(router, /^import \{ initials \} from '\/utils\/initials\.js';$/m, 'der Router laedt den Helfer');
+  assert.match(router, /^import \{ initials \} from '\/utils\/initials\.(?:js|ts)';$/m, 'der Router laedt den Helfer');
   const start = router.indexOf('function syncSidebarAccount(');
   const end = router.indexOf('\n}\n', start);
   assert.ok(start > 0 && end > start);

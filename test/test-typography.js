@@ -451,7 +451,7 @@ test('kein sichtbarer Titel wiederholt den Namen eines Tabs seiner eigenen Leist
   for (const name of pageFiles) {
     const page = readPublic(`/pages/${name}`);
     const sources = [page];
-    for (const m of page.matchAll(/from\s+'(\/utils\/[\w./-]+\.js)'/g)) {
+    for (const m of page.matchAll(/from\s+'(\/utils\/[\w./-]+\.(?:js|ts))'/g)) {
       try { sources.push(readPublic(m[1])); } catch { /* nicht aufloesbar */ }
     }
 
