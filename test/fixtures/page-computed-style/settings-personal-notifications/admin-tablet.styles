@@ -2399,8 +2399,6 @@ main#component-root
                       column-gap: 8px
                       input#shopping-webhook-url.form-input
                         display: block
-                        box-sizing: border-box
-                        max-width: 100%
                         min-height: 40px
                         padding-top: 8px
                         padding-right: 12px
@@ -2423,9 +2421,9 @@ main#component-root
                         border-bottom-right-radius: 10px
                         border-bottom-left-radius: 10px
                         line-height: 20.8px
+                        cursor: text
                       button.btn.btn--primary
                         display: flex
-                        box-sizing: border-box
                         min-width: auto
                         min-height: 40px
                         padding-top: 8px
