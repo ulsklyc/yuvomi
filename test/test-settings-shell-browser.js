@@ -242,3 +242,43 @@ test('a root query without hits shows the app empty state with the term, and its
   const after = await rootState(phone);
   assert.ok(after.rows.length > 5, 'the list is back');
 });
+
+// ---------------------------------------------------------------------------
+// The jump of a search hit into its sheet.
+// Replaces: test-settings-navigation.js "die Suche findet einzelne Optionen,
+// nicht nur Blaetter" (shell part) and "ein Blatt ohne Suchtreffer ruft t()
+// nicht mit einem leeren Schluessel".
+// ---------------------------------------------------------------------------
+
+test('a hit with ?option= opens its sheet, marks the option and puts the focus on it', async () => {
+  await settings.draw(`${SHEET}?option=settings.timezoneLabel`, { waitFor: '.settings-leaf' });
+  await settings.page.waitForSelector('#component-root .settings-search-target', { timeout: 6000 });
+  const seen = await settings.page.evaluate(() => {
+    const target = document.querySelector('.settings-search-target');
+    return {
+      text: target?.textContent ?? '',
+      focusInside: Boolean(target && target.contains(document.activeElement)),
+      marked: document.querySelectorAll('.settings-search-target').length,
+    };
+  });
+  assert.match(seen.text, /Zeitzone des Haushalts/, 'the carrier of the option is marked');
+  assert.equal(seen.marked, 1, 'one carrier, not the whole sheet');
+  assert.ok(seen.focusInside, 'the focus moves to the option');
+});
+
+// The first draft called t(key) before the check, and the real t() throws on
+// null: every sheet opened without ?option= fell into the error state.
+test('a sheet opened without ?option= draws its sections and marks nothing', async () => {
+  await settings.draw(SHEET, { waitFor: '.settings-leaf' });
+  await settings.page.waitForSelector('#component-root .settings-leaf .settings-section', { timeout: 6000 });
+  // Long enough for the jump's own wait to have given up.
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const seen = await settings.page.evaluate(() => ({
+    retry: document.querySelectorAll('.settings-retry-state').length,
+    marked: document.querySelectorAll('.settings-search-target').length,
+    sections: document.querySelectorAll('.settings-leaf .settings-section').length,
+  }));
+  assert.equal(seen.retry, 0, 'no section fell into the error state');
+  assert.equal(seen.marked, 0);
+  assert.ok(seen.sections > 0);
+});
