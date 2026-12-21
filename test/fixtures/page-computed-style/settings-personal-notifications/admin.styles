@@ -2657,23 +2657,20 @@ main#component-root
                         padding-right: 16px
                         padding-bottom: 8px
                         padding-left: 16px
-                        border-top-width: 1px
-                        border-right-width: 1px
-                        border-bottom-width: 1px
-                        border-left-width: 1px
-                        border-top-style: solid
-                        border-right-style: solid
-                        border-bottom-style: solid
-                        border-left-style: solid
-                        border-top-color: rgb(108, 58, 237)
-                        border-right-color: rgb(108, 58, 237)
-                        border-bottom-color: rgb(108, 58, 237)
-                        border-left-color: rgb(108, 58, 237)
+                        border-top-width: 0px
+                        border-right-width: 0px
+                        border-bottom-width: 0px
+                        border-left-width: 0px
+                        border-top-style: none
+                        border-right-style: none
+                        border-bottom-style: none
+                        border-left-style: none
                         border-top-left-radius: 9999px
                         border-top-right-radius: 9999px
                         border-bottom-right-radius: 9999px
                         border-bottom-left-radius: 9999px
-                        background-color: rgb(108, 58, 237)
+                        background-color: color(srgb 0.379294 0.206275 0.823059)
+                        box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
                         justify-content: center
                         align-items: center
                         row-gap: 8px
@@ -2687,7 +2684,9 @@ main#component-root
                         cursor: pointer
                     p#shopping-webhook-status.form-hint
                       box-sizing: border-box
+                      min-width: auto
                       max-width: 361.499px
+                      min-height: auto
                       margin-top: 0px
                       margin-bottom: 0px
                       color: rgb(99, 97, 91)
