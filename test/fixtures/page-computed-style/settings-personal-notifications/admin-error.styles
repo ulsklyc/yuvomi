@@ -2569,27 +2569,33 @@ main#component-root
                   line-height: 19.11px
                 form#shopping-webhook-form
                   box-sizing: border-box
+                  margin-bottom: 0px
                   div.settings-setting-row.settings-setting-row--stacked
                     display: grid
                     box-sizing: border-box
-                    min-width: 0px
-                    grid-template-columns: minmax(0px, 1fr) auto
-                    column-gap: 16px
-                    row-gap: 16px
-                    align-items: center
                     padding-top: 16px
                     padding-bottom: 16px
                     border-bottom-width: 1px
                     border-bottom-style: solid
                     border-bottom-color: rgb(237, 234, 227)
+                    align-items: center
+                    row-gap: 16px
+                    column-gap: 16px
+                    grid-template-columns: minmax(0px, 1fr) auto
                     label.form-label.settings-setting-row__label
+                      display: block
                       box-sizing: border-box
-                      color: rgb(43, 40, 36)
+                      min-width: auto
+                      min-height: auto
+                      margin-bottom: 4px
+                      font-size: 13px
                       font-weight: 600
+                      line-height: 19.11px
+                      cursor: default
                     div.settings-form-actions.settings-setting-row__control
                       display: flex
                       box-sizing: border-box
-                      min-width: 0px
+                      min-height: auto
                       flex-wrap: wrap
                       justify-content: flex-end
                       row-gap: 8px
