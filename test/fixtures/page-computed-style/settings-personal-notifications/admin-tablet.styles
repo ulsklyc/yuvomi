@@ -2378,7 +2378,7 @@ main#component-root
                     align-items: center
                     row-gap: 16px
                     column-gap: 16px
-                    grid-template-columns: minmax(0px, 1fr) auto
+                    grid-template-columns: minmax(0px, 1fr)
                     label.form-label.settings-setting-row__label
                       display: block
                       box-sizing: border-box
