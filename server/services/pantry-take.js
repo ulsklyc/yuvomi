@@ -182,7 +182,7 @@ export function takeIngredientsFromPantry(database, ingredients) {
     SELECT * FROM pantry_items WHERE product_id = ? AND unit = ?
     ORDER BY CASE WHEN expires_on IS NULL THEN 1 ELSE 0 END, expires_on ASC, id ASC
   `);
-  const write = database.prepare('UPDATE pantry_items SET quantity = ? WHERE id = ?');
+  const write = database.prepare('UPDATE pantry_items SET quantity = ?, version = version + 1 WHERE id = ?');
   // Rechte und „heute" EINMAL fuer den ganzen Lauf (wie /pantry/import-shopping).
   /** @type {any} */
   const access = resolvePantryAccess(database);
@@ -256,7 +256,7 @@ export function takeIngredientsFromPantry(database, ingredients) {
  */
 export function restoreTakenFromPantry(database, changes) {
   const read = database.prepare('SELECT * FROM pantry_items WHERE id = ?');
-  const write = database.prepare('UPDATE pantry_items SET quantity = ? WHERE id = ?');
+  const write = database.prepare('UPDATE pantry_items SET quantity = ?, version = version + 1 WHERE id = ?');
   /** @type {any} */
   const access = resolvePantryAccess(database);
   /** @type {any} */

@@ -210,6 +210,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
     const res = await queueWrite(item.id, async (signal) => {
       try {
         const answer = await api.post(`/pantry/${item.id}/take`, { amount }, { headers: { 'Idempotency-Key': attempt.key }, signal });
+        if (signal.aborted) return answer;
         // A 200 whose body broke off on the way comes out of apiFetch() as
         // `null` (#3307): the take may be booked, and nothing was read. An open
         // outcome (status 0) like the recipe's take (#3288): the dialog stays,
@@ -254,6 +255,7 @@ export async function submitTake(panel: HTMLElement, item: PantryItem, attempt: 
       undo: () => queueWrite(item.id, async (signal) => {
         try {
           const back = await api.post(`/pantry/${item.id}/take/undo`, { amount: taken }, { signal });
+          if (signal.aborted) return;
           if (!back?.data) throw Object.assign(new Error('The undo answered without a readable receipt.'), { status: 0 });
           if (applyServerQuantity(item.id, back.data, { kind: 'undo', amount: taken })) showToast(dropped, 'warning');
         } catch (err) {

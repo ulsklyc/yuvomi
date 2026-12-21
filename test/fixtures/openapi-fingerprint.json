@@ -169,7 +169,7 @@
 ["paths /api/v1/pantry/import-shopping","8c5651f6fe1f0c03f6025df6d4b93e47093dc822f6bd6b86720385987898c1b0"],
 ["paths /api/v1/pantry/import-shopping/undo","d7d4c941dac8d6802e6c8add1da9fddec16d74b4fa00a163b43e752d1f4a9d19"],
 ["paths /api/v1/pantry/products/{productId}","6148740c01b77cfec281aa05aa2a839dc4b23b6e39ead8b7d8218403cdbed25f"],
-["paths /api/v1/pantry/{itemId}","1117bca1dffade6a55e40770ded6003c6b8472796858983a9741a6a7ca506474"],
+["paths /api/v1/pantry/{itemId}","5ed90149acfaaaca356b2c92f2c004d649d8d9b084719b90de9560c4ea661f94"],
 ["paths /api/v1/pantry/{itemId}/take","b5bef0e46d53fbf51be44e2a0ccc4e217526c16c86ec625a340683791cbbcd21"],
 ["paths /api/v1/pantry/{itemId}/take/undo","0bb2b9eb6db98927df562f86d7cca14833a26692ddf7d259e1b788bdf7168497"],
 ["paths /api/v1/pantry/take/undo","0c20017fb7b0eeeb63846486c5ba5a9574be428f832ad17b283808ada0a08af8"],
@@ -838,5 +838,5 @@
 ["schemas Contact","22c59a32b93e1ece09112e74a74494a9959624cc83fb18fc2e6d6429b6e7b4d8"],
 ["schemas ContactsResponse","c1756fbb781826147eb30bbad5847bf4f88d55a57a0a01a45a6f823f8fa7881f"],
 ["schemas ContactResponse","4d93d151011e082fe95443447b894a7a4d9ade4543283a6e4d0b4cc6ab65233d"],
-["schemas PantryListResponse","fee50f5457c978db88e0abb9067f34d328df07d8f7f219f06c1e33d195bcfce1"]
+["schemas PantryListResponse","d1d2f7c7528ffea86befcf658ad67ccd6c539f6adf6ff1b701932df68d274fd5"]
 ]

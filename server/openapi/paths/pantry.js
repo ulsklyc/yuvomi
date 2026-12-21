@@ -149,7 +149,7 @@ const PANTRY_LIST_DESCRIPTION =
   + MIN_QUANTITY_MIRROR;
 
 export function pantryPaths() {
-  return withCaseReasons('pantry', CASE_REASONS, { ...stockPaths(), ...takePaths(), '/api/v1/pantry/take/undo': takeUndoPath() });
+  return withCaseReasons('pantry', CASE_REASONS, { ...stockPaths(), ...itemPaths(), ...takePaths(), '/api/v1/pantry/take/undo': takeUndoPath() });
 }
 
 /** The pantry items, locations, products and the take-over from Shopping. */
@@ -326,6 +326,12 @@ function stockPaths() {
         },
       }),
     },
+  };
+}
+
+/** Single-batch item operations (`/api/v1/pantry/{itemId}`). */
+function itemPaths() {
+  return {
     '/api/v1/pantry/{itemId}': {
       put: withValidationRefusal(op({
         summary: 'Replace pantry item',
@@ -337,11 +343,25 @@ function stockPaths() {
       })),
       patch: withValidationRefusal(op({
         summary: 'Partially update pantry item',
-        description: `${MIN_QUANTITY_MIRROR} Only the fields sent change; \`{}\` changes nothing, a missing body is refused. \`location_id\`, \`expires_on\` and \`notes\` sent as \`null\` clear, \`unit\` and \`category\` sent as \`null\` keep the stored value.`,
+        description: `${MIN_QUANTITY_MIRROR} Only the fields sent change; \`{}\` changes nothing, a missing body is refused. \`location_id\`, \`expires_on\` and \`notes\` sent as \`null\` clear, \`unit\` and \`category\` sent as \`null\` keep the stored value. Pass \`expected_version\` (optional, the batch's \`version\` as last read) to guard against stale absolute writes: if the batch changed in the meantime, the server refuses with 409 (\`pantry_item_changed\`) and returns the current batch in \`data\`.`,
         tag: 'Pantry',
         params: [idParam('itemId', 'Item ID, plain decimal digits.')],
         stateChanging: true,
-        requestBody: body({ type: 'object', properties: itemProperties({ keepUnit: true, partial: true }) }),
+        requestBody: body({
+          type: 'object',
+          properties: {
+            ...itemProperties({ keepUnit: true, partial: true }),
+            expected_version: {
+              type: 'integer',
+              minimum: 1,
+              description: 'Optional optimistic-concurrency guard: the batch\'s `version` as last read. If the stored version differs, the write is refused with 409 (`pantry_item_changed`) and `data` carries the current batch.',
+            },
+          },
+        }),
+        responses: answers(200, 'Pantry item updated', {
+          404: apiError('No such pantry item'),
+          409: apiError('The pantry item changed since `expected_version` was read (`pantry_item_changed`); `data` carries the current batch.'),
+        }),
       })),
       delete: op({
         summary: 'Delete pantry item',
@@ -428,10 +448,14 @@ function takePaths() {
 // #1909: was der Lagerort-Verwalter erreicht.
 const LOCATION_EXISTS = '`pantry_location_exists` (409, a storage location with this name already exists)';
 const LOCATION_GONE = '`pantry_location_not_found` (404, the storage location does not exist - deleted)';
+const ITEM_CHANGED = '`pantry_item_changed` (409, the pantry item changed since `expected_version` was read; `data` carries the current batch)';
 const CASE_REASONS = {
   '/api/v1/pantry/locations': { post: LOCATION_EXISTS },
   '/api/v1/pantry/locations/{locId}': {
     put: `${LOCATION_GONE}, ${LOCATION_EXISTS}`,
     delete: `${LOCATION_GONE}, \`pantry_location_last\` (400, the last storage location cannot be deleted)`,
+  },
+  '/api/v1/pantry/{itemId}': {
+    patch: ITEM_CHANGED,
   },
 };
