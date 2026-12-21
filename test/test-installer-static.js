@@ -163,6 +163,7 @@ test('Einstellungs-Pfade in Hinweisen, Fallbacks und README gibt es in der App',
         const rest = text.slice(at + head.length);
         const hit = SETTINGS_LEAVES.some((leaf) => {
           const domain = SETTINGS_DOMAINS.find((d) => d.id === leaf.domainId);
+          assert.ok(domain, leaf.domainId);
           const tail = `${lookup(app, domain.labelKey)} ${arrow} ${lookup(app, leaf.labelKey)}`;
           return rest.startsWith(tail) && !rest.slice(tail.length).startsWith(` ${arrow}`);
         });

@@ -147,7 +147,7 @@ test('extension settings sheet carries the navigation name and icon of its modul
     assert.equal(label({ ...base, menu: {}, settings: { entry: '/x.js', sections: ['mine'] } }), 'Manifest name');
     const icon = (module) => {
       registry.setExtensionSettingsModules([{ ...base, settings: { entry: '/x.js', sections: ['mine'] }, ...module }]);
-      return registry.findSettingsLeaf('/settings/modules/ext/name-test', { role: 'admin' }).icon;
+      return registry.findSettingsLeaf('/settings/modules/ext/name-test', { role: 'admin' })?.icon;
     };
     assert.equal(icon({ icon: 'star', menu: { icon: 'sparkles' } }), 'sparkles');
     assert.equal(icon({ icon: 'star', menu: {} }), 'star');
@@ -546,6 +546,7 @@ test('Mitglieder können ihre eigene Navigation erreichen', () => {
   // Der Pfad von vor R10 bleibt erreichbar und landet am neuen Ort.
   assert.equal(findSettingsLeaf('/settings/personal/navigation', member)?.path, '/settings/modules/navigation');
   const section = SETTINGS_SECTIONS.find((entry) => entry.id === 'modules-navigation');
+  assert.ok(section);
   assert.equal(section.adminOnly, false);
   assert.equal(section.scope, 'mine');
 });
@@ -676,6 +677,7 @@ test('Mitglieder erreichen ihre eigenen Termin-Vorgaben', () => {
   // cfgUserSet pro Nutzer (Critique 2026-07-27). Seit R10 "Fuer mich" im Blatt
   // Kalender - das Mitglied sieht das Blatt, aber nur seine Abschnitte.
   const section = SETTINGS_SECTIONS.find((entry) => entry.id === 'personal-calendar');
+  assert.ok(section);
   assert.equal(section.adminOnly, false);
   assert.equal(section.scope, 'mine');
   const sheet = findSettingsLeaf('/settings/personal/calendar', member);
@@ -3094,7 +3096,7 @@ test('S2: der Controller leitet Alt-Adressen samt Abschnitt und Parametern um', 
   assert.match(source, /`\$\{SYNC_CALENDAR_LEAF\}\?section=\$\{SYNC_CALENDAR_SECTION\}&\$\{query\.toString\(\)\}`/);
   // Parameter reisen mit, ein alter `?section=` nicht doppelt.
   const { sheet, section, params } = landing('/settings/sync/calendar', 'sync_ok=google&section=alt');
-  assert.equal(sheet.id, 'module-calendar-sync');
+  assert.equal(sheet?.id, 'module-calendar-sync');
   assert.equal(section, 'sync-calendar');
   assert.equal(params.get('sync_ok'), 'google');
   assert.equal(params.getAll('section').length, 1);
@@ -3165,7 +3167,11 @@ test('S2: die Suche findet jede Option und jedes Blatt von vor R10', async () =>
     // Abschnitt ("Feed-Abos" -> Kalender, Abschnitt Feed-Abos).
     const name = translate(old.labelKey);
     const result = searchSettings(name, { user: admin, translate });
-    const sheets = new Set(homes.map((id) => SETTINGS_SECTIONS.find((entry) => entry.id === id).sheetId));
+    const sheets = new Set(homes.map((id) => {
+      const home = SETTINGS_SECTIONS.find((entry) => entry.id === id);
+      assert.ok(home, id);
+      return home.sheetId;
+    }));
     const found = result.leaves.some((leaf) => sheets.has(leaf.id))
       || result.sections.some((hit) => homes.includes(hit.section.id))
       || (old.id === 'modules-options' && result.options.length > 0);
@@ -3517,7 +3523,11 @@ test('R14: mobil traegt das Einstellungs-Blatt den Large Title wie jede Untersei
 test('R14: jeder Export steht im Blatt seines Moduls', async () => {
   const { settingsSheetsForDomain } = await import('../public/settings/registry.ts');
   const member = { role: 'member' };
-  const home = (id) => SETTINGS_SECTIONS.find((section) => section.id === id);
+  const home = (id) => {
+    const section = SETTINGS_SECTIONS.find((entry) => entry.id === id);
+    assert.ok(section, id);
+    return section;
+  };
   assert.equal(home('personal-feeds').sheetId, 'module-calendar', 'der Kalender-Feed bleibt im Kalender');
   assert.equal(home('personal-feeds').props?.part, 'calendar');
   for (const [id, sheet, part] of [
@@ -3534,7 +3544,9 @@ test('R14: jeder Export steht im Blatt seines Moduls', async () => {
     assert.equal(section.adminOnly, false, 'jedes Mitglied richtet sein eigenes Abo ein (#770)');
     assert.ok(SETTINGS_LEAVES.some((leaf) => leaf.id === sheet), `${sheet} ist ein Blatt`);
   }
-  const calendarOptions = home('personal-feeds').options.map((o) => (typeof o === 'string' ? o : o.key));
+  const feedOptions = home('personal-feeds').options;
+  assert.ok(feedOptions);
+  const calendarOptions = feedOptions.map((o) => (typeof o === 'string' ? o : o.key));
   assert.ok(!calendarOptions.some((key) => /inventoryFeed|cycleFeed|scheduleFeed|wasteFeed/.test(key)),
     'die Suche fuehrt fremde Exporte nicht mehr ins Kalender-Blatt');
   assert.ok(settingsSheetsForDomain('modules', member).some((leaf) => leaf.id === 'module-inventory'),
@@ -3667,7 +3679,9 @@ test('#1607: ein Modulblatt folgt dem Modulrecht - none blendet aus, read bleibt
   const member = { role: 'member' };
   const translate = (key) => key;
   const sheetIds = () => settingsSheetsForDomain('modules', member).map((leaf) => leaf.id);
-  const healthPath = SETTINGS_LEAVES.find((leaf) => leaf.id === 'module-health').path;
+  const health = SETTINGS_LEAVES.find((leaf) => leaf.id === 'module-health');
+  assert.ok(health);
+  const healthPath = health.path;
   const searchHits = () => {
     const found = searchSettings('nav.health', { user: member, translate });
     return [...found.leaves, ...found.sections.map((hit) => hit.leaf), ...found.options.map((hit) => hit.leaf)]
@@ -3700,7 +3714,7 @@ test('#1607: ein Modulblatt folgt dem Modulrecht - none blendet aus, read bleibt
       .filter((leaf) => leaf.module && leaf.module !== 'dashboard');
     assert.ok(gated.length >= 6, `nur ${gated.length} Modulblaetter fuer Mitglieder - die Schleife misst zu wenig`);
     for (const leaf of gated) {
-      setPermissions({ admin: false, modules: { [leaf.module]: 'none' } });
+      setPermissions({ admin: false, modules: { [String(leaf.module)]: 'none' } });
       assert.ok(!sheetIds().includes(leaf.id), `${leaf.id} bleibt trotz ${leaf.module}: none`);
       assert.equal(findSettingsLeaf(leaf.path, member), null, `${leaf.path} oeffnet trotz none`);
     }
@@ -4276,11 +4290,14 @@ test('R19: Wand-Modus und Bildschirmschoner stehen im Blatt "Dieses Geraet"', as
   assert.ok(section, 'der Abschnitt device-display fehlt');
   assert.equal(section.sheetId, 'personal-device');
   assert.equal(section.props?.part, 'device');
+  assert.ok(section.options);
+  const appearance = SETTINGS_SECTIONS.find((s) => s.id === 'personal-appearance');
+  assert.ok(appearance?.options);
   for (const key of ['settings.wallModeLabel', 'settings.screensaverIdleLabel', 'settings.screensaverClockLabel', 'settings.screensaverCoverLabel']) {
     // Eine Option ist ein Schluessel oder ein Objekt mit `key` (R23: `synonyms`).
     const keyOf = (o) => (typeof o === 'string' ? o : o.key);
     assert.ok(section.options.map(keyOf).includes(key), `${key} im Geraete-Abschnitt`);
-    assert.ok(!SETTINGS_SECTIONS.find((s) => s.id === 'personal-appearance').options.map(keyOf).includes(key), `${key} nicht mehr unter Darstellung`);
+    assert.ok(!appearance.options.map(keyOf).includes(key), `${key} nicht mehr unter Darstellung`);
   }
   const src = await readFile(new URL('../public/settings/pages/personal-appearance.js', import.meta.url), 'utf8');
   assert.match(src, /if \(container\.dataset\?\.part === 'device'\) \{[\s\S]{0,400}?renderDeviceDisplay\(container, \{ screensaverOn, isAdmin[^}]*\}\);\s*return;/);
@@ -4812,7 +4829,8 @@ test('birthday subscription belongs to calendar settings and explains its househ
   assert.equal(FEEDS.birthdays.path, '/birthdays/feed');
   assert.equal(FEEDS.birthdays.text.hint(), 'settings.birthdayFeedHint');
   const section = SETTINGS_SECTIONS.find(item => item.id === 'feed-birthdays');
-  assert.equal(section.props.part, 'birthdays');
+  assert.ok(section);
+  assert.equal(section.props?.part, 'birthdays');
   assert.equal(section.sheetId, 'module-calendar');
   assert.equal(section.adminOnly, false);
 });

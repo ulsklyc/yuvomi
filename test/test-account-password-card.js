@@ -138,6 +138,7 @@ const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.m
 
 test('die Unterzeile nennt fuer ein Konto ohne Passwort kein Passwort', () => {
   const leaf = SETTINGS_LEAVES.find((l) => l.id === 'personal-account');
+  assert.ok(leaf);
   const key = (k) => k;
   assert.equal(settingsLeafDescription(leaf, key, { sso_only: true }), 'settings.pageAccountDescriptionSsoOnly');
   for (const user of [{ sso_only: false }, {}, null, undefined]) {
@@ -145,6 +146,7 @@ test('die Unterzeile nennt fuer ein Konto ohne Passwort kein Passwort', () => {
   }
   // Ein anderes Blatt bleibt unberuehrt, auch fuer ein SSO-Konto.
   const other = SETTINGS_LEAVES.find((l) => l.id === 'personal-appearance');
+  assert.ok(other);
   assert.equal(settingsLeafDescription(other, key, { sso_only: true }), other.descriptionKey);
   assert.equal(typeof de.settings.pageAccountDescriptionSsoOnly, 'string');
   assert.doesNotMatch(de.settings.pageAccountDescriptionSsoOnly, /Passwort/);

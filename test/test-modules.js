@@ -265,7 +265,7 @@ test('extension settings sheets follow enable state, role and module permissions
   try {
     registry.setExtensionSettingsModules(await svc.listModules(db));
     assert.ok(registry.findSettingsLeaf('/settings/modules/ext/alpha-mod', admin));
-    assert.equal(registry.findSettingsLeaf('/settings/modules/ext/alpha-mod', admin).icon, 'sparkles',
+    assert.equal(registry.findSettingsLeaf('/settings/modules/ext/alpha-mod', admin)?.icon, 'sparkles',
       'the sheet shows the same icon as the navigation (menu.icon before icon)');
     assert.equal(registry.findSettingsLeaf('/settings/modules/ext/alpha-mod', member), null);
     assert.equal(registry.settingsSheetsForDomain('modules', member)
@@ -930,7 +930,7 @@ test('web-installed settings sheets stay hidden until approval and validate the 
     await svc.setModuleEnabled(db, id, true);
     registry.setExtensionSettingsModules(await svc.listModules(db));
     assert.ok(registry.findSettingsLeaf(`/settings/modules/ext/${id}`, { role: 'member' }));
-    assert.equal(registry.settingsSheetsForDomain('modules', { role: 'admin' }).at(-1).placement, 'end');
+    assert.equal(registry.settingsSheetsForDomain('modules', { role: 'admin' }).at(-1)?.placement, 'end');
     await svc.setModuleEnabled(db, id, false);
     registry.setExtensionSettingsModules(await svc.listModules(db, { admin: true }));
     assert.equal(registry.findSettingsLeaf(`/settings/modules/ext/${id}`, { role: 'admin' }), null);

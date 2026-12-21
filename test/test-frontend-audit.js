@@ -23573,7 +23573,7 @@ test('a starred label marks a required field, and a required field in a mixed fo
   // Parameterobjekt es nennt.
   const takesLabelExtra = new Set();
   for (const file of files) {
-    for (const m of read(file).matchAll(/function (\w+)\(\{([^)]*?)\}\s*=?\s*\{?\}?\)/g)) {
+    for (const m of read(file).matchAll(/function (\w+)\(\{([^)]*?)\}(?:\s*:\s*\w+)?\s*=?\s*\{?\}?\)/g)) {
       if (/\blabelExtra\b/.test(m[2])) takesLabelExtra.add(m[1]);
     }
   }

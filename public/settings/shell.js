@@ -1217,6 +1217,7 @@ async function renderLeafContent(content, leaf, domain, user, query) {
     header.classList.add('settings-leaf-header--jump');
   }
 
+  /** @type {Array<[HTMLDivElement, ReturnType<typeof settingsSheetSections>[number]]>} */
   const hosts = [];
   for (const scope of ['mine', 'household']) {
     const inScope = sections.filter((section) => section.scope === scope);
@@ -1465,6 +1466,10 @@ function watchHeadBlock(page, toolbar) {
   headObserver.observe(toolbar);
 }
 
+/**
+ * @param {HTMLElement} container
+ * @param {{ user: any, leaf?: ReturnType<typeof findSettingsLeaf>, view?: string | null, domainId?: string | null, query?: URLSearchParams, incremental?: boolean }} options
+ */
 export async function renderSettingsShell(container, {
   user,
   leaf = null,
