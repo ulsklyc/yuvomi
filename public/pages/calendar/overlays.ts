@@ -402,10 +402,19 @@ export function scheduleBlockTimeRange(entry: CalendarScheduleEntry, dayStr: str
  * Das Band ist selbst die Schaltflaeche (frueher `pointer-events: none` mit
  * klickbarem Text: der Vollblock nahm sonst der ganzen Spalte das Anlegen).
  */
-export function renderScheduleTimeBlock(entry: CalendarScheduleEntry, layout: ColumnLayout | null = null, dayStr: string | null = null): string {
+export function renderScheduleTimeBlock(entry: CalendarScheduleEntry, layout: ColumnLayout | null = null, dayStr: string | null = null, { wide = false }: { wide?: boolean } = {}): string {
   const type = entry.shift_type!;
   const { start, end } = scheduleBlockTimeRange(entry, dayStr);
   const lane = layout?.colIndex ?? 0;
+  if (wide) {
+    // DIE SCHICHT ALS BLOCK, NICHT ALS BAND (volle Telefonwoche): in einer
+    // 47px-Spalte liess das 20px-Band dem Termin daneben keinen Platz, und
+    // beide Etiketten standen senkrecht. Hier teilt sich die Schicht die
+    // Spalte mit den Terminen ihrer Zeit (layoutTimetable) und traegt ihr
+    // Kuerzel waagrecht.
+    const cols = layout?.totalCols ?? 1;
+    return `<div class="schedule-time-block schedule-time-block--wide" style="top:${hourOffset(start)};height:calc(${hourOffset(end - start)} - 2px);--block-left:calc(${(lane / cols) * 100}% + 2px);--block-width:calc(${100 / cols}% - 4px);--ev-color:${esc(type.color)}" title="${esc(scheduleEntryTitle(entry))}" role="button" tabindex="0" aria-label="${esc(scheduleEntryTitle(entry))}" data-action="view-schedule-entry" data-schedule-key="${esc(scheduleEntryMatchKey(entry))}"><span class="schedule-time-block__title" aria-hidden="true">${esc(scheduleEntryShortLabel(entry))}${scheduleEntryExtraBadge(entry)}</span></div>`;
+  }
   return `<div class="schedule-time-block" style="top:${hourOffset(start)};height:calc(${hourOffset(end - start)} - 2px);--band-lane:${lane};--ev-color:${esc(type.color)}" title="${esc(scheduleEntryTitle(entry))}" role="button" tabindex="0" aria-label="${esc(scheduleEntryTitle(entry))}" data-action="view-schedule-entry" data-schedule-key="${esc(scheduleEntryMatchKey(entry))}"><span class="schedule-time-block__title" aria-hidden="true">${esc(scheduleEntryShortLabel(entry))}${scheduleEntryExtraBadge(entry)}</span></div>`;
 }
 

@@ -395,9 +395,9 @@ export function monthStepCursor(cursor: string, dir: number, today = state.today
  * @returns {{ unit: 'month'|'week'|'day'|'days', days: number }} `days` ist
  *   die Schrittweite in Tagen (0 beim Monat - der rechnet monthStepCursor).
  */
-export function periodStepOf(view: CalendarView, { mobile = false, monthCollapsed = false }: { mobile?: boolean; monthCollapsed?: boolean } = {}): PeriodStep {
+export function periodStepOf(view: CalendarView, { mobile = false, monthCollapsed = false, fullWeek = false }: { mobile?: boolean; monthCollapsed?: boolean; fullWeek?: boolean } = {}): PeriodStep {
   if (view === 'month')  return monthCollapsed && mobile ? { unit: 'week', days: 7 } : { unit: 'month', days: 0 };
-  if (view === 'week')   return mobile ? { unit: 'days', days: 3 } : { unit: 'week', days: 7 };
+  if (view === 'week')   return mobile && !fullWeek ? { unit: 'days', days: 3 } : { unit: 'week', days: 7 };
   if (view === 'agenda') return { unit: 'days', days: 30 };
   return { unit: 'day', days: 1 };
 }
@@ -405,7 +405,7 @@ export function periodStepOf(view: CalendarView, { mobile = false, monthCollapse
 /** Die Schrittweite der aktuellen Ansicht (periodStepOf mit dem Zustand der Seite). */
 export function currentPeriodStep(): PeriodStep {
   const mobile = typeof window !== 'undefined' && (window.matchMedia?.(MOBILE_MEDIA_QUERY).matches ?? false);
-  return periodStepOf(state.view, { mobile, monthCollapsed: calState._monthCollapsed });
+  return periodStepOf(state.view, { mobile, monthCollapsed: calState._monthCollapsed, fullWeek: state.mobileFullWeek });
 }
 
 /** Die Namen der Pfeilknoepfe: was der Knopf tut, nicht nur die Richtung. */
@@ -447,7 +447,14 @@ export function monthDayTapAction(date: string, cursor: string, { split = false 
  * gewaehlten Tag - "Heute" steht damit links, und die Pfeile gehen in
  * 3-Tage-Schritten weiter. EINE Stelle fuer Raster, Label und Ladefenster.
  */
-export function mobileWeekDays(cursor: string): string[] {
+export function mobileWeekDays(cursor: string, { full = state.mobileFullWeek, weekStart = state.weekStart }: { full?: boolean; weekStart?: number } = {}): string[] {
+  // DIE VOLLE TELEFONWOCHE (Einstellung „Alle 7 Tage"): dieselbe Woche wie am
+  // Desktop, vom Wochenstart des Haushalts an. Raster, Label, Ladefenster und
+  // Schrittweite fragen alle hier - darum genuegt EINE Weiche.
+  if (full) {
+    const start = startOfWeekOf(cursor, weekStart);
+    return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  }
   return [cursor, addDays(cursor, 1), addDays(cursor, 2)];
 }
 
@@ -467,7 +474,7 @@ export function getWeekRange(dateStr: string, { weekStart = state.weekStart, mob
   const desktopFrom = start;
   const desktopTo   = addDays(start, 6);
   if (!mobile) return { from: desktopFrom, to: desktopTo };
-  const window3 = mobileWeekDays(dateStr);
+  const window3 = mobileWeekDays(dateStr, { weekStart });
   const mobileFrom = window3[0];
   const mobileTo   = window3[window3.length - 1];
   return {
@@ -491,7 +498,7 @@ export function visibleDayRange(view: CalendarView, cursor: string, weekStart = 
     // Am Telefon zeigt die Woche nur die drei Tage ab dem Cursor
     // (mobileWeekDays): heute kann in derselben 7-Tage-Woche liegen und
     // trotzdem nicht auf dem Schirm stehen (Codex-Review PR #2053).
-    const days = mobileWeekDays(cursor);
+    const days = mobileWeekDays(cursor, { weekStart });
     return { from: days[0], to: days[days.length - 1] };
   }
   if (view === 'week')   {

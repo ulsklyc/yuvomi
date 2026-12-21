@@ -105,7 +105,7 @@ export function scheduleNeighborPrefetch() {
 const _ghostCache = new Map<number, { key: string; el: HTMLElement; parked: boolean }>();
 
 function ghostKey(dir: number) {
-  return [state.view, state.cursor, dir, calState._monthCollapsed, state.monthTitles, state.alldayExpanded, isMonthSplit()].join('|');
+  return [state.view, state.cursor, dir, calState._monthCollapsed, state.monthTitles, state.mobileFullWeek, state.alldayExpanded, isMonthSplit()].join('|');
 }
 
 function prebuildGhosts() {

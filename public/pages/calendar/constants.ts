@@ -168,6 +168,17 @@ export const SCHEDULE_DISPLAY_KEY = 'yuvomi:calendar:schedule-display';
 // localStorage und nicht in den Haushaltseinstellungen.
 export const MONTH_TITLES_KEY = 'yuvomi:calendar:month-titles';
 
+// Woche am Telefon: alle sieben Tage statt des 3-Tage-Fensters ab dem Cursor.
+// Geraeteweit aus demselben Grund wie MONTH_TITLES_KEY - die Frage ist eine
+// des Schirms, nicht des Haushalts.
+export const MOBILE_FULL_WEEK_KEY = 'yuvomi:calendar:mobile-full-week';
+
+/** Die Stunden, die die volle Telefonwoche ohne Scrollen zeigt: 07 bis 22 Uhr. */
+export const FULL_WEEK_FIRST_HOUR = 7;
+export const FULL_WEEK_VISIBLE_HOURS = 16;
+/** Darunter wird eine Stunde unlesbar; dann scrollt das Raster eben weiter. */
+export const FULL_WEEK_MIN_HOUR_HEIGHT = 24;
+
 export const ASSIGNED_TO_ME_KEY  = 'yuvomi:calendar:assignedToMe';
 
 export const PEOPLE_FILTER_KEY   = 'yuvomi:calendar:people';

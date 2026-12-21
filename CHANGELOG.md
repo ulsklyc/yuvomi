@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The calendar week can show all seven days on a phone.** Under 640px the week view shows
+  three days from the selected one; a new switch "Week with all 7 days" in the Display group of
+  the filter sheet (phones only, kept per device, off by default) shows the whole week from the
+  household's week start instead. The arrows and the swipe then move a week at a time, each day
+  head puts the weekday's letter above the date, the calendar week stands in the corner above
+  the hour column, and the hour height fits 07:00 to 22:00 into the visible grid (the hours
+  before and after stay a scroll away). The narrow columns read like a timetable: titles that
+  wrap only between words, the start time below, the hour alone in the hour column ("07"),
+  and work shifts drawn as blocks that share the column with the events of their time instead
+  of 20px bands with a sideways label. Desktop and the three-day week are unchanged.
 - **`GET /api/v1/pantry` documents its 200 answer with a schema** (#3346). It only promised
   "Successful response" before, so `data`, `products`, `locations` and `categories` could not be
   validated against the document - the pantry page's golden master (#3348) had to check its stub

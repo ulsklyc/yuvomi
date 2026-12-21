@@ -1397,6 +1397,61 @@
   position: relative;
 }
 
+/* DIE VOLLE TELEFONWOCHE (Einstellung „Alle 7 Tage", renderWeekView).
+ * Sieben Spalten auf 375px lassen jeder rund 47px: der Kopf stellt den
+ * Wochentag als Buchstaben UEBER die Ziffer statt daneben, die Ecke ueber der
+ * Stundenspalte traegt die Kalenderwoche, und die Bloecke geben ihr Polster
+ * an den Titel ab. Die Stundenhoehe setzt renderWeekView am Raster
+ * (--cal-hour-height), damit 07 bis 22 Uhr ohne Scrollen passen. */
+.week-view--full .week-view__day-header {
+  flex-direction: column;
+  gap: 0;
+  padding: var(--space-1) 0;
+}
+
+.week-view--full .week-view__day-num {
+  font-size: var(--text-base);
+}
+
+.week-view--full .week-view__time-gutter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* „KW 1" bricht an der Luecke: Kuerzel ueber der Zahl. Ohne Luecke („W1")
+ * bleibt es eine Zeile. */
+.week-view__week-num {
+  inline-size: min-content;
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--color-text-secondary);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-view--full .week-event {
+  padding: var(--space-1) var(--space-1);
+}
+
+/* Der Titel wie ein Kuerzel im Stundenplan: nach Woertern umbrochen, nie
+ * mitten im Wort getrennt - ein Wort, das nicht in die Spalte passt, wird am
+ * Rand gekuerzt statt in Silben zerlegt („Natur-/kun..."). Groesse und
+ * Gewicht bleiben die der Rolle Blocktitel (typography.css). Darunter nur die
+ * Startzeit (renderWeekEvent, `narrow`). */
+.week-view--full .week-event__title > span:last-child {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+
+.week-view--full .week-event__when {
+  text-overflow: clip;
+}
+
 /* DER HOVER IST EIN BAND, NICHT DIE SPALTE (Critique R22, a3 P3, D20). Unter
  * dem Zeiger steht die Stunde, die ein Doppelklick anlegt (seit R17 Z2 per
  * Doppelklick bzw. langem Druck, wireTimeGridCreate in calendar.js) - vorher
@@ -3950,6 +4005,24 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
+}
+
+.schedule-time-block--wide {
+  inset-inline-start: var(--block-left);
+  inline-size: var(--block-width);
+  padding: var(--space-1);
+  font-size: var(--text-xs);
+  line-height: var(--line-height-tight);
+}
+
+/* Waagrecht wie ein Termin (volle Telefonwoche, renderScheduleTimeBlock).
+ * Wie das Band EINE Zeile, das Kurzetikett: die Uhrzeit sagen Laenge, Name
+ * und Detail. */
+.schedule-time-block--wide .schedule-time-block__title {
+  writing-mode: horizontal-tb;
+  padding-inline: 0;
+  background: inherit;
+  text-overflow: clip;
 }
 
 .schedule-time-block__title .schedule-entry__extra-badge {

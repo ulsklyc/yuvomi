@@ -237,6 +237,8 @@ export interface CalendarPageState {
   /** Kept apart from loadError: a waste failure does not blank the other layers. */
   wasteLoadError: Error | null;
   monthTitles: boolean;
+  /** Phone week: all seven days instead of the 3-day window from the cursor. */
+  mobileFullWeek: boolean;
   scheduleDisplay: 'blocks' | 'compact';
   alldayExpanded: boolean;
   /** Time of the last cached state, when served offline. */
@@ -335,6 +337,9 @@ export const state: CalendarPageState = {
   // Update, das die Monatsansicht jedes Telefons ungefragt umbaut, waere die
   // falsche Art, eine zweite Lesart anzubieten.
   monthTitles: false,      // Monat am Telefon: Titelzeilen statt Punkte
+  // AUS ist die Vorgabe wie bei monthTitles: das 3-Tage-Fenster bleibt der
+  // Bestand, die volle Woche ist eine zweite Lesart, die man waehlt.
+  mobileFullWeek: false,   // Woche am Telefon: alle sieben Tage
   // Zeitbloecke sind die Vorgabe (R23 D14): eine Schicht ist eine Zeitspanne
   // wie ein Termin; „F · LJ" als Chip war ein Code ohne Legende.
   scheduleDisplay: 'blocks',

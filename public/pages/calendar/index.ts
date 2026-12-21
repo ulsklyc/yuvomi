@@ -59,7 +59,7 @@ import { findPageFab } from '/utils/fab.js';
 import { todayKey } from '/shared/timezone.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';
-import { MONTH_TITLES_KEY, PERIOD_SWIPE_VIEWS, SCHEDULE_DISPLAY_KEY, readOnly } from './constants.ts';
+import { MOBILE_FULL_WEEK_KEY, MONTH_TITLES_KEY, PERIOD_SWIPE_VIEWS, SCHEDULE_DISPLAY_KEY, readOnly } from './constants.ts';
 import { dayDeepLinkDate, deepLinkTargetDate, defaultCalendarView, findDeepLinkedOccurrence, getRangeForView, newEventDate, openDeepLink, validDateParam } from './dates.ts';
 import { restoreWasteTypeFilter } from './overlays.ts';
 import { applyEventFormPreferences, loadLocalCalendars, loadRange, loadUsers } from './data.ts';
@@ -208,6 +208,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   // Gegen 'true' geprueft, nicht gegen 'false' wie die Ebenen darueber: die
   // Ebenen sind AN, solange nichts anderes dasteht, dieser Schalter ist AUS.
   state.monthTitles = localStorage.getItem(MONTH_TITLES_KEY) === 'true';
+  state.mobileFullWeek = localStorage.getItem(MOBILE_FULL_WEEK_KEY) === 'true';
   state.currentUserId = user?.id ?? null;
   state.user          = user ?? null;
   state.assignedToMe  = restoreAssignedToMe(state.user);

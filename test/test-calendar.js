@@ -2090,6 +2090,47 @@ test('getWeekRange: das Mobile-Fenster beginnt am Cursor, nie am Vortag (R20)', 
     `Ein Montags-Cursor laedt keinen Sonntag davor: ${from}..${to}`);
 });
 
+// DIE VOLLE TELEFONWOCHE (Einstellung „Woche mit allen 7 Tagen"): am Telefon
+// dieselbe Woche wie am Desktop, ab dem Wochenstart - nicht ab dem Cursor.
+test('mobile Woche, voll: sieben Tage ab dem Wochenstart, Ladefenster = die Woche', () => {
+  const { state } = calendarHelpers;
+  const saved = state.mobileFullWeek;
+  try {
+    state.mobileFullWeek = true;
+    // Sonntags-Cursor: das 3-Tage-Fenster ragte in die Folgewoche, die volle
+    // Woche bleibt bei Montag bis Sonntag.
+    const { from, to } = calendarHelpers.getWeekRange('2026-03-15', { weekStart: 1, mobile: true });
+    assert(from === '2026-03-09' && to === '2026-03-15', `volle Woche Mo-So: ${from}..${to}`);
+    const sunday = calendarHelpers.getWeekRange('2026-03-14', { weekStart: 0, mobile: true });
+    assert(sunday.from === '2026-03-08' && sunday.to === '2026-03-14', `Sonntag-Woche So-Sa: ${sunday.from}..${sunday.to}`);
+    const shown = calendarHelpers.newEventDefaultDate('week', '2026-03-12', '2026-03-09', 1, { mobile: true });
+    assert(shown === '2026-03-09', `heute liegt in der sichtbaren vollen Woche: ${shown}`);
+  } finally {
+    state.mobileFullWeek = saved;
+  }
+});
+
+// In der vollen Telefonwoche teilen sich Schicht und Termin die Spalte, statt
+// dass die Schicht als 20px-Band den Termin an den Rand drueckt.
+test('volle Telefonwoche: Schichten und Termine teilen sich die Spalte nur, wo sie sich ueberschneiden', () => {
+  const { layoutTimetable } = calendarHelpers;
+  const shift = /** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ ({ date: '2026-03-10', shift_type: { start_time: '06:00', end_time: '14:00', color: '#0891B2' } }));
+  const during = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 1, start_datetime: '2026-03-10T09:00', end_datetime: '2026-03-10T10:00', all_day: 0 }));
+  const evening = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({ id: 2, start_datetime: '2026-03-10T18:00', end_datetime: '2026-03-10T19:00', all_day: 0 }));
+  const lanes = layoutTimetable([shift], [during, evening], '2026-03-10');
+  assert(lanes.get(shift)?.totalCols === 2 && lanes.get(during)?.totalCols === 2, 'Schicht und Termin zur selben Zeit: je eine halbe Spalte');
+  assert(lanes.get(shift)?.colIndex !== lanes.get(during)?.colIndex, 'nebeneinander, nicht uebereinander');
+  assert(lanes.get(evening)?.totalCols === 1, 'der Termin am Abend bekommt die ganze Spalte');
+});
+
+test('Schrittweite: die volle Telefonwoche geht eine Woche und heisst so', () => {
+  const { periodArrowLabels: labels, periodStepOf: step } = calendarHelpers;
+  const s = step('week', { mobile: true, fullWeek: true });
+  assert(s.unit === 'week' && s.days === 7, `volle Woche: ${JSON.stringify(s)}`);
+  assert(labels(s).next === 'calendar.nextWeek', 'die Pfeile nennen die Woche, nicht „3 Tage"');
+  assert(step('week', { mobile: false, fullWeek: true }).days === 7, 'am Desktop aendert der Schalter nichts');
+});
+
 test('getRangeForView: Der echte Week-Aufrufer liest matchMedia und reicht mobile weiter (#1030)', () => {
   // Die fünf getWeekRange()-Tests oben beweisen nur die Arithmetik, nachdem
   // `mobile` schon feststeht. Wenn der echte Aufrufer aufhört, das Flag zu
@@ -4418,8 +4459,12 @@ test('Stundenleiste: volle Stunden, im 12-Stunden-Format ohne „:00"', () => {
   // Und die Stundenleiste benutzt sie - in Woche UND Tag.
   const src = calendarSource();
   // Die Achse baut das geteilte Zeitraster (utils/time-grid.js) aus genau dieser Beschriftung.
-  const uses = src.match(/timeGridHoursHtml\(hourGutterLabel\)/g) ?? [];
+  // Die volle Telefonwoche kuerzt dieselbe Beschriftung weiter auf die Stunde
+  // („07"), baut aber auf hourGutterLabel auf.
+  const uses = src.match(/timeGridHoursHtml\((?:full \? fullWeekHourLabel : )?hourGutterLabel\)/g) ?? [];
   assert(uses.length === 2, `Woche und Tag muessen hourGutterLabel verwenden, gefunden: ${uses.length}`);
+  const fullLabel = src.slice(src.indexOf('function fullWeekHourLabel('), src.indexOf('function fullWeekHourLabel(') + 400);
+  assert(/hourGutterLabel\(hour\)/.test(fullLabel), 'die volle Woche rechnet ihre Stundenbeschriftung neben hourGutterLabel');
 });
 
 /* WISCHEN ZWISCHEN ZEITRAEUMEN: die Entscheidungen der Geste als reine
