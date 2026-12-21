@@ -215,6 +215,17 @@ function nameDayEventDescription(name, locale) {
 }
 
 /**
+ * A birthday row without the follow marker (#2124), for answers other than the
+ * Birthdays list and dialog.
+ * @param {any} row
+ */
+function withoutFollowMarker(row) {
+  const copy = { ...row };
+  delete copy.date_follows_contact;
+  return copy;
+}
+
+/**
  * The date a contact hands to a birthday, or null when it has none (or one that
  * is not a full date). A leftover 1604 is Apple's "no year", not a year.
  * @param {{birthday?: unknown, birthday_year_unknown?: unknown}} contact
@@ -866,6 +877,7 @@ export {
   hydrateBirthdayOccurrences,
   importBirthdaysFromContacts,
   followContactBirthday,
+  withoutFollowMarker,
   listBirthdayImportCandidates,
   nextBirthdayAge,
   nextBirthdayDate,

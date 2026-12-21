@@ -36,7 +36,7 @@
 
 import type { Database, RowReader } from '../authorize/index.ts';
 import type { OverviewContext, SliceGuard } from './tasks-slices.ts';
-import { hydrateBirthdayOccurrences } from './birthdays.js';
+import { hydrateBirthdayOccurrences, withoutFollowMarker } from './birthdays.js';
 
 type BirthdayRow = Record<string, unknown> & { name: string };
 type Occurrence = BirthdayRow & { kind: string; days_until: number };
@@ -98,6 +98,8 @@ export function birthdaysOverviewSlice(
        ORDER BY b.name COLLATE NOCASE ASC, b.id ASC
     `).all() as BirthdayRow[];
     const hydrated = rows
+      // The follow marker (#2124) belongs to the Birthdays dialog, not the tile.
+      .map((row) => withoutFollowMarker(row) as BirthdayRow)
       .flatMap((row) => hydrateBirthdayOccurrences(db, row, now) as Occurrence[])
       .sort((a, b) => a.days_until - b.days_until
         || a.name.localeCompare(b.name)

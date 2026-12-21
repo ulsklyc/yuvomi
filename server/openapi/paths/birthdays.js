@@ -16,10 +16,10 @@ function withBadRequest(status, description, extra = {}) {
 export function birthdaysPaths() {
   return withCaseReasons('birthdays', CASE_REASONS, {
     '/api/v1/birthdays': {
-      get: op({ summary: 'List birthdays', tag: 'Birthdays' }),
+      get: op({ summary: 'List birthdays', tag: 'Birthdays', description: 'Each entry carries `date_follows_contact` (0 or 1): 1 while the date of an imported birthday is taken over from its contact.' }),
       post: op({
         summary: 'Create birthday',
-        description: 'Optional `name_day` uses `MM-DD` (month and day only). When set, it creates a separate yearly calendar occurrence and uses the same `reminder_offset` as the birthday. An invalid name, date, photo or reminder field is refused with 400 and nothing is stored.',
+        description: 'Optional `name_day` uses `MM-DD` (month and day only). When set, it creates a separate yearly calendar occurrence and uses the same `reminder_offset` as the birthday. An invalid name, date, photo or reminder field is refused with 400 and nothing is stored. The answer carries `date_follows_contact: 0`: only the import makes a date follow its contact.',
         tag: 'Birthdays',
         stateChanging: true,
         requestBody: jsonBody('#/components/schemas/BirthdayCreateInput'),

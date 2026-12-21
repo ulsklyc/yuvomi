@@ -18,6 +18,7 @@ import {
   validateYearUnknown,
   sameNameKey,
   contactBirthdayMatch,
+  withoutFollowMarker,
 } from '../services/birthdays.js';
 
 const router = express.Router();
@@ -300,7 +301,8 @@ router.get('/upcoming', validateRequest(), (req, res) => {
   syncAllBirthdayReminders(db.get(), userId);
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 5, 1), 50);
   const rows = db.get().prepare(`${BIRTHDAY_SELECT} ORDER BY birthdays.name COLLATE NOCASE ASC`).all();
-  res.json({ data: sortHydrated(rows).slice(0, limit) });
+  // The follow marker (#2124) is for the edit dialog, which reads the full list.
+  res.json({ data: sortHydrated(rows).slice(0, limit).map(withoutFollowMarker) });
 });
 
 router.post('/', validateRequest(), (req, res) => {
