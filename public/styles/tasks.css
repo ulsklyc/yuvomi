@@ -2669,7 +2669,7 @@ textarea.task-comment__input::placeholder {
 .detail-tap-link__hint {
   margin: 0;
   color: var(--color-text-tertiary);
-  font-size: var(--text-sm);
+  font-size: var(--type-caption);
 }
 
 .detail-history__empty {
