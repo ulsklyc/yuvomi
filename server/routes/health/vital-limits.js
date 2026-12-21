@@ -35,7 +35,7 @@
  * 1 und 100, systolisch ueber diastolisch).
  */
 
-import { acceptedVitalUnits, isAcceptedVitalUnit, vitalLimitReading } from '../../../public/shared/vital-units.ts';
+import { VITAL_UNITS, acceptedVitalUnits, isAcceptedVitalUnit, vitalLimitReading } from '../../../public/shared/vital-units.ts';
 
 /** Typ -> Einheit -> [min, max] fuer value_num (inklusive Raender). */
 export const VITAL_HARD_LIMITS = Object.freeze({
@@ -66,7 +66,7 @@ const isNum = (value) => typeof value === 'number' && Number.isFinite(value);
 export function vitalLimitError({ type, unit, value_num: v1, value_num2: v2, value_num3: v3 }) {
   if (type === 'bp') {
     if (isNum(v1) && isNum(v2) && v1 <= v2) return 'bp_order';
-    const limits = own(VITAL_HARD_LIMITS.bp, vitalLimitReading('bp', unit ?? 'mmHg').unit);
+    const limits = own(VITAL_HARD_LIMITS.bp, vitalLimitReading('bp', unit).unit);
     if (limits && ((isNum(v1) && !within(v1, limits.sys)) || (isNum(v2) && !within(v2, limits.dia)))) return 'out_of_range';
     if (isNum(v3) && !within(v3, PULSE_HARD_LIMITS)) return 'out_of_range';
     return null;
@@ -81,8 +81,9 @@ export function vitalLimitError({ type, unit, value_num: v1, value_num2: v2, val
 }
 
 /**
- * Passt die Einheit zur Metrik? Ohne Einheit ist nichts zu pruefen (`unit` ist
- * optional), und ein Typ ohne Metrik hat keine Liste: `type` ist freier Text.
+ * Passt die Einheit zur Metrik? Ohne Einheit ist hier nichts zu pruefen (`unit`
+ * ist optional; die Grenzen nehmen dann die erste, #2429), und ein Typ ohne
+ * Metrik (Altzeile) hat keine Liste.
  *
  * @param {{type: string, unit?: string|null}} m
  * @returns {null|string[]} null, wenn sie passt; sonst die angenommenen
@@ -91,6 +92,15 @@ export function vitalUnitError({ type, unit }) {
   if (unit === null || unit === undefined || isAcceptedVitalUnit(type, unit)) return null;
   return acceptedVitalUnits(type);
 }
+
+/**
+ * Ist `type` eine der Messarten (#2429)? Die Route fragt das nur, wenn ein
+ * Aufruf den Typ setzt oder aendert - eine Altzeile behaelt ihren.
+ *
+ * @param {string|null} type
+ */
+export const isVitalType = (type) => Object.hasOwn(VITAL_UNITS, String(type));
+export const VITAL_TYPE_ERROR = `type must be one of: ${Object.keys(VITAL_UNITS).join(', ')}.`;
 
 /**
  * Lehnt eine Einheit ab, die niemand kennt (#2375). `error` nennt API-Nutzern
@@ -110,10 +120,15 @@ export function refuseVitalUnit(res, accepted) {
  *
  * @param {import('express').Response} res
  * @param {'bp_order'|'out_of_range'} kind - aus vitalLimitError
+ * @param {{type: string, unit?: string|null}} m - die gepruefte Messung
  */
-export function refuseImpossibleVital(res, kind) {
+export function refuseImpossibleVital(res, kind, { type, unit }) {
   if (kind === 'bp_order') {
     return res.status(400).json({ error: 'Systolic must be greater than diastolic.', code: 400, reason: 'health_vital_bp_order' });
   }
-  return res.status(400).json({ error: 'Value is outside the possible range.', code: 400, reason: 'health_vital_out_of_range' });
+  // Ohne Einheit geprueft: sagen, in welcher, sonst ist "5,5 unmoeglich" fuer
+  // einen Client in mmol/L nicht zu verstehen.
+  const units = own(VITAL_UNITS, type) ?? [];
+  const readAs = !unit && units.length > 1 ? ` No unit was sent, so it was read as ${units[0]}.` : '';
+  return res.status(400).json({ error: `Value is outside the possible range.${readAs}`, code: 400, reason: 'health_vital_out_of_range' });
 }

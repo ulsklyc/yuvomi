@@ -284,9 +284,8 @@ test('#2375: was die Metrik listet oder die Umrechnung kennt, geht durch und ble
     { type: 'temp', value_num: 37, unit: 'C' }, { type: 'temp', value_num: 98, unit: 'f' },
     { type: 'spo2', value_num: 97, unit: '%' }, { type: 'sleep', value_num: 7.5, unit: 'h' },
     { type: 'bp', value_num: 120, value_num2: 80, unit: 'mmHg' }, { type: 'bp', value_num: 120, value_num2: 80, unit: 'MMHG' },
-    // `unit` bleibt optional, und ein Typ ohne Metrik hat keine Einheitenliste.
+    // `unit` bleibt optional (#2429: die Grenzen gelten dann in der ersten Einheit).
     { type: 'mood', value_num: 3 }, { type: 'weight', value_num: 80 },
-    { type: 'hr', value_num: 60, unit: 'bpm' },
   ]) {
     const res = await call('POST', '/vitals', { ...body, measured_at: at });
     assert.equal(res.status, 201, JSON.stringify(body));
@@ -380,6 +379,76 @@ test('#2375: PATCH auf einer gueltigen Zeile prueft die Einheit und den Typwechs
   res = await call('PATCH', `/vitals/${id}`, { type: 'temp' });
   assert.deepEqual([res.status, res.body.reason], [400, 'health_vital_unit_invalid'], 'kg ist keine Temperatur');
   res = await call('PATCH', `/vitals/${id}`, { type: 'temp', unit: '°C', value_num: 37 });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+});
+
+// #2429: die Grenzen stehen je Einheit, und eine Messung ohne Einheit fand
+// keine - 6500 (kg) wurde gespeichert. Sie wird jetzt in der ersten Einheit der
+// Messart GEPRUEFT; gespeichert bleibt, was kam (keine Einheit).
+test('#2429: ohne Einheit gelten die Grenzen der ersten Einheit, gespeichert wird keine', async () => {
+  asA();
+  const at = '2026-06-05T08:00';
+  const before = db.prepare('SELECT COUNT(*) AS n FROM health_vitals').get().n;
+  for (const body of [
+    { type: 'weight', value_num: 6500 },
+    { type: 'weight', value_num: 6500, unit: null },
+    { type: 'weight', value_num: 6500, unit: '' },
+    { type: 'weight', value_num: 6500, unit: '   ' },
+    { type: 'weight', value_num: 0 },
+    { type: 'temp', value_num: 98.6 },
+    { type: 'glucose', value_num: 5000 },
+    { type: 'glucose', value_num: 5.5 },
+  ]) {
+    const res = await call('POST', '/vitals', { ...body, measured_at: at });
+    assert.deepEqual([res.status, res.body.reason], [400, 'health_vital_out_of_range'], JSON.stringify(body));
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM health_vitals').get().n, before, 'nichts geschrieben');
+  const named = await call('POST', '/vitals', { type: 'glucose', value_num: 5.5, measured_at: at });
+  assert.match(named.body.error, /no unit.*mg\/dL/i, 'der Aufrufer erfaehrt, in welcher Einheit geprueft wurde');
+  for (const body of [
+    { type: 'weight', value_num: 80 }, { type: 'temp', value_num: 37 }, { type: 'glucose', value_num: 95 },
+    { type: 'height', value_num: 180 }, { type: 'bp', value_num: 120, value_num2: 80 },
+  ]) {
+    const res = await call('POST', '/vitals', { ...body, measured_at: at });
+    assert.deepEqual([res.status, res.body.data?.unit], [201, null], JSON.stringify(body));
+  }
+});
+
+test('#2429: PATCH ohne Einheit prueft die Grenzen, eine Altzeile bleibt bearbeitbar', async () => {
+  asA();
+  const row = db.prepare(`INSERT INTO health_vitals (user_id, type, value_num, measured_at) VALUES (?, 'weight', 6500, '2020-03-01T08:00')`)
+    .run(userA).lastInsertRowid;
+  let res = await call('PATCH', `/vitals/${row}`, { value_num: 6500, note: 'Bestand' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  res = await call('PATCH', `/vitals/${row}`, { value_num: 6600 });
+  assert.deepEqual([res.status, res.body.reason], [400, 'health_vital_out_of_range']);
+
+  // Die Einheit zu leeren macht aus 1500 lb ein Gewicht, das niemand hat.
+  const lb = await call('POST', '/vitals', { type: 'weight', value_num: 1500, unit: 'lb', measured_at: '2026-06-05T08:00' });
+  res = await call('PATCH', `/vitals/${lb.body.data.id}`, { unit: null });
+  assert.deepEqual([res.status, res.body.reason], [400, 'health_vital_out_of_range']);
+});
+
+// #2429: `type` war freier Text. "Weight" oder "hr" wurden gespeichert und von
+// keiner Ansicht je gezeigt.
+test('#2429: POST und PATCH nehmen nur eine bekannte Messart, Altzeilen bleiben bearbeitbar', async () => {
+  asA();
+  const at = '2026-06-05T08:00';
+  const before = db.prepare('SELECT COUNT(*) AS n FROM health_vitals').get().n;
+  for (const type of ['hr', 'Weight', 'constructor', '__proto__']) {
+    const res = await call('POST', '/vitals', { type, value_num: 60, measured_at: at });
+    assert.equal(res.status, 400, type);
+    assert.match(res.body.error, /type must be one of: bp, glucose, weight/, type);
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM health_vitals').get().n, before, 'nichts geschrieben');
+
+  const created = await call('POST', '/vitals', { type: 'weight', value_num: 80, unit: 'kg', measured_at: at });
+  let res = await call('PATCH', `/vitals/${created.body.data.id}`, { type: 'hr' });
+  assert.equal(res.status, 400);
+
+  const old = db.prepare(`INSERT INTO health_vitals (user_id, type, value_num, unit, measured_at) VALUES (?, 'hr', 60, 'bpm', '2020-03-01T08:00')`)
+    .run(userA).lastInsertRowid;
+  res = await call('PATCH', `/vitals/${old}`, { type: 'hr', value_num: 61, note: 'Bestand' });
   assert.equal(res.status, 200, JSON.stringify(res.body));
 });
 
@@ -1622,12 +1691,12 @@ test('Invalid-ID: nicht-numerische IDs liefern 400 auf allen :id-Routen', async 
 
 test('Vitals: GET from/to grenzt auf Zeitfenster ein', async () => {
   asA();
-  await call('POST', '/vitals', { type: 'hr', value_num: 60, measured_at: '2027-07-01T08:00', note: 'flt-in-hr' });
-  await call('POST', '/vitals', { type: 'hr', value_num: 61, measured_at: '2027-07-20T08:00', note: 'flt-out-hr' });
-  const r = await call('GET', '/vitals?type=hr&from=2027-07-01T00:00&to=2027-07-10T00:00');
+  await call('POST', '/vitals', { type: 'weight', value_num: 60, measured_at: '2027-07-01T08:00', note: 'flt-in-v' });
+  await call('POST', '/vitals', { type: 'weight', value_num: 61, measured_at: '2027-07-20T08:00', note: 'flt-out-v' });
+  const r = await call('GET', '/vitals?type=weight&from=2027-07-01T00:00&to=2027-07-10T00:00');
   const notes = r.body.data.map((x) => x.note);
-  assert.ok(notes.includes('flt-in-hr'));
-  assert.ok(!notes.includes('flt-out-hr'));
+  assert.ok(notes.includes('flt-in-v'));
+  assert.ok(!notes.includes('flt-out-v'));
 });
 
 test('Medications: PATCH aktualisiert alle Kopf-Felder + Bool-Flags', async () => {
