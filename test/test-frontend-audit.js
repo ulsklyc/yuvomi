@@ -1867,7 +1867,7 @@ test('personal device leaf owns PWA installation state and disconnect cleanup', 
 
   assert.match(
     source,
-    /import \{\s*getPwaInstallState,\s*onPwaInstallStateChanged,\s*promptPwaInstall\s*\} from '\/utils\/pwa-install\.js';/,
+    /import \{\s*getPwaInstallState,\s*onPwaInstallStateChanged,\s*promptPwaInstall\s*\} from '\/utils\/pwa-install\.(?:js|ts)';/,
   );
   assert.match(source, /onPwaInstallStateChanged\(/);
   assert.match(source, /promptPwaInstall\(\)/);
@@ -2211,7 +2211,7 @@ test('sync-calendar leaf loads CalDAV, Google, and Apple with independent status
   assert.match(source, /account\.caldavUrl/);
   assert.doesNotMatch(source, /account\.last_sync|account\.caldav_url/);
   // Checkbox-Toggles geben den Tastaturfokus zurück.
-  assert.match(source, /import \{ withBusy \} from '\/utils\/ux\.js'/);
+  assert.match(source, /import \{ withBusy \} from '\/utils\/ux\.(?:js|ts)'/);
   assert.doesNotMatch(source, /checkbox\.disabled = true/);
   // Gleiche Aufklapp-Grammatik wie Kontakt-Sync (createDisclosure, kein <details>),
   // und die Löschbestätigung nennt das Konto beim Namen.
@@ -2316,7 +2316,7 @@ test('sync-contacts leaf owns CardDAV account management', () => {
   // Audit-Nachlauf: Toggles und Aktionen laufen über withBusy (Fokus-Rückgabe,
   // aria-busy), zerstörende Aktion ist als danger-outline ausgewiesen, und die
   // Fehlerkarte bietet einen Ausweg statt einer Sackgasse.
-  assert.match(source, /import \{ withBusy \} from '\/utils\/ux\.js'/);
+  assert.match(source, /import \{ withBusy \} from '\/utils\/ux\.(?:js|ts)'/);
   assert.match(source, /withBusy\(checkbox/);
   assert.match(source, /loadingClass: 'btn--loading'/);
   assert.match(source, /btn--danger-outline/);
@@ -2392,7 +2392,7 @@ test('sync-reminders leaf maps CalDAV reminder lists and syncs without calendars
   assert.match(source, /account\.lastSync/);
   assert.match(source, /account\.caldavUrl/);
   assert.doesNotMatch(source, /account\.last_sync|account\.caldav_url/);
-  assert.match(source, /import \{ withBusy \} from '\/utils\/ux\.js'/);
+  assert.match(source, /import \{ withBusy \} from '\/utils\/ux\.(?:js|ts)'/);
 
   // Calendar collections must NOT appear in the reminders leaf.
   assert.doesNotMatch(source, /\/calendars\b/);
@@ -2657,7 +2657,7 @@ test('Shopping uses the shared category manager component (Audit F-15)', () => {
   // `t` unter den Importen, nicht die Schreibweise der Zeile: seit #1859 steht
   // `getLocale` daneben.
   assert.match(component, /import \{[^}]*\bt\b[^}]*\} from '\/i18n\.js'/);
-  assert.match(component, /import \{ esc \} from '\/utils\/html\.js'/);
+  assert.match(component, /import \{ esc \} from '\/utils\/html\.(?:js|ts)'/);
   // Schlüssel-Helper: Budget/Tasks/Kontakte liefern `key`, Einkauf numerische `id`.
   assert.match(component, /item\.key \?\? item\.id/);
   assert.match(component, /disconnectedCallback\(\)/);
@@ -2739,7 +2739,7 @@ test('browser loader supports personal settings API and auth imports', () => {
   assert.match(source, /export const auth/);
   assert.match(source, /me:\s*async/);
   assert.match(source, /getUsers:\s*async/);
-  assert.match(source, /'\/utils\/pwa-install\.js'/);
+  assert.match(source, /'\/utils\/pwa-install\.(?:js|ts)'/);
   assert.match(source, /getPwaInstallState/);
   assert.match(source, /onPwaInstallStateChanged/);
   assert.match(source, /promptPwaInstall/);
@@ -5247,7 +5247,7 @@ test('der Zustand „keine Einkaufsliste" hat genau eine Antwort', () => {
     for (const url of transferCalls(source)) {
       if (isConfirmedTransfer(url)) continue;
       checked += 1;
-      assert.match(source, /from '\/utils\/kitchen-transfer\.js'/,
+      assert.match(source, /from '\/utils\/kitchen-transfer\.(?:js|ts)'/,
         `${entry} überträgt nach ${url} und muss dafür den geteilten Baustein importieren`);
       assert.match(source, /resolveShoppingTarget\(/,
         `${entry} muss sein Transfer-Ziel über resolveShoppingTarget() bestimmen, nicht selbst prüfen`);
@@ -5412,7 +5412,7 @@ test('der Einkaufs-Kopf trägt mobil keine unbeschrifteten Aktionen', () => {
 
   // Das Menü ist der geteilte Baustein, keine vierte private Kopie.
   for (const name of ['pageToolsMenuHtml', 'installPopoverMenus']) {
-    assert.match(page, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '/utils/popover-menu\\.js'`),
+    assert.match(page, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '/utils/popover-menu\\.(?:js|ts)'`),
       'shopping.js muss das geteilte Werkzeugmenü nutzen (Kopfregel mobil: pageToolsMenuHtml)');
   }
   assert.match(layout, /^\.popover-menu \{/m, '.popover-menu muss in layout.css stehen, nicht im Modul-CSS');
@@ -5563,7 +5563,7 @@ test('die Sammelaktions-Pille wohnt in der Shell und kostet die Liste keine Zeil
 
   for (const page of ['shopping', 'pantry']) {
     const src = read(`../public/pages/${page}.js`);
-    assert.match(src, /from '\/utils\/bulk-pill\.js'/,
+    assert.match(src, /from '\/utils\/bulk-pill\.(?:js|ts)'/,
       `${page}.js muss die geteilte Shell-Oberfläche verwenden, nicht selbst rendern`);
     assert.match(src, /setBulkPill\(/, `${page}.js muss die Pille über setBulkPill setzen`);
     assert.match(src, /clearBulkPill\(/,
@@ -5720,7 +5720,7 @@ test('jede Sammelaktions-Pille gibt ihre Zahl an eine Kapsel weiter', () => {
 
   const pages = pageSourceFiles()
     .map((f) => [f, read(`../public/pages/${f}`)])
-    .filter(([, src]) => /from '\/utils\/bulk-pill\.js'/.test(src) && /setBulkPill\(/.test(src));
+    .filter(([, src]) => /from '\/utils\/bulk-pill\.(?:js|ts)'/.test(src) && /setBulkPill\(/.test(src));
 
   assert.ok(pages.length >= 2,
     'erwartet mindestens Einkauf und Vorrat als Pillen-Aufrufer - findet der Scan keine, prüft er nichts');
@@ -5828,7 +5828,7 @@ test('eine destruktive Sammelaktion fragt zurück, bevor sie ausführt', () => {
 
   const pages = pageSourceFiles()
     .map((f) => [f, read(`../public/pages/${f}`)])
-    .filter(([, src]) => /from '\/utils\/bulk-pill\.js'/.test(src) && /setBulkPill\(/.test(src));
+    .filter(([, src]) => /from '\/utils\/bulk-pill\.(?:js|ts)'/.test(src) && /setBulkPill\(/.test(src));
 
   assert.ok(pages.length >= 2,
     'erwartet mindestens Einkauf und Vorrat als Pillen-Aufrufer - findet der Scan keine, prüft er nichts');
@@ -10029,7 +10029,7 @@ test('shared modal centrally escapes title and select labels (audit 1.8)', () =>
   const src = read('../public/components/modal.js');
   assert.match(src, /id="shared-modal-title">\$\{esc\(title\)\}/, 'modal title must be escaped');
   assert.match(src, /<option value="\$\{esc\(o\.value\)\}">\$\{esc\(o\.label\)\}/, 'select options must be escaped');
-  assert.match(src, /import \{ esc \} from '\/utils\/html\.js'/, 'modal must import esc');
+  assert.match(src, /import \{ esc \} from '\/utils\/html\.(?:js|ts)'/, 'modal must import esc');
 });
 
 test('shared prompt and select dialogs expose persistent form labels', () => {
@@ -10275,7 +10275,7 @@ test('holiday chips derive readable ink from each configured color', () => {
   const calendarPage = read('../public/pages/calendar.js');
   const calendarCss = read('../public/styles/calendar.css');
 
-  assert.match(calendarPage, /import \{ getReadableTextColor \} from '\/utils\/color\.js'/);
+  assert.match(calendarPage, /import \{ getReadableTextColor \} from '\/utils\/color\.(?:js|ts)'/);
   assert.match(calendarPage, /--holi-ink:\$\{esc\(getReadableTextColor\(h\.color\)\)\}/);
   for (const selector of ['.month-day__holiday', '.allday-holiday']) {
     const body = cssRuleBody(calendarCss, selector);
@@ -10294,7 +10294,7 @@ test('user-selected avatar colors derive readable text ink', () => {
   assert.match(color, /export const AVATAR_FALLBACK_COLOR = '#[0-9a-fA-F]{6}';/);
 
   for (const name of ['getReadableTextColor', 'AVATAR_FALLBACK_COLOR']) {
-    assert.match(dashboard, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '/utils/color\\.js'`), name);
+    assert.match(dashboard, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '/utils/color\\.(?:js|ts)'`), name);
   }
   assert.match(
     dashboard,
@@ -10302,7 +10302,7 @@ test('user-selected avatar colors derive readable text ink', () => {
   );
   // Flaeche und Tinte aus DERSELBEN geprueften Farbe: nur #RRGGBB darf ins
   // style-Attribut, sonst der Ersatz (`safeHexColor`, test:avatar-color).
-  assert.match(multiSelect, /import \{ getReadableTextColor, safeHexColor \} from '\/utils\/color\.js'/);
+  assert.match(multiSelect, /import \{ getReadableTextColor, safeHexColor \} from '\/utils\/color\.(?:js|ts)'/);
   assert.match(
     multiSelect,
     /background-color:\$\{safeHexColor\(u\.color\)\};color:\$\{getReadableTextColor\(safeHexColor\(u\.color\)\)\}/,
@@ -12467,7 +12467,7 @@ test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
   // Und die Blaetter muessen die Utility auch benutzen.
   for (const leaf of ['admin-family', 'personal-account', 'admin-permissions']) {
     const source = read(`../public/settings/pages/${leaf}.js`);
-    assert.match(source, /import \{ prefersInkText \} from '\/utils\/contrast\.js'/, `${leaf} importiert sie nicht`);
+    assert.match(source, /import \{ prefersInkText \} from '\/utils\/contrast\.(?:js|ts)'/, `${leaf} importiert sie nicht`);
     assert.match(source, /prefersInkText\(/, `${leaf} ruft sie nicht auf`);
   }
   assert.match(read('../public/styles/settings.css'), /\.settings-avatar--ink,\s*\.perm-chip__avatar--ink \{\s*color: var\(--color-ink-on-bright\);/);
@@ -14444,7 +14444,7 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
     const folder = /^\/pages\/([\w-]+)\/index\.ts$/.exec(pagePath);
     try { pageSrc = folder ? pageSource(folder[1]) : read(`../public${pagePath}`); } catch { return []; }
     const out = [pageSrc];
-    for (const m of pageSrc.matchAll(/from\s+'(\/(?:utils|settings)\/[\w./-]+\.js)'/g)) {
+    for (const m of pageSrc.matchAll(/from\s+'(\/(?:utils|settings)\/[\w./-]+\.(?:js|ts))'/g)) {
       try { out.push(read(`../public${m[1]}`)); } catch { /* nicht aufloesbar - ueberspringen */ }
     }
     return out;
@@ -16942,7 +16942,7 @@ test('kein geteiltes Bedienelement wird unter seinem eigenen Namen umgefaerbt', 
   const SHARED = /\b(btn--primary|btn--secondary|btn--ghost|btn--danger|btn--icon|toggle__track|form-check)\b/;
   const companions = new Map();   // Begleitklasse -> Fundstelle im Markup
   for (const rel of walkFrontendFiles('../public/')) {
-    if (!rel.endsWith('.js') && !rel.endsWith('.html')) continue;
+    if (!/\.(?:js|ts|html)$/.test(rel)) continue;
     const src = read(rel);
     for (const m of src.matchAll(/class="([^"${}]+)"/g)) {
       const classes = m[1].trim().split(/\s+/);
@@ -18750,7 +18750,7 @@ test('PAGE-014: page-layout helpers escape every attribute they emit', async () 
     'PAGE-014: content slots are markup and must pass through');
   // Und die eine Escape-Funktion, nicht eine zweite von Hand.
   const src = read('../public/utils/page-layout.js');
-  assert.match(src, /import \{ esc \} from '\.\.\/shared\/html-escape\.js'/,
+  assert.match(src, /import \{ esc \} from '\.\.\/shared\/html-escape\.(?:js|ts)'/,
     'PAGE-014: the helpers use the shared esc(), not a local replace');
   assert.doesNotMatch(src, /replace\(\/"\/g/, 'PAGE-014: no hand-rolled quote replacement next to esc()');
   assert.doesNotMatch(src, /esc\(key\)/, 'PAGE-014: an attribute key is validated, not escaped - esc() does not know space or =');
@@ -18965,7 +18965,7 @@ function declaredCompositionModes(src) {
 }
 
 const usesListDetail = (src) => /app-page--list-detail/.test(src)
-  && /from\s+'\/utils\/master-detail\.js'/.test(src);
+  && /from\s+'\/utils\/master-detail\.(?:js|ts)'/.test(src);
 
 /**
  * Liste + Detail mit eigener Shell statt Baustein. Die Einstellungen (R10, S3)
@@ -19644,7 +19644,7 @@ test('router: ein AbortController je Seitenaufbau, abgebrochen vor dem naechsten
 
 test('dashboard: Timer und Listener haengen am Signal des eigenen Aufbaus, nicht am Modul-Feld (#976/#977)', () => {
   const dashboard = withoutBlockComments(overviewBuildSource());
-  assert.match(dashboard, /import \{ createPageController \} from '\/utils\/page-lifecycle\.js'/);
+  assert.match(dashboard, /import \{ createPageController \} from '\/utils\/page-lifecycle\.(?:js|ts)'/);
   const render = dashboard.slice(dashboard.indexOf('export async function render('));
   assert.match(render, /signal: routeSignal = null/, 'render() nimmt das Router-Signal aus dem Kontext');
   assert.match(render, /(?:const )?controller = createPageController\(routeSignal\);/);
@@ -23375,7 +23375,7 @@ test('DW-P2-11: die ruhige Zeile haelt die Aktion am Ende, und die Uebersicht ha
   assert.doesNotMatch(dash, /\.widget__empty-cta|\.widget__retry/, 'die eigenen Leerzustands-Knoepfe sind weg');
   const page = overviewBuildSource();
   assert.doesNotMatch(page, /class="widget__empty"/, 'jede leere Kachel geht ueber widgetEmpty (tile-parts.ts) und darin cardEmptyRowHtml');
-  assert.match(healthSource(), /import \{[^}]*cardEmptyRowHtml[^}]*\} from '\/utils\/empty-state\.js';/, 'die Gesundheit nimmt dieselbe Zeile');
+  assert.match(healthSource(), /import \{[^}]*cardEmptyRowHtml[^}]*\} from '\/utils\/empty-state\.(?:js|ts)';/, 'die Gesundheit nimmt dieselbe Zeile');
   assert.doesNotMatch(healthSource(), /function cardEmptyRowHtml\(/, 'keine zweite Fassung in health.js');
 });
 
@@ -24217,7 +24217,7 @@ test('DW-P2-3: die Uebersicht zieht ueber den geteilten Baustein - kein natives 
   for (const type of ['dragstart', 'dragover', 'dragleave', 'dragend', 'drop']) {
     assert.doesNotMatch(js, new RegExp(`addEventListener\\('${type}'`), `kein HTML5-Zuhoerer "${type}" mehr`);
   }
-  assert.match(js, /import\('\/utils\/sortable\.js'\)/, 'gezogen wird ueber utils/sortable.js');
+  assert.match(js, /import\('\/utils\/sortable\.(?:js|ts)'\)/, 'gezogen wird ueber utils/sortable.js');
 
   const offenders = [];
   let dragRules = 0;

@@ -129,7 +129,7 @@ test('R18: die Bildmarke ist docs/logo.svg - eine Quelle, feste Farben, beide St
   // Beide Stellen nehmen die eine Quelle, und keine baut die Marke daneben.
   const router = read('../public/router.js');
   assert.match(router, /logomark\.insertAdjacentHTML\('beforeend', brandMarkSvg\(\)\);/, 'die Seitenleiste nimmt die eine Marke');
-  assert.match(ui, /import \{ brandMarkSvg \} from '\/utils\/brand-mark\.js';/);
+  assert.match(ui, /import \{ brandMarkSvg \} from '\/utils\/brand-mark\.(?:js|ts)';/);
   for (const [name, src] of [['router.js', router], ['auth-ui.js', ui]]) {
     assert.doesNotMatch(src, /<circle|createElementNS\([^)]*\), 'circle'\)|linearGradient/, `${name} baut keine eigene Marke`);
   }
@@ -205,7 +205,7 @@ test('Befund 15: die Pruefungen der Auth-Seiten markieren ihr Feld', () => {
   };
   for (const [page, fields] of Object.entries(expected)) {
     const src = read(`../public/pages/${page}.js`);
-    assert.match(src, /import \{[^}]*\b(?:flagField|showAuthError)\b[^}]*\} from '\/utils\/auth-ui\.js'/, `${page}.js importiert weder flagField noch showAuthError`);
+    assert.match(src, /import \{[^}]*\b(?:flagField|showAuthError)\b[^}]*\} from '\/utils\/auth-ui\.(?:js|ts)'/, `${page}.js importiert weder flagField noch showAuthError`);
     for (const f of fields) {
       // R23 D14: die Einrichtung meldet am Feld mit showAuthError (markiert per
       // flagField und setzt den Fokus) - das zaehlt wie ein flagField. Seit

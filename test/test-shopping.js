@@ -39,7 +39,7 @@ test('Geteilter Category-Manager erfüllt die Web-Component-Verträge (Einkauf, 
   assert(/_keyOf\(item\)/.test(source), 'Komponente braucht den key/id-Schlüssel-Helper');
   assert(/item\.key \?\? item\.id/.test(source), '_keyOf muss auf numerische ids zurückfallen');
   assert(/api\.patch\(`\$\{this\._basePath\}\/reorder`/.test(source), 'Reorder muss PATCH auf basePath/reorder nutzen');
-  assert(/import\s*\{\s*esc\s*\}\s*from\s*'\/utils\/html\.js'/.test(source), 'User-Daten müssen via esc() escaped werden');
+  assert(/import\s*\{\s*esc\s*\}\s*from\s*'\/utils\/html\.(?:js|ts)'/.test(source), 'User-Daten müssen via esc() escaped werden');
   assert(!/\.innerHTML\s*=/.test(source), 'Komponente darf innerHTML nicht zuweisen');
   const disconnectFn = source.match(/disconnectedCallback\(\)\s*\{[\s\S]*?\n  \}/)?.[0] ?? '';
   assert(/removeEventListener/.test(disconnectFn), 'disconnectedCallback muss Listener entfernen');

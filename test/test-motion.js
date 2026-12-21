@@ -1817,7 +1817,7 @@ test('Large Title: der Titel blendet in seinen neuen Schnitt, Layout wird nicht 
 
 test('Zeitraum-Wisch: das Budget blaettert seine Monats-Reiter wie der Kalender, ohne zweiten Uebergang', () => {
   const budget = pageSource('budget');
-  assert.match(budget, /import \{ wirePeriodSwipe \} from '\/utils\/period-swipe\.js';/);
+  assert.match(budget, /import \{ wirePeriodSwipe \} from '\/utils\/period-swipe\.(?:js|ts)';/);
   const wire = budget.slice(budget.indexOf('wirePeriodSwipe(bodyEl(), {'), budget.indexOf('wirePeriodSwipe(bodyEl(), {') + 260);
   assert.match(wire, /enabled: \(\) => Boolean\(tabCaps\(\)\.month\) && !state\.loadError,/, 'nur Reiter mit Zeitachse (TAB_CAPS.month)');
   assert.match(wire, /ignore: PERIOD_SWIPE_IGNORE,/);
@@ -1862,7 +1862,7 @@ test('Erststart: die Karte steht, der Schritt wechselt ueber swapContent mit fes
 
 test('Diagramme: Kurven und Ring der Berichte zeichnen sich einmal ein (drawChartOnce)', () => {
   const stats = budgetPartSource('stats.ts');
-  assert.match(stats, /import \{ growBars, drawChartOnce \} from '\/utils\/ux\.js';/);
+  assert.match(stats, /import \{ growBars, drawChartOnce \} from '\/utils\/ux\.(?:js|ts)';/);
   // Die Kurven stehen in EINER Gruppe - an ihr haengt der Beschnitt, Raster und Achse bleiben stehen.
   // Seit R17 (Zukunft punktiert) stehen bis zu vier Linien in der Gruppe - alle zeichnen sich mit ein.
   // Seit R18 dazu die Flaeche unter den Einnahmen und der Punkt mit Wert - auch sie in der Gruppe.
@@ -2673,7 +2673,7 @@ test('R18: der Leerzustand bleibt in der 300-ms-Regel - keine Verzoegerung am Kn
 
 test('R18: die Vitalwert-Kurven zeichnen sich einmal ein (drawChartOnce), Raster und Achse stehen', () => {
   const health = healthSource();
-  assert.match(health, /import \{[^}]*\bdrawChartOnce\b[^}]*\} from '\/utils\/ux\.js';/);
+  assert.match(health, /import \{[^}]*\bdrawChartOnce\b[^}]*\} from '\/utils\/ux\.(?:js|ts)';/);
   const chart = health.slice(health.indexOf('function chartMarkup(metric, series'), health.indexOf('// Erfassungs-Modal'));
   assert.match(chart, /\$\{grid\}\s*<g class="health-chart__lines">\s*\$\{area\}\s*\$\{seriesSvg\}\s*<\/g>\s*\$\{xLabels\}/, 'Flaeche und Kurven in EINER Gruppe - an ihr haengt der Beschnitt');
   assert.match(health, /drawChartOnce\(`health-vitals-\$\{metric\.type\}`, \{ lines: host\.querySelector\('\.health-chart__lines'\) \}\);/, 'einmal je Messgroesse und Sitzung');
@@ -2898,7 +2898,7 @@ test('Leerzustand: unter der Seitenblende spielt empty-state-in nicht noch einma
 
 test('Kalender: die Ansicht baut erst, wenn die Kapsel gleitet (afterGlideStart vor dem Neuladen)', () => {
   const src = pageSource('calendar');
-  assert.match(src, /import \{[^}]*\bafterGlideStart\b[^}]*\} from '\/utils\/segment-indicator\.js';/);
+  assert.match(src, /import \{[^}]*\bafterGlideStart\b[^}]*\} from '\/utils\/segment-indicator\.(?:js|ts)';/);
   const change = src.slice(src.indexOf('viewTabs = wireTablist('), src.indexOf("attachSegmentIndicator(bar.querySelector('.cal-toolbar__views')"));
   const glide = change.indexOf('await afterGlideStart();');
   assert.ok(glide > -1, 'der Wechsel wartet den Start der Gleitbewegung ab');

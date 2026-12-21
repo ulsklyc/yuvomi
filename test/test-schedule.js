@@ -1359,7 +1359,7 @@ test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten 
   }
   // Dass die Seite ihren Kopf aus dem Zeitraster zeichnet, misst test-schedule-page.js.
   const calendar = pageSource('calendar');
-  assert.match(calendar, /import \{[^}]*timeGridDayHeadHtml[^}]*\} from '\/utils\/time-grid\.js'/, 'derselbe Kopf im Kalender');
+  assert.match(calendar, /import \{[^}]*timeGridDayHeadHtml[^}]*\} from '\/utils\/time-grid\.(?:js|ts)'/, 'derselbe Kopf im Kalender');
   for (const sheet of ['calendar.css', 'schedule.css']) {
     const css = readFileSync(new URL(`../public/styles/${sheet}`, import.meta.url), 'utf8');
     assert.match(css, /@import url\('\/styles\/time-grid\.css'\);/, `${sheet} bindet das geteilte Zeitraster ein`);
@@ -1895,7 +1895,7 @@ test('R17/E1: seven day columns fit the 996px stage for one person', async () =>
 // test-schedule-page.js; hier steht nur, was der Router dafuer registriert.
 test('the router registers one exact route per schedule tab (S-10)', () => {
   const routerJs = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
-  assert.match(routerJs, /import \{ SCHEDULE_ROUTES \} from '\/utils\/schedule-tabs\.js';/);
+  assert.match(routerJs, /import \{ SCHEDULE_ROUTES \} from '\/utils\/schedule-tabs\.(?:js|ts)';/);
   assert.match(routerJs, /const SCHEDULE_PAGE_ROUTES = SCHEDULE_ROUTES\.map\(\(path\) => \(\{\s*\n\s*path, page: '\/pages\/schedule\/index\.ts', requiresAuth: true, module: 'schedule', titleKey: 'nav\.schedule',\s*\n\s*\}\)\);/);
   assert.match(routerJs, /ROUTES\.push\(\.\.\.SCHEDULE_PAGE_ROUTES\);/);
   // The single literal '/schedule' entry must be gone from the base ROUTES array -

@@ -171,7 +171,7 @@ test('Nutzt kein innerHTML', () => {
   assert(!/\.innerHTML/.test(comp), 'innerHTML ist verboten (PostToolUse-Hook)');
 });
 test('Escaped dynamische Werte via esc()', () => {
-  assert(/import \{[^}]*esc[^}]*\} from '\/utils\/html\.js'/.test(comp), 'esc muss importiert werden');
+  assert(/import \{[^}]*esc[^}]*\} from '\/utils\/html\.(?:js|ts)'/.test(comp), 'esc muss importiert werden');
   assert(/esc\(/.test(comp), 'esc muss verwendet werden');
 });
 test('Die Pfeiltasten des Rasters werden einmal je Popover gebunden, nicht je Monat', () => {
@@ -186,7 +186,7 @@ test('Die Pfeiltasten des Rasters werden einmal je Popover gebunden, nicht je Mo
   assert(/this\._paintDays\(el, sub\);[\s\S]*this\._bindGridKeys\(el\.querySelector\('\.ydp-cal__days'\), el, sub\);/.test(render), 'gebunden wird beim Aufbau des Kalenders');
 });
 test('Der Monatswechsel tauscht das Tagesraster gerichtet ueber swapContent', () => {
-  assert(/import \{ swapContent \} from '\/utils\/content-swap\.js'/.test(comp), 'swapContent muss importiert werden');
+  assert(/import \{ swapContent \} from '\/utils\/content-swap\.(?:js|ts)'/.test(comp), 'swapContent muss importiert werden');
   assert(/_swapDays\(el, sub, direction\) \{\s*swapContent\(el\.querySelector\('\.ydp-cal__days'\), \(\) => this\._paintDays\(el, sub\), \{ direction \}\);/.test(comp), 'das Raster tauscht ueber swapContent');
   assert(/this\._swapDays\(el, sub, delta\);/.test(comp), 'Pfeilknoepfe und Bild-auf/-ab blaettern gerichtet');
   assert(/this\._swapDays\(el, sub, Math\.sign\(step\)\);/.test(comp), 'ein Pfeil ueber die Monatsgrenze blaettert gerichtet');

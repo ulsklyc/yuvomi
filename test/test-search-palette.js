@@ -41,7 +41,7 @@ test('ein Termin-Treffer oeffnet den Kalender an SEINEM Tag (#1607)', async () =
 
   // Der AUFRUFER muss den Helfer auch hereinreichen - sonst ist der Zweig oben
   // tot, und der Test bliebe gruen.
-  assert.ok(/import \{[^}]*\bzonedDateKey\b[^}]*\} from '\/shared\/timezone\.js'/.test(router),
+  assert.ok(/import \{[^}]*\bzonedDateKey\b[^}]*\} from '\/shared\/timezone\.(?:js|ts)'/.test(router),
     'router.js holt den Tagesschluessel der Anzeigezone nicht');
   assert.ok(/const fmt = \{[^}]*\bdateKey: zonedDateKey\b[^}]*\}/.test(router), 'fmt traegt keinen dateKey');
   assert.ok(router.includes('route: (item) => section.route(item, fmt)'),
@@ -61,7 +61,7 @@ test('R24 G0 P1-1: ein Geburtstagstermin heisst in der Suche wie im Kalender, ni
   assert.equal(events.label({ id: 4, title: 'Zahnarzt' }, fmt), 'Zahnarzt', 'ein gewoehnlicher Termin bleibt, wie er heisst');
   assert.equal(events.label(hit), 'Birthday: Emma', 'ohne Helfer bleibt der Titel stehen');
 
-  assert.ok(/import \{ localizeBirthdayEvent \} from '\/utils\/birthday-event\.js'/.test(router),
+  assert.ok(/import \{ localizeBirthdayEvent \} from '\/utils\/birthday-event\.(?:js|ts)'/.test(router),
     'router.js holt die Geburtstags-Uebersetzung nicht');
   assert.ok(/const fmt = \{[^}]*\beventTitle: \(item\) => localizeBirthdayEvent\(item\)\.title/.test(router),
     'fmt traegt keinen eventTitle');
