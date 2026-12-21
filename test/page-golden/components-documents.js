@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs';
 
 /** Position in the Phase 4 plan: the suite draws and the seeds run in this order. */
-export const order = 58;
+export const order = 64;
 
 const PL = JSON.parse(readFileSync(new URL('../fixtures/page-golden-stubs/paperless.json', import.meta.url), 'utf8'));
 const ROOT = '/api/v1/documents/dms/paperless';

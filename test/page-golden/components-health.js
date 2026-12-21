@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs';
 
 /** Position in the Phase 4 plan: the suite draws and the seeds run in this order. */
-export const order = 57;
+export const order = 63;
 
 const FASTING = JSON.parse(readFileSync(new URL('../fixtures/page-golden-stubs/fasting.json', import.meta.url), 'utf8'));
 /** Three completed fasts, none running: goal presets, statistics and history. @type {Array<[string, string, unknown, number]>} */

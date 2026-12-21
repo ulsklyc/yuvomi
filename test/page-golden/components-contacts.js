@@ -9,7 +9,7 @@
  */
 
 /** Position in the Phase 4 plan: the suite draws and the seeds run in this order. */
-export const order = 55;
+export const order = 62;
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {

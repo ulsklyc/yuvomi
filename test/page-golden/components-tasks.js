@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs';
 
 /** Position in the Phase 4 plan: the suite draws and the seeds run in this order. */
-export const order = 52;
+export const order = 59;
 
 /** The task form with its advanced part open (the document field sits there). */
 const TASK_FORM_MORE = ['#fab-new-task', '#task-form .form-advanced__summary'];
