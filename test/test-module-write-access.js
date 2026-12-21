@@ -416,7 +416,7 @@ test('`n` im Router laeuft ueber triggerPageFab() und klickt nirgends selbst', (
   assert.match(eintrag, /action:\s*\(\)\s*=>\s*triggerPageFab\(\)/);
   // Der Router holt seit R20 (D) weitere Namen aus fab.js (syncFabName,
   // fabActionLabel) - gefragt ist nur, dass triggerPageFab von dort kommt.
-  assert.match(router, /import \{[^}]*\btriggerPageFab\b[^}]*\} from '\/utils\/fab\.js';/);
+  assert.match(router, /import \{[^}]*\btriggerPageFab\b[^}]*\} from '\/utils\/fab\.(?:js|ts)';/);
   assert.doesNotMatch(router, /\.page-fab['"]\)\??\.click\(\)/,
     'ein zweiter Weg, der den FAB am Riegel vorbei klickt');
 });

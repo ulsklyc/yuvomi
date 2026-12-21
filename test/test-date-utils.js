@@ -221,6 +221,6 @@ test('die Module, die ein Zeitraum-Standarddatum brauchen, importieren es auch',
   for (const name of ['calendar.js']) {
     const src = pageSource(name.slice(0, -3));
     assert.ok(/defaultDateInPeriod/.test(src), `${name} ruft defaultDateInPeriod() nicht mehr`);
-    assert.ok(/from '\/shared\/date\.js'/.test(src), `${name} importiert nicht aus shared/date.js`);
+    assert.ok(/from '\/shared\/date\.(?:js|ts)'/.test(src), `${name} importiert nicht aus shared/date.js`);
   }
 });

@@ -63,7 +63,7 @@ test('Nutzt kein innerHTML', () => {
   assert(!/\.innerHTML/.test(comp), 'innerHTML ist verboten');
 });
 test('Escaped Nutzerdaten via esc()', () => {
-  assert(/import \{[^}]*esc[^}]*\} from '\/utils\/html\.js'/.test(comp), 'esc muss importiert werden');
+  assert(/import \{[^}]*esc[^}]*\} from '\/utils\/html\.(?:js|ts)'/.test(comp), 'esc muss importiert werden');
 });
 test('Zeigt lokalisierte Server-Guard-Fehler (reason → t()) mit Fallback', () => {
   assert(/showToast\(\s*this\._errMsg\(err\)/.test(comp), 'Fehler müssen über _errMsg (lokalisiert) statt roher err.message angezeigt werden');
@@ -97,7 +97,7 @@ test('Notiz-Kategorien nutzen eine gemeinsame scope-fähige Eingabe und Scope-Ic
 });
 test('Notiz-Kategorie-Picker und Manager verwenden den gemeinsamen Namensvertrag', () => {
   assert(
-    /import\s*\{\s*NOTE_CATEGORY_NAME_MAX_LENGTH\s*\}\s*from\s*'\/shared\/note-category-name\.js'/.test(notesPage),
+    /import\s*\{\s*NOTE_CATEGORY_NAME_MAX_LENGTH\s*\}\s*from\s*'\/shared\/note-category-name\.(?:js|ts)'/.test(notesPage),
     'notes.js muss den gemeinsamen Namensvertrag importieren',
   );
   assert(

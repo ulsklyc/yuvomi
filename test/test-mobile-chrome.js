@@ -620,7 +620,7 @@ test('R16: die Kennzahl-Kurzzeile ist ein geteilter Baustein, und Inventar und H
   // test:housekeeping-ui) - nichts klappt dort mehr auf.
   for (const file of ['../public/pages/housekeeping.js', '../public/pages/inventory.js']) {
     const src = file.includes('housekeeping') ? pageSource('housekeeping') : pageSource('inventory');
-    assert.match(src, /import \{ metricGlanceHtml \} from '\/utils\/metric-glance\.js';/, file);
+    assert.match(src, /import \{ metricGlanceHtml \} from '\/utils\/metric-glance\.(?:js|ts)';/, file);
     assert.match(src, /everywhere: true/, `${file}: die Zeile steht in jeder Breite`);
     assert.doesNotMatch(src, /wireMetricGlance|budget-glance-details/, `${file}: kein Aufklapper, keine Karten dahinter`);
   }

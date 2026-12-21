@@ -1007,7 +1007,7 @@ test('ungespeicherte Eingaben gehen beim Blattwechsel nicht still verloren', asy
   // Seit R15 A7 P1-1 fragt nicht mehr jeder Link selbst, sondern der Router
   // fuer JEDEN Weg: der Guard meldet sich beim Verlassen-Schutz an (Programm-
   // Test unten). Ein zweites Fragen im Link waere eine zweite Buchfuehrung.
-  assert.match(guard, /import \{ setLeaveGuard \} from '\/utils\/leave-guard\.js';/);
+  assert.match(guard, /import \{ setLeaveGuard \} from '\/utils\/leave-guard\.(?:js|ts)';/);
   assert.doesNotMatch(shell, /confirmLeafExit/, 'der Link fragt nicht selbst - navigate() fragt fuer alle Wege');
   assert.match(shell, /watchLeafForms\(leafContainer\)/, 'das Tracking haengt am fertig gerenderten Blatt');
 });
@@ -1407,7 +1407,7 @@ test('der Blattwechsel zeigt einen Ladezustand statt eines leeren Kastens', asyn
   // der erste Datenabruf (Critique 2026-07-27).
   // Seit R19 kommt placeSkeletonUntilContent mit: das Skelett raeumt sich
   // selbst, sobald ein Abschnitt Inhalt hat (test:skeleton-utils).
-  assert.match(source, /import\s*\{\s*renderSkeletonList,\s*placeSkeletonUntilContent\s*\}\s*from\s*'\/utils\/skeleton\.js'/);
+  assert.match(source, /import\s*\{\s*renderSkeletonList,\s*placeSkeletonUntilContent\s*\}\s*from\s*'\/utils\/skeleton\.(?:js|ts)'/);
   assert.match(source, /setAttribute\('aria-busy',\s*'true'\)/, 'aria-busy muss den Ladezustand ansagen');
   assert.match(source, /renderSkeletonList\(/, 'das Skelett muss aus dem geteilten Helfer kommen');
   // Seit R10 rendert ein Blatt mehrere Abschnitte, und ein Fehler bleibt im
@@ -2497,7 +2497,7 @@ test('der Rueckweg im Blatt steht im klebenden Kopf, nicht im Inhalt', async () 
 
 test('die Wurzel sucht ueber das Such-Icon im geteilten Kopf, in jeder Breite', async () => {
   const shell = await settingsShellSource();
-  assert.match(shell, /import \{ renderPageSearch, wirePageSearch \} from '\/utils\/page-search\.js'/);
+  assert.match(shell, /import \{ renderPageSearch, wirePageSearch \} from '\/utils\/page-search\.(?:js|ts)'/);
   // Als Slot des Kopfes, damit die Shell sie mobil zum Icon macht (Regel 4).
   assert.match(shell, /className: 'settings-toolbar__search page-toolbar__center'/);
   // Die Suche filtert die Liste der Wurzel, nicht nur die Desktop-Seitenleiste.
@@ -5802,7 +5802,7 @@ test('R22 D13: die Sprungmarken zeigen den Ueberlauf mit dem geteilten Anriss', 
   const shell = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
   const fn = shell.slice(shell.indexOf('function createSheetJump('), shell.indexOf('function syncJumpLabels('));
   assert.match(fn, /nav\.appendChild\(list\);[\s\S]*wireScrollFade\(list\);\s*return nav;/);
-  assert.match(shell, /import \{ wireScrollFade \} from '\/utils\/ux\.js';/);
+  assert.match(shell, /import \{ wireScrollFade \} from '\/utils\/ux\.(?:js|ts)';/);
 });
 
 test('R22 D13: die Seitenleiste zeigt ihre Gruppen als Weg, solange sie ueberlaeuft', async () => {

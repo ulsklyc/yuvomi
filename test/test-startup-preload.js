@@ -204,7 +204,7 @@ test('jede dieser Komponenten stellt ihr Blatt selbst sicher', () => {
     for (const file of files) {
       const src = withoutHtmlComments(read(file));
       const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-      assert.match(code, /from '\/utils\/component-style\.js'/, `${file} importiert component-style.js nicht`);
+      assert.match(code, /from '\/utils\/component-style\.(?:js|ts)'/, `${file} importiert component-style.js nicht`);
       assert.ok(code.includes(`/styles/${name}.css`), `${file} nennt /styles/${name}.css nicht`);
       assert.match(code, /\b(ensureStyle|holdUntilStyled)\(/, `${file} wartet nicht auf sein Blatt`);
     }

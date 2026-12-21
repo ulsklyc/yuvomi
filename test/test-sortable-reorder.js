@@ -99,7 +99,7 @@ test('vendor: LICENSE und README dokumentieren Version/Quelle', () => {
 const comp = read('../public/components/category-manager.js');
 
 test('category-manager: importiert den Sortable-Wrapper', () => {
-  assert.match(comp, /import \{[^}]*\bmakeSortable\b[^}]*\} from '\/utils\/sortable\.js'/);
+  assert.match(comp, /import \{[^}]*\bmakeSortable\b[^}]*\} from '\/utils\/sortable\.(?:js|ts)'/);
 });
 
 // Seit #2152 ist der Griff ein Button am Ende der Zeile (D10) und traegt die
@@ -445,7 +445,7 @@ test('Uebersicht: die Kacheln ziehen ueber den Wrapper, am Griff, nicht ueber na
   assert.match(handles[0], /aria-keyshortcuts="ArrowUp ArrowDown"/, 'der Griff ist zugleich der Tastaturweg');
 
   const source = pageSource('dashboard');
-  assert.match(source, /import\('\/utils\/sortable\.js'\)/,
+  assert.match(source, /import\('\/utils\/sortable\.(?:js|ts)'\)/,
     'erst im Anpassen-Modus geladen - der Startgraph der Uebersicht bleibt ohne sortable.js');
   // The typed source casts the loaded function before calling it.
   const callHead = source.match(/makeSortable(?: as MakeSortable\))?\(grid, \{/)?.[0] ?? 'makeSortable(grid, {';

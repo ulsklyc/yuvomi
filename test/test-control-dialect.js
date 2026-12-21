@@ -2605,7 +2605,7 @@ test('Pillen-Rueckfrage: die Detailzeile nimmt eine ganze Zeile und bricht innen
 // Overlay-Feld, Jahr unbekannt) - dann aber mit role=switch.
 test('D8: kein Moduldialog baut einen Schalter von Hand (role=switch, keine System-Checkbox als Schalter)', () => {
   const files = ALL_FILES.map((path) => ({ path, rel: relative(REPO, path).split(sep).join('/') }))
-    .filter((f) => /^public\/(?:(?:pages|components|utils)\/.*|[^/]+)\.js$/.test(f.rel) && !f.rel.endsWith('.min.js'));
+    .filter((f) => /^public\/(?:(?:pages|components|utils)\/.*|[^/]+)\.(?:js|ts)$/.test(f.rel) && !f.rel.endsWith('.min.js'));
   assert.ok(files.length > 50, 'die Suche sieht die Module');
   const offenders = [];
   for (const { path, rel } of files) {

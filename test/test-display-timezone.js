@@ -496,7 +496,7 @@ test('/night-hours.js liest dieselbe Stunde wie nowFields() (#2234)', async () =
 
 test('i18n.js formatiert ueber zonedFields, nicht ueber die Browser-Getter', () => {
   const src = SOURCES.find((s) => s.rel === 'i18n.js').text;
-  assert.match(src, /import \{[^}]*zonedFields[^}]*\} from '\.\/shared\/timezone\.js'/);
+  assert.match(src, /import \{[^}]*zonedFields[^}]*\} from '\.\/shared\/timezone\.(?:js|ts)'/);
   // Die drei Formatierer, die vor Teil 3 auf getFullYear/getHours standen.
   for (const fn of ['formatDateParts', 'formatDayMonth', 'formatTime']) {
     const body = src.slice(src.indexOf(`function ${fn}(`));
@@ -513,7 +513,7 @@ test('meals.js leitet den Wochentag ueber zonedWeekday ab', () => {
 
 test('der Kalender liest Tag und Uhrzeit eines Termins ueber die Anzeigezone', () => {
   const src = pageSource('calendar');
-  assert.match(src, /import \{[^}]*zonedDateKey[^}]*\} from '\/shared\/timezone\.js'/);
+  assert.match(src, /import \{[^}]*zonedDateKey[^}]*\} from '\/shared\/timezone\.(?:js|ts)'/);
   for (const fn of ['localDate', 'localTime']) {
     const body = src.slice(src.indexOf(`function ${fn}(`));
     assert.match(body.slice(0, body.indexOf('\n}\n')), /zoned(?:Date|Time)Key\(/, `${fn}`);
