@@ -86,7 +86,7 @@ export function wirePhoto(panel: HTMLElement, initial: string | null) {
     target.value = '';
     let ImageProblemType: (new (...args: never[]) => Error & { sentence: string }) | null = null;
     try {
-      const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.js');
+      const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.ts');
       ImageProblemType = ImageProblem;
       const cropped = await pickCroppedImage(file, {
         // Nur der Ergebnis-Text ist inventarspezifisch: „Profilbild" wäre

@@ -455,7 +455,7 @@ test('das Etikett einer Schicht doppelt den Namen nicht, auf jedem Reiter', asyn
 // Sprache; dieselbe Vorlage im Anlege-Dialog fuellt dieselben Werte. Eine neue
 // Schichtart ohne Vorlage startet auf der Palettenvorgabe.
 test('Vorlagen kommen in Palettenfarben und mit dem Kurzcode der Sprache, im Schnellstart wie im Dialog', async () => {
-  const { USER_COLORS, USER_COLOR_DEFAULT } = await import('../public/utils/color.js');
+  const { USER_COLORS, USER_COLOR_DEFAULT } = await import('../public/utils/color.ts');
   const palette = new Set(USER_COLORS.map((hex) => hex.toUpperCase()));
   const g = /** @type {any} */ (globalThis);
   const saved = g.__tDict;

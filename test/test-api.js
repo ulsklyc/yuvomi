@@ -863,7 +863,7 @@ const REASONS_READ_BY_A_PAGE = new Map([
   // Ein Mitglied loescht einen Kalender, den ein Admin exportiert (#1909): das
   // Mitglied sieht den Abo-Link nicht, die Verwaltung sagt es ihm.
   ['calendar_feed_admin_only', 'pages/calendar/local-calendars.ts'],
-  ['FOLDER_DOCUMENTS_NOT_MANAGEABLE', 'utils/document-folder-delete.js'],
+  ['FOLDER_DOCUMENTS_NOT_MANAGEABLE', 'utils/document-folder-delete.ts'],
   // Die Anmeldeseite zeichnet sich neu, statt ein Formular zu zeigen, das der
   // Server abweist (#847); bis #1909 las sie dafuer den englischen Text.
   ['password_login_disabled', 'pages/login/index.ts'],

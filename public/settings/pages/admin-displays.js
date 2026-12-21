@@ -14,7 +14,7 @@
 import { api, auth } from '/api.js';
 import { formatUnit, getLocale, t } from '/i18n.js';
 import { nightHourOptions } from '/settings/night-hour-options.ts';
-import { dateTimeText } from '/utils/date-format.js';
+import { dateTimeText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
 import { confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { hintFoldHtml, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';

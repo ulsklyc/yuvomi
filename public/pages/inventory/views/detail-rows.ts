@@ -4,7 +4,7 @@
  */
 
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { formatMoney } from '/utils/money.js';
 import { pathAccess } from '/utils/module-access.js';
 import { canSeeInventoryPrices } from '/permissions.js';

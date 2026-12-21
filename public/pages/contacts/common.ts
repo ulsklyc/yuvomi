@@ -6,7 +6,7 @@ import type { Contact } from './types.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
 import { initials } from '/utils/initials.js';
-import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.js';
+import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { contactSortKey } from '/shared/contact-name.ts';
 import { isNavModuleReadOnly } from '/permissions.js';
 import { html, nothing } from 'lit-html';

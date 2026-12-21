@@ -1700,7 +1700,7 @@ test('personal account leaf preserves self-profile, password, and logout contrac
   // Das Geburtsdatum baut utils/birth-date.js (#2095): die Seite reicht die
   // Fehlerzeile durch, der Baustein schreibt sie an den Datumswaehler.
   assert.match(source, /id: 'profile-birth-date',[\s\S]{0,200}describedBy: 'profile-error'/);
-  const birthDateSrc = readFileSync(new URL('../public/utils/birth-date.js', import.meta.url), 'utf8');
+  const birthDateSrc = readFileSync(new URL('../public/utils/birth-date.ts', import.meta.url), 'utf8');
   assert.match(birthDateSrc, /<yuvomi-datepicker id="\$\{esc\(id\)\}"[^>]*\$\{described\}/);
   const passwordDescriptions = source.match(/id="current-password"[^>]*aria-describedby="([^"]*)"/)?.[1]?.split(/\s+/) ?? [];
   assert.ok(passwordDescriptions.includes('password-error'), 'the password field keeps its error association');
@@ -2114,7 +2114,7 @@ test('synchronization-by-data-type leaves exist and export async render function
 
 test('die Widget-Optionen sind auch am ausgeblendeten Widget erreichbar (#814)', () => {
   const source = overviewBuildSource();
-  const widgets = read('../public/utils/dashboard-widgets.js');
+  const widgets = read('../public/utils/dashboard-widgets.ts');
 
   // DIE VORAUSSETZUNG, DIE DIESE REGEL NOETIG MACHT: Aufgaben und Kalender sind
   // ab Werk ausgeblendet, weil das Cockpit ihre Domaenen abdeckt. Genau sie
@@ -3558,7 +3558,7 @@ test('verborgene Reveal-Aktionen bleiben nicht klickbar', () => {
 /**
  * KEINE Seite baut Leerzustände von Hand - app-weit, nicht nur die Küche.
  *
- * `utils/empty-state.js` erzwingt Reihenfolge (Icon, Titel, Beschreibung,
+ * `utils/empty-state.ts` erzwingt Reihenfolge (Icon, Titel, Beschreibung,
  * Hinweis, CTA), die Überschriften-Semantik des Titels und die ARIA-Rolle je
  * Variante. Solange Seiten das Markup daneben von Hand zusammensetzen, driften
  * die Zustände wieder auseinander - genau das war der Ausgangsbefund (drei
@@ -3580,7 +3580,7 @@ test('verborgene Reveal-Aktionen bleiben nicht klickbar', () => {
  */
 test('keine Seite baut .empty-state-Markup von Hand', () => {
   // Der Renderer selbst ist die eine Stelle, an der das Markup entstehen darf.
-  const RENDERER = '../public/utils/empty-state.js';
+  const RENDERER = '../public/utils/empty-state.ts';
   const offenders = [];
   for (const file of walkFrontendFiles('../public/')) {
     if (file === RENDERER || file.startsWith('../public/vendor/')) continue;
@@ -3605,7 +3605,7 @@ test('keine Seite baut .empty-state-Markup von Hand', () => {
  * bauen, halten nie lange dasselbe.
  */
 test('die String-Ausgabe des Leerzustands leitet sich aus der Element-Fassung ab', () => {
-  const src = read('../public/utils/empty-state.js');
+  const src = read('../public/utils/empty-state.ts');
   assert.match(src, /export function emptyStateHTML[\s\S]{0,600}?return emptyStateEl\(opts\)\.outerHTML;/,
     'emptyStateHTML() baut eigenes Markup statt emptyStateEl() zu serialisieren');
   assert.match(src, /export function emptyHintHTML[\s\S]{0,300}?return emptyHintEl\(text, opts\)\.outerHTML;/,
@@ -3668,7 +3668,7 @@ test('jeder Fehler-Leerzustand fuehrt eine Aktion', () => {
  * dessen Kopf den Kontext schon nennt.
  */
 test('der Leerzustands-Titel ist eine Überschrift, und die kompakte Form hat keine', () => {
-  const src = read('../public/utils/empty-state.js');
+  const src = read('../public/utils/empty-state.ts');
   assert.match(src, /if \(title\) parts\.push\(`<h2 class="empty-state__title">/,
     'der Titel ist keine <h2> mehr oder wird auch ohne Text gesetzt');
   assert.doesNotMatch(src, /<div class="empty-state__title"/,
@@ -5750,7 +5750,7 @@ test('jede Sammelaktions-Pille gibt ihre Zahl an eine Kapsel weiter', () => {
  * Einkaufsliste 10" neben einer Gruppe, die schon „10 Artikel fast leer" heisst.
  */
 test('die Zählmarke der Pille geht nicht in den Namen der Kapsel ein', () => {
-  const pill = read('../public/utils/bulk-pill.js');
+  const pill = read('../public/utils/bulk-pill.ts');
 
   // ÜBER DIE KLASSE, NICHT ÜBER DIE EINRÜCKUNG. Die erste Fassung suchte
   // `if (action.count != null) {` samt seiner vier Spalten Einzug und starb an
@@ -5886,7 +5886,7 @@ test('eine destruktive Sammelaktion fragt zurück, bevor sie ausführt', () => {
   // für den hektischen Doppeltipp wirkungslos, also für genau den Fall, für den
   // sie gebaut ist. Der Ort liess sich nicht verlässlich verschieben (bei 360px
   // ergab die Zählmarke zufällig 76px Versatz, bei den anderen Breiten keinen).
-  const pill = read('../public/utils/bulk-pill.js');
+  const pill = read('../public/utils/bulk-pill.ts');
   assert.match(pill, /confirmBtn\.disabled = true;\s*\n\s*setTimeout\(\(\) => \{ confirmBtn\.disabled = false; \}, CONFIRM_GRACE_MS\);/,
     'die Bestätigung muss nach dem Aufmachen der Frage kurz gesperrt sein - sie liegt auf '
     + 'der Kapsel, die sie ausgelöst hat');
@@ -5949,7 +5949,7 @@ test('die Rückfrage der Pille bricht um, statt zu kappen', () => {
     'das Paar wandert als Ganzes, es schrumpft nicht');
   // Seit R19 baut dieselbe Fabrik auch die Auswahl in der Detailspalte - die
   // Klasse steht dort als Zweig (`pane ? ... : 'list-bulkbar__choices'`).
-  assert.match(read('../public/utils/bulk-pill.js'), /class(?:Name)?\s*=\s*(?:pane \? '[\w-]+' : )?'list-bulkbar__choices'/,
+  assert.match(read('../public/utils/bulk-pill.ts'), /class(?:Name)?\s*=\s*(?:pane \? '[\w-]+' : )?'list-bulkbar__choices'/,
     'die Fabrik muss das Paar auch bauen - eine CSS-Regel ohne Knoten ist keine Zusicherung');
 
   // UND KEINE SCHWELLE DANEBEN. Stünde der Bestätigungszustand zusätzlich in
@@ -10288,7 +10288,7 @@ test('holiday chips derive readable ink from each configured color', () => {
 test('user-selected avatar colors derive readable text ink', () => {
   const dashboard = overviewBuildSource();
   const multiSelect = read('../public/components/user-multi-select.js');
-  const color = read('../public/utils/color.js');
+  const color = read('../public/utils/color.ts');
 
   // Single source of truth for the neutral avatar fallback (concrete hex —
   // getReadableTextColor needs a value it can measure luminance on).
@@ -12351,7 +12351,7 @@ test('.btn--sm haelt die Zielgroesse der Geraetewelt, auch am Zeiger', () => {
 // Rezept aus der Regel in calendar.css. Aendert sich eine der drei Seiten,
 // rechnet der Guard mit dem neuen Wert.
 test('Schicht-Chips im Kalender: getoent wie im Schichtplan, Schrift >= 4,5:1 fuer die Startpalette', async () => {
-  const { contrastRatio } = await import('../public/utils/contrast.js');
+  const { contrastRatio } = await import('../public/utils/contrast.ts');
   const calendarCss = read('../public/styles/calendar.css');
   const scheduleCss = read('../public/styles/schedule.css');
   const tokensCss = read('../public/styles/tokens.css');
@@ -12444,7 +12444,7 @@ test('Schicht-Chips im Kalender: getoent wie im Schichtplan, Schrift >= 4,5:1 fu
 // Initialen standen darauf immer in Weiss. Gemessen 3,5:1 auf #ec4899 und
 // 2,8:1 auf #f97316 - noetig sind 4,5:1 (Critique 2026-07-27).
 test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
-  const { contrastRatio, prefersInkText } = await import('../public/utils/contrast.js');
+  const { contrastRatio, prefersInkText } = await import('../public/utils/contrast.ts');
 
   // Die beiden Befund-Farben wechseln auf dunkle Tinte und halten die Schwelle.
   for (const bg of ['#ec4899', '#f97316']) {
@@ -16509,13 +16509,13 @@ test('der Vorlauf einer Fristmeldung ist die Schwelle, die die Zeile faerbt', ()
       server: ['../server/services/pantry-reminders.js', /EXPIRY_REMINDER_OFFSET_DAYS\s*=\s*(\d+)/],
     },
     {
-      // Der Schwellenwert zog nach public/utils/date-status.js um und heisst
+      // Der Schwellenwert zog nach public/utils/date-status.ts um und heisst
       // dort DATE_STATUS_ALERT_DAYS - Dokumente brauchen denselben Chip fuer
       // ihr Ablaufdatum; inventory-warranty.js re-exportiert WARRANTY_ALERT_DAYS
       // nur noch als Alias darauf, damit bestehende Inventar-Importe
       // unveraendert bleiben.
       what: 'Inventar: Garantieende',
-      client: ['../public/utils/date-status.js', /DATE_STATUS_ALERT_DAYS\s*=\s*(\d+)/],
+      client: ['../public/utils/date-status.ts', /DATE_STATUS_ALERT_DAYS\s*=\s*(\d+)/],
       server: ['../server/routes/inventory/items.js', /WARRANTY_REMINDER_OFFSET_DAYS\s*=\s*(\d+)/],
     },
   ];
@@ -21079,9 +21079,9 @@ test('.week-nav__today bleibt unter 640px pfeilbreit (icon-only), statt eine eig
  * sein eigener Container, und `.chart__axis` teilt die Schrift durch den
  * Massstab 100cqi / CHART.W. */
 test('die Achsenschrift einer CHART-Flaeche skaliert nicht mit dem Diagramm', () => {
-  const chartSrc = read('../public/utils/chart.js');
-  const W = Number(chartSrc.match(/export const CHART = Object\.freeze\(\{ W: (\d+), H: (\d+)/)?.[1]);
-  const H = Number(chartSrc.match(/export const CHART = Object\.freeze\(\{ W: (\d+), H: (\d+)/)?.[2]);
+  const chartSrc = read('../public/utils/chart.ts');
+  const W = Number(chartSrc.match(/export const CHART(?:: [^=]+)? = Object\.freeze\(\{ W: (\d+), H: (\d+)/)?.[1]);
+  const H = Number(chartSrc.match(/export const CHART(?:: [^=]+)? = Object\.freeze\(\{ W: (\d+), H: (\d+)/)?.[2]);
   assert.ok(W > 0 && H > 0, 'CHART.W/H nicht gefunden');
 
   const ohneKlasse = [];
@@ -21811,7 +21811,7 @@ test('R17 E6: die Dialoge der Aufteilung tragen Label, Stern und Betrag des Budg
   for (const field of amounts) {
     assert.match(tagOf(field), /class="form-input budget-amount-input"/, 'der Betrag ist 48px/20/600 wie im Budget-Eintrag');
   }
-  assert.match(read('../public/utils/amount-field.js'), /<input class="form-input budget-amount-input"/, 'der Baustein ist dasselbe Feld');
+  assert.match(read('../public/utils/amount-field.ts'), /<input class="form-input budget-amount-input"/, 'der Baustein ist dasselbe Feld');
   assert.match(read('../public/styles/budget.css'), /\.budget-amount-input\s*\{[^}]*font-size:\s*var\(--text-xl\)/);
 });
 
@@ -22452,7 +22452,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   const shoppingParts = pageSourceFiles().filter((file) => file.startsWith('shopping/')).map((file) => `pages/${file}`);
   assert.ok(shoppingParts.length > 1, 'Reichweite: die Teile des Einkaufs stehen');
   for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.js', 'utils/kitchen-transfer.js', 'components/category-manager.js',
-    'pages/documents.js', 'utils/document-folder-delete.js', 'pages/subscriptions.js',
+    'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
     'components/task-detail.js', 'components/modal.js', 'pages/schedule.js',
     'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.js', 'pages/calendar.js',
@@ -22540,7 +22540,7 @@ function rawToasts(source) {
 const ERROR_MESSAGE_OWNERS = new Set([
   'utils/friendly-error.js',      // erkennt am Text des Browsers den Netzfehler
   'router.js',                    // aufklappbare Details und Konsole
-  'utils/empty-state.js',         // aufklappbare Details des Fehlerzustands
+  'utils/empty-state.ts',         // aufklappbare Details des Fehlerzustands
   'utils/session-unreachable.js', // Diagnosezeile der Anmeldeseite
 ]);
 

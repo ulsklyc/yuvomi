@@ -1,6 +1,6 @@
 /**
  * Test: die EINE Datums- und Zeitschreibweise der App (R23, D11,
- * public/utils/date-format.js).
+ * public/utils/date-format.ts).
  *
  * Gefahren wird die echte public/i18n.js mit den echten Locale-Dateien
  * (de, en, fr), dazu die 12-Stunden-Einstellung und eine Haushaltszone, die
@@ -48,7 +48,7 @@ Object.defineProperty(globalThis, 'navigator', { value: { languages: ['de'], lan
 const i18n = await import('/i18n.js');
 await i18n.initI18n();
 const tz = await import('/shared/timezone.ts');
-const fmt = await import('/utils/date-format.js');
+const fmt = await import('/utils/date-format.ts');
 
 const ZONE = process.env.TZ || 'UTC';
 const NBSP = /[  ]/g;
@@ -214,11 +214,11 @@ test('R23: kein rohes formatDate/toLocaleDateString ausserhalb der Datums-Bauste
   const ALLOWED = {
     // Definition und interne Nutzer.
     'public/i18n.js': Infinity,
-    'public/utils/date-format.js': Infinity,
+    'public/utils/date-format.ts': Infinity,
     // Tagesbezeichnung mit eigenem Proxy ("Heute", "Morgen", sonst Datum).
-    'public/utils/day-label.js': Infinity,
+    'public/utils/day-label.ts': Infinity,
     // Geburtsdatum: das Jahr IST die Aussage (oder fehlt bewusst).
-    'public/utils/birth-date.js': Infinity,
+    'public/utils/birth-date.ts': Infinity,
     // Der Tageskopf der Wand: langer Wochentag + volles Datum, eine eigene Form.
     'public/pages/dashboard/clock.ts': 1,
   };

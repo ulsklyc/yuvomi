@@ -45,7 +45,7 @@ const { normalizeShoppingListFilter } = await import('../server/routes/dashboard
 const { createCalendarApp } = await import('./calendar-app.js');
 const { default: preferencesRouter } = await import('../server/routes/preferences.js');
 const { dashboardPaths } = await import('../server/openapi/paths/dashboard.js');
-const widgets = await import('../public/utils/dashboard-widgets.js');
+const widgets = await import('../public/utils/dashboard-widgets.ts');
 
 function buildMigratedDatabase(migrations) {
   const database = new Database(':memory:');

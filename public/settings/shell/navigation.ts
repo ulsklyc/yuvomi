@@ -3,7 +3,7 @@
  */
 import { t } from '/i18n.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { searchEmptyEl } from '/utils/empty-state.js';
+import { searchEmptyEl } from '/utils/empty-state.ts';
 import {
   searchSettings,
   orderSettingsHits,

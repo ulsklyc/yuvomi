@@ -3,7 +3,7 @@ import { t } from '/i18n.js';
 import { safeUrl } from '/utils/safe-url.ts';
 import { quickLinkHost } from '/shared/quick-link-url.ts';
 import { hasIcon } from '/utils/lucide-icons.js';
-import { prefersInkText } from '/utils/contrast.js';
+import { prefersInkText } from '/utils/contrast.ts';
 import { TILE_PARTS, tileColumns, tileSpan } from '../tile-grid.ts';
 import { widgetEmpty, widgetHeader } from '../tile-parts.ts';
 import { lazyImage } from '../markup.ts';

@@ -1,7 +1,7 @@
 /**
  * Modul: Einladung-annehmen-Seite
  * Zweck: Einladungstoken aus der URL prüfen und das eigene Konto anlegen.
- * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.js, /shell/navigation.ts
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts, /shell/navigation.ts
  *
  * Gezeichnet mit lit-html (docs/frontend-templates.md). Die Stringbauer aus
  * utils/auth-ui.js (Kopf, Fehlerfeld, Passwortregel) kommen als fremdes Markup
@@ -11,7 +11,7 @@ import { html } from 'lit-html';
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { authHeroHtml, authErrorHtml, wirePasswordToggle, passwordRuleHtml, hideAuthError, showAuthError, getStoredAppName } from '/utils/auth-ui.js';
+import { authHeroHtml, authErrorHtml, wirePasswordToggle, passwordRuleHtml, hideAuthError, showAuthError, getStoredAppName } from '/utils/auth-ui.ts';
 import { navigate } from '/shell/navigation.ts';
 
 /** Was die Vorschau einer Einladung meldet (GET /auth/invites/preview). */

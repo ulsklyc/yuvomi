@@ -13,7 +13,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
-import { mountLoadError } from '/utils/empty-state.js';
+import { mountLoadError } from '/utils/empty-state.ts';
 import { renderPageSearch } from '/utils/page-search.js';
 import { metricGlanceSkeletonHtml } from '/utils/metric-glance.js';
 import { state, subsState, subsHooks, pageOwner, isCurrentOwner } from './state.ts';
