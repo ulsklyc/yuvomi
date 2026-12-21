@@ -99,10 +99,19 @@ const APP_STYLES = appStylesheets(readFileSync(new URL('../public/index.html', i
 const UPDATE = process.env.UPDATE_GOLDEN === '1';
 /** The part CI gave this job (test/page-golden-pages.js, PARTS); null draws every page. */
 const SHARD = parseShard(process.env.PAGE_GOLDEN_SHARD);
-/** The pages this run draws. */
-const DRAWN = pagesOfShard(PAGES, SHARD);
-/** The checks beside the pages (normaliser, fonts, router context, widths) run in the first part. */
-const SHARED = SHARD === null || SHARD.index === 1;
+/**
+ * The pages this run draws.
+ * PAGE_GOLDEN_PAGES=<page>,<page>: draws only these pages (a local run while a page's
+ * states are written, and the mutant runs of scripts/mutate.mjs, which run the suite once
+ * a mutant). A name without a page file throws instead of drawing nothing. CI never sets it.
+ */
+const ONLY = process.env.PAGE_GOLDEN_PAGES ? process.env.PAGE_GOLDEN_PAGES.split(',').map((n) => n.trim()).filter(Boolean) : null;
+for (const name of ONLY ?? []) if (!(name in PAGES)) throw new Error(`PAGE_GOLDEN_PAGES: no page file test/page-golden/${name}.js`);
+const DRAWN = ONLY === null
+  ? pagesOfShard(PAGES, SHARD)
+  : Object.fromEntries(Object.entries(pagesOfShard(PAGES, SHARD)).filter(([name]) => ONLY.includes(name)));
+/** The checks beside the pages (normaliser, fonts, router context, widths) run in the first part, not with PAGE_GOLDEN_PAGES. */
+const SHARED = ONLY === null && (SHARD === null || SHARD.index === 1);
 const LOCALE = 'de';
 
 /**
