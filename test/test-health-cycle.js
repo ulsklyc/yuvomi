@@ -2431,7 +2431,7 @@ test('Zyklus: "Periode nachtragen" steht am Verlauf und im Leerzustand, die Heut
  * Messwert), der Hinweis direkt unter Zyklus- und Periodenlaenge, An/Aus als
  * Schalterzeilen (formSwitchRowHtml) wie im Mitglieder-Dialog. */
 test('R21: der Zyklus-Dialog traegt Schalter, die Einheit Tage und den Hinweis an seinen Feldern', async () => {
-  const { formSwitchRowHtml } = await import('../public/settings/components.js');
+  const { formSwitchRowHtml } = await import('../public/components/toggle-row.ts');
   // Die Bauart der Schalterzeile, aus ihrem Bauer gelesen statt abgeschrieben.
   const schalter = parseHtml(formSwitchRowHtml({ label: 'L', attrs: { id: 'probe' } })).querySelector('#probe');
   const bauart = (/** @type {any} */ el) => { const pfad = []; for (let n = el; n && n.getAttribute; n = n.parentElement) pfad.push(`${n.tagName}.${klassen(n).join('.')}|${n.getAttribute('type') ?? ''}|${n.getAttribute('role') ?? ''}`); return pfad; };

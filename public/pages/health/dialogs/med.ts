@@ -12,7 +12,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { rowActionHtml } from '/utils/row-action.js';
 import { formRowsHtml } from '/utils/form-row.js';
-import { toggleRowHtml } from '/settings/components.js';
+import { toggleRowHtml } from '/components/toggle-row.ts';
 import { daysMaskToIndices, indicesToDaysMask, WEEKDAY_COUNT } from '/utils/health-meds.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';

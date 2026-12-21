@@ -23,7 +23,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 const { MODULE_KEYS } = await import('../server/scopes.js');
 const { PERMISSION_MODULES } = await import('../server/authorize/index.ts');
-const { KITCHEN_CHILD_IDS } = await import('../public/settings/module-order.js');
+const { KITCHEN_CHILD_IDS, KITCHEN_CHILD_LABEL_KEYS } = await import('../public/shell/module-order.ts');
 const { TOGGLEABLE_MODULES, normalizeMobileNavOrder } = await import('../server/settings/values.ts');
 
 /**
@@ -82,9 +82,9 @@ test('admin-permissions.js MODULE_ACCENT deckt jedes Permissions-Modul ab', () =
 test('die drei Kitchen-Child-Listen tragen dieselben IDs', () => {
   // Seit dem Umzug des Haushalts-Schalters (Critique 2026-08-16) lesen ZWEI
   // Blaetter dieselben Kuechen-Kinder; die Listen wohnen deshalb im geteilten
-  // module-order.js statt in einem der beiden.
-  const source = read('../public/settings/module-order.js');
-  const labels = objectKeys(source, 'KITCHEN_CHILD_LABEL_KEYS');
+  // shell/module-order.ts statt in einem der beiden. Seit R1 (Phase 4) geladen statt
+  // gelesen: die Datei hat keine Importe und laeuft durch die Typ-Entfernung von Node.
+  const labels = Object.keys(KITCHEN_CHILD_LABEL_KEYS);
 
   // Fehlt eine ID in den Labels, rendert der Nav-Editor `t(undefined)`.
   assert.deepEqual(labels, [...KITCHEN_CHILD_IDS], 'KITCHEN_CHILD_LABEL_KEYS weicht ab');

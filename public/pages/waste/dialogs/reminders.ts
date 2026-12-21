@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { formSwitchRowHtml } from '/settings/components.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { openModal, closeModal, captureModalContext, beginModalOpen, btnLoading } from '/components/modal.js';
 import { showToast } from '/utils/toast-show.js';
 import { reportError } from '../data.ts';

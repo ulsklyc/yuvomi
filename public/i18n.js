@@ -482,7 +482,7 @@ export { resolveExtensionTranslation, extensionLocaleChain };
  * Nutzt die gespeicherte Region (voller BCP-47-Tag, z. B. "de-CH" für Schweizer
  * Gruppierung 123'456.78), damit Zahlenformate unabhängig von der UI-Sprache
  * der Region folgen. Fällt auf die UI-Sprache zurück, wenn keine Region gesetzt
- * ist. Siehe numberLocaleFor() in settings/region-presets.js für die Ableitung.
+ * ist. Siehe numberLocaleFor() in utils/region-presets.ts für die Ableitung.
  */
 export function getFormatLocale() {
   let stored = null;

@@ -12,7 +12,7 @@ import { shiftTypeLabel } from '/utils/shift-label.js';
 import { todayKey } from '/shared/date.js';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
-import { formSwitchRowHtml } from '/settings/components.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { colorPickerHtml } from '/utils/color-picker.js';
 import { reminderOffsetOptions } from '/utils/schedule-reminder-offset.js';
 import { scheduleMod } from './state.ts';

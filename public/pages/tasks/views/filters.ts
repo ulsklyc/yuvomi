@@ -5,7 +5,7 @@
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { syncFilterButton, openFilterSheet, filterChipsHtml, personChipsHtml } from '/utils/filter-sheet.js';
-import { toggleRowHtml } from '/settings/components.js';
+import { toggleRowHtml } from '/components/toggle-row.ts';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { PRIORITIES, FILTER_STATUSES, PRIORITY_LABELS, STATUS_LABELS } from '/utils/task-fields.js';

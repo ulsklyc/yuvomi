@@ -14,7 +14,7 @@ import { renderUserMultiSelect } from '/components/user-multi-select.js';
 import { withChosenPeople } from '/utils/people-picker.js';
 import { renderDocumentAttachField } from '/components/document-attach.js';
 import { isSoloHousehold, hidesPrivacyControls } from '/utils/household.js';
-import { formSwitchRowHtml } from '/settings/components.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { PRIORITIES, STATUSES, FALLBACK_CATEGORY } from '/utils/task-fields.js';
 import { state } from '../state.ts';
 import type { Task, TaskUser } from '../types.ts';

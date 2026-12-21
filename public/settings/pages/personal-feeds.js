@@ -43,7 +43,8 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { confirmModal } from '/components/modal.js';
-import { createInlineError, settingSwitchRowHtml, toggleRowHtml } from '/settings/components.js';
+import { createInlineError, settingSwitchRowHtml } from '/settings/components.js';
+import { toggleRowHtml } from '/components/toggle-row.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
 

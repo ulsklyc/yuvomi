@@ -9,7 +9,7 @@ import {
   detectRegion,
   resolveRegion,
   numberLocaleFor,
-} from '../public/settings/region-presets.js';
+} from '../public/utils/region-presets.ts';
 import { CURRENCY_CODES } from '../public/shared/currency-codes.js';
 import { REGION_TAG, formatUnit, getNumberFormat } from '../public/i18n.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
@@ -253,7 +253,7 @@ const NUMBER_FORMAT_PLACES = [
     why: 'misst Dezimal- und Gruppentrenner JEDER Region für die Eingabe, zeigt nichts an' },
   { file: 'public/shared/digits.js', fn: 'buildDigitMap',
     why: 'liest die Ziffern jedes Ziffernsystems über das neutrale en, zeigt nichts an' },
-  { file: 'public/settings/currency.js', fn: 'currencyShortLabel',
+  { file: 'public/components/currency-select.ts', fn: 'currencyShortLabel',
     why: 'liest nur das Währungssymbol für die Auswahl ("GBP £", #2166), formatiert keine Zahl' },
 ];
 

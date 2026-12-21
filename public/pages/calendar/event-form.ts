@@ -15,7 +15,7 @@ import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '
 import { withChosenPeople } from '/utils/people-picker.js';
 import { othersCanRead } from '/utils/household.js';
 // See the note on this import in ./reminders.ts.
-import { formSwitchRowHtml } from '/settings/components.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { assigneeSyncTarget } from '/shared/sync-target.js';
 import { nowFields } from '/shared/timezone.js';
 import { holdDocumentAttachStyle } from '/components/document-attach.js';

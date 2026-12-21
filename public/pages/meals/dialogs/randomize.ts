@@ -8,7 +8,7 @@ import { openModal as openSharedModal, captureModalContext } from '/components/m
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { formSwitchRowHtml } from '/settings/components.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';

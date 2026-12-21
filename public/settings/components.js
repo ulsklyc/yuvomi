@@ -1,7 +1,7 @@
 import { t } from '/i18n.js';
-import { moduleIconHTML } from '/nav-icons.js';
 import { esc } from '/utils/html.js';
-import { getReadableTextColor, safeHexColor } from '/utils/color.js';
+import { toggleRowHtml } from '/components/toggle-row.ts';
+import { attrsHtml } from '/utils/html-attrs.ts';
 import { formRowHtml } from '/utils/form-row.js';
 import { errorSentence } from '/utils/friendly-error.js';
 
@@ -59,104 +59,6 @@ export function createDisclosure({
 // Die Erklaerung mit "Mehr dazu" ist seit R24 ein geteilter Baustein
 // (utils/hint-fold.js); die Einstellungen importieren ihn weiter von hier.
 export { hintFoldHtml } from '/utils/hint-fold.js';
-
-// Ein Schalter, eine Form. Vorher erfand jedes Blatt seine eigene: `toggle-row`,
-// `settings-toggle`, der iOS-Switch aus `toggle`/`toggle__track` und nackte
-// Checkboxen standen für dieselbe Boolean-Entscheidung nebeneinander (Critique
-// 2026-07-27). `attrs` nimmt alles auf, was ein Aufrufer sonst hartkodieren
-// müsste - id, name, value, data-*, aria-describedby -, sodass es genau einen
-// Escape-Pfad gibt. `true` rendert ein Boolean-Attribut, `false`/`null` lässt es weg.
-function attrsHtml(attrs) {
-  return Object.entries(attrs)
-    .filter(([, value]) => value !== false && value != null)
-    .map(([name, value]) => (value === true ? ` ${name}` : ` ${name}="${esc(String(value))}"`))
-    .join('');
-}
-
-/**
- * @param {object} opts
- * @param {string} opts.label
- * @param {boolean} [opts.checked]
- * @param {boolean} [opts.disabled]
- * @param {string} [opts.className]
- * @param {string | null} [opts.icon]
- * @param {boolean} [opts.labelVisible]
- * @param {string | null} [opts.swatchColor]
- * @param {string} [opts.swatchLabel]
- * @param {'checkbox' | 'switch'} [opts.control]
- * @param {Record<string, string | number | boolean | null | undefined>} [opts.attrs]
- * @returns {string}
- */
-export function toggleRowHtml({
-  label,
-  checked = false,
-  disabled = false,
-  className = '',
-  // Icon vor dem Text. Der Name geht durch `moduleIconHTML`: ist es ein
-  // Modulzeichen, kommt es aus Yuvomis Satz, sonst als Lucide-Platzhalter
-  // (der wie überall ein `lucide.createIcons()` nach dem Einfügen braucht).
-  icon = null,
-  // Zeilen, deren Kontext den Schalter schon benennt (Modul-Listen), tragen ihr
-  // Label nur für Screenreader.
-  labelVisible = true,
-  // FARBSCHEIBE STATT ICON - für Zeilen, deren Gegenstand eine eigene Farbe
-  // HAT (eine Person, eine Kalenderebene). Sie nimmt eine FARBE entgegen und
-  // baut die Scheibe selbst, statt fertiges Markup durchzureichen: ein
-  // `swatchHtml`-Parameter wäre ein zweiter Escape-Pfad neben `attrs`, und
-  // genau davon hat diese Funktion einen.
-  //
-  // Die Farbe steht als Scheibe NEBEN dem Text, nie als Fläche darunter - das
-  // ist die Vollton-Regel für freie Nutzerfarben (DESIGN.md): auf einer frei
-  // gewählten Helligkeit gibt es keine Tinte, die trägt. `swatchLabel` füllt
-  // sie mit Initialen, wenn sie groß genug dafür ist.
-  swatchColor = null,
-  swatchLabel = '',
-  // SCHALTER ODER HAKEN (Komponenten-Kanon, 2026-09-26). Eine Boolean-
-  // EINSTELLUNG ist ein Schalter wie in Apples Einstellungen: der Zustand
-  // steht rechts, das Label links, und das Umlegen wirkt sofort. Die native
-  // 18px-Checkbox bleibt der Default, weil dieselbe Zeile auch Filterblaetter
-  // traegt (Kalender, Aufgaben), deren Zeilen eine AUSWAHL sind - die Frage,
-  // ob auch dort Schalter stehen, ist offen und nicht Teil dieser Runde.
-  // `'switch'` rendert die geteilte `.toggle`-Bahn und `role="switch"`; der
-  // Knoten bleibt eine `input[type=checkbox]`, Leser (`.checked`, `change`)
-  // aendern sich nicht. Ratchet: test:control-dialect "settings-checkbox".
-  control = 'checkbox',
-  attrs = {},
-}) {
-  const isSwitch = control === 'switch';
-  const rowClass = ['toggle-row', isSwitch ? 'toggle-row--switch' : '', className].filter(Boolean).join(' ');
-  const iconHtml = icon ? moduleIconHTML(icon) : '';
-  // DIE TINTE WIRD GERECHNET, NICHT GESETZT. `--color-ink-on-vivid` gilt fuer
-  // KURATIERTE Toene, deren Helligkeit bekannt ist. Eine frei gewaehlte Farbe
-  // hat keine garantierte Tinte - dieselbe Rechnung macht der Avatar-Stack
-  // (components/user-multi-select.js), und zwei Antworten auf dieselbe Frage
-  // waeren genau die Spaltung, die #891 an drei Stellen aufgeraeumt hat.
-  const swatchHex = swatchColor ? safeHexColor(swatchColor) : null;
-  const swatchHtml = swatchHex
-    ? `<span class="toggle-row__swatch" aria-hidden="true"`
-      + ` style="--swatch-color:${swatchHex};color:${getReadableTextColor(swatchHex)}">`
-      + `${esc(String(swatchLabel ?? ''))}</span>`
-    : '';
-  const labelClass = labelVisible ? '' : ' class="sr-only"';
-  if (isSwitch) {
-    const textClass = labelVisible ? 'toggle-row__label' : 'toggle-row__label sr-only';
-    return `<label class="${rowClass}">`
-      + iconHtml
-      + swatchHtml
-      + `<span class="${textClass}">${esc(String(label ?? ''))}</span>`
-      + '<span class="toggle">'
-      + `<input type="checkbox" role="switch"${attrsHtml({ ...attrs, checked, disabled })}>`
-      + '<span class="toggle__track" aria-hidden="true"></span>'
-      + '</span>'
-      + '</label>';
-  }
-  return `<label class="${rowClass}">`
-    + `<input type="checkbox"${attrsHtml({ ...attrs, checked, disabled })}>`
-    + iconHtml
-    + swatchHtml
-    + `<span${labelClass}>${esc(String(label ?? ''))}</span>`
-    + '</label>';
-}
 
 /**
  * EIN SCHALTER WIRKT SOFORT (Komponenten-Kanon "Schalter in Einstellungen",
@@ -272,26 +174,6 @@ export function settingSwitchRowHtml({ description = '', descriptionId = null, e
     + toggleRowHtml({ ...toggle, control: 'switch', attrs })
     + descriptionHtml
     + extra
-    + '</div>';
-}
-
-/**
- * Die Schalterzeile eines DIALOGS (R19, Einstellungen B7): `toggleRowHtml` als
- * Zeile des Dialog-Traegers `.form-rows` (utils/form-row.js), der Hinweis
- * darunter und per `aria-describedby` verknuepft. Das Gegenstueck zu
- * `settingSwitchRowHtml` fuer die Blaetter - dort traegt die Gruppe
- * (`.settings-group`) ihre eigenen Masse, im Dialog der Formular-Traeger.
- */
-/**
- * @param {{ hint?: string, hintId?: string | null } & Parameters<typeof toggleRowHtml>[0]} opts
- * @returns {string}
- */
-export function formSwitchRowHtml({ hint = '', hintId = null, ...toggle }) {
-  const attrs = { ...(toggle.attrs ?? {}) };
-  if (hint && hintId && !attrs['aria-describedby']) attrs['aria-describedby'] = hintId;
-  return '<div class="form-switch">'
-    + toggleRowHtml({ ...toggle, control: 'switch', attrs })
-    + (hint ? `<p class="form-hint form-switch__hint"${attrsHtml({ id: hintId })}>${esc(String(hint))}</p>` : '')
     + '</div>';
 }
 

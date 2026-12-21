@@ -9,7 +9,7 @@ import { html, nothing } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.js';
-import { formSwitchRowHtml } from '/settings/components.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { todayKey } from '/shared/date.js';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, reportFieldError, dialogInitialFocus } from '/components/modal.js';
 import { sentenceParts, setIntervalSentenceKey } from '/utils/interval-sentence.js';

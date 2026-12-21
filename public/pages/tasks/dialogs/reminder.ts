@@ -8,7 +8,7 @@ import { dateText } from '/utils/date-format.js';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { getSelectedUserIds } from '/components/user-multi-select.js';
 import { resolveReminderPreset, remindAtFromPreset, parseRemindAtAsUtc } from '/utils/reminder-offset.js';
-import { formSwitchRowHtml } from '/settings/components.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { reminderAccess } from '../access.ts';
 import type { Task } from '../types.ts';
 

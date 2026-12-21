@@ -2,7 +2,8 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.js';
-import { bindDisclosure, createRetryState, thirdPartyStatusLabel, settingRowHtml, toggleRowHtml } from '/settings/components.js';
+import { bindDisclosure, createRetryState, thirdPartyStatusLabel, settingRowHtml } from '/settings/components.js';
+import { toggleRowHtml } from '/components/toggle-row.ts';
 import {
   BUILT_IN_MODULES,
   DEFAULT_MODULE_ACCENT,
@@ -17,7 +18,7 @@ import {
   normalizeMobileNavOrder,
   resolveMobileNavOrder,
   sortNavigationItems,
-} from '/settings/module-order.js';
+} from '/shell/module-order.ts';
 import { MODULE_ICON, moduleIconHTML } from '/nav-icons.js';
 import { moduleAccentVar } from '/utils/module-accent.js';
 import { moduleDisplayLabel } from '/utils/extension-i18n.js';
@@ -815,7 +816,7 @@ function bindModuleListEvents(container, user, rows, unrenderedOrderIds = []) {
  * WAS DIE LEISTE ZEIGT, IST WAS GESPEICHERT WIRD - und das ist eine Entscheidung,
  * keine Nachlässigkeit. Hier stand vorübergehend die Zusage, die eigene Wahl
  * überlebe das Ausblenden und kehre beim Wieder-Einblenden zurück. Sie liess
- * sich nicht halten: `resolveMobileNavOrder` VERDICHTET (module-order.js), also
+ * sich nicht halten: `resolveMobileNavOrder` VERDICHTET (shell/module-order.ts), also
  * fallen Anzeige-Platz und gespeicherter Platz auseinander, sobald ein Ziel
  * fehlt - und der Versuch, die übrigen Plätze aus dem gespeicherten Stand zu
  * ergänzen, warf beim nächsten Wechsel ein anderes, unberührtes Ziel heraus

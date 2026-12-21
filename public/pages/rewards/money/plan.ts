@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { foreign, type Markup } from '/utils/lit-draw.ts';
-import { formSwitchRowHtml } from '/settings/components.js';
+import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { openModal, closeModal, captureModalContext, beginModalOpen, confirmModal, confirmOverModal, refocusAfterRender } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { rewardsHooks } from '../state.ts';

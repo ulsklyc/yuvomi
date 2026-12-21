@@ -277,7 +277,7 @@ cfgSet.run('currency', 'EUR');
 cfgSet.run('disabled_modules', '[]');
 // 'dmy', nicht 'dmy_dot': beide schreiben 20.09.2026, aber die Region wird
 // aus dem Tripel Waehrung/Datum/Uhrzeit abgeleitet (detectRegion() in
-// public/settings/region-presets.js), und de-DE fuehrt 'dmy'. Mit 'dmy_dot'
+// public/utils/region-presets.ts), und de-DE fuehrt 'dmy'. Mit 'dmy_dot'
 // stand der Demo-Haushalt auf „Benutzerdefiniert" statt auf einer Region.
 // test:region-presets haelt das Tripel dieser Datei gegen die Presets.
 cfgSet.run('date_format', 'dmy');

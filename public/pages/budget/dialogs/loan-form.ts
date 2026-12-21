@@ -13,7 +13,7 @@ import { REQUIRED_MARK } from '/utils/html.js';
 import { todayKey } from '/shared/date.js';
 import { parseAmountInput } from '/utils/money.js';
 import { amountFieldHtml, setAmountUnit } from '/utils/amount-field.js';
-import { appendCurrencyOptions } from '/settings/currency.js';
+import { appendCurrencyOptions } from '/components/currency-select.ts';
 import { state } from '../state.ts';
 import { isBorrowedLoan, formatAmount } from '../format.ts';
 import { refusalText, LOAN_REFUSALS } from '../refusals.ts';

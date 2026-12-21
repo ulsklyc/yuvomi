@@ -7,14 +7,8 @@ import { rowMenuHtml } from '/utils/row-action.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { emptyStateEl } from '/utils/empty-state.js';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.js';
-import {
-  bindDisclosure,
-  createDisclosure,
-  createInfoList,
-  hintFoldHtml,
-  thirdPartyStatusLabel,
-  toggleRowHtml,
-} from '/settings/components.js';
+import { bindDisclosure, createDisclosure, createInfoList, hintFoldHtml, thirdPartyStatusLabel } from '/settings/components.js';
+import { toggleRowHtml } from '/components/toggle-row.ts';
 import {
   BUILT_IN_MODULES,
   DEFAULT_MODULE_ACCENT,
@@ -24,7 +18,7 @@ import {
   NAV_SECTIONS,
   NAV_SECTION_LABEL_KEYS,
   moduleSection,
-} from '/settings/module-order.js';
+} from '/shell/module-order.ts';
 import { MODULE_ICON, moduleIconHTML } from '/nav-icons.js';
 import { moduleAccentVar } from '/utils/module-accent.js';
 import { moduleDisplayLabel } from '/utils/extension-i18n.js';

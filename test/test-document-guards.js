@@ -1485,7 +1485,7 @@ async function measureTargets(page, min) {
 
       // FALLE 4, gemessen an den Settings-Blaettern: EIN BEDIENELEMENT IN
       // EINEM LABEL IST SO GROSS WIE SEIN LABEL. `toggleRowHtml`
-      // (settings/components.js) baut `<label class="toggle-row"><input
+      // (components/toggle-row.ts) baut `<label class="toggle-row"><input
       // type="checkbox" 18x18>…<span>Text</span></label>`; die Zeile traegt
       // `min-height: var(--target-lg)` und volle Breite, und ein Klick
       // irgendwo darauf schaltet. Die Sonde mass den INPUT und meldete

@@ -25,7 +25,7 @@
  */
 
 import { getNumberFormat } from '/i18n.js';
-import { REGION_CODES } from '/settings/region-presets.js';
+import { REGION_CODES } from '/utils/region-presets.ts';
 import { asciiDigit, asciiSeparator } from '/shared/digits.js';
 
 /** Erlaubte Rollen. Wird vom Guard in test-budget-ui.js gegen die Aufrufe geprüft. */

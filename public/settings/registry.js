@@ -1,4 +1,4 @@
-import { sortNavigationItems } from './module-order.js';
+import { sortNavigationItems } from '../shell/module-order.ts';
 // Relativ und nicht '/permissions.js': diese Datei laden auch Node-Suiten ohne
 // den Browser-Loader (test:frontend-audit, test:settings-copy, test:typography),
 // und dort zeigte ein absoluter Pfad auf die Dateisystem-Wurzel. Im Browser

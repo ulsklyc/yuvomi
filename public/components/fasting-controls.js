@@ -9,7 +9,7 @@ import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/shared/time
 import { moduleAccess } from '/permissions.js';
 import { updateFastingDial } from '/components/fasting-dial.js';
 import { fastingHelpHtml } from '/components/fasting-help.js';
-import { toggleRowHtml } from '/settings/components.js';
+import { toggleRowHtml } from '/components/toggle-row.ts';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';

@@ -231,7 +231,7 @@ test('der Listen-Detektor sieht eine Kopie und laesst Einzelwerte stehen', () =>
 // dazukommt - test:settings-navigation misst jeden Namen jeder Sprache und
 // verlangt fuer jeden zu langen einen Eintrag. Nur diese eine Zeile faellt aus
 // dem Scan; steht sie nicht mehr so da, wird der Test rot statt blind.
-const SELECTIONS = { 'public/settings/region-presets.js': /^export const SHORT_NAME_LANGUAGES = \[[^\]\n]*\];$/m };
+const SELECTIONS = { 'public/utils/region-presets.ts': /^export const SHORT_NAME_LANGUAGES = \[[^\]\n]*\];$/m };
 
 test('keine weitere Sprachliste in server/, public/ oder tools/', () => {
   const funde = [];
