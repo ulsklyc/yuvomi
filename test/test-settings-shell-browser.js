@@ -58,14 +58,14 @@ const FIELD = '#settings-navigation-search';
 async function searchSidebar(text) {
   const { page } = settings;
   await page.evaluate((sel, value) => {
-    const input = /** @type {HTMLInputElement} */ (document.querySelector(sel));
+    const input = /** @type {HTMLInputElement} */ (/** @type {HTMLElement} */ (document.querySelector(sel)));
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }, FIELD, text);
   await page.waitForFunction((nav, searching) => {
-    const el = document.querySelector(nav);
+    const el = /** @type {HTMLElement} */ (document.querySelector(nav));
     if (!el) return false;
-    const results = el.querySelector('.settings-shell__navigation-results');
+    const results = /** @type {HTMLElement} */ (el.querySelector('.settings-shell__navigation-results'));
     return searching ? results && !results.hidden : results?.hidden !== false;
   }, { polling: 50 }, NAV, Boolean(text.trim()));
 }
@@ -73,9 +73,9 @@ async function searchSidebar(text) {
 /** What the sidebar shows right now, as plain data. */
 function sidebarState() {
   return settings.page.evaluate((nav) => {
-    const el = document.querySelector(nav);
-    const visible = (node) => Boolean(node) && !node.closest('[hidden]');
-    const status = el.querySelector('[role="status"]');
+    const el = /** @type {HTMLElement} */ (document.querySelector(nav));
+    const visible = (/** @type {Element | null} */ node) => Boolean(node) && !node?.closest('[hidden]');
+    const status = /** @type {HTMLElement} */ (el.querySelector('[role="status"]'));
     return {
       groupsVisible: [...el.querySelectorAll('.settings-shell__navigation-group')].filter(visible).length,
       groups: el.querySelectorAll('.settings-shell__navigation-group').length,
@@ -83,8 +83,8 @@ function sidebarState() {
         .map((a) => ({ text: a.textContent.replace(/\s+/g, ' ').trim(), href: a.getAttribute('href') })),
       status: visible(status) ? status.textContent.trim() : null,
       statusRole: status?.getAttribute('role') ?? null,
-      empty: visible(el.querySelector('.settings-shell__navigation-empty'))
-        ? el.querySelector('.settings-shell__navigation-empty').textContent.replace(/\s+/g, ' ').trim() : null,
+      empty: visible(/** @type {HTMLElement} */ (el.querySelector('.settings-shell__navigation-empty')))
+        ? /** @type {HTMLElement} */ (el.querySelector('.settings-shell__navigation-empty')).textContent.replace(/\s+/g, ' ').trim() : null,
       emptyReset: [...el.querySelectorAll('.settings-shell__navigation-empty button')].filter(visible).length,
       fields: el.querySelectorAll('input[type="search"], input.form-input').length,
     };
@@ -145,7 +145,7 @@ test('a query without hits shows the app empty state with the term and a reset, 
   assert.equal(state.emptyReset, 1, 'the empty state offers a reset');
 
   await settings.page.click(`${NAV} .settings-shell__navigation-empty button`);
-  await settings.page.waitForFunction((nav) => document.querySelector(nav)?.querySelector('.settings-shell__navigation-results')?.hidden === true, {}, NAV);
+  await settings.page.waitForFunction((nav) => /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (document.querySelector(nav))?.querySelector('.settings-shell__navigation-results'))?.hidden === true, {}, NAV);
   state = await sidebarState();
   assert.equal(await settings.page.$eval(FIELD, (el) => /** @type {HTMLInputElement} */ (el).value), '', 'the reset empties the field');
   assert.equal(state.groupsVisible, state.groups, 'the groups are back');
@@ -169,25 +169,26 @@ const ROOT_FIELD = '#settings-search';
  */
 async function searchRoot(frame, text) {
   await frame.page.evaluate((sel, value) => {
-    const input = /** @type {HTMLInputElement} */ (document.querySelector(sel));
+    const input = /** @type {HTMLInputElement} */ (/** @type {HTMLElement} */ (document.querySelector(sel)));
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }, ROOT_FIELD, text);
   await frame.page.waitForFunction((searching) => {
-    const status = document.querySelector('.settings-overview__status');
-    const empty = document.querySelector('.settings-overview > .settings-overview__empty');
+    const status = /** @type {HTMLElement} */ (document.querySelector('.settings-overview__status'));
+    const empty = /** @type {HTMLElement} */ (document.querySelector('.settings-overview > .settings-overview__empty'));
     return searching ? (status && !status.hidden) || (empty && !empty.hidden) : !status || status.hidden;
   }, { polling: 50 }, Boolean(text.trim()));
 }
 
 /** What the root's list shows right now. */
+/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame */
 function rootState(frame) {
   return frame.page.evaluate(() => {
-    const overview = document.querySelector('.settings-overview');
-    const visible = (node) => Boolean(node) && !node.closest('[hidden]');
+    const overview = /** @type {HTMLElement} */ (document.querySelector('.settings-overview'));
+    const visible = (/** @type {Element | null} */ node) => Boolean(node) && !node?.closest('[hidden]');
     const sections = [...overview.querySelectorAll('.settings-overview__section')];
-    const status = overview.querySelector('.settings-overview__status');
-    const empty = overview.querySelector(':scope > .settings-overview__empty');
+    const status = /** @type {HTMLElement} */ (overview.querySelector('.settings-overview__status'));
+    const empty = /** @type {HTMLElement} */ (overview.querySelector(':scope > .settings-overview__empty'));
     return {
       sections: sections.length,
       sectionsVisible: sections.filter(visible).length,
@@ -197,7 +198,7 @@ function rootState(frame) {
       status: visible(status) ? status.textContent.trim() : null,
       empty: visible(empty) ? empty.textContent.replace(/\s+/g, ' ').trim() : null,
       emptyReset: empty ? [...empty.querySelectorAll('button')].filter(visible).length : 0,
-      headField: Boolean(document.querySelector('.settings-shell-header ' + '#settings-search')),
+      headField: Boolean(/** @type {HTMLElement} */ (document.querySelector('.settings-shell-header ' + '#settings-search'))),
     };
   });
 }
@@ -239,7 +240,7 @@ test('a root query without hits shows the app empty state with the term, and its
   assert.match(state.empty ?? '', /qqxyzzy/);
   assert.equal(state.emptyReset, 1);
   await phone.page.click('.settings-overview > .settings-overview__empty button');
-  await phone.page.waitForFunction(() => document.querySelector('.settings-overview > .settings-overview__empty')?.hidden === true, { polling: 50 });
+  await phone.page.waitForFunction(() => /** @type {HTMLElement} */ (document.querySelector('.settings-overview > .settings-overview__empty'))?.hidden === true, { polling: 50 });
   assert.equal(await phone.page.$eval(ROOT_FIELD, (el) => /** @type {HTMLInputElement} */ (el).value), '');
   const after = await rootState(phone);
   assert.ok(after.rows.length > 5, 'the list is back');
@@ -256,7 +257,7 @@ test('a hit with ?option= opens its sheet, marks the option and puts the focus o
   await settings.draw(`${SHEET}?option=settings.timezoneLabel`, { waitFor: '.settings-leaf' });
   await settings.page.waitForSelector('#component-root .settings-search-target', { timeout: 6000 });
   const seen = await settings.page.evaluate(() => {
-    const target = document.querySelector('.settings-search-target');
+    const target = /** @type {HTMLElement} */ (document.querySelector('.settings-search-target'));
     return {
       text: target?.textContent ?? '',
       focusInside: Boolean(target && target.contains(document.activeElement)),
@@ -298,14 +299,14 @@ const DESKTOP = { width: 1280, height: 900, deviceScaleFactor: 1, isMobile: fals
 /** The index row and the groups, as the user sees them. */
 function indexState() {
   return settings.page.evaluate((nav) => {
-    const el = document.querySelector(nav);
-    const index = el.querySelector('.settings-shell__navigation-index');
+    const el = /** @type {HTMLElement} */ (document.querySelector(nav));
+    const index = /** @type {HTMLElement} */ (el.querySelector('.settings-shell__navigation-index'));
     return {
       overflowing: el.classList.contains('settings-shell__navigation--overflowing'),
       shown: Boolean(index) && getComputedStyle(index).display !== 'none',
       role: index?.getAttribute('role') ?? null,
       items: [...(index?.querySelectorAll('button') ?? [])].map((b) => ({ id: b.dataset.domainId, type: b.type, current: b.classList.contains('is-current') })),
-      groups: [...el.querySelectorAll('.settings-shell__navigation-group')].map((g) => g.dataset.domainId),
+      groups: [...el.querySelectorAll('.settings-shell__navigation-group')].map((g) => /** @type {HTMLElement} */ (g).dataset.domainId),
       scrollTop: el.scrollTop,
       path: location.pathname + location.search,
     };
@@ -349,9 +350,10 @@ async function overflowBy(min, max) {
 }
 
 /** The id of the marked group, once it is `expected` (or after the wait). */
+/** @param {string | undefined} expected */
 async function waitForCurrent(expected) {
-  await settings.page.waitForFunction((nav, id) => document.querySelector(nav)
-    ?.querySelector('.settings-shell__navigation-index-item.is-current')?.dataset.domainId === id, { polling: 50, timeout: 3000 }, NAV, expected)
+  await settings.page.waitForFunction((nav, id) => /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (document.querySelector(nav))
+    ?.querySelector('.settings-shell__navigation-index-item.is-current'))?.dataset.domainId === id, { polling: 50, timeout: 3000 }, NAV, expected)
     .catch(() => {});
   return (await indexState()).items.find((item) => item.current)?.id ?? null;
 }
@@ -373,7 +375,7 @@ test('an overflowing sidebar shows one button per group, which scrolls the sideb
 
     const last = before.groups.at(-1);
     await settings.page.click(`${NAV} .settings-shell__navigation-index-item[data-domain-id="${last}"]`);
-    await settings.page.waitForFunction((nav, top) => document.querySelector(nav).scrollTop > top, { polling: 50, timeout: 3000 }, NAV, before.scrollTop);
+    await settings.page.waitForFunction((nav, top) => /** @type {HTMLElement} */ (document.querySelector(nav)).scrollTop > top, { polling: 50, timeout: 3000 }, NAV, before.scrollTop);
     const after = await indexState();
     assert.equal(after.path, SHEET, 'the address stays with the sheet');
     assert.deepEqual(await settings.navigated(), [], 'no navigation');
@@ -384,7 +386,7 @@ test('an overflowing sidebar shows one button per group, which scrolls the sideb
   await settings.page.setViewport({ ...DESKTOP, height: 3000 });
   try {
     await settings.draw(SHEET, { waitFor: NAV });
-    await settings.page.waitForFunction((nav) => !document.querySelector(nav).classList.contains('settings-shell__navigation--overflowing'), { polling: 50, timeout: 3000 }, NAV);
+    await settings.page.waitForFunction((nav) => !/** @type {HTMLElement} */ (document.querySelector(nav)).classList.contains('settings-shell__navigation--overflowing'), { polling: 50, timeout: 3000 }, NAV);
     assert.equal((await indexState()).shown, false, 'without overflow no row');
   } finally {
     await settings.page.setViewport(DESKTOP);
@@ -397,7 +399,7 @@ test('the index row marks the group of the open sheet, after a gesture what is i
     await settings.draw('/settings/modules/calendar-sync', { waitFor: NAV });
     await settings.page.waitForSelector(`${NAV}.settings-shell__navigation--overflowing`, { timeout: 3000 });
     const { groups } = await indexState();
-    const own = await settings.page.$eval(`${NAV} .settings-shell__navigation-link--active`, (a) => a.closest('.settings-shell__navigation-group').dataset.domainId);
+    const own = await settings.page.$eval(`${NAV} .settings-shell__navigation-link--active`, (a) => /** @type {HTMLElement} */ (a.closest('.settings-shell__navigation-group'))?.dataset.domainId);
     assert.equal(await waitForCurrent(own), own, 'before a gesture: the group of the open sheet');
 
     // A scroll that is no gesture (the frame's own, a resize) keeps the mark.
@@ -405,7 +407,7 @@ test('the index row marks the group of the open sheet, after a gesture what is i
     assert.equal(await waitForCurrent(own), own, 'a scroll without a gesture keeps the group of the open sheet');
 
     // A gesture of the user's own releases the mark from the open sheet.
-    const scrollTo = (where) => scrollSidebar(where);
+    const scrollTo = (/** @type {'top' | 'end' | number} */ where) => scrollSidebar(where);
     await scrollTo('end');
     assert.equal(await waitForCurrent(groups.at(-1)), groups.at(-1), 'at the end: the last group');
     await scrollTo('top');
@@ -413,8 +415,8 @@ test('the index row marks the group of the open sheet, after a gesture what is i
 
     // The second group's heading at the search edge: it is the one in view.
     const offset = await settings.page.$eval(NAV, (el, id) => {
-      const search = el.querySelector('.settings-shell__navigation-search');
-      const group = el.querySelector(`.settings-shell__navigation-group[data-domain-id="${id}"]`);
+      const search = /** @type {HTMLElement} */ (el.querySelector('.settings-shell__navigation-search'));
+      const group = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (el.querySelector(`.settings-shell__navigation-group[data-domain-id="${id}"]`)));
       return group.getBoundingClientRect().top - search.getBoundingClientRect().bottom;
     }, groups[1]);
     await scrollTo(Math.ceil(offset) + 4);
@@ -436,10 +438,10 @@ test('with a little overflow the index row marks the first group at the very top
     await scrollSidebar('top');
     assert.equal(await waitForCurrent(groups[0]), groups[0], 'at the very top: the first group, though others are in view');
     const lineCrossed = await settings.page.$eval(NAV, (el, id) => {
-      const search = el.querySelector('.settings-shell__navigation-search');
+      const search = /** @type {HTMLElement} */ (el.querySelector('.settings-shell__navigation-search'));
       const edge = search.getBoundingClientRect().bottom + 1;
       const line = edge + (el.getBoundingClientRect().bottom - edge) / 3;
-      return el.querySelector(`.settings-shell__navigation-group[data-domain-id="${id}"]`).getBoundingClientRect().top <= line;
+      return /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (el.querySelector(`.settings-shell__navigation-group[data-domain-id="${id}"]`))).getBoundingClientRect().top <= line;
     }, groups[1]);
     assert.ok(lineCrossed, 'the case is real: at the top the second group is already above the top third');
   } finally {
@@ -459,10 +461,11 @@ const MIXED_SHEET = '/settings/modules/tasks';
 const ADMIN_ONLY_SHEET = '/settings/modules/active';
 
 /** The section ids a sheet drew, and the sidebar's sheet links. */
+/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame */
 function roleView(frame) {
   return frame.page.evaluate(() => ({
     sections: [...document.querySelectorAll('.settings-leaf [id^="settings-section-"]')].map((el) => el.id).sort(),
-    sidebar: [...document.querySelectorAll('.settings-shell__navigation-group a')].map((a) => a.getAttribute('href')),
+    sidebar: [...document.querySelectorAll('.settings-shell__navigation-group a')].map((a) => a.getAttribute('href') ?? ''),
   }));
 }
 
