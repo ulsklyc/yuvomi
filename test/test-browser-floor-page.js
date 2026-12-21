@@ -264,6 +264,10 @@ const ES5_OWN = {
   Intl: ['Collator', 'NumberFormat', 'DateTimeFormat'],
   'Intl.DateTimeFormat': ['length', 'name', 'prototype', 'supportedLocalesOf'],
   'Intl.DateTimeFormat.prototype': ['constructor', 'format', 'resolvedOptions'],
+  'Intl.NumberFormat': ['length', 'name', 'prototype', 'supportedLocalesOf'],
+  'Intl.NumberFormat.prototype': ['constructor', 'format', 'resolvedOptions'],
+  'Intl.Collator': ['length', 'name', 'prototype', 'supportedLocalesOf'],
+  'Intl.Collator.prototype': ['constructor', 'compare', 'resolvedOptions'],
 };
 
 /**
@@ -351,14 +355,16 @@ const PAGE_STUBS = `(function (g, page) {
  */
 function runBelowFloor(scripts, page) {
   const context = createContext({});
-  runInContext(STRIP_TO_ES5.replace('__ES5_OWN__', JSON.stringify(ES5_OWN)), context);
-  runInContext(PAGE_STUBS.replace('__PAGE__', JSON.stringify(page)), context);
+  // Ersatz als Funktion: ein `$` im JSON waere sonst ein Ersetzungsmuster.
+  runInContext(STRIP_TO_ES5.replace('__ES5_OWN__', () => JSON.stringify(ES5_OWN)), context);
+  runInContext(PAGE_STUBS.replace('__PAGE__', () => JSON.stringify(page)), context);
   // Die Welt ist wirklich ES5 - sonst prueft der Lauf nichts.
   const leaks = runInContext(`[typeof Map, typeof Set, typeof WeakMap, typeof Promise, typeof Symbol, typeof Proxy,
     typeof Reflect, typeof globalThis, typeof Array.from, typeof Object.assign, typeof Object.entries, typeof Object.hasOwn,
     typeof [].includes, typeof [].find, typeof ''.includes, typeof ''.startsWith,
-    typeof Intl.DateTimeFormat.prototype.formatToParts].join()`, context);
-  assert.equal(leaks, Array(17).fill('undefined').join(), 'der Kontext traegt noch APIs ueber ES5');
+    typeof Intl.DateTimeFormat.prototype.formatToParts, typeof Intl.NumberFormat.prototype.formatToParts,
+    typeof Intl.PluralRules, typeof fetch].join()`, context);
+  assert.equal(leaks, Array(20).fill('undefined').join(), 'der Kontext traegt noch APIs ueber ES5');
   for (const src of scripts) {
     try {
       runInContext(read(`public/${src}`), context, { filename: src });
