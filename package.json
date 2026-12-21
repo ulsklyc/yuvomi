@@ -22,7 +22,7 @@
     "test:schema-baseline": "node scripts/with-env.mjs LOG_LEVEL=warn node --test test/test-schema-baseline.js",
     "test:allow-scripts-pins": "node --test test/test-allow-scripts-pins.js",
     "test:tsc-baseline": "node --test test/test-tsc-baseline.js",
-    "test:lint-baseline": "node --test test/test-lint-baseline.js",
+    "test:lint-baseline": "node --test test/test-lint-baseline.js test/test-lint-tombstones.js",
     "typecheck": "node scripts/check-tsc-baseline.ts",
     "lint": "node scripts/check-lint-baseline.ts",
     "test:with-tx": "node --test test/test-with-tx.js",
