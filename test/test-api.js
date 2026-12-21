@@ -866,7 +866,7 @@ const REASONS_READ_BY_A_PAGE = new Map([
   ['FOLDER_DOCUMENTS_NOT_MANAGEABLE', 'utils/document-folder-delete.js'],
   // Die Anmeldeseite zeichnet sich neu, statt ein Formular zu zeigen, das der
   // Server abweist (#847); bis #1909 las sie dafuer den englischen Text.
-  ['password_login_disabled', 'pages/login.js'],
+  ['password_login_disabled', 'pages/login/index.ts'],
   // Gravatar-Import (#1791): GRAVATAR_REASON_KEYS auf der Kontoseite. Einen
   // Gast erreicht der Knopf gar nicht (gravatarAvailable), der Satz steht fuer
   // einen Aufruf, der an der Oberflaeche vorbei kommt.

@@ -128,12 +128,12 @@ let navMinimizer = null;
 // Seitenblatt laedt der Router es nur hier und wartet darauf (loadPageStyle).
 const AUTH_STYLE = '/styles/auth.css';
 const ROUTES = [
-  { path: '/login',    page: '/pages/login.js',    requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: null },
-  { path: '/setup',    page: '/pages/setup.js',    requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: null },
-  { path: '/forgot-password', page: '/pages/forgot-password.js', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'forgotPassword.title' },
-  { path: '/reset-password',  page: '/pages/reset-password.js',  requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'resetPassword.title' },
-  { path: '/join',     page: '/pages/join.js',     requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'join.title' },
-  { path: '/pair',     page: '/pages/pair-display.js', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'pairDisplay.title' },
+  { path: '/login',    page: '/pages/login/index.ts',    requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: null },
+  { path: '/setup',    page: '/pages/setup/index.ts',    requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: null },
+  { path: '/forgot-password', page: '/pages/forgot-password/index.ts', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'forgotPassword.title' },
+  { path: '/reset-password',  page: '/pages/reset-password/index.ts',  requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'resetPassword.title' },
+  { path: '/join',     page: '/pages/join/index.ts',     requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'join.title' },
+  { path: '/pair',     page: '/pages/pair-display/index.ts', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'pairDisplay.title' },
   { path: '/',         page: '/pages/dashboard/index.ts', requiresAuth: true, module: 'dashboard', titleKey: 'dashboard.title' },
   { path: '/tasks',    page: '/pages/tasks/index.ts', requiresAuth: true, module: 'tasks',     titleKey: 'nav.tasks' },
   { path: '/shopping', page: '/pages/shopping/index.ts', requiresAuth: true, module: 'shopping',  titleKey: 'nav.shopping' },
@@ -526,10 +526,10 @@ const moduleCache = new Map();
 // Ordner `pages/<modul>/` mit `index.ts` als einzigem Einstieg (die Route nennt
 // dann '/pages/<modul>/index.ts'); Teile im Ordner laedt die Seite selbst per
 // `import()`, sie sind privat (depcruise page-private). Kein Modul steht in
-// beiden Formen (test:page-folders). Nach der letzten Seite faellt die erste
-// Form aus der Liste.
+// beiden Formen (test:page-folders). Seit den Konto-Seiten (Phase 4, R4) gibt
+// es nur noch die Ordnerform; die erste Form ist aus der Liste gefallen.
 // --------------------------------------------------------
-const PAGE_LOADERS = import.meta.glob(['./pages/*.js', './pages/*/index.ts']);
+const PAGE_LOADERS = import.meta.glob('./pages/*/index.ts');
 
 /** @type {Record<string, string> | null} */
 let _pageUrls = null;

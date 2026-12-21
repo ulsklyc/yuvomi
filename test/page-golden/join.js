@@ -1,6 +1,6 @@
 /**
  * Golden master page: joining a household by invitation (test/test-page-golden.js runs it)
- * Purpose: the states public/pages/join.js draws, signed out (role `anonymous`,
+ * Purpose: the states public/pages/join/index.ts draws, signed out (role `anonymous`,
  *          R4 of the Phase 4 rest): without a token, with a valid, a fixed and a dead
  *          invitation, and when the preview fails.
  */
@@ -14,7 +14,7 @@ const preview = (/** @type {unknown} */ body, status = 200) => ['GET', '/api/v1/
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/join.js',
+  module: '/pages/join/index.ts',
   style: '/styles/auth.css',
   navModule: null,
   states: {

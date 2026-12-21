@@ -1,6 +1,6 @@
 /**
  * Golden master page: asking for the password mail (test/test-page-golden.js runs it)
- * Purpose: the states public/pages/forgot-password.js draws, signed out (role
+ * Purpose: the states public/pages/forgot-password/index.ts draws, signed out (role
  *          `anonymous`, R4 of the Phase 4 rest).
  */
 
@@ -13,7 +13,7 @@ const version = (/** @type {boolean} */ reset) => ['GET', '/api/v1/version',
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/forgot-password.js',
+  module: '/pages/forgot-password/index.ts',
   style: '/styles/auth.css',
   navModule: null,
   states: {

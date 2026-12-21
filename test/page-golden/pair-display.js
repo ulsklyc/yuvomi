@@ -1,6 +1,6 @@
 /**
  * Golden master page: pairing a wall display (test/test-page-golden.js runs it)
- * Purpose: the states public/pages/pair-display.js draws (R4 of the Phase 4 rest).
+ * Purpose: the states public/pages/pair-display/index.ts draws (R4 of the Phase 4 rest).
  *          The route needs no session (public/router.js, /pair); the admin pairs from
  *          a signed-in device, so both draw.
  */
@@ -10,7 +10,7 @@ export const order = 57;
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/pair-display.js',
+  module: '/pages/pair-display/index.ts',
   style: '/styles/auth.css',
   navModule: null,
   states: {

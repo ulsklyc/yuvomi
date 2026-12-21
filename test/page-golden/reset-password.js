@@ -1,6 +1,6 @@
 /**
  * Golden master page: setting a new password from the mail link (test/test-page-golden.js runs it)
- * Purpose: the states public/pages/reset-password.js draws, signed out (role
+ * Purpose: the states public/pages/reset-password/index.ts draws, signed out (role
  *          `anonymous`, R4 of the Phase 4 rest).
  */
 
@@ -13,7 +13,7 @@ const check = (/** @type {boolean} */ valid) => ['POST', '/api/v1/auth/reset-pas
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/reset-password.js',
+  module: '/pages/reset-password/index.ts',
   style: '/styles/auth.css',
   navModule: null,
   states: {

@@ -97,7 +97,7 @@ test('browserTimeZone: ein Browser, der seine Zone verschweigt, nennt keine', ()
  * sind. Zwei Listen driften: eine Zone, die nur in einer steht, wird in der
  * Ersteinrichtung gespeichert und im Hinweis verschwiegen, oder umgekehrt. */
 test('browserTimeZone: beide Aufrufer fragen shared/timezone.js und fuehren keine eigene Liste', () => {
-  for (const file of ['public/pages/setup.js', 'public/utils/household-zone-hint.js']) {
+  for (const file of ['public/pages/setup/index.ts', 'public/utils/household-zone-hint.js']) {
     const src = read(file);
     assert.doesNotMatch(src, /function\s+browserTimeZone\b/, `${file} definiert die Frage selbst`);
     assert.doesNotMatch(src, /Etc\/UTC|Etc\/Unknown/, `${file} fuehrt eine eigene Liste`);
