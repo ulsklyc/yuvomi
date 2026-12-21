@@ -38,16 +38,15 @@ const RICH_STUBS = [
 const OPEN_26 = '[data-action="open-task"][data-id="26"]';
 
 /**
- * The tag manager lists the tags of the visible tasks with their count (GET /tasks/tags,
- * server/routes/tasks/tags.ts: `{ data: [{ tag, count }] }`, count first, then the name). The
+ * The tag manager lists the tags of the visible tasks with their count (GET /tasks/tags). The
  * seed tags no task, so without this the manager drew only its empty line and no row of it
- * stood in a master. Two tags of RICH with different counts: the rows, their counts and the
- * order.
- * @type {Array<[string, string, unknown, number]>}
+ * stood in a master. The answer the route gave for the two tags of RICH with different counts
+ * (test/fixtures/page-golden-stubs/task-tags.json; test/test-task-tags.js holds it against the
+ * route): the rows, their counts and the order.
  */
-const TAG_STUBS = [
-  ['GET', '/api/v1/tasks/tags', { data: [{ tag: 'golden-tag', count: 2 }, { tag: 'golden-other', count: 1 }] }, 200],
-];
+const TAGS = JSON.parse(readFileSync(new URL('../fixtures/page-golden-stubs/task-tags.json', import.meta.url), 'utf8'));
+/** @type {Array<[string, string, unknown, number]>} */
+const TAG_STUBS = [['GET', '/api/v1/tasks/tags', TAGS.tags, 200]];
 const MANAGE_TAGS = '.popover-menu__item[data-action="manage-tags"]';
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
