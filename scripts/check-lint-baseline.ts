@@ -12,7 +12,10 @@
  *          e.g. `depcruise/no-circular`, plus `depcruise/unresolved-import` for a local import
  *          it cannot resolve; a missing parser is exit 2);
  *          knip (`knip.json`, one key per file and issue type, e.g. `knip/exports`, `knip/files`;
- *          an entry that names no file is exit 2). In the repository every tool must run; under
+ *          an entry that names no file is exit 2);
+ *          CSS tombstones (phase 4, K11): a comment block under public/styles/ that records a
+ *          removal, one key per file, `css/tombstone` (TOMBSTONE below says how it is counted).
+ *          In the repository every tool must run; under
  *          `--root` (fixture projects) a tool other than oxlint runs only when its config file is there.
  * Inline:  oxlint obeys `eslint-disable` and `oxlint-disable` comments and has no switch to
  *          ignore them, so a comment would hide a finding from this gate. Every such directive
@@ -34,7 +37,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -196,6 +199,17 @@ const PATTERN_RULE = /(^|[\s,])yv\/[\w-]/;
 // against it: the same hole as a disable comment, counted as `directive/knip-tag`.
 const JSDOC = /\/\*\*[\s\S]*?\*\//g;
 const KNIP_TAG = /@(?:public|beta|alias)(?![\w-])/g;
+// CSS tombstones (phase 4, K11; decision 18 of the roadmap: a ratchet against comments that
+// only record what used to be there). A block `/* ... */` in a .css file under public/styles/
+// counts once when it carries one of these words, case as written: the counting of the phase 4
+// contract (297 blocks on main c0be36d09), fixed here so that the number can only sink until R6
+// takes it to zero. Limits: a word in another sense counts too ("1100px vom Wort entfernt",
+// "is used to"), and a tombstone without one of the words does not; a sample of the hits found
+// both kinds rare, and the gate errs on the side of red.
+const STYLES_DIR = 'public/styles';
+const CSS_BLOCK = /\/\*[\s\S]*?\*\//g;
+const TOMBSTONE = /\b(entfallen|entfällt|entfernt|gestrichen|Hier stand|hier stand|stand hier|früher|frueher|ehemals|removed|used to)\b/;
+
 const DIRECTIVE = /\/\/\s*(?:eslint|oxlint)-disable(?:-next-line|-line)?(?![\w-])([^\n]*)|\/\*\s*(?:eslint|oxlint)-disable(?:-next-line|-line)?(?![\w-])([\s\S]*?)(?:\*\/|$(?![\s\S]))/g;
 
 function fail(message: string): never {
@@ -242,6 +256,16 @@ function directives(counts: Counts) {
       const key = `${posix(file)}\tdirective/knip-tag`;
       counts[key] = (counts[key] ?? 0) + n;
     }
+  }
+}
+
+function tombstones(counts: Counts) {
+  const dir = resolve(root, STYLES_DIR);
+  if (!existsSync(dir)) return;
+  for (const name of readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.css')).sort()) {
+    const file = resolve(dir, name);
+    const n = [...readFileSync(file, 'utf8').matchAll(CSS_BLOCK)].filter((m) => TOMBSTONE.test(m[0])).length;
+    if (n > 0) counts[`${posix(file)}\tcss/tombstone`] = n;
   }
 }
 
@@ -367,6 +391,7 @@ function measure(): Counts {
   const counts: Counts = {};
   oxlint(counts);
   directives(counts);
+  tombstones(counts);
   depcruise(counts);
   knip(counts);
   return counts;
