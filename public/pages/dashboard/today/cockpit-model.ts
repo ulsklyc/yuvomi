@@ -2,8 +2,8 @@ import { todaySheetContext, speakingSourceIds, collectSourceRows, composeTodaySh
 import { t, formatTime } from '/i18n.js';
 import { relativeDateLabel } from '/utils/day-label.js';
 import { html, nothing } from 'lit-html';
-import { addLocalDays } from '/shared/date.js';
-import { zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
+import { addLocalDays } from '/shared/date.ts';
+import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { isSoloHousehold } from '/utils/household.js';
 import { toggleRegion } from '/utils/ux.js';

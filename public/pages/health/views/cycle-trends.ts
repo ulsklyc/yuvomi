@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
 import { foreignSvg } from '/utils/lit-draw.ts';
 import { CHART, chartScales, chartGridMarkup, chartXLabelsMarkup, chartX, chartY, niceDomain } from '/utils/chart.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { SYMPTOM_TYPES, symptomType, moodType, PHASE, cycleStats, MIN_HISTORY_GAPS, symptomIntensityLabelKey, cycleLengthTrend, symptomFrequencyByPhase, feelingFrequencyByPhase, bbtSeries, symptomIntensityTrend, symptomCyclePattern, TYPICAL_CYCLE_RANGE, isTypicalCycleLength, sortPeriodsAsc, periodFlowLoad, heavyBleedingSignal, painSummary, daysBetween } from '/shared/health-cycle.js';
 import { fmtNum } from '../format.ts';
 import { CYCLE_TREND_CHART, chartRatioStyle, type ChartGeo } from '../charts.ts';

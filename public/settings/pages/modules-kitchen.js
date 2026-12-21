@@ -14,7 +14,7 @@ import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
 import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.js';
 
 /** Das Pflichtzeichen hinter einem Etikett - Markup, kein Text (aria-hidden). */
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { esc, REQUIRED_MARK } from '/utils/html.ts';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
 // Muss zur Serverpruefung in routes/preferences.js passen; der Server kappt

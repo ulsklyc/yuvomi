@@ -682,7 +682,7 @@ test('Arabisch: die Tageszaehler waehlen Dual und many statt der few-Form', asyn
 // geteilte Helfer MIT der echten t() UND dass beide Aufrufer ihn nehmen - ein
 // Helfer, den niemand ruft, misst nichts.
 test('Vorrat: die Einheit flektiert mit der Menge, auch in Bruchzahlen', async () => {
-  const { pantryQuantityLabel, PANTRY_UNITS } = await import('../public/shared/pantry-units.js');
+  const { pantryQuantityLabel, PANTRY_UNITS } = await import('../public/shared/pantry-units.ts');
   const fmt = (locale) => (n) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n);
   await setLocale('de');
   assert.equal(pantryQuantityLabel(6, 'can', { t, formatNumber: fmt('de') }), '6 Dosen');
@@ -715,7 +715,7 @@ test('Vorrat: die Einheit flektiert mit der Menge, auch in Bruchzahlen', async (
 // #2607: Karton (box) hiess in ar/fr/hi/vi wie die Dose (can) - im Auswahlfeld
 // zwei gleiche Eintraege, und die Einkaufsmenge las das Wort als die erste.
 test('Vorrat: jede Einheit traegt in jeder Sprache einen eigenen Namen', async () => {
-  const { PANTRY_UNITS } = await import('../public/shared/pantry-units.js');
+  const { PANTRY_UNITS } = await import('../public/shared/pantry-units.ts');
   const dir = new URL('../public/locales/', import.meta.url);
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
     const units = JSON.parse(readFileSync(new URL(file, dir), 'utf8')).pantry.units;

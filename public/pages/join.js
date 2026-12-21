@@ -1,11 +1,11 @@
 /**
  * Modul: Einladung-annehmen-Seite
  * Zweck: Einladungstoken aus der URL prüfen und das eigene Konto anlegen.
- * Abhängigkeiten: /api.js, /i18n.js, /utils/html.js
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/html.ts
  */
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { authHeroHtml, authErrorHtml, wirePasswordToggle, passwordRuleHtml, hideAuthError, showAuthError, getStoredAppName } from '/utils/auth-ui.js';
 
 // Dieselbe Regel wie im Server (POST /auth/invites/accept). Sie hier zu spiegeln

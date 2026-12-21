@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { rowActionHtml } from '/utils/row-action.js';

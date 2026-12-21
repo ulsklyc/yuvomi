@@ -36,7 +36,11 @@
  *     and navigation are the shell's, not the page's markup.
  *   - Settled: after `render()` resolved, no request in flight, no view
  *     transition running and no DOM change for SETTLE_QUIET_MS; a page that does not settle within
- *     SETTLE_LIMIT_MS fails instead of being recorded half drawn.
+ *     SETTLE_LIMIT_MS fails instead of being recorded half drawn (the timeout names the requests
+ *     still pending). A request that was answered SETTLE_QUIET_MS ago no longer counts as in
+ *     flight: a body nobody reads never finishes (the early reads of public/boot-fetch.js that the
+ *     router does not take, on the sign-in page or the unreachable session). This holds for every
+ *     page; the second snapshot after SETTLE_STABLE_MS still catches a late change.
  *
  * WHAT THE MASTER HOLDS (`serializeDocument`, runs in the page)
  * The body of the document after the state settled: the page in the
@@ -117,6 +121,15 @@ export function serializeDocument() {
   // own address (a pairing link, a feed URL, an OAuth redirect URI) would draw it into
   // the master. The address is one fixed name instead.
   const unhost = (/** @type {string} */ value) => value.split(location.host).join('golden.host');
+  // The router's error card shows the stack under "technical details" (public/router.js):
+  // function names and columns of the minified bundle, which move with every build of
+  // api.js or the page. A text with a frame of this origin keeps its message, the frames
+  // become one mark.
+  const ownFrame = new RegExp(`\\sat\\s[^\\n]*?\\(?${location.origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[^\\s)]*:\\d+:\\d+\\)?`);
+  const unstack = (/** @type {string} */ value) => {
+    const frame = ownFrame.exec(value);
+    return frame ? `${value.slice(0, frame.index)} [stack]` : value;
+  };
   const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
   /** Inputs whose `value` attribute is the default the user can type over. */
   const TYPED = new Set(['', 'text', 'search', 'email', 'url', 'tel', 'password', 'number', 'date', 'time', 'datetime-local', 'month', 'week', 'color', 'range']);
@@ -184,7 +197,7 @@ export function serializeDocument() {
     let text = '';
     const flush = () => {
       const collapsed = text.replace(/\s+/g, ' ').trim();
-      if (collapsed) lines.push(`${'  '.repeat(depth)}${escText(unhost(collapsed))}`);
+      if (collapsed) lines.push(`${'  '.repeat(depth)}${escText(unhost(unstack(collapsed)))}`);
       text = '';
     };
     for (const node of nodes) {
@@ -259,15 +272,19 @@ export const ROUTER_COMPONENTS = ['/components/datepicker.js'];
  * @param {string} zonePath '/shared/timezone.js' (setDisplayTimeZone)
  * @param {string[]} shellPaths the built '/shell/*.js' modules a page imports
  * @param {string[]} componentPaths ROUTER_COMPONENTS, imported first as the router does
+ * @param {boolean} signedIn false for the routes before the sign-in: the router asks
+ *   neither `/auth/me` nor `/preferences` there, and the page draws without a user
  */
-export async function prepareRouterContext(apiPath, i18nPath, zonePath, shellPaths = [], componentPaths = []) {
+export async function prepareRouterContext(apiPath, i18nPath, zonePath, shellPaths = [], componentPaths = [], signedIn = true) {
   for (const path of componentPaths) await import(path);
   const { auth, api } = await import(apiPath);
-  const me = await auth.me();
+  const me = signedIn ? await auth.me() : null;
   const user = me?.user ?? null;
   /** @type {any} */
   let prefs = null;
-  try { prefs = await api.get('/preferences'); } catch { /* the router ignores a failed read as well */ }
+  if (signedIn) {
+    try { prefs = await api.get('/preferences'); } catch { /* the router ignores a failed read as well */ }
+  }
   const data = prefs?.data ?? {};
   if (data.date_format) localStorage.setItem('yuvomi-date-format', data.date_format);
   if (data.time_format) localStorage.setItem('yuvomi-time-format', data.time_format);
@@ -449,17 +466,23 @@ export function serializeComputedStyle(props, inherited) {
         if (v !== ref) lines.push(`${pad}    ${p}: ${v}`);
       }
     }
-    for (const child of el.children) walk(child, cs, depth + 1);
+    // The probe frame is this function's own, not the page's.
+    for (const child of el.children) if (child !== frame) walk(child, cs, depth + 1);
   };
   // A root has no parent to compare with: its inherited values are measured against the
   // unstyled document, so a change on html or body that the page inherits still shows
   // (compared with body, the root would match it and every child its parent - Codex #3066).
-  const root = /** @type {Element} */ (document.getElementById('component-root'));
-  walk(root, null, 0);
-  // Dialogs a state opens live outside the root, and so does the desktop detail view:
-  // components/detail-view.js puts its popover on the body, not in a dialog, and the
-  // detail states drew the style master of the page without it (Codex on #3197).
-  for (const dialog of document.querySelectorAll('body > dialog, body > .detail-popover')) walk(dialog, null, 0);
+  // A page state draws into the harness root; an app state (the shell) is the whole body.
+  const root = document.getElementById('component-root');
+  if (root) {
+    walk(root, null, 0);
+    // Dialogs a state opens live outside the root, and so does the desktop detail view:
+    // components/detail-view.js puts its popover on the body, not in a dialog, and the
+    // detail states drew the style master of the page without it (Codex on #3197).
+    for (const dialog of document.querySelectorAll('body > dialog, body > .detail-popover')) walk(dialog, null, 0);
+  } else {
+    walk(document.body, null, 0);
+  }
   frame.remove();
   return `${lines.join('\n')}\n`;
 }

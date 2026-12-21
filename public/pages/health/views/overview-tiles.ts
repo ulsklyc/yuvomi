@@ -6,8 +6,8 @@
 import { html, nothing } from 'lit-html';
 import { t, getLocale } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.js';
-import { addLocalDays, todayKey } from '/shared/date.js';
-import { nowFields } from '/shared/timezone.js';
+import { addLocalDays, todayKey } from '/shared/date.ts';
+import { nowFields } from '/shared/timezone.ts';
 import { openModal } from '/components/modal.js';
 import { pageToolsMenuHtml } from '/utils/popover-menu.js';
 import { computeVitalSeries, VITAL_METRICS } from '/utils/health-vitals.js';

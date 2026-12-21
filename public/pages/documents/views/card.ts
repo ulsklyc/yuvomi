@@ -14,7 +14,7 @@ import { rowActionHtml } from '/utils/row-action.js';
 
 import { hidesPrivacyControls } from '/utils/household.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
-import { expiryChipSpec, expiryViewerSpec } from '/shared/document-expiry.js';
+import { expiryChipSpec, expiryViewerSpec } from '/shared/document-expiry.ts';
 import { documentStorageBackend, documentThumbKind } from '/utils/document-thumbs.js';
 import { showsFolderChip, showsVisibility } from '/utils/document-facets.js';
 import { docState, state } from '../state.ts';

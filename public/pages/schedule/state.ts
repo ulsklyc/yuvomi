@@ -2,7 +2,7 @@
  * Part of the schedule page; the entry and the order of the layers: schedule/index.ts.
  */
 
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import type { ScheduleModuleState, ScheduleHooks } from './types.ts';
 // Die drei Berichtszeitraeume der Auswertung - EINE Liste fuer Segment und
 // Auswahlfeld (R9 M11), damit beide nie verschiedene Wahlen anbieten.

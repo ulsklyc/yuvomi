@@ -8,7 +8,7 @@ import { dateText } from '/utils/date-format.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { emptyStateHTML } from '/utils/empty-state.js';
 import { redrawList } from '/utils/list-motion.js';

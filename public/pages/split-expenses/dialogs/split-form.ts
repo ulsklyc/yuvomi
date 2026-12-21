@@ -6,7 +6,7 @@
 
 import { reportFieldError, reportFieldErrors } from '/components/modal.js';
 import { t, getNumberFormat } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { fieldDefault, foreign, lazyImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';

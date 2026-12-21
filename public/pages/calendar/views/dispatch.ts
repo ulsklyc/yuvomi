@@ -4,7 +4,7 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { dateTimeText } from '/utils/date-format.js';
 import { mountLoadError } from '/utils/empty-state.js';
 import { calState, state } from '../state.ts';

@@ -8,7 +8,7 @@ import type { TemplateResult } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.js';
 import type { Markup } from '/utils/lit-draw.ts';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { weekdayIndex } from '/utils/health-meds.js';
 import { SYMPTOM_TYPES, symptomType, PHASE, cycleRing, MIN_HISTORY_GAPS, isTypicalCycleLength, predictSymptomLikelihood, peakPainDay, daysBetween } from '/shared/health-cycle.js';
 import { fmtNum } from '../format.ts';

@@ -4,8 +4,8 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { weekdayOrder, isWeekendKey } from '/shared/date.js';
+import { esc } from '/utils/html.ts';
+import { weekdayOrder, isWeekendKey } from '/shared/date.ts';
 import { getReadableTextColor } from '/utils/color.js';
 import { calHooks, calState, state } from '../state.ts';
 import type { CalendarEvent, CalendarHoliday, CalendarScheduleEntry, CalendarTask, CalendarWasteOccurrence } from '../state.ts';

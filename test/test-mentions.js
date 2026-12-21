@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const { splitMentions, mentionedUserIds, applyMention } = await import('../public/shared/mentions.js');
+const { splitMentions, mentionedUserIds, applyMention } = await import('../public/shared/mentions.ts');
 
 const USERS = [
   { id: 1, display_name: 'Anna' },

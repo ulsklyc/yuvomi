@@ -6,7 +6,7 @@
 import { openDetailView, leaveDetailTo } from '/components/detail-view.js';
 import { wireScrollFade } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { periodStepperHtml } from '/utils/period-stepper.js';
 import { swapRegion } from '/utils/content-swap.js';
 import { wireTablist } from '/utils/tablist.js';

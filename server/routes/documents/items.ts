@@ -12,7 +12,7 @@ import { assertGatesNow, RefusedNowError } from '../../middleware/gate-now.js';
 import { str, date as validateDate, num, collectErrors, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
-import { subtreeIds } from '../../../public/shared/folder-tree.js';
+import { subtreeIds } from '../../../public/shared/folder-tree.ts';
 import { reminderDateBefore, reminderIsInThePast } from '../../utils/reminder-schedule.js';
 import { isHouseholdMember, newNonMembers, nonMemberMessage } from '../../services/household-members.js';
 import {

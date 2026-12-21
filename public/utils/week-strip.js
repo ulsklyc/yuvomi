@@ -27,8 +27,8 @@
  *     kurzer Nachttermin ist an beiden Tagen ein Punkt (#1313).
  */
 
-import { zonedFields, displayTimeZone } from '../shared/timezone.js';
-import { resolveEventColor } from '../shared/event-color.js';
+import { zonedFields, displayTimeZone } from '../shared/timezone.ts';
+import { resolveEventColor } from '../shared/event-color.ts';
 
 export const WEEK_STRIP_DAYS = 7;
 export const WEEK_STRIP_MAX_DOTS = 6;

@@ -20,7 +20,7 @@
  * Ein `type="number"` an einem Geldfeld haelt `test:budget-ui` auf.
  */
 import { t, getNumberFormat } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { amountPlaceholder, amountToInput, amountExample, amountInputProblem, smallestUnitLabel, currencySymbol } from '/utils/money.js';
 
 /**

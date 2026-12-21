@@ -1,11 +1,11 @@
 /**
  * Modul: Passwort-zuruecksetzen-Seite
  * Zweck: Token aus der URL lesen, neues Passwort setzen.
- * Abhängigkeiten: /api.js, /i18n.js, /utils/html.js
+ * Abhängigkeiten: /api.js, /i18n.js, /utils/html.ts
  */
 import { auth } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 import { authHeroHtml, authErrorHtml, wirePasswordToggle, passwordRuleHtml, flagField, hideAuthError } from '/utils/auth-ui.js';
 
