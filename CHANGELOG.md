@@ -102,6 +102,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   member the entry belongs to, `null` for everybody else.
 
 ### Changed
+- **On a wall tablet, the note steps beside the clock instead of dropping onto the programme**
+  (#1955). Where a message would cover the time or date and there is room next to them for the
+  whole message at its normal width, it now moves sideways and stays at the top; at 768 px this
+  keeps the wall mode note off the first programme row. If both sides are free it takes the right
+  one, in right-to-left languages the left one. Phones have no such room and behave as before, and
+  so do messages outside the wall.
 - **Picking a time takes two taps: hour and minute stand side by side.** The clock button of a
   time field used to open one list of every time in 15-minute steps (96 rows, and 18:05 was not
   in it). It now opens an hour column and a minute column in 5-minute steps, with an AM/PM column

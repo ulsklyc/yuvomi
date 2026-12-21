@@ -2135,7 +2135,9 @@ Kopf- oder Fusszeile zeichnet sie mit `data-dialog-actions` aus; das Register da
 (#1559, siehe „Der Wand-Modus"): dort gibt es keine Tab-Leiste, mit der er rechnet, und unten
 liegen Ausstieg und Timer-Knoepfe. **Sperrzonen ohne Dialog (#1917):** was `data-toast-keepout`
 traegt, haelt der Stapel frei wie eine Bedienleiste, auch wenn kein Dialog offen ist - er nimmt
-dann die naechste freie Kante, in seiner eigenen Breite und Mitte. Die Regel haengt am Attribut,
+dann die naechste freie Lage in seiner eigenen Breite: **zuerst zur Seite** (#1955), in derselben
+Hoehe, wenn der ganze Stapel mit Abstand neben die Zone passt (sind beide Seiten frei, gewinnt das
+Zeilenende, in RTL also links), sonst nach oben oder unten in seiner Mitte. Die Regel haengt am Attribut,
 nicht an einer Seite; gesetzt ist es an Uhrzeit, Datum und Fuss der Wand, wo der Hinweis beim
 Einschalten bis rund 834px Breite acht Sekunden auf der Uhr lag. **Weichen ganz (R21):** vor einer
 offenen Flaeche mit `data-toast-yield` nimmt der Stapel alle Toasts zurueck (`inert`) und haelt
