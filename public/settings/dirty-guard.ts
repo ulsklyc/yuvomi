@@ -1,66 +1,64 @@
 /**
- * Modul: Einstellungen (Settings) — Schutz vor stillem Verwerfen
- * Zweck: Ein Klick in die Seitenleiste tauschte das Blatt sofort aus; halb
- *        ausgefüllte Formulare waren wortlos weg (Critique 2026-07-27). Der
- *        Guard merkt sich, in welchen Formularen der Nutzer gearbeitet hat, und
- *        fragt nach, bevor dieser Stand verloren geht.
- * Abhängigkeiten: /i18n.js, /components/modal.js, /utils/leave-guard.js
+ * Module: Settings - protection against silent discard
+ * Purpose: One click in the sidebar swapped the sheet at once; half-filled forms
+ *          were gone without a word (Critique 2026-07-27). The guard remembers
+ *          in which forms the user has been working, and asks before that state
+ *          is lost.
+ * Dependencies: /i18n.js, /components/modal.js, /utils/leave-guard.js.
  *
- * JEDER WEG FRAGT, NICHT NUR DIE SEITENLEISTE (Re-Critique 2026-09-28 R15,
- * A7 P1-1). Gefragt wurde bisher nur in den Links der Shell; Zurueck, die
- * Befehlspalette, die Tab-Leiste und das Mehr-Blatt liefen am Guard vorbei
- * in `navigate()` - und warfen den offenen Stand wortlos weg. Jetzt meldet
- * sich der Guard beim Verlassen-Schutz des Routers an (utils/leave-guard.js),
- * SOLANGE etwas offen ist, und nur so lange: ohne offenen Stand bleibt die
- * Navigation ohne await (siehe hasLeaveGuard im Router). Die Rueckfrage ist
- * dieselbe wie die des Dialogs und des Anpassen-Modus (danger, "Verwerfen").
+ * EVERY WAY ASKS, NOT ONLY THE SIDEBAR (Re-Critique 2026-09-28 R15, A7 P1-1).
+ * Until then the question was only asked by the links in the shell; Back, the
+ * command palette, the tab bar and the more-sheet went past the guard in
+ * `navigate()` - and silently threw away the open state. Now the guard registers
+ * with the router's leave guard (utils/leave-guard.js) WHILE something is open,
+ * and only for as long: without open state the navigation stays without await
+ * (see hasLeaveGuard in the router). The prompt is the same as that of the dialog
+ * and of the customize mode (danger, "Discard").
  *
- * OFFEN IST NUR EIN FORMULAR MIT EIGENEM ABSENDEN (automatisch erkannt). Bis
- * R24 kannte der Guard eine zweite Art - Blaetter ohne Formular, die ihren
- * Stand selbst anmelden (`trackLeafEdits`, fuer die Rechte-Matrix mit ihrem
- * Speichern-Knopf). Seit E11 speichert die Matrix jede Zeile sofort und hat
- * keinen Entwurf mehr; ohne Nutzer ist der Weg entfallen (R24 S12).
+ * ONLY A FORM WITH ITS OWN SUBMIT IS OPEN (detected automatically). Up to R24 the
+ * guard knew a second kind - sheets without a form that register their own state
+ * (`trackLeafEdits`, for the rights matrix with its save button). Since E11 the
+ * matrix saves every row immediately and has no draft any more; without a user
+ * this path has been dropped (R24 S12).
  */
 
 import { t } from '/i18n.js';
 import { confirmModal } from '/components/modal.js';
 import { setLeaveGuard } from '/utils/leave-guard.js';
 
-// Formular-Referenzen statt eines Flags: so bleibt erkennbar, ob der offene
-// Stand ueberhaupt noch im Dokument haengt.
-const dirtyForms = new Set();
-// Das zuletzt abgeschickte Formular, dessen Speichern noch aussteht - siehe
+// Form references instead of a flag: this way it stays visible whether the open
+// state is still in the document at all.
+const dirtyForms = new Set<HTMLFormElement>();
+// The form submitted last whose save is still outstanding - see
 // "ERST NACH DEM ERFOLG" in watchLeafForms.
-let pendingForm = null;
-// Das window, an dem die beiden Zuhoerer haengen. Im Browser gibt es nur eins;
-// ein Test, der window austauscht, bekommt sie an seinem neu.
-let boundTo = null;
-let releaseLeaveGuard = null;
+let pendingForm: HTMLFormElement | null = null;
+// The window the two listeners are attached to. In the browser there is only one;
+// a test that swaps the window gets them on its new one.
+let boundTo: Window | null = null;
+let releaseLeaveGuard: (() => void) | null = null;
 
-// Wie api.js ihn ausschreibt (WRITE_EVENT): der Test-Loader stubt api.js, ein
-// Import der Konstante braeche jede Suite, die diesen Guard laedt.
+// As api.js spells it out (WRITE_EVENT): the test loader stubs api.js, so importing
+// the constant would break every suite that loads this guard.
 const WRITE_EVENT = 'yuvomi:write';
 
 /**
- * Nur Formulare mit eigenem Absenden koennen ungespeicherte Aenderungen haben.
- * Die vielen Schalter und Auswahlfelder der Einstellungen schreiben sofort -
- * eine Rueckfrage waere dort schlicht falsch.
+ * Only forms with their own submit can have unsaved changes. The many switches
+ * and pickers in the settings write immediately - a prompt there would simply be wrong.
  */
-function savableForm(target) {
+function savableForm(target: Element | null): HTMLFormElement | null {
   if (typeof target?.closest !== 'function') return null;
-  // Ein Schalter, der sofort speichert, hinterlaesst keinen offenen Stand -
-  // auch nicht, wenn er in einem Formular mit Speichern-Knopf steht
-  // (Feiertage: die Ebenen schalten sofort, Land und Farben warten auf
-  // "Speichern"). Markiert per `data-instant-save` am Eingabeelement.
+  // A switch that saves immediately leaves no open state - not even when it sits
+  // in a form with a save button (holidays: the layers switch immediately, country
+  // and colours wait for "Save"). Marked by `data-instant-save` on the input element.
   if (target.closest('[data-instant-save]')) return null;
   const form = target.closest('form');
   if (!form) return null;
   return form.querySelector('button[type="submit"], input[type="submit"]') ? form : null;
 }
 
-// Verlaesst der Nutzer die Einstellungen, verschwindet die Shell aus dem
-// Dokument. Die Pruefung auf isConnected raeumt den Zustand damit von selbst
-// ab, ohne dass es einen "Settings verlassen"-Haken braeuchte.
+// When the user leaves the settings, the shell disappears from the document. The
+// isConnected check thus clears the state by itself, without needing a "leave
+// settings" hook.
 function hasOpenEdits() {
   for (const form of dirtyForms) {
     if (!form.isConnected) dirtyForms.delete(form);
@@ -69,14 +67,14 @@ function hasOpenEdits() {
 }
 
 /**
- * Haelt die Anmeldung beim Router im Takt mit dem offenen Stand: angemeldet,
- * solange etwas offen ist, sonst abgemeldet.
+ * Keeps the registration with the router in step with the open state:
+ * registered while something is open, otherwise unregistered.
  */
 function syncLeafEdits() {
   if (hasOpenEdits()) {
     if (!releaseLeaveGuard) {
       releaseLeaveGuard = setLeaveGuard(async () => {
-        // Seit der Anmeldung gespeichert oder abgehaengt: nichts zu fragen.
+        // Saved or detached since registering: nothing to ask.
         if (!hasOpenEdits()) {
           syncLeafEdits();
           return true;
@@ -90,17 +88,16 @@ function syncLeafEdits() {
   }
 }
 
-function onBeforeUnload(event) {
+function onBeforeUnload(event: BeforeUnloadEvent) {
   if (!hasOpenEdits()) return;
   event.preventDefault();
   event.returnValue = '';
 }
 
 /**
- * Ein geglueckter Schreibvorgang (api.js meldet nur Erfolge) gibt das
- * abgeschickte Formular frei - es sei denn, es traegt noch einen Feldfehler:
- * dann hat sein Absenden nichts geschrieben, und der Erfolg gehoert einem
- * anderen Weg (ein Sofort-Schalter daneben).
+ * A successful write (api.js only reports successes) releases the submitted
+ * form - unless it still carries a field error: then its submit wrote nothing,
+ * and the success belongs to another path (an instant switch next to it).
  */
 function onWriteSucceeded() {
   const form = pendingForm;
@@ -112,43 +109,41 @@ function onWriteSucceeded() {
 }
 
 /**
- * Bindet das Tracking an den Blatt-Container. Der Container ist pro Blatt neu,
- * die Listener verschwinden also mit ihm.
+ * Binds the tracking to the sheet container. The container is new per sheet, so
+ * the listeners disappear with it.
  */
-export function watchLeafForms(container) {
-  // Neues Blatt: offene Formulare des alten sind weg.
+export function watchLeafForms(container: HTMLElement) {
+  // New sheet: open forms of the old one are gone.
   dirtyForms.clear();
   pendingForm = null;
   syncLeafEdits();
 
-  const mark = (event) => {
-    // Nur echte Eingaben: programmatisch gesetzte Werte (Daten aus der API,
-    // Re-Renders eines Blatts) duerfen nicht als Nutzerarbeit zaehlen.
+  const mark = (event: Event) => {
+    // Only real inputs: values set programmatically (data from the API, re-renders
+    // of a sheet) must not count as user work.
     if (!event.isTrusted) return;
-    const form = savableForm(event.target);
+    const form = savableForm(event.target as Element | null);
     if (form) {
       dirtyForms.add(form);
-      // Nach dem Absenden weitergetippt: das Neue ist mit keinem Speichern
-      // unterwegs, ein spaeter eintreffender Erfolg gibt es nicht frei.
+      // Typed on after submitting: the new input is not in any save in transit, so
+      // a success arriving later does not release it.
       if (form === pendingForm) pendingForm = null;
       syncLeafEdits();
     }
   };
-  /* ERST NACH DEM ERFOLG (Critique R21, a5). Das Absenden gab das Formular
-   * sofort frei - in der Capture-Phase, also BEVOR sein eigener Handler
-   * pruefen oder speichern konnte. Scheiterte die Pruefung am Feld oder lehnte
-   * der Server ab, galt das Blatt trotzdem als sauber: der naechste Wechsel
-   * fragte nicht, und die Eingabe war weg. Jetzt merkt sich das Absenden nur,
-   * welches Formular unterwegs ist; frei wird es mit dem naechsten
-   * geglueckten Schreibvorgang (`yuvomi:write`, onWriteSucceeded), mit einem
-   * `reset` oder wenn das Blatt es nach dem Speichern neu zeichnet
-   * (isConnected). */
-  const submitted = (event) => {
-    const form = event.target?.closest?.('form');
+  /* ONLY AFTER SUCCESS (Critique R21, a5). The submit released the form at once -
+   * in the capture phase, so BEFORE its own handler could check or save. If the
+   * field check failed or the server refused, the sheet was still treated as clean:
+   * the next switch did not ask, and the input was gone. Now the submit only notes
+   * which form is in transit; it is released with the next successful write
+   * (`yuvomi:write`, onWriteSucceeded), with a `reset`, or when the sheet redraws it
+   * after saving (isConnected). */
+  const submitted = (event: Event) => {
+    const form = (event.target as Element | null)?.closest?.('form');
     if (form && dirtyForms.has(form)) pendingForm = form;
   };
-  const release = (event) => {
-    const form = event.target?.closest?.('form');
+  const release = (event: Event) => {
+    const form = (event.target as Element | null)?.closest?.('form');
     if (form) {
       dirtyForms.delete(form);
       if (form === pendingForm) pendingForm = null;
@@ -175,18 +170,18 @@ export function clearLeafEdits() {
 }
 
 /**
- * Die Rueckfrage vor dem Verlassen - der Router ruft sie ueber den
- * Verlassen-Schutz fuer jeden Weg. Liefert true, wenn weitergegangen werden
- * darf; nach "Verwerfen" ist nichts mehr offen.
+ * The prompt before leaving - the router calls it via the leave guard for every
+ * path. Returns true when navigation may continue; after "Discard" nothing is
+ * open any more.
  */
-export async function confirmLeafExit() {
+export async function confirmLeafExit(): Promise<boolean> {
   if (!hasOpenEdits()) return true;
   const confirmed = await confirmModal(t('modal.unsavedChanges'), {
-    // Wie der Dialog-Schutz (components/modal.js) und der Anpassen-Modus:
-    // "Verwerfen" wirft Eingaben unwiderruflich weg, rot benennt das.
+    // As the dialog guard (components/modal.js) and the customize mode: "Discard"
+    // throws inputs away irrevocably, red names that.
     danger: true,
     confirmLabel: t('modal.discardChanges'),
-    // Eigener Folgentext: ein roter Dialog nennt seine Folgen ausgeschrieben.
+    // Own follow-up text: a red dialog spells out its consequences.
     detail: t('settings.leaveDiscardDetail'),
   });
   if (confirmed) clearLeafEdits();

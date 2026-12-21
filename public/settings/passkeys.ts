@@ -7,18 +7,16 @@ import { settingRowHtml } from '/settings/components.js';
 import { createPasskey, usePasskey, passkeyErrorText, passkeysSupported } from '/utils/passkeys.js';
 
 // Describe the host modal's existing runtime options at this call boundary.
-/** @type {(options:{title:string,size:string,dirtyGuard:boolean,onClose:()=>void,content:string,onSave:(panel:HTMLElement)=>void})=>void} */
-const openModal = openHostModal;
-/** @typedef {(message:string,options:{detail:string,danger:boolean,confirmLabel:string})=>Promise<boolean>} PasskeyConfirmation */
-const confirmModal = /** @type {PasskeyConfirmation} */ (/** @type {unknown} */ (confirmHostModal));
+const openModal: (options: { title: string; size: string; dirtyGuard: boolean; onClose: () => void; content: string; onSave: (panel: HTMLElement) => void }) => void = openHostModal;
+type PasskeyConfirmation = (message: string, options: { detail: string; danger: boolean; confirmLabel: string }) => Promise<boolean>;
+const confirmModal = confirmHostModal as unknown as PasskeyConfirmation;
 
-/** @typedef {{id:number, name:string, last_used_at?:string|null}} NamedPasskey */
-/** @typedef {{enabled:boolean, enrollment_allowed:boolean, second_factor_required:boolean, passkeys:NamedPasskey[]}} PasskeyState */
-/** @param {PasskeyState} state */
-async function reauthenticate(state) {
-  return new Promise(/** @param {(value:boolean)=>void} resolve */ resolve => {
+type NamedPasskey = { id: number; name: string; last_used_at?: string | null };
+type PasskeyState = { enabled: boolean; enrollment_allowed: boolean; second_factor_required: boolean; passkeys: NamedPasskey[] };
+async function reauthenticate(state: PasskeyState) {
+  return new Promise<boolean>(resolve => {
     let finished = false;
-    const settle = /** @param {boolean} value */ value => { if (!finished) { finished = true; resolve(value); } };
+    const settle = (value: boolean) => { if (!finished) { finished = true; resolve(value); } };
     openModal({
       title: t('passkeys.reauthTitle'), size: 'sm', dirtyGuard: false,
       onClose: () => settle(false),
@@ -39,23 +37,22 @@ async function reauthenticate(state) {
             <button type="submit" class="btn btn--primary">${esc(t('common.confirm'))}</button>
           </div>
         </form>`,
-      onSave: (/** @type {HTMLElement} */ panel) => {
+      onSave: (panel: HTMLElement) => {
         const context = captureModalContext();
-        const form = /** @type {HTMLFormElement} */ (panel.querySelector('#passkey-reauth-form'));
-        const password = /** @type {HTMLInputElement} */ (panel.querySelector('#passkey-reauth-password'));
-        const status = /** @type {HTMLElement} */ (panel.querySelector('#passkey-reauth-status'));
-        const buttons = /** @type {NodeListOf<HTMLButtonElement>} */ (panel.querySelectorAll('button:not([data-action="close-modal"])'));
+        const form = panel.querySelector('#passkey-reauth-form') as HTMLFormElement;
+        const password = panel.querySelector('#passkey-reauth-password') as HTMLInputElement;
+        const status = panel.querySelector('#passkey-reauth-status') as HTMLElement;
+        const buttons = panel.querySelectorAll('button:not([data-action="close-modal"])') as NodeListOf<HTMLButtonElement>;
         let busy = false;
-        const verify = async (/** @type {"password"|"passkey"} */ method) => {
+        const verify = async (method: 'password' | 'passkey') => {
           if (busy || finished) return;
-          const code = /** @type {HTMLInputElement|null} */ (panel.querySelector('#passkey-reauth-code'));
+          const code = panel.querySelector('#passkey-reauth-code') as HTMLInputElement | null;
           password.required = method === 'password';
           const invalid = reportFieldErrors(constraintErrors(form));
           password.required = true;
           if (invalid) return;
           busy = true;
-          /** @type {{method:"password"|"passkey",code?:string,password?:string,credential?:Awaited<ReturnType<typeof usePasskey>>}} */
-          const proof = { method };
+          const proof: { method: 'password' | 'passkey'; code?: string; password?: string; credential?: Awaited<ReturnType<typeof usePasskey>> } = { method };
           if (code) proof.code = code.value.trim();
           for (const button of buttons) button.disabled = true;
           status.textContent = t('login.twoFactorChecking');
@@ -71,7 +68,7 @@ async function reauthenticate(state) {
             settle(true);
             closeModal({ force: true, context });
           } catch (error) {
-            if (!finished) status.textContent = error instanceof Object && 'data' in error && (/** @type {{reason?:string}|undefined} */ (error.data))?.reason === 'passkey_failed'
+            if (!finished) status.textContent = error instanceof Object && 'data' in error && (error.data as { reason?: string } | undefined)?.reason === 'passkey_failed'
               ? t('passkeys.reauthFailed') : passkeyErrorText(error);
           } finally {
             busy = false;
@@ -86,14 +83,11 @@ async function reauthenticate(state) {
   });
 }
 
-/** @template T
- * @param {() => Promise<T>} action
- */
-async function withRecentAuthentication(action) {
+async function withRecentAuthentication<T>(action: () => Promise<T>) {
   const context = captureOpenContext();
   try { return await action(); }
   catch (error) {
-    if (!(error instanceof Object && 'data' in error && (/** @type {{reason?:string}|undefined} */ (error.data))?.reason === 'passkey_reauth_required')) throw error;
+    if (!(error instanceof Object && 'data' in error && (error.data as { reason?: string } | undefined)?.reason === 'passkey_reauth_required')) throw error;
     const { data: state } = await api.get('/auth/passkeys');
     if (!isModalContextCurrent(context)) throw Object.assign(new Error(), { name: 'AbortError' });
     if (!state?.enrollment_allowed) throw error;
@@ -102,13 +96,8 @@ async function withRecentAuthentication(action) {
   }
 }
 
-/**
- * @param {HTMLElement} container
- * @param {() => void} [onChange]
- */
-export async function renderPasskeyCard(container, onChange) {
-  /** @type {PasskeyState|undefined} */
-  let state;
+export async function renderPasskeyCard(container: HTMLElement, onChange?: () => void) {
+  let state: PasskeyState | undefined;
   try { state = (await api.get('/auth/passkeys'))?.data; } catch { return; }
   if (!state) return;
   const supported = passkeysSupported();
@@ -138,13 +127,13 @@ export async function renderPasskeyCard(container, onChange) {
       </form>` : ''}
       <p id="passkey-status" class="form-hint" role="status" aria-live="polite"></p>
     </div>`);
-  const status = /** @type {HTMLElement} */ (container.querySelector('#passkey-status'));
+  const status = container.querySelector('#passkey-status') as HTMLElement;
   container.querySelector('#passkey-add-form')?.addEventListener('submit', async event => {
     event.preventDefault();
-    const form = /** @type {HTMLFormElement} */ (event.currentTarget);
+    const form = event.currentTarget as HTMLFormElement;
     if (reportFieldErrors(constraintErrors(form))) return;
-    const button = /** @type {HTMLButtonElement} */ (form.querySelector('button'));
-    const name = /** @type {HTMLInputElement} */ (form.querySelector('input')).value.trim();
+    const button = form.querySelector('button') as HTMLButtonElement;
+    const name = (form.querySelector('input') as HTMLInputElement).value.trim();
     if (!name) return;
     button.disabled = true;
     status.textContent = t('passkeys.waiting');
@@ -154,11 +143,11 @@ export async function renderPasskeyCard(container, onChange) {
       await withRecentAuthentication(() => api.post('/auth/passkeys/register/verify', { credential, name }));
       onChange?.();
       await renderPasskeyCard(container, onChange);
-      /** @type {HTMLElement} */ (container.querySelector('#passkey-status')).textContent = t('passkeys.added');
+      (container.querySelector('#passkey-status') as HTMLElement).textContent = t('passkeys.added');
     } catch (error) { status.textContent = passkeyErrorText(error); }
     finally { button.disabled = false; }
   });
-  for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (container.querySelectorAll('[data-remove-passkey]'))) {
+  for (const button of container.querySelectorAll('[data-remove-passkey]') as NodeListOf<HTMLButtonElement>) {
     button.addEventListener('click', async () => {
       if (!await confirmModal(t('passkeys.remove'), { detail: t('passkeys.removeConfirm'), danger: true, confirmLabel: t('passkeys.remove') })) return;
       button.disabled = true;
@@ -167,7 +156,7 @@ export async function renderPasskeyCard(container, onChange) {
         container.dispatchEvent(new CustomEvent('other-sessions-ended', { bubbles: true }));
         onChange?.();
         await renderPasskeyCard(container, onChange);
-        /** @type {HTMLElement} */ (container.querySelector('#passkey-status')).textContent = `${t('passkeys.removed')} ${t('settings.otherSessionsEnded', { count: result?.data?.ended ?? 0 })}`;
+        (container.querySelector('#passkey-status') as HTMLElement).textContent = `${t('passkeys.removed')} ${t('settings.otherSessionsEnded', { count: result?.data?.ended ?? 0 })}`;
       }
       catch (error) { status.textContent = passkeyErrorText(error); button.disabled = false; }
     });

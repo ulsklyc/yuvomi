@@ -2495,7 +2495,7 @@ test('administration-domain leaves exist and export async render functions', () 
     // (preferences-cache, weather-location) - nie über rohes fetch.
     assert.match(
       source,
-      /import \{ api(?:,\s*auth)? \} from '\/api\.js'|from '\/settings\/(?:preferences-cache|weather-location)\.js'/,
+      /import \{ api(?:,\s*auth)? \} from '\/api\.js'|from '\/settings\/(?:preferences-cache|weather-location)\.ts'/,
       `${file} must import the shared API client`,
     );
   }
@@ -12042,7 +12042,7 @@ test('Settings-Schalter kommen aus createToggleRow, nicht aus handgeschriebenem 
 test('Settings-Blätter lesen und schreiben Preferences über den geteilten Cache', () => {
   const offenders = [];
   for (const path of walkFrontendFiles('../public/settings/')) {
-    if (path.endsWith('preferences-cache.js')) continue;
+    if (path.endsWith('preferences-cache.ts')) continue;
     const src = read(path);
     for (const match of src.matchAll(/api\.(get|put)\(\s*['"]\/preferences['"]/g)) {
       offenders.push(`${path}:${src.slice(0, match.index).split('\n').length}`);

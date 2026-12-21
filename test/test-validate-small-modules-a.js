@@ -584,7 +584,7 @@ const FRONTEND_CALLS = [
   ['api.js test with recipient', 'POST', '/api/v1/email', '/test', { body: { to: 'me@example' } }],
   // public/pages/dashboard.js and public/settings/weather-location.ts
   ['dashboard.js weather', 'GET', '/api/v1/weather', '/', { query: { lang: 'de' } }],
-  ['weather-location.js geocode', 'GET', '/api/v1/weather', '/geocode', { query: { name: 'Wien', lang: 'pt-BR' } }],
+  ['weather-location.ts geocode', 'GET', '/api/v1/weather', '/geocode', { query: { name: 'Wien', lang: 'pt-BR' } }],
   ['dashboard.js icon', 'GET', '/api/v1/weather', '/icon/:code', { params: { code: '10d' } }],
 ];
 

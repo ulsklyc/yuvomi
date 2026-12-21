@@ -4,6 +4,8 @@ import { t } from '/i18n.js';
 import { dateTimeText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';
 
+type SignInChange = { kind: string; actor: 'self' | 'admin'; device: string | null; changed_at: string };
+
 export function signInChangesCardHtml() {
   return `<section class="settings-card" aria-labelledby="sign-in-changes-title">
     <h3 class="settings-card__title" id="sign-in-changes-title">${esc(t('signInChanges.title'))}</h3>
@@ -11,18 +13,16 @@ export function signInChangesCardHtml() {
   </section>`;
 }
 
-/** @param {HTMLElement|null} container */
-export async function renderSignInChanges(container) {
+export async function renderSignInChanges(container: HTMLElement | null) {
   if (!container) return;
-  let content;
+  let content: string;
   try {
-    /** @type {{data: {kind: string, actor: 'self'|'admin', device: string|null, changed_at: string}[]}} */
-    const { data } = await api.get('/auth/me/sign-in-changes');
+    const { data }: { data: SignInChange[] } = await api.get('/auth/me/sign-in-changes');
     content = data.length
       ? `<div class="row-carrier settings-group">${data.map(change => settingRowHtml({
         label: t(`signInChanges.${change.kind}`),
-        // Was ein Admin fuer dieses Konto getan hat, steht nicht unter einem der
-        // eigenen Geraete (#3002, Uebernahme); der Server speichert dafuer keins.
+        // Something an admin did to this account is not listed under one of the
+        // user's own devices (#3002, takeover); the server stores none for it.
         description: `${dateTimeText(new Date(change.changed_at))} · ${change.actor === 'admin'
           ? t('signInChanges.byAdmin')
           : (change.device || t('signInChanges.unknownDevice'))}`,

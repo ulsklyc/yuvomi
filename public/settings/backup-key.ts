@@ -1,9 +1,9 @@
 /**
- * Modul: Einstellungen (Settings) - Schluessel eines fremden Backups (#1267)
- * Zweck: Feld, Kodierung und Sichtbarkeitsregel fuer den Backup-Schluessel im
- *        Restore-Dialog. Eigenes Modul, damit die Regel im Node-Test als
- *        Programm laeuft und nicht nur als Text geprueft wird.
- * Abhängigkeiten: /i18n.js
+ * Module: Settings - key of a foreign backup (#1267)
+ * Purpose: Field, encoding and visibility rule for the backup key in the
+ *          restore dialog. Its own module, so that the rule runs as a program
+ *          in the Node test and is not only checked as text.
+ * Dependencies: /i18n.js, /settings/components.js, /utils/friendly-error.js.
  */
 
 import { t } from '/i18n.js';
@@ -12,33 +12,34 @@ import { errorSentence } from '/utils/friendly-error.js';
 
 const HINT_ID = 'backup-restore-key-hint';
 const HTTP_ID = 'backup-restore-key-http';
-/** Fehlerbox des Restore-Formulars; sie steht in admin-backup.js. */
+/** Error box of the restore form; it lives in admin-backup.js. */
 export const RESTORE_ERROR_ID = 'backup-restore-error';
 
 /**
- * Wert fuer `aria-describedby` des Feldes. Ueber HTTP gehoert die Warnung
- * dazu: der Fokus springt beim Einblenden direkt ins Feld, und ohne die
- * Verknuepfung hoerte ein Screenreader-Nutzer sie nie. Ueber HTTPS gehoert sie
- * NICHT dazu - ein per `aria-describedby` verknuepftes Element wird auch dann
- * vorgelesen, wenn es `hidden` ist (accname), die Warnung kaeme also falsch.
+ * Value for the field's `aria-describedby`. Over HTTP the warning belongs to
+ * it: the focus jumps straight into the field when it is shown, and without the
+ * link a screen reader user would never hear it. Over HTTPS it does NOT belong -
+ * an element linked via `aria-describedby` is read out even when it is `hidden`
+ * (accname), so the warning would come out wrong.
  *
- * Die Fehlerbox gehoert nur dazu, solange sie sichtbar ist - aus demselben
- * Grund: eine versteckte alte Meldung kaeme sonst mit. Ohne den Verweis hoerte
- * ein Screenreader sie aber gar nicht im Zusammenhang mit dem Feld: der Fokus
- * springt hinein, und `role="alert"` kuendigt die Meldung nur beim Erscheinen an.
- * @param {string} protocol  `window.location.protocol`
- * @param {{ withError?: boolean }} [options]
+ * The error box belongs to it only while it is visible - for the same reason:
+ * otherwise a hidden old message would be read out too. Without the reference a
+ * screen reader would not hear the box in connection with the field at all: the
+ * focus jumps into it, and `role="alert"` announces the message only when it
+ * appears.
+ * @param protocol  `window.location.protocol`
+ * @param [options]
  */
-export function keyFieldDescribedBy(protocol, { withError = false } = {}) {
+export function keyFieldDescribedBy(protocol: string, { withError = false }: { withError?: boolean } = {}): string {
   const ids = protocol === 'http:' ? [HINT_ID, HTTP_ID] : [HINT_ID];
   if (withError) ids.push(RESTORE_ERROR_ID);
   return ids.join(' ');
 }
 
-/** Markup des Feldes; `aria-describedby` setzt `keyFieldDescribedBy()` beim Einblenden. */
+/** Markup of the field; `keyFieldDescribedBy()` sets `aria-describedby` when it is shown. */
 export function backupKeyFieldHtml(protocol = '') {
-  // Eine Zeile der Gruppe (R19, ein Formular-Dialekt): Etikett links, Feld
-  // rechts, Hinweis und HTTP-Warnung darunter ueber die volle Breite.
+  // One row of the group (R19, a form dialect): label on the left, field on the
+  // right, hint and HTTP warning below across the full width.
   return `
             <div class="row-carrier settings-group" id="backup-restore-key-group" hidden>
               ${settingRowHtml({
@@ -53,61 +54,63 @@ export function backupKeyFieldHtml(protocol = '') {
             </div>`;
 }
 
-/** Gruende, bei denen der Schluessel des Backups weiterhilft: Feld zeigen. */
+/** Reasons where the backup's key helps: show the field. */
 const SHOW_REASONS = new Set(['backup_key_required', 'backup_key_wrong', 'backup_key_invalid']);
 /**
- * Gruende, bei denen die Datei das Problem ist und nicht der Schluessel:
- * `backup_damaged` gibt es nur mit bewiesen richtigem Schluessel,
- * `backup_unreadable` auch VOR seiner Pruefung (etwa fehlendes Leserecht beim
- * Kopieren) - dort ist er nicht widerlegt. `backup_corrupt` meldet die
- * Integritaetspruefung nach dem Oeffnen (#1422), bei einem fremden Backup also
- * erst nach dem Umschluesseln mit dem richtigen Schluessel. Feld und Wert
- * bleiben, damit der zweite Versuch mit einer neu geholten Datei nicht am
- * Abtippen scheitert. `restore_in_progress` (ein anderer Restore laeuft noch)
- * sagt ueber Datei und Schluessel gar nichts - auch dann bleibt beides.
+ * Reasons where the file is the problem and not the key: `backup_damaged` only
+ * occurs with a key that has been proven correct, `backup_unreadable` also
+ * BEFORE its check (e.g. missing read permission while copying) - there the key
+ * is not refuted. `backup_corrupt` reports the integrity check after opening
+ * (#1422), so for a foreign backup it only comes after re-encrypting with the
+ * right key. Field and value stay, so that the second attempt with a freshly
+ * fetched file does not fail on retyping. `restore_in_progress` (another restore
+ * is still running) says nothing about file or key - here both stay too.
  */
 const KEEP_REASONS = new Set(['backup_damaged', 'backup_unreadable', 'backup_corrupt', 'restore_in_progress', 'restore_busy']);
 
 /**
- * Was nach einem gescheiterten Restore mit dem Feld geschieht.
- * `own_key_missing` setzt zurueck: ohne eigenen Schluessel lehnt der Server
- * jeden Backup-Schluessel ab.
- * @param {string | undefined} reason
- * @returns {'show' | 'keep' | 'reset'}
+ * What happens to the field after a failed restore.
+ * `own_key_missing` resets it: without an own key the server rejects every
+ * backup key.
  */
-export function keyFieldAfterError(reason) {
-  if (SHOW_REASONS.has(reason)) return 'show';
-  if (KEEP_REASONS.has(reason)) return 'keep';
+export function keyFieldAfterError(reason: string | undefined): 'show' | 'keep' | 'reset' {
+  if (SHOW_REASONS.has(reason as string)) return 'show';
+  if (KEEP_REASONS.has(reason as string)) return 'keep';
   return 'reset';
 }
 
-/** Saetze aneinander; nach dem CJK-Punkt „。" ohne Leerzeichen. */
-function sentences(...parts) {
+/** Joins sentences with a space; after the CJK full stop 。 no space is added. */
+function sentences(...parts: string[]): string {
   return parts.reduce((text, part) => (text.endsWith('。') ? text + part : `${text} ${part}`));
 }
 
-/** Die Upload-Grenze aus BACKUP_UPLOAD_LIMIT, nur als Groessenangabe ("100mb"). */
+/** The upload limit from BACKUP_UPLOAD_LIMIT, only as a size ("100mb"). */
 const UPLOAD_LIMIT = /^\d+(?:\.\d+)?\s?(?:b|kb|mb|gb)$/i;
 
+type RestoreError = {
+  message?: string;
+  data?: { reason?: string; error?: string; params?: { limit?: unknown } };
+};
+
 /**
- * Grund aus server/db.js bzw. server/routes/backup.js -> Text. Die Schluessel
- * stehen ausgeschrieben da, damit die i18n-Guards sie als Aufruf finden.
+ * Reason from server/db.js or server/routes/backup.js -> text. The keys are
+ * written out in full, so that the i18n guards find them as a call.
  */
-export const REASON_TEXT = Object.freeze({
-  // Die Grenze steht in der Env der Installation; ohne lesbare Angabe lieber
-  // der allgemeine Satz als einer mit Luecke.
-  backup_file_too_large: (err) => {
+export const REASON_TEXT: Readonly<Record<string, (err: RestoreError | undefined) => string>> = Object.freeze({
+  // The limit is set in the installation's env; without a readable value the
+  // general sentence is preferred over one with a gap.
+  backup_file_too_large: (err: RestoreError | undefined) => {
     const limit = err?.data?.params?.limit;
     return typeof limit === 'string' && UPLOAD_LIMIT.test(limit)
       ? t('settings.backupRestoreErrorTooLarge', { limit })
       : t('settings.backupRestoreErrorGeneric');
   },
   backup_key_required: () => t('settings.backupRestoreErrorKeyRequired'),
-  // Beide Texte nennen auch den ANDEREN Ausgang, wie ihre Servertexte
-  // (`nenntSchluesselUndAlternative()` in test-db-encryption.js): ohne
-  // Klartext-Kopf ist die Datei verschluesselt ODER keine Datenbank, und
-  // SQLite sagt nicht, welches. Die Alternative ist ein eigener Key, damit ein
-  // Test sie in jeder Sprache strukturell nachweisen kann.
+  // Both texts also name the OTHER outcome, like their server texts
+  // (`nenntSchluesselUndAlternative()` in test-db-encryption.js): without a
+  // plaintext header the file is either encrypted OR not a database, and SQLite
+  // does not say which. The alternative is an own key, so that a test can prove
+  // its structure in every language.
   backup_key_wrong: () => sentences(
     t('settings.backupRestoreErrorKeyWrong'),
     t('settings.backupRestoreErrorKeyRightButNotDb'),
@@ -121,43 +124,41 @@ export const REASON_TEXT = Object.freeze({
   ),
   backup_damaged: () => t('settings.backupRestoreErrorDamaged'),
   backup_unreadable: () => t('settings.backupRestoreErrorUnreadable'),
-  // Ohne Satz ueber den Schluessel: auch ein Klartext-Backup kann es treffen.
+  // No sentence about the key: a plaintext backup can be hit by this too.
   backup_corrupt: () => t('settings.backupRestoreErrorCorrupt'),
   restore_in_progress: () => t('settings.backupRestoreErrorInProgress'),
-  // Noch laufende Arbeit, der Restore hat nach seiner Frist aufgegeben (#1431).
+  // Work still running; the restore gave up after its deadline (#1431).
   restore_busy: () => t('settings.backupRestoreErrorBusy'),
-  // #1909: bis dahin nur als englischer Text des Servers.
+  // #1909: until then only as the server's English text.
   backup_file_empty: () => t('settings.backupRestoreErrorFileEmpty'),
   backup_not_yuvomi: () => t('settings.backupRestoreErrorNotYuvomi'),
   backup_newer_version: () => t('settings.backupRestoreErrorNewerVersion'),
 });
 
 /**
- * Text fuer die Fehlerbox nach einem gescheiterten Restore.
+ * Text for the error box after a failed restore.
  *
- * Der Server schreibt seine Auskunft englisch und ausfuehrlich (bis zu 944
- * Zeichen) - fuer das Log und die Kommandozeile. Im Dialog zaehlt der
- * `reason`: jeder bekannte Grund hat einen knappen, uebersetzten Text mit dem
- * naechsten Schritt, ein unbekannter den allgemeinen. Die Servermeldung wird
- * NICHT angehaengt; sie steht im Server-Log, und die Texte sagen das.
+ * The server writes its information in English and in detail (up to 944
+ * characters) - for the log and the command line. In the dialog the `reason`
+ * counts: every known reason has a brief, translated text with the next step;
+ * an unknown one gets the general text. The server message is NOT appended; it
+ * is in the server log, and the texts say so.
  *
- * Ohne bekannten `reason` nie die Servermeldung (#1909): jeder Fall, dessen
- * naechsten Schritt die Seite nennen muss (leere Datei, keine Yuvomi-Datenbank,
- * neuere Version), traegt seinen Grund. Der Rest geht durch errorSentence -
- * offline und Bremse haben dort ihren Satz -, sonst der allgemeine
- * Restore-Text, der auf das Server-Log zeigt.
- * @param {{ message?: string, data?: { reason?: string } } | undefined} err
- * @returns {string}
+ * Without a known `reason`, never the server message (#1909): every case whose
+ * next step the page must name (empty file, no Yuvomi database, newer version)
+ * carries its reason. The rest goes through errorSentence - offline and rate
+ * limiting have their sentence there -, otherwise the general restore text,
+ * which points to the server log.
  */
-export function restoreErrorText(err) {
+export function restoreErrorText(err: RestoreError | undefined): string {
   const reason = err?.data?.reason;
   return reason && Object.hasOwn(REASON_TEXT, reason)
     ? REASON_TEXT[reason](err)
     : errorSentence(err, 'settings.backupRestoreErrorGeneric');
 }
 
-/** Base64 der UTF-8-Bytes - so erwartet der Server `X-Backup-Key`. */
-export function encodeBackupKey(key) {
+/** Base64 of the UTF-8 bytes - this is how the server expects `X-Backup-Key`. */
+export function encodeBackupKey(key: string): string {
   const bytes = new TextEncoder().encode(key);
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);

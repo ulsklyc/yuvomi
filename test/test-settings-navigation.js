@@ -1240,7 +1240,7 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
   const dir = new URL('../public/settings/', import.meta.url);
   const files = [
     ...(await readdir(new URL('pages/', dir))).map((f) => `pages/${f}`),
-    'weather-location.js',
+    'weather-location.ts',
   ];
   const sources = Object.fromEntries(await Promise.all(files.map(async (f) => [f, await readFile(new URL(f, dir), 'utf8')])));
   const gefunden = [];
@@ -1254,7 +1254,7 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
       // R19: ein Schalter ist auch die Schalterzeile der Gruppe
       // (`settingSwitchRowHtml`, immer ein Schalter).
       const calls = [...body.matchAll(/(?:toggleRowHtml|settingSwitchRowHtml|switchRowHtml)\(\{[\s\S]*?\}\)/g)].map((c) => c[0])
-        .concat(/weatherLocationFieldsHtml\(/.test(body) ? [sources['weather-location.js']] : []);
+        .concat(/weatherLocationFieldsHtml\(/.test(body) ? [sources['weather-location.ts']] : []);
       for (const call of calls) {
         if (!/control: 'switch'|settingSwitchRowHtml\(|switchRowHtml\(/.test(call)) continue;
         gefunden.push(key);
@@ -4331,9 +4331,9 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // DMS, Speicher, API-Zugriff, Modul installieren, App-Name, Schichtplan- und
   // Aufgaben-Vorgaben, Feiertage, Wetter-Standort.
   const sheets = [
-    'pages/admin-backup.js', 'backup-key.js', 'pages/admin-immich.js', 'pages/documents-dms.js',
+    'pages/admin-backup.js', 'backup-key.ts', 'pages/admin-immich.js', 'pages/documents-dms.js',
     'pages/documents-storage.js', 'pages/admin-api.js', 'pages/modules-install.js', 'pages/admin-system.js',
-    'pages/personal-schedule.js', 'pages/personal-tasks.js', 'pages/modules-calendar.js', 'weather-location.js',
+    'pages/personal-schedule.js', 'pages/personal-tasks.js', 'pages/modules-calendar.js', 'weather-location.ts',
   ];
   for (const file of sheets) {
     const src = await readFile(new URL(`../public/settings/${file}`, import.meta.url), 'utf8');
@@ -4471,7 +4471,7 @@ test('Eigenes Modul hinzufuegen: adminOnly, am Ende, Fehler je reason lokalisier
   // Schalter-Toast die Install-Abbildung (PATCH enabled:true kann 409 busy und
   // 503 not_writable nennen, Review Runde 4).
   const activeSrc = await readFile(new URL('../public/settings/pages/modules-active.js', import.meta.url), 'utf8');
-  assert.match(activeSrc, /import \{ deleteErrorText, installErrorText \} from '\/settings\/module-install-errors\.js'/);
+  assert.match(activeSrc, /import \{ deleteErrorText, installErrorText \} from '\/settings\/module-install-errors\.ts'/);
   assert.match(activeSrc, /showToast\(error\?\.data\?\.reason \? deleteErrorText\(error\)/, 'Loeschen-Toast');
   assert.match(activeSrc, /showToast\(error\?\.data\?\.reason \? installErrorText\(error\)/, 'Schalter-Toast');
   assert.equal(installErrorText({ status: 400, data: { reason: 'new_thing', error: 'Server says' }, message: 'Server says' }),

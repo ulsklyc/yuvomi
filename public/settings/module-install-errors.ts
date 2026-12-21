@@ -1,21 +1,26 @@
 /**
- * Modul: Einstellungen - Meldungen zu Modul-Installation und -Loeschen
- * Zweck: Der Server nennt jeden Fehler mit einem stabilen `reason`
- *        (server/services/module-install.js, REASON_STATUS). Hier wird daraus
- *        ein Satz in der UI-Sprache - eine Stelle fuer beide Blaetter, die ihn
- *        zeigen: "Eigenes Modul hinzufuegen" und den Loeschen-Toast in
- *        "Aktive Module".
- * Abhaengigkeiten: /i18n.js
+ * Module: Settings - messages for module install and delete
+ * Purpose: The server names every error with a stable `reason`
+ *          (server/services/module-install.js, REASON_STATUS). Here it becomes
+ *          a sentence in the UI language - one place for both sheets that show
+ *          it: "Add own module" and the delete toast in "Active modules".
+ * Dependencies: /i18n.js, /utils/friendly-error.js.
  */
 
 import { formatTime, t } from '/i18n.js';
 import { errorSentence } from '/utils/friendly-error.js';
 
+type ApiError = {
+  status?: number;
+  message?: string;
+  data?: { reason?: string; error?: string; resetAt?: string };
+};
+
 /**
- * Stabile `reason`-Codes des Servers -> Meldung in der UI-Sprache. Literale
- * Schluessel, damit test:i18n jeden einzelnen sieht.
+ * Stable server `reason` codes -> message in the UI language. Literal keys,
+ * so that test:i18n sees each one.
  */
-const REASON_KEYS = Object.freeze({
+const REASON_KEYS: Record<string, string> = Object.freeze({
   bad_url: 'settings.installModuleErrorBadUrl',
   repo_not_found: 'settings.installModuleErrorRepoNotFound',
   ref_not_found: 'settings.installModuleErrorRefNotFound',
@@ -41,48 +46,47 @@ const REASON_KEYS = Object.freeze({
   busy: 'settings.installModuleErrorBusy',
   not_writable: 'settings.installModuleErrorNotWritable',
   not_a_module: 'settings.installModuleErrorNotAModule',
-  // Die beiden 403 dieser Routen: test:api fuehrt sie als Gruende, die diese
-  // Datei liest (REASONS_READ_BY_A_PAGE), und sucht sie hier in Anfuehrungszeichen.
-  // `module_web_install_disabled`: der Betreiber hat MODULES_ALLOW_WEB_INSTALL
-  // nicht gesetzt - das Blatt zeigt dann gar keine Knoepfe (installPageStatus);
-  // der Satz faengt eine Seite, die vor dem Umschalten geladen wurde.
+  // The two 403s of these routes: test:api runs them as reasons that this
+  // file reads (REASONS_READ_BY_A_PAGE), and searches for them here in quotes.
+  // `module_web_install_disabled`: the operator has not set MODULES_ALLOW_WEB_INSTALL -
+  // the sheet then shows no buttons at all (installPageStatus); the sentence
+  // catches a page that was loaded before the switch.
   'module_session_required':'settings.installModuleErrorSessionRequired',
   'module_web_install_disabled':'settings.installModuleErrorWebInstallDisabled',
-  // `not_web_installed` kommt seit Review Runde 4 von BEIDEN Install-Routen:
-  // modules/<id> liegt schon da, traegt aber keinen Installationsdatensatz
-  // (von Hand kopiert, vielleicht ein Checkout mit offener Arbeit) - der
-  // Server ersetzt ihn nicht (409, ohne `existing`), und das Blatt zeigt
-  // diesen Satz statt der Ersetzen-Rueckfrage. Der Satz hier sagt, was zu tun
-  // ist, um doch zu installieren; den Loeschen-Toast siehe DELETE_REASON_KEYS.
+  // `not_web_installed` has come from BOTH install routes since review round 4:
+  // modules/<id> is already there, but carries no install record (copied by
+  // hand, perhaps a checkout with unfinished work) - the server does not replace
+  // it (409, without `existing`), and the sheet shows this sentence instead of
+  // the replace prompt. The sentence here says what to do in order to install
+  // after all; for the delete toast see DELETE_REASON_KEYS.
   not_web_installed: 'settings.installModuleErrorNotWebInstalled',
-  // Nur beim Loeschen (modules-active.js, deleteErrorText). `bad_id` und
-  // `not_web_installed` bietet die Seite gar nicht erst an
-  // (isDeletableModule); kommen sie doch, etwa von einer aelteren offenen
-  // Seite, sollen sie lesbar sein.
+  // Only on delete (modules-active.js, deleteErrorText). The page does not offer
+  // `bad_id` and `not_web_installed` in the first place (isDeletableModule); should
+  // they arrive anyway, e.g. from an older open page, they must be readable.
   not_found: 'settings.moduleDeleteErrorNotFound',
   bad_id: 'settings.moduleDeleteErrorBadId',
 });
 
 /**
- * Dieselben Gruende beim Loeschen, bis auf einen: `not_web_installed` heisst
- * dort "entferne den Ordner auf dem Server", nicht "... und installiere dann
- * neu". Literaler Schluessel aus demselben Grund wie oben.
+ * The same reasons when deleting, with one exception: `not_web_installed` there
+ * means "remove the folder on the server", not "... and then install again".
+ * Literal key for the same reason as above.
  */
-const DELETE_REASON_KEYS = Object.freeze({
+const DELETE_REASON_KEYS: Record<string, string> = Object.freeze({
   ...REASON_KEYS,
   not_web_installed: 'settings.moduleDeleteErrorNotWebInstalled',
 });
 
-function errorText(error, keys) {
-  const reason = error?.data?.reason;
+function errorText(error: ApiError, keys: Record<string, string>): string {
+  const reason = error?.data?.reason as string;
   const serverText = typeof error?.data?.error === 'string' ? error.data.error : '';
   if (reason === 'bad_manifest') {
     return serverText
       ? t('settings.installModuleErrorBadManifest', { detail: serverText })
       : t('settings.installModuleErrorGeneric');
   }
-  // GitHubs Limit nennt, wann es zurueckgesetzt wird - als Uhrzeit des
-  // Betrachters ist das nuetzlicher als "spaeter".
+  // GitHub's limit names when it resets - as the viewer's local time that is more
+  // useful than "later".
   if (reason === 'rate_limited') {
     const resetAt = error?.data?.resetAt ? new Date(error.data.resetAt) : null;
     if (resetAt && !Number.isNaN(resetAt.getTime())) {
@@ -90,29 +94,29 @@ function errorText(error, keys) {
     }
   }
   if (keys[reason]) return t(keys[reason]);
-  // Ein 429 ohne bekannten reason (ein Proxy davor, ein aelterer Server) ist
-  // trotzdem "zu oft" - nicht "fehlgeschlagen".
+  // A 429 without a known reason (a proxy in front, an older server) still means
+  // "too often" - not "failed".
   if (error?.status === 429) return t('settings.installModuleErrorTooManyAttempts');
-  // Ein Grund ohne eigenen Satz (ein neuer am Server) oder gar keiner: der Satz
-  // der App - offline, keine Berechtigung, sonst der allgemeine dieser Stelle.
-  // Nie der Text des Servers oder des Browsers (#1909); den kennt nur
-  // `bad_manifest` oben, als Angabe zum Modul, nicht als Satz.
+  // A reason without its own sentence (a new one on the server) or no reason at
+  // all: the app's sentence - offline, no permission, otherwise the general one
+  // for this spot. Never the text of the server or of the browser (#1909); only
+  // `bad_manifest` above knows it, as a detail about the module, not as a sentence.
   return errorSentence(error, 'settings.installModuleErrorGeneric');
 }
 
 /**
- * Meldung zu einem fehlgeschlagenen Installieren (und zum Umschalten in
- * "Aktive Module": PATCH enabled:true kann `busy` und `not_writable` nennen,
- * dieselben Saetze wie beim Installieren). Bekannte `reason` lokalisiert;
- * `bad_manifest` nennt dazu den Grund des Loaders (englisch, aber konkret:
- * welches Feld fehlt). Unbekanntes bekommt den Satz der App (#1909), nie den
- * Text des Servers. Exportiert fuer die Tests und fuer modules-active.js.
+ * Message for a failed install (and for switching on in "Active modules": PATCH
+ * enabled:true can name `busy` and `not_writable`, the same sentences as for
+ * installing). Known `reason` values are localized; `bad_manifest` adds the
+ * reason from the loader (English, but concrete: which field is missing). Unknown
+ * ones get the app's sentence (#1909), never the server's text. Exported for the
+ * tests and for modules-active.js.
  */
-export function installErrorText(error) {
-  return errorText(error, REASON_KEYS);
+export function installErrorText(error: unknown): string {
+  return errorText(error as ApiError, REASON_KEYS);
 }
 
-/** Meldung zu einem fehlgeschlagenen Loeschen (Toast in "Aktive Module"). */
-export function deleteErrorText(error) {
-  return errorText(error, DELETE_REASON_KEYS);
+/** Message for a failed delete (toast in "Active modules"). */
+export function deleteErrorText(error: unknown): string {
+  return errorText(error as ApiError, DELETE_REASON_KEYS);
 }

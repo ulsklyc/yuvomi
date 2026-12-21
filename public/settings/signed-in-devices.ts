@@ -1,9 +1,11 @@
 /**
- * Modul: Angemeldete Geraete (Refs #255)
- * Zweck: Die Telefone mit nativem Client, die mit dem eigenen Konto angemeldet
- *        sind, und der Code, mit dem ein weiteres ohne Passwort hineinkommt. Ein
- *        Haushalt nur mit SSO hat kein Passwort, das jemand in eine App tippen
- *        koennte (docs/SPEC.md, signed-in devices).
+ * Module: Signed-in devices (refs #255)
+ * Purpose: The phones with a native client that are signed in with the own account,
+ *          and the code with which another one gets in without a password. A
+ *          household with SSO only has no password that somebody could type into an
+ *          app (docs/SPEC.md, signed-in devices).
+ * Dependencies: /api.js, /i18n.js, /components/modal.js, /utils/date-format.js,
+ * /utils/friendly-error.js, /utils/html.js.
  */
 
 import { api } from '/api.js';
@@ -13,63 +15,59 @@ import { clockText, dateTimeText } from '/utils/date-format.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { esc } from '/utils/html.js';
 
-/** Plattformen, die einen eigenen Namen tragen. Alles andere steht, wie es kommt. */
-const PLATFORM_LABELS = Object.freeze({ ios: 'iOS', android: 'Android' });
+type SignedInDevice = { id: number; name: string; platform: string; last_used_at: string | null; current?: boolean };
+
+/** Platforms that carry a name of their own. Everything else is shown as it comes. */
+const PLATFORM_LABELS: Record<string, string> = Object.freeze({ ios: 'iOS', android: 'Android' });
 
 /**
- * Zum Abtippen in Fuenfergruppen, wie die App ihn zeigt ("ACDEF GHJK3"). Der
- * Server ignoriert Leerzeichen; die Laenge entscheidet er, deshalb wird nichts
- * abgeschnitten.
- * @param {string} code
- * @returns {string}
+ * For typing in groups of five, as the app shows it ("ACDEF GHJK3"). The server
+ * ignores spaces; it decides the length, therefore nothing is cut off.
  */
-export function groupPairingCode(code) {
+export function groupPairingCode(code: string): string {
   return String(code || '').replace(/[\s-]/g, '').toUpperCase().match(/.{1,5}/g)?.join(' ') ?? '';
 }
 
 /**
- * Fuenf Minuten, wie `DEVICE_PAIRING_CODE_TTL_MS` im Server
+ * Five minutes, like `DEVICE_PAIRING_CODE_TTL_MS` in the server
  * (server/services/device-pairing.js).
  */
 export const PAIRING_CODE_TTL_MS = 5 * 60 * 1000;
 
 /**
- * Wann der Code hier als abgelaufen gilt: fuenf Minuten ab Empfang. NICHT
- * `expires_at` gegen die Uhr dieses Geraets - geht sie vor, stuende ein frischer
- * Code sofort als abgelaufen da. Ob er gilt, entscheidet ohnehin der Server beim
- * Einloesen; die Seite zeigt ihn hoechstens die Laufzeit einer Antwort zu lange.
- * @param {number} receivedAt
- * @returns {number}
+ * When the code counts as expired here: five minutes from receipt. NOT
+ * `expires_at` against this device's clock - if that runs fast, a fresh code
+ * would immediately appear expired. Whether it is valid is decided anyway by the
+ * server when it is redeemed; the page at most shows it for the duration of one
+ * response too long.
  */
-export function pairingDeadline(receivedAt) {
+export function pairingDeadline(receivedAt: number): number {
   return receivedAt + PAIRING_CODE_TTL_MS;
 }
 
 /**
- * Die Geraete, die seit der letzten Liste dazukamen. Waehrend ein Code offen
- * ist, nennt die Seite sie sofort: `yuvomi://` ist nicht exklusiv, eine fremde
- * App koennte den Link abfangen und selbst einloesen (ADR 0001 in yuvomi-ios).
- * Ein Name, den niemand erwartet, faellt so auf, solange er sich abmelden laesst.
+ * The devices that were added since the last list. While a code is open, the page
+ * names them at once: `yuvomi://` is not exclusive, a foreign app could intercept
+ * the link and redeem it itself (ADR 0001 in yuvomi-ios). A name nobody expects
+ * stands out this way, as long as it can be signed out.
  */
-export function newDevices(before, after) {
+export function newDevices<T extends { id: number }>(before: Array<{ id: number }>, after: T[]): T[] {
   const known = new Set(before.map((device) => device.id));
   return after.filter((device) => !known.has(device.id));
 }
 
-function lastUsedText(value, when) {
+function lastUsedText(value: string | null, when: (date: Date) => string): string {
   const date = value ? new Date(value) : null;
   if (!date || Number.isNaN(date.getTime())) return t('settings.devicesNeverUsed');
   return `${t('settings.devicesLastUsed')}: ${when(date)}`;
 }
 
 /**
- * Die Zeilen der Liste. Ein Knopf je Zeile, und der meldet ab: ein Geraet, das
- * nicht mehr gilt, liefert `GET /auth/devices` gar nicht erst.
- * @param {Array<{ id: number, name: string, platform: string, last_used_at: string|null, current?: boolean }>} list
- * @param {{ when?: (date: Date) => string }} [options] wie ein Zeitpunkt geschrieben wird
- * @returns {string}
+ * The rows of the list. One button per row, and it signs out: a device that no
+ * longer applies is not returned by `GET /auth/devices` at all.
+ * @param [options] how a point in time is written
  */
-export function devicesListHtml(list, { when = dateTimeText } = {}) {
+export function devicesListHtml(list: SignedInDevice[], { when = dateTimeText }: { when?: (date: Date) => string } = {}): string {
   if (!list.length) return `<li class="form-hint">${esc(t('settings.devicesEmpty'))}</li>`;
   return list.map((device) => {
     const platform = PLATFORM_LABELS[device.platform] ?? device.platform;
@@ -91,12 +89,11 @@ export function devicesListHtml(list, { when = dateTimeText } = {}) {
 }
 
 /**
- * Die Karte im Konto-Blatt. Liste und Kopplung fuellt `bindSignedInDevices()`:
- * die Seite steht, bevor `GET /auth/devices` antwortet, und ein Ausfall dort
- * kostet nur diese Karte.
- * @returns {string}
+ * The card in the account sheet. `bindSignedInDevices()` fills the list and the
+ * pairing: the page stands before `GET /auth/devices` answers, and a failure there
+ * costs only this card.
  */
-export function signedInDevicesCardHtml() {
+export function signedInDevicesCardHtml(): string {
   return `
       <div class="settings-card settings-devices" id="signed-in-devices">
         <h3 class="settings-card__title">${t('settings.devicesTitle')}</h3>
@@ -125,45 +122,45 @@ export function signedInDevicesCardHtml() {
       </div>`;
 }
 
-/** Wie oft die Liste nachsieht, solange ein Code offen ist. */
+/** How often the list is checked while a code is open. */
 const PAIRING_POLL_MS = 4000;
 
 /**
- * Loest den Sichtbarkeits-Lauscher der vorigen Karte. Das Konto-Blatt zeichnet
- * sich neu (zweiter Faktor, "Erneut versuchen"), und ohne das hielte jeder
- * Lauf eine tote Karte samt Closure fest.
+ * Releases the visibility listener of the previous card. The account sheet redraws
+ * itself (second factor, "Try again"), and without this every run would hold a
+ * dead card including its closure.
  */
-let detachPrevious = null;
+let detachPrevious: (() => void) | null = null;
 
 /**
- * Liste, Abmelden und Kopplung. Laeuft, solange die Karte im Dokument haengt:
- * jeder Takt fragt zuerst `isConnected`, ein Wechsel des Blatts beendet ihn.
- * @param {HTMLElement} container das Konto-Blatt
+ * List, sign-out and pairing. Runs as long as the card is in the document: every
+ * tick first checks `isConnected`; a change of sheet ends it.
+ * @param container the account sheet
  */
-export function bindSignedInDevices(container) {
-  const card = container.querySelector('#signed-in-devices');
+export function bindSignedInDevices(container: HTMLElement) {
+  const card = container.querySelector<HTMLElement>('#signed-in-devices');
   if (!card) return;
-  const list = card.querySelector('#devices-list');
-  const errorBox = card.querySelector('#devices-error');
-  const panel = card.querySelector('#device-pairing');
-  const body = card.querySelector('#device-pairing-body');
-  const status = card.querySelector('#device-pairing-status');
-  const pairButton = card.querySelector('#device-pair-btn');
-  // `known` gilt erst als Vergleich, wenn die Liste einmal geladen ist: davor
-  // waere jedes vorhandene Geraet "gerade angemeldet".
-  let known = null;
+  const list = card.querySelector<HTMLElement>('#devices-list')!;
+  const errorBox = card.querySelector<HTMLElement>('#devices-error')!;
+  const panel = card.querySelector<HTMLElement>('#device-pairing')!;
+  const body = card.querySelector<HTMLElement>('#device-pairing-body')!;
+  const status = card.querySelector<HTMLElement>('#device-pairing-status')!;
+  const pairButton = card.querySelector<HTMLButtonElement>('#device-pair-btn')!;
+  // `known` counts as a comparison only once the list has loaded: before that every
+  // existing device would be "just signed in".
+  let known: SignedInDevice[] | null = null;
   let shown = '';
-  let pairing = null; // { deadline, timer }
+  let pairing: { deadline: number; timer: number; joined?: string } | null = null;
   let ticking = false;
 
-  const showError = (message) => {
+  const showError = (message: string) => {
     errorBox.textContent = message;
     errorBox.hidden = false;
   };
 
-  // Nur neu zeichnen, was sich geaendert hat: der Takt fragt alle vier Sekunden,
-  // und ein ersetzter Knopf naehme den Tastaturfokus mit.
-  const fill = (items) => {
+  // Only redraw what has changed: the tick asks every four seconds, and a replaced
+  // button would take the keyboard focus with it.
+  const fill = (items: SignedInDevice[]) => {
     known = items;
     const next = JSON.stringify(items);
     if (next === shown) return;
@@ -174,7 +171,7 @@ export function bindSignedInDevices(container) {
     window.lucide?.createIcons({ el: list });
   };
 
-  const fetchDevices = async () => (await api.get('/auth/devices'))?.data ?? [];
+  const fetchDevices = async (): Promise<SignedInDevice[]> => (await api.get('/auth/devices'))?.data ?? [];
 
   const load = async () => {
     try {
@@ -191,22 +188,21 @@ export function bindSignedInDevices(container) {
     pairing = null;
   };
 
-  const joinedSentence = (device) => t('settings.devicesPairJoined', {
+  const joinedSentence = (device: SignedInDevice) => t('settings.devicesPairJoined', {
     name: device.name, platform: PLATFORM_LABELS[device.platform] ?? device.platform,
   });
 
-  // Ein Takt: hat sich ein Geraet angemeldet, und ist der Code abgelaufen?
-  // Ein neues Geraet beweist nicht, dass DIESER Code verbraucht ist (es kann sich
-  // auch mit Passwort angemeldet haben): die Meldung nennt es, der Code bleibt
-  // bis zu seinem Ende stehen. Vor "abgelaufen" fragt der Takt die Liste noch
-  // einmal, sonst fehlte ein Geraet, das nach dem letzten Takt kam oder waehrend
-  // die Seite im Hintergrund schlief. Fehler beim Nachsehen bleiben still, der
-  // naechste Takt fragt neu.
+  // One tick: has a device signed in, and has the code expired? A new device does
+  // not prove that THIS code has been used up (it may also have signed in with a
+  // password): the message names it, the code stays until its end. Before "expired"
+  // the tick asks the list once more, otherwise a device that came after the last
+  // tick, or while the page slept in the background, would be missing. Errors while
+  // checking stay silent; the next tick asks again.
   const tick = async () => {
     if (!card.isConnected) return stopPairing();
     if (!pairing || ticking) return undefined;
     const current = pairing;
-    let items;
+    let items: SignedInDevice[] | null;
     ticking = true;
     try {
       items = await fetchDevices();
@@ -237,34 +233,34 @@ export function bindSignedInDevices(container) {
     pairButton.setAttribute('aria-disabled', 'true');
     errorBox.hidden = true;
     try {
-      // Erst die Liste: ein Geraet, das sich seit dem letzten Takt angemeldet
-      // hat, gehoert zum alten Code und darf nicht als Antwort auf den neuen gelten.
-      // Der alte Takt laeuft weiter, bis der neue Code da ist: scheitert die
-      // Anfrage, bleibt der alte Code sichtbar und muss weiter ablaufen koennen.
+      // First the list: a device that signed in since the last tick belongs to the
+      // old code and must not count as an answer to the new one. The old tick keeps
+      // running until the new code is there: if the request fails, the old code stays
+      // visible and must be able to keep expiring.
       await load();
       const { data } = await api.post('/auth/devices/pair', { server: window.location.origin });
       stopPairing();
       const deadline = pairingDeadline(Date.now());
-      // Das Bild entsteht erst mit dem Code: ein <img> ohne Quelle im Markup
-      // waere ein kaputtes Bild, sobald jemand die Mulde frueher zeigt.
+      // The image is created only with the code: an <img> without a source in the
+      // markup would be a broken image as soon as someone shows the panel earlier.
       const qr = document.createElement('img');
       qr.src = data.qr;
       qr.alt = t('settings.devicesPairQrAlt');
       qr.width = 200;
       qr.height = 200;
-      card.querySelector('#device-pairing-qr').replaceChildren(qr);
-      card.querySelector('#device-pairing-code').textContent = groupPairingCode(data.code);
-      card.querySelector('#device-pairing-open').href = data.link;
-      card.querySelector('#device-pairing-expiry').textContent = t('settings.devicesPairValidUntil', { time: clockText(new Date(deadline)) });
+      card.querySelector<HTMLElement>('#device-pairing-qr')!.replaceChildren(qr);
+      card.querySelector<HTMLElement>('#device-pairing-code')!.textContent = groupPairingCode(data.code);
+      card.querySelector<HTMLAnchorElement>('#device-pairing-open')!.href = data.link;
+      card.querySelector<HTMLElement>('#device-pairing-expiry')!.textContent = t('settings.devicesPairValidUntil', { time: clockText(new Date(deadline)) });
       status.textContent = '';
       body.hidden = false;
       panel.hidden = false;
       pairButton.textContent = t('settings.devicesPairNewCode');
       pairing = { deadline, timer: setInterval(tick, PAIRING_POLL_MS) };
-    } catch (error) {
-      // Personal und Gaeste melden sich an, bekommen aber kein Geraet
-      // (`mayHaveDevice()` in server/auth.js). Der Grund steht woertlich hier,
-      // weil test:api die 403-Gruende in der Seite sucht, die sie liest.
+    } catch (error: any) {
+      // Staff and guests sign in, but get no device (`mayHaveDevice()` in
+      // server/auth.js). The reason stands here verbatim, because test:api searches
+      // the 403 reasons in the page that reads them.
       showError(error?.data?.reason === 'not_a_household_member'
         ? t('settings.devicesPairNotMember')
         : errorSentence(error, 'settings.devicesPairError'));
@@ -273,10 +269,10 @@ export function bindSignedInDevices(container) {
     }
   });
 
-  // Ein Abmelden hat kein Rueckgaengig: das Credential ist danach tot, das
-  // Geraet muss neu gekoppelt werden. Deshalb die Rueckfrage vorab.
+  // A sign-out cannot be undone: the credential is dead afterwards, the device has
+  // to be paired again. Hence the prompt beforehand.
   list.addEventListener('click', async (event) => {
-    const button = event.target.closest('[data-revoke-device]');
+    const button = (event.target as Element).closest<HTMLElement>('[data-revoke-device]');
     if (!button) return;
     const id = Number(button.dataset.revokeDevice);
     const name = button.dataset.name;
@@ -290,23 +286,22 @@ export function bindSignedInDevices(container) {
       fill((known ?? []).filter((device) => device.id !== id));
       refocusAfterRender();
       window.yuvomi?.showToast(t('settings.devicesRevokedToast', { name }), 'default');
-    } catch (error) {
+    } catch (error: any) {
       window.yuvomi?.showToast(errorSentence(error), 'danger');
       load();
     }
   });
 
-  // Wer auf demselben Telefon "In der App oeffnen" tippt, kommt danach hierher
-  // zurueck: dann soll das Geraet schon in der Liste stehen.
+  // Whoever taps "Open in the app" on the same phone comes back here afterwards:
+  // then the device should already be in the list.
   const onVisible = () => {
     if (!card.isConnected) return detach();
     if (document.visibilityState === 'visible') (pairing ? tick() : load());
     return undefined;
   };
-  // "Auf anderen Geraeten abmelden", ein neues Passwort und das Einschalten der
-  // Zwei-Faktor-Anmeldung widerrufen alle Geraete und entwerten den offenen Code
-  // (`invalidateUserSessions()` in server/auth.js): der Code verschwindet, die
-  // Liste kommt neu.
+  // "Sign out on other devices", a new password and switching on two-factor sign-in
+  // revoke all devices and void the open code (`invalidateUserSessions()` in
+  // server/auth.js): the code disappears, the list is fetched anew.
   const onOtherSessionsEnded = () => {
     if (!card.isConnected) return detach();
     stopPairing();

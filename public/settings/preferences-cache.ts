@@ -1,26 +1,25 @@
 import { api } from '/api.js';
 
 /**
- * Geteilter Preferences-Zugriff für die Settings-Blätter.
+ * Shared preferences access for the settings sheets.
  *
- * Neun Blätter holten `GET /preferences` jeweils selbst; fünf Blattwechsel
- * kosteten fünf identische Requests (Critique 2026-07-27). Der Cache hält den
- * laufenden Request, nicht dessen Ergebnis - parallele Aufrufer teilen sich
- * damit dieselbe Antwort, und ein Fehler verwirft ihn wieder, statt eine
- * kaputte Antwort festzuhalten.
+ * Nine sheets each fetched `GET /preferences` themselves; five sheet switches
+ * cost five identical requests (Critique 2026-07-27). The cache holds the
+ * pending request, not its result - parallel callers share the same response,
+ * and an error discards it again instead of keeping a broken response.
  *
- * Gültigkeitsbereich ist ein Settings-Besuch: `resetPreferencesCache()` läuft
- * beim Mounten einer frischen Shell. Schreibende Stellen ausserhalb der
- * Settings (z. B. die Widget-Konfiguration im Dashboard) sind damit abgedeckt,
- * weil der Weg dorthin und zurück die Shell neu montiert.
+ * Scope is one settings visit: `resetPreferencesCache()` runs when a fresh
+ * shell mounts. Write paths outside the settings (e.g. the widget configuration
+ * on the dashboard) are covered as well, because the way there and back
+ * remounts the shell.
  */
-let pending = null;
+let pending: Promise<any> | null = null;
 
 export function resetPreferencesCache() {
   pending = null;
 }
 
-export function getPreferences() {
+export function getPreferences(): Promise<any> {
   if (!pending) {
     pending = api.get('/preferences')
       .then((response) => response?.data ?? {})
@@ -33,11 +32,11 @@ export function getPreferences() {
 }
 
 /**
- * Schreibt Preferences und verwirft den Cache. Bewusst kein Zusammenführen der
- * Antwort: `PUT /preferences` liefert einen anderen, kleineren Ausschnitt als
- * `GET` - ihn als Cache zu setzen würde Felder verschwinden lassen.
+ * Writes preferences and discards the cache. Deliberately no merging of the
+ * response: `PUT /preferences` returns a different, smaller excerpt than
+ * `GET` - setting it as the cache would make fields disappear.
  */
-export async function savePreferences(patch) {
+export async function savePreferences(patch: Record<string, unknown>) {
   try {
     return await api.put('/preferences', patch);
   } finally {

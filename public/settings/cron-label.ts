@@ -1,17 +1,16 @@
 /**
- * Modul: Einstellungen (Settings) — Cron-Ausdruck in Klartext
- * Zweck: `BACKUP_SCHEDULE` ist eine freie Cron-Zeile aus der Umgebung. Sie roh
- *        anzuzeigen ("0 2 * * *") verlangt vom Betreiber, Cron zu lesen; die
- *        Administrationsseite nennt daher zuerst den Zeitpunkt und führt den
- *        Ausdruck nur als Beleg mit.
- * Abhängigkeiten: /i18n.js, /utils/timezone.js
+ * Module: Settings - cron expression in plain text
+ * Purpose: `BACKUP_SCHEDULE` is a free cron line from the environment. Showing it raw
+ *          ("0 2 * * *") requires the operator to read cron; the administration page
+ *          therefore names the time first and only shows the expression as proof.
+ * Dependencies: /i18n.js, /shared/timezone.js.
  *
- * ZWEI ZONEN, EINE UHRZEIT. Der Cron läuft in der Zone des Servers (`TZ`,
- * sonst UTC), die Karte zeigt "Nächstes Backup" in der Haushaltszone. Der Satz
- * liest seine Uhrzeit deshalb nicht aus dem Ausdruck, sondern aus dem
- * tatsächlichen nächsten Lauf (`nextRun`), umgerechnet mit denselben Helfern
- * wie jeder andere Zeitpunkt der App (`zonedFields`). Wo das keine Aussage für
- * jeden Lauf ergibt, gibt es keinen Satz, und der Ausdruck steht da.
+ * TWO ZONES, ONE TIME. The cron runs in the server's zone (`TZ`, otherwise UTC),
+ * the card shows "Next backup" in the household zone. The sentence therefore does
+ * not read its time from the expression, but from the actual next run (`nextRun`),
+ * converted with the same helpers as any other point in time of the app
+ * (`zonedFields`). Where that gives no statement for every run, there is no
+ * sentence, and the expression stands there.
  */
 
 import { t, formatTime, getLocale } from '/i18n.js';
@@ -21,24 +20,20 @@ const NUMBER = /^\d+$/;
 const STEP = /^\*\/(\d+)$/;
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
-const pad2 = (n) => String(n).padStart(2, '0');
+const pad2 = (n: number) => String(n).padStart(2, '0');
 
-// Cron zählt Wochentage ab Sonntag und lässt 7 als zweiten Sonntag zu.
-// node-cron nimmt Kurz- und Langnamen in jeder Schreibung (`sun`, `Sunday`).
+// Cron counts weekdays from Sunday and accepts 7 as a second Sunday.
+// node-cron accepts short and long names in any spelling (`sun`, `Sunday`).
 const WEEKDAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 /**
- * Der EINE Wochentag eines Felds, 0 (Sonntag) bis 6, oder null.
+ * The ONE weekday of a field, 0 (Sunday) to 6, or null.
  *
- * DAS GANZE FELD MUSS DER TAG SEIN: `mon-fri` und `mon,wed,fri` fangen mit
- * einem Namen an, laufen aber an mehreren Tagen. Am Anfang abgeschnitten,
- * stand dort "Jeden Montag", und "überfällig" maß an sieben Tagen statt an
- * einem.
- *
- * @param {string} field
- * @returns {number | null}
+ * THE WHOLE FIELD MUST BE THE DAY: `mon-fri` and `mon,wed,fri` start with a name,
+ * but run on several days. Cut off at the start, it said "Every Monday" there, and
+ * "overdue" measured against seven days instead of one.
  */
-function parseWeekday(field) {
+function parseWeekday(field: string): number | null {
   if (NUMBER.test(field)) {
     const value = Number(field);
     return value >= 0 && value <= 7 ? value % 7 : null;
@@ -48,32 +43,31 @@ function parseWeekday(field) {
   return index === -1 ? null : index;
 }
 
-function timeLabel(hour, minute) {
-  // Als reine Uhrzeit, nicht als Date: ein Zeitplan ist Wanduhrzeit, und ein
-  // Date waere ein Zeitpunkt, den eine gesetzte Haushaltszone verschoebe.
+function timeLabel(hour: number, minute: number) {
+  // As a plain time, not as a Date: a schedule is wall-clock time, and a Date would
+  // be a point in time that a set household zone would shift.
   return formatTime(`${pad2(hour)}:${pad2(minute)}`);
 }
 
-function weekdayLabel(dow) {
-  // 2000-01-02 war ein Sonntag: +dow trifft jeden Wochentag ohne Zeitzonenrechnung.
+function weekdayLabel(dow: number) {
+  // 2000-01-02 was a Sunday: +dow hits every weekday without time zone arithmetic.
   const date = new Date(2000, 0, 2 + dow);
   return new Intl.DateTimeFormat(getLocale(), { weekday: 'long' }).format(date);
 }
 
 /**
- * Das erkannte Muster eines Cron-Ausdrucks. EINE Zerlegung für den Klartext
- * und für den Abstand zweier Läufe: was der Satz "Täglich um 02:00" nennt, ist
- * dann auch das, woran die Backup-Karte "überfällig" misst. Alles außerhalb
- * der vier Muster (Listen, Bereiche, Monatsfelder) ist null.
- *
- * @typedef {{ kind: 'hourly', count: number, minute: number }
- *   | { kind: 'daily', hour: number, minute: number }
- *   | { kind: 'weekly', weekday: number, hour: number, minute: number }
- *   | { kind: 'monthly', day: number, hour: number, minute: number }} CronPattern
- * @param {unknown} expression
- * @returns {CronPattern | null}
+ * The recognized pattern of a cron expression. ONE decomposition for the plain
+ * text and for the interval between two runs: what the sentence "Daily at 02:00"
+ * names is then also what the backup card measures "overdue" against. Everything
+ * outside the four patterns (lists, ranges, month fields) is null.
  */
-function parseCronSchedule(expression) {
+type CronPattern =
+  | { kind: 'hourly'; count: number; minute: number }
+  | { kind: 'daily'; hour: number; minute: number }
+  | { kind: 'weekly'; weekday: number; hour: number; minute: number }
+  | { kind: 'monthly'; day: number; hour: number; minute: number };
+
+function parseCronSchedule(expression: unknown): CronPattern | null {
   const fields = String(expression ?? '').trim().split(/\s+/);
   if (fields.length !== 5) return null;
 
@@ -105,14 +99,10 @@ function parseCronSchedule(expression) {
 }
 
 /**
- * Trifft der nächste Lauf in der Zone des Servers die Uhrzeit und den Tag des
- * Ausdrucks? Wenn nicht, gehört er nicht zu diesem Zeitplan.
- * @param {CronPattern} pattern
- * @param {number} ms
- * @param {string} serverZone
- * @returns {boolean}
+ * Does the next run in the server's zone hit the time and day of the expression?
+ * If not, it does not belong to this schedule.
  */
-function matchesServerClock(pattern, ms, serverZone) {
+function matchesServerClock(pattern: CronPattern, ms: number, serverZone: string): boolean {
   const f = zonedFields(ms, serverZone);
   if (!f || f.minute !== pattern.minute) return false;
   if (pattern.kind === 'hourly') return f.hour % pattern.count === 0;
@@ -123,18 +113,14 @@ function matchesServerClock(pattern, ms, serverZone) {
 }
 
 /**
- * Der Lauf nach `ms`, so wie der Cron ihn rechnet: eine Wanduhrzeit der
- * Serverzone, als Zeitpunkt. null, wenn es diese Wanduhrzeit dort nicht oder
- * doppelt gibt (Umstellung) - dann ist keine Aussage sicher.
- * @param {CronPattern} pattern
- * @param {number} ms
- * @param {string} serverZone
- * @returns {number | null}
+ * The run after `ms`, as the cron computes it: a wall-clock time in the server
+ * zone, as a point in time. null if that wall-clock time does not exist there, or
+ * exists twice (switchover) - then no statement is safe.
  */
-function followingRunMs(pattern, ms, serverZone) {
+function followingRunMs(pattern: CronPattern, ms: number, serverZone: string): number | null {
   const f = zonedFields(ms, serverZone);
   if (!f) return null;
-  // Kalenderrechnung auf Date.UTC: nur Felder, keine Zone.
+  // Calendar arithmetic on Date.UTC: fields only, no zone.
   let day = Date.UTC(f.year, f.month - 1, f.day);
   let hour = f.hour;
   if (pattern.kind === 'hourly') {
@@ -145,8 +131,7 @@ function followingRunMs(pattern, ms, serverZone) {
   } else if (pattern.kind === 'weekly') {
     day += 7 * DAY_MS;
   } else {
-    // Der nächste Monat, der diesen Tag hat: höchstens zwei weiter (31. Januar
-    // -> 31. März).
+    // The next month that has this day: at most two ahead (31 January -> 31 March).
     const next = [1, 2]
       .map((step) => new Date(Date.UTC(f.year, f.month - 1 + step, pattern.day)))
       .find((date) => date.getUTCDate() === pattern.day);
@@ -160,12 +145,9 @@ function followingRunMs(pattern, ms, serverZone) {
 }
 
 /**
- * Das Muster eines Laufs in der Haushaltszone, oder null.
- * @param {CronPattern} pattern
- * @param {number} ms
- * @returns {CronPattern | null}
+ * The pattern of a run in the household zone, or null.
  */
-function localPatternAt(pattern, ms) {
+function localPatternAt(pattern: CronPattern, ms: number): CronPattern | null {
   const f = zonedFields(ms);
   if (!f) return null;
   if (pattern.kind === 'hourly') return { kind: 'hourly', count: pattern.count, minute: f.minute };
@@ -185,44 +167,38 @@ function localPatternAt(pattern, ms) {
 }
 
 /**
- * Das Muster in der Haushaltszone, abgelesen am nächsten Lauf, oder null.
+ * The pattern in the household zone, read from the next run, or null.
  *
- * - Uhrzeit (und beim Stundenintervall die Minute) ist die des nächsten Laufs
- *   in der Haushaltszone, auch bei Zonen mit halber Stunde (+05:30).
- * - Wochen- und Monatstag kippen mit, wenn der Lauf über Mitternacht rutscht.
- *   Keine Zone verschiebt weiter als einen Tag; ein nächster Lauf, der weiter
- *   weg liegt, gehört nicht zu diesem Ausdruck.
- * - Ein Monatstag kippt nur, wo es Ausgangs- und Zieltag in jedem Monat gibt
- *   (1.-28.). Der 31. um 23:00 UTC ist in Berlin der 1. - aber nur nach
- *   Monaten mit 31 Tagen.
- * - Der Satz muss auch für den Lauf danach stimmen. Den rechnet diese Datei
- *   so, wie der Cron es tut - eine Wanduhrzeit der Serverzone -, und liest ihn
- *   in der Haushaltszone. Nennt er eine andere Uhrzeit (oder einen anderen
- *   Tag), stellt eine der beiden Zonen vorher um und die andere nicht: null.
+ * - The time (and for the hourly interval the minute) is that of the next run in
+ *   the household zone, also in zones with a half-hour offset (+05:30).
+ * - Weekday and day of the month tip over if the run slips past midnight. No zone
+ *   shifts further than one day; a next run that lies further away does not belong
+ *   to this expression.
+ * - A day of the month tips only where there is a source and target day in every
+ *   month (1st-28th). The 31st at 23:00 UTC is the 1st in Berlin - but only after
+ *   months with 31 days.
+ * - The sentence must also hold for the run after that. This file computes that one
+ *   the way the cron does - a wall-clock time of the server zone - and reads it in
+ *   the household zone. If it names another time (or another day), one of the two
+ *   zones switches its clocks before it and the other does not: null.
  *
- * AM FOLGELAUF, NICHT AN EINEM MESSPUNKT. Ein Punkt einen Abstand weiter
- * übersprang Lagen, die nur dazwischen gelten: ein Monatslauf am 29. liegt
- * 62 Tage weit, und zwischen New York und Berlin weicht der Abstand drei
- * Wochen im Frühjahr und eine im Herbst ab. Der 29.10.2026 ist in Berlin
- * 07:00, der 29.09. und der 30.11. aber 08:00.
+ * ON THE FOLLOWING RUN, NOT AT A MEASURING POINT. A point one interval further
+ * skipped situations that apply only in between: a monthly run on the 29th lies 62
+ * days apart, and between New York and Berlin the interval differs by three weeks
+ * in spring and one in autumn. 29.10.2026 is 07:00 in Berlin, but 29.09. and 30.11.
+ * are 08:00.
  *
- * GLEICHE FELDER SIND KEINE GLEICHE ZONE. Ein UTC-Server und ein Haushalt in
- * London nennen im Winter dieselbe Uhrzeit, nach der Umstellung nicht mehr.
- * Deshalb zählt die Zone, die der Server nennt (`scheduler.timezone`). Nennt
- * er keine (älterer Server, neue Oberfläche aus dem Cache), gilt UTC, der
- * Standard des Schedulers.
- *
- * @param {CronPattern} pattern
- * @param {unknown} nextRun
- * @param {unknown} serverZone
- * @returns {CronPattern | null}
+ * SAME FIELDS ARE NOT THE SAME ZONE. A UTC server and a household in London name
+ * the same time in winter, but not after the switchover. Therefore the zone the
+ * server names (`scheduler.timezone`) counts. If it names none (older server, new
+ * interface from the cache), UTC applies, the scheduler's default.
  */
-function householdPattern(pattern, nextRun, serverZone) {
+function householdPattern(pattern: CronPattern, nextRun: unknown, serverZone: unknown): CronPattern | null {
   if (typeof nextRun !== 'string' || !nextRun) return null;
   const ms = Date.parse(nextRun);
   if (Number.isNaN(ms)) return null;
   const known = isValidTimeZone(serverZone);
-  const server = known ? /** @type {string} */ (serverZone) : 'UTC';
+  const server = known ? (serverZone as string) : 'UTC';
   if (known && !matchesServerClock(pattern, ms, server)) return null;
 
   const local = localPatternAt(pattern, ms);
@@ -234,18 +210,17 @@ function householdPattern(pattern, nextRun, serverZone) {
 }
 
 /**
- * Übersetzt die geläufigen Backup-Rhythmen in einen Satz in der Haushaltszone.
- * Alles darüber hinaus (Listen, Bereiche, Monatsfelder) liefert null - dort
- * bleibt der Ausdruck selbst die ehrlichste Auskunft. Ebenso ohne `nextRun`
- * (kein laufender Zeitplan): ohne ihn wüsste der Satz nicht, in welcher Zone
- * sein "02:00" gilt.
+ * Translates the common backup rhythms into a sentence in the household zone.
+ * Everything beyond that (lists, ranges, month fields) yields null - there the
+ * expression itself is the most honest information. Likewise without `nextRun` (no
+ * running schedule): without it the sentence would not know in which zone its
+ * "02:00" applies.
  *
- * @param {unknown} expression
- * @param {unknown} nextRun Der nächste Lauf als ISO-Zeitpunkt (`scheduler.nextRun`)
- * @param {unknown} [serverZone] Die Zone des Crons (`scheduler.timezone`); fehlt sie, gilt UTC
- * @returns {string | null}
+ * @param expression
+ * @param nextRun The next run as an ISO point in time (`scheduler.nextRun`)
+ * @param [serverZone] The zone of the cron (`scheduler.timezone`); if it is missing, UTC applies
  */
-export function formatCronSchedule(expression, nextRun, serverZone) {
+export function formatCronSchedule(expression: unknown, nextRun: unknown, serverZone?: unknown): string | null {
   const parsed = parseCronSchedule(expression);
   if (!parsed) return null;
   const pattern = householdPattern(parsed, nextRun, serverZone);
@@ -267,28 +242,20 @@ export function formatCronSchedule(expression, nextRun, serverZone) {
 }
 
 /**
- * Der längste Abstand zwischen zwei Läufen eines erkannten Zeitplans, in
- * Millisekunden; null für alles, was `formatCronSchedule` auch nicht nennt.
+ * The longest interval between two runs of a recognized schedule, in
+ * milliseconds; null for everything that `formatCronSchedule` does not name either.
  *
- * DER LÄNGSTE, NICHT DER ÜBLICHE: wer hieran "überfällig" misst, darf nie zu
- * früh warnen. Ein Monat zählt deshalb 31 Tage. Ein Lauf am 29., 30. oder 31.
- * fällt in kurzen Monaten aus (Cron holt ihn nicht nach), der Abstand reicht
- * dann über zwei Monate: höchstens 61 Tage (31. Oktober bis 31. Dezember),
- * hier 62.
- *
- * @param {unknown} expression
- * @returns {number | null}
+ * THE LONGEST, NOT THE USUAL ONE: whoever measures "overdue" against this must
+ * never warn too early. A month therefore counts as 31 days. A run on the 29th, 30th
+ * or 31st drops out in short months (cron does not catch it up), and the interval
+ * then spans two months: at most 61 days (31 October to 31 December), here 62.
  */
-export function cronScheduleIntervalMs(expression) {
+export function cronScheduleIntervalMs(expression: unknown): number | null {
   const pattern = parseCronSchedule(expression);
   return pattern ? intervalOf(pattern) : null;
 }
 
-/**
- * @param {CronPattern} pattern
- * @returns {number}
- */
-function intervalOf(pattern) {
+function intervalOf(pattern: CronPattern): number {
   if (pattern.kind === 'hourly') return pattern.count * HOUR_MS;
   if (pattern.kind === 'daily') return DAY_MS;
   if (pattern.kind === 'weekly') return 7 * DAY_MS;
