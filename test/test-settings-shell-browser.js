@@ -51,15 +51,17 @@ const NAV = '.settings-shell__navigation';
 const FIELD = '#settings-navigation-search';
 
 /**
- * Types `text` into the sidebar's search field (cleared first) and waits until
- * the frame answered: a status line, or the empty state.
+ * Puts `text` into the sidebar's search field as typing would and waits until
+ * the frame answered: the results, or the groups back.
  * @param {string} text
  */
 async function searchSidebar(text) {
   const { page } = settings;
-  await page.click(FIELD, { clickCount: 3 });
-  await page.keyboard.press('Backspace');
-  if (text) await page.type(FIELD, text);
+  await page.evaluate((sel, value) => {
+    const input = /** @type {HTMLInputElement} */ (document.querySelector(sel));
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, FIELD, text);
   await page.waitForFunction((nav, searching) => {
     const el = document.querySelector(nav);
     if (!el) return false;
@@ -281,4 +283,166 @@ test('a sheet opened without ?option= draws its sections and marks nothing', asy
   assert.equal(seen.retry, 0, 'no section fell into the error state');
   assert.equal(seen.marked, 0);
   assert.ok(seen.sections > 0);
+});
+
+// ---------------------------------------------------------------------------
+// The sidebar's index row: the way through its groups while it overflows.
+// Replaces: test-settings-navigation.js "R22 D13: die Seitenleiste zeigt ihre
+// Gruppen als Weg, solange sie ueberlaeuft" (shell part; its CSS asserts stay
+// with the stylesheet) and "R23: die Bereichszeile markiert, was man sieht".
+// ---------------------------------------------------------------------------
+
+const SHORT = { width: 1280, height: 560, deviceScaleFactor: 1, isMobile: false, hasTouch: false };
+const DESKTOP = { width: 1280, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false };
+
+/** The index row and the groups, as the user sees them. */
+function indexState() {
+  return settings.page.evaluate((nav) => {
+    const el = document.querySelector(nav);
+    const index = el.querySelector('.settings-shell__navigation-index');
+    return {
+      overflowing: el.classList.contains('settings-shell__navigation--overflowing'),
+      shown: Boolean(index) && getComputedStyle(index).display !== 'none',
+      role: index?.getAttribute('role') ?? null,
+      items: [...(index?.querySelectorAll('button') ?? [])].map((b) => ({ id: b.dataset.domainId, type: b.type, current: b.classList.contains('is-current') })),
+      groups: [...el.querySelectorAll('.settings-shell__navigation-group')].map((g) => g.dataset.domainId),
+      scrollTop: el.scrollTop,
+      path: location.pathname + location.search,
+    };
+  }, NAV);
+}
+
+/**
+ * Scrolls the sidebar as the user's own gesture does: a wheel event first, then
+ * the scroll. `where`: 'top', 'end' or a scrollTop.
+ * @param {'top' | 'end' | number} where
+ */
+function scrollSidebar(where) {
+  return settings.page.$eval(NAV, (el, w) => {
+    el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 1 }));
+    el.scrollTop = w === 'end' ? el.scrollHeight : w === 'top' ? 0 : w;
+    el.dispatchEvent(new Event('scroll'));
+  }, where);
+}
+
+/**
+ * Sets the viewport height so that the sidebar overflows by a little (between
+ * `min` and `max` px): its first and last group then share the view with
+ * others, which is where "first at the top" and "last at the end" decide.
+ * Fails rather than measuring something else.
+ * @param {number} min @param {number} max
+ */
+async function overflowBy(min, max) {
+  let low = 400;
+  let high = 3000;
+  for (let step = 0; step < 14; step += 1) {
+    const height = Math.round((low + high) / 2);
+    await settings.page.setViewport({ ...DESKTOP, height });
+    const over = await settings.page.$eval(NAV, async (el) => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return el.scrollHeight - el.clientHeight;
+    });
+    if (over >= min && over <= max) return over;
+    if (over > max) low = height; else high = height;
+  }
+  throw new Error(`no viewport height lets the sidebar overflow by ${min}-${max}px`);
+}
+
+/** The id of the marked group, once it is `expected` (or after the wait). */
+async function waitForCurrent(expected) {
+  await settings.page.waitForFunction((nav, id) => document.querySelector(nav)
+    ?.querySelector('.settings-shell__navigation-index-item.is-current')?.dataset.domainId === id, { polling: 50, timeout: 3000 }, NAV, expected)
+    .catch(() => {});
+  return (await indexState()).items.find((item) => item.current)?.id ?? null;
+}
+
+test('an overflowing sidebar shows one button per group, which scrolls the sidebar and leaves the address alone', async () => {
+  await settings.page.setViewport(SHORT);
+  try {
+    await settings.draw(SHEET, { waitFor: NAV });
+    await settings.page.waitForSelector(`${NAV}.settings-shell__navigation--overflowing`, { timeout: 3000 });
+    const before = await indexState();
+    assert.ok(before.shown, 'the row shows while the sidebar overflows');
+    assert.equal(before.role, 'group');
+    assert.deepEqual(before.items.map((item) => item.id), before.groups, 'one entry per group, in their order');
+    assert.ok(before.items.every((item) => item.type === 'button'), 'buttons, no hash links');
+
+    await searchSidebar('Zeitzone');
+    assert.equal((await indexState()).shown, false, 'no row while a query stands');
+    await searchSidebar('');
+
+    const last = before.groups.at(-1);
+    await settings.page.click(`${NAV} .settings-shell__navigation-index-item[data-domain-id="${last}"]`);
+    await settings.page.waitForFunction((nav, top) => document.querySelector(nav).scrollTop > top, { polling: 50, timeout: 3000 }, NAV, before.scrollTop);
+    const after = await indexState();
+    assert.equal(after.path, SHEET, 'the address stays with the sheet');
+    assert.deepEqual(await settings.navigated(), [], 'no navigation');
+  } finally {
+    await settings.page.setViewport(DESKTOP);
+  }
+  // Tall enough for the whole list: no row.
+  await settings.page.setViewport({ ...DESKTOP, height: 3000 });
+  try {
+    await settings.draw(SHEET, { waitFor: NAV });
+    await settings.page.waitForFunction((nav) => !document.querySelector(nav).classList.contains('settings-shell__navigation--overflowing'), { polling: 50, timeout: 3000 }, NAV);
+    assert.equal((await indexState()).shown, false, 'without overflow no row');
+  } finally {
+    await settings.page.setViewport(DESKTOP);
+  }
+});
+
+test('the index row marks the group of the open sheet, after a gesture what is in view: first at the top, last at the end', async () => {
+  await settings.page.setViewport(SHORT);
+  try {
+    await settings.draw('/settings/modules/calendar-sync', { waitFor: NAV });
+    await settings.page.waitForSelector(`${NAV}.settings-shell__navigation--overflowing`, { timeout: 3000 });
+    const { groups } = await indexState();
+    const own = await settings.page.$eval(`${NAV} .settings-shell__navigation-link--active`, (a) => a.closest('.settings-shell__navigation-group').dataset.domainId);
+    assert.equal(await waitForCurrent(own), own, 'before a gesture: the group of the open sheet');
+
+    // A scroll that is no gesture (the frame's own, a resize) keeps the mark.
+    await settings.page.$eval(NAV, (el) => { el.scrollTop = 0; el.dispatchEvent(new Event('scroll')); });
+    assert.equal(await waitForCurrent(own), own, 'a scroll without a gesture keeps the group of the open sheet');
+
+    // A gesture of the user's own releases the mark from the open sheet.
+    const scrollTo = (where) => scrollSidebar(where);
+    await scrollTo('end');
+    assert.equal(await waitForCurrent(groups.at(-1)), groups.at(-1), 'at the end: the last group');
+    await scrollTo('top');
+    assert.equal(await waitForCurrent(groups[0]), groups[0], 'at the very top: the first group');
+
+    // The second group's heading at the search edge: it is the one in view.
+    const offset = await settings.page.$eval(NAV, (el, id) => {
+      const search = el.querySelector('.settings-shell__navigation-search');
+      const group = el.querySelector(`.settings-shell__navigation-group[data-domain-id="${id}"]`);
+      return group.getBoundingClientRect().top - search.getBoundingClientRect().bottom;
+    }, groups[1]);
+    await scrollTo(Math.ceil(offset) + 4);
+    assert.equal(await waitForCurrent(groups[1]), groups[1], 'the group above the top third');
+  } finally {
+    await settings.page.setViewport(DESKTOP);
+  }
+});
+
+test('with a little overflow the index row marks the first group at the very top and the last at the end', async () => {
+  try {
+    await settings.page.setViewport(SHORT);
+    await settings.draw(SHEET, { waitFor: NAV });
+    await overflowBy(30, 90);
+    const { groups } = await indexState();
+    // Many groups are in view at once here; only the rules for the edges name one.
+    await scrollSidebar('end');
+    assert.equal(await waitForCurrent(groups.at(-1)), groups.at(-1), 'at the end: the last group, though its heading is low');
+    await scrollSidebar('top');
+    assert.equal(await waitForCurrent(groups[0]), groups[0], 'at the very top: the first group, though others are in view');
+    const lineCrossed = await settings.page.$eval(NAV, (el, id) => {
+      const search = el.querySelector('.settings-shell__navigation-search');
+      const edge = search.getBoundingClientRect().bottom + 1;
+      const line = edge + (el.getBoundingClientRect().bottom - edge) / 3;
+      return el.querySelector(`.settings-shell__navigation-group[data-domain-id="${id}"]`).getBoundingClientRect().top <= line;
+    }, groups[1]);
+    assert.ok(lineCrossed, 'the case is real: at the top the second group is already above the top third');
+  } finally {
+    await settings.page.setViewport(DESKTOP);
+  }
 });
