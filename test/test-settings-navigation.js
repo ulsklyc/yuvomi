@@ -29,7 +29,7 @@ import {
   orderSettingsHits,
   settingsOptionUrl,
   settingsOverviewUrl,
-} from '../public/settings/registry.js';
+} from '../public/settings/registry.ts';
 import {
   DEFAULT_MOBILE_NAV_ORDER,
   KITCHEN_CHILD_IDS,
@@ -82,7 +82,7 @@ const member = { role: 'member' };
 const admin = { role: 'admin' };
 
 test('extension settings sheet renders each section once inside its scope block', async () => {
-  const registry = await import('../public/settings/registry.js');
+  const registry = await import('../public/settings/registry.ts');
   const { __test } = await import('/settings/shell.js');
   const { installMiniDom, MiniElement } = await import('./mini-dom.js');
   const restore = installMiniDom();
@@ -134,7 +134,7 @@ test('extension settings sheet renders each section once inside its scope block'
 });
 
 test('extension settings sheet carries the navigation name and icon of its module', async () => {
-  const registry = await import('../public/settings/registry.js');
+  const registry = await import('../public/settings/registry.ts');
   const base = { id: 'name-test', name: 'Manifest name', enabled: true, status: 'enabled', menu: { label: 'Menu label' } };
   const label = (module) => {
     registry.setExtensionSettingsModules([module]);
@@ -940,7 +940,7 @@ test('every approved settings leaf is registered as an exact SPA route', async (
   );
   // Der Router muss seine Settings-Routen aus der Registry ableiten, nie aus
   // einer Handliste - sonst driften Registry und Routentabelle auseinander.
-  assert.match(source, /import\s*\{[^}]*\bSETTINGS_LEAVES\b[^}]*\}\s*from\s*'\/settings\/registry\.js'/);
+  assert.match(source, /import\s*\{[^}]*\bSETTINGS_LEAVES\b[^}]*\}\s*from\s*'\/settings\/registry\.ts'/);
   // Die Pflichtfelder, nicht das ganze Objektliteral: der Eintrag hat seit dem
   // Titel-Umbau (Audit P1-2) ein `titleKey`, und ein Guard, der die exakte
   // Feldliste festnagelt, bricht bei jedem weiteren Feld ohne einen Verstoss
@@ -951,7 +951,7 @@ test('every approved settings leaf is registered as an exact SPA route', async (
   );
   // Und die vom IA-Umbau verschobenen Alt-Pfade ebenso: ohne eigene Route
   // matcht ein alter Bookmark gar nichts und die Umleitung käme nie zum Zug.
-  assert.match(source, /import\s*\{[^}]*\bRENAMED_SETTINGS_SOURCE_PATHS\b[^}]*\}\s*from\s*'\/settings\/registry\.js'/);
+  assert.match(source, /import\s*\{[^}]*\bRENAMED_SETTINGS_SOURCE_PATHS\b[^}]*\}\s*from\s*'\/settings\/registry\.ts'/);
   assert.match(
     source,
     /RENAMED_SETTINGS_SOURCE_PATHS\.map\(\(path\)\s*=>\s*\(\{\s*path,\s*page:\s*'\/pages\/settings\.js',\s*requiresAuth:\s*true,\s*module:\s*'settings'\s*[,}]/,
@@ -1278,7 +1278,7 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
 
 test('die Navigation laesst sich ueber alle Blaetter durchsuchen', async () => {
   const source = await readFile(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
-  const registry = await readFile(new URL('../public/settings/registry.js', import.meta.url), 'utf8');
+  const registry = await readFile(new URL('../public/settings/registry.ts', import.meta.url), 'utf8');
   // Bei 23 Blaettern in vier Domaenen war die Taxonomie der einzige Weg zu
   // einer Einstellung, deren Domaene man nicht kennt (Critique 2026-07-27).
   // Seit 2026-09-26 ist es das geteilte Suchfeld der Shell (gefuellte Kapsel)
@@ -2732,7 +2732,7 @@ function tasksDefaultsSheet() {
   };
 }
 
-/** Gerade genug `document` fuer createRetryState (settings/components.js). */
+/** Gerade genug `document` fuer createRetryState (settings/components.ts). */
 function fakeDocument() {
   const createElement = (tag) => {
     const listeners = {};
@@ -3118,7 +3118,7 @@ test('S2: kein Link in App, Server oder Uebersetzung zeigt auf eine Adresse von 
   const moved = new Set(RENAMED_SETTINGS_SOURCE_PATHS);
   const current = new Set(SETTINGS_LEAVES.map((leaf) => leaf.path));
   const roots = ['../public/', '../server/'];
-  const skip = /\/(vendor|node_modules)\/|\/public\/settings\/registry\.js$|\/public\/sw\.js$/;
+  const skip = /\/(vendor|node_modules)\/|\/public\/settings\/registry\.ts$|\/public\/sw\.js$/;
   const withoutComments = (text) => text
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
@@ -3469,7 +3469,7 @@ test('R14: die Versionsnummer steht nicht mehr unter der Wortmarke', async () =>
 // vor Dokumenten. Jetzt folgen sie ihr: Gruppen der Seitenleiste, darin die
 // Reihenfolge, die der Haushalt gewaehlt hat.
 test('R14: Modulblaetter stehen in der Reihenfolge der Seitenleiste', async () => {
-  const { settingsSheetsForDomain } = await import('../public/settings/registry.js');
+  const { settingsSheetsForDomain } = await import('../public/settings/registry.ts');
   const admin = { role: 'admin' };
   const ids = (order) => settingsSheetsForDomain('modules', admin, { moduleOrder: order }).map((s) => s.module ?? s.id);
   const plain = ids([]);
@@ -3515,7 +3515,7 @@ test('R14: mobil traegt das Einstellungs-Blatt den Large Title wie jede Untersei
 // Sammelschublade - 4703px, fuenfmal "Feed aktivieren" als Primaerknopf, die
 // Exporte von Inventar, Gesundheit, Schichtplan und Entsorgung darin.
 test('R14: jeder Export steht im Blatt seines Moduls', async () => {
-  const { settingsSheetsForDomain } = await import('../public/settings/registry.js');
+  const { settingsSheetsForDomain } = await import('../public/settings/registry.ts');
   const member = { role: 'member' };
   const home = (id) => SETTINGS_SECTIONS.find((section) => section.id === id);
   assert.equal(home('personal-feeds').sheetId, 'module-calendar', 'der Kalender-Feed bleibt im Kalender');
@@ -3662,7 +3662,7 @@ test('R14: "Meine Einstellungen" des Schichtplans stehen im Modulblatt, auch fue
 // sheetVisible(), also wird dort gemessen - an den drei Ausgaengen, nicht am
 // Quelltext.
 test('#1607: ein Modulblatt folgt dem Modulrecht - none blendet aus, read bleibt', async () => {
-  const { settingsSheetsForDomain } = await import('../public/settings/registry.js');
+  const { settingsSheetsForDomain } = await import('../public/settings/registry.ts');
   const { setPermissions, clearPermissions } = await import('../public/permissions.js');
   const member = { role: 'member' };
   const translate = (key) => key;
@@ -3723,7 +3723,7 @@ test('#1607: ein Modulblatt folgt dem Modulrecht - none blendet aus, read bleibt
 // im Blatt selbst steht. Blaetter mit mehr als drei Abschnitten fuehren jetzt
 // Sprungmarken am Blattanfang; kurze Blaetter bleiben ohne.
 test('R16: ein Blatt mit mehr als drei Abschnitten fuehrt Sprungmarken auf seine Abschnitte', async () => {
-  const { SETTINGS_LEAVES, settingsSheetJumpTargets, settingsSheetSections } = await import('../public/settings/registry.js');
+  const { SETTINGS_LEAVES, settingsSheetJumpTargets, settingsSheetSections } = await import('../public/settings/registry.ts');
   const admin = { id: 1, role: 'admin', is_admin: true };
   const sheet = (id) => SETTINGS_LEAVES.find((entry) => entry.id === id);
 
@@ -3886,7 +3886,7 @@ test('settings sidebar: the active link is revealed below the sticky search, not
 // Das Blatt Darstellung trug zehn Einstellungen in acht Karten (1650px bei
 // 1280, 2014px mobil, drei im ersten Bild), waehrend "Aktive Module" daneben
 // schon gruppierte Zeilen fuehrte. Jetzt steht eine Option als Zeile in einem
-// Traeger (`.row-carrier.settings-group`, settings/components.js
+// Traeger (`.row-carrier.settings-group`, settings/components.ts
 // `settingRowHtml` / `settingSwitchRowHtml`); eine Karte bleibt, wo ein echtes
 // Formular steht (mehrere Felder, ein Knopf).
 //
@@ -3984,7 +3984,7 @@ test('R17: der Karten-Scanner liest kein Markup, das erst nach dem Entfernen ein
 let sheetProbe = null;
 function probeSheets() {
   sheetProbe ??= (async () => {
-    const { SETTINGS_SECTIONS } = await import('../public/settings/registry.js');
+    const { SETTINGS_SECTIONS } = await import('../public/settings/registry.ts');
     const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
     const prev = { window: globalThis.window, document: globalThis.document, api: globalThis.__apiStub };
     const storage = { getItem: () => null, setItem() {}, removeItem() {} };
@@ -4068,7 +4068,7 @@ test('R17: kein Einstellungsblatt rendert eine Karte mit genau einem Bedieneleme
 });
 
 test('R17: die gruppierte Zeile - Label links, Bedienelement rechts, der Hinweis ausserhalb des Labels', async () => {
-  const { settingRowHtml, settingSwitchRowHtml } = await import('../public/settings/components.js');
+  const { settingRowHtml, settingSwitchRowHtml } = await import('../public/settings/components.ts');
   const row = settingRowHtml({
     label: 'Zeit <zone>', labelFor: 'tz', description: 'Gilt & wirkt', descriptionId: 'tz-hint',
     control: '<select id="tz"></select>', extra: '<div id="tz-error" hidden></div>',
@@ -4122,7 +4122,7 @@ test('R18: formRowHtml baut Etikett links / Wert rechts mit verknuepftem Etikett
     'ohne labelFor ein benennbares <span> fuer aria-labelledby');
   assert.equal(formRowsHtml(['<i>a</i>', '', null, '<i>b</i>'], { attrs: { id: 'g' } }), '<div class="form-rows" id="g"><i>a</i><i>b</i></div>');
   // Die Einstellungszeile ist dieselbe Funktion mit einer Variante - nicht ein zweiter Bau.
-  const components = await readFile(new URL('../public/settings/components.js', import.meta.url), 'utf8');
+  const components = await readFile(new URL('../public/settings/components.ts', import.meta.url), 'utf8');
   const fn = components.slice(components.indexOf('export function settingRowHtml('), components.indexOf('export function settingSwitchRowHtml('));
   assert.match(fn, /return formRowHtml\(\{[\s\S]*variant: 'settings-setting-row'/, 'settingRowHtml delegiert an formRowHtml');
   assert.doesNotMatch(fn, /<div class=/, 'settingRowHtml baut kein eigenes Markup mehr');
@@ -4206,7 +4206,7 @@ test('R18: die Formularzeile steht im globalen Blatt - randlose Auswahl mit Zeic
 });
 
 test('R17: keine Abschnittsueberschrift steht in einem Blatt zweimal ("Termine", "Zyklus")', async () => {
-  const { SETTINGS_SECTIONS } = await import('../public/settings/registry.js');
+  const { SETTINGS_SECTIONS } = await import('../public/settings/registry.ts');
   const rendered = await probeSheets();
   const bySheet = new Map();
   for (const section of SETTINGS_SECTIONS) {
@@ -5728,7 +5728,7 @@ test('R22 D4: Abschnitte erscheinen ganz und in der Reihenfolge des Blatts - nic
 // ── R22 S8 (Critique a5, D13): Einstellungen ───────────────────────────────
 
 test('R22 D13: lange Erklaerungen vor dem ersten Feld - Kern vorn, der Rest hinter "Mehr dazu"', async () => {
-  const { hintFoldHtml } = await import('../public/settings/components.js');
+  const { hintFoldHtml } = await import('../public/settings/components.ts');
   const html = hintFoldHtml({ lead: 'Kern <b>', moreHtml: '<p class="form-hint">Rest</p>' });
   assert.match(html, /<p class="form-hint">Kern &lt;b&gt;<\/p>/, 'der Kern steht als Hinweis da, escapt');
   assert.match(html, /<details class="settings-hint-fold__more">\s*<summary class="settings-hint-fold__summary">[^<]+<i data-lucide="chevron-down"/,

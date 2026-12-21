@@ -133,7 +133,7 @@ test('mit Passwort bleibt die Karte, samt Formular und aktuellem Passwort', () =
 // (3) Was die Seite sonst noch ueber das Passwort sagt.
 // --------------------------------------------------------------------------
 
-const { SETTINGS_LEAVES, settingsLeafDescription } = await import('../public/settings/registry.js');
+const { SETTINGS_LEAVES, settingsLeafDescription } = await import('../public/settings/registry.ts');
 const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 
 test('die Unterzeile nennt fuer ein Konto ohne Passwort kein Passwort', () => {

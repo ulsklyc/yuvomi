@@ -19,7 +19,7 @@
  * Haushaltsfrage und damit auf dem gegateten Blatt; was aus ihm HERAUS geht,
  * ist persoenlich. Vierter Fall desselben Musters, siehe die Kommentare an
  * `personal-calendar`, `personal-tasks` und `modules-navigation` in
- * ../registry.js.
+ * ../registry.ts.
  *
  * Der Zyklus-Feed unterscheidet sich vom Inventar-Feed genau an der Stelle,
  * die server/services/cycle-ics.js dokumentiert: der FEED-INHALT ist
@@ -32,7 +32,7 @@
  * Kalender-Blatt war 4703px lang und trug fuenf "Feed aktivieren" als
  * Primaerknoepfe, darunter die Exporte fremder Module (Fristen = Inventar,
  * Zyklus = Gesundheit, Schichtplan, Abholungen = Entsorgung). Jetzt rendert
- * diese Datei EINEN Feed je Abschnitt (`props.part` in ../registry.js, als
+ * diese Datei EINEN Feed je Abschnitt (`props.part` in ../registry.ts, als
  * `data-part` am Traeger), und der Abschnitt steht im Blatt des Moduls, dessen
  * Daten er exportiert. An/Aus ist ein Schalter wie in Apples Einstellungen;
  * Adresse, Kopieren, Abonnieren und Neuer Link stehen darunter, solange er an
@@ -43,7 +43,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { confirmModal } from '/components/modal.js';
-import { createInlineError, settingSwitchRowHtml } from '/settings/components.js';
+import { createInlineError, settingSwitchRowHtml } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';

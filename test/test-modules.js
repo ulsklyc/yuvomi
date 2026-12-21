@@ -258,7 +258,7 @@ test('settings require explicit valid sections and preserve their asset URL', as
 });
 
 test('extension settings sheets follow enable state, role and module permissions', async () => {
-  const registry = await import('../public/settings/registry.js');
+  const registry = await import('../public/settings/registry.ts');
   const permissions = await import('../public/permissions.js');
   const admin = { role: 'admin' };
   const member = { role: 'member' };
@@ -916,7 +916,7 @@ test('isWidgetId nimmt Kern- und Namensraum-Ids an und weist kaputte ab (#1013)'
 });
 
 test('web-installed settings sheets stay hidden until approval and validate the settings entry', async () => {
-  const registry = await import('../public/settings/registry.js');
+  const registry = await import('../public/settings/registry.ts');
   const id = 'installed-settings';
   const folder = path.join(MODULES_DIR, id);
   const manifest = { id, name: 'Installed settings', entry: 'index.js',

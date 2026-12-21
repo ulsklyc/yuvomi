@@ -15,7 +15,7 @@ import {
   createInlineError,
   createRetryState,
   createStatusSummary,
-} from '/settings/components.js';
+} from '/settings/components.ts';
 import { withBusy } from '/utils/ux.js';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
 

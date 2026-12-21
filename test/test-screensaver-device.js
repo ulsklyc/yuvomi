@@ -323,7 +323,7 @@ test('the switches under Appearance store the choice and confirm it', async () =
     /bindScreensaverSwitch\(container\.querySelector\('#screensaver-clock-toggle'\), setScreensaverClockOn\)/);
   assert.match(appearance,
     /bindScreensaverSwitch\(container\.querySelector\('#screensaver-cover-toggle'\), setScreensaverCoverOn\)/);
-  const registry = read('../public/settings/registry.js');
+  const registry = read('../public/settings/registry.ts');
   assert.match(registry, /'settings\.screensaverClockLabel'/);
   assert.match(registry, /'settings\.screensaverCoverLabel'/);
 });

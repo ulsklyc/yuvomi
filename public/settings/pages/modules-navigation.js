@@ -2,7 +2,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
-import { bindDisclosure, createRetryState, thirdPartyStatusLabel, settingRowHtml } from '/settings/components.js';
+import { bindDisclosure, createRetryState, thirdPartyStatusLabel, settingRowHtml } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import {
   BUILT_IN_MODULES,

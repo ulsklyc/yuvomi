@@ -18,7 +18,7 @@ import {
   createRetryState,
   settingRowHtml,
   settingSwitchRowHtml,
-} from '/settings/components.js';
+} from '/settings/components.ts';
 
 // Zeitplan-Zelle: der Klartext trägt die Aussage, der Konfigwert bleibt als
 // Beleg daneben stehen. Ohne erkanntes Muster ist der Konfigwert die Aussage.

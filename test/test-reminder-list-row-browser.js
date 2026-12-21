@@ -15,7 +15,7 @@
  * Flex-Reihe umbricht, weiss nur der Browser. Die Sonde braucht dafuer weder
  * Server noch Anmeldung: eine statische Seite mit den ECHTEN Stylesheets und
  * dem Markup, das `buildReminderRow()` (public/settings/pages/sync-reminders.js)
- * und `createSettingRow()` (public/settings/components.js) bauen. Dass dieses
+ * und `createSettingRow()` (public/settings/components.ts) bauen. Dass dieses
  * Markup noch das der Seite ist, haelt der erste Test.
  *
  * JEDE SONDE PRUEFT ZUERST, DASS SIE ETWAS MISST: eine Auswahl, der die Sonde
@@ -150,7 +150,7 @@ test('die Sonde misst das Markup, das sync-reminders.js und createSettingRow() b
   assert.ok(page.includes("trigger.hidden = list.targetModule !== 'tasks';"), 'die Personenwahl steht auch neben einer Einkaufsliste');
   assert.ok(page.includes("note.className = 'caldav-calendar-source caldav-reminder-note';"), 'der Nur-lesbar-Hinweis heisst anders');
   assert.ok(page.includes("list.className = 'caldav-calendars-list';"), 'die Liste heisst anders');
-  const components = readFileSync(join(ROOT, 'public/settings/components.js'), 'utf8');
+  const components = readFileSync(join(ROOT, 'public/settings/components.ts'), 'utf8');
   for (const cls of [
     "row.className = 'settings-setting-row form-row';",
     "copy.className = 'settings-setting-row__copy form-row__copy';",

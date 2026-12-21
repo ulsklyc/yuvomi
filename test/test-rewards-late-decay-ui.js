@@ -46,7 +46,7 @@ test('das Belohnungen-Blatt zeigt den Spaetabzug-Schalter und schreibt das richt
   assert.match(page, /savePreferences\(\{ tasks_late_decay_enabled: lateDecayToggle\.checked \}\)/,
     'der Schalter schreibt tasks_late_decay_enabled');
   // Der Abschnitt fuehrt die Option als Sprungziel (tiefe Links, Suche).
-  const registry = read('public/settings/registry.js');
+  const registry = read('public/settings/registry.ts');
   assert.match(registry, /'settings\.rewardsLateDecayLabel'/,
     'registry.js fuehrt die Option des Blatts');
 });

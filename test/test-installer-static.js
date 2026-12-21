@@ -95,13 +95,13 @@ test('install.html enthält keine alten Hardcode-Tokens mehr', () => {
 // #1489 ein Blatt und ist seither ein Alt-Pfad, den die App ins Budget-Blatt
 // weiterleitet - wer nach der Installation Module waehlen wollte, landete bei
 // den Budget-Optionen. Nichts hat es bemerkt: die Adresse lebte als Text in
-// install.html, die Wahrheit in public/settings/registry.js, ohne Naht.
+// install.html, die Wahrheit in public/settings/registry.ts, ohne Naht.
 //
 // Die Allowlist kommt aus der Registry selbst (SETTINGS_LEAVES), die Sperrliste
 // aus ihren Weiterleitungen (RENAMED_SETTINGS_SOURCE_PATHS). Ein kuenftiger
 // Umbau der Einstellungen macht diesen Guard rot, nicht die Nutzer ratlos.
 test('die Ziele der naechsten Schritte sind echte Einstellungsblaetter, keine Weiterleitungen', async () => {
-  const { SETTINGS_LEAVES, RENAMED_SETTINGS_SOURCE_PATHS } = await import('../public/settings/registry.js');
+  const { SETTINGS_LEAVES, RENAMED_SETTINGS_SOURCE_PATHS } = await import('../public/settings/registry.ts');
   const src = readFileSync(new URL('../tools/installer/install.html', import.meta.url), 'utf8');
 
   const leaves = new Set(SETTINGS_LEAVES.map(leaf => leaf.path));
@@ -144,7 +144,7 @@ test('die Ziele der naechsten Schritte sind echte Einstellungsblaetter, keine We
 // Blatt aus dem falschen Bereich oder eine Ebene zu tief faellt auf. Nach dem
 // Blatt wird nichts verlangt: im Koreanischen haengt die Partikel direkt dran.
 test('Einstellungs-Pfade in Hinweisen, Fallbacks und README gibt es in der App', async () => {
-  const { SETTINGS_DOMAINS, SETTINGS_LEAVES } = await import('../public/settings/registry.js');
+  const { SETTINGS_DOMAINS, SETTINGS_LEAVES } = await import('../public/settings/registry.ts');
   const { SUPPORTED_LOCALES } = await import('../tools/installer/i18n-mini.js');
   const readJson = rel => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
   const lookup = (obj, key) => key.split('.').reduce((o, k) => o?.[k], obj);

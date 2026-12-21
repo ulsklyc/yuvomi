@@ -13,7 +13,7 @@
  *            matrix drops its pages unseen, a part named twice or a job that does not
  *            pass PAGE_GOLDEN_SHARD draws pages twice; and no part holds more than
  *            MAX_DRAWS_PER_SHARD draws (test/page-golden-pages.js, PARTS);
- *          - every settings sheet (SETTINGS_LEAVES, public/settings/registry.js, the list
+ *          - every settings sheet (SETTINGS_LEAVES, public/settings/registry.ts, the list
  *            test/document-guards-harness.js derives SETTINGS_ROUTES from) has its page file
  *            `settings-<leaf id>.js`, drawn at the sheet's address (test/settings-golden.js):
  *            a sheet added to the registry without one would go uncut-proof.
@@ -31,7 +31,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // The registry itself, not SETTINGS_ROUTES of the harness: that module starts a browser
 // and reads source text, and this suite runs in the `test` chain without either.
-import { SETTINGS_LEAVES } from '../public/settings/registry.js';
+import { SETTINGS_LEAVES } from '../public/settings/registry.ts';
 import { SETTINGS_MODULE } from './settings-golden.js';
 import { PAGES, PAGE_FILES, checkNavModules, parseShard, assignShards, pagesOfShard, drawsOf, MAX_DRAWS_PER_SHARD } from './page-golden-pages.js';
 
