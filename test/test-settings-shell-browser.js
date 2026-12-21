@@ -23,19 +23,26 @@ process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 let harness;
 /** @type {Awaited<ReturnType<typeof openSettingsPage>>} */
 let settings;
+/** The same frame on a phone, where the root is the list (below the split threshold). */
+/** @type {Awaited<ReturnType<typeof openSettingsPage>>} */
+let phone;
 
 before(async () => {
   harness = await startHarness();
   settings = await openSettingsPage(harness, { device: 'desktop' });
+  phone = await openSettingsPage(harness, { device: 'mobile' });
 });
 
 afterEach(async () => {
-  await settings.clear();
-  assert.deepEqual(settings.takeErrors(), [], 'the page reported errors');
+  for (const frame of [settings, phone]) {
+    await frame.clear();
+    assert.deepEqual(frame.takeErrors(), [], 'the page reported errors');
+  }
 });
 
 after(async () => {
   await settings?.close();
+  await phone?.close();
   await harness?.close();
 });
 
@@ -58,7 +65,7 @@ async function searchSidebar(text) {
     if (!el) return false;
     const results = el.querySelector('.settings-shell__navigation-results');
     return searching ? results && !results.hidden : results?.hidden !== false;
-  }, {}, NAV, Boolean(text.trim()));
+  }, { polling: 50 }, NAV, Boolean(text.trim()));
 }
 
 /** What the sidebar shows right now, as plain data. */
@@ -141,4 +148,97 @@ test('a query without hits shows the app empty state with the term and a reset, 
   assert.equal(await settings.page.$eval(FIELD, (el) => /** @type {HTMLInputElement} */ (el).value), '', 'the reset empties the field');
   assert.equal(state.groupsVisible, state.groups, 'the groups are back');
   assert.equal(state.empty, null);
+});
+
+// ---------------------------------------------------------------------------
+// The root's search: the field in the shared head filters the root's list.
+// Replaces: test-settings-navigation.js "die Wurzel sucht ueber das Such-Icon im
+// geteilten Kopf, in jeder Breite" and the filterOverview part of "die
+// Navigation laesst sich ueber alle Blaetter durchsuchen".
+// ---------------------------------------------------------------------------
+
+const ROOT_FIELD = '#settings-search';
+
+/**
+ * Puts `text` into the head's search field as typing would (on a phone the
+ * field sits behind the head's search icon) and waits for the root's answer.
+ * @param {Awaited<ReturnType<typeof openSettingsPage>>} frame
+ * @param {string} text
+ */
+async function searchRoot(frame, text) {
+  await frame.page.evaluate((sel, value) => {
+    const input = /** @type {HTMLInputElement} */ (document.querySelector(sel));
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, ROOT_FIELD, text);
+  await frame.page.waitForFunction((searching) => {
+    const status = document.querySelector('.settings-overview__status');
+    const empty = document.querySelector('.settings-overview > .settings-overview__empty');
+    return searching ? (status && !status.hidden) || (empty && !empty.hidden) : !status || status.hidden;
+  }, { polling: 50 }, Boolean(text.trim()));
+}
+
+/** What the root's list shows right now. */
+function rootState(frame) {
+  return frame.page.evaluate(() => {
+    const overview = document.querySelector('.settings-overview');
+    const visible = (node) => Boolean(node) && !node.closest('[hidden]');
+    const sections = [...overview.querySelectorAll('.settings-overview__section')];
+    const status = overview.querySelector('.settings-overview__status');
+    const empty = overview.querySelector(':scope > .settings-overview__empty');
+    return {
+      sections: sections.length,
+      sectionsVisible: sections.filter(visible).length,
+      // Document order of what is visible: sheet rows and option rows alike.
+      rows: [...overview.querySelectorAll('a')].filter(visible)
+        .map((a) => ({ text: a.textContent.replace(/\s+/g, ' ').trim(), href: a.getAttribute('href'), option: Boolean(a.closest('.settings-overview__section--options')) })),
+      status: visible(status) ? status.textContent.trim() : null,
+      empty: visible(empty) ? empty.textContent.replace(/\s+/g, ' ').trim() : null,
+      emptyReset: empty ? [...empty.querySelectorAll('button')].filter(visible).length : 0,
+      headField: Boolean(document.querySelector('.settings-shell-header ' + '#settings-search')),
+    };
+  });
+}
+
+test('the root carries the shared search in its head and filters its list: sections without hits step aside', async () => {
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  const before = await rootState(phone);
+  assert.ok(before.headField, 'the search field stands in the shared head');
+  assert.ok(before.rows.length > 5 && before.sectionsVisible > 1, 'the whole list shows without a query');
+
+  // One sheet in one area: every other area has nothing to show.
+  await searchRoot(phone, 'Backup');
+  const state = await rootState(phone);
+  assert.ok(state.rows.some((row) => row.href === '/settings/admin/backup'), 'the backup sheet is a hit');
+  assert.ok(before.rows.some((row) => row.href === '/settings/admin/family'), 'the family sheet shows without a query');
+  assert.ok(!state.rows.some((row) => row.href === '/settings/admin/family'), 'a sheet without a hit steps aside, even in the area that has one');
+  assert.ok(state.sectionsVisible < before.sectionsVisible, 'a section without a hit steps aside');
+  assert.match(state.status ?? '', /\d/, 'the count line names the hits');
+
+  await searchRoot(phone, '');
+  assert.deepEqual((await rootState(phone)).rows, before.rows, 'an empty query brings the whole list back');
+});
+
+test('the root lists hits of earlier sheets and options in their own section, the one named like the query first', async () => {
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  await searchRoot(phone, 'passwort');
+  const { rows } = await rootState(phone);
+  assert.ok(rows[0]?.option, 'the option section stands before the sheets');
+  assert.match(rows[0].text, /^Passwort ändern/, 'the option named like the query comes first');
+  assert.match(rows[0].href ?? '', /^\/settings\/personal\/account\?(option|section)=/, 'it jumps into its sheet');
+  assert.ok(rows.some((row) => !row.option && row.href === '/settings/personal/account'), 'the account sheet stays a hit');
+});
+
+test('a root query without hits shows the app empty state with the term, and its reset empties the field', async () => {
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  await searchRoot(phone, 'qqxyzzy');
+  const state = await rootState(phone);
+  assert.equal(state.status, null, 'the count line stays silent');
+  assert.match(state.empty ?? '', /qqxyzzy/);
+  assert.equal(state.emptyReset, 1);
+  await phone.page.click('.settings-overview > .settings-overview__empty button');
+  await phone.page.waitForFunction(() => document.querySelector('.settings-overview > .settings-overview__empty')?.hidden === true, { polling: 50 });
+  assert.equal(await phone.page.$eval(ROOT_FIELD, (el) => /** @type {HTMLInputElement} */ (el).value), '');
+  const after = await rootState(phone);
+  assert.ok(after.rows.length > 5, 'the list is back');
 });

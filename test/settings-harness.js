@@ -33,8 +33,10 @@ const ROOT_ID = 'component-root';
  * @param {{ device?: 'desktop' | 'tablet' | 'mobile', locale?: string }} [opts]
  */
 export async function openSettingsPage(harness, { device = 'desktop', locale = 'de' } = {}) {
-  // The frame's layout (split threshold, sticky head) needs the app's sheets.
-  const styles = await appStylesheets(harness.baseUrl);
+  // The frame's layout (split threshold, sticky head) needs the app's sheets and
+  // the page's own, which the router adds per route (router.js, `/styles/<module>.css`):
+  // without settings.css the sidebar never hides and a phone draws the split.
+  const styles = [...await appStylesheets(harness.baseUrl), '/styles/settings.css'];
   const components = await openComponentPage(harness, { device, locale, styles });
   const { page } = components;
 
@@ -49,6 +51,9 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
      *   `waitFor`: a selector the draw waits for (default: the frame itself)
      */
     async draw(path, { role, disabledModules = [], waitFor = '.settings-shell' } = {}) {
+      // A background tab runs no animation frames: the frame's reveal and every
+      // waitForFunction (polling 'raf' by default) would stand still there.
+      await page.bringToFront();
       const rejected = await page.evaluate(`(async () => {
         const root = document.getElementById(${JSON.stringify(ROOT_ID)});
         root.replaceChildren();
