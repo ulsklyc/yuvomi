@@ -217,7 +217,7 @@
   "test-start-handoff.js": {"class":"M","sBlocks":5,"targets":["public/pages/dashboard/","public/pages/health/","public/router.js"],"fate":"falls-with:public/router.js"},
   "test-startup-preload.js": {"class":"M","sBlocks":9,"targets":["public/","public/components/datepicker.js","public/i18n.js","public/index.html","public/lang-init.js","public/router.js","public/styles/","public/styles/layout.css","public/utils/component-style.js"],"fate":"falls-with:public/index.html"},
   "test-static-assets.js": {"class":"M","sBlocks":4,"targets":["public/api.js","public/sw.js","server/index.js","server/utils/static-assets.js"],"fate":"falls-with:public/sw.js"},
-  "test-static-copy-list.js": {"class":"M","sBlocks":2,"targets":["public/index.html","public/night-hours.js","public/offline.html","public/utils/night-hours.js"],"fate":"falls-with:public/index.html"},
+  "test-static-copy-list.js": {"class":"M","sBlocks":2,"targets":["public/","public/browser-too-old.html","public/index.html","public/night-hours.js","public/offline.html","public/tsconfig.classic.json","public/tsconfig.json","public/utils/night-hours.js"],"fate":"falls-with:public/index.html"},
   "test-subtask-compose.js": {"class":"V","sBlocks":0,"targets":["public/styles/","public/styles/detail-view.css","public/styles/tasks.css","public/styles/tokens.css"],"fate":"stays:cascade"},
   "test-sw-api-cache.js": {"class":"V","sBlocks":0,"targets":["public/sw.js"],"fate":"stays:executed"},
   "test-sw-network-first.js": {"class":"M","sBlocks":1,"targets":["public/sw.js"],"fate":"falls-with:public/sw.js"},

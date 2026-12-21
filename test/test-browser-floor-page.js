@@ -21,9 +21,12 @@
  *   5. beide Seiten stehen mit precache auf der Kopierliste;
  *   6. ihre gespiegelten Token-Werte sind die von tokens.css (die Ausnahme
  *      "Werte inline" hat ein Verfallsdatum an beiden Enden: der Anlass - kein
- *      App-Stylesheet - und die Gleichheit der Werte).
+ *      App-Stylesheet - und die Gleichheit der Werte);
+ *   7. die Skripte der Hinweisseite und der blockierende Kopf von index.html
+ *      laufen in einer ES5-Welt (node:vm ohne jede API ueber ES5) bis zum Ende
+ *      durch - die Syntax haelt acorn, die APIs dieser Lauf.
  * Ausfuehren: npm run test:browser-floor-page
- * Abhaengigkeiten: keine (liest Quelltexte, fuehrt die Probe in node:vm aus)
+ * Abhaengigkeiten: acorn (devDependency); liest Quelltexte, fuehrt die Skripte in node:vm aus
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,8 +34,9 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
+import { parse } from 'acorn';
 import { eachRule } from './css-rules.js';
-import { withoutCommentsKeepingLines, withoutHtmlComments } from './source-text.js';
+import { withoutHtmlComments } from './source-text.js';
 import { COPY_LIST, copyEntryFor } from '../scripts/build/static-files.ts';
 
 const REPO = new URL('../', import.meta.url);
@@ -51,88 +55,74 @@ const STATIC_PAGES = ['public/browser-too-old.html', 'public/offline.html'];
  * ────────────────────────────────────────────────────────────────────────── */
 
 /**
- * ES2015+-Formen, die ein Browser an der ES5-Grenze nicht parst. Eine Naeherung
- * ueber den Text (ohne Kommentare und Literale), keine Parserpruefung: sie
- * trifft die Schreibweisen, die man in einer kleinen Datei hinschreibt.
- */
-const ES2015_FORMS = [
-  { form: 'Pfeilfunktion (=>)', pattern: /=>/ },
-  { form: 'const', pattern: /\bconst\b/ },
-  { form: 'let', pattern: /\blet(?:\s+[\w$]|\s*[[{])/ },
-  { form: 'class', pattern: /\bclass\b/ },
-  { form: 'Spread/Rest (...)', pattern: /\.\.\./ },
-  { form: 'for...of', pattern: /\bfor\s*\([^)]*\bof\b/ },
-  { form: 'async/await', pattern: /\basync\s+function\b|\basync\s*\(|\bawait\b/ },
-  { form: 'import/export', pattern: /^\s*(?:import|export)\b|\bimport\s*\(/m },
-  { form: 'Optional Chaining (?.)', pattern: /\?\.(?!\d)/ },
-  { form: 'Nullish Coalescing (??)', pattern: /\?\?/ },
-  { form: 'Potenz (**)', pattern: /\*\*/ },
-  // Review auf #2640: `function (a = 1) { var o = { m() {} }; var {b} = o; }`
-  // blieb gruen. Default-Parameter, Methoden-Kurzform und Destrukturierung.
-  { form: 'Default-Parameter', pattern: /\bfunction\b[\w$\s]*\([^)]*[^=!<>]=(?!=)[^)]*\)/ },
-  { form: 'Methoden-Kurzform', pattern: /[{,]\s*(?!(?:if|for|while|switch|catch|function|with|return)\b)[\w$]+\s*\([^)]*\)\s*\{/ },
-  { form: 'Destrukturierung', pattern: /\b(?:var|let|const)\s*[[{]|\bfunction\b[\w$\s]*\((?:[^)]*,)?\s*[[{]|(?:^|[;{}(])\s*\(?\s*[[{][\w$\s,:]*[\]}]\s*=(?!=)/m },
-];
-
-/**
- * Template-Literale: ein Backtick im Code, nicht in einem String.
+ * Ein Browser an der ES5-Grenze parst nur ES5. acorn mit `ecmaVersion: 5`
+ * ist genau dieser Parser (devDependency mit exaktem Pin): klein, ohne
+ * Abhaengigkeiten, das Standardwerkzeug fuer eine ES-Versionspruefung. Er
+ * meldet die erste Stelle, die ein ES5-Parser nicht versteht, mit Zeile und
+ * Spalte - jede Form, auch die Kurzform-Eigenschaft `{ a }`, die eine
+ * Naeherung ueber den Text nie ganz traf.
  * @param {string} source
+ * @returns {string[]}  leer, oder die eine Stelle als "Zeile:Spalte Meldung"
  */
-function hasTemplateLiteral(source) {
-  const code = withoutCommentsKeepingLines(source)
-    .replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g, '""');
-  return code.includes('`');
+function es5Findings(source) {
+  try {
+    parse(source, { ecmaVersion: 5, sourceType: 'script' });
+    return [];
+  } catch (error) {
+    assert.ok(error instanceof SyntaxError, `acorn warf etwas anderes als einen Syntaxfehler: ${String(error)}`);
+    return [error.message];
+  }
 }
 
-/**
- * Die ES2015+-Formen einer Quelle, je Form einmal.
- * @param {string} source
- */
-function es2015Findings(source) {
-  const code = withoutCommentsKeepingLines(source, { blankLiterals: true });
-  const found = ES2015_FORMS.filter(({ pattern }) => pattern.test(code)).map(({ form }) => form);
-  if (hasTemplateLiteral(source)) found.push('Template-Literal');
-  return found;
-}
-
-test('Leser: erkennt ES2015+-Formen, nicht ihre Doppelgaenger in Kommentaren und Strings (erfundene Faelle)', () => {
-  assert.deepEqual(es2015Findings('var a = function (x) { return x; };'), []);
-  assert.deepEqual(es2015Findings('var f = (x) => x;'), ['Pfeilfunktion (=>)']);
-  assert.deepEqual(es2015Findings('const a = 1;'), ['const']);
-  assert.deepEqual(es2015Findings('let a = 1;'), ['let']);
-  assert.deepEqual(es2015Findings('class A {}'), ['class']);
-  assert.deepEqual(es2015Findings('f(...xs);'), ['Spread/Rest (...)']);
-  assert.deepEqual(es2015Findings('for (var x of xs) {}'), ['for...of']);
-  assert.deepEqual(es2015Findings('var s = `a`;'), ['Template-Literal']);
-  assert.deepEqual(es2015Findings('var v = a?.b;'), ['Optional Chaining (?.)']);
-  assert.deepEqual(es2015Findings('var v = a ?? b;'), ['Nullish Coalescing (??)']);
-  assert.deepEqual(es2015Findings('import x from "/x.js";'), ['import/export']);
-  assert.deepEqual(es2015Findings('var f = function (a = 1) {};'), ['Default-Parameter']);
-  assert.deepEqual(es2015Findings('function g(a, b = {}) { return b; }'), ['Default-Parameter']);
-  assert.deepEqual(es2015Findings('var o = { m() { return 1; } };'), ['Methoden-Kurzform']);
-  assert.deepEqual(es2015Findings('var o = { a: 1, m(x) {} };'), ['Methoden-Kurzform']);
-  assert.deepEqual(es2015Findings('var {b} = o;'), ['Destrukturierung']);
-  assert.deepEqual(es2015Findings('var [x, y] = list;'), ['Destrukturierung']);
-  assert.deepEqual(es2015Findings('function h({ a }) { return a; }'), ['Destrukturierung']);
-  assert.deepEqual(es2015Findings('function h(a) { ({ a } = o); }'), ['Destrukturierung']);
-  // Der Mutant aus dem Review, als Ganzes.
-  assert.deepEqual(es2015Findings('(function (a = 1) { var o = { m() {} }; var {b} = o; })();'),
-    ['Default-Parameter', 'Methoden-Kurzform', 'Destrukturierung']);
+test('Leser: acorn ecmaVersion 5 lehnt jede ES2015+-Form ab, ES5 und ihre Doppelgaenger nicht (erfundene Faelle)', () => {
+  const ES2015 = [
+    'var f = (x) => x;',
+    'const a = 1;',
+    'let a = 1;',
+    'class A {}',
+    'f(...xs);',
+    'var b = [...xs];',
+    'for (var x of xs) {}',
+    'async function g() {}',
+    'function* g() {}',
+    'import x from "/x.js";',
+    'var a = import("/x.js");',
+    'var s = `a`;',
+    'var v = a?.b;',
+    'var v = a ?? b;',
+    'var x = 2 ** 3;',
+    'var n = 1n;',
+    'var r = /a/u;',
+    'var f = function (a = 1) {};',
+    'var o = { m() { return 1; } };',
+    'var o = { [k]: 1 };',
+    'var o = { a };',
+    'var {b} = o;',
+    'var [x, y] = list;',
+    'function h({ a }) { return a; }',
+    // Der Mutant aus dem Review auf #2640, als Ganzes.
+    '(function (a = 1) { var o = { m() {} }; var {b} = o; })();',
+  ];
+  for (const source of ES2015) {
+    const found = es5Findings(source);
+    assert.equal(found.length, 1, `${source}: als ES5 durchgegangen`);
+    assert.match(found[0], /\(\d+:\d+\)$/, `${source}: ohne Stelle: ${found[0]}`);
+  }
+  assert.deepEqual(es5Findings('var s = 1;\nconst a = 2;'), ["The keyword 'const' is reserved (2:0)"]);
   // Erlaubt: dieselben Zeichen in Kommentaren, Strings und Regex-Literalen,
-  // der Ternaer-Operator mit einer Zahl, `letter` als Bezeichner.
-  assert.deepEqual(es2015Findings([
+  // der Ternaer-Operator mit einer Zahl, `letter` als Bezeichner, ES5-Getter.
+  assert.deepEqual(es5Findings([
     '// const a = () => `x`;',
     '/* class A { ...b } */',
     "var s = 'a => b, const, `tick`, ...rest';",
     'var r = /=>/.test(s);',
     'var v = ok ?.5 : 1;',
     'var letter = 1; letter = 2;',
-    // ES5-Doppelgaenger: Vergleich in Klammern, Bloecke nach if/for/while,
-    // Objekt- und Array-Literale, Getter, Zuweisung an ein Element.
     'function k(a, b) { if (a == b) { return a !== b; } for (var i = 0; i < 1; i++) { while (b) { b = 0; } } }',
-    'var o = { a: 1, b: [1, 2], c: function () {} }; var g = { get x() { return 1; } };',
+    'var o = { a: 1, b: [1, 2], c: function () {}, "d-e": 3, 4: 5 }; var g = { get x() { return 1; } };',
     'var list = [1, 2]; list[0] = 3; o.a = { x: 1 };',
     'try { k(); } catch (e) { k(); }',
+    'var w = { from: from, to: to };',
   ].join('\n')), []);
 });
 
@@ -145,7 +135,7 @@ test('alle fuenf klassischen Skripte, die auf der Hinweisseite oder vor ihr lauf
   assert.deepEqual(notice, ['/browser-floor.js', '/night-hours.js', '/theme-init.js', '/lang-init.js', '/static-page-title.js'],
     'die Skripte der Hinweisseite - eine neue Datei hier gehoert in diese Pruefung');
   for (const src of notice) {
-    assert.deepEqual(es2015Findings(read(`public${src}`)), [], `${src} traegt Syntax ueber ES5`);
+    assert.deepEqual(es5Findings(read(`public${src}`)), [], `${src} traegt Syntax ueber ES5`);
   }
 });
 
@@ -153,7 +143,7 @@ test('die Probe ist eine klassische ES5-Datei, die node parst', () => {
   assert.ok(existsSync(new URL(PROBE, REPO)), `${PROBE} fehlt`);
   const check = spawnSync(process.execPath, ['--check', fileURLToPath(new URL(PROBE, REPO))], { encoding: 'utf8' });
   assert.equal(check.status, 0, `node --check ${PROBE}: ${check.stderr}`);
-  assert.deepEqual(es2015Findings(read(PROBE)), [], `${PROBE} traegt Syntax, die ein zu alter Browser nicht parst`);
+  assert.deepEqual(es5Findings(read(PROBE)), [], `${PROBE} traegt Syntax, die ein zu alter Browser nicht parst`);
 });
 
 /**
@@ -221,6 +211,216 @@ const scriptTags = (html) => [...withoutHtmlComments(html).matchAll(/<script\b[^
 /** @param {string} tag */
 const srcOf = (tag) => tag.match(/\bsrc=["']([^"']+)["']/)?.[1] ?? null;
 
+/* ──────────────────────────────────────────────────────────────────────────
+ * Unter der Untergrenze: die Skripte als Programm in einer ES5-Welt
+ * ────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * Was eine ES5-Engine (samt ECMA-402 erster Ausgabe) kennt, je Objekt die
+ * eigenen Namen. Alles andere entfernt der Lauf unten aus dem node:vm-Kontext,
+ * bevor ein Skript laeuft: Map, Set, WeakMap, Promise, Symbol, Proxy, Reflect,
+ * globalThis, Array.from/of, Object.assign/entries/values/hasOwn,
+ * [].includes/find, ''.includes/startsWith/padStart, formatToParts ... Ein
+ * Skript, das eines davon braucht, wirft dort - wie im alten Browser.
+ * Syntax prueft acorn oben; das hier prueft die APIs.
+ */
+const ES5_OWN = {
+  '': ['NaN', 'Infinity', 'undefined', 'eval', 'parseInt', 'parseFloat', 'isNaN', 'isFinite', 'decodeURI',
+    'decodeURIComponent', 'encodeURI', 'encodeURIComponent', 'escape', 'unescape', 'Object', 'Function', 'Array',
+    'String', 'Boolean', 'Number', 'Math', 'Date', 'RegExp', 'Error', 'EvalError', 'RangeError', 'ReferenceError',
+    'SyntaxError', 'TypeError', 'URIError', 'JSON', 'Intl'],
+  Object: ['length', 'name', 'prototype', 'getPrototypeOf', 'getOwnPropertyDescriptor', 'getOwnPropertyNames', 'create',
+    'defineProperty', 'defineProperties', 'seal', 'freeze', 'preventExtensions', 'isSealed', 'isFrozen', 'isExtensible', 'keys'],
+  'Object.prototype': ['constructor', 'toString', 'toLocaleString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf',
+    'propertyIsEnumerable', '__proto__', '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__'],
+  Function: ['length', 'name', 'prototype'],
+  'Function.prototype': ['length', 'name', 'constructor', 'toString', 'apply', 'call', 'bind', 'arguments', 'caller'],
+  Array: ['length', 'name', 'prototype', 'isArray'],
+  'Array.prototype': ['length', 'constructor', 'toString', 'toLocaleString', 'concat', 'join', 'pop', 'push', 'reverse',
+    'shift', 'slice', 'sort', 'splice', 'unshift', 'indexOf', 'lastIndexOf', 'every', 'some', 'forEach', 'map', 'filter',
+    'reduce', 'reduceRight'],
+  String: ['length', 'name', 'prototype', 'fromCharCode'],
+  'String.prototype': ['length', 'constructor', 'toString', 'valueOf', 'charAt', 'charCodeAt', 'concat', 'indexOf',
+    'lastIndexOf', 'localeCompare', 'match', 'replace', 'search', 'slice', 'split', 'substring', 'substr', 'toLowerCase',
+    'toLocaleLowerCase', 'toUpperCase', 'toLocaleUpperCase', 'trim'],
+  Boolean: ['length', 'name', 'prototype'],
+  'Boolean.prototype': ['constructor', 'toString', 'valueOf'],
+  Number: ['length', 'name', 'prototype', 'MAX_VALUE', 'MIN_VALUE', 'NaN', 'NEGATIVE_INFINITY', 'POSITIVE_INFINITY'],
+  'Number.prototype': ['constructor', 'toString', 'toLocaleString', 'valueOf', 'toFixed', 'toExponential', 'toPrecision'],
+  Math: ['E', 'LN10', 'LN2', 'LOG2E', 'LOG10E', 'PI', 'SQRT1_2', 'SQRT2', 'abs', 'acos', 'asin', 'atan', 'atan2', 'ceil',
+    'cos', 'exp', 'floor', 'log', 'max', 'min', 'pow', 'random', 'round', 'sin', 'sqrt', 'tan'],
+  Date: ['length', 'name', 'prototype', 'parse', 'UTC', 'now'],
+  'Date.prototype': ['constructor', 'toString', 'toDateString', 'toTimeString', 'toLocaleString', 'toLocaleDateString',
+    'toLocaleTimeString', 'valueOf', 'getTime', 'getFullYear', 'getUTCFullYear', 'getMonth', 'getUTCMonth', 'getDate',
+    'getUTCDate', 'getDay', 'getUTCDay', 'getHours', 'getUTCHours', 'getMinutes', 'getUTCMinutes', 'getSeconds',
+    'getUTCSeconds', 'getMilliseconds', 'getUTCMilliseconds', 'getTimezoneOffset', 'setTime', 'setMilliseconds',
+    'setUTCMilliseconds', 'setSeconds', 'setUTCSeconds', 'setMinutes', 'setUTCMinutes', 'setHours', 'setUTCHours',
+    'setDate', 'setUTCDate', 'setMonth', 'setUTCMonth', 'setFullYear', 'setUTCFullYear', 'toUTCString', 'toISOString',
+    'toJSON', 'getYear', 'setYear', 'toGMTString'],
+  RegExp: ['length', 'name', 'prototype'],
+  // source/global/ignoreCase/multiline waren in ES5 Eigenschaften der Instanz, heute Getter am Prototyp.
+  'RegExp.prototype': ['constructor', 'exec', 'test', 'toString', 'compile', 'source', 'global', 'ignoreCase', 'multiline'],
+  JSON: ['parse', 'stringify'],
+  Intl: ['Collator', 'NumberFormat', 'DateTimeFormat'],
+  'Intl.DateTimeFormat': ['length', 'name', 'prototype', 'supportedLocalesOf'],
+  'Intl.DateTimeFormat.prototype': ['constructor', 'format', 'resolvedOptions'],
+  'Intl.NumberFormat': ['length', 'name', 'prototype', 'supportedLocalesOf'],
+  'Intl.NumberFormat.prototype': ['constructor', 'format', 'resolvedOptions'],
+  'Intl.Collator': ['length', 'name', 'prototype', 'supportedLocalesOf'],
+  'Intl.Collator.prototype': ['constructor', 'compare', 'resolvedOptions'],
+};
+
+/**
+ * Laeuft im Kontext, bevor ein Skript laeuft: entfernt, was ES5_OWN nicht
+ * nennt, und legt danach die Stubs der Seite an - mit den Intrinsics, die
+ * dann noch da sind (ein Stub aus dem Wirt braechte dessen Array.prototype
+ * mit includes und Co. mit).
+ */
+const STRIP_TO_ES5 = `(function (g, own) {
+  function path(name) { var o = g; var parts = name ? name.split('.') : []; for (var i = 0; i < parts.length; i++) o = o[parts[i]]; return o; }
+  var names = Object.keys(own);
+  // Tiefe zuerst: 'Intl.DateTimeFormat.prototype' vor 'Intl', solange der Weg noch steht.
+  names.sort(function (a, b) { return b.split('.').length - a.split('.').length; });
+  for (var n = 0; n < names.length; n++) {
+    var target = path(names[n]);
+    var keep = own[names[n]];
+    var props = Object.getOwnPropertyNames(target);
+    for (var p = 0; p < props.length; p++) {
+      if (keep.indexOf(props[p]) === -1 && props[p] !== '__STUBS__') delete target[props[p]];
+    }
+  }
+})(this, __ES5_OWN__);`;
+
+/**
+ * Die Seite fuer die Skripte: <html> mit Attributen, ein Storage, Metas,
+ * navigator, location. Alles ES5, im Kontext gebaut. `calls` sammelt, was die
+ * Skripte taten, als Nachweis, dass sie bis zum Ende liefen.
+ */
+const PAGE_STUBS = `(function (g, page) {
+  var calls = [];
+  function attrs(initial) {
+    var a = {};
+    for (var k in initial) a[k] = initial[k];
+    return {
+      hasAttribute: function (n) { return Object.prototype.hasOwnProperty.call(a, n); },
+      getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(a, n) ? a[n] : null; },
+      setAttribute: function (n, v) { a[n] = String(v); calls.push('attr ' + n + '=' + String(v)); },
+      removeAttribute: function (n) { delete a[n]; calls.push('attr -' + n); },
+    };
+  }
+  function storage(initial) {
+    var data = {}; var keys = [];
+    for (var k in initial) { data[k] = initial[k]; keys.push(k); }
+    return {
+      get length() { return keys.length; },
+      key: function (i) { return i < keys.length ? keys[i] : null; },
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null; },
+      setItem: function (k, v) { if (!Object.prototype.hasOwnProperty.call(data, k)) keys.push(k); data[k] = String(v); calls.push('set ' + k); },
+      removeItem: function (k) { delete data[k]; var i = keys.indexOf(k); if (i !== -1) keys.splice(i, 1); calls.push('remove ' + k); },
+    };
+  }
+  var html = attrs(page.htmlAttrs);
+  html.lang = page.lang;
+  html.dir = '';
+  var themeMetas = [attrs({ content: '#F5F3ED' }), attrs({ content: '#191816' })];
+  var copies = [attrs({ lang: 'de', 'data-title': 'Browser zu alt' }), attrs({ lang: 'en', 'data-title': 'Browser too old' })];
+  var colorScheme = attrs({ content: 'light dark' });
+  var doc = {
+    documentElement: html,
+    title: '',
+    head: { appendChild: function (el) { calls.push('head ' + el.rel + ' ' + el.href); } },
+    createElement: function (tag) { return { tagName: tag }; },
+    querySelector: function (sel) { return sel === 'meta[name="color-scheme"]' ? colorScheme : null; },
+    querySelectorAll: function (sel) {
+      if (sel === 'meta[name="theme-color"]') return themeMetas;
+      if (sel === '.copy[data-title]') return copies;
+      return [];
+    },
+  };
+  g.window = g;
+  g.document = doc;
+  g.location = { pathname: page.pathname, replace: function (url) { calls.push('replace ' + url); } };
+  g.navigator = { languages: page.languages, language: page.languages[0] };
+  g.localStorage = storage(page.storage);
+  g.sessionStorage = storage({});
+  g.__STUBS__ = { calls: calls, html: html, doc: doc };
+})(this, __PAGE__);`;
+
+/**
+ * Laedt Skripte nacheinander in einer ES5-Welt, wie ein alter Browser die Seite.
+ * Wirft eines, scheitert der Lauf mit Datei und Meldung.
+ * @param {string[]} scripts  Pfade unter public/, in der Reihenfolge der Seite
+ * @param {{ pathname: string, htmlAttrs: Record<string, string>, lang: string, languages: string[], storage: Record<string, string> }} page
+ * @returns {{ calls: string[], lang: string, title: string }}
+ */
+function runBelowFloor(scripts, page) {
+  const context = createContext({});
+  // Ersatz als Funktion: ein `$` im JSON waere sonst ein Ersetzungsmuster.
+  runInContext(STRIP_TO_ES5.replace('__ES5_OWN__', () => JSON.stringify(ES5_OWN)), context);
+  runInContext(PAGE_STUBS.replace('__PAGE__', () => JSON.stringify(page)), context);
+  // Die Welt ist wirklich ES5 - sonst prueft der Lauf nichts.
+  const leaks = runInContext(`[typeof Map, typeof Set, typeof WeakMap, typeof Promise, typeof Symbol, typeof Proxy,
+    typeof Reflect, typeof globalThis, typeof Array.from, typeof Object.assign, typeof Object.entries, typeof Object.hasOwn,
+    typeof [].includes, typeof [].find, typeof ''.includes, typeof ''.startsWith,
+    typeof Intl.DateTimeFormat.prototype.formatToParts, typeof Intl.NumberFormat.prototype.formatToParts,
+    typeof Intl.PluralRules, typeof fetch].join()`, context);
+  assert.equal(leaks, Array(20).fill('undefined').join(), 'der Kontext traegt noch APIs ueber ES5');
+  for (const src of scripts) {
+    try {
+      runInContext(read(`public/${src}`), context, { filename: src });
+    } catch (error) {
+      assert.fail(`${src} wirft in einem Browser unter der Untergrenze: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`);
+    }
+  }
+  /** @type {{ calls: string[], html: { lang: string }, doc: { title: string } }} */
+  const stubs = runInContext('__STUBS__', context);
+  return { calls: [...stubs.calls], lang: stubs.html.lang, title: stubs.doc.title };
+}
+
+/** Ein Geraet, das jeden Zweig der Skripte nimmt: Altschluessel, Thema, Wand, Schoner. */
+const BUSY_STORAGE = {
+  'oikos-theme': 'dark',
+  'yuvomi-theme': 'dark',
+  'yuvomi-wall-mode': '1',
+  'yuvomi-night-hours': '22-6',
+  'yuvomi-timezone': 'Europe/Berlin',
+  'yuvomi-screensaver-idle': '300',
+};
+
+test('unter der Untergrenze: die Skripte der Hinweisseite laufen ohne jede API ueber ES5 durch', () => {
+  // Die Hinweisseite ist genau fuer diese Browser da: dort laufen alle fuenf.
+  const notice = scriptTags(withoutHtmlComments(read(NOTICE))).map(srcOf).map((src) => String(src).slice(1));
+  const run = runBelowFloor(notice, {
+    pathname: NOTICE_URL,
+    htmlAttrs: { [NOTICE_FLAG]: '', 'data-no-locale-preload': '' },
+    lang: 'en',
+    languages: ['de-AT', 'en'],
+    storage: BUSY_STORAGE,
+  });
+  assert.equal(run.lang, 'de', 'lang-init lief bis zum Ende');
+  assert.equal(run.title, 'Browser zu alt', 'static-page-title lief bis zum Ende');
+  assert.ok(run.calls.includes('attr data-theme=dark'), `theme-init lief bis zum Ende: ${run.calls.join(', ')}`);
+  assert.ok(run.calls.includes('attr data-screensaver-idle=300'), 'theme-init lief bis zum letzten Block');
+  assert.ok(!run.calls.some((c) => c.startsWith('replace ')), 'die Probe bleibt auf der Hinweisseite stehen');
+});
+
+test('unter der Untergrenze: der Kopf von index.html laeuft durch, bis die Probe umleitet', () => {
+  // Bis die Navigation greift, laufen die Skripte danach weiter: night-hours,
+  // theme-init, lang-init, boot-fetch (ohne fetch kehrt es um). Werfen darf keines.
+  const head = scriptTags(withoutHtmlComments(read('public/index.html')))
+    .filter((tag) => !/type="module"|\bdefer\b/i.test(tag)).map(srcOf).map((src) => String(src).slice(1));
+  assert.deepEqual(head, ['browser-floor.js', 'night-hours.js', 'theme-init.js', 'lang-init.js', 'boot-fetch.js'],
+    'die blockierenden Skripte von index.html - ein neues gehoert in diesen Lauf');
+  // Sie laufen im alten Browser, also muessen sie dort auch parsen: boot-fetch
+  // steht nur hier, auf keiner der statischen Seiten (Review auf #3444).
+  for (const src of head) assert.deepEqual(es5Findings(read(`public/${src}`)), [], `index.html laedt ${src} vor der Umleitung, und das traegt Syntax ueber ES5`);
+  const run = runBelowFloor(head, { pathname: '/', htmlAttrs: {}, lang: 'de', languages: ['fr-CA'], storage: BUSY_STORAGE });
+  assert.deepEqual(run.calls.filter((c) => c.startsWith('replace ')), [`replace ${NOTICE_URL}`], 'die Probe leitet genau einmal um');
+  assert.ok(run.calls.includes('attr data-wall-mode='), `theme-init nahm den Wand-Zweig: ${run.calls.join(', ')}`);
+  assert.ok(run.calls.includes('head preload /locales/fr.json'), `lang-init lief bis zum Vorab-Hinweis: ${run.calls.join(', ')}`);
+  assert.equal(run.lang, 'fr');
+});
+
 test('index.html und offline.html laden die Probe vor jedem anderen Skript, klassisch und blockierend', () => {
   for (const file of ['public/index.html', 'public/offline.html']) {
     const html = read(file);
@@ -250,7 +450,7 @@ test('die Hinweisseite ist statisch: kein Modul, kein App-Stylesheet, die Probe 
       assert.ok(src, `${file}: kein Inline-Skript (CSP script-src 'self'): ${tag}`);
       assert.doesNotMatch(tag, /\b(?:async|defer)\b/, `${file}: ${src} laeuft blockierend`);
       const source = read(`public${src}`);
-      assert.deepEqual(es2015Findings(source), [], `${file} laedt ${src}, und das traegt Syntax ueber ES5`);
+      assert.deepEqual(es5Findings(source), [], `${file} laedt ${src}, und das traegt Syntax ueber ES5`);
     }
   }
   // Die Hinweisseite laedt die Probe als erstes Skript, aber nur mit dem

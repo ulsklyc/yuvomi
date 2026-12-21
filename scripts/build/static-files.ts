@@ -23,6 +23,28 @@ export interface CopyEntry {
 /** Ungehashed module entries with a fixed path: the third-party module contract (docs/SPEC.md, "Third-Party Modules"). */
 export const FACADES: readonly string[] = ['api.js', 'i18n.js', 'utils/html.js'];
 
+/**
+ * The classic scripts (`<script src>` without `type="module"`) the app writes
+ * itself. They stay .js on purpose: a classic script is shipped as written,
+ * nothing compiles it, and the ones before the browser floor must parse on a
+ * browser below it (test:browser-floor-page). Each carries `// @ts-check` and
+ * JSDoc; public/tsconfig.classic.json checks exactly these files against lib
+ * es2015 + dom (`npm run typecheck`: no API younger than ES2015 unguarded;
+ * TypeScript 7 has no lower lib than that - `es5` resolves the same), and
+ * test:static-copy-list holds this list against that project, the HTML pages
+ * and the top level of public/. The syntax floor (ES5) is test:browser-floor-page.
+ * lucide.min.js is a vendor bundle, not ours, and is not on this list.
+ */
+export const CLASSIC_SCRIPTS: readonly string[] = [
+  'browser-floor.js',
+  'night-hours.js',
+  'theme-init.js',
+  'lang-init.js',
+  'static-page-title.js',
+  'boot-fetch.js',
+  'lucide-scope.js',
+];
+
 export const COPY_LIST: readonly CopyEntry[] = [
   { path: 'browser-floor.js', precache: true, why: 'classic ES5 script, first in <head> of index.html and offline.html: sends a browser below the floor to browser-too-old.html' },
   { path: 'browser-too-old.html', precache: true, why: 'the static notice for browsers below the floor; precached so a worker from before an update serves it offline too' },
@@ -74,6 +96,7 @@ export const NOT_COPIED: readonly { path: string; why: string }[] = [
   { path: 'index.html', why: 'the HTML entry, written by Vite' },
   { path: 'sw.js', why: 'written to dist/ by the service-worker plugin with the precache list filled in' },
   { path: 'tsconfig.json', why: 'type checking of the sources, not part of the app' },
+  { path: 'tsconfig.classic.json', why: 'type checking of the classic scripts (CLASSIC_SCRIPTS) against lib es2015, not part of the app' },
   { path: 'pages/documents/types.ts', why: 'types only (rows and state of the documents page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/meals/types.ts', why: 'types only (rows and state of the meals page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/health/types.ts', why: 'types only (rows and state of the health page); the parts import it with `import type`, which leaves nothing at run time' },
