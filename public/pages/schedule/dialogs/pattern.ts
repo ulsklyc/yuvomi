@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, fieldDefault, isEmptyMarkup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, reportFieldError, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { scheduleMod, scheduleHooks } from '../state.ts';
 import { patternDaysExceedingCycleLength, findOverlappingActivePattern } from '../model.ts';
 import { canWrite, userName } from '../access.ts';

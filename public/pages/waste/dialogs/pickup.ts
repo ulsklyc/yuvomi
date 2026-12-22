@@ -10,7 +10,7 @@ import { foreign } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { todayKey } from '/shared/date.ts';
 import { openModal, closeModal, captureModalContext, confirmModal, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
 import { dialogBody, typeById } from '../common.ts';

@@ -8,7 +8,7 @@ import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
 import { setPageFabAction } from '/utils/fab.ts';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { healthState, healthHooks } from './state.ts';
 import { normalizeHealthPath } from './panels.ts';
 import { canEditFor, cycleCanEdit, readOnly } from './access.ts';

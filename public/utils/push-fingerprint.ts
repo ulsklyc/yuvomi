@@ -8,10 +8,10 @@
 export const SIGN_IN_CHANGE_PATH = /^\/auth\/(?:me\/password|reset-password|users\/\d+(?:\/devices\/sign-out)?|2fa\/(?:enable|disable|recovery-codes)|oidc\/link|passkeys\/(?:register\/verify|\d+))$/;
 
 /** Identify the current push subscription without sending its private endpoint. */
-export async function currentPushFingerprint() {
+export async function currentPushFingerprint(): Promise<string | undefined> {
   if (!globalThis.navigator?.serviceWorker || !globalThis.crypto?.subtle) return undefined;
 
-  let timer;
+  let timer: ReturnType<typeof setTimeout> | number | undefined;
   try {
     const lookup = async () => {
       const registration = await navigator.serviceWorker.getRegistration();
@@ -21,7 +21,7 @@ export async function currentPushFingerprint() {
       return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
     };
     // Credential changes must still work when the service worker is suspended.
-    return await Promise.race([lookup(), new Promise(resolve => { timer = setTimeout(resolve, 250); })]);
+    return await Promise.race([lookup(), new Promise<string | undefined>(resolve => { timer = setTimeout(resolve, 250); })]);
   } catch {
     return undefined;
   } finally {

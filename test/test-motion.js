@@ -776,7 +776,7 @@ test('swapPage D1: der Seitenwechsel schneidet - html.page-cut fuer die Dauer, k
 // Inhalt ans Ziel.
 test('navigate D1: die Navigation wechselt im Tausch und springt - vorab nur, wenn das Laden die Frist reisst', async () => {
   const { createNavigateHarness } = await import('./router-navigate-harness.js');
-  const { NAV_ACK_MS } = await import('../public/utils/router-navigate.js');
+  const { NAV_ACK_MS } = await import('../public/utils/router-navigate.ts');
   const { FIRST_RENDER_WAIT_MS } = await import('../public/utils/view-transition.js');
   assert.equal(NAV_ACK_MS, FIRST_RENDER_WAIT_MS, 'die Frist der Quittung und die des alten Bildes laufen auseinander');
 

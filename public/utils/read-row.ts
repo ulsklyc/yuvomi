@@ -24,22 +24,29 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 
+type ReadRowOptions = {
+  icon?: string;
+  label?: string;
+  value?: string | number | null;
+  valueHtml?: string | null;
+  multiline?: boolean;
+};
+
 /**
  * Eine Zeile der Leseansicht als HTML-String (fuer insertAdjacentHTML /
  * Template-Literals). Ohne Wert keine Zeile: ein Strich waere ein Wert, den es
  * nicht gibt.
  *
- * @param {object}  opts
- * @param {string}  opts.icon         Lucide-Name
- * @param {string}  opts.label        Beschriftung, schon uebersetzt - wird escaped
- * @param {string}  [opts.value]      Wert als TEXT - wird escaped (die Vorgabe)
- * @param {string}  [opts.valueHtml]  Wert als FERTIGES Markup - wird NICHT
- *                                    escaped; der Aufrufer hat jede Nutzerangabe
- *                                    darin selbst durch `esc()` geschickt
- * @param {boolean} [opts.multiline]  mehrzeiliger Wert (Notiz)
- * @returns {string}
+ * @param opts
+ * @param opts.icon         Lucide-Name
+ * @param opts.label        Beschriftung, schon uebersetzt - wird escaped
+ * @param [opts.value]      Wert als TEXT - wird escaped (die Vorgabe)
+ * @param [opts.valueHtml]  Wert als FERTIGES Markup - wird NICHT
+ *                         escaped; der Aufrufer hat jede Nutzerangabe
+ *                         darin selbst durch `esc()` geschickt
+ * @param [opts.multiline]  mehrzeiliger Wert (Notiz)
  */
-export function readRowHtml({ icon, label, value, valueHtml, multiline = false } = {}) {
+export function readRowHtml({ icon, label, value, valueHtml, multiline = false }: ReadRowOptions = {}): string {
   if (value != null && valueHtml != null) {
     throw new TypeError('readRowHtml: entweder `value` (Text) oder `valueHtml` (fertiges Markup), nicht beides');
   }
@@ -66,14 +73,13 @@ export function readRowHtml({ icon, label, value, valueHtml, multiline = false }
  * Das fuehrende Leerzeichen trennt den Satz vom letzten Wort der Zeile, wenn
  * der Name aus lauter Inline-Knoten zusammengesetzt wird.
  *
- * @returns {string}
  */
-export function readRowHintHtml() {
+export function readRowHintHtml(): string {
   return ` <span class="sr-only">${esc(t('common.showDetails'))}</span>`;
 }
 
 /** Derselbe Zusatz als DOM-Knoten (fuer Seiten, die per DOM-API bauen). */
-export function readRowHintEl() {
+export function readRowHintEl(): HTMLElement {
   const hint = document.createElement('span');
   hint.className = 'sr-only';
   hint.textContent = t('common.showDetails');
@@ -86,9 +92,8 @@ export function readRowHintEl() {
  * Knoepfe, die alle „Details anzeigen" heissen, waeren eine Zeile (siehe
  * utils/row-action.js). Bauart wie der Warenkorb des Vorrats.
  *
- * @param {string} name  Name des Datensatzes, roh - der Aufrufer escaped
- * @returns {string}
+ * @param name  Name des Datensatzes, roh - der Aufrufer escaped
  */
-export function readDetailsLabel(name) {
+export function readDetailsLabel(name: string): string {
   return `${t('common.showDetails')}: ${name}`;
 }

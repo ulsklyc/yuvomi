@@ -272,7 +272,7 @@ const FORMER_COPIES = {
   'pages/contacts.js': "function initials(name) {\n  const parts = String(name || '').trim().split(/\\s+/).filter(Boolean);\n  if (!parts.length) return '?';\n  const first = parts[0][0] || '';\n  const last  = parts.length > 1 ? parts[parts.length - 1][0] : '';\n  return (first + last).toUpperCase();\n}",
   'pages/calendar.js (personInitials)': "function personInitials(name) {\n  return String(name ?? '')\n    .split(' ')\n    .map((w) => w[0] ?? '')\n    .join('')\n    .toUpperCase()\n    .slice(0, 2);\n}",
   'pages/schedule.js': "  const initials = (name ?? '').split(' ').map((w) => w[0] ?? '').join('').toUpperCase().slice(0, 2);",
-  'utils/seal-pair.js': "  const initials = name.split(/\\s+/).map((w) => w[0] ?? '').join('').toUpperCase().slice(0, 2);",
+  'utils/seal-pair.ts': "  const initials = name.split(/\\s+/).map((w) => w[0] ?? '').join('').toUpperCase().slice(0, 2);",
   'components/user-multi-select.js (zweimal)': "    const initials = (u.display_name ?? '')\n      .split(' ')\n      .map((w) => w[0] ?? '')\n      .join('')\n      .toUpperCase()\n      .slice(0, 2);",
 };
 
@@ -420,7 +420,7 @@ test('Avatar-Stapel und Personenauswahl (components/user-multi-select.js)', asyn
 
 test('Ueberlappungszeichen (utils/seal-pair.js)', async () => {
   const { isSoloHousehold } = await import('../public/utils/household.ts');
-  const { whoMark } = await import('../public/utils/seal-pair.js');
+  const { whoMark } = await import('../public/utils/seal-pair.ts');
   assert.equal(isSoloHousehold(), false, 'ohne gezaehlten Haushalt erscheint das Zeichen');
   // 20px breit, neben dem kleinen Siegel 16px, bei 10px Schrift: ein Zeichen.
   assertShows(whoMark({ display_name: MINSU, avatar_color: '#34C759' }), '수', 'Siegel-Avatar');
@@ -681,7 +681,7 @@ test('der Haushalt gilt fuer JEDEN Aufruf des Helfers, und nur bis zum Abmelden'
 
 test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async () => {
   const ums = await import('../public/components/user-multi-select.js');
-  const { whoMark } = await import('../public/utils/seal-pair.js');
+  const { whoMark } = await import('../public/utils/seal-pair.ts');
   const family = await import('../public/settings/pages/admin-family.js');
   const account = await import('../public/settings/pages/personal-account.js');
   const permissions = await import('../public/settings/pages/admin-permissions.js');

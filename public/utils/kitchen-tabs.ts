@@ -5,7 +5,7 @@ import { navigationFrom } from '/utils/view-transition.js';
 import { MODULE_ICON, moduleIconEl } from '/nav-icons.js';
 import { todayKey } from '/shared/date.ts';
 import { KITCHEN_MODULES as KITCHEN_MODULES_SOURCE } from '/utils/module-accent.ts';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 
 
 // Reihenfolge = Küchen-Kreislauf: planen → kochen → einkaufen → lagern.

@@ -8,6 +8,14 @@
  * Abhaengigkeiten: keine (reine Funktionen, im Browser und in Node ladbar)
  */
 
+type RewardCatalogItem = {
+  name: string;
+  cost: number;
+  is_active?: number;
+  remaining?: number | null;
+};
+type RewardGoal = { reached: true; pct: 100 } | { reached: false; pct: number; missing: number; target: RewardCatalogItem };
+
 /*
  * VERGRIFFEN IST SO GUT WIE NICHT DA - fuer alles, was auf eine Einloesung
  * zulaeuft (#1310). `remaining` kommt vom Server: `null` heisst unbegrenzt, `0`
@@ -15,7 +23,7 @@
  * sichtbar, damit der Haushalt sieht, dass es sie gibt - aber sie taugt weder
  * als Ziel eines Fortschrittsbalkens noch als Angebot im Einloese-Dialog.
  */
-export function isRedeemable(c) {
+export function isRedeemable(c: RewardCatalogItem): boolean {
   return c.is_active !== 0 && c.remaining !== 0;
 }
 
@@ -32,11 +40,11 @@ export function isRedeemable(c) {
  * die fehlenden Punkte zaehlen aber ehrlich ab dort: wer bei -5 steht, braucht
  * fuer eine 60er-Praemie 65, nicht 60.
  *
- * @param {number} balance
- * @param {Array<{name: string, cost: number, is_active?: number, remaining?: number|null}>} catalog
- * @returns {null | {reached: true, pct: 100} | {reached: false, pct: number, missing: number, target: object}}
+ * @param balance
+ * @param catalog
+ * @returns
  */
-export function nextRewardGoal(balance, catalog) {
+export function nextRewardGoal(balance: number, catalog: RewardCatalogItem[] | undefined): RewardGoal | null {
   const active = (Array.isArray(catalog) ? catalog : []).filter(isRedeemable);
   if (!active.length) return null;
   const have = Number(balance) || 0;

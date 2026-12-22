@@ -14,21 +14,43 @@
  * dem ersten Besuch), degradieren alle Funktionen zum Rohwert - nie ein Fehler.
  */
 
+type ParsedPhoneNumber = {
+  country?: string;
+  number?: string;
+  formatNational(): string;
+  formatInternational(): string;
+};
+type AsYouTypeInstance = {
+  input(text: string): string;
+  reset(): void;
+};
+type PhoneLib = {
+  parse(value: string, defaultCountry?: string, metadata?: unknown): ParsedPhoneNumber | null | undefined;
+  AsYouType: unknown;
+  isPossible(value: string, defaultCountry?: string, metadata?: unknown): boolean;
+  metadata: unknown;
+};
+type PhoneFormatter = {
+  display(value: string | null | undefined, defaultCountry?: string | null): string;
+  tel(value: string | null | undefined, defaultCountry?: string | null): string;
+  plausible(value: string | null | undefined, defaultCountry?: string | null): boolean;
+};
+
 // Pfade der Vendor-Assets (self-hosted, kein CDN). Absolute Origin-Pfade wie bei
 // PDF.js, damit sie unabhängig vom aufrufenden Modul auflösen.
 const CORE_URL     = '/vendor/libphonenumber/core.min.mjs';
 const METADATA_URL = '/vendor/libphonenumber/metadata.min.json';
 
 // Memoisierte Lib-Instanz: { parse, AsYouType, isPossible, metadata } oder null.
-let _lib = null;
+let _lib: PhoneLib | null = null;
 // Laufendes Lade-Promise (verhindert parallele Doppel-Ladung).
-let _loading = null;
+let _loading: Promise<PhoneLib | null> | null = null;
 
 /**
  * Lädt Vendor-Bundle + Metadaten einmalig und memoisiert das Ergebnis.
- * @returns {Promise<Object|null>} Lib-Objekt oder null bei Ladefehler.
+ * @returns Lib-Objekt oder null bei Ladefehler.
  */
-export async function loadPhoneLib() {
+export async function loadPhoneLib(): Promise<PhoneLib | null> {
   if (_lib) return _lib;
   if (!_loading) {
     _loading = (async () => {
@@ -58,15 +80,15 @@ export async function loadPhoneLib() {
 /**
  * Test-Hook: primt die Lib synchron (net-frei). Nur für Unit-Tests gedacht -
  * im Browser übernimmt loadPhoneLib() das Lazy-Loading.
- * @param {{parse:Function, AsYouType:Function, isPossible:Function, metadata:Object}} lib
+ * @param lib
  */
-export function __primePhoneLib(lib) {
+export function __primePhoneLib(lib: PhoneLib | null | undefined): void {
   _lib = lib || null;
   _loading = null;
 }
 
 /** Interner Parse-Versuch. Gibt das PhoneNumber-Objekt oder null zurück. */
-function tryParse(lib, value, defaultCountry) {
+function tryParse(lib: PhoneLib | null, value: unknown, defaultCountry: string | null | undefined): ParsedPhoneNumber | null {
   if (!lib || !value || typeof value !== 'string') return null;
   try {
     const parsed = lib.parse(value, defaultCountry || undefined, lib.metadata);
@@ -82,7 +104,7 @@ function tryParse(lib, value, defaultCountry) {
  * weitere await-Runden formatieren (z. B. eine ganze Liste). Alle Methoden fallen
  * bei nicht-parsbaren Werten 1:1 auf den Rohwert zurück - kein Datenverlust.
  */
-function makeFormatter(lib) {
+function makeFormatter(lib: PhoneLib): PhoneFormatter {
   return {
     /** national bei gleichem Land, sonst international; sonst Rohwert. */
     display(value, defaultCountry) {
@@ -123,9 +145,9 @@ function makeFormatter(lib) {
  * Lädt die Lib EINMAL und liefert einen synchronen Formatter (display/tel/
  * plausible). null, wenn die Lib nicht ladbar ist (offline) - der Aufrufer lässt
  * dann Rohwerte stehen. Für Batch-Formatierung (Liste) statt N einzelner awaits.
- * @returns {Promise<{display:Function, tel:Function, plausible:Function}|null>}
+ * @returns Formatierer oder null
  */
-export async function getPhoneFormatter() {
+export async function getPhoneFormatter(): Promise<PhoneFormatter | null> {
   const lib = await loadPhoneLib();
   return lib ? makeFormatter(lib) : null;
 }
@@ -133,11 +155,11 @@ export async function getPhoneFormatter() {
 /**
  * Formatiert eine Nummer zur Anzeige: national bei gleichem Land, sonst
  * international. Nicht-parsbare Werte bleiben UNVERÄNDERT.
- * @param {string} value - roher Wert (Source of Truth, bleibt unberührt)
- * @param {string} [defaultCountry] - ISO-3166-Alpha-2 (z. B. 'DE')
- * @returns {Promise<string>}
+ * @param value - roher Wert (Source of Truth, bleibt unberührt)
+ * @param [defaultCountry] - ISO-3166-Alpha-2 (z. B. 'DE')
+ * @returns
  */
-export async function formatPhoneDisplay(value, defaultCountry) {
+export async function formatPhoneDisplay(value: string | null | undefined, defaultCountry?: string | null): Promise<string> {
   const fmt = await getPhoneFormatter();
   return fmt ? fmt.display(value, defaultCountry) : String(value ?? '');
 }
@@ -145,11 +167,11 @@ export async function formatPhoneDisplay(value, defaultCountry) {
 /**
  * Liefert einen tel:-Href. Bevorzugt E.164 (nur zur Laufzeit abgeleitet, NICHT
  * gespeichert); fällt sonst auf wählbare Zeichen / den Rohwert zurück.
- * @param {string} value - roher Wert
- * @param {string} [defaultCountry] - ISO-3166-Alpha-2
- * @returns {Promise<string>}
+ * @param value - roher Wert
+ * @param [defaultCountry] - ISO-3166-Alpha-2
+ * @returns
  */
-export async function toTelHref(value, defaultCountry) {
+export async function toTelHref(value: string | null | undefined, defaultCountry?: string | null): Promise<string> {
   const fmt = await getPhoneFormatter();
   if (fmt) return fmt.tel(value, defaultCountry);
   const raw = String(value ?? '');
@@ -160,11 +182,11 @@ export async function toTelHref(value, defaultCountry) {
 /**
  * Unverbindliche Plausibilitätsprüfung (nie blockierend). Leer → true (kein
  * Warnhinweis), nicht ladbare Lib → true (nie fälschlich warnen).
- * @param {string} value - roher Wert
- * @param {string} [defaultCountry] - ISO-3166-Alpha-2
- * @returns {Promise<boolean>}
+ * @param value - roher Wert
+ * @param [defaultCountry] - ISO-3166-Alpha-2
+ * @returns
  */
-export async function isPlausiblePhone(value, defaultCountry) {
+export async function isPlausiblePhone(value: string | null | undefined, defaultCountry?: string | null): Promise<boolean> {
   const fmt = await getPhoneFormatter();
   return fmt ? fmt.plausible(value, defaultCountry) : true;
 }
@@ -172,14 +194,14 @@ export async function isPlausiblePhone(value, defaultCountry) {
 /**
  * Liefert eine AsYouType-Formatter-Instanz (visuelle Tipphilfe). Gibt null zurück,
  * wenn die Lib (noch) nicht geladen ist - der Aufrufer nutzt dann keine Hilfe.
- * @param {string} [defaultCountry] - ISO-3166-Alpha-2
- * @returns {Promise<Object|null>} Instanz mit .input(text) / .reset()
+ * @param [defaultCountry] - ISO-3166-Alpha-2
+ * @returns Instanz mit .input(text) / .reset()
  */
-export async function createAsYouType(defaultCountry) {
+export async function createAsYouType(defaultCountry?: string | null): Promise<AsYouTypeInstance | null> {
   const lib = await loadPhoneLib();
   if (!lib) return null;
   try {
-    return new lib.AsYouType(defaultCountry || undefined, lib.metadata);
+    return new (lib.AsYouType as new (defaultCountry?: string, metadata?: unknown) => AsYouTypeInstance)(defaultCountry || undefined, lib.metadata);
   } catch {
     return null;
   }
@@ -188,10 +210,10 @@ export async function createAsYouType(defaultCountry) {
 /**
  * Leitet das ISO-3166-Alpha-2-Land aus einem BCP-47-Region-Tag ab
  * (z. B. 'de-DE' → 'DE'). Leerer/ungültiger Eingang → null.
- * @param {string} region
- * @returns {string|null}
+ * @param region
+ * @returns
  */
-export function countryFromRegion(region) {
+export function countryFromRegion(region: string | null | undefined): string | null {
   if (!region || typeof region !== 'string') return null;
   const parts = region.split('-');
   const cc = parts[parts.length - 1];

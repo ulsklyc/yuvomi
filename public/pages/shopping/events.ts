@@ -6,7 +6,7 @@ import { api } from '/api.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { promptModal, confirmModal, refocusAfterRender } from '/components/modal.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { shopState, state } from './state.ts';
 import { clearItems, checkedOf } from './sync.ts';

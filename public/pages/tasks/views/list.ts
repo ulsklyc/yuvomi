@@ -2,7 +2,7 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { beginRowFill, drawRowIcons } from '/utils/row-fill.js';
+import { beginRowFill, drawRowIcons } from '/utils/row-fill.ts';
 import { stagger, drawIconsInSightOrder } from '/utils/ux.js';
 import { maybeShowSwipeHint } from '/utils/swipe-row.js';
 import { t } from '/i18n.js';

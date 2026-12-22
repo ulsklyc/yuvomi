@@ -13,7 +13,7 @@ import { elementsOf, foreign } from '/utils/lit-draw.ts';
 import { renderKitchenTabsBar, mountKitchenSearchTrailing } from '/utils/kitchen-tabs.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
-import { pageToolsMenuHtml, installPopoverMenus } from '/utils/popover-menu.js';
+import { pageToolsMenuHtml, installPopoverMenus } from '/utils/popover-menu.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
 import { todayKey } from '/shared/date.ts';
 import { pantryFilterFromSearch } from '/utils/pantry-status.ts';

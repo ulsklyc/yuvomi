@@ -16,7 +16,7 @@ import { amountFieldError } from '/utils/amount-field.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
 import { avatarFace, dialogBody } from '../common.ts';

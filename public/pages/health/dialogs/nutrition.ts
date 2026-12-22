@@ -15,7 +15,7 @@ import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dia
 import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
 import { advancedSectionTemplate } from '../ui-parts.ts';
 import { NUTRIENTS, MEAL_TYPES } from '/utils/health-nutrition.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { ownerField, readOnly } from '../access.ts';
 import { defaultNutritionVisibility, nutrition } from '../views/nutrition-model.ts';

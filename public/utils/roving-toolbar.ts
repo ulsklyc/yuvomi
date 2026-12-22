@@ -14,15 +14,28 @@
  * und allen weiteren auf `tabindex="-1"`.
  */
 
+type RovingMeasured = { getClientRects(): ArrayLike<unknown> };
+type RovingStopItem = RovingMeasured & { tabIndex: number };
+type RovingToolbarLike = {
+  querySelector(selector: string): RovingStopItem | null;
+  querySelectorAll(selector: string): Iterable<RovingStopItem>;
+};
+type RovingRootLike = { querySelectorAll(selector: string): Iterable<RovingToolbarLike> };
+type RovingWireRoot = {
+  dataset: Record<string, string | undefined>;
+  addEventListener(type: string, listener: (event: Event) => void): void;
+  querySelectorAll(selector: string): Iterable<unknown>;
+};
+
 /**
  * Wohin eine Taste den Fokus in einer Leiste mit `count` Eintraegen schickt.
  * Links/Rechts laufen im Kreis, Pos1/Ende springen an den Rand. Hoch und
  * Runter gehoeren NICHT dazu: eine waagerechte Leiste in einer scrollenden
  * Liste nimmt der Seite nicht das Scrollen weg.
  *
- * @returns {number|null}  neuer Index, oder null, wenn die Taste nicht zur Leiste gehoert
+ * @returns  neuer Index, oder null, wenn die Taste nicht zur Leiste gehoert
  */
-export function rovingIndex(key, index, count) {
+export function rovingIndex(key: string, index: number, count: number): number | null {
   if (!count) return null;
   if (key === 'ArrowRight') return (index + 1) % count;
   if (key === 'ArrowLeft') return (index - 1 + count) % count;
@@ -32,13 +45,15 @@ export function rovingIndex(key, index, count) {
 }
 
 /** Die bedienbaren Eintraege einer Leiste - ausgeblendete (display: none) zaehlen nicht. */
-export function toolbarItems(toolbar) {
+export function toolbarItems(toolbar: Element): HTMLElement[];
+export function toolbarItems<T extends RovingMeasured>(toolbar: { querySelectorAll(selector: string): Iterable<T> }): T[];
+export function toolbarItems(toolbar: { querySelectorAll(selector: string): Iterable<RovingMeasured> }): RovingMeasured[] {
   return [...toolbar.querySelectorAll('[tabindex]')].filter((el) => el.getClientRects().length > 0);
 }
 
 /** Den Tab-Stopp der Leiste auf `target` legen. */
-function setStop(toolbar, target) {
-  for (const el of toolbar.querySelectorAll('[tabindex]')) el.tabIndex = el === target ? 0 : -1;
+function setStop(toolbar: Element | RovingToolbarLike, target: Element | RovingStopItem): void {
+  for (const el of (toolbar as RovingToolbarLike).querySelectorAll('[tabindex]')) el.tabIndex = el === target ? 0 : -1;
 }
 
 /**
@@ -47,14 +62,16 @@ function setStop(toolbar, target) {
  * waere die Leiste per Tab unerreichbar; deshalb greift beim Fokus-Eintritt
  * und bei jeder Taste der erste SICHTBARE Eintrag.
  */
-export function wireRovingToolbars(root) {
+export function wireRovingToolbars(root: HTMLElement | null | undefined): void;
+export function wireRovingToolbars(root: RovingWireRoot | null | undefined): void;
+export function wireRovingToolbars(root: HTMLElement | RovingWireRoot | null | undefined): void {
   if (!root || root.dataset.rovingToolbars === 'wired') return;
   root.dataset.rovingToolbars = 'wired';
   root.addEventListener('keydown', (event) => {
-    const toolbar = event.target.closest?.('[role="toolbar"]');
-    if (!toolbar || !root.contains(toolbar)) return;
+    const toolbar = (event.target as Element).closest?.<HTMLElement>('[role="toolbar"]');
+    if (!toolbar || !(root as HTMLElement).contains(toolbar)) return;
     const items = toolbarItems(toolbar);
-    const next = rovingIndex(event.key, Math.max(0, items.indexOf(event.target)), items.length);
+    const next = rovingIndex((event as KeyboardEvent).key, Math.max(0, items.indexOf(event.target as HTMLElement)), items.length);
     if (next === null) return;
     event.preventDefault();
     setStop(toolbar, items[next]);
@@ -63,9 +80,9 @@ export function wireRovingToolbars(root) {
   // Ein Klick oder Fokus auf einen Eintrag macht ihn zum Einstieg der Leiste:
   // wer zurueck-tabbt, landet dort, wo er zuletzt war.
   root.addEventListener('focusin', (event) => {
-    const toolbar = event.target.closest?.('[role="toolbar"]');
-    if (!toolbar || !root.contains(toolbar) || !event.target.matches('[tabindex]')) return;
-    setStop(toolbar, event.target);
+    const toolbar = (event.target as Element).closest?.<HTMLElement>('[role="toolbar"]');
+    if (!toolbar || !(root as HTMLElement).contains(toolbar) || !(event.target as Element).matches('[tabindex]')) return;
+    setStop(toolbar, event.target as Element);
   });
   // WAS SICHTBAR IST, ENTSCHEIDET DIE BREITE, NICHT DAS ZEICHNEN. Unter 30rem
   // blenden die Dokumentzeilen Auge und Herunterladen aus (Re-Critique
@@ -74,7 +91,7 @@ export function wireRovingToolbars(root) {
   // Einstieg auf display: none nimmt die ganze Leiste aus der Tab-Kette. Der
   // Traeger aendert dabei seine Groesse, also zieht das der Beobachter nach.
   if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(() => repairRovingStops(root)).observe(root);
+    new ResizeObserver(() => repairRovingStops(root as HTMLElement)).observe(root as HTMLElement);
   }
 }
 
@@ -82,8 +99,10 @@ export function wireRovingToolbars(root) {
  * Nach dem Zeichnen: steht der Einstieg einer Leiste auf einem ausgeblendeten
  * Eintrag, rueckt er auf den ersten sichtbaren.
  */
-export function repairRovingStops(root) {
-  for (const toolbar of root?.querySelectorAll('[role="toolbar"]') ?? []) {
+export function repairRovingStops(root: Element | null | undefined): void;
+export function repairRovingStops(root: RovingRootLike | null | undefined): void;
+export function repairRovingStops(root: Element | RovingRootLike | null | undefined): void {
+  for (const toolbar of (root as RovingRootLike | null | undefined)?.querySelectorAll('[role="toolbar"]') ?? []) {
     const stop = toolbar.querySelector('[tabindex="0"]');
     if (stop && stop.getClientRects().length > 0) continue;
     const first = toolbarItems(toolbar)[0];
@@ -96,10 +115,12 @@ export function repairRovingStops(root) {
  * Ziel der Sprungmarke "Zu den Dokumenten". Vorher `repairRovingStops`
  * gelaufen, ist das der erste sichtbare Eintrag des ersten Dokuments.
  *
- * @returns {HTMLElement|null}
+ * @returns
  */
-export function firstRovingStop(root) {
-  for (const toolbar of root?.querySelectorAll('[role="toolbar"]') ?? []) {
+export function firstRovingStop(root: Element | null | undefined): HTMLElement | null;
+export function firstRovingStop(root: RovingRootLike | null | undefined): RovingStopItem | null;
+export function firstRovingStop(root: Element | RovingRootLike | null | undefined): RovingStopItem | null {
+  for (const toolbar of (root as RovingRootLike | null | undefined)?.querySelectorAll('[role="toolbar"]') ?? []) {
     const stop = toolbar.querySelector('[tabindex="0"]');
     if (stop && stop.getClientRects().length > 0) return stop;
   }

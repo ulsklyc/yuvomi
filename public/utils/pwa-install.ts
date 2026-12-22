@@ -4,18 +4,29 @@
  * floating install banner coordinate through this module.
  */
 
-const stateListeners = new Set();
+type PwaInstallState = { installed: boolean; ios: boolean; canPrompt: boolean; supported: boolean };
+type InstallPromptEvent = Event & {
+  prompt: () => unknown;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+};
+type InstallPromptOutcome =
+  | { outcome: 'installed' }
+  | { outcome: 'ios' }
+  | { outcome: 'unavailable' }
+  | { outcome: 'accepted' | 'dismissed'; platform: string };
 
-let deferredInstallPrompt = null;
+const stateListeners = new Set<(state: PwaInstallState) => void>();
 
-function isStandaloneMode() {
+let deferredInstallPrompt: InstallPromptEvent | null = null;
+
+function isStandaloneMode(): boolean {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
-    navigator.standalone === true
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
   );
 }
 
-function isIOSInstallFlow() {
+function isIOSInstallFlow(): boolean {
   if (isStandaloneMode()) return false;
   const platform = navigator.platform || '';
   const userAgent = navigator.userAgent || '';
@@ -23,7 +34,7 @@ function isIOSInstallFlow() {
   return /iPhone|iPad|iPod/.test(userAgent) || isiPadOSDesktopMode;
 }
 
-function emitInstallStateChanged() {
+function emitInstallStateChanged(): void {
   const state = getPwaInstallState();
   stateListeners.forEach((listener) => listener(state));
   window.dispatchEvent(new CustomEvent('pwa-install-state-changed', { detail: state }));
@@ -31,7 +42,7 @@ function emitInstallStateChanged() {
 
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
-  deferredInstallPrompt = e;
+  deferredInstallPrompt = e as InstallPromptEvent;
   emitInstallStateChanged();
 });
 
@@ -40,7 +51,7 @@ window.addEventListener('appinstalled', () => {
   emitInstallStateChanged();
 });
 
-export function getPwaInstallState() {
+export function getPwaInstallState(): PwaInstallState {
   const installed = isStandaloneMode();
   const ios = isIOSInstallFlow();
   return {
@@ -51,13 +62,13 @@ export function getPwaInstallState() {
   };
 }
 
-export function onPwaInstallStateChanged(listener) {
+export function onPwaInstallStateChanged(listener: (state: PwaInstallState) => void): () => boolean {
   stateListeners.add(listener);
   listener(getPwaInstallState());
   return () => stateListeners.delete(listener);
 }
 
-export async function promptPwaInstall() {
+export async function promptPwaInstall(): Promise<InstallPromptOutcome> {
   if (isStandaloneMode()) return { outcome: 'installed' };
   if (isIOSInstallFlow()) return { outcome: 'ios' };
   if (!deferredInstallPrompt) return { outcome: 'unavailable' };

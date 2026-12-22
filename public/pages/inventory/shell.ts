@@ -6,7 +6,7 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { pageToolsMenuHtml, pageToolsActionEl } from '/utils/popover-menu.js';
+import { pageToolsMenuHtml, pageToolsActionEl } from '/utils/popover-menu.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { splitViewDetailHtml } from '/utils/master-detail.ts';

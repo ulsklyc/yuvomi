@@ -15,7 +15,7 @@ import { todayKey } from '/shared/date.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import { loadPreventionTypes, prevention } from '../views/prevention-model.ts';

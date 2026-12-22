@@ -8,7 +8,7 @@ import { errorSentence } from '/utils/friendly-error.ts';
 import { t, getLocale } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { moduleAccess } from '/permissions.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state } from '../state.ts';
 import { readOnly } from '../common.ts';
 import { loadData } from '../data.ts';

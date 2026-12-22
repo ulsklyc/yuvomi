@@ -9,7 +9,7 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.js';
 import { AREA_LIST_ID, areaDatalist, dialogBody } from '../common.ts';
 import { intervalSentenceFrame } from '../frames.ts';

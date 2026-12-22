@@ -486,7 +486,7 @@ const RELOAD_AFTER_WRITE_ERLAUBT = {
 test('kein Nachladen im selben try wie das Speichern, dessen catch einen Fehler meldet (#2069)', () => {
   const offen = [];
   for (const path of walkJsFiles('../public/')) {
-    if (path.includes('/vendor/') || path.endsWith('/utils/reload-after-save.js')) continue;
+    if (path.includes('/vendor/') || path.endsWith('/utils/reload-after-save.ts')) continue;
     const file = path.slice('../public/'.length);
     for (const hit of reloadsAfterWrite(read(path))) {
       if (RELOAD_AFTER_WRITE_ERLAUBT[`${file}:${hit.call}`]) continue;
@@ -3444,7 +3444,7 @@ test('SPA navigation can move focus to main content after route changes', () => 
   // Der Aufruf steht seit #1657 in navigate() im eigenen Modul; der Router
   // reicht die Funktion als Abhaengigkeit hinein.
   assert.match(source, /createNavigate\(routerState, \{[^}]*\bfocusMainContentAfterNavigation\b[^}]*\}\)/);
-  assert.match(read('../public/utils/router-navigate.js'), /focusMainContentAfterNavigation\(basePath/);
+  assert.match(read('../public/utils/router-navigate.ts'), /focusMainContentAfterNavigation\(basePath/);
 });
 
 test('bottom navigation labels are constrained against localized overflow', () => {
@@ -5379,7 +5379,7 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
 test('der Einkaufs-Kopf trägt mobil keine unbeschrifteten Aktionen', () => {
   const page = pageSource('shopping');
   const css = read('../public/styles/shopping.css');
-  const menu = read('../public/utils/popover-menu.js');
+  const menu = read('../public/utils/popover-menu.ts');
   const layout = read('../public/styles/layout.css');
 
   // Das Menü ist der geteilte Baustein, keine vierte private Kopie.
@@ -6650,7 +6650,7 @@ test('phase 3 high-frequency controls use tokenized touch targets', () => {
   assert.match(shoppingPage, /rowMenuHtml\(\{\s*id: `shopping-item-menu-\$\{item\.id\}`/);
   assert.match(itemMenu.slice(0, 600), /action: 'item-details', id: item\.id/);
   assert.match(itemMenu.slice(0, 600), /action: 'delete-item', id: item\.id[^}]*danger: true/);
-  assert.match(read('../public/utils/row-action.js'), /triggerClass: \['row-action', 'row-action--more', extra\]/,
+  assert.match(read('../public/utils/row-action.ts'), /triggerClass: \['row-action', 'row-action--more', extra\]/,
     'der Mehr-Knopf traegt die geteilte .row-action (48px)');
   assert.match(layout, /\.row-action\s*\{[\s\S]*?width:\s*var\(--target-lg\)/);
   assert.match(layout, /\.row-action\s*\{[\s\S]*?height:\s*var\(--target-lg\)/);
@@ -14392,7 +14392,7 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
 
   // KOMMENTARE SIND KEIN MARKUP. `TABLIST` sucht nach einer gebauten Leiste,
   // trifft aber genauso den blossen Erwaehnungstext in einem Kommentar - und
-  // `utils/popover-menu.js` erwaehnt in seiner Begruendung woertlich
+  // `utils/popover-menu.ts` erwaehnt in seiner Begruendung woertlich
   // `role="tablist"` (der Personen-Umschalter der Gesundheit, der bis
   // 2026-08-31 einer war). Jede Seite, die dieses geteilte Ueberlaufmenue
   // importiert, galt dadurch als Seite MIT Leiste und wurde gegen eine Regel
@@ -16486,7 +16486,7 @@ test('jedes Push-Ziel zeigt auf eine Route, die es gibt', () => {
   // sieht sie deshalb nicht. Reiner Text-Read statt eines echten Imports:
   // beide Util-Dateien importieren selbst wieder `/i18n.js` (ein
   // Browser-Pfadalias), das unter Node nicht aufloest.
-  for (const file of ['../public/utils/health-tabs.ts', '../public/utils/schedule-tabs.js']) {
+  for (const file of ['../public/utils/health-tabs.ts', '../public/utils/schedule-tabs.ts']) {
     const src = read(file);
     const arrayBody = src.slice(src.indexOf('Object.freeze(['), src.indexOf('])', src.indexOf('Object.freeze([')));
     for (const match of arrayBody.matchAll(/'([^']+)'/g)) known.add(match[1]);
@@ -16516,14 +16516,14 @@ test('das Überlappungszeichen kommt aus einer Hand', () => {
   // nur, wo ohnehin ein Siegel steht, das Objekt eine Person trägt UND es mehr
   // als einen möglichen Beteiligten gibt — im Solo-Haushalt entfällt es still.
   //
-  // Alle drei Bedingungen stehen in `utils/seal-pair.js`. Wer das Markup
+  // Alle drei Bedingungen stehen in `utils/seal-pair.ts`. Wer das Markup
   // anderswo von Hand baut, hat sie nicht: er hat einen Avatar neben einem
   // Siegel, und das ist die Siegel-Inflation, die der Brief als Anti-Ziel
   // führt. Dieselbe Bauart wie die Signatur-Guards aus Block 2 — die Regel
   // hängt am Bauteil, nicht an einer Liste von Aufrufern.
   const offenders = [];
   for (const rel of walkFrontendFiles('../public/')) {
-    if (rel.endsWith('utils/seal-pair.js')) continue;
+    if (rel.endsWith('utils/seal-pair.ts')) continue;
     const src = read(rel);
     for (const match of src.matchAll(/seal-pair__who/g)) {
       const line = src.slice(0, match.index).split('\n').length;
@@ -16538,7 +16538,7 @@ test('das Überlappungszeichen kommt aus einer Hand', () => {
   // Und die Gegenrichtung: der Baustein muss die Solo-Bedingung tatsächlich
   // führen. Ohne sie wäre der Guard oben eine Zusicherung über einen Ort, an
   // dem nichts geprüft wird.
-  const pair = read('../public/utils/seal-pair.js');
+  const pair = read('../public/utils/seal-pair.ts');
   assert.match(pair, /isSoloHousehold\(\)/,
     'seal-pair.js prüft den Solo-Haushalt nicht mehr — das Zeichen erschiene dort, wo es '
     + 'laut Brief still entfallen soll');
@@ -17180,7 +17180,7 @@ test('the early screensaver delay in theme-init.js does not drift from utils/scr
   // before any module and carries the key and the steps as literals. The
   // source of truth is utils/screensaver-idle.js.
   const init = read('../public/theme-init.js');
-  const mod = read('../public/utils/screensaver-idle.js');
+  const mod = read('../public/utils/screensaver-idle.ts');
 
   const modKey = mod.match(/export const SCREENSAVER_IDLE_KEY = '([^']+)'/)?.[1];
   assert.equal(modKey, 'yuvomi-screensaver-idle', 'the key lives in screensaver-idle.js');
@@ -23842,7 +23842,7 @@ test('R22-F F2.1: Rueckweg ganz, Wischgeste einmal je Zeile, Spalten-Abfrage nur
   assert.match(router, /noteRestoringScroll\(scrollTarget > 0 \|\| Boolean\(portTargets\)\);\n\s*renderPromise = module\.render\(target, context\);/,
     'der Router sagt den Listen nicht, dass ein Rueckweg laeuft');
   assert.match(router, /return Promise\.resolve\(renderPromise\)\.then\(\(\) => \{\n\s*noteRestoringScroll\(false\);/);
-  assert.match(read('../public/utils/row-fill.js'), /&& !isRestoringScroll\(\)/);
+  assert.match(read('../public/utils/row-fill.ts'), /&& !isRestoringScroll\(\)/);
 
   const swipe = read('../public/utils/swipe-row.js');
   assert.match(swipe, /if \(wiredRows\.has\(row\)\) return;\n\s*const cardEl = row\.querySelector\(card\);\n\s*if \(!cardEl\) return;\n\s*wiredRows\.add\(row\);/,

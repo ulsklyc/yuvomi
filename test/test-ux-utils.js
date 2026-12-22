@@ -2369,8 +2369,8 @@ class FakeEl {
   fire(type) { for (const fn of [...(this.listeners[type] ?? [])]) fn({ type }); }
 }
 
-const rowFill = await import('../public/utils/row-fill.js');
-const scrollRestore = await import('../public/utils/scroll-restore.js');
+const rowFill = await import('../public/utils/row-fill.ts');
+const scrollRestore = await import('../public/utils/scroll-restore.ts');
 
 /** Ein Wirt mit EINEM Zeilentraeger, wie `#task-list > .task-group > .row-carrier`. */
 function fillHost() {

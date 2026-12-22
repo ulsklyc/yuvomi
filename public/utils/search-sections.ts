@@ -17,27 +17,82 @@
  * kennen ihn seit #1821 (`/birthdays?open=<id>`: Spalte oder Leseblatt).
  */
 
+type SearchItem = {
+  id?: string | number | null;
+  title?: string;
+  start_datetime?: string | null;
+  all_day?: boolean | number | null;
+  birthday_name?: string | null;
+  birthday_event_kind?: string | null;
+  list_id?: string | number | null;
+  dosage_text?: string | null;
+  brand?: string | null;
+  model?: string | null;
+  expires_on?: string | null;
+  performed_at?: string | null;
+  date?: string | null;
+  archived_at?: string | null;
+  due_date?: string | null;
+  [key: string]: unknown;
+};
+type SearchFormat = {
+  dateText?: (value: string) => string;
+  formatTime?: (value: string) => string;
+  activityLabel?: (item: SearchItem) => string;
+  dateKey?: (value: string) => string;
+  eventTitle?: (item: SearchItem) => string;
+  archivedText?: () => string;
+};
 /**
- * @typedef {object} SearchSection
- * @property {string} bucket    Schluessel in der Antwort des Servers
- * @property {string} labelKey  Ueberschrift (i18n)
- * @property {string} module    Navigations-Modul: Siegel, Kachel, Sichtbarkeit
- * @property {(item: object, fmt?: object) => string} route
- * @property {(item: object, fmt: object) => string} [label]
- * @property {(item: object, fmt: object) => string} [meta]
+ * @property bucket    Schluessel in der Antwort des Servers
+ * @property labelKey  Ueberschrift (i18n)
+ * @property module    Navigations-Modul: Siegel, Kachel, Sichtbarkeit
  */
+type SearchSection = {
+  bucket: string;
+  labelKey: string;
+  module: string;
+  route: (item: SearchItem, fmt?: SearchFormat) => string;
+  label?: (item: SearchItem, fmt?: SearchFormat) => string;
+  meta?: (item: SearchItem, fmt: SearchFormat) => string;
+};
+type DateMetaField = 'expires_on' | 'performed_at' | 'date';
+type NewAction = { module: string; route: string; labelKey: string };
+type PaletteItem = {
+  label?: string;
+  route?: string;
+  module?: string;
+  icon?: string;
+  context?: string;
+  verb?: string;
+  create?: boolean;
+  prefillTitle?: string;
+  run?: () => unknown;
+};
+type PaletteCommandsInput = {
+  places?: PaletteItem[];
+  settings?: PaletteItem[];
+  actions?: PaletteItem[];
+  commands?: PaletteItem[];
+  cap?: number;
+};
+type MarkSegment = { text: string; mark: boolean };
+type RecentEntry = { route: string; module: string };
+type RecentEntryLike = { route?: string; module?: string; [key: string]: unknown };
+type RecentReadStorage = { getItem(key: string): string | null; setItem(key: string, value: string): void };
+type RecentClearStorage = { length: number; key(index: number): string | null; removeItem(key: string): void };
+type RecentResolved = { label: string; context?: string };
 
-const dateMeta = (field) => (item, fmt) => (item[field] ? fmt.dateText(item[field]) : '');
+const dateMeta = (field: DateMetaField) => (item: SearchItem, fmt: SearchFormat): string => (item[field] ? fmt.dateText!(item[field]!) : '');
 
 // An archived task is still a hit (the list reaches it through its archive
 // filter), so the line has to say what it is before it says when it was due.
-const taskMeta = (/** @type {any} */ item, /** @type {any} */ fmt) => [
-  item.archived_at ? fmt.archivedText() : '',
-  item.due_date ? fmt.dateText(item.due_date) : '',
+const taskMeta = (item: SearchItem, fmt: SearchFormat): string => [
+  item.archived_at ? fmt.archivedText!() : '',
+  item.due_date ? fmt.dateText!(item.due_date) : '',
 ].filter(Boolean).join(' · ');
 
-/** @type {ReadonlyArray<SearchSection>} */
-export const SEARCH_SECTIONS = Object.freeze([
+export const SEARCH_SECTIONS: ReadonlyArray<SearchSection> = Object.freeze([
   { bucket: 'tasks', labelKey: 'nav.tasks', module: 'tasks',
     route: (i) => `/tasks?open=${i.id}`, meta: taskMeta },
   { bucket: 'events', labelKey: 'nav.calendar', module: 'calendar',
@@ -52,9 +107,9 @@ export const SEARCH_SECTIONS = Object.freeze([
     // Ein Geburtstagstermin heisst in der Zeile "Birthday: <Name>" (#524); der
     // Server liefert `birthday_name`, und `fmt.eventTitle` uebersetzt ihn wie
     // Kalender und Uebersicht (R24, Critique G0 P1-1).
-    label: (i, fmt) => (fmt?.eventTitle ? fmt.eventTitle(i) : i.title),
+    label: (i, fmt) => (fmt?.eventTitle ? fmt.eventTitle(i) : i.title!),
     meta: (i, fmt) => (i.start_datetime
-      ? `${fmt.dateText(i.start_datetime)}${i.all_day ? '' : ` · ${fmt.formatTime(i.start_datetime)}`}`
+      ? `${fmt.dateText!(i.start_datetime)}${i.all_day ? '' : ` · ${fmt.formatTime!(i.start_datetime)}`}`
       : '') },
   { bucket: 'notes', labelKey: 'nav.notes', module: 'notes', route: (i) => `/notes?open=${i.id}` },
   { bucket: 'contacts', labelKey: 'nav.contacts', module: 'contacts', route: (i) => `/contacts?open=${i.id}` },
@@ -65,7 +120,7 @@ export const SEARCH_SECTIONS = Object.freeze([
   { bucket: 'meds', labelKey: 'health.tabs.meds', module: 'health',
     route: () => '/health/meds', meta: (i) => i.dosage_text || '' },
   { bucket: 'activities', labelKey: 'health.tabs.activity', module: 'health',
-    route: () => '/health/activity', label: (i, fmt) => fmt.activityLabel(i), meta: dateMeta('performed_at') },
+    route: () => '/health/activity', label: (i, fmt) => fmt!.activityLabel!(i), meta: dateMeta('performed_at') },
   { bucket: 'documents', labelKey: 'nav.documents', module: 'documents', route: () => '/documents' },
   { bucket: 'inventory', labelKey: 'nav.inventory', module: 'inventory',
     route: (i) => `/inventory?open=${i.id}`, meta: (i) => [i.brand, i.model].filter(Boolean).join(' ') },
@@ -80,16 +135,16 @@ export const SEARCH_SECTIONS = Object.freeze([
  * das auch die Kacheln im Leerzustand - denen fehlten damit Schichtplan,
  * Haushaltshilfe, Belohnungen und Mahlzeiten (keine Daten in der Suche). Die
  * Kacheln sind jetzt die sichtbaren Navigationsziele (router.js).
- * @param {(module: string) => boolean} [isAvailable]
- * @returns {string[]} Navigations-Module
+ * @param isAvailable
+ * @returns Navigations-Module
  */
-export function searchScopeModules(isAvailable = () => true) {
+export function searchScopeModules(isAvailable: (module: string) => boolean = () => true): string[] {
   return [...new Set(SEARCH_SECTIONS.map((s) => s.module))].filter((m) => isAvailable(m));
 }
 
 /** Alle Treffer einer Antwort gezaehlt - ueber die Liste, nicht ueber eine zweite Aufzaehlung. */
-export function searchResultCount(data) {
-  return SEARCH_SECTIONS.reduce((sum, s) => sum + (Array.isArray(data?.[s.bucket]) ? data[s.bucket].length : 0), 0);
+export function searchResultCount(data: Record<string, unknown>): number {
+  return SEARCH_SECTIONS.reduce((sum, s) => sum + (Array.isArray(data?.[s.bucket]) ? (data[s.bucket] as unknown[]).length : 0), 0);
 }
 
 /* --------------------------------------------------------------------------
@@ -111,9 +166,8 @@ export function searchResultCount(data) {
  * wie der Kurzbefehl `n`. Nicht dabei sind die Kontext-FABs, deren Aktion dem
  * Tab folgt (Gesundheit, Haushaltshilfe, Schichtplan) - ihr Nomen staende auf
  * dem Einstiegs-Tab nicht fest.
- * @type {ReadonlyArray<{ module: string, route: string, labelKey: string }>}
  */
-export const NEW_ACTIONS = Object.freeze([
+export const NEW_ACTIONS: ReadonlyArray<NewAction> = Object.freeze([
   { module: 'tasks', route: '/tasks', labelKey: 'newLabel.tasks' },
   { module: 'calendar', route: '/calendar', labelKey: 'newLabel.calendar' },
   { module: 'notes', route: '/notes', labelKey: 'newLabel.notes' },
@@ -135,12 +189,12 @@ export const NEW_ACTIONS = Object.freeze([
  * Akzente, ß -> ss. Je Zeichen, damit eine Fundstelle im gefalteten Text auf
  * den Originaltext zurueckfuehrt.
  */
-function foldChar(ch) {
+function foldChar(ch: string): string {
   return ch.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/ß/g, 'ss');
 }
 
 /** Die Woerter der Eingabe, gefaltet - wie der Server sie sieht. */
-export function paletteTokens(query) {
+export function paletteTokens(query: string | null | undefined): string[] {
   return String(query ?? '')
     .split(/\s+/)
     .map((w) => w.replace(/[^\p{L}\p{N}_]+/gu, ''))
@@ -150,7 +204,7 @@ export function paletteTokens(query) {
 }
 
 /** Trifft die Eingabe diesen Text? Jedes Wort muss darin stehen (UND). */
-export function paletteMatches(query, ...texts) {
+export function paletteMatches(query: string, ...texts: Array<string | null | undefined>): boolean {
   const tokens = paletteTokens(query);
   if (!tokens.length) return false;
   const hay = [...texts.filter(Boolean).join(' ')].map(foldChar).join('');
@@ -161,16 +215,16 @@ export function paletteMatches(query, ...texts) {
  * Zerlegt `text` in Stuecke, markiert, wo ein Suchwort steht - ueber dieselbe
  * Faltung wie der Server, also findet "muller" das "Müller" und markiert es im
  * Original. Ueberlappende Fundstellen verschmelzen.
- * @param {string} text
- * @param {string} query
- * @returns {Array<{ text: string, mark: boolean }>}
+ * @param text
+ * @param query
+ * @returns
  */
-export function markSegments(text, query) {
+export function markSegments(text: string, query: string): MarkSegment[] {
   const source = String(text ?? '');
   const tokens = paletteTokens(query);
   if (!source || !tokens.length) return source ? [{ text: source, mark: false }] : [];
   let folded = '';
-  const map = [];
+  const map: number[] = [];
   let offset = 0;
   for (const ch of source) {
     const f = foldChar(ch);
@@ -179,7 +233,7 @@ export function markSegments(text, query) {
     offset += ch.length;
   }
   map.push(offset);
-  const ranges = [];
+  const ranges: Array<[number, number]> = [];
   for (const tok of tokens) {
     for (let at = folded.indexOf(tok); at >= 0; at = folded.indexOf(tok, at + 1)) {
       ranges.push([map[at], map[at + tok.length]]);
@@ -187,13 +241,13 @@ export function markSegments(text, query) {
   }
   if (!ranges.length) return [{ text: source, mark: false }];
   ranges.sort((a, b) => a[0] - b[0]);
-  const merged = [ranges[0].slice()];
+  const merged: number[][] = [ranges[0].slice()];
   for (const [from, to] of ranges.slice(1)) {
     const last = merged[merged.length - 1];
     if (from <= last[1]) last[1] = Math.max(last[1], to);
     else merged.push([from, to]);
   }
-  const out = [];
+  const out: MarkSegment[] = [];
   let cursor = 0;
   for (const [from, to] of merged) {
     if (from > cursor) out.push({ text: source.slice(cursor, from), mark: false });
@@ -207,21 +261,21 @@ export function markSegments(text, query) {
 /**
  * Die Orte und Handlungen zu einer Eingabe - ohne Server, sofort.
  *
- * @param {string} query
- * @param {object} input
- * @param {Array<{ label: string, route: string, module: string, icon?: string }>} input.places
+ * @param query
+ * @param input
+ * @param input.places
  *        sichtbare Navigationsziele (router.js navItems)
- * @param {Array<{ label: string, route: string, context?: string }>} [input.settings]
+ * @param [input.settings]
  *        Treffer aus der Einstellungssuche (settings/registry.ts searchSettings)
- * @param {Array<{ label: string, route: string, module: string, context?: string }>} [input.actions]
+ * @param [input.actions]
  *        die Anlege-Aktionen, die der Betrachter ausfuehren darf
- * @param {Array<{ label: string, run: Function }>} [input.commands]
+ * @param [input.commands]
  *        Befehle ohne eigene Seite - Hilfe, Tastenkombinationen, Neuigkeiten
  *        (R14, A1 P3-6: am Desktop lagen sie nur hinter dem Avatar). Sie
  *        stehen mit den Orten unter "Gehe zu", weil sie wie ein Ort an EINE
  *        Stelle fuehren; `run` statt `route`.
- * @param {number} [input.cap=6] hoechstens so viele je Abschnitt
- * @returns {{ places: object[], actions: object[] }}
+ * @param [input.cap=6] hoechstens so viele je Abschnitt
+ * @returns
  */
 /**
  * Wie gut `label` zur Eingabe passt - kleiner ist besser (R20, Re-Critique
@@ -233,7 +287,7 @@ export function markSegments(text, query) {
  *   2  es steht irgendwo darin.
  * Gleichstand behaelt die Reihenfolge der Navigation (Array.sort ist stabil).
  */
-export function paletteRank(query, label) {
+export function paletteRank(query: string, label: string | null | undefined): number {
   const [first] = paletteTokens(query);
   if (!first) return 2;
   const folded = [...String(label ?? '')].map(foldChar).join('');
@@ -241,7 +295,7 @@ export function paletteRank(query, label) {
   return folded.split(/[^\p{L}\p{N}_]+/u).some((word) => word.startsWith(first)) ? 1 : 2;
 }
 
-const byRank = (query) => (a, b) => paletteRank(query, a.label) - paletteRank(query, b.label);
+const byRank = (query: string) => (a: PaletteItem, b: PaletteItem): number => paletteRank(query, a.label) - paletteRank(query, b.label);
 
 /**
  * Trifft die Eingabe das Verb der Anlege-Befehle („Neu anlegen")? Nur, wenn
@@ -249,7 +303,7 @@ const byRank = (query) => (a, b) => paletteRank(query, a.label) - paletteRank(qu
  * Vorher reichte ein Teilstueck: „an" oder „ne" holte alle vierzehn Befehle
  * in die Palette, und die Datentreffer rutschten bei 1280x800 unter die Falz.
  */
-function matchesVerb(query, verb) {
+function matchesVerb(query: string, verb: string | undefined): boolean {
   const tokens = paletteTokens(query);
   if (!verb || !tokens.length || tokens.some((tok) => tok.length < 3)) return false;
   const words = [...String(verb)].map(foldChar).join('').split(/[^\p{L}\p{N}_]+/u);
@@ -267,7 +321,7 @@ function matchesVerb(query, verb) {
  */
 export const PALETTE_INFIX_MIN = 3;
 
-export function paletteMatchesPlace(query, label) {
+export function paletteMatchesPlace(query: string, label: string | null | undefined): boolean {
   const tokens = paletteTokens(query);
   if (!tokens.length) return false;
   if (tokens.join('').length >= PALETTE_INFIX_MIN) return paletteMatches(query, label);
@@ -275,7 +329,7 @@ export function paletteMatchesPlace(query, label) {
   return tokens.every((tok) => words.some((word) => word.startsWith(tok)));
 }
 
-export function paletteCommands(query, { places = [], settings = [], actions = [], commands = [], cap = 6 } = {}) {
+export function paletteCommands(query: string, { places = [], settings = [], actions = [], commands = [], cap = 6 }: PaletteCommandsInput = {}): { places: PaletteItem[]; actions: PaletteItem[] } {
   if (!paletteTokens(query).length) return { places: [], actions: [] };
   const hitPlaces = [...places, ...commands].filter((p) => paletteMatchesPlace(query, p.label)).sort(byRank(query));
   // Nur Einstellungen, deren NAME passt: die Einstellungssuche trifft auch
@@ -316,15 +370,15 @@ export const RECENT_MAX = 5;
 export const RECENT_KEY_PREFIX = 'yuvomi-palette-recent:';
 
 /** Speicher-Schluessel je Konto - ein geteiltes Tablett mischt sonst Familien. */
-export function recentStorageKey(userId) {
+export function recentStorageKey(userId: number | string | null | undefined): string {
   return `${RECENT_KEY_PREFIX}${userId ?? 'anon'}`;
 }
 
 /** Ein Eintrag ist brauchbar, wenn er ein Ziel IN der App und ein Modul hat. */
-function isRecentEntry(entry) {
+function isRecentEntry(entry: RecentEntryLike | null | undefined): entry is RecentEntryLike & RecentEntry {
   return Boolean(entry)
-    && typeof entry.module === 'string' && entry.module !== ''
-    && typeof entry.route === 'string' && entry.route.startsWith('/') && !entry.route.startsWith('//');
+    && typeof entry!.module === 'string' && entry!.module !== ''
+    && typeof entry!.route === 'string' && entry!.route.startsWith('/') && !entry!.route.startsWith('//');
 }
 
 /**
@@ -332,17 +386,16 @@ function isRecentEntry(entry) {
  * desselben Ziels entfernt, auf RECENT_MAX gekuerzt. Behalten werden NUR
  * `route` und `module` - was der Aufrufer sonst mitgibt (Titel, Kontext),
  * landet nie im Speicher. Reine Funktion.
- * @returns {Array<{route: string, module: string}>}
  */
-export function pushRecent(list, entry, max = RECENT_MAX) {
-  const prior = Array.isArray(list) ? list.filter(isRecentEntry).map(({ route, module }) => ({ route, module })) : [];
+export function pushRecent(list: RecentEntryLike[] | null | undefined, entry: RecentEntryLike | null | undefined, max: number = RECENT_MAX): RecentEntry[] {
+  const prior: RecentEntry[] = Array.isArray(list) ? list.filter(isRecentEntry).map(({ route, module }) => ({ route, module })) : [];
   if (!isRecentEntry(entry)) return prior.slice(0, max);
-  const clean = { route: entry.route, module: entry.module };
+  const clean: RecentEntry = { route: entry.route, module: entry.module };
   return [clean, ...prior.filter((e) => e.route !== clean.route)].slice(0, max);
 }
 
 /** Liest die Liste; alles Unlesbare ist eine leere Liste. */
-export function readRecent(storage, userId) {
+export function readRecent(storage: RecentReadStorage | null | undefined, userId: number | string | null | undefined): RecentEntry[] {
   try {
     const parsed = JSON.parse(storage?.getItem(recentStorageKey(userId)) ?? '[]');
     return pushRecent(Array.isArray(parsed) ? parsed : [], null);
@@ -352,7 +405,7 @@ export function readRecent(storage, userId) {
 }
 
 /** Merkt ein geoeffnetes Ziel; ein werfender Speicher ist kein Fehler. */
-export function rememberRecent(storage, userId, entry) {
+export function rememberRecent(storage: RecentReadStorage | null | undefined, userId: number | string | null | undefined, entry: RecentEntryLike | null | undefined): RecentEntry[] {
   const next = pushRecent(readRecent(storage, userId), entry);
   try { storage?.setItem(recentStorageKey(userId), JSON.stringify(next)); } catch { /* nur Zugabe */ }
   return next;
@@ -362,14 +415,14 @@ export function rememberRecent(storage, userId, entry) {
  * Vergisst ALLE Listen auf diesem Geraet (jedes Konto) - beim Abmelden und
  * wenn die Sitzung ablaeuft (forgetSessionState im Router).
  */
-export function forgetAllRecent(storage) {
+export function forgetAllRecent(storage: RecentClearStorage | null | undefined): void {
   try {
-    const keys = [];
+    const keys: string[] = [];
     for (let i = 0; i < (storage?.length ?? 0); i++) {
-      const key = storage.key(i);
+      const key = storage!.key(i);
       if (typeof key === 'string' && key.startsWith(RECENT_KEY_PREFIX)) keys.push(key);
     }
-    for (const key of keys) storage.removeItem(key);
+    for (const key of keys) storage!.removeItem(key);
   } catch { /* nur Zugabe */ }
 }
 
@@ -378,10 +431,10 @@ export function forgetAllRecent(storage) {
  * `resolve(entry)` (aktuelle Navigation, Einstellungsblaetter) - liefert der
  * nichts (Modul abgeschaltet, ausgeblendet, kein Recht, Blatt weg), faellt
  * der Eintrag heraus, statt auf eine Tuer zu zeigen, die nicht mehr aufgeht.
- * @param {Array<{route: string, module: string}>} list
- * @param {(entry: {route: string, module: string}) => ({label: string, context?: string}|null)} resolve
+ * @param list
+ * @param resolve
  */
-export function visibleRecent(list, resolve) {
+export function visibleRecent(list: RecentEntryLike[] | null | undefined, resolve: (entry: RecentEntry) => RecentResolved | null): Array<RecentEntry & { label: string; context: string }> {
   return (Array.isArray(list) ? list : []).filter(isRecentEntry).flatMap((entry) => {
     const found = typeof resolve === 'function' ? resolve(entry) : null;
     return found?.label ? [{ ...entry, label: found.label, context: found.context || '' }] : [];
@@ -393,11 +446,11 @@ export function visibleRecent(list, resolve) {
  * Steht ohne jeden Treffer allein „als Aufgabe anlegen" da (`createLabel`),
  * waere „1 Ergebnis" falsch und „Keine Ergebnisse" verschwiege die waehlbare
  * Zeile (Codex-Review PR #2053): dann sagt sie beides, wie es dasteht.
- * @param {number} count
- * @param {{ createLabel?: string|null }} opts
- * @param {(key: string, params?: object) => string} tr
+ * @param count
+ * @param opts
+ * @param tr
  */
-export function paletteStatusText(count, { createLabel = null } = {}, tr) {
+export function paletteStatusText(count: number, { createLabel = null }: { createLabel?: string | null } = {}, tr: (key: string, params?: { count?: number }) => string): string {
   if (createLabel) return `${tr('search.noResults')} ${createLabel}`;
   if (count === 0) return tr('search.noResults');
   return count === 1 ? tr('search.resultCountOne', { count }) : tr('search.resultCountMany', { count });

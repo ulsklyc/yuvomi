@@ -18,17 +18,26 @@
  * Reines Modul ohne Importe, damit es sich ohne Browser pruefen laesst.
  */
 
+type PickerPerson = {
+  id?: number;
+  display_name?: string | null;
+  color?: string | null;
+  avatar_color?: string | null;
+};
+
 /**
  * Die Mitglieder in ihrer Reihenfolge, dahinter jede schon gewaehlte Person, die
  * keine ist - einmal. Die Datensaetze nennen die Farbe teils `color`
  * (`assigned_users`), die Auswahl liest `avatar_color`; beides wird angeglichen.
  *
- * @param {Array<{id: number}>} members
- * @param {Array<{id: number, display_name?: string, color?: string|null, avatar_color?: string|null}>|null|undefined} chosen
- * @returns {Array<object>}
+ * @param members
+ * @param chosen
  */
-export function withChosenPeople(members, chosen) {
-  const list = Array.isArray(members) ? [...members] : [];
+export function withChosenPeople<M extends { id: number }, C extends PickerPerson>(
+  members: M[] | null | undefined,
+  chosen: C[] | null | undefined,
+): Array<M | (C & { id: number; avatar_color: string | null })> {
+  const list: Array<M | (C & { id: number; avatar_color: string | null })> = Array.isArray(members) ? [...members] : [];
   const seen = new Set(list.map((person) => Number(person?.id)));
   for (const person of Array.isArray(chosen) ? chosen : []) {
     const id = Number(person?.id);

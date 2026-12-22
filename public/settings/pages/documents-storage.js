@@ -12,7 +12,7 @@ import {
   settingRowHtml,
   settingSwitchRowHtml
 } from "/settings/components.ts";
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentenceWithDetail, loadErrorSentence } from "/utils/friendly-error.ts";
 
 function formatSyncTime(value) {

@@ -5,7 +5,7 @@ import { safeUrl } from '/utils/safe-url.ts';
 import { todayKey as householdToday } from '/shared/date.ts';
 import { nowFields, zonedTimeKey, zonedDateKey } from '/shared/timezone.ts';
 import { childDefaultWidgetConfig } from '/utils/dashboard-widgets.ts';
-import { whoMark } from '/utils/seal-pair.js';
+import { whoMark } from '/utils/seal-pair.ts';
 import { moduleIconHTML } from '/nav-icons.js';
 import { calendarEventRoute, eventCalendarName, eventHasEnded, eventOccurrenceDateKey, householdNowStamp, overviewEventSpan, overviewEventTime, wallEventEnd } from '../events.ts';
 import type { EventSpan } from '../events.ts';

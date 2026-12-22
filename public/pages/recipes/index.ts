@@ -7,7 +7,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { elementsOf, foreign } from '/utils/lit-draw.ts';
 import { renderKitchenTabsBar, mountKitchenSearchTrailing } from '/utils/kitchen-tabs.ts';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { ensureMealTypeNames } from '/utils/meal-types.ts';

@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { confirmModal, refocusAfterRender, renderKeepingFocus } from '/components/modal.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { calendarOccurrenceDeleteTarget, canEditCalendarOccurrence, isExternalRecurringSeries, isLocalRecurringSeries, requestCalendarOccurrenceDelete } from '/utils/recurrence-scope.js';
+import { calendarOccurrenceDeleteTarget, canEditCalendarOccurrence, isExternalRecurringSeries, isLocalRecurringSeries, requestCalendarOccurrenceDelete } from '/utils/recurrence-scope.ts';
 import { refresh as refreshReminders } from '/reminders.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { scheduleCalendarDeleteWithUndo } from '/utils/calendar-delete.ts';

@@ -37,14 +37,27 @@
 import { esc } from '/utils/html.ts';
 import { swapContent } from '/utils/content-swap.ts';
 
-function attrsHtml(attrs = {}) {
+type AttrValue = string | number | boolean | null | undefined;
+type Attrs = Record<string, AttrValue>;
+type StepperArrowOptions = { id?: string; label?: string; title?: boolean; keys?: string; attrs?: Attrs };
+type StepperValueOptions = { id?: string; className?: string; text?: string; live?: boolean; attrs?: Attrs };
+type StepperResetOptions = { id?: string; className?: string; label?: string; current?: boolean; keys?: string; attrs?: Attrs };
+type PeriodStepperOptions = { prev: StepperArrowOptions; next: StepperArrowOptions; value?: StepperValueOptions; reset?: StepperResetOptions | null };
+type PeriodResetRoot = { querySelector?: (selector: string) => unknown };
+type PeriodArrowRoot = {
+  dataset?: Record<string, string | undefined>;
+  addEventListener?: (type: string, listener: (event: KeyboardEvent) => void) => void;
+  querySelector?: (selectors: string) => unknown;
+};
+
+function attrsHtml(attrs: Attrs = {}): string {
   return Object.entries(attrs)
     .filter(([, value]) => value !== undefined && value !== null && value !== false)
     .map(([name, value]) => (value === true ? ` ${name}` : ` ${name}="${esc(String(value))}"`))
     .join('');
 }
 
-function arrowHtml(dir, { id, label, title = false, keys, attrs } = {}) {
+function arrowHtml(dir: 'prev' | 'next', { id, label, title = false, keys, attrs }: StepperArrowOptions = {}): string {
   if (!label) throw new Error(`period-stepper: der Pfeil "${dir}" braucht einen Namen mit Objekt`);
   return `<button type="button" class="btn btn--icon period-stepper__${dir}"${attrsHtml({
     id,
@@ -56,16 +69,16 @@ function arrowHtml(dir, { id, label, title = false, keys, attrs } = {}) {
 }
 
 /**
- * @param {object} o
- * @param {{ id?: string, label: string, title?: boolean, keys?: string, attrs?: object }} o.prev
- * @param {{ id?: string, label: string, title?: boolean, keys?: string, attrs?: object }} o.next
- * @param {{ id?: string, className?: string, text?: string, live?: boolean, attrs?: object }} o.value
+ * @param o
+ * @param o.prev
+ * @param o.next
+ * @param o.value
  *        der Wert zwischen den Pfeilen; `text` ist Klartext und wird escaped
- * @param {{ id?: string, className?: string, label: string, current?: boolean, keys?: string, attrs?: object }} [o.reset]
+ * @param [o.reset]
  *        `current: true` rendert ihn verborgen (laufender Zeitraum ist zu sehen)
- * @returns {string} Markup: prev, value, next, reset - in dieser Reihenfolge
+ * @returns Markup: prev, value, next, reset - in dieser Reihenfolge
  */
-export function periodStepperHtml({ prev, next, value = {}, reset = null }) {
+export function periodStepperHtml({ prev, next, value = {}, reset = null }: PeriodStepperOptions): string {
   const valueHtml = `<span class="period-stepper__value${value.className ? ` ${esc(value.className)}` : ''}"${attrsHtml({
     id: value.id,
     'aria-live': value.live ? 'polite' : undefined,
@@ -89,23 +102,26 @@ export function periodStepperHtml({ prev, next, value = {}, reset = null }) {
  * sehen ist. Die EINE Fassung der Regel, die vorher in calendar.js, meals.js,
  * budget.js und housekeeping.js je einmal stand.
  *
- * @param {ParentNode|null} root  Wurzel, in der der Stepper steht
- * @param {object} o
- * @param {string} o.reset        Selektor des Reset-Knopfs
- * @param {boolean} o.isCurrent   ist der laufende Zeitraum zu sehen?
- * @param {string} [o.prev]       Selektor des Zurueck-Pfeils (Fokus-Uebergabe)
- * @param {string} [o.next]       Selektor des Weiter-Pfeils (Ersatz, falls der erste fehlt)
- * @returns {HTMLElement|null} der Reset-Knopf
+ * @param root  Wurzel, in der der Stepper steht
+ * @param o
+ * @param o.reset        Selektor des Reset-Knopfs
+ * @param o.isCurrent   ist der laufende Zeitraum zu sehen?
+ * @param [o.prev]       Selektor des Zurueck-Pfeils (Fokus-Uebergabe)
+ * @param [o.next]       Selektor des Weiter-Pfeils (Ersatz, falls der erste fehlt)
+ * @returns der Reset-Knopf
  */
-export function syncPeriodReset(root, { reset, isCurrent, prev = '.period-stepper__prev', next = '.period-stepper__next' }) {
-  const btn = root?.querySelector?.(reset);
+export function syncPeriodReset(
+  root: PeriodResetRoot | null,
+  { reset, isCurrent, prev = '.period-stepper__prev', next = '.period-stepper__next' }: { reset: string; isCurrent: boolean; prev?: string; next?: string },
+): HTMLElement | null {
+  const btn = (root?.querySelector?.(reset)) as HTMLElement | null;
   if (!btn) return null;
   // `typeof document` statt eines nackten Bezeichners: Testumgebungen ohne DOM
   // stubben `document` nicht immer, und ein nackter Bezeichner wirft dort
   // schon beim Werteauswerten.
   const active = typeof document !== 'undefined' ? document.activeElement : null;
   if (isCurrent && active === btn) {
-    (root.querySelector(prev) || root.querySelector(next))?.focus();
+    (((root!.querySelector!(prev) || root!.querySelector!(next)) as HTMLElement | null))?.focus();
   }
   btn.classList.toggle('is-current', Boolean(isCurrent));
   btn.inert = Boolean(isCurrent);
@@ -122,13 +138,13 @@ export function syncPeriodReset(root, { reset, isCurrent, prev = '.period-steppe
  * reduzierte Bewegung, Abbruch durch den naechsten Schritt) stehen in
  * utils/content-swap.js.
  *
- * @param {Element|null|undefined} host   Traeger des Zeitraum-Inhalts (ueberlebt den Tausch)
- * @param {number} step         > 0 weiter, < 0 zurueck; beim Reset die Richtung
- *                              zum laufenden Zeitraum, 0 = nur Blende
- * @param {(() => void)|null} update zeichnet den neuen Zeitraum (synchron)
- * @returns {Animation|null}
+ * @param host   Traeger des Zeitraum-Inhalts (ueberlebt den Tausch)
+ * @param step         > 0 weiter, < 0 zurueck; beim Reset die Richtung
+ *                     zum laufenden Zeitraum, 0 = nur Blende
+ * @param update zeichnet den neuen Zeitraum (synchron)
+ * @returns
  */
-export function swapPeriod(host, step, update) {
+export function swapPeriod(host: Element | null | undefined, step: number, update: (() => void) | null): Animation | null {
   return swapContent(host, update, { direction: step });
 }
 
@@ -136,10 +152,10 @@ export function swapPeriod(host, step, update) {
  * Welche Pfeiltaste zurueck und welche vor heisst: die, die auf den Knopf
  * zeigt. In einer RTL-Locale steht „zurueck" rechts (wie im Kalender).
  *
- * @param {boolean} [rtl]
- * @returns {{ prev: string, next: string }}
+ * @param [rtl]
+ * @returns
  */
-export function periodArrowKeys(rtl = typeof document !== 'undefined' && document.documentElement?.dir === 'rtl') {
+export function periodArrowKeys(rtl: boolean = typeof document !== 'undefined' && document.documentElement?.dir === 'rtl'): { prev: string; next: string } {
   return rtl ? { prev: 'ArrowRight', next: 'ArrowLeft' } : { prev: 'ArrowLeft', next: 'ArrowRight' };
 }
 
@@ -158,20 +174,20 @@ export function periodArrowKeys(rtl = typeof document !== 'undefined' && documen
  * (router.js, SHORTCUTS mit `bareFocusOnly`) - dort schluege jeder Druck
  * doppelt an.
  *
- * @param {Element|null} root  Traeger der Pfeile
+ * @param root  Traeger der Pfeile
  */
-export function wirePeriodArrowKeys(root) {
+export function wirePeriodArrowKeys(root: PeriodArrowRoot | null): void {
   if (!root || root.dataset?.periodKeys) return;
-  root.dataset.periodKeys = '1';
-  root.addEventListener('keydown', (e) => {
+  root.dataset!.periodKeys = '1';
+  root.addEventListener!('keydown', (e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    const part = e.target?.closest?.('.period-stepper__prev, .period-stepper__next, .period-stepper__reset, .period-stepper__value');
+    const part = (e.target as Element | null)?.closest?.('.period-stepper__prev, .period-stepper__next, .period-stepper__reset, .period-stepper__value');
     const group = part?.parentElement;
     if (!group) return;
     const keys = periodArrowKeys(getComputedStyle(group).direction === 'rtl');
     const dir = e.key === keys.prev ? 'prev' : 'next';
-    const btn = group.querySelector(`.period-stepper__${dir}`);
+    const btn = group.querySelector<HTMLButtonElement>(`.period-stepper__${dir}`);
     if (!btn || btn.disabled || btn.hidden || btn.inert) return;
     e.preventDefault();
     btn.click();

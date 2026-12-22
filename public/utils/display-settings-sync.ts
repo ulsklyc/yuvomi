@@ -1,7 +1,7 @@
 /** Read-only refresh for a paired display; never grants access to settings. */
 import { api } from '/api.js';
 import { applyDisplayDeviceSettings } from './display-device-state.ts';
-import { getScreensaverIdleSeconds } from './screensaver-idle.js';
+import { getScreensaverIdleSeconds } from './screensaver-idle.ts';
 import { syncWallMode } from './wall-mode.js';
 
 type DisplaySettingsDocument = {

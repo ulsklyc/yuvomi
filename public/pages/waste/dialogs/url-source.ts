@@ -9,7 +9,7 @@ import { html } from 'lit-html';
 import { fieldDefault } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, btnLoading, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.js';
 import { fetchFailureSentence } from '../views/sources.ts';
 import { reloadAndRender } from '../page-mode.ts';

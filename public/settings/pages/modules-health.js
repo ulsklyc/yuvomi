@@ -11,9 +11,9 @@ import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, reportFieldErrors, constraintErrors, dialogInitialFocus } from '/components/modal.js';
 import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.ts';
-import { rowActionHtml } from '/utils/row-action.js';
+import { rowActionHtml } from '/utils/row-action.ts';
 import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 
 const KINDS = ['vaccination', 'checkup'];
 const MAX_INTERVAL_MONTHS = 600;

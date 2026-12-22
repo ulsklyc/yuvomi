@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { t, getLocale } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 import { taskHooks, state } from '../state.ts';

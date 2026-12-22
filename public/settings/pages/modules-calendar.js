@@ -6,7 +6,7 @@ import { weekStartIndex, weekdayOrder } from '/shared/date.ts';
 import { bindInstantSwitch, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 

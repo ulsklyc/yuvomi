@@ -17,7 +17,7 @@ import { promptModal } from '/components/modal.js';
 // Werte ist schneller getroffen als eine Minutenzahl zu tippen.
 export const REMINDER_OFFSET_PRESETS = [0, 5, 10, 15, 30, 60, 120];
 
-const offsetLabel = (minutes) => (minutes === 0
+const offsetLabel = (minutes: number): string => (minutes === 0
   ? t('schedule.reminderAtStart')
   : t('schedule.reminderMinutesBefore', { minutes }));
 
@@ -29,7 +29,7 @@ const offsetLabel = (minutes) => (minutes === 0
 // dem <select> zurueck, sein eigener `?? 15`-Rueckfall greift also nie (er
 // sieht nie `null`/`undefined`, sondern die Zeichenkette "0"). 15 Minuten ist
 // deshalb hier, nicht erst dort, der tatsaechliche Vorgabewert.
-export function reminderOffsetOptions(selectedMinutes) {
+export function reminderOffsetOptions(selectedMinutes: number | null | undefined): string {
   const effective = selectedMinutes ?? 15;
   const presetsHtml = REMINDER_OFFSET_PRESETS.map((minutes) =>
     `<option value="${minutes}"${Number(effective) === minutes ? ' selected' : ''}>${esc(offsetLabel(minutes))}</option>`
@@ -54,7 +54,7 @@ export function reminderOffsetOptions(selectedMinutes) {
  * oder ungueltig, springt das <select> auf seinen letzten echten Wert zurueck -
  * "Custom..." bleibt selbst nie die aktive Auswahl.
  */
-export async function pickCustomReminderOffset(select, onResolved) {
+export async function pickCustomReminderOffset(select: HTMLSelectElement, onResolved: (minutes: number) => void): Promise<void> {
   const previous = select.dataset.previousValue ?? '15';
   const input = await promptModal(t('schedule.customReminderOffsetPrompt'), '');
   const minutes = input == null ? NaN : Math.round(Number(input));
@@ -62,7 +62,7 @@ export async function pickCustomReminderOffset(select, onResolved) {
     select.value = previous;
     return;
   }
-  let customOption = select.querySelector('option[data-custom-value]');
+  let customOption = select.querySelector<HTMLOptionElement>('option[data-custom-value]');
   if (!customOption) {
     customOption = document.createElement('option');
     customOption.dataset.customValue = '1';

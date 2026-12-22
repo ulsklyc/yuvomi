@@ -615,7 +615,7 @@ test('Anpassen: der Speed-Dial ist ausgeblendet, und der Neuaufbau meldet den Sc
 // fahren die echte Funktion ueber test/router-navigate-harness.js: Zustand des
 // Routers als Felder, Browser und Seite als Attrappen, die mitschreiben.
 const { createNavigateHarness } = await import('./router-navigate-harness.js');
-const { createNavigate } = await import('../public/utils/router-navigate.js');
+const { createNavigate } = await import('../public/utils/router-navigate.ts');
 const SIGNED_IN = { id: 1, access_scope: 'full' };
 const navSettle = () => new Promise((resolve) => { setTimeout(resolve, 10); });
 

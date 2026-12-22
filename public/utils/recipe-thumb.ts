@@ -32,15 +32,31 @@
 
 import { esc } from '/utils/html.ts';
 
+type ThumbImageFlags = {
+  hasImage?: boolean | number | null;
+  hasOwnImage?: boolean | number | null;
+  imageVersion?: string | number | null;
+};
+type RecipeThumbOptions = ThumbImageFlags & {
+  recipeId: number | string | null | undefined;
+  className: string;
+  iconClass?: string;
+};
+type RecipeHeroOptions = {
+  recipeId: number | string | null | undefined;
+  hasOwnImage?: boolean | number | null;
+  className?: string;
+};
+
 /**
- * @param {object}  opts
- * @param {number}  opts.recipeId  ID des Rezepts (nicht der Mahlzeit).
- * @param {boolean} opts.hasImage  `provider_has_image` aus dem letzten Sync.
- * @param {string}  opts.className Klasse des Rahmens; die Flaeche bringt ihre
+ * @param opts
+ * @param opts.recipeId  ID des Rezepts (nicht der Mahlzeit).
+ * @param opts.hasImage  `provider_has_image` aus dem letzten Sync.
+ * @param opts.className Klasse des Rahmens; die Flaeche bringt ihre
  *   eigene Groesse mit. `<klasse>--placeholder` markiert den Platzhalter,
  *   `<klasse>-img` das Bild - dieselbe Form wie die Rezeptliste sie schon hatte.
- * @param {string} [opts.iconClass] Groessenklasse des Platzhalter-Symbols.
- * @returns {HTMLElement}
+ * @param [opts.iconClass] Groessenklasse des Platzhalter-Symbols.
+ * @returns
  */
 /**
  * Die Bild-URL eines Rezepts - eigenes zuerst, sonst das des Providers.
@@ -50,7 +66,7 @@ import { esc } from '/utils/html.ts';
  * Bild beim Provider bringt mit dem naechsten Sync eine neue Version und damit
  * eine neue Adresse. Ohne sie fragt er jedes Mal nach.
  */
-function bildUrl(recipeId, { hasImage, hasOwnImage, imageVersion }) {
+function bildUrl(recipeId: number | string | null | undefined, { hasImage, hasOwnImage, imageVersion }: ThumbImageFlags): string | null {
   if (!recipeId) return null;
   if (hasOwnImage) return `/api/v1/recipes/${Number(recipeId)}/image`;
   if (hasImage) {
@@ -60,7 +76,7 @@ function bildUrl(recipeId, { hasImage, hasOwnImage, imageVersion }) {
   return null;
 }
 
-export function recipeThumbEl({ recipeId, hasImage, hasOwnImage, imageVersion, className, iconClass = 'icon-sm' }) {
+export function recipeThumbEl({ recipeId, hasImage, hasOwnImage, imageVersion, className, iconClass = 'icon-sm' }: RecipeThumbOptions): HTMLElement {
   const slot = document.createElement('span');
   slot.className = className;
 
@@ -108,13 +124,13 @@ export function recipeThumbEl({ recipeId, hasImage, hasOwnImage, imageVersion, c
  * gerechnet); auf Detailbreite gezogen waere es unscharf. Das selbst
  * hochgeladene kommt in der Groesse, in der es gespeichert wurde.
  *
- * @param {object}  opts
- * @param {number}  opts.recipeId
- * @param {boolean} opts.hasOwnImage
- * @param {string}  [opts.className]  Klasse des Rahmens; das Bild traegt `<klasse>-img`.
- * @returns {HTMLElement|null}
+ * @param opts
+ * @param opts.recipeId
+ * @param opts.hasOwnImage
+ * @param [opts.className]  Klasse des Rahmens; das Bild traegt `<klasse>-img`.
+ * @returns
  */
-export function recipeHeroEl({ recipeId, hasOwnImage, className = 'recipe-detail__hero' }) {
+export function recipeHeroEl({ recipeId, hasOwnImage, className = 'recipe-detail__hero' }: RecipeHeroOptions): HTMLElement | null {
   if (!recipeId || !hasOwnImage) return null;
   const frame = document.createElement('div');
   frame.className = className;
@@ -141,7 +157,7 @@ export function recipeHeroEl({ recipeId, hasOwnImage, className = 'recipe-detail
  * Wer diese Form benutzt, ruft nach dem Einfuegen `wireRecipeThumbs(root)` -
  * genau so, wie die Karten daneben ihre `data-action`-Knoepfe verdrahten.
  */
-export function recipeThumbHtml({ recipeId, hasImage, hasOwnImage, imageVersion, className, iconClass = 'icon-sm' }) {
+export function recipeThumbHtml({ recipeId, hasImage, hasOwnImage, imageVersion, className, iconClass = 'icon-sm' }: RecipeThumbOptions): string {
   const url = bildUrl(recipeId, { hasImage, hasOwnImage, imageVersion });
   if (!url) {
     return `<span class="${className} ${className}--placeholder"><i data-lucide="utensils" class="${iconClass}" aria-hidden="true"></i></span>`;
@@ -154,8 +170,8 @@ export function recipeThumbHtml({ recipeId, hasImage, hasOwnImage, imageVersion,
  * `root`. Mehrfach aufrufbar: ein bereits verdrahtetes Bild traegt kein
  * `data-recipe-thumb` mehr.
  */
-export function wireRecipeThumbs(root) {
-  for (const img of root?.querySelectorAll?.('img[data-recipe-thumb]') ?? []) {
+export function wireRecipeThumbs(root: ParentNode | null | undefined): void {
+  for (const img of root?.querySelectorAll?.<HTMLImageElement>('img[data-recipe-thumb]') ?? []) {
     const className = img.dataset.recipeThumb;
     const iconClass = img.dataset.thumbIcon || 'icon-sm';
     delete img.dataset.recipeThumb;

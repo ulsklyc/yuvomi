@@ -24,7 +24,7 @@ import { readFileSync } from 'node:fs';
 // subclass of the mock would lose its getHours() (the night-hours cases below).
 const RealDate = Date;
 
-const prefs = await import('../public/utils/screensaver-idle.js');
+const prefs = await import('../public/utils/screensaver-idle.ts');
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 function makeStorage(entries = {}) {

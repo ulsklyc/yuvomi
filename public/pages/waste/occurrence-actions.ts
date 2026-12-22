@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { openModal, closeModal, captureModalContext, confirmModal, refocusAfterRender } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.js';
 import { state } from './state.ts';
 import { dialogBody, scheduleSavedSentence } from './common.ts';

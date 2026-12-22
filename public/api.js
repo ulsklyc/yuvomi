@@ -12,7 +12,7 @@ import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { forgetParkedSteps } from '/utils/pantry-outbox.ts';
 import { t } from '/i18n.js';
 import { REFUSAL_MESSAGES } from '/utils/friendly-error.ts';
-import { currentPushFingerprint, SIGN_IN_CHANGE_PATH } from '/utils/push-fingerprint.js';
+import { currentPushFingerprint, SIGN_IN_CHANGE_PATH } from '/utils/push-fingerprint.ts';
 
 const API_BASE = '/api/v1';
 

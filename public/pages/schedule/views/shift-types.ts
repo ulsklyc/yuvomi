@@ -9,7 +9,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
-import { rowActionHtml } from '/utils/row-action.js';
+import { rowActionHtml } from '/utils/row-action.ts';
 import { scheduleMod } from '../state.ts';
 import { clockLabel } from '../model.ts';
 import { canEditType, readOnly, userName } from '../access.ts';

@@ -28,10 +28,10 @@
 /**
  * Fehlt dem Browser die Popover-API? Dieselbe Probe wie `isSupported()` des
  * Polyfills, ohne ihn dafuer zu laden.
- * @param {object | null | undefined} [proto] HTMLElement.prototype; Tests reichen ein eigenes
- * @returns {boolean}
+ * @param [proto] HTMLElement.prototype; Tests reichen ein eigenes
+ * @returns
  */
-export function needsPopoverPolyfill(proto = globalThis.HTMLElement?.prototype) {
+export function needsPopoverPolyfill(proto: object | null | undefined = globalThis.HTMLElement?.prototype): boolean {
   if (!proto) return false;
   return !('popover' in proto && 'showPopover' in proto);
 }
@@ -39,10 +39,10 @@ export function needsPopoverPolyfill(proto = globalThis.HTMLElement?.prototype) 
 /**
  * Setzt den Polyfill, wenn die API fehlt; sonst geschieht nichts. Scheitert
  * das Laden, bleiben die Menues zu wie vorher (reset.css) - die App startet.
- * @param {() => Promise<{ apply: () => void }>} [load] nur fuer Tests
- * @returns {Promise<boolean>} ob der Polyfill jetzt gilt
+ * @param [load] nur fuer Tests
+ * @returns ob der Polyfill jetzt gilt
  */
-export async function ensurePopoverApi(load) {
+export async function ensurePopoverApi(load?: () => Promise<{ apply: () => void }>): Promise<boolean> {
   if (!needsPopoverPolyfill()) return false;
   try {
     const { apply } = await (load ? load() : import('@oddbird/popover-polyfill/fn'));

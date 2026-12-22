@@ -12,14 +12,27 @@
 
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
 
+type RecipeIngredientInput = {
+  name: string;
+  quantity?: string | number | null;
+  category?: string | null;
+};
+type RecipeMealInput = {
+  id: number;
+  title: string;
+  notes?: string | null;
+  recipe_url?: string | null;
+  ingredients?: RecipeIngredientInput[] | null;
+};
+
 /**
  * Baut den POST-Body für `/meals` aus einem Rezept.
  *
- * @param {object} recipe   Rezept mit `title`, `notes`, `recipe_url`, `ingredients`
- * @param {string} date     Lokaler Datums-Key (YYYY-MM-DD), siehe utils/date.js
- * @param {string} mealType 'breakfast' | 'lunch' | 'dinner' | 'snack'
+ * @param recipe   Rezept mit `title`, `notes`, `recipe_url`, `ingredients`
+ * @param date     Lokaler Datums-Key (YYYY-MM-DD), siehe utils/date.js
+ * @param mealType 'breakfast' | 'lunch' | 'dinner' | 'snack'
  */
-export function mealPayloadFromRecipe(recipe, date, mealType) {
+export function mealPayloadFromRecipe(recipe: RecipeMealInput, date: string, mealType: string) {
   return {
     date,
     meal_type: mealType,

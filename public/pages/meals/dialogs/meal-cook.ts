@@ -7,7 +7,7 @@ import { html } from 'lit-html';
 import { swapFieldsKeepingDirtyBase } from '/components/modal.js';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
-import { withChosenPeople } from '/utils/people-picker.js';
+import { withChosenPeople } from '/utils/people-picker.ts';
 import { isSoloHousehold } from '/utils/household.ts';
 import { state } from '../state.ts';
 import { loadMembers } from '../data.ts';

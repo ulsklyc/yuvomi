@@ -32,7 +32,7 @@ import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/co
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { assigneeIdsOf, buildAssigneeMenu } from '/settings/assignee-menu.ts';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
-import { rowActionEl } from '/utils/row-action.js';
+import { rowActionEl } from '/utils/row-action.ts';
 import { loadErrorSentence, errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 
 function formatSyncTime(value) {

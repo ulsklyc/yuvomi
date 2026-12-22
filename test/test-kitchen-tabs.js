@@ -77,7 +77,7 @@ import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 
 const readSrc = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const seg = await import('../public/utils/segment-indicator.js');
+const seg = await import('../public/utils/segment-indicator.ts');
 
 /** Eine Leiste aus Attrappen: Eintraege mit fester Lage, eine Kapsel mit animate(). */
 function fakeBar(items) {
@@ -344,8 +344,8 @@ test('Indikator: beobachtet die Leiste als BORDER-Box - sonst steht die Kuechen-
   // Gemessen 2026-09-27: nach dem Einklappen Kapsel x=417, Tab x=437. Die
   // Leiste wuchs um ihr Polster (`--page-inline-pad` zentriert die Spalte),
   // ihre Content-Box blieb 1280px, und der ResizeObserver meldete nichts.
-  const src = readSrc('../public/utils/segment-indicator.js');
-  assert.match(src, /\.observe\(bar,\s*\{\s*box:\s*'border-box'\s*\}\)/);
+  const src = readSrc('../public/utils/segment-indicator.ts');
+  assert.match(src, /\.observe\(bar(?: as Element)?,\s*\{\s*box:\s*'border-box'\s*\}\)/);
 });
 
 test('Kueche: nutzt den geteilten Indikator und baut keinen eigenen mehr', () => {

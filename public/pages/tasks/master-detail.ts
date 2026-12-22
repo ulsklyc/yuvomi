@@ -3,7 +3,7 @@
  */
 
 import { html } from 'lit-html';
-import { flushRowFill } from '/utils/row-fill.js';
+import { flushRowFill } from '/utils/row-fill.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
 import { mountMasterDetail, releaseAddressOnClose } from '/utils/master-detail.ts';

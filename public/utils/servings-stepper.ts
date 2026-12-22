@@ -19,33 +19,42 @@
 
 import { t, getNumberFormat } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { servingsFactor } from '/utils/scale-quantity.js';
+import { servingsFactor } from '/utils/scale-quantity.ts';
 
 const MIN_SERVINGS = 1;
 const MAX_SERVINGS = 99;
 const MULTIPLES = { min: 0.5, max: 10, step: 0.5 };
 
+type ServingsRange = { min: number; max: number; step: number };
+type ServingsStepperOptions = {
+  id: string;
+  base: number | null;
+  value?: number;
+  className?: string;
+};
+type ServingsChangeHandler = (stepper: HTMLElement, value: number, factor: number) => void;
+
 /** Grenzen und Schritt des Steppers, je nachdem ob das Rezept Portionen kennt. */
-export function servingsRange(base) {
+export function servingsRange(base: number | null): ServingsRange {
   return base
     ? { min: MIN_SERVINGS, max: MAX_SERVINGS, step: 1 }
     : MULTIPLES;
 }
 
 /** Der sichtbare Wert: „4" bei Portionen, „× 1,5" bei Vielfachen. */
-export function servingsValueText(base, value) {
+export function servingsValueText(base: number | null, value: number): string {
   const number = getNumberFormat({ maximumFractionDigits: 1 }).format(value);
   return base ? number : t('recipes.servingsTimes', { value: number });
 }
 
 /**
- * @param {object} opts
- * @param {string} opts.id          eindeutiger Praefix (Label-Bezug)
- * @param {number|null} opts.base   recipe.servings oder null
- * @param {number} [opts.value]     Startwert (sonst base bzw. 1)
- * @param {string} [opts.className] zusaetzliche Klasse am Traeger
+ * @param opts
+ * @param opts.id          eindeutiger Praefix (Label-Bezug)
+ * @param opts.base   recipe.servings oder null
+ * @param [opts.value]     Startwert (sonst base bzw. 1)
+ * @param [opts.className] zusaetzliche Klasse am Traeger
  */
-export function servingsStepperHtml({ id, base, value, className = '' }) {
+export function servingsStepperHtml({ id, base, value, className = '' }: ServingsStepperOptions): string {
   const start = value ?? base ?? 1;
   const range = servingsRange(base);
   const label = base ? t('recipes.servingsLabel') : t('recipes.servingsMultipleLabel');
@@ -67,31 +76,31 @@ export function servingsStepperHtml({ id, base, value, className = '' }) {
 }
 
 /** Der aktuelle Wert eines Steppers. */
-export function servingsValueOf(stepper) {
+export function servingsValueOf(stepper: HTMLElement | null | undefined): number {
   return Number(stepper?.dataset.value) || 1;
 }
 
 /** Der Faktor, mit dem die gespeicherten Mengen umgerechnet werden. */
-export function servingsFactorOf(stepper) {
+export function servingsFactorOf(stepper: HTMLElement | null | undefined): number {
   const base = Number(stepper?.dataset.base) || null;
   return servingsFactor(base, servingsValueOf(stepper));
 }
 
 /**
  * Setzt einen Stepper auf einen Wert (geklemmt), ohne `onChange` zu rufen.
- * @returns {number} der gesetzte Wert
+ * @returns der gesetzte Wert
  */
-export function setServingsValue(stepper, value) {
+export function setServingsValue(stepper: HTMLElement, value: number): number {
   const base = Number(stepper.dataset.base) || null;
   const range = servingsRange(base);
   const next = Math.min(range.max, Math.max(range.min, Math.round(value / range.step) * range.step));
   stepper.dataset.value = String(next);
   const out = stepper.querySelector('.servings-stepper__value');
   if (out) out.textContent = servingsValueText(base, next);
-  const [minus, plus] = stepper.querySelectorAll('[data-servings-step]');
+  const [minus, plus] = stepper.querySelectorAll<HTMLButtonElement>('[data-servings-step]');
   // Einen fokussierten Knopf zu sperren wirft den Fokus auf <body>: dann auf
   // den Gegenknopf ausweichen, der als einziger noch etwas tut.
-  for (const [btn, other, blocked] of [[minus, plus, next <= range.min], [plus, minus, next >= range.max]]) {
+  for (const [btn, other, blocked] of ([[minus, plus, next <= range.min], [plus, minus, next >= range.max]] as Array<[HTMLButtonElement | undefined, HTMLButtonElement | undefined, boolean]>)) {
     if (!btn) continue;
     if (blocked && !btn.disabled && document.activeElement === btn) other?.focus();
     btn.disabled = blocked;
@@ -103,11 +112,11 @@ export function setServingsValue(stepper, value) {
  * Verdrahtet jeden Stepper unter `root` (Delegation, ein Listener).
  * `onChange(stepper, value, factor)` laeuft nach jedem Schritt.
  */
-export function wireServingsSteppers(root, onChange) {
+export function wireServingsSteppers(root: Element, onChange?: ServingsChangeHandler): void {
   root.addEventListener('click', (e) => {
-    const btn = e.target.closest?.('[data-servings-step]');
+    const btn = (e.target as Element).closest?.<HTMLButtonElement>('[data-servings-step]');
     if (!btn || btn.disabled) return;
-    const stepper = btn.closest('[data-servings-stepper]');
+    const stepper = btn.closest<HTMLElement>('[data-servings-stepper]');
     if (!stepper || !root.contains(stepper)) return;
     const base = Number(stepper.dataset.base) || null;
     const { step } = servingsRange(base);

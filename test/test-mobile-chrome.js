@@ -239,7 +239,7 @@ test('(4) die Suche nimmt mobil ihre Icon-Form auch in einem Wrapper-Slot', () =
 });
 
 test('(5) die geteilten Bausteine existieren an einer Stelle', async () => {
-  const menu = read('../public/utils/popover-menu.js');
+  const menu = read('../public/utils/popover-menu.ts');
   assert.match(menu, /export function pageToolsMenuHtml\(/);
   assert.match(menu, /btn btn--secondary btn--icon page-tools-btn/,
     'der Werkzeugknopf traegt die Form des Dokumente-Vorbilds und seine Kennklasse');

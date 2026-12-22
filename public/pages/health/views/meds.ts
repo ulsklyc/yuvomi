@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { refillState } from '/utils/health-meds.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';

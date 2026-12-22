@@ -45,7 +45,7 @@ import { esc } from '/utils/html.ts';
 import { confirmModal } from '/components/modal.js';
 import { createInlineError, settingSwitchRowHtml } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 
 function showToast(message, tone = 'default') {

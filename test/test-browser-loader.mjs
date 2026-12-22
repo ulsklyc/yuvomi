@@ -625,7 +625,7 @@ const STUBS = {
     export const setKitchenTabsTrailing = (...args) => globalThis.__setKitchenTabsTrailing?.(...args);
     export const mountKitchenSearchTrailing = (...args) => globalThis.__mountKitchenSearchTrailing?.(...args);
   `,
-  '/utils/pwa-install.js': `
+  '/utils/pwa-install.ts': `
     export const getPwaInstallState = () => ({
       installed: false,
       ios: false,

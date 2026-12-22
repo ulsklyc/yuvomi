@@ -12,7 +12,7 @@ import { openModal, reportFieldErrors, constraintErrors } from '/components/moda
 import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { cycleStats, CONTRACEPTION_TYPES } from '/shared/health-cycle.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { fmtNum } from '../format.ts';
 import { cycle } from '../views/cycle-model.ts';

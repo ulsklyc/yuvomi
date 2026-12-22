@@ -10,7 +10,7 @@ import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.js';
 import { state, mealsHooks } from '../state.ts';
 import { readOnly } from '../access.ts';

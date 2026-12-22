@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { rowActionHtml } from '/utils/row-action.js';
+import { rowActionHtml } from '/utils/row-action.ts';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { searchEmptyHTML } from '/utils/empty-state.ts';
 import { makeSortable } from '/utils/sortable.js';

@@ -9,7 +9,7 @@ import { dateText } from '/utils/date-format.ts';
 import { html, nothing, svg, type TemplateResult } from 'lit-html';
 import { draw, foreign, foreignSvg, type Markup } from '/utils/lit-draw.ts';
 import { CHART, chartScales, niceDomain, chartTimePositions, chartTimeLabelsMarkup } from '/utils/chart.ts';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { summarizeReport, analyteNames, analyteTrend, defaultTrendAnalyte, LAB_FLAGS } from '/utils/health-labs.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';

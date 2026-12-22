@@ -50,22 +50,38 @@
 // zweiten. Jeder Eintrag bekommt deshalb beim Betreten einen `scrollKey` in
 // `history.state` (adoptEntryKey); fehlt er (Kaltstart, ein Eintrag, den ein
 // Modul ohne ihn schrieb), gilt der Pfad wie bisher.
-const positions = new Map();
+type ScrollEntry = { top: number; ports: Record<string, number> | null };
+type ScrollPortLike = {
+  scrollTop: number;
+  getAttribute(name: string): string | null;
+  closest(selector: string): unknown;
+};
+type ScrollRootLike = {
+  querySelectorAll(selector: string): Iterable<ScrollPortLike> & ArrayLike<ScrollPortLike>;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+};
+type HistoryLike = {
+  state: { scrollKey?: unknown; [key: string]: unknown } | null;
+  replaceState(data: unknown, unused: string): void;
+};
+
+const positions = new Map<string, ScrollEntry>();
 
 /** Wie lange ein zu kurzer Port nach dem Render nachgezogen wird. */
 export const PORT_RESTORE_MS = 1500;
 
 /**
  * Hält den Scrollstand eines Eintrags fest, bevor er verlassen wird.
- * @param {string} key - Eintragsschlüssel (`scrollKey`) oder Pfad ohne Query
- * @param {number} top - scrollTop von `#main-content`
- * @param {Record<string, number>|null} [ports] - Stände der benannten inneren Ports
+ * @param key - Eintragsschlüssel (`scrollKey`) oder Pfad ohne Query
+ * @param top - scrollTop von `#main-content`
+ * @param [ports] - Stände der benannten inneren Ports
  */
-export function rememberScrollPosition(key, top, ports = null) {
+export function rememberScrollPosition(key: string, top: number, ports: Record<string, number> | null = null): void {
   if (typeof key !== 'string' || !key) return;
   const value = Number(top);
   const main = Number.isFinite(value) && value > 0 ? value : 0;
-  const named = {};
+  const named: Record<string, number> = {};
   let any = false;
   if (ports && typeof ports === 'object') {
     for (const name of Object.keys(ports)) {
@@ -84,22 +100,22 @@ export function rememberScrollPosition(key, top, ports = null) {
 
 /**
  * Zielposition von `#main-content` für eine Navigation.
- * @param {string} key - Eintragsschlüssel oder Zielpfad ohne Query
- * @param {{ restore?: boolean }} options - restore=true nur bei popstate
- * @returns {number} scrollTop, auf den der Scrollport gesetzt werden soll
+ * @param key - Eintragsschlüssel oder Zielpfad ohne Query
+ * @param options - restore=true nur bei popstate
+ * @returns scrollTop, auf den der Scrollport gesetzt werden soll
  */
-export function scrollPositionFor(key, { restore = false } = {}) {
+export function scrollPositionFor(key: string, { restore = false }: { restore?: boolean } = {}): number {
   if (!restore) return 0;
   return positions.get(key)?.top ?? 0;
 }
 
 /**
  * Zielstände der benannten inneren Ports für eine Navigation.
- * @param {string} key
- * @param {{ restore?: boolean }} options
- * @returns {Record<string, number>|null}
+ * @param key
+ * @param options
+ * @returns
  */
-export function portPositionsFor(key, { restore = false } = {}) {
+export function portPositionsFor(key: string, { restore = false }: { restore?: boolean } = {}): Record<string, number> | null {
   if (!restore) return null;
   const ports = positions.get(key)?.ports;
   return ports ? { ...ports } : null;
@@ -114,30 +130,30 @@ export function portPositionsFor(key, { restore = false } = {}) {
  */
 let _restoring = false;
 
-/** @param {boolean} on */
-export function noteRestoringScroll(on) {
+/** @param on */
+export function noteRestoringScroll(on: boolean): void {
   _restoring = Boolean(on);
 }
 
-/** @returns {boolean} */
-export function isRestoringScroll() {
+/** @returns */
+export function isRestoringScroll(): boolean {
   return _restoring;
 }
 
 /** Verwirft alle gemerkten Positionen (Sitzungsende, Tests). */
-export function forgetScrollPositions() {
+export function forgetScrollPositions(): void {
   positions.clear();
 }
 
 let _keySeq = 0;
 /** Ein neuer Eintragsschlüssel - eindeutig je Sitzung, kurz genug fürs State-Objekt. */
-export function newEntryKey() {
+export function newEntryKey(): string {
   _keySeq += 1;
   return `s${Date.now().toString(36)}${_keySeq.toString(36)}`;
 }
 
 /** Der Schlüssel eines `history.state`, oder null. */
-export function entryKeyOf(state) {
+export function entryKeyOf(state: { scrollKey?: unknown; [key: string]: unknown } | null | undefined): string | null {
   const key = state && typeof state === 'object' ? state.scrollKey : null;
   return typeof key === 'string' && key ? key : null;
 }
@@ -147,10 +163,10 @@ export function entryKeyOf(state) {
  * liefert ihn. Der übrige State bleibt (der Router liest `path`, Dialoge ihren
  * Marker). Ohne History (Tests) oder bei einer Sperre des Browsers (zu viele
  * replaceState in kurzer Zeit) bleibt es beim Pfad als Schlüssel.
- * @param {History} history
- * @param {string} fallback - Pfad, falls kein Schlüssel geschrieben werden kann
+ * @param history
+ * @param fallback - Pfad, falls kein Schlüssel geschrieben werden kann
  */
-export function adoptEntryKey(history, fallback) {
+export function adoptEntryKey(history: HistoryLike, fallback: string): string {
   const state = history?.state;
   const known = entryKeyOf(state);
   if (known) return known;
@@ -165,18 +181,18 @@ export function adoptEntryKey(history, fallback) {
 }
 
 /** Ist dieser Port der sichtbare? Geparkte Nachbarn (Kalender-Wischen) sind `inert`. */
-function isLivePort(el) {
+function isLivePort(el: ScrollPortLike): boolean {
   return !(typeof el.closest === 'function' && el.closest('[inert]'));
 }
 
 /**
  * Die Stände aller benannten Ports unter `root`, die nicht oben stehen.
- * @param {Element|null} root - `#main-content`
- * @returns {Record<string, number>|null}
+ * @param root - `#main-content`
+ * @returns
  */
-export function captureScrollPorts(root) {
+export function captureScrollPorts(root: ScrollRootLike | null): Record<string, number> | null {
   if (!root || typeof root.querySelectorAll !== 'function') return null;
-  const out = {};
+  const out: Record<string, number> = {};
   let any = false;
   for (const port of root.querySelectorAll('[data-scroll-port]')) {
     const name = port.getAttribute('data-scroll-port');
@@ -187,7 +203,7 @@ export function captureScrollPorts(root) {
   return any ? out : null;
 }
 
-function findPort(root, name) {
+function findPort(root: ScrollRootLike, name: string): ScrollPortLike | null {
   for (const port of root.querySelectorAll('[data-scroll-port]')) {
     if (port.getAttribute('data-scroll-port') === name && isLivePort(port)) return port;
   }
@@ -200,12 +216,12 @@ function findPort(root, name) {
  * im Baum nachgezogen - bis er sitzt, bis `timeoutMs` um ist, bis das Signal
  * abbricht oder bis der Nutzer selbst scrollt/tippt (ihm wird nie
  * hinterhergezogen).
- * @param {Element|null} root
- * @param {Record<string, number>|null} targets
- * @param {{ signal?: AbortSignal|null, timeoutMs?: number }} [options]
- * @returns {() => void} beendet das Nachziehen
+ * @param root
+ * @param targets
+ * @param [options]
+ * @returns beendet das Nachziehen
  */
-export function restoreScrollPorts(root, targets, { signal = null, timeoutMs = PORT_RESTORE_MS } = {}) {
+export function restoreScrollPorts(root: ScrollRootLike | null, targets: Record<string, number> | null, { signal = null, timeoutMs = PORT_RESTORE_MS }: { signal?: AbortSignal | null; timeoutMs?: number } = {}): () => void {
   const noop = () => {};
   if (!root || !targets || typeof root.querySelectorAll !== 'function') return noop;
   const pending = new Map(Object.keys(targets).map((name) => [name, targets[name]]));
@@ -221,14 +237,14 @@ export function restoreScrollPorts(root, targets, { signal = null, timeoutMs = P
   if (!pending.size || signal?.aborted || typeof MutationObserver !== 'function') return noop;
 
   let done = false;
-  let observer = null;
-  let timer = null;
+  let observer: MutationObserver | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
   const stop = () => {
     if (done) return;
     done = true;
     observer?.disconnect();
-    clearTimeout(timer);
+    clearTimeout(timer as ReturnType<typeof setTimeout>);
     for (const type of inputs) root.removeEventListener(type, stop, true);
     signal?.removeEventListener?.('abort', stop);
   };
@@ -236,7 +252,7 @@ export function restoreScrollPorts(root, targets, { signal = null, timeoutMs = P
     apply();
     if (!pending.size) stop();
   });
-  observer.observe(root, { childList: true, subtree: true });
+  observer.observe(root as Element, { childList: true, subtree: true });
   for (const type of inputs) root.addEventListener(type, stop, { capture: true, passive: true });
   signal?.addEventListener?.('abort', stop, { once: true });
   timer = setTimeout(stop, timeoutMs);

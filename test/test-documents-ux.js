@@ -518,7 +518,7 @@ test('kaputte und geschuetzte Dateien enden in der Glyphe, Programmierfehler nic
 // Critique 2026-09-25, Entscheidungen 4 und 5 - Rollen, Kanon, Polish
 // --------------------------------------------------------
 
-const roving = await import('../public/utils/roving-toolbar.js').catch(() => null);
+const roving = await import('../public/utils/roving-toolbar.ts').catch(() => null);
 const LOCALES = readdirSync(resolve(HERE, '../public/locales')).filter((f) => f.endsWith('.json'));
 
 test('Kategorie und Ordner sagen in de.json, wofuer sie stehen', () => {
@@ -557,7 +557,7 @@ test('die rovende Symbolleiste: ein Einstieg, Pfeile laufen nur ueber sichtbare 
   // Sam: 3 Tab-Stopps je Dokument, 27 bei neun Dokumenten. Die Aktionsleiste
   // ist eine Symbolleiste mit rovingem tabindex (APG toolbar); dass die
   // Dokumentzeile sie traegt, misst test:documents-list.
-  assert.ok(roving, 'public/utils/roving-toolbar.js fehlt');
+  assert.ok(roving, 'public/utils/roving-toolbar.ts fehlt');
   const { rovingIndex } = roving;
   assert.equal(rovingIndex('ArrowRight', 0, 3), 1);
   assert.equal(rovingIndex('ArrowRight', 2, 3), 0, 'am Ende zurueck an den Anfang');

@@ -8,11 +8,11 @@ import { openModal as openSharedModal, closeModal, advancedSection, wireBlurVali
 import { t, getLocale, formatDateInput, parseDateInput, isDateInputValid, formatTimeInput, parseTimeInput } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { shiftEndDateKey } from '/shared/date.ts';
-import { requiresWholeSeriesConfirmation } from '/utils/recurrence-scope.js';
+import { requiresWholeSeriesConfirmation } from '/utils/recurrence-scope.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { eventIconName, eventIconHtml } from '/utils/event-icon.js';
 import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
-import { withChosenPeople } from '/utils/people-picker.js';
+import { withChosenPeople } from '/utils/people-picker.ts';
 import { othersCanRead } from '/utils/household.ts';
 // See the note on this import in ./reminders.ts.
 import { formSwitchRowHtml } from '/components/toggle-row.ts';

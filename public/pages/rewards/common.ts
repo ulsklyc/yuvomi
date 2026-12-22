@@ -13,7 +13,7 @@ import { emptyStateHTML } from '/utils/empty-state.ts';
 import { draw, foreign, lazyImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { isNavModuleReadOnly } from '/permissions.js';
-import { nextRewardGoal } from '/utils/reward-goal.js';
+import { nextRewardGoal } from '/utils/reward-goal.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { state } from './state.ts';
 import type { ApiErrorLike, AvatarFields, EmptyStateAction, RewardItem, RewardMember } from './types.ts';
@@ -228,7 +228,7 @@ export function content() {
  * fuellen die Flaeche mit einer Seitenspalte (`.page-columns`, layout.css)
  * statt den Kopf zu sich zu ziehen. */
 
-// Vergriffen-Regel und Zielwahl stehen in /utils/reward-goal.js - das
+// Vergriffen-Regel und Zielwahl stehen in /utils/reward-goal.ts - das
 // Dashboard-Widget zeichnet denselben Balken und darf kein anderes Ziel nennen.
 export function nextRewardHint(balance: number): { pct: number; label: string } | null {
   // EIN MINUS STEHT NIE OHNE SATZ DA (#1607). Der Saldo kann unter null

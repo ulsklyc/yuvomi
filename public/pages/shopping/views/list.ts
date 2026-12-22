@@ -2,7 +2,7 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
-import { beginRowFill, drawRowIcons, afterNextPaint } from '/utils/row-fill.js';
+import { beginRowFill, drawRowIcons, afterNextPaint } from '/utils/row-fill.ts';
 import { collapseOut, expandIn } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';

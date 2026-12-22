@@ -891,7 +891,7 @@ export function scanRowCheckbox(src) {
  * `indicator`). Die Bausteine selbst (sub-tabs.js, tablist.js, der Indikator)
  * zaehlen nicht. Kanon: utils/segment-indicator.js.
  */
-const SEGMENT_KIT = new Set(['public/utils/sub-tabs.js', 'public/utils/tablist.js', 'public/utils/segment-indicator.js']);
+const SEGMENT_KIT = new Set(['public/utils/sub-tabs.js', 'public/utils/tablist.js', 'public/utils/segment-indicator.ts']);
 const SEGMENT_CLASS = /(?:^|\s)(?:segmented|sub-tabs-bar|group-toggle|documents-view-toggle)(?=\s|$)/;
 export function scanSegmentIndicator(src, file = '') {
   if (SEGMENT_KIT.has(file)) return [];
@@ -1643,7 +1643,7 @@ test('Scanner: segment-indicator zaehlt Leisten minus Anschluesse und laesst die
     <div class="segmented__item is-active"></div>
     <div class="fasting-dial fasting-dial--segmented"></div>
     renderSubTabs(container, { semantics: 'nav', tabs, indicator: { key: 'health' } });
-    import { attachSegmentIndicator } from '/utils/segment-indicator.js';`;
+    import { attachSegmentIndicator } from '/utils/segment-indicator.ts';`;
   assert.deepEqual(scanSegmentIndicator(good, 'public/pages/x.js'), []);
   assert.deepEqual(scanSegmentIndicator(bad, 'public/utils/sub-tabs.js'), [], 'der Baustein selbst zaehlt nicht');
 });
@@ -1876,7 +1876,7 @@ test('Scanner: sheet-drag faengt Touch-Gesten an Blatt und Tafel ausserhalb des 
 // Der Helfer der Zeilenaktion (utils/row-action.js)
 // ---------------------------------------------------------------------------
 
-const { rowActionHtml } = await import('../public/utils/row-action.js');
+const { rowActionHtml } = await import('../public/utils/row-action.ts');
 
 test('Scanner: row-endzone-order faengt den Griff vor dem Mehr-Knopf und die Aktion dahinter, laesst [Aktion][Mehr][Griff] durch', () => {
   const griffZuerst = '<div class="list-row__actions"><button class="row-action list-row__drag" aria-label="x"><i data-lucide="grip-vertical"></i></button>${rowMenuHtml({ id: \'m\', label: l, items })}</div>';

@@ -11,7 +11,7 @@ import { openModal as openSharedModal, closeModal, btnError, reportFieldError, c
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { renderMarkdownToolbar, wireMarkdownToolbar } from '/utils/markdown-toolbar.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';

@@ -29,6 +29,46 @@
 
 import { esc } from '/utils/html.ts';
 
+type PopoverItemAttrs = Record<string, string | number | boolean | null | undefined>;
+type PopoverMenuItem = {
+  action?: string;
+  label?: string;
+  icon?: string;
+  id?: string | number | null;
+  danger?: boolean;
+  checked?: boolean;
+  disabled?: boolean;
+  attrs?: PopoverItemAttrs;
+  separator?: boolean;
+  group?: string;
+  items?: PopoverMenuItem[];
+};
+type FoldSearchOptions = { input: string; label: string };
+type FoldSearchItem = { action: string; label: string; icon: string; attrs: Record<string, string> };
+type PopoverMenuOptions = {
+  id: string;
+  label: string;
+  items?: PopoverMenuItem[];
+  triggerClass?: string;
+  icon?: string;
+  defer?: boolean;
+};
+type PageToolsMenuOptions = {
+  id: string;
+  label: string;
+  items?: PopoverMenuItem[];
+  foldSearch?: FoldSearchOptions | null;
+};
+type MenuPoint = { x: number; y: number; above?: boolean };
+type ActionTarget = Partial<EventTarget> & { closest?: (selector: string) => unknown };
+type ClosestTarget = EventTarget & { closest: (selector: string) => HTMLElement | null };
+type PopoverMenuRoot = {
+  dataset: DOMStringMap | Record<string, string>;
+  addEventListener: HTMLElement['addEventListener'];
+};
+type ToggleLikeEvent = Event & { newState: string };
+type MenuArrowKey = 'ArrowDown' | 'ArrowUp' | 'Home' | 'End';
+
 /**
  * Baut Trigger und Panel als HTML-String.
  *
@@ -36,23 +76,21 @@ import { esc } from '/utils/html.ts';
  * delegierte Klick-Handler der Seite schon kennt: das Menü braucht keine eigene
  * Verdrahtung, es ist eine zweite Darstellung derselben Aktionen.
  *
- * @param {object}   opts
- * @param {string}   opts.id             Eindeutige Panel-ID (popovertarget).
- * @param {string}   opts.label          Zugänglicher Name des Triggers.
- * @param {Array<{action: string, label: string, icon: string, id?: string|number, danger?: boolean,
- *   checked?: boolean, disabled?: boolean, attrs?: Record<string, string|number|boolean|null>}
- *   | {separator: true} | {group: string, items: Array}>} opts.items
+ * @param opts
+ * @param opts.id             Eindeutige Panel-ID (popovertarget).
+ * @param opts.label          Zugänglicher Name des Triggers.
+ * @param opts.items
  *        `checked` macht aus dem Eintrag einen Schalter (`menuitemcheckbox`,
  *        Haken am Ende) - fuer Ansichts-Schalter wie „Verlauf zeigen", die im
  *        Werkzeugmenue stehen statt als loses Icon im Kopf. `{ separator: true }`
  *        trennt Gruppen (Ansicht | Verwalten | Destruktiv).
- * @param {string}   [opts.triggerClass] Zusätzliche Klassen für den Trigger.
- * @param {string}   [opts.icon]         Lucide-Name für den Trigger. Standard
+ * @param [opts.triggerClass] Zusätzliche Klassen für den Trigger.
+ * @param [opts.icon]         Lucide-Name für den Trigger. Standard
  *        `ellipsis` - das Überlaufmenü, für das diese Datei gebaut wurde. Ein
  *        anderer Name ist für ein Menü gedacht, das nicht „mehr davon" heißt,
  *        sondern eine bestimmte Frage stellt (die Personenauswahl beim Abhaken,
  *        #1205); dort wäre das Auslassungszeichen eine Falschauskunft.
- * @returns {string}
+ * @returns
  */
 /**
  * Weitere Attribute eines Eintrags (`data-from`, `data-loan-id` ...), escaped.
@@ -60,7 +98,7 @@ import { esc } from '/utils/html.ts';
  * Zeile standen - der delegierte Handler liest dieselben Attribute am Eintrag,
  * die er am Knopf las. `role`, `class` und `data-action` gehoeren dem Menue.
  */
-function itemAttrs(attrs) {
+function itemAttrs(attrs: PopoverItemAttrs | null | undefined): string {
   if (!attrs) return '';
   return Object.entries(attrs)
     .filter(([name, value]) => value !== false && value != null && !/^(?:role|class|type|data-action)$/.test(name))
@@ -74,9 +112,9 @@ function itemAttrs(attrs) {
 // graues Ghost-Icon neben beringten Knoepfen anderer Module - eine dritte
 // Haut fuer denselben Kopfknopf. Zeilen- und Sonderknoepfe geben ihre Klasse
 // ohnehin selbst mit (rowMenuHtml, Erledigt-von-Wahl).
-/** @param {{id: string, label: string, items?: object[], triggerClass?: string, icon?: string, defer?: boolean}} options */
-export function popoverMenuHtml({ id, label, items = [], triggerClass = 'btn btn--secondary btn--icon', icon = 'ellipsis', defer = false }) {
-  const entry = (item, index) => {
+/** @param options */
+export function popoverMenuHtml({ id, label, items = [], triggerClass = 'btn btn--secondary btn--icon', icon = 'ellipsis', defer = false }: PopoverMenuOptions): string {
+  const entry: (item: PopoverMenuItem, index: number) => string = (item, index) => {
     if (item.separator) return '\n    <div class="popover-menu__separator" role="separator"></div>';
     // EINE GRUPPE MIT NAMEN (Critique 2026-10-05, R16): `{ group, items }`.
     // Die Ueberschrift ist kein Eintrag - sie traegt die Eintragsklasse nicht
@@ -134,8 +172,8 @@ export function popoverMenuHtml({ id, label, items = [], triggerClass = 'btn btn
  */
 const DEFERRED_ATTR = 'data-popover-entries';
 
-export function expandPopoverMenu(panel) {
-  const tpl = panel?.querySelector?.(`:scope > template[${DEFERRED_ATTR}]`);
+export function expandPopoverMenu(panel: HTMLElement | null | undefined): void {
+  const tpl = panel?.querySelector?.<HTMLTemplateElement>(`:scope > template[${DEFERRED_ATTR}]`);
   if (!tpl) return;
   tpl.replaceWith(tpl.content);
   window.lucide?.createIcons?.({ el: panel });
@@ -158,15 +196,15 @@ export function expandPopoverMenu(panel) {
  * Handler der Seite. Einen Schalter (`checked`) zieht die Seite nach dem
  * Umlegen per `syncPopoverMenuItem()` nach, ohne das Menue neu zu bauen.
  *
- * @param {object} opts
- * @param {string} opts.id     Eindeutige Panel-ID, z.B. `tasks-tools-menu`.
- * @param {string} opts.label  Zugaenglicher Name, meist t('common.moreActions').
- * @param {Array}  opts.items  Eintraege wie bei popoverMenuHtml.
- * @param {{input: string, label: string}} [opts.foldSearch]  Die Lupe faltet unter
+ * @param opts
+ * @param opts.id     Eindeutige Panel-ID, z.B. `tasks-tools-menu`.
+ * @param opts.label  Zugaenglicher Name, meist t('common.moreActions').
+ * @param opts.items  Eintraege wie bei popoverMenuHtml.
+ * @param [opts.foldSearch]  Die Lupe faltet unter
  *   390px Modulbreite in dieses Menue (#2443, layout.css `.app-page--fold-head`).
- * @returns {string}
+ * @returns
  */
-export function pageToolsMenuHtml({ id, label, items = [], foldSearch = null }) {
+export function pageToolsMenuHtml({ id, label, items = [], foldSearch = null }: PageToolsMenuOptions): string {
   // EIN EINTRAG IST EIN KNOPF, KEIN MENUE (Critique 2026-10-05, R16; DESIGN.md
   // Kopfregel). Der Vorrat fuehrte "..." mit genau einem Eintrag ("Lagerorte
   // verwalten"): zwei Tipps und ein Auslassungszeichen fuer eine Handlung.
@@ -210,10 +248,10 @@ export function pageToolsMenuHtml({ id, label, items = [], foldSearch = null }) 
  * Suche bleibt das EINE Feld im Kopf, der Eintrag gibt ihm nur den Fokus
  * (`onItemClick`), und das Feld geht wie immer ueber `:focus-within` auf.
  *
- * @param {{input: string, label: string}} opts  ID des Suchfelds und Name.
- * @returns {{ action: string, label: string, icon: string, attrs: Record<string, string> }} Eintrag fuer `items`
+ * @param opts  ID des Suchfelds und Name.
+ * @returns Eintrag fuer `items`
  */
-export function foldSearchItem({ input, label }) {
+export function foldSearchItem({ input, label }: FoldSearchOptions): FoldSearchItem {
   return { action: 'fold-search', label, icon: 'search', attrs: { 'data-fold-search': input } };
 }
 
@@ -228,24 +266,24 @@ export function foldSearchItem({ input, label }) {
  * Menue hat, weiss der Handler nicht - Rechte koennen es kuerzen -, also fragt
  * er immer beide.
  *
- * @param {EventTarget|null} target  `event.target` des delegierten Klicks.
- * @param {string} [action]          `data-action`; ohne ihn jedes Werkzeug.
- * @returns {HTMLElement|null}
+ * @param target  `event.target` des delegierten Klicks.
+ * @param [action]          `data-action`; ohne ihn jedes Werkzeug.
+ * @returns
  */
-export function pageToolsActionEl(target, action) {
+export function pageToolsActionEl(target: ActionTarget | null, action?: string): HTMLElement | null {
   if (typeof target?.closest !== 'function') return null;
   const attr = action ? `[data-action="${action}"]` : '[data-action]';
-  return target.closest(`.popover-menu__item${attr}, .page-tools-btn--direct${attr}`) ?? null;
+  return (target.closest(`.popover-menu__item${attr}, .page-tools-btn--direct${attr}`) as HTMLElement | null) ?? null;
 }
 
 /**
  * Zieht Haken und `aria-checked` eines Schalter-Eintrags nach.
  *
- * @param {ParentNode|null} root
- * @param {string} action   Der `data-action`-Wert des Eintrags.
- * @param {boolean} checked
+ * @param root
+ * @param action   Der `data-action`-Wert des Eintrags.
+ * @param checked
  */
-export function syncPopoverMenuItem(root, action, checked) {
+export function syncPopoverMenuItem(root: ParentNode | null | undefined, action: string, checked: boolean): void {
   const item = root?.querySelector?.(`.popover-menu__item[data-action="${CSS.escape(action)}"]`);
   if (!item) return;
   item.setAttribute('aria-checked', String(Boolean(checked)));
@@ -254,10 +292,10 @@ export function syncPopoverMenuItem(root, action, checked) {
 }
 
 /** Verhindert das Aufblitzen an der Standardposition, bevor die Rechnung greift. */
-function onBeforeToggle(event) {
+function onBeforeToggle(event: Event): void {
   const panel = event.target;
   if (!(panel instanceof HTMLElement) || !panel.matches('.popover-menu')) return;
-  if (event.newState === 'open') { expandPopoverMenu(panel); panel.style.opacity = '0'; return; }
+  if ((event as ToggleLikeEvent).newState === 'open') { expandPopoverMenu(panel); panel.style.opacity = '0'; return; }
   // SCHLIESSEN: die Inline-Werte gehen JETZT, nicht erst im `toggle` danach.
   // Der Ausgang (layout.css: `overlay`/`display` diskret, Blende, Schrumpfen)
   // beginnt mit dem Schliessen; blieben Deckkraft und Groesse bis zum spaeter
@@ -284,11 +322,11 @@ function onBeforeToggle(event) {
  * einen Ausloeser im Fuss (Aufgabendetail: „Erledigt von ..." im Mehr-Menue),
  * wo unten nie Platz ist und ein nach unten gekipptes Menue den Fuss deckte.
  *
- * @param {HTMLElement} panel
- * @param {{x: number, y: number, above?: boolean}} [point] Position im Viewport.
- * @returns {boolean} ob ein Panel da war.
+ * @param panel
+ * @param [point] Position im Viewport.
+ * @returns ob ein Panel da war.
  */
-export function showPopoverMenuAt(panel, point) {
+export function showPopoverMenuAt(panel: HTMLElement | null, point?: MenuPoint): boolean {
   if (!panel || typeof panel.showPopover !== 'function') return false;
   if (point && Number.isFinite(point.x) && Number.isFinite(point.y) && panel.dataset) {
     panel.dataset.anchorX = String(Math.round(point.x));
@@ -300,14 +338,14 @@ export function showPopoverMenuAt(panel, point) {
   return true;
 }
 
-function anchorPointOf(panel) {
+function anchorPointOf(panel: HTMLElement): MenuPoint | null {
   const x = Number(panel.dataset?.anchorX);
   const y = Number(panel.dataset?.anchorY);
   if (panel.dataset?.anchorX == null || !Number.isFinite(x) || !Number.isFinite(y)) return null;
   return { x, y, above: panel.dataset.anchorAbove != null };
 }
 
-function dropAnchorPoint(panel) {
+function dropAnchorPoint(panel: HTMLElement): void {
   if (!panel.dataset) return;
   delete panel.dataset.anchorX;
   delete panel.dataset.anchorY;
@@ -322,7 +360,7 @@ function dropAnchorPoint(panel) {
  * ersten Treffer im Dokument richtete sich das Menue sonst an einem
  * verborgenen Knopf aus (Rechteck 0/0) und meldete dort seinen Zustand.
  */
-function triggerOf(id) {
+function triggerOf(id: string): Element | null | undefined {
   const selector = `[popovertarget="${id}"]`;
   const all = typeof document.querySelectorAll === 'function' ? [...document.querySelectorAll(selector)] : [];
   if (all.length < 2) return all[0] ?? document.querySelector(selector);
@@ -352,10 +390,10 @@ function triggerOf(id) {
  * nicht aufsteigt: so erreicht auch der Scrollport eines Blatts den Handler.
  * Die Fokusrueckgabe an den Ausloeser macht `hidePopover()` selbst.
  */
-const scrollWatchers = new WeakMap();
+const scrollWatchers = new WeakMap<HTMLElement, () => void>();
 const SCROLL_TOLERANCE_PX = 2;
 
-function watchScroll(panel, trigger) {
+function watchScroll(panel: HTMLElement, trigger: Element | null | undefined): void {
   unwatchScroll(panel);
   if (!trigger || typeof document.addEventListener !== 'function') return;
   const start = trigger.getBoundingClientRect();
@@ -373,7 +411,7 @@ function watchScroll(panel, trigger) {
   scrollWatchers.set(panel, onScroll);
 }
 
-function unwatchScroll(panel) {
+function unwatchScroll(panel: HTMLElement): void {
   const onScroll = scrollWatchers.get(panel);
   if (!onScroll) return;
   scrollWatchers.delete(panel);
@@ -382,7 +420,7 @@ function unwatchScroll(panel) {
   }
 }
 
-function onToggle(event) {
+function onToggle(event: Event): void {
   const panel = event.target;
   if (!(panel instanceof HTMLElement) || !panel.matches('.popover-menu')) return;
 
@@ -397,9 +435,9 @@ function onToggle(event) {
   if (typeof document.querySelectorAll === 'function') {
     for (const el of document.querySelectorAll(`[popovertarget="${panel.id}"]`)) el.setAttribute('aria-expanded', 'false');
   }
-  trigger?.setAttribute('aria-expanded', String(event.newState === 'open'));
+  trigger?.setAttribute('aria-expanded', String((event as ToggleLikeEvent).newState === 'open'));
 
-  if (event.newState !== 'open') {
+  if ((event as ToggleLikeEvent).newState !== 'open') {
     unwatchScroll(panel);
     dropAnchorPoint(panel);
     panel.style.opacity = '';
@@ -476,11 +514,11 @@ function onToggle(event) {
  * am Menueende. Die Frage gehoert hierher und nicht in jedes Modul: welche
  * Regel einen Eintrag verbirgt, weiss nur das Rendering.
  */
-function itemsOf(panel) {
-  return [...panel.querySelectorAll('.popover-menu__item:not([disabled])')].filter(isRendered);
+function itemsOf(panel: Element): HTMLElement[] {
+  return [...panel.querySelectorAll<HTMLElement>('.popover-menu__item:not([disabled])')].filter(isRendered);
 }
 
-function isRendered(item) {
+function isRendered(item: HTMLElement): boolean {
   if (typeof item.checkVisibility === 'function') return item.checkVisibility();
   if (typeof item.getClientRects === 'function') return item.getClientRects().length > 0;
   return true;
@@ -493,7 +531,7 @@ function isRendered(item) {
  * Sechs-Personen-Menue kostet sechs Tabs zum Verlassen - das Gegenteil dessen,
  * was `role="menu"` ankuendigt.
  */
-function focusItem(items, index) {
+function focusItem(items: HTMLElement[], index: number): void {
   const target = items[(index + items.length) % items.length];
   for (const item of items) item.tabIndex = item === target ? 0 : -1;
   target.focus();
@@ -509,19 +547,19 @@ function focusItem(items, index) {
  * hatten dieselbe Luecke laenger. Ein geteiltes Vokabular, das nur das Aussehen
  * teilt, verteilt den Fehler, statt ihn zu loesen.
  */
-function onKeydown(event) {
-  const panel = event.target?.closest?.('.popover-menu');
+function onKeydown(event: Event): void {
+  const panel = (event.target as ClosestTarget | null)?.closest?.('.popover-menu');
   if (!panel) return;
   const items = itemsOf(panel);
   if (!items.length) return;
 
-  const current = items.indexOf(event.target.closest('.popover-menu__item'));
-  const next = {
+  const current = items.indexOf((event.target as ClosestTarget).closest('.popover-menu__item') as HTMLElement);
+  const next: number | undefined = {
     ArrowDown: current + 1,
     ArrowUp: current === -1 ? items.length - 1 : current - 1,
     Home: 0,
     End: items.length - 1,
-  }[event.key];
+  }[(event as KeyboardEvent).key as MenuArrowKey];
   if (next === undefined) return;
 
   event.preventDefault();
@@ -536,10 +574,10 @@ function onKeydown(event) {
  * Light-Dismiss und Esc. Der Knoten bleibt dabei im DOM (Popover blendet nur
  * aus), `closest('[data-action]')` findet ihn in der Bubble-Phase also weiter.
  */
-function onItemClick(event) {
-  const item = event.target?.closest?.('.popover-menu__item');
+function onItemClick(event: Event): void {
+  const item = (event.target as ClosestTarget | null)?.closest?.('.popover-menu__item');
   if (!item) return;
-  item.closest('.popover-menu')?.hidePopover?.();
+  item.closest<HTMLElement>('.popover-menu')?.hidePopover?.();
   // ERST SCHLIESSEN, DANN FOKUS (#2443): das Popover gibt den Fokus beim Schliessen
   // an den Ausloeser zurueck. Noch im Klick, sonst oeffnet iOS keine Tastatur.
   const input = item.getAttribute?.('data-fold-search');
@@ -555,9 +593,9 @@ function onItemClick(event) {
  * Idempotent über ein data-Attribut: die Wurzel überlebt Re-Renders, der
  * Listener darf nicht mehrfach hängen.
  *
- * @param {HTMLElement} root
+ * @param root
  */
-export function installPopoverMenus(root) {
+export function installPopoverMenus(root: PopoverMenuRoot | null | undefined): void {
   if (!root || root.dataset.popoverMenus) return;
   root.dataset.popoverMenus = 'true';
   root.addEventListener('beforetoggle', onBeforeToggle, { capture: true });

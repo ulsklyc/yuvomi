@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { setSelectionBulk } from '/utils/master-detail.ts';
 import type { BulkAction } from '/utils/bulk-pill.ts';
 import { showToast } from '/utils/toast-show.js';
-import { pageToolsMenuHtml } from '/utils/popover-menu.js';
+import { pageToolsMenuHtml } from '/utils/popover-menu.ts';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';

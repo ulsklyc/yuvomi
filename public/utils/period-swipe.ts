@@ -47,6 +47,28 @@
 import { vibrate, durationToken, easingToken } from '/utils/ux.js';
 import { SWIPE_THRESHOLD, SWIPE_MAX_VERT } from '/utils/swipe-row.js';
 
+type PeriodSwipeOptions = { rtl?: boolean };
+type GhostBox = { top: string; left: string; width: string; height: string };
+type PagerState = {
+  live: HTMLElement;
+  panelWidth: number;
+  width: number;
+  side: 1 | -1 | 0;
+  ghost: HTMLElement | null;
+  axisLive: HTMLElement[];
+  axisGhost: HTMLElement[];
+  x: number;
+};
+type PeriodSwipeWireOptions = {
+  enabled?: () => boolean;
+  onStep?: (step: 1 | -1) => Promise<boolean | void> | boolean | void;
+  ignore?: string;
+  neighbor?: (step: 1 | -1) => HTMLElement | null;
+  axis?: string;
+  ghostMounted?: (ghost: HTMLElement, live: HTMLElement) => void;
+  span?: (live: HTMLElement) => number;
+};
+
 /** Abstand zur Bildschirmkante, in dem ein Kontakt der Systemgeste gehoert. */
 export const PERIOD_SWIPE_EDGE = 20;
 
@@ -62,10 +84,10 @@ const VELOCITY_WINDOW_MS = 100;
 
 /**
  * Gehoert ein Kontakt, der bei `x` beginnt, der Randgeste des Systems?
- * @param {number} x      - clientX des Kontakts
- * @param {number} width  - Breite des Viewports
+ * @param x      - clientX des Kontakts
+ * @param width  - Breite des Viewports
  */
-export function startsAtScreenEdge(x, width) {
+export function startsAtScreenEdge(x: number, width: number): boolean {
   return x < PERIOD_SWIPE_EDGE || x > width - PERIOD_SWIPE_EDGE;
 }
 
@@ -74,7 +96,7 @@ export function startsAtScreenEdge(x, width) {
  * Dieselbe Regel wie in wireSwipeRows - senkrecht gewinnt, sobald es mehr
  * senkrecht als waagerecht ist und die Toleranz ueberschreitet.
  */
-export function periodSwipeLock(dx, dy) {
+export function periodSwipeLock(dx: number, dy: number): 'swipe' | 'scroll' | null {
   const ax = Math.abs(dx);
   const ay = Math.abs(dy);
   if (ay > SWIPE_MAX_VERT && ax < ay) return 'scroll';
@@ -85,10 +107,10 @@ export function periodSwipeLock(dx, dy) {
 /**
  * Welcher Schritt folgt aus einem Wischweg? +1 = naechster Zeitraum,
  * -1 = vorheriger, 0 = zu kurz (federt zurueck).
- * @param {number} dx          - waagerechter Weg (clientX-Differenz)
- * @param {{ rtl?: boolean }} [opts]
+ * @param dx          - waagerechter Weg (clientX-Differenz)
+ * @param [opts]
  */
-export function periodSwipeStep(dx, { rtl = false } = {}) {
+export function periodSwipeStep(dx: number, { rtl = false }: PeriodSwipeOptions = {}): 1 | -1 | 0 {
   if (Math.abs(dx) < SWIPE_THRESHOLD) return 0;
   const towardsStart = dx < 0; // physisch nach links
   const next = rtl ? !towardsStart : towardsStart;
@@ -100,12 +122,12 @@ export function periodSwipeStep(dx, { rtl = false } = {}) {
  * er mit Schwung in seine Richtung ging (Flick) - so blaettert man in jeder
  * Seitenansicht des Systems, und ein schneller kurzer Wisch federte sonst
  * zurueck, obwohl er gemeint war.
- * @param {number} dx        - waagerechter Weg (px)
- * @param {number} velocity  - Geschwindigkeit am Ende (px/ms, Vorzeichen wie dx)
- * @param {{ rtl?: boolean }} [opts]
- * @returns {1 | -1 | 0}
+ * @param dx        - waagerechter Weg (px)
+ * @param velocity  - Geschwindigkeit am Ende (px/ms, Vorzeichen wie dx)
+ * @param [opts]
+ * @returns
  */
-export function periodSwipeCommit(dx, velocity = 0, { rtl = false } = {}) {
+export function periodSwipeCommit(dx: number, velocity: number = 0, { rtl = false }: PeriodSwipeOptions = {}): 1 | -1 | 0 {
   const step = periodSwipeStep(dx, { rtl });
   if (step) return step;
   if (Math.abs(dx) < PERIOD_FLICK_MIN || Math.abs(velocity) < PERIOD_FLICK_VELOCITY) return 0;
@@ -113,12 +135,12 @@ export function periodSwipeCommit(dx, velocity = 0, { rtl = false } = {}) {
   return periodSwipeStep(Math.sign(dx) * SWIPE_THRESHOLD, { rtl });
 }
 
-function prefersReducedMotion() {
+function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === 'function'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function isRtl(el) {
+function isRtl(el: Element): boolean {
   return (el.closest('[dir]')?.getAttribute('dir') || document.documentElement.dir) === 'rtl';
 }
 
@@ -128,12 +150,12 @@ function isRtl(el) {
  * Such-Overlay der Shell tragen es dauerhaft, auch geschlossen, und haetten
  * die Geste still auf jeder Seite abgeschaltet (gemessen beim Bau).
  */
-function overlayOpen() {
+function overlayOpen(): boolean {
   return Boolean(document.getElementById('shared-modal-overlay'));
 }
 
 /** Die Box des Nachbarn: deckungsgleich mit dem Panel - EINE Rechnung fuer Parken und Zug. */
-function ghostBox(live) {
+function ghostBox(live: HTMLElement): GhostBox {
   return {
     top: `${live.offsetTop}px`,
     left: `${live.offsetLeft}px`,
@@ -147,8 +169,8 @@ function ghostBox(live) {
  * Layout des Nachbarn. Verglichen als Zahl: das CSSOM rundet Bruchteile beim
  * Zurueckgeben (389.984375px -> 389.984px).
  */
-function placeGhostBox(ghost, box) {
-  for (const [key, value] of Object.entries(box)) {
+function placeGhostBox(ghost: HTMLElement, box: GhostBox): void {
+  for (const [key, value] of (Object.entries(box) as Array<[keyof GhostBox, string]>)) {
     if (Math.abs((parseFloat(ghost.style[key]) || 0) - parseFloat(value)) > 0.01 || !ghost.style[key]) ghost.style[key] = value;
   }
 }
@@ -164,13 +186,13 @@ function placeGhostBox(ghost, box) {
  * (`--rest`, content-visibility: hidden: das Layout bleibt, Stilrunden der
  * Seite rechnen ihn nicht mit). Die Geste deckt ihn nur noch auf.
  *
- * @param {HTMLElement} surface - der Traeger (dieselbe Flaeche wie bei wirePeriodSwipe)
- * @param {HTMLElement} ghost   - das Bild des Nachbarn (losgeloest, ohne ids)
- * @param {(ghost: HTMLElement, live: HTMLElement) => void} [onParked]
- * @returns {boolean} geparkt
+ * @param surface - der Traeger (dieselbe Flaeche wie bei wirePeriodSwipe)
+ * @param ghost   - das Bild des Nachbarn (losgeloest, ohne ids)
+ * @param [onParked]
+ * @returns geparkt
  */
-export function parkPeriodGhost(surface, ghost, onParked) {
-  const live = surface?.firstElementChild;
+export function parkPeriodGhost(surface: HTMLElement, ghost: HTMLElement | null | undefined, onParked?: (ghost: HTMLElement, live: HTMLElement) => void): boolean {
+  const live = (surface?.firstElementChild) as HTMLElement | null;
   if (!live || !ghost || ghost === live) return false;
   ghost.classList.add('period-swipe-ghost', 'period-swipe-ghost--parked');
   ghost.setAttribute('aria-hidden', 'true');
@@ -186,42 +208,42 @@ export function parkPeriodGhost(surface, ghost, onParked) {
  * Verdrahtet die Geste auf `surface` (einem Element, das ueber die Renders
  * hinweg bestehen bleibt; seine KINDER werden je Zeitraum ersetzt).
  *
- * @param {HTMLElement} surface
- * @param {Object} opts
- * @param {() => boolean} opts.enabled        - gilt die Geste gerade (Ansicht, Suche)?
- * @param {(step: 1 | -1) => Promise<boolean|void>|boolean|void} opts.onStep - blaettert und
+ * @param surface
+ * @param opts
+ * @param opts.enabled        - gilt die Geste gerade (Ansicht, Suche)?
+ * @param opts.onStep - blaettert und
  *   rendert neu. Liefert es `false`, hat es NICHT gezeichnet (der Schritt wurde
  *   ueberholt) - dann gleitet nichts herein. Alles andere, auch gar keine
  *   Rueckgabe, heisst: gezeichnet.
- * @param {string} [opts.ignore]              - Selektor, an dem die Geste einem anderen Zweck gehoert
- * @param {(step: 1 | -1) => HTMLElement|null} [opts.neighbor] - der vorgeladene
+ * @param [opts.ignore]              - Selektor, an dem die Geste einem anderen Zweck gehoert
+ * @param [opts.neighbor] - der vorgeladene
  *   Nachbarzeitraum als Panel (losgeloest, ohne ids). Mit ihm blaettert die Geste
  *   echt um; `null`, solange er nicht bereitsteht.
- * @param {string} [opts.axis]                - Selektor der Teile, die beim Blaettern
+ * @param [opts.axis]                - Selektor der Teile, die beim Blaettern
  *   stehen bleiben (Stundenachse, Wochentagskopf) - im Panel und im Nachbarn
- * @param {(ghost: HTMLElement, live: HTMLElement) => void} [opts.ghostMounted] -
+ * @param [opts.ghostMounted] -
  *   der Nachbar steht im Dokument (z. B. Scrollstand angleichen, Zellen vermessen)
- * @param {(live: HTMLElement) => number} [opts.span] - Weg eines Blatts (px); Standard
+ * @param [opts.span] - Weg eines Blatts (px); Standard
  *   die Breite des Panels. Steht eine Spalte (Stundenachse), ist es die Breite
  *   daneben - die Spalten des Nachbarn schliessen dann nahtlos an.
- * @returns {() => void} Abbau
+ * @returns Abbau
  */
-export function wirePeriodSwipe(surface, { enabled, onStep, ignore, neighbor, axis, ghostMounted, span } = {}) {
+export function wirePeriodSwipe(surface: HTMLElement, { enabled, onStep, ignore, neighbor, axis, ghostMounted, span }: PeriodSwipeWireOptions = {}): () => void {
   if (!surface) return () => {};
   let startX = 0;
   let startY = 0;
   let dx = 0;
-  let lock = null;       // null = unentschieden, 'swipe' | 'scroll' | 'off'
+  let lock: 'swipe' | 'scroll' | 'off' | null = null;       // null = unentschieden, 'swipe' | 'scroll' | 'off'
   let thresholdHit = false;
-  let moving = null;     // das Element, das dem Finger folgt
+  let moving: HTMLElement | null = null;     // das Element, das dem Finger folgt
   let stepping = false;  // ein Schritt laedt noch (onStep ist nicht zurueck)
-  let pager = null;      // Blaettern mit Nachbar: { live, panelWidth, width (Weg), side, ghost, axisLive, axisGhost, x }
-  let samples = [];      // [zeit, x] fuer den Schwung am Ende
+  let pager: PagerState | null = null;      // Blaettern mit Nachbar: { live, panelWidth, width (Weg), side, ghost, axisLive, axisGhost, x }
+  let samples: Array<[number, number]> = [];      // [zeit, x] fuer den Schwung am Ende
 
-  const setX = (el, x) => { el.style.transform = x ? `translateX(${x}px)` : ''; };
+  const setX = (el: HTMLElement, x: number): void => { el.style.transform = x ? `translateX(${x}px)` : ''; };
 
   /** Die Seite (physisch), von der der Nachbar kommt: +1 rechts, -1 links. */
-  const stepForSide = (side) => (isRtl(surface) ? -side : side);
+  const stepForSide = (side: 1 | -1): 1 | -1 => (isRtl(surface) ? (-side as 1 | -1) : side);
 
   const dropGhost = () => {
     if (!pager?.ghost) return;
@@ -231,53 +253,53 @@ export function wirePeriodSwipe(surface, { enabled, onStep, ignore, neighbor, ax
   };
 
   /** Holt den Nachbarn der Seite `side` und stellt ihn neben das Panel. */
-  const mountGhost = (side) => {
+  const mountGhost = (side: 1 | -1) => {
     dropGhost();
-    pager.side = side;
-    const ghost = neighbor(stepForSide(side));
-    if (!ghost || !pager.live.isConnected) return;
+    pager!.side = side;
+    const ghost = neighbor!(stepForSide(side));
+    if (!ghost || !pager!.live.isConnected) return;
     ghost.classList.add('period-swipe-ghost');
     ghost.setAttribute('aria-hidden', 'true');
     ghost.inert = true;
     // Ein geparkter Nachbar (parkPeriodGhost) steht schon mit dieser Box im
     // Traeger: nicht neu einhaengen, gleiche Werte nicht neu schreiben - er
     // wird nur aufgedeckt.
-    placeGhostBox(ghost, ghostBox(pager.live));
+    placeGhostBox(ghost, ghostBox(pager!.live));
     if (ghost.parentNode !== surface) surface.appendChild(ghost);
     ghost.classList.remove('period-swipe-ghost--parked', 'period-swipe-ghost--rest');
-    pager.ghost = ghost;
-    pager.axisGhost = axis ? [...ghost.querySelectorAll(axis)] : [];
-    ghostMounted?.(ghost, pager.live);
+    pager!.ghost = ghost;
+    pager!.axisGhost = axis ? [...ghost.querySelectorAll<HTMLElement>(axis)] : [];
+    ghostMounted?.(ghost, pager!.live);
   };
 
   /** Panel, Nachbar und stehende Achsen an die Stelle x des Panels. */
-  const place = (x) => {
-    pager.x = x;
-    setX(pager.live, x);
-    for (const a of pager.axisLive) setX(a, -x);
-    if (!pager.ghost) return;
-    const g = pager.side * pager.width + x;
-    setX(pager.ghost, g);
-    for (const a of pager.axisGhost) setX(a, -g);
+  const place = (x: number) => {
+    pager!.x = x;
+    setX(pager!.live, x);
+    for (const a of pager!.axisLive) setX(a, -x);
+    if (!pager!.ghost) return;
+    const g = pager!.side * pager!.width + x;
+    setX(pager!.ghost, g);
+    for (const a of pager!.axisGhost) setX(a, -g);
   };
 
   /**
    * Gleitet Panel (und Nachbar) nach x. Inline-Werte statt einer Animation mit
    * `fill`: am Ende steht der Zielwert im Stil, nichts bleibt haengen.
    */
-  const glide = (x, ms) => new Promise((resolve) => {
+  const glide = (x: number, ms: number): Promise<void> => new Promise<void>((resolve) => {
     const easing = easingToken('--ease-out', 'ease-out');
-    const parts = [[pager.live, x], ...pager.axisLive.map((a) => [a, -x])];
-    if (pager.ghost) {
-      const g = pager.side * pager.width + x;
-      parts.push([pager.ghost, g], ...pager.axisGhost.map((a) => [a, -g]));
+    const parts: Array<[HTMLElement, number]> = [[pager!.live, x], ...pager!.axisLive.map((a): [HTMLElement, number] => [a, -x])];
+    if (pager!.ghost) {
+      const g = pager!.side * pager!.width + x;
+      parts.push([pager!.ghost, g], ...pager!.axisGhost.map((a): [HTMLElement, number] => [a, -g]));
     }
     for (const [el] of parts) el.style.transition = `transform ${ms}ms ${easing}`;
     place(x);
     // Fertig ist es, wenn das Panel ankommt - nicht nach der Uhr: ein Timer,
     // der einen Frame zu frueh feuert, nahm die Transition mitten im Lauf ab.
     let done = false;
-    const live = pager.live;
+    const live = pager!.live;
     const finish = () => {
       if (done) return;
       done = true;
@@ -285,7 +307,7 @@ export function wirePeriodSwipe(surface, { enabled, onStep, ignore, neighbor, ax
       for (const [el] of parts) el.style.transition = '';
       resolve();
     };
-    const arrived = (e) => { if (e.target === live) finish(); };
+    const arrived = (e: Event) => { if (e.target === live) finish(); };
     live.addEventListener('transitionend', arrived);
     setTimeout(finish, ms + 50);
   });
@@ -303,7 +325,7 @@ export function wirePeriodSwipe(surface, { enabled, onStep, ignore, neighbor, ax
     pager = null;
   };
 
-  const reset = (animate) => {
+  const reset = (animate: boolean) => {
     if (pager) {
       const p = pager;
       moving = null;
@@ -328,7 +350,7 @@ export function wirePeriodSwipe(surface, { enabled, onStep, ignore, neighbor, ax
     }
   };
 
-  const onStart = (e) => {
+  const onStart = (e: TouchEvent) => {
     // Ein weiterer Finger mitten im Wisch bricht ihn HIER ab: nach dem
     // lock = 'off' darunter erreicht onMove seinen Mehrfinger-Zweig nie mehr,
     // und der Inhalt bliebe verschoben stehen (PR #1460, Review).
@@ -347,7 +369,7 @@ export function wirePeriodSwipe(surface, { enabled, onStep, ignore, neighbor, ax
     if (e.touches.length !== 1) return;
     if (enabled && !enabled()) return;
     if (overlayOpen()) return;
-    if (ignore && e.target.closest?.(ignore)) return;
+    if (ignore && (e.target as Element).closest?.(ignore)) return;
     const touch = e.touches[0];
     if (startsAtScreenEdge(touch.clientX, window.innerWidth)) return;
     startX = touch.clientX;
@@ -359,7 +381,7 @@ export function wirePeriodSwipe(surface, { enabled, onStep, ignore, neighbor, ax
   };
 
   /** Geschwindigkeit am Ende (px/ms) aus den letzten VELOCITY_WINDOW_MS. */
-  const velocity = () => {
+  const velocity = (): number => {
     const last = samples[samples.length - 1];
     if (!last) return 0;
     const first = samples.find(([t]) => last[0] - t <= VELOCITY_WINDOW_MS) ?? last;
@@ -367,7 +389,7 @@ export function wirePeriodSwipe(surface, { enabled, onStep, ignore, neighbor, ax
     return dt > 0 ? (last[1] - first[1]) / dt : 0;
   };
 
-  const onMove = (e) => {
+  const onMove = (e: TouchEvent) => {
     if (lock === 'off' || lock === 'scroll') return;
     if (e.touches.length !== 1) { lock = 'off'; reset(true); return; }
     const touch = e.touches[0];
@@ -378,7 +400,7 @@ export function wirePeriodSwipe(surface, { enabled, onStep, ignore, neighbor, ax
     if (lock === null) {
       lock = periodSwipeLock(dx, dy);
       if (lock !== 'swipe') return;
-      moving = prefersReducedMotion() ? null : surface.firstElementChild;
+      moving = prefersReducedMotion() ? null : (surface.firstElementChild as HTMLElement | null);
       if (moving) moving.style.willChange = 'transform';
       if (moving && typeof neighbor === 'function') {
         surface.classList.add('is-period-paging');
@@ -389,7 +411,7 @@ export function wirePeriodSwipe(surface, { enabled, onStep, ignore, neighbor, ax
           width: typeof span === 'function' ? span(moving) : panelWidth,
           side: 0,
           ghost: null,
-          axisLive: axis ? [...moving.querySelectorAll(axis)] : [],
+          axisLive: axis ? [...moving.querySelectorAll<HTMLElement>(axis)] : [],
           axisGhost: [],
           x: 0,
         };
@@ -426,16 +448,16 @@ export function wirePeriodSwipe(surface, { enabled, onStep, ignore, neighbor, ax
    * Platz - die Dauer folgt dem Rest des Wegs. Erst dann baut onStep den
    * Zeitraum wirklich auf; bis dahin steht der Nachbar dort, wo er hingehoert.
    */
-  const commitPaged = async (step) => {
-    const p = pager;
+  const commitPaged = async (step: 1 | -1) => {
+    const p = pager!;
     stepping = true;
     const target = -p.side * p.width;
     const rest = Math.abs(target - p.x) / Math.max(1, p.width);
     const full = durationToken('--duration-lg', 250);
     await glide(target, Math.max(Math.round(full * rest), Math.round(full * 0.4)));
-    let drawn;
+    let drawn: boolean | void | undefined;
     try {
-      drawn = await onStep(step);
+      drawn = await onStep!(step);
     } finally {
       stepping = false;
       // Gezeichnet: Panel und Nachbar sind mit dem Neuaufbau gegangen. Steht
@@ -472,9 +494,9 @@ export function wirePeriodSwipe(surface, { enabled, onStep, ignore, neighbor, ax
     const outgoing = moving;
     moving = null;
     stepping = true;
-    let drawn;
+    let drawn: boolean | void;
     try {
-      drawn = await onStep(step);
+      drawn = await onStep!(step);
     } finally {
       stepping = false;
       if (outgoing?.isConnected) {

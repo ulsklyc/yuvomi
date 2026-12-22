@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, dialogInitialFocus } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { scheduleHooks } from '../state.ts';
 import { scheduleErrorMessage } from '../errors.ts';
 import { formData } from '../form-values.ts';

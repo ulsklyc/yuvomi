@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { birthDateShort } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
 import { readOnly, dialogBody } from '../common.ts';

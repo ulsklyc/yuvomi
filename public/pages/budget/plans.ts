@@ -18,7 +18,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
 import { isNavModuleReadOnly } from '/permissions.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.js';
 import { optionalAttr } from './attrs.ts';
 

@@ -2,7 +2,7 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
-import { flushRowFill } from '/utils/row-fill.js';
+import { flushRowFill } from '/utils/row-fill.ts';
 import { stagger, collapseOut, expandIn, durationToken, drawIconsInSightOrder } from '/utils/ux.js';
 import { maybeShowSwipeHint } from '/utils/swipe-row.js';
 import { flipSnapshot, flipPlay } from '/utils/flip.ts';

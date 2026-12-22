@@ -11,8 +11,8 @@ import { updateFastingDial } from '/components/fasting-dial.ts';
 import { fastingHelpHtml } from '/components/fasting-help.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 
 type Control = HTMLInputElement | HTMLButtonElement | HTMLSelectElement;
 

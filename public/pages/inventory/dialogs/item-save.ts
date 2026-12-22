@@ -9,7 +9,7 @@ import { closeModal as closeSharedModal, reportFieldError, refocusAfterRender, c
 import { errorSentence } from '/utils/friendly-error.ts';
 import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import type { bindDocumentAttachField } from '/components/document-attach.js';
 import { draw } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.js';

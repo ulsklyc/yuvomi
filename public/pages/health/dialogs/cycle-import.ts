@@ -8,7 +8,7 @@ import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { reportError } from '../reload.ts';

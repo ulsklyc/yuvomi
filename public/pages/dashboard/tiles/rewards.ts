@@ -7,7 +7,7 @@ import { dateText } from '/utils/date-format.ts';
 import { initials } from '/utils/initials.js';
 import { todayKey as householdToday, addLocalDays } from '/shared/date.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
-import { nextRewardGoal } from '/utils/reward-goal.js';
+import { nextRewardGoal } from '/utils/reward-goal.ts';
 import { formatPoints } from '../format.ts';
 import { TILE_PARTS, fillMore, fillRows, tileSpan } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
@@ -308,7 +308,7 @@ function rewardsTileModel(r: RewardsData, own: RewardMember | undefined, members
  *   family   - Wandtablett und Mitglieder ohne eigene Punkte: wie die Eltern,
  *              ohne Freigaben.
  *
- * Das Ziel waehlt /utils/reward-goal.js, dieselbe Regel wie der Balken auf der
+ * Das Ziel waehlt /utils/reward-goal.ts, dieselbe Regel wie der Balken auf der
  * Belohnungen-Seite - zwei Balken mit zwei Zielen waeren zwei Wahrheiten. */
 
 /** So viele Mitglieder zeigt die Eltern-Sicht je Kachelhoehe; der Rest spricht als Zahl. */

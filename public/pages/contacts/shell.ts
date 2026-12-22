@@ -7,7 +7,7 @@ import { wireScrollFade } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
-import { pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.js';
+import { pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.ts';
 import { splitViewDetailHtml } from '/utils/master-detail.ts';
 import { findPageFab } from '/utils/fab.ts';
 import { openFilterSheet, filterChipHtml } from '/utils/filter-sheet.ts';

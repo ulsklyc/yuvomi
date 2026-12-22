@@ -5,7 +5,7 @@
 import { vibrate, acknowledgeCheck } from '/utils/ux.js';
 import { wireSwipeRows } from '/utils/swipe-row.js';
 import { t } from '/i18n.js';
-import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.js';
+import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.ts';
 import { setTaskArchived, toggleSubtaskStatus } from '/components/task-detail.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { feedbackScope, showToast } from '/utils/toast-show.js';

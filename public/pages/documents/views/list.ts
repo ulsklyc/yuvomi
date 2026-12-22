@@ -10,7 +10,7 @@ import { renderSkeletonList } from '/utils/skeleton.js';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { mountEmptyState, mountSearchEmpty } from '/utils/empty-state.ts';
-import { repairRovingStops, wireRovingToolbars } from '/utils/roving-toolbar.js';
+import { repairRovingStops, wireRovingToolbars } from '/utils/roving-toolbar.ts';
 import { matchesDocumentQuery } from '/utils/document-facets.ts';
 import { docState, docHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';

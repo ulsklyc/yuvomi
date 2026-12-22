@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { readRowHtml } from '/utils/read-row.js';
+import { readRowHtml } from '/utils/read-row.ts';
 import { openModal, closeModal, captureModalContext, reportFieldError } from '/components/modal.js';
 import { categoryLabel } from '/utils/shopping-categories.js';
 import { amountPlaceholder, centsToAmountInput, amountInputToCents } from '/utils/money.ts';

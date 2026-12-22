@@ -14,32 +14,42 @@
  */
 import { wallTimeToInstantMs } from '../shared/timezone.ts';
 
+type ReminderTaskInput = { due_date?: string | null; due_time?: string | null };
+type ReminderInput = { remind_at?: string | null } | null | undefined;
+type ReminderPreset = { preset: string; amount: string; unit: string };
+type ReminderPresetOptions = {
+  dueDate?: string;
+  dueTime?: string | null;
+  amount?: number | string;
+  unit?: string;
+  storedRemindAt?: string | null;
+};
+
 const TZ_SUFFIX = /[zZ]|[+-]\d{2}:?\d{2}$/;
 
 /**
  * Parst einen gespeicherten `remind_at`-Wert als UTC, falls keine
  * Zeitzonenangabe vorhanden ist.
- * @param {string} value
- * @returns {Date}
+ * @param value
  */
-export function parseRemindAtAsUtc(value) {
+export function parseRemindAtAsUtc(value: string): Date {
   return new Date(TZ_SUFFIX.test(value) ? value : `${value}Z`);
 }
 
 /**
  * Die Faelligkeit als Zeitpunkt: Datum plus Uhrzeit, ohne Uhrzeit 23:59:59 -
  * gelesen in der Haushaltszone, nicht in der des Geraets (#1522).
- * @returns {number|null} ms seit Epoch, oder null bei unlesbarer Faelligkeit
+ * @returns ms seit Epoch, oder null bei unlesbarer Faelligkeit
  */
-function dueInstantMs(dueDate, dueTime) {
+function dueInstantMs(dueDate: string, dueTime?: string | null): number | null {
   return wallTimeToInstantMs(`${dueDate}T${dueTime || '23:59:59'}`);
 }
 
 /**
  * Millisekunden-Versatz zwischen Fälligkeit (Haushaltszone) und Erinnerung (UTC).
- * @returns {number|null} positiver Versatz in ms, oder null bei fehlenden Daten
+ * @returns positiver Versatz in ms, oder null bei fehlenden Daten
  */
-export function parseOffsetMsFromReminder(task, reminder) {
+export function parseOffsetMsFromReminder(task: ReminderTaskInput | null | undefined, reminder: ReminderInput): number | null {
   if (!task?.due_date || !reminder?.remind_at) return null;
   const due = dueInstantMs(task.due_date, task.due_time);
   const remind = parseRemindAtAsUtc(reminder.remind_at);
@@ -47,7 +57,7 @@ export function parseOffsetMsFromReminder(task, reminder) {
   return due - remind.getTime();
 }
 
-const PRESET_MAP = new Map([
+const PRESET_MAP = new Map<number, string>([
   [0, 'offset_at_time'],
   [15 * 60 * 1000, 'offset_15m'],
   [60 * 60 * 1000, 'offset_1h'],
@@ -71,38 +81,36 @@ const PRESET_MAP = new Map([
  *
  * Unter einer Minute Versatz bleibt „zum Zeitpunkt" - in BEIDE Richtungen,
  * sonst hinge an ein paar Sekunden Rundung eine Warnung.
- *
- * @returns {{ preset: string, amount: string, unit: string }}
  */
-export function resolveReminderPreset(task, reminder) {
+export function resolveReminderPreset(task: ReminderTaskInput | null | undefined, reminder: ReminderInput): ReminderPreset {
   const offset = parseOffsetMsFromReminder(task, reminder);
   if (offset === null) return { preset: 'offset_15m', amount: '15', unit: 'minutes' };
-  if (PRESET_MAP.has(offset)) return { preset: PRESET_MAP.get(offset), amount: '1', unit: 'days' };
+  if (PRESET_MAP.has(offset)) return { preset: PRESET_MAP.get(offset)!, amount: '1', unit: 'days' };
   const minutes = Math.round(offset / 60000);
   if (minutes > 0) return { preset: 'offset_custom', amount: String(minutes), unit: 'minutes' };
   if (minutes < 0) return { preset: 'offset_after_due', amount: '1', unit: 'days' };
   return { preset: 'offset_at_time', amount: '1', unit: 'days' };
 }
 
-const UNIT_FACTOR_MS = new Map([
+const UNIT_FACTOR_MS = new Map<string, number>([
   ['minutes', 60 * 1000],
   ['hours', 60 * 60 * 1000],
   ['days', 24 * 60 * 60 * 1000],
   ['weeks', 7 * 24 * 60 * 60 * 1000],
 ]);
 
-const PRESET_OFFSET_MS = new Map(
-  [...PRESET_MAP].map(([ms, preset]) => [preset, ms])
+const PRESET_OFFSET_MS = new Map<string, number>(
+  [...PRESET_MAP].map(([ms, preset]): [string, number] => [preset, ms])
 );
 
 /**
  * Schreibt einen `remind_at`-Wert so, wie ihn der Server ablegt: naiv-UTC ohne
  * Zonen-Suffix (siehe `parseRemindAtAsUtc`). Auch der Kalender-Dialog reicht
  * damit einen gespeicherten Zeitpunkt durch, statt ihn neu zu rechnen (#1260).
- * @param {string} value
- * @returns {string|null}
+ * @param value
+ * @returns
  */
-export function naiveUtc(value) {
+export function naiveUtc(value: string | null | undefined): string | null {
   const text = String(value ?? '').trim();
   if (!text) return null;
   const date = TZ_SUFFIX.test(text) ? new Date(text) : new Date(`${text}Z`);
@@ -120,20 +128,19 @@ export function naiveUtc(value) {
  * reicht der Fall `storedRemindAt` unverändert durch, statt die Erinnerung beim
  * Speichern stillschweigend zu verschieben.
  *
- * @param {string} preset UI-Preset (`offset_15m`, `offset_custom`, ...)
- * @param {{dueDate?: string, dueTime?: string|null, amount?: number|string,
- *          unit?: string, storedRemindAt?: string|null}} options
- * @returns {string|null} naiv-UTC `YYYY-MM-DDTHH:MM:SS`, oder null wenn das
+ * @param preset UI-Preset (`offset_15m`, `offset_custom`, ...)
+ * @param options
+ * @returns naiv-UTC `YYYY-MM-DDTHH:MM:SS`, oder null wenn das
  *          Preset keinen Zeitpunkt ergibt (fehlende Fälligkeit, ungültiger
  *          Custom-Wert, kein gespeicherter Zeitpunkt zum Behalten).
  */
-export function remindAtFromPreset(preset, {
+export function remindAtFromPreset(preset: string, {
   dueDate = '', dueTime = null, amount = 0, unit = 'days', storedRemindAt = null,
-} = {}) {
+}: ReminderPresetOptions = {}): string | null {
   if (preset === 'offset_after_due') return naiveUtc(storedRemindAt);
   if (preset === 'offset_none' || !dueDate) return null;
 
-  let offsetMs;
+  let offsetMs: number | undefined;
   if (preset === 'offset_custom') {
     const value = Number(amount);
     if (!Number.isFinite(value) || value <= 0) return null;

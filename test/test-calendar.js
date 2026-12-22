@@ -26,7 +26,7 @@ import { calendarSource, pageSource } from './page-files.js';
 /** @typedef {NonNullable<import('../public/pages/calendar/state.ts').CalendarEvent['assigned_users']>[number]} CalendarPerson */
 /** @typedef {Parameters<typeof import('../public/pages/calendar/filters-model.ts').passesPersonFilters>[0]} PersonFilterItem */
 const { __test: calendarHelpers } = await import('../public/pages/calendar/index.ts');
-const periodSwipe = await import('../public/utils/period-swipe.js');
+const periodSwipe = await import('../public/utils/period-swipe.ts');
 
 // Ein synchroner Rumpf laeuft sofort, ein async-Rumpf wird abgewartet (#1783):
 // siehe test/plain-harness.js. Wer geteilten Zustand anfasst (window,

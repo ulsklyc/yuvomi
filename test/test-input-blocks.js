@@ -186,8 +186,8 @@ test('Dialogregel Erstfokus: dialogInitialFocus - Anlegen das erste Feld, Bearbe
 // Ein Baustein fuer Rezept (Leseblatt, Detailspalte) und Mahlzeit-Dialog. Er
 // ersetzt das Faktorfeld "Zutaten skalieren" (Schritt 0,1), das nur mit
 // gewaehltem Rezept wirkte und sonst still blieb.
-const stepper = await import('../public/utils/servings-stepper.js');
-const scale = await import('../public/utils/scale-quantity.js');
+const stepper = await import('../public/utils/servings-stepper.ts');
+const scale = await import('../public/utils/scale-quantity.ts');
 
 test('Portionen: der Faktor ist Wahl durch gespeicherte Portionen, ohne Portionen die Wahl selbst', () => {
   assert.equal(scale.servingsFactor(4, 8), 2);

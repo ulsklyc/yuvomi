@@ -5,7 +5,7 @@
 import { api } from '/api.js';
 import { getLocale, t } from '/i18n.js';
 import { refreshKitchenBadges } from '/utils/kitchen-tabs.ts';
-import { scaledIngredients } from '/utils/scale-quantity.js';
+import { scaledIngredients } from '/utils/scale-quantity.ts';
 import { mayWritePath } from '/utils/module-access.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';

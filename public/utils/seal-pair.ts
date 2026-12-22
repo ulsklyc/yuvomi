@@ -29,6 +29,13 @@ import { compactInitials } from '/utils/initials.js';
 import { isSoloHousehold } from '/utils/household.ts';
 import { getReadableTextColor, safeHexColor } from '/utils/color.ts';
 
+type SealUser = {
+  display_name?: string | null;
+  avatar_color?: string | null;
+  avatar_data?: string | null;
+  color?: string | null;
+};
+
 /**
  * Haengt einem fertigen Siegel den Avatar seines Beteiligten an.
  *
@@ -36,11 +43,11 @@ import { getReadableTextColor, safeHexColor } from '/utils/color.ts';
  * Aufrufer haben je eigene Gruende fuer ihre Siegel-Variante (`--vivid` auf dem
  * Toast, `--sm` in der Zeile), und die gehoeren nicht hierher dupliziert.
  *
- * @param {HTMLElement} sealEl  Ein `.module-seal`-Element.
- * @param {{display_name?: string, avatar_color?: string, avatar_data?: string}|null} user
- * @returns {HTMLElement}  Das Paar, oder das Siegel unveraendert.
+ * @param sealEl  Ein `.module-seal`-Element.
+ * @param user
+ * @returns  Das Paar, oder das Siegel unveraendert.
  */
-export function withWho(sealEl, user) {
+export function withWho(sealEl: HTMLElement, user: SealUser | null): HTMLElement {
   if (!sealEl || !user || isSoloHousehold()) return sealEl;
 
   const pair = document.createElement('span');
@@ -54,10 +61,10 @@ export function withWho(sealEl, user) {
  * Nur der Avatar-Teil, als Markup - fuer Aufrufer, die ihr Siegel als String
  * bauen. Leerer String, wenn das Zeichen nicht erscheinen darf.
  *
- * @param {{display_name?: string, avatar_color?: string, avatar_data?: string}|null} user
- * @returns {string}
+ * @param user
+ * @returns
  */
-export function whoMark(user) {
+export function whoMark(user: SealUser | null): string {
   if (!user || isSoloHousehold()) return '';
   return whoMarkHtml(user);
 }
@@ -67,7 +74,7 @@ export function whoMark(user) {
  * „von wem" steht, seit es nicht mehr im `title`-Attribut haengt. Ein `title`
  * allein waere derselbe Fehler noch einmal - auf Touch gibt es keinen Hover.
  */
-function whoMarkHtml(user) {
+function whoMarkHtml(user: SealUser): string {
   const name = user.display_name ?? '';
   // `compactInitials`, nicht `initials`: das Zeichen ist 20px breit, neben dem
   // kleinen Siegel 16px, bei 10px Schrift. Zwei Hangul- oder Han-Zeichen

@@ -25,7 +25,7 @@ import * as shellNavigation from '/shell/navigation.ts';
 import * as shellModules from '/shell/modules.ts';
 import * as shellTheme from '/shell/theme.ts';
 import { unknownPathDetour, publicPathDetour, detourPaths } from '/utils/unknown-route.js';
-import { createNavigate, prefetchPathOf, focusMainAfterNavigation, unlessAborted, isCurrentAddress } from '/utils/router-navigate.js';
+import { createNavigate, prefetchPathOf, focusMainAfterNavigation, unlessAborted, isCurrentAddress } from '/utils/router-navigate.ts';
 import { pageMountTarget } from '/utils/page-mount.ts';
 import { unhandledErrorSentence } from '/utils/friendly-error.ts';
 import { BULK_PILL_LAYER, clearBulkPill } from '/utils/bulk-pill.ts';
@@ -39,18 +39,18 @@ import { numberLocaleFor } from '/utils/region-presets.ts';
 import { setDisplayTimeZone, zonedDateKey } from '/shared/timezone.ts';
 import { rememberZonePrefs, forgetZonePrefs, noteZoneDecision } from '/utils/household-zone-hint.ts';
 import { isKitchenRoute, getLastKitchenRoute } from '/utils/kitchen-tabs.ts';
-import { ensurePopoverApi } from '/utils/popover-support.js';
+import { ensurePopoverApi } from '/utils/popover-support.ts';
 import { swapPage, swapTheme } from '/utils/view-transition.js';
 import { moduleAccentToken, moduleAccentVar } from '/utils/module-accent.ts';
 import { brandMarkSvg } from '/utils/brand-mark.ts';
 import { getLastHealthRoute, HEALTH_ROUTES } from '/utils/health-tabs.ts';
-import { SCHEDULE_ROUTES } from '/utils/schedule-tabs.js';
+import { SCHEDULE_ROUTES } from '/utils/schedule-tabs.ts';
 import { activityType } from '/utils/health-activity.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import {
   SEARCH_SECTIONS, NEW_ACTIONS, searchResultCount, markSegments, paletteCommands, paletteStatusText,
   readRecent, rememberRecent, visibleRecent, forgetAllRecent, RECENT_MAX,
-} from '/utils/search-sections.js';
+} from '/utils/search-sections.ts';
 import { buildHelpRows } from '/utils/help.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { wirePaletteCombobox } from '/utils/palette-combobox.ts';
@@ -82,11 +82,11 @@ import {
   captureScrollPorts,
   restoreScrollPorts,
   noteRestoringScroll,
-} from '/utils/scroll-restore.js';
+} from '/utils/scroll-restore.ts';
 import { openModal, confirmModal, closeModal, bindModalsToPage, leaveModalRoute } from '/components/modal.js';
 import { createDisplaySettingsSync } from '/utils/display-settings-sync.ts';
 import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { placeSidebarNavItems, splitPinnedNavItems } from '/utils/sidebar-pinned.js';
 import { prefersInkText } from '/utils/contrast.ts';
 import { handleMasterDetailPopstate } from '/utils/master-detail.ts';

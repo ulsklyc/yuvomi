@@ -8,7 +8,7 @@ import { confirmModal, reportFieldErrors, constraintErrors } from '/components/m
 import { esc } from '/utils/html.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
-import { getPwaInstallState } from '/utils/pwa-install.js';
+import { getPwaInstallState } from '/utils/pwa-install.ts';
 import { settingSwitchRowHtml } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 

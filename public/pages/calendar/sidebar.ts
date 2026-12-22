@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { t, getLocale, formatMonthYear } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { swapPeriod } from '/utils/period-stepper.js';
+import { swapPeriod } from '/utils/period-stepper.ts';
 import { weekdayOrder } from '/shared/date.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import { dayHeading } from '/utils/day-label.ts';

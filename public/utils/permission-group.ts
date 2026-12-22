@@ -30,12 +30,12 @@
 /**
  * Zerlegt einen Gruppenschluessel in Typ und Schluessel.
  *
- * @param {string} group - z.B. `module:ext:mein-modul`
- * @returns {{type: string, key: string}} - leerer `key`, wenn kein
+ * @param group - z.B. `module:ext:mein-modul`
+ * @returns - leerer `key`, wenn kein
  *   Doppelpunkt vorkommt oder nichts dahinter steht. Der Aufrufer bricht
  *   darauf ab, statt `undefined` als Schluessel weiterzureichen.
  */
-export function parsePermissionGroup(group) {
+export function parsePermissionGroup(group: string | null | undefined): { type: string; key: string } {
   const raw = String(group ?? '');
   const sep = raw.indexOf(':');
   if (sep < 0) return { type: raw, key: '' };
@@ -49,7 +49,7 @@ export function parsePermissionGroup(group) {
  * not, so comparing every capability with one global default inverts one of
  * the two states.
  */
-export function isPermissionDeviation(item, effectiveAccess) {
+export function isPermissionDeviation(item: { default?: string | null } | null | undefined, effectiveAccess: string): boolean {
   return effectiveAccess !== (item?.default ?? 'none');
 }
 
@@ -59,7 +59,10 @@ export function isPermissionDeviation(item, effectiveAccess) {
  * management defaults to none. A user row may inherit a role value; a role row
  * falls straight through to the capability's own default.
  */
-export function effectiveCapabilityAccess(item, { mode, draft, inherited } = {}) {
+export function effectiveCapabilityAccess(
+  item: { default?: string | null } | null | undefined,
+  { mode, draft, inherited }: { mode?: string; draft?: string | null; inherited?: string | null } = {},
+): string {
   if (draft && draft !== 'inherit') return draft;
   if (mode === 'user') return inherited ?? item?.default ?? 'none';
   return item?.default ?? 'none';

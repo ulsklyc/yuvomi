@@ -39,7 +39,7 @@
  * (Chrome 105 / Firefox 115 / Safari 15.4) ohne Rueckfall - `scheduler.yield`
  * nur geprueft.
  */
-import { isRestoringScroll } from './scroll-restore.js';
+import { isRestoringScroll } from './scroll-restore.ts';
 
 /** Klasse des Platzhalters (styles/list-row.css). */
 export const ROW_PENDING_CLASS = 'row-pending';
@@ -50,17 +50,28 @@ export const SLICE_MS = 8;
 /** Ueber den Bildrand hinaus sofort gezeichnet: ein Viertel Bildschirm. */
 const AHEAD = 0.25;
 
+type RowRenderResult = string | Node[];
+type RowFillSlot = { item: unknown; render: (item: unknown) => RowRenderResult };
+type RowFillJob = { cancel: () => void; flush: () => void };
+type RowFillOptions = { progressive?: boolean; group?: string | null };
+type RowFillStartOptions = { onRows?: ((rows: Element[]) => void) | null };
+type RowFillHandle = {
+  lazy: boolean;
+  rows: <T>(items: T[], render: (item: T) => RowRenderResult) => string;
+  start: (opts?: RowFillStartOptions) => void;
+};
+
 /** Laufende Fuellungen je Traeger - ein neuer Aufbau beendet den alten. */
-const jobs = new WeakMap();
+const jobs = new WeakMap<Element, RowFillJob>();
 /** Traeger, die ihren ersten Aufbau hinter sich haben. */
-const built = new WeakSet();
+const built = new WeakSet<Element>();
 
 /**
  * Gibt die Hand an den Browser ab: `scheduler.yield()`, wo es ihn gibt, sonst
  * ein Task ueber `setTimeout`.
- * @returns {Promise<void>}
+ * @returns
  */
-export function yieldToMain() {
+export function yieldToMain(): Promise<void> {
   const sched = typeof globalThis !== 'undefined' ? globalThis.scheduler : undefined;
   if (sched && typeof sched.yield === 'function') return sched.yield();
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -73,9 +84,9 @@ export function yieldToMain() {
  * zusammen (Stil und Layout aller Zeilen am Stueck). Der naechste Happen
  * beginnt deshalb erst nach dem naechsten gezeichneten Bild: Frame, dann ein
  * Task. Verdeckt zeichnet der Browser nicht - dort genuegt der Task.
- * @returns {Promise<void>}
+ * @returns
  */
-export function afterNextPaint() {
+export function afterNextPaint(): Promise<void> {
   const visible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
   if (visible && typeof requestAnimationFrame === 'function') {
     return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
@@ -84,7 +95,7 @@ export function afterNextPaint() {
 }
 
 /** Kann diese Umgebung messen, was im Bild steht? (Node-Attrappen nicht.) */
-function canMeasure(host) {
+function canMeasure(host: Element | null): boolean {
   return typeof window !== 'undefined'
     // Nur ob es die Groesse GIBT - sie zu lesen erzwingt schon ein Layout.
     && 'innerHeight' in window
@@ -95,9 +106,9 @@ function canMeasure(host) {
 /**
  * Fuellt sofort alles auf, was am Traeger noch aussteht. Fuer Wege, die eine
  * bestimmte Zeile brauchen (Deep-Link `?open=`, eine angesteuerte Zeile).
- * @param {Element|null} host
+ * @param host
  */
-export function flushRowFill(host) {
+export function flushRowFill(host: Element | null): void {
   const job = host ? jobs.get(host) : null;
   if (job) job.flush();
 }
@@ -118,16 +129,15 @@ export function flushRowFill(host) {
  * Frame des Wechsels (Aufgaben mobil, 4x CPU: 8 ms). Die Gruppe selbst hat
  * ihre Box immer.
  *
- * @param {Element} host  der Traeger, der den Aufbau ueberlebt (`#task-list`)
- * @param {{ progressive?: boolean, group?: string }} [opts]  `progressive`
+ * @param host  der Traeger, der den Aufbau ueberlebt (`#task-list`)
+ * @param [opts]  `progressive`
  *   false: immer ganz zeichnen; `group`: Selektor der Gruppe um die Zeilen
  * `render` returns the row as a markup string or as its nodes (a page drawn
  * with lit-html: `elementsOf()` from utils/lit-draw.ts); `rows()` itself
  * always returns markup, the placeholders.
- * @returns {{ lazy: boolean, rows: (items: any[], render: (item: any) => string | Node[]) => string,
- *   start: (opts?: { onRows?: (rows: Element[]) => void }) => void }}
+ * @returns
  */
-export function beginRowFill(host, { progressive = true, group = null } = {}) {
+export function beginRowFill(host: Element, { progressive = true, group = null }: RowFillOptions = {}): RowFillHandle {
   // Ein neuer Aufbau ersetzt die Zeilen; was der alte noch fuellen wollte,
   // haengt nicht mehr und wird verworfen.
   jobs.get(host)?.cancel();
@@ -135,25 +145,24 @@ export function beginRowFill(host, { progressive = true, group = null } = {}) {
   const first = host ? !built.has(host) : false;
   if (host) built.add(host);
   const lazy = Boolean(progressive && first && canMeasure(host) && !isRestoringScroll());
-  /** @type {{ item: any, render: (item: any) => string | Node[] }[]} */
-  const queue = [];
+  const queue: RowFillSlot[] = [];
 
-  const rows = (items, render) => {
+  const rows = <T>(items: T[], render: (item: T) => RowRenderResult): string => {
     if (!lazy) return items.map((item) => render(item)).join('');
     return items.map((item) => {
-      queue.push({ item, render });
+      queue.push({ item, render: render as (item: unknown) => RowRenderResult });
       return `<div class="${ROW_PENDING_CLASS}" data-row-fill="${queue.length - 1}" aria-hidden="true"></div>`;
     }).join('');
   };
 
-  const start = ({ onRows = null } = {}) => {
+  const start = ({ onRows = null }: RowFillStartOptions = {}) => {
     if (!lazy || !queue.length) return;
     let cancelled = false;
     const live = () => !cancelled && host.isConnected;
 
     /** Ersetzt Platzhalter durch ihre Zeilen; zusammenhaengende in EINEM Parse. */
-    const hydrate = (pending) => {
-      const added = [];
+    const hydrate = (pending: Element[]) => {
+      const added: Element[] = [];
       let i = 0;
       while (i < pending.length) {
         const run = [pending[i]];
@@ -176,7 +185,7 @@ export function beginRowFill(host, { progressive = true, group = null } = {}) {
           if (typeof m === 'string') head.insertAdjacentHTML('beforebegin', m);
           else head.before(...m);
         }
-        let node = before ? before.nextElementSibling : parent.firstElementChild;
+        let node = before ? before.nextElementSibling : parent!.firstElementChild;
         while (node && node !== head) { added.push(node); node = node.nextElementSibling; }
         for (const ph of run) ph.remove();
       }
@@ -184,16 +193,16 @@ export function beginRowFill(host, { progressive = true, group = null } = {}) {
       return added.length;
     };
 
-    const remaining = () => [...host.querySelectorAll(`.${ROW_PENDING_CLASS}[data-row-fill]`)];
+    const remaining = (): Element[] => [...host.querySelectorAll(`.${ROW_PENDING_CLASS}[data-row-fill]`)];
 
     /** Platzhalter im Bild und ein Viertel Bildschirm darunter. */
-    const inSight = () => {
+    const inSight = (): Element[] => {
       const all = remaining();
       if (!all.length) return all;
       // Das erste Lesen legt das Layout; alle weiteren lesen es nur noch.
       const bottom = (window.innerHeight || 0) * (1 + AHEAD);
-      const meets = (r) => r.height > 0 && r.bottom > 0 && r.top < bottom;
-      const groupSeen = new Map();
+      const meets = (r: DOMRect): boolean => r.height > 0 && r.bottom > 0 && r.top < bottom;
+      const groupSeen = new Map<Element, boolean>();
       return all.filter((ph) => {
         const box = group ? ph.closest(group) : null;
         if (box) {
@@ -251,9 +260,9 @@ export function beginRowFill(host, { progressive = true, group = null } = {}) {
  * Zeichen fuer nachgekommene Zeilen - nur die noch offenen Platzhalter `<i>`:
  * `createIcons` aus lucide-scope.js nimmt sonst auch schon gezeichnete
  * `<svg data-lucide>` noch einmal (`[data-lucide]`).
- * @param {Element[]} rows
+ * @param rows
  */
-export function drawRowIcons(rows) {
+export function drawRowIcons(rows: Element[]): void {
   const lucide = typeof window !== 'undefined' ? window.lucide : null;
   if (!lucide) return;
   for (const row of rows) {

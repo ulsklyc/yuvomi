@@ -11,7 +11,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, refocusAfterRender } from '/components/modal.js';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
 import { isSelectedTypeGone, reportError } from '../data.ts';

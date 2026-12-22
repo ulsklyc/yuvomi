@@ -59,8 +59,8 @@ import { t, getLocale } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { makeSortable, isDragActive } from '/utils/sortable.js';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
-import { rowMenuHtml } from '/utils/row-action.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { holdUntilStyled, warmStyle } from '/utils/component-style.ts';
 

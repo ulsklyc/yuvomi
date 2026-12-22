@@ -1919,7 +1919,7 @@ test('the quick-start label names the action', () => {
 });
 
 test('the schedule-tabs helper resolves a path to exactly one of the four known tab ids, and back again (S-10)', async () => {
-  const { scheduleViewFromPath, scheduleRouteForView, SCHEDULE_ROUTES } = await import('../public/utils/schedule-tabs.js');
+  const { scheduleViewFromPath, scheduleRouteForView, SCHEDULE_ROUTES } = await import('../public/utils/schedule-tabs.ts');
   assert.strictEqual(scheduleViewFromPath('/schedule'), null, 'the bare root has no specific tab - the caller decides the default');
   assert.strictEqual(scheduleViewFromPath('/schedule/shifts'), 'shifts');
   assert.strictEqual(scheduleViewFromPath('/schedule/patterns'), 'patterns');
@@ -2004,8 +2004,8 @@ test('a read-only Schedule member can still save their own reminder offset and w
 
 test('the reminder-offset select accepts a custom value beyond the fixed presets, matching the server\'s 0-1440 range (S-23)', () => {
   // Seit R14 geteilt zwischen Zusatzschicht-Formular und Modulblatt.
-  const schedulePage = readFileSync(new URL('../public/utils/schedule-reminder-offset.js', import.meta.url), 'utf8');
-  assert.match(schedulePage, /async function pickCustomReminderOffset\(select, onResolved\)/);
+  const schedulePage = readFileSync(new URL('../public/utils/schedule-reminder-offset.ts', import.meta.url), 'utf8');
+  assert.match(schedulePage, /async function pickCustomReminderOffset\(select(?::[^,]+)?, onResolved(?::[^{]+)?\)/);
   const fnBody = schedulePage.slice(schedulePage.indexOf('async function pickCustomReminderOffset'), schedulePage.indexOf('async function pickCustomReminderOffset') + 1200);
   assert.match(fnBody, /minutes < 0 \|\| minutes > 1440/, 'must mirror the server\'s own MAX_OFFSET_MINUTES range, not invent a narrower one');
   assert.match(fnBody, /select\.value = previous;/, 'cancelling or an invalid value must revert the select, not leave "custom" selected');
@@ -2232,7 +2232,7 @@ test('Planblock auf der Achse wie der Kalender-Termin, Punkt nur ohne Stunde', a
 test('Uebersicht: Tage rasten an der Achse ein, am Telefon ganze Tage; ein Reiterwechsel haelt seinen Stand', async () => {
   const { eachRule } = await import('./css-rules.js');
   const css = readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8');
-  const router = readFileSync(new URL('../public/utils/router-navigate.js', import.meta.url), 'utf8');
+  const router = readFileSync(new URL('../public/utils/router-navigate.ts', import.meta.url), 'utf8');
   const all = [...eachRule(css)];
   const scroller = all.find((r) => r.selector.trim() === '.schedule-overview__scroll' && !r.at.length);
   assert.match(scroller.body, /scroll-snap-type:\s*x mandatory/);

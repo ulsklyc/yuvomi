@@ -6,10 +6,10 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { foreign, type Markup } from '/utils/lit-draw.ts';
-import { swapPeriod, wirePeriodArrowKeys } from '/utils/period-stepper.js';
+import { swapPeriod, wirePeriodArrowKeys } from '/utils/period-stepper.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { todayKey } from '/shared/date.ts';
-import { pageToolsMenuHtml } from '/utils/popover-menu.js';
+import { pageToolsMenuHtml } from '/utils/popover-menu.ts';
 import { state, mealsState } from '../state.ts';
 import { addDays, getWeekStartOf } from '../common.ts';
 import { readOnly } from '../access.ts';

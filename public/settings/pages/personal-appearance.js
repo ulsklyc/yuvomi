@@ -26,7 +26,7 @@ import {
 } from '/utils/module-color-overrides.ts';
 import { colorPickerHtml, familyColorOptions, sameColor, wireColorPicker } from '/utils/color-picker.ts';
 import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { isWallModeEnabled, setWallModeEnabled } from '/utils/wall-mode.js';
 import { getNightHours, setNightHours } from '/utils/night-hours.ts';
 import {
@@ -37,7 +37,7 @@ import {
   setScreensaverClockOn,
   setScreensaverCoverOn,
   setScreensaverIdleSeconds,
-} from '/utils/screensaver-idle.js';
+} from '/utils/screensaver-idle.ts';
 import { setDisplayTimeZone } from '/shared/timezone.ts';
 import { adoptZone, zoneHintEl, zoneMismatch } from '/utils/household-zone-hint.ts';
 import {

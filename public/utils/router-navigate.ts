@@ -16,6 +16,100 @@
  * global.
  */
 
+type NavRoute = {
+  path: string;
+  requiresAuth?: boolean;
+  module?: string | null;
+};
+type NavigateUser = { access_scope: string };
+type NavigateDocument = {
+  querySelector(selector: string): unknown;
+  getElementById(id: string): HTMLElement | null;
+};
+type NavigateWindow = {
+  addEventListener: EventTarget['addEventListener'];
+  _closeMoreSheet?: (options: { restoreFocus: boolean }) => void;
+};
+type NavigateLocation = { pathname?: string; search: string; hash: string };
+type NavigateHistory = {
+  pushState(data: unknown, title: string, url: string): void;
+  replaceState(data: unknown, title: string, url: string): void;
+};
+type NavigateDetour = { target: string; notify: boolean };
+type DetourRoutes = { known: Iterable<string>; landable?: Iterable<string> };
+type PublicDetourRoutes = { known: Iterable<string>; open: Iterable<string>; landable?: Iterable<string> };
+type DetourContext = { pushState: boolean; location: { search: string; hash: string } };
+type AuthResult = { user: object | null; offlineSnapshot?: boolean };
+type ModuleUpdateContext = { user: object | null; path: string; query: URLSearchParams; signal: AbortSignal };
+type ModuleUpdateResult = boolean | string | void | undefined;
+type RenderedModuleLike = {
+  update?: (context: ModuleUpdateContext) => ModuleUpdateResult | Promise<ModuleUpdateResult>;
+};
+type NavigateState = {
+  currentUser: object | null;
+  currentPath: string | null;
+  isNavigating: boolean;
+  _preferencesLoaded: boolean;
+  _setupRequired: boolean;
+  _pendingLoginRedirect: boolean;
+  _disabledModules: { has(value: string): boolean };
+  _renderedModule: RenderedModuleLike | null;
+  _renderedModuleName: string | null;
+};
+type RenderPageOptions = { signal: AbortSignal | null; onSwap: (() => void) | null };
+type RenderPageResult = boolean | void | undefined;
+type NavigateDeps = {
+  ROUTES: readonly NavRoute[];
+  allRoutes: () => readonly NavRoute[];
+  unknownPathDetour: (path: unknown, routes?: DetourRoutes) => NavigateDetour | null;
+  publicPathDetour: (path: unknown, routes: PublicDetourRoutes) => NavigateDetour | null;
+  detourPaths: (detour: NavigateDetour, path: string, context: DetourContext) => { path: string; address: string };
+  canAccessNavModule: (module: string) => boolean;
+  location: NavigateLocation;
+  history: NavigateHistory;
+  window: NavigateWindow;
+  document: NavigateDocument;
+  hasLeaveGuard: () => boolean;
+  mayLeave: (path: string) => boolean | Promise<boolean>;
+  whenHistorySettled: () => unknown;
+  historyStepPending: () => boolean;
+  consumeOverlayMarker: () => boolean;
+  leaveModalRoute: () => unknown;
+  auth: { me: () => Promise<unknown> };
+  syncPreferencesOnce: () => unknown;
+  startSessionPolling: () => unknown;
+  loadReminderStyles: () => unknown;
+  initReminders: () => unknown;
+  initPush: () => unknown;
+  armScreensaver: () => unknown;
+  showSessionUnreachable: (error: unknown, retry: () => unknown) => unknown;
+  forgetSessionState: () => unknown;
+  holdOfflineSession: () => unknown;
+  rememberScrollPosition: (path: string, scrollTop: number) => unknown;
+  scrollPositionFor: (path: string, options: { restore: boolean }) => number;
+  renderPage: (
+    route: NavRoute,
+    previousPath: string | null,
+    scrollTarget: number,
+    options: RenderPageOptions,
+  ) => Promise<RenderPageResult> | RenderPageResult;
+  adoptPageFab: () => unknown;
+  updateNav: (path: string, options?: { instant?: boolean }) => unknown;
+  topLevelSection: (path: string) => string;
+  syncWallMode: (path: string) => unknown;
+  applyModuleAccentForRoute: (route: NavRoute) => unknown;
+  updateThemeColorForRoute: (route: NavRoute) => unknown;
+  updateBranding: (path: string) => unknown;
+  focusMainContentAfterNavigation: (path: string) => unknown;
+  showToast: (message: string, tone?: string, duration?: number) => unknown;
+  t: (key: string) => string;
+  [key: string]: unknown;
+};
+type QueuedNavigation = {
+  args: [path: string, userOrPushState: object | boolean, pushState: boolean];
+  resolve: () => void;
+};
+
 /**
  * Schreibbarer Zustand. Er lebt in router.js (`routerState`) und NUR dort:
  * hier wird nichts kopiert, jeder Zugriff geht ueber `state.<name>`, weil der
@@ -60,10 +154,10 @@ export const NAVIGATE_DEPS = Object.freeze([
  * `/calendar?open=3&date=..`, `/pantry?filter=low`) - sie waermte nichts vor.
  * `data-nav-href` gewinnt, wie beim Klick-Handler der Navigation daneben.
  *
- * @param {{navHref?: string, route?: string}|null|undefined} dataset
- * @returns {string|null}
+ * @param dataset
+ * @returns
  */
-export function prefetchPathOf(dataset) {
+export function prefetchPathOf(dataset: { navHref?: string; route?: string } | null | undefined): string | null {
   const target = dataset?.navHref ?? dataset?.route;
   if (typeof target !== 'string') return null;
   return target.split(/[?#]/)[0] || null;
@@ -93,10 +187,10 @@ const NAVIGATION_SUPERSEDED = typeof DOMException === 'function'
  * iOS-Leiste fuehrt er jetzt nur nach oben. Ein Hash zaehlt nicht mit, eine
  * andere Query schon: `/tasks?open=3` -> `/tasks` ist ein echter Rueckweg.
  *
- * @param {string|null|undefined} target
- * @param {{pathname?: string, search?: string}|null|undefined} loc
+ * @param target
+ * @param loc
  */
-export function isCurrentAddress(target, loc) {
+export function isCurrentAddress(target: string | null | undefined, loc: { pathname?: string; search?: string } | null | undefined): boolean {
   if (typeof target !== 'string' || typeof loc?.pathname !== 'string') return false;
   const address = target.split('#')[0];
   return address === loc.pathname + (loc.search || '');
@@ -113,10 +207,10 @@ export function isCurrentAddress(target, loc) {
  * Enter tat nichts mehr. Der Frame ist kurz, solange der Tab sichtbar ist, und
  * beliebig lang, wenn er es nicht ist (rAF ruht im Hintergrund).
  *
- * @param {{contains: (el: unknown) => boolean}|null} main
- * @param {unknown} active - `document.activeElement`
+ * @param main
+ * @param active - `document.activeElement`
  */
-export function focusAlreadyInPage(main, active) {
+export function focusAlreadyInPage(main: { contains(el: unknown): boolean } | null | undefined, active: unknown): boolean {
   return Boolean(main && active && active !== main && main.contains(active));
 }
 
@@ -140,10 +234,10 @@ export function focusAlreadyInPage(main, active) {
  * Element der alten Seite - gibt den Fokus an `<main>` ab. Das ist der Zweck
  * der Funktion und darf mit den beiden Ausnahmen nicht verloren gehen.
  *
- * @param {string} path
- * @param {{document: Document, requestAnimationFrame: (cb: () => void) => unknown, hasOpenOverlay: () => boolean}} env
+ * @param path
+ * @param env
  */
-export function focusMainAfterNavigation(path, { document, requestAnimationFrame, hasOpenOverlay }) {
+export function focusMainAfterNavigation(path: string, { document, requestAnimationFrame, hasOpenOverlay }: { document: Document; requestAnimationFrame: (cb: () => void) => unknown; hasOpenOverlay: () => boolean }): void {
   if (path === '/login' || path === '/setup') return;
   const main = document.getElementById('main-content');
   if (!main || typeof main.focus !== 'function') return;
@@ -165,18 +259,18 @@ export function focusMainAfterNavigation(path, { document, requestAnimationFrame
  * DANACH - die Seite bricht ihr Laden ab - wird geschluckt: niemand wartet
  * mehr darauf, und als unbehandelte Ablehnung waere er nur Rauschen.
  *
- * @param {Promise<unknown>|unknown} promise
- * @param {AbortSignal|null} signal
- * @returns {Promise<boolean>} true, wenn fertig; false, wenn abgebrochen
+ * @param promise
+ * @param signal
+ * @returns true, wenn fertig; false, wenn abgebrochen
  */
-export function unlessAborted(promise, signal) {
+export function unlessAborted(promise: unknown, signal: AbortSignal | null | undefined): Promise<boolean> {
   const work = Promise.resolve(promise);
   if (!signal) return work.then(() => true);
   if (signal.aborted) {
     work.catch(() => {});
     return Promise.resolve(false);
   }
-  return new Promise((resolve, reject) => {
+  return new Promise<boolean>((resolve, reject) => {
     const onAbort = () => resolve(false);
     signal.addEventListener('abort', onAbort, { once: true });
     work.then(
@@ -191,13 +285,13 @@ export function unlessAborted(promise, signal) {
 }
 
 /**
- * @param {object} state - der geteilte Zustand, Felder wie in NAVIGATE_STATE
- * @param {Record<string, any>} deps - Abhaengigkeiten, Namen wie in NAVIGATE_DEPS
+ * @param state - der geteilte Zustand, Felder wie in NAVIGATE_STATE
+ * @param deps - Abhaengigkeiten, Namen wie in NAVIGATE_DEPS
  *   (createNavigate prueft beim Aufruf, dass jede da ist; `object` liess tsc
  *   jede einzelne als fehlende Eigenschaft melden)
- * @returns {(path: string, userOrPushState?: object|boolean, pushState?: boolean) => Promise<void>}
+ * @returns
  */
-export function createNavigate(state, deps) {
+export function createNavigate(state: NavigateState, deps: NavigateDeps): (path: string, userOrPushState?: object | boolean, pushState?: boolean) => Promise<void> {
   const missing = [
     ...NAVIGATE_STATE.filter((name) => !(name in state)),
     ...NAVIGATE_DEPS.filter((name) => deps[name] === undefined),
@@ -229,7 +323,7 @@ export function createNavigate(state, deps) {
    * andere bleibt offen bis hinter den Auth-Guard - dort erst stehen die
    * Erweiterungsrouten und die Rechte.
    */
-  function unknownDetourFor(path) {
+  function unknownDetourFor(path: string): NavigateDetour | null {
     const routes = allRoutes();
     const known = routes.map((r) => r.path);
     const landable = routes
@@ -248,10 +342,10 @@ export function createNavigate(state, deps) {
 
   /**
    * Navigiert zu einem Pfad und rendert die entsprechende Seite.
-   * @param {string} path
-   * @param {Object|boolean} userOrPushState - Direkt ein User-Objekt nach Login,
+   * @param path
+   * @param userOrPushState - Direkt ein User-Objekt nach Login,
    *   oder boolean (pushState) für interne Navigation
-   * @param {boolean} pushState - false beim initialen Load und popstate
+   * @param pushState - false beim initialen Load und popstate
    */
   /*
    * DER LETZTE TIPP GEWINNT (Critique R19, Nachlese 1b). Bis hierher verwarf
@@ -269,23 +363,23 @@ export function createNavigate(state, deps) {
    * ihn: Zurueck fuehrt nicht auf eine Seite, die nie zu sehen war. Ein
    * Sitzungsende (`_pendingLoginRedirect`) geht dem Wartenden vor.
    */
-  let running = null;
-  let queued = null;
+  let running: AbortController | null = null;
+  let queued: QueuedNavigation | null = null;
   let replaceNextEntry = false;
 
-  function startQueued() {
+  function startQueued(): void {
     const next = queued;
     queued = null;
     if (next) navigate(...next.args).then(next.resolve, next.resolve);
   }
 
-  async function navigate(path, userOrPushState = true, pushState = true) {
+  async function navigate(path: string, userOrPushState: object | boolean = true, pushState = true): Promise<void> {
     if (state.isNavigating) {
       queued?.resolve();
       // Ein fester Grund statt einer neuen Ausnahme je Abbruch (deren Stapel
       // hielte die laufende Navigation fest, siehe PAGE_LEFT in router.js).
       running?.abort(NAVIGATION_SUPERSEDED);
-      return new Promise((resolve) => { queued = { args: [path, userOrPushState, pushState], resolve }; });
+      return new Promise<void>((resolve) => { queued = { args: [path, userOrPushState, pushState], resolve }; });
     }
     const run = new AbortController();
     // UNBEKANNTE ADRESSE (#1607): statt still die Uebersicht unter der toten
@@ -294,9 +388,9 @@ export function createNavigate(state, deps) {
     // Sperre frei, waehrend das innere noch lud, und fragte den Verlassen-Schutz
     // zweimal (Review #1638). takeDetour berichtigt nur den Pfad; Adresse und
     // Hinweis folgen erst hinter Schutz und Sperre.
-    let detourAddress = null;
+    let detourAddress: string | null = null;
     let unknownNotice = false;
-    const takeDetour = (push) => {
+    const takeDetour = (push: boolean): boolean => {
       const detour = unknownDetourFor(path);
       if (!detour) return false;
       const corrected = detourPaths(detour, path, { pushState: push, location });
@@ -308,7 +402,7 @@ export function createNavigate(state, deps) {
     // Kaltstart und Zurueck/Vor: die tote Adresse IST der laufende Eintrag und
     // wird ersetzt, Zurueck fuehrt danach nicht wieder auf sie. Bei einem Wechsel
     // in der App schreibt der regulaere Eintrag weiter unten die berichtigte.
-    const commitDetourAddress = (push) => {
+    const commitDetourAddress = (push: boolean | object): void => {
       if (!push && detourAddress) history.replaceState({ path }, '', detourAddress);
     };
     // In einer laufenden Sitzung steht die Modulliste schon (sie kommt mit den
@@ -366,7 +460,7 @@ export function createNavigate(state, deps) {
         startSessionPolling();
         // currentUser kann während des await oben auf null gesetzt worden sein
         // (auth:expired bei 401 von /preferences), daher Guard gegen null.
-        if (state.currentUser && !['split_guest', 'display'].includes(state.currentUser.access_scope)) {
+        if (state.currentUser && !['split_guest', 'display'].includes((state.currentUser as NavigateUser).access_scope)) {
           loadReminderStyles();
           initReminders();
           initPush();
@@ -407,7 +501,7 @@ export function createNavigate(state, deps) {
         return;
       }
 
-      let route = allRoutes().find((r) => r.path === basePath) ?? ROUTES.find((r) => r.path === '/');
+      let route: NavRoute = allRoutes().find((r) => r.path === basePath) ?? ROUTES.find((r) => r.path === '/')!;
 
       // DIESE Navigation laeuft auf einem anderen Pfad weiter (#1640), wie beim
       // Umweg oben: kein zweites navigate(). Das gab im finally die Sperre frei,
@@ -415,7 +509,7 @@ export function createNavigate(state, deps) {
       // von der die Weiche gleich wieder wegfuehrt - Zurueck landete in ihr.
       // Kaltstart und Zurueck/Vor ersetzen den laufenden Eintrag, ein Wechsel in
       // der App schreibt weiter unten das berichtigte Ziel.
-      const continueOn = (target) => {
+      const continueOn = (target: string): void => {
         path = target;
         basePath = target;
         state.currentPath = target;
@@ -436,7 +530,7 @@ export function createNavigate(state, deps) {
       // Modul-Guard wirft von einem abgeschalteten '/budget' auf '/', die Weiche
       // von '/' wieder zurueck - dieselbe Schleife - und hinter dem Auth-Guard
       // prueft nach der Weiche niemand mehr die Abschaltung.
-      if (state.currentUser?.access_scope === 'split_guest'
+      if ((state.currentUser as NavigateUser | null)?.access_scope === 'split_guest'
           && route.path !== '/budget'
           && canAccessNavModule('budget')
           && !state._disabledModules.has('budget')) {
@@ -457,7 +551,7 @@ export function createNavigate(state, deps) {
       // Auth-Guard
       if (route.requiresAuth && !state.currentUser) {
         try {
-          const result = await auth.me();
+          const result = await auth.me() as AuthResult;
           state.currentUser = result.user;
           // Wie beim Anmelden oben (#1919). Hier wird auch ein gekoppeltes
           // Wanddisplay scharf: es hat keine Nutzersitzung, aber `/auth/me`
@@ -475,7 +569,7 @@ export function createNavigate(state, deps) {
             startSessionPolling();
             // currentUser kann während des await oben auf null gesetzt worden sein
             // (auth:expired bei 401 von /preferences), daher Guard gegen null.
-            if (state.currentUser && !['split_guest', 'display'].includes(state.currentUser.access_scope)) {
+            if (state.currentUser && !['split_guest', 'display'].includes((state.currentUser as NavigateUser).access_scope)) {
               loadReminderStyles();
               initReminders();
               initPush();
@@ -495,7 +589,7 @@ export function createNavigate(state, deps) {
           // Shell, der selbst erneut versucht (utils/session-unreachable.js).
           // Derselbe Pfad und dieselbe Art wie dieser Aufruf, damit ein Erfolg
           // dort landet, wo die Navigation hinwollte.
-          if (err?.status !== 401) {
+          if ((err as { status?: number } | null)?.status !== 401) {
             const retryPath = path;
             const retryPush = pushState;
             showSessionUnreachable(err, () => navigate(retryPath, retryPush));
@@ -532,7 +626,7 @@ export function createNavigate(state, deps) {
       // Modul-Guard wirft von einem abgeschalteten '/budget' auf '/', die Weiche
       // von '/' wieder zurueck - dieselbe Schleife - und hinter dem Auth-Guard
       // prueft nach der Weiche niemand mehr die Abschaltung.
-      if (state.currentUser?.access_scope === 'split_guest'
+      if ((state.currentUser as NavigateUser | null)?.access_scope === 'split_guest'
           && route.path !== '/budget'
           && canAccessNavModule('budget')
           && !state._disabledModules.has('budget')) {
@@ -618,7 +712,7 @@ export function createNavigate(state, deps) {
         && route.module === state._renderedModuleName
         && typeof state._renderedModule?.update === 'function'
       ) {
-        let handled = false;
+        let handled: boolean | string | void | undefined = false;
         try {
           // UEBERHOLBAR WIE renderPage() (Review #2049, Runde 2). update()
           // wartet auf Daten - Schedules Reiterwechsel auf activateView() und
@@ -692,8 +786,8 @@ export function createNavigate(state, deps) {
       // nach - ein Tipp ohne sichtbare Antwort wirkt sonst wie ein Haenger.
       const hasShell = Boolean(document.querySelector('.nav-bottom'));
       let navShown = false;
-      const showNav = ({ instant = false } = {}) => {
-        clearTimeout(navAck);
+      const showNav = ({ instant = false }: { instant?: boolean } = {}): void => {
+        clearTimeout(navAck as number | undefined);
         if (navShown || run.signal.aborted) return;
         navShown = true;
         updateNav(topLevelSection(basePath), { instant });
@@ -701,14 +795,14 @@ export function createNavigate(state, deps) {
       };
       const navAck = hasShell ? setTimeout(() => showNav(), NAV_ACK_MS) : null;
 
-      let shown;
+      let shown: RenderPageResult;
       try {
         shown = await renderPage(route, previousPath, scrollTarget, {
           signal: run.signal,
           onSwap: hasShell ? () => showNav({ instant: true }) : null,
         });
       } finally {
-        clearTimeout(navAck);
+        clearTimeout(navAck as number | undefined);
       }
       if (run.signal.aborted) {
         // Ueberholt. Hat renderPage() nichts gezeichnet (`false`), gilt die
@@ -776,7 +870,7 @@ export function createNavigate(state, deps) {
    * `.nav-bottom` - dasselbe Zeichen, an dem renderPage() und navigate() sie
    * erkennen. Steht sie, geht es zur Anmeldung, die sie abraeumt.
    */
-  function toSignIn() {
+  function toSignIn(): void {
     const standing = allRoutes().find((r) => r.path === state.currentPath);
     if (standing && !standing.requiresAuth && !document.querySelector('.nav-bottom')) return;
     navigate('/login');

@@ -12,6 +12,45 @@
 import { parseLocalDateKey, addLocalDays } from '../shared/date.ts';
 import { isValidTimeZone, zonedFields } from '../shared/timezone.ts';
 
+type CalendarOccurrenceEvent = {
+  is_local_recurring_series?: boolean;
+  can_override_occurrence?: boolean;
+  can_detach_occurrence?: boolean;
+  recurrence_rule?: string | null;
+  series_id?: number | string | null;
+  recurrence_id?: string | null;
+  tzid?: string | null;
+  start_datetime?: string | null;
+  is_recurring_instance?: number | boolean | null;
+  is_series_start?: number | boolean | null;
+  // Not read here: the callers hand over the event as the server sent it.
+  id?: number | string;
+  external_source?: string | null;
+  calendar_ref_id?: number | null;
+  subscription_id?: number | null;
+};
+type CalendarApiOptions = { keepalive?: boolean };
+type CalendarApiResult = { data: { id?: number; [key: string]: unknown } };
+type CalendarMutationApi = {
+  post?: (path: string, body: unknown, options?: CalendarApiOptions) => Promise<unknown>;
+  put?: (path: string, body: unknown, options?: CalendarApiOptions) => Promise<unknown>;
+};
+type CalendarDeleteApi = {
+  post?: (path: string, body: unknown, options?: CalendarApiOptions) => Promise<unknown>;
+  put?: (path: string, body: unknown, options?: CalendarApiOptions) => Promise<unknown>;
+  delete?: (path: string, options?: CalendarApiOptions) => Promise<unknown>;
+};
+type OccurrenceMutationTarget = { method: 'put'; path: string; carriesReminderOffsets: boolean };
+type OccurrenceDeleteTarget = { method: 'delete'; path: string };
+type OrphanApiError = {
+  status?: number;
+  data?: {
+    conflict?: string;
+    orphaned_override_count?: number;
+  };
+};
+type CalendarConfirm = (count: number) => boolean | Promise<boolean>;
+
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}/;
 
 /**
@@ -30,21 +69,21 @@ const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}/;
  * zählt: fehlt das Feld, gilt die Serie als fremd und nimmt den vorsichtigen Weg
  * über die Rückfrage aus `isExternalRecurringSeries()`.
  */
-export function isLocalRecurringSeries(event) {
+export function isLocalRecurringSeries(event: CalendarOccurrenceEvent | null | undefined): boolean {
   return event?.is_local_recurring_series === true;
 }
 
 /** Whether this actor may use the occurrence-only mutation endpoints. */
-export function canOverrideCalendarOccurrence(event) {
+export function canOverrideCalendarOccurrence(event: CalendarOccurrenceEvent | null | undefined): boolean {
   return event?.can_override_occurrence === true;
 }
 
-export function canEditCalendarOccurrence(event) {
+export function canEditCalendarOccurrence(event: CalendarOccurrenceEvent | null | undefined): boolean {
   return canOverrideCalendarOccurrence(event) || event?.can_detach_occurrence === true;
 }
 
 /** Whether this actor must acknowledge that only whole-series actions are available. */
-export function requiresWholeSeriesConfirmation(event) {
+export function requiresWholeSeriesConfirmation(event: CalendarOccurrenceEvent | null | undefined): boolean {
   return isLocalRecurringSeries(event) && !canEditCalendarOccurrence(event);
 }
 
@@ -53,11 +92,11 @@ export function requiresWholeSeriesConfirmation(event) {
  * dieser Fall löscht mehr, als der angetippte Termin vermuten lässt, und muss
  * es deshalb sagen, bevor er es tut (#880).
  */
-export function isExternalRecurringSeries(event) {
+export function isExternalRecurringSeries(event: CalendarOccurrenceEvent | null | undefined): boolean {
   return !!event?.recurrence_rule && !isLocalRecurringSeries(event);
 }
 
-function serverSeriesId(event) {
+function serverSeriesId(event: CalendarOccurrenceEvent | null | undefined): number {
   const seriesId = Number(event?.series_id);
   if (!Number.isInteger(seriesId) || seriesId < 1) {
     throw new TypeError('A server-provided calendar series_id is required.');
@@ -74,7 +113,7 @@ function serverSeriesId(event) {
  */
 const RECURRENCE_ID_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}Z?)?$/;
 
-function serverRecurrenceId(event) {
+function serverRecurrenceId(event: CalendarOccurrenceEvent | null | undefined): string {
   const recurrenceId = event?.recurrence_id;
   if (typeof recurrenceId !== 'string' || !RECURRENCE_ID_RE.test(recurrenceId)) {
     throw new TypeError('A server-provided calendar recurrence_id is required.');
@@ -87,7 +126,7 @@ function serverRecurrenceId(event) {
  * `recurrence_id`, genau wie der Server es nannte (#2034). Die alte Form geht
  * zusaetzlich als `date` mit - das Feld, das der Endpunkt schon immer kannte.
  */
-function occurrenceExceptionBody(event) {
+function occurrenceExceptionBody(event: CalendarOccurrenceEvent | null | undefined) {
   const recurrenceId = serverRecurrenceId(event);
   return recurrenceId.length === 10
     ? { recurrence_id: recurrenceId, date: recurrenceId }
@@ -98,12 +137,12 @@ function occurrenceExceptionBody(event) {
  * Das Datum eines Zeitpunkts in einer IANA-Zone, oder null - ueber die eine
  * Zonen-Uhr der App (`zonedFields`), nicht ueber einen eigenen Formatter.
  */
-function dateInZone(iso, zone) {
+function dateInZone(iso: string, zone: string): string | null {
   try {
     if (!isValidTimeZone(zone)) return null;
     const fields = zonedFields(iso, zone);
     if (!fields) return null;
-    const p = (n) => String(n).padStart(2, '0');
+    const p = (n: number) => String(n).padStart(2, '0');
     const key = `${fields.year}-${p(fields.month)}-${p(fields.day)}`;
     return DATE_KEY_RE.test(key) ? key : null;
   } catch {
@@ -124,7 +163,7 @@ function dateInZone(iso, zone) {
  * und ein UNTIL auf dem UTC-Vortag liesse das gewaehlte Vorkommen in der alten
  * Serie stehen, waehrend die neue es noch einmal zeigt.
  */
-export function recurrenceSeriesDay(event) {
+export function recurrenceSeriesDay(event: CalendarOccurrenceEvent | null | undefined): string {
   const recurrenceId = serverRecurrenceId(event);
   if (!recurrenceId.endsWith('Z')) return recurrenceId.slice(0, 10);
   if (event?.tzid) return dateInZone(recurrenceId, event.tzid) ?? recurrenceId.slice(0, 10);
@@ -137,7 +176,7 @@ export function recurrenceSeriesDay(event) {
 }
 
 /** Selects the one server mutation used by each recurring edit scope. */
-export function calendarOccurrenceMutationTarget(event, scope) {
+export function calendarOccurrenceMutationTarget(event: CalendarOccurrenceEvent | null | undefined, scope: string): OccurrenceMutationTarget {
   const seriesId = serverSeriesId(event);
   if (scope === 'series') {
     return { method: 'put', path: `/calendar/${seriesId}`, carriesReminderOffsets: false };
@@ -161,7 +200,7 @@ export function calendarOccurrenceMutationTarget(event, scope) {
 }
 
 /** Selects the atomic server delete used by each recurring delete scope. */
-export function calendarOccurrenceDeleteTarget(event, scope) {
+export function calendarOccurrenceDeleteTarget(event: CalendarOccurrenceEvent | null | undefined, scope: string): OccurrenceDeleteTarget {
   const seriesId = serverSeriesId(event);
   if (scope === 'series') return { method: 'delete', path: `/calendar/${seriesId}` };
   const recurrenceId = encodeURIComponent(serverRecurrenceId(event));
@@ -177,26 +216,29 @@ export function calendarOccurrenceDeleteTarget(event, scope) {
   throw new TypeError(`Unknown recurring calendar scope: ${scope}`);
 }
 
-function orphanConflictCount(error) {
+function orphanConflictCount(error: OrphanApiError): number | null {
   const data = error?.data;
   const count = data?.orphaned_override_count;
   if (error?.status !== 409
       || data?.conflict !== 'calendar_override_orphans'
       || !Number.isInteger(count)
-      || count < 0) return null;
-  return count;
+      || count! < 0) return null;
+  return count!;
 }
 
 /** Retries a series mutation only for the exact orphan count the user saw. */
-export async function withCalendarOrphanConfirmation(request, confirmCount) {
-  let confirmedCount;
+export async function withCalendarOrphanConfirmation<T>(
+  request: (confirmedCount: number | undefined) => Promise<T>,
+  confirmCount: CalendarConfirm,
+): Promise<T> {
+  let confirmedCount: number | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       return await request(confirmedCount);
     } catch (error) {
-      const currentCount = orphanConflictCount(error);
+      const currentCount = orphanConflictCount(error as OrphanApiError);
       if (currentCount === null || currentCount === confirmedCount) throw error;
-      if (!await confirmCount(currentCount)) return null;
+      if (!await confirmCount(currentCount)) return null!;
       confirmedCount = currentCount;
     }
   }
@@ -204,21 +246,26 @@ export async function withCalendarOrphanConfirmation(request, confirmCount) {
 }
 
 /** Selects linked deletion or the fallback for locally owned series without linked overrides. */
-export function requestCalendarOccurrenceDelete({ api, event, scope, keepalive = false }) {
+export function requestCalendarOccurrenceDelete({
+  api,
+  event,
+  scope,
+  keepalive = false,
+}: { api: CalendarDeleteApi; event: CalendarOccurrenceEvent | null | undefined; scope: string; keepalive?: boolean }): Promise<unknown> {
   const target = calendarOccurrenceDeleteTarget(event, scope);
   if (event?.can_detach_occurrence && !canOverrideCalendarOccurrence(event)) {
     const path = `/calendar/${serverSeriesId(event)}`;
     if (scope === 'this') {
-      return api.post(`${path}/exceptions`, occurrenceExceptionBody(event), { keepalive });
+      return api.post!(`${path}/exceptions`, occurrenceExceptionBody(event), { keepalive });
     }
     if (scope === 'following' && !followingMeansWholeSeries(event)) {
-      return api.put(path, {
+      return api.put!(path, {
         recurrence_rule: truncateRuleBefore(event.recurrence_rule, recurrenceSeriesDay(event)),
       }, { keepalive });
     }
-    return api.delete(path, { keepalive });
+    return api.delete!(path, { keepalive });
   }
-  return api.delete(target.path, { keepalive });
+  return api.delete!(target.path, { keepalive });
 }
 
 /** Linked edits are atomic; locally owned fallback edits retain their legacy request sequence. */
@@ -227,24 +274,31 @@ export async function requestCalendarOccurrenceMutation({
   event,
   scope,
   body,
-  reminderOffsets = /** @type {number[] | null} */ ([]),
+  reminderOffsets = [],
   confirmCount,
-}) {
+}: {
+  api: CalendarMutationApi;
+  event: CalendarOccurrenceEvent | null | undefined;
+  scope: string;
+  body: Record<string, unknown>;
+  reminderOffsets?: number[] | null;
+  confirmCount?: CalendarConfirm;
+}): Promise<CalendarApiResult> {
   // Locally owned series that cannot use linked overrides retain the pre-#975 workflow (#532).
   // These separate requests intentionally retain its existing atomicity limits.
   if (event?.can_detach_occurrence && !canOverrideCalendarOccurrence(event) && scope !== 'series') {
     const path = `/calendar/${serverSeriesId(event)}`;
     const exceptionBody = occurrenceExceptionBody(event);
     if (scope === 'this') {
-      const response = await api.post('/calendar', { ...body, recurrence_rule: null });
-      await api.post(`${path}/exceptions`, exceptionBody);
-      return response;
+      const response = await api.post!('/calendar', { ...body, recurrence_rule: null });
+      await api.post!(`${path}/exceptions`, exceptionBody);
+      return response as CalendarApiResult;
     }
     if (scope === 'following' && !followingMeansWholeSeries(event)) {
-      await api.put(path, {
+      await api.put!(path, {
         recurrence_rule: truncateRuleBefore(event.recurrence_rule, recurrenceSeriesDay(event)),
       });
-      return api.post('/calendar', body);
+      return api.post!('/calendar', body) as Promise<CalendarApiResult>;
     }
     throw new TypeError('The first following occurrence must use the whole-series edit path.');
   }
@@ -268,10 +322,10 @@ export async function requestCalendarOccurrenceMutation({
     if (reminderOffsets !== null) payload.reminder_offsets = reminderOffsets;
   }
   return withCalendarOrphanConfirmation(
-    (confirmedCount) => api.put(target.path, confirmedCount === undefined
+    (confirmedCount) => (api.put!(target.path, confirmedCount === undefined
       ? payload
-      : { ...payload, confirmed_orphan_count: confirmedCount }),
-    confirmCount,
+      : { ...payload, confirmed_orphan_count: confirmedCount })) as Promise<CalendarApiResult>,
+    confirmCount!,
   );
 }
 
@@ -294,18 +348,18 @@ export async function requestCalendarOccurrenceMutation({
  * Fehlt `is_series_start` (aeltere Antwort, nicht expandierter Termin), bleibt
  * es beim vorherigen Verhalten.
  */
-export function followingMeansWholeSeries(event) {
+export function followingMeansWholeSeries(event: CalendarOccurrenceEvent | null | undefined): boolean {
   return !event?.is_recurring_instance || !!event?.is_series_start;
 }
 
 /** Tagesdifferenz (ganze Tage) zwischen zwei YYYY-MM-DD-Schlüsseln. */
-function dayDelta(fromKey, toKey) {
-  return Math.round((parseLocalDateKey(toKey) - parseLocalDateKey(fromKey)) / 86400000);
+function dayDelta(fromKey: string, toKey: string): number {
+  return Math.round(((parseLocalDateKey(toKey) as Date & number) - (parseLocalDateKey(fromKey) as Date & number)) / 86400000);
 }
 
 /** 'YYYY-MM-DDTHH:MM' aus einem lokalen Date-Objekt (Sekunden werden verworfen). */
-function formatLocalDateTime(date) {
-  const p = (n) => String(n).padStart(2, '0');
+function formatLocalDateTime(date: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`
        + `T${p(date.getHours())}:${p(date.getMinutes())}`;
 }
@@ -321,11 +375,10 @@ function formatLocalDateTime(date) {
  * Wohnt hier und nicht in rrule-ui.js: der Kalender fragt beim Speichern, und
  * dieses Modul ist DOM-frei (rrule-ui.js ist im Test-Loader ein Stub).
  *
- * @param {string|null} rule       RRULE mit oder ohne Praefix
- * @param {string} startDate       YYYY-MM-DD oder YYYY-MM-DDTHH:MM
- * @returns {boolean}
+ * @param rule       RRULE mit oder ohne Praefix
+ * @param startDate       YYYY-MM-DD oder YYYY-MM-DDTHH:MM
  */
-export function seriesEndsBeforeStart(rule, startDate) {
+export function seriesEndsBeforeStart(rule: string | null | undefined, startDate: string): boolean {
   const start = String(startDate ?? '').slice(0, 10);
   const until = /(?:^|[;:])UNTIL=(\d{4})(\d{2})(\d{2})/i.exec(String(rule ?? ''));
   if (!until || !DATE_KEY_RE.test(start)) return false;
@@ -338,18 +391,18 @@ export function seriesEndsBeforeStart(rule, startDate) {
  * evtl. vorhandenes UNTIL/COUNT. Reihenfolge bleibt FREQ;INTERVAL;BYDAY;UNTIL,
  * damit der Server-Validator (RRULE_RE) greift.
  *
- * @param {string} rule              Bestehende RRULE (ggf. mit „RRULE:"-Präfix)
- * @param {string} occurrenceDateKey YYYY-MM-DD des ersten zu entfernenden Vorkommens
- * @returns {string|null}            Gekürzte RRULE oder null bei ungültiger Eingabe
+ * @param rule              Bestehende RRULE (ggf. mit „RRULE:"-Präfix)
+ * @param occurrenceDateKey YYYY-MM-DD des ersten zu entfernenden Vorkommens
+ * @returns            Gekürzte RRULE oder null bei ungültiger Eingabe
  */
-export function truncateRuleBefore(rule, occurrenceDateKey) {
+export function truncateRuleBefore(rule: string | null | undefined, occurrenceDateKey: string): string | null {
   if (!rule || !DATE_KEY_RE.test(occurrenceDateKey || '')) return null;
   const raw = rule.startsWith('RRULE:') ? rule.slice(6) : rule;
-  const keep = [];
-  let freq = null;
-  let interval = null;
-  let byday = null;
-  let monthday = null;
+  const keep: string[] = [];
+  let freq: string | null = null;
+  let interval: string | null = null;
+  let byday: string | null = null;
+  let monthday: string | null = null;
   for (const segment of raw.split(';')) {
     const eq = segment.indexOf('=');
     if (eq === -1) continue;
@@ -383,13 +436,13 @@ export function truncateRuleBefore(rule, occurrenceDateKey) {
  * angezeigte Instanz-Start kann verschoben worden sein; dieselbe Verschiebung
  * wird auf den Master-Start angewendet, damit die Serie nicht neu verankert wird.
  *
- * @param {string}  masterStart   Aktueller DTSTART des Masters
- * @param {string}  instanceStart Ursprünglicher Start der geöffneten Instanz
- * @param {string}  editedStart   Im Modal gewählter Start
- * @param {boolean} allDay        Ganztägig (datums-genaue Verschiebung)
- * @returns {string}              Neuer Master-Start
+ * @param masterStart   Aktueller DTSTART des Masters
+ * @param instanceStart Ursprünglicher Start der geöffneten Instanz
+ * @param editedStart   Im Modal gewählter Start
+ * @param allDay        Ganztägig (datums-genaue Verschiebung)
+ * @returns              Neuer Master-Start
  */
-export function shiftSeriesStart(masterStart, instanceStart, editedStart, allDay) {
+export function shiftSeriesStart(masterStart: string, instanceStart: string, editedStart: string, allDay: boolean): string {
   if (allDay) {
     const delta = dayDelta(instanceStart.slice(0, 10), editedStart.slice(0, 10));
     return addLocalDays(masterStart.slice(0, 10), delta);
@@ -403,13 +456,13 @@ export function shiftSeriesStart(masterStart, instanceStart, editedStart, allDay
  * Ende passend zu einem neuen Start, unter Beibehaltung der im Modal gewählten
  * Dauer. Gibt null zurück, wenn kein Ende gesetzt ist.
  *
- * @param {string}      newStart    Neuer Start (Master oder neue Serie)
- * @param {string}      editedStart Im Modal gewählter Start
- * @param {string|null} editedEnd   Im Modal gewähltes Ende
- * @param {boolean}     allDay      Ganztägig
- * @returns {string|null}           Neues Ende oder null
+ * @param newStart    Neuer Start (Master oder neue Serie)
+ * @param editedStart Im Modal gewählter Start
+ * @param editedEnd   Im Modal gewähltes Ende
+ * @param allDay      Ganztägig
+ * @returns           Neues Ende oder null
  */
-export function shiftEndForStart(newStart, editedStart, editedEnd, allDay) {
+export function shiftEndForStart(newStart: string, editedStart: string, editedEnd: string | null | undefined, allDay: boolean): string | null {
   if (!editedEnd) return null;
   if (allDay) {
     const durationDays = dayDelta(editedStart.slice(0, 10), editedEnd.slice(0, 10));

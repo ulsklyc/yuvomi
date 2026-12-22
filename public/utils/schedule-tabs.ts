@@ -22,12 +22,12 @@ const TAB_IDS = new Set(['shifts', 'patterns', 'statistics', 'overview']);
  * S-07s Datenlage-Vorgabe fuer den allerersten Besuch, sonst der aktuell
  * aktive Tab unveraendert).
  */
-export function scheduleViewFromPath(path) {
+export function scheduleViewFromPath(path: unknown): string | null {
   if (typeof path !== 'string') return null;
   const tab = path.slice('/schedule'.length).replace(/^\/+/, '');
   return TAB_IDS.has(tab) ? tab : null;
 }
 
-export function scheduleRouteForView(view) {
+export function scheduleRouteForView(view: string | null): string {
   return `/schedule/${view}`;
 }

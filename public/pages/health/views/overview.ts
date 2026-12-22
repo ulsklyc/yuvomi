@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { expandIn } from '/utils/ux.js';
 import { addLocalDays, todayKey } from '/shared/date.ts';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { pickHealthPerson, readHealthPerson } from '/utils/health-person.ts';
 import { healthState } from '../state.ts';

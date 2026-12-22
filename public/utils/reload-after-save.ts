@@ -24,10 +24,10 @@ export const RELOAD_FAILED_TOAST_MS = 6000;
 
 /**
  * @template T
- * @param {() => Promise<T> | T} reload  das Nachladen (samt Neuzeichnen, wenn es dazugehoert)
- * @returns {Promise<T | false>} der Wert des Nachladens, oder false, wenn es scheiterte
+ * @param reload  das Nachladen (samt Neuzeichnen, wenn es dazugehoert)
+ * @returns der Wert des Nachladens, oder false, wenn es scheiterte
  */
-export async function reloadAfterSave(reload) {
+export async function reloadAfterSave<T>(reload: () => Promise<T> | T): Promise<T | false> {
   try {
     return await reload();
   } catch (err) {

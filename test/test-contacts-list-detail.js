@@ -593,7 +593,7 @@ test('#2149: Hinzufuegen ruft den Import mit genau diesem Kontakt und liest die 
 // Nummer selbst traegt, dieselbe Anzeige; ein Aktionslink ("Anrufen") behaelt
 // sein Wort.
 test('Liste und Detail zeigen eine Telefonnummer in derselben Form', async () => {
-  const { __primePhoneLib } = await import('../public/utils/phone.js');
+  const { __primePhoneLib } = await import('../public/utils/phone.ts');
   __primePhoneLib({
     parse: (value) => ({
       country: 'DE', number: '+492314452210',

@@ -16,7 +16,7 @@ import { swapContent } from '/utils/content-swap.ts';
 import { createPendingIcons, measurePhoneProgram, replaceProgramSheet } from '../today/program.ts';
 import { wireLinks } from '../links.ts';
 import { wireFastingWidget } from '../tiles/health.ts';
-import { wireRecipeThumbs } from '/utils/recipe-thumb.js';
+import { wireRecipeThumbs } from '/utils/recipe-thumb.ts';
 import { wireNoteCategoryOverflow } from '/utils/note-category-overflow.ts';
 import { getNumberFormat, t } from '/i18n.js';
 import { wireWeatherRefresh } from '../weather.ts';

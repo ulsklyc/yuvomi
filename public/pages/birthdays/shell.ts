@@ -3,7 +3,7 @@
  */
 
 import { t } from '/i18n.js';
-import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.js';
+import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { moduleAccess } from '/permissions.js';
 import { findPageFab } from '/utils/fab.ts';

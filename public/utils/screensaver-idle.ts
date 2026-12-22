@@ -34,16 +34,16 @@ export const SCREENSAVER_IDLE_DEFAULT = 300;
  * version dropped - falls back to the default instead of to a delay nobody
  * chose.
  *
- * @param {unknown} value
- * @returns {number} seconds
+ * @param value
+ * @returns seconds
  */
-export function normalizeScreensaverIdle(value) {
+export function normalizeScreensaverIdle(value: unknown): number {
   const seconds = Number(value);
   return SCREENSAVER_IDLE_STEPS.includes(seconds) ? seconds : SCREENSAVER_IDLE_DEFAULT;
 }
 
 /** The delay chosen on THIS device, in seconds. */
-export function getScreensaverIdleSeconds() {
+export function getScreensaverIdleSeconds(): number {
   const display = getDisplayDeviceSettings();
   if (display) return display.idle_seconds;
   try {
@@ -60,10 +60,10 @@ export function getScreensaverIdleSeconds() {
  * The default is stored as "no key", so a device that never touched the
  * setting and one that went back to five minutes look the same.
  *
- * @param {number} value seconds, one of SCREENSAVER_IDLE_STEPS
- * @returns {number} the seconds actually applied
+ * @param value seconds, one of SCREENSAVER_IDLE_STEPS
+ * @returns the seconds actually applied
  */
-export function setScreensaverIdleSeconds(value) {
+export function setScreensaverIdleSeconds(value: number): number {
   const seconds = normalizeScreensaverIdle(value);
   try {
     if (seconds === SCREENSAVER_IDLE_DEFAULT) localStorage.removeItem(SCREENSAVER_IDLE_KEY);
@@ -84,9 +84,9 @@ export function setScreensaverIdleSeconds(value) {
  * re-applying the attribute there is all it takes, because the component
  * already reacts to it. `key === null` is `localStorage.clear()`.
  *
- * @param {StorageEvent} event
+ * @param event
  */
-export function syncScreensaverIdleFromStorage(event) {
+export function syncScreensaverIdleFromStorage(event: StorageEvent): void {
   if (event?.key !== SCREENSAVER_IDLE_KEY && event?.key !== null) return;
   document.documentElement.setAttribute('data-screensaver-idle', String(getScreensaverIdleSeconds()));
 }
@@ -105,7 +105,7 @@ export function syncScreensaverIdleFromStorage(event) {
 export const SCREENSAVER_CLOCK_KEY = 'yuvomi-screensaver-clock';
 export const SCREENSAVER_COVER_KEY = 'yuvomi-screensaver-cover';
 
-function readFlag(key) {
+function readFlag(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -113,7 +113,7 @@ function readFlag(key) {
   }
 }
 
-function writeFlag(key, value) {
+function writeFlag(key: string, value: string | null): void {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
@@ -123,12 +123,12 @@ function writeFlag(key, value) {
 }
 
 /** The current time on the screensaver - on unless switched off here. */
-export function isScreensaverClockOn() {
+export function isScreensaverClockOn(): boolean {
   return getDisplayDeviceSettings()?.show_clock ?? (readFlag(SCREENSAVER_CLOCK_KEY) !== '0');
 }
 
-/** @param {boolean} on @returns {boolean} the value stored */
-export function setScreensaverClockOn(on) {
+/** @param on @returns the value stored */
+export function setScreensaverClockOn(on: boolean): boolean {
   writeFlag(SCREENSAVER_CLOCK_KEY, on ? null : '0');
   return Boolean(on);
 }
@@ -137,12 +137,12 @@ export function setScreensaverClockOn(on) {
  * Full-bleed photos (`object-fit: cover`) - off unless chosen here, because
  * `cover` crops a portrait photo hard on a landscape screen.
  */
-export function isScreensaverCoverOn() {
+export function isScreensaverCoverOn(): boolean {
   return getDisplayDeviceSettings()?.cover_photo ?? (readFlag(SCREENSAVER_COVER_KEY) === '1');
 }
 
-/** @param {boolean} on @returns {boolean} the value stored */
-export function setScreensaverCoverOn(on) {
+/** @param on @returns the value stored */
+export function setScreensaverCoverOn(on: boolean): boolean {
   writeFlag(SCREENSAVER_COVER_KEY, on ? '1' : null);
   return Boolean(on);
 }

@@ -19,35 +19,68 @@
  */
 
 import { esc } from '/utils/html.ts';
-import { popoverMenuHtml } from '/utils/popover-menu.js';
+import { popoverMenuHtml } from '/utils/popover-menu.ts';
 
 const TONES = new Set(['danger', 'success']);
 
-function attrsHtml(attrs) {
+type RowActionAttrs = Record<string, string | number | boolean | null | undefined>;
+type RowActionOptions = {
+  icon: string;
+  label: string;
+  action?: string;
+  tone?: string;
+  className?: string;
+  attrs?: RowActionAttrs;
+  href?: string;
+};
+type RowActionElementOptions = RowActionOptions & { onClick?: (event: MouseEvent) => void };
+type RowMenuItem = {
+  action?: string;
+  label?: string;
+  icon?: string;
+  id?: string | number | null;
+  danger?: boolean;
+  checked?: boolean;
+  disabled?: boolean;
+  attrs?: RowActionAttrs;
+  separator?: boolean;
+  group?: string;
+  items?: RowMenuItem[];
+};
+type RowMenuEntry = RowMenuItem | false | 0 | '' | null | undefined;
+type RowMenuOptions = {
+  id: string;
+  label: string;
+  items?: RowMenuEntry[];
+  className?: string;
+  defer?: boolean;
+};
+
+function attrsHtml(attrs: RowActionAttrs): string {
   return Object.entries(attrs)
     .filter(([, value]) => value !== false && value != null)
     .map(([name, value]) => (value === true ? ` ${name}` : ` ${name}="${esc(String(value))}"`))
     .join('');
 }
 
-function className(tone, extra) {
+function className(tone: string, extra: string): string {
   return ['row-action', TONES.has(tone) ? `row-action--${tone}` : '', extra].filter(Boolean).join(' ');
 }
 
 /**
  * Zeilenaktion als HTML-String (fuer insertAdjacentHTML / Template-Literals).
  *
- * @param {object} opts
- * @param {string} opts.icon          Lucide-Name (pencil, trash-2, ellipsis, phone ...)
- * @param {string} opts.label         Name MIT Objekt, schon uebersetzt - wird escaped
- * @param {string} [opts.action]      data-action
- * @param {'danger'|'success'} [opts.tone]
- * @param {string} [opts.className]   zusaetzliche Klasse(n), z. B. `popover-menu__trigger`
- * @param {Record<string, string|number|boolean|null>} [opts.attrs] weitere Attribute (data-id, aria-haspopup ...), escaped
- * @param {string} [opts.href]        rendert ein `<a>` statt `<button>` (Anrufen, Mail)
- * @returns {string}
+ * @param opts
+ * @param opts.icon          Lucide-Name (pencil, trash-2, ellipsis, phone ...)
+ * @param opts.label         Name MIT Objekt, schon uebersetzt - wird escaped
+ * @param [opts.action]      data-action
+ * @param [opts.tone]
+ * @param [opts.className]   zusaetzliche Klasse(n), z. B. `popover-menu__trigger`
+ * @param [opts.attrs] weitere Attribute (data-id, aria-haspopup ...), escaped
+ * @param [opts.href]        rendert ein `<a>` statt `<button>` (Anrufen, Mail)
+ * @returns
  */
-export function rowActionHtml({ icon, label, action = '', tone = '', className: extra = '', attrs = {}, href = '' } = {}) {
+export function rowActionHtml({ icon, label, action = '', tone = '', className: extra = '', attrs = {}, href = '' }: RowActionOptions = {} as RowActionOptions): string {
   const cls = className(tone, extra);
   const common = attrsHtml({ class: cls, 'data-action': action || null, 'aria-label': label, ...attrs });
   const glyph = `<i data-lucide="${esc(icon)}" aria-hidden="true"></i>`;
@@ -59,12 +92,12 @@ export function rowActionHtml({ icon, label, action = '', tone = '', className: 
  * Zeilenaktion als DOM-Element (fuer Seiten, die per DOM-API bauen).
  * Parameter wie `rowActionHtml`, dazu `onClick`.
  *
- * @returns {HTMLButtonElement|HTMLAnchorElement}
+ * @returns
  */
-export function rowActionEl({ icon, label, action = '', tone = '', className: extra = '', attrs = {}, href = '', onClick } = {}) {
+export function rowActionEl({ icon, label, action = '', tone = '', className: extra = '', attrs = {}, href = '', onClick }: RowActionElementOptions = {} as RowActionElementOptions): HTMLButtonElement | HTMLAnchorElement {
   const el = document.createElement(href ? 'a' : 'button');
-  if (href) el.href = href;
-  else el.type = 'button';
+  if (href) (el as HTMLAnchorElement).href = href;
+  else (el as HTMLButtonElement).type = 'button';
   el.className = className(tone, extra);
   if (action) el.dataset.action = action;
   el.setAttribute('aria-label', label);
@@ -76,7 +109,7 @@ export function rowActionEl({ icon, label, action = '', tone = '', className: ex
   glyph.dataset.lucide = icon;
   glyph.setAttribute('aria-hidden', 'true');
   el.appendChild(glyph);
-  if (onClick) el.addEventListener('click', onClick);
+  if (onClick) (el as HTMLElement).addEventListener('click', onClick);
   return el;
 }
 
@@ -97,17 +130,17 @@ export function rowActionEl({ icon, label, action = '', tone = '', className: ex
  * die Knoepfe, die sie ersetzen - der delegierte Handler der Seite bleibt.
  * Verdrahtung: `installPopoverMenus(root)` einmal an der Seitenwurzel.
  *
- * @param {object} opts
- * @param {string} opts.id      eindeutige Panel-ID je Zeile
- * @param {string} opts.label   Name MIT Objekt (`t('common.moreActionsNamed', { name })`)
- * @param {Array}  opts.items   Eintraege wie bei `popoverMenuHtml`; leere/falsche fallen heraus
- * @param {string} [opts.className] zusaetzliche Klasse(n) am Ausloeser
- * @param {boolean} [opts.defer] Eintraege erst beim Oeffnen einhaengen (lange
+ * @param opts
+ * @param opts.id      eindeutige Panel-ID je Zeile
+ * @param opts.label   Name MIT Objekt (`t('common.moreActionsNamed', { name })`)
+ * @param opts.items   Eintraege wie bei `popoverMenuHtml`; leere/falsche fallen heraus
+ * @param [opts.className] zusaetzliche Klasse(n) am Ausloeser
+ * @param [opts.defer] Eintraege erst beim Oeffnen einhaengen (lange
  *        Listen, `popoverMenuHtml`); die Wurzel braucht `installPopoverMenus`
- * @returns {string} leer, wenn kein Eintrag bleibt
+ * @returns leer, wenn kein Eintrag bleibt
  */
-export function rowMenuHtml({ id, label, items = [], className: extra = '', defer = false } = {}) {
-  const entries = items.filter(Boolean);
+export function rowMenuHtml({ id, label, items = [], className: extra = '', defer = false }: RowMenuOptions = {} as RowMenuOptions): string {
+  const entries = items.filter(Boolean) as RowMenuItem[];
   if (!entries.length) return '';
   return popoverMenuHtml({
     id,

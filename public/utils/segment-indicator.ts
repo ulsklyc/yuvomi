@@ -59,36 +59,77 @@ const DEFAULT_ACTIVE = [
 
 const WATCHED_ATTRS = ['class', 'aria-selected', 'aria-pressed', 'aria-checked', 'aria-current', 'hidden'];
 
-/** Letzter Stand je `key` - fuer Leisten, die ein Modul bei jedem Wechsel neu baut. */
-const _lastBoxByKey = new Map();
+type SegBox = { x: number; y: number; w: number; h: number };
+type SegmentItem = Element & {
+  hidden: boolean;
+  offsetLeft: number;
+  offsetTop: number;
+  offsetWidth: number;
+  offsetHeight: number;
+};
+type SegmentPlaceOptions = { glide?: boolean };
+type SegmentIndicatorHandle = {
+  place: (o?: SegmentPlaceOptions) => void;
+  destroy: () => void;
+  indicator: SegmentIndicatorElement | null;
+};
+type SegmentIndicatorActiveHandle = {
+  place: (o?: SegmentPlaceOptions) => void;
+  destroy: () => void;
+  indicator: SegmentIndicatorElement;
+};
+type SegmentIndicatorElement = HTMLSpanElement & {
+  _segHandle?: SegmentIndicatorHandle;
+  _attrs: Record<string, string>;
+  removed: boolean;
+};
+type SegmentExisting = SegmentItem & { _segHandle?: SegmentIndicatorHandle };
+type SegmentIndicatorOptions = {
+  itemSelector?: string | null;
+  activeSelector?: string;
+  className?: string;
+  key?: string;
+};
+type SegmentBarLike = {
+  querySelector(selector: string): unknown;
+  querySelectorAll(selector: string): Iterable<unknown> & ArrayLike<unknown>;
+  children: Iterable<unknown> & ArrayLike<unknown>;
+  prepend(...nodes: unknown[]): void;
+  classList: { add(...tokens: string[]): void; remove(...tokens: string[]): void };
+  isConnected?: boolean;
+  parentElement?: unknown;
+};
 
-function tokenValue(name, fallback) {
+/** Letzter Stand je `key` - fuer Leisten, die ein Modul bei jedem Wechsel neu baut. */
+const _lastBoxByKey = new Map<string, SegBox>();
+
+function tokenValue(name: string, fallback: string): string {
   if (typeof getComputedStyle !== 'function' || typeof document === 'undefined') return fallback;
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return value || fallback;
 }
 
-function tokenMs(name, fallback) {
+function tokenMs(name: string, fallback: number): number {
   const value = parseFloat(tokenValue(name, ''));
   return Number.isFinite(value) ? value : fallback;
 }
 
-function reducedMotion() {
+function reducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-const sameBox = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+const sameBox = (a: SegBox | null | undefined, b: SegBox | null | undefined): boolean => !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
 /**
  * Die Keyframes einer Gleitbewegung: NUR `transform`. Die Kapsel hat schon die
  * Groesse des Ziels; eine andere Ausgangsgroesse ist ein `scale()` am Start
  * (Ursprung oben links, `.seg-indicator` in sub-tabs.css). Rein, damit der
  * Test die Regel pruefen kann.
- * @param {{x:number,y:number,w:number,h:number}} from
- * @param {{x:number,y:number,w:number,h:number}} to
+ * @param from
+ * @param to
  */
-export function glideKeyframes(from, to) {
-  const round = (n) => Math.round(n * 1e4) / 1e4;
+export function glideKeyframes(from: SegBox, to: SegBox): Keyframe[] {
+  const round = (n: number): number => Math.round(n * 1e4) / 1e4;
   const sx = to.w ? round(from.w / to.w) : 1;
   const sy = to.h ? round(from.h / to.h) : 1;
   const scale = sx !== 1 || sy !== 1 ? ` scale(${sx}, ${sy})` : '';
@@ -105,9 +146,9 @@ export function glideKeyframes(from, to) {
  * faellt der Start der Bewegung in denselben langen Frame, und die Kapsel
  * springt trotzdem. Ohne Frames (verdeckter Tab) loest ein Timer auf; der
  * Aufbau haengt nie an einer Animation.
- * @returns {Promise<void>}
+ * @returns
  */
-export function afterGlideStart() {
+export function afterGlideStart(): Promise<void> {
   return new Promise((resolve) => {
     let done = false;
     const go = () => {
@@ -123,47 +164,50 @@ export function afterGlideStart() {
 /**
  * Haengt die gleitende Kapsel an eine Leiste.
  *
- * @param {HTMLElement} bar  die Leiste; sie muss positioniert sein (sticky
+ * @param bar  die Leiste; sie muss positioniert sein (sticky
  *   oder relative) - sonst setzt der Helfer `position: relative` per Klasse.
- * @param {object} [opts]
- * @param {string} [opts.itemSelector]   die Eintraege (Standard: direkte
+ * @param [opts]
+ * @param [opts.itemSelector]   die Eintraege (Standard: direkte
  *   Kinder ausser der Kapsel)
- * @param {string} [opts.activeSelector] woran der aktive Eintrag zu erkennen ist
- * @param {string} [opts.className]      zusaetzliche Klasse der Kapsel
+ * @param [opts.activeSelector] woran der aktive Eintrag zu erkennen ist
+ * @param [opts.className]      zusaetzliche Klasse der Kapsel
  *   (z. B. `kitchen-tabs-bar__indicator` fuer bestehende Regeln)
- * @param {string} [opts.key]            Leisten gleichen Schluessels gleiten
+ * @param [opts.key]            Leisten gleichen Schluessels gleiten
  *   ineinander ueber, auch wenn der Knoten neu ist
- * @returns {{ place: (o?: {glide?: boolean}) => void, destroy: () => void, indicator: HTMLElement }}
+ * @returns
  */
-export function attachSegmentIndicator(bar, {
+export function attachSegmentIndicator(bar: Element, opts?: SegmentIndicatorOptions): SegmentIndicatorActiveHandle;
+export function attachSegmentIndicator(bar: Element | null | undefined, opts?: SegmentIndicatorOptions): SegmentIndicatorHandle;
+export function attachSegmentIndicator(bar: SegmentBarLike, opts?: SegmentIndicatorOptions): SegmentIndicatorActiveHandle;
+export function attachSegmentIndicator(bar: SegmentBarLike | null | undefined, {
   itemSelector = null,
   activeSelector = DEFAULT_ACTIVE,
   className = '',
   key = '',
-} = {}) {
+}: SegmentIndicatorOptions = {}): SegmentIndicatorHandle {
   // Wie wireTablist/wireScrollFade: eine fehlende Leiste ist ein No-op, damit
   // die Verdrahtung dahinter (Riegel, Scroll-Fade, Inhalt) nicht mitreisst.
   if (!bar) return { place() {}, destroy() {}, indicator: null };
-  const existing = bar.querySelector(`:scope > .${SEGMENT_INDICATOR_CLASS}`);
+  const existing = bar.querySelector(`:scope > .${SEGMENT_INDICATOR_CLASS}`) as SegmentExisting | null;
   if (existing?._segHandle) return existing._segHandle;
 
-  const indicator = document.createElement('span');
+  const indicator = document.createElement('span') as SegmentIndicatorElement;
   indicator.className = [SEGMENT_INDICATOR_CLASS, className].filter(Boolean).join(' ');
   indicator.setAttribute('aria-hidden', 'true');
   bar.prepend(indicator);
   bar.classList.add('has-seg-indicator');
 
-  const items = () => {
+  const items = (): SegmentItem[] => {
     const list = itemSelector
-      ? [...bar.querySelectorAll(itemSelector)]
-      : [...bar.children].filter((el) => el !== indicator);
+      ? ([...bar.querySelectorAll(itemSelector)] as SegmentItem[])
+      : ([...bar.children].filter((el) => el !== indicator) as SegmentItem[]);
     return list.filter((el) => !el.hidden);
   };
-  const activeItem = () => items().find((el) => el.matches(activeSelector)) ?? null;
+  const activeItem = (): SegmentItem | null => items().find((el) => el.matches(activeSelector)) ?? null;
 
-  let marked = null;
-  let glide = null;
-  let box = null;
+  let marked: SegmentItem | null = null;
+  let glide: Animation | null = null;
+  let box: SegBox | null = null;
   let destroyed = false;
   let wasConnected = false;
 
@@ -174,16 +218,16 @@ export function attachSegmentIndicator(bar, {
   // Kueche hielt so mobil 48px hohe Ziele, aber ihre Kapsel war ein 58x48-
   // Fast-Kreis mit 3px Luft ums Wort. Ohne die Eigenschaften (alle anderen
   // Leisten) misst sie den Eintrag wie bisher.
-  const pillShape = () => {
+  const pillShape = (): { outset: number; block: number } => {
     if (typeof getComputedStyle !== 'function') return { outset: 0, block: 0 };
-    const style = getComputedStyle(bar);
-    const read = (name) => {
+    const style = getComputedStyle(bar as Element);
+    const read = (name: string): number => {
       const value = parseFloat(style.getPropertyValue(name));
       return Number.isFinite(value) && value > 0 ? value : 0;
     };
     return { outset: read('--seg-pill-outset'), block: read('--seg-pill-block') };
   };
-  const measure = (el) => {
+  const measure = (el: SegmentItem | null): SegBox | null => {
     if (!el || !el.offsetWidth) return null;
     const { outset, block } = pillShape();
     const h = block ? Math.min(block, el.offsetHeight) : el.offsetHeight;
@@ -191,7 +235,7 @@ export function attachSegmentIndicator(bar, {
   };
 
   /** Wo die Kapsel GERADE zu sehen ist - mitten in einer Bewegung nicht ihr Ziel. */
-  const visibleBox = () => {
+  const visibleBox = (): SegBox | null => {
     if (!box) return key ? _lastBoxByKey.get(key) ?? null : null;
     if (glide?.playState !== 'running') return box;
     const style = getComputedStyle(indicator);
@@ -200,7 +244,7 @@ export function attachSegmentIndicator(bar, {
     return { x: matrix.m41, y: matrix.m42, w: parseFloat(style.width) * matrix.a, h: parseFloat(style.height) * matrix.d };
   };
 
-  function place({ glide: wantGlide = false } = {}) {
+  function place({ glide: wantGlide = false }: SegmentPlaceOptions = {}): void {
     // DIE LEISTE RAEUMT SICH SELBST AB, sobald sie aus dem Dokument ist
     // (Codex an #1483; dasselbe Muster wie `wireScrollFade` in utils/ux.js).
     // Kein Aufrufer mit wiederholtem Rendern haelt den Handle fest -
@@ -213,7 +257,7 @@ export function attachSegmentIndicator(bar, {
     // NUR NACH DEM ERSTEN EINHAENGEN: wer die Leiste vor dem Einfuegen
     // verdrahtet, bekaeme sonst gar keine Kapsel.
     if (destroyed) return;
-    if (bar.isConnected) wasConnected = true;
+    if (bar!.isConnected) wasConnected = true;
     else if (wasConnected) { destroy(); return; }
     const el = activeItem();
     if (marked !== el) {
@@ -252,7 +296,7 @@ export function attachSegmentIndicator(bar, {
       place({ glide: true });
     })
     : null;
-  mo?.observe(bar, { subtree: true, childList: true, attributes: true, attributeFilter: WATCHED_ATTRS });
+  mo?.observe(bar as Element, { subtree: true, childList: true, attributes: true, attributeFilter: WATCHED_ATTRS });
 
   // Lage oder Groesse geaendert: nachziehen - mitten in einer Bewegung
   // gleitend, sonst ohne.
@@ -260,8 +304,8 @@ export function attachSegmentIndicator(bar, {
     ? new ResizeObserver(() => place({ glide: glide?.playState === 'running' }))
     : null;
   if (ro) {
-    ro.observe(bar, { box: 'border-box' });
-    if (bar.parentElement) ro.observe(bar.parentElement, { box: 'border-box' });
+    ro.observe(bar as Element, { box: 'border-box' });
+    if (bar.parentElement) ro.observe(bar.parentElement as Element, { box: 'border-box' });
     for (const el of items()) ro.observe(el);
   }
 
@@ -269,7 +313,7 @@ export function attachSegmentIndicator(bar, {
   // von dessen letzter Stelle, eine frische steht sofort.
   place({ glide: !!(key && _lastBoxByKey.has(key)) });
 
-  function destroy() {
+  function destroy(): void {
     if (destroyed) return;
     destroyed = true;
     mo?.disconnect();
@@ -277,7 +321,7 @@ export function attachSegmentIndicator(bar, {
     glide?.cancel();
     marked?.removeAttribute('data-seg-active');
     indicator.remove();
-    bar.classList.remove('has-seg-indicator');
+    bar!.classList.remove('has-seg-indicator');
   }
 
   const handle = { indicator, place, destroy };

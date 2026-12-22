@@ -5,7 +5,7 @@
 
 import { wirePageSearch } from '/utils/page-search.ts';
 import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { findPageFab } from '/utils/fab.ts';
 import { state, splitState } from './state.ts';
 import { isArchivedView, readOnly } from './common.ts';

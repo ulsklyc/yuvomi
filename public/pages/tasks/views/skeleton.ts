@@ -5,7 +5,7 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { renderPageSearch } from '/utils/page-search.ts';
-import { pageToolsMenuHtml } from '/utils/popover-menu.js';
+import { pageToolsMenuHtml } from '/utils/popover-menu.ts';
 import { filterButtonHtml } from '/utils/filter-sheet.ts';
 import { splitViewDetailHtml } from '/utils/master-detail.ts';
 import { foreign } from '/utils/lit-draw.ts';

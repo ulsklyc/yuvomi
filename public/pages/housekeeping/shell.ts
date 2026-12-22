@@ -9,7 +9,7 @@ import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { createPageFab, setPageFabAction } from '/utils/fab.ts';
 import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { wireScrollFade } from '/utils/ux.js';
 import { swapContent } from '/utils/content-swap.ts';
 import { state, housekeepingState } from './state.ts';

@@ -12,9 +12,8 @@ import { toDecimalString, breaksOffAtSeparator, toStoredNumber } from '/utils/mo
  * Die Unicode-Bruchzeichen aus dem Block "Number Forms" (U+00BC-00BE,
  * U+2150-215E), die eine Zutatenmenge ueberhaupt enthalten kann (#3310).
  * `½`, `¼`, `¾` liegen in Latin-1, der Rest im Number-Forms-Block.
- * @type {Record<string, [number, number]>}
  */
-const VULGAR_FRACTIONS = {
+const VULGAR_FRACTIONS: Record<string, [number, number]> = {
   '½': [1, 2], '⅓': [1, 3], '⅔': [2, 3], '¼': [1, 4], '¾': [3, 4],
   '⅕': [1, 5], '⅖': [2, 5], '⅗': [3, 5], '⅘': [4, 5],
   '⅙': [1, 6], '⅚': [5, 6], '⅐': [1, 7],
@@ -54,7 +53,7 @@ const VULGAR_FRACTIONS = {
  * einem korrigierbaren Feld, hier ist sie der Text der Zutat selbst, und der
  * Originaltext ist die einzige Antwort, die nichts erfindet.
  */
-export function scaleQuantityText(quantity, factor) {
+export function scaleQuantityText(quantity: string, factor: number): string {
   if (!quantity || factor === 1) return quantity;
 
   // Erst umschreiben, dann lesen: sonst sieht die ASCII-Regex unter fa/ar-EG
@@ -78,7 +77,7 @@ export function scaleQuantityText(quantity, factor) {
   // halben Ersatzzeichen-Paarung, und dieser kaputte Text wurde in die
   // Zutatenzeile geschrieben.
   const zeichen = [...original];
-  const restOf = (match, tailGroup) => zeichen.slice([...match[0]].length - [...match[tailGroup]].length).join('');
+  const restOf = (match: RegExpMatchArray, tailGroup: number) => zeichen.slice([...match[0]].length - [...match[tailGroup]].length).join('');
 
   // Ein Unicode-Bruchzeichen ist ein einzelnes Symbol, kein fortgesetzter
   // Zahlenteil - anders als bei einer ASCII-Zahl kann der Rest dahinter das
@@ -146,7 +145,7 @@ export function scaleQuantityText(quantity, factor) {
  * liesse sich nicht mehr mit anderen zusammenzaehlen. Begruendung und der Weg zu
  * einem saubereren Endzustand stehen bei `toStoredNumber` in utils/money.js.
  */
-function formatScaledQuantity(value) {
+function formatScaledQuantity(value: number): string {
   return toStoredNumber(value);
 }
 
@@ -155,16 +154,16 @@ function formatScaledQuantity(value) {
  * gespeicherte Zahl IST die Wahl der Faktor (Vielfache des Rezepts), damit ein
  * Bestandsrezept ohne Portionen weiter umrechnet - derselbe Stepper, anderes Wort.
  *
- * @param {number|null} base   recipe.servings oder null
- * @param {number} chosen      Wert des Steppers
+ * @param base   recipe.servings oder null
+ * @param chosen      Wert des Steppers
  */
-export function servingsFactor(base, chosen) {
+export function servingsFactor(base: number | null, chosen: number): number {
   const value = Number(chosen);
   if (!Number.isFinite(value) || value <= 0) return 1;
   return base ? value / base : value;
 }
 
 /** Die Zutaten eines Rezepts mit umgerechneter Menge (neue Objekte). */
-export function scaledIngredients(ingredients, factor) {
+export function scaledIngredients<T extends { quantity?: string | null }>(ingredients: T[] | null | undefined, factor: number): Array<T & { quantity: string | null }> {
   return (ingredients || []).map((ing) => ({ ...ing, quantity: scaleQuantityText(ing.quantity ?? '', factor) || null }));
 }

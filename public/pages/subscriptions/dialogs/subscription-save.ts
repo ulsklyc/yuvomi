@@ -8,7 +8,7 @@ import { closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, ca
 import { isDateInputValid, parseDateInput, t } from '/i18n.js';
 import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.js';
 import { pageOwner, state } from '../state.ts';
 import { readOnly } from '../common.ts';

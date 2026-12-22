@@ -1,6 +1,6 @@
 /**
  * Tests: Tastaturbedienung des geteilten Ueberlaufmenues
- * Modul: /public/utils/popover-menu.js
+ * Modul: /public/utils/popover-menu.ts
  *
  * WARUM ALS VERHALTENSTEST UND NICHT ALS TEXTGUARD: Die Luecke, die diese
  * Suite schliesst, war nicht das Fehlen einer Zeile, sondern das Fehlen einer
@@ -24,7 +24,7 @@ import assert from 'node:assert/strict';
 // `panel instanceof HTMLElement` steht als Typwaechter in onToggle.
 global.HTMLElement = class HTMLElement {};
 
-const { foldSearchItem, installPopoverMenus, pageToolsMenuHtml, popoverMenuHtml, showPopoverMenuAt } = await import('../public/utils/popover-menu.js');
+const { foldSearchItem, installPopoverMenus, pageToolsMenuHtml, popoverMenuHtml, showPopoverMenuAt } = await import('../public/utils/popover-menu.ts');
 const { pageSourceFiles } = await import('./page-files.js');
 
 /** Kleinstes Element, das die Selektorwege des Moduls bedient. */
@@ -404,7 +404,7 @@ test('R14: Wachsen mit Token-Kurve, bei reduzierter Bewegung nur die Blende', as
  * die den Eintrag nicht mehr fand. Gegen den Stand davor rot gelaufen (Helfer
  * fehlte, fuenf Seiten fragten den Eintrag direkt). */
 test('R16: ein Werkzeug des Kopfs antwortet als Menue-Eintrag UND als direkter Knopf', async () => {
-  const { pageToolsActionEl } = await import('../public/utils/popover-menu.js');
+  const { pageToolsActionEl } = await import('../public/utils/popover-menu.ts');
   assert.equal(typeof pageToolsActionEl, 'function');
   const asked = [];
   const hit = { dataset: { action: 'manage-categories' } };

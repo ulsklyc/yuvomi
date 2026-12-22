@@ -11,7 +11,7 @@ import { t } from '/i18n.js';
 import { amountPlaceholder, amountToInput, parseAmountInput } from '/utils/money.ts';
 import { setAmountCurrency, amountFieldError } from '/utils/amount-field.ts';
 import { ElementAttributes } from '/utils/lit-draw.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.js';
 import { pageOwner, state } from '../state.ts';
 import { dialogBody, readOnly } from '../common.ts';

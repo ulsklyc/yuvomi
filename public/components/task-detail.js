@@ -36,19 +36,19 @@ import { openDetailView, closeDetailView, visibilityRow } from '/components/deta
 import { closeModal, btnLoading, refocusAfterRender } from '/components/modal.js';
 import { recurrenceRow } from '/rrule-ui.js';
 import { scheduleUndoableDelete, acknowledgeCheck, isImeComposing, offerUndo } from '/utils/ux.js';
-import { rowActionEl } from '/utils/row-action.js';
+import { rowActionEl } from '/utils/row-action.ts';
 import { renderMarkdownLight } from '/utils/html.ts';
 import { splitKeepingLineEndings } from '/shared/markdown-checklist.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 import { splitMentions, applyMention } from '/shared/mentions.ts';
 import { refresh as refreshReminders } from '/reminders.js';
-import { parseRemindAtAsUtc } from '/utils/reminder-offset.js';
+import { parseRemindAtAsUtc } from '/utils/reminder-offset.ts';
 import { isNavModuleReadOnly, navModuleAccess } from '/permissions.js';
 import { isSoloHousehold } from '/utils/household.ts';
 import { clearTaskDue, ownRemindAts } from '/utils/task-due.js';
 import { pathAccess } from '/utils/module-access.ts';
-import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.js';
+import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { historyDayLabel } from '/utils/day-label.ts';
 import {
@@ -56,7 +56,7 @@ import {
   isArchived, canEditTaskDefinition, catLabel, normalizeTagList,
   docMime, docHref, docIcon, formatDueDate, seriesDoneText, repeatsElsewhere,
 } from '/utils/task-fields.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 
 // --------------------------------------------------------
 // Schreibwege, die die Ansicht selbst geht

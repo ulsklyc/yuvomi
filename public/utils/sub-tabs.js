@@ -61,7 +61,7 @@
  * @returns {HTMLElement} the rendered bar element
  */
 import { wireScrollFade } from '/utils/ux.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 
 let subTabsCounter = 0;
 

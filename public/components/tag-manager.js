@@ -22,8 +22,8 @@ import { api } from '/api.js';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { rowMenuHtml } from '/utils/row-action.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { holdUntilStyled } from '/utils/component-style.ts';
 import { isImeComposing } from '/utils/ux.js';
 

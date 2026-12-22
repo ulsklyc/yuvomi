@@ -5,12 +5,12 @@
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { LOAN_SORTS, DEFAULT_LOAN_SORT, normalizeLoanSort, sortLoans, groupLoans } from '/utils/loan-order.ts';
-import { rowMenuHtml } from '/utils/row-action.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
 import { metricGlanceHtml } from '/utils/metric-glance.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { LOAN_SORT_KEY } from '../constants.ts';

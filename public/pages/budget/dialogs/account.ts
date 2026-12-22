@@ -12,7 +12,7 @@ import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError, amountFieldHtml } from '/utils/amount-field.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { writeTabToUrl } from '../tabs.ts';
 import { readOnly } from '../read-only.ts';
