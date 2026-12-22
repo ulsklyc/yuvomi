@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Calendar month chips show person marks for assigned events** (#1561). Every month chip and
+  multi-day band with at least one assigned person renders a 2px segmented edge along the bottom
+  with one equal-width segment per person in that member's colour (primary assignee first). The
+  edge sits inside the chip's existing box so cell height and "+N" overflow stay unchanged, and
+  it works in both desktop month chips and phone month title rows. Unassigned events show no
+  mark, and assignee names stay in the chip's `title` attribute.
 - **A recipe has a field for the preparation** (#1751). Write one step per line in the recipe
   form; the recipe shows it in its own section under the ingredients, and search finds it.
   Recipes mirrored from Mealie and Tandoor take the instructions of their source after the next

@@ -10,7 +10,7 @@ import { getReadableTextColor } from '/utils/color.ts';
 import { calHooks, calState, state } from '../state.ts';
 import type { CalendarEvent, CalendarHoliday, CalendarScheduleEntry, CalendarTask, CalendarWasteOccurrence } from '../state.ts';
 import { DAY_NAMES_LONG, DAY_NAMES_SHORT } from '../constants.ts';
-import { chipAssigneeTitleSuffix, eventSurfaceStyle } from '../colors.ts';
+import { chipAssigneeTitleSuffix, chipPersonMarks, eventSurfaceStyle } from '../colors.ts';
 import { addDays, dayHeadingText, eventGlyphsHtml, isMonthSplit, isProviderCancelled, monthDayTapAction, monthGridSpan } from '../dates.ts';
 import { eventLocalCalendarDisplayName, eventsOnDay } from '../filters-model.ts';
 import { bandClasses, bandContinuationHtml, bandSegments, bandSpokenWhen, multiDayPositionText } from '../bands.ts';
@@ -333,7 +333,7 @@ export function monthBandsHtml({ bands }: { bands: GridBandSegment[] }, inMonth:
     return `<div class="${classes}" data-id="${ev.id}" data-start="${esc(band.startKey)}" data-end="${esc(band.endKey)}"
          data-lane="${lane}" data-first="${first}" data-last="${last}"${occurrenceAttr(ev)}
          style="grid-column:${first + 1} / span ${span};grid-row:${lane + 1};${out ? `--band-span:${span};--band-out-start:${outStart};--band-out-end:${outEnd};` : ''}${eventSurfaceStyle(ev)}"
-         title="${title}">${continuesBefore ? bandContinuationHtml('before') : ''}${eventGlyphsHtml(ev)}<span>${esc(ev.title)}</span>${continuesAfter ? bandContinuationHtml('after') : ''}</div>`;
+         title="${title}">${chipPersonMarks(ev)}${continuesBefore ? bandContinuationHtml('before') : ''}${eventGlyphsHtml(ev)}<span>${esc(ev.title)}</span>${continuesAfter ? bandContinuationHtml('after') : ''}</div>`;
   }).join('')}</div>`;
 }
 
@@ -382,16 +382,16 @@ export function renderMonthDay(date: string, inMonth: boolean, { selected = fals
   const wasteHtml = dayWaste.map((occ) => renderWasteChip(occ, { className: 'month-day__holiday', icon: false })).join('');
 
   // Monatsgrid-Kanon (Apple Kalender / Fantastical): flache getönte Bar mit dem
-  // Titel und denselben Glyphen wie jede andere Ansicht (eventGlyphsHtml). Der
-  // Avatar-Stack lebt in Woche, Tag und Liste; die "Wer"-Information bleibt für
-  // Tooltip/Screenreader im title-Attribut erhalten. Der Titel bleibt das
-  // LETZTE Kind (document-guards liest ihn als `span:last-child`).
+  // Titel und denselben Glyphen wie jede andere Ansicht (eventGlyphsHtml).
+  // Zugewiesene Personen stehen als 2px-Kante unten im Chip (chipPersonMarks);
+  // ihre Namen bleiben im title-Attribut. Der Titel bleibt das LETZTE Kind
+  // (document-guards liest ihn als `span:last-child`).
   const evHtml = evShown.map((ev) => `
     <div class="month-day__event"
          data-id="${ev.id}"
          style="${eventSurfaceStyle(ev)}"${occurrenceAttr(ev)}
          title="${esc(ev.title)}${eventLocalCalendarDisplayName(ev) ? ' · ' + esc(eventLocalCalendarDisplayName(ev)) : ''}${chipAssigneeTitleSuffix(ev)}"
-    >${eventGlyphsHtml(ev)}<span>${esc(ev.title)}</span></div>
+    >${chipPersonMarks(ev)}${eventGlyphsHtml(ev)}<span>${esc(ev.title)}</span></div>
   `).join('');
 
   const taskHtml = taskShown.map((tk) => renderTaskChip(tk, { interactive: false, icon: false })).join('');
