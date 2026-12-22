@@ -17,7 +17,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
-import { pageEntries } from './page-files.js';
+import { pageEntries, routerSource } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -226,7 +226,7 @@ function navModuleKeys(source) {
 }
 
 test('jedes rechteverwaltete Modul hat einen Eintrag in navItems()', () => {
-  const keys = navModuleKeys(read('../public/router.js'));
+  const keys = navModuleKeys(routerSource());
   assert.ok(keys.length >= 15, `nur ${keys.length} Nav-Eintraege gefunden - der Leser greift nicht mehr`);
 
   const missing = PERMISSION_MODULES.map((m) => m.key).filter((key) => !keys.includes(key));

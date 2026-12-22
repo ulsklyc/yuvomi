@@ -4,6 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { routerSource } from './page-files.js';
 
 // Browser-Globals für Node-Kontext simulieren
 global.CustomEvent = class CustomEvent {
@@ -1400,8 +1401,7 @@ test('ohne Signal bleibt ein Netzfehler, was er war', async () => {
 });
 
 test('der Sammelhandler im Router zeigt fuer einen Abbruch keinen Fehler-Toast', async () => {
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const handler = router.match(/addEventListener\('unhandledrejection', \(e\) => \{([\s\S]*?)\n\}\);/)?.[1];
   assert.ok(handler, 'Handler nicht gefunden');
   // Als PROGRAMM gefahren, nicht nur gelesen: der Rumpf laeuft mit Attrappen.

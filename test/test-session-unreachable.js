@@ -14,6 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createNavigateHarness } from './router-navigate-harness.js';
 import { installMiniDom } from './mini-dom.js';
+import { routerSource } from './page-files.js';
 
 const { sessionRetryDelay, showSessionUnreachable, showPageUnreachable, isUnreachableFailure, unreachableTitleKey } = await import('../public/utils/session-unreachable.ts');
 const { loadErrorSentence } = await import('../public/utils/friendly-error.ts');
@@ -264,8 +265,7 @@ test('offline: eigener Zustand statt "Etwas ist schiefgelaufen", und bei online 
 });
 
 test('router: ein Netzfehler beim Seitenaufbau geht an showPageUnreachable, nur der Rest an renderError', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const src = routerSource();
   const block = src.slice(src.indexOf("console.error('[Router] Seiten-Render-Fehler:', err);"));
   const body = block.slice(0, block.indexOf('} finally {'));
   assert.match(body, /if \(!route\.thirdPartyModule && isUnreachableFailure\(err\)\) \{[\s\S]*showPageUnreachable\(errorHost, err, \(\) => navigate\(retryPath, false\)\);[\s\S]*\} else \{\s*renderError\(errorHost, err[,)]/);

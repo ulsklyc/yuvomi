@@ -20,6 +20,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { markupOf, nodesMarkup } from './lit-markup.js';
+import { routerSource } from './page-files.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -172,13 +173,13 @@ test('getLastHealthRoute: ignoriert ungültige gespeicherte Route', () => {
 // Router-Registrierung (Struktur-Assertions gegen router.js)
 // --------------------------------------------------------
 test('router.js registriert alle Health-Routen auf das Health-Seitenmodul', () => {
-  const src = read('public/router.js');
+  const src = routerSource();
   assert.match(src, /HEALTH_ROUTES\.map\(\(path\) => \(\{[\s\S]*page: '\/pages\/health\/index\.ts'[\s\S]*module: 'health'/);
   assert.match(src, /ROUTES\.push\(\.\.\.HEALTH_PAGE_ROUTES\)/);
 });
 
 test('router.js: topLevelSection faltet /health/* auf /health', () => {
-  const src = read('public/router.js');
+  const src = routerSource();
   assert.match(src, /path\.startsWith\('\/health'\)\) return '\/health'/);
 });
 
@@ -187,7 +188,7 @@ test('router.js: topLevelSection faltet /health/* auf /health', () => {
 // zweiten Liste daneben (Audit P1-2; drei Auth-Routen waren dort durchgefallen).
 // Geprueft wird deshalb die Quelle, nicht mehr die Regel.
 test('router.js: jede /health-Route traegt nav.health als Titel', () => {
-  const src = read('public/router.js');
+  const src = routerSource();
   assert.match(src, /HEALTH_ROUTES\.map\([\s\S]{0,200}?titleKey:\s*'nav\.health'/,
     'die Health-Routen muessen ihren Titel selbst fuehren');
   assert.match(src, /allRoutes\(\)\.find\(\(route\) => route\.path === path\)\?\.titleKey/,
@@ -195,7 +196,7 @@ test('router.js: jede /health-Route traegt nav.health als Titel', () => {
 });
 
 test('router.js: Keyboard-Shortcut g h navigiert ins Gesundheitsmodul', () => {
-  const src = read('public/router.js');
+  const src = routerSource();
   assert.match(src, /key: 'g h'[\s\S]*getLastHealthRoute\(\)/);
 });
 
@@ -204,7 +205,7 @@ test('router.js: Nav-Eintrag Gesundheit (Sektion home, Icon heart-pulse)', () =>
   // 2026-08-17 schreibt `navItems()` keinen Icon-Namen mehr auf, sondern holt
   // ihn aus der einen Zuordnung (nav-icons.js). Beides bleibt geprueft, nur
   // eben dort, wo es jeweils steht.
-  const src = read('public/router.js');
+  const src = routerSource();
   assert.match(src, /path: '\/health',[\s\S]*module: 'health',[\s\S]*section: NAV_SECTION\.people/);
   assert.match(read('public/nav-icons.js'), /health:\s+'heart-pulse'/);
 });

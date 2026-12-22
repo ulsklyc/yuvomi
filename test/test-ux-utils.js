@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
-import { pageSource } from './page-files.js';
+import { pageSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 
 // Minimales Window/Navigator-Mock für Node
@@ -760,7 +760,7 @@ test('showToast verdrahtet die Geste über den geteilten Helfer', () => {
   // er weg, kann er sie nicht ein zweites Mal einsammeln.
   // showToast lebt seit 2026-09-28 in utils/toast-show.js (Frist mit Pause);
   // der Router reicht sie nur weiter. Beide duerfen keinen Zwilling halten.
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const toastShow = readFileSync(new URL('../public/utils/toast-show.ts', import.meta.url), 'utf8');
   assert.match(router, /import \{ showToast(?:, \w+)* \} from '\/utils\/toast-show\.(?:js|ts)'/,
     'der Router muss showToast aus utils/toast-show.js beziehen, sonst lebt ein Zwilling');

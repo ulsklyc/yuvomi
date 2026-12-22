@@ -23,7 +23,7 @@ import {
   optionFieldLabel,
   reloadExtensionLocales,
 } from '../public/utils/extension-i18n.ts';
-import { readFileSync } from 'node:fs';
+import { routerSource } from './page-files.js';
 
 test.after(() => {
   clearExtensionTranslations();
@@ -196,7 +196,7 @@ test('reloadExtensionLocales fetches locale files only when the module set chang
 });
 
 test('router: the module poll skips ticks while the tab is hidden', () => {
-  const src = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const src = routerSource();
   const start = src.indexOf('function startThirdPartyModulePolling');
   assert.ok(start > 0, 'startThirdPartyModulePolling exists');
   const body = src.slice(start, src.indexOf('\n}\n', start));

@@ -42,6 +42,7 @@ import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { appSources } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 // Die Aufgabenseite zieht Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten (Muster aus test-module-readonly-ui.js).
@@ -398,7 +399,7 @@ test('`n` ohne Fokus gibt dem FAB den Fokus, ein echter Ausloeser behaelt ihn', 
 });
 
 test('`n` im Router laeuft ueber triggerPageFab() und klickt nirgends selbst', () => {
-  const router = withoutCommentsKeepingLines(read('../public/router.js'));
+  const router = withoutCommentsKeepingLines(routerSource());
   const eintrag = router.split('\n').find((zeile) => /\{\s*key:\s*'n',/.test(zeile));
   assert.ok(eintrag, 'der SHORTCUTS-Eintrag fuer `n` fehlt');
   assert.match(eintrag, /action:\s*\(\)\s*=>\s*triggerPageFab\(\)/);
@@ -412,7 +413,7 @@ test('`n` im Router laeuft ueber triggerPageFab() und klickt nirgends selbst', (
 test('`n`, Router und CSS lesen DASSELBE Attribut', () => {
   // Der Kurzbefehl soll genau das tun, was ein Klick auf den sichtbaren Knopf
   // taete. Das haelt nur, solange alle drei Stellen dasselbe Attribut meinen.
-  const router = withoutCommentsKeepingLines(read('../public/router.js'));
+  const router = withoutCommentsKeepingLines(routerSource());
   assert.match(router, /toggleAttribute\('data-module-readonly', readOnly\)/);
   assert.match(withoutCommentsKeepingLines(read('../public/utils/fab.ts')),
     /hasAttribute\('data-module-readonly'\)/);

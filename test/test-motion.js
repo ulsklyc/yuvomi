@@ -37,7 +37,7 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
-import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource } from './page-files.js';
+import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
@@ -550,7 +550,7 @@ test('swapPage R19: der Tipp, der die Blende abbricht, kommt nach ihrem Ende an 
     // Der Router reicht erst nach, wenn seine Navigation durch ist: navigate()
     // verwirft jeden Aufruf, solange `isNavigating` steht (im Browser gemessen:
     // ohne das kam der erste Tipp einer Runde nicht an).
-    const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+    const router = routerSource();
     assert.match(router, /await swapPage\(swap, \{[^}]*whenSettled: navigationIdle,/);
     assert.match(router, /function navigationIdle\(\) \{[\s\S]*?routerState\.isNavigating/);
   } finally {
@@ -586,7 +586,7 @@ test('swapPage R20: was ausfaehrt, steht vor dem alten Bild am Ende - kein Mehr-
     delete globalThis.document;
     delete globalThis.matchMedia;
   }
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /await swapPage\(swap, \{[^}]*settle: settleClosingOverlays,/, 'der Router reicht das Beenden der Ausfahrt nicht an swapPage');
   assert.match(router, /function settleClosingOverlays\(\) \{[\s\S]*?\.more-sheet, \.more-backdrop[\s\S]*?anim\.finish\(\)/,
     'settleClosingOverlays beendet die Ausfahrt von Mehr-Blatt und Abdunklung nicht');
@@ -601,7 +601,7 @@ test('swapPage R20: was ausfaehrt, steht vor dem alten Bild am Ende - kein Mehr-
  * neuen Skeletts noch einmal (lucide-scope.js waehlt `[data-lucide]`).
  */
 test('R22-F F2.1: Seitenwechsel ohne Ausfahrt-Stil, ohne verborgene Indikatoren, ohne zweites Zeichnen', () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const settle = router.slice(router.indexOf('function settleClosingOverlays()'), router.indexOf('// Modul-Cache'));
   assert.match(settle, /if \(performance\.now\(\) - _sheetClosingSince > SHEET_SETTLE_WINDOW_MS\) return;\n\s*document\.querySelectorAll\('\.more-sheet, \.more-backdrop'\)/,
     'settleClosingOverlays fragt getAnimations() auch ohne fahrendes Blatt');
@@ -664,7 +664,7 @@ test('swapPage D1: das neue Bild wartet auf den Render der Seite - hoechstens FI
   }
   // Der Router gibt den Render zurueck - samt Scrollstand des Rueckwegs und
   // nachzueglerndem FAB, die zum ersten Bild gehoeren.
-  const router = stripComments(readFileSync(new URL('../public/router.js', import.meta.url), 'utf8'));
+  const router = stripComments(routerSource());
   const swap = router.match(/const swap = \(\) => \{([\s\S]*?)\n {4}\};/)?.[1] ?? '';
   assert.ok(swap, 'der Tausch im Router ist nicht mehr zu finden - der Guard liest nichts');
   assert.match(swap, /return Promise\.resolve\(renderPromise\)\.then\(\(\) => \{[\s\S]*?scrollTarget[\s\S]*?adoptPageFab\(\)/,
@@ -766,7 +766,7 @@ test('swapPage D1: der Seitenwechsel schneidet - html.page-cut fuer die Dauer, k
     'der Typ kitchen ist im Schnitt aufgegangen');
   assert.deepEqual(rules.filter((r) => /\.page-transition--in/.test(r.selector)).map((r) => r.selector), [],
     'kein Rueckfall blendet die Seite ohne View Transition');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.doesNotMatch(router, /types: isKitchenRoute/, 'der Router setzt noch einen eigenen Typ fuer die Kueche');
 });
 
@@ -2326,7 +2326,7 @@ test('R18: die Kapsel behaelt ihr Glas - der Name sitzt am Glas-Element, nicht a
 });
 
 test('R18: der FAB steht ueber den Wechsel, poppt nur ohne Vorgaenger, und seine Reserve haelt bis zum Ende des Aufbaus', () => {
-  const router = stripComments(publicSource('router.js'));
+  const router = stripComments(routerSource());
   const swap = router.slice(router.indexOf('const swap = () => {'), router.indexOf('await swapPage(swap,'));
   assert.ok(swap.length > 300, 'Vorbedingung: der Tausch-Callback ist gefunden');
   // VOR dem Tausch gefragt - danach gibt es den alten FAB nicht mehr: der
@@ -2546,7 +2546,7 @@ test('Blatt-Geste: ohne animate oder unter reduzierter Bewegung bleibt es beim A
 });
 
 test('Blatt-Geste: Verdrahtung - das Mehr-Blatt reicht seinen Backdrop durch, dessen Deckkraft folgt der Custom Property', () => {
-  assert.match(publicSource('router.js'), /wireSheetDrag\(sheet, \{[\s\S]{0,200}resetAfterDismiss: true,[\s\S]{0,160}dim: \(\) => backdrop,/);
+  assert.match(routerSource(), /wireSheetDrag\(sheet, \{[\s\S]{0,200}resetAfterDismiss: true,[\s\S]{0,160}dim: \(\) => backdrop,/);
   // Der Zug wirkt am OFFENEN Backdrop; geschlossen steht er auf 0 (Nav-Polish 2026-10-15).
   const backdrop = ruleBodies('layout.css', '.more-backdrop--visible').join(';');
   assert.match(backdrop, /opacity:\s*calc\(1 - var\(--sheet-pull, 0\)\)/, 'nur opacity - kein Layout, kein Neuzeichnen der Flaeche');
@@ -2665,7 +2665,7 @@ test('R18: die Vitalwert-Kurven zeichnen sich einmal ein (drawChartOnce), Raster
 });
 
 test('R18: der Theme-Wechsel blendet ueber die Wurzel - nur der gewaehlte, nicht der Nachtwechsel der Wand', async () => {
-  const router = publicSource('router.js');
+  const router = routerSource();
   // Seit B2 (Phase 4) ist der Wechsel die benannte Funktion, die der Router bei public/shell/theme.ts registriert.
   assert.match(router, /registerTheme\(\{[\s\S]*?\bapplyTheme: applyChosenTheme,/, 'die Shell bekommt den gewaehlten Wechsel');
   assert.ok(router.includes('function applyChosenTheme(value) {'), 'applyChosenTheme fehlt');

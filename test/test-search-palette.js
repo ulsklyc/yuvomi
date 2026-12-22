@@ -21,9 +21,10 @@ import test from 'node:test';
 import {
   NEW_ACTIONS, markSegments, paletteCommands, paletteMatches,
 } from '../public/utils/search-sections.ts';
+import { routerSource } from './page-files.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const router = read('../public/router.js');
+const router = routerSource();
 const de = JSON.parse(read('../public/locales/de.json'));
 
 test('ein Termin-Treffer oeffnet den Kalender an SEINEM Tag (#1607)', async () => {

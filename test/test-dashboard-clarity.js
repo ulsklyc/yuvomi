@@ -18,7 +18,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { existsSync } from 'node:fs';
-import { pageSource } from './page-files.js';
+import { pageSource, routerSource } from './page-files.js';
 import { elementOf, parseHtml, px, select, sheet, token } from './css-cascade.js';
 import { asAdmin, walkTour, withStage } from './overview-harness/index.js';
 import { drawnOverview, layoutAcrossRebuild, overviewCarrierMarkup, refreshSlices, visitOverview } from './dashboard-clarity-fixtures.js';
@@ -348,8 +348,7 @@ test('Router (falls mit router.js): der Hover-/Press-Handler der Shell waermt mi
   // router.js laesst sich nicht importieren (es verdrahtet beim Laden die
   // Shell); was prefetchPathOf tut, misst der Fall darueber. Hier steht nur,
   // dass der Handler genau das weiterreicht - bis der Router geschnitten ist.
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const handler = router.slice(router.indexOf('const prefetchFromEvent = (e) => {'));
   const body = handler.slice(0, handler.indexOf('};')).replace(/^\s*\/\/.*$/gm, '');
   assert.match(body, /prefetchRoute\(prefetchPathOf\(el\.dataset\)\)/);
@@ -464,8 +463,7 @@ test('#1821 Router-Fokus: Anmeldung und Einrichtung bleiben unberuehrt, und navi
 
 test('Router (falls mit router.js): der Fokus-Schritt ist genau focusMainAfterNavigation und geht an navigate() (#1821)', async () => {
   // router.js laesst sich nicht importieren; sein Anteil ist das Hereinreichen.
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const fn = router.slice(router.indexOf('function focusMainContentAfterNavigation('));
   const body = fn.slice(0, fn.indexOf('\n}\n') + 2).replace(/\s+/g, ' ');
   assert.equal(body,
@@ -1586,8 +1584,7 @@ test('Router (falls mit router.js): der Plus-Knopf dockt ab der Breite der Seite
   // Der Rundgang nennt ab der Seitenleiste den Knopf oben rechts (Fall
   // darueber); dort dockt der Router den FAB in den Modulkopf. Seine Grenze
   // steht nur in router.js (isDesktopViewport) und muss die der Leiste sein.
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const dock = Number(/function isDesktopViewport\(\) \{\s*return window\.matchMedia\('\(min-width: (\d+)px\)'\)/.exec(router)?.[1]);
   assert.ok(dock > 0, 'die Grenze von isDesktopViewport() nicht gefunden');
   assert.equal(dock, sidebarBreakpoint(), 'der Plus-Knopf dockt an einer anderen Breite an, als die Seitenleiste erscheint');
@@ -2047,8 +2044,7 @@ test('DW-P1-1: jedes "+ Neu"-Ziel nennt eine Id, die seine Zielseite traegt', as
 test('Router (falls mit router.js): jedes "+ Neu"-Ziel oeffnet die Seite pages/<modul>.js (DW-P1-1)', async () => {
   // Der Fall darueber sucht die Id in pages/<modul>.js. Dass der Router das
   // Ziel auf genau diese Seite legt, steht nur in seiner Routentabelle.
-  const { readFileSync } = await import('node:fs');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   for (const route of Object.keys(__test.FAB_NEW_BTN)) {
     const page = new RegExp(`\\{ path: '${route}',\\s*page: '([^']+)'`).exec(router)?.[1];
     assert.equal(page, pageFile(route), `${route}: die Routentabelle legt das Ziel auf ${page}`);

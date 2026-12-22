@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles } from './page-files.js';
+import { pageSourceFiles, routerSource } from './page-files.js';
 import {
   rememberScrollPosition,
   scrollPositionFor,
@@ -20,7 +20,7 @@ import {
   restoreScrollPorts,
 } from '../public/utils/scroll-restore.ts';
 
-const routerJs = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+const routerJs = routerSource();
 const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
 const glassCss = readFileSync(new URL('../public/styles/glass.css', import.meta.url), 'utf8');
 const tokensCss = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');

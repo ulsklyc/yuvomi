@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createUpdateFlow, isTyping, isUserBusy } from '../public/utils/app-update.ts';
 import { isPrecachedSource } from './dist-build.js';
+import { routerSource } from './page-files.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
@@ -336,7 +337,7 @@ test('busy: an open dialog, a leave guard or typing - each one alone is enough',
 // --------------------------------------------------------
 
 test('the router wires the one update path and owns no timed reload of its own', () => {
-  const router = read('../public/router.js');
+  const router = routerSource();
   assert.match(router, /onServiceWorkerUpdate\(\(\) => updateFlow\.announce\(\)\)/);
   assert.match(router, /reload: reloadOnce,/, 'der Update-Reload laeuft ueber die Schleifenbremse');
   assert.match(router, /isUserBusy\(\{ document, hasLeaveGuard, hasOpenOverlay \}\)/);
