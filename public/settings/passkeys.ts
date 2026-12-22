@@ -2,7 +2,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
-import { openModal as openHostModal, closeModal, captureModalContext, beginModalOpen, confirmModal as confirmHostModal, constraintErrors, reportFieldErrors } from '/components/modal.js';
+import { openModal as openHostModal, closeModal, captureModalContext, beginModalOpen, confirmModal as confirmHostModal, constraintErrors, reportFieldErrors, whenModalClosed } from '/components/modal.js';
 import { settingRowHtml } from '/settings/components.ts';
 import { createPasskey, usePasskey, passkeyErrorText, passkeysSupported } from '/utils/passkeys.js';
 
@@ -98,15 +98,37 @@ async function withRecentAuthentication<T>(action: () => Promise<T>) {
   }
 }
 
+/**
+ * Puts the keyboard focus back into the card after its controls were replaced or disabled.
+ *
+ * refocusAfterRender() does not fit: it belongs to a dialog that closed, looks for the button that
+ * opened it, and that button is gone with the removed passkey - it would end at the page root, far
+ * above the card. Adding a passkey closes no dialog at all. So the card names the place itself, and
+ * its title when there is none. A focus the reader has moved elsewhere in the meantime stays.
+ *
+ * confirmModal() answers before its dialog has faded out. A quick server is done by then, and the
+ * end of the closing would take a focus set earlier away again: hence the wait.
+ */
+async function refocusInCard(container: HTMLElement, find: () => HTMLElement | null | undefined) {
+  await whenModalClosed();
+  const target = find();
+  const held = document.activeElement;
+  if (held && held !== document.body && held.id !== 'main-content') return;
+  if (target) { target.focus(); return; }
+  const title = container.querySelector('.settings-card__title') as HTMLElement | null;
+  if (!title) return;
+  // Not the name field: on a phone it would open the keyboard over the message.
+  title.tabIndex = -1;
+  title.focus();
+}
+
 export async function renderPasskeyCard(container: HTMLElement, onChange?: () => void) {
   let state: PasskeyState | undefined;
   try { state = (await api.get('/auth/passkeys'))?.data; } catch { return; }
   if (!state) return;
   const supported = passkeysSupported();
   const canAdd = supported && state.enabled && state.enrollment_allowed;
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
-    <div class="settings-card">
+  const card = `
       <h3 class="settings-card__title">${esc(t('passkeys.title'))}</h3>
       <p class="form-hint">${esc(t('passkeys.hint'))}</p>
       ${!state.enabled ? `<p class="form-hint">${esc(t('passkeys.needsHttps'))}</p>` : ''}
@@ -127,16 +149,33 @@ export async function renderPasskeyCard(container: HTMLElement, onChange?: () =>
         </div>
         <div class="settings-form-actions"><button type="submit" class="btn btn--primary">${esc(t('passkeys.add'))}</button></div>
       </form>` : ''}
-      <p id="passkey-status" class="form-hint" role="status" aria-live="polite"></p>
+      `;
+  // The status line stays in the document over a redraw. A live region that is put in together with
+  // its text is a new element to a screen reader, not a change, and often stays silent.
+  const live = container.querySelector('#passkey-status');
+  if (live?.previousSibling) {
+    live.textContent = '';
+    while (live.previousSibling) live.previousSibling.remove();
+    live.insertAdjacentHTML('beforebegin', card);
+  } else {
+    container.replaceChildren();
+    container.insertAdjacentHTML('beforeend', `
+    <div class="settings-card">${card}<p id="passkey-status" class="form-hint" role="status" aria-live="polite"></p>
     </div>`);
+  }
   const status = container.querySelector('#passkey-status') as HTMLElement;
+  // Asked anew after a wait: a password change empties the card and draws it afresh meanwhile.
+  const say = (text: string) => { (container.querySelector('#passkey-status') as HTMLElement).textContent = text; };
   container.querySelector('#passkey-add-form')?.addEventListener('submit', async event => {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
     if (reportFieldErrors(constraintErrors(form))) return;
     const button = form.querySelector('button') as HTMLButtonElement;
-    const name = (form.querySelector('input') as HTMLInputElement).value.trim();
+    const field = form.querySelector('input') as HTMLInputElement;
+    const name = field.value.trim();
     if (!name) return;
+    // Back to the control it was sent with: Enter in the field, or the button.
+    const sentFrom = document.activeElement === field ? '#passkey-name' : '#passkey-add-form [type="submit"]';
     button.disabled = true;
     status.textContent = t('passkeys.waiting');
     try {
@@ -145,11 +184,15 @@ export async function renderPasskeyCard(container: HTMLElement, onChange?: () =>
       await withRecentAuthentication(() => api.post('/auth/passkeys/register/verify', { credential, name }));
       onChange?.();
       await renderPasskeyCard(container, onChange);
-      (container.querySelector('#passkey-status') as HTMLElement).textContent = t('passkeys.added');
+      say(t('passkeys.added'));
     } catch (error) { status.textContent = passkeyErrorText(error); }
-    finally { button.disabled = false; }
+    finally {
+      button.disabled = false;
+      void refocusInCard(container, () => container.querySelector<HTMLElement>(sentFrom));
+    }
   });
-  for (const button of container.querySelectorAll('[data-remove-passkey]') as NodeListOf<HTMLButtonElement>) {
+  const removeButtons = () => [...container.querySelectorAll('[data-remove-passkey]') as NodeListOf<HTMLButtonElement>];
+  for (const [index, button] of removeButtons().entries()) {
     button.addEventListener('click', async () => {
       if (!await confirmModal(t('passkeys.remove'), { detail: t('passkeys.removeConfirm'), danger: true, confirmLabel: t('passkeys.remove') })) return;
       button.disabled = true;
@@ -158,9 +201,19 @@ export async function renderPasskeyCard(container: HTMLElement, onChange?: () =>
         container.dispatchEvent(new CustomEvent('other-sessions-ended', { bubbles: true }));
         onChange?.();
         await renderPasskeyCard(container, onChange);
-        (container.querySelector('#passkey-status') as HTMLElement).textContent = `${t('passkeys.removed')} ${t('settings.otherSessionsEnded', { count: result?.data?.ended ?? 0 })}`;
+        say(`${t('passkeys.removed')} ${t('settings.otherSessionsEnded', { count: result?.data?.ended ?? 0 })}`);
+        // The row that took the place, else the last one. Every removal asks first, so landing on
+        // its button costs nothing.
+        void refocusInCard(container, () => {
+          const rest = removeButtons().filter((el) => !el.disabled);
+          return rest[index] ?? rest.at(-1);
+        });
       }
-      catch (error) { status.textContent = passkeyErrorText(error); button.disabled = false; }
+      catch (error) {
+        status.textContent = passkeyErrorText(error);
+        button.disabled = false;
+        void refocusInCard(container, () => button);
+      }
     });
   }
 }

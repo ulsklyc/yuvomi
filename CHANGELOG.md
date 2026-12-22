@@ -141,6 +141,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **Adding or removing a passkey keeps your place in the settings.** With the keyboard or a screen
+  reader the focus jumped to the top of the page, also after a cancelled attempt. It now stays in
+  the passkey card, and the message that a passkey was added or removed is announced.
 - **The page for browsers that are too old no longer throws in exactly those browsers.**
   `night-hours.js` handed `globalThis` (ES2020) to its wrapper, so a browser without it logged a
   ReferenceError on that page and the night hours stayed unset there. It now falls back to the
