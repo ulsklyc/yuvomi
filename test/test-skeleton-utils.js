@@ -6,7 +6,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { renderSkeletonCard, renderSkeletonList, placeSkeletonUntilContent } from '../public/utils/skeleton.js';
-import { settingsShellSource } from './page-files.js';
 
 test('renderSkeletonCard: Default = 2 Zeilen (Titel + 1)', () => {
   const html = renderSkeletonCard();
@@ -149,16 +148,4 @@ test('placeSkeletonUntilContent: ersetzt der Abschnitt den Traeger, bleibt nur s
   host.replaceChildren(new FakeNode('retry-state'));
   await delay(0);
   assert.deepEqual(host.childNodes.map((n) => n.name), ['retry-state']);
-});
-
-test('die Einstellungs-Shell legt ihr Skelett ueber placeSkeletonUntilContent', () => {
-  const shell = settingsShellSource();
-  // Seit R22 (D4) steht waehrend des Ladens EIN Skelett an der Kante zum
-  // ersten wartenden Abschnitt (revealSectionsInOrder raeumt es bei jedem
-  // Schritt und am Ende); ein Abschnitt, der die Frist reisst, bekommt sein
-  // eigenes, und das raeumt sich ueber placeSkeletonUntilContent.
-  const reveal = shell.slice(shell.indexOf('function revealSectionsInOrder('), shell.indexOf('/**', shell.indexOf('function revealSectionsInOrder(')));
-  assert.match(reveal, /if \(skeletons && !finished\.has\(host\)\) placeSkeletonUntilContent\(host, renderSkeletonList/);
-  assert.match(reveal, /const frontier = \(\) => \{\s*skeleton\?\.remove\(\);/, 'das Skelett an der Kante geht nicht vor jedem Schritt');
-  assert.match(reveal, /all\(\{ skeletons = false \} = \{\}\) \{\s*skeletonDue = false;\s*frontier\(\);/, 'am Ende bleibt das Skelett an der Kante stehen');
 });

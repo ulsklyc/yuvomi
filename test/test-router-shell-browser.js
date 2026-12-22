@@ -711,13 +711,76 @@ test('4d: window.yuvomi and its old name window.oikos are one contract over the 
   });
 });
 
+/**
+ * Puts the shell's own request for the counts into the hand of the case. On the overview the
+ * shell leaves /dashboard to the page and looks again after 1500 ms (public/router.js,
+ * refreshModuleCountsUnlessPageProvides). The page hands its answer over once the weather and
+ * the preferences are there too; on a slow runner that took longer, and the shell asked a
+ * second time, as it should (main and #3491 red, 22 Dec 2026). So this timer waits for
+ * `fallback()` instead of the clock.
+ * @param {Awaited<ReturnType<typeof app>>} tab
+ * @param {{ holdAnswer?: boolean }} [opts] `holdAnswer`: the first /dashboard, the one of the page, gets no answer
+ */
+async function holdCountsFallback(tab, { holdAnswer = false } = {}) {
+  await tab.page.evaluateOnNewDocument((hold) => {
+    const win = /** @type {any} */ (window);
+    /** @type {Array<() => void>} */
+    const waiting = [];
+    const later = window.setTimeout;
+    win.setTimeout = (/** @type {(...args: unknown[]) => void} */ run, /** @type {number} */ ms, /** @type {unknown[]} */ ...args) => {
+      if (ms !== 1500) return later(() => run(...args), ms);
+      waiting.push(() => run(...args));
+      return 0;
+    };
+    win.__runFallback = () => { const due = waiting.splice(0); for (const run of due) run(); return due.length; };
+    if (!hold) return;
+    const real = window.fetch;
+    let first = true;
+    window.fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.origin);
+      if (url.pathname !== '/api/v1/dashboard' || !first) return real(input, init);
+      first = false;
+      // The request leaves, only its answer never arrives.
+      return real(input, init).then(() => new Promise(() => {}));
+    };
+  }, holdAnswer);
+  /** Lets the shell look now, and gives a request time to leave. */
+  return async function fallback() {
+    const due = await tab.page.evaluate('window.__runFallback()');
+    assert.ok(Number(due) > 0, 'the case is real: the shell had set its timer');
+    await tab.page.evaluate('new Promise((r) => setTimeout(r, 300))');
+  };
+}
+
+const countsAsked = (/** @type {string[]} */ asked) => asked.filter((r) => r.replace(/\?.*/, '') === 'GET /api/v1/dashboard').length;
+
 // Replaces: start-handoff "the dashboard takes the preferences ...".
 // In part: start-handoff "syncPreferencesOnce ..." (each request once, not side by side).
 test('4d: the start asks for version, session and preferences once each, and the overview takes them over', async () => {
   const tab = await app();
+  const fallback = await holdCountsFallback(tab);
   await tab.load('/');
+  // The page has drawn its answer and handed the counts over: the shell finds them.
+  await fallback();
   const asked = tab.takeRequests();
   for (const path of ['/version', '/auth/me', '/preferences', '/dashboard']) {
     assert.equal(asked.filter((r) => r.replace(/\?.*/, '') === `GET /api/v1${path}`).length, 1, `${path} once in: ${asked.join(', ')}`);
   }
+});
+
+test('4d: an overview without an answer leaves the shell to ask for its counts itself', async () => {
+  const tab = await app();
+  const fallback = await holdCountsFallback(tab, { holdAnswer: true });
+  await tab.page.bringToFront();
+  await tab.page.goto(`${harness.baseUrl}/`, { waitUntil: 'domcontentloaded' });
+  await tab.until('document.querySelector(".nav-sidebar [data-route]")', 'the shell');
+  /** @type {string[]} */
+  const asked = [];
+  for (let tries = 0; !countsAsked(asked) && tries < 100; tries += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    asked.push(...tab.takeRequests());
+  }
+  assert.equal(countsAsked(asked), 1, 'the page asked and waits');
+  await fallback();
+  assert.equal(countsAsked(tab.takeRequests()), 1, 'now the shell asks, once');
 });

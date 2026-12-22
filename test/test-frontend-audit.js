@@ -2918,35 +2918,6 @@ test('notification settings report real delivery and self-heal once', () => {
   assert.match(source, /t\('settings\.pushIosNotInstalled'\)/);
 });
 
-test('settings shell marks and focuses the active page', () => {
-  const source = settingsShellSource();
-
-  assert.match(source, /setAttribute\('aria-current',\s*'page'\)/);
-  assert.match(source, /\.tabIndex\s*=\s*-1/);
-  assert.match(source, /\.focus\(\{\s*preventScroll:\s*true\s*\}\)/);
-});
-
-test('settings retry focus only moves to a connected replacement button after retry failure', () => {
-  const source = settingsShellSource();
-
-  assert.match(source, /const loadAndRender = async \(\{\s*focusRetry = false\s*\} = \{\}\) =>/);
-  assert.match(source, /onRetry:\s*\(\) => loadAndRender\(\{\s*focusRetry:\s*true\s*\}\)/);
-  assert.match(
-    source,
-    /if \(focusRetry\)[\s\S]*requestAnimationFrame\(\(\) => \{[\s\S]*retryButton\?\.isConnected[\s\S]*retryButton\.focus\(\{\s*preventScroll:\s*true\s*\}\)/,
-  );
-  assert.match(source, /await loadAndRender\(\);/);
-});
-
-test('settings shell falls back to the domains overview for orphaned active leaves', () => {
-  const source = settingsShellSource();
-
-  // Ein Blatt ohne verfuegbaren Bereich meldet sich und faellt auf die Wurzel
-  // (die gruppierte Liste) zurueck, statt ein Blatt ohne Rueckweg zu rendern.
-  assert.match(source, /if \(activeLeaf && !leafDomain\)\s*\{[\s\S]*?console\.error\(/);
-  assert.match(source, /if \(activeLeaf && leafDomain\)\s*\{[\s\S]*?await renderLeafContent\(content,\s*activeLeaf,\s*leafDomain,\s*user,\s*query\)[\s\S]*?return;\s*\}\s*(?:const paintOverview = \(\) => \{\s*)?renderOverview\(content,\s*domains,\s*user\)/);
-});
-
 test('router hides inactive overlays from keyboard focus', () => {
   const source = read('../public/router.js');
   assert.match(source, /\.inert\s*=/);
@@ -12047,9 +12018,7 @@ test('Settings-Blätter lesen und schreiben Preferences über den geteilten Cach
   // Der Cache muss beim Schreiben fallen, sonst rendert das nächste Blatt einen
   // Stand, den der Server nicht mehr hat.
   assert.match(cache, /finally\s*\{\s*pending = null;/);
-
-  // Und die Shell muss ihn beim Mounten einer frischen Shell verwerfen.
-  assert.match(settingsShellSource(), /resetPreferencesCache\(\)/);
+  // Dass ein neuer Besuch ihn verwirft, haelt test-settings-loading-browser.js.
 });
 
 // Ein fehlender Import ist im Blatt ein ReferenceError zur Render-Zeit, den
@@ -21488,13 +21457,7 @@ test('R16/R24: das Einstellungsblatt hat eine Stufenleiter - Blatt 22, Abschnitt
     const body = settingsRules.filter((rule) => selectorsOf(rule).includes(sel)).map((rule) => rule.body).join(';');
     assert.doesNotMatch(body, /font-size:|font-weight:/, `settings.css setzt ${sel} keine eigene Groesse entgegen`);
   }
-  assert.doesNotMatch(settingsShellSource(), /settings-overview__heading-icon/, 'die Gruppe der Uebersicht traegt keine eigene Glyphe');
-  // Die Ebene im Baum: Abschnitte und Karten in einer Reichweite stehen eine Ebene tiefer.
-  const shell = settingsShellSource();
-  assert.match(shell, /levelScopedHeadings\(leafContainer\);/);
-  assert.match(shell, /'\.settings-scope \.settings-section__title:not\(\[aria-level\]\)'\)\) \{\s*el\.setAttribute\('aria-level', '3'\);/);
-  assert.match(shell, /'\.settings-scope \.settings-card__title:not\(\[aria-level\]\)'\)\) \{\s*el\.setAttribute\('aria-level', '4'\);/);
-  assert.match(shell, /scopedHeadingObserver\.observe\(leafContainer, \{ childList: true, subtree: true \}\)/, 'ein neu gebauter Abschnitt behaelt seine Ebene');
+  // Die Ebene im Baum und die Gruppe ohne Glyphe haelt test-settings-loading-browser.js.
 });
 
 // DER NOTIZ-EDITOR IST EINE ARBEITSFLAECHE, KEIN FORMULAR (Critique 2026-10-05,
