@@ -45,7 +45,7 @@ const stemOf = (word) => word
 
 /** Quelldatei eines Abschnitts (seit R10 traegt der Abschnitt den Loader, nicht das Blatt). */
 function sectionSourcePath(section) {
-  const match = String(section.loader).match(/\/settings\/(pages\/[\w-]+\.js)/);
+  const match = String(section.loader).match(/\/settings\/(pages\/[\w-]+\.(?:js|ts))/);
   assert.ok(match, `${section.id}: Loader-Pfad nicht erkennbar`);
   return new URL(`../public/settings/${match[1]}`, import.meta.url);
 }

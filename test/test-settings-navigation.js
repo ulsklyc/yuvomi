@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile as readRaw } from 'node:fs/promises';
 import { test } from 'node:test';
 import { eachRule } from './css-rules.js';
 
@@ -76,8 +76,15 @@ import {
 import {
   parseGraceDaysInput,
 } from '../public/settings/pages/modules-countdowns.js';
-import { healthSource, routerSource } from './page-files.js';
+import { healthSource, routerSource, settingsLeafSource } from './page-files.js';
 import { appSources } from './app-sources.js';
+
+/**
+ * A settings sheet reads without its types, every other file as it stands.
+ * @type {(path: string | URL, encoding: 'utf8') => Promise<string>}
+ */
+const readFile = (path, encoding) => (String(path).includes('/public/settings/pages/')
+  ? Promise.resolve(settingsLeafSource(path)) : readRaw(path, encoding));
 
 const member = { role: 'member' };
 const admin = { role: 'admin' };
@@ -87,7 +94,7 @@ test('extension settings sheet carries the navigation name and icon of its modul
   const base = { id: 'name-test', name: 'Manifest name', enabled: true, status: 'enabled', menu: { label: 'Menu label' } };
   const label = (module) => {
     registry.setExtensionSettingsModules([module]);
-    return registry.settingsLeafLabel(registry.findSettingsLeaf('/settings/modules/ext/name-test', { role: 'admin' }), (key) => key);
+    return registry.settingsLeafLabel(/** @type {any} */ (registry.findSettingsLeaf('/settings/modules/ext/name-test', { role: 'admin' })), (key) => key);
   };
   try {
     assert.equal(label({ ...base, settings: { entry: '/x.js', sections: ['mine'] } }), 'Menu label');
@@ -1029,7 +1036,7 @@ test('Einstellungen: ein Sofort-Schalter im Formular hinterlaesst keinen offenen
 test('Einstellungen: kein Blatt meldet einen Entwurf ohne Formular an - die Rechte-Matrix speichert sofort (R24 E11, S12)', async () => {
   const guard = await import('/settings/dirty-guard.ts');
   assert.equal('trackLeafEdits' in guard, false, 'der Anmeldeweg ohne Formular ist entfallen');
-  const src = await readFile(new URL('../public/settings/pages/admin-permissions.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /trackLeafEdits|state\.dirty/, 'kein Entwurf, keine Anmeldung');
   assert.match(src, /matrix\?\.addEventListener\('change'/, 'die Wahl wirkt beim Aendern');
 });
@@ -1081,12 +1088,12 @@ test('Feiertage: die Ebenen-Schalter speichern sofort, ein Fehler legt zurueck (
  * als Programm gemessen), und das Formular steht hier mit Grund. Ein neues
  * Formular mit Schalter muss sich fuer eine der beiden Antworten entscheiden. */
 const GUARDED_SWITCH_FORMS = new Map([
-  ['admin-displays.js#${prefix}-form', 'Complete per-tablet configuration: the first save replaces otherwise unknown local options; shared leaf dirty guard protects the pending form'],
-  ['admin-api.js#api-token-form', 'Anlegen: der Schalter ist ein Merkmal des neuen Tokens'],
-  ['admin-backup.js#backup-webdav-form', 'Aktivieren ohne Adresse und Zugang waere ein Sicherungsauftrag ins Leere'],
-  ['admin-family.js#add-member-form', 'Anlegen eines Mitglieds'],
-  ['admin-family.js#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
-  ['admin-weather.js#weather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
+  ['admin-displays.ts#${prefix}-form', 'Complete per-tablet configuration: the first save replaces otherwise unknown local options; shared leaf dirty guard protects the pending form'],
+  ['admin-api.ts#api-token-form', 'Anlegen: der Schalter ist ein Merkmal des neuen Tokens'],
+  ['admin-backup.ts#backup-webdav-form', 'Aktivieren ohne Adresse und Zugang waere ein Sicherungsauftrag ins Leere'],
+  ['admin-family.ts#add-member-form', 'Anlegen eines Mitglieds'],
+  ['admin-family.ts#edit-member-form', 'Dialog mit eigenem Dirty-Schutz (components/modal.js)'],
+  ['admin-weather.ts#weather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
   ['personal-weather.js#pweather-form', 'Automatisch orten fuellt die Koordinaten desselben Formulars'],
   ['notifications.js#${esc(channel.id ?? \'\')}', 'Kanal: Aktiv haengt an Adresse und Zugang des Kanals'],
   ['personal-calendar-subscriptions.js#ics-add-form', 'Anlegen eines Abos'],
@@ -1454,7 +1461,7 @@ test('#1723: holiday countries are named and sorted in the UI language', async (
   assert.deepEqual(de.map((c) => c.name), ['Deutschland', 'Österreich', 'Spanien', 'Vereinigte Staaten'],
     'deutsche Namen, deutsch sortiert (Ö bei O, nicht hinter Z)');
   assert.deepEqual(de.map((c) => c.isoCode), ['DE', 'AT', 'ES', 'US']);
-  assert.equal(de.find((c) => c.isoCode === 'US').schoolHolidays, false, 'das Schulferien-Flag reist mit');
+  assert.equal(de.find((c) => c.isoCode === 'US')?.schoolHolidays, false, 'das Schulferien-Flag reist mit');
   assert.deepEqual(vomServer, kopie, 'die Eingabe bleibt, wie sie war');
 
   assert.deepEqual(localizeHolidayCountries(vomServer, 'fr').map((c) => c.name),
@@ -1465,7 +1472,7 @@ test('#1723: holiday countries are named and sorted in the UI language', async (
   const before = globalThis.__locale;
   try {
     globalThis.__locale = 'sv';
-    assert.equal(localizeHolidayCountries(vomServer).find((c) => c.isoCode === 'DE').name, 'Tyskland');
+    assert.equal(localizeHolidayCountries(vomServer).find((c) => c.isoCode === 'DE')?.name, 'Tyskland');
   } finally {
     globalThis.__locale = before;
   }
@@ -1949,7 +1956,7 @@ test('weather geolocation callbacks only update the active leaf', () => {
 // lief auf dem Dashboard, die Seite sagte "Nicht konfiguriert" und bot nichts
 // an. Die Quelle meldet jetzt der Server (`weather_source`), die Seite zeigt sie.
 test('admin weather page shows weather configured by the server', async () => {
-  const { weatherSourceOf, weatherSourceHtml, canRemoveStoredWeather } = await import('/settings/pages/admin-weather.js');
+  const { weatherSourceOf, weatherSourceHtml, canRemoveStoredWeather } = await import('/settings/pages/admin-weather.ts');
 
   const env = weatherSourceOf({
     weather_provider: null,
@@ -1986,7 +1993,7 @@ test('admin weather page shows weather configured by the server', async () => {
   // Die Seite entscheidet den Vorrang nicht selbst: sie liest `weather_source`
   // und nicht `weather_provider`, und das Entfernen loescht die Koordinaten
   // mit - sonst kaeme die `.env` danach nie wieder zum Zug.
-  const source = await readFile(new URL('../public/settings/pages/admin-weather.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../public/settings/pages/admin-weather.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /preferences\.weather_provider\s*===/);
   assert.match(source, /savePreferences\(\{ weather_provider: null, weather_lat: null, weather_lon: null, weather_city: '' \}\)/);
   assert.match(source, /next\.source === 'env' \? t\('settings\.weatherRemovedEnv'\)/);
@@ -2483,7 +2490,7 @@ test('Standard-Erinnerungsliste: ohne freigegebene Liste sagt der Abschnitt, war
   const admin = { role: 'admin' };
   const member = { role: 'member' };
   const sheet = findSettingsLeaf('/settings/modules/tasks', admin);
-  const releaseHref = settingsSectionUrl(sheet, 'sync-reminders');
+  const releaseHref = settingsSectionUrl(/** @type {any} */ (sheet), 'sync-reminders');
   assert.ok(settingsSheetSections(sheet, admin).some((section) => section.id === 'sync-reminders'),
     'die Freigabestelle ist ein sichtbarer Abschnitt im Aufgabenblatt des Admins');
   assert.ok(!settingsSheetSections(sheet, member).some((section) => section.id === 'sync-reminders'),
@@ -3087,7 +3094,7 @@ test('R14: die Versionsnummer steht nicht mehr unter der Wortmarke', async () =>
   const router = routerSource();
   assert.doesNotMatch(router, /className = 'nav-sidebar__version'/, 'keine Versionszeile in der Seitenleiste');
   assert.match(router, /changelog\.currentVersion/, 'die Neuigkeiten nennen die installierte Version');
-  const system = await readFile(new URL('../public/settings/pages/admin-system.js', import.meta.url), 'utf8');
+  const system = await readFile(new URL('../public/settings/pages/admin-system.ts', import.meta.url), 'utf8');
   assert.match(system, /settings\.systemVersionValue/, 'das Blatt System nennt sie ebenfalls');
 });
 
@@ -3190,7 +3197,7 @@ test('R14: ein Feed ist ein Schalter, kein Primaerknopf', async () => {
 // ("Alex Johnson Loeschen"). Jetzt: Blatt-Dialog mit Kanon-Fuss, geteilte Liste,
 // Objektnamen aus common.*Named.
 test('R14: Familie legt im Blatt-Dialog an, Fuss [Abbrechen][Primaer], Zeilen mit Haarlinien', async () => {
-  const src = await readFile(new URL('../public/settings/pages/admin-family.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../public/settings/pages/admin-family.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /settings-card--hidden/, 'kein Inline-Formular, das auf- und zugeklappt wird');
   for (const [fn, cancel, submit] of [
     ['addMemberFormHtml', 'cancel-add-member', "t('settings.createMember')"],
@@ -3241,7 +3248,7 @@ test('R14: Familie legt im Blatt-Dialog an, Fuss [Abbrechen][Primaer], Zeilen mi
 // eigenen Modus-Umschalter (.perm-modeswitch) neben dem Kanon-Umschalter, den
 // Design und Wochenstart zeigen.
 test('R14: der Modus der Rechte ist der Kanon-Umschalter .segmented', async () => {
-  const src = await readFile(new URL('../public/settings/pages/admin-permissions.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../public/settings/pages/admin-permissions.ts', import.meta.url), 'utf8');
   assert.match(src, /<div class="segmented settings-segmented perm-mode" role="tablist"/);
   assert.match(src, /class="segmented__item is-active" role="tab" aria-selected="true" data-mode="role"/);
   assert.match(src, /attachSegmentIndicator\(modeSwitch\)/, 'die gleitende Kapsel bleibt');
@@ -3344,7 +3351,7 @@ test('R16: ein Blatt mit mehr als drei Abschnitten fuehrt Sprungmarken auf seine
   const admin = { id: 1, role: 'admin', is_admin: true };
   const sheet = (id) => SETTINGS_LEAVES.find((entry) => entry.id === id);
 
-  const calendar = settingsSheetJumpTargets(sheet('module-calendar'), admin);
+  const calendar = settingsSheetJumpTargets(/** @type {any} */ (sheet('module-calendar')), admin);
   assert.deepEqual(calendar.map((target) => target.id),
     ['personal-calendar', 'personal-calendar-subscriptions', 'personal-feeds', 'feed-birthdays', 'modules-calendar'],
     'in der Reihenfolge des Blatts: erst "Fuer mich", dann der Haushalt');
@@ -3354,10 +3361,10 @@ test('R16: ein Blatt mit mehr als drei Abschnitten fuehrt Sprungmarken auf seine
   // Drei Abschnitte sind ein Blick, keine Navigation.
   const tasks = sheet('module-tasks');
   assert.equal(settingsSheetSections(tasks, admin).length, 3);
-  assert.deepEqual(settingsSheetJumpTargets(tasks, admin), []);
+  assert.deepEqual(settingsSheetJumpTargets(/** @type {any} */ (tasks), admin), []);
   // Was ein Mitglied nicht sieht, zaehlt nicht mit und steht nicht in den Marken.
   const member = { id: 2, role: 'member', is_admin: false };
-  const memberTargets = settingsSheetJumpTargets(sheet('module-calendar'), member);
+  const memberTargets = settingsSheetJumpTargets(/** @type {any} */ (sheet('module-calendar')), member);
   assert.ok(memberTargets.every((target) => settingsSheetSections(sheet('module-calendar'), member).some((s) => s.id === target.id)));
 });
 
@@ -3592,7 +3599,7 @@ function probeSheets() {
         const host = sheetProbeContainer(section.props?.part);
         try {
           const module = await section.loader();
-          await module.render(host, { user: { id: 1, role: 'admin', is_admin: true }, query: new URLSearchParams() });
+          await module.render(/** @type {any} */ (host), { user: { id: 1, role: 'admin', is_admin: true }, query: new URLSearchParams() });
         } catch {
           // Nach dem Zeichnen an einer Attrappe gescheitert: das Markup steht.
         }
@@ -3845,7 +3852,7 @@ test('R19: Wand-Modus und Bildschirmschoner stehen im Blatt "Dieses Geraet"', as
 // Kueche (Schritt 5) und E-Mail (SMTP). Die Liste waechst je umgestelltem Blatt.
 test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // Die Kueche bleibt hier aussen vor: ihre Anbieter-Dialoge tragen zu Recht Felder unter Etiketten.
-  for (const file of ['admin-email.js']) {
+  for (const file of ['admin-email.ts']) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.match(src, /settingRowHtml\(/, `${file}: Zeilen im Traeger`);
     assert.doesNotMatch(src, /class="form-group"/, `${file}: keine gestapelten Felder mehr`);
@@ -3882,8 +3889,8 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // DMS, Speicher, API-Zugriff, Modul installieren, App-Name, Schichtplan- und
   // Aufgaben-Vorgaben, Feiertage, Wetter-Standort.
   const sheets = [
-    'pages/admin-backup.js', 'backup-key.ts', 'pages/admin-immich.js', 'pages/documents-dms.js',
-    'pages/documents-storage.js', 'pages/admin-api.js', 'pages/modules-install.js', 'pages/admin-system.js',
+    'pages/admin-backup.ts', 'backup-key.ts', 'pages/admin-immich.ts', 'pages/documents-dms.js',
+    'pages/documents-storage.js', 'pages/admin-api.ts', 'pages/modules-install.js', 'pages/admin-system.ts',
     'pages/personal-schedule.js', 'pages/personal-tasks.js', 'pages/modules-calendar.js', 'weather-location.ts',
   ];
   for (const file of sheets) {
@@ -3939,11 +3946,11 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // Die Dialoge der Einstellungen sprechen denselben Dialekt (Dialog-Traeger
   // `.form-rows`): CalDAV, CardDAV, Kalender-Abo, Rezeptdienste, Wandtablett,
   // Familie. Ausgenommen ist nur der Kopf mit Bild (Mitglied bearbeiten).
-  for (const file of ['sync-calendar.js', 'sync-contacts.js', 'personal-calendar-subscriptions.js', 'modules-kitchen.js', 'admin-displays.js']) {
+  for (const file of ['sync-calendar.js', 'sync-contacts.js', 'personal-calendar-subscriptions.js', 'modules-kitchen.js', 'admin-displays.ts']) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /class="form-group/, `${file}: keine gestapelten Felder mehr`);
   }
-  const family = await readFile(new URL('../public/settings/pages/admin-family.js', import.meta.url), 'utf8');
+  const family = await readFile(new URL('../public/settings/pages/admin-family.ts', import.meta.url), 'utf8');
   const head = family.slice(family.indexOf('<div class="settings-profile-editor">'), family.indexOf('${caregiverIds === null'));
   assert.ok(head.length > 0, 'Vorbedingung: der Kopf mit Bild steht im Bearbeiten-Dialog');
   assert.doesNotMatch(family.replace(head, ''), /class="form-group/, 'Familie: ausser dem Kopf mit Bild keine gestapelten Felder');
@@ -4429,7 +4436,7 @@ test('calendar feed birthday switch persists changes and restores its visual sta
   try {
     globalThis.__apiStub = { get: async () => ({ data: { url: 'https://example.test/feed/calendar/token.ics', includeBirthdays: true } }),
       put: async (path, body) => { writes.push([path, body]); } };
-    await render(host);
+    await render(/** @type {any} */ (host));
     assert.match(html, /id="feed-include-birthdays"/);
     input.checked = false;
     await input.change({ currentTarget: input });
@@ -4519,7 +4526,7 @@ test('#1997: Rezeptquellen - Konto anlegen und Link aendern schliessen nur mit d
     querySelectorAll: () => [],
   };
   const WEGE = [
-    ['Konto anlegen', () => dialog(() => { kitchen.bindProviderAddButton(container); klicks.click(); }, '#recipe-provider-add-form', {
+    ['Konto anlegen', () => dialog(() => { kitchen.bindProviderAddButton(/** @type {any} */ (container)); klicks.click(); }, '#recipe-provider-add-form', {
       '#recipe-provider-select': { value: 'mealie' }, '#recipe-provider-name': { value: 'Kueche' },
       '#recipe-provider-url': { value: 'https://mealie.example' }, '#recipe-provider-external-url': { value: '' },
       '#recipe-provider-token': { value: 'test-token' },
@@ -4601,7 +4608,7 @@ test('#1909: Rezeptdienst anlegen und Link aendern - der Satz zum Fall, sonst de
     querySelectorAll: () => [],
   };
   let nachgeladen = 0;
-  const anlegen = () => dialog(() => { kitchen.bindProviderAddButton(container); klicks.click(); }, '#recipe-provider-add-form', '#recipe-provider-add-error', {
+  const anlegen = () => dialog(() => { kitchen.bindProviderAddButton(/** @type {any} */ (container)); klicks.click(); }, '#recipe-provider-add-form', '#recipe-provider-add-error', {
     '#recipe-provider-select': { value: 'mealie' }, '#recipe-provider-name': { value: 'Kueche' },
     '#recipe-provider-url': { value: 'https://mealie.example' }, '#recipe-provider-external-url': { value: '' },
     '#recipe-provider-token': { value: 'test-token' },
@@ -4692,7 +4699,7 @@ test('#1909: die Karte eines Rezeptdienstes - Sync, Aktivieren und Loeschen sage
     const erzeuge = globalThis.document.createElement;
     globalThis.document.createElement = (tag) => { const el = erzeuge(tag); gebaut.push(el); return el; };
     try {
-      kitchen.renderProviderAccount(new MiniElement('div'), {
+      kitchen.renderProviderAccount(/** @type {any} */ (new MiniElement('div')), {
         id: 7, provider: 'mealie', name: 'Kueche', baseUrl: 'https://mealie.example', enabled: 1, lastSync: null, lastError: null, recipeCount: 3,
       }, refresh);
     } finally {
@@ -4761,7 +4768,7 @@ test('#1909: die Karte eines Rezeptdienstes sagt die Ursache des letzten Fehlsch
   const ROH = 'getaddrinfo ENOTFOUND mealie.internal';
   const karte = (felder) => {
     const container = new MiniElement('div');
-    kitchen.renderProviderAccount(container, {
+    kitchen.renderProviderAccount(/** @type {any} */ (container), {
       id: 7, provider: 'mealie', name: 'Kueche', baseUrl: 'https://mealie.example', enabled: 1,
       lastSync: '2026-10-19T08:00:00Z', recipeCount: 3, lastError: ROH, ...felder,
     }, async () => {});
@@ -4862,13 +4869,13 @@ test('#1997: Synchronisation und Kalender-Abo schliessen nur mit dem Kontext von
   };
   const ABO = { id: 4, name: 'Feiertage', color: '#123456', shared: 0, default_assignee_user_id: null };
   const WEGE = [
-    ['CalDAV-Konto anlegen', () => dialog(() => { syncCalendar.bindCalDAVAddButton(container, { role: 'admin' }); klicks.click(); }, '#caldav-add-form:submit', {
+    ['CalDAV-Konto anlegen', () => dialog(() => { syncCalendar.bindCalDAVAddButton(/** @type {any} */ (container), { role: 'admin' }); klicks.click(); }, '#caldav-add-form:submit', {
       '#caldav-name': { value: 'Kalender' }, '#caldav-url': { value: 'https://dav.example' },
       '#caldav-username': { value: 'ada' }, '#caldav-password': { value: 'test-passwort' },
     })],
     ['CardDAV-Konto anlegen', () => dialog(() => syncContacts.openAccountModal(null, async () => {}), '#cardav-account-form:submit', CARDDAV)],
     ['CardDAV-Konto aendern', () => dialog(() => syncContacts.openAccountModal(KONTO, async () => {}), '#cardav-account-form:submit', CARDDAV)],
-    ['Kalender-Abo aendern', () => dialog(() => icsSubs.openIcsEditModal(container, ABO, [ABO], { id: 1 }), '#ics-edit-form:submit', {
+    ['Kalender-Abo aendern', () => dialog(() => icsSubs.openIcsEditModal(/** @type {any} */ (container), ABO, [ABO], { id: 1 }), '#ics-edit-form:submit', {
       '#ics-edit-name': { value: 'Feiertage' }, '#ics-edit-color': { value: '#123456' },
     })],
   ];
@@ -5316,11 +5323,11 @@ test('R22 D13: lange Erklaerungen vor dem ersten Feld - Kern vorn, der Rest hint
     'der Rest liegt in einem nativen details, der summary zuerst, mit Richtungspfeil');
   assert.match(html, /<div class="settings-hint-fold__body"><p class="form-hint">Rest<\/p><\/div>/);
 
-  const displays = await readFile(new URL('../public/settings/pages/admin-displays.js', import.meta.url), 'utf8');
+  const displays = await readFile(new URL('../public/settings/pages/admin-displays.ts', import.meta.url), 'utf8');
   assert.match(displays, /hintFoldHtml\(\{\s*lead: t\('settings\.displaysLead'\),\s*moreHtml: `<p class="form-hint">\$\{esc\(t\('settings\.displaysMore'\)\)\}<\/p>\s*<p class="form-hint" id="display-areas-hint" hidden><\/p>/,
     'Wandtabletts: zwei Saetze vorn, Uebersicht/Wand-Modus und die Bereiche im Aufklapper');
   assert.doesNotMatch(displays, /displaysHint|style="margin/, 'kein Sieben-Zeilen-Absatz und keine Inline-Abstaende mehr');
-  const api = await readFile(new URL('../public/settings/pages/admin-api.js', import.meta.url), 'utf8');
+  const api = await readFile(new URL('../public/settings/pages/admin-api.ts', import.meta.url), 'utf8');
   assert.match(api, /hintFoldHtml\(\{\s*lead: t\('settings\.apiTokensHint'\),\s*moreHtml: `<p class="form-hint">\$\{esc\(t\('settings\.apiTokensMcpHint'\)\)\}<\/p>`/,
     'API-Zugriff: der MCP-Absatz liegt im Aufklapper');
   assert.doesNotMatch(api, /form-hint" style=/);
@@ -5344,13 +5351,13 @@ test('R22 D13: Wetter und Wand verweisen gegenseitig auf ihren zweiten Ort (nur 
   assert.match(personalWeather, /\$\{admin \? `<p class="form-hint settings-group__footer" id="pweather-household">\s*\$\{esc\(t\('settings\.weatherHouseholdLinkHint'\)\)\}\s*<a href="\/settings\/admin\/integrations\?section=admin-weather" id="pweather-household-link">\$\{esc\(t\('settings\.pageIntegrations'\)\)\}<\/a>/,
     'Mein Wetter -> Fotos und Wetter (Abschnitt Wetter), nur fuer Admins');
   assert.match(personalWeather, /renderPage\(container, prefs, \{ admin: user\?\.role === 'admin' \}\)/);
-  const adminWeather = await read('admin-weather.js');
+  const adminWeather = await read('admin-weather.ts');
   assert.match(adminWeather, /<a href="\/settings\/personal\/weather" id="weather-personal-link">\$\{esc\(t\('settings\.pageWeather'\)\)\}<\/a>/,
     'Fotos und Wetter -> Mein Wetter');
   const appearance = await read('personal-appearance.js');
   assert.match(appearance, /\$\{options\.isAdmin \? `<p class="form-hint settings-group__footer" id="wall-displays">\s*\$\{esc\(t\('settings\.wallDisplaysLinkHint'\)\)\}\s*<a href="\/settings\/admin\/displays" id="wall-displays-link">/,
     'Dieses Geraet (Wand-Modus) -> Wandtabletts, nur fuer Admins');
-  const displays = await read('admin-displays.js');
+  const displays = await read('admin-displays.ts');
   assert.match(displays, /<a href="\/settings\/personal\/device" id="display-wall-mode-link">\$\{esc\(t\('settings\.pageDevice'\)\)\}<\/a>/,
     'Wandtabletts -> Dieses Geraet (Wand-Modus)');
   // Die Ziele sind echte Blaetter bzw. ein echter Abschnitt.
@@ -5402,7 +5409,7 @@ test('R23: Kalender-Synchronisation als eigenes Blatt, Prosa hoechstens ein bis 
   assert.equal(sync?.path, '/settings/modules/calendar-sync');
   assert.equal(sync.moduleStatus, false, 'keine zweite Zeile "Kalender ist eingeschaltet"');
   assert.deepEqual(settingsSheetSections(sync, admin).map((s) => s.id), ['sync-calendar']);
-  for (const [file, key] of [['modules-active.js', 'activeModulesHint'], ['admin-permissions.js', 'permIntro'], ['sync-calendar.js', 'sync.backfillDescription']]) {
+  for (const [file, key] of [['modules-active.js', 'activeModulesHint'], ['admin-permissions.ts', 'permIntro'], ['sync-calendar.js', 'sync.backfillDescription']]) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.match(src, new RegExp(`hintFoldHtml\\(\\{ lead: t\\('settings\\.${key.replace('.', '\\.')}'\\), moreHtml: \`<p>\\$\\{esc\\(t\\('settings\\.${key.replace('.', '\\.')}More'\\)\\)\\}</p>\``), `${file}: der Rest steht hinter "Mehr dazu"`);
   }
@@ -5524,7 +5531,7 @@ test('#2166: Darstellung - Waehrung und Zone stehen kurz in der Auswahl, voll vo
   globalThis.document = fakeDocument();
   // A stand-in for the select: the test needs only appendChild.
   try { appendCurrencyOptions(/** @type {HTMLSelectElement} */ (/** @type {unknown} */ (select)), 'AED'); } finally { globalThis.document = prevDoc; }
-  assert.equal(select.children.find((o) => o.value === 'AED').textContent, `AED - ${name('en', 'AED')}`);
+  assert.equal(/** @type {any} */ (select.children.find((o) => o.value === 'AED')).textContent, `AED - ${name('en', 'AED')}`);
 
   // Die Hinweiszeile folgt der Auswahl: beim Wechsel sofort, beim
   // Zuruecksetzen nach einem Fehler und wenn die Region die Waehrung setzt.

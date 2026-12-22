@@ -570,17 +570,17 @@ const FRONTEND_CALLS = [
   ['modules-install.js zip', 'POST', '/api/v1/modules', '/install/zip', { query: {} }],
   ['modules-install.js zip retry', 'POST', '/api/v1/modules', '/install/zip', { query: { overwrite: '1', path: 'packages/a' } }],
   ['extension-i18n.js asset', 'GET', '/api/v1/modules', '/assets/:id/{*assetPath}', { params: { id: 'weather-plus', assetPath: ['locales', 'de.json'] } }],
-  // public/settings/pages/admin-permissions.js, admin-family.js, admin-api.js
-  ['admin-permissions.js catalog', 'GET', '/api/v1/permissions', '/catalog', {}],
-  ['admin-permissions.js role', 'GET', '/api/v1/permissions', '/role/:familyRole', { params: { familyRole: 'child' } }],
-  ['admin-permissions.js member', 'GET', '/api/v1/permissions', '/user/:userId', { params: { userId: '5' } }],
-  ['admin-permissions.js save role', 'PUT', '/api/v1/permissions', '/role/:familyRole', { params: { familyRole: 'child' }, body: { modules: { tasks: 'read', 'ext:weather-plus': 'none' }, widgets: { 'weather-plus:now': 'allow' }, capabilities: { notes_edit_others: 'none' } } }],
-  ['admin-permissions.js save member', 'PUT', '/api/v1/permissions', '/user/:userId', { params: { userId: '5' }, body: { modules: {}, widgets: {}, capabilities: {} } }],
-  // public/settings/pages/admin-email.js through public/api.js
-  ['admin-email.js load', 'GET', '/api/v1/email', '/config', {}],
-  ['admin-email.js save', 'PUT', '/api/v1/email', '/config', { body: { host: 'smtp.example', secure: 'starttls', user: 'me', fromAddress: 'yuvomi@nas', fromName: 'Yuvomi', port: 587, pass: 'secret' } }],
-  ['admin-email.js save all env-locked', 'PUT', '/api/v1/email', '/config', { body: {} }],
-  ['admin-email.js test', 'POST', '/api/v1/email', '/test', { body: {} }],
+  // public/settings/pages/admin-permissions.ts, admin-family.ts, admin-api.ts
+  ['admin-permissions.ts catalog', 'GET', '/api/v1/permissions', '/catalog', {}],
+  ['admin-permissions.ts role', 'GET', '/api/v1/permissions', '/role/:familyRole', { params: { familyRole: 'child' } }],
+  ['admin-permissions.ts member', 'GET', '/api/v1/permissions', '/user/:userId', { params: { userId: '5' } }],
+  ['admin-permissions.ts save role', 'PUT', '/api/v1/permissions', '/role/:familyRole', { params: { familyRole: 'child' }, body: { modules: { tasks: 'read', 'ext:weather-plus': 'none' }, widgets: { 'weather-plus:now': 'allow' }, capabilities: { notes_edit_others: 'none' } } }],
+  ['admin-permissions.ts save member', 'PUT', '/api/v1/permissions', '/user/:userId', { params: { userId: '5' }, body: { modules: {}, widgets: {}, capabilities: {} } }],
+  // public/settings/pages/admin-email.ts through public/api.js
+  ['admin-email.ts load', 'GET', '/api/v1/email', '/config', {}],
+  ['admin-email.ts save', 'PUT', '/api/v1/email', '/config', { body: { host: 'smtp.example', secure: 'starttls', user: 'me', fromAddress: 'yuvomi@nas', fromName: 'Yuvomi', port: 587, pass: 'secret' } }],
+  ['admin-email.ts save all env-locked', 'PUT', '/api/v1/email', '/config', { body: {} }],
+  ['admin-email.ts test', 'POST', '/api/v1/email', '/test', { body: {} }],
   ['api.js test with recipient', 'POST', '/api/v1/email', '/test', { body: { to: 'me@example' } }],
   // public/pages/dashboard.js and public/settings/weather-location.ts
   ['dashboard.js weather', 'GET', '/api/v1/weather', '/', { query: { lang: 'de' } }],

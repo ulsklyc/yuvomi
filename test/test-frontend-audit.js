@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsShellSource, routerFiles, routerSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsLeafSource, settingsShellSource, routerFiles, routerSource } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
@@ -31,7 +31,7 @@ const folderPage = (path) => {
 };
 const read = (path) => {
   const page = folderPage(path);
-  return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
+  return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : path.startsWith('../public/settings/pages/') ? settingsLeafSource(path) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
 };
 /**
  * One top-level function of a page folder read as a whole: from its signature to the next
@@ -319,7 +319,7 @@ const LATE_MODAL_BESTAND = {
     'pages/split-expenses.js': 0,
     'pages/tasks.js': 0,
     'pages/waste.js': 0,
-    'settings/pages/admin-family.js': 0,
+    'settings/pages/admin-family.ts': 0,
     'settings/pages/modules-health.js': 0,
     'settings/pages/modules-kitchen.js': 0,
     'settings/pages/personal-calendar-subscriptions.js': 0,
@@ -336,7 +336,7 @@ const LATE_MODAL_BESTAND = {
     'pages/shopping.js': 0,
     'pages/split-expenses.js': 0,
     'pages/waste.js': 0,
-    'settings/pages/admin-family.js': 0,
+    'settings/pages/admin-family.ts': 0,
   },
   // #2134: confirmModal() geht durch openModal() und verdraengt genauso, was
   // im Slot liegt - als Fehlermeldung nach einer gescheiterten Anfrage oder
@@ -2478,11 +2478,11 @@ test('documents-dms leaf owns DMS account management (Paperless + Papra)', () =>
 
 test('administration-domain leaves exist and export async render functions', () => {
   const files = [
-    '../public/settings/pages/admin-family.js',
-    '../public/settings/pages/admin-api.js',
-    '../public/settings/pages/admin-backup.js',
-    '../public/settings/pages/admin-weather.js',
-    '../public/settings/pages/admin-system.js',
+    '../public/settings/pages/admin-family.ts',
+    '../public/settings/pages/admin-api.ts',
+    '../public/settings/pages/admin-backup.ts',
+    '../public/settings/pages/admin-weather.ts',
+    '../public/settings/pages/admin-system.ts',
   ];
 
   for (const file of files) {
@@ -2503,7 +2503,7 @@ test('administration-domain leaves exist and export async render functions', () 
 });
 
 test('admin-family leaf owns family member + role management lazily', () => {
-  const source = read('../public/settings/pages/admin-family.js');
+  const source = read('../public/settings/pages/admin-family.ts');
 
   // Users are fetched only when the leaf is active, via the auth helper.
   assert.match(source, /auth\.getUsers\(\)/);
@@ -2523,14 +2523,14 @@ test('admin-family leaf owns family member + role management lazily', () => {
 });
 
 test('permission summary compares capability access with each catalog default', () => {
-  const source = read('../public/settings/pages/admin-permissions.js');
+  const source = read('../public/settings/pages/admin-permissions.ts');
   assert.match(source, /isPermissionDeviation\(item, access\)/);
   assert.match(source, /accessShort\(access\)/);
   assert.doesNotMatch(source, /effectiveCapabilityAccess\(item\) === 'allow'/);
 });
 
 test('admin-api leaf owns API token lifecycle with one-time secret display', () => {
-  const source = read('../public/settings/pages/admin-api.js');
+  const source = read('../public/settings/pages/admin-api.ts');
 
   assert.match(source, /api\.get\('\/auth\/api-tokens'\)/);
   assert.match(source, /api\.post\('\/auth\/api-tokens'/);
@@ -2546,7 +2546,7 @@ test('admin-api leaf owns API token lifecycle with one-time secret display', () 
 });
 
 test('admin-backup leaf owns database + WebDAV backup without document storage', () => {
-  const source = read('../public/settings/pages/admin-backup.js');
+  const source = read('../public/settings/pages/admin-backup.ts');
 
   assert.match(source, /\/api\/v1\/backup\/database/);
   assert.match(source, /api\.rawPost\('\/backup\/restore'/);
@@ -2600,8 +2600,8 @@ test('beide Wetter-Blätter rendern dasselbe Standortformular', () => {
     .filter((path) => /function requestLocation\(/.test(read(path)));
   assert.deepEqual(owners, ['../public/settings/weather-location.ts']);
 
-  for (const leaf of ['admin-weather', 'personal-weather']) {
-    const source = read(`../public/settings/pages/${leaf}.js`);
+  for (const leaf of ['admin-weather.ts', 'personal-weather.js']) {
+    const source = read(`../public/settings/pages/${leaf}`);
     assert.match(source, /weatherLocationFieldsHtml\(\{/, `${leaf} muss das geteilte Formular rendern`);
     assert.match(source, /bindWeatherLocationEvents\(container, SCOPE\)/);
     assert.match(source, /hasValidWeatherCoords\(location\.lat, location\.lon\)/);
@@ -2610,7 +2610,7 @@ test('beide Wetter-Blätter rendern dasselbe Standortformular', () => {
 });
 
 test('admin-weather leaf owns the household default location', () => {
-  const source = read('../public/settings/pages/admin-weather.js');
+  const source = read('../public/settings/pages/admin-weather.ts');
 
   assert.match(source, /HOUSEHOLD_WEATHER_SCOPE as SCOPE/);
   assert.match(source, /weather_provider: 'open-meteo'/);
@@ -2627,7 +2627,7 @@ test('admin-weather leaf owns the household default location', () => {
 });
 
 test('admin-system leaf owns the app name next to the read-only version rows', () => {
-  const source = read('../public/settings/pages/admin-system.js');
+  const source = read('../public/settings/pages/admin-system.ts');
 
   assert.match(source, /api\.get\('\/version'\)/);
   assert.match(source, /settings\.systemVersionLabel/);
@@ -3093,9 +3093,9 @@ test('wer die Zahl der Mitleser aendert, holt othersCanRead nach', () => {
   // gruen, wenn man die Auffrischung allein aus dem Loesch-Pfad entfernte,
   // obwohl das der eigene, zweite Fall ist (gegengeprueft: 397 pass).
   const STELLEN = [
-    { datei: '../public/settings/pages/admin-displays.js', was: 'Display anlegen', ruf: /api\.post\('\/displays'/ },
-    { datei: '../public/settings/pages/admin-displays.js', was: 'Display loeschen', ruf: /api\.delete\(`\/displays\// },
-    { datei: '../public/settings/pages/admin-permissions.js', was: 'Rechte speichern', ruf: /api\.put\(url/ },
+    { datei: '../public/settings/pages/admin-displays.ts', was: 'Display anlegen', ruf: /api\.post\('\/displays'/ },
+    { datei: '../public/settings/pages/admin-displays.ts', was: 'Display loeschen', ruf: /api\.delete\(`\/displays\// },
+    { datei: '../public/settings/pages/admin-permissions.ts', was: 'Rechte speichern', ruf: /api\.put\(url/ },
     { datei: '../public/pages/housekeeping.js', was: 'Hauspersonal anlegen', ruf: /api\.post\('\/housekeeping\/worker'/ },
   ];
   const fehlend = [];
@@ -12065,7 +12065,7 @@ test('jedes Settings-Blatt importiert die geteilten Helfer, die es aufruft', () 
 // umschalter und 34x30px-Zugriffsstufen, deren Klartext nur im `title` stand -
 // und `title` erscheint auf Touch nie (Critique 2026-07-27).
 test('Rechtevergabe ist auf dem Telefon beschriftet und mit dem Finger bedienbar', () => {
-  const source = read('../public/settings/pages/admin-permissions.js');
+  const source = read('../public/settings/pages/admin-permissions.ts');
   // R24 (E11): die Stufe ist der WERT der Zeile - eine randlose Auswahl rechts
   // in der Optionszeile der Einstellungen (settingRowHtml). Das Wort steht in
   // jeder Breite, denn der Wert IST das Wort; der zugaengliche Name ist das
@@ -12088,7 +12088,7 @@ test('Rechtevergabe ist auf dem Telefon beschriftet und mit dem Finger bedienbar
 // Beide Ladepfade schrieben den Fehler nur in die Konsole (Critique
 // 2026-07-27), waehrend admin-system es nebenan richtig machte.
 test('admin-backup sagt bei Ladefehlern, dass der Stand unbekannt ist', () => {
-  const source = read('../public/settings/pages/admin-backup.js');
+  const source = read('../public/settings/pages/admin-backup.ts');
   assert.match(source, /import \{[\s\S]*?createRetryState[\s\S]*?\} from '\/settings\/components\.ts'/);
 
   // Kein catch darf nur noch loggen.
@@ -12120,7 +12120,7 @@ test('admin-backup sagt bei Ladefehlern, dass der Stand unbekannt ist', () => {
 // aus dem es von Hand markiert werden musste - der riskanteste Moment der
 // Oberflaeche hatte die schwaechste Behandlung (Critique 2026-07-27).
 test('das einmalig sichtbare API-Token laesst sich kopieren', () => {
-  const source = read('../public/settings/pages/admin-api.js');
+  const source = read('../public/settings/pages/admin-api.ts');
   assert.match(source, /id="api-token-copy"/);
   assert.match(source, /settings\.apiTokenCopy/);
   assert.match(source, /navigator\.clipboard\.writeText\(value\)/);
@@ -12210,7 +12210,7 @@ test('settings.css haelt Zeilenlaenge, Token-Disziplin und keine toten Regeln', 
 
   // Design-Werte gehoeren nicht ins JS. Die Tonlagen stehen seit 2026-09-24
   // mit `.form-hint` in layout.css (siehe den Guard darunter).
-  const backup = read('../public/settings/pages/admin-backup.js');
+  const backup = read('../public/settings/pages/admin-backup.ts');
   assert.ok(!/\.style\.(opacity|color)\s*=/.test(backup), 'Tone/Opazitaet ueber Klassen, nicht inline');
   assert.match(read('../public/styles/layout.css'), /\.form-hint--success \{ color: var\(--color-success\); \}/);
   // Die Regel fuer gesperrte Felder stand hier (`.settings-page
@@ -12423,8 +12423,8 @@ test('Avatar-Initialen waehlen die lesbare Textfarbe', async () => {
   assert.equal(contrastRatio('#fff', '#000000'), contrastRatio('#ffffff', '#000000'));
 
   // Und die Blaetter muessen die Utility auch benutzen.
-  for (const leaf of ['admin-family', 'personal-account', 'admin-permissions']) {
-    const source = read(`../public/settings/pages/${leaf}.js`);
+  for (const leaf of ['admin-family.ts', 'personal-account.js', 'admin-permissions.ts']) {
+    const source = read(`../public/settings/pages/${leaf}`);
     assert.match(source, /import \{ prefersInkText \} from '\/utils\/contrast\.(?:js|ts)'/, `${leaf} importiert sie nicht`);
     assert.match(source, /prefersInkText\(/, `${leaf} ruft sie nicht auf`);
   }
@@ -12889,11 +12889,11 @@ test('kein Nutzer des Category-Managers verschluckt den Fehler seiner Auffrischu
 // zurueckgespielten Backup ist das keine zulaessige Antwort.
 test('die schwersten Settings-Dialoge bleiben als gefaehrlich markiert', () => {
   const dialoge = [
-    ['admin-family.js', 'settings.removeMemberConfirm', 'settings.removeMemberConfirmDetail'],
-    ['admin-family.js', 'settings.invites.revokeConfirm', 'settings.invites.revokeConfirmDetail'],
-    ['admin-api.js', 'settings.apiTokenRevokeConfirm', 'settings.apiTokenRevokeDetail'],
-    ['admin-permissions.js', 'settings.permResetConfirm', 'settings.permResetConfirmDetail'],
-    ['admin-backup.js', 'settings.backupRestoreConfirm', 'settings.backupRestoreDetail'],
+    ['admin-family.ts', 'settings.removeMemberConfirm', 'settings.removeMemberConfirmDetail'],
+    ['admin-family.ts', 'settings.invites.revokeConfirm', 'settings.invites.revokeConfirmDetail'],
+    ['admin-api.ts', 'settings.apiTokenRevokeConfirm', 'settings.apiTokenRevokeDetail'],
+    ['admin-permissions.ts', 'settings.permResetConfirm', 'settings.permResetConfirmDetail'],
+    ['admin-backup.ts', 'settings.backupRestoreConfirm', 'settings.backupRestoreDetail'],
   ];
 
   for (const [datei, confirmKey, detailKey] of dialoge) {
@@ -16791,8 +16791,8 @@ test('ein Modul fuehrt EIN Zeichen, und die Zuordnung steht an einer Stelle', ()
   const moduleOrder = read('../public/shell/module-order.ts');
   assert.doesNotMatch(moduleOrder, /icon:/,
     'BUILT_IN_MODULES/KITCHEN_CHILD_ICONS fuehren wieder eigene Zeichen - das war die vierte Abschrift');
-  for (const leaf of ['modules-active', 'modules-navigation']) {
-    assert.match(read(`../public/settings/pages/${leaf}.js`), /MODULE_ICON/,
+  for (const leaf of ['modules-active.js', 'modules-navigation.js']) {
+    assert.match(read(`../public/settings/pages/${leaf}`), /MODULE_ICON/,
       `${leaf} holt die Modulzeichen aus MODULE_ICON`);
   }
 });
@@ -17201,7 +17201,7 @@ test('the early screensaver delay in theme-init.js does not drift from utils/scr
 /**
  * EIN FELD TRAEGT EINE KLASSE, DIE ES GIBT.
  *
- * `settings/admin-api.js` und `settings/personal-calendar.js` bauten ihr
+ * `settings/admin-api.ts` und `settings/personal-calendar.js` bauten ihr
  * `<select>` mit `class="form-select"` - einem Namen, den kein Stylesheet je
  * definiert hat. Die Felder daneben (`class="form-input"`) trugen das
  * Feldmaterial, die Selects fielen auf die Browservorgabe zurueck und standen
@@ -20155,7 +20155,7 @@ test('ein Handler, der bei offenem Dialog asynchron rendert, zieht den Fokus nac
           //
           // Eine fruehere Fassung verlangte, dass das `openModal({` TEXTLICH vor
           // dem `await` steht. Das stellte zwar den Fehlalarm an
-          // `openEditMemberModal` in admin-family.js ab - dort bereitet das
+          // `openEditMemberModal` in admin-family.ts ab - dort bereitet das
           // `await` den Dialog wirklich nur vor -, schloss aber die haeufigste
           // Bauart mit aus: den Rueckruf zuerst deklarieren, dann uebergeben.
           //
@@ -21081,7 +21081,7 @@ test('die Achsenschrift einer CHART-Flaeche skaliert nicht mit dem Diagramm', ()
  * force, statt ein Formular wegzublenden. Die Form haelt
  * test-settings-navigation.js ("R14: Familie legt im Blatt-Dialog an"). */
 test('Familie: Mitglied und Einladung oeffnen einen Dialog, der Knopf bleibt Fokusziel', () => {
-  const src = read('../public/settings/pages/admin-family.js');
+  const src = read('../public/settings/pages/admin-family.ts');
   assert.doesNotMatch(src, /id="add-member-form-card"|id="add-invite-form-card"/, 'kein Inline-Formular mehr');
   assert.match(src, /addMemberBtn\.addEventListener\('click', \(\) => openAddMemberModal\(/);
   assert.doesNotMatch(src, /addMemberBtn\.hidden = true|addBtn\.hidden = true/, 'der Knopf verschwindet nicht - er ist das Ziel der Fokus-Rueckgabe');
@@ -22398,7 +22398,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
     'components/task-detail.ts', 'components/modal.js', 'pages/schedule.js',
     'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.js', 'pages/calendar.js',
-    'settings/pages/admin-immich.js', 'pages/dashboard.js', 'pages/meals.js', 'pages/pantry.js']) {
+    'settings/pages/admin-immich.ts', 'pages/dashboard.js', 'pages/meals.js', 'pages/pantry.js']) {
     assert.equal(SERVER_TEXT_OPEN.has(name), false, `${name} steht auf 0 und gehoert nicht in die Liste`);
   }
 });
@@ -22500,7 +22500,7 @@ const ERROR_MESSAGE_OPEN = new Map([]);
 // "Insufficient permissions"). Solche Texte kommen vom fremden Dienst oder
 // nennen die Einstellung und haben keine endliche Liste von Faellen.
 const TECHNICAL_DETAIL_SITES = new Map([
-  ['settings/pages/admin-backup.js', [2, 'Verbindungstest und Handlauf des WebDAV-Backups: Antwort des fremden Servers']],
+  ['settings/pages/admin-backup.ts', [2, 'Verbindungstest und Handlauf des WebDAV-Backups: Antwort des fremden Servers']],
   ['settings/pages/documents-storage.js', [5, 'WebDAV/Google Drive: Verbindungstest, Speichern und Trennen pruefen gegen den fremden Speicher und bestehende Dokumente']],
   ['settings/pages/sync-calendar.js', [5, 'Aktualisieren und Abgleich von CalDAV, Outlook, Apple, dazu das Verbinden eines CalDAV- oder Apple-Kontos (connectErrorSentence, ausser den Faellen aus CASE_MESSAGES): Antwort des fremden Servers']],
   ['settings/pages/sync-contacts.js', [1, 'CardDAV-Abgleich und Aktualisieren: connection_failed traegt die Antwort des fremden Servers']],
@@ -23505,7 +23505,7 @@ test('a starred label marks a required field, and a required field in a mixed fo
   const SINGLE_FIELD = new Set([
     'public/settings/pages/personal-account.js #two-factor-code', // nur der Code
     'public/settings/pages/personal-account.js #two-factor-confirm-code', // nur der Code
-    'public/settings/pages/admin-displays.js #display-name', // das Koppelformular hat nur den Namen
+    'public/settings/pages/admin-displays.ts #display-name', // das Koppelformular hat nur den Namen
     'public/pages/pair-display/index.ts #pair-code', // /pair fragt nur den Code (R24: der Stern dort war der einzige auf einer Zugangsseite)
     'public/pages/waste/occurrence-actions.ts #wmm-date', // Abholung verschieben: nur das neue Datum
   ]);

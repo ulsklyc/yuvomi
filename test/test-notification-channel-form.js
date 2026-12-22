@@ -60,6 +60,7 @@ function makeBlock(className, fields = []) {
 /**
  * Baut die Karte so, wie renderChannelList() sie erzeugt: die Bloecke aller
  * vier Anbieter liegen gleichzeitig im DOM, nur verschieden versteckt.
+ * @returns {any}
  */
 function makeForm(provider = 'gotify') {
   const fields = {
@@ -197,9 +198,9 @@ test('setBlockActive schaltet den ganzen Block, nicht ein benanntes Feld (#944)'
   const a = makeElement('', { tagName: 'input' });
   const b = makeElement('', { tagName: 'select' });
   const block = makeBlock('x', [a, b]);
-  setBlockActive(block, false);
+  setBlockActive(/** @type {any} */ (block), false);
   assert.deepEqual([block.hidden, a.disabled, b.disabled], [true, true, true]);
-  setBlockActive(block, true);
+  setBlockActive(/** @type {any} */ (block), true);
   assert.deepEqual([block.hidden, a.disabled, b.disabled], [false, false, false]);
   assert.doesNotThrow(() => setBlockActive(null, false), 'ein fehlender Block ist kein Fehler');
 });
@@ -219,7 +220,7 @@ test('R23: ohne Kanal zeigt die Liste den kompakten Leerzustand', async () => {
   const list = { replaceChildren: () => { html = ''; }, insertAdjacentHTML: (_pos, chunk) => { html += chunk; } };
   const restore = installMiniDom();
   try {
-    __test.renderChannelList({ querySelector: (sel) => (sel === '#notification-channel-list' ? list : null) }, []);
+    __test.renderChannelList(/** @type {any} */ ({ querySelector: (sel) => (sel === '#notification-channel-list' ? list : null) }), []);
   } finally {
     restore();
   }
@@ -245,7 +246,7 @@ test('ein Testversand ins private Netz nennt den Schalter, ein anderer Fehler de
     querySelector: (/** @type {string} */ sel) => (sel === '#notification-channel-status' ? status : null),
     addEventListener: (/** @type {string} */ type, /** @type {Function} */ fn) => { handlers[type] = fn; },
   };
-  await __test.setupChannelControls(container, { role: 'admin' });
+  await __test.setupChannelControls(/** @type {any} */ (container), { role: 'admin' });
   const form = { dataset: { channelId: '7' } };
   const button = { dataset: { action: 'test' }, disabled: false, closest: () => form };
   const clickTest = () => handlers.click({ target: { closest: (/** @type {string} */ sel) => (sel === 'button[data-action]' ? button : null) } });
@@ -284,7 +285,7 @@ test('ein Kanal mit privatem Ziel nennt beim Speichern den Schalter, ein anderer
     querySelector: (/** @type {string} */ sel) => (sel === '#notification-channel-status' ? status : null),
     addEventListener: (/** @type {string} */ type, /** @type {Function} */ fn) => { handlers[type] = fn; },
   };
-  await __test.setupChannelControls(container, { role: 'admin' });
+  await __test.setupChannelControls(/** @type {any} */ (container), { role: 'admin' });
   // Ein neuer Webhook-Kanal (ohne id: createChannel), so wie readChannelForm ihn liest.
   const form = {
     dataset: {},

@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createContactsMealsApp } from './contacts-meals-app.js';
+import { settingsLeafSource } from './page-files.js';
 
 let passed = 0, failed = 0;
 async function asyncTest(name, fn) {
@@ -26,7 +27,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlge
 console.log('\n[CardDAV-Konto-Lebenszyklus] Bearbeiten, Sammelschalter, sichtbare Sync-Fehler\n');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const pageSrc = readFileSync(path.join(here, '..', 'public/settings/pages/sync-contacts.js'), 'utf8');
+const pageSrc = settingsLeafSource('public/settings/pages/sync-contacts.js');
 const serviceSrc = readFileSync(path.join(here, '..', 'server/services/cardav-sync.js'), 'utf8');
 
 import { freshTestDbPath } from './tmp-db.js';

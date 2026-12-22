@@ -19,6 +19,52 @@ import {
   settingRowHtml,
   settingSwitchRowHtml,
 } from '/settings/components.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
+
+type BackupError = {
+  timestamp?: string;
+  reason?: string | null;
+  message?: string;
+  [key: string]: unknown;
+};
+
+type BackupSchedulerStatus = {
+  enabled?: boolean;
+  schedule?: string;
+  keepCount?: number;
+  lastBackup?: { timestamp?: string; success?: boolean; reason?: string } | null;
+  lastError?: BackupError | null;
+  lastSuccess?: string | null;
+  nextRun?: string | null;
+  timezone?: string;
+  [key: string]: unknown;
+};
+
+type BackupDatabaseKeyStatus = {
+  encrypted?: boolean;
+  origin?: string | null;
+  [key: string]: unknown;
+};
+
+type WebdavConfig = {
+  configured?: boolean;
+  lastUpload?: string | null;
+  lastError?: string | null;
+  enabled?: boolean;
+  url?: string | null;
+  username?: string | null;
+  password?: string | null;
+  remotePath?: string | null;
+  keep?: number | null;
+  envControlled?: boolean;
+};
+
+type BackupRestoreError = {
+  message?: string;
+  data?: { reason?: string; error?: string; params?: { limit?: unknown } };
+};
+
+type WebdavField = Element & { type: string; checked: boolean; value: unknown };
 
 // Zeitplan-Zelle: der Klartext trägt die Aussage, der Konfigwert bleibt als
 // Beleg daneben stehen. Ohne erkanntes Muster ist der Konfigwert die Aussage.
@@ -30,7 +76,7 @@ import {
 // in der .env steht, nicht als zweite Uhrzeit. Dieselbe Schreibweise auch
 // dort, wo der Wert allein steht: er ist dann ebenso Konfiguration.
 /** @param {BackupSchedulerStatus} scheduler */
-function scheduleValue({ schedule, nextRun, timezone }) {
+function scheduleValue({ schedule, nextRun, timezone }: BackupSchedulerStatus) {
   const setting = `BACKUP_SCHEDULE=${schedule ?? ''}`;
   const readable = formatCronSchedule(schedule, nextRun, timezone);
   if (!readable) return { value: setting, code: true };
@@ -65,7 +111,7 @@ function scheduleValue({ schedule, nextRun, timezone }) {
 // ist. Ein Grund ausserhalb dieser Liste faellt auf den Allgemeinsatz zurueck
 // statt die Zeile zu verlieren.
 /** @type {Record<string, string>} */
-const BACKUP_ERROR_REASON_KEYS = {
+const BACKUP_ERROR_REASON_KEYS: Record<string, string> = {
   backup_dir_not_writable: 'settings.backupSchedulerReasonDirNotWritable',
   disk_full: 'settings.backupSchedulerReasonDiskFull',
   backup_verify_failed: 'settings.backupSchedulerReasonVerifyFailed',
@@ -77,7 +123,7 @@ const BACKUP_ERROR_REASON_KEYS = {
  * "Jetzt Backup erstellen": beide nennen denselben Fehlschlag.
  * @param {string | null | undefined} reason
  */
-function backupReasonSentence(reason) {
+function backupReasonSentence(reason: string | null | undefined) {
   return t((reason && BACKUP_ERROR_REASON_KEYS[reason]) || 'common.errorGeneric');
 }
 
@@ -88,7 +134,7 @@ function backupReasonSentence(reason) {
 // `reason` wird gelesen, nie der rohe `message`-Text des Systemfehlers
 // (#1909) - der steht im Server-Log.
 /** @param {{ timestamp?: string, reason?: string | null, message?: string } | null} lastError */
-export function backupErrorRow(lastError) {
+export function backupErrorRow(lastError: BackupError | null | undefined) {
   if (!lastError) return null;
   return createInfoRow({
     label: t('settings.backupSchedulerLastError'),
@@ -118,7 +164,7 @@ export function backupErrorRow(lastError) {
  * @param {BackupSchedulerStatus} scheduler
  * @returns {string | null}
  */
-function lastSuccessfulBackup(scheduler) {
+function lastSuccessfulBackup(scheduler: BackupSchedulerStatus) {
   if (scheduler.lastSuccess) return scheduler.lastSuccess;
   return scheduler.lastBackup?.success ? (scheduler.lastBackup.timestamp ?? null) : null;
 }
@@ -143,7 +189,7 @@ function lastSuccessfulBackup(scheduler) {
  * @param {number} now
  * @returns {boolean}
  */
-export function backupSuccessOverdue(scheduler, now) {
+export function backupSuccessOverdue(scheduler: BackupSchedulerStatus, now: number) {
   if (!scheduler?.enabled) return false;
   const lastSuccess = lastSuccessfulBackup(scheduler);
   if (!lastSuccess) return Boolean(scheduler.lastBackup?.timestamp);
@@ -171,7 +217,7 @@ export function backupSuccessOverdue(scheduler, now) {
  * @param {number} now
  * @returns {HTMLDivElement[]}
  */
-function backupOutcomeRows(scheduler, now) {
+function backupOutcomeRows(scheduler: BackupSchedulerStatus, now: number) {
   const lastSuccess = lastSuccessfulBackup(scheduler);
   const overdue = backupSuccessOverdue(scheduler, now);
 
@@ -226,10 +272,10 @@ function backupOutcomeRows(scheduler, now) {
  * @param {number} now
  * @returns {'success' | null}
  */
-export function backupStatusTone(scheduler, now) {
-  if (!scheduler?.enabled) return null;
-  if (scheduler.lastError || scheduler.lastBackup?.success === false) return null;
-  return backupSuccessOverdue(scheduler, now) ? null : 'success';
+export function backupStatusTone(scheduler: object, now: number): 'success' | null {
+  if (!(scheduler as BackupSchedulerStatus)?.enabled) return null;
+  if ((scheduler as BackupSchedulerStatus).lastError || (scheduler as BackupSchedulerStatus).lastBackup?.success === false) return null;
+  return backupSuccessOverdue(scheduler as BackupSchedulerStatus, now) ? null : 'success';
 }
 
 /**
@@ -240,7 +286,7 @@ export function backupStatusTone(scheduler, now) {
  * @param {BackupSchedulerStatus} scheduler
  * @returns {HTMLDivElement | null}
  */
-function backupNextRunRow(scheduler) {
+function backupNextRunRow(scheduler: BackupSchedulerStatus) {
   const { nextRun } = scheduler;
   if (!nextRun || Number.isNaN(Date.parse(nextRun))) return null;
   return createInfoRow({
@@ -249,13 +295,13 @@ function backupNextRunRow(scheduler) {
   });
 }
 
-function showError(element, message) {
+function showError(element: HTMLElement | null, message: string) {
   if (!element) return;
   element.textContent = message || t('common.errorGeneric');
   element.hidden = false;
 }
 
-function renderPage(container) {
+function renderPage(container: HTMLElement) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -397,7 +443,7 @@ docker cp yuvomi:/data/yuvomi-backup.db ./yuvomi-backup.db</code></pre>
   return wrap;
 }
 
-function renderCliDisclosure(container) {
+function renderCliDisclosure(container: HTMLElement) {
   const host = container.querySelector('#backup-cli-host');
   if (!host) return;
   const card = document.createElement('div');
@@ -418,11 +464,11 @@ function renderCliDisclosure(container) {
  * (Critique 2026-07-27); `createRetryState` sagt jetzt, dass der Stand
  * unbekannt ist, und bietet den zweiten Versuch an.
  */
-async function loadBackupSchedulerStatus(container) {
+async function loadBackupSchedulerStatus(container: HTMLElement) {
   const infoContainer = container.querySelector('#backup-scheduler-info');
   if (!infoContainer) return;
 
-  const failWithRetry = (error) => {
+  const failWithRetry = (error: unknown) => {
     console.error('[Settings] Failed to load backup scheduler status:', error);
     infoContainer.replaceChildren(createRetryState({
       message: loadErrorSentence(error) ?? t('settings.loadError'),
@@ -482,7 +528,7 @@ async function loadBackupSchedulerStatus(container) {
 
     infoContainer.replaceChildren(...rows);
 
-    const triggerBtn = infoContainer.querySelector('#backup-trigger-btn');
+    const triggerBtn = infoContainer.querySelector<HTMLButtonElement>('#backup-trigger-btn');
     if (triggerBtn) {
       triggerBtn.addEventListener('click', async () => {
         triggerBtn.disabled = true;
@@ -522,13 +568,13 @@ async function loadBackupSchedulerStatus(container) {
  * Konfiguration des Betreibers.
  * Exportiert fuer Tests.
  */
-export function renderDatabaseKeyCard(container, status) {
-  const card = container.querySelector('#backup-db-key-card');
+export function renderDatabaseKeyCard(container: HTMLElement, status: BackupDatabaseKeyStatus | null | undefined) {
+  const card = container.querySelector<HTMLElement>('#backup-db-key-card');
   if (!card || !status) return;
-  const hint = card.querySelector('#backup-db-key-hint');
-  const actions = card.querySelector('#backup-db-key-actions');
-  const output = card.querySelector('#backup-db-key-output');
-  const toggle = card.querySelector('#backup-db-key-toggle');
+  const hint = card.querySelector<HTMLElement>('#backup-db-key-hint')!;
+  const actions = card.querySelector<HTMLElement>('#backup-db-key-actions')!;
+  const output = card.querySelector<HTMLElement>('#backup-db-key-output')!;
+  const toggle = card.querySelector<HTMLButtonElement>('#backup-db-key-toggle')!;
 
   const generated = status.encrypted && (status.origin === 'generated' || status.origin === 'stored');
   hint.textContent = !status.encrypted
@@ -570,7 +616,7 @@ export function renderDatabaseKeyCard(container, status) {
   });
 }
 
-function buildDatabaseKeyOutput(key, path) {
+function buildDatabaseKeyOutput(key: string, path: string | null | undefined) {
   const fragment = document.createDocumentFragment();
   const row = document.createElement('div');
   row.className = 'settings-token-output__row';
@@ -614,7 +660,7 @@ function buildDatabaseKeyOutput(key, path) {
   return fragment;
 }
 
-function renderWebdavStatus(grid, container, d) {
+function renderWebdavStatus(grid: HTMLElement | null, container: HTMLElement, d: WebdavConfig) {
   if (!grid) return;
   if (!d.configured) { grid.replaceChildren(); return; }
 
@@ -654,7 +700,7 @@ function renderWebdavStatus(grid, container, d) {
   grid.replaceChildren(...rows);
   window.lucide?.createIcons({ el: grid });
 
-  const triggerBtn = grid.querySelector('#webdav-trigger-btn');
+  const triggerBtn = grid.querySelector<HTMLButtonElement>('#webdav-trigger-btn');
   if (triggerBtn) {
     triggerBtn.addEventListener('click', async () => {
       triggerBtn.disabled = true;
@@ -676,15 +722,15 @@ function renderWebdavStatus(grid, container, d) {
   }
 }
 
-async function loadWebdavConfig(container) {
-  const form = container.querySelector('#backup-webdav-form');
-  const statusGrid = container.querySelector('#backup-webdav-status');
+async function loadWebdavConfig(container: HTMLElement) {
+  const form = container.querySelector<HTMLFormElement>('#backup-webdav-form');
+  const statusGrid = container.querySelector<HTMLElement>('#backup-webdav-status');
   if (!form) return;
 
   // Ein leeres Formular nach einem Ladefehler ist schlimmer als gar keins: es
   // sieht aus wie "nichts konfiguriert" und wuerde beim Speichern eine
   // bestehende Verbindung ueberschreiben, deren Werte niemand gesehen hat.
-  const failWithRetry = (error) => {
+  const failWithRetry = (error: unknown) => {
     console.error('[Settings] Failed to load WebDAV config:', error);
     form.hidden = true;
     const state = createRetryState({
@@ -700,10 +746,10 @@ async function loadWebdavConfig(container) {
 
   try {
     const res = await api.get('/backup/webdav/config');
-    const d = res.data ?? {};
+    const d: WebdavConfig = res.data ?? {};
 
-    const setVal = (id, val) => {
-      const el = form.querySelector(`#${id}`);
+    const setVal = (id: string, val: unknown) => {
+      const el = form.querySelector<WebdavField>(`#${id}`);
       if (!el) return;
       if (el.type === 'checkbox') el.checked = Boolean(val);
       else el.value = val ?? '';
@@ -718,13 +764,13 @@ async function loadWebdavConfig(container) {
 
     if (d.envControlled) {
       ['webdav-url', 'webdav-username', 'webdav-password', 'webdav-path', 'webdav-keep'].forEach((id) => {
-        const el = form.querySelector(`#${id}`);
+        const el = form.querySelector<HTMLInputElement>(`#${id}`);
         if (el) {
           el.readOnly = true;
           el.disabled = true;
         }
       });
-      const hint = form.querySelector('#webdav-test-result');
+      const hint = form.querySelector<HTMLElement>('#webdav-test-result');
       if (hint) {
         hint.hidden = false;
         hint.textContent = t('settings.backupWebdavEnvHint');
@@ -745,10 +791,10 @@ async function loadWebdavConfig(container) {
  * der App (#1909). Nur Speichern: das Testen zeigt die Antwort des Servers.
  * Exportiert fuer test/test-settings-backup-key.js.
  */
-export function webdavErrorMessage(err) {
-  if (err?.data?.errorCode === 'password_required') return t('settings.backupWebdavPasswordRequired');
-  if (err?.data?.errorCode === 'url_invalid') return t('settings.backupWebdavUrlInvalid');
-  if (err?.data?.errorCode === 'config_incomplete') return t('settings.backupWebdavConfigIncomplete');
+export function webdavErrorMessage(err: unknown) {
+  if ((err as { data?: { errorCode?: string } })?.data?.errorCode === 'password_required') return t('settings.backupWebdavPasswordRequired');
+  if ((err as { data?: { errorCode?: string } })?.data?.errorCode === 'url_invalid') return t('settings.backupWebdavUrlInvalid');
+  if ((err as { data?: { errorCode?: string } })?.data?.errorCode === 'config_incomplete') return t('settings.backupWebdavConfigIncomplete');
   return errorSentence(err);
 }
 
@@ -758,30 +804,30 @@ export function webdavErrorMessage(err) {
  * frame, a local failure its case sentence (errorSentenceWithDetail).
  * Exported for test/test-settings-backup-key.js.
  */
-export function webdavTestErrorMessage(err) {
-  if (typeof err?.data?.errorCode === 'string') return webdavErrorMessage(err);
+export function webdavTestErrorMessage(err: unknown) {
+  if (typeof (err as { data?: { errorCode?: string } })?.data?.errorCode === 'string') return webdavErrorMessage(err);
   return errorSentenceWithDetail(err, 'settings.backupWebdavTestFailed');
 }
 
-function bindWebdavBackupEvents(container) {
-  const form = container.querySelector('#backup-webdav-form');
-  const testBtn = container.querySelector('#webdav-test-btn');
-  const resultEl = container.querySelector('#webdav-test-result');
+function bindWebdavBackupEvents(container: HTMLElement) {
+  const form = container.querySelector<HTMLFormElement>('#backup-webdav-form');
+  const testBtn = container.querySelector<HTMLButtonElement>('#webdav-test-btn');
+  const resultEl = container.querySelector<HTMLElement>('#webdav-test-result');
   if (!form) return;
 
   loadWebdavConfig(container);
 
-  wirePasswordToggle(form.querySelector('#webdav-password'), { show: t('login.showPassword'), hide: t('login.hidePassword') });
+  wirePasswordToggle(form.querySelector('#webdav-password') as HTMLInputElement | null, { show: t('login.showPassword'), hide: t('login.hidePassword') });
 
   testBtn?.addEventListener('click', async () => {
-    testBtn.disabled = true;
+    testBtn!.disabled = true;
     if (resultEl) { resultEl.hidden = false; resultEl.textContent = '…'; resultEl.className = 'form-hint'; }
 
-    const overrides = {};
-    const url = form.querySelector('#webdav-url')?.value?.trim();
-    const username = form.querySelector('#webdav-username')?.value?.trim();
-    const password = form.querySelector('#webdav-password')?.value;
-    const path = form.querySelector('#webdav-path')?.value?.trim();
+    const overrides: { url?: string; username?: string; password?: string; remotePath?: string } = {};
+    const url = form.querySelector<HTMLInputElement>('#webdav-url')?.value?.trim();
+    const username = form.querySelector<HTMLInputElement>('#webdav-username')?.value?.trim();
+    const password = form.querySelector<HTMLInputElement>('#webdav-password')?.value;
+    const path = form.querySelector<HTMLInputElement>('#webdav-path')?.value?.trim();
 
     if (url) overrides.url = url;
     if (username) overrides.username = username;
@@ -800,22 +846,29 @@ function bindWebdavBackupEvents(container) {
         resultEl.className = 'form-hint form-hint--danger';
       }
     } finally {
-      testBtn.disabled = false;
+      testBtn!.disabled = false;
     }
   });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const saveBtn = form.querySelector('#webdav-save-btn');
+    const saveBtn = form.querySelector<HTMLButtonElement>('#webdav-save-btn');
     if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '…'; }
 
-    const password = form.querySelector('#webdav-password')?.value;
-    const payload = {
-      enabled: form.querySelector('#webdav-enabled')?.checked ?? false,
-      url: form.querySelector('#webdav-url')?.value?.trim() || null,
-      username: form.querySelector('#webdav-username')?.value?.trim() || null,
-      remotePath: form.querySelector('#webdav-path')?.value?.trim() || '/yuvomi/backups/',
-      keep: Number(form.querySelector('#webdav-keep')?.value) || 7,
+    const password = form.querySelector<HTMLInputElement>('#webdav-password')?.value;
+    const payload: {
+      enabled: boolean;
+      url: string | null;
+      username: string | null;
+      remotePath: string;
+      keep: number;
+      password?: string;
+    } = {
+      enabled: form.querySelector<HTMLInputElement>('#webdav-enabled')?.checked ?? false,
+      url: form.querySelector<HTMLInputElement>('#webdav-url')?.value?.trim() || null,
+      username: form.querySelector<HTMLInputElement>('#webdav-username')?.value?.trim() || null,
+      remotePath: form.querySelector<HTMLInputElement>('#webdav-path')?.value?.trim() || '/yuvomi/backups/',
+      keep: Number(form.querySelector<HTMLInputElement>('#webdav-keep')?.value) || 7,
     };
     if (password && password !== '****') payload.password = password;
 
@@ -832,16 +885,16 @@ function bindWebdavBackupEvents(container) {
 }
 
 /** Exportiert fuer test/test-settings-backup-key.js: dort laeuft der Handler als Programm. */
-export function bindRestoreEvents(container) {
-  const form = container.querySelector('#backup-restore-form');
-  const fileInput = container.querySelector('#backup-restore-file');
-  const selectedFile = container.querySelector('#backup-selected-file');
-  const restoreBtn = container.querySelector('#backup-restore-btn');
-  const errorEl = container.querySelector('#backup-restore-error');
-  const dropzone = container.querySelector('#backup-dropzone');
-  const keyGroup = container.querySelector('#backup-restore-key-group');
-  const keyInput = container.querySelector('#backup-restore-key');
-  const httpWarning = container.querySelector('#backup-restore-key-http');
+export function bindRestoreEvents(container: HTMLElement) {
+  const form = container.querySelector<HTMLFormElement>('#backup-restore-form');
+  const fileInput = container.querySelector<HTMLInputElement>('#backup-restore-file');
+  const selectedFile = container.querySelector<HTMLElement>('#backup-selected-file');
+  const restoreBtn = container.querySelector<HTMLButtonElement>('#backup-restore-btn');
+  const errorEl = container.querySelector<HTMLElement>('#backup-restore-error');
+  const dropzone = container.querySelector<HTMLElement>('#backup-dropzone');
+  const keyGroup = container.querySelector<HTMLElement>('#backup-restore-key-group');
+  const keyInput = container.querySelector<HTMLInputElement>('#backup-restore-key');
+  const httpWarning = container.querySelector<HTMLElement>('#backup-restore-key-http');
 
   if (!form || !fileInput || !selectedFile || !restoreBtn || !errorEl) return;
 
@@ -869,28 +922,28 @@ export function bindRestoreEvents(container) {
   function describeKeyField() {
     keyInput?.setAttribute(
       'aria-describedby',
-      keyFieldDescribedBy(window.location.protocol, { withError: !errorEl.hidden }),
+      keyFieldDescribedBy(window.location.protocol, { withError: !errorEl!.hidden }),
     );
   }
 
   function hideError() {
-    errorEl.hidden = true;
+    errorEl!.hidden = true;
     describeKeyField();
   }
 
   // Ein neuer Versuch am Schluessel nimmt die Markierung des alten zurueck.
-  keyInput?.addEventListener('input', () => keyInput.removeAttribute('aria-invalid'));
+  keyInput?.addEventListener('input', () => keyInput!.removeAttribute('aria-invalid'));
 
-  function setFile(file) {
+  function setFile(file: File | null | undefined) {
     if (!file) {
-      selectedFile.hidden = true;
-      selectedFile.textContent = '';
-      restoreBtn.disabled = true;
+      selectedFile!.hidden = true;
+      selectedFile!.textContent = '';
+      restoreBtn!.disabled = true;
       return;
     }
-    selectedFile.textContent = `${file.name} · ${Math.round(file.size / 1024)} KB`;
-    selectedFile.hidden = false;
-    restoreBtn.disabled = false;
+    selectedFile!.textContent = `${file.name} · ${Math.round(file.size / 1024)} KB`;
+    selectedFile!.hidden = false;
+    restoreBtn!.disabled = false;
   }
 
   fileInput.addEventListener('change', () => {
@@ -911,7 +964,7 @@ export function bindRestoreEvents(container) {
   dropzone?.addEventListener('drop', (event) => {
     event.preventDefault();
     dropzone.classList.remove('settings-backup-dropzone--active');
-    const file = event.dataTransfer?.files?.[0];
+    const file = (event as DragEvent).dataTransfer?.files?.[0];
     if (!file) return;
     const transfer = new DataTransfer();
     transfer.items.add(file);
@@ -960,14 +1013,14 @@ export function bindRestoreEvents(container) {
       window.yuvomi?.showToast(t('settings.backupRestoredToast'), 'success');
       window.location.reload();
     } catch (err) {
-      const reason = err?.data?.reason;
+      const reason = (err as BackupRestoreError)?.data?.reason;
       const action = keyFieldAfterError(reason);
       if (action === 'show') showKeyField();
       else if (action === 'reset') resetKeyField();
       // Nur ein widerlegter Schluessel ist ein ungueltiger Eintrag.
       if (reason === 'backup_key_wrong') keyInput?.setAttribute('aria-invalid', 'true');
       else keyInput?.removeAttribute('aria-invalid');
-      showError(errorEl, restoreErrorText(err));
+      showError(errorEl, restoreErrorText(err as BackupRestoreError | undefined));
       describeKeyField();
       restoring = false;
       restoreBtn.removeAttribute('aria-disabled');
@@ -981,12 +1034,12 @@ export function bindRestoreEvents(container) {
         || current === restoreBtn || current === keyInput;
       if (!untouched) return;
       const fieldAppeared = action === 'show' && keyGroup && !keyGroup.hidden;
-      (fieldAppeared ? keyInput : restoreBtn).focus();
+      (fieldAppeared ? keyInput! : restoreBtn).focus();
     }
   });
 }
 
-export async function render(container, { user } = {}) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
   renderPage(container);
   renderCliDisclosure(container);
   bindRestoreEvents(container);

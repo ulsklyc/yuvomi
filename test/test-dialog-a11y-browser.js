@@ -1,6 +1,6 @@
 /**
  * Modul: Dialog-a11y im Browser (Familie, Foto-Dialoge)
- * Zweck: Was die a11y-Runden an "Familie" (admin-family.js) und an den
+ * Zweck: Was die a11y-Runden an "Familie" (admin-family.ts) und an den
  *        Foto-Dialogen gemessen haben, im gerenderten Dokument festhalten:
  *        gueltige Listen, benannte Datei-Inputs ausserhalb der Tab-Folge und
  *        ein Erstfokus auf dem ersten Feld, das man sieht.

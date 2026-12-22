@@ -47,8 +47,8 @@ function objectKeys(source, name) {
 // --------------------------------------------------------------------------
 // Scopes: die API-Token-Oberfläche muss jeden scopebaren Modulschlüssel kennen
 // --------------------------------------------------------------------------
-test('admin-api.js CORE_SCOPE_MODULE_KEYS deckt jeden Scope-Modulschlüssel ab', () => {
-  const client = arrayLiteral(read('../public/settings/pages/admin-api.js'), 'CORE_SCOPE_MODULE_KEYS');
+test('admin-api.ts CORE_SCOPE_MODULE_KEYS deckt jeden Scope-Modulschlüssel ab', () => {
+  const client = arrayLiteral(read('../public/settings/pages/admin-api.ts'), 'CORE_SCOPE_MODULE_KEYS');
   const missing = MODULE_KEYS.filter((key) => !client.includes(key));
   const extra = client.filter((key) => !MODULE_KEYS.includes(key));
 
@@ -69,8 +69,8 @@ test('permissions.js NAV_TO_MODULE kennt jede navId aus PERMISSION_MODULES', () 
   assert.deepEqual(missing, [], 'ungegatete navIds: das Modul bleibt trotz Recht "none" sichtbar');
 });
 
-test('admin-permissions.js MODULE_ACCENT deckt jedes Permissions-Modul ab', () => {
-  const client = objectKeys(read('../public/settings/pages/admin-permissions.js'), 'MODULE_ACCENT');
+test('admin-permissions.ts MODULE_ACCENT deckt jedes Permissions-Modul ab', () => {
+  const client = objectKeys(read('../public/settings/pages/admin-permissions.ts'), 'MODULE_ACCENT');
   const missing = PERMISSION_MODULES.map((m) => m.key).filter((key) => !client.includes(key));
 
   assert.deepEqual(missing, [], 'Module ohne Akzentpunkt in der Rechte-Verwaltung');

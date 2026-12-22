@@ -735,7 +735,7 @@ export function scanFooterIconDelete(src) {
  * Benannte Ausnahmen (AUSWAHL aus einer Menge, keine Einstellung - dieselbe
  * Grenze wie bei den Filterblaettern, Entscheidung 2026-09-26):
  *  - `api-token-scopes__cell`: Lesen/Schreiben je Modul in der Scope-Matrix
- *    eines API-Tokens (admin-api.js);
+ *    eines API-Tokens (admin-api.ts);
  *  - (bis R17 auch `reminder-preset`: die Standard-Erinnerungen sind seit E9
  *    `.filter-chip` mit `aria-pressed` und brauchen keine Ausnahme mehr - eine
  *    16px-Checkbox in einer Pille faellt wieder auf;)
@@ -1570,7 +1570,7 @@ test('Scanner: settings-checkbox gilt nur in den Einstellungen und laesst den Sc
     <input type="checkbox" id="raw-after-selection">`;
   // Die Auswahl-Ausnahme gilt nur fuer die Checkbox IN ihrem Label - die rohe
   // Checkbox danach zaehlt wieder.
-  assert.deepEqual(scanSettingsCheckbox(src, 'public/settings/pages/x.js').map((f) => f.what),
+  assert.deepEqual(scanSettingsCheckbox(src, 'public/settings/pages/x.ts').map((f) => f.what),
     ["toggleRowHtml ohne control: 'switch'", 'id="raw"', 'class="js-default-reminder"', 'id="raw-after-selection"']);
   assert.deepEqual(scanSettingsCheckbox(src, 'public/pages/calendar.js'), []);
 });
@@ -2134,7 +2134,7 @@ const PENDING = {
     'public/pages/health/dialogs/lab.ts': 1,
     'public/pages/health/dialogs/med.ts': 1,
     'public/pages/health/views/fasting.ts': 1,
-    'public/settings/pages/admin-api.js': 1,
+    'public/settings/pages/admin-api.ts': 1,
     'public/settings/pages/personal-calendar-subscriptions.js': 1,
     'public/utils/ingredient-row.ts': 1,
   },

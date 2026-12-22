@@ -36,6 +36,42 @@ import {
   isPermissionDeviation,
   parsePermissionGroup,
 } from '/utils/permission-group.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
+
+type PermissionModule = { key: string; labelKey?: string | null; label?: string | null };
+type PermissionWidget = { id: string; module?: string | null; label?: string | null; labelKey?: string | null };
+type PermissionCapability = { key: string; labelKey: string; module?: string | null; default?: string | null };
+type PermissionMember = {
+  id: number;
+  display_name: string;
+  role?: string | null;
+  family_role?: string | null;
+  access_scope?: string;
+  avatar_color?: string | null;
+  avatar_data?: string | null;
+};
+type PermissionAxis = Record<string, string | undefined>;
+type PermissionDraft = { modules: PermissionAxis; widgets: PermissionAxis; capabilities: PermissionAxis };
+type PermissionCatalog = {
+  modules: PermissionModule[];
+  widgets: PermissionWidget[];
+  capabilities?: PermissionCapability[];
+  roles: string[];
+  members: PermissionMember[];
+  childStart?: { modules?: Record<string, string>; capabilities?: Record<string, string> } | null;
+};
+type ChildStartCatalog = {
+  modules?: PermissionModule[];
+  capabilities?: PermissionCapability[];
+  childStart?: { modules?: Record<string, string>; capabilities?: Record<string, string> } | null;
+};
+type CapabilityView = {
+  mode?: string;
+  draft?: PermissionAxis;
+  inherited?: PermissionAxis;
+  label?: string;
+};
+type AccessOption = { value: string; label: string };
 
 // ── Statik ───────────────────────────────────────────────────────────────────
 
@@ -55,7 +91,7 @@ const MODULE_ACCENT = {
   waste: 'var(--module-waste)',
   rewards: 'var(--module-rewards)',
   health: 'var(--module-health)',
-};
+} as Record<string, string>;
 
 const WIDGET_LABEL_KEYS = {
   tasks: 'nav.tasks',
@@ -88,27 +124,36 @@ const WIDGET_LABEL_KEYS = {
   metrics: 'dashboard.metrics',
   countdown: 'dashboard.countdownTitle',
   quicklinks: 'dashboard.quickLinksTitle',
-};
+} as Record<string, string>;
 
 // Icon je Zugriffsstufe (Icon-Segmente statt langer Textlabels). Tooltip/aria
 // tragen weiterhin den Klartext, damit Bedienung UND a11y stimmen.
 
-const widgetLabel = (id) => {
+const widgetLabel = (id: string) => {
   const w = state.catalog?.widgets.find((x) => x.id === id);
   if (w?.labelKey && id.includes(':')) {
     const moduleId = id.split(':')[0];
-    return resolveExtensionLabel(moduleId, { labelKey: w.labelKey, label: w.label, fallback: id });
+    return resolveExtensionLabel(moduleId, { labelKey: w.labelKey, label: w.label, fallback: id } as { fallback: string });
   }
   if (w?.label) return w.label;
   return t(WIDGET_LABEL_KEYS[id] || id);
 };
 
-const familyRoleLabel = (role) =>
+const familyRoleLabel = (role: string | number | null) =>
   t(`settings.familyRole${String(role || 'other').replace(/(^|_)([a-z])/g, (_, __, c) => c.toUpperCase())}`);
 
 // ── Modul-State ──────────────────────────────────────────────────────────────
 
-const state = {
+const state: {
+  catalog: PermissionCatalog | null;
+  mode: string;
+  subjectId: string | number | null;
+  draft: PermissionDraft;
+  inherited: PermissionDraft;
+  loadedFor: string | null;
+  expanded: Set<string>;
+  loadFailed: boolean;
+} = {
   catalog: null,       // { modules, widgets, roles, members, defaults }
   mode: 'role',        // 'role' | 'user'
   subjectId: null,     // familyRole (role) | userId (user)
@@ -131,7 +176,7 @@ let loadGeneration = 0;
 const subjectKey = () => `${state.mode}:${state.subjectId}`;
 const draftIsCurrent = () => state.loadedFor === subjectKey();
 
-const moduleLabel = (key) => {
+const moduleLabel = (key: string) => {
   const m = state.catalog?.modules.find((x) => x.key === key);
   if (!m) return key;
   if (m.labelKey) return t(m.labelKey);
@@ -139,13 +184,13 @@ const moduleLabel = (key) => {
   return key;
 };
 
-const widgetsForModule = (moduleKey) => state.catalog.widgets.filter((w) => w.module === moduleKey);
-const generalWidgets = () => state.catalog.widgets.filter((w) => !w.module);
-const capabilitiesForModule = (moduleKey) => (state.catalog.capabilities || []).filter((item) => item.module === moduleKey);
-const capabilityLabel = (item) => t(item.labelKey);
+const widgetsForModule = (moduleKey: string) => state.catalog!.widgets.filter((w) => w.module === moduleKey);
+const generalWidgets = () => state.catalog!.widgets.filter((w) => !w.module);
+const capabilitiesForModule = (moduleKey: string) => (state.catalog!.capabilities || []).filter((item) => item.module === moduleKey);
+const capabilityLabel = (item: PermissionCapability) => t(item.labelKey);
 
 // Effektiver Modul-Zugriff (Draft ?? geerbt ?? Standard 'write').
-function effectiveModuleAccess(moduleKey) {
+function effectiveModuleAccess(moduleKey: string) {
   const d = state.draft.modules[moduleKey];
   if (d && d !== 'inherit') return d;
   if (state.mode === 'user') return state.inherited.modules[moduleKey] ?? 'write';
@@ -153,7 +198,7 @@ function effectiveModuleAccess(moduleKey) {
 }
 
 // Effektiver Widget-Zustand ('none' | 'allow'); Modulsperre schlägt durch.
-function effectiveWidgetAccess(w) {
+function effectiveWidgetAccess(w: PermissionWidget) {
   if (w.module && effectiveModuleAccess(w.module) === 'none') return 'none';
   const d = state.draft.widgets[w.id];
   if (d && d !== 'inherit') return d;
@@ -161,7 +206,7 @@ function effectiveWidgetAccess(w) {
   return 'allow';
 }
 
-function effectiveCapabilityAccess(item, view = {}) {
+function effectiveCapabilityAccess(item: PermissionCapability, view: CapabilityView = {}) {
   const mode = view.mode ?? state.mode;
   const draft = view.draft ?? state.draft.capabilities;
   const inherited = view.inherited ?? state.inherited.capabilities;
@@ -174,7 +219,7 @@ function effectiveCapabilityAccess(item, view = {}) {
 
 // ── Zugriffs-Optionen ────────────────────────────────────────────────────────
 
-function moduleOptions(mode = state.mode) {
+function moduleOptions(mode: string = state.mode): AccessOption[] {
   const base = [
     { value: 'none', label: t('settings.permAccessNone') },
     { value: 'read', label: t('settings.permAccessRead') },
@@ -184,7 +229,7 @@ function moduleOptions(mode = state.mode) {
   return base;
 }
 
-function widgetOptions(mode = state.mode) {
+function widgetOptions(mode: string = state.mode): AccessOption[] {
   const base = [
     { value: 'none', label: t('settings.permWidgetBlocked') },
     { value: 'allow', label: t('settings.permWidgetAllowed') },
@@ -193,7 +238,7 @@ function widgetOptions(mode = state.mode) {
   return base;
 }
 
-function capabilityOptions(mode = state.mode) {
+function capabilityOptions(mode: string = state.mode): AccessOption[] {
   const base = [
     { value: 'none', label: t('settings.permCapabilityBlocked') },
     { value: 'allow', label: t('settings.permCapabilityAllowed') },
@@ -202,7 +247,7 @@ function capabilityOptions(mode = state.mode) {
   return base;
 }
 
-function accessShort(value) {
+function accessShort(value: string) {
   switch (value) {
     case 'none': return t('settings.permAccessNone');
     case 'read': return t('settings.permAccessRead');
@@ -219,9 +264,15 @@ function accessShort(value) {
 // API-Zugriff. Das Wort steht in jeder Breite (der Wert IST das Wort), die
 // Optionen nennt das native Menue; Tastatur und Screenreader bringt `<select>`
 // mit.
-const domId = (group) => `perm-${String(group).replace(/[^a-z0-9_-]/gi, '-')}`;
+const domId = (group: string | null | undefined) => `perm-${String(group).replace(/[^a-z0-9_-]/gi, '-')}`;
 
-function accessSelectHtml({ group, label, current, options, disabled = false }) {
+function accessSelectHtml({ group, label, current, options, disabled = false }: {
+  group: string;
+  label: string;
+  current: string;
+  options: AccessOption[];
+  disabled?: boolean;
+}) {
   return `<select class="form-input perm-select" id="${esc(domId(group))}" data-group="${esc(group)}"
     aria-label="${esc(label)}"${disabled ? ' disabled' : ''}>${options.map((o) => `
       <option value="${esc(o.value)}"${o.value === current ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}
@@ -230,7 +281,7 @@ function accessSelectHtml({ group, label, current, options, disabled = false }) 
 
 // ── Zeilen-Markup ──────────────────────────────────────────────────────────────
 
-function moduleRowHtml(mod, expand = '') {
+function moduleRowHtml(mod: PermissionModule, expand: string = '') {
   const current = state.draft.modules[mod.key] ?? (state.mode === 'user' ? 'inherit' : 'write');
   const group = `module:${mod.key}`;
   return settingRowHtml({
@@ -246,9 +297,9 @@ function moduleRowHtml(mod, expand = '') {
   });
 }
 
-function widgetRowHtml(w) {
+function widgetRowHtml(w: PermissionWidget) {
   const current = state.draft.widgets[w.id] ?? (state.mode === 'user' ? 'inherit' : 'allow');
-  const moduleLocked = Boolean(w.module) && effectiveModuleAccess(w.module) === 'none';
+  const moduleLocked = Boolean(w.module) && effectiveModuleAccess(w.module!) === 'none';
   const group = `widget:${w.id}`;
   return settingRowHtml({
     label: widgetLabel(w.id),
@@ -260,7 +311,7 @@ function widgetRowHtml(w) {
   });
 }
 
-export function capabilityRowHtml(item, view = {}) {
+export function capabilityRowHtml(item: PermissionCapability, view: CapabilityView = {}) {
   const mode = view.mode ?? state.mode;
   const draft = view.draft ?? state.draft.capabilities;
   const inherited = view.inherited ?? state.inherited.capabilities;
@@ -280,7 +331,7 @@ export function capabilityRowHtml(item, view = {}) {
 }
 
 /** Was in der aufgeklappten Zeile eines Moduls steht: Widgets, dann Zusatzrechte. */
-function moduleMoreHtml(moduleKey) {
+function moduleMoreHtml(moduleKey: string) {
   const widgets = widgetsForModule(moduleKey);
   const capabilities = capabilitiesForModule(moduleKey);
   return `${widgets.length ? `<div class="settings-group perm-modgroup__widgets">${widgets.map(widgetRowHtml).join('')}</div>` : ''}${
@@ -291,7 +342,7 @@ function moduleMoreHtml(moduleKey) {
 }
 
 // Ein Modul mit seinen Widgets und Zusatzrechten - eingeklappt nur die Zeile.
-function moduleGroupHtml(mod) {
+function moduleGroupHtml(mod: PermissionModule) {
   const count = widgetsForModule(mod.key).length + capabilitiesForModule(mod.key).length;
   const moreId = `perm-more-${String(mod.key).replace(/[^a-z0-9_-]/gi, '-')}`;
   const open = state.expanded.has(mod.key);
@@ -307,27 +358,27 @@ function moduleGroupHtml(mod) {
 
 function deviationChips() {
   const chips = [];
-  for (const m of state.catalog.modules) {
+  for (const m of state.catalog!.modules) {
     const acc = effectiveModuleAccess(m.key);
     if (acc !== 'write') {
       chips.push(`<span class="perm-summary__chip"><span class="perm-summary__dot" style="background:${MODULE_ACCENT[m.key] || 'var(--color-accent)'}"></span>${esc(moduleLabel(m.key))} · ${esc(accessShort(acc))}</span>`);
     }
   }
-  for (const w of state.catalog.widgets) {
+  for (const w of state.catalog!.widgets) {
     // Nur eigenständige Widget-Sperren zählen (Modulsperre ist schon oben abgebildet).
     if (w.module && effectiveModuleAccess(w.module) === 'none') continue;
     if (effectiveWidgetAccess(w) === 'none') {
       chips.push(`<span class="perm-summary__chip perm-summary__chip--widget"><i data-lucide="eye-off" aria-hidden="true"></i>${esc(widgetLabel(w.id))}</span>`);
     }
   }
-  for (const item of state.catalog.capabilities || []) {
+  for (const item of state.catalog!.capabilities || []) {
     const chip = capabilityDeviationHtml(item);
     if (chip) chips.push(chip);
   }
   return chips;
 }
 
-export function capabilityDeviationHtml(item, view = {}) {
+export function capabilityDeviationHtml(item: PermissionCapability, view: CapabilityView = {}) {
   const access = effectiveCapabilityAccess(item, view);
   if (!isPermissionDeviation(item, access)) return '';
   const label = view.label ?? capabilityLabel(item);
@@ -348,7 +399,7 @@ function summaryHtml() {
   </div>`;
 }
 
-function renderSummary(container) {
+function renderSummary(container: HTMLElement) {
   const host = container.querySelector('#perm-summary');
   if (!host) return;
   host.replaceChildren();
@@ -360,7 +411,7 @@ function renderSummary(container) {
 
 function subjectTitle() {
   if (state.mode === 'role') return familyRoleLabel(state.subjectId);
-  const member = state.catalog.members.find((m) => String(m.id) === String(state.subjectId));
+  const member = state.catalog!.members.find((m) => String(m.id) === String(state.subjectId));
   return member ? member.display_name : '';
 }
 
@@ -370,20 +421,20 @@ function subjectTitle() {
  * sie zeigte das Profil "Kind" "Voller Zugriff", waehrend jedes neu angelegte
  * Kind mit gesperrtem Budget startete. Leer, wenn der Katalog nichts nennt.
  */
-export function childStartSummary(catalog = state.catalog) {
+export function childStartSummary(catalog: ChildStartCatalog | null = state.catalog) {
   const start = catalog?.childStart;
   if (!start) return '';
   // Nach Stufe gebuendelt ("Nur lesen: Haushaltshilfe, Entsorgung"), nicht je
   // Eintrag mit eigener Stufe: zehn mal "Nicht erlaubt" las sich mobil als
   // Wand.
-  const groups = new Map();
-  const add = (level, name) => { if (!groups.has(level)) groups.set(level, []); groups.get(level).push(name); };
+  const groups = new Map<string, string[]>();
+  const add = (level: string, name: string) => { if (!groups.has(level)) groups.set(level, []); groups.get(level)!.push(name); };
   for (const [key, access] of Object.entries(start.modules || {})) {
-    if (!(catalog.modules || []).some((m) => m.key === key)) continue;
+    if (!(catalog!.modules || []).some((m) => m.key === key)) continue;
     add(accessShort(access), moduleLabel(key));
   }
   for (const [key, access] of Object.entries(start.capabilities || {})) {
-    const item = (catalog.capabilities || []).find((entry) => entry.key === key);
+    const item = (catalog!.capabilities || []).find((entry) => entry.key === key);
     if (!item) continue;
     add(t(access === 'allow' ? 'settings.permCapabilityAllowed' : 'settings.permCapabilityBlocked'), capabilityLabel(item));
   }
@@ -391,7 +442,7 @@ export function childStartSummary(catalog = state.catalog) {
   return list ? t('settings.permChildRoleHint', { list }) : '';
 }
 
-function renderMatrix(container) {
+function renderMatrix(container: HTMLElement) {
   const panel = container.querySelector('#perm-matrix');
   if (!panel) return;
 
@@ -419,7 +470,7 @@ function renderMatrix(container) {
 
   // Admin-Mitglied: keine Einschränkung möglich.
   if (state.mode === 'user') {
-    const member = state.catalog.members.find((m) => String(m.id) === String(state.subjectId));
+    const member = state.catalog!.members.find((m) => String(m.id) === String(state.subjectId));
     if (member?.role === 'admin') {
       panel.replaceChildren();
       panel.insertAdjacentHTML('beforeend', `
@@ -433,7 +484,7 @@ function renderMatrix(container) {
     }
   }
 
-  const groupsHtml = state.catalog.modules.map(moduleGroupHtml).join('');
+  const groupsHtml = state.catalog!.modules.map(moduleGroupHtml).join('');
   const general = generalWidgets();
   const generalHtml = general.length
     ? `<div class="settings-group perm-modgroup perm-modgroup--general">
@@ -469,7 +520,7 @@ function renderMatrix(container) {
 
 // Die aufgeklappte Zeile eines Moduls neu zeichnen (nach Modul-Aenderung: die
 // Sperr-Zustaende der Widgets haengen daran).
-function rebuildModuleWidgets(container, moduleKey) {
+function rebuildModuleWidgets(container: HTMLElement, moduleKey: string) {
   const moduleGroup = container.querySelector(`.perm-modgroup[data-module="${moduleKey}"]`);
   const more = moduleGroup?.querySelector('.perm-modgroup__more');
   if (!more) return;
@@ -480,7 +531,7 @@ function rebuildModuleWidgets(container, moduleKey) {
 
 // ── Subjekt-Auswahl ──────────────────────────────────────────────────────────
 
-function renderSubjectSelector(container) {
+function renderSubjectSelector(container: HTMLElement) {
   const host = container.querySelector('#perm-subjects');
   if (!host) return;
   host.replaceChildren();
@@ -489,7 +540,7 @@ function renderSubjectSelector(container) {
     // DER GEWAEHLTE CHIP SAGT ES AUCH OHNE FARBE (Re-Critique 2026-09-27,
     // A7 P2-13): `is-active` war nur ein Farbwechsel, ein Screenreader hoerte
     // fuenf gleiche Knoepfe und keinen Hinweis, wessen Rechte darunter stehen.
-    const chips = state.catalog.roles.map((role) => {
+    const chips = state.catalog!.roles.map((role) => {
       const active = String(role) === String(state.subjectId);
       return `
       <button type="button" class="perm-chip${active ? ' is-active' : ''}" aria-pressed="${active ? 'true' : 'false'}"
@@ -498,7 +549,7 @@ function renderSubjectSelector(container) {
     }).join('');
     host.insertAdjacentHTML('beforeend', chips);
   } else {
-    const members = state.catalog.members.filter((m) => !['split_guest', 'display'].includes(m.access_scope));
+    const members = state.catalog!.members.filter((m) => !['split_guest', 'display'].includes(m.access_scope!));
     if (!members.length) {
       host.insertAdjacentHTML('beforeend', `<p class="form-hint">${esc(t('settings.permNoMembers'))}</p>`);
       return;
@@ -509,7 +560,7 @@ function renderSubjectSelector(container) {
 }
 
 /** Der Chip eines Mitglieds in der Subjekt-Auswahl. Exportiert fuer test:initials. */
-export function memberChipHtml(m, active = false) {
+export function memberChipHtml(m: PermissionMember, active: boolean = false) {
   const badge = m.role === 'admin' ? `<span class="perm-chip__badge">${esc(t('settings.systemAdminBadge'))}</span>` : '';
   return `
         <button type="button" class="perm-chip${active ? ' is-active' : ''}" aria-pressed="${active ? 'true' : 'false'}"
@@ -531,13 +582,13 @@ export function memberChipHtml(m, active = false) {
  * Segment immer einen Wert hat. Die Mitglieder bleiben ohne Vorwahl: dort ist
  * das erste in der Liste oft die Admin-Person selbst, deren Rechte gar nicht
  * einschraenkbar sind. */
-export function initialSubject(mode, catalog) {
+export function initialSubject(mode: string | undefined, catalog: PermissionCatalog | null) {
   if (mode !== 'role') return null;
   const [first] = catalog?.roles ?? [];
   return first ?? null;
 }
 
-async function selectSubject(container, mode, id) {
+async function selectSubject(container: HTMLElement, mode: string, id: string | number | null) {
   const generation = ++loadGeneration;
   state.mode = mode;
   state.subjectId = id;
@@ -556,11 +607,11 @@ async function selectSubject(container, mode, id) {
         if (generation !== loadGeneration) return;
         state.draft = { modules: { ...res.data.modules }, widgets: { ...res.data.widgets }, capabilities: { ...res.data.capabilities } };
       } else {
-        const member = state.catalog.members.find((m) => String(m.id) === String(id));
+        const member = state.catalog!.members.find((m) => String(m.id) === String(id));
         const [ov, roleRes] = await Promise.all([
           api.get(`/permissions/user/${encodeURIComponent(id)}`),
           member && member.role !== 'admin'
-            ? api.get(`/permissions/role/${encodeURIComponent(member.family_role)}`)
+            ? api.get(`/permissions/role/${encodeURIComponent(member.family_role!)}`)
             : Promise.resolve({ data: { modules: {}, widgets: {}, capabilities: {} } }),
         ]);
         if (generation !== loadGeneration) return;
@@ -581,14 +632,14 @@ async function selectSubject(container, mode, id) {
   renderMatrix(container);
 }
 
-function lockMatrix(container) {
+function lockMatrix(container: HTMLElement) {
   const panel = container.querySelector('#perm-matrix');
-  panel?.querySelectorAll('.perm-select, #perm-reset').forEach((el) => { el.disabled = true; });
+  panel?.querySelectorAll<HTMLSelectElement | HTMLButtonElement>('.perm-select, #perm-reset').forEach((el) => { el.disabled = true; });
 }
 
 /** Was ein PUT fuer diesen Entwurf schickt: nur eigene Eintraege, kein `inherit`. */
-function payloadOf(draft) {
-  const payload = { modules: {}, widgets: {}, capabilities: {} };
+function payloadOf(draft: PermissionDraft): PermissionDraft {
+  const payload: PermissionDraft = { modules: {}, widgets: {}, capabilities: {} };
   for (const [k, v] of Object.entries(draft.modules)) if (v && v !== 'inherit') payload.modules[k] = v;
   for (const [k, v] of Object.entries(draft.widgets)) if (v && v !== 'inherit') payload.widgets[k] = v;
   for (const [k, v] of Object.entries(draft.capabilities)) if (v && v !== 'inherit') payload.capabilities[k] = v;
@@ -600,7 +651,7 @@ function payloadOf(draft) {
  * letzten gelungenen PUT (oder der geladene). Ein gescheiterter Schritt legt
  * seine Zeile auf DIESEN Wert zurueck, nicht auf den Wert vor dem Klick: der
  * stammte womoeglich von einer Wahl, deren PUT selbst scheiterte. */
-const savedOf = new WeakMap();
+const savedOf = new WeakMap<PermissionDraft, PermissionDraft>();
 function markLoaded() {
   state.loadedFor = subjectKey();
   savedOf.set(state.draft, payloadOf(state.draft));
@@ -612,15 +663,15 @@ function markLoaded() {
  * getroffene zweite Wahl derselben Zeile zurueck (Vorgabe -> read -> none:
  * Server none, Entwurf ohne Einschraenkung - die naechste Wahl hob die Sperre auf). */
 let writeSeq = 0;
-const rowWriter = new WeakMap(); // Bucket des Entwurfs -> Map(Schluessel -> Nummer)
-function claimRow(bucket, key) {
+const rowWriter = new WeakMap<PermissionAxis, Map<string, number>>(); // Bucket des Entwurfs -> Map(Schluessel -> Nummer)
+function claimRow(bucket: PermissionAxis, key: string) {
   let owners = rowWriter.get(bucket);
-  if (!owners) rowWriter.set(bucket, owners = new Map());
+  if (!owners) rowWriter.set(bucket, owners = new Map<string, number>());
   writeSeq += 1;
   owners.set(key, writeSeq);
   return writeSeq;
 }
-const ownsRow = (bucket, key, seq) => rowWriter.get(bucket)?.get(key) === seq;
+const ownsRow = (bucket: PermissionAxis, key: string, seq: number) => rowWriter.get(bucket)?.get(key) === seq;
 
 /**
  * SPEICHERT SOFORT, NACHEINANDER (R24, E11). Jede Wahl schreibt die Rechte des
@@ -636,13 +687,13 @@ const ownsRow = (bucket, key, seq) => rowWriter.get(bucket)?.get(key) === seq;
  * @returns {Promise<boolean>} gespeichert
  */
 let saveQueue = Promise.resolve(true);
-function persist(onFail) {
+function persist(onFail?: () => void): Promise<boolean> {
   if (!draftIsCurrent()) return Promise.resolve(false);
   const key = subjectKey();
   const draft = state.draft;
   const url = state.mode === 'role'
-    ? `/permissions/role/${encodeURIComponent(state.subjectId)}`
-    : `/permissions/user/${encodeURIComponent(state.subjectId)}`;
+    ? `/permissions/role/${encodeURIComponent(state.subjectId!)}`
+    : `/permissions/user/${encodeURIComponent(state.subjectId!)}`;
   const run = async () => {
     const payload = payloadOf(draft);
     try {
@@ -662,11 +713,11 @@ function persist(onFail) {
   return saveQueue.then((ok) => ok && subjectKey() === key);
 }
 
-const BUCKET = { module: 'modules', widget: 'widgets', capability: 'capabilities' };
+const BUCKET: Record<string, keyof PermissionDraft> = { module: 'modules', widget: 'widgets', capability: 'capabilities' };
 
 /** Den Wert einer Zeile setzen, wie er im Entwurf steht (Rueckgaengig, Fehler). */
-function syncSelect(container, group) {
-  const select = container.querySelector(`#${domId(group)}`);
+function syncSelect(container: HTMLElement, group: string | undefined) {
+  const select = container.querySelector<HTMLSelectElement>(`#${domId(group)}`);
   if (!select) return;
   const { type, key } = parsePermissionGroup(group);
   const value = state.draft[BUCKET[type]]?.[key];
@@ -677,12 +728,12 @@ function syncSelect(container, group) {
   if (type === 'module') select.value = 'write';
   else if (type === 'widget') select.value = 'allow';
   else {
-    const item = (state.catalog.capabilities || []).find((entry) => entry.key === key);
+    const item = (state.catalog!.capabilities || []).find((entry) => entry.key === key);
     if (item) select.value = resolveCapabilityAccess(item, { mode: 'role', inherited: state.inherited.capabilities[key] });
   }
 }
 
-async function applyChange(container, select) {
+async function applyChange(container: HTMLElement, select: HTMLSelectElement) {
   // Am ERSTEN Doppelpunkt trennen, nicht an allen (#1009): der Schluessel eines
   // Fremdmoduls ist selbst `ext:<modulId>` und eine Fremd-Widget-Id
   // `<modulId>:<widgetId>`. Ein destrukturierendes split(':') behielt davon nur
@@ -696,7 +747,7 @@ async function applyChange(container, select) {
   const value = select.value;
   const subject = subjectKey();
   const title = subjectTitle();
-  const set = (next) => {
+  const set = (next: string | undefined) => {
     if (next === undefined) delete bucket[key]; else bucket[key] = next;
     // Inzwischen ein anderes Subjekt oder ein neuer Entwurf: dessen Zeilen
     // zeichnen sich selbst, hier gibt es nichts zu zeigen.
@@ -708,7 +759,7 @@ async function applyChange(container, select) {
   };
   // Setzen und speichern; scheitert der PUT, legt er die Zeile auf den Stand
   // des Servers zurueck - aber nur, solange keine neuere Wahl sie besitzt.
-  const write = (next) => {
+  const write = (next: string | undefined) => {
     const seq = claimRow(bucket, key);
     set(next);
     const ok = persist(() => {
@@ -732,22 +783,22 @@ async function applyChange(container, select) {
 
 // ── Interaktion ──────────────────────────────────────────────────────────────
 
-function bindEvents(container) {
+function bindEvents(container: HTMLElement) {
   // Geteilte gleitende Kapsel (Re-Critique 2026-09-27, D8): sie folgt dem
   // Klassenwechsel unten von selbst.
   const modeSwitch = container.querySelector('.perm-mode');
   if (modeSwitch) attachSegmentIndicator(modeSwitch);
   // Modus umschalten
-  container.querySelectorAll('[data-mode]').forEach((btn) => {
+  container.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const next = btn.dataset.mode;
       if (next === state.mode) return;
-      container.querySelectorAll('[data-mode]').forEach((b) => {
+      container.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => {
         const active = b.dataset.mode === next;
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-selected', active ? 'true' : 'false');
       });
-      selectSubject(container, next, initialSubject(next, state.catalog));
+      selectSubject(container, next!, initialSubject(next, state.catalog));
     });
   });
 
@@ -755,39 +806,39 @@ function bindEvents(container) {
   // die Fade-Kanten sagen, dass es weitergeht (settings.css, .perm-subjects).
   wireScrollFade(container.querySelector('#perm-subjects'));
   container.querySelector('#perm-subjects')?.addEventListener('click', async (e) => {
-    const chip = e.target.closest('.perm-chip');
+    const chip = (e.target as HTMLElement).closest<HTMLElement>('.perm-chip');
     if (!chip) return;
     const same = (chip.dataset.role != null && state.mode === 'role' && String(chip.dataset.role) === String(state.subjectId))
       || (chip.dataset.user != null && state.mode === 'user' && String(chip.dataset.user) === String(state.subjectId));
     if (same) return;
-    if (chip.dataset.role != null) selectSubject(container, 'role', chip.dataset.role);
-    else if (chip.dataset.user != null) selectSubject(container, 'user', chip.dataset.user);
+    if (chip.dataset.role != null) selectSubject(container, 'role', chip.dataset.role!);
+    else if (chip.dataset.user != null) selectSubject(container, 'user', chip.dataset.user!);
   });
 
   // Matrix: Auswahl je Zeile, Aufklappen, Zuruecksetzen (Delegation).
   const matrix = container.querySelector('#perm-matrix');
   matrix?.addEventListener('change', (e) => {
-    const select = e.target?.closest?.('.perm-select');
+    const select = (e.target as Element | null)?.closest?.<HTMLSelectElement>('.perm-select');
     if (select && !select.disabled) applyChange(container, select);
   });
   matrix?.addEventListener('click', (e) => {
-    const expand = e.target.closest('[data-perm-expand]');
+    const expand = (e.target as Element).closest<HTMLButtonElement>('[data-perm-expand]');
     if (expand) return toggleModule(container, expand);
-    if (e.target.closest('#perm-reset')) return resetSubject(container);
+    if ((e.target as Element).closest('#perm-reset')) return resetSubject(container);
   });
 }
 
 /** Die Zeile eines Moduls auf- oder zuklappen; der Zustand ueberlebt den Neubau. */
-function toggleModule(container, button) {
-  const key = button.dataset.permExpand;
+function toggleModule(container: HTMLElement, button: HTMLButtonElement) {
+  const key = button.dataset.permExpand!;
   const open = button.getAttribute('aria-expanded') !== 'true';
   if (open) state.expanded.add(key); else state.expanded.delete(key);
   button.setAttribute('aria-expanded', open ? 'true' : 'false');
-  const more = container.querySelector(`#${button.getAttribute('aria-controls')}`);
+  const more = container.querySelector<HTMLElement>(`#${button.getAttribute('aria-controls')}`);
   if (more) more.hidden = !open;
 }
 
-async function resetSubject(container) {
+async function resetSubject(container: HTMLElement) {
   // Ohne geladenen Entwurf gibt es nichts zurueckzusetzen - auch keine Frage.
   if (!draftIsCurrent()) return;
   // War der einzige Confirm ohne `danger`, obwohl er Zugriffsbeschraenkungen
@@ -800,10 +851,10 @@ async function resetSubject(container) {
   if (!ok || !draftIsCurrent()) return;
   const before = state.draft;
   const title = subjectTitle();
-  const cleared = { modules: {}, widgets: {}, capabilities: {} };
+  const cleared: PermissionDraft = { modules: {}, widgets: {}, capabilities: {} };
   // Bis der PUT gelingt, haelt der Server noch die alten Rechte: eine Wahl im
   // geleerten Entwurf, deren PUT scheitert, legt sich darauf zurueck.
-  savedOf.set(cleared, savedOf.get(before));
+  savedOf.set(cleared, savedOf.get(before)!);
   state.draft = cleared;
   renderMatrix(container);
   refocusAfterRender();
@@ -822,7 +873,7 @@ async function resetSubject(container) {
 
 // ── Render-Einstieg ──────────────────────────────────────────────────────────
 
-function renderShell(container) {
+function renderShell(container: HTMLElement) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section perm-page">
@@ -848,7 +899,7 @@ function renderShell(container) {
   `);
 }
 
-export async function render(container, { user } = {}) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
   renderShell(container);
 
   let catalog;

@@ -3338,7 +3338,7 @@ geschrieben nur, wo noch nichts steht (`test:child-start-permissions`, "R21 D6")
   (`settings.childStartHint`), und nur dann zeigt `aria-describedby` darauf. Der Hinweis der
   Einladungsvorlage verweist bei Kind auf diese Startrechte, statt "sieht alle Module" zu sagen
   (R23); das Rollenprofil Kind traegt eine Zeile mit denselben Startrechten, nach Stufe
-  gebuendelt aus dem Katalog (`childStartSummary`, admin-permissions.js).
+  gebuendelt aus dem Katalog (`childStartSummary`, admin-permissions.ts).
 - **Fremdes nur lesen (R23, D5).** Fuenf Capabilities nach dem Muster von
   `housekeeping_view_amounts` (Standard `allow`, keine Migration): `calendar_edit_others`,
   `notes_edit_others`, `inventory_edit_others`, `inventory_view_prices`, `tasks_reorder_family`.

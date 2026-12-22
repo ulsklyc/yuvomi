@@ -768,7 +768,7 @@ test('die andere Ansicht der leeren Suche ist in jeder Sprache benannt', () => {
 test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine Medienabfrage (Critique R21)', () => {
   const sites = [
     ['../public/pages/calendar/event-form.ts', 'documents.dropzoneTitle'],
-    ['../public/settings/pages/admin-backup.js', 'settings.backupDropzoneTitle'],
+    ['../public/settings/pages/admin-backup.ts', 'settings.backupDropzoneTitle'],
     ['../public/settings/pages/modules-install.js', 'settings.installModuleDropzoneTitle'],
   ];
   for (const [file, key] of sites) {

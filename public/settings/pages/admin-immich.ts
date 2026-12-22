@@ -4,11 +4,19 @@ import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { createInlineError, createRetryState, settingRowHtml } from '/settings/components.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 
-function toast(message, tone = 'default') {
+type ImmichConfig = { url?: string; apiKeySet?: boolean; albumId?: string; envControlled?: Record<string, boolean> };
+type ImmichForm = HTMLFormElement & {
+  elements: Record<string, HTMLInputElement>;
+  url: HTMLInputElement;
+  albumId: HTMLInputElement;
+  apiKey: HTMLInputElement;
+};
+
+function toast(message: string, tone = 'default') {
   window.yuvomi?.showToast(message, tone);
 }
 
-function renderForm(container, cfg) {
+function renderForm(container: HTMLElement, cfg: ImmichConfig) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -49,12 +57,12 @@ function renderForm(container, cfg) {
     </section>
   `);
 
-  const form = container.querySelector('#immich-form');
-  const errorHost = container.querySelector('#immich-error');
-  const env = cfg.envControlled || {};
+  const form = container.querySelector<ImmichForm>('#immich-form')!;
+  const errorHost = container.querySelector<HTMLElement>('#immich-error')!;
+  const env: Record<string, boolean> = cfg.envControlled || {};
   for (const field of ['url', 'apiKey', 'albumId']) {
     form.elements[field].disabled = env[field] === true;
-    container.querySelector(`[data-env="${field}"]`).hidden = env[field] !== true;
+    container.querySelector<HTMLElement>(`[data-env="${field}"]`)!.hidden = env[field] !== true;
   }
 
   const collect = () => ({
@@ -71,7 +79,7 @@ function renderForm(container, cfg) {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const button = form.querySelector('[type="submit"]');
+    const button = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
     button.disabled = true;
     try {
       await save();
@@ -83,8 +91,8 @@ function renderForm(container, cfg) {
     }
   });
 
-  container.querySelector('#immich-test').addEventListener('click', async (event) => {
-    const button = event.currentTarget;
+  container.querySelector<HTMLButtonElement>('#immich-test')!.addEventListener('click', async (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
     button.disabled = true;
     errorHost.replaceChildren();
     try {
@@ -98,8 +106,8 @@ function renderForm(container, cfg) {
     }
   });
 
-  container.querySelector('#immich-preview').addEventListener('click', async (event) => {
-    const button = event.currentTarget;
+  container.querySelector<HTMLButtonElement>('#immich-preview')!.addEventListener('click', async (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
     button.disabled = true;
     errorHost.replaceChildren();
     try {
@@ -114,7 +122,7 @@ function renderForm(container, cfg) {
   });
 }
 
-export async function render(container) {
+export async function render(container: HTMLElement) {
   try {
     const response = await api.get('/screensaver/config');
     renderForm(container, response.data || {});

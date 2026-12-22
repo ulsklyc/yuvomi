@@ -10,11 +10,12 @@ import {
 } from '/settings/components.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { dateTimeText } from '/utils/date-format.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
 
 const APP_NAME_STORAGE_KEY = 'yuvomi-app-name';
 const DEFAULT_APP_NAME = 'Yuvomi';
 
-function safeStorageSet(key, value) {
+function safeStorageSet(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
   } catch {
@@ -22,7 +23,7 @@ function safeStorageSet(key, value) {
   }
 }
 
-function safeStorageRemove(key) {
+function safeStorageRemove(key: string) {
   try {
     localStorage.removeItem(key);
   } catch {
@@ -43,7 +44,7 @@ function cachedAppName() {
   }
 }
 
-function renderPage(container) {
+function renderPage(container: HTMLElement) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -88,8 +89,8 @@ function renderPage(container) {
   `);
 }
 
-function buildInfoRows(info) {
-  const rows = [];
+function buildInfoRows(info: SystemInfo) {
+  const rows: DiagnosticsRow[] = [];
 
   if (info.version) {
     rows.push({
@@ -111,11 +112,11 @@ function buildInfoRows(info) {
   return rows;
 }
 
-function renderInfo(host, info) {
+function renderInfo(host: HTMLElement, info: SystemInfo) {
   host.replaceChildren(createInfoList(buildInfoRows(info)));
 }
 
-function refreshBranding(appName) {
+function refreshBranding(appName: string) {
   if (appName) safeStorageSet(APP_NAME_STORAGE_KEY, appName);
   else safeStorageRemove(APP_NAME_STORAGE_KEY);
   window.dispatchEvent(new CustomEvent('app-name-changed', {
@@ -123,12 +124,12 @@ function refreshBranding(appName) {
   }));
 }
 
-function bindAppNameEvents(container) {
-  const form = container.querySelector('#app-name-form');
-  const input = container.querySelector('#app-name-input');
-  const errorElement = container.querySelector('#app-name-error');
+function bindAppNameEvents(container: HTMLElement) {
+  const form = container.querySelector<HTMLFormElement>('#app-name-form')!;
+  const input = container.querySelector<HTMLInputElement>('#app-name-input')!;
+  const errorElement = container.querySelector<HTMLElement>('#app-name-error')!;
 
-  const persist = async (value) => {
+  const persist = async (value: string) => {
     errorElement.hidden = true;
     try {
       await savePreferences({ app_name: value });
@@ -146,11 +147,11 @@ function bindAppNameEvents(container) {
     persist(input.value.trim());
   });
 
-  container.querySelector('#app-name-reset-btn').addEventListener('click', () => persist(''));
+  container.querySelector('#app-name-reset-btn')!.addEventListener('click', () => persist(''));
 }
 
-async function loadSystemInfo(container) {
-  const host = container.querySelector('#system-info-host');
+async function loadSystemInfo(container: HTMLElement) {
+  const host = container.querySelector<HTMLElement>('#system-info-host');
   if (!host) return;
 
   const reload = () => loadSystemInfo(container);
@@ -177,7 +178,7 @@ async function loadSystemInfo(container) {
 
   if (info.app_name) {
     safeStorageSet(APP_NAME_STORAGE_KEY, info.app_name);
-    const input = container.querySelector('#app-name-input');
+    const input = container.querySelector<HTMLInputElement>('#app-name-input');
     if (input) input.value = info.app_name;
   }
 
@@ -190,28 +191,33 @@ async function loadSystemInfo(container) {
    als Zeilen zum Lesen und als ein Text zum Einfuegen in einen Fehlerbericht.
    -------------------------------------------------------- */
 
-/**
- * @typedef {object} Diagnostics  Die Antwort von `GET /api/v1/system/diagnostics` (docs/SPEC.md, "Diagnostics").
- * @property {string} version
- * @property {string | null} build_revision
- * @property {string} node
- * @property {string} platform
- * @property {string} arch
- * @property {{ version: string | null, encrypted: boolean }} sqlite
- * @property {number} schema_version
- * @property {string | null} last_migration_at
- * @property {number | null} database_bytes
- * @property {number | null} wal_bytes
- * @property {number | null} data_dir_free_bytes
- * @property {number} uptime_seconds
- * @property {{ last_attempt: string | null, last_success: string | null, reason: string | null,
- *   next_run: string | null, local: boolean | null, webdav: boolean | null }} backup
- * @property {string | null} key_source
- * @property {{ status: string, reason?: string }} ready
- * @property {number | null} modules_installed
- */
+/** Die Antwort von `GET /api/v1/system/diagnostics` (docs/SPEC.md, "Diagnostics"). */
+type Diagnostics = {
+  version: string;
+  build_revision: string | null;
+  node: string;
+  platform: string;
+  arch: string;
+  sqlite: { version: string | null; encrypted: boolean };
+  schema_version: number;
+  last_migration_at: string | null;
+  database_bytes: number | null;
+  wal_bytes: number | null;
+  data_dir_free_bytes: number | null;
+  uptime_seconds: number;
+  backup: {
+    last_attempt: string | null; last_success: string | null; reason: string | null;
+    next_run: string | null; local: boolean | null; webdav: boolean | null;
+  };
+  key_source: string | null;
+  ready: { status: string; reason?: string };
+  modules_installed: number | null;
+};
 
-/** @typedef {{ label: string, value: string, tone?: 'danger' }} DiagnosticsRow */
+type DiagnosticsRow = { label: string; value: string; tone?: 'danger' };
+
+/** Der Teil von `GET /version`, den die Karte zeigt. */
+type SystemInfo = { version?: string; setup_required?: boolean; app_name?: string | null };
 
 /** Warum die Instanz nicht bereit ist. Die beiden uebrigen Gruende (Restore, geschlossene DB) erreichen dieses Blatt nicht. */
 const NOT_READY_SENTENCES = new Map([
@@ -239,7 +245,7 @@ const BACKUP_REASON_LABELS = new Map([
  * `formatUnit`, die Teilung durch 1024 wie bei `formatSize` (modules-install.js).
  * @param {number} bytes
  */
-function sizeText(bytes) {
+function sizeText(bytes: number) {
   if (bytes >= 1024 ** 3) return formatUnit(bytes / 1024 ** 3, 'gigabyte', { maximumFractionDigits: 1 });
   if (bytes >= 1024 ** 2) return formatUnit(bytes / 1024 ** 2, 'megabyte', { maximumFractionDigits: 1 });
   return formatUnit(Math.round(bytes / 1024), 'kilobyte', { maximumFractionDigits: 0 });
@@ -257,22 +263,21 @@ function sizeText(bytes) {
  * @param {number} now  Zeitpunkt der Antwort in Millisekunden; aus der Laufzeit wird damit der Startzeitpunkt.
  * @returns {{ title: string, rows: DiagnosticsRow[] }[]}
  */
-function diagnosticsGroups(d, now) {
+function diagnosticsGroups(d: Diagnostics, now: number): { title: string; rows: DiagnosticsRow[] }[] {
   const unknown = t('settings.diagnosticsUnknown');
-  const text = (/** @type {unknown} */ value) => (value === null || value === undefined ? unknown : String(value));
-  const size = (/** @type {number | null} */ bytes) => (typeof bytes === 'number' ? sizeText(bytes) : unknown);
-  const onOff = (/** @type {boolean | null} */ flag) => (typeof flag === 'boolean'
+  const text = (value: unknown) => (value === null || value === undefined ? unknown : String(value));
+  const size = (bytes: number | null) => (typeof bytes === 'number' ? sizeText(bytes) : unknown);
+  const onOff = (flag: boolean | null) => (typeof flag === 'boolean'
     ? t(flag ? 'settings.diagnosticsEnabled' : 'settings.diagnosticsDisabled')
     : unknown);
-  const stamp = (/** @type {string | null} */ value, missing = unknown) => (value ? dateTimeText(value) : missing);
+  const stamp = (value: string | null, missing = unknown) => (value ? dateTimeText(value) : missing);
   const backup = d.backup;
   const backupRead = typeof backup.local === 'boolean';
-  const backupStamp = (/** @type {string | null} */ value, /** @type {string} */ missingKey) => (
+  const backupStamp = (value: string | null, missingKey: string) => (
     stamp(value, backupRead ? t(missingKey) : unknown)
   );
 
-  /** @type {DiagnosticsRow[]} */
-  const app = [{ label: t('settings.systemVersionLabel'), value: t('settings.systemVersionValue', { version: d.version }) }];
+  const app: DiagnosticsRow[] = [{ label: t('settings.systemVersionLabel'), value: t('settings.systemVersionValue', { version: d.version }) }];
   if (d.build_revision) app.push({ label: t('settings.diagnosticsBuild'), value: d.build_revision });
   app.push(
     d.ready.status === 'ready'
@@ -289,8 +294,7 @@ function diagnosticsGroups(d, now) {
     { label: t('settings.diagnosticsModules'), value: text(d.modules_installed) },
   );
 
-  /** @type {DiagnosticsRow[]} */
-  const database = [
+  const database: DiagnosticsRow[] = [
     { label: t('settings.diagnosticsSchemaVersion'), value: text(d.schema_version) },
     { label: t('settings.diagnosticsLastMigration'), value: stamp(d.last_migration_at) },
     { label: t('settings.diagnosticsDatabaseSize'), value: size(d.database_bytes) },
@@ -303,8 +307,7 @@ function diagnosticsGroups(d, now) {
     database.push({ label: t('settings.diagnosticsKeySource'), value: key ? t(key) : d.key_source });
   }
 
-  /** @type {DiagnosticsRow[]} */
-  const backupRows = [
+  const backupRows: DiagnosticsRow[] = [
     { label: t('settings.diagnosticsBackupLocal'), value: onOff(backup.local) },
     { label: t('settings.diagnosticsBackupWebdav'), value: onOff(backup.webdav) },
     { label: t('settings.diagnosticsBackupLastAttempt'), value: backupStamp(backup.last_attempt, 'settings.diagnosticsNever') },
@@ -346,10 +349,9 @@ function diagnosticsGroups(d, now) {
  * Zeile steht immer da; was fehlt, ist `null`, wie in der Antwort.
  * @param {Diagnostics} d
  */
-function diagnosticsReport(d) {
+function diagnosticsReport(d: Diagnostics) {
   const ready = d.ready.status === 'not_ready' ? `not_ready (${d.ready.reason ?? null})` : d.ready.status;
-  /** @type {[string, unknown][]} */
-  const fields = [
+  const fields: [string, unknown][] = [
     ['version', d.version],
     ['build_revision', d.build_revision],
     ['node', d.node],
@@ -381,11 +383,11 @@ function diagnosticsReport(d) {
  * geklappt hat. Ueber http im Heimnetz gibt es `navigator.clipboard` nicht;
  * dann bleibt der Auswahl-Weg, und dafuer muss das Feld sichtbar sein. Klappt
  * auch der nicht, steht es markiert da. Dasselbe Muster wie `copyFieldValue`
- * (sync-calendar.js) und `copyInviteLink` (admin-family.js).
+ * (sync-calendar.js) und `copyInviteLink` (admin-family.ts).
  * @param {HTMLTextAreaElement} field
  * @param {(visible: boolean) => void} showField
  */
-async function copyReport(field, showField) {
+async function copyReport(field: HTMLTextAreaElement, showField: (visible: boolean) => void) {
   if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(field.value);
@@ -409,7 +411,7 @@ async function copyReport(field, showField) {
  * @param {string} report
  * @returns {HTMLElement[]}
  */
-function createCopyControls(report) {
+function createCopyControls(report: string): HTMLElement[] {
   const actions = document.createElement('div');
   actions.className = 'settings-form-actions settings-diagnostics__actions';
   const button = document.createElement('button');
@@ -434,7 +436,7 @@ function createCopyControls(report) {
   hint.id = 'system-diagnostics-copy-hint';
   hint.textContent = t('settings.diagnosticsCopyFailed');
 
-  const showField = (/** @type {boolean} */ visible) => {
+  const showField = (visible: boolean) => {
     field.hidden = !visible;
     hint.hidden = !visible;
   };
@@ -455,7 +457,7 @@ function createCopyControls(report) {
  * @param {HTMLElement} host
  * @param {Diagnostics} data
  */
-function renderDiagnostics(host, data) {
+function renderDiagnostics(host: HTMLElement, data: Diagnostics) {
   const groups = diagnosticsGroups(data, Date.now()).map(({ title, rows }) => {
     const group = document.createElement('div');
     group.className = 'settings-diagnostics__group';
@@ -472,15 +474,13 @@ function renderDiagnostics(host, data) {
 /**
  * Eigene Abfrage neben `/version`: scheitert sie, bleibt die Karte darueber
  * stehen, und hier steht ein Satz mit "Erneut versuchen" statt leerer Zeilen.
- * @param {{ querySelector(selector: string): Element | null }} container
  */
-async function loadDiagnostics(container) {
-  const host = /** @type {HTMLElement | null} */ (container.querySelector('#system-diagnostics-host'));
+async function loadDiagnostics(container: HTMLElement) {
+  const host = container.querySelector<HTMLElement>('#system-diagnostics-host');
   if (!host) return;
   const retry = () => loadDiagnostics(container);
 
-  /** @type {Diagnostics | null | undefined} */
-  let data;
+  let data: Diagnostics | null | undefined;
   try {
     data = (await api.get('/system/diagnostics'))?.data;
   } catch (err) {
@@ -499,7 +499,7 @@ async function loadDiagnostics(container) {
   renderDiagnostics(host, data);
 }
 
-export async function render(container, { user } = {}) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
   void user;
   renderPage(container);
   bindAppNameEvents(container);

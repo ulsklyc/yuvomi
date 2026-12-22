@@ -25,6 +25,10 @@ import { errorSentence, isGone, loadErrorSentence } from '/utils/friendly-error.
 import {
   renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect,
 } from '/components/user-multi-select.ts';
+import type { AvatarFields, FamilyInvite, FamilyMember, PermissionCatalog, RoleProfile, TwoFactorOverview } from '/settings/family-users.ts';
+import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
+
+type MemberOrderCtx = { container: HTMLElement; currentUser: SettingsUser | null; users: FamilyMember[] };
 
 const FAMILY_ROLES = ['dad', 'mom', 'parent', 'child', 'grandparent', 'relative', 'other'];
 
@@ -54,7 +58,7 @@ let homeAssistantSso = false;
  * Formularzeile fuer die Home-Assistant-Benutzer-ID. Leer, wenn HA nicht die
  * SSO-Quelle ist.
  */
-function homeAssistantUserIdRowHtml(/** @type {string} */ id, value = '') {
+function homeAssistantUserIdRowHtml(/** @type {string} */ id: string, value: string | null = '') {
   if (!homeAssistantSso) return '';
   return formRowHtml({
     label: t('settings.memberHomeAssistantUserIdLabel'), labelFor: id, field: true,
@@ -73,16 +77,16 @@ function homeAssistantUserIdRowHtml(/** @type {string} */ id, value = '') {
  * Wahl selbst funktioniert weiter, denn aufgeloest wird sie ohnehin
  * serverseitig.
  */
-let permissionCatalog = null;
+let permissionCatalog: PermissionCatalog | null = null;
 
 /** Angezeigter Name eines Permissions-Moduls, sonst der Schluessel als Notnagel. */
-function moduleLabel(key) {
+function moduleLabel(key: string): string {
   const found = permissionCatalog?.modules?.find((m) => m.key === key);
   return found ? t(found.labelKey) : key;
 }
 
 /** Die Module, die eine Rechte-Karte ganz sperrt, als lesbare Aufzaehlung. */
-function deniedModuleNames(modules) {
+function deniedModuleNames(modules: Record<string, string> | null | undefined): string[] {
   return Object.entries(modules || {})
     .filter(([, access]) => access === 'none')
     .map(([key]) => moduleLabel(key))
@@ -90,7 +94,7 @@ function deniedModuleNames(modules) {
 }
 
 /** Lesbarer effektiver Zustand einer Capability in einer Einladungs-Vorlage. */
-function capabilityStateText(key, profile = null, moduleBlocked = false) {
+function capabilityStateText(key: string, profile: RoleProfile | null = null, moduleBlocked = false) {
   const item = permissionCatalog?.capabilities?.find((entry) => entry.key === key);
   if (!item) return '';
   const access = moduleBlocked
@@ -99,33 +103,33 @@ function capabilityStateText(key, profile = null, moduleBlocked = false) {
   return `${t(item.labelKey)}: ${t(access === 'allow' ? 'settings.permCapabilityAllowed' : 'settings.permCapabilityBlocked')}`;
 }
 
-function appendCapabilityState(text, state) {
+function appendCapabilityState(text: string, state: string) {
   return state ? `${text} · ${state}` : text;
 }
 
-function familyRoleLabel(role) {
+function familyRoleLabel(role: string | null | undefined) {
   return t(`settings.familyRole${String(role || 'other').replace(/(^|_)([a-z])/g, (_, __, c) => c.toUpperCase())}`);
 }
 
-function buildFamilyRoleOptions(selected = 'other') {
+function buildFamilyRoleOptions(selected: string | null | undefined = 'other') {
   return FAMILY_ROLES.map((role) => `
     <option value="${role}"${role === selected ? ' selected' : ''}>${familyRoleLabel(role)}</option>
   `).join('');
 }
 
-function showError(element, message) {
+function showError(element: HTMLElement | null | undefined, message: string) {
   if (!element) return;
   element.textContent = message || t('common.errorGeneric');
   element.hidden = false;
 }
 
-function clearError(element) {
+function clearError(element: HTMLElement | null | undefined) {
   if (!element) return;
   element.textContent = '';
   element.hidden = true;
 }
 
-function avatarHtml(user, className = 'settings-avatar') {
+function avatarHtml(user: AvatarFields | null | undefined, className = 'settings-avatar') {
   const safeName = esc(user?.display_name || '');
   const fallback = esc(initials(user?.display_name, '?'));
   const background = esc(user?.avatar_color) || 'var(--color-accent)';
@@ -139,7 +143,7 @@ function avatarHtml(user, className = 'settings-avatar') {
   `;
 }
 
-function avatarEditorHtml(user, prefix) {
+function avatarEditorHtml(user: AvatarFields | null | undefined, prefix: string) {
   return `
     <div class="settings-avatar-editor">
       ${/* Dieselbe Bildwahl wie im Konto (R24, `.media-picker`): die Scheibe
@@ -159,23 +163,23 @@ function avatarEditorHtml(user, prefix) {
   `;
 }
 
-function setAvatarPreview(container, selector, user) {
-  const preview = container.querySelector(selector);
+function setAvatarPreview(container: HTMLElement, selector: string, user: AvatarFields | null | undefined) {
+  const preview = container.querySelector<HTMLElement>(selector);
   if (!preview) return;
   // Entfernen gibt es nur, wenn es ein Bild gibt (R24, `.media-picker`).
-  const remove = container.querySelector(selector.replace(/-preview$/, '-remove'));
+  const remove = container.querySelector<HTMLElement>(selector.replace(/-preview$/, '-remove'));
   if (remove) remove.hidden = !user?.avatar_data;
   preview.replaceChildren();
   preview.insertAdjacentHTML('beforeend', avatarHtml(user, 'settings-avatar settings-avatar--lg'));
   window.lucide?.createIcons({ el: preview });
 }
 
-function bindAvatarPicker(container, prefix) {
-  const fileInput = container.querySelector(`#${prefix}-avatar-file`);
+function bindAvatarPicker(container: HTMLElement, prefix: string) {
+  const fileInput = container.querySelector<HTMLInputElement>(`#${prefix}-avatar-file`);
   container.querySelector(`#${prefix}-avatar-preview`)?.addEventListener('click', () => fileInput?.click());
 }
 
-function memberHtml(u, currentUserId, { orderable = false, aligned = false } = {}) {
+function memberHtml(u: FamilyMember, currentUserId: number | undefined, { orderable = false, aligned = false }: { orderable?: boolean; aligned?: boolean } = {}) {
   // Konten der Haushaltshilfe sind keine Familienmitglieder: sie tragen das
   // Label ihrer Rolle statt einer Familienrolle (Audit A2-25e). Ein eigener
   // Schluessel: der Reiter im Modul nennt die Mehrzahl, der Ersatz fuer einen
@@ -279,13 +283,13 @@ function memberHtml(u, currentUserId, { orderable = false, aligned = false } = {
  * steht nur bei gewaehlter Rolle Kind, und nur dann zeigt `aria-describedby`
  * am Feld auf ihn - ein per ID verwiesener Text wird auch versteckt
  * vorgelesen (accname), der Verweis muss also mit dem Hinweis gehen. */
-function childStartHintHtml(id) {
+function childStartHintHtml(id: string) {
   return `<p class="form-hint" id="${id}" hidden>${esc(t('settings.childStartHint'))}</p>`;
 }
 
-function bindChildStartHint(panel, selectId, hintId) {
-  const select = panel.querySelector(`#${selectId}`);
-  const hint = panel.querySelector(`#${hintId}`);
+function bindChildStartHint(panel: HTMLElement, selectId: string, hintId: string) {
+  const select = panel.querySelector<HTMLSelectElement>(`#${selectId}`);
+  const hint = panel.querySelector<HTMLElement>(`#${hintId}`);
   if (!select || !hint) return;
   const sync = () => {
     const child = select.value === 'child';
@@ -298,7 +302,7 @@ function bindChildStartHint(panel, selectId, hintId) {
   return sync;
 }
 
-function switchRowHtml({ id, label, hint = '', checked = false }) {
+function switchRowHtml({ id, label, hint = '', checked = false }: { id: string; label: string; hint?: string; checked?: boolean }) {
   return formSwitchRowHtml({ label, checked, hint, hintId: hint ? `${id}-hint` : null, attrs: { id } });
 }
 
@@ -418,7 +422,7 @@ function addInviteFormHtml() {
         </div>`;
 }
 
-function renderPage(container) {
+function renderPage(container: HTMLElement) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -482,7 +486,7 @@ function renderPage(container) {
  * @param {string|Node} content
  * @returns {HTMLLIElement}
  */
-function listNotice(content) {
+function listNotice(content: string | Node): HTMLLIElement {
   const item = document.createElement('li');
   if (typeof content === 'string') {
     item.className = 'form-hint';
@@ -494,7 +498,7 @@ function listNotice(content) {
 }
 
 /** Die Zeilen in der Folge, in der die Liste sie zeigt: Aktive, dann Ehemalige, je in der Haushaltsreihenfolge. */
-function orderedMembers(users) {
+function orderedMembers(users: FamilyMember[]) {
   return [...sortMembers(users.filter((u) => !u.deactivated_at)), ...sortMembers(users.filter((u) => u.deactivated_at))];
 }
 
@@ -507,14 +511,14 @@ function orderedMembers(users) {
  * keine Reihenfolge: dann gibt es keinen Griff, statt eine folgenlose
  * Handlung anzubieten.
  */
-function orderableIds(users, currentUser) {
+function orderableIds(users: FamilyMember[], currentUser: SettingsUser | null) {
   if (currentUser?.role !== 'admin') return [];
   const ids = users.filter((u) => u.is_household_member && !u.deactivated_at).map((u) => u.id);
   return ids.length > 1 ? ids : [];
 }
 
 /** Die id-Folge nach einem Schritt um einen Platz; unveraendert, wenn es dort nicht weitergeht. */
-function movedOrder(ids, id, delta) {
+function movedOrder(ids: number[], id: number, delta: number) {
   const from = ids.indexOf(id);
   const to = from + delta;
   if (from === -1 || to < 0 || to >= ids.length) return ids;
@@ -524,12 +528,12 @@ function movedOrder(ids, id, delta) {
   return next;
 }
 
-function renderMemberList(container, users, currentUserId, currentUser = null) {
-  const list = container.querySelector('#members-list');
+function renderMemberList(container: HTMLElement, users: FamilyMember[], currentUserId: number | undefined, currentUser: SettingsUser | null = null) {
+  const list = container.querySelector<HTMLElement>('#members-list');
   if (!list) return;
   list.replaceChildren();
   const canOrder = new Set(orderableIds(users, currentUser));
-  const hint = container.querySelector('#members-order-hint');
+  const hint = container.querySelector<HTMLElement>('#members-order-hint');
   if (hint) hint.hidden = canOrder.size === 0;
   if (!users.length) {
     list.appendChild(listNotice(t('settings.familyEmpty')));
@@ -550,18 +554,18 @@ function renderMemberList(container, users, currentUserId, currentUser = null) {
 // --------------------------------------------------------
 
 /** Die laufende Sortable-Instanz der Mitgliederliste; ein Neuaufbau raeumt sie ab. */
-let memberSortable = null;
+let memberSortable: { destroy: () => void } | null = null;
 /** Was der delegierte Tastaturpfad braucht - je Aufbau der Liste neu gesetzt. */
-let memberOrderCtx = null;
+let memberOrderCtx: MemberOrderCtx | null = null;
 /** Laufende Sicherung: `{ again }`, solange eine Anfrage unterwegs ist. */
-let memberOrderRun = null;
+let memberOrderRun: { again: boolean } | null = null;
 
-function orderableRows(list) {
-  return [...list.querySelectorAll(':scope > .settings-member--orderable')];
+function orderableRows(list: HTMLElement) {
+  return [...list.querySelectorAll<HTMLElement>(':scope > .settings-member--orderable')];
 }
 
 /** Position und Gesamtzahl in die Griff-Beschriftung: die einzige Rueckmeldung am fokussierten Griff. */
-function refreshMemberHandles(list) {
+function refreshMemberHandles(list: HTMLElement) {
   const rows = orderableRows(list);
   rows.forEach((row, idx) => {
     const name = row.querySelector('[data-member-name]')?.textContent?.trim() ?? '';
@@ -570,8 +574,8 @@ function refreshMemberHandles(list) {
   });
 }
 
-function announceMemberMove(container, row) {
-  const el = container.querySelector('#members-order-announce');
+function announceMemberMove(container: HTMLElement, row: HTMLElement) {
+  const el = container.querySelector<HTMLElement>('#members-order-announce');
   const list = row?.parentElement;
   if (!el || !list) return;
   const rows = orderableRows(list);
@@ -587,27 +591,27 @@ function announceMemberMove(container, row) {
 }
 
 /** Liste neu zeichnen und alles daran wieder verdrahten; der Fokus kehrt zum Griff von `focusId` zurueck. */
-function repaintMembers(container, currentUser, users, focusId = null) {
+function repaintMembers(container: HTMLElement, currentUser: SettingsUser | null, users: FamilyMember[], focusId: number | null = null) {
   renderMemberList(container, users, currentUser?.id, currentUser);
   bindDeleteButtons(container, currentUser, users);
   bindEditButtons(container, currentUser, users);
   wireMemberOrder(container, currentUser, users);
-  if (focusId != null) container.querySelector(`[data-member-handle="${Number(focusId)}"]`)?.focus();
+  if (focusId != null) container.querySelector<HTMLElement>(`[data-member-handle="${Number(focusId)}"]`)?.focus();
 }
 
 /**
  * Einen Sicherungslauf: liest die Reihenfolge JETZT aus dem DOM und schickt
  * die vollstaendige Liste - die Route nimmt nur alle Mitglieder zusammen.
  */
-async function sendMemberOrder(container, currentUser, users) {
-  const list = container.querySelector('#members-list');
+async function sendMemberOrder(container: HTMLElement, currentUser: SettingsUser | null, users: FamilyMember[]) {
+  const list = container.querySelector<HTMLElement>('#members-list');
   if (!list) return true;
   const order = orderableRows(list).map((row) => Number(row.dataset.id)).filter(Number.isInteger);
   try {
     const res = await api.patch('/family/members/reorder', { order });
     // Die Positionen aus der Antwort in den lokalen Stand: die Liste lebt
     // zwischen zwei Abrufen weiter, und die naechste Zeichnung sortiert danach.
-    const positions = new Map((res?.data ?? []).map((member) => [member.id, member.sort_order ?? null]));
+    const positions = new Map<number, number | null>((res?.data ?? []).map((member: { id: number; sort_order?: number | null }) => [member.id, member.sort_order ?? null]));
     users.forEach((u, idx) => {
       if (positions.has(u.id)) users[idx] = { ...u, sort_order: positions.get(u.id) };
     });
@@ -629,8 +633,8 @@ async function sendMemberOrder(container, currentUser, users) {
  * Server statt die Bedienung. Weitere Zuege waehrend eines Laufs werden zu
  * EINER Nachfolge: die liest die dann aktuelle Reihenfolge.
  */
-function persistMemberOrder(container, currentUser, users, movedRow) {
-  const list = container.querySelector('#members-list');
+function persistMemberOrder(container: HTMLElement, currentUser: SettingsUser | null, users: FamilyMember[], movedRow: HTMLElement) {
+  const list = container.querySelector<HTMLElement>('#members-list');
   if (!list) return;
   refreshMemberHandles(list);
   announceMemberMove(container, movedRow);
@@ -651,8 +655,8 @@ function persistMemberOrder(container, currentUser, users, movedRow) {
     // Der Griff, auf dem der Fokus JETZT steht, bekommt ihn nach dem
     // Neuzeichnen zurueck - mitten in einer Tastaturbedienung waere ein
     // verlorener Fokus das Ende der Bedienkette.
-    const focused = Number(document.activeElement?.dataset?.memberHandle) || null;
-    const shown = [...list.querySelectorAll(':scope > .settings-member')].map((row) => Number(row.dataset.id));
+    const focused = Number((document.activeElement as HTMLElement | null)?.dataset?.memberHandle) || null;
+    const shown = [...list.querySelectorAll<HTMLElement>(':scope > .settings-member')].map((row) => Number(row.dataset.id));
     const wanted = orderedMembers(users).map((u) => u.id);
     // Nach einem Fehler zurueck auf den gespeicherten Stand. Nach einem Erfolg
     // nur, wenn die Liste anders dasteht als sie sortiert stuende: beim ersten
@@ -662,7 +666,7 @@ function persistMemberOrder(container, currentUser, users, movedRow) {
 }
 
 /** Verschiebt eine Zeile um einen Platz unter den ordenbaren und haelt den Fokus auf ihrem Griff. */
-function moveMemberRow(row, delta, ctx) {
+function moveMemberRow(row: HTMLElement, delta: number, ctx: MemberOrderCtx) {
   const list = row?.parentElement;
   if (!list) return;
   const rows = orderableRows(list);
@@ -674,7 +678,7 @@ function moveMemberRow(row, delta, ctx) {
   if (delta < 0) list.insertBefore(row, target);
   else list.insertBefore(row, target.nextSibling);
   vibrate(15);
-  row.querySelector('.settings-member__drag')?.focus();
+  row.querySelector<HTMLElement>('.settings-member__drag')?.focus();
   persistMemberOrder(ctx.container, ctx.currentUser, ctx.users, row);
 }
 
@@ -684,8 +688,8 @@ function moveMemberRow(row, delta, ctx) {
  * Wer nicht ordnen darf, bekommt weder Griff noch Sortable noch Tastaturpfad:
  * die Reihenfolge bleibt sichtbar, die Handlung entfaellt (Nur-lesen-Regel).
  */
-function wireMemberOrder(container, currentUser, users) {
-  const list = container.querySelector('#members-list');
+function wireMemberOrder(container: HTMLElement, currentUser: SettingsUser | null, users: FamilyMember[]) {
+  const list = container.querySelector<HTMLElement>('#members-list');
   if (!list) return;
   try { memberSortable?.destroy?.(); } catch { /* schon abgeraeumt */ }
   memberSortable = null;
@@ -709,14 +713,14 @@ function wireMemberOrder(container, currentUser, users) {
   list.dataset.orderWired = '1';
   list.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    const handle = e.target.closest?.('.settings-member__drag');
+    const handle = (e.target as Element).closest?.('.settings-member__drag');
     if (!handle || !memberOrderCtx) return;
     e.preventDefault();
-    moveMemberRow(handle.closest('.settings-member'), e.key === 'ArrowUp' ? -1 : 1, memberOrderCtx);
+    moveMemberRow(handle.closest<HTMLElement>('.settings-member')!, e.key === 'ArrowUp' ? -1 : 1, memberOrderCtx);
   });
 }
 
-function inviteHtml(invite) {
+function inviteHtml(invite: FamilyInvite) {
   // Eine Einladung muss weder Namen noch Adresse tragen.
   // Ohne beides heisst sie "Offene Einladung"; die Rolle steht in der
   // Metazeile wie bei jedem Mitglied (R24, Critique G6 P2-1) - als Titel
@@ -751,8 +755,8 @@ function inviteHtml(invite) {
   `;
 }
 
-function renderInviteList(container, invites) {
-  const list = container.querySelector('#invites-list');
+function renderInviteList(container: HTMLElement, invites: FamilyInvite[]) {
+  const list = container.querySelector<HTMLElement>('#invites-list');
   if (!list) return;
   list.replaceChildren();
   if (!invites.length) {
@@ -770,7 +774,7 @@ function renderInviteList(container, invites) {
  * execCommand-Weg, und genau das ist der Normalfall einer selbstgehosteten
  * Instanz im Heimnetz.
  */
-async function copyInviteLink(input) {
+async function copyInviteLink(input: HTMLInputElement) {
   if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(input.value);
@@ -786,9 +790,9 @@ async function copyInviteLink(input) {
   }
 }
 
-function bindInviteEvents(container, initialInvites) {
-  const list = container.querySelector('#invites-list');
-  const addBtn = container.querySelector('#add-invite-btn');
+function bindInviteEvents(container: HTMLElement, initialInvites: FamilyInvite[]) {
+  const list = container.querySelector<HTMLElement>('#invites-list');
+  const addBtn = container.querySelector<HTMLButtonElement>('#add-invite-btn');
   if (!list || !addBtn) return;
 
   let invites = [...initialInvites];
@@ -817,7 +821,7 @@ function bindInviteEvents(container, initialInvites) {
         const presetHint = panel.querySelector('#invite-preset-hint');
         // Ein Rollenprofil aendert sich waehrend eines Formularaufrufs nicht, und
         // jeder Wechsel zwischen zwei Rollen wuerde es sonst erneut holen.
-        const roleProfiles = new Map();
+        const roleProfiles = new Map<string, RoleProfile | null>();
 
         async function updatePresetHint() {
           if (!presetSelect || !presetHint) return;
@@ -878,7 +882,7 @@ function bindInviteEvents(container, initialInvites) {
 
         panel.querySelector('#cancel-add-invite')?.addEventListener('click', () => closeModal());
 
-        form.addEventListener('submit', async (event) => {
+        form.addEventListener('submit', async (event: Event) => {
           event.preventDefault();
           errorEl.hidden = true;
           // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
@@ -944,7 +948,7 @@ function bindInviteEvents(container, initialInvites) {
   }
 
   list.addEventListener('click', async (event) => {
-    const btn = event.target.closest('[data-revoke-invite]');
+    const btn = (event.target as Element).closest<HTMLElement>('[data-revoke-invite]');
     if (!btn) return;
     const id = Number(btn.dataset.revokeInvite);
     if (!await confirmModal(t('settings.invites.revokeConfirm'), {
@@ -964,11 +968,11 @@ function bindInviteEvents(container, initialInvites) {
   });
 }
 
-async function loadInvites(container) {
-  const list = container.querySelector('#invites-list');
+async function loadInvites(container: HTMLElement) {
+  const list = container.querySelector<HTMLElement>('#invites-list');
   if (!list) return;
 
-  let invites;
+  let invites!: FamilyInvite[];
   try {
     const res = await auth.getInvites();
     invites = res.data?.invites ?? [];
@@ -984,13 +988,13 @@ async function loadInvites(container) {
   bindInviteEvents(container, invites);
 }
 
-function bindDeleteButtons(container, currentUser, users) {
-  container.querySelectorAll('[data-delete-user]').forEach((btn) => {
+function bindDeleteButtons(container: HTMLElement, currentUser: SettingsUser | null, users: FamilyMember[]) {
+  container.querySelectorAll<HTMLButtonElement>('[data-delete-user]').forEach((btn) => {
     btn.replaceWith(btn.cloneNode(true));
   });
-  container.querySelectorAll('[data-delete-user]').forEach((btn) => {
+  container.querySelectorAll<HTMLButtonElement>('[data-delete-user]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      const id = parseInt(btn.dataset.deleteUser, 10);
+      const id = parseInt(btn.dataset.deleteUser!, 10);
       const name = btn.dataset.name;
       // Die Folgen stehen im Dialog, nicht in der Dokumentation. Was geschieht,
       // entscheidet der Server (#1381): ein Konto mit Spuren in geteilten Daten
@@ -1025,13 +1029,13 @@ function bindDeleteButtons(container, currentUser, users) {
   });
 }
 
-function bindEditButtons(container, currentUser, users) {
-  container.querySelectorAll('[data-edit-user]').forEach((btn) => {
+function bindEditButtons(container: HTMLElement, currentUser: SettingsUser | null, users: FamilyMember[]) {
+  container.querySelectorAll<HTMLButtonElement>('[data-edit-user]').forEach((btn) => {
     btn.replaceWith(btn.cloneNode(true));
   });
-  container.querySelectorAll('[data-edit-user]').forEach((btn) => {
+  container.querySelectorAll<HTMLButtonElement>('[data-edit-user]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const id = parseInt(btn.dataset.editUser, 10);
+      const id = parseInt(btn.dataset.editUser!, 10);
       const member = users.find((u) => u.id === id);
       if (member) openEditMemberModal(member, currentUser, users, container);
     });
@@ -1044,7 +1048,7 @@ function bindEditButtons(container, currentUser, users) {
  * Modal das Feld aus und rührt die gespeicherte Betreuung beim Speichern nicht
  * an - ein leer gerendertes Feld würde sie sonst kommentarlos entziehen.
  */
-async function loadCaregiverIds(memberId) {
+async function loadCaregiverIds(memberId: number): Promise<number[] | null> {
   try {
     const res = await api.get('/health/caregivers');
     return res?.data?.[memberId] ?? [];
@@ -1053,7 +1057,7 @@ async function loadCaregiverIds(memberId) {
   }
 }
 
-async function openEditMemberModal(member, currentUser, users, container) {
+async function openEditMemberModal(member: FamilyMember, currentUser: SettingsUser | null, users: FamilyMember[], container: HTMLElement) {
   const state = { avatarData: member.avatar_data ?? null };
   // Kommen die Betreuenden erst, nachdem der Nutzer einen anderen Dialog
   // geoeffnet oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
@@ -1163,7 +1167,7 @@ async function openEditMemberModal(member, currentUser, users, container) {
           });
         } catch (err) {
           // Die Pruefung des Bildes sagt ihren eigenen, uebersetzten Satz.
-          showError(errorEl, err?.name === 'ImageProblem' && err.sentence ? err.sentence : t('common.errorGeneric'));
+          showError(errorEl, (err as { name?: string; sentence?: string })?.name === 'ImageProblem' && (err as { sentence?: string }).sentence ? (err as { sentence: string }).sentence : t('common.errorGeneric'));
         }
       });
 
@@ -1199,10 +1203,10 @@ async function openEditMemberModal(member, currentUser, users, container) {
       syncSsoOnly();
 
       panel.querySelector('#edit-member-cancel')?.addEventListener('click', closeModal);
-      panel.querySelector('#edit-member-form')?.addEventListener('submit', async (event) => {
+      panel.querySelector('#edit-member-form')?.addEventListener('submit', async (event: Event) => {
         event.preventDefault();
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
-        if (reportFieldErrors(constraintErrors(event.currentTarget))) return;
+        if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement))) return;
         const submitBtn = panel.querySelector('[type=submit]');
         errorEl.hidden = true;
         const birth = memberBirthField.read();
@@ -1250,7 +1254,7 @@ async function openEditMemberModal(member, currentUser, users, container) {
           }
           const idx = users.findIndex((u) => u.id === member.id);
           if (idx !== -1) users[idx] = res.user;
-          if (currentUser?.id === member.id) Object.assign(currentUser, res.user);
+          if (currentUser?.id === member.id) Object.assign(currentUser!, res.user);
           closeModal({ force: true, context: modalContext });
           window.yuvomi?.showToast(t('settings.memberUpdatedToast', { name: res.user.display_name }), 'success');
           repaintMembers(container, currentUser, users);
@@ -1282,13 +1286,11 @@ async function openEditMemberModal(member, currentUser, users, container) {
  * sichtbare Ursache tot. Modul-Funktion und nicht lokal in `bindEvents`, weil
  * auch der Abbrechen-Weg das Formular zuruecksetzt und denselben Abgleich
  * braucht, dort aber weiter oben steht.
- *
- * @param {HTMLElement} container
  */
-function syncSsoOnlyField(container) {
-  const on = container.querySelector('#new-member-sso-only')?.checked === true;
-  const group = container.querySelector('#new-member-password-group');
-  const field = container.querySelector('#new-member-password');
+function syncSsoOnlyField(container: HTMLElement) {
+  const on = container.querySelector<HTMLInputElement>('#new-member-sso-only')?.checked === true;
+  const group = container.querySelector<HTMLElement>('#new-member-password-group');
+  const field = container.querySelector<HTMLInputElement>('#new-member-password');
   if (group) group.hidden = on;
   if (field) {
     field.required = !on;
@@ -1298,18 +1300,18 @@ function syncSsoOnlyField(container) {
   // SSO-Anmeldung dieses Konto findet - ein gleicher Benutzername verknuepft
   // bewusst nicht. Der Server weist es sonst ab; das hier sagt es vorher.
   // Ausser der Administrator bindet das Konto gleich an einen HA-Benutzer.
-  const email = /** @type {HTMLInputElement|null} */ (container.querySelector('#new-member-email'));
-  const haUserId = /** @type {HTMLInputElement|null} */ (container.querySelector('#new-member-ha-user-id'))?.value.trim();
+  const email = /** @type {HTMLInputElement|null} */ (container.querySelector<HTMLInputElement>('#new-member-email'));
+  const haUserId = /** @type {HTMLInputElement|null} */ (container.querySelector<HTMLInputElement>('#new-member-ha-user-id'))?.value.trim();
   if (email) email.required = on && !haUserId;
 }
 
-function haUserIdChanged(/** @type {Element} */ panel, /** @type {{homeassistant_user_id?: string|null}} */ member) {
-  const field = /** @type {HTMLInputElement|null} */ (panel.querySelector('#edit-member-ha-user-id'));
+function haUserIdChanged(/** @type {Element} */ panel: Element, /** @type {{homeassistant_user_id?: string|null}} */ member: { homeassistant_user_id?: string | null }) {
+  const field = /** @type {HTMLInputElement|null} */ (panel.querySelector<HTMLInputElement>('#edit-member-ha-user-id'));
   if (!field) return false;
   return field.value.trim().toLowerCase() !== (member.homeassistant_user_id || '');
 }
 
-function openAddMemberModal(container, currentUser, users) {
+function openAddMemberModal(container: HTMLElement, currentUser: SettingsUser | null, users: FamilyMember[]) {
   openModal({
     title: t('settings.newMemberTitle'),
     size: 'md',
@@ -1325,7 +1327,7 @@ function openAddMemberModal(container, currentUser, users) {
       bindChildStartHint(panel, 'new-family-role', 'new-member-child-hint');
       panel.querySelector('#cancel-add-member')?.addEventListener('click', () => closeModal());
 
-      form.addEventListener('submit', async (event) => {
+      form.addEventListener('submit', async (event: Event) => {
         event.preventDefault();
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
         if (reportFieldErrors(constraintErrors(form))) return;
@@ -1338,7 +1340,7 @@ function openAddMemberModal(container, currentUser, users) {
         }
 
         const ssoOnly = panel.querySelector('#new-member-sso-only')?.checked === true;
-        const data = {
+        const data: Record<string, unknown> = {
           username: panel.querySelector('#new-username').value.trim(),
           display_name: panel.querySelector('#new-display-name').value.trim(),
           // Beides zugleich weist der Server ab - er kann nicht raten, welches
@@ -1375,8 +1377,8 @@ function openAddMemberModal(container, currentUser, users) {
   });
 }
 
-function bindEvents(container, currentUser, users) {
-  const addMemberBtn = container.querySelector('#add-member-btn');
+function bindEvents(container: HTMLElement, currentUser: SettingsUser | null, users: FamilyMember[]) {
+  const addMemberBtn = container.querySelector<HTMLButtonElement>('#add-member-btn');
   if (addMemberBtn) {
     addMemberBtn.hidden = false;
     addMemberBtn.addEventListener('click', () => openAddMemberModal(container, currentUser, users));
@@ -1386,13 +1388,13 @@ function bindEvents(container, currentUser, users) {
   bindEditButtons(container, currentUser, users);
 }
 
-async function loadMembers(container, currentUser) {
-  const list = container.querySelector('#members-list');
+async function loadMembers(container: HTMLElement, currentUser: SettingsUser) {
+  const list = container.querySelector<HTMLElement>('#members-list');
   if (!list) return;
 
   const reload = () => loadMembers(container, currentUser);
 
-  let users;
+  let users!: FamilyMember[];
   try {
     const res = await auth.getUsers();
     users = res.data ?? [];
@@ -1417,23 +1419,21 @@ async function loadMembers(container, currentUser) {
  * Entscheidung ergibt: eine Pflicht einzuschalten, ohne zu sehen, wen sie
  * trifft, ist ein Blindflug. Sie sperrt niemanden aus - sie verbietet das
  * Abschalten und stellt allen anderen einen Hinweis auf ihre Kontoseite.
- *
- * @param {HTMLElement} container
  */
-async function loadTwoFactorHousehold(container) {
-  const card   = container.querySelector('#two-factor-household-card');
-  const toggle = container.querySelector('#two-factor-require');
-  const list   = container.querySelector('#two-factor-members');
-  const error  = container.querySelector('#two-factor-household-error');
+async function loadTwoFactorHousehold(container: HTMLElement) {
+  const card   = container.querySelector<HTMLElement>('#two-factor-household-card');
+  const toggle = container.querySelector<HTMLInputElement>('#two-factor-require');
+  const list   = container.querySelector<HTMLElement>('#two-factor-members');
+  const error  = container.querySelector<HTMLElement>('#two-factor-household-error');
   if (!card || !toggle || !list) return;
 
-  let overview;
+  let overview!: TwoFactorOverview;
   try {
     overview = await api.get('/auth/2fa/overview');
   } catch (err) {
     // Kein Admin (403) heisst: die Karte geht diesen Nutzer nichts an.
     card.remove();
-    if (err?.status !== 403) showError(error, loadErrorSentence(err) ?? t('settings.loadError'));
+    if ((err as { status?: number })?.status !== 403) showError(error, loadErrorSentence(err) ?? t('settings.loadError'));
     return;
   }
 
@@ -1468,7 +1468,7 @@ async function loadTwoFactorHousehold(container) {
   });
 }
 
-export async function render(container, { user } = {}) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
   // Ein Ausfall dieser Abfrage darf die Verwaltung nicht kosten: ohne Antwort
   // bleibt es beim bisherigen Formular mit Pflicht-Passwort.
   try {

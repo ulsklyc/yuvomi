@@ -675,7 +675,7 @@ test('Einstellungen: Erfolg nach Dialogwechsel - Vorsorgeart anlegen, aendern, l
   const healthSettings = await import('../public/settings/pages/modules-health.js');
   globalThis.__apiStub = { get: async () => ({ data: [] }) };
   try {
-    await healthSettings.render({ replaceChildren() {}, insertAdjacentHTML() {}, querySelector: () => null, querySelectorAll: () => [] });
+    await healthSettings.render(/** @type {any} */ ({ replaceChildren() {}, insertAdjacentHTML() {}, querySelector: () => null, querySelectorAll: () => [] }));
   } finally {
     delete globalThis.__apiStub;
   }

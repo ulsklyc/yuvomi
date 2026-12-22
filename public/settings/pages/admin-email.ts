@@ -10,6 +10,11 @@ import { createInlineError, createRetryState, settingRowHtml } from '/settings/c
 import { reportFieldError, reportFieldErrors } from '/components/modal.js';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 
+type EmailField = 'host' | 'port' | 'secure' | 'user' | 'pass' | 'fromAddress' | 'fromName';
+type EnvControlled = Partial<Record<EmailField, boolean>>;
+type EmailForm = HTMLFormElement & Record<Exclude<EmailField, 'secure'>, HTMLInputElement> & { secure: HTMLSelectElement };
+type EmailError = { data?: { reason?: string } };
+
 // Dieselbe Pruefung wie server/routes/email.js (emailConfigRefusal): der
 // Server lehnt ab, die Seite sagt es schon vorher und am Feld.
 const PORT_MIN = 1;
@@ -17,7 +22,7 @@ const PORT_MAX = 65535;
 const FROM_ADDRESS_RE = /^[^\s@]+@[^\s@]+$/;
 
 /** Fall der fehlgeschlagenen Testmail (services/email.js smtpFailureReason) -> Satz. */
-const TEST_FAILURE_KEYS = {
+const TEST_FAILURE_KEYS: Record<string, string> = {
   not_configured: 'email.testFailedNotConfigured',
   auth: 'email.testFailedAuth',
   connection: 'email.testFailedConnection',
@@ -26,12 +31,12 @@ const TEST_FAILURE_KEYS = {
 };
 
 /** Absage des Servers (server/routes/email.js) -> [Feld, Schluessel]. */
-const REFUSAL_FIELDS = {
+const REFUSAL_FIELDS: Record<string, [EmailField, string]> = {
   email_port_invalid: ['port', 'email.portInvalid'],
   email_from_invalid: ['fromAddress', 'common.emailInvalid'],
 };
 
-const fieldMessage = (key) => t(key, { min: PORT_MIN, max: PORT_MAX });
+const fieldMessage = (key: string) => t(key, { min: PORT_MIN, max: PORT_MAX });
 
 /**
  * Was die Seite nicht schicken darf, als `[feld, schluessel]`. Der Port ist
@@ -40,8 +45,8 @@ const fieldMessage = (key) => t(key, { min: PORT_MIN, max: PORT_MAX });
  * (Umgebung) prueft sie nicht - sie werden nicht geschickt.
  * @returns {Array<['port'|'fromAddress', string]>}
  */
-function emailConfigProblems({ port, fromAddress }, envControlled = {}) {
-  const problems = [];
+function emailConfigProblems({ port, fromAddress }: { port: unknown; fromAddress: unknown }, envControlled: EnvControlled = {}) {
+  const problems: Array<['port' | 'fromAddress', string]> = [];
   const portRaw = String(port ?? '').trim();
   const portNum = Number(portRaw);
   if (envControlled.port !== true
@@ -56,8 +61,8 @@ function emailConfigProblems({ port, fromAddress }, envControlled = {}) {
 }
 
 /** Fall der fehlgeschlagenen Testmail -> Schluessel; ein unbekannter Fall bekommt den allgemeinen Satz. */
-function testFailureKey(reason) {
-  return Object.prototype.hasOwnProperty.call(TEST_FAILURE_KEYS, reason ?? '') ? TEST_FAILURE_KEYS[reason] : 'email.testFailedUnknown';
+function testFailureKey(reason: string | null | undefined) {
+  return Object.prototype.hasOwnProperty.call(TEST_FAILURE_KEYS, reason ?? '') ? TEST_FAILURE_KEYS[reason!] : 'email.testFailedUnknown';
 }
 
 export const __test = { emailConfigProblems, testFailureKey, REFUSAL_FIELDS };
@@ -82,8 +87,8 @@ const FIELD_IDS = {
   fromName: 'email-fromname',
 };
 
-export async function render(container) {
-  let cfg;
+export async function render(container: HTMLElement) {
+  let cfg: typeof DEFAULTS;
   try {
     const res = await email.getConfig();
     // Der Server schickt immer alle Felder unter `data`. Ohne `data` ist es nicht
@@ -162,36 +167,36 @@ export async function render(container) {
     </section>
   `);
 
-  const form = container.querySelector('#email-form');
+  const form = container.querySelector<EmailForm>('#email-form')!;
   form.secure.value = cfg.secure;
 
   // env gewinnt über die Datenbank (server/services/email.js:resolve). Vorher
   // stand das nur im Code: die Seite zeigte Eingabefelder, speicherte in die
   // Datenbank, und der Wert wirkte nie - ohne jeden Hinweis. Was die Umgebung
   // bestimmt, ist jetzt sichtbar gesperrt, Feld für Feld.
-  const envControlled = cfg.envControlled ?? {};
-  for (const [field, id] of Object.entries(FIELD_IDS)) {
+  const envControlled: EnvControlled = cfg.envControlled ?? {};
+  for (const [field, id] of Object.entries(FIELD_IDS) as Array<[EmailField, string]>) {
     const controlled = envControlled[field] === true;
-    const input = container.querySelector(`#${id}`);
+    const input = container.querySelector<HTMLInputElement>(`#${id}`);
     if (input) {
       input.readOnly = controlled && input.tagName !== 'SELECT';
       input.disabled = controlled;
     }
-    const hint = container.querySelector(`[data-env-hint="${field}"]`);
+    const hint = container.querySelector<HTMLElement>(`[data-env-hint="${field}"]`);
     if (hint) hint.hidden = !controlled;
   }
 
-  const notice = container.querySelector('#email-notice');
-  const saveBtn = container.querySelector('#email-save');
-  const testBtn = container.querySelector('#email-test');
+  const notice = container.querySelector<HTMLElement>('#email-notice')!;
+  const saveBtn = container.querySelector<HTMLButtonElement>('#email-save')!;
+  const testBtn = container.querySelector<HTMLButtonElement>('#email-test')!;
 
   // Vorher trug dieses Feld die Klasse `settings-notice`, die in
   // `public/styles/` nie existiert hat: für Screenreader ein `role="status"`,
   // für Sehende ein nackter Textknoten mitten im Formular (Critique
   // 2026-07-27). Erfolg meldet jetzt der Toast wie in jedem anderen Blatt,
   // Fehler bleiben als `createInlineError` am Formular stehen.
-  const showError = (msg) => notice.replaceChildren(createInlineError(msg));
-  const showSuccess = (msg) => {
+  const showError = (msg: string) => notice.replaceChildren(createInlineError(msg));
+  const showSuccess = (msg: string) => {
     notice.replaceChildren();
     window.yuvomi?.showToast(msg, 'success');
   };
@@ -208,8 +213,8 @@ export async function render(container) {
   }
 
   /** Eine Absage des Servers zum Feld - true, wenn sie dort steht. */
-  function refusalAtField(error) {
-    const field = REFUSAL_FIELDS[error?.data?.reason];
+  function refusalAtField(error: unknown) {
+    const field = REFUSAL_FIELDS[(error as EmailError | undefined)?.data?.reason!];
     if (!field) return false;
     reportFieldError(form[field[0]], fieldMessage(field[1]));
     return true;
@@ -229,8 +234,8 @@ export async function render(container) {
   function collect() {
     // Gesperrte Felder gar nicht erst mitschicken. Der Server ignoriert sie
     // ohnehin; sie wegzulassen hält die Absicht des Formulars ehrlich.
-    const free = field => envControlled[field] !== true;
-    const body = {};
+    const free = (field: EmailField) => envControlled[field] !== true;
+    const body: Partial<Record<Exclude<EmailField, 'port'>, string>> & { port?: number } = {};
     if (free('host')) body.host = form.host.value.trim();
     if (free('secure')) body.secure = form.secure.value;
     if (free('user')) body.user = form.user.value.trim();
@@ -275,7 +280,7 @@ export async function render(container) {
       else showError(t(testFailureKey(res?.reason)));
     } catch (error) {
       if (refusalAtField(error)) return;
-      if (error?.data?.reason === 'email_no_recipient') showNoRecipient();
+      if ((error as EmailError | undefined)?.data?.reason === 'email_no_recipient') showNoRecipient();
       else showError(t('email.testFailed', { error: errorSentence(error) }));
     } finally {
       testBtn.disabled = false;

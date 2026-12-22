@@ -47,7 +47,7 @@ const { __test: subscriptions } = /** @type {any} */ (await import('../public/pa
 // (TreeWalker, <template>) and does not load on test/mini-dom.js. Its cases here moved to the
 // browser (test:quick-links-browser, test:component-harness) - see each former case below.
 const { sortableSet } = await import('../public/utils/sortable.ts');
-const { __test: family } = await import('../public/settings/pages/admin-family.js');
+const { __test: family } = await import('../public/settings/pages/admin-family.ts');
 
 // ---------------------------------------------------------------------------
 // Lesen des Markups
@@ -602,6 +602,7 @@ test('Abos: die Sperre gilt je Liste - ein Zahlungsart-Zug neben einem haengende
 
 const navigation = await import('../public/settings/pages/modules-navigation.js');
 
+/** @returns {any} */
 function navRow(id, label, extra = {}) {
   return { type: 'built-in', id, orderId: id, section: 'plan', label, icon: 'calendar', enabled: true, hidden: false, locked: false, sortable: true, ...extra };
 }
@@ -726,11 +727,11 @@ function navRig(ids, { locked = [] } = {}) {
       drained.push({ order: list.order().join(','), saving: lock.saving });
     },
   });
-  reorder.adopt(list);
-  const press = (id, key) => reorder.onKeydown({ key, target: rows.get(id).parts.handle, preventDefault() {} });
+  reorder.adopt(/** @type {any} */ (list));
+  const press = (id, key) => reorder.onKeydown(/** @type {any} */ ({ key, target: rows.get(id).parts.handle, preventDefault() {} }));
   const pick = (id, which) => {
     const item = rows.get(id).parts[which];
-    return reorder.onClick({ target: { closest: () => item } });
+    return reorder.onClick(/** @type {any} */ ({ target: { closest: () => item } }));
   };
   return { list, rows, reorder, focused, answers, lock, toasts, drained, press, pick };
 }
@@ -770,7 +771,7 @@ test('Navigation: ein Zug zur Zeit - waehrend des Speicherns entfaellt ein Schri
   assert.deepEqual(list.order(), ['b', 'a', 'c']);
   // Waehrenddessen zieht jemand c nach oben (SortableJS haengt vor onEnd um).
   list.insertBefore(rows.get('c'), rows.get('b'));
-  assert.equal(await reorder.persist(list), null);
+  assert.equal(await reorder.persist(/** @type {any} */ (list)), null);
   assert.deepEqual(list.order(), ['b', 'a', 'c'], 'zurueck auf die Folge, die gerade speichert');
   assert.equal(answers.length, 1, 'kein zweiter Schreibversuch');
   answers[0].ok();

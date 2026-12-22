@@ -176,7 +176,7 @@ test('das Einstellungsformular fällt auf denselben Standard zurück wie der Ser
       querySelector: (selector) => elements[selector] ?? null,
     };
 
-    await render(container, { user: null });
+    await render(/** @type {any} */ (container), { user: null });
 
     const field = markup.match(/id="countdown-grace-days"[^>]*value="([^"]*)"/);
     assert.ok(field, 'das Nachfrist-Feld fehlt im Markup');

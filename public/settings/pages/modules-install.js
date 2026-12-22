@@ -248,7 +248,7 @@ function clearCandidates(card) {
 
 /**
  * Waehrend der Anfrage wird der Knopf NICHT `disabled` - dasselbe wie beim
- * Einspielen eines Backups (admin-backup.js): ein deaktivierter Knopf nimmt
+ * Einspielen eines Backups (admin-backup.ts): ein deaktivierter Knopf nimmt
  * den Fokus nicht an, den die Ersetzen-Rueckfrage ihm beim Schliessen
  * zurueckgibt. Die Sperre haelt `busy`, `aria-disabled` sagt sie an.
  */

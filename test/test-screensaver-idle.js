@@ -655,5 +655,5 @@ test('the setting sits next to wall mode in Appearance, not under the Immich con
   assert.ok(appearance.indexOf('wall-mode-toggle') < appearance.indexOf('screensaver-idle-select'),
     'rendered right after the wall mode card');
   // The household part (server, key, album) is untouched by this setting.
-  assert.ok(!/screensaver-idle/.test(read('../public/settings/pages/admin-immich.js')));
+  assert.ok(!/screensaver-idle/.test(read('../public/settings/pages/admin-immich.ts')));
 });

@@ -1072,7 +1072,7 @@ function googleAcceptsRedirect(uri) {
  * http im Heimnetz - genau dort, wo die Einrichtung meist passiert - gibt es
  * `navigator.clipboard` nicht; dann bleibt der Auswahl-Weg, und das Feld steht
  * markiert, falls auch der scheitert. Dasselbe Muster wie `copyInviteLink`
- * (admin-family.js).
+ * (admin-family.ts).
  */
 async function copyFieldValue(input) {
   if (navigator.clipboard?.writeText) {

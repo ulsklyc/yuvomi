@@ -1,6 +1,6 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
+import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import {
   HOUSEHOLD_WEATHER_SCOPE as SCOPE,
   bindWeatherLocationEvents,
@@ -11,6 +11,16 @@ import {
   weatherLocationFieldsHtml,
 } from '/settings/weather-location.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
+
+type WeatherSource = {
+  source: string;
+  provider: string | null;
+  lat?: string | number | null;
+  lon?: string | number | null;
+  city?: string | null;
+  units?: string | null;
+};
 
 /**
  * Haushalts-Standardstandort für das Wetter-Widget. Lag bis zum IA-Umbau in
@@ -19,7 +29,7 @@ import { errorSentence } from '/utils/friendly-error.ts';
  * Das Gegenstück je Mitglied ist `personal-weather`; beide teilen sich das
  * Standortformular aus `/settings/weather-location.ts`.
  */
-function providerLabel(weatherSource) {
+function providerLabel(weatherSource: WeatherSource) {
   const { source, provider } = weatherSource;
   if (source === 'env' && provider === 'open-meteo') return t('settings.weatherProviderOpenMeteoEnv');
   if (provider === 'open-meteo') return t('settings.weatherProviderOpenMeteo');
@@ -31,14 +41,14 @@ function providerLabel(weatherSource) {
 // server/services/weather-source.js) - hier wird sie nur angezeigt. Vorher las
 // die Seite nur `weather_provider` und sagte "Nicht konfiguriert", waehrend das
 // Dashboard Wetter aus der `.env` zeigte (Web-Installer).
-export function weatherSourceOf(preferences) {
+export function weatherSourceOf(preferences: Preferences) {
   return preferences?.weather_source ?? { source: 'none', provider: null };
 }
 
 // Nur ein hier gespeicherter Open-Meteo-Standort laesst sich hier entfernen.
 // Dazu zaehlen auch Koordinaten ohne Anbieter, die ein frueheres "Entfernen"
 // liegen liess - der Proxy nimmt sie, also muss man sie loswerden koennen.
-export function canRemoveStoredWeather(weatherSource) {
+export function canRemoveStoredWeather(weatherSource: WeatherSource) {
   return weatherSource.source === 'db' && weatherSource.provider === 'open-meteo';
 }
 
@@ -48,7 +58,7 @@ export function canRemoveStoredWeather(weatherSource) {
  * WebDAV gewinnt hier die Datenbank: das Formular darunter bleibt offen, und
  * wer speichert, uebersteuert die `.env`.
  */
-export function weatherSourceHtml(weatherSource) {
+export function weatherSourceHtml(weatherSource: WeatherSource) {
   const connected = weatherSource.provider === 'open-meteo';
   const status = `
         <div class="settings-sync-info">
@@ -75,7 +85,7 @@ export function weatherSourceHtml(weatherSource) {
         <p class="form-hint" id="weather-env-hint">${t('settings.weatherEnvHint', { vars })}</p>`;
 }
 
-function renderPage(container, preferences) {
+function renderPage(container: HTMLElement, preferences: Preferences) {
   const weatherSource = weatherSourceOf(preferences);
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
@@ -115,9 +125,9 @@ function renderPage(container, preferences) {
   `);
 }
 
-function bindWeatherEvents(container, user) {
-  const form = container.querySelector('#weather-form');
-  const errorElement = container.querySelector('#weather-form-error');
+function bindWeatherEvents(container: HTMLElement, user: SettingsUser | null | undefined) {
+  const form = container.querySelector<HTMLFormElement>('#weather-form')!;
+  const errorElement = container.querySelector<HTMLElement>('#weather-form-error')!;
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -167,7 +177,7 @@ function bindWeatherEvents(container, user) {
   bindWeatherLocationEvents(container, SCOPE);
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   const preferences = await getPreferences();
   renderPage(container, preferences);
   bindWeatherEvents(container, user);

@@ -36,7 +36,7 @@ type SettingsOption = string | {
 };
 
 /** What a sheet's module exports: `render()`, which shell.js calls with the host and the context. */
-interface SettingsRenderParams {
+export interface SettingsRenderParams {
   user?: SettingsUser | null;
   query?: URLSearchParams;
   section?: string;
@@ -94,7 +94,17 @@ export interface SettingsLeaf {
 
 /** The signed-in user as the settings read it (GET /auth/me); other fields pass through. */
 export interface SettingsUser {
+  id?: number;
+  username?: string;
+  display_name?: string;
+  avatar_color?: string | null;
+  avatar_data?: string | null;
   role?: string;
+  access_scope?: string;
+  email?: string | null;
+  phone?: string | null;
+  birth_date?: string | null;
+  birth_year_unknown?: boolean | number;
   sso_only?: boolean;
   [key: string]: unknown;
 }
@@ -352,7 +362,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.twoFactorTitle', also: ['settings.twoFactorRequireLabel'], terms: ['2FA'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-family.js'),
+    loader: () => import('/settings/pages/admin-family.ts'),
   },
   {
     id: 'admin-permissions',
@@ -364,7 +374,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.permCapabilitiesHeading',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-permissions.js'),
+    loader: () => import('/settings/pages/admin-permissions.ts'),
   },
   {
     // Adding a wall tablet means permanently giving a device access to the household; every route of
@@ -379,7 +389,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.displayScreensaverLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-displays.js'),
+    loader: () => import('/settings/pages/admin-displays.ts'),
   },
   {
     id: 'admin-email',
@@ -391,7 +401,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'email.host', terms: ['SMTP'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-email.js'),
+    loader: () => import('/settings/pages/admin-email.ts'),
   },
   {
     id: 'admin-backup',
@@ -406,7 +416,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.backupWebdavEnabled',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-backup.js'),
+    loader: () => import('/settings/pages/admin-backup.ts'),
   },
   {
     id: 'admin-system',
@@ -420,7 +430,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.diagnosticsTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-system.js'),
+    loader: () => import('/settings/pages/admin-system.ts'),
   },
   {
     id: 'admin-api',
@@ -432,7 +442,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.apiTokensTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-api.js'),
+    loader: () => import('/settings/pages/admin-api.ts'),
   },
   {
     // Server-wide service connection whose credentials the browser never sees (#693).
@@ -445,7 +455,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.immichServerUrl',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-immich.js'),
+    loader: () => import('/settings/pages/admin-immich.ts'),
   },
   {
     // The household's default location for the weather - a household-wide source; its per-member
@@ -459,7 +469,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.weatherTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/admin-weather.js'),
+    loader: () => import('/settings/pages/admin-weather.ts'),
   },
 
   // ── Modules: cross-cutting ─────────────────────────────────────────────────

@@ -579,7 +579,7 @@ test('without Immich the device sheet shows one row instead of three dead option
       resetPreferencesCache();
       globalThis.__apiStub = { get: async () => ({ data: { screensaver_enabled: enabled } }) };
       const c = sheet();
-      await render(c, { user: { role } });
+      await render(/** @type {any} */ (c), { user: { role } });
       if (enabled) {
         assert.match(c.html, /id="screensaver-idle-select"/, 'mit Immich: die Optionen');
         assert.doesNotMatch(c.html, /screensaver-off-row/);

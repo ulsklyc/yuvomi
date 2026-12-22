@@ -120,7 +120,7 @@ function sweep(probe) {
  * (personal-appearance.js:165, setzt die Farbwelt fuer alles danach) und der
  * Wochenstart (modules-calendar.js:88, eine haushaltweite Einstellung in der
  * Datenbank). Nur der Modus-Umschalter der Rechtevergabe
- * (admin-permissions.js:547) ist ein reiner Sichtwechsel.
+ * (admin-permissions.ts:547) ist ein reiner Sichtwechsel.
  *
  * Eine Sonde, die zwei von drei Gruppen umstellt, schreibt in den Seed und misst
  * beim naechsten Lauf eine andere App - genau die Grenze, die `visitViews` fuer

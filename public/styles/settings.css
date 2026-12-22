@@ -1879,7 +1879,7 @@
    den Einstellungen. Hier bleibt nur ihre Zeilenlaenge weiter unten. */
 
 /* Gesperrte Eingabefelder sahen aus wie bediente: es gab keine
-   :disabled-Regel, und `admin-backup.js` half sich mit einem hartkodierten
+   :disabled-Regel, und `admin-backup.ts` half sich mit einem hartkodierten
    `style.opacity = '0.6'` für die env-gesteuerten Felder. Die Regel dafür
    stand bis 2026-10-08 hier (`.settings-page .form-input:disabled`, opacity
    0.6) und steht jetzt für die ganze App an der Feldhaut in layout.css
@@ -3681,7 +3681,7 @@
  * brachen am Telefon in drei Zeilen (390px: y254/310/366), und das erste
  * Recht stand erst nach 170px Chips. Jetzt dieselbe Form wie jede Chipreihe
  * (`.page-chip-row`, layout.css): eine Zeile, die waagerecht scrollt, mit
- * den Fade-Kanten aus wireScrollFade (admin-permissions.js). Am Desktop
+ * den Fade-Kanten aus wireScrollFade (admin-permissions.ts). Am Desktop
  * passen Rollen und Mitglieder ohnehin in eine Zeile. Das Polster laesst
  * dem Fokusring Luft - ein waagerechter Scroller clippt senkrecht mit. */
 .perm-subjects {

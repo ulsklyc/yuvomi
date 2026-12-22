@@ -101,6 +101,7 @@ test('#2221: welche Rueckrufadresse Google annimmt', () => {
 
 test('#2221: Kopieren meldet nur Erfolg, wenn wirklich kopiert wurde (http ohne Zwischenablage)', async () => {
   const copy = __test.copyFieldValue;
+  /** @returns {any} */
   const field = () => ({ value: 'http://192.168.1.20:3000/api/v1/calendar/google/callback', focus() {}, select() { this.selected = true; } });
   const setNavigator = (value) => Object.defineProperty(globalThis, 'navigator', { value, configurable: true, writable: true });
   const savedNavigator = globalThis.navigator;

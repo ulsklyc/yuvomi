@@ -68,7 +68,7 @@ async function openSheet(saved, put) {
     put: async (path, body) => { calls.push({ path, body }); return put(path, body); },
   };
   const sheet = makeContainer(saved);
-  await render(sheet.container, { user: { id: 1 } });
+  await render(/** @type {any} */ (sheet.container), { user: { id: 1 } });
   return { ...sheet, calls };
 }
 

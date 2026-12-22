@@ -22,20 +22,37 @@ import { DISPLAY_DEVICE_DEFAULTS, DISPLAY_IDLE_STEPS, normalizeDisplayDeviceSett
 import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 
-function formatSeen(value) {
+type DisplayDevice = {
+  id: number;
+  label?: string | null;
+  last_seen_at?: string | null;
+  revoked_at?: string | null;
+};
+type Display = {
+  id: number;
+  display_name?: string | null;
+  devices?: DisplayDevice[] | null;
+  device_settings?: Record<string, unknown> | null;
+  show_screensaver?: boolean;
+};
+type ErrorBox = Pick<HTMLElement, 'textContent' | 'hidden'>;
+type EventList = { addEventListener(type: string, listener: (event: Event) => unknown): void };
+type ApiError = { status?: number; data?: { reason?: string } };
+
+function formatSeen(value: string | null | undefined) {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return dateTimeText(date);
 }
 
-function showError(element, message) {
+function showError(element: ErrorBox | null, message: string | null | undefined) {
   if (!element) return;
   element.textContent = message || t('common.errorGeneric');
   element.hidden = false;
 }
 
-function clearError(element) {
+function clearError(element: ErrorBox | null) {
   if (!element) return;
   element.textContent = '';
   element.hidden = true;
@@ -46,7 +63,7 @@ function clearError(element) {
  * Leerzeichen und Bindestriche weg, damit ein abgetippter Code mit oder ohne
  * Trennung passt.
  */
-function groupCode(code) {
+function groupCode(code: string) {
   return `${code.slice(0, 5)} ${code.slice(5)}`.trim();
 }
 
@@ -57,7 +74,7 @@ function groupCode(code) {
  * waere „Widerrufen" eine Frage ins Dunkle: welches der beiden Tabletts ist
  * das? Ein Geraet, das seit Wochen nichts mehr gesagt hat, ist die Antwort.
  */
-function renderDevice(display, device) {
+function renderDevice(display: Display, device: DisplayDevice) {
   const seen = formatSeen(device.last_seen_at);
   const revoked = formatSeen(device.revoked_at);
   const label = device.label || t('settings.displayDeviceUnnamed');
@@ -81,7 +98,7 @@ function renderDevice(display, device) {
 
 
 
-function renderDeviceSettings(display) {
+function renderDeviceSettings(display: Display) {
   const settings = normalizeDisplayDeviceSettings(display.device_settings) ?? DISPLAY_DEVICE_DEFAULTS;
   const prefix = `display-options-${display.id}`;
   return `<form class="settings-form" id="${prefix}-form" data-display-device-settings="${display.id}" data-name="${esc(display.display_name)}" novalidate>
@@ -107,9 +124,9 @@ function renderDeviceSettings(display) {
 }
 
 /** The two night boundaries cannot select the same hour. */
-function syncNightOptions(form) {
-  const from = form.querySelector('[name="night_from"]');
-  const until = form.querySelector('[name="night_until"]');
+function syncNightOptions(form: HTMLFormElement) {
+  const from = form.querySelector<HTMLSelectElement>('[name="night_from"]');
+  const until = form.querySelector<HTMLSelectElement>('[name="night_until"]');
   if (!from || !until) return;
   for (const [select, other] of [[from, until], [until, from]]) {
     for (const option of select.options) option.disabled = option.value === other.value;
@@ -121,20 +138,20 @@ function syncNightOptions(form) {
  * Die Seite laedt dann die Liste nach, statt eine Karte stehen zu lassen, die
  * es nicht mehr gibt.
  */
-export function bindDisplayDeviceSettings(list, { onGone } = {}) {
+export function bindDisplayDeviceSettings(list: EventList, { onGone }: { onGone?: (err: unknown) => void } = {}) {
   list.addEventListener('submit', async event => {
-    const form = event.target.closest?.('[data-display-device-settings]');
+    const form = (event.target as Element).closest?.<HTMLFormElement>('[data-display-device-settings]');
     if (!form) return;
     event.preventDefault();
     if (form.dataset.saving === 'true' || reportFieldErrors(constraintErrors(form))) return;
-    const field = name => form.querySelector(`[name="${name}"]`);
+    const field: (name: string) => HTMLInputElement = name => form.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
     const settings = normalizeDisplayDeviceSettings({
       night_from:Number(field('night_from').value), night_until:Number(field('night_until').value),
       idle_seconds:Number(field('idle_seconds').value), show_clock:field('show_clock').checked, cover_photo:field('cover_photo').checked,
     });
-    const status = form.querySelector('[data-display-settings-status]');
+    const status = form.querySelector<HTMLElement>('[data-display-settings-status]')!;
     if (!settings) { status.textContent = t('common.invalidInput'); return; }
-    const controls = form.querySelectorAll('input, select, button');
+    const controls = form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('input, select, button');
     form.dataset.saving = 'true';
     for (const control of controls) control.disabled = true;
     status.textContent = '';
@@ -154,7 +171,7 @@ export function bindDisplayDeviceSettings(list, { onGone } = {}) {
 }
 
 // Exported so test:display-screensaver-switch can read the real card.
-export function renderDisplay(display) {
+export function renderDisplay(display: Display) {
   const active = (display.devices || []).filter((d) => !d.revoked_at);
   return `
     <li class="settings-card" data-display="${display.id}">
@@ -206,7 +223,7 @@ export function renderDisplay(display) {
     </li>`;
 }
 
-function renderList(container, displays) {
+function renderList(container: HTMLElement, displays: Display[]) {
   const list = container.querySelector('#display-list');
   if (!list) return;
   if (!displays.length) {
@@ -218,7 +235,7 @@ function renderList(container, displays) {
   list.insertAdjacentHTML('beforeend', displays.map(renderDisplay).join(''));
 }
 
-function renderPage(container) {
+function renderPage(container: HTMLElement) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -255,7 +272,7 @@ function renderPage(container) {
         <ul class="settings-cards" id="display-list"></ul>
         <form id="display-form" class="settings-form" autocomplete="off" novalidate>
           ${/* displayDeviceNameLabel, NICHT displayNameLabel: der zweite heisst
-               "Anzeigename" - der Name eines MENSCHEN (admin-family.js,
+               "Anzeigename" - der Name eines MENSCHEN (admin-family.ts,
                personal-account.js). Eine Zeile der Gruppe (R19, B7). */ ''}
           <div class="row-carrier settings-group">
             ${settingRowHtml({
@@ -283,7 +300,7 @@ function renderPage(container) {
  * Sprache einen Namen gibt, haelt `test:display-account` fest. Ohne Liste (alte
  * Antwort aus dem Cache) bleibt der Absatz aus, statt einen halben Satz zu zeigen.
  */
-function displayAreasText(modules) {
+function displayAreasText(modules: string[] | null | undefined) {
   const names = (Array.isArray(modules) ? modules : [])
     .map((key) => t(`settings.apiTokenScopeModules.${key}`));
   if (!names.length) return '';
@@ -291,17 +308,17 @@ function displayAreasText(modules) {
   return t('settings.displaysAreasHint', { areas });
 }
 
-function renderAreasHint(container, modules) {
-  const hint = container.querySelector('#display-areas-hint');
+function renderAreasHint(container: HTMLElement, modules: string[] | null | undefined) {
+  const hint = container.querySelector<HTMLElement>('#display-areas-hint');
   if (!hint) return;
   const text = displayAreasText(modules);
   hint.textContent = text;
   hint.hidden = !text;
 }
 
-async function reload(container) {
+async function reload(container: HTMLElement) {
   const res = await api.get('/displays');
-  const displays = res.data ?? [];
+  const displays: Display[] = res.data ?? [];
   renderAreasHint(container, res.area_modules);
   renderList(container, displays);
   window.lucide?.createIcons({ el: container });
@@ -321,11 +338,11 @@ const pairTickets = new Map();
  * nicht hat. Exported so test:display-screensaver-switch can drive the real
  * handler.
  */
-export function bindDisplayScreensaverSwitches(list, errorEl, { onGone } = {}) {
+export function bindDisplayScreensaverSwitches(list: EventList, errorEl: ErrorBox | null, { onGone }: { onGone?: (err: unknown) => void } = {}) {
   list.addEventListener('change', async (event) => {
-    const form = event.target.closest?.('[data-display-device-settings]');
+    const form = (event.target as Element).closest?.<HTMLFormElement>('[data-display-device-settings]');
     if (form) { syncNightOptions(form); return; }
-    const toggle = event.target.closest?.('[data-display-screensaver]');
+    const toggle = (event.target as Element).closest?.<HTMLInputElement>('[data-display-screensaver]');
     if (!toggle) return;
     clearError(errorEl);
     const on = toggle.checked;
@@ -346,10 +363,10 @@ export function bindDisplayScreensaverSwitches(list, errorEl, { onGone } = {}) {
   });
 }
 
-function bindEvents(container) {
-  const form = container.querySelector('#display-form');
-  const list = container.querySelector('#display-list');
-  const errorEl = container.querySelector('#display-error');
+function bindEvents(container: HTMLElement) {
+  const form = container.querySelector<HTMLFormElement>('#display-form');
+  const list = container.querySelector<HTMLElement>('#display-list');
+  const errorEl = container.querySelector<HTMLElement>('#display-error');
   if (!form || !list) return;
 
   // EIN ZWEITER ADMIN WAR SCHNELLER (#1909): das Tablett oder sein Geraet gibt
@@ -368,10 +385,10 @@ function bindEvents(container) {
     clearError(errorEl);
     // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
     if (reportFieldErrors(constraintErrors(form))) return;
-    const input = container.querySelector('#display-name');
+    const input = container.querySelector<HTMLInputElement>('#display-name')!;
     const name = input.value.trim();
     if (!name) return;
-    const btn = form.querySelector('[type=submit]');
+    const btn = form.querySelector<HTMLButtonElement>('[type=submit]')!;
     btn.disabled = true;
     try {
       await api.post('/displays', { display_name: name });
@@ -382,7 +399,7 @@ function bindEvents(container) {
       // naechsten vollen Laden verborgen, und alles, was in derselben Sitzung
       // noch entsteht, waere "fuer alle" - also lesbar fuer das Tablett, das
       // gerade erst angelegt wurde. Rechteaenderungen holen den Wert aus
-      // demselben Grund nach (admin-permissions.js).
+      // demselben Grund nach (admin-permissions.ts).
       await auth.me().catch(() => {});
       input.value = '';
       await reloadAfterSave(() => reload(container));
@@ -397,7 +414,7 @@ function bindEvents(container) {
   bindDisplayDeviceSettings(list, { onGone: (err) => { showError(errorEl, errorSentence(err)); reloadGone(); } });
 
   list.addEventListener('click', async (event) => {
-    const pair = event.target.closest('[data-display-pair]');
+    const pair = (event.target as Element).closest<HTMLButtonElement>('[data-display-pair]');
     if (pair) {
       // ZWEI KLICKS DUERFEN NICHT ZWEI CODES ANFRAGEN. Der Server entwertet
       // beim Ausstellen jeden aelteren Code - kommen die Antworten in der
@@ -414,7 +431,7 @@ function bindEvents(container) {
       try {
         const res = await api.post(`/displays/${id}/pairing-code`, {});
         if (pairTickets.get(id) !== ticket) return;
-        const box = list.querySelector(`[data-display-code="${id}"]`);
+        const box = list.querySelector<HTMLElement>(`[data-display-code="${id}"]`);
         const value = list.querySelector(`[data-display-code-value="${id}"]`);
         if (box && value) {
           value.textContent = groupCode(res.data.code);
@@ -434,7 +451,7 @@ function bindEvents(container) {
       return;
     }
 
-    const revoke = event.target.closest('[data-display-revoke]');
+    const revoke = (event.target as Element).closest<HTMLElement>('[data-display-revoke]');
     if (revoke) {
       // Die Frage nennt die HANDLUNG, das Detail die FOLGE - getrennt, weil ein
       // Titel beides nicht traegt und „widerrufen" allein nicht verraet, dass
@@ -463,7 +480,7 @@ function bindEvents(container) {
     // widerruft das Geraet davor, und dessen Zeile blieb fuer immer stehen.
     // Rueckgaengig gibt es nicht - die Zeile ist danach weg -, also die
     // Rueckfrage vorab, mit der Folge im Detail.
-    const remove = event.target.closest('[data-display-remove-device]');
+    const remove = (event.target as Element).closest('[data-display-remove-device]') as HTMLElement | null;
     if (remove) {
       const ok = await confirmModal(t('settings.displayRemoveDeviceConfirm'), {
         danger: true,
@@ -477,8 +494,8 @@ function bindEvents(container) {
       } catch (err) {
         // 404 heisst: schon weg. Alles andere bekommt seinen Satz - der Grund
         // des Servers uebersetzt, nicht sein englischer Text.
-        if (err?.status !== 404) {
-          showError(errorEl, err?.status === 409 && err.data?.reason === 'display_device_active'
+        if ((err as ApiError)?.status !== 404) {
+          showError(errorEl, (err as ApiError)?.status === 409 && (err as ApiError).data?.reason === 'display_device_active'
             ? t('settings.displayRemoveDeviceActive')
             : errorSentence(err));
         }
@@ -492,7 +509,7 @@ function bindEvents(container) {
       return;
     }
 
-    const del = event.target.closest('[data-display-delete]');
+    const del = (event.target as Element).closest('[data-display-delete]') as HTMLElement | null;
     if (del) {
       const ok = await confirmModal(t('settings.displayDeleteConfirm', { name: del.dataset.name }), {
         danger: true,
@@ -523,7 +540,7 @@ function bindEvents(container) {
   });
 }
 
-export async function render(container) {
+export async function render(container: HTMLElement) {
   renderPage(container);
   try {
     await reload(container);

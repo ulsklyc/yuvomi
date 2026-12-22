@@ -240,7 +240,7 @@ export function withoutCommentsKeepingLines(src, { blankLiterals = false } = {})
  * keinen einzigen Import.
  *
  * Kommentare zaehlen nicht (ein auskommentierter Import laedt nichts), Text in
- * einem Literal auch nicht: `admin-backup.js` zeigt einen Shell-Befehl mit
+ * einem Literal auch nicht: `admin-backup.ts` zeigt einen Shell-Befehl mit
  * `import('./server/db.js')` im Template - das ist Anzeige, kein Laden. Dafuer
  * laeuft der Kommentar-Schnitt zweimal, einmal mit geleerten Literalen; ein
  * `import`, das dort nicht mehr steht, stand in einem Literal.

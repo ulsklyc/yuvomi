@@ -12,7 +12,7 @@ import { errorSentence } from '/utils/friendly-error.ts';
 
 const HINT_ID = 'backup-restore-key-hint';
 const HTTP_ID = 'backup-restore-key-http';
-/** Error box of the restore form; it lives in admin-backup.js. */
+/** Error box of the restore form; it lives in admin-backup.ts. */
 export const RESTORE_ERROR_ID = 'backup-restore-error';
 
 /**

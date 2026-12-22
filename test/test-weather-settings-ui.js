@@ -23,7 +23,7 @@ const { resetPreferencesCache } = await import('../public/settings/preferences-c
 const { HOUSEHOLD_WEATHER_SCOPE, PERSONAL_WEATHER_SCOPE } = await import('../public/settings/weather-location.ts');
 
 const SHEETS = [
-  { name: 'Haushalt', module: '../public/settings/pages/admin-weather.js', scope: HOUSEHOLD_WEATHER_SCOPE },
+  { name: 'Haushalt', module: '../public/settings/pages/admin-weather.ts', scope: HOUSEHOLD_WEATHER_SCOPE },
   { name: 'Mein Wetter', module: '../public/settings/pages/personal-weather.js', scope: PERSONAL_WEATHER_SCOPE },
 ];
 

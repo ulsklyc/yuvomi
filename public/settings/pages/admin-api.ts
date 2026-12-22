@@ -8,6 +8,21 @@ import { createRetryState, hintFoldHtml, settingRowHtml, settingSwitchRowHtml } 
 import { getExtensionModules } from '/utils/extension-widgets.ts';
 import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
+
+type ApiToken = {
+  id: number;
+  name: string;
+  token_prefix?: string;
+  subject_name?: string | null;
+  scopes?: string[] | null;
+  active?: boolean;
+  expires_at?: string | null;
+  last_used_at?: string | null;
+  revoked_at?: string | null;
+};
+type TokenSubject = { id: number; display_name?: string | null; username?: string };
+type ApiFailure = { status?: number; data?: { reason?: string } };
 
 // Core scope keys — extension modules are appended from /permissions/catalog at render time.
 const CORE_SCOPE_MODULE_KEYS = [
@@ -16,20 +31,20 @@ const CORE_SCOPE_MODULE_KEYS = [
   'dashboard', 'search',
 ];
 
-function formatTokenTime(value) {
+function formatTokenTime(value: string | null | undefined) {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return dateTimeText(date);
 }
 
-function showError(element, message) {
+function showError(element: HTMLElement | null, message: string) {
   if (!element) return;
   element.textContent = message || t('common.errorGeneric');
   element.hidden = false;
 }
 
-function clearError(element) {
+function clearError(element: HTMLElement | null) {
   if (!element) return;
   element.textContent = '';
   element.hidden = true;
@@ -42,7 +57,7 @@ function clearError(element) {
  * Wahl. Die API selbst bleibt unveraendert (`expires_at` optional, /api/v1 ist
  * zugesagt) - der Schutz sitzt dort, wo Menschen Tokens anlegen.
  */
-export const TOKEN_VALIDITY_DAYS = { 30: 30, 90: 90, 365: 365 };
+export const TOKEN_VALIDITY_DAYS: Record<string, number> = { 30: 30, 90: 90, 365: 365 };
 export const TOKEN_VALIDITY_DEFAULT = '90';
 
 /**
@@ -50,7 +65,7 @@ export const TOKEN_VALIDITY_DEFAULT = '90';
  * "1 Jahr" endet zur selben Uhrzeit, auch wenn dazwischen eine Zeitumstellung
  * liegt (365 x 24 h landete eine Stunde daneben).
  */
-export function validityExpiresAt(choice, now = Date.now()) {
+export function validityExpiresAt(choice: string, now = Date.now()) {
   const days = TOKEN_VALIDITY_DAYS[choice];
   if (!days) return null;
   const date = new Date(now);
@@ -58,7 +73,7 @@ export function validityExpiresAt(choice, now = Date.now()) {
   return date.toISOString();
 }
 
-function datetimeLocalToIso(value) {
+function datetimeLocalToIso(value: string | null | undefined) {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
@@ -69,7 +84,9 @@ function datetimeLocalToIso(value) {
  * ein eigenes Datum ohne gueltigen Wert ist ein Fehler und NIE stillschweigend
  * "kein Ablauf" - genau so entstand frueher das unbefristete Token.
  */
-export function resolveTokenExpiry(choice, customValue, now = Date.now()) {
+export function resolveTokenExpiry(
+  choice: string, customValue: string | null | undefined, now = Date.now(),
+): { expires_at: string | null; error?: undefined } | { error: string; expires_at?: undefined } {
   if (choice === 'never') return { expires_at: null };
   if (choice === 'custom') {
     const iso = datetimeLocalToIso(customValue);
@@ -87,7 +104,7 @@ export function resolveTokenExpiry(choice, customValue, now = Date.now()) {
  * Antwort ohne das Feld und fuer den Widerruf, den diese Seite selbst gerade
  * eingetragen hat (`revoked_at` schlaegt alles).
  */
-export function isApiTokenActive(token, now = Date.now()) {
+export function isApiTokenActive(token: Pick<ApiToken, 'active' | 'expires_at' | 'revoked_at'>, now = Date.now()) {
   if (token.revoked_at) return false;
   if (typeof token.active === 'boolean') return token.active;
   if (!token.expires_at) return true;
@@ -95,7 +112,7 @@ export function isApiTokenActive(token, now = Date.now()) {
   return Number.isNaN(expires) || expires > now;
 }
 
-function apiTokenHtml(token, active) {
+function apiTokenHtml(token: ApiToken, active: boolean) {
   const status = token.revoked_at
     ? t('settings.apiTokenRevoked')
     : active ? t('settings.apiTokenActive') : t('settings.apiTokenExpired');
@@ -141,7 +158,7 @@ function apiTokenHtml(token, active) {
   `;
 }
 
-function fillTokenList(list, tokens, active) {
+function fillTokenList(list: Element, tokens: ApiToken[], active: boolean) {
   list.replaceChildren();
   list.insertAdjacentHTML('beforeend', tokens.map((token) => apiTokenHtml(token, active)).join(''));
 }
@@ -151,7 +168,7 @@ function fillTokenList(list, tokens, active) {
  * nur da, wenn er etwas zeigt - eine Ueberschrift ueber nichts waere eine
  * Frage ohne Gegenstand.
  */
-export function renderApiTokenList(container, tokens) {
+export function renderApiTokenList(container: HTMLElement, tokens: ApiToken[]) {
   const list = container.querySelector('#api-token-list');
   if (!list) return;
   const now = Date.now();
@@ -166,7 +183,7 @@ export function renderApiTokenList(container, tokens) {
     list.appendChild(empty);
   }
 
-  const inactiveSection = container.querySelector('#api-token-inactive-section');
+  const inactiveSection = container.querySelector<HTMLElement>('#api-token-inactive-section');
   const inactiveList = container.querySelector('#api-token-inactive-list');
   if (inactiveSection && inactiveList) {
     fillTokenList(inactiveList, inactive, false);
@@ -176,7 +193,7 @@ export function renderApiTokenList(container, tokens) {
   window.lucide?.createIcons({ el: list });
 }
 
-function scopeModuleLabel(key) {
+function scopeModuleLabel(key: string) {
   if (String(key).startsWith('ext:')) {
     const moduleId = key.slice(4);
     const mod = getExtensionModules().find((m) => m.id === moduleId);
@@ -198,7 +215,7 @@ function scopeModuleLabel(key) {
  */
 export const SCOPE_LEVELS = ['none', 'read', 'write'];
 
-function renderScopeRows(scopeKeys) {
+function renderScopeRows(scopeKeys: string[]) {
   const options = [
     ['none', t('settings.permAccessNone')],
     ['read', t('settings.apiTokenScopeRead')],
@@ -212,7 +229,7 @@ function renderScopeRows(scopeKeys) {
 }
 
 /** Die gewaehlten Stufen als Scopes der API: Schreiben schliesst Lesen ein. */
-export function scopesFromLevels(entries) {
+export function scopesFromLevels(entries: Array<[string | undefined, string]>) {
   return entries.flatMap(([key, level]) => {
     if (level === 'write') return [`${key}:read`, `${key}:write`];
     if (level === 'read') return [`${key}:read`];
@@ -220,7 +237,7 @@ export function scopesFromLevels(entries) {
   });
 }
 
-function renderPage(container, scopeKeys = CORE_SCOPE_MODULE_KEYS) {
+function renderPage(container: HTMLElement, scopeKeys = CORE_SCOPE_MODULE_KEYS) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -304,18 +321,18 @@ function renderPage(container, scopeKeys = CORE_SCOPE_MODULE_KEYS) {
   `);
 }
 
-function bindEvents(container, initialTokens, users, currentUserId) {
-  const form = container.querySelector('#api-token-form');
+function bindEvents(container: HTMLElement, initialTokens: ApiToken[], users: TokenSubject[], currentUserId: number | undefined) {
+  const form = container.querySelector<HTMLFormElement>('#api-token-form');
   const list = container.querySelector('#api-token-list');
   if (!form || !list) return;
 
   let tokens = [...initialTokens];
 
-  const subject = container.querySelector('#api-token-subject');
+  const subject = container.querySelector<HTMLSelectElement>('#api-token-subject')!;
   for (const member of users) {
     const option = document.createElement('option');
     option.value = String(member.id);
-    option.textContent = member.display_name || member.username;
+    option.textContent = member.display_name || member.username!;
     // defaultSelected, nicht nur selected: form.reset() nach dem Anlegen kehrt zur
     // VORGABE zurueck. Mit `selected` allein sprang "Handelt als" auf die erste
     // Person der Liste, und das naechste Token handelte still als jemand anderes.
@@ -323,10 +340,10 @@ function bindEvents(container, initialTokens, users, currentUserId) {
     subject.appendChild(option);
   }
 
-  const validity = container.querySelector('#api-token-validity');
-  const validityHint = container.querySelector('#api-token-validity-hint');
-  const expiresRow = container.querySelector('#api-token-expires-row');
-  const expiresPicker = container.querySelector('#api-token-expires');
+  const validity = container.querySelector<HTMLSelectElement>('#api-token-validity')!;
+  const validityHint = container.querySelector<HTMLElement>('#api-token-validity-hint')!;
+  const expiresRow = container.querySelector<HTMLElement>('#api-token-expires-row')!;
+  const expiresPicker = container.querySelector<HTMLInputElement>('#api-token-expires')!;
   // Die Zeile unter der Auswahl sagt, was die Wahl bedeutet: das Ablaufdatum
   // einer Vorgabe, "bis zum Widerruf" ohne Ablauf; beim eigenen Datum steht das
   // Datumsfeld darunter und der Hinweis schweigt.
@@ -343,8 +360,8 @@ function bindEvents(container, initialTokens, users, currentUserId) {
   validity.addEventListener('change', syncValidity);
   syncValidity();
 
-  const scopeLimit = container.querySelector('#api-token-scope-limit');
-  const scopeGrid = container.querySelector('#api-token-scope-grid');
+  const scopeLimit = container.querySelector<HTMLInputElement>('#api-token-scope-limit');
+  const scopeGrid = container.querySelector<HTMLElement>('#api-token-scope-grid');
   if (scopeLimit && scopeGrid) {
     scopeLimit.addEventListener('change', () => {
       scopeGrid.hidden = !scopeLimit.checked;
@@ -355,13 +372,13 @@ function bindEvents(container, initialTokens, users, currentUserId) {
     event.preventDefault();
     // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
     if (reportFieldErrors(constraintErrors(form))) return;
-    const errorEl = container.querySelector('#api-token-error');
-    const output = container.querySelector('#api-token-created');
-    const outputValue = container.querySelector('#api-token-created-value');
+    const errorEl = container.querySelector<HTMLElement>('#api-token-error');
+    const output = container.querySelector<HTMLElement>('#api-token-created')!;
+    const outputValue = container.querySelector<HTMLInputElement>('#api-token-created-value')!;
     clearError(errorEl);
     output.hidden = true;
 
-    const name = container.querySelector('#api-token-name').value.trim();
+    const name = container.querySelector<HTMLInputElement>('#api-token-name')!.value.trim();
     const expiry = resolveTokenExpiry(validity.value, expiresPicker.value);
     if (expiry.error) {
       showError(errorEl, t(expiry.error));
@@ -370,10 +387,10 @@ function bindEvents(container, initialTokens, users, currentUserId) {
     const { expires_at } = expiry;
 
     // scopes: nur senden, wenn „auf Module beschränken" aktiv ist. Sonst voller Zugriff.
-    const payload = { name, expires_at, subject_user_id: Number(subject.value) };
+    const payload: { name: string; expires_at: string | null | undefined; subject_user_id: number; scopes?: string[] } = { name, expires_at, subject_user_id: Number(subject.value) };
     if (scopeLimit && scopeLimit.checked) {
-      const scopes = scopesFromLevels([...scopeGrid.querySelectorAll('select[data-scope-module]')]
-        .map((select) => [select.dataset.scopeModule, select.value]));
+      const scopes = scopesFromLevels([...scopeGrid!.querySelectorAll<HTMLSelectElement>('select[data-scope-module]')]
+        .map((select): [string | undefined, string] => [select.dataset.scopeModule, select.value]));
       if (!scopes.length) {
         showError(errorEl, t('settings.apiTokenScopeRequired'));
         return;
@@ -381,7 +398,7 @@ function bindEvents(container, initialTokens, users, currentUserId) {
       payload.scopes = scopes;
     }
 
-    const btn = form.querySelector('[type=submit]');
+    const btn = form.querySelector<HTMLButtonElement>('[type=submit]')!;
     btn.disabled = true;
     try {
       const res = await api.post('/auth/api-tokens', payload);
@@ -390,7 +407,7 @@ function bindEvents(container, initialTokens, users, currentUserId) {
       form.reset();
       expiresPicker.value = '';
       syncValidity();
-      if (scopeGrid) scopeGrid.hidden = !scopeLimit.checked;
+      if (scopeGrid) scopeGrid.hidden = !scopeLimit!.checked;
       // The raw token is shown exactly once, only from the creation response.
       outputValue.value = res.token;
       output.hidden = false;
@@ -401,7 +418,7 @@ function bindEvents(container, initialTokens, users, currentUserId) {
     } catch (err) {
       // `account_deactivated` schickt auch die Kontoverwaltung, mit anderem
       // Sinn - deshalb hier und nicht in CASE_MESSAGES (#1909).
-      showError(errorEl, err?.data?.reason === 'account_deactivated'
+      showError(errorEl, (err as ApiFailure | undefined)?.data?.reason === 'account_deactivated'
         ? t('settings.apiTokenErrorSubjectDeactivated')
         : errorSentence(err));
     } finally {
@@ -413,25 +430,25 @@ function bindEvents(container, initialTokens, users, currentUserId) {
   // Token ist genau einmal sichtbar und stand in einem readonly Input, aus dem
   // es von Hand markiert werden musste (Critique 2026-07-27).
   container.querySelector('#api-token-copy')?.addEventListener('click', async () => {
-    const field = container.querySelector('#api-token-created-value');
+    const field = container.querySelector<HTMLInputElement>('#api-token-created-value');
     const value = field?.value;
     if (!value) return;
     // Ohne HTTPS gibt es navigator.clipboard nicht - dann waere "kopiert"
     // gelogen, und das Token ist nur dieses eine Mal sichtbar. Markieren hilft
-    // weiter (dasselbe Muster wie admin-backup.js, #2487).
+    // weiter (dasselbe Muster wie admin-backup.ts, #2487).
     try {
       if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
       await navigator.clipboard.writeText(value);
       window.yuvomi?.showToast(t('settings.apiTokenCopied'), 'success');
     } catch {
-      field.focus();
-      field.select();
+      field!.focus();
+      field!.select();
       window.yuvomi?.showToast(t('settings.apiTokenCopyFailed'), 'danger');
     }
   });
 
   list.addEventListener('click', async (event) => {
-    const btn = event.target.closest('[data-revoke-api-token]');
+    const btn = (event.target as Element).closest<HTMLElement>('[data-revoke-api-token]');
     if (!btn) return;
     const id = Number(btn.dataset.revokeApiToken);
     const name = btn.dataset.name;
@@ -458,7 +475,7 @@ function bindEvents(container, initialTokens, users, currentUserId) {
   // statt eines Toasts mit Undo, und sie nennt die Folge.
   const inactiveList = container.querySelector('#api-token-inactive-list');
   inactiveList?.addEventListener('click', async (event) => {
-    const btn = event.target.closest('[data-remove-api-token]');
+    const btn = (event.target as Element).closest<HTMLElement>('[data-remove-api-token]');
     if (!btn) return;
     const id = Number(btn.dataset.removeApiToken);
     const name = btn.dataset.name;
@@ -471,11 +488,11 @@ function bindEvents(container, initialTokens, users, currentUserId) {
       await api.post(`/auth/api-tokens/${id}/remove`, {});
     } catch (err) {
       // 404: jemand war schneller, die Zeile ist schon weg - das Ziel ist erreicht.
-      if (err?.status !== 404) {
+      if ((err as ApiFailure | undefined)?.status !== 404) {
         // Der Server haelt das Token noch fuer aktiv (die Uhr dieses Geraets
         // geht vor, oder die Liste ist alt): sein Satz statt des englischen,
         // und die Liste neu vom Server, damit die Zeile wieder richtig steht.
-        const active = err?.status === 409 && err.data?.reason === 'api_token_active';
+        const active = (err as ApiFailure | undefined)?.status === 409 && (err as ApiFailure).data?.reason === 'api_token_active';
         window.yuvomi?.showToast(active ? t('settings.apiTokenRemoveActive') : errorSentence(err), 'danger');
         if (active) {
           try {
@@ -496,14 +513,14 @@ function bindEvents(container, initialTokens, users, currentUserId) {
   });
 }
 
-async function loadTokens(container, currentUserId) {
+async function loadTokens(container: HTMLElement, currentUserId: number | undefined) {
   const list = container.querySelector('#api-token-list');
   if (!list) return;
 
   const reload = () => loadTokens(container, currentUserId);
 
-  let tokens;
-  let users;
+  let tokens: ApiToken[];
+  let users: TokenSubject[];
   try {
     const tokenResponse = await api.get('/auth/api-tokens');
     tokens = tokenResponse.data ?? [];
@@ -521,7 +538,7 @@ async function loadTokens(container, currentUserId) {
   window.lucide?.createIcons({ el: container });
 }
 
-export async function render(container, { user } = {}) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
   let scopeKeys = [...CORE_SCOPE_MODULE_KEYS];
   try {
     const catalog = await api.get('/permissions/catalog');
