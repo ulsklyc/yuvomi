@@ -6,7 +6,7 @@ import { api } from '/api.js';
 import { offerUndo } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { seriesDoneText, repeatsElsewhere } from '/utils/task-fields.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { feedbackScope, showToast } from '/utils/toast-show.js';
 import { state } from './state.ts';
 import { actingAsDisplay } from './access.ts';

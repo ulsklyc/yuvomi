@@ -14,7 +14,7 @@ import { nowDateTimeValue } from '/shared/timezone.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
 import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
 import { advancedSectionTemplate } from '../ui-parts.ts';
-import { NUTRIENTS, MEAL_TYPES } from '/utils/health-nutrition.js';
+import { NUTRIENTS, MEAL_TYPES } from '/utils/health-nutrition.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
 import { ownerField, readOnly } from '../access.ts';

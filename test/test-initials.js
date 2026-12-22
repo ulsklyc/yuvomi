@@ -419,7 +419,7 @@ test('Avatar-Stapel und Personenauswahl (components/user-multi-select.js)', asyn
 });
 
 test('Ueberlappungszeichen (utils/seal-pair.js)', async () => {
-  const { isSoloHousehold } = await import('../public/utils/household.js');
+  const { isSoloHousehold } = await import('../public/utils/household.ts');
   const { whoMark } = await import('../public/utils/seal-pair.js');
   assert.equal(isSoloHousehold(), false, 'ohne gezaehlten Haushalt erscheint das Zeichen');
   // 20px breit, neben dem kleinen Siegel 16px, bei 10px Schrift: ein Zeichen.

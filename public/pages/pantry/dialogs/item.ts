@@ -11,7 +11,7 @@ import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { readRowHtml } from '/utils/read-row.js';
 import { openModal as openSharedModal, closeModal as closeSharedModal, captureModalContext, wireBlurValidation, reportFieldError, refocusAfterRender } from '/components/modal.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
 import { locationLabel } from '/utils/pantry-locations.ts';

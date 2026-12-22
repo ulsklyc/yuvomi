@@ -15,7 +15,7 @@ import { openNewSplitExpense } from '/pages/split-expenses/index.ts';
 import { openSubscriptionModal } from '/pages/subscriptions/index.ts';
 import { openAddPlan } from '../plans.ts';
 import { parseLocalDateKey, todayKey } from '/shared/date.ts';
-import { findPageFab } from '/utils/fab.js';
+import { findPageFab } from '/utils/fab.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { tabCaps, writeTabToUrl } from '../tabs.ts';
 import { readOnly } from '../read-only.ts';

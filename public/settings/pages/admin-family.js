@@ -18,10 +18,10 @@ import { installPopoverMenus } from '/utils/popover-menu.js';
 import { openModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent, confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { createRetryState, settingSwitchRowHtml } from '/settings/components.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
+import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
 import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.ts';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.ts';
-import { errorSentence, isGone, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
 import {
   renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect,
 } from '/components/user-multi-select.js';

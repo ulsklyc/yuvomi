@@ -29,18 +29,51 @@
 
 import { browserTimeZone, isValidTimeZone, setDisplayTimeZone, zonedFields } from '../shared/timezone.ts';
 
+type ZonePrefs = {
+  timezone?: string | null;
+  timezone_effective?: string | null;
+  timezone_hint_dismissed?: boolean;
+};
+type ZoneUser = { role?: string | null; access_scope?: string | null };
+type ZoneMismatch = { browser: string; household: string };
+type ZonePromptOptions = { browserZone?: string | null; wall?: boolean; now?: Date };
+type ZoneTranslate = (key: string, params?: object) => string;
+type ZoneApi = {
+  get: (path: string) => Promise<{ data?: ZonePrefs | null } | null | undefined>;
+  put: (path: string, body: Record<string, unknown>) => Promise<{ data?: ZonePrefs | null } | null | undefined>;
+};
+type AdoptZoneDeps = { api: ZoneApi; respectDismissed?: boolean };
+type KeepZoneDeps = { api: ZoneApi };
+type ZoneHintElement = HTMLDivElement & { _zoneHintButtons?: HTMLButtonElement[] };
+type ZoneHintOptions = {
+  mismatch: ZoneMismatch;
+  t: ZoneTranslate;
+  onAdopt?: () => Promise<unknown>;
+  onKeep?: () => Promise<unknown>;
+  onError?: (error: unknown) => void;
+};
+type MountZonePromptOptions = {
+  user: ZoneUser | null;
+  t: ZoneTranslate;
+  api: ZoneApi;
+  wall?: boolean;
+  toast?: (message: string, type: 'success' | 'danger') => void;
+  sentence?: (error: unknown) => string;
+  before?: Node | null;
+};
+
 const DAY_MS = 86_400_000;
 const QUARTER_MS = 900_000;
 /** Ein Jahr zurueck, ein Jahr voraus: beide Umstellungen jeder Zone, zweimal. */
 const WINDOW_DAYS = 366;
 
 /** UTC-Versatz der Zone zu einem Zeitpunkt, in Sekunden. */
-function offsetAt(zone, ms) {
+function offsetAt(zone: string, ms: number): number {
   const f = zonedFields(new Date(ms), zone);
   return (Date.UTC(f.year, f.month - 1, f.day, f.hour, f.minute, f.second) - ms) / 1000;
 }
 
-const _sameClockCache = new Map();
+const _sameClockCache = new Map<string, boolean>();
 
 /**
  * Zeigen zwei Zonen-IDs dieselbe Uhr?
@@ -66,21 +99,20 @@ const _sameClockCache = new Map();
  * unterschied, betrifft nur Zeitpunkte, die laengst umgerechnet gespeichert
  * sind.
  *
- * @param {string} a  IANA-Zone
- * @param {string} b  IANA-Zone
- * @param {Date} [now]  Ersetzbar fuer Tests
- * @returns {boolean}
+ * @param a  IANA-Zone
+ * @param b  IANA-Zone
+ * @param [now]  Ersetzbar fuer Tests
  */
-export function sameClock(a, b, now = new Date()) {
+export function sameClock(a: string | null | undefined, b: string | null | undefined, now: Date = new Date()): boolean {
   if (!isValidTimeZone(a) || !isValidTimeZone(b)) return false;
   if (a.toLowerCase() === b.toLowerCase()) return true;
 
   const today = Math.floor(now.getTime() / DAY_MS) * DAY_MS;
   const key = `${a}|${b}|${today}`;
-  if (_sameClockCache.has(key)) return _sameClockCache.get(key);
+  if (_sameClockCache.has(key)) return _sameClockCache.get(key)!;
 
   let same = true;
-  let previous = null;
+  let previous: number | null = null;
   for (let day = -WINDOW_DAYS; same && day <= WINDOW_DAYS; day += 1) {
     const ms = today + day * DAY_MS;
     const offset = offsetAt(a, ms);
@@ -106,12 +138,11 @@ export function sameClock(a, b, now = new Date()) {
  * noch Merker: dort gibt es keinen Wegklick, und ein Mitglied sieht den
  * Zustand ohne Handlung.
  *
- * @param {object|null} prefs  `timezone` und `timezone_effective` aus /preferences
- * @param {string|null} [browserZone]
- * @param {Date} [now]
- * @returns {{browser:string,household:string}|null}
+ * @param prefs  `timezone` und `timezone_effective` aus /preferences
+ * @param [browserZone]
+ * @param [now]
  */
-export function zoneMismatch(prefs, browserZone = browserTimeZone(), now = new Date()) {
+export function zoneMismatch(prefs: ZonePrefs | null, browserZone: string | null | undefined = browserTimeZone(), now: Date = new Date()): ZoneMismatch | null {
   // `=== null` und nicht "falsy": eine Antwort OHNE das Feld (Fehler, das
   // Wandtablett bekommt einen Ausschnitt) ist kein "nie gesetzt".
   if (!prefs || prefs.timezone !== null) return null;
@@ -127,41 +158,40 @@ export function zoneMismatch(prefs, browserZone = browserTimeZone(), now = new D
  * Die billigen Fragen zuerst: der Zonenvergleich liest ein paar hundert
  * Offsets und laeuft so nur fuer den einen Fall, der ihn braucht.
  *
- * @param {object|null} prefs
- * @param {{role?:string,access_scope?:string}|null} user
- * @param {{browserZone?:string|null, wall?:boolean, now?:Date}} [options]
- * @returns {{browser:string,household:string}|null}
+ * @param prefs
+ * @param user
+ * @param [options]
  */
-export function zonePrompt(prefs, user, { browserZone, wall = false, now } = {}) {
+export function zonePrompt(prefs: ZonePrefs | null, user: ZoneUser | null | undefined, { browserZone, wall = false, now }: ZonePromptOptions = {}): ZoneMismatch | null {
   if (wall || user?.role !== 'admin' || user.access_scope === 'display') return null;
   if (!prefs || prefs.timezone_hint_dismissed !== false) return null;
   return zoneMismatch(prefs, browserZone === undefined ? browserTimeZone() : browserZone, now);
 }
 
-let _prefs = null;
+let _prefs: ZonePrefs | null = null;
 
-function pick(data) {
+function pick(data: unknown): ZonePrefs | null {
   if (!data || typeof data !== 'object') return null;
   // Fehlende Felder bleiben `undefined` - siehe `zoneMismatch`.
   return {
-    timezone: data.timezone,
-    timezone_effective: data.timezone_effective,
-    timezone_hint_dismissed: data.timezone_hint_dismissed,
+    timezone: (data as Partial<ZonePrefs>).timezone,
+    timezone_effective: (data as Partial<ZonePrefs>).timezone_effective,
+    timezone_hint_dismissed: (data as Partial<ZonePrefs>).timezone_hint_dismissed,
   };
 }
 
 /** Der Stand aus einer /preferences-Antwort (Router, beim Anmelden). */
-export function rememberZonePrefs(data) {
+export function rememberZonePrefs(data: unknown): void {
   _prefs = pick(data);
 }
 
 /** Beim Abmelden und beim Sitzungsablauf: der naechste Nutzer liest neu. */
-export function forgetZonePrefs() {
+export function forgetZonePrefs(): void {
   _prefs = null;
 }
 
-/** @returns {{timezone:any,timezone_effective:any,timezone_hint_dismissed:any}|null} */
-export function knownZonePrefs() {
+/** @returns */
+export function knownZonePrefs(): ZonePrefs | null {
   return _prefs;
 }
 
@@ -176,9 +206,9 @@ export function knownZonePrefs() {
  *
  * Kein Stand geladen heisst: nichts erfinden - `timezone_effective` kennt nur
  * der Server.
- * @param {string|null|undefined} timezone  `detail.timezone` des Ereignisses
+ * @param timezone  `detail.timezone` des Ereignisses
  */
-export function noteZoneDecision(timezone) {
+export function noteZoneDecision(timezone: string | null | undefined): void {
   if (!_prefs) return;
   const chosen = isValidTimeZone(timezone) ? timezone : null;
   _prefs = {
@@ -193,7 +223,7 @@ export function noteZoneDecision(timezone) {
  * zeichnen - dasselbe Paar, das das Auswahlfeld der Einstellungen nach seinem
  * Speichern ausloest (router.js haengt an `timezone-changed`).
  */
-function mirror(timezone) {
+function mirror(timezone: string | null | undefined): void {
   setDisplayTimeZone(timezone ?? null);
   window.dispatchEvent(new CustomEvent('timezone-changed', { detail: { timezone: timezone ?? null } }));
 }
@@ -212,11 +242,10 @@ function mirror(timezone) {
  * Die Zeile der Zeitzonen-Karte setzt es NICHT: sie hat keinen Wegklick und ist
  * der Ort, an dem die Handlung nach "So lassen" auffindbar bleibt.
  *
- * @param {string} zone  IANA-Zone
- * @param {{api:{get:Function,put:Function}, respectDismissed?:boolean}} deps
- * @returns {Promise<{adopted:boolean,timezone:string|null}>}
+ * @param zone  IANA-Zone
+ * @param deps
  */
-export async function adoptZone(zone, { api, respectDismissed = false }) {
+export async function adoptZone(zone: string, { api, respectDismissed = false }: AdoptZoneDeps): Promise<{ adopted: boolean; timezone: string | null }> {
   const current = (await api.get('/preferences'))?.data;
   if (current && current.timezone) {
     _prefs = pick(current);
@@ -237,9 +266,9 @@ export async function adoptZone(zone, { api, respectDismissed = false }) {
 /**
  * "So lassen": die Entscheidung wird am HAUSHALT gemerkt (sync_config), nicht
  * am Geraet - sonst fragte jedes Telefon jedes Admins einzeln nach.
- * @param {{api:{put:Function}}} deps
+ * @param deps
  */
-export async function keepZone({ api }) {
+export async function keepZone({ api }: KeepZoneDeps): Promise<void> {
   const saved = (await api.put('/preferences', { timezone_hint_dismissed: true }))?.data;
   _prefs = { ...(_prefs ?? {}), timezone_hint_dismissed: true };
   // Hat inzwischen ein anderer Admin eine Zone gewaehlt, traegt die Antwort
@@ -259,16 +288,15 @@ export async function keepZone({ api }) {
  * Ohne `onAdopt`/`onKeep` entsteht der jeweilige Knopf nicht: ein Mitglied
  * sieht den Zustand, aber keine Handlung, die der Server mit 403 beantwortet.
  *
- * @param {object} options
- * @param {{browser:string,household:string}} options.mismatch
- * @param {(key:string, params?:object)=>string} options.t
- * @param {() => Promise<unknown>} [options.onAdopt]
- * @param {() => Promise<unknown>} [options.onKeep]
- * @param {(error:Error) => void} [options.onError]
- * @returns {HTMLElement}
+ * @param options
+ * @param options.mismatch
+ * @param options.t
+ * @param [options.onAdopt]
+ * @param [options.onKeep]
+ * @param [options.onError]
  */
-export function zoneHintEl({ mismatch, t, onAdopt, onKeep, onError }) {
-  const el = document.createElement('div');
+export function zoneHintEl({ mismatch, t, onAdopt, onKeep, onError }: ZoneHintOptions): ZoneHintElement {
+  const el: ZoneHintElement = document.createElement('div');
   el.className = 'page-notice zone-hint';
   el.setAttribute('role', 'status');
 
@@ -277,8 +305,8 @@ export function zoneHintEl({ mismatch, t, onAdopt, onKeep, onError }) {
   text.textContent = t('settings.timezoneMismatch', mismatch);
   el.appendChild(text);
 
-  const buttons = [];
-  const button = (labelKey, tone, action) => {
+  const buttons: HTMLButtonElement[] = [];
+  const button = (labelKey: string, tone: string, action: () => Promise<unknown>): HTMLButtonElement => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `btn btn--${tone} btn--sm`;
@@ -309,7 +337,7 @@ export function zoneHintEl({ mismatch, t, onAdopt, onKeep, onError }) {
 }
 
 /** Die Knoepfe einer Zeile, in Reihenfolge - fuer Tests und fuer den Fokus. */
-export function zoneHintButtons(el) {
+export function zoneHintButtons(el: ZoneHintElement | null | undefined): HTMLButtonElement[] {
   return el?._zoneHintButtons ?? [];
 }
 
@@ -317,19 +345,18 @@ export function zoneHintButtons(el) {
  * Der Hinweis der Uebersicht: setzt die Zeile in `host` (vor `before`), wenn
  * dieser Nutzer gefragt werden soll.
  *
- * @param {HTMLElement|null} host
- * @param {object} deps
- * @param {object|null} deps.user
- * @param {Function} deps.t
- * @param {{get:Function,put:Function}} deps.api
- * @param {boolean} [deps.wall]  Wandmodus: nie
- * @param {(message:string, type:'success'|'danger') => void} [deps.toast]
- * @param {(error:unknown) => string} [deps.sentence]  Satz der App zu einem gescheiterten Speichern;
+ * @param host
+ * @param deps
+ * @param deps.user
+ * @param deps.t
+ * @param deps.api
+ * @param [deps.wall]  Wandmodus: nie
+ * @param [deps.toast]
+ * @param [deps.sentence]  Satz der App zu einem gescheiterten Speichern;
  *   ohne ihn der allgemeine Satz der Einstellungen, nie der Text des Servers
- * @param {Node|null} [deps.before]  Kind von `host`, vor dem die Zeile steht
- * @returns {HTMLElement|null}
+ * @param [deps.before]  Kind von `host`, vor dem die Zeile steht
  */
-export function mountZonePrompt(host, { user, t, api, wall = false, toast, sentence, before = null } = {}) {
+export function mountZonePrompt(host: HTMLElement | null, { user, t, api, wall = false, toast, sentence, before = null }: MountZonePromptOptions = {} as MountZonePromptOptions): HTMLElement | null {
   if (!host) return null;
   const mismatch = zonePrompt(_prefs, user, { wall });
   if (!mismatch) return null;

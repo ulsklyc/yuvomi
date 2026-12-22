@@ -9,7 +9,7 @@ import { html, nothing } from 'lit-html';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { collapseRow } from '/utils/list-motion.ts';
 import { documentStorageBackend } from '/utils/document-thumbs.ts';
-import { isGone } from '/utils/friendly-error.js';
+import { isGone } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { docState, docHooks, state } from './state.ts';
 import { mayManage } from './access.ts';

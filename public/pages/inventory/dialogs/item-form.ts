@@ -22,7 +22,7 @@ import { trackedDateRow, updateWarrantyStatus, wireTrackedDateRows } from './tra
 import { photoField, wirePhoto } from './item-photo.ts';
 import type { InventoryItem, PickedBooking } from '../types.ts';
 import { api } from '/api.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { amountToInput } from '/utils/money.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';

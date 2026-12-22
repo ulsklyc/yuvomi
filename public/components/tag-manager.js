@@ -19,7 +19,7 @@
  *   - dispatcht nach jeder Mutation `tag-manager-changed` mit der frischen Liste
  */
 import { api } from '/api.js';
-import { errorSentence, isGone } from '/utils/friendly-error.js';
+import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { rowMenuHtml } from '/utils/row-action.js';

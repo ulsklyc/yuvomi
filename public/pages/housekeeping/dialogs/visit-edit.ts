@@ -18,7 +18,7 @@ import { holdDocumentAttachStyle } from '/components/document-attach.js';
 import { pathAccess, mayWritePath } from '/utils/module-access.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 import { housekeepingHooks, state } from '../state.ts';
 import { amountsHidden, dialogBody, money, readFileAsDataUrl, visitTextPayload } from '../common.ts';

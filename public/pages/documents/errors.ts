@@ -6,7 +6,7 @@ import { closeModal, refocusAfterRender, captureModalContext } from '/components
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw, type Markup } from '/utils/lit-draw.ts';
-import { isGone } from '/utils/friendly-error.js';
+import { isGone } from '/utils/friendly-error.ts';
 import { errorText, stillShown } from './common.ts';
 import { loadFolders, loadDocuments, loadMetaOptions } from './data.ts';
 import { renderDmsHeaderBtn, renderAll } from './views/frame.ts';

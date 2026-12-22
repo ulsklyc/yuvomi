@@ -243,7 +243,7 @@ test('(5) die geteilten Bausteine existieren an einer Stelle', async () => {
   assert.match(menu, /export function pageToolsMenuHtml\(/);
   assert.match(menu, /btn btn--secondary btn--icon page-tools-btn/,
     'der Werkzeugknopf traegt die Form des Dokumente-Vorbilds und seine Kennklasse');
-  const sheet = read('../public/utils/filter-sheet.js');
+  const sheet = read('../public/utils/filter-sheet.ts');
   for (const name of ['filterButtonHtml', 'syncFilterButton', 'openFilterSheet', 'defaultFilterLabels']) {
     assert.match(sheet, new RegExp(`export function ${name}\\(`), `${name} fehlt in utils/filter-sheet.js`);
   }
@@ -269,13 +269,13 @@ test('E13: das Filter-Popover hat kein Overlay und keine Unschaerfe, aber Ein- u
   assert.ok(open && /var\(--duration-md\)/.test(open.body), 'Eingang in --duration-md wie das Popover-Menue');
   assert.match(layoutCss, /@starting-style\s*\{\s*\.filter-popover:popover-open\s*\{[^}]*transform:\s*scale\(0\.96\)/,
     'Eingang aus dem verkleinerten Zustand');
-  const sheet = read('../public/utils/filter-sheet.js');
+  const sheet = read('../public/utils/filter-sheet.ts');
   assert.match(sheet, /export function filtersAsPopover\(/);
   assert.match(sheet, /setAttribute\('popover', 'auto'\)/, 'Esc und Tipp daneben schliessen (Browser)');
   // Das Popover haengt an document.body und ueberlebt den Seitentausch: ein
   // Wechsel ohne Zeigerereignis (Zurueck des Browsers) liess es ueber der
   // Zielseite stehen. Der Router raeumt es im synchronen Teil des Wechsels ab.
-  assert.match(sheet, /export function dismissFilterPopovers\(\)\s*\{[\s\S]*?getElementById\(id\)\?\.remove\(\)/);
+  assert.match(sheet, /export function dismissFilterPopovers\(\)(?::\s*void)?\s*\{[\s\S]*?getElementById\(id\)\?\.remove\(\)/);
   const router = read('../public/router.js').replace(/\/\/.*$/gm, '');
   const swap = router.slice(router.indexOf('const swap = () => {'), router.indexOf('style.cleanup();'));
   assert.match(swap, /dismissFilterPopovers\(\);/, 'der Seitenwechsel raeumt offene Filter-Popover ab');

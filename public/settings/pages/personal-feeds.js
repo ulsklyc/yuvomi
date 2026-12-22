@@ -46,7 +46,7 @@ import { confirmModal } from '/components/modal.js';
 import { createInlineError, settingSwitchRowHtml } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 
 function showToast(message, tone = 'default') {
   window.yuvomi?.showToast(message, tone);

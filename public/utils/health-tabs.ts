@@ -31,7 +31,25 @@ export const HEALTH_OVERVIEW_ID = 'overview';
 // Der Zyklus ist ein haushaltweiter Opt-in (Settings -> Module -> Gesundheit),
 // Fasten eine Faehigkeit je Konto. Ist einer aus, entfaellt sein Bereich; die
 // Route leitet auf die Uebersicht um (health.js, normalizeHealthPath).
-export const HEALTH_AREAS = ({ cycleEnabled = true, fastingEnabled = false } = {}) => [
+interface HealthArea {
+  id: string;
+  route: string;
+  labelKey: string;
+  icon: string;
+}
+
+interface HealthAreasOptions {
+  cycleEnabled?: boolean;
+  fastingEnabled?: boolean;
+}
+
+interface HealthLocation {
+  pathname: string;
+  search: string;
+  hash?: string;
+}
+
+export const HEALTH_AREAS = ({ cycleEnabled = true, fastingEnabled = false }: HealthAreasOptions = {}): HealthArea[] => [
   { id: HEALTH_OVERVIEW_ID, route: '/health', labelKey: 'health.tabs.overview', icon: 'heart-pulse' },
   { id: 'vitals', route: '/health/vitals', labelKey: 'health.tabs.vitals', icon: 'activity' },
   ...(cycleEnabled ? [{ id: 'cycle', route: '/health/cycle', labelKey: 'health.tabs.cycle', icon: 'droplet' }] : []),
@@ -43,18 +61,18 @@ export const HEALTH_AREAS = ({ cycleEnabled = true, fastingEnabled = false } = {
   { id: 'nutrition', route: '/health/nutrition', labelKey: 'health.tabs.nutrition', icon: 'salad' },
 ];
 
-export function isHealthRoute(path) {
+export function isHealthRoute(path: string): boolean {
   return HEALTH_ROUTES.includes(path);
 }
 
 /** Bereichskennung einer Health-Route (`/health` -> 'overview'), sonst null. */
-export function healthAreaId(path) {
+export function healthAreaId(path: string): string | null {
   if (!isHealthRoute(path)) return null;
   return path === '/health' ? HEALTH_OVERVIEW_ID : path.slice('/health/'.length);
 }
 
 /** Adresse eines Bereichs; unbekannte Kennungen und null landen auf der Uebersicht. */
-export function healthAreaRoute(id) {
+export function healthAreaRoute(id: string | null | undefined): string {
   if (!id || id === HEALTH_OVERVIEW_ID) return '/health';
   const route = `/health/${id}`;
   return isHealthRoute(route) ? route : '/health';
@@ -68,10 +86,9 @@ export function healthAreaRoute(id) {
  * eine Adresse, die einen Tab nennt, den es nicht gibt, soll nicht stehen
  * bleiben.
  *
- * @param {{pathname: string, search: string, hash?: string}} loc
- * @returns {string|null}
+ * @param loc
  */
-export function legacyHealthTabPath(loc) {
+export function legacyHealthTabPath(loc: HealthLocation | null | undefined): string | null {
   if (!loc || (loc.pathname !== '/health' && loc.pathname !== '/health/')) return null;
   const params = new URLSearchParams(loc.search || '');
   if (!params.has('tab')) return null;
@@ -90,21 +107,21 @@ export function legacyHealthTabPath(loc) {
  * dieser Seite (undefined: der Router zeichnet neu).
  */
 export const healthAddress = Object.freeze({
-  read: (loc) => healthAreaId(loc.pathname) ?? undefined,
-  href: (id) => healthAreaRoute(id),
+  read: (loc: Pick<Location, 'pathname' | 'search' | 'hash'>): string | undefined => healthAreaId(loc.pathname) ?? undefined,
+  href: (id: string | null): string => healthAreaRoute(id),
 });
 
-export function rememberHealthRoute(route) {
+export function rememberHealthRoute(route: string): void {
   try {
     if (typeof sessionStorage !== 'undefined' && isHealthRoute(route)) sessionStorage.setItem(HEALTH_STORAGE_KEY, route);
   } catch { /* privater Modus: kein Merker, kein Fehler */ }
 }
 
-export function getLastHealthRoute() {
+export function getLastHealthRoute(): string {
   try {
     if (typeof sessionStorage !== 'undefined') {
       const stored = sessionStorage.getItem(HEALTH_STORAGE_KEY);
-      if (HEALTH_ROUTES.includes(stored)) return stored;
+      if (HEALTH_ROUTES.includes(stored as string)) return stored as string;
     }
   } catch { /* ignore */ }
   // Fallback: Übersicht. Gesundheit ist ein einziges Modul — wird es deaktiviert,

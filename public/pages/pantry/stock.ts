@@ -3,12 +3,12 @@
  */
 
 // The rule of a dose (#2069): a key per action, kept when the outcome is open.
-import { doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
+import { doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.ts';
 import { normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { api } from '/api.js';
 import { showToast } from '/utils/toast-show.js';
 import { t, getLocale } from '/i18n.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { pantryMod, pantryHooks, intents, unknownStock, settledAt } from './state.ts';
 import { withIntent } from './format.ts';
 import { liveRow, stateItem } from './common.ts';

@@ -13,7 +13,7 @@ import { renderMarkdownToolbar } from '/utils/markdown-toolbar.ts';
 import { renderUserMultiSelect } from '/components/user-multi-select.js';
 import { withChosenPeople } from '/utils/people-picker.js';
 import { renderDocumentAttachField } from '/components/document-attach.js';
-import { isSoloHousehold, hidesPrivacyControls } from '/utils/household.js';
+import { isSoloHousehold, hidesPrivacyControls } from '/utils/household.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { PRIORITIES, STATUSES, FALLBACK_CATEGORY } from '/utils/task-fields.js';
 import { state } from '../state.ts';

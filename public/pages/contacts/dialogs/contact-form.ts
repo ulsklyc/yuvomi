@@ -6,7 +6,7 @@ import type { Contact } from '../types.ts';
 import type { MvKind, MvRow } from './form-parts.ts';
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, refocusAfterRender, captureModalContext, reportFieldErrors, beginModalOpen } from '/components/modal.js';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { closeDetailView } from '/components/detail-view.js';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';

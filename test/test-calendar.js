@@ -2390,7 +2390,7 @@ test('Filterblatt (D2): Kalender und Aufgaben fahren EINEN Baustein - Personen a
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   assert(de.common.filtersReset === undefined, 'common.filtersReset ist durch common.filtersResetDefault ersetzt');
   assert(de.calendar.filtersReset === undefined, 'calendar.filtersReset ist durch common.filtersResetDefault ersetzt');
-  const sheet = readFileSync(new URL('../public/utils/filter-sheet.js', import.meta.url), 'utf8');
+  const sheet = readFileSync(new URL('../public/utils/filter-sheet.ts', import.meta.url), 'utf8');
   assert(/resetLabel = t\('common\.filtersResetDefault'\)/.test(sheet), 'der Baustein traegt den einen Text als Vorgabe');
 });
 

@@ -1641,7 +1641,7 @@ test('jede Sub-Tab-Leiste erklärt ihre Semantik, und zwar die, die ihre Routen 
   // Navigation (Liste "Alle Bereiche"), jeder Bereich hat eine Pfad-Adresse
   // ueber den Liste-+-Detail-Baustein. Kommt eine Leiste zurueck, muss sie
   // hier ihre Semantik erklaeren.
-  const health = read('../public/utils/health-tabs.js');
+  const health = read('../public/utils/health-tabs.ts');
   assert.doesNotMatch(health, /renderSubTabs|semantics:/,
     'Gesundheit hat seit R10 keine Leiste - die Uebersicht ist die Navigation');
   const healthPage = healthSource();
@@ -6740,7 +6740,7 @@ test('Tasks and Notes expose every click target as a real control', () => {
   // Kontakte dieselbe .filter-chip-Klasse als <button aria-pressed> rendern.
   // Seit der Kopfregel mobil stehen sie im Filterblatt - als Buttons, seit
   // D2 (2026-10-16) aus dem geteilten Baustein, den auch der Kalender nutzt.
-  const filterSheet = read('../public/utils/filter-sheet.js');
+  const filterSheet = read('../public/utils/filter-sheet.ts');
   assert.match(tasksPage, /filterChipsHtml\(/);
   assert.match(filterSheet, /export function filterChipHtml\(/);
   assert.match(filterSheet, /return `<button type="button" class="filter-chip[\s\S]{0,160}aria-pressed="\$\{active\}"/);
@@ -7098,7 +7098,7 @@ test('route failures expose a localized recoverable alert instead of raw technic
   const notesPage = read('../public/pages/notes.js');
   // Die Zuordnung Fehler -> Satz steht seit #1640 in utils/friendly-error.js
   // und laeuft dort als Programm (test:friendly-error).
-  const friendly = read('../public/utils/friendly-error.js');
+  const friendly = read('../public/utils/friendly-error.ts');
 
   // Die Rolle kommt seit der Vereinheitlichung aus der Variante des geteilten
   // Renderers (`error` -> `role="alert"`, utils/empty-state.js) statt aus einem
@@ -7113,7 +7113,7 @@ test('route failures expose a localized recoverable alert instead of raw technic
   assert.match(friendly, /Failed to fetch\|NetworkError\|Load failed/i);
   assert.match(friendly, /return t\(['"]common\.errorServer['"]\)/);
   // Ein Wurf im Code (TypeError & Co.) faellt auf den unerwarteten Fehler, nie auf seinen Text.
-  assert.match(friendly, /function unhandledErrorSentence\(err\)[\s\S]*?errorSentence\(err, ['"]common\.unexpectedError['"]\)/);
+  assert.match(friendly, /function unhandledErrorSentence\(err(?::\s*unknown)?\)[\s\S]*?errorSentence\(err, ['"]common\.unexpectedError['"]\)/);
   assert.match(notesPage, /catch \(err\)\s*\{[\s\S]*console\.error\([\s\S]*throw err;/);
 });
 
@@ -10821,7 +10821,7 @@ test('page-inline-pad contract holds across every stylesheet (#577)', () => {
     }
   }
   // Volle Dateinamen statt `${util}.js`: ein zusammengesetzter Pfad uebersteht keinen Rename.
-  for (const util of ['kitchen-tabs.ts', 'health-tabs.js']) {
+  for (const util of ['kitchen-tabs.ts', 'health-tabs.ts']) {
     for (const [, cls] of read(`../public/utils/${util}`).matchAll(/extraClass:\s*'([^']+)'/g)) {
       cls.split(/\s+/).filter(Boolean).forEach((c) => rails.add(`.${c}`));
     }
@@ -11382,11 +11382,11 @@ test('every primary "new" control names its noun from newLabel.* (one register)'
   // Funktionskoerper stand auch noch da, nachdem der Parameter aus der
   // Destrukturierung entfernt war - der erste Entwurf dieses Guards blieb
   // deshalb gruen, obwohl der Aufrufer nichts mehr uebergeben konnte.
-  const fabFactory = stripJs(read('../public/utils/fab.js'));
+  const fabFactory = stripJs(read('../public/utils/fab.ts'));
   for (const fn of ['pageFabHtml', 'createPageFab', 'setPageFabAction']) {
     const signature = fabFactory.match(new RegExp(`export function ${fn}\\s*\\([^)]*\\)`));
     assert.ok(signature, `${fn} not found in utils/fab.js`);
-    assert.match(signature[0], /dockLabel/, `utils/fab.js ${fn} muss dockLabel als Parameter annehmen`);
+    assert.match(signature[0], /dockLabel/, `utils/fab.ts ${fn} muss dockLabel als Parameter annehmen`);
   }
   // Und ein Nomen, das zum vorigen Tab gehoerte, muss weichen statt zu bleiben.
   assert.match(fabFactory, /else delete fab\.dataset\.dockLabel/,
@@ -16486,7 +16486,7 @@ test('jedes Push-Ziel zeigt auf eine Route, die es gibt', () => {
   // sieht sie deshalb nicht. Reiner Text-Read statt eines echten Imports:
   // beide Util-Dateien importieren selbst wieder `/i18n.js` (ein
   // Browser-Pfadalias), das unter Node nicht aufloest.
-  for (const file of ['../public/utils/health-tabs.js', '../public/utils/schedule-tabs.js']) {
+  for (const file of ['../public/utils/health-tabs.ts', '../public/utils/schedule-tabs.js']) {
     const src = read(file);
     const arrayBody = src.slice(src.indexOf('Object.freeze(['), src.indexOf('])', src.indexOf('Object.freeze([')));
     for (const match of arrayBody.matchAll(/'([^']+)'/g)) known.add(match[1]);
@@ -22314,7 +22314,7 @@ function countServerTextReads(source) {
 // Wer den Satz BAUT, liest den Text des Servers zu Recht.
 const SERVER_TEXT_OWNERS = new Set([
   'api.js',                    // setzt `message` und `data.error` des ApiError
-  'utils/friendly-error.js',   // isServiceWorkerOffline erkennt am `data.error` das Offline-Signal von sw.js
+  'utils/friendly-error.ts',   // isServiceWorkerOffline erkennt am `data.error` das Offline-Signal von sw.js
 ]);
 
 // Datei -> Zahl der Stellen, die den Text des Servers noch lesen. Nur senken.
@@ -22482,7 +22482,7 @@ function rawToasts(source) {
 
 // Wer den Fehlertext als Diagnose liest, nicht als Satz fuer den Nutzer.
 const ERROR_MESSAGE_OWNERS = new Set([
-  'utils/friendly-error.js',      // erkennt am Text des Browsers den Netzfehler
+  'utils/friendly-error.ts',      // erkennt am Text des Browsers den Netzfehler
   'router.js',                    // aufklappbare Details und Konsole
   'utils/empty-state.ts',         // aufklappbare Details des Fehlerzustands
   'utils/session-unreachable.js', // Diagnosezeile der Anmeldeseite
@@ -22609,7 +22609,7 @@ test('der Text des Servers bleibt nur dort technisch, wo ein Grund steht (#1909)
   const counts = new Map();
   for (const path of walkJsFiles('../public/')) {
     const name = path.slice('../public/'.length);
-    if (name.startsWith('vendor/') || name === 'utils/friendly-error.js') continue;
+    if (name.startsWith('vendor/') || name === 'utils/friendly-error.ts') continue;
     const count = countTechnicalDetailCalls(read(path));
     if (count) counts.set(name, count);
   }
@@ -23113,7 +23113,7 @@ test('R20: sichtbare Etiketten stehen im Namen, und es gibt genau einen Hauptber
   assert.match(rewards, /class="rw-avatar rw-avatar--initials" aria-hidden="true" data-initials=/);
   assert.match(read('../public/styles/rewards.css'), /\.rw-avatar--initials::before \{ content: attr\(data-initials\); \}/);
 
-  const fab = read('../public/utils/fab.js');
+  const fab = read('../public/utils/fab.ts');
   assert.match(fab, /export function syncFabName\(/, 'eine Namensregel fuer den FAB');
   const dock = router.slice(router.indexOf('function dockFabIntoToolbar('), router.indexOf('function markFabShortcut('));
   assert.match(dock, /syncFabName\(fab\);/, 'angedockt heisst er, was er zeigt');

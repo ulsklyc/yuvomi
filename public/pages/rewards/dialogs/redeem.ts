@@ -12,7 +12,7 @@ import { offerUndo } from '/utils/ux.js';
 import { collapseRow } from '/utils/list-motion.ts';
 import { isRedeemable } from '/utils/reward-goal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { isGone } from '/utils/friendly-error.js';
+import { isGone } from '/utils/friendly-error.ts';
 import { state, rewardsHooks } from '../state.ts';
 import { rewardsErrorSentence, toast, isAdmin, actingAsDisplay, readOnly, fmtPoints, pointsLabel, balanceOf, redeemVerb, enrolledMembers, dialogBody } from '../common.ts';
 import { isMoneyRequest } from '../money/format.ts';

@@ -10,7 +10,7 @@ import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { metricGlanceHtml } from '/utils/metric-glance.ts';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { emptyStateEl, searchEmptyOptions } from '/utils/empty-state.ts';
 import { formatMoney } from '/utils/money.ts';
 import { canSeeInventoryPrices } from '/permissions.js';

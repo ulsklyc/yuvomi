@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { beginModalOpen, openModal as openSharedModal, refocusAfterRender } from '/components/modal.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { mayMatchIngredient } from '../access.ts';
 import { pantryChoices, pantrySelectOptions, applyHouseholdMatch, offerCurrentPantryItems } from '../pantry-choices.ts';
 import { reportError, stillShown, isSelectedPantryItemGone } from '../errors.ts';

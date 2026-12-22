@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
-import { setPageFabAction } from '/utils/fab.js';
+import { setPageFabAction } from '/utils/fab.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { healthState, healthHooks } from './state.ts';
 import { normalizeHealthPath } from './panels.ts';

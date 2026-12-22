@@ -13,11 +13,11 @@
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { createPageFab } from '/utils/fab.js';
+import { createPageFab } from '/utils/fab.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
-import { HEALTH_OVERVIEW_ID, healthAddress, healthAreaId, healthAreaRoute, legacyHealthTabPath } from '/utils/health-tabs.js';
+import { HEALTH_OVERVIEW_ID, healthAddress, healthAreaId, healthAreaRoute, legacyHealthTabPath } from '/utils/health-tabs.ts';
 import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.ts';
-import { HEALTH_PERSON_EVENT } from '/utils/health-person.js';
+import { HEALTH_PERSON_EVENT } from '/utils/health-person.ts';
 import { healthState, healthHooks } from './state.ts';
 import type { HealthUser } from './types.ts';
 import { PANELS, normalizeHealthPath, panelMarkup } from './panels.ts';

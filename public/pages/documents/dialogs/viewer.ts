@@ -11,7 +11,7 @@ import { safeUrl } from '/utils/safe-url.ts';
 import { previewKind } from '/utils/document-preview.ts';
 import { fileShareSupport } from '/utils/web-share.js';
 import { rowActionHtml } from '/utils/row-action.js';
-import { hidesPrivacyControls } from '/utils/household.js';
+import { hidesPrivacyControls } from '/utils/household.ts';
 import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.js';
 import { documentStorageBackend } from '/utils/document-thumbs.ts';
 import { readRowHtml } from '/utils/read-row.js';

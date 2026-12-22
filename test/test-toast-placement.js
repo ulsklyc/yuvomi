@@ -316,7 +316,7 @@ const DIALOG_REGISTRY = {
   // R17 (E13): das Filter-Popover am Desktop baut das Filterblatt selbst, fuer
   // jedes Modul, das es am Knopf oeffnet (Aufgaben, Kalender). Inhalt und Fuss
   // sind die des Blatts.
-  'public/utils/filter-sheet.js': [
+  'public/utils/filter-sheet.ts': [
     { none: true, why: 'Filter-Popover: Haken und Fuss kommen fertig aus dem Filterblatt, ausgezeichnet wird nichts eigenes' },
   ],
   'public/router.js': [

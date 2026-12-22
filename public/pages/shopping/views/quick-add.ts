@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
-import { findPageFab } from '/utils/fab.js';
+import { findPageFab } from '/utils/fab.ts';
 import { showToast, feedbackScope } from '/utils/toast-show.js';
 import { shopState, shopHooks, state } from '../state.ts';
 import { checkedOf } from '../sync.ts';

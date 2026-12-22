@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { errorSentence, isAlreadyDeleted, isGone } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted, isGone } from '/utils/friendly-error.ts';
 import { scheduleHooks } from './state.ts';
 import { showToast } from '/utils/toast-show.js';
 

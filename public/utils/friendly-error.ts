@@ -9,6 +9,25 @@
  */
 import { t } from '/i18n.js';
 
+// Die Schluessel sind Gruende (string); nachgeschlagen wird aber mit dem Grund einer
+// Antwort, der fehlen oder etwas anderes sein kann. get/has nehmen jeden Wert an - ein
+// Map-Lookup mit einem fremden Wert findet nichts, mehr passiert nicht.
+type ReasonMap<V> = Map<string, V> & { get(reason: unknown): V | undefined; has(reason: unknown): boolean };
+type ReasonSet = Set<string> & { has(reason: unknown): boolean };
+
+type ErrorLike = {
+  status?: number;
+  response?: { status?: number } | null;
+  data?: {
+    reason?: string;
+    error?: string;
+    detail?: string;
+    params?: unknown;
+  } | null;
+  name?: string;
+  message?: string;
+};
+
 /**
  * Grund einer Absage (403, `reason` im Rumpf) -> Schluessel ihres Satzes.
  *
@@ -21,7 +40,7 @@ import { t } from '/i18n.js';
  * eigenen Satz fuehrt test:api als Liste - ein neuer `reason` am Server muss
  * sich dort einordnen.
  */
-export const REFUSAL_MESSAGES = new Map([
+export const REFUSAL_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['passkey_failed', 'passkeys.failed'],
   ['passkey_reauth_required', 'passkeys.reauthenticate'],
   ['passkey_policy', 'passkeys.policy'],
@@ -55,7 +74,7 @@ export const REFUSAL_MESSAGES = new Map([
  * Satz. Die Gruende tragen ihr Modul im Namen, weil die Liste fuer alle Seiten
  * gilt. Eine Map, damit ein Grund wie `__proto__` nichts findet.
  */
-export const CASE_MESSAGES = new Map([
+export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['shopping_list_not_found', 'shopping.errorListGone'],
   ['shopping_item_not_found', 'shopping.errorItemGone'],
   ['shopping_store_not_found', 'shopping.errorStoreGone'],
@@ -544,7 +563,7 @@ export const CASE_MESSAGES = new Map([
  * mit einem leeren Platzhalter waere schlechter als keiner. `count` steht hier
  * nie: der Name waehlt in t() die Pluralform.
  */
-export const CASE_PARAMS = new Map([
+export const CASE_PARAMS: ReasonMap<string[]> = new Map<string, string[]>([
   ['waste_import_file_too_large', ['limit_mb']],
   ['waste_import_event_cap_exceeded', ['limit']],
   ['waste_import_instance_cap_exceeded', ['limit']],
@@ -591,11 +610,13 @@ const REMOTE_DETAIL = /^(?:HTTP [1-5]\d\d|[A-Z][A-Z0-9_]{2,47}|timeout|blocked)$
  * Gelesen wird nur das eigene Feld eines schlichten Objekts; heraus kommt ein
  * neues Objekt mit genau den erlaubten Namen.
  */
-function readParams(given, names) {
+function readParams(given: unknown, names: string[]): Record<string, number> | null {
   if (given === null || typeof given !== 'object' || Array.isArray(given)) return null;
-  const out = {};
+  const out: Record<string, number> = {};
   for (const name of names) {
-    const value = Object.prototype.hasOwnProperty.call(given, name) ? given[name] : undefined;
+    const value = Object.prototype.hasOwnProperty.call(given, name)
+      ? (given as Record<string, unknown>)[name]
+      : undefined;
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > PARAM_MAX) return null;
     out[name] = value;
   }
@@ -613,7 +634,7 @@ function readParams(given, names) {
  * Eintrag hat einen Satz in CASE_MESSAGES, und jeder `*_not_found` dort steht
  * hier - beides haelt test:friendly-error.
  */
-export const GONE_REASONS = new Set([
+export const GONE_REASONS: ReasonSet = new Set<string>([
   'shopping_list_not_found',
   'shopping_item_not_found',
   'shopping_store_not_found',
@@ -710,12 +731,11 @@ export const GONE_REASONS = new Set([
  * Sagt dieser Fehler, dass das Ziel der Handlung verschwunden ist?
  * Der Grund einer Absage (403) zaehlt nur an einer Absage - wie in `knownKey`.
  *
- * @param {unknown} err
- * @returns {boolean}
+ * @param err
  */
-export function isGone(err) {
-  const status = err?.status ?? err?.response?.status;
-  return status !== 403 && GONE_REASONS.has(err?.data?.reason);
+export function isGone(err: unknown): boolean {
+  const status = (err as ErrorLike | null | undefined)?.status ?? (err as ErrorLike | null | undefined)?.response?.status;
+  return status !== 403 && GONE_REASONS.has((err as ErrorLike | null | undefined)?.data?.reason);
 }
 
 /**
@@ -730,12 +750,11 @@ export function isGone(err) {
  * 404, eine Absage), bleibt ein Fehler. Abhaken oder Speichern auf einem
  * verschwundenen Ding fragen hier nie - sie behalten Toast und Nachladen.
  *
- * @param {unknown} err
- * @param {string} reason - der Grund "dieses Ding gibt es nicht mehr"
- * @returns {boolean}
+ * @param err
+ * @param reason - der Grund "dieses Ding gibt es nicht mehr"
  */
-export function isAlreadyDeleted(err, reason) {
-  return isGone(err) && err.data.reason === reason;
+export function isAlreadyDeleted(err: unknown, reason: string): boolean {
+  return isGone(err) && (err as { data: { reason?: string } }).data.reason === reason;
 }
 
 /**
@@ -743,16 +762,16 @@ export function isAlreadyDeleted(err, reason) {
  * Eine Stelle fuer errorSentence, loadErrorSentence und unhandledErrorSentence,
  * damit alle dasselbe sagen.
  *
- * @param {unknown} err
- * @returns {string|undefined} Schluessel
+ * @param err
+ * @returns Schluessel
  */
-function knownKey(err) {
+function knownKey(err: unknown): string | undefined {
   // Offline-Mutation (ApiError status 0).
-  if (err?.status === 0) return 'common.errorOfflineMutation';
-  const reason = err?.data?.reason;
+  if ((err as ErrorLike | null | undefined)?.status === 0) return 'common.errorOfflineMutation';
+  const reason = (err as ErrorLike | null | undefined)?.data?.reason;
   // Ein 503 waehrend eines Restores ist kein Serverfehler (#1431).
   if (reason === 'restore_in_progress') return 'common.errorRestoreInProgress';
-  const status = err?.status ?? err?.response?.status;
+  const status = (err as ErrorLike | null | undefined)?.status ?? (err as ErrorLike | null | undefined)?.response?.status;
   // EIN Satz fuer "das darfst du nicht" (#1640), derselbe wie in api.js. Nennt
   // die Absage einen Grund, fuer den es einen Satz gibt, dann dieser. Der Grund
   // einer Absage zaehlt nur an einer Absage, und umgekehrt.
@@ -775,18 +794,18 @@ function knownKey(err) {
  * Zahlen (CASE_PARAMS), setzt t() sie ein; fehlen sie, gibt es keinen Satz,
  * und der Aufrufer sagt seinen allgemeinen.
  *
- * @param {unknown} err
- * @returns {string|undefined}
+ * @param err
+ * @returns
  */
-function knownSentence(err) {
+function knownSentence(err: unknown): string | undefined {
   const key = knownKey(err);
   if (!key) return undefined;
-  const reason = err?.data?.reason;
+  const reason = (err as ErrorLike | null | undefined)?.data?.reason;
   // Nur am Fall selbst: eine Absage (403) oder Offline mit demselben `reason`
   // im Rumpf hat einen anderen Satz bekommen und setzt nichts ein.
   const names = CASE_MESSAGES.get(reason) === key ? CASE_PARAMS.get(reason) : undefined;
   if (!names) return t(key);
-  const params = readParams(err?.data?.params, names);
+  const params = readParams((err as ErrorLike | null | undefined)?.data?.params, names);
   return params ? t(key, params) : undefined;
 }
 
@@ -802,12 +821,12 @@ function knownSentence(err) {
  * Artikel noch dass er wieder offen steht noch was jetzt zu tun ist. `params`
  * setzt t() in den Satz der Stelle ein ("„Milch" ist wieder offen ...").
  *
- * @param {unknown} err
- * @param {string} [fallbackKey] - der allgemeine Satz dieser Stelle
- * @param {Record<string, unknown>} [params] - Werte fuer den Satz der Stelle
- * @returns {string} uebersetzter Satz
+ * @param err
+ * @param [fallbackKey] - der allgemeine Satz dieser Stelle
+ * @param [params] - Werte fuer den Satz der Stelle
+ * @returns uebersetzter Satz
  */
-export function errorSentence(err, fallbackKey = 'common.errorGeneric', params = undefined) {
+export function errorSentence(err: unknown, fallbackKey = 'common.errorGeneric', params: Record<string, unknown> | undefined = undefined): string {
   return knownSentence(err) ?? (params ? t(fallbackKey, params) : t(fallbackKey));
 }
 
@@ -830,27 +849,27 @@ export function errorSentence(err, fallbackKey = 'common.errorGeneric', params =
  * und behalten ihren Satz. Ein Fall aus CASE_MESSAGES sagt hier weniger als die
  * Angabe ("der Speicher hat nicht mitgespielt") und steht nur ohne sie.
  *
- * @param {unknown} err
- * @param {string} frameKey - Satz mit `{{error}}`
- * @param {string} [fallbackKey] - der Satz, wenn der Server nichts Konkretes sagt
- * @returns {string} uebersetzter Satz
+ * @param err
+ * @param frameKey - Satz mit `{{error}}`
+ * @param [fallbackKey] - der Satz, wenn der Server nichts Konkretes sagt
+ * @returns uebersetzter Satz
  */
-export function errorSentenceWithDetail(err, frameKey, fallbackKey = 'common.errorGeneric') {
+export function errorSentenceWithDetail(err: unknown, frameKey: string, fallbackKey = 'common.errorGeneric'): string {
   if (isServiceWorkerOffline(err)) return t('common.errorOffline');
   const known = knownSentence(err);
-  if (known && !CASE_MESSAGES.has(err?.data?.reason)) return known;
+  if (known && !CASE_MESSAGES.has((err as ErrorLike | null | undefined)?.data?.reason)) return known;
   // Seit Phase 0 (Abschnitt H) schickt der Server bei einem fremden Dienst die
   // Klasse in `detail` (`HTTP 401`, `ECONNREFUSED`, `timeout`) und einen festen
   // englischen Satz in `error`. Die Klasse kommt in den Rahmen; ohne sie sagt
   // ein `remote_*`-Grund seinen Satz, nie den englischen.
-  const remote = typeof err?.data?.detail === 'string' ? err.data.detail.trim() : '';
+  const remote = typeof (err as ErrorLike | null | undefined)?.data?.detail === 'string' ? (err as { data: { detail: string } }).data.detail.trim() : '';
   if (REMOTE_DETAIL.test(remote)) return t(frameKey, { error: remote });
   // Without a class a case the app knows says its own sentence (#2622): the
   // server's `error` is a fixed English sentence there ("WebDAV upload
   // failed."), never something to frame. A case whose numbers are missing
   // says the sentence of the place.
-  if (CASE_MESSAGES.has(err?.data?.reason)) return known ?? t(fallbackKey);
-  const detail = typeof err?.data?.error === 'string' ? err.data.error.trim() : '';
+  if (CASE_MESSAGES.has((err as ErrorLike | null | undefined)?.data?.reason)) return known ?? t(fallbackKey);
+  const detail = typeof (err as ErrorLike | null | undefined)?.data?.error === 'string' ? (err as { data: { error: string } }).data.error.trim() : '';
   if (detail && detail !== NO_DETAIL) return t(frameKey, { error: detail });
   return known ?? t(fallbackKey);
 }
@@ -865,11 +884,11 @@ export function errorSentenceWithDetail(err, frameKey, fallbackKey = 'common.err
  * Offline-Mutation (status 0) zuerst: loadErrorSentence sagte dort "keine
  * Verbindung", der Satz einer gescheiterten Aenderung ist der genauere.
  *
- * @param {unknown} err
- * @returns {string} uebersetzter Satz
+ * @param err
+ * @returns uebersetzter Satz
  */
-export function unhandledErrorSentence(err) {
-  if (err?.status === 0) return errorSentence(err);
+export function unhandledErrorSentence(err: unknown): string {
+  if ((err as ErrorLike | null | undefined)?.status === 0) return errorSentence(err);
   return loadErrorSentence(err) ?? errorSentence(err, 'common.unexpectedError');
 }
 
@@ -895,13 +914,13 @@ export function unhandledErrorSentence(err) {
  * keine Antwort des Servers, sondern kein Netz. Eine Stelle fuer die Frage,
  * damit niemand dafuer `err.data.error` selbst liest.
  */
-export function isServiceWorkerOffline(err) {
-  const status = err?.status ?? err?.response?.status;
-  return status === 503 && err?.data?.error === 'offline';
+export function isServiceWorkerOffline(err: unknown): boolean {
+  const status = (err as ErrorLike | null | undefined)?.status ?? (err as ErrorLike | null | undefined)?.response?.status;
+  return status === 503 && (err as ErrorLike | null | undefined)?.data?.error === 'offline';
 }
 
-export function loadErrorSentence(err) {
-  const status = err?.status ?? err?.response?.status;
+export function loadErrorSentence(err: unknown): string | undefined {
+  const status = (err as ErrorLike | null | undefined)?.status ?? (err as ErrorLike | null | undefined)?.response?.status;
   // Ohne Netz: der Browser weiss es (onLine), oder der Service Worker hat fuer
   // eine nicht gecachte Abfrage sein 503 `{ error: 'offline' }` geantwortet
   // (sw.js, networkFirstApi) - das ist kein Serverfehler.
@@ -910,10 +929,10 @@ export function loadErrorSentence(err) {
   const known = knownSentence(err);
   if (known) return known;
   if (status === 404) return t('common.errorNotFound');
-  if (status >= 500) return t('common.errorServer');
-  if (err?.name === 'AbortError' || err?.name === 'TimeoutError') return t('common.errorTimeout');
+  if ((status as number) >= 500) return t('common.errorServer');
+  if ((err as ErrorLike | null | undefined)?.name === 'AbortError' || (err as ErrorLike | null | undefined)?.name === 'TimeoutError') return t('common.errorTimeout');
   // Keine Antwort, obwohl der Browser sich fuer online haelt: das Netz auf dem
   // Weg (WLAN, Proxy, Server aus). Genau dafuer ist der Verbindungssatz da.
-  if (/Failed to fetch|NetworkError|Load failed/i.test(err?.message || '')) return t('common.loadErrorDescription');
+  if (/Failed to fetch|NetworkError|Load failed/i.test((err as ErrorLike | null | undefined)?.message || '')) return t('common.loadErrorDescription');
   return undefined;
 }

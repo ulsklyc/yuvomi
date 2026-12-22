@@ -12,7 +12,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { nowDateTimeValue } from '/shared/timezone.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
-import { ACTIVITY_TYPES } from '/utils/health-activity.js';
+import { ACTIVITY_TYPES } from '/utils/health-activity.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
 import { defaultVisibility, ownerField, readOnly } from '../access.ts';

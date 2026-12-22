@@ -10,7 +10,7 @@ import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { dateText, dateRangeText } from '/utils/date-format.ts';
 import { openModal, closeModal, captureModalContext, beginModalOpen, confirmOverModal, btnLoading, refocusAfterRender } from '/components/modal.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';
 import { deleteOrAlreadyGone, isSelectedTypeGone, reportError } from '../data.ts';

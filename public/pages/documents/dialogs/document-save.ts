@@ -15,7 +15,7 @@ import {
 import { t } from '/i18n.js';
 import { getSelectedUserIds } from '/components/user-multi-select.js';
 import { maxUploadBytes } from '/utils/upload-limit.js';
-import { isGone } from '/utils/friendly-error.js';
+import { isGone } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { docState, state } from '../state.ts';
 import { mayManage, readOnly } from '../access.ts';

@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, reportFieldErrors, captureModalContext, dialogInitialFocus } from '/components/modal.js';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { t, parseDateInput, isDateInputValid } from '/i18n.js';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';

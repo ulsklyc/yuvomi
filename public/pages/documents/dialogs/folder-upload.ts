@@ -16,7 +16,7 @@ import {
   folderUploadOutcome,
   runRateLimitedOperation,
   supportsDirectoryUpload,
-} from '/utils/folder-upload.js';
+} from '/utils/folder-upload.ts';
 import { docState, state } from '../state.ts';
 import { errorText, stillShown, PageProblem, readFileAsDataUrl, isSelectedFolderGone } from '../common.ts';
 import { loadFolders, loadDocuments } from '../data.ts';

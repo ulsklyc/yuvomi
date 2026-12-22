@@ -4,7 +4,7 @@
 
 import { wireScrollFade } from '/utils/ux.js';
 import { wirePageSearch } from '/utils/page-search.ts';
-import { findPageFab } from '/utils/fab.js';
+import { findPageFab } from '/utils/fab.ts';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { normalizeDocumentQuery } from '/utils/document-facets.ts';

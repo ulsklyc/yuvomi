@@ -61,7 +61,7 @@ import { makeSortable, isDragActive } from '/utils/sortable.js';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
-import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { holdUntilStyled, warmStyle } from '/utils/component-style.ts';
 
 // Nicht in index.html (Critique R19): vorgeladen, sobald eine Seite dieses

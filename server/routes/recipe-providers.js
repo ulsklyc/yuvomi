@@ -41,7 +41,7 @@ function getAccount(id) {
 
 // #1909: die Faelle, die ein Admin im Formular erreicht, tragen einen `reason`
 // neben dem englischen `error` - den Satz dazu sagt die App in der Sprache der
-// Oberflaeche (public/utils/friendly-error.js). Text und Status bleiben.
+// Oberflaeche (public/utils/friendly-error.ts). Text und Status bleiben.
 function accountGone(res) {
   return res.status(404).json({ error: 'Recipe provider account not found.', code: 404, reason: 'recipe_providers_account_not_found' });
 }

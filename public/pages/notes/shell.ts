@@ -11,7 +11,7 @@ import { wireScrollFade } from '/utils/ux.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.js';
-import { findPageFab } from '/utils/fab.js';
+import { findPageFab } from '/utils/fab.ts';
 import { state } from './state.ts';
 import { readOnly, mayChange, noteById } from './common.ts';
 import { toggleCheck } from './checklist.ts';

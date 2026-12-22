@@ -9,7 +9,7 @@
  * die Sitzung in Ordnung war. Jetzt gibt es einen.
  *
  * Die Zuordnung lebte in router.js und war dort nicht importierbar; sie steht
- * seitdem in public/utils/friendly-error.js und laeuft hier als Programm.
+ * seitdem in public/utils/friendly-error.ts und laeuft hier als Programm.
  * friendlyError selbst ist nach #1909 ohne Aufrufer geblieben und entfernt.
  *
  * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-friendly-error.js
@@ -19,7 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
 
-const load = () => import('../public/utils/friendly-error.js');
+const load = () => import('../public/utils/friendly-error.ts');
 
 // Der Test-Loader liefert fuer t(key) den Schluessel selbst.
 function setOnline(onLine) {
@@ -93,7 +93,7 @@ test('der Router nimmt die Zuordnung aus dem Modul und hat keine eigene', () => 
   const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
   assert.match(router, /import \{ unhandledErrorSentence \} from '\/utils\/friendly-error\.(?:js|ts)';/);
   assert.doesNotMatch(router, /function (?:friendlyError|unhandledErrorSentence)\(/, 'router.js hat wieder eine eigene Zuordnung');
-  assert.ok(isPrecachedSource('/utils/friendly-error.js'), 'das Modul fehlt in der Shell-Liste des Service Workers (dist/sw.js)');
+  assert.ok(isPrecachedSource('/utils/friendly-error.ts'), 'das Modul fehlt in der Shell-Liste des Service Workers (dist/sw.js)');
 });
 
 // ---------------------------------------------------------------------------

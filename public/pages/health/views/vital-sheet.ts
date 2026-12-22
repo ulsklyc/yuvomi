@@ -10,7 +10,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import { drawChartOnce } from '/utils/ux.js';
 import { openModal } from '/components/modal.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { computeVitalSeries, stepVitalAnchor, VITAL_METRICS, vitalMetric } from '/utils/health-vitals.js';
+import { computeVitalSeries, stepVitalAnchor, VITAL_METRICS, vitalMetric } from '/utils/health-vitals.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
 import { periodStepperHtml } from '/utils/period-stepper.js';
 import { healthHooks } from '../state.ts';

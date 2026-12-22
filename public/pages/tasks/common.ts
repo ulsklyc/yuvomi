@@ -5,7 +5,7 @@
 import { canReorderTasks as mayReorderHousehold } from '/permissions.js';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { PRIO_ORDER, catLabel as catLabelOf, catSortIndex as catSortIndexOf } from '/utils/task-fields.js';
-import { isAlreadyDeleted } from '/utils/friendly-error.js';
+import { isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { taskHooks, state } from './state.ts';
 import { readOnly, actingAsDisplay } from './access.ts';
 import type { Task, TaskCategory } from './types.ts';

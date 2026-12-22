@@ -11,7 +11,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
 import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { rowActionHtml } from '/utils/row-action.js';
-import { deriveFlag, analyteNames, defaultTrendAnalyte } from '/utils/health-labs.js';
+import { deriveFlag, analyteNames, defaultTrendAnalyte } from '/utils/health-labs.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthHooks } from '../state.ts';
 import { fmtNum } from '../format.ts';

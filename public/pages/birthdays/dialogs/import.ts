@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, captureModalContext, beginModalOpen, isOwnModalOpen, refocusAfterRender } from '/components/modal.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';

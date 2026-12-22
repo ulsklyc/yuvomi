@@ -27,6 +27,39 @@
  * weg, wenn ihr Panel inzwischen einen frischen Knoten gebaut hat.
  */
 
+interface HoistNodeLike {
+  readonly parentElement: HoistElementLike | null;
+}
+
+interface HoistElementLike {
+  readonly parentElement: HoistElementLike | null;
+  readonly nextSibling: HoistNodeLike | null;
+  readonly isConnected: boolean;
+  readonly children: ArrayLike<HoistElementLike> & Iterable<HoistElementLike>;
+  querySelector(selector: string): HoistElementLike | null;
+  matches(selector: string): boolean;
+  contains(node: unknown): boolean;
+  remove(): void;
+  insertBefore(node: HoistNodeLike, reference: HoistNodeLike | null): unknown;
+  appendChild(node: HoistNodeLike): unknown;
+}
+
+interface HoistEntry {
+  part: keyof typeof HOIST_PARTS;
+  slot: 'toolbar' | 'priority';
+}
+
+interface HoistSlots {
+  toolbar?: HoistElementLike | null;
+  priority?: HoistElementLike | null;
+}
+
+interface HoistHomeRecord {
+  home: HoistElementLike | null;
+  next: HoistNodeLike | null;
+  selector: string | undefined;
+}
+
 /** Die umziehenden Teile, in der Reihenfolge, in der sie im Ziel stehen. */
 export const HOIST_PARTS = {
   person: '.health-person-switcher',
@@ -42,23 +75,23 @@ export const HOIST_PARTS = {
 
 /**
  * Wohin was gehoert - reine Entscheidung, ohne DOM.
- * @param {{ split: boolean, overview: boolean, phone: boolean }} s
- * @returns {Array<{ part: keyof HOIST_PARTS, slot: 'toolbar'|'priority' }>}
+ * @param s
+ * @returns
  */
-export function hoistPlan({ split, overview, phone }) {
-  const person = [{ part: 'person', slot: 'toolbar' }];
+export function hoistPlan({ split, overview, phone }: { split: boolean; overview: boolean; phone: boolean }): HoistEntry[] {
+  const person: HoistEntry[] = [{ part: 'person', slot: 'toolbar' }];
   if (split || !overview || !phone) return person;
-  return [...person, ...['banner', 'brief', 'due', 'prn'].map((part) => ({ part, slot: 'priority' }))];
+  return [...person, ...(['banner', 'brief', 'due', 'prn'] as const).map((part): HoistEntry => ({ part, slot: 'priority' }))];
 }
 
-const homes = new WeakMap();
+const homes = new WeakMap<HoistElementLike, HoistHomeRecord>();
 
 /** Den Knoten eines Teils finden, der zu diesem Panel gehoert - im Panel oder umgezogen. */
-function ownedPart(panel, selector, placed) {
+function ownedPart(panel: HoistElementLike, selector: string, placed: HoistElementLike[]): HoistElementLike | null {
   const inside = panel.querySelector(selector);
   if (inside) return inside;
   return placed.find((el) => el.matches?.(selector) && homes.get(el)?.home?.isConnected
-    && panel.contains(homes.get(el).home)) ?? null;
+    && panel.contains(homes.get(el)!.home)) ?? null;
 }
 
 /**
@@ -67,14 +100,14 @@ function ownedPart(panel, selector, placed) {
  * nicht mehr gewollt ist, geht nach Hause - oder weg, wenn sein Panel schon
  * einen frischen Knoten derselben Art traegt (neu gerendert).
  */
-export function applyHoistPlan(plan, { panel, slots }) {
-  const placed = Object.values(slots).filter(Boolean).flatMap((slot) => [...slot.children]);
-  const wanted = new Map();
+export function applyHoistPlan(plan: HoistEntry[], { panel, slots }: { panel: HoistElementLike | null; slots: HoistSlots }): void {
+  const placed = (Object.values(slots).filter(Boolean) as HoistElementLike[]).flatMap((slot) => [...slot.children]);
+  const wanted = new Map<HoistElementLike, HoistElementLike>();
   if (panel) {
     for (const { part, slot } of plan) {
       const target = slots[slot];
       const el = target && ownedPart(panel, HOIST_PARTS[part], placed);
-      if (el) wanted.set(el, target);
+      if (el) wanted.set(el, target!);
     }
   }
   for (const el of placed) {

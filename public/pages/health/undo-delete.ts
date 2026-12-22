@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
-import { errorSentence, isGone } from '/utils/friendly-error.js';
+import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { loadCareGrants } from './access.ts';
 import { showToast } from '/utils/toast-show.js';
 

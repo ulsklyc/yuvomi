@@ -3149,7 +3149,7 @@ test('#1668: jeder Grund der Budget-Routen ist eingeordnet, jedes Feld gibt es, 
   }
   // "Gibt es nicht mehr" sagt die Verwaltung ueber CASE_MESSAGES (#1909).
   const READ_VIA_CASE_MESSAGES = ['budget_category_not_found', 'budget_subcategory_not_found'];
-  const caseMessages = read('../public/utils/friendly-error.js');
+  const caseMessages = read('../public/utils/friendly-error.ts');
   for (const reason of READ_VIA_CASE_MESSAGES) {
     assert.ok(atServer.has(reason), `${reason} schickt der Server nicht mehr`);
     assert.ok(caseMessages.includes(`['${reason}',`), `${reason} hat keinen Satz in CASE_MESSAGES`);

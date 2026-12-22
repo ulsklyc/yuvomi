@@ -9,7 +9,7 @@ import { draw } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext } from '/components/modal.js';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { mayImportMealPlan, announceTransfer, transferMessage } from '/utils/kitchen-transfer.ts';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';
 import { shopHooks, state } from '../state.ts';

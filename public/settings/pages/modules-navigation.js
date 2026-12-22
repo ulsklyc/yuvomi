@@ -26,7 +26,7 @@ import { emptyStateHTML } from '/utils/empty-state.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { sortableSet, restoreOrder } from '/utils/sortable.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 
 /** Die Sortable-Instanzen des Blatts: frei bei jedem Neuaufbau (`render`). */
 const navSortables = sortableSet();

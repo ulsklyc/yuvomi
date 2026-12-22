@@ -55,7 +55,7 @@ import { esc } from '/utils/html.ts';
 import { wirePeriodSwipe } from '/utils/period-swipe.js';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
-import { findPageFab } from '/utils/fab.js';
+import { findPageFab } from '/utils/fab.ts';
 import { todayKey } from '/shared/timezone.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarEvent, CalendarViewer } from './state.ts';

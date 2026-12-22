@@ -2416,7 +2416,7 @@ function flipRow(key, top) {
 const flipRoot = (rows) => ({ querySelectorAll: () => rows });
 
 test('FLIP: nur bewegte, wiedererkannte Zeilen gleiten - von der alten Lage in die neue, per transform', async () => {
-  const { flipSnapshot, flipPlay } = await import('../public/utils/flip.js');
+  const { flipSnapshot, flipPlay } = await import('../public/utils/flip.ts');
   const prevMM = window.matchMedia;
   window.matchMedia = () => ({ matches: false });
   try {
@@ -2436,7 +2436,7 @@ test('FLIP: nur bewegte, wiedererkannte Zeilen gleiten - von der alten Lage in d
 });
 
 test('FLIP: reduzierte Bewegung und eine unbewegte Liste spielen nichts', async () => {
-  const { flipSnapshot, flipPlay } = await import('../public/utils/flip.js');
+  const { flipSnapshot, flipPlay } = await import('../public/utils/flip.ts');
   const prevMM = window.matchMedia;
   try {
     window.matchMedia = () => ({ matches: false });

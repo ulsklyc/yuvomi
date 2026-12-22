@@ -34,22 +34,72 @@ import { durationToken } from '/utils/ux.js';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR, safeHexColor } from '/utils/color.ts';
 import { initials, sharedSurname } from '/utils/initials.js';
 
-/**
- * @typedef {object} FilterLabels
- * @property {string} title   Sichtbarer Blatt-Titel und `title`-Tooltip, z.B. t('common.filters').
- * @property {string} open    Zugaenglicher Name ohne aktive Filter, z.B. t('common.filtersOpen').
- * @property {(count: number) => string} active  Zugaenglicher Name mit Zaehler,
- *   z.B. `(n) => t('common.filtersActive', { count: n })`.
- * @property {string} [reset] „Filter zuruecksetzen" - EIN Text fuer jedes Blatt.
- */
+type FilterLabels = {
+  /** Sichtbarer Blatt-Titel und `title`-Tooltip, z.B. t('common.filters'). */
+  title: string;
+  /** Zugaenglicher Name ohne aktive Filter, z.B. t('common.filtersOpen'). */
+  open: string;
+  /** Zugaenglicher Name mit Zaehler, z.B. `(n) => t('common.filtersActive', { count: n })`. */
+  active: (count: number) => string;
+  /** „Filter zuruecksetzen" - EIN Text fuer jedes Blatt. */
+  reset?: string;
+};
+type FilterButtonOptions = {
+  id: string;
+  count?: number;
+  labels?: FilterLabels;
+  showLabel?: boolean;
+  className?: string;
+};
+type FilterChipInput = {
+  filter: string;
+  value: string | number;
+  label: string;
+  active: boolean;
+  swatchColor?: string | null;
+  swatchLabel?: string;
+  srSuffix?: string;
+};
+type FilterChipItem = {
+  value: string | number;
+  label: string;
+  active: boolean;
+  swatchColor?: string | null;
+  swatchLabel?: string;
+  srSuffix?: string;
+};
+type PersonChipPerson = {
+  id: number | string;
+  display_name: string;
+  avatar_color?: string | null;
+  color?: string | null;
+};
+type PersonChipsOptions = {
+  filter: string;
+  label: string;
+  people: PersonChipPerson[];
+  isActive: (person: PersonChipPerson) => boolean;
+  all?: { value?: string; label: string; active: boolean } | null;
+  after?: FilterChipItem[];
+  className?: string;
+};
+type FilterSheetGroup = { heading?: string; html?: string; variant?: string; fold?: string };
+type AnchorTarget = Element & { focus?: (options?: FocusOptions) => void };
+type FilterSheetOptions = {
+  title?: string;
+  groups?: FilterSheetGroup[];
+  resetLabel?: string | null;
+  onChange?: (target: HTMLElement, panel: HTMLElement) => void;
+  onReset?: (panel: HTMLElement) => void;
+  anchor?: (() => AnchorTarget | null) | null;
+};
 
 /**
  * Die geteilten Beschriftungen (`common.filters*`). Ein Modul, das sein Blatt
  * anders nennen muss, reicht eigene Labels herein; sonst diese.
  *
- * @returns {FilterLabels}
  */
-export function defaultFilterLabels() {
+export function defaultFilterLabels(): FilterLabels {
   return {
     title: t('common.filters'),
     open: t('common.filtersOpen'),
@@ -58,7 +108,7 @@ export function defaultFilterLabels() {
   };
 }
 
-function accessibleName(count, labels) {
+function accessibleName(count: number, labels: FilterLabels): string {
   return count > 0 ? labels.active(count) : labels.open;
 }
 
@@ -71,15 +121,14 @@ function accessibleName(count, labels) {
  * fuer Zeile 2 eines Kopfes, in der Platz ist und das Icon allein fuer
  * Oma Ingrid ein Raetsel waere.
  *
- * @param {object} opts
- * @param {string} opts.id
- * @param {number} [opts.count=0]
- * @param {FilterLabels} [opts.labels=defaultFilterLabels()]
- * @param {boolean} [opts.showLabel=false]
- * @param {string} [opts.className='']
- * @returns {string}
+ * @param opts
+ * @param opts.id
+ * @param [opts.count]
+ * @param [opts.labels]
+ * @param [opts.showLabel]
+ * @param [opts.className]
  */
-export function filterButtonHtml({ id, count = 0, labels = defaultFilterLabels(), showLabel = false, className = '' }) {
+export function filterButtonHtml({ id, count = 0, labels = defaultFilterLabels(), showLabel = false, className = '' }: FilterButtonOptions): string {
   const n = Math.max(0, Number(count) || 0);
   const cls = [
     'btn',
@@ -101,16 +150,16 @@ export function filterButtonHtml({ id, count = 0, labels = defaultFilterLabels()
 /**
  * Zieht Zaehler, Aktiv-Klasse und zugaenglichen Namen nach.
  *
- * @param {HTMLElement|null} button
- * @param {number} count
- * @param {FilterLabels} [labels=defaultFilterLabels()]
+ * @param button
+ * @param count
+ * @param [labels]
  */
-export function syncFilterButton(button, count, labels = defaultFilterLabels()) {
+export function syncFilterButton(button: HTMLElement | null, count: number, labels: FilterLabels = defaultFilterLabels()): void {
   if (!button) return;
   const n = Math.max(0, Number(count) || 0);
   button.classList.toggle('page-filter-btn--active', n > 0);
   button.setAttribute('aria-label', accessibleName(n, labels));
-  const badge = button.querySelector('.page-filter-btn__count');
+  const badge = button.querySelector<HTMLElement>('.page-filter-btn__count');
   if (badge) {
     badge.hidden = n === 0;
     badge.textContent = n ? String(n) : '';
@@ -141,11 +190,9 @@ export function syncFilterButton(button, count, labels = defaultFilterLabels()) 
  * Scheibe neben dem Text, nie als Flaeche darunter; die Tinte darin wird
  * gerechnet wie in `toggleRowHtml()`.
  *
- * @param {{filter: string, value: string|number, label: string, active: boolean,
- *          swatchColor?: string|null, swatchLabel?: string}} chip
- * @returns {string}
+ * @param chip
  */
-export function filterChipHtml({ filter, value, label, active, swatchColor = null, swatchLabel = '', srSuffix = '' }) {
+export function filterChipHtml({ filter, value, label, active, swatchColor = null, swatchLabel = '', srSuffix = '' }: FilterChipInput): string {
   const hex = swatchColor ? safeHexColor(swatchColor) : null;
   const swatch = hex
     ? `<span class="filter-chip__swatch" aria-hidden="true"`
@@ -159,12 +206,11 @@ export function filterChipHtml({ filter, value, label, active, swatchColor = nul
 /**
  * Die Chipzeile EINER Achse als benannte Gruppe.
  *
- * @param {string} filter  Achse (`data-filter`), z.B. 'assigned_to'.
- * @param {string} label   Zugaenglicher Gruppenname.
- * @param {Array<{value: string|number, label: string, active: boolean}>} items
- * @returns {string}
+ * @param filter  Achse (`data-filter`), z.B. 'assigned_to'.
+ * @param label   Zugaenglicher Gruppenname.
+ * @param items
  */
-export function filterChipsHtml(filter, label, items) {
+export function filterChipsHtml(filter: string, label: string, items: FilterChipItem[]): string {
   return `
     <div class="filter-panel__chips" role="group" aria-label="${esc(label)}">
       ${items.map((item) => filterChipHtml({ filter, ...item })).join('')}
@@ -181,19 +227,18 @@ export function filterChipsHtml(filter, label, items) {
  * Nachnamen tragen (`sharedSurname`; der volle Name bleibt der zugaengliche
  * Name). "Alle" steht vorn als Text.
  *
- * @param {object} opts
- * @param {string} opts.filter        Achse (`data-filter` jedes Chips)
- * @param {string} opts.label         Name der Gruppe
- * @param {Array<{id: number|string, display_name: string, avatar_color?: string | null, color?: string | null}>} opts.people
- * @param {(person: {id: number|string, display_name: string}) => boolean} opts.isActive
- * @param {{ value?: string, label: string, active: boolean }} [opts.all]  Chip "Alle" vorn
- * @param {Array<{value: string, label: string, active: boolean}>} [opts.after]  weitere Chips hinten
- * @param {string} [opts.className='filter-panel__chips']  `page-chip-row` fuer eine Zeile auf der Seite (scrollt erst bei Ueberlauf)
- * @returns {string}
+ * @param opts
+ * @param opts.filter        Achse (`data-filter` jedes Chips)
+ * @param opts.label         Name der Gruppe
+ * @param opts.people
+ * @param opts.isActive
+ * @param [opts.all]  Chip "Alle" vorn
+ * @param [opts.after]  weitere Chips hinten
+ * @param [opts.className]  `page-chip-row` fuer eine Zeile auf der Seite (scrollt erst bei Ueberlauf)
  */
-export function personChipsHtml({ filter, label, people, isActive, all = null, after = [], className = 'filter-panel__chips' }) {
+export function personChipsHtml({ filter, label, people, isActive, all = null, after = [], className = 'filter-panel__chips' }: PersonChipsOptions): string {
   const surname = sharedSurname(people);
-  const items = [];
+  const items: FilterChipItem[] = [];
   if (all) items.push({ value: all.value ?? '', label: all.label, active: all.active });
   for (const person of people) {
     const full = String(person.display_name ?? '').trim();
@@ -227,26 +272,26 @@ export function personChipsHtml({ filter, label, people, isActive, all = null, a
  * (components/toggle-row.ts), fuer eine Einfachauswahl (Gruppierung) mit dem
  * `.segmented`-Segment. Werte darin sind vom Aufrufer escaped.
  *
- * @param {object} opts
- * @param {string} [opts.title=t('common.filters')]
- * @param {Array<{heading: string, html: string}>} opts.groups
- * @param {string|null} [opts.resetLabel=t('common.filtersResetDefault')]  `null`
+ * @param opts
+ * @param [opts.title]
+ * @param opts.groups
+ * @param [opts.resetLabel]  `null`
  *        laesst die Fusszeile weg.
- * @param {(target: HTMLElement, panel: HTMLElement) => void} [opts.onChange]
+ * @param [opts.onChange]
  *        `change`-Ereignis aus dem Blatt (Checkbox, Radio, Select).
- * @param {(panel: HTMLElement) => void} [opts.onReset]  Nach dem Aufheben
+ * @param [opts.onReset]  Nach dem Aufheben
  *        schliesst das Blatt selbst.
- * @param {() => (HTMLElement|null)} [opts.anchor]  Der Filterknopf. Mit ihm
+ * @param [opts.anchor]  Der Filterknopf. Mit ihm
  *        haengen die Filter am Zeigergeraet-Desktop als POPOVER am Knopf statt
  *        als Blatt (siehe `filtersAsPopover`). Eine Funktion, weil ein Kopf
  *        seinen Knopf neu bauen darf, waehrend das Popover offen ist.
- * @returns {HTMLElement|null} das Panel, fuer weitere Verdrahtung - in beiden
+ * @returns das Panel, fuer weitere Verdrahtung - in beiden
  *        Formen derselbe Vertrag: `querySelector`, `change`- und
  *        `click`-Ereignisse, `isConnected` solange es offen ist.
  */
 export function openFilterSheet({
   title = t('common.filters'), groups = [], resetLabel = t('common.filtersResetDefault'), onChange, onReset, anchor = null,
-}) {
+}: FilterSheetOptions): HTMLElement | null {
   // ZWEI ANGABEN JE GRUPPE (Critique 2026-10-05, R16):
   // - `fold: 'closed' | 'open'` macht die Gruppe zum Aufklapper (<details>),
   //   fuer lange, seltene Achsen. Der Aufrufer oeffnet sie, sobald darin etwas
@@ -281,15 +326,15 @@ export function openFilterSheet({
       <button type="button" class="btn btn--secondary" data-filter-sheet-reset>${esc(resetLabel)}</button>
     </div>` : '';
   const content = `<div class="filter-sheet">${body}</div>${footer}`;
-  let panel;
-  let close;
+  let panel: HTMLElement | null;
+  let close: () => void;
   if (typeof anchor === 'function' && filtersAsPopover()) {
     // Ein Klick auf den Knopf bei offenem Popover schliesst es zuerst per
     // Light-Dismiss (pointerdown) - derselbe Klick oeffnete es sonst sofort
     // wieder. So wirkt der Knopf wie ein Umschalter.
     if (Date.now() - popoverClosedAt < 300) return null;
     panel = openFilterPopover({ title, content, anchor });
-    close = () => panel.hidePopover?.();
+    close = () => panel!.hidePopover?.();
   } else {
     openModal({ title, content, size: 'sm', initialFocus: 'none', dirtyGuard: false });
     panel = document.querySelector('#shared-modal-overlay .modal-panel');
@@ -331,7 +376,7 @@ const FILTER_POPOVER_ID = 'filter-popover';
 let popoverClosedAt = 0;
 
 /** Popover statt Blatt? Nur wo der Browser `popover` kennt und das Fenster breit ist. */
-export function filtersAsPopover() {
+export function filtersAsPopover(): boolean {
   if (typeof HTMLElement === 'undefined' || !('popover' in HTMLElement.prototype)) return false;
   return globalThis.window?.matchMedia?.(FILTER_POPOVER_QUERY)?.matches === true;
 }
@@ -346,7 +391,7 @@ export function filtersAsPopover() {
  * Container. Entfernt wird der Knoten selbst, nicht nur `hidePopover()` - der
  * Abbau im `toggle` laeuft erst nach der Ausgangsdauer.
  */
-export function dismissFilterPopovers() {
+export function dismissFilterPopovers(): void {
   releaseResize();
   for (const id of [FILTER_POPOVER_ID]) {
     document.getElementById(id)?.remove();
@@ -357,13 +402,13 @@ export function dismissFilterPopovers() {
 // dass `toggle` feuert (Seitenwechsel, ein zweites Oeffnen), haengt ihn hier
 // ab - sonst hielte das Fenster das abgehaengte Popover samt der alten Seite
 // fest, bis jemand zufaellig die Fenstergroesse aendert (#1775, Review).
-let resizeHandler = null;
-function releaseResize() {
+let resizeHandler: (() => void) | null = null;
+function releaseResize(): void {
   if (resizeHandler) window.removeEventListener('resize', resizeHandler);
   resizeHandler = null;
 }
 
-function openFilterPopover({ title, content, anchor }) {
+function openFilterPopover({ title, content, anchor }: { title: string; content: string; anchor: () => AnchorTarget | null }): HTMLDivElement {
   releaseResize();
   document.getElementById(FILTER_POPOVER_ID)?.remove();
   const pop = document.createElement('div');
@@ -381,7 +426,7 @@ function openFilterPopover({ title, content, anchor }) {
   // Bedienelement setzt seinen Fokus danach trotzdem selbst - der
   // Light-Dismiss laeuft auf pointerdown, der Fokus erst mit mousedown.
   pop.addEventListener('beforetoggle', (event) => {
-    if (event.newState === 'closed' && pop.contains(document.activeElement)) anchor()?.focus();
+    if (event.newState === 'closed' && pop.contains(document.activeElement)) (anchor() as HTMLElement | null)?.focus();
   });
   // DAS FENSTER AENDERT SICH, DAS POPOVER ZIEHT MIT (#1775). Platziert wurde
   // es einmal, mit festem `left`/`top`: beim Schmalerziehen oder Drehen aendert
@@ -415,11 +460,11 @@ function openFilterPopover({ title, content, anchor }) {
   anchor()?.setAttribute('aria-expanded', 'true');
   // Der Fokus geht INS Popover (Tastatur: Tab laeuft durch die Filter, Esc
   // schliesst); ohne Ziel bleibt er am Knopf.
-  pop.querySelector('button, input, summary')?.focus();
+  pop.querySelector<HTMLElement>('button, input, summary')?.focus();
   return pop;
 }
 
-function positionFilterPopover(pop, anchorEl) {
+function positionFilterPopover(pop: HTMLElement, anchorEl: Element | null): void {
   if (!anchorEl) return;
   const rect = anchorEl.getBoundingClientRect();
   const gap = 4;

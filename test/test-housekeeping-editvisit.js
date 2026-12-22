@@ -15,7 +15,7 @@
  *        ein vom Router abgebrochenes Signal (Seitenwechsel) URL-Bereinigung,
  *        Toast und Retry stilllegt.
  *
- *        Die Saetze kommen aus der echten Zuordnung (`utils/friendly-error.js`,
+ *        Die Saetze kommen aus der echten Zuordnung (`utils/friendly-error.ts`,
  *        `loadErrorSentence`, #1909); `t()` des Loaders gibt den Schluessel
  *        zurueck.
  *

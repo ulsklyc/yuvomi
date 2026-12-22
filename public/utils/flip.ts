@@ -19,15 +19,18 @@
 // Relativ (wie utils/sortable.js): dieselbe Modul-URL im Browser, ladbar ohne Loader.
 import { durationToken, easingToken } from './ux.js';
 
+type FlipRect = { left: number; top: number };
+type FlipLookup<K> = { readonly size?: number; get(key: K): FlipRect | undefined };
+type FlipOptions = { duration?: number; easing?: string };
+
 /**
  * Erste Messung: die Lage jeder Zeile vor dem Neubau.
- * @param {ParentNode|null} root
- * @param {string} selector - welche Elemente wandern (z.B. '.swipe-row[data-swipe-id]')
- * @param {string} keyAttr - das Attribut, an dem die Zeile wiedererkannt wird
- * @returns {Map<string, {left:number, top:number}>}
+ * @param root
+ * @param selector - welche Elemente wandern (z.B. '.swipe-row[data-swipe-id]')
+ * @param keyAttr - das Attribut, an dem die Zeile wiedererkannt wird
  */
-export function flipSnapshot(root, selector, keyAttr) {
-  const rects = new Map();
+export function flipSnapshot(root: ParentNode | null, selector: string, keyAttr: string): Map<string, FlipRect> {
+  const rects = new Map<string, FlipRect>();
   if (!root?.querySelectorAll) return rects;
   for (const el of root.querySelectorAll(selector)) {
     const key = el.getAttribute?.(keyAttr);
@@ -41,17 +44,16 @@ export function flipSnapshot(root, selector, keyAttr) {
 /**
  * Zweite Messung und Abspielen: jede wiedererkannte Zeile, die sich um
  * mindestens einen Pixel bewegt hat, gleitet von der alten Lage in die neue.
- * @param {ParentNode|null} root
- * @param {string} selector
- * @param {string} keyAttr
- * @param {Map<string, {left:number, top:number}>} before - aus flipSnapshot()
- * @param {{duration?: number, easing?: string}} [opts]
- * @returns {number} wie viele Zeilen gleiten
+ * @param root
+ * @param selector
+ * @param keyAttr
+ * @param before - aus flipSnapshot()
+ * @param [opts]
  */
-export function flipPlay(root, selector, keyAttr, before, {
+export function flipPlay(root: ParentNode | null, selector: string, keyAttr: string, before: FlipLookup<string | null>, {
   duration = durationToken('--duration-md', 200),
   easing = easingToken('--ease-out', 'ease-out'),
-} = {}) {
+}: FlipOptions = {}): number {
   if (!root?.querySelectorAll || !before?.size) return 0;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 0;
   let moved = 0;
@@ -62,7 +64,7 @@ export function flipPlay(root, selector, keyAttr, before, {
 }
 
 /** Eine Zeile von ihrer alten Lage gleiten lassen; false, wenn sie stillsteht. */
-function glide(el, prev, { duration, easing }) {
+function glide(el: Element, prev: FlipRect | undefined, { duration, easing }: { duration: number; easing: string }): boolean {
   if (!prev || typeof el.animate !== 'function') return false;
   const now = el.getBoundingClientRect();
   const dx = prev.left - now.left;
@@ -78,11 +80,10 @@ function glide(el, prev, { duration, easing }) {
 /**
  * Dasselbe fuer Elemente, die bleiben, wie sie sind - ohne Schluessel: die
  * Nachbarn einer Zeile, die ausklappt (`collapseOut` in ux.js). Erste Messung.
- * @param {Element[]} elements
- * @returns {Map<Element, {left:number, top:number}>}
+ * @param elements
  */
-export function flipSnapshotElements(elements) {
-  const rects = new Map();
+export function flipSnapshotElements(elements: Element[]): Map<Element, FlipRect> {
+  const rects = new Map<Element, FlipRect>();
   for (const el of elements ?? []) {
     if (typeof el?.getBoundingClientRect !== 'function') continue;
     const r = el.getBoundingClientRect();
@@ -93,14 +94,13 @@ export function flipSnapshotElements(elements) {
 
 /**
  * Zweite Messung und Abspielen fuer `flipSnapshotElements`. Nur `transform`.
- * @param {Map<Element, {left:number, top:number}>} before
- * @param {{duration?: number, easing?: string}} [opts]
- * @returns {number} wie viele Elemente gleiten
+ * @param before
+ * @param [opts]
  */
-export function flipPlayElements(before, {
+export function flipPlayElements(before: Map<Element, FlipRect>, {
   duration = durationToken('--duration-md', 200),
   easing = easingToken('--ease-out', 'ease-out'),
-} = {}) {
+}: FlipOptions = {}): number {
   if (!before?.size) return 0;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 0;
   let moved = 0;

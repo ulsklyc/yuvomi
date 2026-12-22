@@ -3,7 +3,7 @@
  * Zweck: Den Kopplungscode entgegennehmen und gegen das Geraete-Credential
  *        tauschen. Danach ist dieses Geraet ein Display.
  * Abhaengigkeiten: /api.js, /sw-register.js, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts,
- *                  /utils/friendly-error.js, /shell/navigation.ts
+ *                  /utils/friendly-error.ts, /shell/navigation.ts
  *
  * SIE BRAUCHT KEINE ANMELDUNG, UND ZWAR AUS DEMSELBEN GRUND WIE /login: ein
  * frisch aufgehaengtes Tablett hat nichts, womit es sich ausweisen koennte. Was
@@ -24,7 +24,7 @@ import { clearApiCache } from '/sw-register.js';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { authHeroHtml, flagField, showAuthError } from '/utils/auth-ui.ts';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { navigate } from '/shell/navigation.ts';
 
 // Die Laenge des Kopplungscodes (server/services/display-accounts.js CODE_LENGTH).

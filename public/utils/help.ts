@@ -8,7 +8,22 @@
  *   Desktop: { key: string, desc: string }
  *   Touch:   { icon: string, desc: string }  (icon = Lucide-Name)
  */
-export function buildHelpRows({ coarsePointer, shortcuts, t }) {
+interface HelpShortcut {
+  key: string;
+  label?: () => string;
+  description: () => string;
+  hidden?: boolean;
+}
+
+type HelpRow = { key?: string; icon?: string; desc: string };
+
+interface HelpOptions {
+  coarsePointer: boolean;
+  shortcuts: HelpShortcut[];
+  t: (key: string) => string;
+}
+
+export function buildHelpRows({ coarsePointer, shortcuts, t }: HelpOptions): HelpRow[] {
   if (coarsePointer) {
     return [
       { icon: 'navigation',  desc: t('help.mobileNavigate') },

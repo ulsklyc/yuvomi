@@ -49,7 +49,7 @@ const {
     getItem(k) { return this._d[k] ?? null; },
     setItem(k, v) { this._d[k] = v; },
   };
-  return import('../public/utils/health-tabs.js');
+  return import('../public/utils/health-tabs.ts');
 })();
 
 // --------------------------------------------------------
@@ -302,7 +302,7 @@ test('cycleReminderBody() erkennt eine Partner-Periodenerinnerung ueber cycle_an
 // Tipp in einen Bereich hob den Kopf von 65 auf 113px. Jetzt EIN Ort: der
 // Seitenkopf, in jeder Breite und jeder Ansicht.
 test('R14 P3/P6 + R23: der Umzugsplan - die Person immer in den Kopf, Telefon-Uebersicht Heute vor die Liste', async () => {
-  const { hoistPlan } = await import('../public/utils/health-hoist.js');
+  const { hoistPlan } = await import('../public/utils/health-hoist.ts');
   const person = [{ part: 'person', slot: 'toolbar' }];
   assert.deepEqual(hoistPlan({ split: true, overview: false, phone: false }), person, 'Desktop: Kopf, nicht Detailkopf');
   assert.deepEqual(hoistPlan({ split: true, overview: true, phone: false }), person);
@@ -317,7 +317,7 @@ test('R14 P3/P6 + R23: der Umzugsplan - die Person immer in den Kopf, Telefon-Ue
 });
 
 test('R14 P3/P6: der Umzug haengt verdrahtete Knoten um und bringt sie zurueck oder verwirft sie', async () => {
-  const { applyHoistPlan, hoistPlan } = await import('../public/utils/health-hoist.js');
+  const { applyHoistPlan, hoistPlan } = await import('../public/utils/health-hoist.ts');
   // Kleines DOM-Doppel: genug Baum fuer matches/querySelector/insertBefore.
   class El {
     constructor(cls) { this.cls = cls; this.children = []; this.parentElement = null; this.connected = true; }
@@ -486,7 +486,7 @@ test('R14 P6: die Kopf-Pille nennt je Bereich ihr Objekt', () => {
 // R24 (Critique G5 P3-1): das Personenmenue kam in Haushaltsreihenfolge, die
 // eigene Ansicht („Ich") stand zuletzt.
 test('R24 G5 P3-1: im Personenmenue steht „Ich" zuerst', async () => {
-  const { personSwitcherMarkup } = await import('../public/utils/health-person-switcher.js');
+  const { personSwitcherMarkup } = await import('../public/utils/health-person-switcher.ts');
   const members = [{ id: 3, display_name: 'Emma' }, { id: 2, display_name: 'Alex' }, { id: 1, display_name: 'Linda' }];
   const html = personSwitcherMarkup(members, 3, 1, { menuId: 'm', label: 'Person' });
   const order = [...html.matchAll(/data-person-id="(\d+)"/g)].map((m) => m[1]);
@@ -1021,7 +1021,7 @@ test('R24 E9: die Nomen des FAB stehen in jeder Locale, eins je Bereich', () => 
 // Der Rahmen der gezeichneten Seite: Kopf, FAB, Heute-Region, Bereichsliste
 // --------------------------------------------------------
 const { healthState } = await import('../public/pages/health/state.ts');
-const { HEALTH_ROUTES: ROUTEN } = await import('../public/utils/health-tabs.js');
+const { HEALTH_ROUTES: ROUTEN } = await import('../public/utils/health-tabs.ts');
 const { PRIORITY_WAIT_MS } = await import('../public/pages/health/detail-chrome.ts');
 const { sheet, stylesheet, splitTop, token, px, PHONE, DESKTOP, at, rootTokens } = await import('./css-cascade.js');
 /**
@@ -1337,7 +1337,7 @@ test('R24 S13: die Bereichsliste erscheint mit ihren Status, nicht davor - und n
 });
 
 test('R24 S13: steht eine andere Person in der Gesundheit, erscheint die Liste sofort, ohne Status', async () => {
-  const { writeHealthPerson } = await import('../public/utils/health-person.js');
+  const { writeHealthPerson } = await import('../public/utils/health-person.ts');
   const gemerkt = /** @type {[string, string][]} */ ([]);
   const vorher = globalThis.sessionStorage;
   globalThis.sessionStorage = /** @type {Storage} */ (/** @type {unknown} */ ({ setItem: (/** @type {string} */ k, /** @type {string} */ v) => gemerkt.push([k, v]), removeItem() {}, getItem: () => null }));

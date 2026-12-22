@@ -9,7 +9,7 @@ import { scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
 import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';
 import { state, mealsState, mealsHooks } from './state.ts';

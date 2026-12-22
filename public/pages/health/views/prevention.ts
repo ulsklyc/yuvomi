@@ -10,7 +10,7 @@ import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { DATE_STATUS_ALERT_DAYS } from '/utils/date-status.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
-import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
+import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { healthState } from '../state.ts';
 import type { PreventionRecordRow } from '../types.ts';
 

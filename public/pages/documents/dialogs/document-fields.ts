@@ -7,7 +7,7 @@ import { safeHexColor, getReadableTextColor } from '/utils/color.ts';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign, lazyImage, fieldDefault } from '/utils/lit-draw.ts';
-import { hidesPrivacyControls, isSoloHousehold } from '/utils/household.js';
+import { hidesPrivacyControls, isSoloHousehold } from '/utils/household.ts';
 import { withChosenPeople } from '/utils/people-picker.js';
 import { renderUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.js';
 import { DOCUMENT_DEFAULT_VISIBILITY } from '/utils/document-facets.ts';

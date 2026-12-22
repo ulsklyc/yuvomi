@@ -12,7 +12,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import { nowDateTimeValue } from '/shared/timezone.ts';
 import { openModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
-import { VITAL_METRICS, vitalMetric, MOOD_SCALE, moodStep, splitDuration, durationToHours, vitalPlausibility, vitalMeasureChanged } from '/utils/health-vitals.js';
+import { VITAL_METRICS, vitalMetric, MOOD_SCALE, moodStep, splitDuration, durationToHours, vitalPlausibility, vitalMeasureChanged } from '/utils/health-vitals.ts';
 import { healthHooks } from '../state.ts';
 import { defaultVisibility, ownerField, readOnly, vitalScopeKey } from '../access.ts';
 import { disclaimerMarkup, wireChoiceGroup } from '../ui-parts.ts';

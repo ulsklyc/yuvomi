@@ -11,7 +11,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { deferredReveal } from '/utils/swipe-reveal.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
-import { isSoloHousehold } from '/utils/household.js';
+import { isSoloHousehold } from '/utils/household.ts';
 import { popoverMenuHtml } from '/utils/popover-menu.js';
 import { todayKey } from '/shared/date.ts';
 import { PRIORITY_LABELS, statusLabel, FALLBACK_CATEGORY, isArchived, formatDueDate, repeatsElsewhere } from '/utils/task-fields.js';

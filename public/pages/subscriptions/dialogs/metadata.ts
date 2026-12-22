@@ -10,7 +10,7 @@ import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
 import { isImeComposing } from '/utils/ux.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
-import { isAlreadyDeleted } from '/utils/friendly-error.js';
+import { isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.ts';
 import { showToast } from '/utils/toast-show.js';
 import { state, subsState, pageOwner, isCurrentOwner } from '../state.ts';

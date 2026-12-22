@@ -10,9 +10,9 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, reportFieldErrors, constraintErrors, dialogInitialFocus } from '/components/modal.js';
-import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.js';
+import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.ts';
 import { rowActionHtml } from '/utils/row-action.js';
-import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 
 const KINDS = ['vaccination', 'checkup'];

@@ -11,15 +11,52 @@
  *        da Befunde bereits YYYY-MM-DD-Datumsschlüssel tragen).
  */
 
+interface LabResultLike {
+  id?: number | null;
+  report_id?: number | null;
+  analyte?: string | null;
+  value_num?: number | string | null;
+  unit?: string | null;
+  ref_low?: number | string | null;
+  ref_high?: number | string | null;
+  flag?: string | null;
+}
+
+interface LabReportLike {
+  id?: number | null;
+  user_id?: number | null;
+  report_date?: string | null;
+  lab_name?: string | null;
+  note?: string | null;
+  visibility?: string | null;
+  results?: LabResultLike[] | null;
+}
+
+interface ReportSummary {
+  total: number;
+  abnormal: number;
+  hasAbnormal: boolean;
+}
+
+interface AnalyteTrendPoint {
+  reportId: number | null;
+  date: string;
+  value: number;
+  unit: string | null;
+  flag: string | null;
+  refLow: number | null;
+  refHigh: number | null;
+}
+
 /** Wandelt einen Wert in eine endliche Zahl oder null. */
-function toFiniteOrNull(value) {
+function toFiniteOrNull(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
 
 /** Datums-Anteil (YYYY-MM-DD) eines report_date ohne UTC-Shift. */
-function dateKeyOf(date) {
+function dateKeyOf(date: unknown): string {
   return String(date ?? '').slice(0, 10);
 }
 
@@ -36,12 +73,12 @@ export const LAB_FLAGS = Object.freeze(['low', 'normal', 'high']);
  * - innerhalb / eine Grenze da    → 'normal'
  * - keine Grenze gesetzt / kein Wert → null (kein Flag)
  *
- * @param {number|string|null} value
- * @param {number|string|null} refLow
- * @param {number|string|null} refHigh
- * @returns {'low'|'normal'|'high'|null}
+ * @param value
+ * @param refLow
+ * @param refHigh
+ * @returns
  */
-export function deriveFlag(value, refLow, refHigh) {
+export function deriveFlag(value: number | string | null | undefined, refLow: number | string | null | undefined, refHigh: number | string | null | undefined): 'low' | 'normal' | 'high' | null {
   const v = toFiniteOrNull(value);
   if (v === null) return null;
   const low = toFiniteOrNull(refLow);
@@ -56,10 +93,10 @@ export function deriveFlag(value, refLow, refHigh) {
  * Kennzahlen eines Befunds: Anzahl Analyten + Anzahl Auffälligkeiten.
  * Auffällig = flag gesetzt und ungleich 'normal' (also 'low' oder 'high').
  *
- * @param {Object} report - Befund mit results[] (analyte, flag, …).
- * @returns {{ total:number, abnormal:number, hasAbnormal:boolean }}
+ * @param report - Befund mit results[] (analyte, flag, …).
+ * @returns
  */
-export function summarizeReport(report) {
+export function summarizeReport(report: LabReportLike | null | undefined): ReportSummary {
   const results = report && Array.isArray(report.results) ? report.results : [];
   const total = results.length;
   const abnormal = results.filter((r) => r && r.flag && r.flag !== 'normal').length;
@@ -70,11 +107,11 @@ export function summarizeReport(report) {
  * Distinkte Analyt-Namen über alle Befunde, in Erst-Auftreten-Reihenfolge.
  * Vergleich case-insensitiv; zurückgegeben wird die zuerst gesehene Schreibweise.
  *
- * @param {Array<Object>} reports - Befunde mit results[].
- * @returns {string[]}
+ * @param reports - Befunde mit results[].
+ * @returns
  */
-export function analyteNames(reports) {
-  const seen = new Map(); // lowercase → Original-Schreibweise (erstes Auftreten)
+export function analyteNames(reports: Array<LabReportLike | null | undefined> | null | undefined): string[] {
+  const seen = new Map<string, string>(); // lowercase → Original-Schreibweise (erstes Auftreten)
   const list = Array.isArray(reports) ? reports : [];
   for (const rep of list) {
     const results = rep && Array.isArray(rep.results) ? rep.results : [];
@@ -93,17 +130,15 @@ export function analyteNames(reports) {
  * Matcht den Analyt-Namen case-insensitiv, übernimmt nur Befunde mit endlichem
  * Wert und sortiert aufsteigend nach report_date (bei Gleichstand nach id).
  *
- * @param {Array<Object>} reports    - Befunde mit report_date, id, results[].
- * @param {string} analyteName       - gesuchter Analyt (case-insensitiv).
- * @returns {Array<{ reportId:number|null, date:string, value:number,
- *                   unit:string|null, flag:string|null,
- *                   refLow:number|null, refHigh:number|null }>}
+ * @param reports    - Befunde mit report_date, id, results[].
+ * @param analyteName       - gesuchter Analyt (case-insensitiv).
+ * @returns
  */
-export function analyteTrend(reports, analyteName) {
+export function analyteTrend(reports: Array<LabReportLike | null | undefined> | null | undefined, analyteName: string | null | undefined): AnalyteTrendPoint[] {
   const name = String(analyteName ?? '').trim().toLowerCase();
   if (!name) return [];
   const list = Array.isArray(reports) ? reports : [];
-  const points = [];
+  const points: AnalyteTrendPoint[] = [];
 
   for (const rep of list) {
     if (!rep) continue;
@@ -145,25 +180,25 @@ export function analyteTrend(reports, analyteName) {
  * "Neuester Befund" ist der mit dem spaetesten report_date (bei Gleichstand
  * die hoehere id) - die Reihenfolge der Liste ist Sache der Anzeige.
  *
- * @param {Array<Object>} reports
- * @returns {string|null}
+ * @param reports
+ * @returns
  */
-export function defaultTrendAnalyte(reports) {
+export function defaultTrendAnalyte(reports: Array<LabReportLike | null | undefined> | null | undefined): string | null {
   const names = analyteNames(reports);
   if (names.length === 0) return null;
-  const list = (Array.isArray(reports) ? reports : []).filter(Boolean);
-  const latest = list.reduce((best, rep) => {
+  const list = (Array.isArray(reports) ? reports : []).filter(Boolean) as LabReportLike[];
+  const latest = list.reduce<LabReportLike | null>((best, rep) => {
     if (!best) return rep;
     const a = dateKeyOf(rep.report_date);
     const b = dateKeyOf(best.report_date);
     if (a !== b) return a > b ? rep : best;
     return (rep.id || 0) > (best.id || 0) ? rep : best;
   }, null);
-  const canonical = (raw) => names.find((n) => n.toLowerCase() === String(raw ?? '').trim().toLowerCase()) ?? null;
-  const abnormal = (latest && Array.isArray(latest.results) ? latest.results : [])
+  const canonical = (raw: string | null | undefined): string | null => names.find((n) => n.toLowerCase() === String(raw ?? '').trim().toLowerCase()) ?? null;
+  const abnormal = ((latest && Array.isArray(latest.results) ? latest.results : [])
     .filter((r) => r && r.flag && r.flag !== 'normal')
     .map((r) => canonical(r.analyte))
-    .filter(Boolean);
-  const hasTrend = (name) => analyteTrend(list, name).length >= 2;
+    .filter(Boolean)) as string[];
+  const hasTrend = (name: string): boolean => analyteTrend(list, name).length >= 2;
   return abnormal.find(hasTrend) ?? abnormal[0] ?? names.find(hasTrend) ?? names[0];
 }

@@ -22,12 +22,12 @@
 const KEY_PREFIX = 'yuvomi-health-person';
 export const HEALTH_PERSON_EVENT = 'yuvomi:health-person';
 
-function storageKey(meId) {
+function storageKey(meId: number | null | undefined): string {
   return `${KEY_PREFIX}:${meId ?? 'anon'}`;
 }
 
 /** Die gewaehlte Person dieser Sitzung, oder null. */
-export function readHealthPerson(meId) {
+export function readHealthPerson(meId: number | null | undefined): number | null {
   try {
     const raw = globalThis.sessionStorage?.getItem(storageKey(meId));
     const id = raw == null ? NaN : Number(raw);
@@ -42,7 +42,7 @@ export function readHealthPerson(meId) {
  * die Liste der Bereiche blendet ihren Status fuer eine fremde Person aus, das
  * Fasten (eigenes Modul) liest die Wahl beim naechsten Oeffnen.
  */
-export function writeHealthPerson(meId, personId) {
+export function writeHealthPerson(meId: number | null | undefined, personId: number | null | undefined): void {
   const id = Number(personId);
   if (!Number.isInteger(id) || id <= 0) return;
   try {
@@ -54,12 +54,22 @@ export function writeHealthPerson(meId, personId) {
   } catch { /* kein Fenster (Tests) */ }
 }
 
+interface HealthPersonMember {
+  id: number;
+}
+
+interface PickHealthPersonInput {
+  members?: HealthPersonMember[];
+  meId?: number | null;
+  stored?: number | null;
+}
+
 /**
  * Welche Person ein Bereich zeigt: die gemerkte, wenn sie in seiner Liste
  * steht, sonst die eigene, sonst das erste Mitglied.
- * @param {{ members?: {id:number}[], meId?: number|null, stored?: number|null }} input
+ * @param input
  */
-export function pickHealthPerson({ members = [], meId = null, stored = null } = {}) {
+export function pickHealthPerson({ members = [], meId = null, stored = null }: PickHealthPersonInput = {}): number | null {
   if (stored != null && (Number(stored) === Number(meId) || members.some((m) => Number(m.id) === Number(stored)))) {
     return Number(stored);
   }
@@ -67,7 +77,7 @@ export function pickHealthPerson({ members = [], meId = null, stored = null } = 
 }
 
 /** Steht gerade eine FREMDE Person in der Gesundheit? */
-export function healthPersonIsOther(meId) {
+export function healthPersonIsOther(meId: number | null | undefined): boolean {
   const stored = readHealthPerson(meId);
   return stored != null && meId != null && stored !== Number(meId);
 }

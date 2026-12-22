@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import {
   FIRST_STEPS, startFirstSteps, markFirstStep, dismissFirstSteps, firstStepsModel, firstStepsHtml, firstStepsActive,
-} from '../public/utils/first-steps.js';
+} from '../public/utils/first-steps.ts';
 import { parseHtml, select, sheet } from './css-cascade.js';
 import { renderOverview } from './overview-harness/index.js';
 

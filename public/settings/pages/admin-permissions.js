@@ -30,7 +30,7 @@ import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { wireScrollFade } from '/utils/ux.js';
 import { createRetryState, hintFoldHtml, settingRowHtml } from '/settings/components.ts';
 import { resolveExtensionLabel } from '/utils/extension-i18n.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import {
   effectiveCapabilityAccess as resolveCapabilityAccess,
   isPermissionDeviation,

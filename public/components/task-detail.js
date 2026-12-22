@@ -39,13 +39,13 @@ import { scheduleUndoableDelete, acknowledgeCheck, isImeComposing, offerUndo } f
 import { rowActionEl } from '/utils/row-action.js';
 import { renderMarkdownLight } from '/utils/html.ts';
 import { splitKeepingLineEndings } from '/shared/markdown-checklist.ts';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 import { splitMentions, applyMention } from '/shared/mentions.ts';
 import { refresh as refreshReminders } from '/reminders.js';
 import { parseRemindAtAsUtc } from '/utils/reminder-offset.js';
 import { isNavModuleReadOnly, navModuleAccess } from '/permissions.js';
-import { isSoloHousehold } from '/utils/household.js';
+import { isSoloHousehold } from '/utils/household.ts';
 import { clearTaskDue, ownRemindAts } from '/utils/task-due.js';
 import { pathAccess } from '/utils/module-access.ts';
 import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.js';

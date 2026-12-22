@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { closeModal } from '/components/modal.js';
 import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 import { state } from './state.ts';
 import { mayChange, noteById } from './common.ts';

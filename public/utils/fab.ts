@@ -21,6 +21,10 @@
  * 24px). Nach dem Einfügen einmal `lucide.createIcons({ el })` aufrufen.
  */
 
+type PageFabOptions = { id?: string; label?: string; icon?: string; dockLabel?: string };
+type PageFabCreateOptions = PageFabOptions & { onClick?: () => unknown };
+type PageFabActionOptions = { label?: string; onClick?: (() => unknown) | null; hidden?: boolean; dockLabel?: string };
+
 /**
  * ZWEI BESCHRIFTUNGEN, ZWEI ROLLEN. `label` ist das ausführliche `aria-label`
  * („Dokument hinzufügen"); `dockLabel` ist das kurze Nomen aus `newLabel.*`
@@ -44,7 +48,7 @@
  * Die eine Stelle fuer beide Zustaende: Andocken, Abdocken (router.js) und
  * der Wechsel der Aktion je Tab (setPageFabAction) rufen sie.
  */
-export function syncFabName(fab, label = fabActionLabel(fab)) {
+export function syncFabName(fab: HTMLElement | null | undefined, label: string = fabActionLabel(fab)): void {
   if (!fab) return;
   if (fab.classList.contains('page-fab--docked')) {
     if (label) fab.dataset.actionLabel = label;
@@ -56,19 +60,19 @@ export function syncFabName(fab, label = fabActionLabel(fab)) {
 }
 
 /** Der ausfuehrliche Satz des FAB, angedockt wie schwebend. */
-export function fabActionLabel(fab) {
+export function fabActionLabel(fab: HTMLElement | null | undefined): string {
   return fab?.dataset?.actionLabel || fab?.getAttribute?.('aria-label') || '';
 }
 
 /** Gemeinsame FAB-Markup als HTML-String (Label kommt aus t(), keine Nutzdaten). */
-export function pageFabHtml({ id = 'page-fab', label = '', icon = 'plus', dockLabel = '' } = {}) {
+export function pageFabHtml({ id = 'page-fab', label = '', icon = 'plus', dockLabel = '' }: PageFabOptions = {}): string {
   return `<button type="button" class="page-fab" id="${id}"${label ? ` aria-label="${label}"` : ''}${dockLabel ? ` data-dock-label="${dockLabel}"` : ''}>
       <i data-lucide="${icon}" aria-hidden="true"></i>
     </button>`;
 }
 
 /** Gemeinsamer FAB als DOM-Element, optional an onClick gebunden. */
-export function createPageFab({ id = 'page-fab', label = '', icon = 'plus', onClick, dockLabel = '' } = {}) {
+export function createPageFab({ id = 'page-fab', label = '', icon = 'plus', onClick, dockLabel = '' }: PageFabCreateOptions = {}): HTMLButtonElement {
   const fab = document.createElement('button');
   fab.type = 'button';
   fab.className = 'page-fab';
@@ -91,7 +95,7 @@ export function createPageFab({ id = 'page-fab', label = '', icon = 'plus', onCl
  * Verdrahtung entfällt lautlos: der Knopf ist sichtbar und tut nichts. Diese
  * Funktion ist die eine Stelle, an der der Ort steht.
  */
-export function findPageFab(id) {
+export function findPageFab(id: string): HTMLElement | null {
   return document.getElementById(id);
 }
 
@@ -99,10 +103,10 @@ export function findPageFab(id) {
  * Kontext-FAB aktualisieren: Aktion, Label und Sichtbarkeit je aktivem Tab.
  * `hidden: true` blendet den FAB auf Tabs ohne Erstellen-Aktion aus und entfernt
  * die Aktion, sodass auch der `n`-Shortcut (klickt `.page-fab`) dort ins Leere läuft.
- * @param {HTMLElement | null} fab
- * @param {{ label?: string, onClick?: (() => unknown) | null, hidden?: boolean, dockLabel?: string }} [options]
+ * @param fab
+ * @param [options]
  */
-export function setPageFabAction(fab, { label = '', onClick = null, hidden = false, dockLabel = '' } = {}) {
+export function setPageFabAction(fab: HTMLElement | null | undefined, { label = '', onClick = null, hidden = false, dockLabel = '' }: PageFabActionOptions = {}): void {
   if (!fab) return;
   // `.page-fab { display: flex }` überschreibt das HTML-[hidden]-Attribut, daher
   // zusätzlich inline display togglen. `hidden` bleibt gesetzt (Screenreader).
@@ -146,12 +150,12 @@ export function setPageFabAction(fab, { label = '', onClick = null, hidden = fal
  * das, was ein Klick auf den sichtbaren Knopf täte - und nichts, wo keiner zu
  * sehen ist.
  *
- * @param {Document} [doc]
- * @returns {boolean} ob ein FAB ausgelöst wurde
+ * @param [doc]
+ * @returns ob ein FAB ausgelöst wurde
  */
-export function triggerPageFab(doc = document) {
+export function triggerPageFab(doc: Document = document): boolean {
   if (doc.documentElement?.hasAttribute('data-module-readonly')) return false;
-  const fab = doc.querySelector('.page-fab');
+  const fab = doc.querySelector<HTMLElement>('.page-fab');
   if (!fab) return false;
   // DER RUECKWEG IST DER KNOPF (R20, Re-Critique 2026-10-17 A3, Sam). Ohne
   // Fokus (<body>, der Scrollport nach einem Seitenwechsel) merkte sich der

@@ -1,4 +1,4 @@
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { openAvailabilityModal } from '/components/availability-modal.ts';
 import { navigate } from '/shell/navigation.ts';
 import { showToast } from '/utils/toast-show.js';

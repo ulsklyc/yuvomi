@@ -13,7 +13,48 @@
  */
 
 import { addLocalDays, parseLocalDateKey, startOfLocalWeekKey, todayKey } from '/shared/date.ts';
-import { isRollingAnchor, stepVitalAnchor } from '/utils/health-vitals.js';
+import { isRollingAnchor, stepVitalAnchor } from '/utils/health-vitals.ts';
+
+interface ActivityType {
+  value: string;
+  labelKey: string;
+  icon: string;
+}
+
+interface ActivityEntry {
+  performed_at?: unknown;
+  duration_min?: unknown;
+  distance_km?: unknown;
+  calories?: unknown;
+}
+
+interface WeekSummaryOptions {
+  anchor?: string;
+  weekStartsOn?: number;
+  today?: string;
+}
+
+interface ActivityBucket {
+  key: string;
+  date: string;
+  index: number;
+  weekday: number;
+  durationMin: number;
+  count: number;
+}
+
+interface WeekSummary {
+  buckets: ActivityBucket[];
+  from: string;
+  to: string;
+}
+
+interface ActivityTotals {
+  count: number;
+  durationMin: number;
+  distanceKm: number;
+  calories: number;
+}
 
 // --------------------------------------------------------
 // Preset-Definitionen (Trainingsarten)
@@ -35,16 +76,16 @@ export const ACTIVITY_TYPES = Object.freeze([
 export const ACTIVITY_TYPE_VALUES = Object.freeze(ACTIVITY_TYPES.map((a) => a.value));
 
 /** Preset-Definition zu einem type-Wert oder null (Freitext-Typ). */
-export function activityType(value) {
+export function activityType(value: string | null | undefined): ActivityType | null {
   return ACTIVITY_TYPES.find((a) => a.value === value) || null;
 }
 
 /** Datums-Anteil (YYYY-MM-DD) eines performed_at-Zeitstempels ohne UTC-Shift. */
-function dateKeyOf(performedAt) {
+function dateKeyOf(performedAt: unknown): string {
   return String(performedAt ?? '').slice(0, 10);
 }
 
-function toFiniteOrNull(value) {
+function toFiniteOrNull(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
@@ -62,15 +103,13 @@ function toFiniteOrNull(value) {
  * `weekStartsOn`. Jeder Bucket nennt deshalb seinen `weekday` (0 = Montag) -
  * die Spalten beginnen nicht mehr immer am Wochenanfang.
  *
- * @param {Array<Object>} activities - Einheiten mit performed_at + duration_min.
- * @param {Object} opts
- * @param {string} [opts.anchor]        - Anker-Datum (YYYY-MM-DD) in der Woche.
- * @param {number} [opts.weekStartsOn=1]
- * @param {string} [opts.today]         - nur fuer Tests; sonst `todayKey()`.
- * @returns {{ buckets: Array<{ key:string, date:string, index:number, weekday:number,
- *             durationMin:number, count:number }>, from:string, to:string }}
+ * @param activities - Einheiten mit performed_at + duration_min.
+ * @param opts
+ * @param [opts.anchor]        - Anker-Datum (YYYY-MM-DD) in der Woche.
+ * @param [opts.weekStartsOn=1]
+ * @param [opts.today]         - nur fuer Tests; sonst `todayKey()`.
  */
-export function weekSummary(activities, opts = {}) {
+export function weekSummary(activities: ActivityEntry[] | null | undefined, opts: WeekSummaryOptions = {}): WeekSummary {
   const { anchor, weekStartsOn = 1, today = todayKey() } = opts;
   // Ein Anker hinter heute in der laufenden Woche meint die Kalenderwoche
   // (isRollingAnchor): dorthin springt die Seite nach dem Speichern einer
@@ -79,8 +118,8 @@ export function weekSummary(activities, opts = {}) {
     ? addLocalDays(today, -6)
     : startOfLocalWeekKey(anchor || today, weekStartsOn);
 
-  const buckets = [];
-  const index = new Map();
+  const buckets: ActivityBucket[] = [];
+  const index = new Map<string, number>();
   for (let i = 0; i < 7; i++) {
     const d = addLocalDays(start, i);
     // getDay(): 0 = Sonntag. Auf 0 = Montag gedreht, wie die Label-Liste der Seite.
@@ -109,7 +148,7 @@ export function weekSummary(activities, opts = {}) {
  * Vitalwerte (stepVitalAnchor) - vorige Kalenderwoche, gleitend bis heute,
  * laufende Kalenderwoche, naechste Kalenderwoche.
  */
-export function stepActivityAnchor(anchorKey, dir, weekStartsOn = 1, opts = {}) {
+export function stepActivityAnchor(anchorKey: string, dir: number, weekStartsOn = 1, opts: { today?: string } = {}): string {
   return stepVitalAnchor('week', anchorKey, dir, weekStartsOn, opts);
 }
 
@@ -117,10 +156,9 @@ export function stepActivityAnchor(anchorKey, dir, weekStartsOn = 1, opts = {}) 
  * Summiert Anzahl/Dauer/Distanz/Kalorien über eine Einheiten-Liste. Fehlende
  * oder ungültige Zahlenfelder werden übersprungen; count zählt jede Einheit.
  *
- * @param {Array<Object>} activities - Einheiten mit duration_min/distance_km/calories.
- * @returns {{ count:number, durationMin:number, distanceKm:number, calories:number }}
+ * @param activities - Einheiten mit duration_min/distance_km/calories.
  */
-export function activityTotals(activities) {
+export function activityTotals(activities: ActivityEntry[] | null | undefined): ActivityTotals {
   const list = Array.isArray(activities) ? activities : [];
   let count = 0;
   let durationMin = 0;

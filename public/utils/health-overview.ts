@@ -5,15 +5,35 @@
  *        die nächsten heute noch offenen Med-Zeitfenster (upcomingDoses) und die
  *        Einnahme-Streak (computeAdherenceStreak). Beide bauen auf computeDueDoses
  *        aus health-meds.js auf — keine neue Fälligkeitslogik.
- * Abhängigkeiten: /utils/health-meds.js, /utils/date.js (beide DOM-frei) — bewusst
+ * Abhängigkeiten: /utils/health-meds.ts, /utils/date.js (beide DOM-frei) — bewusst
  *        KEINE i18n/DOM, damit die Funktionen in Node ohne Browser testbar sind.
  */
 
-import { computeDueDoses } from '/utils/health-meds.js';
+import { computeDueDoses, type MedicationScheduleLike, type MedicationLogLike } from '/utils/health-meds.ts';
 import { addLocalDays } from '/shared/date.ts';
 
+interface OverviewDueDose {
+  scheduleId: number | null;
+  medicationId: number | null;
+  date: string;
+  time: string;
+  scheduledAt: string;
+  dose_qty: number | null;
+}
+
+interface UpcomingDosesOptions {
+  today?: string;
+  nowTime?: string;
+  limit?: number;
+}
+
+interface AdherenceStreakOptions {
+  today?: string;
+  maxDays?: number;
+}
+
 /** Datums-Anteil (YYYY-MM-DD) eines Zeitstempels ohne UTC-Shift. */
-function dayKeyOf(value) {
+function dayKeyOf(value: unknown): string {
   return String(value || '').slice(0, 10);
 }
 
@@ -21,7 +41,7 @@ function dayKeyOf(value) {
  * Findet den zugehörigen Dosis-Log-Eintrag einer geplanten Dosis (gleiche
  * schedule_id + scheduled_at) — spiegelt findLogForDose im Meds-Tab.
  */
-function logForDose(dose, logs) {
+function logForDose(dose: OverviewDueDose, logs: MedicationLogLike[] | null | undefined): MedicationLogLike | null {
   return (Array.isArray(logs) ? logs : []).find(
     (l) => l && l.schedule_id === dose.scheduleId && l.scheduled_at === dose.scheduledAt,
   ) || null;
@@ -30,17 +50,17 @@ function logForDose(dose, logs) {
 /**
  * Die heute noch offenen, in der Zukunft liegenden Med-Zeitfenster.
  *
- * @param {Array<Object>} schedules - Einnahmeplan-Zeilen (wie computeDueDoses).
- * @param {Array<Object>} logs      - Dosis-Log-Zeilen (status + scheduled_at).
- * @param {Object} opts
- * @param {string} opts.today       - heutiges Datum (YYYY-MM-DD).
- * @param {string} [opts.nowTime]   - aktuelle Uhrzeit 'HH:MM' (Default '00:00').
- * @param {number} [opts.limit]     - maximale Anzahl (Default alle).
- * @returns {Array<{ scheduleId, medicationId, time, scheduledAt, dose_qty }>}
+ * @param schedules - Einnahmeplan-Zeilen (wie computeDueDoses).
+ * @param logs      - Dosis-Log-Zeilen (status + scheduled_at).
+ * @param opts
+ * @param opts.today       - heutiges Datum (YYYY-MM-DD).
+ * @param opts.nowTime   - aktuelle Uhrzeit 'HH:MM' (Default '00:00').
+ * @param opts.limit     - maximale Anzahl (Default alle).
+ * @returns
  *          chronologisch aufsteigend; bereits genommene/übersprungene Dosen
  *          sowie Zeitfenster vor `nowTime` werden ausgelassen.
  */
-export function upcomingDoses(schedules, logs, opts = {}) {
+export function upcomingDoses(schedules: MedicationScheduleLike[] | null | undefined, logs: MedicationLogLike[] | null | undefined, opts: UpcomingDosesOptions = {}): OverviewDueDose[] {
   const { today, nowTime = '00:00', limit } = opts;
   if (!today) return [];
   const due = computeDueDoses(schedules, { from: today, to: today });
@@ -59,18 +79,18 @@ export function upcomingDoses(schedules, logs, opts = {}) {
  * wenn er noch nicht vollständig erledigt ist (Dosen können noch offen sein) —
  * er zählt nur, wenn bereits alle genommen wurden.
  *
- * @param {Array<Object>} schedules - Einnahmeplan-Zeilen (wie computeDueDoses).
- * @param {Array<Object>} logs      - Dosis-Log-Zeilen (status + scheduled_at).
- * @param {Object} opts
- * @param {string} opts.today       - heutiges Datum (YYYY-MM-DD).
- * @param {number} [opts.maxDays=60]- maximale Rückschau (Sicherheitsgrenze).
- * @returns {number} Länge der Serie (Anzahl vollständig eingehaltener Tage).
+ * @param schedules - Einnahmeplan-Zeilen (wie computeDueDoses).
+ * @param logs      - Dosis-Log-Zeilen (status + scheduled_at).
+ * @param opts
+ * @param opts.today       - heutiges Datum (YYYY-MM-DD).
+ * @param opts.maxDays - maximale Rückschau (Sicherheitsgrenze).
+ * @returns Länge der Serie (Anzahl vollständig eingehaltener Tage).
  */
-export function computeAdherenceStreak(schedules, logs, opts = {}) {
+export function computeAdherenceStreak(schedules: MedicationScheduleLike[] | null | undefined, logs: MedicationLogLike[] | null | undefined, opts: AdherenceStreakOptions = {}): number {
   const { today, maxDays = 60 } = opts;
   if (!today) return 0;
 
-  const takenByDay = new Map();
+  const takenByDay = new Map<string, number>();
   for (const l of (Array.isArray(logs) ? logs : [])) {
     if (l && l.status === 'taken') {
       const key = dayKeyOf(l.scheduled_at || l.taken_at || l.created_at);

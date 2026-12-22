@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { swapFieldsKeepingDirtyBase } from '/components/modal.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { t, getLocale } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { moduleAccess } from '/permissions.js';

@@ -6,7 +6,7 @@ import type { Contact, ParsedContact } from '../types.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { t } from '/i18n.js';
 import { parseVCards } from '/utils/vcard.js';
 import { birthDateText } from '/utils/birth-date.ts';

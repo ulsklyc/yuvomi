@@ -13,7 +13,7 @@ import { addLocalDays, todayKey } from '/shared/date.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { rowMenuHtml } from '/utils/row-action.js';
-import { computeDueDoses, computeAdherence, medicationCountsToday, prnDoseState, splitRemaining, toLocalStamp, parseLogInstant, createDoseAttempts } from '/utils/health-meds.js';
+import { computeDueDoses, computeAdherence, medicationCountsToday, prnDoseState, splitRemaining, toLocalStamp, parseLogInstant, createDoseAttempts } from '/utils/health-meds.ts';
 import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { healthState, healthHooks } from '../state.ts';

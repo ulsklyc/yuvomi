@@ -15,7 +15,7 @@ import { todayKey, addLocalDays, parseLocalDateKey, weekStartIndex, startOfLocal
 import { emptyStateHTML, loadErrorHTML } from '/utils/empty-state.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { renderAvatarStack, sharedSurname } from '/components/user-multi-select.js';
-import { openFilterSheet, filterChipsHtml } from '/utils/filter-sheet.js';
+import { openFilterSheet, filterChipsHtml } from '/utils/filter-sheet.ts';
 import { hourOffset, scrollGridToNow, timeGridDayHeadHtml, timeGridHoursHtml, timeGridHourLinesHtml, timeGridNowLineHtml } from '/utils/time-grid.js';
 import { nowFields } from '/shared/timezone.ts';
 import { saveOverviewSelection, scheduleMod, scheduleHooks } from '../state.ts';

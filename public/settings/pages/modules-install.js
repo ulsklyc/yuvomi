@@ -28,7 +28,7 @@ import { captureOpenContext, confirmModal, isModalContextCurrent } from '/compon
 import { moduleDisplayLabel } from '/utils/extension-i18n.js';
 import { createDisclosure, createRetryState, createStatusSummary, settingRowHtml } from '/settings/components.ts';
 import { installErrorText } from '/settings/module-install-errors.ts';
-import { loadErrorSentence } from '/utils/friendly-error.js';
+import { loadErrorSentence } from '/utils/friendly-error.ts';
 
 const ACTIVE_MODULES_PATH = '/settings/modules/active';
 const MODULES_GUIDE_URL = 'https://github.com/ulsklyc/yuvomi/blob/main/MODULES.md';

@@ -32,7 +32,7 @@
  * Antwort wie `isSoloHousehold()` fuer den Rest - eine Quelle, zwei Wege.
  */
 
-let _size = null;
+let _size: number | null = null;
 
 /**
  * Uebernimmt die Haushaltsgroesse aus einer Auth-Antwort (`/auth/me`,
@@ -42,16 +42,16 @@ let _size = null;
  * waehrend eines Updates offen bleibt) wuerden den Haushalt sonst kurzzeitig
  * auf „unbekannt" stellen und die Felder flackern lassen.
  *
- * @param {number|undefined} size
+ * @param size
  */
-export function setHouseholdSize(size) {
-  if (!Number.isFinite(size) || size < 1) return;
-  _size = size;
+export function setHouseholdSize(size: number | undefined): void {
+  if (!Number.isFinite(size) || size! < 1) return;
+  _size = size!;
   document.documentElement.classList.toggle('household-solo', size === 1);
 }
 
 /** Setzt den Zustand beim Abmelden zurueck - der naechste Nutzer zaehlt neu. */
-export function clearHouseholdSize() {
+export function clearHouseholdSize(): void {
   _size = null;
   _otherReaders = null;
   document.documentElement.classList.remove('household-solo');
@@ -64,31 +64,31 @@ export function clearHouseholdSize() {
  * die im Zweifel zu VIEL fragt, ist unbequem - eine, die im Zweifel zu wenig
  * fragt, verliert eine Angabe, die der Nutzer machen wollte.
  */
-export function isSoloHousehold() {
+export function isSoloHousehold(): boolean {
   return _size === 1;
 }
 
 /** Die gezaehlte Groesse, oder `null`, solange keine Auth-Antwort da war. */
-export function getHouseholdSize() {
+export function getHouseholdSize(): number | null {
   return _size;
 }
 
-let _otherReaders = null;
+let _otherReaders: Set<string> | null = null;
 
 /**
  * Die Module, die ausser dem angemeldeten Konto noch jemand lesen kann
  * (`othersCanRead` aus einer Auth-Antwort). Ein fehlender Wert setzt NICHT
  * zurueck - aus demselben Grund wie bei setHouseholdSize().
  *
- * @param {string[]|undefined} modules
+ * @param modules
  */
-export function setOtherReaders(modules) {
+export function setOtherReaders(modules: string[] | undefined): void {
   if (!Array.isArray(modules)) return;
   _otherReaders = new Set(modules);
 }
 
 /** Kann ausser dem angemeldeten Konto noch jemand dieses Modul lesen? */
-export function othersCanRead(moduleKey) {
+export function othersCanRead(moduleKey: string): boolean {
   return _otherReaders?.has(moduleKey) ?? false;
 }
 
@@ -104,6 +104,6 @@ export function othersCanRead(moduleKey) {
  * bleiben die Felder stehen. Sonst bliebe jeder neue Eintrag bei "alle" und
  * waere fuer genau diese Konten lesbar.
  */
-export function hidesPrivacyControls(moduleKey) {
+export function hidesPrivacyControls(moduleKey: string): boolean {
   return isSoloHousehold() && !othersCanRead(moduleKey);
 }

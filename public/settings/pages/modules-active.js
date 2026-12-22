@@ -23,7 +23,7 @@ import { MODULE_ICON, moduleIconHTML } from '/nav-icons.js';
 import { moduleAccentVar } from '/utils/module-accent.ts';
 import { moduleDisplayLabel } from '/utils/extension-i18n.js';
 import { deleteErrorText, installErrorText } from '/settings/module-install-errors.ts';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 
 /**

@@ -43,7 +43,7 @@ const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { createTasksApp } = await import('./tasks-app.js');
 const { setPermissions } = await import('../public/permissions.js');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 
 // ---------------------------------------------------------------------------
 // Server

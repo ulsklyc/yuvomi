@@ -14,7 +14,7 @@ import { searchEmptyHTML } from '/utils/empty-state.ts';
 import { makeSortable } from '/utils/sortable.js';
 import { isArchived, formatDueDate, seriesDoneText } from '/utils/task-fields.js';
 import { setTaskArchived } from '/components/task-detail.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { feedbackScope, showToast } from '/utils/toast-show.js';
 import { taskState, taskHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';

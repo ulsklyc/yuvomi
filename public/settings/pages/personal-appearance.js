@@ -39,7 +39,7 @@ import {
   setScreensaverIdleSeconds,
 } from '/utils/screensaver-idle.js';
 import { setDisplayTimeZone } from '/shared/timezone.ts';
-import { adoptZone, zoneHintEl, zoneMismatch } from '/utils/household-zone-hint.js';
+import { adoptZone, zoneHintEl, zoneMismatch } from '/utils/household-zone-hint.ts';
 import {
   CUSTOM_REGION,
   REGION_CODES,
@@ -55,7 +55,7 @@ import {
   SHORT_NAME_LANGUAGES,
   numberLocaleFor,
 } from '/utils/region-presets.ts';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 
 // Der Name jedes Segments ist sein sichtbares Wort - vorher trug es ein

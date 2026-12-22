@@ -10,25 +10,121 @@
 
 import { parseLocalDateKey, addLocalDays } from '/shared/date.ts';
 
+/** Ein Einnahmeplan, wie die Seite ihn liest. */
+export interface MedicationScheduleLike {
+  id?: number | null;
+  medication_id?: number | null;
+  time_of_day?: string | null;
+  days_mask?: number | string | null;
+  dose_qty?: number | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  active?: number | boolean | null;
+}
+
+/** Ein Dosis-Log-Eintrag, wie die Seite ihn liest. */
+export interface MedicationLogLike {
+  id?: number | null;
+  medication_id?: number | null;
+  schedule_id?: number | null;
+  scheduled_at?: string | null;
+  status?: string | null;
+  taken_at?: string | null;
+  dose_qty?: number | null;
+  note?: string | null;
+  created_at?: string | null;
+}
+
+type MedicationActiveLike = { id?: number | null; active?: unknown };
+
+interface DueDose {
+  scheduleId: number | null;
+  medicationId: number | null;
+  date: string;
+  time: string;
+  scheduledAt: string;
+  dose_qty: number | null;
+}
+
+interface DoseRange {
+  from?: string;
+  to?: string;
+}
+
+interface AdherenceResult {
+  taken: number;
+  skipped: number;
+  pending: number;
+  planned: number;
+  rate: number | null;
+}
+
+interface PrnMedLike {
+  id?: number | null;
+  min_interval_hours?: number | string | null;
+}
+
+interface PrnDoseStateResult {
+  lastTakenAt: Date | null;
+  nextAllowedAt: Date | null;
+  remainingMs: number;
+  allowed: boolean;
+  intervalHours: number | null;
+}
+
+interface RefillMedLike {
+  id?: number | null;
+  stock_qty?: number | string | null;
+  refill_threshold?: number | string | null;
+}
+
+interface RefillState {
+  level: 'none' | 'ok' | 'low' | 'out';
+  stock: number | null;
+  threshold: number | null;
+  below: boolean;
+}
+
+interface DoseError {
+  status?: number | null;
+  data?: { reason?: string | null } | null;
+  name?: string;
+  message?: string;
+  stack?: string;
+}
+
+interface DoseAttempt {
+  key: string;
+  body: object;
+  failedAt: number | null;
+  medId: number | null;
+}
+
+interface DoseAttemptsOptions {
+  newKey?: () => string;
+  now?: () => number;
+  retryWindowMs?: number;
+}
+
 // Wochentags-Konvention der days_mask: Bit 0 = Montag … Bit 6 = Sonntag.
 // NULL/undefined = täglich (jeder Wochentag). 0 = kein Wochentag.
 export const WEEKDAY_COUNT = 7;
 
 /** Wochentag-Index eines Datums (YYYY-MM-DD) mit Montag = 0 … Sonntag = 6. */
-export function weekdayIndex(dateKey) {
-  const d = parseLocalDateKey(dateKey);
+export function weekdayIndex(dateKey: string | null | undefined): number {
+  const d = parseLocalDateKey(dateKey!);
   return (d.getDay() + 6) % 7;
 }
 
 /** Prüft, ob eine days_mask den gegebenen Wochentag (Mo=0…So=6) enthält. */
-export function daysMaskMatches(mask, weekdayIdx) {
+export function daysMaskMatches(mask: number | string | null | undefined, weekdayIdx: number): boolean {
   if (mask === null || mask === undefined || mask === '') return true; // täglich
   return (Number(mask) & (1 << weekdayIdx)) !== 0;
 }
 
 /** days_mask → Array der gesetzten Wochentag-Indizes (Mo=0…So=6). NULL → alle. */
-export function daysMaskToIndices(mask) {
-  const out = [];
+export function daysMaskToIndices(mask: number | string | null | undefined): number[] {
+  const out: number[] = [];
   for (let i = 0; i < WEEKDAY_COUNT; i++) {
     if (daysMaskMatches(mask, i)) out.push(i);
   }
@@ -39,7 +135,7 @@ export function daysMaskToIndices(mask) {
  * Array von Wochentag-Indizes → days_mask.
  * Gibt null zurück, wenn alle oder kein Tag gewählt ist (= täglich).
  */
-export function indicesToDaysMask(indices) {
+export function indicesToDaysMask(indices: readonly (number | string)[] | null | undefined): number | null {
   const set = new Set((Array.isArray(indices) ? indices : []).map(Number));
   if (set.size === 0 || set.size >= WEEKDAY_COUNT) return null;
   let mask = 0;
@@ -65,10 +161,9 @@ export function indicesToDaysMask(indices) {
  *
  * `active` am PLAN ist eine andere Frage und bleibt bei `computeDueDoses()`.
  *
- * @param {Object|null|undefined} med - Medikamenten-Zeile mit `active`.
- * @returns {boolean}
+ * @param med - Medikamenten-Zeile mit `active`.
  */
-export function medicationCountsToday(med) {
+export function medicationCountsToday(med: MedicationActiveLike | null | undefined): boolean {
   return Boolean(med && med.active);
 }
 
@@ -77,11 +172,13 @@ export function medicationCountsToday(med) {
  * jeden Leser der Faelligkeit (Heute faellig, naechste Erinnerungen,
  * Einnahmetreue, Serie).
  *
- * @param {Array<Object>} meds - Medikamenten-Zeilen, wie die Seite sie laedt.
- * @param {Object<string, Array<Object>>} schedulesByMed - Plaene je Medikamenten-Id.
- * @returns {Array<Object>}
+ * @param meds - Medikamenten-Zeilen, wie die Seite sie laedt.
+ * @param schedulesByMed - Plaene je Medikamenten-Id.
  */
-export function currentSchedules(meds, schedulesByMed) {
+export function currentSchedules<M extends { id: number; active?: unknown }, S>(
+  meds: M[] | null | undefined,
+  schedulesByMed: Record<number, S[]> | null | undefined,
+): S[] {
   return (Array.isArray(meds) ? meds : [])
     .filter(medicationCountsToday)
     .flatMap((m) => (schedulesByMed && schedulesByMed[m.id]) || []);
@@ -93,21 +190,20 @@ export function currentSchedules(meds, schedulesByMed) {
  * Welche MEDIKAMENTE dabei sind, entscheidet der Aufrufer ueber
  * `currentSchedules()` - diese Funktion sieht nur Plaene.
  *
- * @param {Array<Object>} schedules - Einnahmeplan-Zeilen. Erwartete Felder:
+ * @param schedules - Einnahmeplan-Zeilen. Erwartete Felder:
  *        id, medication_id, time_of_day ('HH:MM'), days_mask (int|null),
  *        dose_qty, start_date, end_date, active.
- * @param {Object} range
- * @param {string} range.from - Start-Datum (YYYY-MM-DD, inklusiv)
- * @param {string} range.to   - End-Datum (YYYY-MM-DD, inklusiv)
- * @returns {Array<{ scheduleId:number|null, medicationId:number|null, date:string,
- *                   time:string, scheduledAt:string, dose_qty:number|null }>}
+ * @param range
+ * @param range.from - Start-Datum (YYYY-MM-DD, inklusiv)
+ * @param range.to   - End-Datum (YYYY-MM-DD, inklusiv)
+ * @returns
  *          scheduledAt ist ein lokaler 'YYYY-MM-DDTHH:MM'-Zeitstempel (kein UTC-Shift).
  */
-export function computeDueDoses(schedules, range = {}) {
+export function computeDueDoses(schedules: MedicationScheduleLike[] | null | undefined, range: DoseRange = {}): DueDose[] {
   const { from, to } = range;
   if (!from || !to || from > to) return [];
   const list = Array.isArray(schedules) ? schedules : [];
-  const doses = [];
+  const doses: DueDose[] = [];
 
   let dateKey = from;
   let guard = 0;
@@ -156,30 +252,29 @@ export function computeDueDoses(schedules, range = {}) {
  * Bedarfsdosen, und Adhaerenz wie Serie fielen rueckwirkend in sich zusammen,
  * ohne dass jemand eine Dosis anders genommen haette. Der Zeitpunkt bleibt.
  *
- * @param {Array<Object>} logs
- * @returns {Array<Object>}
+ * @param logs
  */
-export function scheduledLogs(logs) {
+export function scheduledLogs<T extends { scheduled_at?: string | null }>(logs: T[] | null | undefined): T[] {
   return (Array.isArray(logs) ? logs : []).filter((l) => l && l.scheduled_at);
 }
 
 /**
  * Adherence-Quote: genommene Dosen / geplante Dosen im Zeitraum.
  *
- * @param {Array<Object>} logs - Dosis-Log-Zeilen mit `status`
+ * @param logs - Dosis-Log-Zeilen mit `status`
  *        ('taken'|'skipped'|'pending').
- * @param {number} [planned]   - Anzahl geplanter Dosen (z. B. computeDueDoses().length).
+ * @param planned   - Anzahl geplanter Dosen (z. B. computeDueDoses().length).
  *        Fehlt der Wert, werden getroffene Entscheidungen (taken+skipped) als Basis genutzt.
- * @returns {{ taken:number, skipped:number, pending:number, planned:number, rate:number|null }}
+ * @returns
  *          rate ∈ [0,1] oder null, wenn keine Basis existiert.
  */
-export function computeAdherence(logs, planned) {
+export function computeAdherence(logs: MedicationLogLike[] | null | undefined, planned?: number): AdherenceResult {
   const list = Array.isArray(logs) ? logs : [];
   const taken = list.filter((l) => l && l.status === 'taken').length;
   const skipped = list.filter((l) => l && l.status === 'skipped').length;
   const pending = list.filter((l) => l && l.status === 'pending').length;
 
-  const plannedCount = Number.isFinite(planned) && planned >= 0 ? planned : (taken + skipped);
+  const plannedCount = Number.isFinite(planned) && planned! >= 0 ? planned! : (taken + skipped);
   // Nenner nie kleiner als die Zahl genommener Dosen (schützt vor >100 % bei Ad-hoc-Logs).
   const denom = Math.max(plannedCount, taken);
   const rate = denom > 0 ? taken / denom : null;
@@ -200,10 +295,10 @@ export function computeAdherence(logs, planned) {
  * Schoenheitsfehler, sondern eine falsche Auskunft darueber, wann die naechste
  * Dosis erlaubt ist.
  *
- * @param {string|Date|null} value
- * @returns {Date|null} null bei leerem oder unlesbarem Wert.
+ * @param value
+ * @returns null bei leerem oder unlesbarem Wert.
  */
-export function parseLogInstant(value) {
+export function parseLogInstant(value: string | Date | null | undefined): Date | null {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
   const raw = String(value ?? '').trim();
   if (!raw) return null;
@@ -233,11 +328,11 @@ export function parseLogInstant(value) {
  * Countdown, der zwei Zeitrechnungen vergleicht - teurer als der Fall, den er
  * loest, solange ein Haushalt an einem Ort wohnt.
  *
- * @param {Date} [value]
- * @returns {string}
+ * @param value
+ * @returns
  */
-export function toLocalStamp(value = new Date()) {
-  const pad = (n) => String(n).padStart(2, '0');
+export function toLocalStamp(value: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`
     + `T${pad(value.getHours())}:${pad(value.getMinutes())}`;
 }
@@ -252,13 +347,12 @@ export function toLocalStamp(value = new Date()) {
  * auch Stunden spaeter noch lesen kann; `remainingMs` ist nur die Lesehilfe
  * dazu.
  *
- * @param {Object} med   - Medikament mit min_interval_hours
- * @param {Array<Object>} logs - Dosis-Log-Zeilen dieses Medikaments
- * @param {Date} [now]
- * @returns {{ lastTakenAt: Date|null, nextAllowedAt: Date|null,
- *             remainingMs: number, allowed: boolean, intervalHours: number|null }}
+ * @param med   - Medikament mit min_interval_hours
+ * @param logs - Dosis-Log-Zeilen dieses Medikaments
+ * @param now
+ * @returns
  */
-export function prnDoseState(med, logs, now = new Date()) {
+export function prnDoseState(med: PrnMedLike | null | undefined, logs: MedicationLogLike[] | null | undefined, now: Date = new Date()): PrnDoseStateResult {
   const hours = med && med.min_interval_hours != null && Number.isFinite(Number(med.min_interval_hours))
     ? Number(med.min_interval_hours)
     : null;
@@ -266,7 +360,7 @@ export function prnDoseState(med, logs, now = new Date()) {
 
   // Nur genommene Dosen zaehlen. Eine uebersprungene oder noch ausstehende sagt
   // nichts darueber, wann der Koerper zuletzt etwas bekommen hat.
-  let lastTakenAt = null;
+  let lastTakenAt: Date | null = null;
   for (const entry of (Array.isArray(logs) ? logs : [])) {
     if (!entry || entry.status !== 'taken') continue;
     const at = parseLogInstant(entry.taken_at || entry.scheduled_at || entry.created_at);
@@ -289,10 +383,10 @@ export function prnDoseState(med, logs, now = new Date()) {
  * Aufgerundet, weil abgerundet die letzten 59 Sekunden als "0 Min." dastuenden
  * und die Anzeige damit eine Dosis freigaebe, die es noch nicht ist.
  *
- * @param {number} ms
- * @returns {{ hours:number, minutes:number }}
+ * @param ms
+ * @returns
  */
-export function splitRemaining(ms) {
+export function splitRemaining(ms: number): { hours: number; minutes: number } {
   const totalMinutes = Math.max(0, Math.ceil(ms / 60000));
   return { hours: Math.floor(totalMinutes / 60), minutes: totalMinutes % 60 };
 }
@@ -300,12 +394,11 @@ export function splitRemaining(ms) {
 /**
  * Bestands-/Refill-Status eines Medikaments.
  *
- * @param {Object} med - Medikament mit stock_qty, refill_threshold.
- * @returns {{ level:'none'|'ok'|'low'|'out', stock:number|null,
- *             threshold:number|null, below:boolean }}
+ * @param med - Medikament mit stock_qty, refill_threshold.
+ * @returns
  *          level 'none' = kein Bestand erfasst; 'out' = leer; 'low' = <= Schwelle.
  */
-export function refillState(med) {
+export function refillState(med: RefillMedLike | null | undefined): RefillState {
   const rawStock = med && med.stock_qty != null ? Number(med.stock_qty) : null;
   const threshold = med && med.refill_threshold != null && Number.isFinite(Number(med.refill_threshold))
     ? Number(med.refill_threshold)
@@ -333,7 +426,7 @@ export function refillState(med) {
  * `crypto.getRandomValues` statt `crypto.randomUUID`: randomUUID gibt es nur
  * im sicheren Kontext, und Yuvomi laeuft im Heimnetz oft ueber plain HTTP.
  */
-export function randomIdempotencyKey() {
+export function randomIdempotencyKey(): string {
   const bytes = new Uint8Array(16);
   globalThis.crypto.getRandomValues(bytes);
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -344,9 +437,9 @@ export function randomIdempotencyKey() {
  * Netzfehler (Status 0), Zeitueberschreitung, Bremse und Serverfehler: die
  * Anfrage kann angekommen sein, nur die Antwort fehlt. Jede andere Absage ist
  * eindeutig - gebucht wurde nichts, und ein neuer Versuch ist ein neuer Vorgang.
- * @param {{ status?: number }} err
+ * @param err
  */
-export function doseOutcomeUnknown(err) {
+export function doseOutcomeUnknown(err: DoseError | null | undefined): boolean {
   const status = err?.status;
   // 409 "noch in Arbeit": die erste Anfrage mit diesem Schluessel laeuft noch,
   // gebucht ist vielleicht schon. Jede andere 409 ist eindeutig.
@@ -382,21 +475,21 @@ export const DOSE_RETRY_WINDOW_MS = 2 * 60 * 1000;
  *     nicht.
  * Ein Versuch, dessen Anfrage noch laeuft, bleibt in beiden Faellen stehen.
  *
- * @param {{ newKey?: () => string, now?: () => number, retryWindowMs?: number }} [options]
+ * @param options
  */
 export function createDoseAttempts({
   newKey = randomIdempotencyKey, now = () => Date.now(), retryWindowMs = DOSE_RETRY_WINDOW_MS,
-} = {}) {
-  const pending = new Map();
-  const expired = (entry) => entry.failedAt !== null && now() - entry.failedAt > retryWindowMs;
+}: DoseAttemptsOptions = {}) {
+  const pending = new Map<string, DoseAttempt>();
+  const expired = (entry: DoseAttempt): boolean => entry.failedAt !== null && now() - entry.failedAt > retryWindowMs;
   return {
     /**
      * Schluessel und Rumpf fuer diese Aktion - beim Wiederholversuch die alten.
-     * @param {string} actionKey
-     * @param {() => object} buildBody
-     * @param {number | null} [medId]
+     * @param actionKey
+     * @param buildBody
+     * @param medId
      */
-    attempt(actionKey, buildBody, medId = null) {
+    attempt(actionKey: string, buildBody: () => object, medId: number | null = null) {
       let entry = pending.get(actionKey);
       if (!entry || expired(entry)) {
         entry = { key: newKey(), body: buildBody(), failedAt: null, medId };
@@ -406,7 +499,7 @@ export function createDoseAttempts({
       return entry;
     },
     /** Nach der Antwort: vergessen, ausser der Ausgang ist offen. */
-    settle(actionKey, err = null) {
+    settle(actionKey: string, err: DoseError | null = null): void {
       const entry = pending.get(actionKey);
       if (!entry) return;
       if (!err || !doseOutcomeUnknown(err)) pending.delete(actionKey);
@@ -418,15 +511,15 @@ export function createDoseAttempts({
      * der davor scheiterte, ist damit geklaert. Die Ansicht einer anderen Person
      * klaert nichts an diesen Medikamenten.
      */
-    confirmedBy(startedAt, medIds) {
-      const shown = new Set(medIds);
+    confirmedBy(startedAt: number, medIds: Iterable<number | null>): void {
+      const shown = new Set<number | null>(medIds);
       for (const [actionKey, entry] of pending) {
         if (entry.failedAt !== null && entry.failedAt <= startedAt && shown.has(entry.medId)) pending.delete(actionKey);
       }
     },
-    has: (actionKey) => {
+    has: (actionKey: string): boolean => {
       const entry = pending.get(actionKey);
-      return Boolean(entry) && !expired(entry);
+      return Boolean(entry) && !expired(entry!);
     },
   };
 }

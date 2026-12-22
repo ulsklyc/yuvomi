@@ -12,7 +12,7 @@ import { refresh as refreshReminders } from '/reminders.js';
 import { getSelectedUserIds } from '/components/user-multi-select.js';
 import { normalizeTagList, seriesDoneText } from '/utils/task-fields.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { errorSentence, isAlreadyDeleted, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted, loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 import { taskState } from '../state.ts';
 import { readOnly, reminderAccess } from '../access.ts';

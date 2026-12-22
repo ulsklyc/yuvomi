@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { getLocale } from '/i18n.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 import { state, subsState, subsHooks, pageOwner, isCurrentOwner, pendingDeletes } from './state.ts';
 import type { PageOwner, Subscription } from './types.ts';

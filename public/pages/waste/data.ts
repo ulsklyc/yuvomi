@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { todayKey, addLocalDays } from '/shared/date.ts';
 import { closeModal, refocusAfterRender } from '/components/modal.js';
-import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 import { UPCOMING_WINDOW_DAYS } from './constants.ts';
 import { state, wasteHooks } from './state.ts';

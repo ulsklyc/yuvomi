@@ -13,7 +13,7 @@ import { ingredientRowHTML } from '/utils/ingredient-row.js';
 import { scaleQuantityText } from '/utils/scale-quantity.js';
 import { servingsStepperHtml, wireServingsSteppers } from '/utils/servings-stepper.js';
 import { mayWritePath } from '/utils/module-access.ts';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';
 import { state, mealsHooks } from '../state.ts';

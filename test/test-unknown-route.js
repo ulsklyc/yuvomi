@@ -777,7 +777,7 @@ test('ein eingeschaltetes Modul bleibt beim Kaltstart erreichbar', async () => {
 // war so eines - die Route heisst `/health/meds`.
 
 test('jedes woertliche navigate()-Ziel in public/ ist eine Route', async () => {
-  const { HEALTH_ROUTES } = await import('../public/utils/health-tabs.js');
+  const { HEALTH_ROUTES } = await import('../public/utils/health-tabs.ts');
   const { SCHEDULE_ROUTES } = await import('../public/utils/schedule-tabs.js');
 
   const tableStart = routerSrc.indexOf('const ROUTES = [');

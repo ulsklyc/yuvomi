@@ -2,7 +2,7 @@
  * Part of the contacts page; the entry and the order of the parts: contacts/index.ts.
  */
 
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { setSelectionBulk } from '/utils/master-detail.ts';

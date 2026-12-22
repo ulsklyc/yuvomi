@@ -4,7 +4,7 @@
 
 import { reportFieldError } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { showToast } from '/utils/toast-show.js';
 

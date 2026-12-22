@@ -12,7 +12,7 @@ import { rowActionHtml } from '/utils/row-action.js';
 // Wert, es ist nur `hidden`: der Absende-Pfad liest es unveraendert, und kommt
 // ein zweites Mitglied dazu, steht es wieder da.
 
-import { hidesPrivacyControls } from '/utils/household.js';
+import { hidesPrivacyControls } from '/utils/household.ts';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { expiryChipSpec, expiryViewerSpec } from '/shared/document-expiry.ts';
 import { documentStorageBackend, documentThumbKind } from '/utils/document-thumbs.ts';

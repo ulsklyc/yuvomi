@@ -14,7 +14,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { loadErrorSentence } from '/utils/friendly-error.js';
+import { loadErrorSentence } from '/utils/friendly-error.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { mountMasterDetail } from '/utils/master-detail.ts';
 import { showToast } from '/utils/toast-show.js';

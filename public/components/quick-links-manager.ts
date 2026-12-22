@@ -75,7 +75,7 @@ import { openModal, closeModal, captureModalContext, isOwnModalOpen, beginModalO
 import { normalizeQuickLinkUrl, quickLinkHost } from '/shared/quick-link-url.ts';
 import { iconElement } from '/utils/lucide-icons.ts';
 import { sortableSet } from '/utils/sortable.js';
-import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.ts';
 
 /** A tile as GET /api/v1/quick-links answers it (server/routes/quick-links.js). */
 interface QuickLink {

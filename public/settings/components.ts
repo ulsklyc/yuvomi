@@ -4,14 +4,14 @@
  *          helpers return strings, `createSettingRow()` and the `create*()` helpers return DOM
  *          nodes; `bindInstantSwitch()`, `wireFileDropzone()` and `bindDisclosure()` attach behaviour.
  * Dependencies: /i18n.js, /utils/html.ts, /components/toggle-row.ts, /utils/html-attrs.ts,
- *          /utils/form-row.js, /utils/friendly-error.js, /utils/hint-fold.js (re-export).
+ *          /utils/form-row.ts, /utils/friendly-error.ts, /utils/hint-fold.ts (re-export).
  */
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { toggleRowHtml, type ToggleRowOptions } from '/components/toggle-row.ts';
 import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
-import { formRowHtml } from '/utils/form-row.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { formRowHtml } from '/utils/form-row.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 
 /** Anything `appendContent()` writes into a container: a node, or a value that becomes text. */
@@ -77,7 +77,7 @@ export function createDisclosure({
 
 // The explanation with "Mehr dazu" (more about it) has been a shared building block since R24
 // (utils/hint-fold.js); the settings keep importing it from here.
-export { hintFoldHtml } from '/utils/hint-fold.js';
+export { hintFoldHtml } from '/utils/hint-fold.ts';
 
 /**
  * A SWITCH TAKES EFFECT AT ONCE (component canon "Schalter in Einstellungen", re-critique

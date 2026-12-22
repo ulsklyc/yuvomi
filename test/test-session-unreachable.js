@@ -16,7 +16,7 @@ import { createNavigateHarness } from './router-navigate-harness.js';
 import { installMiniDom } from './mini-dom.js';
 
 const { sessionRetryDelay, showSessionUnreachable, showPageUnreachable, isUnreachableFailure, unreachableTitleKey } = await import('../public/utils/session-unreachable.js');
-const { loadErrorSentence } = await import('../public/utils/friendly-error.js');
+const { loadErrorSentence } = await import('../public/utils/friendly-error.ts');
 
 const USER = { id: 1, access_scope: 'family', role: 'admin' };
 

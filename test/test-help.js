@@ -1,5 +1,5 @@
 /**
- * Tests: Help overlay row builder (public/utils/help.js)
+ * Tests: Help overlay row builder (public/utils/help.ts)
  * Fokus: Desktop liefert Tastenkürzel-Zeilen, Touch/Mobile liefert
  *        Klartext-Zeilen mit Icons. Pure Funktion, kein DOM.
  * Ausführen: node test/test-help.js
@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { buildHelpRows } = await import('../public/utils/help.js');
+const { buildHelpRows } = await import('../public/utils/help.ts');
 
 // Minimaler t-Stub: gibt den Key zurück (Vollständigkeit über Key-Präsenz prüfbar)
 const t = (key) => key;

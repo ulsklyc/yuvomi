@@ -19,7 +19,7 @@
  */
 import { t } from '/i18n.js';
 import { emptyStateEl } from '/utils/empty-state.ts';
-import { isServiceWorkerOffline, loadErrorSentence } from '/utils/friendly-error.js';
+import { isServiceWorkerOffline, loadErrorSentence } from '/utils/friendly-error.ts';
 
 /**
  * Wartezeit vor dem naechsten automatischen Versuch, in Millisekunden.

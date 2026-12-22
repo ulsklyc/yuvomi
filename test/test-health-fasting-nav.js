@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { HEALTH_ROUTES, HEALTH_AREAS, isHealthRoute } from '../public/utils/health-tabs.js';
+import { HEALTH_ROUTES, HEALTH_AREAS, isHealthRoute } from '../public/utils/health-tabs.ts';
 import { setPermissions, canUseFasting, clearPermissions } from '../public/permissions.js';
 import { sheet } from './css-cascade.js';
 

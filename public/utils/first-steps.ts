@@ -24,29 +24,58 @@ import { esc } from './html.ts';
 
 const STORAGE_KEY = 'yuvomi-first-steps';
 
+type StorageLike = {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+};
+type FirstStepsState = {
+  active?: boolean;
+  dismissed?: boolean;
+  done?: Record<string, boolean>;
+};
+type FirstStepsUser = { role?: string | null; access_scope?: string | null };
+type FirstStepsDefinition = { id: string; labelKey: string; href: string; icon: string };
+type FirstStepsStep = FirstStepsDefinition & { done: boolean };
+type FirstStepsModel = { steps: FirstStepsStep[]; doneCount: number };
+type FirstStepsOptions = {
+  user?: FirstStepsUser | null;
+  wall?: boolean;
+  memberCount?: number | null;
+  storage?: StorageLike;
+};
+type FirstStepsTranslate = (key: string, params?: object) => string;
+type FirstStepsHandle = { update: (memberCount: number | null) => void };
+type MountFirstStepsOptions = {
+  user?: FirstStepsUser | null;
+  wall?: boolean;
+  before?: Node | null;
+  t?: FirstStepsTranslate;
+  navigate?: (path: string | null) => void;
+};
+
 /** Die drei Schritte, in der Reihenfolge, in der ein neuer Haushalt sie braucht. */
-export const FIRST_STEPS = Object.freeze([
+export const FIRST_STEPS: readonly FirstStepsDefinition[] = Object.freeze([
   { id: 'family', labelKey: 'firstSteps.family', href: '/settings/admin/family', icon: 'users' },
   { id: 'modules', labelKey: 'firstSteps.modules', href: '/settings/modules/active', icon: 'layout-grid' },
   { id: 'region', labelKey: 'firstSteps.region', href: '/settings/personal/appearance', icon: 'globe' },
 ]);
 
-function readState(storage = globalThis.localStorage) {
+function readState(storage: StorageLike | undefined = globalThis.localStorage): FirstStepsState | null {
   try {
     const raw = storage?.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
+    const parsed = raw ? JSON.parse(raw) as FirstStepsState | null : null;
     return parsed && typeof parsed === 'object' ? parsed : null;
   } catch {
     return null;
   }
 }
 
-function writeState(state, storage = globalThis.localStorage) {
+function writeState(state: FirstStepsState, storage: StorageLike | undefined = globalThis.localStorage): void {
   try { storage?.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* privates Fenster: dann eben nicht */ }
 }
 
 /** Nach dem Rundgang: die Karte beginnt (dashboard.js, finish des Rundgangs). */
-export function startFirstSteps(storage) {
+export function startFirstSteps(storage?: StorageLike): void {
   const state = readState(storage);
   if (state?.active || state?.dismissed) return;
   writeState({ active: true, dismissed: false, done: {} }, storage);
@@ -57,30 +86,29 @@ export function startFirstSteps(storage) {
  * "Heute frei" sagen soll (R24, Critique G6 P2-2) - er ist nicht frei, er ist
  * leer.
  */
-export function firstStepsActive(storage) {
+export function firstStepsActive(storage?: StorageLike): boolean {
   const state = readState(storage);
   return Boolean(state?.active && !state.dismissed);
 }
 
 /** Ein Schritt wurde gegangen. */
-export function markFirstStep(id, storage) {
+export function markFirstStep(id: string, storage?: StorageLike): void {
   const state = readState(storage);
   if (!state?.active) return;
   writeState({ ...state, done: { ...state.done, [id]: true } }, storage);
 }
 
 /** Weggeklickt: die Karte kommt nicht wieder. */
-export function dismissFirstSteps(storage) {
+export function dismissFirstSteps(storage?: StorageLike): void {
   writeState({ active: false, dismissed: true, done: readState(storage)?.done ?? {} }, storage);
 }
 
 /**
  * Was die Karte zeigt - oder `null`, wenn sie nicht steht.
  *
- * @param {{ user?: object|null, wall?: boolean, memberCount?: number|null, storage?: Storage }} opts
- * @returns {{ steps: Array<{id:string,labelKey:string,href:string,icon:string,done:boolean}>, doneCount: number }|null}
+ * @param opts
  */
-export function firstStepsModel({ user, wall = false, memberCount = null, storage } = {}) {
+export function firstStepsModel({ user, wall = false, memberCount = null, storage }: FirstStepsOptions = {}): FirstStepsModel | null {
   if (wall || user?.role !== 'admin' || user?.access_scope === 'display') return null;
   const state = readState(storage);
   if (!state?.active || state.dismissed) return null;
@@ -97,7 +125,7 @@ export function firstStepsModel({ user, wall = false, memberCount = null, storag
 }
 
 /** Das Markup der Karte (schon uebersetzt ueber `t`). */
-export function firstStepsHtml(model, t) {
+export function firstStepsHtml(model: FirstStepsModel | null, t: FirstStepsTranslate): string {
   if (!model) return '';
   const rows = model.steps.map((step) => `
       <li>
@@ -129,20 +157,20 @@ export function firstStepsHtml(model, t) {
  * ersten Bild an, damit nichts nachrutscht; `update(memberCount)` setzt nach
  * dem Laden nur den Haken der Mitglieder.
  *
- * @returns {{ update: (memberCount: number|null) => void }}
+ * @returns
  */
-export function mountFirstSteps(host, { user, wall = false, before = null, t, navigate } = {}) {
+export function mountFirstSteps(host: Element | null, { user, wall = false, before = null, t, navigate }: MountFirstStepsOptions = {}): FirstStepsHandle {
   host?.querySelector?.(':scope > .first-steps')?.remove();
-  let el = null;
-  const draw = (memberCount) => {
+  let el: HTMLElement | null = null;
+  const draw = (memberCount: number | null) => {
     const model = firstStepsModel({ user, wall, memberCount });
     if (!model) { el?.remove(); el = null; return; }
-    const html = firstStepsHtml(model, t);
+    const html = firstStepsHtml(model, t!);
     const next = document.createElement('div');
     next.insertAdjacentHTML('beforeend', html);
-    const card = next.firstElementChild;
+    const card = next.firstElementChild as HTMLElement;
     if (el) el.replaceWith(card);
-    else if (before?.parentNode === host) host.insertBefore(card, before);
+    else if (before?.parentNode === host) host!.insertBefore(card, before);
     else host?.prepend?.(card);
     el = card;
     window.lucide?.createIcons({ el: card });
@@ -152,9 +180,9 @@ export function mountFirstSteps(host, { user, wall = false, before = null, t, na
       el = null;
       document.getElementById('main-content')?.focus?.();
     });
-    card.querySelectorAll('[data-first-step]').forEach((link) => link.addEventListener('click', (event) => {
+    card.querySelectorAll<HTMLElement>('[data-first-step]').forEach((link) => link.addEventListener('click', (event) => {
       event.preventDefault();
-      markFirstStep(link.dataset.firstStep);
+      markFirstStep(link.dataset.firstStep!);
       navigate?.(link.getAttribute('href'));
     }));
   };

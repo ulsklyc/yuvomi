@@ -15,7 +15,13 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 
-export function hintFoldHtml({ lead = '', moreHtml, className = '' }) {
+interface HintFoldOptions {
+  lead?: string;
+  moreHtml: string;
+  className?: string;
+}
+
+export function hintFoldHtml({ lead = '', moreHtml, className = '' }: HintFoldOptions): string {
   return `
     <div class="settings-hint-fold${className ? ` ${esc(className)}` : ''}">
       ${lead ? `<p class="form-hint">${esc(lead)}</p>` : ''}

@@ -11,7 +11,7 @@ import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { renderKitchenTabsBar, setKitchenTabsTrailing } from '/utils/kitchen-tabs.ts';
 import { todayKey } from '/shared/date.ts';
-import { findPageFab } from '/utils/fab.js';
+import { findPageFab } from '/utils/fab.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { state, mealsState, mealsHooks } from './state.ts';
 import { getWeekStartOf } from './common.ts';

@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { draw, fieldDefault, imageSource } from '/utils/lit-draw.ts';
 import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 import { setHtml } from '../common.ts';
 

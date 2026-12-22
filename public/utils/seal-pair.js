@@ -26,7 +26,7 @@
 
 import { esc } from '/utils/html.ts';
 import { compactInitials } from '/utils/initials.js';
-import { isSoloHousehold } from '/utils/household.js';
+import { isSoloHousehold } from '/utils/household.ts';
 import { getReadableTextColor, safeHexColor } from '/utils/color.ts';
 
 /**

@@ -3,9 +3,9 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
-import { VITAL_METRICS } from '/utils/health-vitals.js';
+import { VITAL_METRICS } from '/utils/health-vitals.ts';
 import { canUseFasting } from '/permissions.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 
 /**
  * Die Bereiche, deren Standard-Sichtbarkeit hier gewaehlt wird (#958).

@@ -75,7 +75,7 @@ const { setPermissions } = await import('../public/permissions.js');
 const { __test: page } = await import('../public/pages/recipes/index.ts');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 const crop = await import('../public/utils/avatar-crop.ts');
-const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 // Der Stub des Loaders: nur der Pfad der App fuehrt zu ihm, und den kennt tsc nicht.
 const MODAL = '/components/modal.js';
 const { openModal } = await import(MODAL);

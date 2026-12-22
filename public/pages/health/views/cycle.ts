@@ -10,7 +10,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { toLocalDateKey, parseLocalDateKey, todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
-import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
+import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { predictCycle, pmsWindow } from '/shared/health-cycle.js';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';

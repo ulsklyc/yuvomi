@@ -865,7 +865,7 @@ for (const [name, err, satz, laedt] of [
 // -------------------------------------------------------------------------
 
 test('reportError: jeder Abfuhr-Grund ergibt seinen Satz, und genau die "gibt es nicht mehr" laden nach', async () => {
-  const { CASE_MESSAGES, CASE_PARAMS, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+  const { CASE_MESSAGES, CASE_PARAMS, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
   // Jeder Grund, dessen Satz ein Abfuhr-Satz ist - auch die drei ohne Praefix.
   const gruende = [...CASE_MESSAGES].filter(([, key]) => key.startsWith('waste.')).map(([reason]) => reason);
   assert.ok(gruende.length >= 40, `nur ${gruende.length} Gruende gelesen`);

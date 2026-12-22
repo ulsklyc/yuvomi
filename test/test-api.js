@@ -851,7 +851,7 @@ test('jede 403 mit eigener Auskunft traegt ihren reason', () => {
 // Die dritte Liste ist die offene Rechnung, nicht der Normalfall: ein neuer
 // Grund am Server macht diesen Test rot, bis er in einer der drei steht.
 
-const { REFUSAL_MESSAGES } = await import('../public/utils/friendly-error.js');
+const { REFUSAL_MESSAGES } = await import('../public/utils/friendly-error.ts');
 const publicSource = (rel) => readFileSync(new URL(`../public/${rel}`, import.meta.url), 'utf8');
 
 // Grund -> Datei unter public/, die ihn liest.

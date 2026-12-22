@@ -19,25 +19,36 @@ import { getReadableTextColor, safeHexColor } from '/utils/color.ts';
 // dieselbe Bauart wie der Rezepte-Quellenfilter. Ein Haushalt mit nur einer
 // sichtbaren Person bekommt keinen Umschalter: die eigene Ansicht ist die
 // einzige, und ein Menue mit einem Eintrag waere Chrome ohne Auskunft.
-export function personSwitcherMarkup(members, activeId, meId, { menuId, label }) {
+interface SwitcherMember {
+  id: number;
+  display_name: string;
+  avatar_color?: string | null;
+}
+
+interface PersonSwitcherOptions {
+  menuId: string;
+  label: string;
+}
+
+export function personSwitcherMarkup(members: SwitcherMember[] | null | undefined, activeId: number | null | undefined, meId: number | null | undefined, { menuId, label }: PersonSwitcherOptions): string {
   const list = members || [];
   if (list.length <= 1) return '';
-  const nameOf = (m) => (m.id === meId
+  const nameOf = (m: SwitcherMember) => (m.id === meId
     ? `${m.display_name} · ${t('health.vitals.you')}`
     : m.display_name);
-  const colorOf = (m) => safeHexColor(m.avatar_color, null);
-  const dotOf = (m) => `<span class="health-person-chip__dot" aria-hidden="true"
+  const colorOf = (m: SwitcherMember) => safeHexColor(m.avatar_color, null);
+  const dotOf = (m: SwitcherMember) => `<span class="health-person-chip__dot" aria-hidden="true"
           style="background:${colorOf(m) || 'var(--module-health)'}"></span>`;
   // Am Knopf traegt der Punkt die Initialen: im Seitenkopf des Telefons waechst
   // er zum Gesicht (health.css, R23). Ohne Farbe bleibt die Schrift die des
   // Moduls auf seiner Toenung.
-  const faceOf = (m) => `<span class="health-person-chip__dot" aria-hidden="true"
+  const faceOf = (m: SwitcherMember) => `<span class="health-person-chip__dot" aria-hidden="true"
           style="background:${colorOf(m) || 'var(--module-health)'}${colorOf(m) ? `;color:${getReadableTextColor(colorOf(m))}` : ''}"><span class="health-person-chip__initials">${esc(initials(m.display_name, '?'))}</span></span>`;
-  const active = list.find((m) => m.id === activeId) ?? list[0];
+  const active = list.find((m: SwitcherMember) => m.id === activeId) ?? list[0];
   // „ICH" ZUERST (R24, Critique G5 P3-1): die Mitgliederliste kam in
   // Haushaltsreihenfolge, die eigene Ansicht stand zuletzt - sie ist die,
   // zu der man am haeufigsten zurueckkehrt.
-  const ordered = [...list.filter((m) => m.id === meId), ...list.filter((m) => m.id !== meId)];
+  const ordered = [...list.filter((m: SwitcherMember) => m.id === meId), ...list.filter((m: SwitcherMember) => m.id !== meId)];
   return `
     <div class="health-person-switcher">
       <button type="button" class="health-person-switcher__trigger popover-menu__trigger"
@@ -48,7 +59,7 @@ export function personSwitcherMarkup(members, activeId, meId, { menuId, label })
         <i data-lucide="chevron-down" class="icon-sm health-person-switcher__chevron" aria-hidden="true"></i>
       </button>
       <div class="popover-menu" id="${esc(menuId)}" popover role="menu" aria-label="${esc(label)}">
-        ${ordered.map((m) => `
+        ${ordered.map((m: SwitcherMember) => `
           <button type="button" role="menuitemradio" aria-checked="${m.id === activeId}"
                   class="popover-menu__item" data-person-id="${esc(m.id)}">
             <i data-lucide="check" class="icon-md popover-menu__item-check${m.id === activeId ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>
@@ -81,8 +92,8 @@ function whoSeesItem() {
 }
 
 /** Faengt den Klick auf "Wer sieht das?" ab: Navigation in der App statt Neuladen. */
-export function wireWhoSees(root) {
-  root?.querySelector('[data-health-who]')?.addEventListener('click', (event) => {
+export function wireWhoSees(root: HTMLElement | null): void {
+  root?.querySelector<HTMLElement>('[data-health-who]')?.addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
     event.preventDefault();
     globalThis.window?.yuvomi?.navigate?.(WHO_SEES_HREF);

@@ -13,10 +13,9 @@
  * Monate -> die freundlichste Eingabe-Darstellung: ein glattes Vielfaches von
  * 12 wird als Jahre gezeigt (120 -> "10 Jahre"), alles andere bleibt in
  * Monaten (18 -> "18 Monate") statt krumme Bruchjahre zu erzeugen.
- * @param {number|null} months
- * @returns {{ value: number|string, unit: 'months'|'years' }}
+ * @param months
  */
-export function intervalMonthsToInput(months) {
+export function intervalMonthsToInput(months: number | string | null | undefined): { value: number | string; unit: 'months' | 'years' } {
   if (months == null || months === '') return { value: '', unit: 'months' };
   const n = Number(months);
   if (Number.isFinite(n) && n > 0 && n % 12 === 0) return { value: n / 12, unit: 'years' };
@@ -25,11 +24,11 @@ export function intervalMonthsToInput(months) {
 
 /**
  * Die Formulareingabe zurück in Monate - so, wie der Server es speichert.
- * @param {string|number} value
- * @param {'months'|'years'} unit
- * @returns {number|null} - null = nichts eingegeben, NaN = keine gültige Zahl
+ * @param value
+ * @param unit
+ * @returns - null = nichts eingegeben, NaN = keine gültige Zahl
  */
-export function intervalInputToMonths(value, unit) {
+export function intervalInputToMonths(value: string | number | null | undefined, unit: 'months' | 'years'): number | null {
   if (value === '' || value == null) return null;
   const n = Number(value);
   if (!Number.isFinite(n)) return NaN;

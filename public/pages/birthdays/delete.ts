@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { collapseRow } from '/utils/list-motion.ts';

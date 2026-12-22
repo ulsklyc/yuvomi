@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 import { scheduleUndoableDelete, collapseOut, expandIn } from '/utils/ux.js';
 import { pantryMod, pantryHooks, state, pendingDeletes, pendingProductDeletes } from './state.ts';

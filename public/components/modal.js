@@ -32,7 +32,7 @@ import { pushOverlay, dropOverlay, isOverlayOpen } from '/utils/overlay-history.
 import { wireSheetDrag } from '/utils/sheet-drag.js';
 import { iconElement } from '/utils/lucide-icons.ts';
 import { durationToken, easingToken, isImeComposing } from '/utils/ux.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { reportFieldError } from '/components/form-feedback.ts';
 import {
   FOCUSABLE, firstEntryField, focusRestoreTarget, focusWithFallback, forgetRestore,

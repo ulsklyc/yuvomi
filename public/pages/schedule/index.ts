@@ -3,7 +3,7 @@ import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
-import { createPageFab } from '/utils/fab.js';
+import { createPageFab } from '/utils/fab.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
 import { wireScrollFade } from '/utils/ux.js';
 import { wireTablist } from '/utils/tablist.js';

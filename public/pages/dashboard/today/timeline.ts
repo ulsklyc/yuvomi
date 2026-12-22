@@ -4,7 +4,7 @@ import type { TemplateResult } from 'lit-html';
 import { safeUrl } from '/utils/safe-url.ts';
 import { zonedTimeKey, zonedDateKey } from '/shared/timezone.ts';
 import { sharedSurname, renderAvatarStack } from '/components/user-multi-select.js';
-import { isSoloHousehold } from '/utils/household.js';
+import { isSoloHousehold } from '/utils/household.ts';
 import { toggleRegion } from '/utils/ux.js';
 import { swapContent } from '/utils/content-swap.ts';
 import { MODULE_ICON } from '/nav-icons.js';

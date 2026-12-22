@@ -8,7 +8,7 @@ import { openModal as openSharedModal, closeModal, refocusAfterRender, captureMo
 import { t, getLocale } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.js';
 import { taskHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';

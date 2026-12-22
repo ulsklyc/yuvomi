@@ -14,7 +14,7 @@ import { refresh as refreshReminders } from '/reminders.js';
 import { naiveUtc } from '/utils/reminder-offset.js';
 import { getSelectedUserIds } from '/components/user-multi-select.js';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
-import { isGone } from '/utils/friendly-error.js';
+import { isGone } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { calHooks, state } from './state.ts';
 import type { CalendarEvent } from './state.ts';

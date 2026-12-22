@@ -11,7 +11,7 @@ import { periodStepperHtml } from '/utils/period-stepper.js';
 import { swapRegion } from '/utils/content-swap.ts';
 import { wireTablist } from '/utils/tablist.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
-import { filterButtonHtml } from '/utils/filter-sheet.js';
+import { filterButtonHtml } from '/utils/filter-sheet.ts';
 import { attachSegmentIndicator, afterGlideStart } from '/utils/segment-indicator.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { dateText } from '/utils/date-format.ts';

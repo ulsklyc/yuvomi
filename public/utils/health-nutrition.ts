@@ -55,11 +55,10 @@ export const MEAL_TYPES = Object.freeze(['breakfast', 'lunch', 'dinner', 'snack'
  * Wer `target` mit `if (!target)` prueft, wirft die ersten beiden Faelle
  * zusammen - genau davor steht diese Funktion.
  *
- * @param {number} value
- * @param {number|null|undefined} target
- * @returns {{ hasTarget: boolean, ratio: number, over: boolean }}
+ * @param value
+ * @param target
  */
-export function nutrientProgress(value, target) {
+export function nutrientProgress(value: number, target: number | null | undefined): { hasTarget: boolean; ratio: number; over: boolean } {
   if (target === null || target === undefined) return { hasTarget: false, ratio: 0, over: false };
   const current = Number(value) || 0;
   const goal = Number(target);

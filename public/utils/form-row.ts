@@ -53,25 +53,56 @@
 
 import { esc } from '/utils/html.ts';
 
-function attrsHtml(attrs) {
+type AttrValue = string | number | boolean | null | undefined;
+type AttrMap = Record<string, AttrValue>;
+type FormRowsOptions = { className?: string; attrs?: AttrMap };
+type FormRowOptions = {
+  label?: string;
+  labelFor?: string | null;
+  labelId?: string | null;
+  labelExtra?: string;
+  description?: string;
+  descriptionId?: string | null;
+  control?: string;
+  extra?: string;
+  stacked?: boolean;
+  wide?: boolean;
+  field?: boolean;
+  variant?: string;
+  className?: string;
+  attrs?: AttrMap;
+};
+type FormCompositeInput = {
+  id: string;
+  label?: string;
+  value?: string | number | null;
+  placeholder?: string | number | null;
+  suffix?: string;
+  suffixIsLabel?: boolean;
+  attrs?: AttrMap;
+  separator?: undefined;
+};
+type FormCompositePart = FormCompositeInput | { separator: string };
+type FormCompositeOptions = { labelledBy?: string; parts?: FormCompositePart[]; unit?: string; className?: string };
+
+function attrsHtml(attrs: AttrMap | null | undefined): string {
   return Object.entries(attrs ?? {})
     .filter(([, value]) => value !== false && value != null)
     .map(([name, value]) => (value === true ? ` ${name}` : ` ${name}="${esc(String(value))}"`))
     .join('');
 }
 
-const classes = (...names) => names.filter(Boolean).join(' ');
+const classes = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).join(' ');
 
 /**
  * Der Traeger: Zeilen untereinander, Haarlinie dazwischen.
  *
- * @param {string|string[]} rows  Markup der Zeilen (`formRowHtml`, `toggleRowHtml`)
- * @param {object} [options]
- * @param {string} [options.className]
- * @param {Record<string, string|number|boolean|null>} [options.attrs]
- * @returns {string}
+ * @param rows  Markup der Zeilen (`formRowHtml`, `toggleRowHtml`)
+ * @param [options]
+ * @param [options.className]
+ * @param [options.attrs]
  */
-export function formRowsHtml(rows, { className = '', attrs = {} } = {}) {
+export function formRowsHtml(rows: string | string[], { className = '', attrs = {} }: FormRowsOptions = {}): string {
   const body = Array.isArray(rows) ? rows.filter(Boolean).join('') : String(rows ?? '');
   return `<div class="${classes('form-rows', className)}"${attrsHtml(attrs)}>${body}</div>`;
 }
@@ -79,24 +110,23 @@ export function formRowsHtml(rows, { className = '', attrs = {} } = {}) {
 /**
  * Die Zeile: Etikett links, Bedienelement rechts.
  *
- * @param {object} options
- * @param {string} options.label
- * @param {string|null} [options.labelFor]  id des Bedienelements - dann ist das Etikett ein `<label for>`
- * @param {string|null} [options.labelId]   id am Etikett, fuer `aria-labelledby` einer Gruppe
- * @param {string} [options.labelExtra]     Markup hinter dem Etikett (Pflichtstern) - Markup des Aufrufers
- * @param {string} [options.description]    Sekundaerzeile, betrifft nur diese Zeile
- * @param {string|null} [options.descriptionId]
- * @param {string} [options.control]        Markup des Bedienelements
- * @param {string} [options.extra]          Markup unter dem Text (Fehlerzeile, Zusatzhinweis)
- * @param {boolean} [options.stacked]       Bedienelement UNTER dem Text (Segmente, Chip-Gruppen)
- * @param {boolean} [options.wide]          breites Bedienelement (Datum mit Uhrzeit): stapelt schon unter 26rem
- * @param {boolean} [options.field]         die Zeile ist die Fehlergruppe ihres Feldes (`.form-field`,
+ * @param options
+ * @param options.label
+ * @param [options.labelFor]  id des Bedienelements - dann ist das Etikett ein `<label for>`
+ * @param [options.labelId]   id am Etikett, fuer `aria-labelledby` einer Gruppe
+ * @param [options.labelExtra]     Markup hinter dem Etikett (Pflichtstern) - Markup des Aufrufers
+ * @param [options.description]    Sekundaerzeile, betrifft nur diese Zeile
+ * @param [options.descriptionId]
+ * @param [options.control]        Markup des Bedienelements
+ * @param [options.extra]          Markup unter dem Text (Fehlerzeile, Zusatzhinweis)
+ * @param [options.stacked]       Bedienelement UNTER dem Text (Segmente, Chip-Gruppen)
+ * @param [options.wide]          breites Bedienelement (Datum mit Uhrzeit): stapelt schon unter 26rem
+ * @param [options.field]         die Zeile ist die Fehlergruppe ihres Feldes (`.form-field`,
  *                                          components/modal.js `reportFieldError`) - Standard in Dialogen
- * @param {string} [options.variant]        zweite Klassenfamilie NEBEN `form-row`, z. B.
+ * @param [options.variant]        zweite Klassenfamilie NEBEN `form-row`, z. B.
  *                                          `settings-setting-row` (settings/components.ts)
- * @param {string} [options.className]
- * @param {Record<string, string|number|boolean|null>} [options.attrs]
- * @returns {string}
+ * @param [options.className]
+ * @param [options.attrs]
  */
 export function formRowHtml({
   label,
@@ -113,10 +143,10 @@ export function formRowHtml({
   variant = '',
   className = '',
   attrs = {},
-} = {}) {
+}: FormRowOptions = {}): string {
   // Die Variante steht VORN: ihre Klasse ist der Name, unter dem das Blatt die
   // Zeile schon kennt (`.settings-setting-row`); `form-row` kommt dazu.
-  const part = (name) => classes(variant && `${variant}${name}`, `form-row${name}`);
+  const part = (name: string) => classes(variant && `${variant}${name}`, `form-row${name}`);
   const rowClass = classes(
     variant,
     variant && stacked && `${variant}--stacked`,
@@ -147,24 +177,19 @@ export function formRowHtml({
  * was die Seite liest (`#vital-sys`, `#vital-dia`), aendert sich nicht. Die
  * Gruppe heisst wie die Zeile (`labelledBy`).
  *
- * @param {object} options
- * @param {string} [options.labelledBy]  id des Zeilenetiketts - macht aus dem Paar eine benannte Gruppe
- * @param {Array<
- *   { id: string, label?: string, value?: string|number|null, placeholder?: string|number|null,
- *     suffix?: string, suffixIsLabel?: boolean, attrs?: Record<string, string|number|boolean|null> }
- *   | { separator: string }
- * >} options.parts
+ * @param options
+ * @param [options.labelledBy]  id des Zeilenetiketts - macht aus dem Paar eine benannte Gruppe
+ * @param options.parts
  *        `label` ist der zugaengliche Name des Teilfelds; ohne `label` traegt
  *        das Zeilenetikett ihn (`labelFor` der Zeile). `suffix` steht als
  *        Einheit dahinter und beschreibt das Feld (`aria-describedby`); mit
  *        `suffixIsLabel` IST der Suffix das sichtbare Etikett (`<label for>`,
  *        "Stunden") und `label` entfaellt als `aria-label`.
- * @param {string} [options.unit]      Einheit hinter dem ganzen Paar ("mmHg")
- * @param {string} [options.className]
- * @returns {string}
+ * @param [options.unit]      Einheit hinter dem ganzen Paar ("mmHg")
+ * @param [options.className]
  */
-export function formCompositeHtml({ labelledBy, parts = [], unit = '', className = '' } = {}) {
-  const inputs = parts.filter((part) => part && !part.separator);
+export function formCompositeHtml({ labelledBy, parts = [], unit = '', className = '' }: FormCompositeOptions = {}): string {
+  const inputs = parts.filter((part): part is FormCompositeInput => part && !part.separator);
   const unitId = unit && inputs.length ? `${inputs[inputs.length - 1].id}-unit` : null;
   const body = parts.filter(Boolean).map((part) => {
     if (part.separator != null) {

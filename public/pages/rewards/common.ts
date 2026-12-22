@@ -14,7 +14,7 @@ import { draw, foreign, lazyImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { isNavModuleReadOnly } from '/permissions.js';
 import { nextRewardGoal } from '/utils/reward-goal.js';
-import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { state } from './state.ts';
 import type { ApiErrorLike, AvatarFields, EmptyStateAction, RewardItem, RewardMember } from './types.ts';
 
