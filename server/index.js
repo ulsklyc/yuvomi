@@ -269,7 +269,7 @@ app.use('/api/', (req, res, next) => {
 // sie bekommen deshalb einen eigenen, groesseren Topf (`imageLimiter`). Ein
 // 429 dort kostet ein Vorschaubild (der Platzhalter springt ein), nie die
 // Navigation. Die Anmelde-Limiter in server/auth.js bleiben, wie sie sind.
-const IMAGE_READ_PATH = /^\/v1\/(?:recipes\/\d+\/(?:image|provider-thumbnail)|people\/\d+\/avatar|contacts\/\d+\/photo)\/?$/i;
+const IMAGE_READ_PATH = /^\/v1\/(?:recipes\/\d+\/(?:image|provider-thumbnail)|people\/\d+\/avatar|contacts\/\d+\/photo|documents\/\d+\/thumbnail)\/?$/i;
 function isImageRead(req) {
   return (req.method === 'GET' || req.method === 'HEAD') && IMAGE_READ_PATH.test(req.path);
 }

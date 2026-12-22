@@ -1077,7 +1077,8 @@ which every route answered `429`. The address now carries `?v=` with the recipe'
 `private, no-cache` with an ETag derived from recipe, account and version, so `If-None-Match`
 answers `304` without asking the provider; errors keep `no-store`. Never `max-age`: a cached image
 would survive a sign-out in the same browser without passing `requireAuth`. `GET`/`HEAD` of
-`/recipes/:id/image`, `/recipes/:id/provider-thumbnail` and `/people/:id/avatar` count against an
+`/recipes/:id/image`, `/recipes/:id/provider-thumbnail`, `/people/:id/avatar`,
+`/contacts/:id/photo` and `/documents/:id/thumbnail` count against an
 own `imageLimiter` (1200 per minute and address, `server/index.js`) instead of the general one. List
 thumbnails set `loading="lazy"` before `src`, which WebKit and Firefox need to load them lazily.
 
@@ -3414,6 +3415,19 @@ visibility-enforced) and the link picker previews DMS hits before linking
 adapter's thumbnail (Paperless `/thumb/`; providers without one degrade to the category glyph),
 serve only a raster-image allowlist (`png/jpeg/webp/gif`, no SVG) with `nosniff` and a strict CSP,
 and the client falls back to the icon when no thumbnail can be generated. (v1.32.0)
+
+**Google Drive thumbnails in the grid (#2061).** A grid card of an image or PDF stored in Google
+Drive shows Drive's own thumbnail through the same `GET /documents/:id/thumbnail`; the file is not
+read. The card loads it like a local preview (only near the viewport, two at a time, one try per
+page). The server asks Drive for `thumbnailLink` on every call and never stores or logs it. It
+requests the link (at 640 px) only over https from `lh<n>.googleusercontent.com`,
+`lh<n>.google.com`, `drive.google.com` or `docs.google.com`, checks every redirect the same way
+before following it, sends the access token to nothing else, and passes on only a PNG, JPEG, WebP
+or GIF of at most 2 MB whose bytes match its type. The answer is `private, no-cache` with an ETag
+from the document row and the day, so `304` costs no call to Google, every use passes the
+visibility check, and a file replaced in Drive itself shows its new picture within a day. Without a
+thumbnail (none yet, revoked grant, quota) the card keeps its category glyph. WebDAV documents have
+no grid thumbnail.
 
 In the link picker the preview is rendered page-shaped (72×96, top-anchored crop) so the header of
 the document stays readable, and selecting it opens a full-size preview layered over the picker with

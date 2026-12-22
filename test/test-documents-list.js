@@ -1099,6 +1099,21 @@ test('in der Karte steht die Glyphe als Platzhalter vor dem Vorschaubild - lokal
   });
 });
 
+test('im Raster bekommen Drive-Bilder und -PDFs eine Vorschau wie lokale, WebDAV bleibt bei der Glyphe (#2061)', async () => {
+  const stored = (/** @type {Record<string, unknown>} */ over) => documentRow({ storage_provider: 'external', ...over });
+  const drive = stored({ id: 7, name: 'Scan', original_name: 's.pdf', storage_backend: 'google_drive' });
+  const text = stored({ id: 8, name: 'Notiz', original_name: 'n.txt', mime_type: 'text/plain', storage_backend: 'google_drive' });
+  const dav = stored({ id: 9, name: 'Plan', original_name: 'p.pdf', storage_backend: 'webdav' });
+  await withDocuments({ documents: [drive, text, dav] }, async (page) => {
+    await page.tap('.documents-view-toggle__btn[data-view="grid"]');
+    const media = (/** @type {number} */ id) => /** @type {FakeEl} */ (page.container.querySelector(`.document-card[data-id="${id}"] .document-card__media`));
+    assert.deepEqual([7, 8, 9].map((id) => media(id).hasAttribute('data-local-thumb')), [true, false, false]);
+    assert.ok(media(7).querySelector('.document-thumb__glyph[data-thumb-icon]'), 'die Glyphe, bis das Bild da ist');
+    assert.equal(page.container.querySelector('.document-card__media img'), null, 'kein <img>, das selbst eine Route anfragt');
+    await page.tap('.documents-view-toggle__btn[data-view="list"]');
+  });
+});
+
 test('Kategorie- und Fristen-Chip tragen ihre Wahl aus der Vorlage, der Ordner-Chip nennt Ordner und Kategorie', async () => {
   const expiring = documentRow({ id: 9, name: 'Ausweis', original_name: 'aw.pdf', category: 'insurance', folder_id: 10, folder_name: 'Versicherungen', expires_at: '2026-10-01' });
   await withDocuments({ documents: [...DOCS, expiring], folders: FOLDERS, now: '2026-09-25T10:00:00' }, async (page) => {

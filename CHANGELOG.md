@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Documents stored in Google Drive show a thumbnail in the grid** (#2061). Images and PDFs use
+  the picture Drive itself keeps, so no file is downloaded to draw the cards. A file without one
+  keeps its icon. Documents on WebDAV look as before. `GET /documents/{id}/thumbnail` now answers
+  for Drive documents, and thumbnail requests no longer count against the general API rate limit.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added

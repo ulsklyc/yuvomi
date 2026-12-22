@@ -6,8 +6,10 @@
  *          registerDocumentRoutes are called by index.ts on the one router.
  */
 
+import { createHash } from 'node:crypto';
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
+import { fetchThumbnail as fetchDriveThumbnail } from '../../services/google-drive-storage.js';
 import { assertGatesNow, RefusedNowError } from '../../middleware/gate-now.js';
 import { str, date as validateDate, num, collectErrors, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
@@ -335,14 +337,51 @@ async function resolveDmsThumbnail(account: any, storageKey: string) {
 }
 
 // no-store wie beim Viewer: ein Vorschaubild zeigt die erste Seite eines
-// Dokuments, und der Browser-Cache ueberlebt das Abmelden.
-function sendThumbnail(res: any, thumb: { buffer: Buffer; mime: string }) {
+// Dokuments, und der Browser-Cache ueberlebt das Abmelden. Drive ist die
+// Ausnahme, siehe sendDriveThumbnail().
+function sendThumbnail(res: any, thumb: { buffer: Buffer; mime: string }, cacheControl = 'no-store') {
   res.setHeader('Content-Type', thumb.mime);
   res.setHeader('Content-Length', String(thumb.buffer.length));
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', cacheControl);
   res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
   res.end(thumb.buffer);
+}
+
+/**
+ * Drive's own thumbnail (#2061). Cacheable like the recipe pictures (#2048):
+ * `private, no-cache`, so every use comes back through sign-in and the
+ * visibility check before a 304, and no other account is served the copy.
+ *
+ * THE ETAG COMES FROM THE ROW, not from the bytes, so a 304 costs no call to
+ * Google. The row changes with every edit here; a file replaced in Drive
+ * itself does not touch it, so the day is part of the tag and such a picture
+ * is at most a day old.
+ */
+async function sendDriveThumbnail(req: any, res: any, doc: any) {
+  const day = Math.floor(Date.now() / 86_400_000);
+  const etag = `"${createHash('sha256').update(`${doc.id}|${doc.storage_key}|${doc.updated_at}|${day}`).digest('hex').slice(0, 32)}"`;
+  const cacheControl = 'private, no-cache';
+  if (req.get('If-None-Match') === etag) {
+    res.setHeader('Cache-Control', cacheControl);
+    res.setHeader('ETag', etag);
+    return res.status(304).end();
+  }
+  let thumb = null;
+  try {
+    thumb = await fetchDriveThumbnail(db.get(), doc.storage_key);
+  } catch (err: any) {
+    // Not connected is one more way of having no thumbnail.
+    if (err?.storageCode !== 'DOCUMENT_STORAGE_NOT_CONFIGURED') {
+      // Only the status or code: a Google client error carries the request,
+      // token included, and the link is a capability URL.
+      log.warn(`Drive thumbnail of document ${doc.id} failed (${err?.status ?? err?.response?.status ?? err?.code ?? err?.name})`);
+      return res.status(502).json({ error: 'Failed to load thumbnail.', code: 502 });
+    }
+  }
+  if (!thumb) return res.status(415).json({ error: 'Thumbnail not available for this document.', code: 415 });
+  res.setHeader('ETag', etag);
+  sendThumbnail(res, thumb, cacheControl);
 }
 
 /**
@@ -722,11 +761,14 @@ function registerDocumentUpdateRoutes(router: any) {
 }
 
 function registerDocumentFileRoutes(router: any) {
-  router.get('/:id/thumbnail', validateRequest(), async (req: any, res: any) => {
+  // The Drive branch loads the Google client, whose `tokens` listener stores a
+  // renewed token after the await (#1551): the same restore rule as below.
+  router.get('/:id/thumbnail', refuseWhileRestoring, validateRequest(), async (req: any, res: any) => {
     try {
       const id = pathId(req);
       const doc = getVisibleDocument(id, req, true);
       if (!doc) return res.status(404).json({ error: 'Document not found.', code: 404 });
+      if (doc.storage_backend === 'google_drive') return await sendDriveThumbnail(req, res, doc);
       if (doc.storage_backend !== 'dms') {
         return res.status(415).json({ error: 'Thumbnail not available for this document.', code: 415 });
       }
