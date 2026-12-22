@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "Hendelsene flyttes til standardkalenderen, og eksportlenken slutter å virke.",
         "localCalendarDeleteDetailIcloud": "Hendelsene flyttes til standardkalenderen og lastes deretter opp til iCloud via Apple Kalender. Eksportlenken slutter å virke.",
         "localCalendarDeleteEventsLabel": "Slett også hendelsene",
+        "localCalendarDeleteKeptHint": "Hendelser du ikke har lov til å slette, flyttes i stedet til standardkalenderen.",
         "localCalendarDeleteMoveLabel": "Flytt dem til",
         "localCalendarDeleteExportNote": "Eksportlenken vil da ikke fungere lenger.",
         "localCalendarDeleteIcloudHint": "Hendelser som flyttes til standardkalenderen, lastes også opp til iCloud via Apple Calendar.",

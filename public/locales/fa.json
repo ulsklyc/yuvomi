@@ -1305,6 +1305,7 @@
         "localCalendarDeleteDetail": "رویدادهای این تقویم به تقویم پیش‌فرض منتقل می‌شوند و پیوند خروجی آن دیگر کار نخواهد کرد.",
         "localCalendarDeleteDetailIcloud": "رویدادهای این تقویم به تقویم پیش‌فرض منتقل می‌شوند و سپس از طریق Apple Calendar در iCloud بارگذاری می‌شوند. پیوند خروجی آن دیگر کار نخواهد کرد.",
         "localCalendarDeleteEventsLabel": "رویدادها را هم حذف کن",
+        "localCalendarDeleteKeptHint": "رویدادهایی که اجازه حذف آن‌ها را ندارید، به‌جای حذف به تقویم پیش‌فرض منتقل می‌شوند.",
         "localCalendarDeleteMoveLabel": "انتقال آن‌ها به",
         "localCalendarDeleteExportNote": "پیوند خروجی آن دیگر کار نخواهد کرد.",
         "localCalendarDeleteIcloudHint": "رویدادهایی که به تقویم پیش‌فرض منتقل می‌شوند، از طریق Apple Calendar در آیکلود هم بارگذاری می‌شوند.",

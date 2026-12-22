@@ -1286,6 +1286,7 @@
         "localCalendarDeleteDetail": "このカレンダーの予定は既定のカレンダーへ移動し、エクスポートリンクは使えなくなります。",
         "localCalendarDeleteDetailIcloud": "このカレンダーの予定は既定のカレンダーへ移動し、その後 Apple カレンダー経由で iCloud にアップロードされます。エクスポートリンクは使えなくなります。",
         "localCalendarDeleteEventsLabel": "イベントも削除する",
+        "localCalendarDeleteKeptHint": "削除する権限のない予定は、代わりに既定のカレンダーへ移動します。",
         "localCalendarDeleteMoveLabel": "移動先",
         "localCalendarDeleteExportNote": "そのエクスポートリンクは機能しなくなります。",
         "localCalendarDeleteIcloudHint": "既定のカレンダーに移動した予定は、Apple Calendar を通じてiCloudにもアップロードされます。",

@@ -539,7 +539,7 @@
 ["schemas LocalCalendarCreateInput","fdbd161d11b6af4b8e9bb7696ab05e14fa4ef6a9b197fa6866aa10f49b75d7c8"],
 ["schemas LocalCalendarReorderInput","c0055ca50d0117fe7c1eaa48a2d524b236df09d5cc031afecf26f5e7493dda6e"],
 ["schemas LocalCalendarUpdateInput","c574d499c54ee79694fc150378d632d84be552b984e16c054dad13d1d42013aa"],
-["schemas LocalCalendarDeleteInput","40962f0920ff05d40af36366023625b29e8c4b1dee7d2f42dde5f1c6d2f38ac5"],
+["schemas LocalCalendarDeleteInput","dad96e6a09177c6b1c50ce252714b05511a85fd2355f716fb27aae18116ae8cf"],
 ["schemas IcsSubscriptionCreateInput","d301006a6aefecbe3918a8780b7073027fa748099c437613f7ecd8fe6f8be1f1"],
 ["schemas IcsSubscriptionUpdateInput","3223093c4fba499434a9c121e87d0e5869524e423444dac51e7baa61904300fa"],
 ["schemas CalendarFeedOptionsInput","ed2b766cab92682412eeeca11770ae0bfad521dc675945e3289fea00a4fdf6e7"],

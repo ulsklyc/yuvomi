@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "Gli eventi di questo calendario verranno spostati nel calendario predefinito e il suo link di esportazione smetterà di funzionare.",
         "localCalendarDeleteDetailIcloud": "Gli eventi di questo calendario verranno spostati nel calendario predefinito e poi caricati su iCloud tramite Apple Calendar. Il suo link di esportazione smetterà di funzionare.",
         "localCalendarDeleteEventsLabel": "Elimina anche gli eventi",
+        "localCalendarDeleteKeptHint": "Gli eventi che non puoi eliminare vengono invece spostati nel calendario predefinito.",
         "localCalendarDeleteMoveLabel": "Spostali in",
         "localCalendarDeleteExportNote": "Il suo link di esportazione non funzionerà più.",
         "localCalendarDeleteIcloudHint": "Gli eventi spostati nel calendario predefinito vengono caricati anche su iCloud tramite Apple Calendar.",

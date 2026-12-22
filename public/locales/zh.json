@@ -1286,6 +1286,7 @@
         "localCalendarDeleteDetail": "此日历中的事件将移至默认日历，其导出链接也将停止工作。",
         "localCalendarDeleteDetailIcloud": "此日历中的事件将移至默认日历，随后通过 Apple 日历上传到 iCloud。其导出链接也将停止工作。",
         "localCalendarDeleteEventsLabel": "同时删除这些事件",
+        "localCalendarDeleteKeptHint": "您无权删除的事件将改为移至默认日历。",
         "localCalendarDeleteMoveLabel": "移动到",
         "localCalendarDeleteExportNote": "其导出链接将停止工作。",
         "localCalendarDeleteIcloudHint": "移动到默认日历的事件也会通过 Apple Calendar上传到 iCloud。",

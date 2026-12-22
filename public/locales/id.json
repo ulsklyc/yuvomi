@@ -1304,6 +1304,7 @@
         "localCalendarDeleteDetail": "Acara dari kalender ini dipindahkan ke kalender default, dan tautan ekspornya akan berhenti berfungsi.",
         "localCalendarDeleteDetailIcloud": "Acara dari kalender ini dipindahkan ke kalender default lalu diunggah ke iCloud melalui Apple Calendar. Tautan ekspornya akan berhenti berfungsi.",
         "localCalendarDeleteEventsLabel": "Hapus acara juga",
+        "localCalendarDeleteKeptHint": "Acara yang tidak boleh Anda hapus akan dipindahkan ke kalender default.",
         "localCalendarDeleteMoveLabel": "Pindahkan ke",
         "localCalendarDeleteExportNote": "Tautan ekspornya akan berhenti berfungsi.",
         "localCalendarDeleteIcloudHint": "Acara yang dipindahkan ke kalender default juga diunggah ke iCloud melalui Apple Calendar.",

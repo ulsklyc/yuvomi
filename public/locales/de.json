@@ -1305,6 +1305,7 @@
         "localCalendarDeleteDetail": "Termine aus diesem Kalender werden in den Standardkalender verschoben, und sein Exportlink funktioniert danach nicht mehr.",
         "localCalendarDeleteDetailIcloud": "Termine aus diesem Kalender werden in den Standardkalender verschoben und danach über Apple Calendar zu iCloud hochgeladen. Sein Exportlink funktioniert danach nicht mehr.",
         "localCalendarDeleteEventsLabel": "Auch die Termine löschen",
+        "localCalendarDeleteKeptHint": "Termine, die du nicht löschen darfst, werden stattdessen in den Standardkalender verschoben.",
         "localCalendarDeleteMoveLabel": "In diesen Kalender verschieben",
         "localCalendarDeleteExportNote": "Der Exportlink wird dann nicht mehr funktionieren.",
         "localCalendarDeleteIcloudHint": "In den Standardkalender verschobene Termine werden ebenfalls über Apple Calendar zu iCloud hochgeladen.",

@@ -1372,6 +1372,7 @@
         "localCalendarDeleteDetail": "Události z tohoto kalendáře se přesunou do výchozího kalendáře a jeho odkaz pro export přestane fungovat.",
         "localCalendarDeleteDetailIcloud": "Události z tohoto kalendáře se přesunou do výchozího kalendáře a poté se přes Apple Calendar nahrají do iCloudu. Jeho odkaz pro export přestane fungovat.",
         "localCalendarDeleteEventsLabel": "Smazat i události",
+        "localCalendarDeleteKeptHint": "Události, které nesmíte smazat, se místo toho přesunou do výchozího kalendáře.",
         "localCalendarDeleteMoveLabel": "Přesunout je do",
         "localCalendarDeleteExportNote": "Jeho exportní odkaz přestane fungovat.",
         "localCalendarDeleteIcloudHint": "Události přesunuté do výchozího kalendáře se také nahrávají do iCloud přes Apple Calendar.",

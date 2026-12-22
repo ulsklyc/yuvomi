@@ -1449,6 +1449,7 @@
         "localCalendarDeleteDetail": "События этого календаря будут перенесены в календарь по умолчанию, а его ссылка экспорта перестанет работать.",
         "localCalendarDeleteDetailIcloud": "События этого календаря будут перенесены в календарь по умолчанию, а затем загружены в iCloud через Apple Calendar. Его ссылка экспорта перестанет работать.",
         "localCalendarDeleteEventsLabel": "Удалить события тоже",
+        "localCalendarDeleteKeptHint": "События, которые вам нельзя удалять, будут перенесены в календарь по умолчанию.",
         "localCalendarDeleteMoveLabel": "Перенести их в",
         "localCalendarDeleteExportNote": "Ссылка для экспорта перестанет работать.",
         "localCalendarDeleteIcloudHint": "События, перенесённые в календарь по умолчанию, также загружаются в iCloud через Apple Calendar.",

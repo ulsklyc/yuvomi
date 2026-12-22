@@ -1287,6 +1287,7 @@
         "localCalendarDeleteDetail": "इस कैलेंडर के इवेंट डिफ़ॉल्ट कैलेंडर में चले जाएंगे, और इसका एक्सपोर्ट लिंक काम करना बंद कर देगा.",
         "localCalendarDeleteDetailIcloud": "इस कैलेंडर के इवेंट डिफ़ॉल्ट कैलेंडर में चले जाएंगे और उसके बाद Apple कैलेंडर के ज़रिए iCloud पर अपलोड होंगे। इसका एक्सपोर्ट लिंक काम करना बंद कर देगा।",
         "localCalendarDeleteEventsLabel": "इवेंट भी हटाएं",
+        "localCalendarDeleteKeptHint": "जिन इवेंट को हटाने की आपको अनुमति नहीं है, वे इसके बजाय डिफ़ॉल्ट कैलेंडर में चले जाते हैं।",
         "localCalendarDeleteMoveLabel": "उन्हें यहां ले जाएं",
         "localCalendarDeleteExportNote": "इसका एक्सपोर्ट लिंक काम करना बंद कर देगा।",
         "localCalendarDeleteIcloudHint": "डिफ़ॉल्ट कैलेंडर में ले जाए गए इवेंट Apple Calendar के ज़रिए iCloud पर भी अपलोड होते हैं।",

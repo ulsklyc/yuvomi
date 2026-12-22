@@ -180,6 +180,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **Deleting a calendar says when events move instead of being deleted** (#3133). "Delete the events too"
+  removes only the events you may delete one by one, and the dialog now says that the others move
+  to the default calendar. The list of target calendars has a name for screen readers, and the
+  iCloud note shows only while you move the events into the calendar that uploads there. In the API,
+  `DELETE /api/v1/calendar/calendars/{id}` refuses a `target_calendar_id` below 1 through its schema
+  and refuses fields it does not know, instead of ignoring them.
 - **Tapping the menu entry of the page you are on scrolls to the top again.** After switching the
   language, reordering the menu or hiding a module, it loaded the whole page anew instead; the
   kitchen button in the phone's tab bar always did. And when an extension module was switched on

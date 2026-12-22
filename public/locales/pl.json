@@ -1467,6 +1467,7 @@
         "localCalendarDeleteDetail": "Wydarzenia z tego kalendarza zostaną przeniesione do kalendarza domyślnego, a jego link eksportu przestanie działać.",
         "localCalendarDeleteDetailIcloud": "Wydarzenia z tego kalendarza zostaną przeniesione do kalendarza domyślnego, a następnie przesłane do iCloud przez Apple Calendar. Jego link eksportu przestanie działać.",
         "localCalendarDeleteEventsLabel": "Usuń też wydarzenia",
+        "localCalendarDeleteKeptHint": "Wydarzenia, których nie możesz usunąć, zostaną przeniesione do kalendarza domyślnego.",
         "localCalendarDeleteMoveLabel": "Przenieś je do",
         "localCalendarDeleteExportNote": "Jego link eksportu przestanie działać.",
         "localCalendarDeleteIcloudHint": "Wydarzenia przeniesione do kalendarza domyślnego są również wysyłane do iCloud przez Apple Calendar.",

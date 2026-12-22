@@ -1317,11 +1317,14 @@ target_calendar_id? }`. With no body, or `mode: 'move'`, its events move to
 `target_calendar_id` - the default calendar when that is omitted, written as a bare
 `local_calendar_id = NULL` for that case so existing callers see the same column as before
 (the resolver treats NULL and the default calendar's own id identically). `mode: 'delete'`
-removes the events with the calendar, through the same per-event cleanup
+removes the events the caller could delete one by one and moves the rest (another member's
+private event, or one the caller may not edit) to the default calendar; the dialog states that
+rule without a count, so it tells nothing about hidden events (#3133). Removal goes through the same per-event cleanup
 (`queueEventDeletion`, then its reminders) the single-event route uses - a defensive no-op
 here, since a local-calendar event can never carry an active sync target (see below).
 `target_calendar_id` equal to the calendar being deleted answers 400 with
-`reason: calendar_move_target_same`. Birthday, name-day and housekeeping events are identified through
+`reason: calendar_move_target_same`. The schema refuses a target below 1 and any other field in
+the body. Birthday, name-day and housekeeping events are identified through
 their source links and have no local-calendar membership. MCP-created events are authored.
 
 A Google or CalDAV target (including Apple through CalDAV) and a local calendar are mutually
@@ -1332,11 +1335,13 @@ or implicit. Only events assigned to another local calendar stay local. Moving a
 local calendars therefore pushes nothing outward, with one exception: while the legacy Apple
 connection is configured, an event that arrives in the default calendar uploads to iCloud on the
 next sync. Deleting a calendar with `mode: 'move'` into the default calendar (the default when
-`target_calendar_id` is omitted) is such a move for all of its events; deleting the events
-instead, or moving them to a non-default calendar, uploads nothing. `GET /calendar/calendars`
+`target_calendar_id` is omitted) is such a move for all of its events. Moving them to a
+non-default calendar uploads nothing, and deleting them uploads only those the caller may not
+delete, which move to the default calendar. `GET /calendar/calendars`
 reports this as `uploads_to_icloud` on the default calendar (`uploadsLocalEvents()` in
 `server/services/apple-calendar.js`, the same condition the sync run starts on), and the delete
-confirmation then names the upload. The event form names it too (#1927): while the chosen calendar
+confirmation then names the upload; in the delete-or-move dialog only while "move" into the
+default calendar is chosen. The event form names it too (#1927): while the chosen calendar
 uploads, a help line under the calendar picker says so, for a new event as for one moved there;
 there is no question on save. With a single local calendar there is no picker, and the same line
 sits under the date and time block while the event stays local (no Google or CalDAV target). The upload goes into the first iCloud calendar that holds events and
