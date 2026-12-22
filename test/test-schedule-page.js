@@ -21,8 +21,8 @@ const at = (root, selector) => {
   return el;
 };
 
-// Der FAB haengt vor dem Laden des Reiters an der Seite (createPageFab baut
-// sein Plus als Platzhalter). Haelt die Uebersicht ihre Ladung fest, darf er
+// Der FAB haengt vor dem Laden des Reiters an der Seite (createPageFab
+// zeichnet sein Plus selbst, #3415). Haelt die Uebersicht ihre Ladung fest, darf er
 // in der Zwischenzeit kein leerer Knopf sein - Schichtplan PR 2c, Befund der
 // Koordination an #3374.
 test('der FAB traegt sein Plus schon, waehrend der Reiter noch laedt', async () => {

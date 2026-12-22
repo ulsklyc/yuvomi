@@ -207,8 +207,6 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
     ctx.signal?.addEventListener('abort', () => slotWatch.disconnect(), { once: true });
   }
 
-  if (window.lucide) window.lucide.createIcons({ el: container });
-
   const signal = ctx.signal;
   if (healthState._priorityPending) {
     const giveUp = setTimeout(() => {
