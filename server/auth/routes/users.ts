@@ -34,6 +34,7 @@ import {
   publicUser, refuseSsoOnly, revokeIssuedAccess, syncFamilyMemberArtifacts, updateUserRoleSessions, USER_PUBLIC_COLUMNS,
   validateMemberProfileFields,
 } from '../users-shared.ts';
+import type { AccountLimits } from '../limits.ts';
 
 const log = createLogger('Auth');
 
@@ -285,7 +286,7 @@ export function buildUserCreateRoute(targetRouter: TargetRouter, { requireAuth }
   });
 }
 
-export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }: { requireAuth: Middleware }) {
+export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth, accountLimits }: { requireAuth: Middleware, accountLimits: AccountLimits }) {
   /**
    * PATCH /api/v1/auth/users/:id
    * Admin only. Updates a family member profile, system-admin flag, and
@@ -524,6 +525,7 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
       });
       if (refusal?.refusedNow) return refusal.refusedNow(res);
       if (refusal?.body) return res.status(400).json(refusal.body);
+      if (passwordChanged) accountLimits.clearSignInPassword(username);
 
       // Eine geaenderte oder geloeste Bindung beendet die Sitzungen, die ueber
       // die alte geoeffnet wurden - sonst behielte z. B. das Kind, dessen ID
