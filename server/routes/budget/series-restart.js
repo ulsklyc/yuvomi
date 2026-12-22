@@ -19,7 +19,9 @@ export const rhythmDiffers = (before, { interval, count, virtual, rule }) => int
  * die erste Buchung kann einzeln verlegt worden sein. Es gilt der Kandidat, auf
  * dessen Raster die meisten der letzten drei Vorkommen liegen, bei Gleichstand die
  * erste Buchung. Drei: ein einzelnes verlegtes Vorkommen darf nicht entscheiden,
- * und ein frueheres Raster der Serie auch nicht.
+ * und ein frueheres Raster der Serie auch nicht. Und mindestens zwei muessen
+ * passen: auf seinem eigenen liegt jedes, auch der Zahltag einer Buchung, die mit
+ * abweichendem Datum bestaetigt wurde.
  * @param {any} database
  * @param {any} anchor
  * @returns {string}
@@ -31,7 +33,7 @@ function guessedStart(database, anchor) {
   `).pluck().all(anchor.id).reverse();
   const fits = (/** @type {string} */ start) => last.filter((day) => day === start
     || seriesDatesInMonth({ ...anchor, start_date: start, end_date: null }, day.slice(0, 7)).includes(day)).length;
-  return last.reduce((best, day) => (fits(day) > fits(best) ? day : best), anchor.date);
+  return last.reduce((best, day) => (fits(day) > Math.max(1, fits(best)) ? day : best), anchor.date);
 }
 
 /**
@@ -54,14 +56,15 @@ export function endedGrid(database, anchor) {
 
 /**
  * Haelt den Tag des Endes fest, nachdem der Anker umgestellt ist: der Trigger kennt
- * die Haushaltszone nicht. Bis dahin faellige, nie geoeffnete Monate legt das Beenden
+ * die Haushaltszone nicht und hinterlaesst dort das Enddatum der Serie, das frueher
+ * liegen kann. Bis dahin faellige, nie geoeffnete Monate legt das Beenden
  * bewusst nicht an, sonst aenderte es den Kontostand.
  * @param {any} database
  * @param {number} anchorId
  * @param {string} today  YYYY-MM-DD
  */
 export function recordSeriesEnd(database, anchorId, today) {
-  database.prepare('UPDATE budget_series_ended SET ended_on = ? WHERE anchor_id = ?').run(today, anchorId);
+  database.prepare('UPDATE budget_series_ended SET ended_on = MIN(COALESCE(ended_on, ?), ?) WHERE anchor_id = ?').run(today, today, anchorId);
 }
 
 /**

@@ -4,7 +4,7 @@
  * bestaetigte Buchung weder verloren geht noch eine zweite neben sich bekommt.
  */
 import { shiftDateKey } from '../../utils/timezone.js';
-import { MAX_INTERVAL_COUNT, seriesDatesInMonth } from './helpers.js';
+import { MAX_INTERVAL_COUNT, seriesDatesInMonth, seriesRow } from './helpers.js';
 import { endedGrid } from './series-restart.js';
 
 /** Der Zeitstempel einer Bestaetigung (`confirmed_at`), in der Form der uebrigen Spalten. */
@@ -75,7 +75,7 @@ function nextDueDay(anchor, series, day) {
  * Der erste Tag, an dem ein neues Raster gelten darf (#3489): heute, oder - wenn
  * es ab heute schon eine bestaetigte Buchung gibt - der naechste Faelligkeitstag
  * des ALTEN Rasters nach der letzten. Sie bleibt, und der Zeitraum, den sie
- * abdeckt (`confirmed_until`), bekommt keine zweite: monatlich am 1. Maerz bestaetigt und auf
+ * abdeckt (`covers_until`), bekommt keine zweite: monatlich am 1. Maerz bestaetigt und auf
  * woechentlich gestellt beginnt der neue Rhythmus im April.
  *
  * Gezaehlt wird ihr Faelligkeitstag (`due_date`), nicht der Zahltag: eine im
@@ -99,39 +99,65 @@ function nextDueDay(anchor, series, day) {
 export function gridStartAfterConfirmed(database, anchor, series, today, sameRhythm = false) {
   const gridFrom = series?.grid_from ?? '';
   const last = database.prepare(`
-    SELECT COALESCE(due_date, date) AS due, confirmed_until FROM budget_entries
+    SELECT COALESCE(due_date, date) AS due, covers_until FROM budget_entries
      WHERE recurrence_parent_id = ? AND confirmed_at IS NOT NULL AND (date >= ? OR due_date >= ?)
      ORDER BY due DESC LIMIT 1
   `).get(anchor.id, today, today);
   if (!last || gridFrom > last.due) return gridFrom > today ? gridFrom : today;
-  let next = last.confirmed_until ?? nextDueDay(anchor, series, last.due);
+  let next = last.covers_until ?? nextDueDay(anchor, series, last.due);
   if (sameRhythm) next = periodStart(next, anchor);
   return next > today ? next : today;
 }
 
 /**
- * Haelt an einer eben bestaetigten Buchung fest, bis wann sie gilt, solange das
- * Raster dafuer bekannt ist; an einer wieder offenen loescht es das. Nach dem
- * Schreiben der Zeile aufrufen, bei einer Ueberweisung vor dem Spiegeln.
- * @param {any} database
- * @param {number} id
+ * Bis wann ein Vorkommen gilt, das an `due` faellig war: bis zum naechsten
+ * Faelligkeitstag, oder bis das jetzige Raster begann, wenn es aus einem frueheren
+ * stammt.
+ * @param {any} anchor
+ * @param {any} series
+ * @param {string} due
+ * @returns {string}
  */
-export function recordCoverage(database, id) {
-  const entry = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(id);
-  const until = () => {
-    let anchor = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(entry.recurrence_parent_id);
-    let series = database.prepare('SELECT start_date, grid_from FROM budget_series WHERE anchor_id = ?').get(entry.recurrence_parent_id);
-    // Auch nach dem Beenden wird noch bestaetigt: dann gilt das letzte Raster (#3493).
-    if (anchor && !series) {
-      series = endedGrid(database, anchor);
-      anchor = { ...anchor, ...series };
-    }
-    if (!anchor || !series) return null;
-    const due = entry.due_date ?? entry.date;
-    return series.grid_from > due ? series.grid_from : nextDueDay(anchor, series, due);
-  };
-  const value = entry.confirmed_at && entry.recurrence_parent_id != null ? entry.confirmed_until ?? until() : null;
-  if (value !== entry.confirmed_until) database.prepare('UPDATE budget_entries SET confirmed_until = ? WHERE id = ?').run(value, id);
+const periodEnd = (anchor, series, due) => (series.grid_from > due ? series.grid_from : nextDueDay(anchor, series, due));
+
+/**
+ * Haelt an einer eben bestaetigten Buchung fest, bis wann sie gilt, solange das
+ * Raster dafuer bekannt ist; an einer wieder offenen loescht es das, ausser sie
+ * stammt aus einem frueheren Rhythmus (moveSeriesGrid()). Nach dem Schreiben der
+ * Zeile aufrufen, bei einer Ueberweisung vor dem Spiegeln.
+ * @param {any} database
+ * @param {any} previous  die Zeile VOR der Aenderung
+ */
+export function recordCoverage(database, previous) {
+  const entry = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(previous.id);
+  if (entry.recurrence_parent_id == null || (!entry.confirmed_at && !previous.confirmed_at)) return;
+  if (entry.confirmed_at && entry.covers_until) return;
+  let anchor = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(entry.recurrence_parent_id);
+  let series = database.prepare('SELECT start_date, grid_from FROM budget_series WHERE anchor_id = ?').get(entry.recurrence_parent_id);
+  // Auch nach dem Beenden wird noch bestaetigt: dann gilt das letzte Raster (#3493).
+  if (anchor && !series) {
+    series = endedGrid(database, anchor);
+    anchor = { ...anchor, ...series };
+  }
+  const until = anchor && series ? periodEnd(anchor, series, entry.due_date ?? entry.date) : null;
+  const value = entry.confirmed_at ? until : entry.covers_until === until ? null : entry.covers_until;
+  database.prepare('UPDATE budget_entries SET covers_until = ? WHERE id = ?').run(value, entry.id);
+}
+
+/**
+ * Die Faelligkeitstage des JETZIGEN Rasters von `from` bis vor `to`.
+ * @param {any} orig  aus seriesRow()
+ * @param {string} from
+ * @param {string} to
+ */
+function dueDaysBetween(orig, from, to) {
+  /** @type {string[]} */
+  const days = [];
+  for (let month = from.slice(0, 7); month <= to.slice(0, 7);) {
+    days.push(...seriesDatesInMonth({ ...orig, end_date: null }, month).filter((day) => day >= from && day < to));
+    month = shiftDateKey(`${month}-28`, 4).slice(0, 7);
+  }
+  return days;
 }
 
 /**
@@ -140,25 +166,57 @@ export function recordCoverage(database, id) {
  * entsteht nichts mehr. Bestaetigte bleiben immer (#3489), ebenso von Hand
  * verlegte (`due_date`): ihr Datum hat jemand gewaehlt. Was vor heute steht, ist
  * gebucht.
+ *
+ * Eine offene, die so stehen bleibt, ist weiter die Zahlung IHRES Zeitraums:
+ * - neuer Rhythmus: `covers_until` haelt dessen Ende fest. Sie behaelt damit auch
+ *   ihren Betrag (100 im Monat sind keine 1200 im Jahr), und der neue Rhythmus
+ *   legt in diesem Zeitraum nichts daneben.
+ * - nur der Tag zieht um: es ist dieselbe Zahlung im neuen Raster, ihr
+ *   Faelligkeitstag zieht mit.
+ *
+ * Nach dem Schreiben von Anker und Definition aufrufen.
  * @param {any} database
- * @param {number} anchorId
- * @param {string} gridStart  aus gridStartAfterConfirmed()
- * @param {string} today  YYYY-MM-DD
+ * @param {any} anchor  der Anker VOR der Aenderung
+ * @param {any} series  die Definition VOR der Aenderung
+ * @param {{ gridStart: string, today: string, sameRhythm: boolean }} change  gridStart
+ *   aus gridStartAfterConfirmed()
  */
-export function moveSeriesGrid(database, anchorId, gridStart, today) {
+export function moveSeriesGrid(database, anchor, series, { gridStart, today, sameRhythm }) {
   database.prepare(`
     DELETE FROM budget_entries
      WHERE recurrence_parent_id = ? AND date >= ? AND date >= ? AND confirmed_at IS NULL AND due_date IS NULL
-  `).run(anchorId, gridStart, today);
+  `).run(anchor.id, gridStart, today);
   // Zieht nur der Tag um, beginnt es vor dem Ende des bestaetigten Zeitraums: das
   // endet dann hier, auch fuer einen spaeteren Neustart der Serie.
   database.prepare(`
-    UPDATE budget_entries SET confirmed_until = ?
-     WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) < ? AND confirmed_until > ?
-  `).run(gridStart, anchorId, gridStart, gridStart);
+    UPDATE budget_entries SET covers_until = ?
+     WHERE recurrence_parent_id = ? AND confirmed_at IS NOT NULL AND COALESCE(due_date, date) < ? AND covers_until > ?
+  `).run(gridStart, anchor.id, gridStart, gridStart);
   // Das neue Raster gilt ab hier, auch fuer den Monatsaufruf: davor steht der
   // Bestand auf dem alten, und ein Vorkommen auf dem neuen daneben waere eine
   // zweite Buchung fuer denselben Zeitraum (Review-Befund in #1585). Siehe
   // occurrenceWriter().
-  database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(gridStart, anchorId);
+  database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(gridStart, anchor.id);
+
+  const orig = seriesRow(database, anchor.id);
+  const held = database.prepare('SELECT 1 FROM budget_entries WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) = ?');
+  const skip = database.prepare('INSERT OR IGNORE INTO budget_recurrence_skipped (parent_id, date) VALUES (?, ?)');
+  const kept = database.prepare(`
+    SELECT id, COALESCE(due_date, date) AS due, due_date, covers_until FROM budget_entries
+     WHERE recurrence_parent_id = ? AND confirmed_at IS NULL AND (date >= ? OR due_date IS NOT NULL OR covers_until > ?)
+     ORDER BY due
+  `).all(anchor.id, today, today);
+  for (const { id, due, due_date: moved, covers_until: earlier } of kept) {
+    const until = earlier ?? periodEnd(anchor, series, due);
+    if (sameRhythm && !earlier) {
+      const day = moved && dueDaysBetween(orig, periodStart(due, anchor), periodStart(until, anchor))
+        .find((next) => next >= gridStart && !held.get(anchor.id, next));
+      if (day) database.prepare('UPDATE budget_entries SET due_date = ? WHERE id = ?').run(day, id);
+      continue;
+    }
+    database.prepare('UPDATE budget_entries SET covers_until = ? WHERE id = ?').run(until, id);
+    for (const day of dueDaysBetween(orig, due > gridStart ? due : gridStart, until)) {
+      if (!held.get(anchor.id, day)) skip.run(anchor.id, day);
+    }
+  }
 }

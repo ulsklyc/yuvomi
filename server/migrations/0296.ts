@@ -14,10 +14,11 @@ export default {
     // A running series whose switch was turned off before this migration leaves
     // no trace; its entries stay unmarked.
     //
-    // `confirmed_until`: the next due day at the time of the confirmation, the end
-    // of the period the payment covers. A new rhythm begins there. Ending a series
-    // deletes its definition, and with it the only record of where its last grid
-    // began. NULL on what was confirmed before: then it is derived from the grid.
+    // `covers_until`: the end of the period a payment covers, the next due day on
+    // the grid it was due on. Written when it is confirmed, because a new rhythm
+    // begins there, and on an open occurrence that outlives a new rhythm, because
+    // it still belongs to the old one. A later change of the series leaves no other
+    // record of it. NULL: derived from the current grid.
     //
     // `due_date`: the day of the series an occurrence stands for, set once its
     // `date` is moved away from it; NULL means `date` is that day. Without it
@@ -31,8 +32,9 @@ export default {
     // definition writes this row first, with the rhythm from BEFORE the change,
     // because the same request may set another one. Only the grid, no amounts, names
     // or accounts: a series started again takes those from its first entry.
-    // `ended_on` is written by the route (a trigger does not know the household
-    // zone), `anchor_date` tells whether the first entry was moved during the break.
+    // `ended_on` is the end date of the series, or the day it was switched off if
+    // that is earlier: the route lowers it, a trigger does not know the household
+    // zone. `anchor_date` tells whether the first entry was moved during the break.
     //
     // A series that ended before this migration is recognised by its occurrences.
     // Its start day is lost: NULL, the restart reads it from the last occurrences.
@@ -41,7 +43,7 @@ export default {
     // A future rebuild of budget_entries drops the trigger with the table, see v228.
     up: `
       ALTER TABLE budget_entries ADD COLUMN confirmed_at TEXT;
-      ALTER TABLE budget_entries ADD COLUMN confirmed_until TEXT;
+      ALTER TABLE budget_entries ADD COLUMN covers_until TEXT;
       ALTER TABLE budget_entries ADD COLUMN due_date TEXT;
       CREATE INDEX idx_budget_parent_due ON budget_entries(recurrence_parent_id, COALESCE(due_date, date));
       UPDATE budget_entries
@@ -76,16 +78,16 @@ export default {
          AND e.recurrence_parent_id IS NULL
          AND e.id IN (SELECT recurrence_parent_id FROM budget_entries);
 
-      DROP TRIGGER trg_budget_series_on_stop;
+      DROP TRIGGER IF EXISTS trg_budget_series_on_stop;
       CREATE TRIGGER trg_budget_series_on_stop
         AFTER UPDATE OF is_recurring ON budget_entries
         WHEN OLD.is_recurring = 1 AND NEW.is_recurring = 0
       BEGIN
         INSERT OR REPLACE INTO budget_series_ended
           (anchor_id, start_date, grid_from, recurrence_rule, recurrence_interval,
-           recurrence_interval_count, recurrence_virtual, anchor_date)
+           recurrence_interval_count, recurrence_virtual, ended_on, anchor_date)
         SELECT s.anchor_id, COALESCE(s.start_date, OLD.date), s.grid_from, OLD.recurrence_rule,
-               OLD.recurrence_interval, OLD.recurrence_interval_count, OLD.recurrence_virtual, NEW.date
+               OLD.recurrence_interval, OLD.recurrence_interval_count, OLD.recurrence_virtual, s.end_date, NEW.date
           FROM budget_series s WHERE s.anchor_id = NEW.id;
         DELETE FROM budget_series WHERE anchor_id = NEW.id;
       END;

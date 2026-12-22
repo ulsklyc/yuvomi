@@ -118,7 +118,7 @@ function writeBooking(entry, v) {
     confirmed_at = CASE WHEN ? = is_pending OR ? THEN confirmed_at WHEN is_pending = 1 THEN ? END WHERE id = ?`)
     .run(v.title, -v.amount, v.category, v.subcategory, v.date, v.from_account_id, v.visibility, pending, pending, v.generated ? 1 : 0, confirmationTime(), entry.id);
   keepDueDay(database, entry, v.date);
-  recordCoverage(database, entry.id);
+  recordCoverage(database, entry);
   database.prepare(`UPDATE budget_entries SET account_id = ?, category = ?, subcategory = '' WHERE id = ?`)
     .run(v.to_account_id, transferIncomeCategory(database), partner.id);
   mirrorTransfer(database, entry.id);
@@ -168,13 +168,14 @@ router.put('/transfers/:id/series', validateRequest(), (req, res) => {
     }
     if (anchor.date >= cutoff) writeBooking(anchor, v);
     if (gridChanged) {
-      for (const leg of [anchor, partner]) moveSeriesGrid(db.get(), leg.id, gridStart, cutoff);
+      for (const leg of [anchor, partner]) moveSeriesGrid(db.get(), leg, leg === anchor ? definition : current.other, { gridStart, today: cutoff, sameRhythm });
       if (anchor.date < cutoff && v.date >= cutoff) materializeSeriesStart(db.get(), anchor.id);
     }
     // Confirmed occurrences are booked and stay as they are (#3489); the open
-    // ones that are left take the new values, on a new grid those before it.
+    // ones that are left take the new values. One from an earlier rhythm keeps its
+    // amount, the new one is for another period.
     const open = db.get().prepare('SELECT * FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ? AND confirmed_at IS NULL').all(anchor.id, cutoff);
-    for (const row of open) writeBooking(row, { ...v, date: row.date, is_pending: v.recurrence_confirm, generated: true });
+    for (const row of open) writeBooking(row, { ...v, amount: row.covers_until ? Math.abs(row.amount) : v.amount, date: row.date, is_pending: v.recurrence_confirm, generated: true });
     // Visibility is a permission choice for the whole series, including its past.
     db.get().prepare('UPDATE budget_entries SET visibility = ? WHERE id IN (?, ?) OR recurrence_parent_id IN (?, ?)')
       .run(v.visibility, anchor.id, partner.id, anchor.id, partner.id);

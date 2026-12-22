@@ -21,7 +21,7 @@ export interface BudgetEntry {
   is_pending?: number | boolean;
   confirmed_at?: string | null;
   /** The next due day at the time of the confirmation (#3489). */
-  confirmed_until?: string | null;
+  covers_until?: string | null;
   /** The due day of an occurrence whose date was moved (#3489). */
   due_date?: string | null;
   recurrence_parent_id?: number | null;

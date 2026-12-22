@@ -195,7 +195,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   confirmed for a later day. Both are fixed, also for recurring transfers: the new rhythm now
   begins after the last payment you confirmed. A payment you still owe from before stays
   open on its day, and no payment of the new rhythm is added within the period you already paid. An
-  open payment you moved to another day keeps that day. Yuvomi also remembers that a payment was confirmed,
+  open payment you moved to another day keeps that day and, with a new rhythm, its amount. Yuvomi also remembers that a payment was confirmed,
   so it stays when you later switch the confirmation off or give the series an end date. Only you
   can set it back to open or delete it. An open payment you move to another day no longer appears
   a second time on its old day either. A payment you had moved before this update can still
@@ -206,7 +206,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   you had corrected to another day moved every later payment. Now the months of the break stay
   empty, the due day stays the one the series had, and payments you had edited are kept unless you
   choose another rhythm or day. For a series that ended before this update, Yuvomi reads the due
-  day from its last payments.
+  day from its last payments, or from the first one if they do not agree.
 - **The page for browsers that are too old no longer throws in exactly those browsers.**
   `night-hours.js` handed `globalThis` (ES2020) to its wrapper, so a browser without it logged a
   ReferenceError on that page and the night hours stayed unset there. It now falls back to the

@@ -928,7 +928,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     // aktualisiert statt ersetzt. Der Schnitt bleibt derselbe: was vor
     // heute liegt, ist gebucht und wird nicht mehr angefasst.
     if (rhythmChanged) {
-      moveSeriesGrid(db.get(), parentId, gridStart, cutoffDate);
+      moveSeriesGrid(db.get(), before, grid, { gridStart, today: cutoffDate, sameRhythm: !gridMoved });
       // Ein verlegter Starttag bei schon gebuchter erster Buchung: das
       // Vorkommen am neuen Starttag legt kein Monatsaufruf an (siehe
       // materializeSeriesStart), also hier - wenn es ab heute liegt.
@@ -938,9 +938,10 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     }
     // Was danach noch steht, bekommt die neuen Werte - auch bei neuem Raster die
     // offenen Vorkommen vor `gridStart`. Ein bestaetigtes ist gebucht wie eins
-    // vor heute und bleibt, wie es ist (#1742, #3489). Wechselt die Glaettung,
-    // behalten die offenen vor `gridStart` Betrag und Konto: der neue Betrag gilt
-    // fuer eine andere Einheit (Jahresbetrag statt Monatsanteil).
+    // vor heute und bleibt, wie es ist (#1742, #3489). Ein offenes aus einem
+    // frueheren Rhythmus (`covers_until`, moveSeriesGrid()) behaelt seinen Betrag:
+    // der neue gilt fuer einen anderen Zeitraum. Wechselt die Glaettung, behaelt es
+    // auch sein Konto.
     // `account_id` folgt derselben CASE-Form wie an der Definition: ein nicht
     // mitgesendetes Feld lässt die Zuordnung in Ruhe. Eine virtuelle Serie gibt
     // ihr Konto nicht weiter - ihre Instanzen sind Planwerte, und
@@ -948,13 +949,13 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     db.get().prepare(`
       UPDATE budget_entries SET
         title       = ?,
-        amount      = CASE WHEN ? = 1 THEN amount ELSE ? END,
+        amount      = CASE WHEN covers_until IS NOT NULL THEN amount ELSE ? END,
         category    = ?,
         subcategory = ?,
         is_pending  = ?,
         account_id  = CASE WHEN ? = 1 THEN ? ELSE account_id END
       WHERE recurrence_parent_id = ? AND date >= ? AND confirmed_at IS NULL
-    `).run(finalTitle, unitChanged ? 1 : 0, storeAmount, finalCategory, finalSubcat,
+    `).run(finalTitle, storeAmount, finalCategory, finalSubcat,
            finalConfirm ? 1 : 0,
            accountProvided && !unitChanged ? 1 : 0, finalVirtual ? null : accountValue,
            parentId, cutoffDate);
@@ -1310,7 +1311,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       );
 
       keepDueDay(database, entry, date);
-      recordCoverage(database, id);
+      recordCoverage(database, entry);
       if (entry.transfer_entry_id) mirrorTransfer(database, id);
 
       if (linkedPayment) correctLoanPayment(database, linkedPayment, linkedPaymentAmount, date);
@@ -1318,7 +1319,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       if (runningSeries || becomingSeries) applySeriesConfirm(database, entry, finalConfirm, Boolean(resumed));
       if (resumed) refreshDefinition(database, id, startDate);
       else if (entry.is_recurring && !finalRecurring) recordSeriesEnd(database, id, today);
-      if (gridChanged) moveSeriesGrid(database, id, gridStart, today);
+      if (gridChanged) moveSeriesGrid(database, before, series, { gridStart, today, sameRhythm: !rhythmChanged });
 
       // Nach der UPDATE oben hat der v228-Trigger die Definition angelegt
       // (siehe Kommentar vor `becomingSeries`) - end_date greift hier, nicht
@@ -1399,7 +1400,7 @@ router.patch('/:id/confirm', validateRequest(), (req, res) => {
      WHERE id = ?
   `).run(confirmationTime(), nextAmount, req.body.date ?? null, id);
   keepDueDay(db.get(), entry, req.body.date);
-  recordCoverage(db.get(), id);
+  recordCoverage(db.get(), entry);
   if (entry.transfer_entry_id) {
     if (!nextAmount) throw new Error('A transfer cannot have a zero amount');
     mirrorTransfer(db.get(), id);

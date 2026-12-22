@@ -2286,7 +2286,7 @@ test('#3489: das Bestaetigen setzt das Merkmal, wieder auf offen stellen nimmt e
   assert.equal(confirmedAt(march), null);
   await call('PUT', `/${march}`, { body: { is_pending: 0 } });
   assert.ok(confirmedAt(march), 'von Hand auf gebucht gestellt ist bestaetigt');
-  const until = () => db.prepare('SELECT confirmed_until FROM budget_entries WHERE id = ?').get(march).confirmed_until;
+  const until = () => db.prepare('SELECT covers_until FROM budget_entries WHERE id = ?').get(march).covers_until;
   assert.equal(until(), '2090-04-01');
   await call('PUT', `/${march}`, { body: { title: 'x' } });
   assert.ok(confirmedAt(march), 'eine andere Aenderung laesst es stehen');
@@ -2363,14 +2363,14 @@ test('#3489: Bestaetigung aus und wieder ein: die bestaetigte Buchung bleibt geb
   }
 });
 
-test('#3489: neuer Rhythmus und neuer Betrag zusammen: die offene Buchung vor dem Wechsel bekommt den Betrag, die bestaetigte nicht', async () => {
+test('#3489: neuer Rhythmus und neuer Betrag zusammen: der Betrag gilt dem neuen Rhythmus, was noch vom alten offen ist, behaelt seinen', async () => {
   const anchor = insertSeries('rhythm-and-value', '2090-01-01', []);
   await call('PUT', `/${anchor}/series`, { body: { recurrence_confirm: 1 } });
   await openMonths('2090-02', '2090-03');
   await call('PATCH', `/${occurrenceOn(anchor, '2090-03-01')}/confirm`, { body: { amount: 41 } });
   const r = await call('PUT', `/${anchor}/series`, { body: { recurrence_interval: 'yearly', amount: -50 } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(occurrences(anchor), ['2090-02-01 -50 offen', '2090-03-01 -41 gebucht']);
+  assert.deepEqual(occurrences(anchor), ['2090-02-01 -40 offen', '2090-03-01 -41 gebucht']);
 });
 
 const seriesPut = async (/** @type {any} */ id, /** @type {Record<string, unknown>} */ body, path = '/series') => {
@@ -2725,14 +2725,14 @@ test('#3489: die Tabelle der Uebergaenge, ueber beide Routen', async () => {
 });
 
 test('#3489: bis wann eine bestaetigte Buchung gilt, steht an ihr und bleibt', async () => {
-  const untilOf = (/** @type {any} */ id) => db.prepare('SELECT confirmed_until FROM budget_entries WHERE id = ?').get(id).confirmed_until;
+  const untilOf = (/** @type {any} */ id) => db.prepare('SELECT covers_until FROM budget_entries WHERE id = ?').get(id).covers_until;
   const anchor = await waitingSeries('coverage', '2090-02', '2090-03');
   const [february, march] = ['2090-02-01', '2090-03-01'].map((day) => occurrenceOn(anchor, day));
   await call('PATCH', `/${march}/confirm`, { body: {} });
   await seriesPut(anchor, { recurrence_interval: 'yearly' });
-  // Der Februar steht noch im alten Raster: er gilt bis zum Beginn des neuen.
+  // Der Februar stammt aus dem alten Rhythmus und gilt weiter bis zu dessen naechstem Tag.
   await call('PATCH', `/${february}/confirm`, { body: {} });
-  assert.deepEqual([untilOf(february), untilOf(march)], ['2090-04-01', '2090-04-01']);
+  assert.deepEqual([untilOf(february), untilOf(march)], ['2090-03-01', '2090-04-01']);
   // Beendet kennt niemand mehr das Raster; eine Korrektur darf den Tag nicht verlieren.
   await seriesPut(anchor, { is_recurring: 0 }, '');
   await seriesPut(march, { title: 'corrected' }, '');
@@ -2870,7 +2870,7 @@ test('#3493: nach dem Beenden bestaetigt, gilt die Buchung bis zum naechsten Tag
   const february = occurrenceOn(anchor, '2090-02-01');
   await seriesPut(anchor, { is_recurring: 0 }, '');
   await call('PATCH', `/${february}/confirm`, { body: {} });
-  assert.equal(db.prepare('SELECT confirmed_until FROM budget_entries WHERE id = ?').get(february)?.confirmed_until, '2090-03-01');
+  assert.equal(db.prepare('SELECT covers_until FROM budget_entries WHERE id = ?').get(february)?.covers_until, '2090-03-01');
 });
 
 test('#3493: eine geglaettete Serie ohne Glaettung neu begonnen bucht wieder den ganzen Betrag', async () => {
@@ -2963,9 +2963,9 @@ for (const path of ['', '/series']) test(`#3493: PUT /:id${path}: Rhythmus schon
   await seriesPut(anchor, { is_recurring: 0, recurrence_interval: 'yearly' }, '');
   await call('PATCH', `/${february}/confirm`, { body: {} });
   // Ihr Zeitraum endet im Rhythmus, in dem sie faellig war: monatlich.
-  assert.equal(db.prepare('SELECT confirmed_until FROM budget_entries WHERE id = ?').get(february)?.confirmed_until, '2090-03-01');
+  assert.equal(db.prepare('SELECT covers_until FROM budget_entries WHERE id = ?').get(february)?.covers_until, '2090-03-01');
   // Auch ohne diesen Vermerk (vor dem Update bestaetigt) gilt das alte Raster.
-  db.prepare('UPDATE budget_entries SET confirmed_until = NULL WHERE id = ?').run(february);
+  db.prepare('UPDATE budget_entries SET covers_until = NULL WHERE id = ?').run(february);
   await seriesPut(path ? february : anchor, { is_recurring: 1, recurrence_interval: 'weekly', recurrence_confirm: 1 }, path);
   assert.equal(gridFromOf(anchor), '2090-03-01');
 });
@@ -2998,6 +2998,81 @@ for (const path of ['/series', '']) {
   });
 }
 
+test('#3489: eine verlegte offene Rate behaelt beim neuen Rhythmus Betrag und Zeitraum, auch spaeter', async () => {
+  const anchor = await waitingSeries('hundred a month', '2090-02');
+  await seriesPut(occurrenceOn(anchor, '2090-02-01'), { date: '2090-02-03' }, '');
+  await seriesPut(anchor, { recurrence_interval: 'weekly', amount: -10 });
+  await seriesPut(anchor, { amount: -12 });
+  // 2090-01-01 ist ein Sonntag; im Februar steht nur die alte Monatsrate.
+  await openMonths('2090-02', '2090-03');
+  assert.deepEqual(occurrences(anchor).filter((/** @type {string} */ row) => row >= '2090-02').slice(0, 2),
+    ['2090-02-03 -40 offen', '2090-03-05 -12 offen']);
+});
+
+for (const path of ['/series', '']) test(`#3489: PUT /:id${path}: zieht nur der Tag um, ist die verlegte Rate die des Monats`, async () => {
+  const anchor = await waitingSeries(`moved, then the day${path}`, '2090-02');
+  await seriesPut(occurrenceOn(anchor, '2090-02-01'), { date: '2090-02-03' }, '');
+  // Zweimal: auch danach weiss sie noch, zu welchem Monat sie gehoert.
+  await seriesPut(anchor, { start_date: '2090-01-15' });
+  await seriesPut(anchor, { start_date: '2090-01-20' });
+  assert.deepEqual(await datesBetween(anchor, '2090-02-01', '2090-03-31'), ['2090-02-03', '2090-03-20']);
+});
+
+test('#3489: eine verlegte Rate, nach dem Wechsel bezahlt, deckt nur ihren alten Monat', async () => {
+  const anchor = await waitingSeries('paid after the change', '2090-02');
+  const february = occurrenceOn(anchor, '2090-02-01');
+  await seriesPut(february, { date: '2090-02-05' }, '');
+  await seriesPut(anchor, { recurrence_interval: 'yearly' });
+  await call('PATCH', `/${february}/confirm`, { body: {} });
+  await seriesPut(february, { is_pending: 1 }, '');
+  await call('PATCH', `/${february}/confirm`, { body: {} });
+  await seriesPut(anchor, { recurrence_interval: 'monthly' });
+  assert.deepEqual(await datesBetween(anchor, '2090-02-01', '2090-04-30'), ['2090-02-05', '2090-03-01', '2090-04-01']);
+});
+
+test('#3493: war das Enddatum schon vorbei, beginnt die Pause dort', async () => {
+  const anchor = seriesSince('over long ago', dayFromNow(-70), 'weekly');
+  db.prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?').run(dayFromNow(-40), anchor);
+  await seriesPut(anchor, { is_recurring: 0 }, '');
+  await seriesPut(anchor, { is_recurring: 1, end_date: null }, '');
+  assert.deepEqual(await datesBetween(anchor, dayFromNow(-49), dayFromNow(7)), [-49, -42, 0, 7].map(dayFromNow));
+});
+
+test('#3493: vor dem Update beendet: abweichende Zahltage und ein alter Rhythmus sind kein Starttag', async () => {
+  const paid = insertSeries('old, paid on other days', '2090-01-01', []);
+  await openMonths('2090-02', '2090-03', '2090-04');
+  for (const [due, day] of [['2090-02-01', '2090-02-05'], ['2090-03-01', '2090-03-03'], ['2090-04-01', '2090-04-02']]) {
+    db.prepare('UPDATE budget_entries SET date = ? WHERE id = ?').run(day, occurrenceOn(paid, due));
+  }
+  endedOn(paid, null);
+  await seriesPut(paid, { is_recurring: 1 }, '');
+  assert.deepEqual(await datesBetween(paid, '2090-05-01', '2090-06-30'), ['2090-05-01', '2090-06-01']);
+
+  const yearly = insertSeries('old, monthly turned yearly', '2090-01-01', []);
+  await openMonths('2090-02', '2090-03', '2090-04');
+  db.prepare("UPDATE budget_entries SET recurrence_interval = 'yearly' WHERE id = ?").run(yearly);
+  endedOn(yearly, null);
+  await seriesPut(yearly, { is_recurring: 1 }, '');
+  assert.deepEqual(await datesBetween(yearly, '2090-05-01', '2091-05-31'), ['2091-01-01']);
+});
+
+test('#3493: vor dem Update beendet: kein vergangener Monat fuellt sich nach', async () => {
+  const anchor = seriesSince('old, stays as it is', dayFromNow(-70), 'weekly');
+  db.prepare(`INSERT INTO budget_entries (title, amount, category, date, recurrence_parent_id, created_by)
+    SELECT title, amount, category, ?, id, created_by FROM budget_entries WHERE id = ?`).run(dayFromNow(-28), anchor);
+  endedOn(anchor, null);
+  await seriesPut(anchor, { is_recurring: 1 }, '');
+  assert.deepEqual(await datesBetween(anchor, dayFromNow(-63), dayFromNow(7)), [-28, 0, 7].map(dayFromNow));
+});
+
+test('#3493: erste Buchung korrigiert und eine Pause: offene Monate davor kommen an ihrem alten Tag', async () => {
+  const anchor = seriesSince('corrected and paused', dayFromNow(-70), 'weekly');
+  await seriesPut(anchor, { date: dayFromNow(-68) }, '');
+  endedOn(anchor, dayFromNow(-30));
+  await seriesPut(anchor, { is_recurring: 1 }, '');
+  assert.deepEqual(await datesBetween(anchor, dayFromNow(-49), dayFromNow(7)), [-49, -42, -35, 0, 7].map(dayFromNow));
+});
+
 test('#3489: Tag und Rhythmus in einer Anfrage', async () => {
   const anchor = insertSeries('day and rhythm', '2090-01-15', []);
   await seriesPut(anchor, { recurrence_confirm: 1 });
@@ -3013,7 +3088,7 @@ test('#3489: vor dem Update Bestaetigtes kennt seinen Zeitraum nicht, dann gilt 
   const anchor = await waitingSeries('legacy confirmed', '2090-03');
   const march = occurrenceOn(anchor, '2090-03-01');
   await call('PATCH', `/${march}/confirm`, { body: {} });
-  db.prepare('UPDATE budget_entries SET confirmed_until = NULL WHERE id = ?').run(march);
+  db.prepare('UPDATE budget_entries SET covers_until = NULL WHERE id = ?').run(march);
   await seriesPut(anchor, { recurrence_interval: 'weekly' });
   assert.equal(gridFromOf(anchor), '2090-04-01');
 });

@@ -393,11 +393,11 @@ test('v296: eine beendete Serie behaelt ihr Raster, auch die aus dem Bestand', (
     rule: null, interval: 'monthly', count: 1, virtual: 0 });
 
   // Der Rhythmus VOR der Anfrage zaehlt, nicht der, den sie mitbringt; das Datum ist das danach.
-  db.prepare("UPDATE budget_series SET start_date = '2020-01-06', grid_from = '2021-05-01' WHERE anchor_id = ?").run(ids.policy);
+  db.prepare("UPDATE budget_series SET start_date = '2020-01-06', grid_from = '2021-05-01', end_date = '2022-08-15' WHERE anchor_id = ?").run(ids.policy);
   db.prepare("UPDATE budget_entries SET recurrence_rule = 'FREQ=YEARLY' WHERE id = ?").run(ids.policy);
   db.prepare(`UPDATE budget_entries SET is_recurring = 0, recurrence_virtual = 0, recurrence_interval = 'weekly',
     recurrence_rule = NULL, date = '2020-01-07' WHERE id = ?`).run(ids.policy);
-  assert.deepEqual(grid(ids.policy), { start_date: '2020-01-06', grid_from: '2021-05-01', anchor_date: '2020-01-07', ended_on: null,
+  assert.deepEqual(grid(ids.policy), { start_date: '2020-01-06', grid_from: '2021-05-01', anchor_date: '2020-01-07', ended_on: '2022-08-15',
     rule: 'FREQ=YEARLY', interval: 'yearly', count: 1, virtual: 1 });
   assert.equal(definition(db, ids.policy), undefined);
 

@@ -223,7 +223,7 @@ test('#3489: a transfer confirmed on another date settles the due day on both le
   assert.ok(february[0].confirmed_at);
   assert.equal(february[0].confirmed_at, february[1].confirmed_at, 'both legs carry the mark');
   assert.deepEqual(february.map((/** @type {any} */ e) => e.due_date), ['2045-02-10', '2045-02-10'], 'both legs keep their due day');
-  assert.deepEqual(february.map((/** @type {any} */ e) => e.confirmed_until), ['2045-03-10', '2045-03-10'], 'and the end of the period they cover');
+  assert.deepEqual(february.map((/** @type {any} */ e) => e.covers_until), ['2045-03-10', '2045-03-10'], 'and the end of the period they cover');
   await instances(anchor, '2045-03');
 
   const series = { title: 'Transfer', amount: 100, date: '2045-01-10', from_account_id: anchor.account_id, to_account_id: row(anchor.transfer_entry_id).account_id,
@@ -270,8 +270,9 @@ test('#3489: a moved, still expected transfer survives a new rhythm with both ha
   const anchor = await create({ is_recurring: true, recurrence_confirm: true });
   const [out, into] = await instances(anchor);
   assert.equal((await call('PUT', `/transfers/${out.id}`, { date: '2045-02-14' })).status, 200);
-  assert.equal((await call('PUT', `/transfers/${anchor.id}/series`, { recurrence_interval: 'yearly' })).status, 200);
-  assert.equal(row(out.id)?.date, '2045-02-14');
+  assert.equal((await call('PUT', `/transfers/${anchor.id}/series`, { recurrence_interval: 'yearly', amount: 1200 })).status, 200);
+  assert.deepEqual([row(out.id)?.date, row(out.id)?.amount], ['2045-02-14', out.amount], 'still the monthly amount');
+  assert.equal(row(anchor.id)?.amount === out.amount, false);
   assertPair(row(out.id), row(into.id));
 });
 
@@ -286,7 +287,7 @@ test('#3489: a rhythm change fills the months of a transfer series before the la
 test('#3489: a transfer booked by hand counts as confirmed, set back to open it does not', async () => {
   const anchor = await create({ is_recurring: true, recurrence_confirm: true });
   const [first, second] = await instances(anchor);
-  const both = () => [row(first.id), row(second.id)].map((/** @type {any} */ e) => [e.is_pending, Boolean(e.confirmed_at && e.confirmed_until)]);
+  const both = () => [row(first.id), row(second.id)].map((/** @type {any} */ e) => [e.is_pending, Boolean(e.confirmed_at && e.covers_until)]);
   await call('PUT', `/transfers/${first.id}`, { is_pending: false });
   assert.deepEqual(both(), [[0, true], [0, true]]);
   await call('PUT', `/transfers/${first.id}`, { is_pending: true });
