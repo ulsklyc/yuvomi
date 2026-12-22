@@ -15,7 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withTasks, taskRow, settle, rowsDrawn } from './tasks-harness.js';
 import * as litMarkup from './lit-markup.js';
-import { pushOverlay, dropOverlay, whenHistorySettled } from '../public/utils/overlay-history.js';
+import { pushOverlay, dropOverlay, whenHistorySettled } from '../public/utils/overlay-history.ts';
 import { sheet, DESKTOP } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */

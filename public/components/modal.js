@@ -28,9 +28,9 @@
 
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { pushOverlay, dropOverlay, isOverlayOpen } from '/utils/overlay-history.js';
+import { pushOverlay, dropOverlay, isOverlayOpen } from '/utils/overlay-history.ts';
 import { wireSheetDrag } from '/utils/sheet-drag.js';
-import { iconElement } from '/utils/lucide-icons.js';
+import { iconElement } from '/utils/lucide-icons.ts';
 import { durationToken, easingToken, isImeComposing } from '/utils/ux.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { reportFieldError } from '/components/form-feedback.ts';

@@ -4,8 +4,8 @@
  * Part of the birthdays page; the entry and the order of the parts: birthdays/index.ts.
  */
 
-import type { mountMasterDetail } from '/utils/master-detail.js';
-import type { wirePageSearch } from '/utils/page-search.js';
+import type { mountMasterDetail } from '/utils/master-detail.ts';
+import type { wirePageSearch } from '/utils/page-search.ts';
 
 /**
  * A birthday as GET /birthdays answers it: the row, the fields `hydrateBirthday` adds

@@ -50,12 +50,12 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { isPreviewable } from '/utils/document-preview.ts';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
-import { attachOverlay } from '/utils/overlay-history.js';
+import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
-import { pathAccess, mayWritePath } from '/utils/module-access.js';
+import { pathAccess, mayWritePath } from '/utils/module-access.ts';
 import { holdUntilStyled, warmStyle } from '/utils/component-style.ts';
 
 // Nicht in index.html (Critique R19): vorgeladen, sobald eine Seite das Feld

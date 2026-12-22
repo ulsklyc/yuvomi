@@ -4,9 +4,9 @@
 
 import { api } from '/api.js';
 import { getLocale, t } from '/i18n.js';
-import { refreshKitchenBadges } from '/utils/kitchen-tabs.js';
+import { refreshKitchenBadges } from '/utils/kitchen-tabs.ts';
 import { scaledIngredients } from '/utils/scale-quantity.js';
-import { mayWritePath } from '/utils/module-access.js';
+import { mayWritePath } from '/utils/module-access.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
 import { DOSE_RETRY_WINDOW_MS, randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';

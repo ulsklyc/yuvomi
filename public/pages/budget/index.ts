@@ -10,7 +10,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
-import { setFallbackCurrency } from '/utils/money.js';
+import { setFallbackCurrency } from '/utils/money.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { EXPENSES_ONLY_KEY, GROUP_RESPONSIBLE_KEY } from './constants.ts';
 import { state, budgetMod, budgetHooks } from './state.ts';

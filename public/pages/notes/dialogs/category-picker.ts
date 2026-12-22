@@ -19,7 +19,7 @@ import {
   findCategorySuggestions,
   findExactCategory,
   moveCategoryPickerOption,
-} from '/utils/note-category-picker.js';
+} from '/utils/note-category-picker.ts';
 import { NOTE_CATEGORY_NAME_MAX_LENGTH } from '/shared/note-category-name.ts';
 import { state } from '../state.ts';
 import { categoryScopeLabel } from '../common.ts';

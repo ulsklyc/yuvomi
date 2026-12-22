@@ -13,7 +13,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { wirePageSearch } from '/utils/page-search.js';
+import { wirePageSearch } from '/utils/page-search.ts';
 import '/components/category-manager.js';
 import '/components/tag-manager.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';

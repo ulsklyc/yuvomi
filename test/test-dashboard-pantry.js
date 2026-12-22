@@ -41,7 +41,7 @@ process.env.SESSION_SECRET = 'dashboard-pantry-test-secret';
 
 const widgets = await import('../public/utils/dashboard-widgets.ts');
 const { PERMISSION_WIDGETS, resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
-const { EXPIRY_SOON_DAYS, pantryFilterFromSearch } = await import('../public/utils/pantry-status.js');
+const { EXPIRY_SOON_DAYS, pantryFilterFromSearch } = await import('../public/utils/pantry-status.ts');
 const { __test } = await import('../public/pages/dashboard/index.ts');
 const { renderPantryWidget, listRowCap } = __test;
 

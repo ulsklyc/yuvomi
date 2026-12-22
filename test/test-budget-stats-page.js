@@ -18,7 +18,7 @@ import { withBudget, entryRow, settle } from './budget-harness.js';
 import { stylesheet, token, sheet, elementOf, DESKTOP, PHONE } from './css-cascade.js';
 import { mediaQueries } from './overview-harness/stage.js';
 import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, TEXTURED_SERIES } from '../public/utils/budget-category-colors.ts';
-import { sharePercent } from '../public/utils/money.js';
+import { sharePercent } from '../public/utils/money.ts';
 import { contrastRatio } from '../public/utils/contrast.ts';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */

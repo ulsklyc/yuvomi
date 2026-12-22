@@ -6,7 +6,7 @@ import { html } from 'lit-html';
 import { flushRowFill } from '/utils/row-fill.js';
 import { draw } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
-import { mountMasterDetail, releaseAddressOnClose } from '/utils/master-detail.js';
+import { mountMasterDetail, releaseAddressOnClose } from '/utils/master-detail.ts';
 import { normalizeTagList } from '/utils/task-fields.js';
 import { showToast } from '/utils/toast-show.js';
 import { openTaskDetail } from '/components/task-detail.js';
@@ -204,7 +204,7 @@ export function mountTaskSplit(container: HTMLElement, signal?: AbortSignal | nu
   // Ein Deep-Link weiter unten in der Liste: die gewaehlte Zeile ins Bild,
   // sonst steht rechts ein Detail, dessen Zeile niemand sieht.
   const chosen = taskState.taskMd.isSplit() && taskState.taskMd.selectedId() != null
-    ? root.querySelector(`[data-md-id="${CSS.escape(taskState.taskMd.selectedId())}"]`)
+    ? root.querySelector(`[data-md-id="${CSS.escape(taskState.taskMd.selectedId() as string)}"]`)
     : null;
   chosen?.scrollIntoView?.({ block: 'nearest' });
   // Mit dem Signal der Seite: verlaesst der Nutzer sie waehrend der Anfragen,

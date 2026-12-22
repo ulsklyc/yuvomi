@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { foreign, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
-import { memberRanks, memberRankOf } from '/utils/member-order.js';
+import { memberRanks, memberRankOf } from '/utils/member-order.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { rowActionHtml } from '/utils/row-action.js';
 import { scheduleMod } from '../state.ts';

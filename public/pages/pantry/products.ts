@@ -4,9 +4,9 @@
 
 import { t } from '/i18n.js';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
-import { locationLabel } from '/utils/pantry-locations.js';
+import { locationLabel } from '/utils/pantry-locations.ts';
 import { normalizePantryQuantity } from '/shared/pantry-units.ts';
-import { matchesPantryFilter, pantryItemStatus, pantryProductStock, pantryStockStatus } from '/utils/pantry-status.js';
+import { matchesPantryFilter, pantryItemStatus, pantryProductStock, pantryStockStatus } from '/utils/pantry-status.ts';
 import { state, pendingDeletes, pendingProductDeletes } from './state.ts';
 import { withIntent, quantityText, expiryBadge, stockBadge } from './format.ts';
 import type { PantryItem, PantryProduct, PantryBadge, PantryProductEntry, PantryProductSection, PantryStock } from './types.ts';

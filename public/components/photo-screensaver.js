@@ -7,7 +7,7 @@ import {
   syncScreensaverIdleFromStorage,
 } from '/utils/screensaver-idle.js';
 import { ensureStyle } from '/utils/component-style.ts';
-import { isNightHours } from '/utils/night-hours.js';
+import { isNightHours } from '/utils/night-hours.ts';
 
 // Not linked in index.html (Critique R19): the screensaver is the last thing a
 // start needs. It loads with the first start, alongside the photo request, and

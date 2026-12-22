@@ -13,7 +13,7 @@ import { wireTablist } from '/utils/tablist.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { filterButtonHtml } from '/utils/filter-sheet.js';
 import { attachSegmentIndicator, afterGlideStart } from '/utils/segment-indicator.js';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { dateText } from '/utils/date-format.ts';
 import { moduleAccess } from '/permissions.js';
 import { calState, state } from './state.ts';

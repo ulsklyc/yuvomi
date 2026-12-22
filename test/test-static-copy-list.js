@@ -49,9 +49,9 @@ test('kein Eintrag der Kopierliste ist leer, jede Ausnahme gibt es', () => {
 const BOTH = [
   {
     file: 'night-hours.js',
-    edge: { from: 'utils/night-hours.js', spec: "import '../night-hours.js';" },
+    edge: { from: 'utils/night-hours.ts', spec: "import '../night-hours.js';" },
     why: 'theme-init.js im <head> fragt die Nachtstunden vor dem ersten Bild (klassisch, also kopiert); '
-      + 'utils/night-hours.js importiert dieselbe Datei fuer die Module (gebuendelt). Beide setzen '
+      + 'utils/night-hours.ts importiert dieselbe Datei fuer die Module (gebuendelt). Beide setzen '
       + 'globalThis.yuvomiNightHours auf dasselbe - vor dem Build lief die Datei ebenfalls zweimal, als Skript und als Modul.',
   },
 ];

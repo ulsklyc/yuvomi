@@ -283,7 +283,7 @@ function palette() {
 }
 
 test('A1 P1-1: Enter im Feld oeffnet den ersten Treffer, Pfeile bewegen nur die Markierung', async () => {
-  const { wirePaletteCombobox } = await import('../public/utils/palette-combobox.js');
+  const { wirePaletteCombobox } = await import('../public/utils/palette-combobox.ts');
   const { input, results, hits } = palette();
   const combo = wirePaletteCombobox({ input, listbox: results });
   assert.equal(input.getAttribute('role'), 'combobox');
@@ -321,7 +321,7 @@ test('A1 P1-1: Enter im Feld oeffnet den ersten Treffer, Pfeile bewegen nur die 
 });
 
 test('A1 P1-1: im Leerzustand ist nichts vorgewaehlt, die Zeilen erreicht der Pfeil', async () => {
-  const { wirePaletteCombobox } = await import('../public/utils/palette-combobox.js');
+  const { wirePaletteCombobox } = await import('../public/utils/palette-combobox.ts');
   const input = new Stub('', { id: 'search-input' });
   const results = new Stub('', { id: 'search-results' });
   const hint = new Stub('empty-state');
@@ -495,7 +495,7 @@ test('R20: Daten vor den Anlege-Befehlen, Siegel an gemischten Zeilen, ohne Tref
 });
 
 test('R20: nachkommende Daten lassen die Markierung an ihrer Zeile, nicht an ihrer Nummer', async () => {
-  const { wirePaletteCombobox } = await import('../public/utils/palette-combobox.js');
+  const { wirePaletteCombobox } = await import('../public/utils/palette-combobox.ts');
   const input = new Stub('', { id: 'search-input' });
   const results = new Stub('', { id: 'search-results' });
   const row = (text) => Object.assign(new Stub('search-result'), { textContent: text });

@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { pathAccess } from '/utils/module-access.js';
+import { pathAccess } from '/utils/module-access.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { housekeepingHooks } from '../state.ts';

@@ -2,7 +2,7 @@
  * Part of the pantry page; the entry and the order of the layers: pantry/index.ts.
  */
 
-import { mayWritePath } from '/utils/module-access.js';
+import { mayWritePath } from '/utils/module-access.ts';
 import { pantryMod, state } from './state.ts';
 import type { PantryItem } from './types.ts';
 

@@ -68,7 +68,7 @@ export const BULK_PILL_LAYER = 'bulk-pill-layer';
  */
 const CONFIRM_GRACE_MS = 400;
 
-interface BulkAction {
+export interface BulkAction {
   label: string;
   ariaLabel?: string;
   count?: number | null;

@@ -12,7 +12,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { readRowHintHtml } from '/utils/read-row.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
-import { redrawList } from '/utils/list-motion.js';
+import { redrawList } from '/utils/list-motion.ts';
 import { emptyStateHTML as sharedEmptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
 import { state, birthdaysHooks } from '../state.ts';
 import { readOnly, CAKE_SVG, ageMeta, countdownLabel, countdownChip, photoAvatar } from '../common.ts';

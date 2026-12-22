@@ -2,8 +2,8 @@
  * Modul: Symbol auswählen (#873)
  * Zweck: Ein Dialog, der die Symbole zeigt, die die App ohnehin schon mitbringt -
  *        durchsuchbar, tastaturbedienbar, ohne einen einzigen Byte Nachschub.
- * Abhängigkeiten: /i18n.js, /utils/html.ts, /utils/lucide-icons.js,
- *                 /utils/overlay-history.js
+ * Abhängigkeiten: /i18n.js, /utils/html.ts, /utils/lucide-icons.ts,
+ *                 /utils/overlay-history.ts
  *
  * WARUM LUCIDE UND NICHT EINE SAMMLUNG VON DIENST-LOGOS. Der Wunsch in #873
  * nannte selfh.st/icons: ein paar tausend Marken-SVGs für selbstgehostete
@@ -29,9 +29,9 @@
 
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { iconNames, iconElement } from '/utils/lucide-icons.js';
-import { attachOverlay, dropOverlay } from '/utils/overlay-history.js';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
+import { iconNames, iconElement } from '/utils/lucide-icons.ts';
+import { attachOverlay, dropOverlay } from '/utils/overlay-history.ts';
 import { dismissDialog, revealDialog } from '/utils/dialog-surface.ts';
 import { ensureStyle } from '/utils/component-style.ts';
 

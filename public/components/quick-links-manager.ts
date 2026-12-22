@@ -73,7 +73,7 @@ import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { prefersInkText } from '/utils/contrast.ts';
 import { openModal, closeModal, captureModalContext, isOwnModalOpen, beginModalOpen, confirmOverModal, reportFieldError, btnError, dialogInitialFocus } from '/components/modal.js';
 import { normalizeQuickLinkUrl, quickLinkHost } from '/shared/quick-link-url.ts';
-import { iconElement } from '/utils/lucide-icons.js';
+import { iconElement } from '/utils/lucide-icons.ts';
 import { sortableSet } from '/utils/sortable.js';
 import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
 

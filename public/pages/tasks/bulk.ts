@@ -7,7 +7,7 @@ import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { refresh as refreshReminders } from '/reminders.js';
 import { syncPopoverMenuItem } from '/utils/popover-menu.js';
-import { setSelectionBulk } from '/utils/master-detail.js';
+import { setSelectionBulk } from '/utils/master-detail.ts';
 import { isArchived } from '/utils/task-fields.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { feedbackScope, showToast } from '/utils/toast-show.js';

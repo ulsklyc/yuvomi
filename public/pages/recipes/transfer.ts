@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { mayTransferRecipeToShopping, resolveShoppingTarget, announceTransfer, transferMessage } from '/utils/kitchen-transfer.js';
+import { mayTransferRecipeToShopping, resolveShoppingTarget, announceTransfer, transferMessage } from '/utils/kitchen-transfer.ts';
 import { scaledIngredients } from '/utils/scale-quantity.js';
 import { state, chosenFactor, recipesMod } from './state.ts';
 import { reportError, stillShown } from './errors.ts';

@@ -5,7 +5,7 @@
  * Part of the split expenses page; the entry and the order of the parts: split-expenses/index.ts.
  */
 
-import type { wirePageSearch } from '/utils/page-search.js';
+import type { wirePageSearch } from '/utils/page-search.ts';
 import type { wireTablist } from '/utils/tablist.js';
 
 type SplitMethod = 'equal' | 'percentage' | 'exact' | 'shares';

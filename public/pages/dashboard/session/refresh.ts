@@ -20,7 +20,7 @@ export function installRefresh(ses: OverviewSession): void {
     if (!shell || ses.wallMode) return;
     const leaving = rowsLeaving(shell, ses.dashboardShellHtml(cfg));
     if (!leaving.length) return;
-    const { collapseRow } = await import('/utils/list-motion.js');
+    const { collapseRow } = await import('/utils/list-motion.ts');
     await Promise.all(leaving.map((row) => collapseRow(row)));
   };
   // `onlyIfChanged`: die stille Nachfrage nach einem Aufbau aus dem gemerkten

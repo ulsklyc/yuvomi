@@ -2872,7 +2872,7 @@ test('Wand-Modus und Cockpit erzählen denselben Tag (ein Modell, zwei Formen)',
 test('Wand-Modus: das Nachtfenster läuft über Mitternacht (22:00 bis 06:00)', async () => {
   const { isWallNight, isWallRoute } = await import('../public/utils/wall-mode.js');
   // Die Vorgabe der Nachtstunden; je Geraet waehlbar seit #2234 (test:screensaver-device).
-  const { NIGHT_FROM_DEFAULT, NIGHT_TO_DEFAULT } = await import('../public/utils/night-hours.js');
+  const { NIGHT_FROM_DEFAULT, NIGHT_TO_DEFAULT } = await import('../public/utils/night-hours.ts');
   const at = (h, m = 0) => new Date(2026, 7, 11, h, m);
   const probe = [
     [21, 59, false], [22, 0, true], [23, 30, true],
@@ -4666,7 +4666,7 @@ test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver');
   globalThis.ResizeObserver = class { observe() {} unobserve() {} };
   try {
-    const { fitMetricLeads } = await import('../public/utils/metric-card.js');
+    const { fitMetricLeads } = await import('../public/utils/metric-card.ts');
     const asked = [];
     fitMetricLeads({ querySelectorAll: (selector) => { asked.push(selector); return []; } });
     assert(asked.length === 1 && asked[0].split(',').map((x) => x.trim()).includes('.metric-card--tile > .metric-card__value'),
@@ -6199,7 +6199,7 @@ test('U15: Kennzahlreihe - Spalten und Hoehe aus einer Regel, Name und Notiz ab 
   // Die Zahl passt weiter per fitMetricLeads - auch wenn sie nur ins Polster
   // der Kachel laeuft (gemessen "-196,14 €" 10px vor der Kante in 158px): die
   // Karte selbst laeuft dann nicht ueber, die Box der Zahl schon.
-  const { fitMetricLeads } = await import('../public/utils/metric-card.js');
+  const { fitMetricLeads } = await import('../public/utils/metric-card.ts');
   const savedObserver = Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver');
   let callback = null;
   globalThis.ResizeObserver = class { constructor(cb) { callback = cb; } observe() {} unobserve() {} };

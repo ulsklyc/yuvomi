@@ -19,7 +19,7 @@ import { globalHiddenRule } from './css-rules.js';
 import { birthdayEditor } from './birthdays-harness.js';
 import { select } from './fake-dom.js';
 import { pageSource } from './page-files.js';
-import { BIRTHDAY_BADGE_DAYS } from '../public/utils/nav-badges.js';
+import { BIRTHDAY_BADGE_DAYS } from '../public/utils/nav-badges.ts';
 
 const birthdays = await import('../public/pages/birthdays/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');

@@ -5,7 +5,8 @@
 import { errorSentence } from '/utils/friendly-error.js';
 import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { setSelectionBulk } from '/utils/master-detail.js';
+import { setSelectionBulk } from '/utils/master-detail.ts';
+import type { BulkAction } from '/utils/bulk-pill.ts';
 import { showToast } from '/utils/toast-show.js';
 import { pageToolsMenuHtml } from '/utils/popover-menu.js';
 import { html, nothing } from 'lit-html';
@@ -121,7 +122,7 @@ function syncSelectChrome() {
 function updateSelectUI() {
   if (!state.selectMode) { setSelectionBulk(state._md, null); return; }
   const n = state.selected.size;
-  const actions: Record<string, unknown>[] = [{ label: t('contacts.selectAll'), onClick: () => toggleSelectAll() }];
+  const actions: BulkAction[] = [{ label: t('contacts.selectAll'), onClick: () => toggleSelectAll() }];
   // Ohne Auswahl gibt es nichts zu löschen, und die Kapsel steht dann gar nicht
   // da - dieselbe Sprache wie in der Küche, wo die ganze Pille erst mit dem
   // ersten Haken erscheint. Ein abgeschalteter Knopf wäre die dritte Antwort

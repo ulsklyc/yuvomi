@@ -3,7 +3,7 @@
  */
 
 import { wireScrollFade } from '/utils/ux.js';
-import { wirePageSearch } from '/utils/page-search.js';
+import { wirePageSearch } from '/utils/page-search.ts';
 import { findPageFab } from '/utils/fab.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';

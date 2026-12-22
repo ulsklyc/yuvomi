@@ -2,7 +2,7 @@
  * Modul: Ablauf-Status fuer ein einzelnes Datum (Date status)
  * Zweck: "wie steht dieses Datum zu heute" als EINE Rechnung fuer jedes Modul,
  *        das einen Ablauf-Chip zeigt - vorher nur in
- *        public/utils/inventory-warranty.js, das jetzt eine Fassade darueber
+ *        public/utils/inventory-warranty.ts, das jetzt eine Fassade darueber
  *        ist, damit bestehende Inventar-Importe unveraendert bleiben.
  * Abhängigkeiten: public/shared/date.ts
  */

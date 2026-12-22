@@ -7,12 +7,12 @@ import {
   occupiedNoteCategoryIds,
   pruneMissingNoteCategoryIds,
   removeNoteCategoryFromState,
-} from '../public/utils/note-category-filter.js';
+} from '../public/utils/note-category-filter.ts';
 import * as noteCategoryNameContract from '../public/shared/note-category-name.ts';
 import { categoryNameKey } from '../server/services/note-categories.js';
 import { schemas as openApiSchemas } from '../server/openapi/schemas.js';
 import { notesPaths as buildNotePaths } from '../server/openapi/paths/notes.js';
-import { visibleCategoryCount, scrollCategoryTooltip, wireNoteCategoryOverflow } from '../public/utils/note-category-overflow.js';
+import { visibleCategoryCount, scrollCategoryTooltip, wireNoteCategoryOverflow } from '../public/utils/note-category-overflow.ts';
 import { pageSource } from './page-files.js';
 
 test('category overflow fits the largest prefix and reserves the actual +N width', () => {
@@ -196,7 +196,7 @@ test('overflow tooltip stays closed without the Popover API instead of throwing'
   }
 });
 
-const picker = await import('../public/utils/note-category-picker.js');
+const picker = await import('../public/utils/note-category-picker.ts');
 
 function fakePickerOption(id) {
   const attrs = new Map([['aria-selected', 'false']]);

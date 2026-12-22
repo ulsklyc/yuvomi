@@ -60,7 +60,7 @@ function loadLocations() {
  * the two numbers low and out are read from (step 3), and `match_count`, the
  * number of ingredient wordings the household has confirmed for it (step 4):
  * deleting the product deletes them, and the undo toast says so. The status
- * itself is not sent: its rule lives in public/utils/pantry-status.js and in
+ * itself is not sent: its rule lives in public/utils/pantry-status.ts and in
  * the kitchen count, and a third copy would be one more to keep equal.
  */
 function loadProducts() {

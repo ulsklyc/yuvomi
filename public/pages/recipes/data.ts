@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { mealTypeList } from '/utils/meal-types.js';
+import { mealTypeList } from '/utils/meal-types.ts';
 import { state, _pendingDeleteIds } from './state.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 

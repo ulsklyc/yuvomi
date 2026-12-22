@@ -9,7 +9,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
 import { externalHref } from '/utils/html.ts';
 import { categoryLabel } from '/utils/shopping-categories.js';
-import { mayTransferRecipeToShopping } from '/utils/kitchen-transfer.js';
+import { mayTransferRecipeToShopping } from '/utils/kitchen-transfer.ts';
 import { normalizeRecipeMealTypes } from '/shared/recipe-meal-types.ts';
 import { scaleQuantityText } from '/utils/scale-quantity.js';
 import { wireServingsSteppers, servingsStepperHtml, setServingsValue } from '/utils/servings-stepper.js';

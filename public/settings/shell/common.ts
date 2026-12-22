@@ -1,7 +1,7 @@
 /**
  * Small building blocks the settings shell shares: icons, leaf marks, links that navigate in the app, and the search field reset.
  */
-import { moduleAccentVar } from '/utils/module-accent.js';
+import { moduleAccentVar } from '/utils/module-accent.ts';
 import { navigate } from '/shell/navigation.ts';
 import type { SettingsLeaf } from '../registry.ts';
 
