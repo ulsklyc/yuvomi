@@ -3707,7 +3707,9 @@
         "remoteErrorStatus": "Ο διακομιστής απάντησε με κατάσταση {{status}}.",
         "remoteErrorUnreachable": "Ο διακομιστής δεν είναι προσβάσιμος. Ελέγξτε τη διεύθυνση και αν ο διακομιστής λειτουργεί.",
         "remoteErrorFailed": "Το αίτημα προς τον διακομιστή απέτυχε.",
-        "caldavErrorAccountChanged": "Ο λογαριασμός μόλις άλλαξε από αλλού. Αποθηκεύστε ξανά."
+        "caldavErrorAccountChanged": "Ο λογαριασμός μόλις άλλαξε από αλλού. Αποθηκεύστε ξανά.",
+        "caldavErrorAccountGone": "Αυτός ο λογαριασμός CalDAV δεν υπάρχει πια.",
+        "outlookErrorAccountGone": "Αυτός ο λογαριασμός Outlook δεν υπάρχει πια."
     },
     "login": {
         "tagline": "Καλώς ήρθατε ξανά. Το σπίτι σας σε ένα μέρος.",

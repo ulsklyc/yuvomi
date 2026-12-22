@@ -3707,7 +3707,9 @@
         "remoteErrorStatus": "Sunucu {{status}} durumuyla yanıt verdi.",
         "remoteErrorUnreachable": "Sunucuya ulaşılamıyor. Adresi ve sunucunun çalışıp çalışmadığını kontrol edin.",
         "remoteErrorFailed": "Sunucuya yapılan istek başarısız oldu.",
-        "caldavErrorAccountChanged": "Hesap az önce başka bir yerde değiştirildi. Lütfen yeniden kaydedin."
+        "caldavErrorAccountChanged": "Hesap az önce başka bir yerde değiştirildi. Lütfen yeniden kaydedin.",
+        "caldavErrorAccountGone": "Bu CalDAV hesabı artık yok.",
+        "outlookErrorAccountGone": "Bu Outlook hesabı artık yok."
     },
     "login": {
         "tagline": "Tekrar hoş geldin. Evin tek bir yerde.",

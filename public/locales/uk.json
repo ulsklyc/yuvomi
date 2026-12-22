@@ -3933,7 +3933,9 @@
         "remoteErrorStatus": "Сервер відповів зі статусом {{status}}.",
         "remoteErrorUnreachable": "Сервер недоступний. Перевірте адресу та чи працює сервер.",
         "remoteErrorFailed": "Запит до сервера не вдався.",
-        "caldavErrorAccountChanged": "Обліковий запис щойно змінили в іншому місці. Збережіть ще раз."
+        "caldavErrorAccountChanged": "Обліковий запис щойно змінили в іншому місці. Збережіть ще раз.",
+        "caldavErrorAccountGone": "Цього облікового запису CalDAV більше немає.",
+        "outlookErrorAccountGone": "Цього облікового запису Outlook більше немає."
     },
     "login": {
         "tagline": "З поверненням. Ваш дім - в одному місці.",

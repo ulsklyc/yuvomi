@@ -3707,7 +3707,9 @@
         "remoteErrorStatus": "El servidor respondió con el estado {{status}}.",
         "remoteErrorUnreachable": "No se puede acceder al servidor. Comprueba la dirección y si el servidor está en marcha.",
         "remoteErrorFailed": "La solicitud al servidor ha fallado.",
-        "caldavErrorAccountChanged": "La cuenta acaba de cambiarse en otro lugar. Vuelve a guardar."
+        "caldavErrorAccountChanged": "La cuenta acaba de cambiarse en otro lugar. Vuelve a guardar.",
+        "caldavErrorAccountGone": "Esta cuenta de CalDAV ya no existe.",
+        "outlookErrorAccountGone": "Esta cuenta de Outlook ya no existe."
     },
     "login": {
         "tagline": "Bienvenido de nuevo. Tu hogar en un solo lugar.",

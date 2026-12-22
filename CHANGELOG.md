@@ -271,6 +271,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   type on a narrow screen, the field name, the "Show on calendar" switch and its label ran into
   each other. The row now breaks into two lines: the field name on top, the switch and the
   move and remove buttons below.
+- **Changing a calendar account that is gone says so instead of reporting a server fault**
+  (#2891). When a CalDAV or Outlook account had been removed in the meantime, or a CalDAV account
+  had no calendars, the settings showed a general connection or server error; they now name the
+  cause. For API clients: a missing account, calendar or reminder list and a refused input on
+  `/api/v1/calendar/caldav/...` and `/api/v1/calendar/outlook/...` answer 404 or 400 instead of
+  500 or 502, almost always with a `reason`; the OpenAPI document lists them.
 - **A night shift shows on both days in the calendar's time grid (#3137).** A shift that
   runs past midnight, such as 20:00 - 04:00, stopped at midnight in the week and day views and
   did not appear on the next day at all. It now runs until midnight on its first day and from

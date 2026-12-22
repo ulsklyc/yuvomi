@@ -38,7 +38,10 @@ const NO_AUTHORIZATION_CODE = apiError('Neither `error` nor `code` in the query:
 const RESTORING = apiError('A backup is being restored; retry afterwards.');
 const REMOTE_REFUSED = apiError('The foreign server refused the request or could not be reached; the class in `reason` and `detail`.');
 const CALDAV_ACCOUNT_NOT_FOUND = apiError('CalDAV account not found (reason `caldav_account_not_found`).');
+const CALDAV_ACCOUNT_OR_CALENDAR_NOT_FOUND = apiError('CalDAV account or calendar not found (reason `caldav_account_not_found` or `caldav_calendar_not_found`).');
+const CALDAV_ACCOUNT_OR_REMINDER_LIST_NOT_FOUND = apiError('CalDAV account or reminder list not found (reason `caldav_account_not_found` or `caldav_reminder_list_not_found`).');
 const OUTLOOK_ACCOUNT_NOT_FOUND = apiError('Outlook account not found (reason `outlook_account_not_found`).');
+const OUTLOOK_ACCOUNT_OR_CALENDAR_NOT_FOUND = apiError('Outlook account or calendar not found (reason `outlook_account_not_found` or `outlook_calendar_not_found`).');
 const PROVIDER_CONFLICT = apiError('The sign-in expired or the provider is not connected; the case in `reason`.');
 const OUTLOOK_NOT_SET_UP = apiError('Outlook is not configured on this server (reason `outlook_not_configured`).');
 // The OAuth callbacks declare no query (decision 12): the provider sends what
@@ -447,7 +450,7 @@ function calendarCaldavPaths() {
         params: [idParam(), REFRESH_PARAM],
         responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND, 502: REMOTE_REFUSED, 503: RESTORING }),
       }),
-      patch: op({ summary: 'Enable or disable a CalDAV calendar', tag: 'Calendar', admin: true, params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/CaldavCalendarSelectionInput'), description: 'Response: { data: { success, removed } }.', responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND }) }),
+      patch: op({ summary: 'Enable or disable a CalDAV calendar', tag: 'Calendar', admin: true, params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/CaldavCalendarSelectionInput'), description: 'Response: { data: { success, removed } }.', responses: answers({ ...OK, 404: CALDAV_ACCOUNT_OR_CALENDAR_NOT_FOUND }) }),
     },
     '/api/v1/calendar/caldav/sync': {
       post: op({ summary: 'Run CalDAV event sync', tag: 'Calendar', admin: true, stateChanging: true }),
@@ -464,7 +467,7 @@ function calendarCaldavPaths() {
         params: [idParam(), REFRESH_PARAM],
         responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND, 502: REMOTE_REFUSED, 503: RESTORING }),
       }),
-      patch: op({ summary: 'Enable/disable a CalDAV reminder list, set its target module and default assignees', tag: 'Calendar', admin: true, params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/CaldavReminderListUpdateInput'), responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND }), description: 'Body: { listUrl, enabled?, targetModule?, defaultAssigneeUserIds? }. `defaultAssigneeUserIds` (#1221): household members a task gets when the sync first imports it from this list (the first one primary); an existing task keeps its assignment, including an empty one, and nothing goes back to the server. Only for a list mapped to tasks. `GET` returns them per list as `defaultAssigneeUserIds`.' }),
+      patch: op({ summary: 'Enable/disable a CalDAV reminder list, set its target module and default assignees', tag: 'Calendar', admin: true, params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/CaldavReminderListUpdateInput'), responses: answers({ ...OK, 404: CALDAV_ACCOUNT_OR_REMINDER_LIST_NOT_FOUND }), description: 'Body: { listUrl, enabled?, targetModule?, defaultAssigneeUserIds? }. `defaultAssigneeUserIds` (#1221): household members a task gets when the sync first imports it from this list (the first one primary); an existing task keeps its assignment, including an empty one, and nothing goes back to the server. Only for a list mapped to tasks. `GET` returns them per list as `defaultAssigneeUserIds`.' }),
     },
     '/api/v1/calendar/caldav/reminders/sync': {
       post: op({ summary: 'Run CalDAV reminders sync', tag: 'Calendar', admin: true, stateChanging: true }),
@@ -493,7 +496,7 @@ function calendarOutlookPaths() {
         requestBody: jsonBody('#/components/schemas/OutlookAccountUpdateInput'),
         responses: answers({
           200: { description: 'Outlook account updated' },
-          404: OUTLOOK_ACCOUNT_NOT_FOUND,
+          404: OUTLOOK_ACCOUNT_OR_CALENDAR_NOT_FOUND,
           409: {
             description: 'Auto-sync activation conflicts with recurring series that have linked occurrence overrides',
             content: { 'application/json': { schema: { $ref: '#/components/schemas/OutlookAutoSyncOverrideConflict' } } },
@@ -504,7 +507,7 @@ function calendarOutlookPaths() {
     },
     '/api/v1/calendar/outlook/accounts/{id}/calendars': {
       get: op({ summary: 'List calendars for an Outlook account', tag: 'Calendar', admin: true, params: [idParam(), REFRESH_PARAM], responses: answers({ ...OK, 404: OUTLOOK_ACCOUNT_NOT_FOUND, 409: PROVIDER_CONFLICT, 502: REMOTE_REFUSED, 503: apiError('Outlook is not configured (reason `outlook_not_configured`, also before the account is looked up), or a backup is being restored.') }) }),
-      patch: op({ summary: 'Enable or disable an Outlook calendar as push target', tag: 'Calendar', admin: true, params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/OutlookCalendarSelectionInput'), responses: answers({ ...OK, 404: OUTLOOK_ACCOUNT_NOT_FOUND, 409: apiError('Series with linked exceptions cannot sync to Outlook (reason `outlook_auto_sync_overrides`).') }) }),
+      patch: op({ summary: 'Enable or disable an Outlook calendar as push target', tag: 'Calendar', admin: true, params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/OutlookCalendarSelectionInput'), responses: answers({ ...OK, 404: OUTLOOK_ACCOUNT_OR_CALENDAR_NOT_FOUND, 409: apiError('Series with linked exceptions cannot sync to Outlook (reason `outlook_auto_sync_overrides`).') }) }),
     },
     '/api/v1/calendar/outlook/sync': {
       post: op({ summary: 'Run Outlook one-way push', tag: 'Calendar', admin: true, stateChanging: true, responses: plain({ ...OK, 409: PROVIDER_CONFLICT, 502: REMOTE_REFUSED, 503: OUTLOOK_NOT_SET_UP }) }),
@@ -770,20 +773,29 @@ const CASE_REASONS = {
   },
   '/api/v1/calendar/subscriptions/{id}/sync': { post: SUBSCRIPTION_GONE },
   '/api/v1/calendar/outlook/accounts/{id}': {
-    put: `${OUTLOOK_ACCOUNT_GONE}, ${OUTLOOK_OVERRIDES}, \`calendar_assignee_not_member\` (400, the owner is not a household member)`,
+    put: `${OUTLOOK_ACCOUNT_GONE}, ${OUTLOOK_OVERRIDES}, `
+      + '`outlook_account_name_invalid` (400, `name` is empty after trimming), '
+      + '`outlook_calendar_not_found` (404, `autoSyncCalendarId` names no calendar of this account), '
+      + '`outlook_calendar_read_only` (400, `autoSyncCalendarId` names a read-only calendar), '
+      + '`calendar_assignee_unknown` (400, `ownerUserId` names no user account), '
+      + '`calendar_assignee_not_member` (400, the owner is not a household member), '
+      + '`outlook_no_fields_to_update` (400, no field was supplied to change)',
     delete: OUTLOOK_ACCOUNT_GONE,
   },
   '/api/v1/calendar/outlook/accounts/{id}/calendars': {
-    patch: `${OUTLOOK_ACCOUNT_GONE}, ${OUTLOOK_OVERRIDES}`,
+    patch: `${OUTLOOK_ACCOUNT_GONE}, \`outlook_calendar_not_found\` (404, no calendar with this id belongs to this account), ${OUTLOOK_OVERRIDES}`,
     get: `${OUTLOOK_NOT_CONFIGURED}, ${OUTLOOK_ACCOUNT_GONE}, ${OUTLOOK_REAUTH}; ${REMOTE_FAILURE}`,
   },
   '/api/v1/calendar/caldav/accounts/{id}': {
-    put: `${CALDAV_ACCOUNT_GONE}, \`caldav_account_changed\` (409, the account changed during each of three connection tests; nothing is saved, the request may be sent again); ${REMOTE_FAILURE}`,
+    put: `${CALDAV_ACCOUNT_GONE}, `
+      + '`caldav_no_fields_to_update` (400, no field was supplied to change), '
+      + '`caldav_no_calendars` (400, the server answered, but the account has no calendars), '
+      + `\`caldav_account_changed\` (409, the account changed during each of three connection tests; nothing is saved, the request may be sent again); ${REMOTE_FAILURE}`,
     delete: CALDAV_ACCOUNT_GONE,
   },
   '/api/v1/calendar/caldav/accounts/{id}/calendars': {
-    get: `${CALDAV_ACCOUNT_GONE}; ${REMOTE_FAILURE}`,
-    patch: CALDAV_ACCOUNT_GONE,
+    get: `${CALDAV_ACCOUNT_GONE}, \`caldav_no_calendars\` (400, the server answered, but the account has no calendars); ${REMOTE_FAILURE}`,
+    patch: `${CALDAV_ACCOUNT_GONE}, \`caldav_calendar_not_found\` (404, no calendar with this URL belongs to this account)`,
   },
   '/api/v1/calendar/outlook/auth': { get: OUTLOOK_NOT_CONFIGURED },
   '/api/v1/calendar/outlook/accounts': { get: OUTLOOK_NOT_CONFIGURED },
@@ -796,7 +808,7 @@ const CASE_REASONS = {
   '/api/v1/calendar/import': { post: `${ASSIGNEE_REASONS}, ${SELECTED_CALENDAR_GONE}, ${ICS_URL}, ${ICS_FETCH}; a feed that cannot be fetched otherwise: ${REMOTE_FAILURE}` },
   '/api/v1/calendar/caldav/accounts/{id}/reminder-lists': {
     get: `${CALDAV_ACCOUNT_GONE}; ${REMOTE_FAILURE}`,
-    patch: `${ASSIGNEE_REASONS}, \`reminder_list_assignee_not_tasks\` (400, default assignees for a list mapped to shopping), ${CALDAV_ACCOUNT_GONE}`,
+    patch: `${ASSIGNEE_REASONS}, \`reminder_list_assignee_not_tasks\` (400, default assignees for a list mapped to shopping), ${CALDAV_ACCOUNT_GONE}, \`caldav_reminder_list_not_found\` (404, no reminder list with this URL belongs to this account)`,
   },
   '/api/v1/calendar': { post: `${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}` },
   '/api/v1/calendar/{id}': {

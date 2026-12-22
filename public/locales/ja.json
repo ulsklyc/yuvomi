@@ -3707,7 +3707,9 @@
         "remoteErrorStatus": "サーバーはステータス {{status}} で応答しました。",
         "remoteErrorUnreachable": "サーバーに接続できません。アドレスとサーバーが稼働しているかを確認してください。",
         "remoteErrorFailed": "サーバーへのリクエストに失敗しました。",
-        "caldavErrorAccountChanged": "このアカウントは別の場所で変更されたばかりです。もう一度保存してください。"
+        "caldavErrorAccountChanged": "このアカウントは別の場所で変更されたばかりです。もう一度保存してください。",
+        "caldavErrorAccountGone": "この CalDAV アカウントはもう存在しません。",
+        "outlookErrorAccountGone": "この Outlook アカウントはもう存在しません。"
     },
     "login": {
         "tagline": "おかえりなさい。暮らしのことを一か所に。",

@@ -4047,7 +4047,9 @@
         "remoteErrorStatus": "أجاب الخادم بالحالة {{status}}.",
         "remoteErrorUnreachable": "تعذر الوصول إلى الخادم. تحقق من العنوان ومن أن الخادم يعمل.",
         "remoteErrorFailed": "فشل الطلب إلى الخادم.",
-        "caldavErrorAccountChanged": "تغيّر الحساب للتو في مكان آخر. يُرجى الحفظ مرة أخرى."
+        "caldavErrorAccountChanged": "تغيّر الحساب للتو في مكان آخر. يُرجى الحفظ مرة أخرى.",
+        "caldavErrorAccountGone": "حساب CalDAV هذا لم يعد موجودًا.",
+        "outlookErrorAccountGone": "حساب Outlook هذا لم يعد موجودًا."
     },
     "login": {
         "tagline": "مرحبًا بعودتك. منزلك في مكان واحد.",
