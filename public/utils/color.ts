@@ -12,11 +12,13 @@ export const AVATAR_FALLBACK_COLOR = '#8E8E93';
  * `red;position:fixed` waere sonst eine zweite Regel im fremden Element. Der
  * Server nimmt nur HEX an; das hier haelt auch Altwerte aus der Anzeige.
  *
+ * Ein Aufrufer, der ohne gueltige Farbe gar keine setzen will, gibt `null` als Ersatz.
+ *
  * @param value
  * @param [fallback]
  * @returns
  */
-export function safeHexColor(value: unknown, fallback: string = AVATAR_FALLBACK_COLOR): string {
+export function safeHexColor<F extends string | null = string>(value: unknown, fallback: F = AVATAR_FALLBACK_COLOR as F): string | F {
   return typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value) ? value : fallback;
 }
 

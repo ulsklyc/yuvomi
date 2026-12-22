@@ -19,7 +19,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createNavigate } from '../public/utils/router-navigate.js';
+import { createNavigate } from '../public/utils/router-navigate.ts';
 import { createNavigateHarness } from './router-navigate-harness.js';
 
 // --------------------------------------------------------

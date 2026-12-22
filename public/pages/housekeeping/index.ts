@@ -12,7 +12,7 @@
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
 import { housekeepingHooks } from './state.ts';
 import { loadData } from './data.ts';

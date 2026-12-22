@@ -8,7 +8,7 @@ import {
   createStatusSummary,
   settingRowHtml,
 } from '/settings/components.ts';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { dateTimeText } from '/utils/date-format.ts';
 
 const APP_NAME_STORAGE_KEY = 'yuvomi-app-name';

@@ -604,7 +604,7 @@ test('wall-mode: syncWallMode ruft den Hook nur bei Uebergaengen, isWallActive m
   global.localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) };
   global.window = { yuvomi: {} };
 
-  const { syncWallMode, onWallActiveChange, isWallActive, setWallModeEnabled } = await import('../public/utils/wall-mode.js');
+  const { syncWallMode, onWallActiveChange, isWallActive, setWallModeEnabled } = await import('../public/utils/wall-mode.ts');
   const calls = [];
   onWallActiveChange((v) => calls.push(v));
 
@@ -1033,7 +1033,7 @@ test('a private push skips the originating subscription and subscriptions moved 
 // gemacht hat, bekommt seine eigene Meldung. Die Liste nennt jede Stelle in
 // server/auth/routes, die `X-Push-Subscription-Fingerprint` liest.
 test('#3002: der Client schickt den Fingerabdruck an jede Route, die ihn liest', async () => {
-  const { SIGN_IN_CHANGE_PATH } = await import('../public/utils/push-fingerprint.js');
+  const { SIGN_IN_CHANGE_PATH } = await import('../public/utils/push-fingerprint.ts');
   const readers = [
     ['passkeys.ts', '/auth/passkeys/register/verify'],
     ['passkeys.ts', '/auth/passkeys/12'],

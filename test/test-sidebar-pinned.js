@@ -1,6 +1,6 @@
 /**
  * Tests: Der gepinnte Eintrag der Seitenleiste nach dem Neuaufbau (#2324)
- * Modul: /public/utils/sidebar-pinned.js, Aufrufer in /public/router.js
+ * Modul: /public/utils/sidebar-pinned.ts, Aufrufer in /public/router.js
  *
  * Gemeldet war: in Einstellungen > Aktive Module ein Modul umschalten, und
  * „Einstellungen" steht zweimal in der Seitenleiste. `rebuildNavigation()`
@@ -13,7 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { placeSidebarNavItems, PINNED_CLASS } from '../public/utils/sidebar-pinned.js';
+import { placeSidebarNavItems, PINNED_CLASS } from '../public/utils/sidebar-pinned.ts';
 
 // --------------------------------------------------------
 // DOM-Attrappe: genau die Knotenoperationen, die der Helfer benutzt

@@ -4,7 +4,7 @@ import { dateTimeText } from '/utils/date-format.ts';
 import { confirmModal, whenModalClosed } from '/components/modal.js';
 import { cronScheduleIntervalMs, formatCronSchedule } from '/settings/cron-label.ts';
 import { wirePasswordToggle } from '/utils/auth-ui.ts';
-import { errorSentenceWithDetail, errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentenceWithDetail, errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import {
   backupKeyFieldHtml,
   encodeBackupKey,

@@ -2444,7 +2444,7 @@ const walkNodes = (nodes) => nodes.flatMap((node) => [node, ...walkNodes(node.ch
 async function withTasksDefaults({ preferences = {}, syncTargets, householdSize = 2, otherReaders = [] }, run) {
   const { render } = await import('/settings/pages/personal-tasks.js');
   const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
-  const { setHouseholdSize, setOtherReaders, clearHouseholdSize } = await import('/utils/household.js');
+  const { setHouseholdSize, setOtherReaders, clearHouseholdSize } = await import('/utils/household.ts');
   const prev = { window: globalThis.window, document: globalThis.document, error: console.error };
   const navigations = [];
   const puts = [];
@@ -2572,7 +2572,7 @@ test('solo task defaults hide privacy controls and keep saved values when changi
     await target.fire('change');
     assert.deepEqual(puts, [['/preferences', { tasks_default_target: target.value }]], 'hidden defaults are never reset');
 
-    const { setHouseholdSize } = await import('/utils/household.js');
+    const { setHouseholdSize } = await import('/utils/household.ts');
     setHouseholdSize(2);
     await render(host, { user: { role: 'member' } });
     assert.match(host.html, /value="private" selected/, 'saved visibility returns with another member');
@@ -3689,7 +3689,7 @@ test('R17: die gruppierte Zeile - Label links, Bedienelement rechts, der Hinweis
 // Erfassungsdialoge (utils/form-row.js, layout.css "Formularzeile")
 // --------------------------------------------------------
 test('R18: formRowHtml baut Etikett links / Wert rechts mit verknuepftem Etikett, die Einstellungszeile baut darauf', async () => {
-  const { formRowHtml, formRowsHtml } = await import('../public/utils/form-row.js');
+  const { formRowHtml, formRowsHtml } = await import('../public/utils/form-row.ts');
   const row = formRowHtml({
     label: 'Art <b>', labelFor: 'kind', description: 'Nur & hier', descriptionId: 'kind-hint',
     control: '<select class="form-input" id="kind"></select>', field: true,
@@ -3714,7 +3714,7 @@ test('R18: formRowHtml baut Etikett links / Wert rechts mit verknuepftem Etikett
 });
 
 test('R18: ein zusammengesetztes Feld ist eine benannte Gruppe, jedes Teilfeld hat einen eigenen Namen', async () => {
-  const { formCompositeHtml } = await import('../public/utils/form-row.js');
+  const { formCompositeHtml } = await import('../public/utils/form-row.ts');
   const pair = formCompositeHtml({
     labelledBy: 'bp-label',
     unit: 'mmHg',

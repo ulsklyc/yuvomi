@@ -1,8 +1,8 @@
 import { html, nothing } from 'lit-html';
 import { getNumberFormat, t } from '/i18n.js';
 import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.ts';
-import { initials } from '/utils/initials.js';
-import { shiftTypeLabel } from '/utils/shift-label.js';
+import { initials } from '/utils/initials.ts';
+import { shiftTypeLabel } from '/utils/shift-label.ts';
 import { fillRows, listRowCap, tileSpan } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
 import { lazyImage } from '../markup.ts';

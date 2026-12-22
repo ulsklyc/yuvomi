@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { swapPeriod } from '/utils/period-stepper.js';
+import { swapPeriod } from '/utils/period-stepper.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarView } from './state.ts';
 import { VIEWS } from './constants.ts';

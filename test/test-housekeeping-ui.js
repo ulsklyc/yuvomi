@@ -1156,7 +1156,7 @@ function canonical(markup) {
 // renderPageColumns() (ohne Spur, `rail: nothing`, mit Spur) haelt test:page-columns-frame.
 
 test('Intervall-Satz-Zwilling: intervalSentenceFrame zeichnet, was intervalSentenceHtml baut', async () => {
-  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');
+  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.ts');
   const { intervalSentenceFrame } = await import('../public/pages/housekeeping/frames.ts');
   const { html } = await import('lit-html');
   // Echte Saetze mit allen drei Teilen und einem Zeichen, das maskiert werden muss.
@@ -1194,7 +1194,7 @@ test('Gesicht einer Person: das Bild traegt den Namen als alt und kein loading -
   assert.doesNotMatch(bild, /loading=/, 'das Profilbild laedt sofort, wie vorher');
   assert.equal(markupOf(hk.__avatarFace(null, 'Ana Silva')), 'AS', 'ohne Bild die Initialen');
   // Ohne Namen die Initialen des Ersatzes - wie vorher `initials(name || 'HK')`.
-  const { initials } = await import('../public/utils/initials.js');
+  const { initials } = await import('../public/utils/initials.ts');
   assert.equal(markupOf(hk.__avatarFace('', '', 'HK')), initials('HK'), 'ohne Namen die Ersatzinitialen');
 });
 

@@ -1,7 +1,7 @@
 import { t } from '/i18n.js';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { settingRowHtml } from '/settings/components.ts';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 
 // Spiegelt MAX_COUNTDOWN_GRACE_DAYS in server/routes/preferences (#969).
 const MAX_COUNTDOWN_GRACE_DAYS = 90;

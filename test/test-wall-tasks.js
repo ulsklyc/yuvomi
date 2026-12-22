@@ -319,7 +319,7 @@ test('Server: der Tag einer Erledigung ist der des Haushalts, nicht der UTC-Tag'
 
 const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
+const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.ts');
 
 const task = (title) => ({ id: title, title });
 const entry = (open, done, extra = {}) => ({

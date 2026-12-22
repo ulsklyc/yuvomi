@@ -57,7 +57,7 @@ class ClickableElement extends MiniElement {
 globalThis.document.createElement = (tag) => new ClickableElement(tag);
 
 const tz = await import('../public/shared/timezone.ts');
-const hint = await import('../public/utils/household-zone-hint.js');
+const hint = await import('../public/utils/household-zone-hint.ts');
 
 const ADMIN = { id: 1, role: 'admin' };
 const MEMBER = { id: 2, role: 'member' };
@@ -78,6 +78,8 @@ function withBrowserZone(zone, fn) {
 // Die Zone des Browsers
 // --------------------------------------------------------
 
+/** The fake DOM of this suite records click handlers on its buttons. @typedef {HTMLButtonElement & { handlers: Record<string, () => Promise<void>> }} FakeButton */
+
 test('browserTimeZone: eine echte Zone kommt durch', () => {
   assert.equal(tz.browserTimeZone(), 'Asia/Seoul', 'die Zone des Prozesses (TZ am Dateikopf)');
   assert.equal(withBrowserZone('Europe/Berlin', () => tz.browserTimeZone()), 'Europe/Berlin');
@@ -97,7 +99,7 @@ test('browserTimeZone: ein Browser, der seine Zone verschweigt, nennt keine', ()
  * sind. Zwei Listen driften: eine Zone, die nur in einer steht, wird in der
  * Ersteinrichtung gespeichert und im Hinweis verschwiegen, oder umgekehrt. */
 test('browserTimeZone: beide Aufrufer fragen shared/timezone.ts und fuehren keine eigene Liste', () => {
-  for (const file of ['public/pages/setup/index.ts', 'public/utils/household-zone-hint.js']) {
+  for (const file of ['public/pages/setup/index.ts', 'public/utils/household-zone-hint.ts']) {
     const src = read(file);
     assert.doesNotMatch(src, /function\s+browserTimeZone\b/, `${file} definiert die Frage selbst`);
     assert.doesNotMatch(src, /Etc\/UTC|Etc\/Unknown/, `${file} fuehrt eine eigene Liste`);
@@ -393,7 +395,7 @@ test('zoneHintEl: die Handlungen sind echte Knoepfe und rufen ihren Weg', async 
   // Zielgroesse: .btn--sm traegt 40px am Zeiger und 44px am Finger (layout.css).
   assert.equal((html.match(/class="btn btn--[a-z]+ btn--sm"/g) || []).length, 2);
 
-  const [adopt, keep] = hint.zoneHintButtons(el);
+  const [adopt, keep] = /** @type {FakeButton[]} */ (hint.zoneHintButtons(el));
   await adopt.handlers.click();
   await keep.handlers.click();
   assert.deepEqual(called, ['adopt', 'keep']);
@@ -412,9 +414,9 @@ test('ein Knopf ist waehrend seines Aufrufs gesperrt und meldet den Fehler', asy
     mismatch: MISMATCH, t,
     onAdopt: () => new Promise((_, reject) => { release = reject; }),
     onKeep: async () => {},
-    onError: (error) => { failures.push(error.message); },
+    onError: (error) => { failures.push(/** @type {Error} */ (error).message); },
   });
-  const [adopt, keep] = hint.zoneHintButtons(el);
+  const [adopt, keep] = /** @type {FakeButton[]} */ (hint.zoneHintButtons(el));
   const running = adopt.handlers.click();
   assert.equal(adopt.disabled, true);
   assert.equal(keep.disabled, true, 'beide: sonst liefen zwei Entscheidungen gegeneinander');
@@ -458,7 +460,7 @@ test('router.js zieht den Stand bei jedem timezone-changed nach - an EINER Stell
   const render = dashboard.slice(dashboard.indexOf('export async function render(container'));
   const mount = render.indexOf('mountZonePrompt(');
   assert.doesNotMatch(render.slice(mount, mount + 300), /respectDismissed/, 'das Band entscheidet das selbst');
-  assert.match(read('public/utils/household-zone-hint.js'), /adoptZone\(mismatch\.browser, \{ api, respectDismissed: true \}\)/,
+  assert.match(read('public/utils/household-zone-hint.ts'), /adoptZone\(mismatch\.browser, \{ api, respectDismissed: true \}\)/,
     'das Band der Uebersicht achtet ein "So lassen" von anderswo nicht');
   assert.doesNotMatch(code('public/settings/pages/personal-appearance.js'), /respectDismissed/,
     'die Zeile der Einstellungen bleibt nach "So lassen" eine gueltige Handlung');
@@ -483,7 +485,7 @@ test('die Einstellungen zeigen die Zeile fuer alle und die Handlung nur Admins',
 });
 
 test('das Modul steht in der Precache-Liste des Service Workers', () => {
-  assert.ok(isPrecachedSource('/utils/household-zone-hint.js'), 'liegt in keinem precachten Chunk von dist/sw.js');
+  assert.ok(isPrecachedSource('/utils/household-zone-hint.ts'), 'liegt in keinem precachten Chunk von dist/sw.js');
 });
 
 test('die Bauform ist das vorhandene Band, kein neues Muster', () => {

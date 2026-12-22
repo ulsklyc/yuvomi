@@ -6,14 +6,14 @@ import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { shiftTypeLabel } from '/utils/shift-label.js';
+import { shiftTypeLabel } from '/utils/shift-label.ts';
 import { todayKey } from '/shared/date.ts';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { wireColorPicker } from '/utils/color-picker.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { scheduleMod, scheduleHooks } from '../state.ts';
 import { findOverlappingActivePattern, rangeDifference } from '../model.ts';
 import { selectedOwner, userName } from '../access.ts';
@@ -24,7 +24,7 @@ import { shiftPresetOptions, applyShiftPreset, pickShiftIcon } from '../presets.
 import { formField, shiftFields, userOptions, patternFields, typeOptions, reminderOffsetField } from '../form-fields.ts';
 import { dayRowFieldsHtml } from '../views/patterns.ts';
 import { wireOccurrenceFieldReactivity, collectFieldValues } from './editor.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 type ScheduleForm = HTMLFormElement & { elements: HTMLFormControlsCollection & { is_active: HTMLInputElement; reminder_enabled: HTMLInputElement; reminder_offset_minutes: HTMLSelectElement } };
 

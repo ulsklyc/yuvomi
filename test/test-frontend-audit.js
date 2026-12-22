@@ -486,7 +486,7 @@ const RELOAD_AFTER_WRITE_ERLAUBT = {
 test('kein Nachladen im selben try wie das Speichern, dessen catch einen Fehler meldet (#2069)', () => {
   const offen = [];
   for (const path of walkJsFiles('../public/')) {
-    if (path.includes('/vendor/') || path.endsWith('/utils/reload-after-save.js')) continue;
+    if (path.includes('/vendor/') || path.endsWith('/utils/reload-after-save.ts')) continue;
     const file = path.slice('../public/'.length);
     for (const hit of reloadsAfterWrite(read(path))) {
       if (RELOAD_AFTER_WRITE_ERLAUBT[`${file}:${hit.call}`]) continue;
@@ -900,7 +900,7 @@ test('meals, budget and waste pages do not slice toISOString for date keys', () 
  * wäre der Weg, auf dem sich die falsche Variante wieder still verbreitet.
  */
 test('die geteilte Sub-Tab-Leiste verlangt eine erklärte Semantik und verspricht kein Panel ohne Panel', () => {
-  const source = read('../public/utils/sub-tabs.js');
+  const source = read('../public/utils/sub-tabs.ts');
 
   assert.match(source, /semantics !== 'nav' && semantics !== 'tabs'/,
     'renderSubTabs muss eine unbekannte Semantik ablehnen');
@@ -1461,7 +1461,7 @@ test('der Hinweis am Formularlabel ist eine Klasse, kein Inline-Design-Wert', ()
 // bleiben. Gehalten wird die RECHNUNG, nicht ein Wortlaut: Schwelle in JS und
 // CSS sind derselbe Wert, und der Inhaltskasten jeder Seite ist genau sie breit.
 test('R18: das Wisch-Etikett steht im Streifen, den die Ausloeseschwelle aufdeckt', () => {
-  const swipe = read('../public/utils/swipe-row.js');
+  const swipe = read('../public/utils/swipe-row.ts');
   const threshold = Number(swipe.match(/export const SWIPE_THRESHOLD = (\d+);/)?.[1]);
   assert.ok(threshold > 0, 'SWIPE_THRESHOLD in swipe-row.js nicht gefunden');
   const token = read('../public/styles/tokens.css').match(/--swipe-threshold:\s*(\d+)px;/)?.[1];
@@ -1492,7 +1492,7 @@ test('R18: das Wisch-Etikett steht im Streifen, den die Ausloeseschwelle aufdeck
 });
 
 test('die Wischgeste setzt und loest das Compositor-Versprechen selbst', () => {
-  const swipe = read('../public/utils/swipe-row.js');
+  const swipe = read('../public/utils/swipe-row.ts');
   const layout = read('../public/styles/layout.css');
 
   // `:not(.swipe-reveal)` und nicht `:first-child`: die Reveal-Panels stehen im
@@ -1535,13 +1535,13 @@ test('die Wischgeste setzt und loest das Compositor-Versprechen selbst', () => {
  * Render-Pfade gerutscht.
  */
 test('der Wischhinweis feuert hoechstens einmal je Seitenbesuch', () => {
-  const swipe = read('../public/utils/swipe-row.js');
+  const swipe = appSourceAsJs('utils/swipe-row.ts');
   const fn = swipe.match(/export function maybeShowSwipeHint\([\s\S]*?\n\}/);
   assert.ok(fn, 'expected maybeShowSwipeHint to exist');
 
   assert.match(fn[0], /if \(hintShownForPath === location\.pathname\) return;/,
     'die Sperre muss VOR der Arbeit stehen, sonst zaehlt jeder Re-Render mit');
-  assert.match(swipe, /^let hintShownForPath = null;$/m,
+  assert.match(swipe, /^let hintShownForPath\s*= null;$/m,
     'die Sperre gehoert auf Modulebene - der Pfad als Schluessel laesst den Hinweis bei einem spaeteren Besuch wieder zu');
   assert.ok(
     fn[0].indexOf('hintShownForPath = location.pathname') > fn[0].indexOf("querySelector('.swipe-row')"),
@@ -1641,7 +1641,7 @@ test('jede Sub-Tab-Leiste erklärt ihre Semantik, und zwar die, die ihre Routen 
   // Navigation (Liste "Alle Bereiche"), jeder Bereich hat eine Pfad-Adresse
   // ueber den Liste-+-Detail-Baustein. Kommt eine Leiste zurueck, muss sie
   // hier ihre Semantik erklaeren.
-  const health = read('../public/utils/health-tabs.js');
+  const health = read('../public/utils/health-tabs.ts');
   assert.doesNotMatch(health, /renderSubTabs|semantics:/,
     'Gesundheit hat seit R10 keine Leiste - die Uebersicht ist die Navigation');
   const healthPage = healthSource();
@@ -3444,7 +3444,7 @@ test('SPA navigation can move focus to main content after route changes', () => 
   // Der Aufruf steht seit #1657 in navigate() im eigenen Modul; der Router
   // reicht die Funktion als Abhaengigkeit hinein.
   assert.match(source, /createNavigate\(routerState, \{[^}]*\bfocusMainContentAfterNavigation\b[^}]*\}\)/);
-  assert.match(read('../public/utils/router-navigate.js'), /focusMainContentAfterNavigation\(basePath/);
+  assert.match(read('../public/utils/router-navigate.ts'), /focusMainContentAfterNavigation\(basePath/);
 });
 
 test('bottom navigation labels are constrained against localized overflow', () => {
@@ -5379,7 +5379,7 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
 test('der Einkaufs-Kopf trägt mobil keine unbeschrifteten Aktionen', () => {
   const page = pageSource('shopping');
   const css = read('../public/styles/shopping.css');
-  const menu = read('../public/utils/popover-menu.js');
+  const menu = read('../public/utils/popover-menu.ts');
   const layout = read('../public/styles/layout.css');
 
   // Das Menü ist der geteilte Baustein, keine vierte private Kopie.
@@ -6137,7 +6137,7 @@ test('das Shell-Material behält im Reduced-Transparency-Fallback seinen dunklen
 test('die Küchen-Tab-Leiste trägt den Zustand des Kreislaufs', () => {
   const route = read('../server/routes/kitchen.js');
   const tabs = read('../public/utils/kitchen-tabs.ts');
-  const sub = read('../public/utils/sub-tabs.js');
+  const sub = read('../public/utils/sub-tabs.ts');
   const index = read('../server/index.js');
 
   // Eine Abfrage, vier Zahlen - keine drei Fremd-Endpunkte pro Seitenaufruf.
@@ -6650,7 +6650,7 @@ test('phase 3 high-frequency controls use tokenized touch targets', () => {
   assert.match(shoppingPage, /rowMenuHtml\(\{\s*id: `shopping-item-menu-\$\{item\.id\}`/);
   assert.match(itemMenu.slice(0, 600), /action: 'item-details', id: item\.id/);
   assert.match(itemMenu.slice(0, 600), /action: 'delete-item', id: item\.id[^}]*danger: true/);
-  assert.match(read('../public/utils/row-action.js'), /triggerClass: \['row-action', 'row-action--more', extra\]/,
+  assert.match(read('../public/utils/row-action.ts'), /triggerClass: \['row-action', 'row-action--more', extra\]/,
     'der Mehr-Knopf traegt die geteilte .row-action (48px)');
   assert.match(layout, /\.row-action\s*\{[\s\S]*?width:\s*var\(--target-lg\)/);
   assert.match(layout, /\.row-action\s*\{[\s\S]*?height:\s*var\(--target-lg\)/);
@@ -6740,7 +6740,7 @@ test('Tasks and Notes expose every click target as a real control', () => {
   // Kontakte dieselbe .filter-chip-Klasse als <button aria-pressed> rendern.
   // Seit der Kopfregel mobil stehen sie im Filterblatt - als Buttons, seit
   // D2 (2026-10-16) aus dem geteilten Baustein, den auch der Kalender nutzt.
-  const filterSheet = read('../public/utils/filter-sheet.js');
+  const filterSheet = read('../public/utils/filter-sheet.ts');
   assert.match(tasksPage, /filterChipsHtml\(/);
   assert.match(filterSheet, /export function filterChipHtml\(/);
   assert.match(filterSheet, /return `<button type="button" class="filter-chip[\s\S]{0,160}aria-pressed="\$\{active\}"/);
@@ -6916,7 +6916,7 @@ test('responsive adaptation keeps all four Kitchen tabs readable on narrow phone
   const subTabs = read('../public/styles/sub-tabs.css');
   assert.match(subTabs, /\.sub-tabs-bar\s*\{[^}]*overflow-x:\s*auto/,
     'ohne overflow-x: auto läuft die Leiste bei natürlicher Breite über statt zu scrollen');
-  assert.match(read('../public/utils/sub-tabs.js'), /export function scrollActiveSubTabIntoView/,
+  assert.match(read('../public/utils/sub-tabs.ts'), /export function scrollActiveSubTabIntoView/,
     'der aktive Tab muss nachträglich eingescrollt werden können: die Badges kommen asynchron und verbreitern die Leiste');
   assert.match(read('../public/utils/kitchen-tabs.ts'), /scrollActiveSubTabIntoView\(_bar\)/,
     'nach dem Setzen der Badges muss der aktive Tab wieder ins Bild geholt werden');
@@ -7098,7 +7098,7 @@ test('route failures expose a localized recoverable alert instead of raw technic
   const notesPage = read('../public/pages/notes.js');
   // Die Zuordnung Fehler -> Satz steht seit #1640 in utils/friendly-error.js
   // und laeuft dort als Programm (test:friendly-error).
-  const friendly = read('../public/utils/friendly-error.js');
+  const friendly = read('../public/utils/friendly-error.ts');
 
   // Die Rolle kommt seit der Vereinheitlichung aus der Variante des geteilten
   // Renderers (`error` -> `role="alert"`, utils/empty-state.js) statt aus einem
@@ -7113,7 +7113,7 @@ test('route failures expose a localized recoverable alert instead of raw technic
   assert.match(friendly, /Failed to fetch\|NetworkError\|Load failed/i);
   assert.match(friendly, /return t\(['"]common\.errorServer['"]\)/);
   // Ein Wurf im Code (TypeError & Co.) faellt auf den unerwarteten Fehler, nie auf seinen Text.
-  assert.match(friendly, /function unhandledErrorSentence\(err\)[\s\S]*?errorSentence\(err, ['"]common\.unexpectedError['"]\)/);
+  assert.match(friendly, /function unhandledErrorSentence\(err(?::\s*unknown)?\)[\s\S]*?errorSentence\(err, ['"]common\.unexpectedError['"]\)/);
   assert.match(notesPage, /catch \(err\)\s*\{[\s\S]*console\.error\([\s\S]*throw err;/);
 });
 
@@ -7615,7 +7615,7 @@ test('settings cutover: route direction treats settings sub-paths as one section
 });
 
 test('phase 6 shared sub-tabs support keyboard tab navigation', () => {
-  const source = read('../public/utils/sub-tabs.js');
+  const source = read('../public/utils/sub-tabs.ts');
 
   assert.match(source, /bar\.addEventListener\('keydown'/);
   assert.match(source, /e\.key === 'ArrowRight'/);
@@ -10821,7 +10821,7 @@ test('page-inline-pad contract holds across every stylesheet (#577)', () => {
     }
   }
   // Volle Dateinamen statt `${util}.js`: ein zusammengesetzter Pfad uebersteht keinen Rename.
-  for (const util of ['kitchen-tabs.ts', 'health-tabs.js']) {
+  for (const util of ['kitchen-tabs.ts', 'health-tabs.ts']) {
     for (const [, cls] of read(`../public/utils/${util}`).matchAll(/extraClass:\s*'([^']+)'/g)) {
       cls.split(/\s+/).filter(Boolean).forEach((c) => rails.add(`.${c}`));
     }
@@ -11069,7 +11069,7 @@ test('wer seinen Körper aufs Lesemaß kappt, kappt auch seinen Kopf', () => {
 // Auf schmalen Viewports kippte das die ganze Kalenderseite horizontal weg.
 // Der Guard hält die Leiste beim reinen Container-Scroll (nur scrollLeft).
 test('wireTablist scrolls only its own bar, never via scrollIntoView (#565)', () => {
-  const tablist = read('../public/utils/tablist.js');
+  const tablist = read('../public/utils/tablist.ts');
   assert.doesNotMatch(
     tablist,
     /\.scrollIntoView\(/,
@@ -11382,11 +11382,11 @@ test('every primary "new" control names its noun from newLabel.* (one register)'
   // Funktionskoerper stand auch noch da, nachdem der Parameter aus der
   // Destrukturierung entfernt war - der erste Entwurf dieses Guards blieb
   // deshalb gruen, obwohl der Aufrufer nichts mehr uebergeben konnte.
-  const fabFactory = stripJs(read('../public/utils/fab.js'));
+  const fabFactory = stripJs(read('../public/utils/fab.ts'));
   for (const fn of ['pageFabHtml', 'createPageFab', 'setPageFabAction']) {
     const signature = fabFactory.match(new RegExp(`export function ${fn}\\s*\\([^)]*\\)`));
     assert.ok(signature, `${fn} not found in utils/fab.js`);
-    assert.match(signature[0], /dockLabel/, `utils/fab.js ${fn} muss dockLabel als Parameter annehmen`);
+    assert.match(signature[0], /dockLabel/, `utils/fab.ts ${fn} muss dockLabel als Parameter annehmen`);
   }
   // Und ein Nomen, das zum vorigen Tab gehoerte, muss weichen statt zu bleiben.
   assert.match(fabFactory, /else delete fab\.dataset\.dockLabel/,
@@ -13192,7 +13192,7 @@ test('Render-Funktionen mit mehreren Aufrufern materialisieren ihre Icons selbst
 });
 
 test('Jeder Sortable-Nutzer hat einen tastaturbedienbaren Reorder-Pfad', () => {
-  // Die Regel steht im Kopf von public/utils/sortable.js: "Drag ist NIE der
+  // Die Regel steht im Kopf von public/utils/sortable.ts: "Drag ist NIE der
   // einzige Weg". Sie gilt für JEDEN Aufrufer, nicht für eine Liste bekannter
   // Dateien - deshalb sucht der Guard die Aufrufer selbst. Ohne ihn wäre die
   // Zusage eine wandernde Annahme: der nächste makeSortable()-Aufruf erbt sie
@@ -13283,7 +13283,7 @@ test('Jeder Sortable-Nutzer hat einen tastaturbedienbaren Reorder-Pfad', () => {
   assert.deepEqual(violations, [],
     'Diese Dateien machen Listen per Drag sortierbar, ohne einen Tastaturpfad daneben. '
     + 'Drag allein ist für Tastatur- und Screenreader-Bedienung kein Weg (siehe den Kopf '
-    + `von public/utils/sortable.js):\n${violations.join('\n')}`);
+    + `von public/utils/sortable.ts):\n${violations.join('\n')}`);
 });
 
 test('Der Sortiergriff nimmt sich die Geste aus der Wischbedienung', () => {
@@ -13297,7 +13297,7 @@ test('Der Sortiergriff nimmt sich die Geste aus der Wischbedienung', () => {
   // shopping.js - der Guard prueft die Zusage, nicht ihren Ort.
   assert.match(pageSource('shopping'), /ignore:\s*'\.list-row__drag'/,
     'Die Einkaufsliste muss ihren Sortiergriff als Ausnahme benennen.');
-  assert.match(read('../public/utils/swipe-row.js'), /touchstart[\s\S]{0,600}ignore[\s\S]{0,120}closest/,
+  assert.match(read('../public/utils/swipe-row.ts'), /touchstart[\s\S]{0,600}ignore[\s\S]{0,120}closest/,
     'Der geteilte Wisch-Helfer muss die Ausnahme im touchstart auswerten.');
 });
 
@@ -14392,7 +14392,7 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
 
   // KOMMENTARE SIND KEIN MARKUP. `TABLIST` sucht nach einer gebauten Leiste,
   // trifft aber genauso den blossen Erwaehnungstext in einem Kommentar - und
-  // `utils/popover-menu.js` erwaehnt in seiner Begruendung woertlich
+  // `utils/popover-menu.ts` erwaehnt in seiner Begruendung woertlich
   // `role="tablist"` (der Personen-Umschalter der Gesundheit, der bis
   // 2026-08-31 einer war). Jede Seite, die dieses geteilte Ueberlaufmenue
   // importiert, galt dadurch als Seite MIT Leiste und wurde gegen eine Regel
@@ -16254,14 +16254,14 @@ test('wer ein Markensiegel baut, benennt eine Herkunft oder ist der Kopf', () =>
 //
 // Die Antwort ist nicht „die richtige ID eintragen", sondern EIN Ort fuer den
 // Namen: wer den Container anlegt und wer ihn sucht, lesen dieselbe Konstante
-// (public/utils/toast-surface.js). Dieser Guard haelt genau das - ein zweiter
+// (public/utils/toast-surface.ts). Dieser Guard haelt genau das - ein zweiter
 // Schreiber des Namens ist der Rueckweg in denselben Bruch.
 //
 // Die KLASSE `.toast-container` bleibt frei: sie ist Styling und Zaehlung
 // ("hoechstens drei Toasts"), kein Nachschlagen einer bestimmten Region.
 // --------------------------------------------------------------------------
 test('ein Toast-Container hat genau einen Namensgeber', () => {
-  const OWNER = '../public/utils/toast-surface.js';
+  const OWNER = '../public/utils/toast-surface.ts';
   // Zwei Muster, weil der Bruch zwei Gestalten hat:
   //   (1) der zweite NAME - eine Region-ID, ausgeschrieben ausserhalb des
   //       Besitzers. Sie kann von seiner umbenannt weglaufen.
@@ -16486,7 +16486,7 @@ test('jedes Push-Ziel zeigt auf eine Route, die es gibt', () => {
   // sieht sie deshalb nicht. Reiner Text-Read statt eines echten Imports:
   // beide Util-Dateien importieren selbst wieder `/i18n.js` (ein
   // Browser-Pfadalias), das unter Node nicht aufloest.
-  for (const file of ['../public/utils/health-tabs.js', '../public/utils/schedule-tabs.js']) {
+  for (const file of ['../public/utils/health-tabs.ts', '../public/utils/schedule-tabs.ts']) {
     const src = read(file);
     const arrayBody = src.slice(src.indexOf('Object.freeze(['), src.indexOf('])', src.indexOf('Object.freeze([')));
     for (const match of arrayBody.matchAll(/'([^']+)'/g)) known.add(match[1]);
@@ -16516,14 +16516,14 @@ test('das Überlappungszeichen kommt aus einer Hand', () => {
   // nur, wo ohnehin ein Siegel steht, das Objekt eine Person trägt UND es mehr
   // als einen möglichen Beteiligten gibt — im Solo-Haushalt entfällt es still.
   //
-  // Alle drei Bedingungen stehen in `utils/seal-pair.js`. Wer das Markup
+  // Alle drei Bedingungen stehen in `utils/seal-pair.ts`. Wer das Markup
   // anderswo von Hand baut, hat sie nicht: er hat einen Avatar neben einem
   // Siegel, und das ist die Siegel-Inflation, die der Brief als Anti-Ziel
   // führt. Dieselbe Bauart wie die Signatur-Guards aus Block 2 — die Regel
   // hängt am Bauteil, nicht an einer Liste von Aufrufern.
   const offenders = [];
   for (const rel of walkFrontendFiles('../public/')) {
-    if (rel.endsWith('utils/seal-pair.js')) continue;
+    if (rel.endsWith('utils/seal-pair.ts')) continue;
     const src = read(rel);
     for (const match of src.matchAll(/seal-pair__who/g)) {
       const line = src.slice(0, match.index).split('\n').length;
@@ -16538,7 +16538,7 @@ test('das Überlappungszeichen kommt aus einer Hand', () => {
   // Und die Gegenrichtung: der Baustein muss die Solo-Bedingung tatsächlich
   // führen. Ohne sie wäre der Guard oben eine Zusicherung über einen Ort, an
   // dem nichts geprüft wird.
-  const pair = read('../public/utils/seal-pair.js');
+  const pair = read('../public/utils/seal-pair.ts');
   assert.match(pair, /isSoloHousehold\(\)/,
     'seal-pair.js prüft den Solo-Haushalt nicht mehr — das Zeichen erschiene dort, wo es '
     + 'laut Brief still entfallen soll');
@@ -17126,14 +17126,14 @@ test('der Vorab-Wand-Modus in theme-init.js driftet nicht von utils/wall-mode.js
   // es KANN nicht importieren und traegt Schluessel und Route deshalb als
   // Literale. Die Quelle der Wahrheit bleibt utils/wall-mode.js; hier steht die Naht.
   const init = read('../public/theme-init.js');
-  const mod = read('../public/utils/wall-mode.js');
+  const mod = appSourceAsJs('utils/wall-mode.ts');
 
   const modKey = mod.match(/const WALL_KEY = '([^']+)'/)?.[1];
   assert.equal(modKey, 'yuvomi-wall-mode', 'der Schluessel steht in wall-mode.js');
   assert.ok(init.includes(`'${modKey}'`), `theme-init.js liest denselben Schluessel (${modKey})`);
 
   // Und die Route: der Modus ist ein Zustand des Dashboards, kein zweiter Ort.
-  assert.match(mod, /export function isWallRoute\(path\) \{\s*return path === '\/';/);
+  assert.match(mod, /export function isWallRoute\(path\s*\)\s*\{\s*return path === '\/';/);
   assert.ok(init.includes("location.pathname !== '/'"), 'theme-init.js kennt dieselbe Route');
 });
 
@@ -17145,7 +17145,7 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
   const init = read('../public/theme-init.js');
   const core = read('../public/night-hours.js');
   const mod = read('../public/utils/night-hours.ts');
-  const wall = read('../public/utils/wall-mode.js');
+  const wall = appSourceAsJs('utils/wall-mode.ts');
 
   const initCode = init.split('\n').filter((line) => !/^\s*\/\//.test(line)).join('\n');
   assert.doesNotMatch(initCode, /getHours\(\)|hour >= \d+/, 'kein eigenes Nachtfenster und keine Geraeteuhr im Kopf');
@@ -17180,7 +17180,7 @@ test('the early screensaver delay in theme-init.js does not drift from utils/scr
   // before any module and carries the key and the steps as literals. The
   // source of truth is utils/screensaver-idle.js.
   const init = read('../public/theme-init.js');
-  const mod = read('../public/utils/screensaver-idle.js');
+  const mod = read('../public/utils/screensaver-idle.ts');
 
   const modKey = mod.match(/export const SCREENSAVER_IDLE_KEY = '([^']+)'/)?.[1];
   assert.equal(modKey, 'yuvomi-screensaver-idle', 'the key lives in screensaver-idle.js');
@@ -22314,7 +22314,7 @@ function countServerTextReads(source) {
 // Wer den Satz BAUT, liest den Text des Servers zu Recht.
 const SERVER_TEXT_OWNERS = new Set([
   'api.js',                    // setzt `message` und `data.error` des ApiError
-  'utils/friendly-error.js',   // isServiceWorkerOffline erkennt am `data.error` das Offline-Signal von sw.js
+  'utils/friendly-error.ts',   // isServiceWorkerOffline erkennt am `data.error` das Offline-Signal von sw.js
 ]);
 
 // Datei -> Zahl der Stellen, die den Text des Servers noch lesen. Nur senken.
@@ -22482,10 +22482,10 @@ function rawToasts(source) {
 
 // Wer den Fehlertext als Diagnose liest, nicht als Satz fuer den Nutzer.
 const ERROR_MESSAGE_OWNERS = new Set([
-  'utils/friendly-error.js',      // erkennt am Text des Browsers den Netzfehler
+  'utils/friendly-error.ts',      // erkennt am Text des Browsers den Netzfehler
   'router.js',                    // aufklappbare Details und Konsole
   'utils/empty-state.ts',         // aufklappbare Details des Fehlerzustands
-  'utils/session-unreachable.js', // Diagnosezeile der Anmeldeseite
+  'utils/session-unreachable.ts', // Diagnosezeile der Anmeldeseite
 ]);
 
 // Datei -> Zahl der Stellen, die den Fehlertext noch ausserhalb eines Toasts
@@ -22609,7 +22609,7 @@ test('der Text des Servers bleibt nur dort technisch, wo ein Grund steht (#1909)
   const counts = new Map();
   for (const path of walkJsFiles('../public/')) {
     const name = path.slice('../public/'.length);
-    if (name.startsWith('vendor/') || name === 'utils/friendly-error.js') continue;
+    if (name.startsWith('vendor/') || name === 'utils/friendly-error.ts') continue;
     const count = countTechnicalDetailCalls(read(path));
     if (count) counts.set(name, count);
   }
@@ -23113,7 +23113,7 @@ test('R20: sichtbare Etiketten stehen im Namen, und es gibt genau einen Hauptber
   assert.match(rewards, /class="rw-avatar rw-avatar--initials" aria-hidden="true" data-initials=/);
   assert.match(read('../public/styles/rewards.css'), /\.rw-avatar--initials::before \{ content: attr\(data-initials\); \}/);
 
-  const fab = read('../public/utils/fab.js');
+  const fab = read('../public/utils/fab.ts');
   assert.match(fab, /export function syncFabName\(/, 'eine Namensregel fuer den FAB');
   const dock = router.slice(router.indexOf('function dockFabIntoToolbar('), router.indexOf('function markFabShortcut('));
   assert.match(dock, /syncFabName\(fab\);/, 'angedockt heisst er, was er zeigt');
@@ -23127,7 +23127,7 @@ test('R20: sichtbare Etiketten stehen im Namen, und es gibt genau einen Hauptber
   assert.match(read('../public/styles/calendar.css'), /\.month-day__visual \{\s*display: contents;/, 'die Geometrie bleibt');
 
   assert.match(healthSource(), /const parts = \[String\(Number\(String\(c\.dateKey\)\.slice\(8, 10\)\)\), dateText\(c\.dateKey\)\];/, 'Zyklustag: die Ziffer zuerst');
-  assert.match(read('../public/utils/sub-tabs.js'), /btn\.append\(document\.createTextNode\(' '\), badge\);/, '„Einkauf 23" statt „Einkauf23"');
+  assert.match(read('../public/utils/sub-tabs.ts'), /btn\.append\(document\.createTextNode\(' '\), badge\);/, '„Einkauf 23" statt „Einkauf23"');
   const budget = read('../public/pages/budget.js');
   assert.match(budget, /<button class="budget-account__main" type="button" data-drill="\$\{a\.id\}">/, 'Kontozeile ohne aria-label');
   // Seit R24 S10-F3 oeffnet die Zeile das Leseblatt des Kontos: ihr Name ist
@@ -23842,10 +23842,10 @@ test('R22-F F2.1: Rueckweg ganz, Wischgeste einmal je Zeile, Spalten-Abfrage nur
   assert.match(router, /noteRestoringScroll\(scrollTarget > 0 \|\| Boolean\(portTargets\)\);\n\s*renderPromise = module\.render\(target, context\);/,
     'der Router sagt den Listen nicht, dass ein Rueckweg laeuft');
   assert.match(router, /return Promise\.resolve\(renderPromise\)\.then\(\(\) => \{\n\s*noteRestoringScroll\(false\);/);
-  assert.match(read('../public/utils/row-fill.js'), /&& !isRestoringScroll\(\)/);
+  assert.match(read('../public/utils/row-fill.ts'), /&& !isRestoringScroll\(\)/);
 
-  const swipe = read('../public/utils/swipe-row.js');
-  assert.match(swipe, /if \(wiredRows\.has\(row\)\) return;\n\s*const cardEl = row\.querySelector\(card\);\n\s*if \(!cardEl\) return;\n\s*wiredRows\.add\(row\);/,
+  const swipe = appSourceAsJs('utils/swipe-row.ts');
+  assert.match(swipe, /if \(wiredRows\.has\(row\)\) return;\n\s*const cardEl = row\.querySelector\s*\(card\);\n\s*if \(!cardEl\) return;\n\s*wiredRows\.add\(row\);/,
     'eine Zeile bekaeme beim erneuten Verdrahten ihre Zuhoerer doppelt');
 
   const tasks = read('../public/pages/tasks.js');

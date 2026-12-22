@@ -55,7 +55,7 @@ const serverScopes = await import('../server/scopes.js');
 const serverPerms = await import('../server/authorize/index.ts');
 const { setPermissions, clearPermissions, isNavModuleReadOnly } = await import('../public/permissions.js');
 const access = await import('../public/utils/module-access.ts');
-const fab = await import('../public/utils/fab.js');
+const fab = await import('../public/utils/fab.ts');
 const attach = await import('../public/components/document-attach.js');
 const transfer = await import('../public/utils/kitchen-transfer.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
@@ -414,7 +414,7 @@ test('`n`, Router und CSS lesen DASSELBE Attribut', () => {
   // taete. Das haelt nur, solange alle drei Stellen dasselbe Attribut meinen.
   const router = withoutCommentsKeepingLines(read('../public/router.js'));
   assert.match(router, /toggleAttribute\('data-module-readonly', readOnly\)/);
-  assert.match(withoutCommentsKeepingLines(read('../public/utils/fab.js')),
+  assert.match(withoutCommentsKeepingLines(read('../public/utils/fab.ts')),
     /hasAttribute\('data-module-readonly'\)/);
   const versteckt = [...eachRule(read('../public/styles/layout.css'))].some(({ selector, body, at }) => (
     !at.length

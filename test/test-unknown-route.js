@@ -7,9 +7,9 @@
  * die tote Adresse verlaesst die History, und ein Hinweis sagt es einmal.
  *
  * router.js ist browser-gekoppelt und nicht importierbar. Die Entscheidung und
- * ihre Wirkung stehen deshalb in `public/utils/unknown-route.js` und laufen
+ * ihre Wirkung stehen deshalb in `public/utils/unknown-route.ts` und laufen
  * hier als Programm. Seit #1640 laeuft auch `navigate()` selbst, seit #1657
- * als importiertes Modul (public/utils/router-navigate.js): der Helfer
+ * als importiertes Modul (public/utils/router-navigate.ts): der Helfer
  * test/router-navigate-harness.js gibt ihm aufzeichnende Stellvertreter, und
  * der Teil "navigate() als Programm" misst, wo eine Navigation ENDET. Der
  * aeltere Verdrahtungsteil am Quelltext bleibt daneben stehen.
@@ -23,11 +23,11 @@ import { readFileSync } from 'node:fs';
 import { createNavigateHarness, HARNESS_ROUTES } from './router-navigate-harness.js';
 import { appSources } from './app-sources.js';
 
-const load = () => import('../public/utils/unknown-route.js');
+const load = () => import('../public/utils/unknown-route.ts');
 // navigate() steht seit #1657 in einem eigenen Modul. Der Verdrahtungsteil liest
 // BEIDE Dateien als einen Text: "genau ein Aufrufer" und "Hinweis genau einmal"
 // gelten ueber den Router samt Modul, nicht nur ueber die Datei, die uebrig blieb.
-const navigateSrc = readFileSync(new URL('../public/utils/router-navigate.js', import.meta.url), 'utf8');
+const navigateSrc = readFileSync(new URL('../public/utils/router-navigate.ts', import.meta.url), 'utf8');
 const routerSrc = `${readFileSync(new URL('../public/router.js', import.meta.url), 'utf8')}\n${navigateSrc}`;
 
 const KNOWN = [
@@ -443,7 +443,7 @@ test('ein Seitenabbruch traegt einen festen Grund statt einer neuen Ausnahme mit
   // Wer die alte Seite noch haelt, haelt nur ihre leere Huelle.
   assert.match(router, /const oldPages = \[\.\.\.content\.children\];[\s\S]{0,200}?content\.replaceChildren\(pageWrapper\);[\s\S]{0,1600}?content\.scrollTop = 0;\s*for \(const old of oldPages\) old\.replaceChildren\(\);/,
     'die alte Seite bleibt als ganzer Baum haengen');
-  const vt = readFileSync(new URL('../public/utils/view-transition.js', import.meta.url), 'utf8');
+  const vt = readFileSync(new URL('../public/utils/view-transition.ts', import.meta.url), 'utf8');
   assert.match(vt, /oldToolbar\.style\.viewTransitionName = '';\s*oldToolbar = null;/, 'der Tausch-Rueckruf haelt den alten Kopf (und mit ihm den alten Baum)');
   // Einkauf: dass die Zieh-Instanzen mit der Seite gehen, misst test:shopping-page am Abbruch.
   for (const [file, destroy] of [['pages/tasks/index.ts', /signal\?\.addEventListener\('abort', \(\) => \{ destroyTaskSortables\(\); destroyKanbanSortables\(\); \}/]]) {
@@ -452,7 +452,7 @@ test('ein Seitenabbruch traegt einen festen Grund statt einer neuen Ausnahme mit
 });
 
 test('isCurrentAddress: Pfad und Query zaehlen, der Hash nicht', async () => {
-  const { isCurrentAddress } = await import('../public/utils/router-navigate.js');
+  const { isCurrentAddress } = await import('../public/utils/router-navigate.ts');
   assert.equal(isCurrentAddress('/tasks', { pathname: '/tasks', search: '' }), true);
   assert.equal(isCurrentAddress('/tasks#x', { pathname: '/tasks', search: '' }), true);
   assert.equal(isCurrentAddress('/tasks?open=3', { pathname: '/tasks', search: '?open=3' }), true);
@@ -659,7 +659,7 @@ test('laufende Sitzung: ein ueberholtes update() faellt danach nicht aufs volle 
 });
 
 test('unlessAborted: endet mit dem Abbruch, gibt sonst Wert und Fehler weiter', async () => {
-  const { unlessAborted } = await import('../public/utils/router-navigate.js');
+  const { unlessAborted } = await import('../public/utils/router-navigate.ts');
   assert.equal(await unlessAborted(Promise.resolve(1), null), true, 'ohne Signal: wie await');
   assert.equal(await unlessAborted(Promise.resolve(1), new AbortController().signal), true);
   await assert.rejects(unlessAborted(Promise.reject(new Error('kaputt')), new AbortController().signal), /kaputt/,
@@ -777,8 +777,8 @@ test('ein eingeschaltetes Modul bleibt beim Kaltstart erreichbar', async () => {
 // war so eines - die Route heisst `/health/meds`.
 
 test('jedes woertliche navigate()-Ziel in public/ ist eine Route', async () => {
-  const { HEALTH_ROUTES } = await import('../public/utils/health-tabs.js');
-  const { SCHEDULE_ROUTES } = await import('../public/utils/schedule-tabs.js');
+  const { HEALTH_ROUTES } = await import('../public/utils/health-tabs.ts');
+  const { SCHEDULE_ROUTES } = await import('../public/utils/schedule-tabs.ts');
 
   const tableStart = routerSrc.indexOf('const ROUTES = [');
   const tableEnd = routerSrc.indexOf('ROUTES.push(...SETTINGS_ROUTES);');

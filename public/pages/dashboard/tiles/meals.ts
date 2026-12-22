@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
-import { recipeThumbHtml } from '/utils/recipe-thumb.js';
+import { recipeThumbHtml } from '/utils/recipe-thumb.ts';
 import { MEAL_ICONS, MEAL_LABELS, MEAL_ORDER, normalizeVisibleMealTypes } from '../format.ts';
 import { TILE_PARTS, tileColumns, tileSpan } from '../tile-grid.ts';
 import { foreign } from '../markup.ts';

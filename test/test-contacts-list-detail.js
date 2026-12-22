@@ -28,7 +28,7 @@ const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../pu
 
 import { pageSource } from './page-files.js';
 import { markupOf, litDocument } from './lit-markup.js';
-const { initials } = /** @type {{ initials: (name: string, fallback: string) => string }} */ (await import('../public/utils/initials.js'));
+const { initials } = /** @type {{ initials: (name: string, fallback: string) => string }} */ (await import('../public/utils/initials.ts'));
 
 /**
  * Runs `fn` with lit-html's document: the card draws its picture with lit (a fragment).
@@ -593,7 +593,7 @@ test('#2149: Hinzufuegen ruft den Import mit genau diesem Kontakt und liest die 
 // Nummer selbst traegt, dieselbe Anzeige; ein Aktionslink ("Anrufen") behaelt
 // sein Wort.
 test('Liste und Detail zeigen eine Telefonnummer in derselben Form', async () => {
-  const { __primePhoneLib } = await import('../public/utils/phone.js');
+  const { __primePhoneLib } = await import('../public/utils/phone.ts');
   __primePhoneLib({
     parse: (value) => ({
       country: 'DE', number: '+492314452210',

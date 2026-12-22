@@ -548,7 +548,7 @@ test('R20: ohne Bild beginnt das Detail mit seinem Inhalt - kein Band, kein Plat
   assert.equal(mit.childNodes[0].className, 'recipe-detail__hero');
 
   const { readFileSync } = await import('node:fs');
-  const thumb = readFileSync(new URL('../public/utils/recipe-thumb.js', import.meta.url), 'utf8');
+  const thumb = readFileSync(new URL('../public/utils/recipe-thumb.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(thumb, /recipeBandEl|recipe-detail__band/, 'der Baustein des Bands ist weg');
   // Scheitert das Bild beim Laden, geht der Rahmen mit - ohne Ersatz.
   const fn = thumb.slice(thumb.indexOf('export function recipeHeroEl('), thumb.indexOf('/**', thumb.indexOf('export function recipeHeroEl(')));

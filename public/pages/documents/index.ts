@@ -12,9 +12,9 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
 import { renderPageSearch } from '/utils/page-search.ts';
-import { findPageFab } from '/utils/fab.js';
+import { findPageFab } from '/utils/fab.ts';
 import { createPageController } from '/utils/page-lifecycle.ts';
 import { browserThumbRenderers, createDocumentThumbs } from '/utils/document-thumbs.ts';
 import { mountPaperlessFolders } from '/components/paperless-folders.js';
