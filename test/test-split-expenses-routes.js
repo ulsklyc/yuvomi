@@ -2594,6 +2594,41 @@ test('a stored share that is not a number of cents leaves the lists of the group
   assert.deepEqual((await net()).balances.map((/** @type {any} */ b) => b.net).sort(), ['-10.00', '10.00']);
 });
 
+test('a group whose bookings add up past 2^63 still answers with its balances', async () => {
+  const OWNER_A = { id: OWNER, role: 'member' };
+  const created = await call('POST', '/groups', { actor: OWNER_A, body: { name: 'Huge', type: 'household', default_currency: 'EUR' } });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const groupId = created.body.data.id;
+  const joined = await call('POST', `/groups/${groupId}/members`, { actor: OWNER_A, body: { user_id: MEM } });
+  assert.ok(joined.status < 300, JSON.stringify(joined.body));
+  const max = '90071992547409.91';
+  const one = await call('POST', `/groups/${groupId}/expenses`, {
+    actor: OWNER_A, body: { title: 'Max', amount: max, payer_id: OWNER, participants: [MEM], split_method: 'equal' },
+  });
+  assert.equal(one.status, 201, JSON.stringify(one.body));
+  // The same expense 1 100 times: each amount is allowed, the sum leaves the 64-bit range.
+  const copies = 1_099;
+  db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+    INSERT INTO expense_ledger_entries (group_id, source_type, source_id, user_id, counterparty_id, amount_minor, currency, memo, created_by)
+    SELECT group_id, source_type, source_id, user_id, counterparty_id, amount_minor, currency, memo, created_by
+    FROM expense_ledger_entries, n WHERE group_id = ?`).run(copies, groupId);
+  const cols = db.prepare("SELECT name FROM pragma_table_info('expenses') WHERE name <> 'id'").all().map((/** @type {any} */ c) => c.name).join(', ');
+  db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+    INSERT INTO expenses (${cols}) SELECT ${cols} FROM expenses, n WHERE id = ?`).run(copies, one.body.data.id);
+
+  const balances = await call('GET', `/groups/${groupId}/balances`, { actor: OWNER_A });
+  assert.equal(balances.status, 200, JSON.stringify(balances.body));
+  const net = new Map(balances.body.data.balances.map((/** @type {any} */ b) => [b.user_id, b.net_minor]));
+  const expected = 1_100 * Number.MAX_SAFE_INTEGER;
+  assert.ok(Math.abs(net.get(OWNER) - expected) < expected / 1e12, String(net.get(OWNER)));
+  assert.equal(net.get(OWNER), -net.get(MEM));
+  assert.equal(balances.body.data.simplified_debts.length, 1);
+  assert.equal(balances.body.data.category_totals.length, 1);
+  const dashboard = await call('GET', '/dashboard', { actor: OWNER_A });
+  assert.equal(dashboard.status, 200, JSON.stringify(dashboard.body));
+  db.prepare('DELETE FROM expense_groups WHERE id = ?').run(groupId);
+});
+
 test('teardown: Server schließen', async () => {
   await new Promise((r) => server.close(r));
 });

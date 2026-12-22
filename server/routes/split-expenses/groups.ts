@@ -45,7 +45,7 @@ function registerGroupCrudRoutes(router: any) {
     const restrictedGroupId = guest?.groupId ?? null;
     const isGuest = guest ? 1 : 0;
     const balances = db.get().prepare(`
-    SELECT l.currency, l.user_id, u.display_name, SUM(l.amount_minor) AS net_minor
+    SELECT l.currency, l.user_id, u.display_name, TOTAL(l.amount_minor) AS net_minor
     FROM expense_ledger_entries l
     JOIN expense_group_members gm ON gm.group_id = l.group_id AND gm.user_id = @uid
     JOIN expense_groups g ON g.id = l.group_id AND g.status = 'active'
