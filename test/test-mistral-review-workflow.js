@@ -442,10 +442,10 @@ test('ein teilweise geprueftes Review sagt es im Prompt und in der Kopfzeile (#3
   const dir = tempDir('yuvomi-mistral-kopf-');
   writeFileSync(join(dir, 'pr.json'), '{"headRefOid":"0123456789abcdef"}');
   writeFileSync(join(dir, 'teil.txt'), '- test/fixtures/: 196 Dateien nicht im Diff\n');
-  /** @param {string} teilweise */
-  const review = (teilweise) => {
+  /** @param {string} teilweise @param {string} [abgeschnitten] */
+  const review = (teilweise, abgeschnitten = 'no') => {
     execFileSync('bash', ['-euo', 'pipefail', '-c', `text='Befund A'\n${kopf}`], {
-      env: { ...process.env, RUNNER_TEMP: dir, TEILWEISE: teilweise, MISTRAL_MODELL: 'm' },
+      env: { ...process.env, RUNNER_TEMP: dir, TEILWEISE: teilweise, ABGESCHNITTEN: abgeschnitten, MISTRAL_MODELL: 'm' },
       stdio: 'ignore',
     });
     return readFileSync(join(dir, 'review.md'), 'utf8');
@@ -469,4 +469,13 @@ test('ein teilweise geprueftes Review sagt es im Prompt und in der Kopfzeile (#3
   assert.match(teil, /^#### Mistral Code Review \(m, Commit `0123456789ab`\) - teilweise geprueft\n/);
   assert.match(teil, /test\/fixtures\/: 196 Dateien nicht im Diff/);
   assert.match(teil, /Befund A\n$/);
+  // Auch ein nach 200000 Bytes gekuerzter Diff ist nur teilweise geprueft: bis
+  // zum 22.12.2026 wusste das nur der Prompt, die Kopfzeile las sich vollstaendig.
+  writeFileSync(join(dir, 'pr.json'), '{"headRefOid":"0123456789abcdef","changedFiles":7}');
+  writeFileSync(join(dir, 'diff.patch'), 'diff --git a/x b/x\n+x\ndiff --git a/y b/y\n+y\n');
+  const gekuerzt = review('no', 'yes');
+  assert.match(gekuerzt, /^#### Mistral Code Review \(m, Commit `0123456789ab`\) - teilweise geprueft\n/);
+  assert.match(gekuerzt, /geprueft sind 2 von 7 Dateien/);
+  assert.doesNotMatch(gekuerzt, /test\/fixtures/);
+  assert.match(review('yes', 'yes'), /196 Dateien nicht im Diff\nDer Diff ist nach 200000 Bytes abgeschnitten/);
 });
