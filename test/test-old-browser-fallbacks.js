@@ -490,7 +490,7 @@ test('die installierte App rechnet ihre Hoehe passend zur Statusleiste (#2417, #
  *
  * Der Leser ist `moduleSpecifiers()` aus source-text.js - derselbe, mit dem
  * test-sw-precache.js den Modulgraph liest. Dort kannte eine eigene Kopie nur
- * einfache Anfuehrungszeichen und sah documents-storage.js als importfrei.
+ * einfache Anfuehrungszeichen und sah documents-storage.ts als importfrei.
  * HTML-Kommentare schneidet `withoutHtmlComments()` von dort; ein Kommentar,
  * der nicht geschlossen wird, gilt wie im Browser bis zum Dateiende.
  */

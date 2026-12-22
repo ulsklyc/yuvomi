@@ -11,12 +11,16 @@ import {
 } from '/settings/components.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
 
-function showToast(message, tone = 'default') {
+type DmsAccount = { id: string; name: string; base_url: string };
+type DmsTestResult = { ok?: boolean; status?: number };
+
+function showToast(message: string, tone = 'default') {
   window.yuvomi?.showToast(message, tone);
 }
 
-function buildAddForm(container) {
+function buildAddForm(container: HTMLElement) {
   const form = document.createElement('form');
   form.className = 'settings-form settings-form--compact';
   form.id = 'dms-form';
@@ -57,9 +61,9 @@ function buildAddForm(container) {
     </div>
   `);
 
-  const providerSelect = form.querySelector('#dms-provider');
-  const orgGroup = form.querySelector('#dms-org-group');
-  const orgInput = form.querySelector('#dms-org-id');
+  const providerSelect = form.querySelector<HTMLSelectElement>('#dms-provider')!;
+  const orgGroup = form.querySelector<HTMLElement>('#dms-org-group')!;
+  const orgInput = form.querySelector<HTMLInputElement>('#dms-org-id')!;
   providerSelect.addEventListener('change', () => {
     const isPapra = providerSelect.value === 'papra';
     orgGroup.hidden = !isPapra;
@@ -68,13 +72,13 @@ function buildAddForm(container) {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const errorHost = form.querySelector('#dms-form-error-host');
+    const errorHost = form.querySelector<HTMLElement>('#dms-form-error-host')!;
     errorHost.replaceChildren();
     const provider = providerSelect.value;
-    const name = form.querySelector('#dms-name').value.trim();
-    const base_url = form.querySelector('#dms-url').value.trim();
-    const api_token = form.querySelector('#dms-token').value;
-    const payload = { provider, name, base_url, api_token };
+    const name = form.querySelector<HTMLInputElement>('#dms-name')!.value.trim();
+    const base_url = form.querySelector<HTMLInputElement>('#dms-url')!.value.trim();
+    const api_token = form.querySelector<HTMLInputElement>('#dms-token')!.value;
+    const payload: { provider: string; name: string; base_url: string; api_token: string; org_id?: string } = { provider, name, base_url, api_token };
     if (provider === 'papra') payload.org_id = orgInput.value.trim();
     try {
       await api.post('/documents/dms/accounts', payload);
@@ -93,7 +97,7 @@ function buildAddForm(container) {
   return form;
 }
 
-function renderAccount(listEl, account, reload) {
+function renderAccount(listEl: HTMLElement, account: DmsAccount, reload: () => Promise<void>) {
   const actions = document.createElement('div');
   actions.className = 'dms-account-meta';
 
@@ -105,7 +109,7 @@ function renderAccount(listEl, account, reload) {
     testBtn.disabled = true;
     try {
       const res = await api.post(`/documents/dms/accounts/${account.id}/test`);
-      const result = res.data ?? {};
+      const result: DmsTestResult = res.data ?? {};
       if (result.ok) {
         showToast(t('settings.dmsTestOk'), 'success');
       } else {
@@ -149,7 +153,7 @@ function renderAccount(listEl, account, reload) {
   listEl.appendChild(card);
 }
 
-function renderPage(container) {
+function renderPage(container: HTMLElement) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -163,14 +167,14 @@ function renderPage(container) {
   `);
 }
 
-async function loadDmsAccounts(container) {
-  const listEl = container.querySelector('#dms-account-list');
-  const addHost = container.querySelector('#dms-add-host');
+async function loadDmsAccounts(container: HTMLElement) {
+  const listEl = container.querySelector<HTMLElement>('#dms-account-list');
+  const addHost = container.querySelector<HTMLElement>('#dms-add-host');
   if (!listEl || !addHost) return;
 
   const reload = () => loadDmsAccounts(container);
 
-  let accounts;
+  let accounts: DmsAccount[];
   try {
     const res = await api.get('/documents/dms/accounts');
     accounts = res.data ?? [];
@@ -210,7 +214,7 @@ async function loadDmsAccounts(container) {
   window.lucide?.createIcons({ el: container });
 }
 
-export async function render(container, { user } = {}) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams = {}) {
   renderPage(container);
   await loadDmsAccounts(container);
   window.lucide?.createIcons({ el: container });

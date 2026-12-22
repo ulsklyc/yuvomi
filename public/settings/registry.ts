@@ -625,7 +625,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.sync.backfillTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/sync-calendar.js'),
+    loader: () => import('/settings/pages/sync-calendar.ts'),
   },
   {
     // Lead time, overtime and weekly hours hang on the member's own users row
@@ -698,7 +698,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.caldavSyncReminders',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/sync-reminders.js'),
+    loader: () => import('/settings/pages/sync-reminders.ts'),
   },
   {
     id: 'modules-kitchen',
@@ -724,7 +724,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.cardavTitle', terms: ['CardDAV', 'Nextcloud'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/sync-contacts.js'),
+    loader: () => import('/settings/pages/sync-contacts.ts'),
   },
   {
     id: 'options-budget',
@@ -752,7 +752,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.documentStorageGoogleDriveTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/documents-storage.js'),
+    loader: () => import('/settings/pages/documents-storage.ts'),
   },
   {
     id: 'documents-dms',
@@ -764,7 +764,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.dmsTitle', terms: ['Paperless'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/documents-dms.js'),
+    loader: () => import('/settings/pages/documents-dms.ts'),
   },
   {
     id: 'documents-live-folders',
@@ -774,7 +774,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     descriptionKey: 'settings.liveFolders.description',
     options: ['settings.liveFolders.tags', 'settings.liveFolders.tokenMode', 'settings.liveFolders.displayFields'],
     adminOnly: false,
-    loader: () => import('/settings/pages/documents-live-folders.js'),
+    loader: () => import('/settings/pages/documents-live-folders.ts'),
   },
   {
     id: 'options-housekeeping',

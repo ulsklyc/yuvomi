@@ -234,7 +234,7 @@ test('jede Pluralvariante hat einen zählenden Basisschlüssel in allen Locales'
 // Ein Aufrufer darf `count` aber auch nur zur Pluralwahl uebergeben, waehrend der
 // Text andere Platzhalter interpoliert - `settings.addressbooksEnabledOfTotal` macht
 // genau das (`{{enabled}} von {{total}}`, Aufruf mit `count: addressbooks.length`,
-// sync-contacts.js:163). Solche Schluessel sieht dieser Guard nicht; sie zu finden
+// sync-contacts.ts:163). Solche Schluessel sieht dieser Guard nicht; sie zu finden
 // hiesse, jeden `t()`-Aufruf auf ein `count:`-Argument zu lesen. Bewusst offen
 // gelassen: die haeufige Luecke ist die hier gepruefte.
 //

@@ -4,15 +4,27 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { settingRowHtml, settingSwitchRowHtml, bindInstantSwitch, createInlineError, createRetryState } from '/settings/components.ts';
 import { reportFieldErrors, constraintErrors } from '/components/modal.js';
+import type { SettingsRenderParams } from '/settings/registry.ts';
+
+type LiveAccount = {
+  id: number;
+  name: string;
+  token_mode: string;
+  has_personal_token: boolean;
+  allowed_tag_ids: number[] | null;
+  display_fields?: string[];
+  revision: number;
+};
+type LiveFolderSection = HTMLElement & { loadInitialTags?: () => Promise<void> };
 
 const ROOT = '/documents/dms/paperless';
 const DISPLAY_FIELDS = ['created', 'added', 'modified', 'correspondent', 'document_type', 'tags', 'archive_serial_number', 'filename'];
 /** @param {string} name */
-const key = (name) => `settings.liveFolders.${name}`;
+const key = (name: string) => `settings.liveFolders.${name}`;
 /** @param {string} name */
-const text = (name) => t(key(name));
+const text = (name: string) => t(key(name));
 /** @param {unknown} error */
-function message(error) {
+function message(error: unknown) {
   const err = paperlessApiError(error);
   const reason = err?.data?.reason;
   if (reason === 'paperless_folder_changed') return t('documents.paperless.errors.changed');
@@ -24,8 +36,8 @@ function message(error) {
 
 /** @param {{id: number, name: string, token_mode: string, has_personal_token: boolean, allowed_tag_ids: number[] | null, display_fields?: string[], revision: number}} account
  * @param {{canManage: boolean, signal?: AbortSignal}} options */
-function buildAccount(account, { canManage, signal }) {
-  const section = Object.assign(document.createElement('section'), { loadInitialTags: /** @type {(() => Promise<void>) | undefined} */ (undefined) });
+function buildAccount(account: LiveAccount, { canManage, signal }: { canManage: boolean; signal?: AbortSignal }) {
+  const section: LiveFolderSection = Object.assign(document.createElement('section'), { loadInitialTags: /** @type {(() => Promise<void>) | undefined} */ (undefined) });
   section.className = 'settings-card';
   section.insertAdjacentHTML('beforeend', `<h3 class="settings-section__title">${esc(account.name)}</h3>`);
   const current = () => !signal?.aborted && section.isConnected;
@@ -47,10 +59,10 @@ function buildAccount(account, { canManage, signal }) {
       <button type="button" class="btn btn--secondary" data-delete-token>${esc(text('deleteToken'))}</button>
       <button type="submit" class="btn btn--primary">${esc(text('saveToken'))}</button>
     </div>`);
-  const status = /** @type {HTMLElement} */ (paperlessControl(own, '[data-token-status]'));
-  const remove = /** @type {HTMLButtonElement} */ (paperlessControl(own, '[data-delete-token]'));
-  const tokenInput = /** @type {HTMLInputElement} */ (paperlessControl(own, 'input'));
-  const tokenError = /** @type {HTMLElement} */ (paperlessControl(own, '[data-token-error]'));
+  const status = /** @type {HTMLElement} */ (paperlessControl<HTMLElement>(own, '[data-token-status]'));
+  const remove = /** @type {HTMLButtonElement} */ (paperlessControl<HTMLButtonElement>(own, '[data-delete-token]'));
+  const tokenInput = /** @type {HTMLInputElement} */ (paperlessControl<HTMLInputElement>(own, 'input'));
+  const tokenError = /** @type {HTMLElement} */ (paperlessControl<HTMLElement>(own, '[data-token-error]'));
   const updateOwn = () => {
     own.hidden = account.token_mode !== 'personal';
     status.textContent = text(account.has_personal_token ? 'tokenSet' : 'tokenMissing');
@@ -59,7 +71,7 @@ function buildAccount(account, { canManage, signal }) {
   own.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!current() || reportFieldErrors(constraintErrors(own))) return;
-    const submit = /** @type {HTMLButtonElement} */ (paperlessControl(own, '[type="submit"]'));
+    const submit = /** @type {HTMLButtonElement} */ (paperlessControl<HTMLButtonElement>(own, '[type="submit"]'));
     submit.disabled = true;
     tokenError.replaceChildren();
     try {
@@ -110,11 +122,11 @@ function buildAccount(account, { canManage, signal }) {
       </div>
       <div data-policy-error role="alert"></div>
       <div class="settings-form-actions"><button type="submit" class="btn btn--primary">${esc(t('common.save'))}</button></div>`);
-    const mode = /** @type {HTMLSelectElement} */ (paperlessControl(form, `#${modeId}`));
-    const tagsMode = /** @type {HTMLSelectElement} */ (paperlessControl(form, `#${tagsId}`));
-    const list = /** @type {HTMLElement} */ (paperlessControl(form, '[data-tags-list]'));
-    const more = /** @type {HTMLButtonElement} */ (paperlessControl(form, '[data-more-tags]'));
-    const error = /** @type {HTMLElement} */ (paperlessControl(form, '[data-policy-error]'));
+    const mode = /** @type {HTMLSelectElement} */ (paperlessControl<HTMLSelectElement>(form, `#${modeId}`));
+    const tagsMode = /** @type {HTMLSelectElement} */ (paperlessControl<HTMLSelectElement>(form, `#${tagsId}`));
+    const list = /** @type {HTMLElement} */ (paperlessControl<HTMLElement>(form, '[data-tags-list]'));
+    const more = /** @type {HTMLButtonElement} */ (paperlessControl<HTMLButtonElement>(form, '[data-more-tags]'));
+    const error = /** @type {HTMLElement} */ (paperlessControl<HTMLElement>(form, '[data-policy-error]'));
     const selected = new Set(account.allowed_tag_ids || []);
     /** @type {Map<number, string>} */
     const tags = new Map();
@@ -153,7 +165,7 @@ function buildAccount(account, { canManage, signal }) {
       } catch (err) { if (current()) error.replaceChildren(createInlineError(message(err))); }
       finally { loading = false; if (current()) more.disabled = false; }
     }
-    const displayInputs = /** @type {HTMLInputElement[]} */ ([...form.querySelectorAll('[data-display-fields] input')]);
+    const displayInputs = /** @type {HTMLInputElement[]} */ ([...form.querySelectorAll<HTMLInputElement>('[data-display-fields] input')]);
     for (const input of displayInputs) bindInstantSwitch(input, {
       savedMessage: text('saved'),
       save: async () => {
@@ -180,12 +192,12 @@ function buildAccount(account, { canManage, signal }) {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (!current() || displayInputs.some((input) => input.disabled)) return;
-      const submit = /** @type {HTMLButtonElement} */ (paperlessControl(form, '[type="submit"]'));
+      const submit = /** @type {HTMLButtonElement} */ (paperlessControl<HTMLButtonElement>(form, '[type="submit"]'));
       if (submit.disabled) return;
       submit.disabled = true; displayInputs.forEach((input) => { input.disabled = true; }); error.replaceChildren();
       try {
         const result = await api.put(`${ROOT}/live-settings/${account.id}`, { token_mode: mode.value,
-          display_fields: [...form.querySelectorAll('[data-display-fields] input:checked')].map((input) => /** @type {HTMLInputElement} */ (input).value),
+          display_fields: [...form.querySelectorAll<HTMLInputElement>('[data-display-fields] input:checked')].map((input) => /** @type {HTMLInputElement} */ (input).value),
           allowed_tag_ids: tagsMode.value === 'all' ? null : [...selected], expected_revision: account.revision });
         if (!current()) return;
         Object.assign(account, result.data);
@@ -210,13 +222,13 @@ function buildAccount(account, { canManage, signal }) {
 }
 
 /** @param {HTMLElement} container @param {{signal?: AbortSignal}} [options] */
-export async function render(container, { signal } = {}) {
+export async function render(container: HTMLElement, { signal }: SettingsRenderParams = {}) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `<section class="settings-section">
     <h2 class="settings-section__title">${esc(text('title'))}</h2>
     <p class="settings-card-description">${esc(text('description'))}</p>
     <div data-live-accounts></div></section>`);
-  const host = /** @type {HTMLElement} */ (paperlessControl(container, '[data-live-accounts]'));
+  const host = /** @type {HTMLElement} */ (paperlessControl<HTMLElement>(container, '[data-live-accounts]'));
   try {
     const result = await api.get(`${ROOT}/live-settings`, { signal });
     if (signal?.aborted || !container.isConnected) return;

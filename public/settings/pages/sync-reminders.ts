@@ -11,22 +11,40 @@ import { withBusy } from '/utils/ux.js';
 import { errorSentence, errorSentenceWithDetail, loadErrorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { buildAssigneeMenu } from '/settings/assignee-menu.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
 
-function formatSyncTime(value) {
+type CaldavAccount = {
+  id: number;
+  name: string;
+  caldavUrl: string | null;
+  lastSync: string | null;
+};
+
+type ReminderList = {
+  listUrl: string;
+  listName: string;
+  targetModule: string;
+  enabled: boolean;
+  defaultAssigneeUserIds?: number[] | null;
+  writable?: boolean | null;
+  waitingUploads?: number;
+};
+
+function formatSyncTime(value: string | null | undefined) {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return dateTimeText(date);
 }
 
-function lastSyncDetail(value) {
+function lastSyncDetail(value: string | null | undefined) {
   const formatted = formatSyncTime(value);
   return formatted
     ? t('settings.lastSyncValue', { value: formatted })
     : t('settings.neverSynced');
 }
 
-function enabledReminderListCount(lists) {
+function enabledReminderListCount(lists: ReminderList[]) {
   return lists.filter((list) => list.enabled).length;
 }
 
@@ -40,7 +58,7 @@ function enabledReminderListCount(lists) {
  * auftaucht (#677). Ohne Hinweis liest sich das wie ein kaputter Abgleich, denn
  * die Kalender desselben Kontos kommen vollständig an.
  */
-function isICloudAccount(url) {
+function isICloudAccount(url: string | null | undefined) {
   const raw = String(url || '').trim();
   if (!raw) return false;
   let host;
@@ -52,11 +70,11 @@ function isICloudAccount(url) {
   return host === 'icloud.com' || host.endsWith('.icloud.com');
 }
 
-function showToast(message, tone = 'default') {
+function showToast(message: string, tone = 'default') {
   window.yuvomi?.showToast(message, tone);
 }
 
-function renderPage(container) {
+function renderPage(container: HTMLElement) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -80,7 +98,7 @@ function renderPage(container) {
  * jeder Haken speichert sofort. Nur fuer eine Liste, die auf Aufgaben zeigt -
  * ein Einkaufseintrag hat keine Person; der Knopf geht mit der Modulwahl.
  */
-function buildListAssigneeMenu(account, list, host) {
+function buildListAssigneeMenu(account: CaldavAccount, list: ReminderList, host: HTMLElement) {
   const trigger = buildAssigneeMenu({
     currentIds: list.defaultAssigneeUserIds ?? [],
     host,
@@ -99,7 +117,7 @@ function buildListAssigneeMenu(account, list, host) {
   return trigger;
 }
 
-function buildTargetSelect(account, list) {
+function buildTargetSelect(account: CaldavAccount, list: ReminderList) {
   const select = document.createElement('select');
   select.className = 'form-input caldav-reminder-module';
 
@@ -137,7 +155,7 @@ function buildTargetSelect(account, list) {
   return select;
 }
 
-function buildReminderRow(account, list) {
+function buildReminderRow(account: CaldavAccount, list: ReminderList) {
   const wrapper = document.createElement('div');
   wrapper.className = 'caldav-reminder-item';
 
@@ -173,8 +191,8 @@ function buildReminderRow(account, list) {
   // neuer Aufgaben angeboten; was schon auf den Upload hierher wartet, nennt
   // die Zeile mit der Zahl.
   const readOnlyNote = list.writable === false
-    ? (list.waitingUploads > 0
-      ? t('settings.reminderListReadOnlyWaiting', { count: list.waitingUploads })
+    ? (list.waitingUploads! > 0
+      ? t('settings.reminderListReadOnlyWaiting', { count: list.waitingUploads! })
       : t('settings.reminderListReadOnly'))
     : '';
   const row = createSettingRow({
@@ -197,12 +215,12 @@ function buildReminderRow(account, list) {
   return wrapper;
 }
 
-function renderAccount(container, account, reminderLists, refresh) {
+function renderAccount(container: HTMLElement, account: CaldavAccount, reminderLists: ReminderList[], refresh: () => Promise<void>) {
   const card = document.createElement('article');
   card.className = 'caldav-account-item';
 
   // listAccounts() liefert camelCase (caldavUrl/lastSync), nicht die Roh-Spalten.
-  const details = [];
+  const details: string[] = [];
   if (account.caldavUrl) details.push(account.caldavUrl);
   details.push(t('settings.enabledReminderListCount', {
     count: enabledReminderListCount(reminderLists),
@@ -261,14 +279,14 @@ function renderAccount(container, account, reminderLists, refresh) {
   container.appendChild(card);
 }
 
-async function loadAccounts(container) {
-  const listEl = container.querySelector('#reminders-accounts');
+async function loadAccounts(container: HTMLElement) {
+  const listEl = container.querySelector<HTMLElement>('#reminders-accounts');
   if (!listEl) return;
   listEl.replaceChildren();
 
   const reload = () => loadAccounts(container);
 
-  let accounts;
+  let accounts: CaldavAccount[];
   try {
     const res = await api.get('/calendar/caldav/accounts');
     accounts = res.data || [];
@@ -289,7 +307,7 @@ async function loadAccounts(container) {
   }
 
   for (const account of accounts) {
-    let reminderLists = [];
+    let reminderLists: ReminderList[] = [];
     try {
       const remindersRes = await api.get(`/calendar/caldav/accounts/${account.id}/reminder-lists`);
       reminderLists = remindersRes.data || [];
@@ -313,8 +331,8 @@ async function loadAccounts(container) {
   }
 }
 
-function bindSyncButton(container) {
-  const syncBtn = container.querySelector('#reminders-sync-btn');
+function bindSyncButton(container: HTMLElement) {
+  const syncBtn = container.querySelector<HTMLButtonElement>('#reminders-sync-btn');
   if (!syncBtn) return;
   syncBtn.addEventListener('click', async () => {
     syncBtn.disabled = true;
@@ -330,7 +348,7 @@ function bindSyncButton(container) {
   });
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   void user;
   renderPage(container);
   bindSyncButton(container);

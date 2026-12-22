@@ -740,7 +740,7 @@ export function scanFooterIconDelete(src) {
  *    `.filter-chip` mit `aria-pressed` und brauchen keine Ausnahme mehr - eine
  *    16px-Checkbox in einer Pille faellt wieder auf;)
  *  - `backfill-moved__`: Auswahl der verschobenen Termine im Nachtrag-Dialog
- *    samt "alle" (sync-calendar.js).
+ *    samt "alle" (sync-calendar.ts).
  */
 const SETTINGS_SELECTION = /class="(?:[^"]*\s)?(?:api-token-scopes__cell|backfill-moved__[\w-]+)(?:\s[^"]*)?"[^<]*$/;
 export function scanSettingsCheckbox(src, file) {

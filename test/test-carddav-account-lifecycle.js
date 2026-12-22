@@ -27,7 +27,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlge
 console.log('\n[CardDAV-Konto-Lebenszyklus] Bearbeiten, Sammelschalter, sichtbare Sync-Fehler\n');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const pageSrc = settingsLeafSource('public/settings/pages/sync-contacts.js');
+const pageSrc = settingsLeafSource('public/settings/pages/sync-contacts.ts');
 const serviceSrc = readFileSync(path.join(here, '..', 'server/services/cardav-sync.js'), 'utf8');
 
 import { freshTestDbPath } from './tmp-db.js';

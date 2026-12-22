@@ -383,7 +383,7 @@ function diagnosticsReport(d: Diagnostics) {
  * geklappt hat. Ueber http im Heimnetz gibt es `navigator.clipboard` nicht;
  * dann bleibt der Auswahl-Weg, und dafuer muss das Feld sichtbar sein. Klappt
  * auch der nicht, steht es markiert da. Dasselbe Muster wie `copyFieldValue`
- * (sync-calendar.js) und `copyInviteLink` (admin-family.ts).
+ * (sync-calendar.ts) und `copyInviteLink` (admin-family.ts).
  * @param {HTMLTextAreaElement} field
  * @param {(visible: boolean) => void} showField
  */

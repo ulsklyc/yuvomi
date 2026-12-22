@@ -408,7 +408,7 @@ function externalLink(href: string) {
  * Kopiert den vollen Commit. Ueber http im Heimnetz gibt es `navigator.clipboard`
  * nicht; dann kommt ein Feld mit dem vollen Commit dazu, `execCommand` kopiert
  * dessen Markierung, und scheitert auch das, bleibt er markiert stehen - dasselbe
- * Muster wie `copyFieldValue` (sync-calendar.js). Gibt zurueck, ob kopiert wurde.
+ * Muster wie `copyFieldValue` (sync-calendar.ts). Gibt zurueck, ob kopiert wurde.
  * @param {string} commit  der volle Commit
  * @param {() => HTMLInputElement} showField  zeigt das Feld mit dem vollen Commit
  * @returns {Promise<boolean>}

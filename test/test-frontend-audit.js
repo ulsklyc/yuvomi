@@ -323,8 +323,8 @@ const LATE_MODAL_BESTAND = {
     'settings/pages/modules-health.ts': 0,
     'settings/pages/modules-kitchen.ts': 0,
     'settings/pages/personal-calendar-subscriptions.ts': 0,
-    'settings/pages/sync-calendar.js': 0,
-    'settings/pages/sync-contacts.js': 0,
+    'settings/pages/sync-calendar.ts': 0,
+    'settings/pages/sync-contacts.ts': 0,
   },
   open: {
     'components/quick-links-manager.ts': 0,
@@ -345,7 +345,7 @@ const LATE_MODAL_BESTAND = {
     'pages/rewards.js': 0,
     'settings/pages/modules-install.ts': 0,
     'settings/pages/modules-rewards.ts': 0,
-    'settings/pages/sync-calendar.js': 0,
+    'settings/pages/sync-calendar.ts': 0,
   },
 };
 
@@ -2092,9 +2092,9 @@ test('module-specific settings leaves preserve their required controls and behav
 
 test('synchronization-by-data-type leaves exist and export async render functions', () => {
   const files = [
-    '../public/settings/pages/sync-calendar.js',
-    '../public/settings/pages/sync-contacts.js',
-    '../public/settings/pages/sync-reminders.js',
+    '../public/settings/pages/sync-calendar.ts',
+    '../public/settings/pages/sync-contacts.ts',
+    '../public/settings/pages/sync-reminders.ts',
   ];
 
   for (const file of files) {
@@ -2189,7 +2189,7 @@ test('das Kopfband faehrt im selben Anpassen-Zyklus wie die Kacheln (#740)', () 
 });
 
 test('sync-calendar leaf loads CalDAV, Google, and Apple with independent status', () => {
-  const source = read('../public/settings/pages/sync-calendar.js');
+  const source = read('../public/settings/pages/sync-calendar.ts');
 
   // CalDAV calendar account management + status before forms.
   assert.match(source, /api\.get\('\/calendar\/caldav\/accounts'\)/);
@@ -2299,7 +2299,7 @@ test('die Kalender-Abos liegen im persoenlichen Blatt, nicht hinter dem Admin-Ga
 });
 
 test('sync-contacts leaf owns CardDAV account management', () => {
-  const source = read('../public/settings/pages/sync-contacts.js');
+  const source = read('../public/settings/pages/sync-contacts.ts');
 
   assert.match(source, /api\.get\('\/contacts\/cardav\/accounts'\)/);
   assert.match(source, /api\.post\('\/contacts\/cardav\/accounts'/);
@@ -2370,7 +2370,7 @@ test('sync-contacts leaf owns CardDAV account management', () => {
 });
 
 test('sync-reminders leaf maps CalDAV reminder lists and syncs without calendars', () => {
-  const source = read('../public/settings/pages/sync-reminders.js');
+  const source = read('../public/settings/pages/sync-reminders.ts');
 
   // Reuse CalDAV accounts but render only reminder/task collections.
   assert.match(source, /api\.get\('\/calendar\/caldav\/accounts'\)/);
@@ -2402,8 +2402,8 @@ test('sync-reminders leaf maps CalDAV reminder lists and syncs without calendars
 
 test('documents-domain leaves exist and export async render functions', () => {
   const files = [
-    '../public/settings/pages/documents-storage.js',
-    '../public/settings/pages/documents-dms.js',
+    '../public/settings/pages/documents-storage.ts',
+    '../public/settings/pages/documents-dms.ts',
   ];
 
   for (const file of files) {
@@ -2422,7 +2422,7 @@ test('documents-domain leaves exist and export async render functions', () => {
 });
 
 test('documents-storage leaf owns hybrid document storage with a status-first layout', () => {
-  const source = read('../public/settings/pages/documents-storage.js');
+  const source = read('../public/settings/pages/documents-storage.ts');
 
   // Storage config + test endpoints preserved unchanged.
   assert.match(source, /api\.get\((['"])\/documents\/storage\/config\1\)/);
@@ -2463,7 +2463,7 @@ test('documents-storage leaf owns hybrid document storage with a status-first la
 });
 
 test('documents-dms leaf owns DMS account management (Paperless + Papra)', () => {
-  const source = read('../public/settings/pages/documents-dms.js');
+  const source = read('../public/settings/pages/documents-dms.ts');
 
   assert.match(source, /api\.get\('\/documents\/dms\/accounts'\)/);
   assert.match(source, /api\.post\('\/documents\/dms\/accounts'/);
@@ -22501,10 +22501,10 @@ const ERROR_MESSAGE_OPEN = new Map([]);
 // nennen die Einstellung und haben keine endliche Liste von Faellen.
 const TECHNICAL_DETAIL_SITES = new Map([
   ['settings/pages/admin-backup.ts', [2, 'Verbindungstest und Handlauf des WebDAV-Backups: Antwort des fremden Servers']],
-  ['settings/pages/documents-storage.js', [5, 'WebDAV/Google Drive: Verbindungstest, Speichern und Trennen pruefen gegen den fremden Speicher und bestehende Dokumente']],
-  ['settings/pages/sync-calendar.js', [5, 'Aktualisieren und Abgleich von CalDAV, Outlook, Apple, dazu das Verbinden eines CalDAV- oder Apple-Kontos (connectErrorSentence, ausser den Faellen aus CASE_MESSAGES): Antwort des fremden Servers']],
-  ['settings/pages/sync-contacts.js', [1, 'CardDAV-Abgleich und Aktualisieren: connection_failed traegt die Antwort des fremden Servers']],
-  ['settings/pages/sync-reminders.js', [2, 'Aktualisieren der Erinnerungslisten und ihr erster Abruf je Konto (fragt den CalDAV-Server selbst, getReminderLists): Antwort des fremden Servers']],
+  ['settings/pages/documents-storage.ts', [5, 'WebDAV/Google Drive: Verbindungstest, Speichern und Trennen pruefen gegen den fremden Speicher und bestehende Dokumente']],
+  ['settings/pages/sync-calendar.ts', [5, 'Aktualisieren und Abgleich von CalDAV, Outlook, Apple, dazu das Verbinden eines CalDAV- oder Apple-Kontos (connectErrorSentence, ausser den Faellen aus CASE_MESSAGES): Antwort des fremden Servers']],
+  ['settings/pages/sync-contacts.ts', [1, 'CardDAV-Abgleich und Aktualisieren: connection_failed traegt die Antwort des fremden Servers']],
+  ['settings/pages/sync-reminders.ts', [2, 'Aktualisieren der Erinnerungslisten und ihr erster Abruf je Konto (fragt den CalDAV-Server selbst, getReminderLists): Antwort des fremden Servers']],
 ]);
 
 function countTechnicalDetailCalls(source) {

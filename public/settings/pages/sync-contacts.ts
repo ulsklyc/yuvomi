@@ -23,26 +23,48 @@ import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, errorSentenceWithDetail } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 
-function formatSyncTime(value) {
+type ApiError = {
+  data?: { errorCode?: string; reason?: string; detail?: string } | null;
+};
+
+type CardDAVAccount = {
+  id: number;
+  name: string;
+  cardavUrl?: string | null;
+  username?: string | null;
+  lastSync?: string | null;
+  lastError?: string | null;
+};
+
+type CardDAVAddressbook = {
+  id: number;
+  url: string;
+  name: string | null;
+  enabled?: number | boolean | null;
+  lastError?: string | null;
+};
+
+function formatSyncTime(value: string | null | undefined): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return dateTimeText(date);
 }
 
-function lastSyncDetail(value) {
+function lastSyncDetail(value: string | null | undefined): string {
   const formatted = formatSyncTime(value);
   return formatted
     ? t('settings.lastSyncValue', { value: formatted })
     : t('settings.neverSynced');
 }
 
-function enabledAddressbookCount(addressbooks) {
+function enabledAddressbookCount(addressbooks: CardDAVAddressbook[]): number {
   return addressbooks.filter((ab) => ab.enabled).length;
 }
 
-function showToast(message, tone = 'default') {
+function showToast(message: string, tone = 'default') {
   window.yuvomi?.showToast(message, tone);
 }
 
@@ -55,13 +77,13 @@ function showToast(message, tone = 'default') {
  * @param {string} [fallbackKey] - der allgemeine Satz dieser Stelle
  * @returns {string} übersetzte, anzeigbare Meldung
  */
-function errorMessage(err, fallbackKey = 'common.errorGeneric') {
+function errorMessage(err: unknown, fallbackKey = 'common.errorGeneric') {
   // Die Pruefung gegen das Schema (#2810) antwortet vor der Route, ohne
   // `errorCode`, mit `reason: 'validation'` - derselbe Fall wie `validation`
   // unten, also derselbe Satz.
-  const code = err?.data?.errorCode ?? (err?.data?.reason === 'validation' ? 'validation' : undefined);
+  const code = (err as ApiError)?.data?.errorCode ?? ((err as ApiError)?.data?.reason === 'validation' ? 'validation' : undefined);
   /** @type {Record<string, string>} */
-  const KEYS = {
+  const KEYS: Record<string, string> = {
     account_duplicate: 'settings.cardavErrorDuplicate',
     account_not_found: 'settings.cardavErrorAccountNotFound',
     addressbook_not_found: 'settings.cardavErrorAddressbookNotFound',
@@ -83,12 +105,12 @@ function errorMessage(err, fallbackKey = 'common.errorGeneric') {
  * Meldung einer Aktion, die den CardDAV-Server fragt: `connection_failed` traegt
  * seine Antwort, und die braucht der Admin, um den Fehler zu finden.
  */
-function remoteErrorMessage(err, fallbackKey) {
-  if (err?.data?.errorCode !== 'connection_failed') return errorMessage(err, fallbackKey);
+function remoteErrorMessage(err: unknown, fallbackKey?: string) {
+  if ((err as ApiError)?.data?.errorCode !== 'connection_failed') return errorMessage(err, fallbackKey);
   return errorSentenceWithDetail(err, 'settings.connectionFailedDetail', fallbackKey);
 }
 
-function renderPage(container, user) {
+function renderPage(container: HTMLElement, user: SettingsUser | null | undefined) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <!-- Kein eigener Sektionstitel: der Seitenkopf sagt bereits „Kontakt-Sync",
@@ -112,7 +134,7 @@ function renderPage(container, user) {
 
 let addressbookListSeq = 0;
 
-function buildAddressbookList(addressbooks, onToggle, { open = false, accountId = null } = {}) {
+function buildAddressbookList(addressbooks: CardDAVAddressbook[], onToggle: ((count: number, total: number) => void) | null | undefined, { open = false, accountId = null }: { open?: boolean; accountId?: number | null } = {}) {
   // Die URL nur dort zeigen, wo sie unterscheidet: bei fehlendem oder
   // doppeltem Namen. Sonst ist sie Lärm in einer Liste, die eine einzige
   // Frage beantworten soll - welches Adressbuch wird synchronisiert.
@@ -200,7 +222,7 @@ function buildAddressbookList(addressbooks, onToggle, { open = false, accountId 
     const bulk = document.createElement('div');
     bulk.className = 'caldav-bulk-actions';
 
-    const makeBulkBtn = (labelKey, enable) => {
+    const makeBulkBtn = (labelKey: string, enable: boolean) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn btn--ghost btn--sm';
@@ -215,7 +237,7 @@ function buildAddressbookList(addressbooks, onToggle, { open = false, accountId 
         // Checkboxen an den tatsächlichen Stand anpassen, nicht an die Absicht:
         // scheitert ein Request, bleibt genau diese eine Zeile stehen.
         for (const [i, ab] of addressbooks.entries()) {
-          const box = list.querySelectorAll('.cardav-addressbook-checkbox')[i];
+          const box = list.querySelectorAll<HTMLInputElement>('.cardav-addressbook-checkbox')[i];
           if (box) box.checked = Boolean(ab.enabled);
         }
         syncLabel();
@@ -251,7 +273,7 @@ function buildAddressbookList(addressbooks, onToggle, { open = false, accountId 
   });
 }
 
-function renderAccount(container, account, addressbooks, refresh, user) {
+function renderAccount(container: HTMLElement, account: CardDAVAccount, addressbooks: CardDAVAddressbook[], refresh: () => Promise<void>, user: SettingsUser | null | undefined) {
   const card = document.createElement('article');
   card.className = 'caldav-account-item';
 
@@ -288,7 +310,7 @@ function renderAccount(container, account, addressbooks, refresh, user) {
   // Ein Teilfehler des letzten Laufs schlägt den Erfolgszustand: „zuletzt
   // synchronisiert" zu melden, während ein Adressbuch scheiterte, war der Kern
   // von #534 - der Fehler stand nur im Server-Log.
-  const statusText = (count) => {
+  const statusText = (count: number) => {
     if (count === 0) return t('settings.noAddressbookEnabled');
     if (account.lastError) return t('settings.syncPartiallyFailed');
     return account.lastSync ? t('settings.connected') : t('settings.notSyncedYet');
@@ -297,7 +319,7 @@ function renderAccount(container, account, addressbooks, refresh, user) {
   // Beides amber zu färben macht die Seite zur Warnwand und lehrt, Amber zu
   // ignorieren - „kein Adressbuch aktiviert" ist der erwartete Zwischenzustand
   // einer frischen Einrichtung, kein Problem.
-  const toneFor = (count) => {
+  const toneFor = (count: number) => {
     if (account.lastError) return 'danger';
     if (count === 0) return 'neutral';
     return account.lastSync ? 'success' : 'neutral';
@@ -340,12 +362,12 @@ function renderAccount(container, account, addressbooks, refresh, user) {
   // würde sonst Erfolg für einen Nicht-Vorgang melden - die teuerste Form von
   // Fehlinformation, weil der Nutzer den Fehler danach überall sucht, nur
   // nicht bei der Checkbox in der zugeklappten Liste.
-  const setSyncEnabled = (count) => {
+  const setSyncEnabled = (count: number) => {
     syncBtn.setAttribute('aria-disabled', String(count === 0));
   };
   setSyncEnabled(enabledCount);
 
-  card.appendChild(buildAddressbookList(addressbooks, (count) => {
+  card.appendChild(buildAddressbookList(addressbooks, (count: number) => {
     if (statusEl) statusEl.textContent = statusText(count);
     setSyncEnabled(count);
     const tone = toneFor(count);
@@ -400,7 +422,7 @@ function renderAccount(container, account, addressbooks, refresh, user) {
  * „Trennen" - nur für Admins. Wird auch von der Fehlerkarte verwendet: ein Konto,
  * dessen Adressbücher nicht geladen werden können, muss entfernbar bleiben.
  */
-function buildDisconnectButton(account, refresh, user) {
+function buildDisconnectButton(account: CardDAVAccount, refresh: () => Promise<void>, user: SettingsUser | null | undefined): HTMLButtonElement | null {
   if (user?.role !== 'admin') return null;
   const deleteBtn = document.createElement('button');
   deleteBtn.type = 'button';
@@ -435,7 +457,7 @@ function buildDisconnectButton(account, refresh, user) {
  * Karte für ein Konto, dessen Adressbücher nicht abrufbar sind. Zeigt den Fehler
  * und lässt zwei Auswege offen: erneut versuchen oder das Konto trennen.
  */
-function buildUnreachableAccount(account, err, reload, user) {
+function buildUnreachableAccount(account: CardDAVAccount, err: unknown, reload: () => Promise<void>, user: SettingsUser | null | undefined): HTMLElement {
   const wrapper = document.createElement('article');
   wrapper.className = 'caldav-account-item';
   wrapper.appendChild(createStatusSummary({
@@ -465,8 +487,8 @@ function buildUnreachableAccount(account, err, reload, user) {
   return wrapper;
 }
 
-async function loadAccounts(container, user) {
-  const listEl = container.querySelector('#cardav-accounts');
+async function loadAccounts(container: HTMLElement, user: SettingsUser | null | undefined) {
+  const listEl = container.querySelector<HTMLElement>('#cardav-accounts');
   if (!listEl) return;
   listEl.replaceChildren();
   listEl.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 1, lines: 3 }));
@@ -494,7 +516,7 @@ async function loadAccounts(container, user) {
 
   // Adressbücher aller Konten parallel holen: ein fehlschlagendes Konto darf die
   // übrigen weder verzögern noch verhindern.
-  const loaded = await Promise.all(accounts.map(async (account) => {
+  const loaded = await Promise.all(accounts.map(async (account: CardDAVAccount) => {
     try {
       const abRes = await api.get(`/contacts/cardav/accounts/${account.id}/addressbooks`);
       return { account, addressbooks: abRes.data || [] };
@@ -530,7 +552,7 @@ async function loadAccounts(container, user) {
  * @param {Object|null} account - null = neues Konto
  * @param {() => Promise<void>} onDone
  */
-function openAccountModal(account, onDone) {
+function openAccountModal(account: CardDAVAccount | null, onDone: () => Promise<void>) {
   const isEdit = Boolean(account);
   openModal({
     title: isEdit ? t('settings.cardavEditAccount') : t('settings.cardavAddAccount'),
@@ -596,7 +618,7 @@ function openAccountModal(account, onDone) {
       // auf das erste ungültige Feld.
       wireBlurValidation(form);
 
-      form.addEventListener('submit', async (e) => {
+      form.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         errorEl.hidden = true;
 
@@ -614,7 +636,7 @@ function openAccountModal(account, onDone) {
         const modalContext = captureModalContext();
         try {
           if (isEdit) {
-            await api.put(`/contacts/cardav/accounts/${account.id}`, payload);
+            await api.put(`/contacts/cardav/accounts/${account!.id}`, payload);
           } else {
             await api.post('/contacts/cardav/accounts', payload);
           }
@@ -634,7 +656,7 @@ function openAccountModal(account, onDone) {
   });
 }
 
-function bindAddButton(container, user) {
+function bindAddButton(container: HTMLElement, user: SettingsUser | null | undefined) {
   const addBtn = container.querySelector('#cardav-add-account-btn');
   if (!addBtn) return;
   addBtn.addEventListener('click', () => {
@@ -642,7 +664,7 @@ function bindAddButton(container, user) {
   });
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   renderPage(container, user);
   bindAddButton(container, user);
   await loadAccounts(container, user);

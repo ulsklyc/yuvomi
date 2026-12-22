@@ -3889,8 +3889,8 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // DMS, Speicher, API-Zugriff, Modul installieren, App-Name, Schichtplan- und
   // Aufgaben-Vorgaben, Feiertage, Wetter-Standort.
   const sheets = [
-    'pages/admin-backup.ts', 'backup-key.ts', 'pages/admin-immich.ts', 'pages/documents-dms.js',
-    'pages/documents-storage.js', 'pages/admin-api.ts', 'pages/modules-install.ts', 'pages/admin-system.ts',
+    'pages/admin-backup.ts', 'backup-key.ts', 'pages/admin-immich.ts', 'pages/documents-dms.ts',
+    'pages/documents-storage.ts', 'pages/admin-api.ts', 'pages/modules-install.ts', 'pages/admin-system.ts',
     'pages/personal-schedule.ts', 'pages/personal-tasks.ts', 'pages/modules-calendar.ts', 'weather-location.ts',
   ];
   for (const file of sheets) {
@@ -3904,7 +3904,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   const subsPage = subs.slice(subs.indexOf('function renderPage('), subs.indexOf('\n}\n', subs.indexOf('function renderPage(')));
   assert.doesNotMatch(subsPage, /class="form-group"/, 'Kalender-Abos und -Import: keine gestapelten Felder');
   assert.equal((subsPage.match(/class="row-carrier settings-group"/g) ?? []).length, 2, 'Abo und Import je eine Gruppe');
-  const sync = await readFile(new URL('../public/settings/pages/sync-calendar.js', import.meta.url), 'utf8');
+  const sync = await readFile(new URL('../public/settings/pages/sync-calendar.ts', import.meta.url), 'utf8');
   for (const fn of ['buildAppleConnectForm', 'buildGoogleReadonlyToggle', 'buildOutlookAutoSyncControls', 'buildGoogleCalendarPicker']) {
     const body = sync.slice(sync.indexOf(`function ${fn}(`), sync.indexOf('\n}\n', sync.indexOf(`function ${fn}(`)));
     assert.doesNotMatch(body, /className = '[^']*form-group|class="form-group/, `sync-calendar ${fn}: kein Feld-Dialekt`);
@@ -3946,7 +3946,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // Die Dialoge der Einstellungen sprechen denselben Dialekt (Dialog-Traeger
   // `.form-rows`): CalDAV, CardDAV, Kalender-Abo, Rezeptdienste, Wandtablett,
   // Familie. Ausgenommen ist nur der Kopf mit Bild (Mitglied bearbeiten).
-  for (const file of ['sync-calendar.js', 'sync-contacts.js', 'personal-calendar-subscriptions.ts', 'modules-kitchen.ts', 'admin-displays.ts']) {
+  for (const file of ['sync-calendar.ts', 'sync-contacts.ts', 'personal-calendar-subscriptions.ts', 'modules-kitchen.ts', 'admin-displays.ts']) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /class="form-group/, `${file}: keine gestapelten Felder mehr`);
   }
@@ -4818,8 +4818,8 @@ test('#1909: die Karte eines Rezeptdienstes sagt die Ursache des letzten Fehlsch
 // Submit- oder Klick-Handler an einem Attrappen-Panel, in dem jedes Element
 // jeden Aufruf schluckt; die schreibende Anfrage wechselt den Kontext.
 test('#1997: Synchronisation und Kalender-Abo schliessen nur mit dem Kontext von VOR der Anfrage', async () => {
-  const { __test: syncCalendar } = await import('../public/settings/pages/sync-calendar.js');
-  const { __test: syncContacts } = await import('../public/settings/pages/sync-contacts.js');
+  const { __test: syncCalendar } = await import('../public/settings/pages/sync-calendar.ts');
+  const { __test: syncContacts } = await import('../public/settings/pages/sync-contacts.ts');
   const { __test: icsSubs } = await import('../public/settings/pages/personal-calendar-subscriptions.ts');
   const vorher = { window: globalThis.window, document: globalThis.document };
   const toasts = [];
@@ -5409,7 +5409,7 @@ test('R23: Kalender-Synchronisation als eigenes Blatt, Prosa hoechstens ein bis 
   assert.equal(sync?.path, '/settings/modules/calendar-sync');
   assert.equal(sync.moduleStatus, false, 'keine zweite Zeile "Kalender ist eingeschaltet"');
   assert.deepEqual(settingsSheetSections(sync, admin).map((s) => s.id), ['sync-calendar']);
-  for (const [file, key] of [['modules-active.ts', 'activeModulesHint'], ['admin-permissions.ts', 'permIntro'], ['sync-calendar.js', 'sync.backfillDescription']]) {
+  for (const [file, key] of [['modules-active.ts', 'activeModulesHint'], ['admin-permissions.ts', 'permIntro'], ['sync-calendar.ts', 'sync.backfillDescription']]) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.match(src, new RegExp(`hintFoldHtml\\(\\{ lead: t\\('settings\\.${key.replace('.', '\\.')}'\\), moreHtml: \`<p>\\$\\{esc\\(t\\('settings\\.${key.replace('.', '\\.')}More'\\)\\)\\}</p>\``), `${file}: der Rest steht hinter "Mehr dazu"`);
   }
@@ -5560,7 +5560,7 @@ test('Live-folder settings follow DMS administration and expose personal credent
   assert.deepEqual(settingsSheetSections(leaf, admin).map((entry) => entry.id),
     ['documents-storage', 'documents-dms', 'documents-live-folders']);
   assert.deepEqual(settingsSheetSections(leaf, member).map((entry) => entry.id), ['documents-live-folders']);
-  const source = await readFile(new URL('../public/settings/pages/documents-live-folders.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../public/settings/pages/documents-live-folders.ts', import.meta.url), 'utf8');
   assert.match(source, /type="password"/);
   assert.match(source, /has_personal_token/);
   assert.doesNotMatch(source, /value="\$\{account\.api_token/);

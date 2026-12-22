@@ -10,7 +10,7 @@
  *          test/contacts-meals-app.js):
  *            - THE OWN CALLERS: the requests public/pages/contacts.js (form
  *              and vCard import), components/category-manager.ts,
- *              settings/pages/sync-contacts.js, public/pages/meals.js (after
+ *              settings/pages/sync-contacts.ts, public/pages/meals.js (after
  *              its switch to a numeric `recipe_id`; that the dialog sends it
  *              is held in test:meals-cook, where the dialog runs) and
  *              utils/recipe-to-meal.js send pass, ids as numbers and as
@@ -728,7 +728,7 @@ test('the CardDAV page translates only its own error codes, and the schema refus
   const script = `
     globalThis.HTMLElement = class {}; globalThis.customElements = { define() {}, get() {} };
     const { installMiniDom } = await import('./test/mini-dom.js'); installMiniDom();
-    const { __test } = await import('./public/settings/pages/sync-contacts.js');
+    const { __test } = await import('./public/settings/pages/sync-contacts.ts');
     const say = (data) => __test.errorMessage({ data, message: 'x' }, 'common.errorGeneric');
     console.log(JSON.stringify({
       own: say({ errorCode: 'account_not_found' }),

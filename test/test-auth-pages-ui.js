@@ -505,7 +505,7 @@ test('R24: jede Zugangsseite meldet am Feld, rot, mit Fokus - EIN Fehlerbild', a
 // und der Zeitplan zeigte den Cron-Ausdruck jedem unter dem Klartext.
 test('R24: das Auge sitzt auch in den Einstellungen im Feld, der Cron-Ausdruck hinter "Mehr dazu"', async () => {
   const { eachRule } = await import('./css-rules.js');
-  for (const page of ['admin-backup.ts', 'documents-storage.js']) {
+  for (const page of ['admin-backup.ts', 'documents-storage.ts']) {
     const src = settingsLeafSource(`../public/settings/pages/${page}`);
     assert.doesNotMatch(src, /data-reveal-target|settings-webdav-reveal-btn|settings-webdav-pw-wrap/, `${page} baut kein eigenes Auge`);
     assert.match(src, /wirePasswordToggle\(form\.querySelector\(["']#(?:webdav|document-storage)-password["']\)/, `${page} nimmt den einen Baustein`);

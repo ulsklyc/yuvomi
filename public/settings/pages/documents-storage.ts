@@ -14,33 +14,78 @@ import {
 } from "/settings/components.ts";
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentenceWithDetail, loadErrorSentence } from "/utils/friendly-error.ts";
+import type { SettingsRenderParams } from '/settings/registry.ts';
 
-function formatSyncTime(value) {
+type GoogleDriveStatus = {
+  configured?: boolean;
+  connected?: boolean;
+  can_disconnect?: boolean;
+  account_email?: string | null;
+  folder_name?: string;
+  document_count?: number;
+  last_test?: string | null;
+  last_error?: string | null;
+};
+
+type DocumentStorageConfig = {
+  enabled?: boolean;
+  configured?: boolean;
+  selected_upload_backend?: string;
+  active_upload_backend?: string;
+  effective_target?: string | null;
+  local_path?: string;
+  webdav_document_count?: number;
+  google_drive?: GoogleDriveStatus;
+  last_test?: string | null;
+  lastTest?: string | null;
+  last_error?: string | null;
+  lastError?: string | null;
+  url?: string | null;
+  username?: string | null;
+  base_path?: string;
+  basePath?: string;
+  password_configured?: boolean;
+  env_controlled?: Record<string, boolean>;
+  envControlled?: Record<string, boolean>;
+};
+
+type DocumentStorageForm = HTMLFormElement & { _documentStorageConfig?: DocumentStorageConfig };
+
+type DocumentStoragePayload = {
+  enabled?: boolean;
+  url?: string;
+  username?: string;
+  path?: string;
+  password?: string;
+  confirm_existing_access?: boolean;
+};
+
+function formatSyncTime(value: string | null | undefined) {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return dateTimeText(date);
 }
 
-function showToast(message, tone = "default") {
+function showToast(message: string, tone = "default") {
   window.yuvomi?.showToast(message, tone);
 }
 
-function documentStorageTarget(data) {
+function documentStorageTarget(data: DocumentStorageConfig) {
   if (data.effective_target) return data.effective_target;
   if (!data.url) return t("settings.documentStorageNotConfigured");
   const basePath = data.base_path ?? data.basePath ?? "";
   return basePath ? `${data.url.replace(/\/+$/, "")}/${String(basePath).replace(/^\/+/, "")}` : data.url;
 }
 
-function backendLabel(activeBackend) {
+function backendLabel(activeBackend: string) {
   if (activeBackend === "webdav") return t("documents.storageWebdav");
   if (activeBackend === "google_drive") return t("documents.storageGoogleDrive");
   if (activeBackend === "local_folder") return t("documents.storageLocalFolder");
   return t("documents.storageLocal");
 }
 
-function buildStatusSummary(data) {
+function buildStatusSummary(data: DocumentStorageConfig) {
   const selectedBackend = data.selected_upload_backend ?? (data.enabled ? "webdav" : "local");
   const activeBackend = data.active_upload_backend ?? selectedBackend;
   const activeLabel = backendLabel(activeBackend);
@@ -148,7 +193,7 @@ function buildConnectionForm() {
   return form;
 }
 
-function renderPage(container) {
+function renderPage(container: HTMLElement) {
   container.replaceChildren();
   container.insertAdjacentHTML(
     "beforeend",
@@ -166,8 +211,8 @@ function renderPage(container) {
   );
 }
 
-function applyConfigToForm(form, data) {
-  const envControlled = data.env_controlled ?? data.envControlled ?? {};
+function applyConfigToForm(form: DocumentStorageForm, data: DocumentStorageConfig) {
+  const envControlled: Record<string, boolean> = data.env_controlled ?? data.envControlled ?? {};
   const basePath = data.base_path ?? data.basePath ?? "";
   form._documentStorageConfig = {
     ...data,
@@ -175,14 +220,14 @@ function applyConfigToForm(form, data) {
     env_controlled: envControlled
   };
 
-  form.querySelector("#document-storage-enabled").checked = Boolean(data.enabled);
+  form.querySelector<HTMLInputElement>("#document-storage-enabled")!.checked = Boolean(data.enabled);
   syncBackupWarning(Boolean(data.enabled));
-  form.querySelector("#document-storage-url").value = data.url ?? "";
-  form.querySelector("#document-storage-username").value = data.username ?? "";
-  const passwordInput = form.querySelector("#document-storage-password");
+  form.querySelector<HTMLInputElement>("#document-storage-url")!.value = data.url ?? "";
+  form.querySelector<HTMLInputElement>("#document-storage-username")!.value = data.username ?? "";
+  const passwordInput = form.querySelector<HTMLInputElement>("#document-storage-password")!;
   passwordInput.value = "";
   passwordInput.placeholder = data.password_configured ? "****" : t("settings.documentStoragePasswordPlaceholder");
-  form.querySelector("#document-storage-path").value = basePath;
+  form.querySelector<HTMLInputElement>("#document-storage-path")!.value = basePath;
 
   const fieldIds = {
     enabled: "document-storage-enabled",
@@ -192,38 +237,38 @@ function applyConfigToForm(form, data) {
     path: "document-storage-path"
   };
   for (const [field, id] of Object.entries(fieldIds)) {
-    const input = form.querySelector(`#${id}`);
+    const input = form.querySelector<HTMLInputElement>(`#${id}`);
     const controlled = Boolean(envControlled[field]);
     if (input) input.disabled = controlled;
-    const hint = form.querySelector(`[data-env-hint="${field}"]`);
+    const hint = form.querySelector<HTMLElement>(`[data-env-hint="${field}"]`);
     if (hint) hint.hidden = !controlled;
   }
 }
 
-function documentStoragePayload(form) {
-  const envControlled = form._documentStorageConfig?.env_controlled ?? {};
-  const payload = {};
+function documentStoragePayload(form: DocumentStorageForm): DocumentStoragePayload {
+  const envControlled: Record<string, boolean> = form._documentStorageConfig?.env_controlled ?? {};
+  const payload: DocumentStoragePayload = {};
   if (!envControlled.enabled) {
-    payload.enabled = form.querySelector("#document-storage-enabled")?.checked ?? false;
+    payload.enabled = form.querySelector<HTMLInputElement>("#document-storage-enabled")?.checked ?? false;
   }
   if (!envControlled.url) {
-    payload.url = form.querySelector("#document-storage-url")?.value?.trim() ?? "";
+    payload.url = form.querySelector<HTMLInputElement>("#document-storage-url")?.value?.trim() ?? "";
   }
   if (!envControlled.username) {
-    payload.username = form.querySelector("#document-storage-username")?.value?.trim() ?? "";
+    payload.username = form.querySelector<HTMLInputElement>("#document-storage-username")?.value?.trim() ?? "";
   }
   if (!envControlled.path) {
-    payload.path = form.querySelector("#document-storage-path")?.value?.trim() ?? "";
+    payload.path = form.querySelector<HTMLInputElement>("#document-storage-path")?.value?.trim() ?? "";
   }
-  const password = form.querySelector("#document-storage-password")?.value;
+  const password = form.querySelector<HTMLInputElement>("#document-storage-password")?.value;
   if (!envControlled.password && password && password !== "****") payload.password = password;
   return payload;
 }
 
-function hasProtectedDocumentStorageChange(form, payload) {
-  const current = form._documentStorageConfig ?? {};
+function hasProtectedDocumentStorageChange(form: DocumentStorageForm, payload: DocumentStoragePayload) {
+  const current: DocumentStorageConfig = form._documentStorageConfig ?? {};
   if (Number(current.webdav_document_count ?? 0) < 1) return false;
-  const envControlled = current.env_controlled ?? {};
+  const envControlled: Record<string, boolean> = current.env_controlled ?? {};
   if (Object.hasOwn(payload, "url") && payload.url !== (current.url ?? "")) return true;
   if (Object.hasOwn(payload, "username") && payload.username !== (current.username ?? "")) return true;
   if (Object.hasOwn(payload, "path") && payload.path !== (current.base_path ?? "")) return true;
@@ -232,20 +277,20 @@ function hasProtectedDocumentStorageChange(form, payload) {
 
 // Die Backup-Warnung betrifft nur WebDAV-Ziele; bei "Lokal" ist sie falsch
 // beunruhigend (Audit A2-25c). Sichtbarkeit folgt dem Aktiviert-Zustand.
-function syncBackupWarning(enabled) {
+function syncBackupWarning(enabled: boolean) {
   const warning = document.getElementById("document-storage-backup-warning");
   if (warning) warning.hidden = !enabled;
 }
 
-function bindConnectionForm(container, form, reload) {
+function bindConnectionForm(container: HTMLElement, form: DocumentStorageForm, reload: () => Promise<void>) {
   form.querySelector("#document-storage-enabled")?.addEventListener("change", (event) => {
-    syncBackupWarning(event.currentTarget.checked);
+    syncBackupWarning((event.currentTarget as HTMLInputElement).checked);
   });
 
-  wirePasswordToggle(form.querySelector("#document-storage-password"), { show: t("login.showPassword"), hide: t("login.hidePassword") });
+  wirePasswordToggle(form.querySelector<HTMLInputElement>("#document-storage-password"), { show: t("login.showPassword"), hide: t("login.hidePassword") });
 
-  const testBtn = form.querySelector("#document-storage-test-btn");
-  const result = form.querySelector("#document-storage-test-result");
+  const testBtn = form.querySelector<HTMLButtonElement>("#document-storage-test-btn");
+  const result = form.querySelector<HTMLElement>("#document-storage-test-result");
   testBtn?.addEventListener("click", async () => {
     testBtn.disabled = true;
     if (result) {
@@ -272,7 +317,7 @@ function bindConnectionForm(container, form, reload) {
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const saveBtn = form.querySelector("#document-storage-save-btn");
+    const saveBtn = form.querySelector<HTMLButtonElement>("#document-storage-save-btn");
     const payload = documentStoragePayload(form);
     const gefragt = hasProtectedDocumentStorageChange(form, payload);
     if (gefragt) {
@@ -304,7 +349,7 @@ function bindConnectionForm(container, form, reload) {
   });
 }
 
-function buildDestinationForm(data, reload) {
+function buildDestinationForm(data: DocumentStorageConfig, reload: () => Promise<void>) {
   const form = document.createElement("form");
   form.className = "settings-form settings-form--compact";
   form.id = "document-storage-destination-form";
@@ -315,7 +360,7 @@ function buildDestinationForm(data, reload) {
 
   const availableBackends = new Set(["local"]);
   if (data.enabled && data.configured) availableBackends.add("webdav");
-  const drive = data.google_drive ?? {};
+  const drive: GoogleDriveStatus = data.google_drive ?? {};
   if (drive.configured && drive.connected) availableBackends.add("google_drive");
 
   for (const backend of ["local", "webdav", "google_drive"]) {
@@ -364,8 +409,8 @@ function buildDestinationForm(data, reload) {
 // OAuth-Klick fehlt) > der aktive externe Anbieter (Status offen halten) > gar
 // kein externes Ziel eingerichtet → Drive als beworbenes Standard-Ziel offen.
 // WebDAV klappt nur auf, wenn es das aktive Ziel ist; sonst bleibt alles zu.
-function pickExpandedProvider(data) {
-  const drive = data.google_drive ?? {};
+function pickExpandedProvider(data: DocumentStorageConfig) {
+  const drive: GoogleDriveStatus = data.google_drive ?? {};
   const activeBackend = data.active_upload_backend ?? data.selected_upload_backend;
   if (drive.configured && !drive.connected) return "drive";
   if (activeBackend === "google_drive") return "drive";
@@ -375,7 +420,7 @@ function pickExpandedProvider(data) {
   return null;
 }
 
-function providerIcon(name) {
+function providerIcon(name: string) {
   const icon = document.createElement("i");
   icon.dataset.lucide = name;
   icon.setAttribute("aria-hidden", "true");
@@ -383,7 +428,7 @@ function providerIcon(name) {
 }
 
 // Echte Warnung (amber): der Sachverhalt kann zu Datenverlust führen.
-function buildProviderWarning(text) {
+function buildProviderWarning(text: string) {
   const warning = document.createElement("p");
   warning.className = "settings-document-storage-warning";
   const label = document.createElement("span");
@@ -393,7 +438,7 @@ function buildProviderWarning(text) {
 }
 
 // Information, kein Alarm: ruhiger Ton, damit nicht zwei Warnboxen stapeln.
-function buildProviderNote(text, { icon = "info", hint = false } = {}) {
+function buildProviderNote(text: string, { icon = "info", hint = false }: { icon?: string; hint?: boolean } = {}) {
   const note = document.createElement("p");
   note.className = hint ? "settings-provider-note settings-provider-note--hint" : "settings-provider-note";
   const label = document.createElement("span");
@@ -419,8 +464,8 @@ function buildDriveSetupHint() {
   return hint;
 }
 
-function buildGoogleDriveProvider(data, reload) {
-  const drive = data.google_drive ?? {};
+function buildGoogleDriveProvider(data: DocumentStorageConfig, reload: () => Promise<void>) {
+  const drive: GoogleDriveStatus = data.google_drive ?? {};
   const provider = document.createElement("section");
   provider.className = "settings-provider";
 
@@ -533,7 +578,7 @@ function buildGoogleDriveProvider(data, reload) {
   return provider;
 }
 
-function handleDriveOAuthCallback(container, query) {
+function handleDriveOAuthCallback(container: HTMLElement, query?: URLSearchParams) {
   const params = query instanceof URLSearchParams ? query : new URLSearchParams(query || "");
   const ok = params.get("drive_ok");
   const error = params.get("drive_error");
@@ -555,7 +600,7 @@ function handleDriveOAuthCallback(container, query) {
   }
 }
 
-async function loadDocumentStorageConfig(container) {
+async function loadDocumentStorageConfig(container: HTMLElement) {
   const statusHost = container.querySelector("#document-storage-status-host");
   const destinationHost = container.querySelector("#document-storage-destination-host");
   const providersHost = container.querySelector("#document-storage-providers-host");
@@ -563,7 +608,7 @@ async function loadDocumentStorageConfig(container) {
 
   const reload = () => loadDocumentStorageConfig(container);
 
-  let data;
+  let data: DocumentStorageConfig;
   try {
     const res = await api.get("/documents/storage/config");
     data = res.data ?? {};
@@ -605,7 +650,7 @@ async function loadDocumentStorageConfig(container) {
   window.lucide?.createIcons({ el: container });
 }
 
-export async function render(container, { query } = {}) {
+export async function render(container: HTMLElement, { query }: SettingsRenderParams = {}) {
   renderPage(container);
   handleDriveOAuthCallback(container, query);
   await loadDocumentStorageConfig(container);

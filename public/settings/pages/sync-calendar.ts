@@ -29,6 +29,118 @@ import { loadFamilyUsers } from '/settings/family-users.ts';
 import { buildAssigneeMenu } from '/settings/assignee-menu.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { CASE_MESSAGES, errorSentence, loadErrorSentence, errorSentenceWithDetail } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
+
+type ApiError = {
+  status?: number;
+  data?: { reason?: string; errorCode?: string; detail?: string } | null;
+  reauthHandled?: boolean;
+};
+
+type ProviderStatus = {
+  connected?: boolean;
+  configured?: boolean;
+  lastSync?: string | null;
+};
+
+type GoogleStatus = {
+  configured?: boolean;
+  connected?: boolean;
+  needsReauth?: boolean;
+  lastSync?: string | null;
+  lastError?: string | null;
+  missingEnv?: string[];
+  redirectUri?: string | null;
+  readonly?: boolean;
+  mirroredEvents?: number;
+};
+
+type GoogleCall = <T>(request: () => Promise<T>) => Promise<T>;
+
+type AppleStatus = {
+  configured?: boolean;
+  connected?: boolean;
+  lastSync?: string | null;
+  lastError?: string | null;
+  mirroredEvents?: number;
+};
+
+type OutlookAccount = {
+  id: number;
+  name: string;
+  email?: string | null;
+  needsReauth?: boolean;
+  lastSync?: string | null;
+  lastError?: string | null;
+  autoSyncCalendarId?: string | null;
+  ownerUserId?: number | null;
+};
+
+type OutlookCalendar = {
+  calendarId: string;
+  calendarName: string;
+  calendarColor?: string | null;
+  canEdit: boolean;
+  enabled: boolean;
+};
+
+type OutlookStatus = {
+  configured?: boolean;
+  accounts?: OutlookAccount[];
+};
+
+type CalDAVAccount = {
+  id: number;
+  name: string;
+  caldavUrl?: string | null;
+  lastSync?: string | null;
+  eventCount: number;
+};
+
+type CalDAVCalendar = {
+  calendarUrl: string;
+  calendarName: string;
+  calendarColor?: string | null;
+  enabled: boolean;
+  writable?: boolean | null;
+  waitingUploads: number;
+  default_assignee_user_ids: number[];
+  eventCount: number;
+};
+
+type BackfillMovedEvent = {
+  event_id: number;
+  title?: string | null;
+  start_datetime?: string | null;
+  all_day?: number | boolean;
+  calendar_name?: string | null;
+  from_name?: string | null;
+  to_name?: string | null;
+  from_user_ids: number[];
+  to_user_ids: number[];
+};
+
+type BackfillPreview = {
+  count?: number;
+  token?: string | null;
+  moved?: BackfillMovedEvent[];
+  moved_total?: number;
+  moved_offset?: number;
+  moved_next?: string | null;
+};
+
+type BackfillPage = {
+  count: number;
+  token: string | null;
+  moved: BackfillMovedEvent[];
+  total: number;
+  offset: number;
+  next: string | null;
+};
+
+type BackfillMove = { event_id: number; from_user_ids: number[]; to_user_ids: number[] };
+
+type BackfillChoice = { action: 'apply'; moves: BackfillMove[] } | { action: 'next' };
 
 // Seit R23 ein eigenes Blatt (registry.js, D14; R10-R22 ein Abschnitt im
 // Blatt Kalender). Neu laden heisst, das Blatt neu zu zeichnen - nicht ueber
@@ -40,29 +152,29 @@ const GOOGLE_PROVIDER_ID = 'sync-provider-google';
 const APPLE_PROVIDER_ID = 'sync-provider-apple';
 const OUTLOOK_PROVIDER_ID = 'sync-provider-outlook';
 
-function formatSyncTime(value) {
+function formatSyncTime(value: string | null | undefined): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return dateTimeText(date);
 }
 
-function lastSyncDetail(value) {
+function lastSyncDetail(value: string | null | undefined): string {
   const formatted = formatSyncTime(value);
   return formatted
     ? t('settings.lastSyncValue', { value: formatted })
     : t('settings.neverSynced');
 }
 
-function enabledCalendarCount(calendars) {
+function enabledCalendarCount(calendars: Array<{ enabled?: boolean }>): number {
   return calendars.filter((cal) => cal.enabled).length;
 }
 
-function showToast(message, tone = 'default') {
+function showToast(message: string, tone = 'default') {
   window.yuvomi?.showToast(message, tone);
 }
 
-function providerConnectionStatus(status) {
+function providerConnectionStatus(status: ProviderStatus | null | undefined): string {
   if (!status) return t('settings.notConnected');
   if (status.connected) {
     const formatted = formatSyncTime(status.lastSync);
@@ -83,7 +195,7 @@ function providerConnectionStatus(status) {
 // Page scaffold
 // --------------------------------------------------------------------------
 
-function renderPage(container, user) {
+function renderPage(container: HTMLElement, user: SettingsUser | null | undefined) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <div id="sync-calendar-banner"></div>
@@ -143,17 +255,17 @@ function renderPage(container, user) {
  * X -> Y"), der Admin wählt ab, was bleiben soll, und nur die abgehakten
  * gehen mit der Bestätigung zurück.
  */
-function bindDefaultAssigneeBackfill(container) {
-  const btn = container.querySelector('#sync-default-assignee-backfill-btn');
+function bindDefaultAssigneeBackfill(container: HTMLElement) {
+  const btn = container.querySelector<HTMLButtonElement>('#sync-default-assignee-backfill-btn');
   if (!btn) return;
   const endpoint = '/calendar/external-calendars/default-assignee-backfill';
 
   // Eine Seite der Vorschau holen. Wer währenddessen wegnavigiert, bekommt die
   // Rückfrage nicht über eine fremde Seite gelegt - bestätigt würde sonst eine
   // Aktion, deren Seite gar nicht mehr offen ist.
-  const loadPage = async (after) => {
+  const loadPage = async (after: string | null): Promise<BackfillPage | null> => {
     const context = captureModalContext();
-    let data = null;
+    let data: BackfillPreview | null = null;
     try {
       await withBusy(btn, async () => {
         const query = after ? `?moved_after=${encodeURIComponent(after)}` : '';
@@ -164,14 +276,14 @@ function bindDefaultAssigneeBackfill(container) {
       return null;
     }
     if (!isModalContextCurrent(context)) return null;
-    const moved = Array.isArray(data.moved) ? data.moved : [];
+    const moved = Array.isArray(data!.moved) ? data!.moved! : [];
     return {
-      count: data.count ?? 0,
-      token: data.token ?? null,
+      count: data!.count ?? 0,
+      token: data!.token ?? null,
       moved,
-      total: Number.isInteger(data.moved_total) ? data.moved_total : moved.length,
-      offset: Number.isInteger(data.moved_offset) ? data.moved_offset : 0,
-      next: typeof data.moved_next === 'string' ? data.moved_next : null,
+      total: Number.isInteger(data!.moved_total) ? data!.moved_total! : moved.length,
+      offset: Number.isInteger(data!.moved_offset) ? data!.moved_offset! : 0,
+      next: typeof data!.moved_next === 'string' ? data!.moved_next! : null,
     };
   };
 
@@ -180,7 +292,7 @@ function bindDefaultAssigneeBackfill(container) {
   // Server mit 409 ab, statt mehr oder andere Termine zu füllen, als die
   // Rückfrage genannt hat. Jeder abgehakte Umzug nennt Termin, bisherige und
   // neue Person, so wie die Liste ihn gezeigt hat (#1307).
-  const apply = async (page, moves) => {
+  const apply = async (page: BackfillPage, moves: BackfillMove[]) => {
     let ok = false;
     await withBusy(btn, async () => {
       try {
@@ -188,7 +300,7 @@ function bindDefaultAssigneeBackfill(container) {
         showToast(t('settings.sync.backfillDone', { count: res.data?.assigned ?? 0 }), 'success');
         ok = true;
       } catch (err) {
-        if (err.status === 409) showToast(t('settings.sync.backfillChanged'), 'warning');
+        if ((err as ApiError).status === 409) showToast(t('settings.sync.backfillChanged'), 'warning');
         else showToast(errorSentence(err), 'danger');
       }
     });
@@ -230,7 +342,7 @@ function bindDefaultAssigneeBackfill(container) {
   });
 }
 
-function movedCandidateMeta(entry) {
+function movedCandidateMeta(entry: BackfillMovedEvent): string {
   const value = String(entry.start_datetime || '');
   const timed = !entry.all_day && value.length > 10;
   const when = timed ? dateTimeText(value) : dateText(value);
@@ -248,10 +360,10 @@ function movedCandidateMeta(entry) {
  * @returns {Promise<{ action: 'apply', moves: {event_id: number, from_user_id: number,
  *   to_user_id: number}[] } | { action: 'next' } | null>} null bei Abbruch
  */
-function pickMovedCandidates({ count, moved, total, offset, next }) {
-  return new Promise((resolve) => {
+function pickMovedCandidates({ count, moved, total, offset, next }: BackfillPage): Promise<BackfillChoice | null> {
+  return new Promise<BackfillChoice | null>((resolve) => {
     let resolved = false;
-    const finish = (value) => {
+    const finish = (value: BackfillChoice | null) => {
       if (resolved) return;
       resolved = true;
       closeModal({ force: true });
@@ -323,7 +435,7 @@ function pickMovedCandidates({ count, moved, total, offset, next }) {
         panel.querySelector('.backfill-moved__list').addEventListener('change', sync);
         panel.querySelector('#backfill-review-cancel').addEventListener('click', () => finish(null));
         panel.querySelector('#backfill-review-next')?.addEventListener('click', () => finish({ action: 'next' }));
-        form.addEventListener('submit', (event) => {
+        form.addEventListener('submit', (event: Event) => {
           event.preventDefault();
           if (ok.disabled) return;
           finish({
@@ -352,7 +464,7 @@ function pickMovedCandidates({ count, moved, total, offset, next }) {
  * ueber PATCH /calendar/external-calendars. Das Panel steht in `host`, nicht
  * im Zeilen-Label.
  */
-function buildCalendarAssigneeMenu({ source, externalId, currentIds, host }) {
+function buildCalendarAssigneeMenu({ source, externalId, currentIds, host }: { source: string; externalId: string; currentIds: number[]; host: HTMLElement }) {
   return buildAssigneeMenu({
     currentIds,
     host,
@@ -373,7 +485,7 @@ function buildCalendarAssigneeMenu({ source, externalId, currentIds, host }) {
 let calendarListSeq = 0;
 let calendarNameSeq = 0;
 
-function buildCalendarList(account, calendars) {
+function buildCalendarList(account: CalDAVAccount, calendars: CalDAVCalendar[]) {
   const list = document.createElement('div');
   list.className = 'caldav-calendars-list';
   for (const cal of calendars) {
@@ -502,7 +614,7 @@ function buildCalendarList(account, calendars) {
   });
 }
 
-function renderCalDAVAccount(container, account, calendars, refresh, user) {
+function renderCalDAVAccount(container: HTMLElement, account: CalDAVAccount, calendars: CalDAVCalendar[], refresh: () => Promise<void>, user: SettingsUser | null | undefined) {
   const card = document.createElement('article');
   card.className = 'caldav-account-item';
 
@@ -631,13 +743,13 @@ function renderCalDAVAccount(container, account, calendars, refresh, user) {
  * Passwort, nicht erreichbar -, und die braucht der Admin, um den Fehler zu
  * finden.
  */
-function connectErrorSentence(err) {
-  if (CASE_MESSAGES.has(err?.data?.reason)) return errorSentence(err);
+function connectErrorSentence(err: unknown) {
+  if (CASE_MESSAGES.has((err as ApiError)?.data?.reason)) return errorSentence(err);
   return errorSentenceWithDetail(err, 'settings.connectionFailedDetail');
 }
 
-async function loadCalDAVAccounts(container, user) {
-  const listEl = container.querySelector('#caldav-accounts');
+async function loadCalDAVAccounts(container: HTMLElement, user: SettingsUser | null | undefined) {
+  const listEl = container.querySelector<HTMLElement>('#caldav-accounts');
   if (!listEl) return;
   listEl.replaceChildren();
 
@@ -690,7 +802,7 @@ async function loadCalDAVAccounts(container, user) {
 
 /** Das Pflichtzeichen hinter einem Etikett - Markup, kein Text (aria-hidden). */
 
-function bindCalDAVAddButton(container, user) {
+function bindCalDAVAddButton(container: HTMLElement, user: SettingsUser | null | undefined) {
   const addBtn = container.querySelector('#caldav-add-account-btn');
   if (!addBtn) return;
   addBtn.addEventListener('click', () => {
@@ -736,7 +848,7 @@ function bindCalDAVAddButton(container, user) {
         const errorEl = panel.querySelector('#caldav-add-error');
         panel.querySelector('#caldav-add-cancel')?.addEventListener('click', () => closeModal({ force: true }));
 
-        form.addEventListener('submit', async (e) => {
+        form.addEventListener('submit', async (e: Event) => {
           e.preventDefault();
           errorEl.hidden = true;
 
@@ -779,7 +891,7 @@ function bindCalDAVAddButton(container, user) {
 // More providers (Google · Apple)
 // --------------------------------------------------------------------------
 
-function buildGoogleProvider(googleStatus, user) {
+function buildGoogleProvider(googleStatus: GoogleStatus | null | undefined, user: SettingsUser | null | undefined) {
   const section = document.createElement('div');
   section.className = 'settings-card settings-provider';
   section.id = `${GOOGLE_PROVIDER_ID}-panel`;
@@ -799,7 +911,7 @@ function buildGoogleProvider(googleStatus, user) {
   status.className = 'settings-sync-info__status';
   // Google hat das Token abgelehnt (#2019): derselbe Text wie bei Outlook statt
   // "Verbunden", denn ohne neues OAuth synchronisiert hier nichts mehr.
-  const reauth = Boolean(googleStatus?.connected && googleStatus.needsReauth);
+  const reauth = Boolean(googleStatus?.connected && googleStatus!.needsReauth);
 
   // EINE Stelle für jede Google-Antwort, die das abgelehnte Token meldet: der
   // Status oben ist dann veraltet, also neu holen und die Karte im neuen Zustand
@@ -807,8 +919,8 @@ function buildGoogleProvider(googleStatus, user) {
   // vorbei (Kalenderauswahl, Kalender an/aus, Jetzt synchronisieren,
   // Schreibschutz). Status und Trennen fragen Google nicht. Der Fehler geht danach mit `reauthHandled` weiter:
   // der Aufrufer nimmt seinen Zustand zurück, zeigt aber keinen Toast mehr.
-  const handleReauth = async (err) => {
-    if (err?.data?.reason !== GOOGLE_REAUTH_REASON) return false;
+  const handleReauth = async (err: unknown) => {
+    if ((err as ApiError)?.data?.reason !== GOOGLE_REAUTH_REASON) return false;
     const fresh = await api.get('/calendar/google/status').catch(() => null);
     // Nur wenn die Karte wirklich neu steht: sonst zeigt der Aufrufer den
     // ursprünglichen Fehler, statt still auf einer veralteten Karte zu bleiben.
@@ -816,11 +928,11 @@ function buildGoogleProvider(googleStatus, user) {
     section.replaceWith(buildGoogleProvider(fresh, user));
     return true;
   };
-  const googleCall = async (request) => {
+  const googleCall = async <T>(request: () => Promise<T>): Promise<T> => {
     try {
       return await request();
     } catch (err) {
-      if (await handleReauth(err)) err.reauthHandled = true;
+      if (await handleReauth(err)) (err as ApiError).reauthHandled = true;
       throw err;
     }
   };
@@ -856,27 +968,27 @@ function buildGoogleProvider(googleStatus, user) {
 
   // Auswahl und Schreibschutz brauchen ein gültiges Token - bis zum neuen
   // Verbinden bleiben sie weg, statt mit einem Fehler zu laden.
-  if (googleStatus.connected && !reauth && user?.role === 'admin') {
+  if (googleStatus!.connected && !reauth && user?.role === 'admin') {
     // Stellt erst der Kalenderabruf fest, dass Google das Token ablehnt, ist der
     // Status oben veraltet: neu holen und die Karte im neuen Zustand aufbauen.
     section.appendChild(buildGoogleCalendarPicker(googleCall));
-    section.appendChild(buildGoogleReadonlyToggle(googleStatus, googleCall));
+    section.appendChild(buildGoogleReadonlyToggle(googleStatus!, googleCall));
   }
 
   const actions = document.createElement('div');
   actions.className = 'settings-sync-actions';
-  if (googleStatus.connected && reauth) {
+  if (googleStatus!.connected && reauth) {
     if (user?.role === 'admin') {
       const reconnect = document.createElement('a');
       reconnect.href = '/api/v1/calendar/google/auth';
       reconnect.className = 'btn btn--primary';
       reconnect.textContent = t('settings.outlookReconnect');
       actions.appendChild(reconnect);
-      actions.appendChild(buildGoogleDisconnectButton(googleStatus));
+      actions.appendChild(buildGoogleDisconnectButton(googleStatus!));
     } else {
       section.appendChild(buildProviderHint(t('settings.googleOnlyAdmin')));
     }
-  } else if (googleStatus.connected) {
+  } else if (googleStatus!.connected) {
     const syncBtn = document.createElement('button');
     syncBtn.type = 'button';
     syncBtn.className = 'btn btn--secondary';
@@ -888,7 +1000,7 @@ function buildGoogleProvider(googleStatus, user) {
         await googleCall(() => api.post('/calendar/google/sync', {}));
         showToast(t('settings.syncSuccess', { provider: 'Google Calendar' }), 'success');
       } catch (err) {
-        if (err.reauthHandled) return;
+        if ((err as ApiError).reauthHandled) return;
         showToast(googleErrorSentence(err), 'danger');
       } finally {
         syncBtn.disabled = false;
@@ -898,7 +1010,7 @@ function buildGoogleProvider(googleStatus, user) {
     actions.appendChild(syncBtn);
 
     if (user?.role === 'admin') {
-      actions.appendChild(buildGoogleDisconnectButton(googleStatus));
+      actions.appendChild(buildGoogleDisconnectButton(googleStatus!));
     }
   } else if (user?.role === 'admin') {
     const connect = document.createElement('a');
@@ -916,7 +1028,7 @@ function buildGoogleProvider(googleStatus, user) {
 }
 
 /** Trennen-Knopf der Google-Karte: im verbundenen wie im abgelehnten Zustand. */
-function buildGoogleDisconnectButton(googleStatus) {
+function buildGoogleDisconnectButton(googleStatus: GoogleStatus) {
   const disconnectBtn = document.createElement('button');
   disconnectBtn.type = 'button';
   disconnectBtn.className = 'btn btn--danger-outline';
@@ -950,13 +1062,13 @@ function buildGoogleDisconnectButton(googleStatus) {
  * Bis dahin stand er nur im Serverlog: ein Google-Sync konnte wochenlang stumm
  * scheitern, und der Haushalt sah lediglich einen Kalender, der aufhörte sich zu
  * aktualisieren. Derselbe Platz und derselbe Schlüssel wie bei CardDAV
- * (sync-contacts.js) - eine zweite Schreibweise für dieselbe Aussage wäre teurer
+ * (sync-contacts.ts) - eine zweite Schreibweise für dieselbe Aussage wäre teurer
  * als der geteilte Text.
  *
  * @param {HTMLElement} statusEl  die Statuszeile des Providers
  * @param {string|null} lastError
  */
-function appendSyncError(statusEl, lastError) {
+function appendSyncError(statusEl: HTMLElement, lastError: string | null | undefined) {
   if (!lastError) return;
   statusEl.insertAdjacentElement(
     'afterend',
@@ -977,7 +1089,7 @@ function appendSyncError(statusEl, lastError) {
 // zurück, ein Löschen wäre folgenlos und deshalb irreführend.
 
 /** Zweite Rückfrage vor dem Trennen: Termine mitnehmen oder behalten? */
-async function askDeleteMirrored(count) {
+async function askDeleteMirrored(count: number | null | undefined) {
   if (!count) return false;
   return confirmModal(
     t('settings.syncCleanup.accountQuestion', { count }),
@@ -996,7 +1108,7 @@ async function askDeleteMirrored(count) {
  * @param {number} opts.count     Termine, die lokal liegen
  * @param {string} opts.endpoint  DELETE-Pfad für das Aufräumen
  */
-function buildMirroredCleanup({ count, endpoint }) {
+function buildMirroredCleanup({ count, endpoint }: { count: number; endpoint: string }) {
   if (!count) return null;
 
   const group = document.createElement('div');
@@ -1058,7 +1170,7 @@ const GOOGLE_ENV_KEYS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_RED
  * at Google"). Eine IP-Adresse oder http faellt dort erst nach dem Eintragen
  * auf - hier soll es vorher auffallen.
  */
-function googleAcceptsRedirect(uri) {
+function googleAcceptsRedirect(uri: string) {
   let url;
   try { url = new URL(uri); } catch { return false; }
   const host = url.hostname.replace(/^\[|\]$/g, '');
@@ -1074,7 +1186,7 @@ function googleAcceptsRedirect(uri) {
  * markiert, falls auch der scheitert. Dasselbe Muster wie `copyInviteLink`
  * (admin-family.ts).
  */
-async function copyFieldValue(input) {
+async function copyFieldValue(input: HTMLInputElement) {
   if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(input.value);
@@ -1090,7 +1202,7 @@ async function copyFieldValue(input) {
   }
 }
 
-function iconNote(icon, ...content) {
+function iconNote(icon: string, ...content: Array<Node | string>) {
   const note = document.createElement('p');
   note.className = 'settings-provider-note settings-provider-note--hint';
   const glyph = document.createElement('i');
@@ -1102,7 +1214,7 @@ function iconNote(icon, ...content) {
   return note;
 }
 
-function envName(name) {
+function envName(name: string) {
   const code = document.createElement('code');
   code.textContent = name;
   return code;
@@ -1113,15 +1225,15 @@ function envName(name) {
  * welche Rueckrufadresse bei Google hingehoert, die vier Schritte, und daneben
  * die Wege ganz ohne Google-Einrichtung. Nur Namen von Variablen, nie Werte.
  */
-function buildGoogleSetupGuide(googleStatus) {
+function buildGoogleSetupGuide(googleStatus: GoogleStatus | null | undefined) {
   const guide = document.createElement('div');
   guide.className = 'settings-provider__setup';
 
-  const missing = Array.isArray(googleStatus?.missingEnv) && googleStatus.missingEnv.length
-    ? googleStatus.missingEnv
+  const missing: string[] = Array.isArray(googleStatus?.missingEnv) && googleStatus!.missingEnv!.length
+    ? googleStatus!.missingEnv!
     : GOOGLE_ENV_KEYS;
-  const names = [];
-  missing.forEach((name, i) => {
+  const names: Array<Node | string> = [];
+  missing.forEach((name: string, i: number) => {
     if (i) names.push(', ');
     names.push(envName(name));
   });
@@ -1129,7 +1241,7 @@ function buildGoogleSetupGuide(googleStatus) {
 
   const steps = document.createElement('ol');
   steps.className = 'settings-provider__steps';
-  const step = (...content) => {
+  const step = (...content: Array<Node | string>) => {
     const li = document.createElement('li');
     li.append(...content);
     steps.appendChild(li);
@@ -1198,7 +1310,7 @@ function buildGoogleSetupGuide(googleStatus) {
   return guide;
 }
 
-function buildProviderHint(text) {
+function buildProviderHint(text: string) {
   const hint = document.createElement('p');
   hint.className = 'form-hint';
   hint.textContent = text;
@@ -1214,11 +1326,11 @@ const GOOGLE_REAUTH_REASON = 'google_reauth_required';
  * gescheitert), nennt der Toast die abgelaufene Anmeldung - in den Worten, die
  * die Outlook-Karte fuer denselben Fall hat.
  */
-function googleErrorSentence(err) {
-  return err?.data?.reason === GOOGLE_REAUTH_REASON ? t('settings.outlookReauthRequired') : errorSentence(err);
+function googleErrorSentence(err: unknown) {
+  return (err as ApiError)?.data?.reason === GOOGLE_REAUTH_REASON ? t('settings.outlookReauthRequired') : errorSentence(err);
 }
 
-function buildGoogleCalendarPicker(googleCall) {
+function buildGoogleCalendarPicker(googleCall: GoogleCall) {
   // Eine Liste, kein Feld (R19): ihr Name ist keine `<label>` ohne
   // Bedienelement, und sie steht nicht im Feld-Dialekt `.form-group`.
   const group = document.createElement('div');
@@ -1296,13 +1408,13 @@ function buildGoogleCalendarPicker(googleCall) {
               );
             } catch (err) {
               checkbox.checked = !enabled;
-              if (!err.reauthHandled) showToast(googleErrorSentence(err), 'danger');
+              if (!(err as ApiError).reauthHandled) showToast(googleErrorSentence(err), 'danger');
             }
           });
         });
       }
     } catch (err) {
-      if (err.reauthHandled) return;
+      if ((err as ApiError).reauthHandled) return;
       const p = document.createElement('p');
       p.className = 'form-hint';
       p.textContent = loadErrorSentence(err) ?? t('common.errorGeneric');
@@ -1313,7 +1425,7 @@ function buildGoogleCalendarPicker(googleCall) {
   return group;
 }
 
-function buildGoogleReadonlyToggle(googleStatus, googleCall) {
+function buildGoogleReadonlyToggle(googleStatus: GoogleStatus, googleCall: GoogleCall) {
   // Eine Schalterzeile der Gruppe samt Hinweis darunter (R19, ein Dialekt).
   const group = document.createElement('div');
   group.className = 'row-carrier settings-group';
@@ -1323,7 +1435,7 @@ function buildGoogleReadonlyToggle(googleStatus, googleCall) {
     description: t('settings.googleReadonlyHint'),
     descriptionId: 'google-readonly-hint',
   }));
-  const checkbox = group.querySelector('input');
+  const checkbox = group.querySelector<HTMLInputElement>('input')!;
 
   checkbox.addEventListener('change', async () => {
     const enabled = checkbox.checked;
@@ -1332,7 +1444,7 @@ function buildGoogleReadonlyToggle(googleStatus, googleCall) {
         await googleCall(() => api.put('/calendar/google/readonly', { readonly: enabled }));
       } catch (err) {
         checkbox.checked = !enabled;
-        if (!err.reauthHandled) showToast(googleErrorSentence(err), 'danger');
+        if (!(err as ApiError).reauthHandled) showToast(googleErrorSentence(err), 'danger');
       }
     });
   });
@@ -1344,7 +1456,7 @@ function buildGoogleReadonlyToggle(googleStatus, googleCall) {
 // Outlook (Microsoft Graph, One-Way-Push Yuvomi → Outlook)
 // --------------------------------------------------------------------------
 
-function buildOutlookCalendarList(account, calendars, user) {
+function buildOutlookCalendarList(account: OutlookAccount, calendars: OutlookCalendar[], user: SettingsUser | null | undefined) {
   const list = document.createElement('div');
   list.className = 'caldav-calendars-list';
   for (const cal of calendars) {
@@ -1406,7 +1518,7 @@ function buildOutlookCalendarList(account, calendars, user) {
  * Termine automatisch gepusht werden. Beides admin-only, Partial-Update via
  * PUT /calendar/outlook/accounts/:id.
  */
-function buildOutlookAutoSyncControls(account, calendars) {
+function buildOutlookAutoSyncControls(account: OutlookAccount, calendars: OutlookCalendar[]) {
   // Zielkalender und Besitzer als Zeilen der Gruppe, der Hinweis als ihr Fuss
   // (R19, ein Dialekt) - vorher zwei Auswahlen unter ihren Etiketten.
   const wrap = document.createElement('div');
@@ -1417,7 +1529,7 @@ function buildOutlookAutoSyncControls(account, calendars) {
   hint.className = 'form-hint settings-group__footer';
   hint.textContent = t('settings.outlookAutoSyncHint');
 
-  const saveField = async (payload, selectEl, revertValue) => {
+  const saveField = async (payload: Record<string, unknown>, selectEl: HTMLSelectElement, revertValue: string) => {
     selectEl.disabled = true;
     try {
       await api.put(`/calendar/outlook/accounts/${account.id}`, payload);
@@ -1480,7 +1592,7 @@ function buildOutlookAutoSyncControls(account, calendars) {
   return wrap;
 }
 
-function buildOutlookAccountCard(account, refresh, user) {
+function buildOutlookAccountCard(account: OutlookAccount, refresh: () => unknown, user: SettingsUser | null | undefined) {
   const card = document.createElement('article');
   card.className = 'caldav-account-item';
 
@@ -1588,7 +1700,7 @@ function buildOutlookAccountCard(account, refresh, user) {
   return card;
 }
 
-function buildOutlookProvider(outlookStatus, user) {
+function buildOutlookProvider(outlookStatus: OutlookStatus | null | undefined, user: SettingsUser | null | undefined) {
   const section = document.createElement('div');
   section.className = 'settings-card settings-provider';
   section.id = `${OUTLOOK_PROVIDER_ID}-panel`;
@@ -1614,7 +1726,7 @@ function buildOutlookProvider(outlookStatus, user) {
     return section;
   }
 
-  const accounts = outlookStatus.accounts || [];
+  const accounts = outlookStatus!.accounts || [];
   const refresh = () => window.yuvomi?.navigate(SYNC_CALENDAR_HREF);
 
   if (accounts.length === 0) {
@@ -1647,7 +1759,7 @@ function buildOutlookProvider(outlookStatus, user) {
   return section;
 }
 
-function buildAppleProvider(appleStatus, user) {
+function buildAppleProvider(appleStatus: AppleStatus | null | undefined, user: SettingsUser | null | undefined) {
   const section = document.createElement('div');
   section.className = 'settings-card settings-provider';
   section.id = `${APPLE_PROVIDER_ID}-panel`;
@@ -1704,7 +1816,7 @@ function buildAppleProvider(appleStatus, user) {
     });
     actions.appendChild(syncBtn);
 
-    if (appleStatus.connected && user?.role === 'admin') {
+    if (appleStatus!.connected && user?.role === 'admin') {
       const disconnectBtn = document.createElement('button');
       disconnectBtn.type = 'button';
       disconnectBtn.className = 'btn btn--danger-outline';
@@ -1712,7 +1824,7 @@ function buildAppleProvider(appleStatus, user) {
       disconnectBtn.addEventListener('click', async () => {
         if (!await confirmModal(t('settings.appleDisconnectConfirm'),
           { danger: true, detail: t('settings.appleDisconnectConfirmDetail') })) return;
-        const deleteEvents = await askDeleteMirrored(appleStatus.mirroredEvents);
+        const deleteEvents = await askDeleteMirrored(appleStatus!.mirroredEvents);
         try {
           await api.delete(`/calendar/apple/disconnect?deleteEvents=${deleteEvents ? 'true' : 'false'}`);
           showToast(t('settings.disconnectedToast', { provider: 'Apple Calendar' }), 'default');
@@ -1765,12 +1877,12 @@ function buildAppleConnectForm() {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (reportFieldErrors(constraintErrors(form))) return;
-    const errorEl = form.querySelector('#apple-connect-error');
+    const errorEl = form.querySelector<HTMLElement>('#apple-connect-error')!;
     errorEl.hidden = true;
-    const url = form.querySelector('#apple-caldav-url').value.trim();
-    const username = form.querySelector('#apple-username').value.trim();
-    const password = form.querySelector('#apple-password').value;
-    const btn = form.querySelector('#apple-connect-btn');
+    const url = form.querySelector<HTMLInputElement>('#apple-caldav-url')!.value.trim();
+    const username = form.querySelector<HTMLInputElement>('#apple-username')!.value.trim();
+    const password = form.querySelector<HTMLInputElement>('#apple-password')!.value;
+    const btn = form.querySelector<HTMLButtonElement>('#apple-connect-btn')!;
 
     btn.disabled = true;
     btn.textContent = t('settings.appleConnecting');
@@ -1790,7 +1902,7 @@ function buildAppleConnectForm() {
   return form;
 }
 
-async function renderMoreProviders(container, user) {
+async function renderMoreProviders(container: HTMLElement, user: SettingsUser | null | undefined) {
   const host = container.querySelector('#sync-more-providers-container');
   if (!host) return;
 
@@ -1826,9 +1938,9 @@ async function renderMoreProviders(container, user) {
 // OAuth callback banner
 // --------------------------------------------------------------------------
 
-function expandMoreProviders(container, provider) {
-  const trigger = container.querySelector(`#${MORE_PROVIDERS_ID}-trigger`);
-  const panel = container.querySelector(`#${MORE_PROVIDERS_ID}-panel`);
+function expandMoreProviders(container: HTMLElement, provider: string | null) {
+  const trigger = container.querySelector<HTMLElement>(`#${MORE_PROVIDERS_ID}-trigger`);
+  const panel = container.querySelector<HTMLElement>(`#${MORE_PROVIDERS_ID}-panel`);
   if (trigger && panel) {
     trigger.setAttribute('aria-expanded', 'true');
     panel.hidden = false;
@@ -1842,7 +1954,7 @@ function expandMoreProviders(container, provider) {
   container.querySelector(`#${providerPanelId}`)?.scrollIntoView({ block: 'nearest' });
 }
 
-function handleOAuthCallback(container, query) {
+function handleOAuthCallback(container: HTMLElement, query: string | URLSearchParams | null | undefined) {
   const params = query instanceof URLSearchParams
     ? query
     : new URLSearchParams(query || '');
@@ -1853,19 +1965,19 @@ function handleOAuthCallback(container, query) {
   const banner = container.querySelector('#sync-calendar-banner');
   if (banner) {
     const provider = syncOk || syncErr;
-    const successKeys = {
+    const successKeys: Record<string, string> = {
       google: 'settings.syncSuccessGoogle',
       outlook: 'settings.syncSuccessOutlook',
       apple: 'settings.syncSuccessApple',
     };
-    const errorKeys = {
+    const errorKeys: Record<string, string> = {
       google: 'settings.syncErrorGoogle',
       outlook: 'settings.syncErrorOutlook',
       apple: 'settings.syncErrorApple',
     };
     const message = syncOk
       ? t(successKeys[syncOk] || 'settings.syncSuccessApple')
-      : t(errorKeys[syncErr] || 'settings.syncErrorApple');
+      : t(errorKeys[syncErr!] || 'settings.syncErrorApple');
     const el = document.createElement('div');
     el.className = `settings-banner ${syncOk ? 'settings-banner--success' : 'settings-banner--error'}`;
     el.setAttribute('role', syncOk ? 'status' : 'alert');
@@ -1889,7 +2001,7 @@ function handleOAuthCallback(container, query) {
 // Entry point
 // --------------------------------------------------------------------------
 
-export async function render(container, { user, query } = {}) {
+export async function render(container: HTMLElement, { user, query }: SettingsRenderParams = {}) {
   renderPage(container, user);
   bindCalDAVAddButton(container, user);
   bindDefaultAssigneeBackfill(container);

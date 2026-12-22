@@ -235,7 +235,7 @@ export function withoutCommentsKeepingLines(src, { blankLiterals = false } = {})
  * ueber mehrere Zeilen, mit einfachen UND doppelten Anfuehrungszeichen - und
  * dynamisch `import('/x.js')` mit jedem der drei Literale (Backtick nur ohne
  * `${}`). Ein Leser, der nur eine Schreibweise kennt, sieht eine Datei mit der
- * anderen als importfrei: `settings/pages/documents-storage.js` schreibt
+ * anderen als importfrei: `settings/pages/documents-storage.ts` schreibt
  * doppelte Anfuehrungszeichen, und fuer den Precache-Guard hatte sie deshalb
  * keinen einzigen Import.
  *
