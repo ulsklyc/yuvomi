@@ -44,7 +44,8 @@
  * vorgeladenen Nachbarn (Budget, langsames Netz) bleibt es beim bisherigen Weg.
  */
 
-import { vibrate, durationToken, easingToken } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.js';
+import { durationToken, easingToken } from '/utils/motion-tokens.js';
 import { SWIPE_THRESHOLD, SWIPE_MAX_VERT } from '/utils/swipe-row.ts';
 
 type PeriodSwipeOptions = { rtl?: boolean };

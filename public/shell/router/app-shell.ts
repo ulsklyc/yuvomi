@@ -6,7 +6,7 @@ import { glideSidebar } from '/utils/sidebar-glide.ts';
 import { applySidebarCollapsed } from './nav-items.ts';
 import { replaceLucideIcon, sidebarNavItems, navItemEl, buildBottomNavItems } from './nav-elements.ts';
 import { splitPinnedNavItems } from '/utils/sidebar-pinned.ts';
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.js';
 import { wireFabDockingBoundary } from './fab-dock.ts';
 import { positionSidebarIndicator } from './nav-indicator.ts';
 import { searchShortcutLabel, isApplePlatform, initKeyboardShortcuts } from './shortcuts.ts';

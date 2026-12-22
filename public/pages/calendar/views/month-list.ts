@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { requestHeadCollapse } from '/utils/ux.js';
+import { requestHeadCollapse } from '/utils/collapsing-header.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { dayHeading } from '/utils/day-label.ts';

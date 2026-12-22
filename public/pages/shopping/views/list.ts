@@ -3,7 +3,7 @@
  */
 
 import { beginRowFill, drawRowIcons, afterNextPaint } from '/utils/row-fill.ts';
-import { collapseOut, expandIn } from '/utils/ux.js';
+import { collapseOut, expandIn } from '/utils/collapse.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';

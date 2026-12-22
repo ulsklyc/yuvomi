@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { CHART } from '/utils/chart.ts';
-import { drawChartOnce } from '/utils/ux.js';
+import { drawChartOnce } from '/utils/chart-motion.js';
 import { trendIcon, trendValence } from '/utils/metric-card.ts';
 import { computeVitalSeries, VITAL_METRICS, vitalMetric } from '/utils/health-vitals.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';

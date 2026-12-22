@@ -10,7 +10,7 @@ import { t } from '/i18n.js';
 import { reportFieldError } from '/components/modal.js';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import { hintFoldMarkup } from '/utils/fold-markup.ts';
-import { isImeComposing } from '/utils/ux.js';
+import { isImeComposing } from '/utils/tactile.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import {

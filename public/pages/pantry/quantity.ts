@@ -5,7 +5,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { showToast } from '/utils/toast-show.ts';
-import { vibrate } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.js';
 import { normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { pantryMod, pantryHooks, state, intents, unknownStock, QUANTITY_DEBOUNCE_MS, settledAt } from './state.ts';
 import { quantityOf, withIntent } from './format.ts';

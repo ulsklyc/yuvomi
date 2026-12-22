@@ -12,7 +12,7 @@ import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html, nothing } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
-import { scheduleUndoableDelete } from '/utils/ux.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { todayKey } from '/shared/date.ts';

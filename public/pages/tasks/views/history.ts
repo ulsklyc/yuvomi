@@ -4,7 +4,8 @@
 
 import { api } from '/api.js';
 import { btnLoading } from '/components/modal.js';
-import { stagger, wireScrollFade } from '/utils/ux.js';
+import { stagger } from '/utils/stagger.js';
+import { wireScrollFade } from '/utils/scroll-fade.js';
 import { t, formatTime } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';

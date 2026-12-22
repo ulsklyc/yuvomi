@@ -8,7 +8,8 @@
  * daneben einen tastaturbedienbaren Reorder-Pfad (z. B. Auf/Ab-Buttons)
  * behalten, der denselben Persistenz-Handler aufruft.
  */
-import { vibrate, durationToken, easingToken } from './ux.js';
+import { vibrate } from './tactile.js';
+import { durationToken, easingToken } from './motion-tokens.js';
 
 type SortableInstance = { destroy: () => void };
 type SortableGroup = string | { name?: string; pull?: boolean | string | string[]; put?: boolean | string | string[] };

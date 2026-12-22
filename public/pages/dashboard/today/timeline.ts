@@ -5,7 +5,7 @@ import { safeUrl } from '/utils/safe-url.ts';
 import { zonedTimeKey, zonedDateKey } from '/shared/timezone.ts';
 import { sharedSurname, renderAvatarStack } from '/components/user-multi-select.ts';
 import { isSoloHousehold } from '/utils/household.ts';
-import { toggleRegion } from '/utils/ux.js';
+import { toggleRegion } from '/utils/collapse.js';
 import { swapContent } from '/utils/content-swap.ts';
 import { MODULE_ICON } from '/nav-icons.ts';
 import { shiftTypeLabel } from '/utils/shift-label.ts';

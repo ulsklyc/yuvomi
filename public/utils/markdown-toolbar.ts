@@ -13,7 +13,8 @@
 
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { expandIn, wireScrollFade } from '/utils/ux.js';
+import { expandIn } from '/utils/collapse.js';
+import { wireScrollFade } from '/utils/scroll-fade.js';
 
 type FormatAction = { format: string; icon: string; label: string };
 

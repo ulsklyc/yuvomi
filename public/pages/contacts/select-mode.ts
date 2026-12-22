@@ -3,7 +3,8 @@
  */
 
 import { errorSentence } from '/utils/friendly-error.ts';
-import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.js';
 import { t } from '/i18n.js';
 import { setSelectionBulk } from '/utils/master-detail.ts';
 import type { BulkAction } from '/utils/bulk-pill.ts';

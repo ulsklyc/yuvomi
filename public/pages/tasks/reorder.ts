@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { vibrate } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.js';
 import { t } from '/i18n.js';
 import { makeSortable } from '/utils/sortable.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';

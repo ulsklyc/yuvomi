@@ -3,7 +3,9 @@
  */
 
 import { flushRowFill } from '/utils/row-fill.ts';
-import { stagger, collapseOut, expandIn, durationToken, drawIconsInSightOrder } from '/utils/ux.js';
+import { stagger, drawIconsInSightOrder } from '/utils/stagger.js';
+import { collapseOut, expandIn } from '/utils/collapse.js';
+import { durationToken } from '/utils/motion-tokens.js';
 import { maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { flipSnapshot, flipPlay } from '/utils/flip.ts';
 import { t } from '/i18n.js';

@@ -2,7 +2,7 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { vibrate, acknowledgeCheck } from '/utils/ux.js';
+import { vibrate, acknowledgeCheck } from '/utils/tactile.js';
 import { wireSwipeRows } from '/utils/swipe-row.ts';
 import { t } from '/i18n.js';
 import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.ts';

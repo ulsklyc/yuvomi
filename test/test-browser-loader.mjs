@@ -426,11 +426,27 @@ const STUBS = {
     export const visibilityRow = () => ({ icon: 'users', label: '', value: '' });
     export const assignedRow = () => ({ icon: 'user', label: '', value: '' });
   `,
-  '/utils/ux.js': `
+  '/utils/stagger.js': `
     export const stagger = () => {};
+    // Zeichen in Sicht-Reihenfolge (R22): wer sehen will, WIE eine Seite
+    // zeichnen laesst, setzt globalThis.__iconStub; das Original haelt test:ux-utils.
+    export const drawIconsInSightOrder = (listEl, opts) => { globalThis.__iconStub?.(listEl, opts); };
+  `,
+  '/utils/tactile.js': `
     // Suiten, die pruefen wollen, WANN eine Seite vibriert (im Moment des
     // Tipps, nicht nach der Serverantwort), setzen globalThis.__vibrateStub.
     export const vibrate = (pattern) => { globalThis.__vibrateStub?.(pattern); };
+    // Im Test gibt es keine Animation, die ausspielen koennte - der Aufrufer
+    // awaitet das Ergebnis, also loest der Stub sofort auf.
+    // Suiten, die die Quittung eines Tipps messen, setzen
+    // globalThis.__acknowledgeCheckStub = (el, opts) => {}.
+    export const acknowledgeCheck = (el, opts) => { globalThis.__acknowledgeCheckStub?.(el, opts); return Promise.resolve(); };
+    // Ohne Layout kein Ladezustand am Knopf: nur die Arbeit selbst.
+    export const withBusy = (_el, work) => work();
+    // Reine Pruefung ohne DOM - der Stub rechnet wie das Original.
+    export const isImeComposing = (event) => Boolean(event?.isComposing || event?.keyCode === 229);
+  `,
+  '/utils/scroll-fade.js': `
     // Wer pruefen will, WELCHE Leiste den Scroll-Fade bekommt, setzt
     // globalThis.__scrollFadeStub = (el, opts) => {}; gibt er ein Objekt zurueck,
     // bekommt die Seite dieses als Griff (wer das Abraeumen messen will).
@@ -438,6 +454,8 @@ const STUBS = {
       const own = globalThis.__scrollFadeStub?.(el, opts);
       return own && typeof own === 'object' ? own : { update: () => {}, destroy: () => {} };
     };
+  `,
+  '/utils/undo-delete.js': `
     // Tests, die das Undo-Fenster selbst schliessen oder zuruecknehmen wollen,
     // setzen globalThis.__undoStub = (opts) => {} und bekommen commit/restore
     // in die Hand - dasselbe Muster wie __apiStub in /api.js.
@@ -454,11 +472,8 @@ const STUBS = {
       const shown = globalThis.window?.yuvomi?.showToast?.(message, 'default', duration, label ? { label, onClick: run } : run, { scope, handle }) === true;
       return { shown, update: (text) => { handle.setMessage?.(text); globalThis.__offerUndoUpdate?.(text); } };
     };
-    // Im Test gibt es keine Animation, die ausspielen koennte - der Aufrufer
-    // awaitet das Ergebnis, also loest der Stub sofort auf.
-    // Suiten, die die Quittung eines Tipps messen, setzen
-    // globalThis.__acknowledgeCheckStub = (el, opts) => {}.
-    export const acknowledgeCheck = (el, opts) => { globalThis.__acknowledgeCheckStub?.(el, opts); return Promise.resolve(); };
+  `,
+  '/utils/collapse.js': `
     // Austritt und Aufziehen (Abhaken, Gruppen) - ohne Layout gibt es nichts
     // zu bewegen, der Aufrufer wartet nur auf das Ende.
     // Wer sehen will, WANN eine Zeile zu gehen beginnt, setzt globalThis.__collapseOutStub = (el) => {};
@@ -470,21 +485,20 @@ const STUBS = {
     // Region auf-/zuklappen: ohne Layout bleibt nur der Zustand selbst (hidden).
     // Wer sehen will, DASS geklappt wird, setzt globalThis.__motionStub (wie swapContent).
     export const toggleRegion = (region, open) => { globalThis.__motionStub?.('toggleRegion', region, open); if (region) region.hidden = !open; return Promise.resolve(); };
-    // Ohne Layout kein Ladezustand am Knopf: nur die Arbeit selbst.
-    export const withBusy = (_el, work) => work();
+  `,
+  '/utils/chart-motion.js': `
     // Balken wachsen lassen: ohne Layout nichts zu tun, der Endwert steht im Markup.
     export const growBars = () => 0;
     export const drawChartOnce = () => 0;
+  `,
+  '/utils/motion-tokens.js': `
     export const durationToken = (name, fallback) => fallback;
     export const easingToken = (name, fallback = 'ease-out') => fallback;
+  `,
+  '/utils/collapsing-header.js': `
     // Den Kopf mit der Flaeche falten (Telefon-Monat): ohne Shell-Kopf nichts zu tun.
     // Wer pruefen will, OB die Seite fragt, setzt globalThis.__headCollapse.
     export const requestHeadCollapse = (toolbar, collapsed) => { globalThis.__headCollapse?.(toolbar, collapsed); };
-    // Reine Pruefung ohne DOM - der Stub rechnet wie das Original.
-    export const isImeComposing = (event) => Boolean(event?.isComposing || event?.keyCode === 229);
-    // Zeichen in Sicht-Reihenfolge (R22): wer sehen will, WIE eine Seite
-    // zeichnen laesst, setzt globalThis.__iconStub; das Original haelt test:ux-utils.
-    export const drawIconsInSightOrder = (listEl, opts) => { globalThis.__iconStub?.(listEl, opts); };
   `,
   // Inhaltswechsel und Listenbewegung (R16): ohne Layout gibt es nichts zu
   // bewegen - der Tausch selbst muss trotzdem laufen, genau einmal und

@@ -1,6 +1,6 @@
 import { shellState } from './state.ts';
 import { positionTabIndicator, warmTabGeometry } from './nav-indicator.ts';
-import { watchNavCapsuleHeight, bindNavMinimize } from '/utils/ux.js';
+import { watchNavCapsuleHeight, bindNavMinimize } from '/utils/nav-minimize.js';
 
 /** Haelt die Minimier-Logik der Kapsel (bindNavMinimize); jeder Seitenwechsel faehrt sie aus. */
 export let navMinimizer: ReturnType<typeof bindNavMinimize> = null;

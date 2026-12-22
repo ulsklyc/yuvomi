@@ -9,7 +9,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import { openModal as openSharedModal, closeModal as closeSharedModal, reportFieldError, reportFieldErrors, constraintErrors, whenModalClosed, beginModalOpen, type DialogHandle } from '/components/modal.js';
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.ts';
 import { showToast, feedbackScope } from '/utils/toast-show.ts';
-import { offerUndo } from '/utils/ux.js';
+import { offerUndo } from '/utils/undo-delete.js';
 import { parseAmountInput } from '/utils/money.ts';
 // The rule of a dose (#2069): a key per action, kept when the outcome is open.
 import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.ts';

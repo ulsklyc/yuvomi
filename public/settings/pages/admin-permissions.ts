@@ -27,7 +27,7 @@ import { initials } from '/utils/initials.ts';
 import { prefersInkText } from '/utils/contrast.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.js';
 import { createRetryState, hintFoldHtml, settingRowHtml } from '/settings/components.ts';
 import { resolveExtensionLabel } from '/utils/extension-i18n.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';

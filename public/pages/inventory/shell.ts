@@ -10,7 +10,7 @@ import { pageToolsMenuHtml, pageToolsActionEl } from '/utils/popover-menu.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { splitViewDetailHtml } from '/utils/master-detail.ts';
-import { wireScrollFade } from '/utils/ux.js';
+import { wireScrollFade } from '/utils/scroll-fade.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { inventoryState, state } from './state.ts';

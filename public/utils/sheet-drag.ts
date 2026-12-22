@@ -48,7 +48,7 @@
  */
 // Relativ importiert (wie utils/content-swap.js): im Browser dieselbe
 // Modul-URL wie '/utils/ux.js', und die Unit-Tests laden die Datei ohne Loader.
-import { durationToken, easingToken } from './ux.js';
+import { durationToken, easingToken } from './motion-tokens.js';
 
 type DragSample = { y: number; t: number };
 type SheetDragAnimation = { cancel(): void };

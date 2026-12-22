@@ -3,7 +3,7 @@
  */
 
 import { beginRowFill, drawRowIcons } from '/utils/row-fill.ts';
-import { stagger, drawIconsInSightOrder } from '/utils/ux.js';
+import { stagger, drawIconsInSightOrder } from '/utils/stagger.js';
 import { maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';

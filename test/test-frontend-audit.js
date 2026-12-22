@@ -2013,7 +2013,7 @@ test('sync-calendar leaf loads CalDAV, Google, and Apple with independent status
   assert.match(source, /account\.caldavUrl/);
   assert.doesNotMatch(source, /account\.last_sync|account\.caldav_url/);
   // Checkbox-Toggles geben den Tastaturfokus zurück.
-  assert.match(source, /import \{ withBusy \} from '\/utils\/ux\.(?:js|ts)'/);
+  assert.match(source, /import \{ withBusy \} from '\/utils\/tactile\.(?:js|ts)'/);
   assert.doesNotMatch(source, /checkbox\.disabled = true/);
   // Gleiche Aufklapp-Grammatik wie Kontakt-Sync (createDisclosure, kein <details>),
   // und die Löschbestätigung nennt das Konto beim Namen.
@@ -2101,7 +2101,7 @@ test('sync-contacts leaf owns CardDAV account management', () => {
   // Audit-Nachlauf: Toggles und Aktionen laufen über withBusy (Fokus-Rückgabe,
   // aria-busy), zerstörende Aktion ist als danger-outline ausgewiesen, und die
   // Fehlerkarte bietet einen Ausweg statt einer Sackgasse.
-  assert.match(source, /import \{ withBusy \} from '\/utils\/ux\.(?:js|ts)'/);
+  assert.match(source, /import \{ withBusy \} from '\/utils\/tactile\.(?:js|ts)'/);
   assert.match(source, /withBusy\(checkbox/);
   assert.match(source, /loadingClass: 'btn--loading'/);
   assert.match(source, /btn--danger-outline/);
@@ -2177,7 +2177,7 @@ test('sync-reminders leaf maps CalDAV reminder lists and syncs without calendars
   assert.match(source, /account\.lastSync/);
   assert.match(source, /account\.caldavUrl/);
   assert.doesNotMatch(source, /account\.last_sync|account\.caldav_url/);
-  assert.match(source, /import \{ withBusy \} from '\/utils\/ux\.(?:js|ts)'/);
+  assert.match(source, /import \{ withBusy \} from '\/utils\/tactile\.(?:js|ts)'/);
 
   // Calendar collections must NOT appear in the reminders leaf.
   assert.doesNotMatch(source, /\/calendars\b/);

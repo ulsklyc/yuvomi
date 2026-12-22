@@ -3,7 +3,7 @@ import { getLocale, t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { esc } from '/utils/html.ts';
-import { isImeComposing } from '/utils/ux.js';
+import { isImeComposing } from '/utils/tactile.js';
 import { showToast } from '/utils/toast-show.ts';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { clearFieldError, reportFieldError } from '/components/modal.js';

@@ -13,7 +13,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
 import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.ts';
-import { isImeComposing } from '/utils/ux.js';
+import { isImeComposing } from '/utils/tactile.js';
 import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { t } from '/i18n.js';

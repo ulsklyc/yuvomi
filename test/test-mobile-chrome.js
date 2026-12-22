@@ -377,13 +377,13 @@ test('R17: der Kalenderkopf ist eingeklappt EINE Zeile, und was weicht, kommt im
   assert.match(calendarJs, /id: 'cal-next'[^\n]*'data-collapse-fold': true/, 'der Vor-Pfeil ist markiert');
   assert.match(calendarJs, /id: 'cal-today'[\s\S]{0,200}'data-collapse-fold': true/, '"Heute" ist markiert');
 
-  const ux = read('../public/utils/ux.js');
+  const ux = read('../public/utils/collapsing-header.js');
   const branch = ux.match(/const foldMenu = capped \?[\s\S]*?\n    \}\n/)?.[0] ?? '';
   assert.match(branch, /\[data-collapse-fold-menu\]\[popovertarget\]/, 'der Kopf findet das markierte Menue');
   assert.match(branch, /classList\.contains\('is-collapsed'\)/, 'Stellvertreter nur eingeklappt');
   assert.match(branch, /getClientRects\(\)\.length === 0/,
     'und nur fuer das, was gerade nicht zu sehen ist - sonst stuende dieselbe Handlung zweimal da');
-  assert.match(ux, /btn\.disabled \|\| btn\.inert/, 'ein inerter Reset ("Heute" im laufenden Zeitraum) ist kein Eintrag');
+  assert.match(read('../public/utils/dock-fold.js'), /btn\.disabled \|\| btn\.inert/, 'ein inerter Reset ("Heute" im laufenden Zeitraum) ist kein Eintrag');
   assert.match(ux, /reserve \+ shorter/, 'die Reserve-Regel rechnet mit der AUSGEKLAPPTEN Hoehe, sonst pendelt eine knappe Liste');
 });
 
@@ -790,7 +790,7 @@ test('R20: minimiert schrumpft die Kapsel an ihrer Startkante auf das aktive Zie
   assert.match(decl(tr?.body ?? '', 'transition') ?? '', /inline-size/, 'die Breite gleitet (und schlaegt glass.css per Spezifitaet)');
   const calm = all.filter((r) => r.at.some((a) => /prefers-reduced-motion:\s*reduce/.test(a)) && r.selector.includes('.nav-bottom .nav-item,'));
   assert.ok(calm.some((r) => decl(r.body, 'transition') === 'none'), 'reduzierte Bewegung: die Pille entsteht ohne Gleiten');
-  assert.match(read('../public/utils/ux.js'), /if \(minimized\) measureNavPill\(nav\);/, 'gemessen wird nicht an der ausgefahrenen Kapsel');
+  assert.match(read('../public/utils/nav-minimize.js'), /if \(minimized\) measureNavPill\(nav\);/, 'gemessen wird nicht an der ausgefahrenen Kapsel');
 });
 
 // R20 (Re-Critique 2026-10-17): der Bereichskopf der Gesundheit blieb beim Lesen
@@ -859,7 +859,7 @@ test('R21 S7: angedockt traegt die Reiter-Zeile den Ort, in der Hoehe ihrer Reit
   const tabs = own.find((r) => /\.is-docked:has\(> \.page-toolbar__dock-title\) > \[role="tablist"\]$/.test(r.selector.trim()));
   assert.equal(decl(tabs?.body ?? '', 'flex'), '1 1 0', 'die Leiste nimmt den Rest - mit Basis 0 bricht die Zeile nie um');
   assert.equal(decl(tabs.body, 'min-inline-size'), '0', 'und scrollt, statt den Titel zu verdraengen');
-  assert.match(read('../public/utils/ux.js'), /toolbar\.classList\.toggle\('page-toolbar--dock-tabs', tabRow\)/, 'die Shell markiert den Kopf');
+  assert.match(read('../public/utils/collapsing-header.js'), /toolbar\.classList\.toggle\('page-toolbar--dock-tabs', tabRow\)/, 'die Shell markiert den Kopf');
 });
 
 // R20 (E1-Befund, gemessen 2026-10-17): der Nachlauf-Platzhalter hinter dem
@@ -899,7 +899,7 @@ test('R21: die Titelkante im Blatt steht - die erste Zeile mittig neben den Knoe
 // Layout-Hoehe und staucht sich per `scale` von der Unterkante; die Ziele
 // strecken sich zurueck. Gemessen danach: 0,00015 bzw. 0,00003.
 test('R21: minimiert staucht sich die Kapsel per scale, ohne ihre Layout-Hoehe zu aendern', async () => {
-  const { navFlatScale } = await import('../public/utils/ux.js');
+  const { navFlatScale } = await import('../public/utils/nav-minimize.js');
   assert.deepEqual(navFlatScale(64, 56), { scale: 0.875, unscale: 1.1429 });
   assert.equal(navFlatScale(56, 56), null, 'nichts zu stauchen');
   assert.equal(navFlatScale(0, 56), null, 'ohne Messung kein Faktor');
@@ -914,7 +914,7 @@ test('R21: minimiert staucht sich die Kapsel per scale, ohne ihre Layout-Hoehe z
   assert.equal(items && decl(items.body, 'scale'), '1 var(--nav-flat-unscale, 1)', 'die Zeichen werden mitgestaucht');
   const tr = all.find((r) => r.selector === '.nav-bottom .nav-bottom__items' && decl(r.body, 'transition'));
   assert.match(decl(tr.body, 'transition'), /scale var\(--duration-md\) var\(--ease-out\)/, 'das Stauchen gleitet nicht');
-  const ux = read('../public/utils/ux.js');
+  const ux = read('../public/utils/nav-minimize.js');
   assert.match(ux, /nav\.style\.setProperty\('--nav-flat-scale', String\(flat\.scale\)\);/, 'der Faktor wird nicht gemessen');
   const [probe] = topLevel(layoutCss, '.nav-bottom__probe');
   assert.equal(probe && decl(probe.body, 'min-height'), 'var(--nav-height-minimized)', 'der Messfuehler loest nicht die minimierte Hoehe auf');

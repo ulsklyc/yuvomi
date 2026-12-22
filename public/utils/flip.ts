@@ -17,7 +17,7 @@
  * `--ease-out`); unter `prefers-reduced-motion` springt die Liste wie bisher.
  */
 // Relativ (wie utils/sortable.js): dieselbe Modul-URL im Browser, ladbar ohne Loader.
-import { durationToken, easingToken } from './ux.js';
+import { durationToken, easingToken } from './motion-tokens.js';
 
 type FlipRect = { left: number; top: number };
 type FlipLookup<K> = { readonly size?: number; get(key: K): FlipRect | undefined };

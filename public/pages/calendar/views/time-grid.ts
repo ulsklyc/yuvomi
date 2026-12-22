@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { vibrate } from '/utils/ux.js';
+import { vibrate } from '/utils/tactile.js';
 import { t, formatTime } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { hourOffset, scrollGridToNow } from '/utils/time-grid.ts';

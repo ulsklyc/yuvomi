@@ -27,7 +27,8 @@
  */
 // Relativ importiert (wie utils/sortable.js): im Browser dieselbe Modul-URL wie
 // '/utils/ux.js', und die Unit-Tests laden die Datei ohne Loader.
-import { collapseOut, expandIn, stagger } from './ux.js';
+import { collapseOut, expandIn } from './collapse.js';
+import { stagger } from './stagger.js';
 import { flipSnapshot, flipPlay } from './flip.ts';
 
 type RedrawListOptions = { selector: string; keyAttr: string };

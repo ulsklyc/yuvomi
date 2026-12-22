@@ -157,7 +157,7 @@ test('Frist: weicht der Stapel einer Flaeche (toast:hold), steht die Frist bis t
  */
 async function undoableDelete(polite, duration = 5000) {
   const { showToast } = await import('../public/utils/toast-show.ts');
-  const { scheduleUndoableDelete } = await import('../public/utils/ux.js');
+  const { scheduleUndoableDelete } = await import('../public/utils/undo-delete.js');
   globalThis.window = { addEventListener: () => {}, yuvomi: { showToast } };
   const log = { commits: 0, restores: 0 };
   scheduleUndoableDelete({
