@@ -421,7 +421,12 @@ export function expandRecurringEvents(
     // Dauer des Events in ms (für End-Zeit-Berechnung der Instanzen)
     const startMs    = new Date(startText).getTime();
     const endMs      = endText ? new Date(endText).getTime() : null;
-    const durationMs = endMs !== null ? endMs - startMs : null;
+    // EIN UNLESBARES ENDE IST KEIN ENDE. Solche Zeilen liegen in Datenbanken
+    // (Import von `DTEND:20269999T999999Z` bis v2.101), und eine einzige liess
+    // jeden Lesepfad des Kalenders fuer den ganzen Haushalt scheitern.
+    const hasLength = endMs !== null && Number.isFinite(endMs - startMs);
+    const durationMs = hasLength ? endMs - startMs : null;
+    const endWithoutLength = endMs === null || hasLength ? event.end_datetime : null;
     // Duration in days for all-day events (for date-only end calculation)
     const durationDays = isAllDay && durationMs !== null ? Math.round(durationMs / 86400000) : 0;
 
@@ -497,7 +502,8 @@ export function expandRecurringEvents(
      * zwei Tage neben dem Schleifentag liegt (#1999) - drei Tage wie beim
      * Countdown. */
     const sprungZiel = resumeNear
-      ?? (resumeAtWindow ? shiftDateKey(from, -(3 + Math.max(0, durationDays))) : null);
+      // Eine Million Tage reicht vor jedes Datum mit vier Jahresziffern.
+      ?? (resumeAtWindow ? shiftDateKey(from, -(3 + Math.min(Math.max(0, durationDays), 1_000_000))) : null);
     // MIT COUNT GIBT ES KEINEN SPRUNG, also darf die Schleife bis zum COUNT
     // laufen, um das Fenster zu erreichen - nie weiter als die Gesamtgrenze.
     // Die Arbeit begrenzt die Serie selbst, wie auf den Pfaden mit grosser
@@ -598,13 +604,13 @@ export function expandRecurringEvents(
 
       if (fensterTag >= from || instanceEnd >= from) {
         const newStart = occStart ?? instantFuer(currentDate);
-        let newEnd = event.end_datetime;
+        let newEnd = endWithoutLength;
         if (durationMs !== null) {
           if (isAllDay) {
             // Keep date-only format for all-day events
             const d = new Date(currentDate + 'T00:00:00');
             d.setDate(d.getDate() + durationDays);
-            newEnd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            newEnd = Number.isNaN(d.getTime()) ? null : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
           } else {
             const endDate = new Date(new Date(newStart).getTime() + durationMs);
             /* DAS ENDE MUSS DIE SPEICHERFORM DES STARTS TRAGEN, DEN ES BEGLEITET.
@@ -631,7 +637,9 @@ export function expandRecurringEvents(
              * `new Date()` und `getHours()` DIESELBE Serverzone, die Umrechnung
              * hebt sich auf. Falsch wird es erst, wenn nur eine Seite eine Zone
              * traegt. */
-            if (hasExplicitZone(newStart)) {
+            if (Number.isNaN(endDate.getTime())) {
+              newEnd = null; // hinter dem Ende des Kalenders
+            } else if (hasExplicitZone(newStart)) {
               newEnd = endDate.toISOString().replace('.000Z', 'Z');
             } else {
               const p = n => String(n).padStart(2, '0');

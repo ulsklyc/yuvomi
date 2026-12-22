@@ -394,6 +394,10 @@ function nextOccurrence(baseDateStr, rrule, {
     next.setTime(Date.UTC(year, targetMonth, targetDay));
   }
 
+  // Ein Schritt ueber das Ende des Kalenders hinaus (INTERVAL=99999999999) hat
+  // kein naechstes Vorkommen; `toISOString()` wuerfe darauf.
+  if (Number.isNaN(next.getTime())) return null;
+
   // UNTIL-Grenze prüfen
   if (until && next > until) return null;
 
