@@ -3,15 +3,23 @@
  * Zweck: Reine, DOM-freie Extraktion von Kontaktdaten aus vCard-3.0/4.0-Text.
  *        Unterstuetzt Dateien mit mehreren Kontakten (Multi-Card) und das
  *        Geburtsdatum (BDAY -> contacts.birthday, ISO YYYY-MM-DD).
- * Abhaengigkeiten: public/shared/contact-name.ts (rein, DOM-frei).
+ * Abhaengigkeiten: public/shared/contact-name.ts, public/shared/contact-limits.ts
+ *        (rein, DOM-frei).
  */
 
 import { composeDisplayName, normalizeNameParts } from '../shared/contact-name.ts';
+import {
+  CONTACT_EMAIL_MAX_LENGTH, CONTACT_EMAIL_PATTERN, CONTACT_LABEL_MAX_LENGTH,
+  CONTACT_LIST_MAX_ENTRIES, CONTACT_PHONE_MAX_LENGTH,
+} from '../shared/contact-limits.ts';
 
 type VCardOptions = {
   resolveCategory?: (rawCategories: string) => string | null;
   fallbackCategory?: string;
 };
+
+/** Ein Eintrag von `phones[]`/`emails[]`, wie ihn POST /contacts/import annimmt. */
+type VCardValue = { label: string; value: string; isPrimary: boolean };
 
 type ParsedVCard = {
   name: string | null;
@@ -22,6 +30,8 @@ type ParsedVCard = {
   nameSuffix: string | null;
   phone: string | null;
   email: string | null;
+  phones: VCardValue[];
+  emails: VCardValue[];
   address: string | null;
   notes: string | null;
   birthday: string | null;
@@ -221,6 +231,46 @@ export function splitVCards(text: string | null | undefined): string[] {
   return src.trim() ? [src] : [];
 }
 
+type VCardField = { params: string; value: string };
+
+/**
+ * Die Gruppe vor einem Property-Namen (RFC 6350 3.3: `group "." name`), als
+ * RegExp-Quelltext. Apple und Google haengen so eine Bezeichnung an einen Wert:
+ * `item1.EMAIL:...` und `item1.X-ABLabel:...`. Verhaltensgleich zu
+ * server/services/cardav-sync.js#parseVCard.
+ */
+const PROPERTY_GROUP = '(?:[a-z0-9-]+\\.)?';
+
+/** TYPE-Werte, die nichts ueber die Nummer oder Adresse sagen. */
+const EMPTY_TYPES = new Set(['', 'internet', 'voice', 'pref']);
+
+/** Die Bezeichnung eines Werts aus seinen TYPE-Parametern, sonst `other`. */
+function labelOf(params: string): string {
+  const types = [...params.matchAll(/(?:^|;)TYPE=([^;]*)/gi)]
+    .flatMap((m) => m[1].replace(/"/g, '').toLowerCase().split(','))
+    .map((type) => type.trim());
+  return (types.find((type) => !EMPTY_TYPES.has(type)) ?? 'other').slice(0, CONTACT_LABEL_MAX_LENGTH);
+}
+
+/**
+ * Die Werte, die `phones[]`/`emails[]` tragen duerfen: jeder einmal (`keyOf`),
+ * nur gueltige und nicht mehr als erlaubt. Der Server wiese sonst den GANZEN
+ * Kontakt ab, auch wenn nur die dritte Adresse kein `@` hat.
+ */
+function acceptedValues(
+  values: { label: string; value: string }[],
+  keyOf: (value: string) => string,
+  accepts: (value: string) => boolean,
+): VCardValue[] {
+  const unique = new Map<string, { label: string; value: string }>();
+  for (const entry of values) {
+    const key = keyOf(entry.value);
+    if (accepts(entry.value) && !unique.has(key)) unique.set(key, entry);
+  }
+  return [...unique.values()].slice(0, CONTACT_LIST_MAX_ENTRIES)
+    .map((entry, i) => ({ ...entry, isPrimary: i === 0 }));
+}
+
 /**
  * Parst eine einzelne vCard.
  * @param text - Eine vCard (ein BEGIN..END-Block).
@@ -233,23 +283,23 @@ export function parseVCard(text: string, opts: VCardOptions = {}): ParsedVCard {
   // Quoted-Printable-Soft-Line-Breaks (vCard 2.1) + Folding (RFC 6350) entfalten.
   const unfolded = unfoldVCard(text);
 
-  // Liefert { params, value } einer Property-Zeile; params ohne fuehrendes ';'.
-  const getField = (prop: string): { params: string; value: string } | null => {
-    const re = new RegExp(`^${prop}(;[^:]*)?:(.*)$`, 'im');
-    const m = re.exec(unfolded);
-    if (!m) return null;
-    return { params: m[1] ? m[1].slice(1) : '', value: m[2].trim() };
+  // Liefert { params, value } jeder Zeile einer Property; params ohne
+  // fuehrendes ';'.
+  const getFields = (prop: string): VCardField[] => {
+    const re = new RegExp(`^${PROPERTY_GROUP}${prop}(;[^:]*)?:(.*)$`, 'gim');
+    return [...unfolded.matchAll(re)].map((m) => ({ params: m[1] ? m[1].slice(1) : '', value: m[2].trim() }));
   };
+  const getField = (prop: string): VCardField | null => getFields(prop)[0] ?? null;
 
   // Rohwert mit aufgeloestem Transfer-Encoding (Quoted-Printable), aber ohne
   // vCard-Escapes. QP wird nur bei deklariertem ENCODING angewandt, damit
   // literale `=` in normalen Werten (URLs, Notizen) unangetastet bleiben.
+  const rawOf = (f: VCardField): string => (isQuotedPrintable(f.params)
+    ? decodeQuotedPrintable(f.value, charsetOf(f.params))
+    : f.value);
   const getRaw = (prop: string): string | null => {
     const f = getField(prop);
-    if (!f) return null;
-    return isQuotedPrintable(f.params)
-      ? decodeQuotedPrintable(f.value, charsetOf(f.params))
-      : f.value;
+    return f ? rawOf(f) : null;
   };
 
   const get = (prop: string): string | null => {
@@ -270,10 +320,25 @@ export function parseVCard(text: string, opts: VCardOptions = {}): ParsedVCard {
     nameSuffix: nParts[4],
   });
 
-  // Anzeigename einheitlich aus N; FN nur als Fallback (#535).
-  const name = composeDisplayName(nameParts) || get('FN') || null;
-  const phone = get('TEL') || null;
-  const email = get('EMAIL') || null;
+  // Alle nicht leeren Werte einer Property mit ihrer Bezeichnung.
+  const valuesOf = (prop: string) => getFields(prop)
+    .map((f) => ({ label: labelOf(f.params), value: unescapeVCard(rawOf(f)).trim() }))
+    .filter((entry) => entry.value);
+  const tels = valuesOf('TEL');
+  const mails = valuesOf('EMAIL');
+  const phone = tels[0]?.value ?? null;
+  const email = mails[0]?.value ?? null;
+  const phones = acceptedValues(tels, (v) => v.replace(/[^\d+*#]/g, '') || v,
+    (v) => v.length <= CONTACT_PHONE_MAX_LENGTH);
+  const emails = acceptedValues(mails, (v) => v.toLowerCase(),
+    (v) => v.length <= CONTACT_EMAIL_MAX_LENGTH && CONTACT_EMAIL_PATTERN.test(v));
+
+  // Anzeigename einheitlich aus N; FN nur als Fallback (#535). Eine Karte ohne
+  // beides (Google schreibt so Firmen und gemerkte Adressen) heisst wie im
+  // Adressbuch, aus dem sie kommt: nach Firma, sonst E-Mail. Eine blosse Nummer
+  // ist kein Name.
+  const company = unescapeVCard(splitUnescaped(getRaw('ORG') ?? '', ';')[0]).trim();
+  const name = composeDisplayName(nameParts) || get('FN') || company || email || null;
 
   // ADR: ;;street;city;region;postal;country
   const adrRaw = get('ADR');
@@ -291,7 +356,7 @@ export function parseVCard(text: string, opts: VCardOptions = {}): ParsedVCard {
   const catRaw = get('CATEGORIES') || '';
   const category = (resolveCategory && resolveCategory(catRaw)) || fallbackCategory;
 
-  return { name, ...nameParts, phone, email, address, notes, birthday, birthdayYearUnknown, category };
+  return { name, ...nameParts, phone, email, phones, emails, address, notes, birthday, birthdayYearUnknown, category };
 }
 
 /**

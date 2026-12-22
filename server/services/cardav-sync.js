@@ -182,7 +182,10 @@ function parseVCard(vCardText) {
     const fullKey = line.substring(0, colonIndex);
     // Parse property and parameters
     const [prop, ...params] = fullKey.split(';');
-    const property = prop.toUpperCase();
+    // Eine Gruppe vor dem Namen (RFC 6350 3.3, `item1.EMAIL`) gehoert nicht zum
+    // Namen: Apple und Google haengen so ihr X-ABLabel an einen Wert.
+    // Verhaltensgleich zu public/utils/vcard.ts#PROPERTY_GROUP.
+    const property = prop.replace(/^[a-z0-9-]+\./i, '').toUpperCase();
 
     let value = line.substring(colonIndex + 1).trim();
 

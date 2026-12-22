@@ -612,6 +612,23 @@ END:VCARD`;
       assert.strictEqual(result.name, 'John Doe');
     });
 
+    it('liest Properties mit Gruppe (RFC 6350 3.3: item1.EMAIL)', () => {
+      const result = parseVCard(`BEGIN:VCARD
+VERSION:3.0
+item9.UID:urn:uuid:grouped
+FN:Ada Lovelace
+item1.TEL;TYPE=CELL:111
+item1.X-ABLabel:Handy
+item2.EMAIL;TYPE=INTERNET:ada@example.com
+item3.ADR;TYPE=HOME:;;Hauptstr. 1;Berlin;;10115;Germany
+X-FOO.BAR.TEL:888
+END:VCARD`);
+      assert.strictEqual(result.uid, 'urn:uuid:grouped');
+      assert.deepStrictEqual(result.phones, [{ label: 'cell', value: '111' }]);
+      assert.deepStrictEqual(result.emails, [{ label: 'internet', value: 'ada@example.com' }]);
+      assert.strictEqual(result.addresses[0].city, 'Berlin');
+    });
+
     it('should parse N as fallback when FN missing', () => {
       const vCardText = `BEGIN:VCARD
 VERSION:3.0

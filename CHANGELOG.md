@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving Health or the shift plan while it still loads no longer changes the address of the
   next page.** On a slow connection the page left behind wrote its own address over it once its
   answers came in, so a reload led back to Health or the shift plan instead of the page on screen.
+- **A vCard import takes every phone number and email address of a contact.** It kept only the
+  first of each, although a contact has long been able to hold several. Lines that carry a group in
+  front (`item1.EMAIL`, the way Google and Apple attach a label to a value) were not read at all, so
+  many contacts arrived without their address; the CardDAV sync skipped the same lines and reads them
+  now too. A card without a name, as Google writes it for a company or a remembered address, is named
+  after the company or its email address instead of being skipped. Contacts imported before keep what
+  they have.
 
 ## [2.101.0] - 2026-12-22
 

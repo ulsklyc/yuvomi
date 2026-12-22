@@ -72,6 +72,8 @@ export interface ParsedContact {
   category?: string;
   phone?: string | null;
   email?: string | null;
+  phones?: ContactValue[];
+  emails?: ContactValue[];
   birthday?: string | null;
   birthdayYearUnknown?: boolean;
   [field: string]: unknown;
