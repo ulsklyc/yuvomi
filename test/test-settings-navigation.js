@@ -1172,10 +1172,10 @@ test('Einstellungen: ein Sofort-Schalter im Formular hinterlaesst keinen offenen
 // datepicker.js) - also ist jedes 'change'/'input' DIESES Elements schon
 // Nutzerarbeit, nie ein programmatischer Wert.
 test('Einstellungen: ein im Kalender gewaehltes Datum (kein Tippen) meldet den offenen Stand an (#3454)', async () => {
-  await withGuardEnv(async ({ guard, leave }) => {
+  await withGuardEnv(async (/** @type {any} */ { guard, leave }) => {
     const { container, form, fire } = guardFakes();
     guard.watchLeafForms(container);
-    const datepickerField = { tagName: 'YUVOMI-DATEPICKER', closest: (sel) => (sel === 'form' ? form : null) };
+    const datepickerField = { tagName: 'YUVOMI-DATEPICKER', closest: (/** @type {any} */ sel) => (sel === 'form' ? form : null) };
     fire('change', datepickerField, false);
     assert.equal(leave.hasLeaveGuard(), true,
       '<yuvomi-datepicker> dispatcht nur auf echte Nutzerwahl hin (_emit()) - auch untrusted zaehlt es als Arbeit');
@@ -1187,7 +1187,7 @@ test('Einstellungen: ein im Kalender gewaehltes Datum (kein Tippen) meldet den o
 // trifft die Oberflaeche trotzdem eines von aussen (ein fremdes untrusted
 // 'change', nicht vom Element selbst dispatcht), bleibt die alte Regel.
 test('Einstellungen: ein fremdes untrusted-Ereignis bleibt abgewiesen, auch wenn es ein Formularfeld trifft (#3454, Gegenprobe)', async () => {
-  await withGuardEnv(async ({ guard, leave }) => {
+  await withGuardEnv(async (/** @type {any} */ { guard, leave }) => {
     const { container, field, fire } = guardFakes();
     guard.watchLeafForms(container);
     fire('change', field(), false);
