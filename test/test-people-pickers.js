@@ -43,7 +43,7 @@ globalThis.document = globalThis.document ?? {
 const { renderUserMultiSelect } = await import('../public/components/user-multi-select.js');
 globalThis.__renderUserMultiSelect = renderUserMultiSelect;
 
-const { setHouseholdSize } = await import('../public/utils/household.js');
+const { setHouseholdSize } = await import('../public/utils/household.ts');
 const { budgetDoor: budget } = await import('./budget-door.js');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { scheduleDoor: schedule } = await import('./schedule-door.js');
@@ -496,7 +496,7 @@ test('health: a signed-in account that is not a member sees its own name on the 
   }
 });
 
-const { setOtherReaders } = await import('../public/utils/household.js');
+const { setOtherReaders } = await import('../public/utils/household.ts');
 
 /** Ist die form-group um das Feld mit diesem Merkmal verborgen? */
 function fieldGroupHidden(html, marker) {
@@ -719,7 +719,7 @@ test('R21: die Mehrfachwahl fuehrt keinen Niemand-Chip, nur die Einzelwahl', asy
 test('personChipsHtml: Alle vorn als Text, je Person Scheibe + Vorname, der Nachname nur fuer die Vorlesehilfe', async () => {
   const { sharedSurname } = await import('../public/components/user-multi-select.js');
   globalThis.__sharedSurname = sharedSurname;
-  const { personChipsHtml } = await import('../public/utils/filter-sheet.js');
+  const { personChipsHtml } = await import('../public/utils/filter-sheet.ts');
   try {
     const html = personChipsHtml({
       filter: 'who', label: 'Person', className: 'page-chip-row',

@@ -27,7 +27,7 @@ const {
   createDoseAttempts,
   doseOutcomeUnknown,
   randomIdempotencyKey,
-} = await import('../public/utils/health-meds.js');
+} = await import('../public/utils/health-meds.ts');
 
 const { __test: healthHelpers } = await import('../public/pages/health/index.ts');
 

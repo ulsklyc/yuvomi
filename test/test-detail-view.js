@@ -45,7 +45,7 @@ const tasksJs    = () => pageSource('tasks');
 const taskDetailJs = () => read('public/components/task-detail.js');
 const dashboardJs  = () => overviewBuildSource();
 const contactsJs = () => pageSource('contacts');
-const rruleJs    = () => read('public/rrule-ui.js');
+const rruleJs    = () => read('public/rrule-ui.ts');
 
 // Die neuen Keys, gruppiert nach ihrem Namensraum in den Locale-Dateien.
 // `common` steht bewusst nicht dabei: Der Kopf-Button nutzt mit `common.back`

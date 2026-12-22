@@ -22,7 +22,7 @@
  * Ausfuehren: keine eigene Suite - Helfer von test-contacts-page.js; sie
  * registriert test/test-browser-loader.mjs selbst.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
 
 // Die Seite zieht Web Components mit, die zur Ladezeit von HTMLElement ableiten.

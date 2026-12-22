@@ -81,7 +81,7 @@ test('polling localizes fasting reminders on the device and exposes a keyboard l
   globalThis.setInterval = () => 2;
   globalThis.clearInterval = () => {};
 
-  const { init, refresh, stop } = await import('../public/reminders.js');
+  const { init, refresh, stop } = await import('../public/reminders.ts');
   try {
     init();
     await settle();

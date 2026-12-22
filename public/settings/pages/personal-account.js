@@ -7,9 +7,9 @@ import {
   t,
 } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { confirmModal, reportFieldError, reportFieldErrors } from '/components/modal.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { prefersInkText } from '/utils/contrast.ts';
 import { settingRowHtml } from '/settings/components.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';

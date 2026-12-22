@@ -436,7 +436,7 @@ test('E3: die Garantie-Zeile heisst „Garantie" und nennt Dauer UND Stand', asy
 // Termin hat keine Monate. Mutanten `true ?` statt des Preisrechts und
 // `fieldDefault('')` statt der Monate ueberlebten jede Suite.
 test('Inventar-Formular: Kaufpreis nur mit Preisrecht, Termin-Intervalle aus dem Bestand', async () => {
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const item = {
     id: 3, name: 'Auto', category: 'vehicle', status: 'active', condition: 'good', linked_entries: [], linked_entries_total: 0, attachments: [],
     tracked_dates: [{ id: 1, label: 'TUEV', date: '2027-03-01', reminder_offset_days: 14, interval_months: 24, interval_distance: 30000 }],

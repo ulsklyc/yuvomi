@@ -19,14 +19,14 @@ import {
   resolveMobileNavOrder,
   sortNavigationItems,
 } from '/shell/module-order.ts';
-import { MODULE_ICON, moduleIconHTML } from '/nav-icons.js';
+import { MODULE_ICON, moduleIconHTML } from '/nav-icons.ts';
 import { moduleAccentVar } from '/utils/module-accent.ts';
-import { moduleDisplayLabel } from '/utils/extension-i18n.js';
+import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
-import { rowMenuHtml } from '/utils/row-action.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
-import { sortableSet, restoreOrder } from '/utils/sortable.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { sortableSet, restoreOrder } from '/utils/sortable.ts';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 
 /** Die Sortable-Instanzen des Blatts: frei bei jedem Neuaufbau (`render`). */
 const navSortables = sortableSet();

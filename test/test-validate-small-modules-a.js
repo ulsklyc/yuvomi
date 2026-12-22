@@ -537,7 +537,7 @@ function passes(method, mount, pattern, { params = {}, query = {}, body } = {}) 
  * @type {Array<[string, string, string, string, { params?: Record<string, unknown>, query?: Record<string, unknown>, body?: unknown }]>}
  */
 const FRONTEND_CALLS = [
-  // public/reminders.js and public/pages/dashboard.js (bell, wall)
+  // public/reminders.ts and public/pages/dashboard.js (bell, wall)
   ['reminders.js pending', 'GET', '/api/v1/reminders', '/pending', {}],
   ['dashboard.js pending on a wall', 'GET', '/api/v1/reminders', '/pending', { query: { audience: 'household' } }],
   ['reminders.js dismiss', 'PATCH', '/api/v1/reminders', '/:id/dismiss', { params: { id: '42' }, body: {} }],

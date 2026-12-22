@@ -5,8 +5,8 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { loadErrorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
+import { loadErrorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { readOnly } from './access.ts';
 import { openVisitEditModal } from './dialogs/visit-edit.ts';
 import { openVisitReportModal } from './dialogs/visit-report.ts';

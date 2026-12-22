@@ -5,10 +5,10 @@
 import type { Contact } from './types.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { contactSortKey } from '/shared/contact-name.ts';
-import { isNavModuleReadOnly } from '/permissions.js';
+import { isNavModuleReadOnly } from '/permissions.ts';
 import { html, nothing } from 'lit-html';
 import { draw, lazyImage } from '/utils/lit-draw.ts';
 import { state } from './state.ts';

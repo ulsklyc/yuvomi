@@ -2,7 +2,7 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { formatDueDate } from '/utils/task-fields.js';
+import { formatDueDate } from '/utils/task-fields.ts';
 import { taskState, state } from './state.ts';
 import { readOnly, reminderAccess } from './access.ts';
 import { taskSortNow, sortTasks, sortTasksManual, canReorderTasks } from './common.ts';

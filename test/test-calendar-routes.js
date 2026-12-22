@@ -49,7 +49,7 @@ const { createCalendarApp } = await import('./calendar-app.js');
 const {
   calendarOccurrenceDeleteTarget,
   calendarOccurrenceMutationTarget,
-} = await import('../public/utils/recurrence-scope.js');
+} = await import('../public/utils/recurrence-scope.ts');
 const db = dbmod.get();
 
 // Die Standard-Personen eines Kalenders stehen seit #1897 in der Join-Tabelle
@@ -4036,7 +4036,7 @@ test('Outlook calendar enabling reports an override conflict and preserves disab
 
 test('restored Outlook write access never sends existing linked children through legacy mutations', async () => {
   const { requestCalendarOccurrenceMutation, requestCalendarOccurrenceDelete } =
-    await import('../public/utils/recurrence-scope.js');
+    await import('../public/utils/recurrence-scope.ts');
   const accountId = db.prepare(`INSERT INTO outlook_accounts
     (name, access_token, refresh_token, auto_sync_calendar_id, owner_user_id)
     VALUES ('Restored write access', 'token', 'refresh', 'restored-cal', 2)`).run().lastInsertRowid;

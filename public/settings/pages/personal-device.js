@@ -1,5 +1,5 @@
 import { t } from '/i18n.js';
-import { getPwaInstallState, onPwaInstallStateChanged, promptPwaInstall } from '/utils/pwa-install.js';
+import { getPwaInstallState, onPwaInstallStateChanged, promptPwaInstall } from '/utils/pwa-install.ts';
 
 function renderPage(container) {
   container.replaceChildren();

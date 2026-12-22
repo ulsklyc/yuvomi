@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
 import test from 'node:test';
 
-const { upcomingDoses, computeAdherenceStreak } = await import('../public/utils/health-overview.js');
+const { upcomingDoses, computeAdherenceStreak } = await import('../public/utils/health-overview.ts');
 const {
   csvCell, toCsv, vitalsToCsv, activitiesToCsv, labsToCsv, medLogsToCsv,
 } = await import('../server/services/health-export.js');

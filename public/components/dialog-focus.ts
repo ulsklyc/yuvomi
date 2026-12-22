@@ -174,7 +174,7 @@ export function focusFirstField(panel: HTMLElement | null): HTMLElement | null {
  * `document.body` ist dagegen kein Fokusziel, sondern das Fehlen eines Fokus.
  *
  * EIN VERSTECKTER POPOVER-EINTRAG IST KEIN FALL DAVON, obwohl er danach
- * aussieht: `utils/popover-menu.js` blendet sein Menue nur aus, ein Eintrag
+ * aussieht: `utils/popover-menu.ts` blendet sein Menue nur aus, ein Eintrag
  * meldet also weiter `isConnected === true`. Gemessen (Chrome 152, Maus wie
  * Tastatur) gibt `hidePopover()` den Fokus aber schon in der Capture-Phase des
  * Klicks an den TRIGGER zurueck - also bevor der Seiten-Handler das Modal

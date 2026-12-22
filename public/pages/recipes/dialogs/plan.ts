@@ -9,8 +9,8 @@ import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { openModal as openSharedModal, reportFieldError } from '/components/modal.js';
 import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-meal-types.ts';
-import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.js';
-import { scaledIngredients } from '/utils/scale-quantity.js';
+import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.ts';
+import { scaledIngredients } from '/utils/scale-quantity.ts';
 import { todayKey } from '/shared/date.ts';
 import '/components/datepicker.js';
 import { mayPlanRecipe } from '../access.ts';
@@ -19,7 +19,7 @@ import { chosenFactor, recipesMod } from '../state.ts';
 import { reportError } from '../errors.ts';
 import type { DialogHandle } from '/components/modal.js';
 import type { Recipe } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Zutaten → Einkaufsliste

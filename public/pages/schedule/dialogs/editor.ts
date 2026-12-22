@@ -5,7 +5,7 @@
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, isEmptyMarkup } from '/utils/lit-draw.ts';
-import { makeSortable } from '/utils/sortable.js';
+import { makeSortable } from '/utils/sortable.ts';
 import { wireColorPicker } from '/utils/color-picker.ts';
 import { scheduleMod } from '../state.ts';
 import { formValue } from '../form-values.ts';

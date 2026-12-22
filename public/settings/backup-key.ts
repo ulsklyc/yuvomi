@@ -3,12 +3,12 @@
  * Purpose: Field, encoding and visibility rule for the backup key in the
  *          restore dialog. Its own module, so that the rule runs as a program
  *          in the Node test and is not only checked as text.
- * Dependencies: /i18n.js, /settings/components.ts, /utils/friendly-error.js.
+ * Dependencies: /i18n.js, /settings/components.ts, /utils/friendly-error.ts.
  */
 
 import { t } from '/i18n.js';
 import { settingRowHtml } from '/settings/components.ts';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 
 const HINT_ID = 'backup-restore-key-hint';
 const HTTP_ID = 'backup-restore-key-http';

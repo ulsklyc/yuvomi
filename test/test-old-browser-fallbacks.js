@@ -89,6 +89,7 @@ import { eachRule } from './css-rules.js';
 import { moduleSpecifiers, withoutHtmlComments } from './source-text.js';
 import { formatUnit, pickLocale } from '../public/i18n.js';
 import { appSources } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 const REPO = new URL('../', import.meta.url);
 const PUBLIC = new URL('../public/', import.meta.url);
@@ -1357,15 +1358,15 @@ test('der Popover-Polyfill laedt nur dynamisch und nur hinter der Probe', () => 
     const found = polyfillImports(read(file));
     if (found.static.length || found.dynamic.length) sites.push({ file, ...found });
   }
-  assert.deepEqual(sites.map((x) => x.file), ['public/utils/popover-support.js'], 'genau eine Stelle laedt den Polyfill');
+  assert.deepEqual(sites.map((x) => x.file), ['public/utils/popover-support.ts'], 'genau eine Stelle laedt den Polyfill');
   assert.deepEqual(sites[0].static, [], 'statisch geladen, laedt ihn jeder Browser');
   assert.deepEqual(sites[0].dynamic, [`${POLYFILL}/fn`]);
-  const source = read('public/utils/popover-support.js');
+  const source = read('public/utils/popover-support.ts');
   const fn = source.slice(source.indexOf('export async function ensurePopoverApi('));
   const probe = fn.indexOf('if (!needsPopoverPolyfill()) return false;');
   assert.ok(probe > 0 && probe < fn.indexOf(`import('${POLYFILL}/fn')`), 'der Import steht hinter der Probe');
   // Der Router wartet vor dem ersten Seitenaufbau darauf.
-  const router = read('public/router.js');
+  const router = routerSource();
   const ready = router.indexOf('const popoverReady = ensurePopoverApi();');
   const awaited = router.indexOf('await popoverReady;');
   assert.ok(ready > 0 && awaited > ready && awaited < router.indexOf('navigate(location.pathname, false)', awaited),
@@ -1373,7 +1374,7 @@ test('der Popover-Polyfill laedt nur dynamisch und nur hinter der Probe', () => 
 });
 
 test('ensurePopoverApi() als Programm: laedt nur ohne die API, und ein Ladefehler haelt den Start nicht auf', async () => {
-  const { needsPopoverPolyfill, ensurePopoverApi } = await import('../public/utils/popover-support.js');
+  const { needsPopoverPolyfill, ensurePopoverApi } = await import('../public/utils/popover-support.ts');
   assert.equal(needsPopoverPolyfill({}), true, 'ohne popover und showPopover');
   assert.equal(needsPopoverPolyfill({ popover: null }), true, 'ohne showPopover');
   assert.equal(needsPopoverPolyfill({ popover: null, showPopover() {} }), false);

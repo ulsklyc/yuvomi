@@ -146,7 +146,7 @@
  *    in den Gruppenkopf (entschieden am 21.09.2026 fuer #1352).
  */
 
-import { moduleAccess } from '/permissions.js';
+import { moduleAccess } from '/permissions.ts';
 
 /**
  * Kopie von `SCOPE_MODULES` aus server/scopes.js - Reihenfolge und Inhalt

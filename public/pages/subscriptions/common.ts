@@ -5,7 +5,7 @@
 
 import { t } from '/i18n.js';
 import { formatMoney } from '/utils/money.ts';
-import { isNavModuleReadOnly } from '/permissions.js';
+import { isNavModuleReadOnly } from '/permissions.ts';
 import { fitMetricLeads } from '/utils/metric-card.ts';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
