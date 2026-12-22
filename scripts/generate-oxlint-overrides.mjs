@@ -130,9 +130,10 @@ const visibilityAt = (path) => `:matches(${[
 const levelAt = (path) => `[${path}.type='Literal'][${path}.value=/./]`;
 const looseOrStrict = '[operator=/^[!=]==?$/]';
 // Case-insensitive (the `i` flag passes the esquery bridge, measured 13 Nov 2026).
-// `\b` keeps compound columns such as `access_scope` out of reach while matching
-// bare (`scope = 'household'`) and qualified (`nc.scope = 'household'`, `${alias}.scope`).
-const sqlVisibility = "/\\b(visibility|scope)\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i";
+// `\b` stands before `scope` only: it keeps `access_scope` out of reach, while a compound
+// visibility column (`default_visibility`) stays in. Matches bare
+// (`scope = 'household'`) and qualified (`nc.scope = 'household'`, `${alias}.scope`).
+const sqlVisibility = "/(visibility|\\bscope)\\s*(=|<>|!=|(NOT\\s+)?IN)\\s*('|\\()/i";
 const RIGHTS_SELECTORS = [
   // `... t.visibility = 'all' ...`, `scope = 'household'`, `${alias}.visibility IN ('a', 'b')`, `not in (`, also over a line break
   { selector: `TemplateElement[value.raw=${sqlVisibility}]`, message: RIGHTS_SQL },

@@ -24,10 +24,11 @@ export function reads(db, alias, perms, resolve, u, row) {
   const s3 = `x ${alias}.scope IN ('household', 'user') y`;                              // rights-11: RIGHTS-SQL (scope IN)
   const s4 = db.prepare(`SELECT * FROM note_categories WHERE scope NOT IN ('personal')`).all(); // rights-12: RIGHTS-SQL (scope NOT IN)
   const s5 = db.prepare(`SELECT * FROM notification_channels WHERE scope != 'household'`).all(); // rights-13: RIGHTS-SQL (scope !=)
-  if (perms.modules.health === 'none') return null;                                     // rights-14: RIGHTS-MODULE
-  if (resolve(u).modules.tasks !== 'none') return null;                                 // rights-15: RIGHTS-MODULE (behind a call)
-  if ('none' === perms.modules.notes) return null;                                      // rights-16: RIGHTS-MODULE (reversed)
-  if (perms.modules.budget != 'none') return null;                                      // rights-17: RIGHTS-MODULE (loose comparison)
+  const s6 = db.prepare(`SELECT * FROM caldav_accounts WHERE default_visibility = 'all'`).all(); // rights-14: RIGHTS-SQL (compound visibility column)
+  if (perms.modules.health === 'none') return null;                                     // rights-15: RIGHTS-MODULE
+  if (resolve(u).modules.tasks !== 'none') return null;                                 // rights-16: RIGHTS-MODULE (behind a call)
+  if ('none' === perms.modules.notes) return null;                                      // rights-17: RIGHTS-MODULE (reversed)
+  if (perms.modules.budget != 'none') return null;                                      // rights-18: RIGHTS-MODULE (loose comparison)
   // Silent: a bind parameter, another level, a comment, a CASE WHEN sort, a compound
   // column name (access_scope), and JS comparisons (RIGHTS-ROW's, server/routes/rows.js).
   // SELECT * FROM t WHERE t.visibility = 'all'
@@ -38,5 +39,5 @@ export function reads(db, alias, perms, resolve, u, row) {
   const scSort = db.prepare(`SELECT 1 FROM note_categories ORDER BY CASE scope WHEN 'household' THEN 0 ELSE 1 END`).all();
   const scOther = db.prepare(`SELECT 1 FROM t WHERE access_scope = 'display'`).all();
   const f = perms.modules.health === 'read';
-  return [a, b, c, d, g, h, k, s1, s2, s3, s4, s5, ok, e, scParam, scSort, scOther, f];
+  return [a, b, c, d, g, h, k, s1, s2, s3, s4, s5, s6, ok, e, scParam, scSort, scOther, f];
 }
