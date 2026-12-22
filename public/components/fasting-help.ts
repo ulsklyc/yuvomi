@@ -9,7 +9,7 @@ let sequence = 0;
  * "Dein Ziel, Schalter Dein Ziel" (Re-Critique 2026-09-27, A6). Er steht darum
  * NEBEN der Ueberschrift und heisst "Erklaerung zu Dein Ziel".
  */
-export function fastingHelpHtml(label, paragraphs, attrs = '') {
+export function fastingHelpHtml(label: string, paragraphs: string[], attrs = '') {
   const id = `fasting-help-${++sequence}`;
   return `<yuvomi-fasting-help><button class="fasting-help__button" type="button" aria-label="${esc(t('health.fasting.helpLabel', { topic: label }))}" aria-describedby="${id}" aria-expanded="false"><i data-lucide="info" aria-hidden="true"></i></button><span class="fasting-help__tooltip" id="${id}" role="tooltip" popover="manual" hidden ${attrs}><strong>${esc(label)}</strong>${paragraphs.map((text) => `<span>${esc(text)}</span>`).join('')}</span></yuvomi-fasting-help>`;
 }
@@ -17,16 +17,18 @@ export function fastingHelpHtml(label, paragraphs, attrs = '') {
 // Pure markup is also imported by non-DOM dashboard rendering tests.
 if (typeof customElements !== 'undefined' && !customElements.get('yuvomi-fasting-help')) {
   class FastingHelp extends HTMLElement {
+    declare _controller?: AbortController;
+    declare _close?: () => void;
     connectedCallback() {
       this._controller?.abort();
       const controller = this._controller = new AbortController();
       const { signal } = controller;
-      const button = this.querySelector('button'), tooltip = this.querySelector('[role="tooltip"]');
+      const button = this.querySelector('button'), tooltip = this.querySelector<HTMLElement>('[role="tooltip"]');
       if (!button || !tooltip) return;
       window.lucide?.createIcons({ el: this });
       const nativePopover = typeof tooltip.showPopover === 'function';
       if (!nativePopover) tooltip.removeAttribute('popover');
-      let pinned = false, opened = false, openController;
+      let pinned = false, opened = false, openController: AbortController | undefined;
       const close = this._close = () => {
         pinned = false; openController?.abort();
         if (nativePopover && tooltip.isConnected && opened) tooltip.hidePopover();
@@ -49,7 +51,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('yuvomi-fasting
         document.addEventListener('keydown', (event) => {
           if (event.key === 'Escape') { event.stopPropagation(); close(); }
         }, options);
-        document.addEventListener('pointerdown', (event) => { if (!this.contains(event.target)) close(); }, options);
+        document.addEventListener('pointerdown', (event) => { if (!this.contains(event.target as Node | null)) close(); }, options);
         // Keyboard focus may itself scroll an off-screen trigger into view.
         window.addEventListener('scroll', position, options);
         window.addEventListener('resize', position, options);
@@ -62,7 +64,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('yuvomi-fasting
       button.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
         if (!opened) return;
-        const offsets = { ArrowDown: 40, ArrowUp: -40, PageDown: tooltip.clientHeight, PageUp: -tooltip.clientHeight, Home: -tooltip.scrollHeight, End: tooltip.scrollHeight };
+        const offsets: Record<string, number> = { ArrowDown: 40, ArrowUp: -40, PageDown: tooltip.clientHeight, PageUp: -tooltip.clientHeight, Home: -tooltip.scrollHeight, End: tooltip.scrollHeight };
         if (Object.hasOwn(offsets, event.key)) {
           tooltip.scrollTop += offsets[event.key]; event.preventDefault(); event.stopPropagation();
         }
