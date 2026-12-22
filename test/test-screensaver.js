@@ -200,3 +200,94 @@ test('der Verbindungstest nennt, warum er scheitert (#1909)', async () => {
     if (fake.listening) await new Promise((r) => fake.close(r));
   }
 });
+
+// ── Wohin die Anfrage mit dem API-Schluessel gehen darf ─────────────────────
+
+const PHOTO_ID = '0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f';
+
+/**
+ * Ein lokaler Schein-Immich, der jede Anfrage aufschreibt.
+ * @param {(res: import('node:http').ServerResponse, req: import('node:http').IncomingMessage) => void} answer
+ */
+async function fakeImmich(answer) {
+  /** @type {{ url: string | undefined, key: string | string[] | undefined }[]} */
+  const seen = [];
+  const fake = (await import('node:http')).createServer((req, res) => {
+    seen.push({ url: req.url, key: req.headers['x-api-key'] });
+    answer(res, req);
+  });
+  await new Promise((r) => { fake.listen(0, '127.0.0.1', () => r(undefined)); });
+  const { port } = /** @type {import('node:net').AddressInfo} */ (fake.address());
+  return {
+    seen,
+    base: `http://127.0.0.1:${port}`,
+    close: () => { fake.closeAllConnections(); return new Promise((r) => fake.close(r)); },
+  };
+}
+
+test('mit gesperrtem Heimnetz erreicht eine in den Einstellungen gesetzte Adresse das Netz nicht', async () => {
+  const immich = await fakeImmich((res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('[]'); });
+  try {
+    assert.equal((await call('PUT', '/config', { url: immich.base, apiKey: 'secret' })).status, 200);
+    assert.equal((await call('POST', '/test')).status, 200, 'ab Werk steht das Heimnetz offen');
+    assert.equal(immich.seen.length, 1);
+
+    process.env.IMMICH_ALLOW_PRIVATE_NETWORK = 'false';
+    const blocked = await call('POST', '/test');
+    assert.equal(blocked.status, 502);
+    assert.equal(blocked.body.reason, 'immich_unreachable');
+    assert.equal((await call('GET', '/photos')).status, 502);
+    assert.equal((await call('GET', `/photos/${PHOTO_ID}`)).status, 502);
+    assert.equal(immich.seen.length, 1, 'die Adresse darf keine Anfrage mehr sehen');
+
+    // IMMICH_URL setzt der Betreiber, wie den Schalter: sie gilt weiter.
+    process.env.IMMICH_URL = immich.base;
+    assert.equal((await call('POST', '/test')).status, 200);
+  } finally {
+    delete process.env.IMMICH_ALLOW_PRIVATE_NETWORK;
+    delete process.env.IMMICH_URL;
+    await call('PUT', '/config', { url: '', clearApiKey: true });
+    await immich.close();
+  }
+});
+
+test('eine Weiterleitung traegt den API-Schluessel nicht zu einem anderen Server', async () => {
+  const foreign = await fakeImmich((res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('[]'); });
+  const immich = await fakeImmich((res, req) => { res.writeHead(308, { Location: `${foreign.base}${req.url}` }); res.end(); });
+  process.env.IMMICH_URL = immich.base;
+  process.env.IMMICH_API_KEY = 'secret';
+  try {
+    const r = await call('POST', '/test');
+    assert.equal(r.status, 502);
+    assert.equal(r.body.reason, 'immich_http_status');
+    assert.deepEqual(r.body.params, { status: 308 });
+    assert.deepEqual(foreign.seen, []);
+  } finally {
+    delete process.env.IMMICH_URL;
+    delete process.env.IMMICH_API_KEY;
+    await immich.close();
+    await foreign.close();
+  }
+});
+
+test('ein API-Schluessel mit unzulaessigem Zeichen scheitert im Verbindungstest, nicht im Server', async () => {
+  process.env.IMMICH_URL = 'http://127.0.0.1:2';
+  process.env.IMMICH_API_KEY = 'schluessel\u{1F600}';
+  try {
+    const r = await call('POST', '/test');
+    assert.equal(r.status, 502);
+    assert.equal(r.body.reason, 'immich_unreachable');
+  } finally {
+    delete process.env.IMMICH_URL;
+    delete process.env.IMMICH_API_KEY;
+  }
+});
+
+test('der Wechsel von http auf https desselben Servers bleibt erlaubt', () => {
+  const may = (/** @type {string} */ from, /** @type {string} */ to) => __test.staysOnServer(new URL(from), new URL(to));
+  assert.equal(may('http://photos.example/api', 'https://photos.example/api'), true);
+  assert.equal(may('https://photos.example/a', 'https://photos.example/b'), true);
+  assert.equal(may('http://photos.example/api', 'https://photos.evil/api'), false);
+  assert.equal(may('http://photos.example:2283/api', 'https://photos.example/api'), false, 'ein anderer Port ist ein anderer Dienst');
+  assert.equal(may('https://photos.example/api', 'http://photos.example/api'), false);
+});

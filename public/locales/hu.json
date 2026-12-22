@@ -3746,7 +3746,8 @@
         "ssoOnlyHint": "Az ebbe a háztartásba való belépés kizárólag SSO-val történik.",
         "guestPasswordLogin": "Vendég bejelentkezés jelszóval",
         "accountCannotSignIn": "Ez a fiók nem tud bejelentkezni. Kérjük, forduljon a háztartás rendszergazdájához.",
-        "invalidCredentialsAskAdmin": "Érvénytelen hitelesítő adatok. Elfelejtetted a jelszót? A háztartás rendszergazdája újat állíthat be."
+        "invalidCredentialsAskAdmin": "Érvénytelen hitelesítő adatok. Elfelejtetted a jelszót? A háztartás rendszergazdája újat állíthat be.",
+        "pairWallTablet": "Eszköz párosítása fali táblagépként"
     },
     "setup": {
         "title": "Üdvözöljük a Yuvomi-ban",

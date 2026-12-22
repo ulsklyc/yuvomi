@@ -3746,7 +3746,8 @@
         "ssoOnlyHint": "Innlogging til denne husholdningen skjer utelukkende via felles pålogging.",
         "guestPasswordLogin": "Gjestinnlogging med passord",
         "accountCannotSignIn": "Denne kontoen kan ikke logge inn. Vennligst kontakt administratoren for husholdningen din.",
-        "invalidCredentialsAskAdmin": "Ugyldige påloggingsdetaljer. Glemt passordet? Administratoren for husholdningen kan sette et nytt."
+        "invalidCredentialsAskAdmin": "Ugyldige påloggingsdetaljer. Glemt passordet? Administratoren for husholdningen kan sette et nytt.",
+        "pairWallTablet": "Par denne enheten som veggbrett"
     },
     "setup": {
         "title": "Velkommen til Yuvomi",

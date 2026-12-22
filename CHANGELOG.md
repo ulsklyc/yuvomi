@@ -142,6 +142,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in a later release. For API clients, every recipe ingredient additionally returns
   `pantry_product_id` and `pantry_product_name`, `PUT /api/v1/recipes/{id}/ingredient-match` takes
   `pantryProductId`, and `products` in `GET /api/v1/pantry` returns `match_count`.
+- **The WebDAV backup target and the Immich server can be limited to public addresses.** A NAS or
+  an Immich server on the home network keeps working as before. To allow only public addresses for
+  a server entered in Settings, set `WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK=false` or
+  `IMMICH_ALLOW_PRIVATE_NETWORK=false`; an address set in `WEBDAV_BACKUP_URL` or `IMMICH_URL` stays
+  allowed. Link-local addresses (`169.254.0.0/16`, `fe80::/10`), where cloud hosts serve their
+  credentials, are refused in every setting. Neither connection follows a redirect to another
+  server any more: the test names the status instead, so enter the final address. Immich may still
+  redirect from `http` to `https` on the same host. A backup server that stops answering now ends
+  the upload with a timeout instead of holding it open.
 
 ### Deprecated
 - **The batch fields of a recipe's pantry link (`/api/v1/recipes`) are deprecated and will be
@@ -168,6 +177,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   subcategories (Loans / Interest, Bank fees, Insurance and the others) stood there in English
   whatever the language; the form for an income or expense had them right. Subcategories you added
   yourself keep the name you gave them.
+- **The sign-in page links to the pairing of a wall tablet** (#3146). A tablet that opens Yuvomi
+  from its home screen has no address bar, so it could not reach `/pair` without signing in first.
+  The link stands below the sign-in form, also where single sign-on is the only way in.
 - **The schedule's round + button shows its icon from the start.** On the overview and the
   statistics it stood there as an empty button while the tab was still loading.
 - **Pantry: a change that hangs no longer blocks the item, and the list catches up when you are
@@ -177,6 +189,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the list reads the stock again and the next change counts from there; before, one hanging
   request held every later change of that item. A stock that could not be read while offline is
   read again as soon as the connection is back.
+- **An access key with a character that cannot be sent no longer stops the server.** With an emoji
+  in the API key or token of an integration, such as a recipe server or a notification channel, the
+  request failed in a way that ended the whole process. It now fails like any other connection.
 - **Pantry: a quantity change made just before the app closed is not lost without a word**
   (#3339). When you changed a quantity right after a take or its undo and the app closed before
   that booking had gone through, the change was never sent. Now the app keeps it and decides on
@@ -250,6 +265,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   category if there is no subcategory) you selected, so the entry is never saved untitled. Editing
   an entry and clearing the title leaves the stored title in place. API callers that omit the title
   get the same localized label from the household language. (Refs #2403)
+- **A task row the list draws in after the first frame gets a "Position N of M" label on its
+  drag handle, same as the rows drawn right away** (#3279). On a long list the handle's label
+  only carried the position for rows that already existed when the list wired up reordering;
+  rows `utils/row-fill.js` fills in afterwards kept the plain "Reorder: <title>" until the next
+  move, so a screen-reader user on a long list heard the position for the first screen of tasks
+  and none for the rest.
 - **Taking an amount from a pantry batch no longer loses or doubles stock in three edge cases**
   (#3307). Undoing a take while a quantity step on the same batch was still being saved wrote
   the step's value from before the undo (250 g, take 30, one step down, undo: 120 g instead of

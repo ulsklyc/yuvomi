@@ -182,6 +182,14 @@ function fetchLike(res) {
  * @param {AbortSignal} [options.signal]
  * @param {'follow'|'manual'} [options.redirect='follow']
  * @param {number}   [options.maxRedirects=5]
+ * @param {(from: URL, to: URL) => boolean} [options.mayFollow]  Ob eine
+ *        Weiterleitung verfolgt wird. Lehnt sie ab, kommt die 3xx-Antwort selbst
+ *        zurueck. Noetig, wo Rumpf oder ein eigener Schluessel-Header niemand
+ *        anderem gehoert: headersForRedirect() kennt nur die Standard-Header, und
+ *        der Rumpf reist bei jeder Weiterleitung mit.
+ * @param {number}   [options.idleTimeout]  Millisekunden ohne Bewegung auf der
+ *        Verbindung, den Aufbau eingeschlossen. Anders als ein `signal` mit fester
+ *        Frist bricht er einen langen, aber laufenden Upload nicht ab.
  * @returns {Promise<{status:number, ok:boolean, headers:{get:Function}, body:import('node:http').IncomingMessage}>}
  */
 export function safeRequest(rawUrl, {
@@ -192,6 +200,8 @@ export function safeRequest(rawUrl, {
   signal,
   redirect = 'follow',
   maxRedirects = DEFAULT_MAX_REDIRECTS,
+  mayFollow,
+  idleTimeout,
 } = {}) {
   return new Promise((resolve, reject) => {
     let url;
@@ -220,11 +230,14 @@ export function safeRequest(rawUrl, {
       outHeaders['Content-Length'] = Buffer.byteLength(body);
     }
 
-    const start = () => transport.request(url, { method, headers: outHeaders, lookup, signal }, (res) => {
+    /** @type {import('node:http').IncomingMessage|null} */
+    let answer = null;
+    const start = () => transport.request(url, { method, headers: outHeaders, lookup, signal, timeout: idleTimeout }, (res) => {
+      answer = res;
       const status = res.statusCode;
       if (redirect === 'follow' && status >= 300 && status < 400 && res.headers.location) {
-        res.resume(); // Redirect-Body verwerfen, Socket freigeben
         if (maxRedirects <= 0) {
+          res.resume();
           reject(new Error('Too many redirects'));
           return;
         }
@@ -232,9 +245,15 @@ export function safeRequest(rawUrl, {
         try {
           next = resolveRedirect(url, res.headers.location);
         } catch (err) {
+          res.resume();
           reject(err);
           return;
         }
+        if (mayFollow && !mayFollow(url, next)) {
+          resolve(fetchLike(res));
+          return;
+        }
+        res.resume(); // Redirect-Body verwerfen, Socket freigeben
         resolve(safeRequest(next.href, {
           method,
           headers: headersForRedirect(headers, url, next),
@@ -243,18 +262,28 @@ export function safeRequest(rawUrl, {
           signal,
           redirect,
           maxRedirects: maxRedirects - 1,
+          mayFollow,
+          idleTimeout,
         }));
         return;
       }
       resolve(fetchLike(res));
     });
 
+    // `catch` statt eines zweiten Arguments: node:http wirft synchron bei einem fremden
+    // Schema oder einem unzulaessigen Zeichen im Header, und das muss ablehnen.
     assertLookupAcceptsLiteral(lookup, url).then(() => {
       const req = start();
       req.on('error', reject);
+      // `timeout` meldet nur; abbrechen muss, wer fragt. Nach der Antwort traegt
+      // der Rumpf den Fehler, sonst laese ihn der Aufrufer als "aborted".
+      req.on('timeout', () => {
+        const err = Object.assign(new Error(`No data for ${idleTimeout} ms`), { name: 'TimeoutError' });
+        (answer ?? req).destroy(err);
+      });
       if (hasBody) req.write(body);
       req.end();
-    }, reject);
+    }).catch(reject);
   });
 }
 

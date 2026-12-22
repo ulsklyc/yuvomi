@@ -2,16 +2,16 @@
  * Module: WebDAV Backup Target
  * Purpose: Upload automated backups to a WebDAV server (Nextcloud, ownCloud,
  *          Hetzner Storage Box, Infomaniak kDrive, etc.)
- * Dependencies: node:fs/promises, node:fetch (Node >=22, built-in), server/db.js
- *
- * No extra npm package needed — uses Node 22 native fetch for all HTTP calls.
+ * Dependencies: node:fs/promises, server/utils/http.js, server/utils/ssrf.js
  */
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { text as readText } from 'node:stream/consumers';
 import { createLogger } from '../logger.js';
 import { sameCredentialOrigin } from '../utils/credential-origin.js';
-import { remoteFailure } from '../utils/http.js';
+import { remoteFailure, safeRequest } from '../utils/http.js';
+import { homeTargetLookup } from '../utils/ssrf.js';
 
 const log = createLogger('BackupWebDAV');
 
@@ -32,6 +32,15 @@ const ENV_USER     = process.env[ENV_KEYS.user];
 const ENV_PASS     = process.env[ENV_KEYS.pass];
 const ENV_PATH     = process.env[ENV_KEYS.path];
 const ENV_KEEP     = process.env[ENV_KEYS.keep];
+
+// Default true: a NAS on the home network is the usual target, and a guard that
+// arrives with an update must not stop the backups of an existing installation.
+const ENV_ALLOW_PRIVATE_NETWORK = 'WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK';
+
+// Without any traffic for this long the server is gone. The upload gets longer:
+// after the last byte some servers check and move the file before they answer.
+const IDLE_TIMEOUT_MS = 30_000;
+const UPLOAD_IDLE_TIMEOUT_MS = 300_000;
 
 // New backups use the `yuvomi-` prefix; pre-rebrand files use `oikos-`.
 // Both are still recognised for listing/rotation so legacy backups are not
@@ -215,7 +224,7 @@ export function isEnabled(db) {
   return cfg.enabled && Boolean(cfg.url) && Boolean(cfg.username) && Boolean(cfg.password);
 }
 
-// ─── Native HTTP helpers (Node 22 fetch) ──────────────────────────────────────
+// ─── HTTP helpers ─────────────────────────────────────────────────────────────
 
 /** Build a Basic-Auth header value. */
 function basicAuth(username, password) {
@@ -230,14 +239,34 @@ function joinUrl(base, remotePath) {
 }
 
 /**
- * Generic WebDAV request using Node 22 native fetch.
+ * Whether the request goes to the server the operator set in the environment.
+ * @param {string} url
+ */
+function isEnvTarget(url) {
+  const envUrl = envValue(ENV_URL);
+  return envUrl !== undefined && sameCredentialOrigin(url, envUrl);
+}
+
+/**
+ * Generic WebDAV request.
+ *
+ * The admin enters the address, the server calls it from inside the network:
+ * homeTargetLookup() decides which addresses it may connect to. A redirect to
+ * another server is not followed - the body of the PUT is the whole database,
+ * and safeRequest() would send it along; the caller reports the 3xx instead.
+ * The answer is read here, because an unread one keeps the socket open.
  */
 async function davFetch(method, url, { username, password, headers = {}, body } = {}) {
-  return fetch(url, {
+  const res = await safeRequest(url, {
     method,
     headers: { Authorization: basicAuth(username, password), ...headers },
-    ...(body !== undefined ? { body } : {}),
+    body,
+    lookup: homeTargetLookup(ENV_ALLOW_PRIVATE_NETWORK, { fromEnv: isEnvTarget(url) }),
+    mayFollow: (from, to) => from.origin === to.origin,
+    idleTimeout: method === 'PUT' ? UPLOAD_IDLE_TIMEOUT_MS : IDLE_TIMEOUT_MS,
   });
+  const text = await readText(res.body);
+  return { ok: res.ok, status: res.status, text };
 }
 
 // Das Namespace-Praefix in einer WebDAV-Antwort ist frei waehlbar, und Server
@@ -359,8 +388,8 @@ async function propfind(cfg) {
     body:     `<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:prop><D:resourcetype/><D:getlastmodified/></D:prop></D:propfind>`,
   });
   if (res.status === 404) return null;
-  if (res.status !== 207) throw refusedBy(`PROPFIND ${url} failed: ${res.status} ${res.statusText}`, res.status);
-  return parsePropfindXml(await res.text());
+  if (res.status !== 207) throw refusedBy(`PROPFIND ${url} failed: ${res.status}`, res.status);
+  return parsePropfindXml(res.text);
 }
 
 /**
@@ -370,7 +399,7 @@ async function mkcol(cfg) {
   const url = joinUrl(cfg.url, cfg.remotePath);
   const res = await davFetch('MKCOL', url, { username: cfg.username, password: cfg.password });
   if (!res.ok && res.status !== 405) {
-    throw refusedBy(`MKCOL ${url} failed: ${res.status} ${res.statusText}`, res.status);
+    throw refusedBy(`MKCOL ${url} failed: ${res.status}`, res.status);
   }
 }
 
@@ -422,7 +451,7 @@ export async function uploadBackup(db, localFilePath) {
       headers:  { 'Content-Type': 'application/octet-stream' },
       body:     buffer,
     });
-    if (!putRes.ok) throw refusedBy(`PUT ${putUrl} failed: ${putRes.status} ${putRes.statusText}`, putRes.status);
+    if (!putRes.ok) throw refusedBy(`PUT ${putUrl} failed: ${putRes.status}`, putRes.status);
 
     log.info(`WebDAV upload successful: ${fileName}`);
     cfgSet(db, 'webdav_backup_last_upload', new Date().toISOString());
@@ -432,7 +461,7 @@ export async function uploadBackup(db, localFilePath) {
   } catch (err) {
     log.error('WebDAV upload failed:', err);
     // Shown on the backup page: the class of the failure (`HTTP 507`,
-    // `ECONNREFUSED`), never the server's or fetch's text with its URL
+    // `ECONNREFUSED`), never the text of the server or the network with its URL
     // (Phase 0 section H). The text is in the log above.
     cfgSet(db, 'webdav_backup_last_error', remoteFailure(err)?.detail ?? 'WebDAV upload failed.');
     throw err;
@@ -503,7 +532,7 @@ export async function testConnection(db, overrides = {}) {
 
   if (rootRes.status === 401) throw refusedBy('Authentication failed (401). Check username and password.', 401);
   if (!rootRes.ok && rootRes.status !== 207) {
-    throw refusedBy(`WebDAV server not reachable: ${rootRes.status} ${rootRes.statusText}`, rootRes.status);
+    throw refusedBy(`WebDAV server not reachable: ${rootRes.status}`, rootRes.status);
   }
 
   let fileCount = 0;

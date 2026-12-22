@@ -19,7 +19,7 @@ import { renderSwipeRow, renderTaskCard, taskResetButton, wireTaskSearchReset } 
 import { mdRowIds, syncPaneAfterRender } from '../pane-sync.ts';
 import { renderKanban } from './kanban.ts';
 import { loadHistory } from './history.ts';
-import { wireTaskReorder } from '../reorder.ts';
+import { wireTaskReorder, refreshTaskHandleLabels } from '../reorder.ts';
 import { updateBulkActionsBar } from '../bulk.ts';
 import { syncSortMode } from './chrome.ts';
 import { wireSwipeGestures } from '../list-events.ts';
@@ -196,7 +196,15 @@ export function renderTaskList(container: HTMLElement, { paneQuiet = false } = {
   draw(listEl, renderTaskGroups(filteredTasks(), state.groupMode, filledRows(fill, listEl.ownerDocument)), 'replace', { icons: false });
   // Nachgekommene Zeilen bekommen Zeichen und Wischgeste wie die ersten
   // (die Verdrahtung uebergeht Zeilen, die sie schon haben).
-  fill.start({ onRows: (rows) => { drawRowIcons(rows); wireSwipeGestures(container); } });
+  fill.start({ onRows: (rows) => {
+    drawRowIcons(rows);
+    wireSwipeGestures(container);
+    // #3279: a row filled in later misses its "Position N of M" (it did not
+    // exist yet when wireTaskReorder() set the first labels). Its carrier is
+    // the only group whose count changed, so it alone needs a fresh label.
+    const carriers = new Set(rows.map((row) => row.closest<HTMLElement>('.row-carrier')).filter((el): el is HTMLElement => el !== null));
+    carriers.forEach(refreshTaskHandleLabels);
+  } });
   drawTaskIcons(listEl);
   syncPaneAfterRender(listEl, orderBefore, { quiet: paneQuiet });
   stagger(listEl.querySelectorAll('.swipe-row, .kanban-card'), { host: listEl });
