@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A Google Calendar event that fails to save is no longer skipped for good** (#3529). Google's
+  inbound sync is a delta: each run reads only what changed since the last `syncToken` and then
+  advances it. An event whose upsert failed (for example a malformed entry that fails the
+  database's own constraints) was logged and skipped, but the `syncToken` still advanced past it
+  - the next run would never see that event again, since Google does not resend a change once the
+  token has moved past it. The `syncToken` for a calendar is now only stored when every event in
+  that run's responses saved; a run with a failure retries the same delta next time, which is safe
+  since the upsert itself is idempotent.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added

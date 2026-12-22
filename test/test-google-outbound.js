@@ -1943,6 +1943,75 @@ test('#1875: meldet Google keine Kalenderzone, gilt die Haushaltszone', async ()
   });
 });
 
+// ── Ein scheiternder Event-Upsert blockiert den syncToken nicht für immer (#3529) ──
+// Google liefert nur Änderungen seit dem syncToken (Delta-Sync) - rückt der Token
+// trotz eines Fehlschlags weiter, bekommt der nächste Lauf das gescheiterte Event
+// nie wieder. runSync() darf den Token eines Kalenders deshalb erst setzen, wenn
+// in diesem Lauf kein Event dieses Kalenders gescheitert ist.
+
+/** events.list liefert bei jedem Aufruf dieselben `items` (per Referenz, fuer live Mutation). */
+function fakeInboundCalendar(items, nextSyncToken = 'token-3529') {
+  const base  = syncCalendar({ calendars: writableCalendars(['primary']) });
+  const lists = [];
+  return {
+    ...base,
+    lists,
+    events: {
+      ...base.events,
+      insert: async () => ({ data: { id: 'unused' } }),
+      list: async (params) => {
+        lists.push(params);
+        return { data: { items, nextSyncToken } };
+      },
+    },
+  };
+}
+
+test('#3529: ein Event, dessen Upsert scheitert, haelt den syncToken auf - der naechste Lauf holt es nach', async () => {
+  reset();
+  db.prepare('DELETE FROM google_calendar_selection').run();
+  __test.setCalendarEnabled(db, 'primary', true, { name: 'Primary' });
+
+  // Ohne start/end scheitert der Insert an der NOT-NULL-Spalte - ein
+  // realistischer kaputter Google-Eintrag, kein künstlich geworfener Fehler.
+  const broken = { id: 'gev-3529-broken', summary: 'Kaputter Eintrag', status: 'confirmed' };
+  const ok     = inboundItem('gev-3529-ok', 'Normaler Termin');
+  const items  = [broken, ok];
+
+  const calendar = fakeInboundCalendar(items);
+  await sync({ createCalendar: () => calendar });
+
+  assert.equal(calendar.lists.length, 1, 'genau ein Abruf im ersten Lauf');
+  assert.ok(db.prepare('SELECT 1 FROM calendar_events WHERE external_calendar_id = ?').get('gev-3529-ok'),
+    'das unbetroffene Event kommt trotzdem an');
+  assert.equal(db.prepare('SELECT 1 FROM calendar_events WHERE external_calendar_id = ?').get('gev-3529-broken'),
+    undefined, 'das kaputte Event selbst steht nicht in der DB');
+  assert.equal(__test.getSyncToken(db, 'primary') ?? null, null,
+    'der syncToken rueckt nicht vor, solange ein Event dieses Laufs scheiterte');
+
+  // Zweiter Lauf: derselbe (alte, nicht vorgerückte) syncToken-Stand liest
+  // dieselbe Antwort erneut - diesmal ist der vorher kaputte Eintrag repariert.
+  items[0] = inboundItem('gev-3529-broken', 'Jetzt repariert');
+  await sync({ createCalendar: () => calendar });
+
+  assert.equal(calendar.lists.length, 2, 'der zweite Lauf ruft erneut ab, weil kein Token gespeichert wurde');
+  assert.ok(db.prepare('SELECT 1 FROM calendar_events WHERE external_calendar_id = ?').get('gev-3529-broken'),
+    'das reparierte Event kommt im zweiten Lauf an - nicht fuer immer uebersprungen');
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529',
+    'jetzt, ohne Fehlschlag, speichert der Lauf den syncToken');
+});
+
+test('#3529: ohne Fehlschlag speichert der erste Lauf den syncToken wie bisher', async () => {
+  reset();
+  db.prepare('DELETE FROM google_calendar_selection').run();
+  __test.setCalendarEnabled(db, 'primary', true, { name: 'Primary' });
+
+  const calendar = fakeInboundCalendar([inboundItem('gev-3529-clean', 'Sauberer Termin')]);
+  await sync({ createCalendar: () => calendar });
+
+  assert.equal(__test.getSyncToken(db, 'primary'), 'token-3529');
+});
+
 // ── Bearbeitung während des Uploads (#1932) ─────────────────────────────────────
 // Ein lokaler Termin mit Google-Ziel geht per `events.insert` hinaus. Wird er
 // bearbeitet, während die Anfrage läuft, liegt bei Google der Stand von davor -

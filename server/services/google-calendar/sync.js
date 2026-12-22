@@ -95,6 +95,12 @@ async function runSync(conn, createCalendar) {
     let syncToken    = getSyncToken(conn, calendarId);
     let pageToken    = undefined;
     let newSyncToken = null;
+    // #3529: ein Event, dessen Upsert scheitert, braucht denselben Abruf noch
+    // einmal - der syncToken dieses Kalenders ruekt deshalb nicht vor, wenn
+    // auch nur eine Seite einen Fehlschlag hatte. Der naechste Lauf liest mit
+    // dem alten Token dieselbe Antwort erneut (Upsert ist idempotent) und
+    // bekommt damit auch das vorher gescheiterte Event wieder.
+    let hadFailure = false;
 
     do {
       // singleEvents:false liefert eine Serie als EINEN Master mit ihrer RRULE
@@ -126,13 +132,18 @@ async function runSync(conn, createCalendar) {
         throw err;
       }
 
-      upsertGoogleEvents(conn, response.data.items || [], calRefId, calColor, eventColorMap,
+      const { failedIds } = upsertGoogleEvents(conn, response.data.items || [], calRefId, calColor, eventColorMap,
         { fullResync: !syncToken, calTimeZone: meta?.timeZone ?? null });
+      if (failedIds.length) hadFailure = true;
       pageToken    = response.data.nextPageToken;
       newSyncToken = response.data.nextSyncToken || newSyncToken;
     } while (pageToken);
 
-    if (newSyncToken) recordSyncToken(conn, calendarId, newSyncToken);
+    if (hadFailure) {
+      log.warn(`${calendarId}: at least one event failed to save - syncToken not advanced, retrying next run.`);
+    } else if (newSyncToken) {
+      recordSyncToken(conn, calendarId, newSyncToken);
+    }
   }
 
   // --------------------------------------------------------
@@ -153,7 +164,11 @@ async function runSync(conn, createCalendar) {
   cfgSet(conn, 'google_last_sync', new Date().toISOString());
 }
 
-/** @param {Connection} conn */
+/**
+ * @param {Connection} conn
+ * @returns {{ failedIds: Array<string|undefined> }} die IDs der Events, deren
+ *   Upsert warf (#3529) - leer, wenn keiner scheiterte.
+ */
 export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOGLE_COLOR, colorMap = {}, { fullResync = false, calTimeZone = null } = {}) {
   // Auf den meldenden Kalender eingegrenzt: wird ein Event in Google von Kalender
   // A nach B verschoben, meldet A es als 'cancelled', während B es als aktiv
@@ -357,11 +372,18 @@ export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOG
     .sort((a, b) => (a.item.recurringEventId ? 1 : 0) - (b.item.recurringEventId ? 1 : 0) || a.index - b.index)
     .map((entry) => entry.item);
 
+  // #3529: wer hier scheitert, braucht die naechste Antwort noch einmal -
+  // sonst traegt runSync() den syncToken trotzdem weiter, Google liefert das
+  // Event (nur Aenderungen seit dem Token) nie wieder, und die Zeile bleibt
+  // auf Dauer veraltet oder fehlt. Gesammelt statt nur geloggt, damit der
+  // Aufrufer weiss, ob er den Token fuer DIESEN Kalender ueberhaupt setzen darf.
+  const failedIds = [];
   for (const item of ordered) {
     try {
       insertOrUpdate(item);
     } catch (err) {
       log.error(`Upsert error for event ${item?.id}:`, err.message);
+      failedIds.push(item?.id);
     }
   }
 
@@ -381,6 +403,8 @@ export function upsertGoogleEvents(conn, items, calRefId = null, calColor = GOOG
       }
     }
   }
+
+  return { failedIds };
 }
 
 /**
