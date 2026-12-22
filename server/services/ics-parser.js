@@ -9,7 +9,9 @@ import {
   nextOccurrence, matchesRRuleByday, rruleLine, parseRRule, untilInstantMs,
 } from './recurrence.js';
 import { resolveIcalColor } from '../utils/ical-color.js';
-import { hasExplicitZone, localToUTC, localToUTCOccurrence, utcToWall } from '../utils/timezone.js';
+import {
+  daysBetweenDateKeys, hasExplicitZone, localToUTC, localToUTCOccurrence, shiftDateKey, utcDateKey, utcToWall,
+} from '../utils/timezone.js';
 import { instantKey, rawOccurrenceKey } from './imported-occurrence-key.js';
 
 function unfoldLines(ics) {
@@ -510,18 +512,28 @@ function expandRRULE(vevent, windowStart, windowEnd) {
   }
   const countMatch = /;COUNT=(\d+)/i.exec(vevent.rrule);
   const maxCount   = countMatch ? parseInt(countMatch[1], 10) : null;
-  // DST-korrekte Expansion: bei bekannter TZID pro Vorkommen die lokale Wanduhrzeit
-  // des Masters neu nach UTC rechnen, statt den festen UTC-Suffix zu wiederholen
-  // (sonst driftet die Uhrzeit über die Sommer-/Winterzeit, #549). Nur für
-  // Tagtermine, deren lokales Datum == UTC-Datum ist (kein Mitternachts-Überlauf).
+  // IN DER ZONE DER SERIE RECHNEN (#549, #3145): RRULE meint Ortstage, und mit
+  // bekannter TZID laeuft die Schleife deshalb auf ihnen; jedes Vorkommen wird
+  // mit der Wanduhr des Masters nach UTC zurueckgerechnet. Liegt DTSTART in UTC
+  // auf einem anderen Tag (abends westlich, frueh morgens oestlich), lief sie
+  // bis #3145 auf UTC-Tagen: `BYDAY=MO` traf den UTC-Montag, in Chicago den
+  // Sonntagabend. Dieselbe Regel wie `lokalRechnen` in calendar-events.js.
   const wall = vevent.tzid ? utcToWall(vevent.dtstart, vevent.tzid) : null;
-  const tzAware = wall && wall.date === startDate;
-  const zonenUnsicher = !!vevent.tzid && !tzAware;
+  const seriesDay = wall ? wall.date : startDate;
+  const zonenUnsicher = !!vevent.tzid && !wall;
+  // DER SCHLUESSEL EINES VORKOMMENS BLEIBT, WIE ER WAR: an `uid__Tag` haengen
+  // Zuweisungen und Erinnerungen der gespiegelten Zeile. Ohne BYDAY traf die
+  // alte Rechnung richtig und nannte den UTC-Tag, also Ortstag plus den Abstand
+  // am DTSTART. Mit BYDAY nannte sie den gemeinten Ortstag (und legte den
+  // Termin daneben) - die Zeile behaelt ihn und rueckt nur an ihre Stelle.
+  const keyShift = wall && !/(?:^|[:;])BYDAY=/i.test(vevent.rrule)
+    ? daysBetweenDateKeys(seriesDay, startDate)
+    : 0;
   // EXDATE zählt für COUNT mit (RFC 5545: COUNT vor Exclusion), erzeugt aber
   // keine Instanz – daher innerhalb der Schleife filtern, nicht die Zählung (#513).
   //
   // WELCHES VORKOMMEN EINE ABSAGE MEINT (#2000, #2034 Schritt 5). Die Schleife
-  // laeuft bei `tzAware` auf ORTSTAGEN, der alte Schluessel einer Absage ist
+  // laeuft mit bekannter Zone auf ORTSTAGEN, der alte Schluessel einer Absage ist
   // ihr UTC-Tag: New York 19:30 im Winter liegt auf dem UTC-Folgetag, Berlin
   // 01:30 nach der Umstellung auf dem UTC-Vortag - die Absage traf nichts oder
   // den Nachbarn. Dort zaehlt deshalb der Originalstart (`exactKeys`). Sonst
@@ -529,6 +541,8 @@ function expandRRULE(vevent, windowStart, windowEnd) {
   // (UTC-Tag, Wanduhr ohne Zone, ganztaegig), und es bleibt beim Tag.
   const exactKeys = new Set();
   const exdateSet = new Set();
+  // Ein EXDATE als reines Datum nennt den Ortstag, nicht den UTC-Tag.
+  const exDays = new Set();
   const exRaws = Array.isArray(vevent.exdateRaws)
     ? vevent.exdateRaws
     : (vevent.exdates || []).map((legacy) => ({ value: null, legacy }));
@@ -541,8 +555,9 @@ function expandRRULE(vevent, windowStart, windowEnd) {
     return !!day && instantKey(localToUTCOccurrence(`${day}T${wall.time}`, vevent.tzid)) === key;
   };
   for (const raw of exRaws) {
-    const key = (tzAware && !vevent.allDay && raw.value) ? rawOccurrenceKey(raw, vevent.tzid) : null;
+    const key = (wall && !vevent.allDay && raw.value) ? rawOccurrenceKey(raw, vevent.tzid) : null;
     if (key && key.length > 10 && loopMakes(key)) exactKeys.add(key);
+    else if (wall && raw.isDate) exDays.add(raw.legacy);
     else if (raw.legacy) exdateSet.add(raw.legacy);
   }
   // UNTIL ALS ZEITPUNKT, WO ES EINER IST (#1269) - dieselbe Unterscheidung wie
@@ -550,7 +565,14 @@ function expandRRULE(vevent, windowStart, windowEnd) {
   // mitten am Schnitttag darf dessen Vorkommen nicht mehr durchlassen. Der
   // Abonnement-Pfad liest dieselben fremden Kalender wie der CalDAV-Sync.
   const untilMs = untilInstantMs(parseRRule(vevent.rrule), { tzid: vevent.tzid, toUTC: localToUTCOccurrence });
-  let current = startDate, iterations = 0;
+  // `nextOccurrence` vergleicht UNTIL als Tag. Oestlich von UTC liegt der
+  // Ortstag des letzten Vorkommens hinter dem UTC-Tag des UNTIL; mit Zeitpunkt
+  // entscheidet der Vergleich in der Schleife, der Tag bekommt Luft.
+  const stepRule = wall && untilMs !== null
+    ? vevent.rrule.replace(/UNTIL=[^;]*/i,
+      `UNTIL=${utcDateKey(new Date(untilMs + 2 * 86400000)).replace(/-/g, '')}`)
+    : vevent.rrule;
+  let current = seriesDay, iterations = 0;
   const MAX_ITER = 1500;
   let occurrence = 0;
   while (current <= windowEnd && iterations < MAX_ITER) {
@@ -563,7 +585,7 @@ function expandRRULE(vevent, windowStart, windowEnd) {
     // jeder Kandidat - `FREQ=MONTHLY;BYDAY=MO;COUNT=2` lieferte einen Termin
     // statt zwei. (Dieselbe Aufteilung wie in services/calendar-events.js.)
     if (!matchesRRuleByday(current, vevent.rrule, { utcDiffersFromLocal: zonenUnsicher })) {
-      const skip = nextOccurrence(current, vevent.rrule, { anchor: startDate, utcDiffersFromLocal: zonenUnsicher });
+      const skip = nextOccurrence(current, stepRule, { anchor: seriesDay, utcDiffersFromLocal: zonenUnsicher });
       if (!skip || skip <= current) break;
       current = skip;
       continue;
@@ -574,16 +596,18 @@ function expandRRULE(vevent, windowStart, windowEnd) {
     // vergleichen; ganztaegig oder zonenlos bleibt es beim Tag (#1269).
     const occStartAt = untilMs === null
       ? null
-      : (tzAware ? localToUTCOccurrence(`${current}T${wall.time}`, vevent.tzid) : current + timeSuffix);
+      : (wall ? localToUTCOccurrence(`${current}T${wall.time}`, vevent.tzid) : current + timeSuffix);
     if (occStartAt !== null && hasExplicitZone(occStartAt) && Date.parse(occStartAt) > untilMs) break;
 
     if (maxCount !== null && occurrence >= maxCount) break;
     occurrence++;
 
-    const occStart = current >= windowStart && !exdateSet.has(current)
-      ? (occStartAt ?? (tzAware ? localToUTCOccurrence(`${current}T${wall.time}`, vevent.tzid) : current + timeSuffix))
+    const occStart = current >= windowStart && !exDays.has(current)
+      ? (occStartAt ?? (wall ? localToUTCOccurrence(`${current}T${wall.time}`, vevent.tzid) : current + timeSuffix))
       : null;
-    if (occStart !== null && !(exactKeys.size && exactKeys.has(instantKey(occStart)))) {
+    // Die alte Form einer Ausnahme ist der UTC-Tag des Vorkommens.
+    if (occStart !== null && !exdateSet.has(wall ? occStart.slice(0, 10) : current)
+        && !(exactKeys.size && exactKeys.has(instantKey(occStart)))) {
       let occEnd = null;
       if (durationMs !== null) {
         if (vevent.allDay) {
@@ -603,15 +627,15 @@ function expandRRULE(vevent, windowStart, windowEnd) {
         }
       }
       results.push({
-        uid: `${vevent.uid}__${current}`, summary: vevent.summary,
+        uid: `${vevent.uid}__${keyShift ? shiftDateKey(current, keyShift) : current}`, summary: vevent.summary,
         description: vevent.description, location: vevent.location,
         dtstart: occStart, dtend: occEnd, rrule: null, allDay: vevent.allDay,
         color: vevent.color, status: vevent.status ?? null,
       });
     }
-    // startDate ist DTSTART und damit der Anker: ohne ihn schreibt eine
+    // seriesDay ist DTSTART und damit der Anker: ohne ihn schreibt eine
     // Klemmung in einem kurzen Monat den Tag der Serie um (#978).
-    const next = nextOccurrence(current, vevent.rrule, { anchor: startDate, utcDiffersFromLocal: zonenUnsicher });
+    const next = nextOccurrence(current, stepRule, { anchor: seriesDay, utcDiffersFromLocal: zonenUnsicher });
     if (!next || next <= current) break;
     current = next;
   }

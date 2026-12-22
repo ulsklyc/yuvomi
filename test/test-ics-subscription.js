@@ -1,5 +1,6 @@
 import { openSchemaDb } from './helpers/schema-db.js';
 import http from 'node:http';
+import { utcDateKey } from '../server/utils/timezone.js';
 import { normalizeUrl, checkSSRF, isPrivateNetworkAllowed, fetchAndParse } from '../server/services/ics-subscription.js';
 
 let passed = 0, failed = 0;
@@ -399,6 +400,58 @@ await (async () => {
       ).get(subId);
       assert(row.feed_original, 'feed_original wurde nicht nachgefüllt');
       assert(row.title === 'Lokal', `lokale Änderung ging verloren: "${row.title}"`);
+    });
+
+    // #3145: eine Abendserie stand einen Tag zu frueh. Der naechste Sync rueckt
+    // die vorhandenen Zeilen an ihren Tag, statt sie neu anzulegen - an ihnen
+    // haengen Zuweisungen und Erinnerungen.
+    await atest('Sync rueckt falsch datierte Serienzeilen an ihren Tag (#3145)', async () => {
+      const monday = new Date(Date.now() + 30 * 86400000);
+      monday.setUTCDate(monday.getUTCDate() + ((8 - monday.getUTCDay()) % 7));
+      const day = (/** @type {number} */ n) => utcDateKey(new Date(monday.getTime() + n * 86400000));
+      body = [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Google Inc//Google Calendar 70.9054//EN',
+        'BEGIN:VEVENT', 'UID:series@google.com',
+        `DTSTART;TZID=America/Chicago:${day(0).replace(/-/g, '')}T190000`,
+        `DTEND;TZID=America/Chicago:${day(0).replace(/-/g, '')}T200000`,
+        'RRULE:FREQ=WEEKLY;WKST=SU;BYDAY=MO;COUNT=2', 'SUMMARY:Practice',
+        'END:VEVENT', 'END:VCALENDAR', '',
+      ].join('\r\n');
+      const id = syncDb.prepare(`
+        INSERT INTO ics_subscriptions (name, url, color, created_by) VALUES ('Google', ?, '#123456', 1)
+      `).run(`http://127.0.0.1:${port}/cal.ics`).lastInsertRowid;
+      // So hat der Fehler die Zeile geschrieben: Schluessel Montag, Start Sonntag 19:00 Chicago.
+      const oldId = syncDb.prepare(`
+        INSERT INTO calendar_events
+          (title, start_datetime, external_calendar_id, external_source, subscription_id, created_by)
+        VALUES ('Practice', ?, ?, 'ics', ?, 1)
+      `).run(`${day(7)}T01:00:00Z`, `series@google.com__${day(7)}`, id).lastInsertRowid;
+
+      await sync(id);
+
+      const rows = syncDb.prepare(
+        'SELECT id, start_datetime, external_calendar_id AS uid FROM calendar_events WHERE subscription_id = ? ORDER BY uid'
+      ).all(id);
+      const local = rows.map((/** @type {any} */ r) => new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', hourCycle: 'h23',
+      }).format(new Date(r.start_datetime)));
+      assert(local.join(' | ') === `${day(0)}, 19 | ${day(7)}, 19`, `Ortszeiten: ${local.join(' | ')}`);
+      assert(rows[1].id === oldId && rows[1].uid === `series@google.com__${day(7)}`,
+        `die Zeile wurde ersetzt: ${JSON.stringify(rows)}`);
+      body = icsWith('Zahnarzt');
+    });
+
+    await atest('Migration 296 leert ETag und Last-Modified der Abos (#3145)', async () => {
+      const m = /** @type {any} */ (MIGRATIONS.find((/** @type {{version: number}} */ x) => x.version === 296));
+      assert(m, 'Migration 296 fehlt');
+      const id = syncDb.prepare(`
+        INSERT INTO ics_subscriptions (name, url, color, created_by, etag, last_modified)
+        VALUES ('E', 'https://x.com/e.ics', '#000000', 1, '"abc"', 'Wed, 01 Jan 2026 00:00:00 GMT')
+      `).run().lastInsertRowid;
+      syncDb.exec(m.up);
+      const row = syncDb.prepare('SELECT etag, last_modified FROM ics_subscriptions WHERE id = ?').get(id);
+      assert(row.etag === null && row.last_modified === null, JSON.stringify(row));
     });
 
     // Migration 273: Altbestand bekommt ein leeres ETag und Last-Modified, damit

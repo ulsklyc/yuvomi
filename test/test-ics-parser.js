@@ -412,5 +412,101 @@ test('expandRRULE: UNTIL als reines Datum schliesst den ganzen Tag ein (#1269)',
     `der UNTIL-Tag zaehlt noch dazu: ${occ.join()}`);
 });
 
+// #3145: Google schreibt eine Serie als `DTSTART;TZID=...` mit `BYDAY`. Die
+// Expansion lief auf UTC-Tagen, sobald DTSTART in UTC auf einem anderen Tag
+// lag - abends westlich von UTC stand die Serie einen Tag zu frueh, frueh
+// morgens oestlich einen Tag zu spaet. Gemessen wird in der Zone des Feeds:
+// Wochentag, Datum und Uhrzeit, ueber die Umstellung hinweg.
+/** @param {string} tzid @param {string} start @param {string} rrule @param {string[]} [extra] */
+function googleSeries(tzid, start, rrule, extra = []) {
+  const [ev] = parseICS([
+    'BEGIN:VCALENDAR', 'PRODID:-//Google Inc//Google Calendar 70.9054//EN', 'VERSION:2.0',
+    `X-WR-TIMEZONE:${tzid}`, 'BEGIN:VTIMEZONE', `TZID:${tzid}`, 'END:VTIMEZONE',
+    'BEGIN:VEVENT', 'UID:g@google.com', `DTSTART;TZID=${tzid}:${start}`,
+    `RRULE:${rrule}`, ...extra, 'SUMMARY:Practice', 'END:VEVENT', 'END:VCALENDAR',
+  ].join('\r\n'));
+  return ev;
+}
+/** @param {string} zone @param {string} iso */
+function wallIn(zone, iso) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: zone, weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${p.weekday} ${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
+/** @param {string} zone @param {{dtstart: string}[]} occurrences */
+function walls(zone, occurrences) {
+  return occurrences.map((o) => wallIn(zone, o.dtstart)).join(' | ');
+}
+const keys = (/** @type {{uid: string}[]} */ occurrences) => occurrences.map((o) => o.uid.split('__')[1]).join();
+
+test('expandRRULE: abends westlich von UTC bleibt die Serie an ihrem Wochentag (#3145)', () => {
+  const ev = googleSeries('America/Chicago', '20261019T190000', 'FREQ=WEEKLY;WKST=SU;BYDAY=MO;COUNT=3');
+  const occ = expandRRULE(ev, '2026-10-01', '2026-12-31');
+  assert(walls('America/Chicago', occ) === 'Mon 2026-10-19 19:00 | Mon 2026-10-26 19:00 | Mon 2026-11-02 19:00',
+    walls('America/Chicago', occ));
+  // Der Ortstag ist der Schluessel, unter dem die falsch datierte Zeile schon steht.
+  assert(keys(occ) === '2026-10-19,2026-10-26,2026-11-02', keys(occ));
+});
+
+test('expandRRULE: frueh morgens oestlich von UTC ebenso, auch das letzte vor UNTIL (#3145)', () => {
+  // UNTIL ist der Zeitpunkt des dritten Vorkommens, sein UTC-Tag der Sonntag.
+  const ev = googleSeries('Europe/Berlin', '20261019T003000', 'FREQ=WEEKLY;BYDAY=MO;UNTIL=20261101T233000Z');
+  const occ = expandRRULE(ev, '2026-10-01', '2026-12-31');
+  assert(walls('Europe/Berlin', occ) === 'Mon 2026-10-19 00:30 | Mon 2026-10-26 00:30 | Mon 2026-11-02 00:30',
+    walls('Europe/Berlin', occ));
+});
+
+test('expandRRULE: UNTIL einer Serie, deren UTC-Tag erst nach der Umstellung abweicht (#3145)', () => {
+  const ev = googleSeries('Europe/Berlin', '20260323T013000', 'FREQ=WEEKLY;BYDAY=MO;UNTIL=20260405T233000Z');
+  const occ = expandRRULE(ev, '2026-03-01', '2026-04-30');
+  assert(walls('Europe/Berlin', occ) === 'Mon 2026-03-23 01:30 | Mon 2026-03-30 01:30 | Mon 2026-04-06 01:30',
+    walls('Europe/Berlin', occ));
+});
+
+test('expandRRULE: mehrere Wochentage und ordinales BYDAY abends (#3145)', () => {
+  const two = expandRRULE(googleSeries('America/Chicago', '20261005T190000',
+    'FREQ=WEEKLY;BYDAY=MO,TU;UNTIL=20261014T000000Z'), '2026-10-01', '2026-12-31');
+  assert(walls('America/Chicago', two) === 'Mon 2026-10-05 19:00 | Tue 2026-10-06 19:00 | Mon 2026-10-12 19:00 | Tue 2026-10-13 19:00',
+    walls('America/Chicago', two));
+  const monthly = expandRRULE(googleSeries('America/Chicago', '20261012T190000',
+    'FREQ=MONTHLY;BYDAY=2MO;COUNT=2'), '2026-10-01', '2026-12-31');
+  assert(walls('America/Chicago', monthly) === 'Mon 2026-10-12 19:00 | Mon 2026-11-09 19:00',
+    walls('America/Chicago', monthly));
+});
+
+test('expandRRULE: EXDATE einer Abendserie trifft ihren Ortstag, auch als reines Datum (#3145)', () => {
+  for (const exdate of ['EXDATE;TZID=America/Chicago:20261012T190000', 'EXDATE;VALUE=DATE:20261012']) {
+    const occ = expandRRULE(googleSeries('America/Chicago', '20261005T190000',
+      'FREQ=WEEKLY;BYDAY=MO;COUNT=3', [exdate]), '2026-10-01', '2026-12-31');
+    assert(walls('America/Chicago', occ) === 'Mon 2026-10-05 19:00 | Mon 2026-10-19 19:00',
+      `${exdate}: ${walls('America/Chicago', occ)}`);
+  }
+});
+
+test('expandRRULE: eine Ausnahme nur als alter Tag zaehlt den UTC-Tag des Vorkommens (#3145)', () => {
+  // So traegt `normalizeRecurrenceOverrides` eine Ausnahme ohne Rohwert.
+  const ev = { ...googleSeries('America/Chicago', '20261005T190000', 'FREQ=WEEKLY;BYDAY=MO;COUNT=3'),
+    exdates: ['2026-10-13'], exdateRaws: [{ value: null, legacy: '2026-10-13' }] };
+  const occ = expandRRULE(ev, '2026-10-01', '2026-12-31');
+  assert(walls('America/Chicago', occ) === 'Mon 2026-10-05 19:00 | Mon 2026-10-19 19:00',
+    walls('America/Chicago', occ));
+});
+
+test('expandRRULE: ohne BYDAY bleiben Tag und Schluessel, die Uhrzeit haelt ueber die Umstellung (#3145)', () => {
+  const ev = googleSeries('America/Chicago', '20261026T190000', 'FREQ=WEEKLY;COUNT=2');
+  const occ = expandRRULE(ev, '2026-10-01', '2026-12-31');
+  assert(walls('America/Chicago', occ) === 'Mon 2026-10-26 19:00 | Mon 2026-11-02 19:00',
+    walls('America/Chicago', occ));
+  // Der UTC-Tag am DTSTART, wie die Zeilen heute heissen.
+  assert(keys(occ) === '2026-10-27,2026-11-03', keys(occ));
+  // Taeglich um 19:00 liegt mal der Folgetag, mal derselbe Tag in UTC: jeder
+  // Schluessel bleibt trotzdem einmalig.
+  const daily = expandRRULE(googleSeries('America/Chicago', '20260306T190000', 'FREQ=DAILY;COUNT=5'),
+    '2026-03-01', '2026-03-31');
+  assert(keys(daily) === '2026-03-07,2026-03-08,2026-03-09,2026-03-10,2026-03-11', keys(daily));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
