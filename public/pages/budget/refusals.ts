@@ -4,9 +4,9 @@
 
 import { reportFieldError } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Weist einen Betrag zurueck, den der Server nicht annaehme, und nennt den

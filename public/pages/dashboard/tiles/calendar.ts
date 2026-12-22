@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit-html';
 import { t, timeSuffix, formatTime, formatDayMonth } from '/i18n.js';
 import { resolveEventColor } from '/shared/event-color.ts';
-import { buildWeekStrip } from '/utils/week-strip.js';
+import { buildWeekStrip } from '/utils/week-strip.ts';
 import { relativeDateLabel } from '/utils/day-label.ts';
 import { fmtLocation } from '/utils/html.ts';
 import { safeUrl } from '/utils/safe-url.ts';

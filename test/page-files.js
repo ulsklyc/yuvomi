@@ -7,6 +7,7 @@
  * drop out of its guard without an error. `pageSourceFiles()` lists both forms, recursively,
  * and test:page-folders keeps every suite on it.
  */
+import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { join } from 'node:path';
@@ -426,4 +427,52 @@ export function settingsShellSource() {
   return [...parts.map((p) => p.head), ...parts.map((p) => p.body)]
     .join('\n')
     .replace(/^export (?!async function renderSettingsShell\b|const __test\b)/gm, '');
+}
+
+/**
+ * Functions of the router that many readers look for, one or more from each area it is cut into.
+ * routerSource() finds each exactly once: a part that leaves the text, or stands in it twice, is
+ * an error here instead of a reader that finds nothing and stays green. A count of files would
+ * not notice a cut.
+ */
+export const ROUTER_LANDMARKS = [
+  'topLevelSection', 'loadPageStyle', 'applyChosenTheme', 'importPage', 'renderError', 'initKeyboardShortcuts', 'showHelpModal', 'renderChangelog',
+  'navItems', 'sidebarNavItems', 'rebuildNavigation', 'updateNav', 'refreshModuleCounts', 'initMoreSheet', 'confirmAndLogout',
+  'initSearch', 'renderSearchResults', 'adoptPageFab', 'renderPage', 'renderAppShell', 'syncPreferencesOnce', 'forgetSessionState',
+];
+
+/** The parts of the router below public/shell/, relative to that folder, sorted; none before the cut. */
+const routerParts = () => pageSourceFiles(fileURLToPath(new URL('../public/shell/', import.meta.url))).filter((file) => file.startsWith('router/'));
+
+/** The files of the router, relative to public/: its entry, then its parts, sorted. */
+export const routerFiles = () => ['router.js', ...routerParts().map((file) => `shell/${file}`)];
+
+/**
+ * The router as one text, for the suites that read it: public/router.js and, once it is cut (phase
+ * 4, R4), its parts under public/shell/router/. As JavaScript, so a pattern written for it still
+ * matches typed code; comments stay (withoutCommentsKeepingLines() in test/source-text.js drops
+ * them). Most readers that say "this does not stand here" would go green in silence if they kept
+ * reading the entry alone. Goes with the last of them.
+ *
+ * The paths stand here in full, and the parts are listed by pageSourceFiles() instead of the
+ * collector over all of public/ (test/app-sources.js): test:text-reader-inventory reads off them
+ * what a suite reads, and every reader of the router would count as a reader of the whole app.
+ * @returns {string}
+ */
+export function routerSource() {
+  const parts = routerParts().map((file) => stripTypeScriptTypes(readFileSync(new URL(`../public/shell/${file}`, import.meta.url), 'utf8'), { mode: 'strip' }));
+  return joinRouterParts([readFileSync(new URL('../public/router.js', import.meta.url), 'utf8'), ...parts]);
+}
+
+/**
+ * The parts of the router as one text, each landmark in it exactly once.
+ * @param {string[]} parts
+ * @returns {string}
+ */
+export function joinRouterParts(parts) {
+  const text = parts.join('\n');
+  const found = (/** @type {string} */ name) => [...text.matchAll(new RegExp(`^(?:export )?(?:async )?function ${name}\\(`, 'gm'))].length;
+  const lost = ROUTER_LANDMARKS.filter((name) => found(name) !== 1).map((name) => `${name} (${found(name)}x)`);
+  assert.deepEqual(lost, [], 'routerSource(): each of these functions stands in the router once');
+  return text;
 }

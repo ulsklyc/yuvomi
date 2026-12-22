@@ -2,13 +2,13 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
-import { beginRowFill, drawRowIcons, afterNextPaint } from '/utils/row-fill.js';
+import { beginRowFill, drawRowIcons, afterNextPaint } from '/utils/row-fill.ts';
 import { collapseOut, expandIn } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
+import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.ts';
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.ts';
 import { shopState, shopHooks, state } from '../state.ts';
 import { listSections } from '../model.ts';

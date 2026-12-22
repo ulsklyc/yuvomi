@@ -7,7 +7,7 @@
 
 import { html, nothing } from 'lit-html';
 import type { Markup } from '/utils/lit-draw.ts';
-import { sentenceParts } from '/utils/interval-sentence.js';
+import { sentenceParts } from '/utils/interval-sentence.ts';
 
 /* DER INTERVALL-SATZ ALS LIT-ZWILLING von `intervalSentenceHtml()`
  * (utils/interval-sentence.js) fuer den Fall dieser Seite: ein Satzschluessel,

@@ -5,10 +5,10 @@ import { esc } from '/utils/html.ts';
 import { weekStartIndex, weekdayOrder } from '/shared/date.ts';
 import { bindInstantSwitch, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
-import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { wireTablist } from '/utils/tablist.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 
 // Wochenstart-Optionen; Labels aus dem bestehenden Kalender-i18n (kein neuer
 // Übersetzungsbedarf für die Wochentagsnamen).

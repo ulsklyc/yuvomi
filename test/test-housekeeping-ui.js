@@ -1044,7 +1044,7 @@ test('R17/E16: ab 1024px haengt der Zeitraum in der Titelzeile, darunter unter d
 // ---------------------------------------------------------------------------
 
 test('R20: ohne Betragsrecht keine Euro-Zeile, kein Zahlungsdiagramm, keine Lohnangabe - die Zeiten bleiben', async () => {
-  const perms = await import('../public/permissions.js');
+  const perms = await import('../public/permissions.ts');
   // So kommt ein neues Kind an: Modul nur lesen, Betraege aus - und der Server
   // schickt die Felder als null (test-child-start-permissions.js).
   perms.setPermissions({ admin: false, modules: { housekeeping: 'read' }, widgets: {}, capabilities: { housekeeping_view_amounts: 'none' } });
@@ -1156,7 +1156,7 @@ function canonical(markup) {
 // renderPageColumns() (ohne Spur, `rail: nothing`, mit Spur) haelt test:page-columns-frame.
 
 test('Intervall-Satz-Zwilling: intervalSentenceFrame zeichnet, was intervalSentenceHtml baut', async () => {
-  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');
+  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.ts');
   const { intervalSentenceFrame } = await import('../public/pages/housekeeping/frames.ts');
   const { html } = await import('lit-html');
   // Echte Saetze mit allen drei Teilen und einem Zeichen, das maskiert werden muss.
@@ -1194,7 +1194,7 @@ test('Gesicht einer Person: das Bild traegt den Namen als alt und kein loading -
   assert.doesNotMatch(bild, /loading=/, 'das Profilbild laedt sofort, wie vorher');
   assert.equal(markupOf(hk.__avatarFace(null, 'Ana Silva')), 'AS', 'ohne Bild die Initialen');
   // Ohne Namen die Initialen des Ersatzes - wie vorher `initials(name || 'HK')`.
-  const { initials } = await import('../public/utils/initials.js');
+  const { initials } = await import('../public/utils/initials.ts');
   assert.equal(markupOf(hk.__avatarFace('', '', 'HK')), initials('HK'), 'ohne Namen die Ersatzinitialen');
 });
 

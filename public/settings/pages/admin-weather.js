@@ -10,7 +10,7 @@ import {
   reportMissingWeatherPlace,
   weatherLocationFieldsHtml,
 } from '/settings/weather-location.ts';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 
 /**
  * Haushalts-Standardstandort für das Wetter-Widget. Lag bis zum IA-Umbau in

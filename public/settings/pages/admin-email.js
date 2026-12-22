@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { createInlineError, settingRowHtml } from '/settings/components.ts';
 import { reportFieldError, reportFieldErrors } from '/components/modal.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 
 // Dieselbe Pruefung wie server/routes/email.js (emailConfigRefusal): der
 // Server lehnt ab, die Seite sagt es schon vorher und am Feld.

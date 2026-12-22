@@ -7,8 +7,8 @@ import { closeModal } from '/components/modal.js';
 import { html, nothing } from 'lit-html';
 import { t, getLocale } from '/i18n.js';
 import { draw, type Markup } from '/utils/lit-draw.ts';
-import { maxUploadBytes } from '/utils/upload-limit.js';
-import { showToast } from '/utils/toast-show.js';
+import { maxUploadBytes } from '/utils/upload-limit.ts';
+import { showToast } from '/utils/toast-show.ts';
 import {
   buildFolderUploadPlan,
   executeFolderUploadPlan,
@@ -16,7 +16,7 @@ import {
   folderUploadOutcome,
   runRateLimitedOperation,
   supportsDirectoryUpload,
-} from '/utils/folder-upload.js';
+} from '/utils/folder-upload.ts';
 import { docState, state } from '../state.ts';
 import { errorText, stillShown, PageProblem, readFileAsDataUrl, isSelectedFolderGone } from '../common.ts';
 import { loadFolders, loadDocuments } from '../data.ts';

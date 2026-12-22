@@ -30,7 +30,7 @@ export const NUTRITION_VISIBILITIES = ['private', 'all'];
 /** Status of a dose-log entry. */
 export const LOG_STATUS = ['taken', 'skipped', 'pending'];
 
-/** Flag of a lab result against its reference range (the page keeps its own in public/utils/health-labs.js). */
+/** Flag of a lab result against its reference range (the page keeps its own in public/utils/health-labs.ts). */
 export const LAB_FLAGS = ['low', 'normal', 'high'];
 
 /** Kind of a preventive-care type. */

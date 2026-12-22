@@ -50,7 +50,7 @@ function differsIn(existing, payload, fields) {
  * Datum, damit Sortierung, naechster Geburtstag und Erinnerung dieselbe Spalte
  * lesen; `year_unknown` sagt, dass dieses Jahr nur Platzhalter ist. 2000 ist ein
  * Schaltjahr, der 29.02. bleibt gueltig - wie beim Namenstag (`2000-MM-DD`).
- * Spiegel im Browser: YEAR_UNKNOWN_PLACEHOLDER in public/utils/vcard.js.
+ * Spiegel im Browser: YEAR_UNKNOWN_PLACEHOLDER in public/utils/vcard.ts.
  */
 const YEAR_UNKNOWN_PLACEHOLDER = 2000;
 

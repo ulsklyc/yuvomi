@@ -30,7 +30,7 @@
  * Ausfuehren: keine eigene Suite - Helfer der Schichtplan-Suiten; sie laufen
  * mit test/test-browser-loader.mjs.
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { registerNavigation } from '../public/shell/navigation.ts';
 import { installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
 

@@ -20,7 +20,7 @@
  */
 
 import { api } from '/api.js';
-import { withChosenPeople } from '/utils/people-picker.js';
+import { withChosenPeople } from '/utils/people-picker.ts';
 
 export type FamilyUser = { id: number; display_name: string };
 

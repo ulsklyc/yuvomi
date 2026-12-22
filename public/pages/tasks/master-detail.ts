@@ -3,12 +3,12 @@
  */
 
 import { html } from 'lit-html';
-import { flushRowFill } from '/utils/row-fill.js';
+import { flushRowFill } from '/utils/row-fill.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
 import { mountMasterDetail, releaseAddressOnClose } from '/utils/master-detail.ts';
-import { normalizeTagList } from '/utils/task-fields.js';
-import { showToast } from '/utils/toast-show.js';
+import { normalizeTagList } from '/utils/task-fields.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { openTaskDetail } from '/components/task-detail.js';
 import { taskState, state } from './state.ts';
 import { readOnly } from './access.ts';

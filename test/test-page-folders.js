@@ -17,7 +17,9 @@ import assert from 'node:assert/strict';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pageEntries, pageSourceFiles, pagesInBothForms } from './page-files.js';
+import {
+  pageEntries, pageSourceFiles, pagesInBothForms, joinRouterParts, ROUTER_LANDMARKS, routerFiles, routerSource,
+} from './page-files.js';
 import { baselineOf, project, run } from './lint-harness.js';
 import { tempDir } from './tmp-dir.js';
 
@@ -143,4 +145,15 @@ test('a page folder is reached only through its index.ts, a hard rule (phase 4, 
     assert.match(r.out, /Hard rules[\s\S]*public\/pages\/flat2\.js\s+depcruise\/page-private\s+1/);
     assert.match(r.out, /Hard rules[\s\S]*public\/pages\/tasks\/board\.ts\s+depcruise\/page-private-across\s+1/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('routerSource() reads the entry of the router and its parts, and names a function that left the text or stands in it twice', () => {
+  assert.equal(routerFiles()[0], 'router.js', 'the entry comes first');
+  assert.ok(routerFiles().slice(1).every((file) => file.startsWith('shell/router/')), 'then the parts, nothing else');
+  assert.ok(routerSource().length > 100_000, 'the whole router');
+
+  const parts = ROUTER_LANDMARKS.map((name) => `function ${name}() {}`);
+  assert.equal(joinRouterParts(parts), parts.join('\n'));
+  assert.throws(() => joinRouterParts(parts.slice(1)), new RegExp(`${ROUTER_LANDMARKS[0]} \\(0x\\)`));
+  assert.throws(() => joinRouterParts([...parts, `export async function ${ROUTER_LANDMARKS[1]}() {}`]), new RegExp(`${ROUTER_LANDMARKS[1]} \\(2x\\)`));
 });

@@ -18,7 +18,7 @@ import {
   getPwaInstallState,
   onPwaInstallStateChanged,
   promptPwaInstall,
-} from '/utils/pwa-install.js';
+} from '/utils/pwa-install.ts';
 
 /**
  * DER ZUSTAND, AN DEM DER NACHLAUF HAENGT.

@@ -297,7 +297,7 @@ const STORAGE_REDOS_SELECTORS = [
   { selector: 'Literal[regex.pattern=/(\\\\\\/|-)\\+\\$/]', message: STORAGE_REDOS },
 ];
 // UPLOAD-LIMIT (test-upload-limit.js): the upload limit comes from MAX_UPLOAD_MB
-// (server/utils/upload-limit.js, public/utils/upload-limit.js); a `5 * 1024 * 1024` of its own
+// (server/utils/upload-limit.js, public/utils/upload-limit.ts); a `5 * 1024 * 1024` of its own
 // bypasses it, and a message with a fixed megabyte number tells another limit than the
 // server takes. The numbers that limit something else stand as exceptions.
 const UPLOAD_LIMIT = 'UPLOAD-LIMIT: the upload limit comes from MAX_UPLOAD_MB (utils/upload-limit.js); a 5 * 1024 * 1024 of its own or a fixed megabyte number in a message tells another limit than the server takes.';
@@ -675,7 +675,7 @@ export function exceptions(senders) {
     { files: ['server/services/account-state.js', 'server/services/user-removal.js'], off: ['account-active'] },
     { files: ['server/utils/caldav-client.js'], off: ['caldav-client'] },
     // What limits something else than an upload, and the two homes of the limit.
-    { files: ['server/mcp/tools.js', 'server/services/subscription-logo.js', 'server/utils/upload-limit.js', 'public/utils/upload-limit.js', 'public/utils/avatar-crop.ts', 'server/routes/backup.js'], off: ['upload-limit'] },
+    { files: ['server/mcp/tools.js', 'server/services/subscription-logo.js', 'server/utils/upload-limit.js', 'public/utils/upload-limit.ts', 'public/utils/avatar-crop.ts', 'server/routes/backup.js'], off: ['upload-limit'] },
     { files: [CHANNEL_DELIVERY], off: ['channel-send'] },
     { files: senders, off: ['push-send-user'] },
     { files: [PUSH_SERVICE], off: ['push-send-user', 'push-send-web'] },

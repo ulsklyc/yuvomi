@@ -15,7 +15,7 @@ import { reportError } from './errors.ts';
 import { renderAll } from './views/frame.ts';
 import { renderDocuments, filteredDocuments } from './views/list.ts';
 import { syncToolsMenu } from './views/tools-menu.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Auswahl-Modus (opt-in Bulk) — folgt der Kontakte-Grammatik

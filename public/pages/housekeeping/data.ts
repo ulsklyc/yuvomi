@@ -6,8 +6,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { todayKey } from '/shared/date.ts';
-import { errorSentence, loadErrorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
+import { errorSentence, loadErrorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { state, housekeepingState, housekeepingHooks } from './state.ts';
 import { localDayParams } from './common.ts';
 import type { HousekeepingTask, VisitReport } from './types.ts';

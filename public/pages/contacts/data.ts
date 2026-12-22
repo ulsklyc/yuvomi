@@ -4,7 +4,7 @@
 
 import type { Contact } from './types.ts';
 import { api } from '/api.js';
-import { countryFromRegion } from '/utils/phone.js';
+import { countryFromRegion } from '/utils/phone.ts';
 import { state } from './state.ts';
 import { byName, catSortIndex } from './common.ts';
 

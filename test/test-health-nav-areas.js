@@ -696,7 +696,7 @@ test('2c-5: der Befunddialog traegt den Bestand; Bearbeiten markiert die Zeile, 
 // (lit-html setzt gebundene Attribute nach den festen; der Browser und der
 // Golden Master lesen sie ungeordnet), Leerraum zwischen Elementen auch nicht.
 test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dasselbe wie utils/form-row.js', async () => {
-  const { formRowsHtml, formRowHtml, formCompositeHtml } = await import('../public/utils/form-row.js');
+  const { formRowsHtml, formRowHtml, formCompositeHtml } = await import('../public/utils/form-row.ts');
   const { formRowsTemplate, formRowTemplate, formCompositeTemplate } = await import('../public/pages/health/form-rows.ts');
   const { foreign } = await import('../public/utils/lit-draw.ts');
   const { REQUIRED_MARK } = await import('../public/utils/html.ts');
