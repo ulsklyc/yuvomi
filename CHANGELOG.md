@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Successful response" before, so `data`, `products`, `locations` and `categories` could not be
   validated against the document - the pantry page's golden master (#3348) had to check its stub
   against a live response instead of the spec.
+- **A failed automatic backup now tells the administrators** (#2519). When the nightly backup
+  does not run, every administrator who has push notifications on gets one pointing at Settings >
+  Household > Backup and restore, where the backup card shows the reason. Until now the failure
+  was silent and only visible to someone who happened to open that page. The notification itself
+  carries no technical text, two failed nights replace one notification instead of stacking up,
+  and a backup started by hand sends none. A successful run afterwards clears the warning.
 - **A task's due date goes in one step, and its reminders go with it.** The task read view
   has a "Remove due date" entry in its "More" menu, and the edit dialog a "Remove due date"
   button under date and time; both clear date and time together, with the countdown flag. When
