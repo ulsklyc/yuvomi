@@ -723,6 +723,8 @@ function openCalDAVAccountModal(container, user, account) {
   openModal({
     title: isEdit ? t('settings.caldavEditAccount') : t('settings.caldavAddAccount'),
     size: 'sm',
+    // Kanon: `initialFocus: 'edit'` an jedem Dialog, der auch bearbeitet (R23 D13).
+    initialFocus: 'edit',
     content: `
       <form id="caldav-account-form" novalidate autocomplete="off">
         ${/* DER DIALOG SPRICHT DENSELBEN DIALEKT (R19, B7): Zeilen im Traeger,

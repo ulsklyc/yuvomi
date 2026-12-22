@@ -4865,7 +4865,7 @@ test('#1997: Synchronisation und Kalender-Abo schliessen nur mit dem Kontext von
   };
   const ABO = { id: 4, name: 'Feiertage', color: '#123456', shared: 0, default_assignee_user_id: null };
   const WEGE = [
-    ['CalDAV-Konto anlegen', () => dialog(() => { syncCalendar.bindCalDAVAddButton(container, { role: 'admin' }); klicks.click(); }, '#caldav-add-form:submit', {
+    ['CalDAV-Konto anlegen', () => dialog(() => { syncCalendar.bindCalDAVAddButton(container, { role: 'admin' }); klicks.click(); }, '#caldav-account-form:submit', {
       '#caldav-name': { value: 'Kalender' }, '#caldav-url': { value: 'https://dav.example' },
       '#caldav-username': { value: 'ada' }, '#caldav-password': { value: 'test-passwort' },
     })],
