@@ -3764,7 +3764,8 @@
         "ssoOnlyHint": "Die Anmeldung an diesem Haushalt läuft ausschließlich über Single Sign-On.",
         "guestPasswordLogin": "Als Gast mit Passwort anmelden",
         "accountCannotSignIn": "Dieses Konto kann sich nicht anmelden. Wende dich an die Administration deines Haushalts.",
-        "invalidCredentialsAskAdmin": "Ungültige Anmeldedaten. Passwort vergessen? Die Administration deines Haushalts kann ein neues setzen."
+        "invalidCredentialsAskAdmin": "Ungültige Anmeldedaten. Passwort vergessen? Die Administration deines Haushalts kann ein neues setzen.",
+        "pairWallTablet": "Dieses Gerät als Wandtablett koppeln"
     },
     "setup": {
         "title": "Willkommen bei Yuvomi",

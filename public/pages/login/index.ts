@@ -137,6 +137,9 @@ export async function render(container: HTMLElement): Promise<void> {
           <button type="button" class="btn btn--secondary auth-form__submit" id="passkey-login" disabled>${t('passkeys.signIn')}</button>
           ${foreign(authErrorHtml('passkey-login-error'))}
         </div>` : nothing}
+        <p class="auth-card__pair">
+          <a href="/pair" data-link>${t('login.pairWallTablet')}</a>
+        </p>
       </div>
       <p class="auth-version" id="auth-version"></p>
     </main>

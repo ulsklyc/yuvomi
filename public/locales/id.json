@@ -3764,7 +3764,8 @@
         "ssoOnlyHint": "Masuk ke rumah tangga ini hanya melalui SSO.",
         "guestPasswordLogin": "Masuk tamu dengan kata sandi",
         "accountCannotSignIn": "Akun ini tidak dapat masuk. Silakan hubungi administrator rumah tangga Anda.",
-        "invalidCredentialsAskAdmin": "Kredensial tidak valid. Lupa kata sandi? Administrator rumah tangga Anda dapat menetapkan yang baru."
+        "invalidCredentialsAskAdmin": "Kredensial tidak valid. Lupa kata sandi? Administrator rumah tangga Anda dapat menetapkan yang baru.",
+        "pairWallTablet": "Pasangkan perangkat ini sebagai tablet dinding"
     },
     "setup": {
         "title": "Selamat datang di Yuvomi",
