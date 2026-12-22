@@ -2923,12 +2923,112 @@
  * fitMonthDayCells() als `--lanes-shown`; ein Band darueber faellt mit
  * `is-clipped` und zaehlt ins „+N". Die Schicht nimmt keine Zeiger an, nur
  * ihre Baender - ein Klick daneben trifft die Zelle darunter. */
-.month-grid {
-  --month-band-h: calc(var(--text-xs) * 1.4 + 2 * var(--cal-chip-pad-block));
+.allday-event--marker {
+  font-size: var(--text-2xs);
+  line-height: 1.3;
+  padding-block: 0;
+  min-height: 0;
+  margin-bottom: var(--space-px);
+  border-inline-start-width: var(--space-0h);
+  background: color-mix(in srgb, var(--ev-color) var(--tint-wash), var(--color-surface-work));
 }
 
-.month-grid__row--bands {
+.allday-event--marker .cal-chip__assigned {
+  display: none;
+}
+
+.month-grid {
+  --month-band-h: calc(var(--text-xs) * 1.4 + 2 * var(--cal-chip-pad-block));
+  --month-marker-h: var(--space-1h);
+}
+
+.month-grid__row--bands,
+.month-grid__row--markers {
   position: relative;
+}
+
+.month-markers {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: var(--month-marker-h);
+  column-gap: var(--space-px);
+  row-gap: var(--space-0h);
+  align-content: start;
+  padding-top: calc(2 * var(--space-1) + var(--space-6));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.month-markers > .cal-marker-band {
+  --band-ms: var(--space-1);
+  --band-me: var(--space-1);
+  min-width: 0;
+  height: var(--month-marker-h);
+  margin-block: 0;
+  margin-inline: var(--band-ms) var(--band-me);
+  border-radius: var(--radius-full);
+  background: var(--ev-color);
+  box-shadow: inset 0 0 0 var(--space-px) var(--color-text-tertiary);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.month-markers > .cal-band--before {
+  --band-ms: 0px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.month-markers > .cal-band--after {
+  --band-me: 0px;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.month-markers > .cal-band--outside {
+  --band-in: var(--ev-color);
+  --band-out: color-mix(in srgb, var(--ev-color) var(--tint-raised), var(--color-surface-work));
+  --band-col: calc((100% + var(--band-ms) + var(--band-me) + var(--space-px)) / var(--band-span));
+  --band-a: calc(var(--band-out-start) * var(--band-col) - var(--space-px) / 2 - var(--band-ms));
+  --band-b: calc((var(--band-span) - var(--band-out-end)) * var(--band-col) - var(--space-px) / 2 - var(--band-ms));
+  background: linear-gradient(to var(--band-to, right),
+    var(--band-out) var(--band-a), var(--band-in) var(--band-a),
+    var(--band-in) var(--band-b), var(--band-out) var(--band-b));
+  background-origin: border-box;
+}
+
+[dir="rtl"] .month-markers > .cal-band--outside {
+  --band-to: left;
+}
+
+@media (hover: hover) {
+  .month-markers > .cal-marker-band:hover {
+    filter: brightness(0.92);
+  }
+}
+
+.month-day__marker-lanes {
+  height: calc(var(--marker-lanes) * (var(--month-marker-h) + var(--space-0h)));
+}
+
+.month-day__markers {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0h);
+  margin-inline: var(--space-0h);
+  margin-bottom: var(--space-0h);
+}
+
+.month-day__marker-line {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--ev-color);
+  box-shadow: inset 0 0 0 var(--space-px) var(--color-text-tertiary);
 }
 
 .month-bands {
@@ -2941,7 +3041,7 @@
   column-gap: var(--space-px);
   row-gap: var(--space-0h);
   align-content: start;
-  padding-top: calc(2 * var(--space-1) + var(--space-6));
+  padding-top: calc(2 * var(--space-1) + var(--space-6) + var(--marker-lanes, 0) * (var(--month-marker-h) + var(--space-0h)));
   overflow: hidden;
   pointer-events: none;
 }

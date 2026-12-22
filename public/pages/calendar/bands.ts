@@ -28,6 +28,10 @@ import type { CalendarEvent } from './state.ts';
  * UND ganztaegig oder mindestens 24 Stunden. Ein kurzer Nachttermin
  * (22:00-01:30) bleibt an beiden Tagen ein eigener Eintrag (#1313).
  */
+export function isMarkerEvent(ev: CalendarEvent | null | undefined): boolean {
+  return Boolean(ev?.is_marker);
+}
+
 export function isBandEvent(ev: CalendarEvent): boolean {
   return Boolean(ev?.start_datetime) && isMultiDayEvent(ev) && isAllDayLike(ev);
 }
@@ -110,12 +114,12 @@ export function spokenDateSpan(fromKey: string, toKey: string): string {
  * frei. `events` sind die Termin-OBJEKTE der Baender - die Zelle laesst sie aus
  * ihren Chips weg, zaehlt und nennt sie aber weiter.
  */
-export function bandSegments(days: string[], eventsFor: (dateStr: string) => CalendarEvent[] = eventsOnDay) {
+function packSegments(days: string[], eventsFor: (dateStr: string) => CalendarEvent[], include: (ev: CalendarEvent) => boolean) {
   const rowStart = days[0];
   const rowEnd = days[days.length - 1];
   const events = new Set<CalendarEvent>();
   for (const day of days) {
-    for (const ev of eventsFor(day)) if (isBandEvent(ev)) events.add(ev);
+    for (const ev of eventsFor(day)) if (include(ev)) events.add(ev);
   }
   const entries = [...events].map((ev) => {
     const startKey = localDate(ev.start_datetime);
@@ -135,6 +139,14 @@ export function bandSegments(days: string[], eventsFor: (dateStr: string) => Cal
   const depth = days.map((_, col) => bands.reduce(
     (max, band) => (band.first <= col && col <= band.last ? Math.max(max, band.lane + 1) : max), 0));
   return { bands, laneCount, depth, events };
+}
+
+export function bandSegments(days: string[], eventsFor: (dateStr: string) => CalendarEvent[] = eventsOnDay) {
+  return packSegments(days, eventsFor, (ev) => isBandEvent(ev) && !isMarkerEvent(ev));
+}
+
+export function markerBandSegments(days: string[], eventsFor: (dateStr: string) => CalendarEvent[] = eventsOnDay) {
+  return packSegments(days, eventsFor, (ev) => Boolean(ev?.start_datetime) && isMarkerEvent(ev));
 }
 
 /**

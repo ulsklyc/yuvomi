@@ -354,10 +354,10 @@ function registerEventCreateRoute(router: any) {
            attachment_name, attachment_mime, attachment_size, attachment_data, attachment_document_id,
            target_caldav_account_id, target_caldav_calendar_url, target_google_calendar_id,
            target_outlook_account_id, target_outlook_calendar_id, visibility,
-           countdown, local_calendar_id, series_authored)
+           countdown, is_marker, local_calendar_id, series_authored)
         -- series_authored = 1: Start und Regel stammen aus Yuvomi und bleiben
         -- es, auch wenn der Upload die Zeile zum Spiegel macht (#1935).
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
       `).run(
           vTitle.value, vDesc.value,
           vStart.value, vEnd.value,
@@ -376,6 +376,7 @@ function registerEventCreateRoute(router: any) {
           vOutlook.value.calendarId,
           normalizeVisibility(req.body.visibility),
           req.body.countdown ? 1 : 0,
+          req.body.is_marker ? 1 : 0,
           vLocalCalendar.value
         );
         setEventAssignments(db.get(), result.lastInsertRowid, userIds, {
@@ -940,6 +941,7 @@ function applyEventUpdate(
             -- das PUT eines Clients, der das Feld nicht kennt (Modul, ältere
             -- App), darf eine gesetzte Markierung nicht stillschweigend löschen.
             countdown       = ?,
+            is_marker       = ?,
             user_modified   = ?,
             color_modified  = ?,
             -- Wer Start oder Regel hier aendert, hat sie ab jetzt verfasst
@@ -972,6 +974,7 @@ function applyEventUpdate(
       ? normalizeVisibility(req.body.visibility, stored.visibility)
       : stored.visibility,
     req.body.countdown !== undefined ? (req.body.countdown ? 1 : 0) : stored.countdown,
+    req.body.is_marker !== undefined ? (req.body.is_marker ? 1 : 0) : stored.is_marker,
     stored.external_source !== 'local' ? 1 : stored.user_modified,
     colorChanged ? 1 : stored.color_modified,
     fresh.seriesAuthoredHere ? 1 : 0,
@@ -1055,6 +1058,7 @@ function seriesChangesFor(input: EventUpdateInput, colorTouched: boolean, v: any
     seriesChanges.visibility = normalizeVisibility(req.body.visibility, row.visibility);
   }
   if (req.body.countdown !== undefined) seriesChanges.countdown = req.body.countdown ? 1 : 0;
+  if (req.body.is_marker !== undefined) seriesChanges.is_marker = req.body.is_marker ? 1 : 0;
   return seriesChanges;
 }
 

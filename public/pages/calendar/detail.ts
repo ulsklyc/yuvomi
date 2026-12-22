@@ -346,6 +346,7 @@ export function renderEventDetail(ev: CalendarEventDetail, reminders: CalendarRe
     // wäre ein Feld, das die Leseansicht erklärt statt sie zu beantworten. Die
     // Detailansicht lässt leere Werte ohnehin weg.
     { icon: 'hourglass', label: t('dashboard.countdownTitle'), value: ev.countdown ? t('calendar.countdownDetail') : '' },
+    { icon: 'minus', label: t('calendar.markerLabel'), value: ev.is_marker ? t('calendar.markerDetail') : '' },
     {
       icon: 'align-left',
       label: t('calendar.descriptionLabel'),

@@ -318,7 +318,7 @@ test('migration 194 adds nullable metadata and the parent/start lookup index', (
 test('override fields use the closed canonical vocabulary and reject malformed metadata', () => {
   assert.deepEqual(OVERRIDE_FIELDS, [
     'title', 'description', 'start_datetime', 'end_datetime', 'all_day', 'location', 'color', 'icon',
-    'assignments', 'visibility', 'countdown', 'attachment', 'reminders',
+    'assignments', 'visibility', 'countdown', 'is_marker', 'attachment', 'reminders',
   ]);
   assert.deepEqual(parseOverrideFields('["location", "title", "location"]'), ['location', 'title']);
 

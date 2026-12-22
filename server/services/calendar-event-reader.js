@@ -31,7 +31,7 @@ import { sqlInList } from '../utils/sql-in-list.ts';
 export const RESOLVER_EVENT_COLUMNS = Object.freeze([
   'id', 'title', 'description', 'start_datetime', 'end_datetime', 'all_day',
   'location', 'color', 'icon', 'assigned_to', 'created_by', 'external_source',
-  'recurrence_rule', 'visibility', 'countdown', 'attachment_name',
+  'recurrence_rule', 'visibility', 'countdown', 'is_marker', 'attachment_name',
   'attachment_mime', 'attachment_size', 'attachment_document_id', 'tzid',
   'recurrence_parent_id', 'recurrence_id', 'overridden_fields',
   // Die Absage des Anbieters (#2499): der Kalender zeigt den Termin

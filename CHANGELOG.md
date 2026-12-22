@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Calendar marker events for longer periods** (#2501). Any event now has a "Show as marker" switch under More settings in the event form (`is_marker` on `calendar_events`, migration v296). In the desktop month view, marker events render as thin bands above regular bands and do not count toward "+N"; on phones they draw as one slim line per day; in the week all-day row they render thinner without avatar stacks. The flag stays local to Yuvomi, is preserved across provider re-syncs, and is not mapped to `TRANSP:TRANSPARENT`.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added

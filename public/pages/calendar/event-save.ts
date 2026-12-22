@@ -310,6 +310,7 @@ export async function saveEvent(overlay: HTMLElement, mode: 'create' | 'edit', e
         : Number(overlay.querySelector<HTMLSelectElement>('#event-local-calendar')?.value) || undefined,
       visibility: overlay.querySelector<HTMLSelectElement>('#modal-visibility')?.value || 'all',
       countdown: !!overlay.querySelector<HTMLInputElement>('#modal-countdown')?.checked,
+      is_marker: !!overlay.querySelector<HTMLInputElement>('#modal-marker')?.checked,
       recurrence_rule: rrule.recurrence_rule,
       ...targets,
       ...attachmentFields(title, attachmentPayload, attachmentState),

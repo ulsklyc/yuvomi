@@ -217,7 +217,7 @@ function validateOccurrenceMutationBody(
     if (result.error) errors.push('recurrence_rule is invalid.');
     else values.recurrence_rule = result.value;
   }
-  for (const field of ['all_day', 'countdown', 'visibility']) {
+  for (const field of ['all_day', 'countdown', 'is_marker', 'visibility']) {
     if (Object.hasOwn(body, field)) values[field] = body[field];
   }
   const assignments = validateOccurrenceAssignments(database, body.assigned_to);
@@ -413,7 +413,7 @@ function followingChanges(body: any, validated: any, targets: ReturnType<typeof 
   const changes: Record<string, any> = {};
   for (const field of [
     'title', 'description', 'start_datetime', 'end_datetime', 'all_day',
-    'location', 'color', 'visibility', 'countdown', 'recurrence_rule',
+    'location', 'color', 'visibility', 'countdown', 'is_marker', 'recurrence_rule',
     'local_calendar_id',
   ]) {
     if (Object.hasOwn(body, field)) {
@@ -479,7 +479,7 @@ function registerOccurrenceUpdateRoute(router: any) {
       const changes: Record<string, any> = {};
       for (const field of [
         'title', 'description', 'start_datetime', 'end_datetime', 'all_day',
-        'location', 'color', 'visibility', 'countdown',
+        'location', 'color', 'visibility', 'countdown', 'is_marker',
       ]) {
         if (Object.hasOwn(req.body, field)) {
           changes[field] = validated[field];
