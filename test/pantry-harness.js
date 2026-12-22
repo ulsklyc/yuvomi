@@ -178,12 +178,17 @@ export async function renderPantry({
       const row = at(selector);
       const target = at(from);
       const touch = (/** @type {string} */ type, /** @type {number} */ x) => row.dispatchEvent(/** @type {any} */ ({
-        type, target, bubbles: false, touches: [{ clientX: x, clientY: 300 }], preventDefault() {},
+        // Wie der Browser: beim Loslassen liegt der Finger nicht mehr in `touches`.
+        type, target, bubbles: false, touches: type === 'touchend' ? [] : [{ clientX: x, clientY: 300 }], preventDefault() {},
       }));
       touch('touchstart', 200);
       touch('touchmove', 200 + dx / 2);
       touch('touchmove', 200 + dx);
-      if (lift) touch('touchend', 200 + dx);
+      if (lift) {
+        touch('touchend', 200 + dx);
+        // Die Loeschseite laeuft erst aus (--duration-md, ohne Tokens 200ms) und ruft dann die Aktion.
+        await new Promise((resolve) => setTimeout(resolve, 260));
+      }
       await settle(20);
     },
     /** Zeichnet den letzten Dialog in ein Panel am Dokument und ruft `onSave(panel)` wie das Modal. */

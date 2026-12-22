@@ -208,10 +208,9 @@ function drawList(host: Element, { repaint = false } = {}) {
  * die auf Zeigergeräten als Knöpfe in der Zeile stehen - zum Zeilenanfang hin
  * wischen bearbeitet, zum Zeilenende hin löscht.
  *
- * Beide federn zurück, statt hinauszufliegen: das Bearbeiten öffnet nur einen
- * Dialog und die Zeile bleibt, und das Löschen ist über den geteilten
- * Rückgängig-Weg (`scheduleUndoableDelete`) fünf Sekunden lang widerrufbar -
- * eine hinausgeflogene Karte hätte behauptet, die Sache sei erledigt.
+ * Das Bearbeiten federt zurück: es öffnet nur einen Dialog und die Zeile bleibt.
+ * Das Löschen nimmt die Zeile weg, also läuft seine Fläche zur vollen Breite
+ * (#1804); widerrufbar bleibt es fünf Sekunden (`scheduleUndoableDelete`).
  */
 export function wireBirthdaySwipe(host: Element) {
   // BEI `calendar: read` BLEIBT DIE VERDRAHTUNG AUS. Die Geste hat kein
@@ -229,6 +228,7 @@ export function wireBirthdaySwipe(host: Element) {
     card: '.birthday-item',
     trailing: ro ? null : {
       reveal: '.swipe-reveal--delete',
+      flyOut: true,
       run: (row: HTMLElement) => birthdaysHooks.deleteBirthday(Number(row.dataset.swipeId)),
     },
     leading: ro ? null : {

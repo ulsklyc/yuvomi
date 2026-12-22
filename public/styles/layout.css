@@ -11568,6 +11568,21 @@ button.btn--loading:is(:enabled, :disabled) {
   border-end-end-radius: var(--radius-md);
 }
 
+/* AUSGELOEST, UND DIE ZEILE GEHT (#1804): die Flaeche nimmt die ganze Zeile,
+ * Zeichen und Wort bleiben im selben Streifen an ihrer Kante. Ohne Transition:
+ * der Zuwachs liegt noch unter der Karte, ihre Ausfahrt deckt ihn auf. */
+.swipe-reveal--run {
+  width: 100%;
+}
+
+.swipe-reveal--leading.swipe-reveal--run {
+  padding-inline-end: calc(100% - var(--swipe-threshold));
+}
+
+.swipe-reveal--trailing.swipe-reveal--run {
+  padding-inline-start: calc(100% - var(--swipe-threshold));
+}
+
 .swipe-reveal--done   { background-color: var(--color-success); color: var(--color-ink-on-vivid); }
 .swipe-reveal--edit   { background-color: var(--color-accent);  color: var(--color-ink-on-vivid); }
 .swipe-reveal--delete { background-color: var(--color-danger);  color: var(--color-ink-on-vivid); }
