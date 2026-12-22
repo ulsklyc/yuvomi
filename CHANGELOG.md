@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A recipe has a field for the preparation** (#1751). Write one step per line in the recipe
+  form; the recipe shows it in its own section under the ingredients, and search finds it.
+  Recipes mirrored from Mealie and Tandoor take the instructions of their source after the next
+  sync. For Mealie they move there out of the notes, which now hold the description only, so a
+  meal filled in from such a recipe no longer copies the steps into its own notes. Steps you
+  keep in the notes of your own recipes stay where they are. In the API the field is
+  `preparation`; a `PUT /recipes/{id}` without it keeps the stored text.
 - **`GET /api/v1/pantry` documents its 200 answer with a schema** (#3346). It only promised
   "Successful response" before, so `data`, `products`, `locations` and `categories` could not be
   validated against the document - the pantry page's golden master (#3348) had to check its stub
@@ -148,6 +155,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **Tapping the menu entry of the page you are on scrolls to the top again.** After switching the
+  language, reordering the menu or hiding a module, it loaded the whole page anew instead; the
+  kitchen button in the phone's tab bar always did. And when an extension module was switched on
+  or off while the overview was open, a press on a task or an event there opened its card but also
+  took you away to the tasks or the calendar; the overview now stays.
 - **The page for browsers that are too old no longer throws in exactly those browsers.**
   `night-hours.js` handed `globalThis` (ES2020) to its wrapper, so a browser without it logged a
   ReferenceError on that page and the night hours stayed unset there. It now falls back to the
@@ -182,6 +194,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   second replaced the first. Now neither is saved and the app tells you to check the stock.
 - **Pantry: the cart on a product's row keeps its icon.** Tapping plus or minus on one of the
   batches of a product that is running low left an empty button there until the list was drawn again.
+- **The installer's switches show a light knob in dark mode** (#2989). The knob took the colour of
+  the card, so in dark mode it was a dark dot on a lighter track. It now stays light in both
+  themes, and the track of a switch that is on uses the same violet as in the app, so on and off
+  are told apart as clearly as there.
 - **Pantry: no double dot in front of a product's total.** With the list narrowed to one place,
   tapping plus or minus turned "1 l · 4 l in all" into "1 l · · 4 l in all" for a batch without a
   best-before date.
@@ -262,6 +278,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   type on a narrow screen, the field name, the "Show on calendar" switch and its label ran into
   each other. The row now breaks into two lines: the field name on top, the switch and the
   move and remove buttons below.
+- **Changing a calendar account that is gone says so instead of reporting a server fault**
+  (#2891). When a CalDAV or Outlook account had been removed in the meantime, or a CalDAV account
+  had no calendars, the settings showed a general connection or server error; they now name the
+  cause. For API clients: a missing account, calendar or reminder list and a refused input on
+  `/api/v1/calendar/caldav/...` and `/api/v1/calendar/outlook/...` answer 404 or 400 instead of
+  500 or 502, almost always with a `reason`; the OpenAPI document lists them.
 - **A night shift shows on both days in the calendar's time grid (#3137).** A shift that
   runs past midnight, such as 20:00 - 04:00, stopped at midnight in the week and day views and
   did not appear on the next day at all. It now runs until midnight on its first day and from
@@ -279,6 +301,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   showed the unscaled amount, and sending a cooked recipe's ingredients to the shopping list sent
   the unscaled amount too. It now reads ½ ⅓ ⅔ ¼ ¾ ⅕ ⅖ ⅗ ⅘ ⅙ ⅚ ⅐ ⅛ ⅜ ⅝ ⅞ ⅑ ⅒, written alone or after
   a whole number with or without a space, the same way it already read `1/2` and `1 1/2`.
+- **Adding or removing a passkey keeps your place in the settings.** With the keyboard or a screen
+  reader the focus jumped to the top of the page, also after a cancelled attempt. It now stays in
+  the passkey card, and the message that a passkey was added or removed is announced.
 
 ## [2.100.0] - 2026-12-13
 

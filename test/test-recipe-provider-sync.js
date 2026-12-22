@@ -147,6 +147,18 @@ test('sync(): neues mirrorFormat des Adapters → Bestandsrezept wird einmal neu
   assert.equal(second.updated, 0);
 });
 
+test('sync(): preparation des Adapters landet in recipes.preparation, bei Insert und Update (#1751)', async () => {
+  const accountId = newAccount('Zubereitung');
+  const stored = () => conn.prepare('SELECT preparation FROM recipes WHERE provider_account_id = ?').get(accountId).preparation;
+  for (const [updatedAt, preparation] of [['2026-01-01T00:00:00Z', '1. Kochen.'], ['2026-02-01T00:00:00Z', '1. Backen.'], ['2026-03-01T00:00:00Z', null]]) {
+    _setAdapterFactory(fakeAdapter([{ id: 'uuid-pie', ref: 'pie', updatedAt }], { pie: {
+      id: 'uuid-pie', updatedAt, slug: 'pie', title: 'Pie', notes: null, preparation, hasImage: false, ingredients: [],
+    } }));
+    await sync.sync();
+    assert.equal(stored(), preparation);
+  }
+});
+
 // #2558 / #2355: die Portionen des Quellrezepts landen in recipes.servings,
 // beim Anlegen wie beim Aktualisieren; faellt die Angabe beim Provider weg,
 // wird sie auch hier wieder leer.

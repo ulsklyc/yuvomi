@@ -3725,7 +3725,9 @@
         "remoteErrorStatus": "서버가 상태 {{status}}(으)로 응답했습니다.",
         "remoteErrorUnreachable": "서버에 연결할 수 없습니다. 주소와 서버가 실행 중인지 확인하세요.",
         "remoteErrorFailed": "서버 요청이 실패했습니다.",
-        "caldavErrorAccountChanged": "계정이 방금 다른 곳에서 변경되었습니다. 다시 저장해 주세요."
+        "caldavErrorAccountChanged": "계정이 방금 다른 곳에서 변경되었습니다. 다시 저장해 주세요.",
+        "caldavErrorAccountGone": "이 CalDAV 계정은 더 이상 존재하지 않습니다.",
+        "outlookErrorAccountGone": "이 Outlook 계정은 더 이상 존재하지 않습니다."
     },
     "login": {
         "tagline": "다시 오신 것을 환영합니다. 우리 집의 모든 일을 한곳에서.",
@@ -3971,6 +3973,8 @@
         "titlePlaceholder": "예: 파스타 카르보나라",
         "notesLabel": "메모",
         "notesPlaceholder": "선택 사항…",
+        "preparationLabel": "조리법",
+        "preparationPlaceholder": "한 줄에 한 단계씩",
         "urlLabel": "레시피 링크",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "재료",

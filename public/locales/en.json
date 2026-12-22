@@ -3707,7 +3707,9 @@
         "remoteErrorStatus": "The server answered with status {{status}}.",
         "remoteErrorUnreachable": "The server cannot be reached. Check the address and whether the server is running.",
         "remoteErrorFailed": "The request to the server failed.",
-        "caldavErrorAccountChanged": "The account was just changed elsewhere. Please save again."
+        "caldavErrorAccountChanged": "The account was just changed elsewhere. Please save again.",
+        "caldavErrorAccountGone": "This CalDAV account no longer exists.",
+        "outlookErrorAccountGone": "This Outlook account no longer exists."
     },
     "login": {
         "tagline": "Welcome back. Your home in one place.",
@@ -3952,6 +3954,8 @@
         "titlePlaceholder": "e.g. Pasta Carbonara",
         "notesLabel": "Notes",
         "notesPlaceholder": "Optional...",
+        "preparationLabel": "Preparation",
+        "preparationPlaceholder": "One step per line",
         "urlLabel": "Recipe link",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredients",
