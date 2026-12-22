@@ -59,7 +59,7 @@ test('insecure or unsupported browsers do not advertise passkey support', () => 
  * @returns {Record<string,any>}
  */
 function node(extra = {}) {
-  return { disabled:false, value:'', handlers:{}, addEventListener(/** @type {string} */ type, /** @type {any} */ fn) { this.handlers[type] = fn; }, ...extra };
+  return { disabled:false, value:'', handlers:{}, focus() {}, addEventListener(/** @type {string} */ type, /** @type {any} */ fn) { this.handlers[type] = fn; }, ...extra };
 }
 async function inlineFixture() {
   browser.HTMLElement ??= class {};

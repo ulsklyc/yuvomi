@@ -31,7 +31,8 @@
  * taken after the last step settled. A selector that matches nothing fails
  * the state instead of drawing the page without its dialog. A step
  * `{ select, value }` chooses that option of a select, as a user does (`input` and
- * `change` follow); a value the select does not offer fails the state.
+ * `change` follow); a value the select does not offer fails the state. A step
+ * `{ fill, value }` puts the text into a field (`input` follows).
  *
  * ICONS. The harness document does not load Lucide: a page draws its placeholders
  * (`<i data-lucide>`), and no master moves with the icon file. A state whose part asks
@@ -182,11 +183,15 @@ function cookiesOf(role) {
  * @returns {string | null} what the step missed, or null
  */
 function takeStep(step) {
-  const selector = typeof step === 'string' ? step : step.select;
+  const selector = typeof step === 'string' ? step : 'fill' in step ? step.fill : step.select;
   const el = /** @type {HTMLElement | null} */ (document.querySelector(selector));
   if (!el) return 'no element';
   if (typeof step === 'string') {
     el.click();
+  } else if ('fill' in step) {
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return 'no field';
+    el.value = step.value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
   } else {
     if (!(el instanceof HTMLSelectElement)) return 'no select';
     if (![...el.options].some((o) => o.value === step.value && !o.disabled)) return 'no such option';
@@ -623,7 +628,7 @@ test('settled: a finite animation is waited for, with what its end draws; an end
   }
 });
 
-test('a step chooses an option of a select as a user does, and names what it misses', { skip: !SHARED }, async () => {
+test('a step chooses an option of a select or fills a field as a user does, and names what it misses', { skip: !SHARED }, async () => {
   const context = await browser.createBrowserContext();
   try {
     const { page } = await openComponentPage(
@@ -633,13 +638,16 @@ test('a step chooses an option of a select as a user does, and names what it mis
     await page.evaluate(`(() => {
       window.__seen = [];
       const root = document.getElementById('component-root');
-      root.insertAdjacentHTML('beforeend', '<select id="s"><option value="1">One</option><option value="2">Two</option><option value="3" disabled>Three</option></select><button id="b">B</button>');
+      root.insertAdjacentHTML('beforeend', '<select id="s"><option value="1">One</option><option value="2">Two</option><option value="3" disabled>Three</option></select><button id="b">B</button><input id="i" value="old">');
       for (const type of ['input', 'change', 'click']) root.addEventListener(type, (e) => window.__seen.push(type + ' ' + e.target.id + ' ' + e.target.value));
     })()`);
     const take = (/** @type {import('./page-golden-pages.js').Step} */ step) => page.evaluate(`(${takeStep.toString()})(${JSON.stringify(step)})`);
     assert.equal(await take({ select: '#s', value: '2' }), null);
     assert.equal(await take('#b'), null);
     assert.deepEqual(await page.evaluate('window.__seen'), ['input s 2', 'change s 2', 'click b ']);
+    assert.equal(await take({ fill: '#i', value: 'new' }), null);
+    assert.deepEqual(await page.evaluate('window.__seen.slice(3)'), ['input i new']);
+    assert.equal(await take({ fill: '#b', value: 'new' }), 'no field');
     assert.equal(await take({ select: '#s', value: '9' }), 'no such option');
     assert.equal(await take({ select: '#s', value: '3' }), 'no such option', 'a disabled option is no choice of a user');
     assert.equal(await take({ select: '#b', value: '2' }), 'no select');

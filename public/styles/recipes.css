@@ -492,6 +492,23 @@ button.recipe-detail__ingredient-match:hover {
   justify-self: start;
 }
 
+/* Die Zubereitung (#1751) ist Inhalt wie die Zutaten, deshalb Primaertext.
+ * Ein Schritt je Zeile: die Zeilen des Textes bleiben, und die Zeile bleibt
+ * auch in der breiten Spalte lesbar kurz. */
+.recipe-detail__preparation {
+  margin: 0;
+  max-width: 65ch;
+  font-size: var(--type-body);
+  line-height: var(--line-height-relaxed);
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
 .recipe-detail__notes {
   margin: 0;
   font-size: var(--type-body);
