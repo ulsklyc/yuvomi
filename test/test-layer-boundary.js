@@ -22,15 +22,15 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
-import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { parse } from 'acorn';
 import { SHARED_DIR, SHARED_MODULES } from '../.dependency-cruiser.mjs';
 import { eachRule } from './css-rules.js';
 import { withoutHtmlComments } from './source-text.js';
+import { tempDir } from './tmp-dir.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -882,7 +882,7 @@ test('a <style> the app injects puts its rules in a layer too', () => {
 });
 
 test('layer-boundary self-test: catches unlayered <link> and external @import targets outside styles/', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'yuvomi-layer-graph-'));
+  const dir = tempDir('yuvomi-layer-graph-');
   try {
     mkdirSync(path.join(dir, 'styles'), { recursive: true });
     mkdirSync(path.join(dir, 'vendor'), { recursive: true });
@@ -906,7 +906,7 @@ test('layer-boundary self-test: catches unlayered <link> and external @import ta
 });
 
 test('layer-boundary self-test: rejects unknown @layer names and anonymous @import layer', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'yuvomi-layer-names-'));
+  const dir = tempDir('yuvomi-layer-names-');
   try {
     mkdirSync(path.join(dir, 'styles'), { recursive: true });
     mkdirSync(path.join(dir, 'vendor'), { recursive: true });
