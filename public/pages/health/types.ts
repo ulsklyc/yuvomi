@@ -103,6 +103,8 @@ export interface MedLogHistory {
   error: boolean;
   /** The disclosure is open: every draw makes fresh nodes. */
   open: boolean;
+  /** Set while a re-read is running: how many entries it has to bring back. */
+  depth?: number;
 }
 
 /** A value of a lab report (health_lab_results). */

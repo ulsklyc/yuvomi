@@ -960,3 +960,37 @@ test('#2879: aufgeklappt laedt das Protokoll Seite fuer Seite und nennt verpasst
     healthHelpers.setViewStateForTest('meds', { meId: null, personId: null, list: [], logsByMed: {}, history: emptyHistory(null) });
   }
 });
+
+test('#2879: ein zweites Nachladen waehrend des ersten und ein verschobener Eintrag lassen das Protokoll ganz', async () => {
+  const { loadOlder, refreshHistory } = await import('../public/pages/health/views/meds-history.ts');
+  const { emptyHistory, meds } = await import('../public/pages/health/views/meds-model.ts');
+  const rows = Array.from({ length: 50 }, (_, i) => ({ id: 50 - i, medication_id: 3 }));
+  const stubs = /** @type {any} */ (globalThis);
+  stubs.__apiStub = {
+    get: async (/** @type {string} */ path) => {
+      const query = new URL(path, 'http://x').searchParams;
+      const from = Number(query.get('before') ?? 0);
+      const to = from + Number(query.get('limit'));
+      return { data: rows.slice(from, to), next_cursor: to < rows.length ? String(to) : null };
+    },
+  };
+  healthHelpers.setViewStateForTest('meds', { meId: 1, personId: 1, list: [], logsByMed: {}, history: emptyHistory(1) });
+  try {
+    await loadOlder(() => {});
+    await loadOlder(() => {});
+    assert.equal(meds.history.rows.length, 40);
+
+    // Zwei Dosen kurz hintereinander: beide Nachlader ueberlappen.
+    await Promise.all([refreshHistory(), refreshHistory()]);
+    assert.deepEqual([meds.history.rows.length, meds.history.loaded], [40, true], 'so weit zurueck wie vorher');
+
+    // Ein anderswo nach hinten korrigierter Eintrag kommt auf der naechsten Seite noch einmal.
+    stubs.__apiStub.get = async () => ({ data: [{ id: 50, medication_id: 3 }, { id: 2, medication_id: 3 }], next_cursor: null });
+    await loadOlder(() => {});
+    assert.equal(meds.history.rows.filter((l) => l.id === 50).length, 1, 'jeder Eintrag steht nur einmal da');
+    assert.equal(meds.history.rows.length, 41);
+  } finally {
+    delete stubs.__apiStub;
+    healthHelpers.setViewStateForTest('meds', { meId: null, personId: null, list: [], logsByMed: {}, history: emptyHistory(null) });
+  }
+});

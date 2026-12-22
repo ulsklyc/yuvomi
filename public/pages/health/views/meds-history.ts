@@ -36,7 +36,9 @@ export async function loadOlder(redraw: () => void) {
     const page = await fetchPage(history, history.next, PAGE_SIZE);
     // Ein Personenwechsel waehrenddessen hat einen neuen Stand angelegt.
     if (meds.history !== history) return;
-    history.rows = [...history.rows, ...page.data];
+    // Ein anderswo nach hinten korrigierter Eintrag kommt noch einmal: der neue Stand gilt.
+    const again = new Set(page.data.map((l) => l.id));
+    history.rows = [...history.rows.filter((l) => !again.has(l.id)), ...page.data];
     history.next = page.next_cursor;
     history.loaded = true;
   } catch (err) {
@@ -58,10 +60,13 @@ export async function refreshHistory() {
   const samePerson = old.personId === meds.personId;
   const history = { ...emptyHistory(meds.personId), open: samePerson && old.open };
   meds.history = history;
-  if (!samePerson || !old.loaded) return;
+  // Laeuft schon ein Nachlesen (zwei Dosen kurz hintereinander), gilt dessen Ziel.
+  const depth = old.loaded ? old.rows.length : old.depth;
+  if (!samePerson || depth === undefined) return;
+  history.depth = depth;
   // Waehrenddessen blaettert niemand: sonst haengte sich eine Seite doppelt an.
   history.loading = true;
-  const wanted = Math.max(PAGE_SIZE, old.rows.length);
+  const wanted = Math.max(PAGE_SIZE, depth);
   try {
     let next: string | null = null;
     do {
