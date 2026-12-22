@@ -242,7 +242,7 @@ const BACKUP_REASON_LABELS = new Map([
 
 /**
  * Eine Groesse in der Einheit, in der sie sich liest. Zahl und Wort kommen aus
- * `formatUnit`, die Teilung durch 1024 wie bei `formatSize` (modules-install.js).
+ * `formatUnit`, die Teilung durch 1024 wie bei `formatSize` (modules-install.ts).
  * @param {number} bytes
  */
 function sizeText(bytes: number) {

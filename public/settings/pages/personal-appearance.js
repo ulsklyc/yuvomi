@@ -665,7 +665,7 @@ function renderPage(container, preferences, isAdmin) {
  * @param {any} preferences
  */
 /**
- * Ob der Haushalt das Modul anhat (Muster wie modules-navigation.js und
+ * Ob der Haushalt das Modul anhat (Muster wie modules-navigation.ts und
  * settings/shell.js: die Kueche ist an, solange eines ihrer vier Module an ist).
  * Ein abgeschaltetes Modul ist nirgends zu sehen, seine Farbzeile bewirkte
  * nichts (Koordination #2406); eine gespeicherte Wahl bleibt stehen.

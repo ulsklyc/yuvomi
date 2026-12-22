@@ -1,7 +1,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
+import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { bindDisclosure, createRetryState, thirdPartyStatusLabel, settingRowHtml } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import {
@@ -27,6 +27,48 @@ import { rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { sortableSet, restoreOrder } from '/utils/sortable.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
+
+type KitchenChild = { id: string; label?: string; icon: string; enabled?: boolean; hidden?: boolean };
+
+type NavigationRow = {
+  type: string;
+  id: string;
+  orderId: string;
+  section: number;
+  label: string;
+  icon: string;
+  enabled?: boolean;
+  hidden?: boolean;
+  locked?: boolean;
+  sortable?: boolean;
+  menuHidden?: boolean;
+  children?: KitchenChild[];
+  enabledChildren?: number;
+  status?: string;
+  error?: string;
+  toggleDisabled?: boolean;
+  hasError?: boolean;
+  accent?: string;
+};
+
+/** Was der Schalter "In meiner Navigation" von einer Zeile, der Kueche oder einem ihrer Kinder braucht. */
+type HideTarget = Pick<KitchenChild, 'id' | 'label' | 'enabled' | 'hidden'> & { groupLabelKey?: string };
+
+type RowPosition = { index: number; total: number } | null;
+
+type ThirdPartyModule = {
+  id: string;
+  name?: string;
+  enabled?: boolean;
+  status?: string;
+  icon?: string;
+  accent?: string;
+  error?: string;
+  menu?: { icon?: string; show?: boolean; labelKey?: string; label?: string } | null;
+};
+
+type ReorderLock = { saving: boolean; queued?: boolean };
 
 /** Die Sortable-Instanzen des Blatts: frei bei jedem Neuaufbau (`render`). */
 const navSortables = sortableSet();
@@ -34,7 +76,7 @@ const navSortables = sortableSet();
 // Baut die geordnete Liste der Navigations-Rows: gesperrte, gewöhnliche, Kitchen
 // (als ein expandierbarer Eintrag) und Drittanbieter-Module — sortiert nach der
 // normalisierten Modul-Reihenfolge der Preferences.
-function buildRows(preferences, thirdPartyModules) {
+function buildRows(preferences: Preferences, thirdPartyModules: ThirdPartyModule[]): NavigationRow[] {
   const disabled = new Set(Array.isArray(preferences.disabled_modules) ? preferences.disabled_modules : []);
   // Zwei Mengen, zwei Fragen (#673): `disabled` = gibt es im Haushalt nicht,
   // `hidden` = will ich nicht in meiner Navigation sehen. Siehe parseHiddenModules
@@ -43,12 +85,12 @@ function buildRows(preferences, thirdPartyModules) {
   const kitchenChildren = KITCHEN_CHILD_IDS.map((id) => ({
     id,
     label: t(KITCHEN_CHILD_LABEL_KEYS[id]),
-    icon: MODULE_ICON[id],
+    icon: MODULE_ICON[id as keyof typeof MODULE_ICON],
     enabled: !disabled.has(id),
     hidden: hidden.has(id),
   }));
 
-  const rows = [];
+  const rows: NavigationRow[] = [];
   let kitchenInserted = false;
 
   for (const module of BUILT_IN_MODULES) {
@@ -59,7 +101,7 @@ function buildRows(preferences, thirdPartyModules) {
       orderId: module.id,
       section: moduleSection(module.id),
       label: t(module.labelKey),
-      icon: MODULE_ICON[module.id],
+      icon: MODULE_ICON[module.id as keyof typeof MODULE_ICON],
       enabled: module.locked || !disabled.has(module.id),
       hidden: hidden.has(module.id),
       locked: module.locked === true,
@@ -68,7 +110,7 @@ function buildRows(preferences, thirdPartyModules) {
   }
 
   const kitchenEnabledChildren = kitchenChildren.filter((child) => child.enabled).length;
-  const kitchenRow = {
+  const kitchenRow: NavigationRow = {
     type: 'kitchen',
     id: 'kitchen',
     orderId: 'kitchen',
@@ -87,7 +129,7 @@ function buildRows(preferences, thirdPartyModules) {
     sortable: true,
   };
 
-  const thirdPartyRows = thirdPartyModules.map((module) => {
+  const thirdPartyRows = thirdPartyModules.map((module): NavigationRow => {
     const menuHidden = module.menu?.show === false;
     return {
       type: 'third-party',
@@ -110,7 +152,7 @@ function buildRows(preferences, thirdPartyModules) {
 
   // Kitchen an erster Definitionsposition einfügen (vor das erste Haushalts-Modul),
   // damit es konsistent mit der globalen Navigation erscheint.
-  const ordered = [];
+  const ordered: NavigationRow[] = [];
   for (const row of rows) {
     if (!kitchenInserted && ['housekeeping', 'documents', 'rewards', 'contacts', 'birthdays', 'health', 'budget'].includes(row.id)) {
       ordered.push(kitchenRow);
@@ -128,7 +170,7 @@ function buildRows(preferences, thirdPartyModules) {
 }
 
 /** Das Label des Griffs: Objekt und Position, wie im Einkauf und in den Verwaltern. */
-function handleLabel(name, index, total) {
+function handleLabel(name: string, index: number, total: number) {
   return `${t('shopping.reorderHandle', { name })}, ${t('shopping.reorderPosition', { index, total })}`;
 }
 
@@ -143,7 +185,7 @@ function handleLabel(name, index, total) {
  * Pfeiltasten). Eine Gruppe mit nur einer sortierbaren Zeile hat keine
  * Reihenfolge und zeigt weder Griff noch Menue.
  */
-function rowEndHtml(row, position) {
+function rowEndHtml(row: NavigationRow, position: RowPosition) {
   if (!row.sortable || !position) return '';
   // Allein in ihrer Gruppe (Finanzen: nur Budget) haelt die Zeile den Platz von
   // Mehr und Griff frei - ein leerer Platz, kein toter Knopf -, sonst stuende
@@ -173,7 +215,7 @@ function rowEndHtml(row, position) {
 }
 
 /** Die Endzone als ein Block: Ausblenden (falls vorhanden), dann Mehr und Griff. */
-function endZoneHtml(row, position, hideHtml = '') {
+function endZoneHtml(row: NavigationRow, position: RowPosition, hideHtml = '') {
   const tail = rowEndHtml(row, position);
   if (!hideHtml && !tail) return '';
   return `<div class="settings-module-row__end">${hideHtml}${tail}</div>`;
@@ -217,7 +259,7 @@ function endZoneHtml(row, position, hideHtml = '') {
  * ist stabil und nennt sein Modul, ein gesperrter Schalter verweist auf den
  * Status-Chip seiner Zeile, Drittanbieter-Module tragen ihn nicht.
  */
-function hideToggleHtml(row, { hasStatusChip = true } = {}) {
+function hideToggleHtml(row: HideTarget, { hasStatusChip = true } = {}) {
   const label = row.groupLabelKey
     ? t(row.groupLabelKey)
     : t('settings.modulesInMyNavigation', { module: row.label });
@@ -251,7 +293,7 @@ function hideToggleHtml(row, { hasStatusChip = true } = {}) {
  * erklärt - meine Ausblendung, oder das Fehlen im Haushalt, das den Knopf
  * sperrt und über `aria-describedby` auch angesagt wird.
  */
-function statusChipHtml(row) {
+function statusChipHtml(row: NavigationRow) {
   if (!row.enabled) {
     return `<span class="settings-module-status settings-module-status--disabled" id="module-status-${esc(row.id)}">${esc(t('settings.thirdPartyModulesStatusDisabled'))}</span>`;
   }
@@ -261,7 +303,7 @@ function statusChipHtml(row) {
   return '';
 }
 
-function builtInRowHtml(row, position) {
+function builtInRowHtml(row: NavigationRow, position: RowPosition) {
   const stateClass = row.enabled ? 'settings-module-row--enabled' : 'settings-module-row--disabled';
   const lockedClass = row.locked ? ' settings-module-row--locked' : '';
   const hiddenClass = row.hidden && row.enabled ? ' settings-module-row--hidden' : '';
@@ -297,7 +339,7 @@ function builtInRowHtml(row, position) {
  * seinen eigenen Namen, und die Spalte wird im Stylesheet erzwungen statt
  * dem Raster überlassen.
  */
-function kitchenRowHtml(row, position) {
+function kitchenRowHtml(row: NavigationRow, position: RowPosition) {
   const stateClass = row.enabled ? 'settings-module-row--enabled' : 'settings-module-row--disabled';
   const hiddenClass = row.hidden && row.enabled ? ' settings-module-row--hidden' : '';
   return `
@@ -315,7 +357,7 @@ function kitchenRowHtml(row, position) {
           <i data-lucide="chevron-down" class="settings-disclosure__icon" aria-hidden="true"></i>
         </button>
         <div class="settings-disclosure__panel settings-module-kitchen__children" data-kitchen-children hidden>
-          ${row.children.map((child) => `
+          ${row.children!.map((child) => `
             <div class="settings-module-kitchen__child-row${child.hidden && child.enabled ? ' settings-module-kitchen__child-row--hidden' : ''}">
               <div class="settings-module-kitchen__child">
                 ${moduleIconHTML(child.icon)}
@@ -330,7 +372,7 @@ function kitchenRowHtml(row, position) {
   `;
 }
 
-function thirdPartyRowHtml(row, position) {
+function thirdPartyRowHtml(row: NavigationRow, position: RowPosition) {
   // Statuswort nur fuer die Abweichung, wie auf `modules-active` (Kanon
   // 2026-09-26): ein laufendes Drittmodul braucht kein gruenes „Aktiviert".
   const statusClass = row.hasError ? 'settings-module-status--error' : 'settings-module-status--disabled';
@@ -355,7 +397,7 @@ function thirdPartyRowHtml(row, position) {
   `;
 }
 
-function rowHtml(row, position = null) {
+function rowHtml(row: NavigationRow, position: RowPosition = null) {
   if (row.type === 'kitchen') return kitchenRowHtml(row, position);
   // Drittanbieter-Zeilen erreichen Mitglieder nie: /modules?admin=1 wird für sie
   // gar nicht abgefragt, thirdPartyModules bleibt leer.
@@ -364,13 +406,13 @@ function rowHtml(row, position = null) {
 }
 
 /** Die Zeilen einer Gruppe samt Position unter den sortierbaren (1-basiert). */
-function sectionRowsHtml(sectionRows) {
+function sectionRowsHtml(sectionRows: NavigationRow[]) {
   const total = sectionRows.filter((row) => row.sortable).length;
   let index = 0;
   return sectionRows.map((row) => rowHtml(row, row.sortable ? { index: ++index, total } : null)).join('');
 }
 
-function mobileCandidateRows(rows) {
+function mobileCandidateRows(rows: NavigationRow[]) {
   return rows.filter((row) => (
     row.enabled
     // Wer ein Modul aus seiner Navigation nimmt, will es auch nicht als
@@ -387,7 +429,7 @@ function mobileCandidateRows(rows) {
  * Auswahlfeld darunter - mobil drei Kaesten untereinander (rund 450px) fuer
  * drei Werte. Jetzt die Zeile der Einstellungen (`settingRowHtml`): „Position
  * 1" links, die randlose Auswahl mit dem Wert rechts, wie Sprache oder Region. */
-function mobileSlotHtml(rows, selectedIds, index) {
+function mobileSlotHtml(rows: NavigationRow[], selectedIds: string[], index: number) {
   const selectedId = selectedIds[index] ?? '';
   const selectedElsewhere = new Set(selectedIds.filter((_, slot) => slot !== index));
   const label = t('settings.mobileNavigationSlotLabel', { position: index + 1 });
@@ -408,7 +450,7 @@ function mobileSlotHtml(rows, selectedIds, index) {
   });
 }
 
-function desktopGroupHtml(section, rows) {
+function desktopGroupHtml(section: number, rows: NavigationRow[]) {
   const sectionRows = rows.filter((row) => row.section === section);
   if (!sectionRows.length) return '';
 
@@ -422,7 +464,7 @@ function desktopGroupHtml(section, rows) {
   `;
 }
 
-function renderPage(container, rows, mobileOrder) {
+function renderPage(container: HTMLElement, rows: NavigationRow[], mobileOrder: string[]) {
   container.replaceChildren();
   const desktopGroups = rows.length
     ? `<div class="settings-navigation-groups" id="module-toggles">${NAV_SECTIONS.map((section) => desktopGroupHtml(section, rows)).join('')}</div>`
@@ -457,9 +499,9 @@ function renderPage(container, rows, mobileOrder) {
 // Reihenfolge der sichtbaren, sortierbaren Order-IDs (inkl. dem einen Kitchen-
 // Eintrag). Wird vor dem Speichern via expandModuleOrder zurück auf die
 // kanonischen Kitchen-Kinder erweitert.
-function collectVisibleGlobalOrder(list) {
-  return [...list.querySelectorAll('[data-module-order-id]')]
-    .map((rowEl) => rowEl.dataset.moduleOrderId)
+function collectVisibleGlobalOrder(list: HTMLElement) {
+  return [...list.querySelectorAll<HTMLElement>('[data-module-order-id]')]
+    .map((rowEl) => rowEl.dataset.moduleOrderId!)
     .filter(Boolean);
 }
 
@@ -478,8 +520,8 @@ function collectVisibleGlobalOrder(list) {
  * Nötig ist die Auflösung ohnehin nicht: die vier Kind-Knöpfe stehen immer im
  * DOM - das Feld ist nur `hidden` - und der Gruppenklick legt sie selbst um.
  */
-function collectHiddenModuleIds(switches) {
-  const ids = new Set();
+function collectHiddenModuleIds(switches: Iterable<HTMLInputElement>) {
+  const ids = new Set<string>();
   for (const btn of switches) {
     // Der Schalter sagt "steht in meiner Navigation" (R24): aus = ausgeblendet.
     if (btn.checked) continue;
@@ -505,7 +547,7 @@ function collectHiddenModuleIds(switches) {
  * aktivierten Module, aber buildRows sortiert nur - eine ID ohne passende Zeile
  * bleibt wirkungslos.
  */
-export function buildOrderPayload(visibleGlobalOrder, unrenderedIds = []) {
+export function buildOrderPayload(visibleGlobalOrder: string[], unrenderedIds: string[] = []) {
   const visible = expandModuleOrder(visibleGlobalOrder);
   // Was das Blatt nie gezeigt hat, darf es auch nicht loeschen: ein Mitglied
   // bekommt `/modules?admin=1` nicht, also stehen Drittanbieter-Module gar
@@ -519,16 +561,16 @@ export function buildOrderPayload(visibleGlobalOrder, unrenderedIds = []) {
   };
 }
 
-export function buildMobileNavigationPayload(order) {
+export function buildMobileNavigationPayload(order: string[]) {
   return {
     mobile_nav_order: normalizeMobileNavOrder(order),
   };
 }
 
-async function saveNavigationState(list, unrenderedOrderIds = [], mobileOrder = null) {
+async function saveNavigationState(list: HTMLElement, unrenderedOrderIds: string[] = [], mobileOrder: string[] | null = null) {
   const payload = {
     ...buildOrderPayload(collectVisibleGlobalOrder(list), unrenderedOrderIds),
-    hidden_modules: collectHiddenModuleIds(list.querySelectorAll('[data-module-hide]')),
+    hidden_modules: collectHiddenModuleIds(list.querySelectorAll<HTMLInputElement>('[data-module-hide]')),
     // Die drei Mobil-Plaetze fahren mit, wenn ein Ausblenden sie verschoben hat.
     // Ohne das behauptete der Toast eine Verschiebung, die der Server nicht
     // kennt: die Regel dieses Blatts ist "was die Leiste zeigt, ist was
@@ -567,30 +609,35 @@ async function saveNavigationState(list, unrenderedOrderIds = [], mobileOrder = 
  * @param {(ok: boolean, error?: Error) => void} [opts.notify] - Toast
  * @param {() => Promise<void>} [opts.afterSave] - holt einen waehrenddessen gemerkten Save nach
  */
-export function createModuleReorder({ save, lock, notify = () => {}, afterSave = async () => {} }) {
-  const committed = new Map();
-  const pending = new Map();
-  const idOf = (row) => row.dataset.moduleRowId;
-  const idsOf = (list) => [...list.children].map(idOf);
-  const sortableRows = (list) => [...list.children].filter((row) => row.dataset?.moduleOrderId);
+export function createModuleReorder({ save, lock, notify = () => {}, afterSave = async () => {} }: {
+  save: () => Promise<unknown>;
+  lock: ReorderLock;
+  notify?: (ok: boolean, error?: unknown) => void;
+  afterSave?: () => Promise<void>;
+}) {
+  const committed = new Map<HTMLElement, string[]>();
+  const pending = new Map<HTMLElement, string[]>();
+  const idOf = (row: HTMLElement) => row.dataset.moduleRowId!;
+  const idsOf = (list: HTMLElement) => ([...list.children] as HTMLElement[]).map(idOf);
+  const sortableRows = (list: HTMLElement) => ([...list.children] as HTMLElement[]).filter((row) => row.dataset?.moduleOrderId);
 
-  function refresh(list) {
+  function refresh(list: HTMLElement) {
     const rows = sortableRows(list);
     rows.forEach((row, i) => {
       row.querySelector('[data-module-handle]')
         ?.setAttribute('aria-label', handleLabel(row.dataset.moduleName ?? '', i + 1, rows.length));
-      const up = row.querySelector('[data-action="module-move-up"]');
-      const down = row.querySelector('[data-action="module-move-down"]');
+      const up = row.querySelector<HTMLButtonElement>('[data-action="module-move-up"]');
+      const down = row.querySelector<HTMLButtonElement>('[data-action="module-move-down"]');
       if (up) up.disabled = i === 0;
       if (down) down.disabled = i === rows.length - 1;
     });
   }
 
-  function adopt(list) {
+  function adopt(list: HTMLElement) {
     committed.set(list, idsOf(list));
   }
 
-  async function persist(list) {
+  async function persist(list: HTMLElement) {
     if (lock.saving) {
       restoreOrder(list, pending.get(list) ?? committed.get(list) ?? idsOf(list), idOf);
       refresh(list);
@@ -625,45 +672,45 @@ export function createModuleReorder({ save, lock, notify = () => {}, afterSave =
   }
 
   /** Ein Schritt um einen Platz unter den sortierbaren Zeilen; `focus` laeuft nach dem Umhaengen. */
-  function move(row, delta, { focus } = {}) {
+  function move(row: HTMLElement | null, delta: number, { focus }: { focus?: () => void } = {}) {
     if (lock.saving) return null;
     const list = row?.parentElement;
     if (!list) return null;
     const rows = sortableRows(list);
-    const target = rows[rows.indexOf(row) + delta];
+    const target = rows[rows.indexOf(row!) + delta];
     if (!target) return null;
-    if (delta < 0) list.insertBefore(row, target);
-    else list.insertBefore(target, row);
+    if (delta < 0) list.insertBefore(row!, target);
+    else list.insertBefore(target, row!);
     // Umhaengen nimmt dem Knopf in der Zeile den Fokus: zurueck an seinen Platz.
     focus?.();
     return persist(list);
   }
 
   /** Pfeil hoch/runter am fokussierten Griff; der Fokus bleibt auf dem Griff. */
-  function onKeydown(event) {
+  function onKeydown(event: KeyboardEvent) {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return null;
-    const handle = event.target?.closest?.('[data-module-handle]');
+    const handle = (event.target as Element | null)?.closest?.<HTMLElement>('[data-module-handle]');
     if (!handle) return null;
     event.preventDefault();
-    const row = handle.closest('[data-module-order-id]');
+    const row = handle.closest<HTMLElement>('[data-module-order-id]');
     return move(row, event.key === 'ArrowUp' ? -1 : 1, { focus: () => handle.focus() });
   }
 
   /** Nach oben/Nach unten aus dem Mehr-Menue; der Fokus geht an den Mehr-Knopf der Zeile. */
-  function onClick(event) {
-    const item = event.target?.closest?.('[data-action="module-move-up"], [data-action="module-move-down"]');
+  function onClick(event: Event) {
+    const item = (event.target as Element | null)?.closest?.<HTMLButtonElement>('[data-action="module-move-up"], [data-action="module-move-down"]');
     if (!item || item.disabled) return null;
-    const row = item.closest('[data-module-order-id]');
+    const row = item.closest<HTMLElement>('[data-module-order-id]');
     if (!row) return null;
     const delta = item.dataset.action === 'module-move-up' ? -1 : 1;
-    return move(row, delta, { focus: () => row.querySelector('.row-action--more')?.focus() });
+    return move(row, delta, { focus: () => row.querySelector<HTMLElement>('.row-action--more')?.focus() });
   }
 
   return { adopt, persist, move, refresh, onKeydown, onClick };
 }
 
-function bindModuleListEvents(container, user, rows, unrenderedOrderIds = []) {
-  const list = container.querySelector('#module-toggles');
+function bindModuleListEvents(container: HTMLElement, user: SettingsUser | null | undefined, rows: NavigationRow[], unrenderedOrderIds: string[] = []) {
+  const list = container.querySelector<HTMLElement>('#module-toggles');
   if (!list) return;
 
   /* EINE SPERRE FUER BEIDE SCHREIBWEGE, UND SIE VERSCHLUCKT NICHTS.
@@ -679,7 +726,7 @@ function bindModuleListEvents(container, user, rows, unrenderedOrderIds = []) {
   const lock = { saving: false, queued: false };
   let busy = false;
 
-  const flush = async (toastKey) => {
+  const flush = async (toastKey: string) => {
     if (lock.saving) { lock.queued = true; return; }
     lock.saving = true;
     try {
@@ -715,7 +762,7 @@ function bindModuleListEvents(container, user, rows, unrenderedOrderIds = []) {
   // Die Mehr-Menues der Zeilen: Lage, Schliessen nach der Wahl, Pfeiltasten.
   installPopoverMenus(list);
   navSortables.clear();
-  for (const groupList of list.querySelectorAll('[data-module-list]')) {
+  for (const groupList of list.querySelectorAll<HTMLElement>('[data-module-list]')) {
     reorder.adopt(groupList);
     // Jede Gruppe ist ihre eigene Liste: ein Zug ueber die Gruppengrenze gibt es
     // nicht (die Reihenfolge gilt nur innerhalb der Gruppe). Gesperrte Zeilen
@@ -729,7 +776,7 @@ function bindModuleListEvents(container, user, rows, unrenderedOrderIds = []) {
 
   list.addEventListener('keydown', (event) => { reorder.onKeydown(event); });
   list.addEventListener('click', (event) => {
-    if (event.target.closest('[data-kitchen-expand]')) return;
+    if ((event.target as Element).closest('[data-kitchen-expand]')) return;
     reorder.onClick(event);
   });
 
@@ -748,7 +795,7 @@ function bindModuleListEvents(container, user, rows, unrenderedOrderIds = []) {
   // Der Schalter (R24) meldet `change`, nicht `click`: ein Klick auf seine
   // Bahn laeuft ueber das umschliessende Label und loeste sonst zweimal aus.
   list.addEventListener('change', async (event) => {
-    const btn = event.target.closest('[data-module-hide]');
+    const btn = (event.target as Element).closest<HTMLInputElement>('[data-module-hide]');
     if (!btn || btn.disabled) return;
     // Schon umgelegt: der Zustand vor dem Tipp ist das Gegenteil von jetzt.
     const wasHidden = btn.checked;
@@ -760,12 +807,12 @@ function bindModuleListEvents(container, user, rows, unrenderedOrderIds = []) {
     // Der Gruppenknopf der Kueche zieht seine vier Kinder mit, sonst laese
     // collectHiddenModuleIds gleich darauf einen Zustand, den niemand gesetzt hat.
     if (btn.dataset.moduleHide === 'kitchen') {
-      for (const child of list.querySelectorAll('[data-module-hide]')) {
-        if (child !== btn && KITCHEN_CHILD_IDS.includes(child.dataset.moduleHide) && !child.disabled) {
+      for (const child of list.querySelectorAll<HTMLInputElement>('[data-module-hide]')) {
+        if (child !== btn && KITCHEN_CHILD_IDS.includes(child.dataset.moduleHide!) && !child.disabled) {
           applyHiddenState(child, !wasHidden);
         }
       }
-    } else if (KITCHEN_CHILD_IDS.includes(btn.dataset.moduleHide)) {
+    } else if (KITCHEN_CHILD_IDS.includes(btn.dataset.moduleHide!)) {
       // Umgekehrte Richtung: vier einzeln ausgeblendete Kinder SIND die
       // ausgeblendete Gruppe, und der Gruppenknopf muss das sagen.
       syncKitchenGroupState(list, rows);
@@ -825,16 +872,16 @@ function bindModuleListEvents(container, user, rows, unrenderedOrderIds = []) {
  * Für einen Haushalt ist die zweite Regel die verständlichere - man sieht, was
  * gilt. Der Toast nennt deshalb den Platz, der sich verschoben hat.
  */
-function readMobileSlotValues(container) {
-  return [...container.querySelectorAll('[data-mobile-nav-slot]')].map((select) => select.value);
+function readMobileSlotValues(container: HTMLElement) {
+  return [...container.querySelectorAll<HTMLSelectElement>('[data-mobile-nav-slot]')].map((select) => select.value);
 }
 
-function slotLabel(container, index) {
-  const select = container.querySelectorAll('[data-mobile-nav-slot]')[index];
+function slotLabel(container: HTMLElement, index: number) {
+  const select = container.querySelectorAll<HTMLSelectElement>('[data-mobile-nav-slot]')[index];
   return select?.selectedOptions?.[0]?.textContent?.trim() ?? '';
 }
 
-function hideToastMessage(container, previousMobile) {
+function hideToastMessage(container: HTMLElement, previousMobile: string[]) {
   const current = readMobileSlotValues(container);
   const changed = current.findIndex((value, index) => value !== previousMobile[index]);
   if (changed === -1) return t('settings.modulesSaved');
@@ -852,7 +899,7 @@ function hideToastMessage(container, previousMobile) {
  * Ziel fällt heraus, der Rest rückt nach, und der Toast sagt, welcher Platz
  * sich dadurch geändert hat.
  */
-function refreshMobileSlots(container, rows, user) {
+function refreshMobileSlots(container: HTMLElement, rows: NavigationRow[], user: SettingsUser | null | undefined) {
   const wrap = container.querySelector('.settings-mobile-nav-slots');
   if (!wrap) return;
   const candidates = mobileCandidateRows(rows);
@@ -864,7 +911,7 @@ function refreshMobileSlots(container, rows, user) {
 }
 
 /** Den Zustand auch im Datenmodell nachziehen - die Mobil-Kandidaten lesen ihn. */
-function markRowHidden(rows, id, hidden) {
+function markRowHidden(rows: NavigationRow[], id: string | undefined, hidden: boolean) {
   if (!Array.isArray(rows) || !id) return;
   for (const row of rows) {
     if (row.id === id) row.hidden = hidden;
@@ -891,7 +938,7 @@ function markRowHidden(rows, id, hidden) {
  * Ein Kind traegt seine eigene Zeile (`.settings-module-kitchen__child-row`),
  * und die Gruppe rechnet ihren Zustand aus ihren Kindern - nicht aus dem Klick.
  */
-function applyHiddenState(btn, hidden) {
+function applyHiddenState(btn: HTMLInputElement, hidden: boolean) {
   btn.checked = !hidden;
   const childRow = btn.closest('.settings-module-kitchen__child-row');
   if (childRow) {
@@ -922,14 +969,14 @@ function applyHiddenState(btn, hidden) {
  * von Hand wiederholten - und die Gegenpruefung zur Review von #790 hat genau
  * an dieser Doppelung zwei Fehler gefunden.
  */
-export function kitchenGroupHidden(children = []) {
+export function kitchenGroupHidden(children: Array<Pick<KitchenChild, 'enabled' | 'hidden'>> = []) {
   const relevant = children.filter((child) => child.enabled);
   if (!relevant.length) return false;
   return relevant.every((child) => child.hidden);
 }
 
-function syncKitchenGroupState(list, rows) {
-  const groupBtn = list.querySelector('[data-module-hide="kitchen"]');
+function syncKitchenGroupState(list: HTMLElement, rows: NavigationRow[]) {
+  const groupBtn = list.querySelector<HTMLInputElement>('[data-module-hide="kitchen"]');
   const kitchen = rows?.find((row) => row.id === 'kitchen');
   if (!groupBtn || !kitchen) return;
   const hidden = kitchenGroupHidden(kitchen.children);
@@ -937,8 +984,8 @@ function syncKitchenGroupState(list, rows) {
   applyHiddenState(groupBtn, hidden);
 }
 
-function bindMobileNavigationEvents(container, user) {
-  const selects = [...container.querySelectorAll('[data-mobile-nav-slot]')];
+function bindMobileNavigationEvents(container: HTMLElement, user: SettingsUser | null | undefined) {
+  const selects = [...container.querySelectorAll<HTMLSelectElement>('[data-mobile-nav-slot]')];
   if (!selects.length) return;
 
   selects.forEach((changedSelect) => {
@@ -963,7 +1010,7 @@ function bindMobileNavigationEvents(container, user) {
   });
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   const isAdmin = user?.role === 'admin';
   const [preferencesResult, modulesResult] = await Promise.allSettled([
     getPreferences(),
@@ -986,7 +1033,7 @@ export async function render(container, { user }) {
   if (preferencesResult.status !== 'fulfilled' || !preferencesResult.value) {
     container.replaceChildren();
     container.appendChild(createRetryState({
-      message: loadErrorSentence(preferencesResult.reason) ?? t('common.errorGeneric'),
+      message: loadErrorSentence((preferencesResult as PromiseRejectedResult).reason) ?? t('common.errorGeneric'),
       onRetry: () => render(container, { user }),
     }));
     return;

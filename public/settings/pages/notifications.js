@@ -152,7 +152,7 @@ function renderChannelList(container, channels, providers = DEFAULT_PROVIDERS) {
   if (!channels.length) {
     // DER LEERZUSTAND IST DER BAUSTEIN (R23 S11, Critique G6 P2): hier stand
     // ein nackter Hinweissatz, jede andere leere Liste der Einstellungen
-    // zeigt den kompakten Leerzustand (modules-navigation.js). Der Anlegeweg
+    // zeigt den kompakten Leerzustand (modules-navigation.ts). Der Anlegeweg
     // steht darueber im Formular.
     list.insertAdjacentHTML('beforeend', emptyStateHTML({ compact: true, description: t('settings.notificationChannelEmpty') }));
     return;

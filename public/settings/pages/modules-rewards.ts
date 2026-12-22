@@ -2,8 +2,9 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { captureOpenContext, confirmModal, isModalContextCurrent } from '/components/modal.js';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
+import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
 
 // Spiegelt MAX_POINTS in server/routes/tasks.js.
 const MAX_TASK_POINTS = 10000;
@@ -13,7 +14,7 @@ const MAX_TASK_POINTS = 10000;
 // Eintrag in `disabled_modules`. Das Modul geht nur noch dort an und aus; die
 // Statuszeile des Blatts (shell.js) zeigt den Zustand und verlinkt dorthin.
 
-function renderPage(container, preferences) {
+function renderPage(container: HTMLElement, preferences: Preferences) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -59,8 +60,8 @@ function renderPage(container, preferences) {
   `);
 }
 
-function bindEvents(container, preferences) {
-  const approvalToggle = container.querySelector('#rewards-require-approval');
+function bindEvents(container: HTMLElement, preferences: Preferences) {
+  const approvalToggle = container.querySelector<HTMLInputElement>('#rewards-require-approval');
   approvalToggle?.addEventListener('change', async () => {
     approvalToggle.disabled = true;
     try {
@@ -76,7 +77,7 @@ function bindEvents(container, preferences) {
 
   // Spaetabzug ist opt-in (Standard aus) - der Schalter spiegelt den
   // gespeicherten Wert, `=== true`, damit fehlende Einstellung aus bleibt.
-  const lateDecayToggle = container.querySelector('#tasks-late-decay');
+  const lateDecayToggle = container.querySelector<HTMLInputElement>('#tasks-late-decay');
   lateDecayToggle?.addEventListener('change', async () => {
     lateDecayToggle.disabled = true;
     try {
@@ -104,16 +105,16 @@ function bindEvents(container, preferences) {
  * Pfeilschritt, und jeder Zwischenwert wäre ein Schreibzugriff samt Rückfrage.
  * Escape nimmt eine noch nicht gespeicherte Eingabe zurück.
  */
-export function bindDefaultPoints(container, preferences) {
-  const form     = container.querySelector('#rewards-default-points-form');
-  const input    = container.querySelector('#rewards-default-points');
-  const errorEl  = container.querySelector('#rewards-default-points-error');
+export function bindDefaultPoints(container: HTMLElement, preferences: Preferences) {
+  const form     = container.querySelector<HTMLFormElement>('#rewards-default-points-form');
+  const input    = container.querySelector<HTMLInputElement>('#rewards-default-points')!;
+  const errorEl  = container.querySelector<HTMLElement>('#rewards-default-points-error')!;
   if (!form || !input) return;
 
   let persisted = Number(preferences.tasks_default_points) || 0;
   let saving = false;
 
-  const showError = (message) => {
+  const showError = (message: string) => {
     errorEl.textContent = message;
     errorEl.hidden = false;
     input.setAttribute('aria-invalid', 'true');
@@ -188,7 +189,7 @@ export function bindDefaultPoints(container, preferences) {
  * bereits im Ledger gutgeschrieben sind. Die Anzahl steht im Dialog, damit der
  * Wechsel vor der Bestätigung sichtbar ist.
  */
-async function offerRebase(from, to, context) {
+async function offerRebase(from: number, to: number, context: ReturnType<typeof captureOpenContext>) {
   if (from <= 0) return; // ohne vorherigen Standard gibt es nichts nachzuziehen
 
   let count = 0;
@@ -218,7 +219,7 @@ async function offerRebase(from, to, context) {
   }
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   void user;
   const preferences = await getPreferences();
   renderPage(container, preferences);

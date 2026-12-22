@@ -1,7 +1,8 @@
 import { t } from '/i18n.js';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
+import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { settingRowHtml } from '/settings/components.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
 
 // Spiegelt MAX_COUNTDOWN_GRACE_DAYS in server/routes/preferences (#969).
 const MAX_COUNTDOWN_GRACE_DAYS = 90;
@@ -15,14 +16,14 @@ const DEFAULT_GRACE_DAYS = 7;
  * #1027). `Number('')` wäre sonst `0` und ein versehentlich geleertes Feld
  * würde diesen Wert unbemerkt speichern.
  */
-export function parseGraceDaysInput(raw) {
+export function parseGraceDaysInput(raw: unknown) {
   if (String(raw).trim() === '') return null;
   const n = Math.trunc(Number(raw));
   if (!Number.isFinite(n) || n < 0 || n > MAX_COUNTDOWN_GRACE_DAYS) return null;
   return n;
 }
 
-function renderPage(container, preferences) {
+function renderPage(container: HTMLElement, preferences: Preferences) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -56,22 +57,22 @@ function renderPage(container, preferences) {
 
 /**
  * Nachfrist für abgelaufene Countdowns (#969). Speichert wie das Punktefeld der
- * Belohnungen (modules-rewards.js, H12) ohne eigenen Knopf: beim Verlassen des
+ * Belohnungen (modules-rewards.ts, H12) ohne eigenen Knopf: beim Verlassen des
  * Feldes und mit Enter. Nicht bei jedem `change` - an Zahlenfeldern feuert er
  * für jeden Pfeilschritt, und `0` ist hier nicht folgenlos (jeder überfällige
  * Countdown verschwände sofort). Escape nimmt eine noch nicht gespeicherte
  * Eingabe zurück.
  */
-export function bindGraceDays(container, preferences) {
-  const form = container.querySelector('#countdown-grace-days-form');
-  const input = container.querySelector('#countdown-grace-days');
-  const errorEl = container.querySelector('#countdown-grace-days-error');
+export function bindGraceDays(container: HTMLElement, preferences: Preferences) {
+  const form = container.querySelector<HTMLFormElement>('#countdown-grace-days-form');
+  const input = container.querySelector<HTMLInputElement>('#countdown-grace-days')!;
+  const errorEl = container.querySelector<HTMLElement>('#countdown-grace-days-error')!;
   if (!form || !input) return;
 
   let persisted = Number.isFinite(preferences.countdown_grace_days) ? preferences.countdown_grace_days : DEFAULT_GRACE_DAYS;
   let saving = false;
 
-  const showError = (message) => {
+  const showError = (message: string) => {
     errorEl.textContent = message;
     errorEl.hidden = false;
     input.setAttribute('aria-invalid', 'true');
@@ -131,7 +132,7 @@ export function bindGraceDays(container, preferences) {
   });
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   void user;
   const preferences = await getPreferences();
   renderPage(container, preferences);

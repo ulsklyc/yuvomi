@@ -769,7 +769,7 @@ test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine
   const sites = [
     ['../public/pages/calendar/event-form.ts', 'documents.dropzoneTitle'],
     ['../public/settings/pages/admin-backup.ts', 'settings.backupDropzoneTitle'],
-    ['../public/settings/pages/modules-install.js', 'settings.installModuleDropzoneTitle'],
+    ['../public/settings/pages/modules-install.ts', 'settings.installModuleDropzoneTitle'],
   ];
   for (const [file, key] of sites) {
     const src = read(file);

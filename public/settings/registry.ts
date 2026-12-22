@@ -485,7 +485,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.activeModulesTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-active.js'),
+    loader: () => import('/settings/pages/modules-active.ts'),
   },
   {
     // Order and mobile slots are per user (cfgUserSet, no admin check in server/routes/preferences.js) -
@@ -500,7 +500,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.mobileNavigationTitle',
     ],
     adminOnly: false,
-    loader: () => import('/settings/pages/modules-navigation.js'),
+    loader: () => import('/settings/pages/modules-navigation.ts'),
   },
   {
     // A module is code from the same origin that runs with the session of every member who opens it.
@@ -516,7 +516,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.installModuleZipTitle', terms: ['ZIP'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-install.js'),
+    loader: () => import('/settings/pages/modules-install.ts'),
   },
 
   // ── Modules: one sheet per module ──────────────────────────────────────────
@@ -531,7 +531,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.countdownGraceDaysTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-countdowns.js'),
+    loader: () => import('/settings/pages/modules-countdowns.ts'),
   },
   {
     // `calendar_default_reminders` and `calendar_default_assign_me` write per user via `cfgUserSet`
@@ -608,7 +608,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.holidaySchoolLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-calendar.js'),
+    loader: () => import('/settings/pages/modules-calendar.ts'),
   },
   {
     // CalDAV and Google/Apple hang on the household's credentials; their routes carry `requireAdmin`.
@@ -654,7 +654,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.scheduleTemplatesTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'schedule' },
   },
   {
@@ -684,7 +684,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.tasksShowCreatorLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'tasks' },
   },
   {
@@ -712,7 +712,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       { key: 'settings.recipeProvidersTitle', terms: ['Mealie', 'Tandoor'] },
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-kitchen.js'),
+    loader: () => import('/settings/pages/modules-kitchen.ts'),
   },
   {
     id: 'sync-contacts',
@@ -736,7 +736,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.budgetModePersonalLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'budget' },
   },
   {
@@ -786,7 +786,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.housekeepingPaymentTasksLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'housekeeping' },
   },
   {
@@ -803,7 +803,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.rewardsDefaultPointsLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-rewards.js'),
+    loader: () => import('/settings/pages/modules-rewards.ts'),
   },
   {
     // Whether I want to see the cycle is my decision (#760) - whether the household keeps it is in
@@ -835,7 +835,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.healthCycleEnableLabel',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-options.js'),
+    loader: () => import('/settings/pages/modules-options.ts'),
     props: { part: 'health' },
   },
   {
@@ -849,7 +849,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.healthPreventionTypesTitle',
     ],
     adminOnly: true,
-    loader: () => import('/settings/pages/modules-health.js'),
+    loader: () => import('/settings/pages/modules-health.ts'),
   },
   // THE EXPORTS STAND IN THE SHEET OF THEIR MODULE (R14, A7 P2-3). Grandma Ingrid searches for the
   // shift-plan export in the sheet Schichtplan (shift plan), not under calendar. Each token hangs on

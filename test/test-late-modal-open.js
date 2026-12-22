@@ -5,8 +5,8 @@
  *         public/pages/birthdays.js,
  *         calendar.js, contacts.js, documents.js, inventory.js, pantry.js,
  *         recipes.js, rewards.js, shopping.js, split-expenses.js, waste.js,
- *         public/settings/pages/admin-family.ts, modules-health.js,
- *         modules-install.js, modules-rewards.js
+ *         public/settings/pages/admin-family.ts, modules-health.ts,
+ *         modules-install.ts, modules-rewards.ts
  *
  * DAS MUSTER: Viele Dialoge laden erst etwas (den vollen Kontakt, die
  * Kandidaten, den Vorrat, eine Komponente) und oeffnen dann. `openModal()`
@@ -55,10 +55,10 @@ const { __test: split } = await import('../public/pages/split-expenses/index.ts'
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: waste } = /** @type {{ __test: any }} */ (await import('../public/pages/waste/index.ts'));
 const { __test: family } = await import('../public/settings/pages/admin-family.ts');
-const { __test: health } = await import('../public/settings/pages/modules-health.js');
+const { __test: health } = await import('../public/settings/pages/modules-health.ts');
 const { __test: documents } = await import('../public/pages/documents/index.ts');
-const { __test: install } = await import('../public/settings/pages/modules-install.js');
-const { bindDefaultPoints } = await import('../public/settings/pages/modules-rewards.js');
+const { __test: install } = await import('../public/settings/pages/modules-install.ts');
+const { bindDefaultPoints } = await import('../public/settings/pages/modules-rewards.ts');
 
 /**
  * Faehrt einen Oeffner zweimal: einmal ruhig (er muss genau einmal oeffnen),

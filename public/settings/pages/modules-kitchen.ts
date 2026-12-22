@@ -9,12 +9,33 @@ import {
   settingRowHtml,
   settingSwitchRowHtml,
 } from '/settings/components.ts';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
+import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
 import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
 
 /** Das Pflichtzeichen hinter einem Etikett - Markup, kein Text (aria-hidden). */
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
+
+type RecipeProviderAccount = {
+  id: number;
+  provider: string;
+  name: string;
+  baseUrl: string;
+  externalUrl?: string | null;
+  enabled: boolean | number;
+  lastSync?: string | null;
+  lastError?: string | null;
+  lastErrorReason?: string | null;
+  lastErrorParams?: unknown;
+  recipeCount?: number;
+};
+
+type ProviderAccountLink = {
+  id: number;
+  provider: string;
+  externalUrl?: string | null;
+};
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
 // Muss zur Serverpruefung in routes/preferences.js passen; der Server kappt
@@ -25,17 +46,17 @@ const MAX_MEAL_TYPE_NAME = 40;
  * ist der Ort, an dem der Haushaltsname vergeben wird, und er steht direkt
  * daneben im Feld. Beides auf denselben Namen zu setzen zeigte ihn zweimal und
  * verbaerge, was das Feld eigentlich ueberschreibt. */
-function builtInMealTypeLabel(mealType) {
+function builtInMealTypeLabel(mealType: string) {
   return t(`meals.type${mealType[0].toUpperCase()}${mealType.slice(1)}`);
 }
 
 // Anzeigename je Provider - Eigenname, keine i18n-Übersetzung (wie
 // recipes.sourceMealie/sourceTandoor in jeder Locale unübersetzt bleiben).
-function providerLabel(provider) {
+function providerLabel(provider: string) {
   return provider === 'tandoor' ? 'Tandoor' : 'Mealie';
 }
 
-function showToast(message, tone = 'default') {
+function showToast(message: string, tone = 'default') {
   window.yuvomi?.showToast(message, tone);
 }
 
@@ -48,7 +69,7 @@ function showToast(message, tone = 'default') {
 const ACCOUNT_GONE = 'recipe_providers_account_not_found';
 
 /** Loeschen, das ein anderer Admin schon erledigt hat, ist kein Fehler. */
-async function deleteAccountUnlessGone(id) {
+async function deleteAccountUnlessGone(id: number) {
   try {
     await recipeProviders.deleteAccount(id);
   } catch (err) {
@@ -65,31 +86,31 @@ async function deleteAccountUnlessGone(id) {
  * Migration, oder ein Fehlschlag ohne bekannten Fall) bekommt den allgemeinen
  * Satz, der auf das Server-Log zeigt.
  */
-function lastErrorSentence(account) {
+function lastErrorSentence(account: RecipeProviderAccount) {
   return errorSentence(
     { data: { reason: account.lastErrorReason, params: account.lastErrorParams } },
     'settings.recipeProviderErrorSyncUnknown',
   );
 }
 
-function formatSyncTime(value) {
+function formatSyncTime(value: string | null | undefined) {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
   return dateTimeText(date);
 }
 
-function lastSyncDetail(value) {
+function lastSyncDetail(value: string | null | undefined) {
   const formatted = formatSyncTime(value);
   return formatted ? t('settings.lastSyncValue', { value: formatted }) : t('settings.neverSynced');
 }
 
 export async function persistMealTypeSelection(
-  inputs,
-  checkedMealTypes,
-  persistedMealTypes,
-  save,
-) {
+  inputs: Array<Pick<HTMLInputElement, 'value' | 'checked' | 'disabled'>>,
+  checkedMealTypes: string[],
+  persistedMealTypes: string[],
+  save: () => Promise<unknown>,
+): Promise<string[]> {
   inputs.forEach((input) => {
     input.disabled = true;
   });
@@ -110,7 +131,7 @@ export async function persistMealTypeSelection(
   return checkedMealTypes;
 }
 
-function renderPage(container, preferences) {
+function renderPage(container: HTMLElement, preferences: Preferences) {
   const visibleMealTypes = Array.isArray(preferences.visible_meal_types)
     ? preferences.visible_meal_types
     : MEAL_TYPES;
@@ -169,7 +190,7 @@ function renderPage(container, preferences) {
   `);
 }
 
-function renderProviderAccount(container, account, refresh) {
+function renderProviderAccount(container: HTMLElement, account: RecipeProviderAccount, refresh: () => Promise<unknown>) {
   const card = document.createElement('article');
   card.className = 'caldav-account-item';
 
@@ -276,7 +297,7 @@ function renderProviderAccount(container, account, refresh) {
   container.appendChild(card);
 }
 
-function openProviderLinkModal(account, refresh) {
+function openProviderLinkModal(account: ProviderAccountLink, refresh: () => Promise<unknown>) {
   openModal({
     title: t('settings.recipeProviderEditLink'),
     size: 'sm',
@@ -301,7 +322,7 @@ function openProviderLinkModal(account, refresh) {
       const errorEl = panel.querySelector('#recipe-provider-link-error');
       panel.querySelector('#recipe-provider-link-cancel')?.addEventListener('click', () => closeModal({ force: true }));
 
-      form.addEventListener('submit', async (e) => {
+      form.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         errorEl.hidden = true;
         const external_url = panel.querySelector('#recipe-provider-link-external-url').value.trim();
@@ -332,14 +353,14 @@ function openProviderLinkModal(account, refresh) {
   });
 }
 
-async function loadProviderAccounts(container) {
-  const listEl = container.querySelector('#recipe-provider-accounts');
+async function loadProviderAccounts(container: HTMLElement) {
+  const listEl = container.querySelector<HTMLElement>('#recipe-provider-accounts');
   if (!listEl) return;
   listEl.replaceChildren();
 
   const reload = () => loadProviderAccounts(container);
 
-  let accounts;
+  let accounts!: RecipeProviderAccount[];
   try {
     // getStatus() statt listAccounts(): liefert dieselben Felder bereits im
     // camelCase-Format, das renderProviderAccount() erwartet, plus recipeCount -
@@ -366,7 +387,7 @@ async function loadProviderAccounts(container) {
   for (const account of accounts) renderProviderAccount(listEl, account, reload);
 }
 
-function bindProviderAddButton(container) {
+function bindProviderAddButton(container: HTMLElement) {
   const addBtn = container.querySelector('#recipe-provider-add-account-btn');
   if (!addBtn) return;
   addBtn.addEventListener('click', () => {
@@ -431,7 +452,7 @@ function bindProviderAddButton(container) {
           externalUrlHint.textContent = t('settings.recipeProviderExternalUrlHint', { provider: label });
         });
 
-        form.addEventListener('submit', async (e) => {
+        form.addEventListener('submit', async (e: Event) => {
           e.preventDefault();
           errorEl.hidden = true;
 
@@ -464,9 +485,9 @@ function bindProviderAddButton(container) {
   });
 }
 
-function bindEvents(container) {
-  const mealToggles = container.querySelector('#meal-type-toggles');
-  const inputs = [...(mealToggles?.querySelectorAll('input') ?? [])];
+function bindEvents(container: HTMLElement) {
+  const mealToggles = container.querySelector<HTMLElement>('#meal-type-toggles');
+  const inputs = [...(mealToggles?.querySelectorAll<HTMLInputElement>('input') ?? [])];
   let persistedMealTypes = inputs
     .filter((input) => input.checked)
     .map((input) => input.value);
@@ -507,25 +528,25 @@ function bindEvents(container) {
    *
    * ALLE VIER WERDEN GESENDET, nicht nur das geaenderte: der Server speichert
    * das Objekt als Ganzes, ein Teil-Objekt loeschte die uebrigen Namen. */
-  const nameFields = container.querySelector('#meal-type-names');
-  const nameInputs = [...(nameFields?.querySelectorAll('[data-meal-name]') ?? [])];
-  let persistedNames = Object.fromEntries(nameInputs.map((i) => [i.dataset.mealName, i.value]));
+  const nameFields = container.querySelector<HTMLElement>('#meal-type-names');
+  const nameInputs = [...(nameFields?.querySelectorAll<HTMLInputElement>('[data-meal-name]') ?? [])];
+  let persistedNames: Record<string, string> = Object.fromEntries(nameInputs.map((i) => [i.dataset.mealName!, i.value]));
 
   nameFields?.addEventListener('change', async (event) => {
-    const field = event.target.closest('[data-meal-name]');
+    const field = (event.target as HTMLInputElement).closest('[data-meal-name]');
     if (!field) return;
 
-    const names = Object.fromEntries(nameInputs.map((i) => [i.dataset.mealName, i.value.trim()]));
+    const names: Record<string, string> = Object.fromEntries(nameInputs.map((i) => [i.dataset.mealName!, i.value.trim()]));
     nameInputs.forEach((i) => { i.disabled = true; });
     try {
       await savePreferences({ meal_type_names: names });
       // Der Server trimmt und wirft leere Namen weg - das Feld zeigt danach,
       // was wirklich gespeichert ist, statt der eingetippten Leerzeichen.
-      nameInputs.forEach((i) => { i.value = names[i.dataset.mealName] ?? ''; });
+      nameInputs.forEach((i) => { i.value = names[i.dataset.mealName!] ?? ''; });
       persistedNames = names;
       window.yuvomi?.showToast(t('settings.mealTypeNamesSaved'), 'success');
     } catch (error) {
-      nameInputs.forEach((i) => { i.value = persistedNames[i.dataset.mealName] ?? ''; });
+      nameInputs.forEach((i) => { i.value = persistedNames[i.dataset.mealName!] ?? ''; });
       window.yuvomi?.showToast(errorSentence(error), 'danger');
     } finally {
       nameInputs.forEach((i) => { i.disabled = false; });
@@ -533,7 +554,7 @@ function bindEvents(container) {
   });
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   void user;
   const preferences = await getPreferences();
   renderPage(container, preferences);

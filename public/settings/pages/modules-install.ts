@@ -30,12 +30,49 @@ import { createDisclosure, createRetryState, createStatusSummary, settingRowHtml
 import { installErrorText } from '/settings/module-install-errors.ts';
 import { loadErrorSentence } from '/utils/friendly-error.ts';
 
+type ZipFile = { name?: string | null; size?: number | string | null };
+type InstallSource = { kind: 'github'; url: string } | { kind: 'zip'; file: File };
+type InstallOptions = { overwrite?: boolean; path?: string | null; [key: string]: unknown };
+type InstallInfo = {
+  writable?: boolean | null;
+  webInstall?: boolean | null;
+  persistent?: boolean | null;
+  maxZipMb?: unknown;
+  [key: string]: unknown;
+};
+type InstallPageStatus = 'not_writable' | 'web_install_off' | 'not_persistent';
+type ModuleCandidate = { id?: string; name?: string; version?: string; path?: string };
+type InstalledModule = { id?: string; version?: string };
+type InstallResponse = { replaced?: boolean; data?: InstalledModule; skipped?: string[]; [key: string]: unknown };
+type InstallErrorData = {
+  reason?: string;
+  existing?: ModuleCandidate;
+  incoming?: ModuleCandidate;
+  candidates?: ModuleCandidate[];
+  [key: string]: unknown;
+};
+type InstallError = { status?: number; data?: InstallErrorData };
+type ResultElement = {
+  replaceChildren(...nodes: (Node | string)[]): void;
+  querySelector<E extends Element = HTMLElement>(selector: string): E | null;
+};
+type CardState = {
+  body: HTMLElement;
+  form: HTMLFormElement;
+  button: HTMLButtonElement;
+  errorEl: HTMLElement;
+  candidatesEl: HTMLElement;
+  resultEl: ResultElement;
+  busy: boolean;
+  onReset?: () => void;
+};
+
 const ACTIVE_MODULES_PATH = '/settings/modules/active';
 const MODULES_GUIDE_URL = 'https://github.com/ulsklyc/yuvomi/blob/main/MODULES.md';
 const DEFAULT_MAX_ZIP_MB = 20;
 
 // Die Abbildung reason -> Meldung liegt in /settings/module-install-errors.ts,
-// weil auch der Loeschen-Toast in modules-active.js sie braucht. Hier
+// weil auch der Loeschen-Toast in modules-active.ts sie braucht. Hier
 // re-exportiert, damit Tests und Aufrufer sie weiter an dieser Stelle finden.
 export { installErrorText };
 
@@ -44,7 +81,7 @@ export { installErrorText };
  * 300-MB-Video nicht erst ganz uebertragen wird, um dann abgelehnt zu werden.
  * @returns {string|null} Fehlermeldung oder null
  */
-export function zipFileProblem(file, maxZipMb = DEFAULT_MAX_ZIP_MB) {
+export function zipFileProblem(file: ZipFile | null | undefined, maxZipMb: number = DEFAULT_MAX_ZIP_MB) {
   if (!file) return null;
   if (!/\.zip$/i.test(String(file.name ?? ''))) return t('settings.installModuleFileNotZip');
   if (Number(file.size) > maxZipMb * 1024 * 1024) return t('settings.installModuleFileTooLarge', { max: maxZipMb });
@@ -52,7 +89,7 @@ export function zipFileProblem(file, maxZipMb = DEFAULT_MAX_ZIP_MB) {
 }
 
 /** Query der ZIP-Route: `?overwrite=1&path=...` (beides optional). */
-export function installQuery({ overwrite = false, path = null } = {}) {
+export function installQuery({ overwrite = false, path = null }: { overwrite?: boolean; path?: string | null } = {}) {
   const params = new URLSearchParams();
   if (overwrite) params.set('overwrite', '1');
   if (typeof path === 'string') params.set('path', path);
@@ -65,19 +102,19 @@ export function installQuery({ overwrite = false, path = null } = {}) {
  * das Wort aus der UI-Sprache, die Ziffern aus der Region). Ein von Hand
  * gebautes "1.5 MB" ging an beidem vorbei (Review zu PR #1671).
  */
-export function formatSize(bytes) {
+export function formatSize(bytes: unknown) {
   const size = Number(bytes) || 0;
   if (size >= 1024 * 1024) return formatUnit(size / (1024 * 1024), 'megabyte', { maximumFractionDigits: 1 });
   return formatUnit(Math.max(1, Math.round(size / 1024)), 'kilobyte', { maximumFractionDigits: 0 });
 }
 
-function moduleWithVersion(name, version) {
+function moduleWithVersion(name: string, version: string | null | undefined) {
   return version ? `${name} ${version}` : name;
 }
 
-function sendInstall(source, options) {
+function sendInstall(source: InstallSource, options: InstallOptions) {
   if (source.kind === 'github') {
-    const body = { url: source.url };
+    const body: { url: string; overwrite?: boolean; path?: string } = { url: source.url };
     if (options.overwrite) body.overwrite = true;
     if (typeof options.path === 'string') body.path = options.path;
     return api.post('/modules/install/github', body);
@@ -85,7 +122,7 @@ function sendInstall(source, options) {
   return api.rawPost(`/modules/install/zip${installQuery(options)}`, source.file, { 'Content-Type': 'application/zip' });
 }
 
-function pageHtml(maxZipMb) {
+function pageHtml(maxZipMb: number) {
   return `
     <section class="settings-section">
       <div id="module-install-notice"></div>
@@ -174,7 +211,7 @@ function noticeElement() {
  * ein sicheres `false` zaehlt; `null` heisst "unbekannt" und bleibt still.
  * @returns {'not_writable'|'web_install_off'|'not_persistent'|null}
  */
-export function installPageStatus(info) {
+export function installPageStatus(info: InstallInfo | null | undefined): InstallPageStatus | null {
   if (info?.writable === false) return 'not_writable';
   if (info?.webInstall === false) return 'web_install_off';
   if (info?.persistent === false) return 'not_persistent';
@@ -200,7 +237,7 @@ const STATUS_KEYS = Object.freeze({
 });
 
 /** Der Weg von Hand: Ueberschrift, Grund, Hinweis und der Link auf MODULES.md. */
-function manualWayElement(status) {
+function manualWayElement(status: InstallPageStatus) {
   const keys = STATUS_KEYS[status];
   const link = document.createElement('a');
   link.className = 'btn btn--secondary';
@@ -219,29 +256,29 @@ function manualWayElement(status) {
 }
 
 /** Die Bausteine einer Karte; `busy` sperrt sie fuer die Dauer einer Anfrage. */
-function cardState(body) {
+function cardState(body: HTMLElement): CardState {
   return {
     body,
-    form: body.querySelector('[data-install-form]'),
-    button: body.querySelector('[data-install-button]'),
-    errorEl: body.querySelector('[data-install-error]'),
-    candidatesEl: body.querySelector('[data-install-candidates]'),
-    resultEl: body.querySelector('[data-install-result]'),
+    form: body.querySelector<HTMLFormElement>('[data-install-form]')!,
+    button: body.querySelector<HTMLButtonElement>('[data-install-button]')!,
+    errorEl: body.querySelector<HTMLElement>('[data-install-error]')!,
+    candidatesEl: body.querySelector<HTMLElement>('[data-install-candidates]')!,
+    resultEl: body.querySelector<HTMLElement>('[data-install-result]')!,
     busy: false,
   };
 }
 
-function showError(card, message) {
+function showError(card: CardState, message: string) {
   card.errorEl.textContent = message || t('settings.installModuleErrorGeneric');
   card.errorEl.hidden = false;
 }
 
-function clearError(card) {
+function clearError(card: CardState) {
   card.errorEl.textContent = '';
   card.errorEl.hidden = true;
 }
 
-function clearCandidates(card) {
+function clearCandidates(card: CardState) {
   card.candidatesEl.replaceChildren();
   card.candidatesEl.hidden = true;
 }
@@ -252,16 +289,16 @@ function clearCandidates(card) {
  * den Fokus nicht an, den die Ersetzen-Rueckfrage ihm beim Schliessen
  * zurueckgibt. Die Sperre haelt `busy`, `aria-disabled` sagt sie an.
  */
-function setBusy(card, busy, button = card.button) {
+function setBusy(card: CardState, busy: boolean, button: HTMLButtonElement | null = card.button) {
   card.busy = busy;
   if (!button) return;
   if (busy) {
-    button.dataset.idleLabel = button.textContent;
+    button.dataset.idleLabel = button.textContent as string;
     button.setAttribute('aria-disabled', 'true');
     button.textContent = t('settings.installModuleInstalling');
   } else {
     button.removeAttribute('aria-disabled');
-    if (button.dataset.idleLabel) button.textContent = button.dataset.idleLabel;
+    if (button.dataset.idleLabel) button.textContent = button.dataset.idleLabel as string;
     delete button.dataset.idleLabel;
   }
 }
@@ -273,7 +310,7 @@ function setBusy(card, busy, button = card.button) {
  * #1671), und das muss hier stehen, sonst sucht der Admin, warum sein Modul
  * ploetzlich fehlt.
  */
-export function successStatus(response) {
+export function successStatus(response: InstallResponse | null | undefined) {
   return response?.replaced
     ? t('settings.installModuleSuccessReplaced')
     : t('settings.installModuleSuccessDisabled');
@@ -285,8 +322,8 @@ export function successStatus(response) {
  * freigibt - es darf nicht wie ein harmloses Update klingen.
  * @returns {{ question: string, detail: string }}
  */
-export function replaceConfirmText(data = {}) {
-  const existing = data.existing ?? {};
+export function replaceConfirmText(data: InstallErrorData = {}) {
+  const existing: ModuleCandidate = data.existing ?? {};
   return {
     question: t('settings.installModuleReplaceConfirm', {
       name: existing.name || existing.id || '',
@@ -298,13 +335,13 @@ export function replaceConfirmText(data = {}) {
 }
 
 /** Optionen fuer den zweiten Versuch mit dem gewaehlten Kandidaten; '' ist die Wurzel. */
-export function candidateInstallOptions(options, candidate) {
+export function candidateInstallOptions(options: InstallOptions, candidate: ModuleCandidate | null | undefined) {
   return { ...options, path: String(candidate?.path ?? '') };
 }
 
-function successElement(response) {
-  const module = response?.data ?? {};
-  const name = moduleDisplayLabel(module) || module.id || '';
+function successElement(response: InstallResponse | null | undefined) {
+  const module: InstalledModule = response?.data ?? {};
+  const name = moduleDisplayLabel(module as InstalledModule & { id: string }) || module.id || '';
   const open = document.createElement('a');
   open.className = 'btn btn--secondary';
   open.href = ACTIVE_MODULES_PATH;
@@ -324,7 +361,7 @@ function successElement(response) {
     action: open,
   }));
 
-  const skipped = Array.isArray(response?.skipped) ? response.skipped.filter((entry) => typeof entry === 'string') : [];
+  const skipped: string[] = Array.isArray(response?.skipped) ? response!.skipped!.filter((entry: string) => typeof entry === 'string') : [];
   if (skipped.length) {
     const content = document.createElement('div');
     const hint = document.createElement('p');
@@ -355,7 +392,7 @@ function successElement(response) {
  * Ausserhalb des Formulars, damit die Wahl keinen offenen Stand fuer den
  * Verlassen-Schutz hinterlaesst.
  */
-function showCandidates(card, source, options, candidates) {
+function showCandidates(card: CardState, source: InstallSource, options: InstallOptions, candidates: ModuleCandidate[]) {
   const group = `module-install-candidate-${card.body.dataset.installCard}`;
   const fieldset = document.createElement('fieldset');
   fieldset.className = 'settings-module-candidates';
@@ -384,29 +421,29 @@ function showCandidates(card, source, options, candidates) {
   card.candidatesEl.replaceChildren(fieldset);
   card.candidatesEl.hidden = false;
 
-  const errorEl = fieldset.querySelector('[data-candidate-error]');
-  const button = fieldset.querySelector('[data-install-selected]');
+  const errorEl = fieldset.querySelector<HTMLElement>('[data-candidate-error]')!;
+  const button = fieldset.querySelector<HTMLButtonElement>('[data-install-selected]')!;
   fieldset.addEventListener('change', () => { errorEl.hidden = true; });
   button.addEventListener('click', () => {
     if (card.busy) return;
-    const chosen = fieldset.querySelector(`input[name="${group}"]:checked`);
+    const chosen = fieldset.querySelector<HTMLInputElement>(`input[name="${group}"]:checked`);
     if (!chosen) {
       errorEl.textContent = t('settings.installModuleCandidateRequired');
       errorEl.hidden = false;
-      fieldset.querySelector('input[type="radio"]')?.focus();
+      fieldset.querySelector<HTMLInputElement>('input[type="radio"]')?.focus();
       return;
     }
     runInstall(card, source, candidateInstallOptions(options, candidates[Number(chosen.value)]), button);
   });
   // Die Wahl ist jetzt der naechste Schritt: der Fokus geht zur ersten Option.
-  fieldset.querySelector('input[type="radio"]')?.focus();
+  fieldset.querySelector<HTMLInputElement>('input[type="radio"]')?.focus();
 }
 
 /**
  * Der eine Ablauf beider Karten. `button` ist der Knopf, der ihn ausgeloest
  * hat (Installieren oder "Ausgewaehltes installieren").
  */
-async function runInstall(card, source, options = {}, button = card.button) {
+async function runInstall(card: CardState, source: InstallSource, options: InstallOptions = {}, button: HTMLButtonElement = card.button) {
   if (card.busy) return;
   clearError(card);
   card.resultEl.replaceChildren();
@@ -415,19 +452,19 @@ async function runInstall(card, source, options = {}, button = card.button) {
   // inzwischen einen Dialog geoeffnet oder die Seite verlassen, verdraengte
   // confirmModal den Dialog oder ginge dort auf - und ein Ja ersetzte das Modul.
   const context = captureOpenContext();
-  let response;
+  let response: InstallResponse | null | undefined;
   try {
     response = await sendInstall(source, options);
   } catch (error) {
     setBusy(card, false, button);
-    const reason = error?.data?.reason;
-    if (error?.status === 409 && reason === 'exists' && error.data?.existing && !options.overwrite) {
+    const reason = (error as InstallError)?.data?.reason;
+    if ((error as InstallError)?.status === 409 && reason === 'exists' && (error as InstallError).data?.existing && !options.overwrite) {
       if (!isModalContextCurrent(context)) {
         // Keine Frage, aber der Stand an der Karte: das Modul gibt es schon.
         showError(card, installErrorText(error));
         return;
       }
-      const { question, detail } = replaceConfirmText(error.data);
+      const { question, detail } = replaceConfirmText((error as InstallError).data);
       const ok = await confirmModal(question, {
         confirmLabel: t('settings.installModuleReplaceButton'),
         detail,
@@ -435,12 +472,12 @@ async function runInstall(card, source, options = {}, button = card.button) {
       if (ok) await runInstall(card, source, { ...options, overwrite: true }, button);
       return;
     }
-    if (error?.status === 422 && reason === 'multiple' && Array.isArray(error.data?.candidates) && error.data.candidates.length) {
-      showCandidates(card, source, options, error.data.candidates);
+    if ((error as InstallError)?.status === 422 && reason === 'multiple' && Array.isArray((error as InstallError).data?.candidates) && (error as InstallError).data!.candidates!.length) {
+      showCandidates(card, source, options, (error as InstallError).data!.candidates!);
       return;
     }
     if (button !== card.button && button?.isConnected) {
-      const candidateError = card.candidatesEl.querySelector('[data-candidate-error]');
+      const candidateError = card.candidatesEl.querySelector<HTMLElement>('[data-candidate-error]');
       if (candidateError) {
         candidateError.textContent = installErrorText(error);
         candidateError.hidden = false;
@@ -472,9 +509,9 @@ async function runInstall(card, source, options = {}, button = card.button) {
   }
 }
 
-function bindGithubCard(body) {
+function bindGithubCard(body: HTMLElement) {
   const card = cardState(body);
-  const input = body.querySelector('#module-install-url');
+  const input = body.querySelector<HTMLInputElement>('#module-install-url')!;
   // Eine geaenderte Adresse macht die Kandidaten der alten wertlos: sie stammen
   // aus einem anderen Archiv, und "Ausgewaehltes installieren" schickte die
   // NEUE Adresse mit einem Pfad aus der alten.
@@ -496,13 +533,13 @@ function bindGithubCard(body) {
   });
 }
 
-function bindZipCard(body, maxZipMb) {
+function bindZipCard(body: HTMLElement, maxZipMb: number) {
   const card = cardState(body);
-  const fileInput = body.querySelector('#module-install-file');
-  const selected = body.querySelector('[data-install-file]');
-  const dropzone = body.querySelector('#module-install-dropzone');
+  const fileInput = body.querySelector<HTMLInputElement>('#module-install-file')!;
+  const selected = body.querySelector<HTMLElement>('[data-install-file]')!;
+  const dropzone = body.querySelector<HTMLElement>('#module-install-dropzone')!;
 
-  function setFile(file) {
+  function setFile(file: File | null | undefined) {
     clearError(card);
     clearCandidates(card);
     if (!file) {
@@ -530,7 +567,7 @@ function bindZipCard(body, maxZipMb) {
   dropzone?.addEventListener('drop', (event) => {
     event.preventDefault();
     dropzone.classList.remove('settings-backup-dropzone--active');
-    const file = event.dataTransfer?.files?.[0];
+    const file = (event as DragEvent).dataTransfer?.files?.[0];
     if (!file) return;
     const transfer = new DataTransfer();
     transfer.items.add(file);
@@ -553,10 +590,10 @@ function bindZipCard(body, maxZipMb) {
   });
 }
 
-export async function render(container) {
+export async function render(container: HTMLElement) {
   container.replaceChildren();
 
-  let info;
+  let info: InstallInfo | undefined;
   try {
     info = (await api.get('/modules/install/info'))?.data ?? {};
   } catch (error) {
@@ -576,13 +613,13 @@ export async function render(container) {
     return;
   }
 
-  const maxZipMb = Number(info.maxZipMb) > 0 ? Number(info.maxZipMb) : DEFAULT_MAX_ZIP_MB;
+  const maxZipMb = Number(info!.maxZipMb) > 0 ? Number(info!.maxZipMb) : DEFAULT_MAX_ZIP_MB;
   container.insertAdjacentHTML('beforeend', pageHtml(maxZipMb));
   container.querySelector('#module-install-notice')?.replaceWith(noticeElement());
-  bindGithubCard(container.querySelector('[data-install-card="github"]'));
-  bindZipCard(container.querySelector('[data-install-card="zip"]'), maxZipMb);
+  bindGithubCard(container.querySelector<HTMLElement>('[data-install-card="github"]')!);
+  bindZipCard(container.querySelector<HTMLElement>('[data-install-card="zip"]')!, maxZipMb);
   window.lucide?.createIcons({ el: container });
 }
 
 // #2134: der Ablauf einer Karte fuer test-late-modal-open.js (die Ersetzen-Frage nach einer 409).
-export const __test = { runInstall };
+export const __test = { runInstall } as { runInstall: (...args: unknown[]) => Promise<void> };

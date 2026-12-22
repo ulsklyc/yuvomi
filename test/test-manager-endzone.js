@@ -600,7 +600,7 @@ test('Abos: die Sperre gilt je Liste - ein Zahlungsart-Zug neben einem haengende
 // Einstellungen > Navigation: Reihenfolge der Module (#2180)
 // ---------------------------------------------------------------------------
 
-const navigation = await import('../public/settings/pages/modules-navigation.js');
+const navigation = await import('../public/settings/pages/modules-navigation.ts');
 
 /** @returns {any} */
 function navRow(id, label, extra = {}) {

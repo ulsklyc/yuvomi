@@ -118,7 +118,7 @@ function sweep(probe) {
  * Modulen ist das ein Sichtwechsel. In `public/settings/**` sind es drei
  * Gruppen, und zwei davon SCHREIBEN: der Themenschalter
  * (personal-appearance.js:165, setzt die Farbwelt fuer alles danach) und der
- * Wochenstart (modules-calendar.js:88, eine haushaltweite Einstellung in der
+ * Wochenstart (modules-calendar.ts:88, eine haushaltweite Einstellung in der
  * Datenbank). Nur der Modus-Umschalter der Rechtevergabe
  * (admin-permissions.ts:547) ist ein reiner Sichtwechsel.
  *

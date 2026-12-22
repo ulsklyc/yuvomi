@@ -14,7 +14,7 @@ import { errorSentence } from '/utils/friendly-error.ts';
  * waehrend das Modulblatt nur die Vorlagen des Haushalts fuehrte - zwei Orte
  * fuer Schichtplan-Einstellungen, der eine versteckt. Jetzt stehen beide im
  * Blatt des Moduls: dieser Abschnitt "Fuer mich", die Vorlagen "Fuer den
- * Haushalt" (modules-options.js).
+ * Haushalt" (modules-options.ts).
  *
  * Kein Admin-Tor und keine Modul-Schreibsperre: die Werte haengen an der
  * eigenen users-Zeile (server/routes/schedule-preferences.js), und

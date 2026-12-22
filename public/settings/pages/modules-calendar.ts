@@ -7,8 +7,37 @@ import { bindInstantSwitch, settingRowHtml, settingSwitchRowHtml } from '/settin
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
+import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
+
+type HolidayEntry = { isoCode: string; name: string; schoolHolidays?: boolean };
+type HolidayCodeEntry = { isoCode: string };
+type HolidayLocation = { country: string | null; subdivision: string | null };
+type HolidayDiscoveryState = {
+  countryReady: boolean;
+  subdivisionReady: boolean;
+  persistedCountry: string | null;
+  persistedSubdivision: string | null;
+  persistedGroup: string | null;
+  groupReady: boolean;
+};
+type DiscoveryResult<T = unknown> = { ok: boolean; value: T | null };
+type DiscoveryError = { message?: string };
+type OptionSelect = {
+  disabled: boolean;
+  replaceChildren(...nodes: Node[]): void;
+  appendChild(node: Node): void;
+};
+type HolidayRequestState = { latestRequestId: number };
+type HiddenElement = Pick<HTMLElement, 'hidden'>;
+type SwitchControl = { checked: boolean; disabled: boolean };
+type WeekStartTabOptions = {
+  activeId: string;
+  activeClass: string;
+  mode: 'select';
+  onChange: (value: string) => Promise<void>;
+};
 
 // Wochenstart-Optionen; Labels aus dem bestehenden Kalender-i18n (kein neuer
 // Übersetzungsbedarf für die Wochentagsnamen).
@@ -26,14 +55,14 @@ const DAY_NAMES_SHORT = () => [
 
 // Sieben Mini-Zellen in der Reihenfolge des gewählten Wochenstarts; die erste
 // Zelle ist hervorgehoben, damit die Wahl sofort sichtbar wird.
-function weekStartPreviewHtml(weekStart) {
+function weekStartPreviewHtml(weekStart: string): string {
   const names = DAY_NAMES_SHORT();
   return weekdayOrder(weekStartIndex(weekStart)).map((idx, pos) => (
     `<span class="week-start-preview__cell${pos === 0 ? ' week-start-preview__cell--start' : ''}">${esc(names[idx])}</span>`
   )).join('');
 }
 
-function formatSyncTime(value) {
+function formatSyncTime(value: string | null | undefined): string {
   if (!value) return t('settings.holidayNeverSynced');
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return t('settings.holidayNeverSynced');
@@ -44,7 +73,7 @@ function formatSyncTime(value) {
 
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 
-function durationOptionLabel(minutes) {
+function durationOptionLabel(minutes: number): string {
   return t('settings.calendarDurationMinutes', { count: minutes });
 }
 
@@ -59,10 +88,10 @@ const PERSONAL_CALENDAR_PATH = '/settings/modules/calendar?section=personal-cale
 // audit.js` ausdruecklich von jeder Erwaehnung des per-Nutzer-Abo-Blatts frei
 // (eigener Zustaendigkeitsbereich). Der Hinweis lebt stattdessen dort.
 
-function renderPage(container, preferences) {
+function renderPage(container: HTMLElement, preferences: Preferences) {
   const currentDuration = Number(preferences.calendar_default_duration) || 60;
-  const currentWeekStart = VALID_WEEK_STARTS.includes(preferences.week_start)
-    ? preferences.week_start
+  const currentWeekStart = VALID_WEEK_STARTS.includes(preferences.week_start!)
+    ? preferences.week_start!
     : 'monday';
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
@@ -189,7 +218,7 @@ function renderPage(container, preferences) {
   `);
 }
 
-function appendOptions(select, entries, selectedCode) {
+function appendOptions(select: OptionSelect, entries: HolidayEntry[], selectedCode: string) {
   for (const entry of entries) {
     const option = document.createElement('option');
     option.value = entry.isoCode;
@@ -205,9 +234,9 @@ function appendOptions(select, entries, selectedCode) {
  * einer anderen Sprache anfragt, stimmt dessen Reihenfolge nicht mehr.
  * Gibt eine neue Liste zurueck, die Eingabe bleibt unberuehrt.
  */
-export function sortHolidayEntries(entries, locale = getLocale()) {
-  const list = Array.isArray(entries) ? [...entries] : [];
-  let compare = (a, b) => a.localeCompare(b);
+export function sortHolidayEntries(entries: HolidayEntry[] | null | undefined, locale: string = getLocale()): HolidayEntry[] {
+  const list: HolidayEntry[] = Array.isArray(entries) ? [...entries] : [];
+  let compare = (a: string, b: string) => a.localeCompare(b);
   try {
     compare = new Intl.Collator([locale]).compare;
   } catch {
@@ -226,15 +255,15 @@ export function sortHolidayEntries(entries, locale = getLocale()) {
  * unbekanntes Land den Code zurueck und der Servername kaeme nie zum Zug.
  * Alle uebrigen Felder (`schoolHolidays`) reisen mit.
  */
-export function localizeHolidayCountries(countries, locale = getLocale()) {
-  let displayNames = null;
+export function localizeHolidayCountries(countries: HolidayEntry[] | null | undefined, locale: string = getLocale()): HolidayEntry[] {
+  let displayNames: Intl.DisplayNames | null = null;
   try {
     displayNames = new Intl.DisplayNames([locale], { type: 'region', fallback: 'none' });
   } catch {
     // Ohne DisplayNames bleiben die Namen des Servers stehen.
   }
   const named = (Array.isArray(countries) ? countries : []).map((entry) => {
-    let name = null;
+    let name: string | null = null;
     try {
       name = displayNames?.of(entry.isoCode) || null;
     } catch {
@@ -250,11 +279,16 @@ export function shouldApplySubdivisionResponse({
   latestRequestId,
   requestedCountry,
   currentCountry,
+}: {
+  requestId: number;
+  latestRequestId: number;
+  requestedCountry: unknown;
+  currentCountry: unknown;
 }) {
   return requestId === latestRequestId && requestedCountry === currentCountry;
 }
 
-export function ensureHolidayLayerSelection({ showPublic, showSchool }) {
+export function ensureHolidayLayerSelection({ showPublic, showSchool }: { showPublic: boolean; showSchool: boolean }) {
   if (!showPublic && !showSchool) {
     return { showPublic: true, showSchool: false };
   }
@@ -268,7 +302,7 @@ export function ensureHolidayLayerSelection({ showPublic, showSchool }) {
  * OpenHolidays-Land) gilt die Ebene als verfuegbar - das Flag ist eine
  * Ausnahmemarkierung, keine Positivliste.
  */
-export function countrySchoolHolidaysAvailable(countries, countryCode) {
+export function countrySchoolHolidaysAvailable(countries: HolidayEntry[] | null | undefined, countryCode: string | null | undefined) {
   if (!countryCode) return true;
   const entry = Array.isArray(countries) ? countries.find((c) => c?.isoCode === countryCode) : null;
   return entry?.schoolHolidays !== false;
@@ -293,9 +327,17 @@ export function countrySchoolHolidaysAvailable(countries, countryCode) {
  * ein bewusster Klick des Nutzers passiert nur im entsperrten Zustand und
  * bleibt damit unangetastet.
  */
-export function createSchoolAvailabilityUpdater({ showSchool, schoolColorGroup, schoolUnavailableHint }) {
-  let gemerkt = null;
-  return (countries, countryCode) => {
+export function createSchoolAvailabilityUpdater({
+  showSchool,
+  schoolColorGroup,
+  schoolUnavailableHint,
+}: {
+  showSchool: SwitchControl;
+  schoolColorGroup: HiddenElement;
+  schoolUnavailableHint: HiddenElement;
+}) {
+  let gemerkt: boolean | null = null;
+  return (countries: HolidayEntry[], countryCode: string) => {
     const available = countrySchoolHolidaysAvailable(countries, countryCode);
     showSchool.disabled = !available;
     schoolUnavailableHint.hidden = available;
@@ -312,16 +354,16 @@ export function createSchoolAvailabilityUpdater({ showSchool, schoolColorGroup, 
   };
 }
 
-function isHolidayValueResolved(entries, persistedValue) {
+function isHolidayValueResolved(entries: HolidayCodeEntry[] | null | undefined, persistedValue: string | null | undefined) {
   return !persistedValue ||
     (Array.isArray(entries) && entries.some((entry) => entry?.isoCode === persistedValue));
 }
 
-export function isHolidayCountryResolved(countries, persistedCountry) {
+export function isHolidayCountryResolved(countries: HolidayCodeEntry[] | null | undefined, persistedCountry: string | null | undefined) {
   return isHolidayValueResolved(countries, persistedCountry);
 }
 
-export function applyHolidaySubdivisionSelection(discoveryState) {
+export function applyHolidaySubdivisionSelection(discoveryState: { subdivisionReady: boolean }) {
   discoveryState.subdivisionReady = true;
 }
 
@@ -332,7 +374,14 @@ export function resolveHolidayLocation({
   selectedSubdivision,
   persistedCountry,
   persistedSubdivision,
-}) {
+}: {
+  countryReady: boolean;
+  subdivisionReady: boolean;
+  selectedCountry: string;
+  selectedSubdivision: string;
+  persistedCountry: string | null | undefined;
+  persistedSubdivision: string | null | undefined;
+}): HolidayLocation {
   const country = countryReady
     ? selectedCountry || null
     : persistedCountry || null;
@@ -362,7 +411,15 @@ export function resolveHolidayGroup({
   persistedCountry,
   persistedSubdivision,
   persistedGroup,
-}) {
+}: {
+  groupReady: boolean;
+  pickerShown: boolean;
+  selectedGroup: string;
+  location: HolidayLocation;
+  persistedCountry: string | null | undefined;
+  persistedSubdivision: string | null | undefined;
+  persistedGroup: string | null | undefined;
+}): string | null {
   if (!groupReady) {
     const samePlace = location.country === (persistedCountry || null)
       && location.subdivision === (persistedSubdivision || null);
@@ -374,21 +431,24 @@ export function resolveHolidayGroup({
   return (location.subdivision || pickerShown) ? selectedGroup || null : null;
 }
 
-export async function runHolidayDiscovery(load, onError) {
+export async function runHolidayDiscovery<T>(
+  load: () => Promise<T>,
+  onError: (error: DiscoveryError) => void,
+): Promise<DiscoveryResult<T>> {
   try {
     return { ok: true, value: await load() };
   } catch (error) {
-    onError(error);
+    onError(error as DiscoveryError);
     return { ok: false, value: null };
   }
 }
 
 export async function loadSubdivisions(
-  select,
-  countrySelect,
-  countryCode,
-  selectedCode,
-  requestState,
+  select: OptionSelect,
+  countrySelect: { value: unknown },
+  countryCode: string | string[] | null | undefined,
+  selectedCode: string,
+  requestState: HolidayRequestState,
 ) {
   const requestId = ++requestState.latestRequestId;
   const noneOption = document.createElement('option');
@@ -447,7 +507,7 @@ export async function loadSubdivisions(
  * sichtbar und gueltig neben dem neuen Land (Review zu PR #1186).
  * @returns {number} die neue Anfrage-Nummer
  */
-function clearGroupPicker(select, groupContainer, requestState) {
+function clearGroupPicker(select: OptionSelect, groupContainer: HiddenElement, requestState: HolidayRequestState) {
   const requestId = ++requestState.latestRequestId;
   const noneOption = document.createElement('option');
   noneOption.value = '';
@@ -470,20 +530,32 @@ function clearGroupPicker(select, groupContainer, requestState) {
  * Anfrage dort waere ein sicherer Fehlschlag (countrySchoolHolidaysAvailable()).
  * @returns {{countryLevel: boolean}|null}
  */
-export function groupLookupAfterSubdivisions({ discovery, requestedCountry, currentCountry, subdivisionCount, schoolHolidaysAvailable = true }) {
+export function groupLookupAfterSubdivisions({
+  discovery,
+  requestedCountry,
+  currentCountry,
+  subdivisionCount,
+  schoolHolidaysAvailable = true,
+}: {
+  discovery: DiscoveryResult;
+  requestedCountry: string;
+  currentCountry: string;
+  subdivisionCount: number;
+  schoolHolidaysAvailable?: boolean;
+}) {
   if (requestedCountry !== currentCountry) return null;
   if (!discovery.ok || discovery.value === null) return null;
   return { countryLevel: subdivisionCount === 0 && schoolHolidaysAvailable !== false };
 }
 
 async function loadGroups(
-  select,
-  groupContainer,
-  countryCode,
-  subdivisionCode,
-  selectedCode,
-  requestState,
-  { countryLevel = false } = {},
+  select: OptionSelect,
+  groupContainer: HiddenElement,
+  countryCode: string | null | undefined,
+  subdivisionCode: string | null | undefined,
+  selectedCode: string,
+  requestState: HolidayRequestState,
+  { countryLevel = false }: { countryLevel?: boolean } = {},
 ) {
   const requestId = clearGroupPicker(select, groupContainer, requestState);
 
@@ -516,34 +588,34 @@ async function loadGroups(
   }
 }
 
-function holidayPreferenceData(container, discoveryState) {
+function holidayPreferenceData(container: HTMLElement, discoveryState: HolidayDiscoveryState) {
   const location = resolveHolidayLocation({
     countryReady: discoveryState.countryReady,
     subdivisionReady: discoveryState.subdivisionReady,
-    selectedCountry: container.querySelector('#holiday-country')?.value || '',
-    selectedSubdivision: container.querySelector('#holiday-subdivision')?.value || '',
+    selectedCountry: container.querySelector<HTMLSelectElement>('#holiday-country')?.value || '',
+    selectedSubdivision: container.querySelector<HTMLSelectElement>('#holiday-subdivision')?.value || '',
     persistedCountry: discoveryState.persistedCountry,
     persistedSubdivision: discoveryState.persistedSubdivision,
   });
 
-  const groupEl = container.querySelector('#holiday-group');
+  const groupEl = container.querySelector<HTMLSelectElement>('#holiday-group');
 
   return {
     holiday_country: location.country,
     holiday_subdivision: location.subdivision,
     holiday_group: resolveHolidayGroup({
       groupReady: discoveryState.groupReady,
-      pickerShown: container.querySelector('#holiday-group-group')?.hidden === false,
+      pickerShown: container.querySelector<HTMLElement>('#holiday-group-group')?.hidden === false,
       selectedGroup: groupEl?.value || '',
       location,
       persistedCountry: discoveryState.persistedCountry,
       persistedSubdivision: discoveryState.persistedSubdivision,
       persistedGroup: discoveryState.persistedGroup,
     }),
-    holiday_show_public: container.querySelector('#holiday-show-public')?.checked ?? false,
-    holiday_show_school: container.querySelector('#holiday-show-school')?.checked ?? false,
-    holiday_public_color: container.querySelector('#holiday-public-color').value,
-    holiday_school_color: container.querySelector('#holiday-school-color').value,
+    holiday_show_public: container.querySelector<HTMLInputElement>('#holiday-show-public')?.checked ?? false,
+    holiday_show_school: container.querySelector<HTMLInputElement>('#holiday-show-school')?.checked ?? false,
+    holiday_public_color: container.querySelector<HTMLInputElement>('#holiday-public-color')!.value,
+    holiday_school_color: container.querySelector<HTMLInputElement>('#holiday-school-color')!.value,
   };
 }
 
@@ -553,29 +625,35 @@ function holidayPreferenceData(container, discoveryState) {
  */
 export function bindHolidayLayerSwitches({
   showPublic, showSchool, publicColorGroup, schoolColorGroup, save = savePreferences,
+}: {
+  showPublic: SwitchControl;
+  showSchool: SwitchControl;
+  publicColorGroup: HiddenElement;
+  schoolColorGroup: HiddenElement;
+  save?: (patch: Record<string, unknown>) => Promise<unknown>;
 }) {
-  bindInstantSwitch(showPublic, {
+  bindInstantSwitch(showPublic as HTMLInputElement, {
     save: (on) => save({ holiday_show_public: on }),
     savedMessage: t('settings.holidaySaved'),
     onRevert: (on) => { publicColorGroup.hidden = !on; },
   });
-  bindInstantSwitch(showSchool, {
+  bindInstantSwitch(showSchool as HTMLInputElement, {
     save: (on) => save({ holiday_show_school: on }),
     savedMessage: t('settings.holidaySaved'),
     onRevert: (on) => { schoolColorGroup.hidden = !on; },
   });
 }
 
-function bindWeekStart(container, preferences) {
+function bindWeekStart(container: HTMLElement, preferences: Preferences) {
   const toggle = container.querySelector('#week-start-toggle');
   const preview = container.querySelector('#week-start-preview');
   if (!toggle) return;
 
-  let current = VALID_WEEK_STARTS.includes(preferences.week_start)
-    ? preferences.week_start
+  let current = VALID_WEEK_STARTS.includes(preferences.week_start!)
+    ? preferences.week_start!
     : 'monday';
 
-  const paintPreview = (value) => {
+  const paintPreview = (value: string) => {
     if (!preview) return;
     preview.replaceChildren();
     preview.insertAdjacentHTML('beforeend', weekStartPreviewHtml(value));
@@ -590,7 +668,7 @@ function bindWeekStart(container, preferences) {
     activeId: current,
     activeClass: 'is-active',
     mode: 'select',
-    onChange: async (value) => {
+    onChange: async (value: string) => {
       paintPreview(value); // optimistisch – Klick fühlt sich sofort an
       if (reverting || value === current || !VALID_WEEK_STARTS.includes(value)) return;
       const previous = current;
@@ -611,10 +689,10 @@ function bindWeekStart(container, preferences) {
         window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
       }
     },
-  });
+  } as WeekStartTabOptions);
 }
 
-async function bindEvents(container, preferences) {
+async function bindEvents(container: HTMLElement, preferences: Preferences) {
   bindWeekStart(container, preferences);
 
   container.querySelector('#calendar-personal-link')?.addEventListener('click', (event) => {
@@ -625,7 +703,7 @@ async function bindEvents(container, preferences) {
 
   // Instant-Save wie beim Wochenstart – ein einzelner Wert braucht keinen
   // separaten Speichern-Button (vereinheitlicht die beiden Ansicht-Controls).
-  const durationSelect = container.querySelector('#calendar-default-duration');
+  const durationSelect = container.querySelector<HTMLSelectElement>('#calendar-default-duration');
   let persistedDuration = durationSelect?.value;
   durationSelect?.addEventListener('change', async () => {
     const minutes = Number(durationSelect.value) || 60;
@@ -637,37 +715,37 @@ async function bindEvents(container, preferences) {
       window.yuvomi?.showToast(t('settings.calendarDurationSaved'), 'success');
     } catch (error) {
       persistedDuration = previous;
-      durationSelect.value = previous; // Rollback bei Fehler
+      durationSelect.value = previous!; // Rollback bei Fehler
       window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
     } finally {
       if (durationSelect.isConnected) durationSelect.disabled = false;
     }
   });
 
-  const form = container.querySelector('#holidays-form');
+  const form = container.querySelector<HTMLFormElement>('#holidays-form')!;
   wireColorPicker(form);
-  const countrySelect = container.querySelector('#holiday-country');
-  const subdivisionSelect = container.querySelector('#holiday-subdivision');
-  const groupSelect = container.querySelector('#holiday-group');
-  const groupGroup = container.querySelector('#holiday-group-group');
-  const showPublic = container.querySelector('#holiday-show-public');
-  const showSchool = container.querySelector('#holiday-show-school');
-  const publicColorGroup = container.querySelector('#holiday-public-color-group');
-  const schoolColorGroup = container.querySelector('#holiday-school-color-group');
-  const schoolUnavailableHint = container.querySelector('#holiday-school-unavailable-hint');
-  const auObservanceHint = container.querySelector('#holiday-au-observance-hint');
-  const syncButton = container.querySelector('#holiday-sync-btn');
-  const errorElement = container.querySelector('#holidays-form-error');
+  const countrySelect = container.querySelector<HTMLSelectElement>('#holiday-country')!;
+  const subdivisionSelect = container.querySelector<HTMLSelectElement>('#holiday-subdivision')!;
+  const groupSelect = container.querySelector<HTMLSelectElement>('#holiday-group')!;
+  const groupGroup = container.querySelector<HTMLElement>('#holiday-group-group')!;
+  const showPublic = container.querySelector<HTMLInputElement>('#holiday-show-public')!;
+  const showSchool = container.querySelector<HTMLInputElement>('#holiday-show-school')!;
+  const publicColorGroup = container.querySelector<HTMLElement>('#holiday-public-color-group')!;
+  const schoolColorGroup = container.querySelector<HTMLElement>('#holiday-school-color-group')!;
+  const schoolUnavailableHint = container.querySelector<HTMLElement>('#holiday-school-unavailable-hint')!;
+  const auObservanceHint = container.querySelector<HTMLElement>('#holiday-au-observance-hint')!;
+  const syncButton = container.querySelector<HTMLButtonElement>('#holiday-sync-btn')!;
+  const errorElement = container.querySelector<HTMLElement>('#holidays-form-error')!;
   const subdivisionRequests = { latestRequestId: 0 };
   const groupRequests = { latestRequestId: 0 };
-  let countriesData = [];
+  let countriesData: HolidayEntry[] = [];
 
   // Merken-und-Wiederherstellen fuer den Schulferien-Schalter, siehe
   // createSchoolAvailabilityUpdater (Review-Fund zu #965).
   const updateSchoolAvailability = createSchoolAvailabilityUpdater({
     showSchool, schoolColorGroup, schoolUnavailableHint,
   });
-  const applySchoolAvailability = (countryCode) => {
+  const applySchoolAvailability = (countryCode: string) => {
     updateSchoolAvailability(countriesData, countryCode);
     // #965 Review-Fund: Australiens Liste zeigt bewusst die echten
     // Kalenderdaten - es gibt kein Bundesgesetz fuer Ersatztage, jeder
@@ -686,11 +764,11 @@ async function bindEvents(container, preferences) {
     // Gruppensuche fuer den aktuellen Ort bestaetigt? Siehe resolveHolidayGroup().
     groupReady: false,
   };
-  const applyGroupResult = (result) => {
+  const applyGroupResult = (result: boolean | null) => {
     if (result !== null) discoveryState.groupReady = result;
   };
 
-  const showDiscoveryError = (error) => {
+  const showDiscoveryError = (error: unknown) => {
     errorElement.textContent = loadErrorSentence(error) ?? t('common.errorGeneric');
     errorElement.hidden = false;
   };
@@ -910,7 +988,7 @@ async function bindEvents(container, preferences) {
   updateSyncState();
 }
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   void user;
   const preferences = await getPreferences();
   renderPage(container, preferences);

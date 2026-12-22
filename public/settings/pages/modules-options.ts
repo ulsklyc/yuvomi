@@ -1,7 +1,8 @@
 import { t } from '/i18n.js';
 import { settingSwitchRowHtml } from '/settings/components.ts';
-import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
+import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import type { SettingsRenderParams } from '/settings/registry.ts';
 
 /**
  * Modul-Schalter, die vor dem IA-Umbau je ein eigenes Blatt hatten: Budget,
@@ -12,41 +13,49 @@ import { errorSentence } from '/utils/friendly-error.ts';
  */
 const APPEARANCE_PATH = '/settings/personal/appearance';
 
-const TOGGLES = [
+type Toggle = {
+  id: string;
+  key: string;
+  read: (preferences: Preferences) => boolean;
+  payload: (checked: boolean) => Record<string, unknown>;
+  savedKey: string;
+};
+
+const TOGGLES: Toggle[] = [
   {
     id: 'budget-mode-personal',
     key: 'budget_mode',
     // Der einzige Nicht-Boolean: die Route erwartet den Modus als String.
-    read: (preferences) => preferences.budget_mode === 'personal',
-    payload: (checked) => ({ budget_mode: checked ? 'personal' : 'shared' }),
+    read: (preferences: Preferences) => preferences.budget_mode === 'personal',
+    payload: (checked: boolean) => ({ budget_mode: checked ? 'personal' : 'shared' }),
     savedKey: 'settings.budgetModeSaved',
   },
   {
     id: 'health-cycle-enabled',
     key: 'health_cycle_enabled',
-    read: (preferences) => preferences.health_cycle_enabled !== false,
-    payload: (checked) => ({ health_cycle_enabled: checked }),
+    read: (preferences: Preferences) => preferences.health_cycle_enabled !== false,
+    payload: (checked: boolean) => ({ health_cycle_enabled: checked }),
     savedKey: 'settings.healthCycleSaved',
   },
   {
     id: 'housekeeping-payment-tasks',
     key: 'housekeeping_payment_tasks',
-    read: (preferences) => Boolean(preferences.housekeeping_payment_tasks),
-    payload: (checked) => ({ housekeeping_payment_tasks: checked }),
+    read: (preferences: Preferences) => Boolean(preferences.housekeeping_payment_tasks),
+    payload: (checked: boolean) => ({ housekeeping_payment_tasks: checked }),
     savedKey: 'settings.housekeepingPaymentTasksSaved',
   },
   {
     id: 'tasks-subtasks-expanded',
     key: 'tasks_subtasks_expanded',
-    read: (preferences) => Boolean(preferences.tasks_subtasks_expanded),
-    payload: (checked) => ({ tasks_subtasks_expanded: checked }),
+    read: (preferences: Preferences) => Boolean(preferences.tasks_subtasks_expanded),
+    payload: (checked: boolean) => ({ tasks_subtasks_expanded: checked }),
     savedKey: 'settings.tasksSubtasksExpandedSaved',
   },
   {
     id: 'tasks-show-creator',
     key: 'tasks_show_creator',
-    read: (/** @type {Record<string, unknown>} */ preferences) => Boolean(preferences.tasks_show_creator),
-    payload: (/** @type {boolean} */ checked) => ({ tasks_show_creator: checked }),
+    read: (/** @type {Record<string, unknown>} */ preferences: Preferences) => Boolean(preferences.tasks_show_creator),
+    payload: (/** @type {boolean} */ checked: boolean) => ({ tasks_show_creator: checked }),
     savedKey: 'settings.tasksShowCreatorSaved',
   },
 ];
@@ -62,8 +71,8 @@ const SCHEDULE_TEMPLATES = [
   ['university', 'schedule.templateUniversity'],
 ];
 
-function checkedState(preferences) {
-  return new Map(TOGGLES.map((toggle) => [toggle.id, toggle.read(preferences)]));
+function checkedState(preferences: Preferences): Map<string, boolean> {
+  return new Map<string, boolean>(TOGGLES.map((toggle): [string, boolean] => [toggle.id, toggle.read(preferences)]));
 }
 
 /**
@@ -73,7 +82,7 @@ function checkedState(preferences) {
  * (registry.js, `part`). Die Ueberschrift mit dem Modulnamen entfaellt deshalb:
  * das Blatt heisst schon so, und darueber steht die Reichweite.
  */
-const PARTS = ['budget', 'health', 'housekeeping', 'tasks', 'schedule'];
+const PARTS: Array<string | undefined> = ['budget', 'health', 'housekeeping', 'tasks', 'schedule'];
 
 /**
  * EIN TRAEGER JE TEIL, ZEILEN DARIN (R17, E9). Bis dahin stand jeder Schalter
@@ -88,14 +97,14 @@ const PARTS = ['budget', 'health', 'housekeeping', 'tasks', 'schedule'];
  * die Gruppe mit mehreren Zeilen (Schichtplan-Vorlagen); er ist dort der
  * Suchtreffer.
  */
-function groupHtml({ titleKey = null, rows, footer }) {
+function groupHtml({ titleKey = null, rows, footer }: { titleKey?: string | null; rows: string; footer: string }): string {
   return `
       ${titleKey ? `<h2 class="settings-section__title">${t(titleKey)}</h2>` : ''}
       <div class="row-carrier settings-group">${rows}</div>
       ${footer}`;
 }
 
-function partHtml(part, preferences, checked) {
+function partHtml(part: string | undefined, preferences: Preferences, checked: Map<string, boolean>): string {
   switch (part) {
     case 'budget':
       return groupHtml({
@@ -165,7 +174,7 @@ function partHtml(part, preferences, checked) {
   }
 }
 
-function renderPage(container, preferences, part) {
+function renderPage(container: HTMLElement, preferences: Preferences, part: string | undefined): void {
   const checked = checkedState(preferences);
   const parts = PARTS.includes(part) ? [part] : PARTS;
   container.replaceChildren();
@@ -174,7 +183,7 @@ function renderPage(container, preferences, part) {
     .join(''));
 }
 
-function bindEvents(container) {
+function bindEvents(container: HTMLElement) {
   const link = container.querySelector('#budget-region-link');
   link?.addEventListener('click', (event) => {
     if (!window.yuvomi?.navigate) return;
@@ -183,7 +192,7 @@ function bindEvents(container) {
   });
 
   for (const toggle of TOGGLES) {
-    const input = container.querySelector(`#${toggle.id}`);
+    const input = container.querySelector<HTMLInputElement>(`#${toggle.id}`);
     input?.addEventListener('change', async () => {
       input.disabled = true;
       try {
@@ -201,12 +210,12 @@ function bindEvents(container) {
   // Kein Eintrag in TOGGLES: die drei Kontrollkaestchen teilen sich EINEN
   // Praeferenz-Schluessel (die Ausblendliste), ein Klick muss also alle drei
   // aktuellen Zustaende einsammeln, nicht nur den eigenen.
-  const templateInputs = SCHEDULE_TEMPLATES.map(([key]) => container.querySelector(`#schedule-template-${key}`));
+  const templateInputs = SCHEDULE_TEMPLATES.map(([key]) => container.querySelector<HTMLInputElement>(`#schedule-template-${key}`));
   for (const input of templateInputs) {
     input?.addEventListener('change', async () => {
       templateInputs.forEach((el) => { if (el) el.disabled = true; });
       try {
-        const hidden = templateInputs.filter((el) => el && !el.checked).map((el) => el.dataset.template);
+        const hidden = templateInputs.filter((el) => el && !el.checked).map((el) => el!.dataset.template);
         await savePreferences({ schedule_hidden_templates: hidden });
         window.yuvomi?.showToast(t('settings.scheduleTemplatesSaved'), 'success');
       } catch (error) {
@@ -221,7 +230,7 @@ function bindEvents(container) {
 
 // Welcher Teil, sagt der Abschnitt (registry.js `props.part`): die Shell
 // schreibt ihn an den Traeger, die Signatur bleibt die aller Blaetter.
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: SettingsRenderParams) {
   void user;
   const preferences = await getPreferences();
   renderPage(container, preferences, container.dataset.part);

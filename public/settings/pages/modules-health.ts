@@ -15,6 +15,14 @@ import { rowActionHtml } from '/utils/row-action.ts';
 import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 
+type HealthPreventionType = {
+  id: number;
+  name: string;
+  kind: string;
+  icon?: string | null;
+  default_interval_months?: number | string | null;
+};
+
 const KINDS = ['vaccination', 'checkup'];
 const MAX_INTERVAL_MONTHS = 600;
 
@@ -29,22 +37,22 @@ const ICON_SUGGESTIONS = [
 /** Monate/Jahre-Auswahl fuer das Intervall-Feld - Beschriftungen aus dem
  *  bestehenden Wiederholungs-Editor (rrule.unitMonths/unitYears), damit "alle
  *  10 Jahre" nicht ein zweites Vokabular fuer denselben Begriff bekommt. */
-function intervalUnitOptions(selectedUnit) {
+function intervalUnitOptions(selectedUnit: string) {
   return [
     ['months', t('rrule.unitMonths')],
     ['years', t('rrule.unitYears')],
   ].map(([value, label]) => `<option value="${value}" ${selectedUnit === value ? 'selected' : ''}>${esc(label)}</option>`).join('');
 }
 
-let _container = null;
-let _types = [];
+let _container: HTMLElement | null = null;
+let _types: HealthPreventionType[] = [];
 
 async function loadTypes() {
   const res = await api.get('/health/prevention/types');
   _types = res.data || [];
 }
 
-function typeIntervalLabel(type) {
+function typeIntervalLabel(type: HealthPreventionType) {
   if (!type.default_interval_months) return t('settings.healthPreventionOneOff');
   // Ein Typ alle 10 Jahre eingetragen soll auch "alle 10 Jahre" lesen, nicht
   // "alle 120 Monate" - dieselbe Monate/Jahre-Umrechnung wie das Formular
@@ -77,7 +85,7 @@ function typesListMarkup() {
     </div>`;
 }
 
-function renderPage(container) {
+function renderPage(container: HTMLElement) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="settings-section">
@@ -97,9 +105,9 @@ function renderPage(container) {
   if (window.lucide) window.lucide.createIcons({ el: container });
 }
 
-function wire(container) {
+function wire(container: HTMLElement) {
   container.querySelector('#health-prevention-add-type')?.addEventListener('click', () => openTypeModal(null));
-  container.querySelectorAll('[data-edit-type]').forEach((btn) =>
+  container.querySelectorAll<HTMLButtonElement>('[data-edit-type]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const id = Number(btn.dataset.editType);
       const type = _types.find((x) => x.id === id);
@@ -109,8 +117,8 @@ function wire(container) {
 
 async function reload() {
   await loadTypes();
-  renderPage(_container);
-  wire(_container);
+  renderPage(_container!);
+  wire(_container!);
 }
 
 /**
@@ -122,15 +130,15 @@ async function reload() {
  * von VOR der Anfrage): kommt die Antwort, nachdem der Nutzer einen anderen
  * geoeffnet hat, bleibt der stehen (#1997).
  */
-function reportError(err, modalContext) {
+function reportError(err: unknown, modalContext: ReturnType<typeof captureModalContext>) {
   window.yuvomi?.showToast(errorSentence(err), 'danger');
   if (!isGone(err)) return;
   closeModal({ force: true, context: modalContext }).then(() => reload()).then(() => refocusAfterRender()).catch(() => {});
 }
 
-function openTypeModal(type) {
+function openTypeModal(type: HealthPreventionType | null) {
   const isEdit = !!type;
-  const val = (v) => (v == null ? '' : String(v));
+  const val = (v: unknown) => (v == null ? '' : String(v));
   const interval = intervalMonthsToInput(type?.default_interval_months ?? null);
 
   openModal({
@@ -178,14 +186,14 @@ function openTypeModal(type) {
         </div>
       </form>`,
     onSave(panel) {
-      panel.querySelector('#hpt-icon-trigger').addEventListener('click', async (event) => {
-        const trigger = event.currentTarget;
+      panel.querySelector('#hpt-icon-trigger').addEventListener('click', async (event: Event) => {
+        const trigger = event.currentTarget as Element;
         const { openIconPicker } = await import('/components/icon-picker.ts');
         const hidden = panel.querySelector('#hpt-icon');
         const chosen = await openIconPicker(hidden.value || null, { suggestions: ICON_SUGGESTIONS, owner: trigger });
         if (chosen === undefined) return; // Abbruch - nichts aendern
         hidden.value = chosen || 'syringe'; // "kein Symbol" ergibt hier keinen Sinn - der Typ behaelt sein Zeichen
-        const btn = panel.querySelector('#hpt-icon-trigger');
+        const btn: HTMLElement = panel.querySelector('#hpt-icon-trigger');
         btn.querySelectorAll('i[data-lucide], svg.lucide').forEach((el) => el.remove());
         btn.insertAdjacentHTML('afterbegin', `<i data-lucide="${esc(hidden.value)}" aria-hidden="true"></i>`);
         window.lucide?.createIcons({ el: btn });
@@ -205,7 +213,7 @@ function openTypeModal(type) {
         try {
           // Schon geloescht (ein anderer Admin war schneller): erledigt (#1909).
           try {
-            await api.delete(`/health/prevention/types/${type.id}`);
+            await api.delete(`/health/prevention/types/${type!.id}`);
           } catch (err) {
             if (!isAlreadyDeleted(err, 'health_prevention_type_not_found')) throw err;
           }
@@ -218,7 +226,7 @@ function openTypeModal(type) {
         }
       });
 
-      panel.querySelector('#health-prevention-type-form').addEventListener('submit', async (e) => {
+      panel.querySelector('#health-prevention-type-form').addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         const submitBtn = panel.querySelector('[type="submit"]');
         const name = panel.querySelector('#hpt-name').value.trim();
@@ -230,8 +238,8 @@ function openTypeModal(type) {
         // der Gesundheitsformulare): `novalidate`, die Regeln des Markups und
         // die zwei eigenen Pruefungen stehen am Feld, nicht als Meldung oben.
         const intervalMonths = intervalInputToMonths(intervalRaw, intervalUnit);
-        const errors = constraintErrors(e.currentTarget);
-        const flagged = (el) => errors.some(([field]) => field === el);
+        const errors = constraintErrors(e.currentTarget as HTMLFormElement);
+        const flagged = (el: Element | null) => errors.some(([field]) => field === el);
         const nameEl = panel.querySelector('#hpt-name');
         const intervalEl = panel.querySelector('#hpt-interval');
         if (!name && !flagged(nameEl)) errors.push([nameEl, t('settings.healthPreventionTypeNameRequired')]);
@@ -240,7 +248,7 @@ function openTypeModal(type) {
           errors.push([intervalEl, t('settings.healthPreventionTypeIntervalInvalid')]);
         }
         if (reportFieldErrors(errors)) return;
-        const body = { name, kind, icon };
+        const body: { name: string; kind: string; icon: string; default_interval_months?: number | null } = { name, kind, icon };
         if (intervalMonths != null) body.default_interval_months = intervalMonths;
         else if (isEdit) body.default_interval_months = null;
 
@@ -248,7 +256,7 @@ function openTypeModal(type) {
         submitBtn.disabled = true;
         try {
           if (isEdit) {
-            await api.patch(`/health/prevention/types/${type.id}`, body);
+            await api.patch(`/health/prevention/types/${type!.id}`, body);
           } else {
             await api.post('/health/prevention/types', body);
           }
@@ -267,7 +275,7 @@ function openTypeModal(type) {
 
 export const __test = { openTypeModal };
 
-export async function render(container) {
+export async function render(container: HTMLElement) {
   _container = container;
   await loadTypes();
   renderPage(container);

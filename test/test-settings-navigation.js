@@ -53,7 +53,7 @@ import {
   resolveHolidayLocation,
   runHolidayDiscovery,
   shouldApplySubdivisionResponse,
-} from '../public/settings/pages/modules-calendar.js';
+} from '../public/settings/pages/modules-calendar.ts';
 import { persistCurrencySelection } from '../public/settings/currency.ts';
 import { currencyName, currencyShortLabel } from '../public/components/currency-select.ts';
 import { CURRENCY_CODES } from '../public/shared/currency-codes.ts';
@@ -63,19 +63,19 @@ import {
 } from '../public/settings/weather-location.ts';
 import {
   persistMealTypeSelection,
-} from '../public/settings/pages/modules-kitchen.js';
+} from '../public/settings/pages/modules-kitchen.ts';
 import {
   buildMobileNavigationPayload,
   buildOrderPayload,
   kitchenGroupHidden,
-} from '../public/settings/pages/modules-navigation.js';
+} from '../public/settings/pages/modules-navigation.ts';
 import {
   buildActiveModulesPayload,
   persistHouseholdToggle,
-} from '../public/settings/pages/modules-active.js';
+} from '../public/settings/pages/modules-active.ts';
 import {
   parseGraceDaysInput,
-} from '../public/settings/pages/modules-countdowns.js';
+} from '../public/settings/pages/modules-countdowns.ts';
 import { healthSource, routerSource, settingsLeafSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 
@@ -476,7 +476,7 @@ test('two-factor card: every line and the button row keep a token gap, in every 
 });
 
 test('navigation settings leaf imports without browser globals and exports render', async () => {
-  const module = await import('/settings/pages/modules-navigation.js');
+  const module = await import('/settings/pages/modules-navigation.ts');
   assert.equal(typeof module.render, 'function');
 });
 
@@ -505,7 +505,7 @@ test('das persoenliche Blatt traegt keinen haushaltweiten Schalter mehr', async 
   // Begruendung als Verstoss. Genau daran war die erste Fassung rot.
   const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   const personal = stripComments(await readFile(
-    new URL('../public/settings/pages/modules-navigation.js', import.meta.url),
+    new URL('../public/settings/pages/modules-navigation.ts', import.meta.url),
     'utf8',
   ));
   for (const marker of ['data-built-in-module-toggle', 'data-kitchen-child-toggle',
@@ -536,7 +536,7 @@ test('das persoenliche Blatt traegt keinen haushaltweiten Schalter mehr', async 
   // Gegenprobe auf der anderen Seite: das adminOnly-Blatt schreibt keine
   // per-user-Schluessel.
   const household = stripComments(await readFile(
-    new URL('../public/settings/pages/modules-active.js', import.meta.url),
+    new URL('../public/settings/pages/modules-active.ts', import.meta.url),
     'utf8',
   ));
   for (const marker of ['hidden_modules', 'module_order', 'mobile_nav_order', 'data-module-hide']) {
@@ -556,7 +556,7 @@ test('das Blatt der aktiven Module liegt adminOnly in der Modul-Domaene', () => 
 
 test('navigation settings leaf reuses the canonical module-order helpers', async () => {
   const source = await readFile(
-    new URL('../public/settings/pages/modules-navigation.js', import.meta.url),
+    new URL('../public/settings/pages/modules-navigation.ts', import.meta.url),
     'utf8',
   );
   assert.match(source, /normalizeModuleOrder/);
@@ -568,7 +568,7 @@ test('navigation settings leaf reuses the canonical module-order helpers', async
 
 test('navigation settings expose separate mobile slots and grouped desktop lists', async () => {
   const source = await readFile(
-    new URL('../public/settings/pages/modules-navigation.js', import.meta.url),
+    new URL('../public/settings/pages/modules-navigation.ts', import.meta.url),
     'utf8',
   );
 
@@ -648,7 +648,7 @@ test('Mitglieder erreichen ihr eigenes Zyklus-Opt-out (#760)', () => {
 test('die Modul-Optionen sind aufgeloest: jeder Teil steht im Blatt seines Moduls', async () => {
   // Re-Critique 2026-09-27 (A7 P1-3): "Modul-Optionen" war eine Sammelschublade
   // fuer Budget, Gesundheit, Haushaltshilfe, Aufgaben und Schichtplan.
-  const parts = SETTINGS_SECTIONS.filter((section) => String(section.loader).includes('modules-options.js'));
+  const parts = SETTINGS_SECTIONS.filter((section) => String(section.loader).includes('modules-options.ts'));
   assert.deepEqual(
     Object.fromEntries(parts.map((section) => [section.props?.part, section.sheetId])),
     {
@@ -1042,7 +1042,7 @@ test('Einstellungen: kein Blatt meldet einen Entwurf ohne Formular an - die Rech
 });
 
 test('Feiertage: die Ebenen-Schalter speichern sofort, ein Fehler legt zurueck (R15 A7 P1-1)', async () => {
-  const cal = await import('../public/settings/pages/modules-calendar.js');
+  const cal = await import('../public/settings/pages/modules-calendar.ts');
   assert.equal(typeof cal.bindHolidayLayerSwitches, 'function');
   const prevWindow = globalThis.window;
   const toasts = [];
@@ -1128,11 +1128,11 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
       }
     }
   }
-  assert.ok(gefunden.includes('modules-calendar.js#holidays-form'), 'der Leser findet die Feiertags-Schalter');
+  assert.ok(gefunden.includes('modules-calendar.ts#holidays-form'), 'der Leser findet die Feiertags-Schalter');
   for (const key of GUARDED_SWITCH_FORMS.keys()) {
     assert.ok(gefunden.includes(key), `${key}: steht in der Ausnahmeliste, hat aber keinen Schalter (mehr) - Eintrag streichen`);
   }
-  const cal = sources['pages/modules-calendar.js'];
+  const cal = sources['pages/modules-calendar.ts'];
   for (const id of ['holiday-show-public', 'holiday-show-school']) {
     assert.match(cal, new RegExp(`attrs: \\{ id: '${id}', 'data-instant-save': true \\}`), `${id} ist ein Sofort-Schalter`);
   }
@@ -1446,7 +1446,7 @@ test('mobile navigation fills unavailable favorites from defaults and remaining 
 // Seite den Namen des Servers druckte. Die Tests importieren dynamisch, damit
 // ein fehlender Export EINEN Fall rot macht und nicht die ganze Datei.
 test('#1723: holiday countries are named and sorted in the UI language', async () => {
-  const { localizeHolidayCountries } = await import('../public/settings/pages/modules-calendar.js');
+  const { localizeHolidayCountries } = await import('../public/settings/pages/modules-calendar.ts');
   assert.equal(typeof localizeHolidayCountries, 'function', 'localizeHolidayCountries fehlt');
   // So kommt die Liste vom Server: englische Namen, englisch sortiert.
   const vomServer = [
@@ -1479,7 +1479,7 @@ test('#1723: holiday countries are named and sorted in the UI language', async (
 });
 
 test('#1723: a country Intl cannot name keeps the name the server sent', async () => {
-  const { localizeHolidayCountries } = await import('../public/settings/pages/modules-calendar.js');
+  const { localizeHolidayCountries } = await import('../public/settings/pages/modules-calendar.ts');
   assert.equal(typeof localizeHolidayCountries, 'function', 'localizeHolidayCountries fehlt');
   const liste = [
     { isoCode: 'ZZZZ', name: 'Zzyzx' },           // kein gueltiger Regionscode: Intl wirft
@@ -1499,7 +1499,7 @@ test('#1723: a country Intl cannot name keeps the name the server sent', async (
 // API-Stub des Loaders: welche Adresse er fragt und in welcher Reihenfolge die
 // Optionen im Auswahlfeld landen.
 test('#1723: holiday regions are asked for in the UI language and sorted in it', async () => {
-  const { loadSubdivisions, sortHolidayEntries } = await import('../public/settings/pages/modules-calendar.js');
+  const { loadSubdivisions, sortHolidayEntries } = await import('../public/settings/pages/modules-calendar.ts');
   assert.equal(typeof loadSubdivisions, 'function', 'loadSubdivisions ist nicht exportiert');
   assert.equal(typeof sortHolidayEntries, 'function', 'sortHolidayEntries fehlt');
 
@@ -1543,7 +1543,7 @@ test('#1723: holiday regions are asked for in the UI language and sorted in it',
 // Die Funktionen oben helfen nur, wenn die Seite sie auch ruft - ein Export
 // ohne Aufrufer besteht jeden Test darueber.
 test('#1723: the holiday form builds the country dropdown through localizeHolidayCountries', async () => {
-  const source = await readFile(new URL('../public/settings/pages/modules-calendar.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../public/settings/pages/modules-calendar.ts', import.meta.url), 'utf8');
   const initial = source.slice(source.indexOf('const countriesResult = await runHolidayDiscovery('));
   assert.match(initial, /const countries = localizeHolidayCountries\(/, 'die Laenderliste laeuft durch localizeHolidayCountries');
   assert.match(initial, /countriesData = countries;\s*appendOptions\(\s*countrySelect,\s*countries,/,
@@ -1628,7 +1628,7 @@ test('holiday group keeps a persisted group only for the place it was saved for 
 });
 
 test('holiday settings pass the group lookup state to resolveHolidayGroup and report a failed lookup (PR #1186)', async () => {
-  const source = await readFile(new URL('../public/settings/pages/modules-calendar.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../public/settings/pages/modules-calendar.ts', import.meta.url), 'utf8');
   const data = source.slice(source.indexOf('function holidayPreferenceData('), source.indexOf('function bindWeekStart('));
   assert.match(data, /holiday_group: resolveHolidayGroup\(\{\s*groupReady: discoveryState\.groupReady,/,
     'der Speicherweg muss den Bereit-Merker durchreichen, sonst hilft der Helfer nichts');
@@ -1651,7 +1651,7 @@ test('a country change starts a group lookup only for a current, successful subd
 });
 
 test('a country change invalidates the old group picker before it awaits the subdivisions (PR #1186)', async () => {
-  const source = await readFile(new URL('../public/settings/pages/modules-calendar.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../public/settings/pages/modules-calendar.ts', import.meta.url), 'utf8');
   const start = source.indexOf("countrySelect.addEventListener('change'");
   const handler = source.slice(start, source.indexOf("subdivisionSelect.addEventListener('change'", start));
   const cleared = handler.indexOf('clearGroupPicker(groupSelect, groupGroup, groupRequests);');
@@ -2213,13 +2213,13 @@ const settingsCssRules = async () => [...eachRule(await readFile(new URL('../pub
  */
 test('Modulzeilen beschriften nur die Abweichung, nicht den Normalzustand', async () => {
   const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
-  for (const path of ['../public/settings/pages/modules-active.js', '../public/settings/pages/modules-navigation.js']) {
+  for (const path of ['../public/settings/pages/modules-active.ts', '../public/settings/pages/modules-navigation.ts']) {
     assert.doesNotMatch(await read(path), /settings-module-status--enabled/, `${path} baut wieder ein Aktiviert-Badge`);
   }
   const rules = await settingsCssRules();
   assert.deepEqual(rules.filter((rule) => rule.selector.includes('settings-module-status--enabled')).map((rule) => rule.selector), []);
   // Die Abweichung behaelt ihr Wort.
-  assert.match(await read('../public/settings/pages/modules-active.js'), /settings-module-status--disabled[\s\S]*thirdPartyModulesStatusDisabled/);
+  assert.match(await read('../public/settings/pages/modules-active.ts'), /settings-module-status--disabled[\s\S]*thirdPartyModulesStatusDisabled/);
 });
 
 /**
@@ -2234,7 +2234,7 @@ test('Theme und Wochenstart sind das Segment der Shell, kein eigener Umschalter'
   const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
   for (const [path, id] of [
     ['../public/settings/pages/personal-appearance.js', 'theme-toggle'],
-    ['../public/settings/pages/modules-calendar.js', 'week-start-toggle'],
+    ['../public/settings/pages/modules-calendar.ts', 'week-start-toggle'],
   ]) {
     const source = await read(path);
     assert.match(source, new RegExp(`class="segmented settings-segmented" id="${id}" role="radiogroup"`), `${path}: #${id} ist kein .segmented`);
@@ -2279,7 +2279,7 @@ function rewardsSheet() {
 }
 
 test('Belohnungen: das Punktefeld speichert wie die Schalter - ohne eigenen Knopf, beim Verlassen (H12)', async () => {
-  const { render } = await import('/settings/pages/modules-rewards.js');
+  const { render } = await import('/settings/pages/modules-rewards.ts');
   const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
   const puts = [];
   const toasts = [];
@@ -2334,7 +2334,7 @@ test('Belohnungen: das Punktefeld speichert wie die Schalter - ohne eigenen Knop
 // einzelnes Kurzfeld speichert beim Verlassen und mit Enter, mit derselben
 // Quittung wie das Punktefeld der Belohnungen.
 test('Uebersicht: die Nachfrist speichert beim Verlassen und mit Enter - ohne eigenen Knopf', async () => {
-  const { render } = await import('/settings/pages/modules-countdowns.js');
+  const { render } = await import('/settings/pages/modules-countdowns.ts');
   const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
   const puts = [];
   const toasts = [];
@@ -2719,7 +2719,7 @@ const RETIRED_OPTIONS = Object.freeze({
 
 /** Der Abschnitt, in dem ein altes Blatt heute steht (modules-options: einer je Teil). */
 function sectionsOfOldLeaf(oldId) {
-  if (oldId === 'modules-options') return SETTINGS_SECTIONS.filter((s) => String(s.loader).includes('modules-options.js'));
+  if (oldId === 'modules-options') return SETTINGS_SECTIONS.filter((s) => String(s.loader).includes('modules-options.ts'));
   // Feed-Abos: seit R14 ein Feed je Modulblatt, dieselbe Datei (A7 P2-3).
   if (oldId === 'personal-feeds') return SETTINGS_SECTIONS.filter((s) => String(s.loader).includes('personal-feeds.js'));
   // Darstellung: seit R19 stehen Wand-Modus und Bildschirmschoner im Blatt
@@ -2996,8 +2996,8 @@ test('S1: ein Modul geht nur in Aktive Module an und aus', async () => {
     // Schreiben heisst: der Schluessel als Payload-Feld (Lesen bleibt erlaubt).
     if (/(^|[{,])\s*disabled_modules\s*:/m.test(text)) writers.push(file);
   }
-  assert.deepEqual(writers, ['modules-active.js'], 'ein zweites Blatt schaltet Module fuer den Haushalt');
-  const rewards = await readFile(new URL('../public/settings/pages/modules-rewards.js', import.meta.url), 'utf8');
+  assert.deepEqual(writers, ['modules-active.ts'], 'ein zweites Blatt schaltet Module fuer den Haushalt');
+  const rewards = await readFile(new URL('../public/settings/pages/modules-rewards.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(strip(rewards), /rewards-enabled|rewardsEnableLabel/, 'der Belohnungen-Schalter ist zurueck');
 });
 
@@ -3890,8 +3890,8 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // Aufgaben-Vorgaben, Feiertage, Wetter-Standort.
   const sheets = [
     'pages/admin-backup.ts', 'backup-key.ts', 'pages/admin-immich.ts', 'pages/documents-dms.js',
-    'pages/documents-storage.js', 'pages/admin-api.ts', 'pages/modules-install.js', 'pages/admin-system.ts',
-    'pages/personal-schedule.js', 'pages/personal-tasks.js', 'pages/modules-calendar.js', 'weather-location.ts',
+    'pages/documents-storage.js', 'pages/admin-api.ts', 'pages/modules-install.ts', 'pages/admin-system.ts',
+    'pages/personal-schedule.js', 'pages/personal-tasks.js', 'pages/modules-calendar.ts', 'weather-location.ts',
   ];
   for (const file of sheets) {
     const src = await readFile(new URL(`../public/settings/${file}`, import.meta.url), 'utf8');
@@ -3946,7 +3946,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // Die Dialoge der Einstellungen sprechen denselben Dialekt (Dialog-Traeger
   // `.form-rows`): CalDAV, CardDAV, Kalender-Abo, Rezeptdienste, Wandtablett,
   // Familie. Ausgenommen ist nur der Kopf mit Bild (Mitglied bearbeiten).
-  for (const file of ['sync-calendar.js', 'sync-contacts.js', 'personal-calendar-subscriptions.js', 'modules-kitchen.js', 'admin-displays.ts']) {
+  for (const file of ['sync-calendar.js', 'sync-contacts.js', 'personal-calendar-subscriptions.js', 'modules-kitchen.ts', 'admin-displays.ts']) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /class="form-group/, `${file}: keine gestapelten Felder mehr`);
   }
@@ -3988,7 +3988,7 @@ test('Eigenes Modul hinzufuegen: adminOnly, am Ende, Fehler je reason lokalisier
   assert.deepEqual(settingsSheetSections(leaf, admin).map((section) => section.adminOnly), [true]);
   assert.equal(findSettingsLeaf('/settings/modules/install', member), null, 'Mitglieder sehen es nicht');
 
-  const { installErrorText, zipFileProblem, installQuery } = await import('/settings/pages/modules-install.js');
+  const { installErrorText, zipFileProblem, installQuery } = await import('/settings/pages/modules-install.ts');
   assert.equal(installErrorText({ status: 400, data: { reason: 'bad_url', error: 'x' } }), 'settings.installModuleErrorBadUrl');
   assert.equal(installErrorText({ status: 503, data: { reason: 'not_writable' } }), 'settings.installModuleErrorNotWritable');
   assert.equal(installErrorText({ status: 429, data: { reason: 'install_rate_limited', error: 'Too many' } }),
@@ -4028,7 +4028,7 @@ test('Eigenes Modul hinzufuegen: adminOnly, am Ende, Fehler je reason lokalisier
   // Der Loeschen-Toast in Aktive Module nutzt die Loeschen-Abbildung, der
   // Schalter-Toast die Install-Abbildung (PATCH enabled:true kann 409 busy und
   // 503 not_writable nennen, Review Runde 4).
-  const activeSrc = await readFile(new URL('../public/settings/pages/modules-active.js', import.meta.url), 'utf8');
+  const activeSrc = await readFile(new URL('../public/settings/pages/modules-active.ts', import.meta.url), 'utf8');
   assert.match(activeSrc, /import \{ deleteErrorText, installErrorText \} from '\/settings\/module-install-errors\.ts'/);
   assert.match(activeSrc, /showToast\(error\?\.data\?\.reason \? deleteErrorText\(error\)/, 'Loeschen-Toast');
   assert.match(activeSrc, /showToast\(error\?\.data\?\.reason \? installErrorText\(error\)/, 'Schalter-Toast');
@@ -4055,7 +4055,7 @@ test('Eigenes Modul hinzufuegen: adminOnly, am Ende, Fehler je reason lokalisier
   assert.equal(installQuery({ path: '' }), '?path=');
   assert.equal(installQuery({ overwrite: true, path: '' }), '?overwrite=1&path=');
 
-  const { moduleSourceText } = await import('/settings/pages/modules-active.js');
+  const { moduleSourceText } = await import('/settings/pages/modules-active.ts');
   assert.equal(moduleSourceText(null), 'settings.moduleSourceManual', 'ohne Metadaten: von Hand kopiert');
   assert.equal(moduleSourceText({ source: 'zip' }), 'settings.moduleSourceZip');
   assert.match(moduleSourceText({ source: 'github', url: 'https://github.com/o/r', ref: 'v1' }), /^settings\.moduleSourceGithub.*github\.com\/o\/r @ v1/);
@@ -4065,7 +4065,7 @@ test('Eigenes Modul hinzufuegen: adminOnly, am Ende, Fehler je reason lokalisier
 // Kandidaten veralten mit der Adresse, der Fehler steht einmal, und ein
 // nicht dauerhafter Modulordner wird angesagt.
 test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis', async () => {
-  const { focusAfterModuleDelete } = await import('/settings/pages/modules-active.js');
+  const { focusAfterModuleDelete } = await import('/settings/pages/modules-active.ts');
   let focused = null;
   const el = (attrs = {}) => ({
     ...attrs,
@@ -4093,7 +4093,7 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
   assert.equal(focusAfterModuleDelete(empty, ['x']), heading, 'das letzte Modul: die Gruppenueberschrift');
   assert.equal(heading.attributes.tabindex, '-1', 'fokussierbar, ohne in die Tab-Folge zu geraten');
 
-  const installSrc = await readFile(new URL('../public/settings/pages/modules-install.js', import.meta.url), 'utf8');
+  const installSrc = await readFile(new URL('../public/settings/pages/modules-install.ts', import.meta.url), 'utf8');
   const flat = installSrc.replace(/\s+/g, ' ');
   assert.ok(flat.includes("addEventListener('input', () => { clearError(card); clearCandidates(card); });"),
     'eine neue Adresse verwirft die Kandidaten der alten');
@@ -4103,7 +4103,7 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
   // Verhalten statt Quelltext: die reinen Helfer der Seite (Review Runde 2).
   const {
     successStatus, replaceConfirmText, candidateInstallOptions, installPageStatus,
-  } = await import('/settings/pages/modules-install.js');
+  } = await import('/settings/pages/modules-install.ts');
 
   // Review Runde 3: drei Gruende, keine Knoepfe zu zeigen, in der Reihenfolge
   // ihrer Haerte - schreibgeschuetzt vor Schalter aus vor nicht dauerhaft.
@@ -4146,7 +4146,7 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
   const installFlat = installSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   for (const gone of ['disabledForReview', 'disabledReason', 'replaceDisabledReason', 'sourceChanged',
     'SuccessZipReplace', 'SuccessSourceChanged', 'ReplaceDetailZip', 'ReplaceDetailSourceChanged']) {
-    assert.equal(installFlat.includes(gone), false, `modules-install.js liest noch '${gone}'`);
+    assert.equal(installFlat.includes(gone), false, `modules-install.ts liest noch '${gone}'`);
   }
 
   // Kandidat waehlen: der Pfad kommt an, '' (Wurzel) eingeschlossen, die
@@ -4155,11 +4155,11 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
   assert.deepEqual(candidateInstallOptions({}, { path: '' }), { path: '' });
   assert.deepEqual(candidateInstallOptions({}, undefined), { path: '' });
 
-  const activeSrc = await readFile(new URL('../public/settings/pages/modules-active.js', import.meta.url), 'utf8');
+  const activeSrc = await readFile(new URL('../public/settings/pages/modules-active.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(activeSrc, /moduleDetailError/, 'der Fehler steht in der Zeile, nicht noch einmal in den Details');
 
   // Loeschen nur fuer Kennungen, die DELETE auch annimmt (sonst 400 bad_id).
-  const { isDeletableModuleId, isDeletableModule, deleteOffered, installedByText } = await import('/settings/pages/modules-active.js');
+  const { isDeletableModuleId, isDeletableModule, deleteOffered, installedByText } = await import('/settings/pages/modules-active.ts');
   assert.equal(isDeletableModuleId('solar-panel'), true);
   for (const bad of ['Bad_ID', 'ab', '-lead', 'trail-', 'a'.repeat(65), '', null, undefined]) {
     assert.equal(isDeletableModuleId(bad), false, String(bad));
@@ -4226,7 +4226,7 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
 test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async () => {
   // Der Pfad als Wert: tsc loest die Browser-Adresse nicht auf (TS2307), der Loader schon.
   /** @type {string} */
-  const activePage = '/settings/pages/modules-active.js';
+  const activePage = '/settings/pages/modules-active.ts';
   const { githubCommitLinks, copyCommit, commitValueElement } = await import(activePage);
   const sha = '0123456789abcdef0123456789abcdef01234567';
   const old = 'fedcba9876543210fedcba9876543210fedcba98';
@@ -4358,7 +4358,7 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
 
   // Die Zeilen in den Details: Commit nach der Quelle, der Vergleich nur mit
   // compareUrl, beide als Links in einem neuen Tab ohne Opener und Referrer.
-  const src = await readFile(new URL('../public/settings/pages/modules-active.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../public/settings/pages/modules-active.ts', import.meta.url), 'utf8');
   const flat = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ' ');
   assert.ok(flat.includes("{ label: t('settings.moduleDetailSource'), value: moduleSourceText(install) }, commit ? { label: t('settings.moduleDetailCommit'), value: commitValueElement(commit) } : null, commit?.compareUrl ? { label: t('settings.moduleDetailChanges'), value: compareValueElement(commit.compareUrl) } : null,"),
     'Commit und Vergleich stehen nach der Quelle, und nur wenn es sie gibt');
@@ -4386,7 +4386,7 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
 // Review Runde 3 (N4): die Dateigroesse kommt aus dem Locale-Formatter, nicht
 // aus toFixed(1) + " MB" - Ziffern aus der Region, das Wort aus der Sprache.
 test('Eigenes Modul: die Dateigroesse folgt der Locale', async () => {
-  const { formatSize } = await import('/settings/pages/modules-install.js');
+  const { formatSize } = await import('/settings/pages/modules-install.ts');
   const prev = { locale: globalThis.__locale, format: globalThis.__formatLocale };
   try {
     globalThis.__locale = 'en';
@@ -4406,7 +4406,7 @@ test('Eigenes Modul: die Dateigroesse folgt der Locale', async () => {
     globalThis.__formatLocale = prev.format;
   }
   // Kein von Hand gebautes Kuerzel mehr.
-  const src = await readFile(new URL('../public/settings/pages/modules-install.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../public/settings/pages/modules-install.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, ''), /toFixed\(|['`] ?MB['`]|['`] ?KB['`]/);
 });
 
@@ -4471,7 +4471,7 @@ test('R19: der Schichtplan hat eine eigene Glyphe, keine Kalenderform', async ()
 // Haarlinien und Namen-Feldern UNTER ihrem Etikett. Jetzt der Dialekt der
 // uebrigen Blaetter: gruppierte Zeilen im Traeger, Hinweis als Gruppenfuss.
 test('R19: das Kuechenblatt spricht den Zeilen-Dialekt der Einstellungen', async () => {
-  const src = await readFile(new URL('../public/settings/pages/modules-kitchen.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../public/settings/pages/modules-kitchen.ts', import.meta.url), 'utf8');
   const meals = src.slice(src.indexOf("settings.sectionMeals"), src.indexOf("settings.recipeProvidersTitle"));
   assert.match(meals, /class="row-carrier settings-group meal-type-toggles" id="meal-type-toggles"/);
   assert.match(meals, /settingSwitchRowHtml\(\{/, 'die Schalter als Zeilen der Gruppe');
@@ -4493,7 +4493,7 @@ test('R19: das Kuechenblatt spricht den Zeilen-Dialekt der Einstellungen', async
 // Kontext von VOR der Anfrage hinein. Gefahren wird je Weg der echte
 // Submit-Handler an einem Attrappen-Panel; die Anfrage wechselt den Kontext.
 test('#1997: Rezeptquellen - Konto anlegen und Link aendern schliessen nur mit dem Kontext von VOR der Anfrage', async () => {
-  const { __test: kitchen } = await import('../public/settings/pages/modules-kitchen.js');
+  const { __test: kitchen } = await import('../public/settings/pages/modules-kitchen.ts');
   const { recipeProviders } = await import('/api.js');
   const vorher = { createAccount: recipeProviders.createAccount, updateAccount: recipeProviders.updateAccount, window: globalThis.window };
   const toasts = [];
@@ -4583,7 +4583,7 @@ const absage = (status, reason) => Object.assign(new Error(SERVER_SATZ), {
 const KONTO_WEG = () => absage(404, 'recipe_providers_account_not_found');
 
 test('#1909: Rezeptdienst anlegen und Link aendern - der Satz zum Fall, sonst der allgemeine, nie der Servertext', async () => {
-  const { __test: kitchen } = await import('../public/settings/pages/modules-kitchen.js');
+  const { __test: kitchen } = await import('../public/settings/pages/modules-kitchen.ts');
   const { recipeProviders } = await import('/api.js');
   const vorher = { createAccount: recipeProviders.createAccount, updateAccount: recipeProviders.updateAccount, window: globalThis.window };
   const toasts = [];
@@ -4676,7 +4676,7 @@ test('#1909: Rezeptdienst anlegen und Link aendern - der Satz zum Fall, sonst de
 });
 
 test('#1909: die Karte eines Rezeptdienstes - Sync, Aktivieren und Loeschen sagen den Satz der App', async () => {
-  const { __test: kitchen } = await import('../public/settings/pages/modules-kitchen.js');
+  const { __test: kitchen } = await import('../public/settings/pages/modules-kitchen.ts');
   const { recipeProviders } = await import('/api.js');
   const { installMiniDom, MiniElement } = await import('./mini-dom.js');
   const vorher = {
@@ -4761,7 +4761,7 @@ test('#1909: die Karte eines Rezeptdienstes - Sync, Aktivieren und Loeschen sage
 });
 
 test('#1909: die Karte eines Rezeptdienstes sagt die Ursache des letzten Fehlschlags als Satz der App, nie den rohen Text', async () => {
-  const { __test: kitchen } = await import('../public/settings/pages/modules-kitchen.js');
+  const { __test: kitchen } = await import('../public/settings/pages/modules-kitchen.ts');
   const { installMiniDom, MiniElement } = await import('./mini-dom.js');
   const deinstalliere = installMiniDom();
   // Der rohe Text, wie Adapter und Netz ihn liefern - er darf nie auf die Karte.
@@ -5409,7 +5409,7 @@ test('R23: Kalender-Synchronisation als eigenes Blatt, Prosa hoechstens ein bis 
   assert.equal(sync?.path, '/settings/modules/calendar-sync');
   assert.equal(sync.moduleStatus, false, 'keine zweite Zeile "Kalender ist eingeschaltet"');
   assert.deepEqual(settingsSheetSections(sync, admin).map((s) => s.id), ['sync-calendar']);
-  for (const [file, key] of [['modules-active.js', 'activeModulesHint'], ['admin-permissions.ts', 'permIntro'], ['sync-calendar.js', 'sync.backfillDescription']]) {
+  for (const [file, key] of [['modules-active.ts', 'activeModulesHint'], ['admin-permissions.ts', 'permIntro'], ['sync-calendar.js', 'sync.backfillDescription']]) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.match(src, new RegExp(`hintFoldHtml\\(\\{ lead: t\\('settings\\.${key.replace('.', '\\.')}'\\), moreHtml: \`<p>\\$\\{esc\\(t\\('settings\\.${key.replace('.', '\\.')}More'\\)\\)\\}</p>\``), `${file}: der Rest steht hinter "Mehr dazu"`);
   }
@@ -5545,7 +5545,7 @@ test('#2166: Darstellung - Waehrung und Zone stehen kurz in der Auswahl, voll vo
 // Optionszeilen (Label links, randlose Auswahl rechts) - vorher je Platz eine
 // Karte mit vollbreitem Feld (rund 450px fuer drei Werte).
 test('R24: die Mobil-Plaetze stehen als Optionszeilen in einem Traeger', async () => {
-  const src = await readFile(new URL('../public/settings/pages/modules-navigation.js', import.meta.url), 'utf8');
+  const src = await readFile(new URL('../public/settings/pages/modules-navigation.ts', import.meta.url), 'utf8');
   const slot = src.slice(src.indexOf('function mobileSlotHtml('), src.indexOf('function desktopGroupHtml('));
   assert.match(slot, /return settingRowHtml\(\{/, 'die Zeile der Einstellungen');
   assert.match(slot, /labelFor: id/, 'das Label benennt die Auswahl (kein aria-label-Ersatz)');

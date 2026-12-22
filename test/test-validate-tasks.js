@@ -265,7 +265,7 @@ test('the own callers: the detail, the managers and the settings reach the handl
   assert.equal((await call('PUT', '/tags/alt', { json: { name: 'neu' } })).status, 200);
   assert.equal((await call('DELETE', '/tags/neu')).status, 200);
 
-  // modules-rewards.js (admin) and the reads of the page.
+  // modules-rewards.ts (admin) and the reads of the page.
   assert.equal((await call('GET', '/points/affected?points=5')).status, 200);
   assert.equal((await call('POST', '/points/rebase', { json: { from: 5, to: 8 } })).status, 200);
   for (const route of ['/meta/options', '/categories', '/tags', '/sync-targets']) {

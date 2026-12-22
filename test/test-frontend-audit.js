@@ -320,8 +320,8 @@ const LATE_MODAL_BESTAND = {
     'pages/tasks.js': 0,
     'pages/waste.js': 0,
     'settings/pages/admin-family.ts': 0,
-    'settings/pages/modules-health.js': 0,
-    'settings/pages/modules-kitchen.js': 0,
+    'settings/pages/modules-health.ts': 0,
+    'settings/pages/modules-kitchen.ts': 0,
     'settings/pages/personal-calendar-subscriptions.js': 0,
     'settings/pages/sync-calendar.js': 0,
     'settings/pages/sync-contacts.js': 0,
@@ -343,8 +343,8 @@ const LATE_MODAL_BESTAND = {
   // als Frage, die aus einer Antwort entsteht.
   confirm: {
     'pages/rewards.js': 0,
-    'settings/pages/modules-install.js': 0,
-    'settings/pages/modules-rewards.js': 0,
+    'settings/pages/modules-install.ts': 0,
+    'settings/pages/modules-rewards.ts': 0,
     'settings/pages/sync-calendar.js': 0,
   },
 };
@@ -1899,9 +1899,9 @@ test('personal device leaf owns PWA installation state and disconnect cleanup', 
 
 test('module-specific settings leaves exist and export async render functions', () => {
   const files = [
-    '../public/settings/pages/modules-kitchen.js',
-    '../public/settings/pages/modules-calendar.js',
-    '../public/settings/pages/modules-options.js',
+    '../public/settings/pages/modules-kitchen.ts',
+    '../public/settings/pages/modules-calendar.ts',
+    '../public/settings/pages/modules-options.ts',
   ];
 
   for (const file of files) {
@@ -1915,11 +1915,11 @@ test('module-specific settings leaves exist and export async render functions', 
 
 test('module-specific settings leaves only reference their owned preferences and endpoints', () => {
   const ownership = {
-    '../public/settings/pages/modules-kitchen.js': {
+    '../public/settings/pages/modules-kitchen.ts': {
       endpoints: ['/preferences'],
       preferences: ['meal_type_names', 'visible_meal_types'],
     },
-    '../public/settings/pages/modules-calendar.js': {
+    '../public/settings/pages/modules-calendar.ts': {
       endpoints: [
         '/preferences',
         '/preferences/holidays/countries',
@@ -1940,7 +1940,7 @@ test('module-specific settings leaves only reference their owned preferences and
         'holiday_last_sync',
       ],
     },
-    '../public/settings/pages/modules-options.js': {
+    '../public/settings/pages/modules-options.ts': {
       endpoints: ['/preferences'],
       preferences: ['budget_mode', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'schedule_hidden_templates'],
     },
@@ -1987,7 +1987,7 @@ test('module-specific settings leaves only reference their owned preferences and
 
 // `api.get('/preferences')` liefert den `{ data }`-Envelope, `getPreferences()`
 // dagegen das bereits entpackte Objekt. Beim Umstellen der Blaetter auf den
-// Cache blieb in modules-navigation.js ein `?.data` stehen: `preferences` war ab
+// Cache blieb in modules-navigation.ts ein `?.data` stehen: `preferences` war ab
 // v1.49.0 dauerhaft leer, `disabled_modules` kam nie an, und jede abgehakte
 // Checkbox sprang beim Re-Render zurueck (#615). Der Guard laeuft ueber jede
 // Datei, die den Cache benutzt - eine Allowlist deckte nur diese eine Datei ab,
@@ -2023,14 +2023,14 @@ test('preferences cache consumers never unwrap a data envelope', () => {
 });
 
 test('module-specific settings leaves preserve their required controls and behaviors', () => {
-  const kitchen = read('../public/settings/pages/modules-kitchen.js');
+  const kitchen = read('../public/settings/pages/modules-kitchen.ts');
   assert.match(kitchen, /const MEAL_TYPES = \['breakfast', 'lunch', 'dinner', 'snack'\]/);
   assert.match(kitchen, /await getPreferences\(\)/);
   assert.match(kitchen, /savePreferences\(\{ visible_meal_types: checkedMealTypes \}\)/);
   assert.match(kitchen, /MEAL_TYPES\.map\(/);
   assert.doesNotMatch(kitchen, /\/(?:recipes|shopping)|shopping\/categories|recipe_settings|shopping_settings/);
 
-  const calendar = read('../public/settings/pages/modules-calendar.js');
+  const calendar = read('../public/settings/pages/modules-calendar.ts');
   for (const id of [
     'holiday-country',
     'holiday-subdivision',
@@ -2063,7 +2063,7 @@ test('module-specific settings leaves preserve their required controls and behav
   // Checkbox (Critique 2026-07-27). Sie teilen sich jetzt eines - mit genau
   // diesen Schaltern (Aufgaben kam später dazu) und einem einzigen
   // /preferences-Request statt einem pro Schalter.
-  const options = read('../public/settings/pages/modules-options.js');
+  const options = read('../public/settings/pages/modules-options.ts');
   for (const id of ['budget-mode-personal', 'health-cycle-enabled', 'housekeeping-payment-tasks', 'tasks-subtasks-expanded', 'tasks-show-creator']) {
     assert.match(options, controlIdPattern(id));
   }
@@ -2683,7 +2683,7 @@ test('Shopping uses the shared category manager component (Audit F-15)', () => {
 test('Kitchen settings copy directs Recipes and Shopping content settings to their modules', () => {
   const english = JSON.parse(read('../public/locales/en.json'));
   const german = JSON.parse(read('../public/locales/de.json'));
-  const kitchenPage = read('../public/settings/pages/modules-kitchen.js');
+  const kitchenPage = read('../public/settings/pages/modules-kitchen.ts');
 
   // Der Zeiger stand in der Leaf-Description und machte sie zum einzigen
   // Zweisatz unter 24 (Critique 2026-07-27). Er lebt jetzt als Hinweis auf dem
@@ -7360,7 +7360,7 @@ test('global navigation derives exactly one Kitchen destination', () => {
 });
 
 test('navigation settings leaf reuses the canonical module-order helpers', () => {
-  const leaf = read('../public/settings/pages/modules-navigation.js');
+  const leaf = read('../public/settings/pages/modules-navigation.ts');
 
   assert.match(leaf, /import\s*\{[^}]*normalizeModuleOrder[^}]*\}\s*from\s*'\/shell\/module-order\.ts'/s);
   assert.match(leaf, /import\s*\{[^}]*expandModuleOrder[^}]*\}\s*from\s*'\/shell\/module-order\.ts'/s);
@@ -10518,7 +10518,7 @@ test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche
 test('documents and navigation settings use progressive disclosure instead of stacked control cards', () => {
   const documentsPage = pageSource('documents');
   const documentsCss = read('../public/styles/documents.css');
-  const navigationPage = read('../public/settings/pages/modules-navigation.js');
+  const navigationPage = read('../public/settings/pages/modules-navigation.ts');
   const settingsCss = read('../public/styles/settings.css');
 
   // Dokumente folgen dem Kontakte-Muster (Issue #506): Filter leben in einer
@@ -10547,7 +10547,7 @@ test('documents and navigation settings use progressive disclosure instead of st
 
 test('birthday and navigation headings keep a sequential hierarchy', () => {
   const birthdays = read('../public/pages/birthdays.js');
-  const navigation = read('../public/settings/pages/modules-navigation.js');
+  const navigation = read('../public/settings/pages/modules-navigation.ts');
 
   // pageTitleFrame(): the lit twin of renderPageTitle (utils/page-frame.ts).
   assert.match(birthdays, /<h1 class="page-toolbar__title">|renderPageTitle\s*\(|pageTitleFrame\s*\(/);
@@ -16791,7 +16791,7 @@ test('ein Modul fuehrt EIN Zeichen, und die Zuordnung steht an einer Stelle', ()
   const moduleOrder = read('../public/shell/module-order.ts');
   assert.doesNotMatch(moduleOrder, /icon:/,
     'BUILT_IN_MODULES/KITCHEN_CHILD_ICONS fuehren wieder eigene Zeichen - das war die vierte Abschrift');
-  for (const leaf of ['modules-active.js', 'modules-navigation.js']) {
+  for (const leaf of ['modules-active.ts', 'modules-navigation.ts']) {
     assert.match(read(`../public/settings/pages/${leaf}`), /MODULE_ICON/,
       `${leaf} holt die Modulzeichen aus MODULE_ICON`);
   }
@@ -19761,7 +19761,7 @@ function rendererIn(lines) {
 /**
  * Rueckrufe, die als PARAMETER hereinkommen und abgewartet werden (#1083).
  *
- * `renderProviderAccount(container, account, refresh)` in modules-kitchen.js
+ * `renderProviderAccount(container, account, refresh)` in modules-kitchen.ts
  * bekommt `loadProviderAccounts` unter dem Namen `refresh`, und der Link-Dialog
  * schliesst und wartet dann `await refresh()` ab - das leert die Kontenliste und
  * baut sie neu. `AWAIT_RUECKRUF` kennt nur `on…`-Namen und `opts.…`, ein
@@ -22393,11 +22393,11 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   // Der Einkauf steht als Ordner: der Zaehler schluesselt echte Dateipfade, `pages/shopping.js` gibt es nicht mehr.
   const shoppingParts = pageSourceFiles().filter((file) => file.startsWith('shopping/')).map((file) => `pages/${file}`);
   assert.ok(shoppingParts.length > 1, 'Reichweite: die Teile des Einkaufs stehen');
-  for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.js', 'utils/kitchen-transfer.ts', 'components/category-manager.ts',
+  for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.ts', 'utils/kitchen-transfer.ts', 'components/category-manager.ts',
     'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
     'components/task-detail.ts', 'components/modal.js', 'pages/schedule.js',
-    'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.js', 'pages/calendar.js',
+    'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.ts', 'pages/calendar.js',
     'settings/pages/admin-immich.ts', 'pages/dashboard.js', 'pages/meals.js', 'pages/pantry.js']) {
     assert.equal(SERVER_TEXT_OPEN.has(name), false, `${name} steht auf 0 und gehoert nicht in die Liste`);
   }
@@ -22701,8 +22701,8 @@ test('der Zaehler fuer lastError sieht die Weitergabe als Wert, nicht die Frage 
 });
 
 test('die Kuechen-Einstellungen geben den gespeicherten Fehlertext eines Rezeptdienstes nie aus (#1909)', () => {
-  assert.equal(countLastErrorValueUses(read('../public/settings/pages/modules-kitchen.js')), 0,
-    'settings/pages/modules-kitchen.js gibt `lastError` als Wert weiter - den Satz aus lastErrorReason/lastErrorParams bauen (lastErrorSentence)');
+  assert.equal(countLastErrorValueUses(read('../public/settings/pages/modules-kitchen.ts')), 0,
+    'settings/pages/modules-kitchen.ts gibt `lastError` als Wert weiter - den Satz aus lastErrorReason/lastErrorParams bauen (lastErrorSentence)');
 });
 
 /* DER HINWEIS EINES IMPORTS (#1909). Eine Zeile unter der Vorschau traegt
