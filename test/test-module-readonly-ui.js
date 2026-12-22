@@ -2961,9 +2961,11 @@ test('Jahr unbekannt: der Editor schickt Monat, Tag und die Marke (#2095)', asyn
   assert.equal(ohneJahr.body.year_unknown, true);
   assert.equal(ohneJahr.body.birth_date, '2000-07-18');
 
-  const mitJahr = await geburtstagSpeichern(geburtstag());
+  const mitJahr = await geburtstagSpeichern(geburtstag(), {
+    bedienen: /** @type {any} */ (async (/** @type {any} */ el) => { el['#bd-birth-date'].value = '1950-04-04'; }),
+  });
   assert.equal(mitJahr.body.year_unknown, false);
-  assert.equal(mitJahr.body.birth_date, '1950-04-03');
+  assert.equal(mitJahr.body.birth_date, '1950-04-04');
 
   const { gesendet, toasts, felder } = await geburtstagSpeichern(geburtstag(), {
     roh: true,
@@ -2976,6 +2978,34 @@ test('Jahr unbekannt: der Editor schickt Monat, Tag und die Marke (#2095)', asyn
   // R23 (D8): der Fehler steht am Feld, nicht als Toast.
   assert.deepEqual(felder, [{ feld: '#bd-birth-date-month', text: 'birthdays.yearlessIncomplete' }], JSON.stringify({ felder, toasts }));
   assert.deepEqual(toasts, []);
+});
+
+// #2124: aendert sich das Datum am Kontakt, waehrend der Dialog offen ist, darf
+// eine Notiz es nicht zuruecksetzen - der Server saehe ein von Hand gesetztes
+// Datum und beendete das Folgen.
+test('#2124: das Datum geht nur mit, wenn es im Dialog geaendert wurde', async () => {
+  const notiz = await geburtstagSpeichern(geburtstag(), {
+    bedienen: /** @type {any} */ (async (/** @type {any} */ el) => { el['#bd-notes'].value = 'Kuchen'; }),
+  });
+  assert.equal(notiz.body.notes, 'Kuchen');
+  assert.equal('birth_date' in notiz.body, false);
+  assert.equal('year_unknown' in notiz.body, false);
+
+  const ohneJahr = /** @type {any} */ (geburtstag({ birth_date: '2000-04-03', year_unknown: 1 }));
+  const haken = async (/** @type {any} */ el) => {
+    el['#bd-birth-date-year-unknown'].checked = true;
+    el['#bd-birth-date-month'].value = '04';
+    el['#bd-birth-date-day'].value = '03';
+  };
+  const gleich = await geburtstagSpeichern(ohneJahr, { bedienen: /** @type {any} */ (haken) });
+  assert.equal('birth_date' in gleich.body || 'year_unknown' in gleich.body, false, 'ohne Jahr, unveraendert');
+
+  // Nur der Haken: beide Felder zusammen, der Server braucht das Jahr dazu.
+  const { body } = await geburtstagSpeichern(ohneJahr);
+  assert.deepEqual([body.birth_date, body.year_unknown], ['2000-04-03', false]);
+
+  const neu = await geburtstagSpeichern(geburtstag(), { mode: 'create' });
+  assert.deepEqual([neu.body.birth_date, neu.body.year_unknown], ['1950-04-03', false], 'ein neuer schickt beides immer');
 });
 
 test('Geburtstag: Name und Datum sind Pflicht, der Fehler steht am Feld (R23, D8)', async () => {

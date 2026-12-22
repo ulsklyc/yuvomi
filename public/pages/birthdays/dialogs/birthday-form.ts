@@ -257,12 +257,17 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
         }
         const body: BirthdayBody = {
           name: (panel.querySelector('#bd-name') as HTMLInputElement).value.trim(),
-          birth_date: birthDate,
-          year_unknown: birth.yearUnknown,
           name_day: nameDay.value,
           notes: panel.querySelector<HTMLTextAreaElement>('#bd-notes')!.value.trim(),
           photo_data: photoData,
         };
+        // The date goes along only when it was changed here (#2124). The contact may
+        // have moved it since the dialog opened: sent back unasked, the old date
+        // would undo that and end the following.
+        if (!isEdit || birthDate !== birthday!.birth_date || birth.yearUnknown !== Boolean(birthday!.year_unknown)) {
+          body.birth_date = birthDate;
+          body.year_unknown = birth.yearUnknown;
+        }
         // Ein neuer Geburtstag schreibt, was die Auswahl zeigt; ein bestehender
         // nur, was sich seit dem Oeffnen geaendert hat. Fehlt das Feld, laesst
         // `PUT /birthdays/:id` den gespeicherten Wert stehen.

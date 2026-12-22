@@ -4,7 +4,7 @@
  * Abhängigkeiten: tsdav, server/db.js
  */
 
-import { followContactBirthday } from './birthdays.js';
+import { endFollowOnContradictingDate, followContactBirthday } from './birthdays.js';
 import { runExternalJob, SKIPPED_FOR_RESTORE } from '../utils/restore-state.js';
 import { runSerialized } from '../utils/sync-lock.js';
 import { createLogger } from '../logger.js';
@@ -1510,6 +1510,7 @@ function updateContact(contactId, vcard, fillAll = false) {
   maybeUpdate('categories', 'category', resolvedCategory);
 
   const conn = db.get();
+  if (fillAll) endFollowOnContradictingDate(conn, contact, vcard);
   if (updates.length > 0) {
     values.push(contactId);
     conn.prepare(`

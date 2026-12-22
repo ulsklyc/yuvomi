@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with it. It stops once you change the date in Birthdays; changes never flow back to the contact.
   Birthdays imported earlier follow only if nothing about them was changed since the import and
   they still match the contact. All others keep their date, and so does a birthday you linked by
-  hand.
+  hand. It also stops when CardDAV takes over a local contact with the same phone number or email
+  and replaces its date with a different one.
 - **`GET /api/v1/pantry` documents its 200 answer with a schema** (#3346). It only promised
   "Successful response" before, so `data`, `products`, `locations` and `categories` could not be
   validated against the document - the pantry page's golden master (#3348) had to check its stub

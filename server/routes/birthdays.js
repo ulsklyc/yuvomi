@@ -146,8 +146,12 @@ function validateReminder(body, existing = {}) {
  * EIN Select fuer alle drei Lesewege (Liste, Naechste, Einzelabruf), damit die
  * Luecke nicht an einem davon zurueckkommt.
  */
+// `date_follows_contact` once more after `*`, and the later column wins: a deleted
+// contact clears `contact_id` alone (SET NULL), and without a contact nothing is
+// followed (#2124).
 const BIRTHDAY_SELECT = `
   SELECT birthdays.*,
+         (birthdays.contact_id IS NOT NULL AND birthdays.date_follows_contact = 1) AS date_follows_contact,
          u.display_name AS family_display_name,
          u.avatar_color AS family_avatar_color,
          u.avatar_data  AS family_avatar_data

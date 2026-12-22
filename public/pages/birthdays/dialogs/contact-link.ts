@@ -52,7 +52,7 @@ export function contactLinkFieldHtml(birthday: Partial<Birthday> | null) {
         <option value="">${t('birthdays.contactLinkNone')}</option>
         ${current}
       </select>
-      <p class="form-hint" id="bd-contact-hint">${t(birthday?.date_follows_contact ? 'birthdays.contactLinkHintFollows' : 'birthdays.contactLinkHint')}</p>
+      <p class="form-hint" id="bd-contact-hint">${t(birthday?.contact_id && birthday.date_follows_contact ? 'birthdays.contactLinkHintFollows' : 'birthdays.contactLinkHint')}</p>
     </div>`;
 }
 

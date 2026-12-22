@@ -1,3 +1,4 @@
+import { date as validateDate } from '../api/formats.ts';
 import { withTx } from '../db/tx.ts';
 import { formatDateKey, resolveHouseholdFormats, translate } from '../utils/i18n.js';
 import { householdTimeZone, localToUTC, todayKey } from '../utils/timezone.js';
@@ -226,15 +227,37 @@ function withoutFollowMarker(row) {
 }
 
 /**
- * The date a contact hands to a birthday, or null when it has none (or one that
- * is not a full date). A leftover 1604 is Apple's "no year", not a year.
+ * The date a contact hands to a birthday, or null when it has none or none that
+ * is a real day: CardDAV stores `1990-00-00` and `1980-02-31` as they come, and
+ * a reminder cannot be computed for them. A leftover 1604 is Apple's "no year",
+ * not a year.
  * @param {{birthday?: unknown, birthday_year_unknown?: unknown}} contact
  */
 function birthdayFromContact(contact) {
   const date = String(contact?.birthday ?? '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  if (!date) return null;
   const yearUnknown = contact.birthday_year_unknown === 1 || date.startsWith('1604-');
-  return { birthDate: yearUnknown ? placeholderBirthDate(date) : date, yearUnknown: yearUnknown ? 1 : 0 };
+  const birthDate = yearUnknown ? placeholderBirthDate(date) : date;
+  return validateDate(birthDate, 'Birthday').error ? null : { birthDate, yearUnknown: yearUnknown ? 1 : 0 };
+}
+
+/**
+ * The CardDAV sync is about to adopt a local contact and replace its date
+ * (#2124). The match is a phone number or an address, and a shared landline
+ * matches another person: a date that contradicts the one the contact already
+ * had ends the following, before it is written, so no later run carries it over
+ * either. The same day with a year that was unknown contradicts nothing.
+ * @param {any} database
+ * @param {{id: number, birthday?: unknown, birthday_year_unknown?: unknown}} contact as stored
+ * @param {{birthday?: unknown, birthdayYearUnknown?: unknown}} vcard
+ */
+function endFollowOnContradictingDate(database, contact, vcard) {
+  const had = birthdayFromContact(contact);
+  const gets = birthdayFromContact({ birthday: vcard.birthday, birthday_year_unknown: vcard.birthdayYearUnknown ? 1 : 0 });
+  if (!had || !gets) return;
+  const sameDay = had.birthDate.slice(5) === gets.birthDate.slice(5);
+  if (sameDay && (had.yearUnknown === 1 || (gets.yearUnknown === 0 && had.birthDate === gets.birthDate))) return;
+  database.prepare('UPDATE birthdays SET date_follows_contact = 0 WHERE contact_id = ?').run(contact.id);
 }
 
 /**
@@ -877,6 +900,7 @@ export {
   hydrateBirthdayOccurrences,
   importBirthdaysFromContacts,
   followContactBirthday,
+  endFollowOnContradictingDate,
   withoutFollowMarker,
   listBirthdayImportCandidates,
   nextBirthdayAge,
