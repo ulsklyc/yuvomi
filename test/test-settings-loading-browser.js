@@ -41,24 +41,24 @@ let settings;
 /** @type {Awaited<ReturnType<typeof openSettingsPage>>} */
 let phone;
 
+/** `--test-timeout` ends a case, not a hook: a page that hangs must not hold the job. */
+const HOOK = { timeout: 60_000 };
+
 before(async () => {
   harness = await startHarness();
   settings = await openSettingsPage(harness, { device: 'desktop' });
   phone = await openSettingsPage(harness, { device: 'mobile' });
-});
+}, { timeout: 120_000 });
 
 afterEach(async () => {
   for (const frame of [settings, phone]) {
     await frame.clear();
     assert.deepEqual(frame.takeErrors(), [], 'the page reported errors');
   }
-});
+}, HOOK);
 
-after(async () => {
-  await settings?.close();
-  await phone?.close();
-  await harness?.close();
-});
+// The pages go with their browser: closing one that hangs would wait without an end.
+after(async () => { await harness?.close(); }, HOOK);
 
 const ACCOUNT_SHEET = '/settings/personal/account';
 /** Three sections: the first two need the preferences, only the last the CalDAV accounts. */
