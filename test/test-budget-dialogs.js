@@ -313,7 +313,7 @@ test('#1742: ein Ende vor dem Beginn meldet der Dialog am Feld, bevor er schlies
     assert.equal(put?.[2].title, 'Strom neu');
   });
   // Auch ihr Datum darf hinter das unveraenderte Ende ruecken: "nur dieser
-  // Eintrag" laesst den Starttag der Serie stehen (#3489). Fuer die ganze Serie
+  // Eintrag" laesst den Starttag der Serie stehen (#1742). Fuer die ganze Serie
   // prueft es der Server, der den Starttag kennt.
   for (const [choice, path] of [['#rcs-this', `/budget/${SERIE}`], ['#rcs-series', `/budget/${SERIE}/series`]]) {
     await withBudget({ entries: [{ ...ANKER, series_end_date: '2026-10-20' }], accounts: KONTEN }, async (page) => {

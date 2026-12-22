@@ -1,5 +1,5 @@
 import { errorSentence } from '/utils/friendly-error.js';
-import { openAvailabilityModal } from '/components/availability-modal.js';
+import { openAvailabilityModal } from '/components/availability-modal.ts';
 import { navigate } from '/shell/navigation.ts';
 import { showToast } from '/utils/toast-show.js';
 import { wireTodayMore, wireTodayOverdue } from './today/cockpit-model.ts';

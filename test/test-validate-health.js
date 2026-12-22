@@ -8,7 +8,7 @@
  *          (express.json, defaultEmptyBody, the router, the central error
  *          handler; test/health-app.js):
  *            - THE OWN CALLERS: the requests public/pages/health.js,
- *              health-fasting.js, components/fasting-controls.js and the
+ *              health-fasting.js, components/fasting-controls.ts and the
  *              settings pages (personal-health, modules-health, admin-family,
  *              personal-feeds) send pass, ids as numbers and as legacy digit
  *              text; the cycle day log with `""` for a choice not pressed

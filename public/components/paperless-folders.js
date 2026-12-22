@@ -1,5 +1,5 @@
 /** Saved Paperless views in Documents. Files and filters stay in Paperless. */
-import { paperlessControl, paperlessApiError } from '/components/paperless-dom.js';
+import { paperlessControl, paperlessApiError } from '/components/paperless-dom.ts';
 import { api } from '/api.js';
 import { openPaperlessTags } from '/components/paperless-tags.js';
 import { t } from '/i18n.js';

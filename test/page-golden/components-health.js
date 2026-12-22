@@ -3,8 +3,8 @@
  * Purpose: Phase 4 R3 moves public/components/ to TypeScript and lit-html. The health
  *          master `admin-fasting` drew the running fast of the seed only: the goal
  *          presets, the custom goal, the notifications, the editor with its rating,
- *          the statistics (public/components/health-fasting-insights.js), a fast
- *          past one day (the day segments of public/components/fasting-dial.js) and
+ *          the statistics (public/components/health-fasting-insights.ts), a fast
+ *          past one day (the day segments of public/components/fasting-dial.ts) and
  *          one past the fourteen days the dial draws (its "+N days" label) stood in no
  *          master. The fasting reads are stubbed with answers the routes
  *          gave (test/fixtures/page-golden-stubs/fasting.json), so no row of the seed

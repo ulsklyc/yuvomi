@@ -10,13 +10,14 @@ import { openModal, closeModal, captureModalContext } from '/components/modal.js
 import { nowFields, wallTimeToInstantMs } from '/shared/timezone.ts';
 import { showToast } from '/utils/toast-show.js';
 
-/**
- * @typedef {{ user_id?: number, state: string, note?: string | null, expires_at?: string }} AvailabilityRow
- * @param {number} userId
- * @param {AvailabilityRow | null} currentAvail
- * @param {() => unknown} [refresh]
- */
-export async function openAvailabilityModal(userId, currentAvail, refresh) {
+export interface AvailabilityRow {
+  user_id?: number;
+  state: string;
+  note?: string | null;
+  expires_at?: string;
+}
+
+export async function openAvailabilityModal(userId: number, currentAvail: AvailabilityRow | null, refresh?: () => unknown) {
   const STATES = ['available', 'busy', 'do_not_disturb', 'away'];
   const DURATIONS = [
     { key: 'avail1h' },
@@ -29,16 +30,14 @@ export async function openAvailabilityModal(userId, currentAvail, refresh) {
   /** A fixed duration from now is zone-independent (#3071): adding hours to an
    *  instant lands on the same instant everywhere. Only a WALL-CLOCK target
    *  ("midnight", "8am tomorrow") depends on a zone, and it is the
-   *  household's, not the device's - `setHours` read and wrote the device's.
-   *  @param {string} key @returns {Date} */
-  function expiresAt(key) {
+   *  household's, not the device's - `setHours` read and wrote the device's. */
+  function expiresAt(key: string): Date {
     const now = new Date();
     if (key === 'avail1h') return new Date(now.getTime() + 60 * 60 * 1000);
     if (key === 'avail4h') return new Date(now.getTime() + 4 * 60 * 60 * 1000);
     if (key === 'avail1w') return new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     const f = nowFields(now);
-    /** @param {number} n */
-    const pad2 = (n) => String(n).padStart(2, '0');
+    const pad2 = (n: number) => String(n).padStart(2, '0');
     if (key === 'availEndOfDay') {
       const ms = wallTimeToInstantMs(`${f.year}-${pad2(f.month)}-${pad2(f.day)}T23:59:59`);
       return ms == null ? now : new Date(ms);
@@ -85,8 +84,7 @@ export async function openAvailabilityModal(userId, currentAvail, refresh) {
     title: t('dashboard.availTitle'),
     size: 'sm',
     content,
-    /** @param {HTMLElement} panel */
-    onSave(panel) {
+    onSave(panel: HTMLElement) {
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
       panel.querySelector('[data-action="clear"]')?.addEventListener('click', async () => {
         const dialog = captureModalContext();
@@ -104,9 +102,9 @@ export async function openAvailabilityModal(userId, currentAvail, refresh) {
       });
       panel.querySelector('#avail-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const state = /** @type {HTMLInputElement | null} */ (panel.querySelector('input[name="avail-state"]:checked'))?.value;
-        const note = /** @type {HTMLInputElement | null} */ (panel.querySelector('input[name="avail-note"]'))?.value?.trim() || null;
-        const durKey = /** @type {HTMLSelectElement | null} */ (panel.querySelector('select[name="avail-duration"]'))?.value ?? 'avail1h';
+        const state = panel.querySelector<HTMLInputElement>('input[name="avail-state"]:checked')?.value;
+        const note = panel.querySelector<HTMLInputElement>('input[name="avail-note"]')?.value?.trim() || null;
+        const durKey = panel.querySelector<HTMLSelectElement>('select[name="avail-duration"]')?.value ?? 'avail1h';
         const exp = expiresAt(durKey);
         const expires_at = exp.toISOString().replace(/\.\d{3}Z$/, 'Z');
         const dialog = captureModalContext();

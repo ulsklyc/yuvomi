@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { openTransferDialog, transferFields, wireTransferForm } from './transfer.ts';
-import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.js';
+import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.ts';
 import { MAX_INTERVAL_COUNT } from '/shared/budget-recurrence.ts';
 import { openModal as openSharedModal, closeModal, captureModalContext, reportFieldErrors, refocusAfterRender } from '/components/modal.js';
 import { html, nothing } from 'lit-html';
