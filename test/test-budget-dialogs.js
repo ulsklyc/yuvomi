@@ -312,14 +312,16 @@ test('#1742: ein Ende vor dem Beginn meldet der Dialog am Feld, bevor er schlies
     const put = await saveWith(page, '#rcs-series');
     assert.equal(put?.[2].title, 'Strom neu');
   });
-  // Rueckt der Starttag hinter das unveraenderte Ende, steht die Meldung wieder am Feld.
-  await withBudget({ entries: [{ ...ANKER, series_end_date: '2026-10-20' }], accounts: KONTEN }, async (page) => {
-    const panel = await editRow(page, SERIE);
-    set(panel, 'bm-date', '2026-10-25');
-    await page.tap('#bm-save');
-    assert.equal(writes(page).length, 0);
-    assert.match(JSON.stringify(page.fieldErrors), /bm-end-date.*calendar\.endBeforeStart/);
-  });
+  // Auch ihr Datum darf hinter das unveraenderte Ende ruecken: "nur dieser
+  // Eintrag" laesst den Starttag der Serie stehen (#1742). Fuer die ganze Serie
+  // prueft es der Server, der den Starttag kennt.
+  for (const [choice, path] of [['#rcs-this', `/budget/${SERIE}`], ['#rcs-series', `/budget/${SERIE}/series`]]) {
+    await withBudget({ entries: [{ ...ANKER, series_end_date: '2026-10-20' }], accounts: KONTEN }, async (page) => {
+      const panel = await editRow(page, SERIE);
+      set(panel, 'bm-date', '2026-10-25');
+      assert.equal((await saveWith(page, choice))?.[1], path);
+    });
+  }
 });
 
 // --------------------------------------------------------

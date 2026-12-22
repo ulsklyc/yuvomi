@@ -601,10 +601,10 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         // obwohl der Betrag oben steht. Der Fokus geht aufs erste Feld im Bild.
         if (reportFieldErrors(entryFormErrors(panel, {
           title, category, subcategory, date, original: isEdit ? Math.abs(editAmount) : null,
-          // Unveraendert gegen den Bestand nicht pruefen: wurde die erste Buchung
-          // einzeln verschoben, liegt ihr Datum neben dem Starttag der Serie, und
-          // den kennt nur der Server (#1742).
-          end: recurring ? { date: endDate, inOrder: isEdit && (endDate ?? '') === curEndDate && date === entry!.date } : null,
+          // Ein unveraendertes Ende nicht pruefen: das Datum hier ist das der
+          // Buchung, nicht der Starttag der Serie, und den kennt nur der Server
+          // (#1742). Eine einzeln korrigierte erste Buchung darf dahinter liegen.
+          end: recurring ? { date: endDate, inOrder: isEdit && (endDate ?? '') === curEndDate } : null,
         }))) return;
 
         const amount = currentType === 'expense' ? -absVal : absVal;
