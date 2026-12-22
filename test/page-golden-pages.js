@@ -37,7 +37,7 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
- * @typedef {string | { select: string, value: string }} Step a click on a selector, or the choice of an option of a select
+ * @typedef {string | { select: string, value: string } | { fill: string, value: string }} Step a click on a selector, the choice of an option of a select, or text typed into a field
  * @typedef {{ role: string, device?: 'desktop' | 'mobile' | 'tablet' | 'short', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: Step[], lucide?: boolean, rejects?: RegExp, params?: Record<string, unknown>, path?: string, offline?: boolean }} State
  * @typedef {{ module: string, style: string, navModule?: string | null, app?: boolean, params?: Record<string, unknown>, states: Record<string, State> }} PageSpec
  * `role`: a role of the visibility matrix seed, or `anonymous` (test/test-page-golden.js

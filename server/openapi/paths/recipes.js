@@ -1,5 +1,5 @@
 import { op, idParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
-import { MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
+import { MAX_PREPARATION, MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { HANDOVER_LIMIT_NOTE, MAX_INGREDIENTS, MAX_KEYS, MAX_PANTRY_TAKE_CHANGES } from '../array-limits.js';
 
 // Dieselbe Form wie in paths/family.js.
@@ -62,6 +62,11 @@ function recipeInput({ replace }) {
               type: ['string', 'null'],
               maxLength: MAX_TEXT,
               description: `Free text, at most ${MAX_TEXT} characters. \`null\` or \`""\` means none.${replace ? ' Left out, it is cleared.' : ''}`,
+            },
+            preparation: {
+              type: ['string', 'null'],
+              maxLength: MAX_PREPARATION,
+              description: `How the dish is made: plain text, one step per line, no Markdown, at most ${MAX_PREPARATION} characters. \`null\` or \`""\` means none.${replace ? ' Left out, the stored value stays.' : ''}`,
             },
             recipe_url: {
               type: ['string', 'null'],

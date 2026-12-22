@@ -3678,6 +3678,8 @@
         "memberErrorGone": "Bu üye artık yok.",
         "memberErrorSsoEmailRequired": "Yalnızca SSO kullanan bir hesabın, ilk SSO girişinin onu bulabilmesi için bir e-posta adresine ihtiyacı var.",
         "memberErrorSsoEmailAmbiguous": "Bu e-posta adresi zaten başka bir üyede. SSO hesapları birbirinden ayıramaz.",
+        "backupSchedulerFailedPushTitle": "Yedekleme başarısız",
+        "backupSchedulerFailedPushBody": "Otomatik yedekleme çalışmadı. Nedenini {{path}} bölümünde görebilirsiniz.",
         "twoFactorAlreadyEnabled": "İki adımlı doğrulama zaten etkin. Güncel durumu görmek için sayfayı yeniden yükle.",
         "twoFactorSetupExpired": "Kurulumun süresi doldu. İptal et ve yeniden başla.",
         "oidcLinkErrorNotConfigured": "SSO bu sunucuda artık kurulu değil.",
@@ -3705,7 +3707,9 @@
         "remoteErrorStatus": "Sunucu {{status}} durumuyla yanıt verdi.",
         "remoteErrorUnreachable": "Sunucuya ulaşılamıyor. Adresi ve sunucunun çalışıp çalışmadığını kontrol edin.",
         "remoteErrorFailed": "Sunucuya yapılan istek başarısız oldu.",
-        "caldavErrorAccountChanged": "Hesap az önce başka bir yerde değiştirildi. Lütfen yeniden kaydedin."
+        "caldavErrorAccountChanged": "Hesap az önce başka bir yerde değiştirildi. Lütfen yeniden kaydedin.",
+        "caldavErrorAccountGone": "Bu CalDAV hesabı artık yok.",
+        "outlookErrorAccountGone": "Bu Outlook hesabı artık yok."
     },
     "login": {
         "tagline": "Tekrar hoş geldin. Evin tek bir yerde.",
@@ -3833,6 +3837,8 @@
         "titlePlaceholder": "ör. Pasta Carbonara",
         "notesLabel": "Notlar",
         "notesPlaceholder": "İsteğe bağlı...",
+        "preparationLabel": "Hazırlanışı",
+        "preparationPlaceholder": "Her satıra bir adım",
         "urlLabel": "Tarif bağlantısı",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Malzemeler",

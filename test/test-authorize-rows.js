@@ -36,6 +36,7 @@ const { get } = await import('../server/db.js');
 const authorizeApi = await import('../server/authorize/index.ts');
 const { visibilityWhere } = await import('../server/authorize/rows/assignees.ts');
 const { noteVisibleWhere, categoryVisibleWhere } = await import('../server/authorize/rows/notes.ts');
+const { notificationChannelVisibleWhere } = await import('../server/authorize/rows/notification-channels.ts');
 const { icsSubscriptionVisibleWhere } = await import('../server/authorize/rows/ics-subscriptions.ts');
 const { documentVisibleSql } = await import('../server/authorize/rows/documents.ts');
 const { budgetVisibilityWhere } = await import('../server/authorize/rows/budget.ts');
@@ -122,6 +123,19 @@ test('reminders: the target rule, default viewer <alias>.created_by', () => {
 test('quick_links: shared or own, the text the quick links route used', () => {
   assert.equal(visibleWhere('quick_links', 'q', '@me'), "(q.visibility = 'all' OR q.created_by = @me)");
   assert.equal(visibleWhere('quick_links', 'q'), "(q.visibility = 'all' OR q.created_by = @me)");
+});
+
+test('notification_channels: household or own personal channel, default viewer ?', () => {
+  assert.equal(visibleWhere('notification_channels', ''), notificationChannelVisibleWhere(''));
+  assert.equal(visibleWhere('notification_channels', 'nc', '@me'), notificationChannelVisibleWhere('nc', '@me'));
+  assert.equal(
+    visibleWhere('notification_channels', ''),
+    "(scope = 'household' OR (scope = 'user' AND user_id = ?))",
+  );
+  assert.equal(
+    visibleWhere('notification_channels', 'nc', '@userId'),
+    "(nc.scope = 'household' OR (nc.scope = 'user' AND nc.user_id = @userId))",
+  );
 });
 
 // ── 2. Refusals ─────────────────────────────────────────────────────────────────
@@ -232,6 +246,20 @@ test('filterVisible: quick_links', () => {
     "INSERT INTO quick_links (name, url, visibility, created_by, position) VALUES ('q', 'https://q.example/', ?, ?, 0)",
   ).run(visibility, owner).lastInsertRowid);
   assertViewers('quick_links', { open: mk('all'), foreignPrivate: mk('private') });
+});
+
+test('filterVisible: notification_channels (household, own user, off-domain scope hidden)', () => {
+  const mk = (/** @type {string} */ scope, /** @type {number | null} */ userId) => Number(db.prepare(
+    "INSERT INTO notification_channels (provider, name, enabled, scope, user_id) VALUES ('ntfy', 'ch', 1, ?, ?)",
+  ).run(scope, userId).lastInsertRowid);
+  const open = mk('household', null);
+  const foreignPrivate = mk('user', owner);
+  // notification_channels.scope carries no CHECK: an unknown scope with user_id set
+  // must not qualify as a personal channel.
+  const offDomain = mk('other', owner);
+  assertViewers('notification_channels', { open, foreignPrivate });
+  assert.deepEqual(filterVisible(db, 'notification_channels', [open, foreignPrivate, offDomain], owner), [open, foreignPrivate]);
+  assert.deepEqual(filterVisible(db, 'notification_channels', [open, foreignPrivate, offDomain], stranger), [open]);
 });
 
 // ── 4. The row form of the rules (B8b) ──────────────────────────────────────────

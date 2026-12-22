@@ -4018,6 +4018,8 @@
         "memberErrorGone": "لم يعد هذا العضو موجودًا.",
         "memberErrorSsoEmailRequired": "يحتاج الحساب الذي يسجل الدخول عبر SSO فقط إلى عنوان بريد إلكتروني حتى يعثر عليه أول تسجيل دخول عبر SSO.",
         "memberErrorSsoEmailAmbiguous": "عنوان البريد الإلكتروني هذا مستخدم بالفعل لدى عضو آخر. لن يتمكن SSO من التمييز بين الحسابين.",
+        "backupSchedulerFailedPushTitle": "فشل النسخ الاحتياطي",
+        "backupSchedulerFailedPushBody": "لم يتم تشغيل النسخ الاحتياطي التلقائي. افتح {{path}} لمعرفة السبب.",
         "twoFactorAlreadyEnabled": "المصادقة الثنائية مفعّلة بالفعل. أعد تحميل الصفحة لترى الحالة الحالية.",
         "twoFactorSetupExpired": "انتهت صلاحية الإعداد. ألغِه وابدأ من جديد.",
         "oidcLinkErrorNotConfigured": "لم يعد الدخول الموحد مُعدًّا على هذا الخادم.",
@@ -4045,7 +4047,9 @@
         "remoteErrorStatus": "أجاب الخادم بالحالة {{status}}.",
         "remoteErrorUnreachable": "تعذر الوصول إلى الخادم. تحقق من العنوان ومن أن الخادم يعمل.",
         "remoteErrorFailed": "فشل الطلب إلى الخادم.",
-        "caldavErrorAccountChanged": "تغيّر الحساب للتو في مكان آخر. يُرجى الحفظ مرة أخرى."
+        "caldavErrorAccountChanged": "تغيّر الحساب للتو في مكان آخر. يُرجى الحفظ مرة أخرى.",
+        "caldavErrorAccountGone": "حساب CalDAV هذا لم يعد موجودًا.",
+        "outlookErrorAccountGone": "حساب Outlook هذا لم يعد موجودًا."
     },
     "login": {
         "tagline": "مرحبًا بعودتك. منزلك في مكان واحد.",
@@ -4177,6 +4181,8 @@
         "titlePlaceholder": "مثال: معكرونة كربونارا",
         "notesLabel": "ملاحظات",
         "notesPlaceholder": "اختياري...",
+        "preparationLabel": "طريقة التحضير",
+        "preparationPlaceholder": "خطوة واحدة في كل سطر",
         "urlLabel": "رابط الوصفة",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "المكونات",
