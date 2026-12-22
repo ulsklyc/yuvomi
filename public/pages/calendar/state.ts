@@ -4,8 +4,8 @@
  */
 
 import type { wireTablist } from '/utils/tablist.js';
-import type { mountMasterDetail } from '/utils/master-detail.js';
-import { createCalendarLoadCoordinator } from '/utils/calendar-delete.js';
+import type { mountMasterDetail } from '/utils/master-detail.ts';
+import { createCalendarLoadCoordinator } from '/utils/calendar-delete.ts';
 
 // --------------------------------------------------------
 // Types of the data the page holds (the shapes of the API answers it reads)

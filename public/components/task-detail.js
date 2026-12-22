@@ -31,7 +31,7 @@
 
 import { api } from '/api.js';
 import { t, formatTime } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { openDetailView, closeDetailView, visibilityRow } from '/components/detail-view.js';
 import { closeModal, btnLoading, refocusAfterRender } from '/components/modal.js';
 import { recurrenceRow } from '/rrule-ui.js';
@@ -47,10 +47,10 @@ import { parseRemindAtAsUtc } from '/utils/reminder-offset.js';
 import { isNavModuleReadOnly, navModuleAccess } from '/permissions.js';
 import { isSoloHousehold } from '/utils/household.js';
 import { clearTaskDue, ownRemindAts } from '/utils/task-due.js';
-import { pathAccess } from '/utils/module-access.js';
+import { pathAccess } from '/utils/module-access.ts';
 import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.js';
 import { zonedDateKey } from '/shared/timezone.ts';
-import { historyDayLabel } from '/utils/day-label.js';
+import { historyDayLabel } from '/utils/day-label.ts';
 import {
   FALLBACK_CATEGORY, PRIORITY_LABELS, STATUS_LABELS, statusLabel,
   isArchived, canEditTaskDefinition, catLabel, normalizeTagList,

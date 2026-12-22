@@ -25,6 +25,7 @@ import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { appSources } from './app-sources.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -307,16 +308,8 @@ const NOT_A_PERSON = {
   'pages/subscriptions/dialogs/subscription.ts': 'schneidet zwei Zeichen und macht sie gross',
 };
 
-function publicScripts(dir = '') {
-  return readdirSync(new URL(dir, PUBLIC), { withFileTypes: true }).flatMap((entry) => {
-    const rel = `${dir}${entry.name}`;
-    if (entry.isDirectory()) return rel === 'vendor' ? [] : publicScripts(`${rel}/`);
-    return /\.(?:js|mjs|ts|html)$/.test(entry.name) ? [rel] : [];
-  });
-}
-
 test('unter public/ steht keine eigene Initialen-Regel mehr', () => {
-  const files = publicScripts();
+  const files = appSources({ html: true });
   assert.ok(files.includes('pages/tasks/index.ts') && files.includes('router.js'), 'der Lauf sieht Seiten und Router');
   assert.ok(files.length > 100, `der Lauf sieht den ganzen Baum (${files.length} Dateien)`);
 

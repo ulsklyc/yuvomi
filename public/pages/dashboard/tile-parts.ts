@@ -2,7 +2,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { safeUrl } from '/utils/safe-url.ts';
 import { moduleIconHTML } from '/nav-icons.js';
-import { cardEmptyRowHtml } from '/utils/empty-state.js';
+import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { widgetIcon } from './widgets.ts';
 import { foreign } from './markup.ts';
 import type { Markup } from './markup.ts';

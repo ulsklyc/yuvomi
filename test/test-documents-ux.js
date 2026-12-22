@@ -246,12 +246,12 @@ test('die Texte des Teilens stehen in de.json', () => {
 // Critique 2026-09-25 - Werkzeug-Last (Entscheidung 1)
 // --------------------------------------------------------
 
-const facets = await import('../public/utils/document-facets.js').catch(() => null);
+const facets = await import('../public/utils/document-facets.ts').catch(() => null);
 
 test('die Facetten-Zaehler zaehlen unter der aktiven Suche (als Programm)', () => {
   // Bei "Keine Treffer" zaehlten Kategorien und Ordner weiter 9 - ein Zaehler,
   // der auf eine Liste zeigt, die es unter dieser Suche nicht gibt.
-  assert.ok(facets, 'public/utils/document-facets.js fehlt');
+  assert.ok(facets, 'public/utils/document-facets.ts fehlt');
   const docs = [
     { id: 1, name: 'Police Hausrat', category: 'insurance', folder_id: 10, original_name: 'a.pdf' },
     { id: 2, name: 'Kfz-Schein', category: 'vehicle', folder_id: 11, original_name: 'b.pdf' },
@@ -283,7 +283,7 @@ test('die Facetten-Zaehler zaehlen unter der aktiven Suche (als Programm)', () =
 });
 
 test('die Sortierung ist umkehrbar und kennt je Schluessel ihre natuerliche Richtung (als Programm)', () => {
-  assert.ok(facets, 'public/utils/document-facets.js fehlt');
+  assert.ok(facets, 'public/utils/document-facets.ts fehlt');
   const docs = [
     { name: 'b', updated_at: '2026-01-02', file_size: 5, expires_at: '2026-03-01' },
     { name: 'a', updated_at: '2026-01-03', file_size: 1, expires_at: null },
@@ -340,10 +340,8 @@ test('Zeile und Viewer lesen den Ablauf aus EINER Regel (als Programm)', () => {
 // Critique 2026-09-25, Entscheidung 2 - Vorschaubilder lokaler Dokumente
 // --------------------------------------------------------
 
-const thumbs = await import('../public/utils/document-thumbs.js').catch(() => null);
-const thumbsSrc = (() => {
-  try { return read('../public/utils/document-thumbs.js'); } catch { return ''; }
-})();
+const thumbs = await import('../public/utils/document-thumbs.ts').catch(() => null);
+const thumbsSrc = read('../public/utils/document-thumbs.ts');
 
 const MB = 1024 * 1024;
 const localDoc = (over = {}) => ({
@@ -352,7 +350,7 @@ const localDoc = (over = {}) => ({
 });
 
 test('eine Vorschau bekommen nur lokale Bilder und PDFs bis 10 MB (als Programm)', () => {
-  assert.ok(thumbs, 'public/utils/document-thumbs.js fehlt');
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
   const kind = thumbs.documentThumbKind;
   assert.equal(kind(localDoc()), 'pdf');
   for (const mime of ['image/jpeg', 'image/png', 'image/webp', 'IMAGE/JPEG; charset=binary']) {
@@ -390,7 +388,7 @@ function deferredFetch() {
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 test('Vorschauen laden hoechstens zwei gleichzeitig und ohne HTTP-Cache (als Programm)', async () => {
-  assert.ok(thumbs, 'public/utils/document-thumbs.js fehlt');
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
   const net = deferredFetch();
   const ac = new AbortController();
   const store = thumbs.createDocumentThumbs({
@@ -431,7 +429,7 @@ test('Vorschauen laden hoechstens zwei gleichzeitig und ohne HTTP-Cache (als Pro
 test('der Vorschau-Speicher lebt nur im Seitenspeicher', () => {
   // Arztbriefe und Ausweise: eine Kopie in IndexedDB, localStorage oder der
   // Cache-API laege unverschluesselt auf dem Geraet und ueberlebte die Abmeldung.
-  assert.ok(thumbsSrc, 'public/utils/document-thumbs.js fehlt');
+  assert.ok(thumbsSrc, 'public/utils/document-thumbs.ts fehlt');
   const code = thumbsSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   for (const store of [/\blocalStorage\b/, /\bsessionStorage\b/, /\bindexedDB\b/, /\bcaches\s*\./, /\bCacheStorage\b/, /navigator\.storage/]) {
     assert.doesNotMatch(code, store, `document-thumbs.js benutzt ${store}`);
@@ -442,7 +440,7 @@ test('der Vorschau-Speicher lebt nur im Seitenspeicher', () => {
 });
 
 test('beim Verlassen der Seite faellt der Vorschau-Speicher (als Programm)', async () => {
-  assert.ok(thumbs, 'public/utils/document-thumbs.js fehlt');
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
   const net = deferredFetch();
   const ac = new AbortController();
   let disposed = 0;
@@ -480,7 +478,7 @@ test('beim Verlassen der Seite faellt der Vorschau-Speicher (als Programm)', asy
 });
 
 test('kaputte und geschuetzte Dateien enden in der Glyphe, Programmierfehler nicht (als Programm)', async () => {
-  assert.ok(thumbs, 'public/utils/document-thumbs.js fehlt');
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
   const pdfError = (name) => Object.assign(new Error(name), { name });
   const behaviours = {
     1: () => { throw pdfError('PasswordException'); },
@@ -490,11 +488,11 @@ test('kaputte und geschuetzte Dateien enden in der Glyphe, Programmierfehler nic
   let fetches = 0;
   const store = thumbs.createDocumentThumbs({
     signal: new AbortController().signal,
-    fetchImpl: async (url) => {
+    fetchImpl: async (/** @type {string} */ url) => {
       fetches += 1;
       if (url.includes('/7/')) return { ok: false, status: 415 };
       if (url.includes('/8/')) throw new TypeError('Failed to fetch');
-      return { ok: true, status: 200, blob: async () => ({ size: url.includes('/9/') ? 11 * MB : 10, arrayBuffer: async () => new ArrayBuffer(8) }) };
+      return { ok: true, status: 200, blob: async () => ({ size: url.includes('/9/') ? 11 * MB : 10, type: 'application/pdf', arrayBuffer: async () => new ArrayBuffer(8) }) };
     },
     renderers: { pdf: async () => behaviours[currentId](), image: async () => 'x' },
   });

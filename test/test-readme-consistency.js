@@ -712,6 +712,8 @@ const LAN_BLOCKED = {
 /** Die Gegenrichtung: Schalter, die ab Werk OFFEN stehen (Default true). */
 const LAN_OPEN = {
   DMS_ALLOW_PRIVATE_NETWORK: { en: /Paperless and Papra are the exception/, de: /Paperless und Papra sind die Ausnahme/ },
+  IMMICH_ALLOW_PRIVATE_NETWORK: { en: /exception, and so are Immich/, de: /Ausnahme, ebenso Immich/ },
+  WEBDAV_BACKUP_ALLOW_PRIVATE_NETWORK: { en: /so are .*WebDAV backup target/, de: /ebenso .*WebDAV-Backup-Ziel/ },
 };
 
 /**
@@ -817,8 +819,8 @@ test('der Guard aus (6) erkennt den Schaden, gegen den er gebaut ist', () => {
   // Die LAN-Zeile verliert einen Schalter, und .env.example bekommt einen neuen.
   const f3 = factFindings(withReadme('en', 'notification channels (webhook, Gotify, ntfy), ', ''));
   assert.ok(hit(f3, /README\.md: die LAN-Zeile nennt NOTIFICATION_ALLOW_PRIVATE_NETWORK nicht/), f3.join(' | '));
-  const f4 = factFindings({ ...real, envExample: real.envExample + '\n# IMMICH_ALLOW_PRIVATE_NETWORK=false\n' });
-  assert.ok(hit(f4, /IMMICH_ALLOW_PRIVATE_NETWORK=false steht in \.env\.example, aber nicht in LAN_BLOCKED/), f4.join(' | '));
+  const f4 = factFindings({ ...real, envExample: real.envExample + '\n# EXAMPLE_ALLOW_PRIVATE_NETWORK=false\n' });
+  assert.ok(hit(f4, /EXAMPLE_ALLOW_PRIVATE_NETWORK=false steht in \.env\.example, aber nicht in LAN_BLOCKED/), f4.join(' | '));
 
   // Der Code verliert, woran die Zusage haengt.
   const f5 = factFindings({ ...real, installer: real.installer.replace("server.listen(PORT, '127.0.0.1'", "server.listen(PORT, '0.0.0.0'") });
@@ -833,4 +835,26 @@ test('der Guard aus (6) erkennt den Schaden, gegen den er gebaut ist', () => {
   assert.ok(hit(f9, /README\.de\.md: haengt an andere Sitzungen beenden/), f9.join(' | '));
   const f10 = factFindings(withReadme('en', 'with swipe gestures and an import from the meal plan', 'with swipe gestures and one-tap import from the meal plan'));
   assert.ok(hit(f10, /README\.md sagt wieder \/one-tap import/), f10.join(' | '));
+});
+
+// (9) docs/README.md ist der Index der Dokumentation. Er nuetzt nur, wenn er
+// vollstaendig ist: ein neues Dokument, das dort fehlt, findet niemand. Geprueft
+// wird in beide Richtungen, Datei ohne Eintrag und Eintrag ohne Datei.
+/** @param {string} index @param {string[]} files */
+const docsIndexFindings = (index, files) => {
+  const linked = new Set([...index.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)].map((m) => m[1]).filter((href) => !/^https?:/.test(href)));
+  return [
+    ...files.filter((f) => !linked.has(f)).map((f) => `docs/${f} fehlt im Index`),
+    ...[...linked].filter((href) => !existsSync(resolve(ROOT, 'docs', href))).map((href) => `toter Link: ${href}`),
+    ...(/[–—]/.test(index) ? ['Em- oder En-Dash im Index'] : []),
+  ];
+};
+
+test('docs/README.md: jedes Dokument unter docs/ steht im Index, kein Link ist tot', () => {
+  const files = readdirSync(resolve(ROOT, 'docs')).filter((f) => f.endsWith('.md') && f !== 'README.md').sort();
+  assert.ok(files.length >= 10, `nur ${files.length} Dokumente gefunden - Pfad veraltet?`);
+  const index = readFileSync(resolve(ROOT, 'docs/README.md'), 'utf8');
+  assert.deepEqual(docsIndexFindings(index, files), []);
+  // Gegenprobe: der Pruefer sieht ein fehlendes Dokument und einen toten Link.
+  assert.deepEqual(docsIndexFindings('[x](GIBTESNICHT.md)', ['SPEC.md']), ['docs/SPEC.md fehlt im Index', 'toter Link: GIBTESNICHT.md']);
 });

@@ -300,7 +300,7 @@ test('einzelne Messung → letzter Wert, aber kein Delta', () => {
 const { installMiniDom } = await import('./mini-dom.js');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { readFileSync } = await import('node:fs');
-const { CHART, chartScales } = await import('../public/utils/chart.js');
+const { CHART, chartScales } = await import('../public/utils/chart.ts');
 const { __test: health } = await import('../public/pages/health/index.ts');
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
@@ -476,7 +476,7 @@ test('M3: Bearbeiten aus dem Blatt fuehrt im selben Zug zurueck ins Blatt - auss
 // Plotkanten unter einem Kopf "01.09. - 30.09."), bei den Laborbefunden nach
 // Nummer (Januar, Februar, Dezember in gleichen Abstaenden).
 
-const { niceDomain } = await import('../public/utils/chart.js');
+const { niceDomain } = await import('../public/utils/chart.ts');
 
 /** Ist `step` 1, 2, 2,5 oder 5 mal eine Zehnerpotenz? */
 const rund = (step) => {
@@ -543,7 +543,7 @@ test('Laborbefunde liegen nach ihrem Datum, nicht nach ihrer Nummer', () => {
 // Review R11: die Nullspannen-Regel steht zentral in chartTimePositions - der
 // Laborverlauf hatte sie selbst, der Kilometerstand im Inventar nicht.
 test('Befunde am selben Tag: die Zeitachse verteilt nach dem Index statt auf die linke Kante', async () => {
-  const { chartTimePositions } = await import('../public/utils/chart.js');
+  const { chartTimePositions } = await import('../public/utils/chart.ts');
   const { left, right } = chartScales();
   assert.deepEqual(chartTimePositions([]), []);
   assert.deepEqual(chartTimePositions(['2026-03-01']), [left]);
@@ -901,6 +901,18 @@ test('#2375: Formular und Server halten eine umgerechnete Einheit an denselben R
   assert.equal(server.vitalLimitError({ type: 'weight', unit: 'g', value_num: 700001 }), 'out_of_range');
   assert.equal(server.vitalLimitError({ type: 'weight', unit: 'g', value_num: 700000 }), null);
   assert.deepEqual(client.vitalPlausibility({ type: 'weight', unit: 'g', value_num: 1000 }).soft, [{ channel: 'value', issue: 'low' }]);
+});
+
+test('#2429: ohne Einheit halten Formular und Server die Grenzen der ersten Einheit', async () => {
+  const client = await import('../public/utils/health-vitals.js');
+  const server = await import('../server/routes/health/vital-limits.js');
+  for (const unit of [undefined, null, '']) {
+    for (const [type, value_num] of /** @type {Array<[string, number]>} */ ([['weight', 6500], ['glucose', 5], ['temp', 98.6]])) {
+      const m = { type, unit, value_num, value_num2: null, value_num3: null };
+      assert.equal(server.vitalLimitError(m), 'out_of_range', JSON.stringify(m));
+      assert.deepEqual(client.vitalPlausibility(m).hard, [{ channel: 'value', issue: 'impossible' }], JSON.stringify(m));
+    }
+  }
 });
 
 test('#2375: der Dialog haelt eine Altzeile nur an, wenn sich die Messung aendert', async () => {
@@ -1357,7 +1369,7 @@ test('die Kacheln der Browser-Sonde haben die Bauart beider Kachelbauer und Rast
 // Budget und Statistik weiter nutzen: steigend, fallend, null, Paar-Einheit.
 test('2c: deltaMarkup zeichnet dasselbe wie trendMarkup (utils/metric-card.js)', async () => {
   const { deltaMarkup } = await import('../public/pages/health/views/vitals-cards.ts');
-  const { trendMarkup } = await import('../public/utils/metric-card.js');
+  const { trendMarkup } = await import('../public/utils/metric-card.ts');
   const { esc } = await import('../public/utils/html.ts');
   const { fmtVitalDelta } = await import('../public/pages/health/format.ts');
   const { parseHtml } = await import('./fake-dom.js');

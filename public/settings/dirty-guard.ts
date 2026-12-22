@@ -4,7 +4,7 @@
  *          were gone without a word (Critique 2026-07-27). The guard remembers
  *          in which forms the user has been working, and asks before that state
  *          is lost.
- * Dependencies: /i18n.js, /components/modal.js, /utils/leave-guard.js.
+ * Dependencies: /i18n.js, /components/modal.js, /utils/leave-guard.ts.
  *
  * EVERY WAY ASKS, NOT ONLY THE SIDEBAR (Re-Critique 2026-09-28 R15, A7 P1-1).
  * Until then the question was only asked by the links in the shell; Back, the
@@ -24,7 +24,7 @@
 
 import { t } from '/i18n.js';
 import { confirmModal } from '/components/modal.js';
-import { setLeaveGuard } from '/utils/leave-guard.js';
+import { setLeaveGuard } from '/utils/leave-guard.ts';
 
 // Form references instead of a flag: this way it stays visible whether the open
 // state is still in the document at all.

@@ -12,6 +12,7 @@ import { toggleRowHtml, type ToggleRowOptions } from '/components/toggle-row.ts'
 import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
 import { formRowHtml } from '/utils/form-row.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 
 /** Anything `appendContent()` writes into a container: a node, or a value that becomes text. */
 type ContentValue = Node | string | number | boolean | null | undefined;
@@ -105,11 +106,11 @@ export function bindInstantSwitch(
     input.disabled = true;
     try {
       await save(value);
-      window.yuvomi?.showToast(savedMessage, 'success');
+      showToast(savedMessage, 'success');
     } catch (error) {
       input.checked = !value;
       onRevert(!value);
-      window.yuvomi?.showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+      showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
     } finally {
       if (input.isConnected) input.disabled = false;
     }

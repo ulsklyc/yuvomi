@@ -6,8 +6,8 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
-import { percentText } from '/utils/date-format.js';
-import { metricGlanceHtml } from '/utils/metric-glance.js';
+import { percentText } from '/utils/date-format.ts';
+import { metricGlanceHtml } from '/utils/metric-glance.ts';
 import { state, subsState } from '../state.ts';
 import { money } from '../common.ts';
 import { setSort } from '../filter-actions.ts';

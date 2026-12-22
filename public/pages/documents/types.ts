@@ -7,8 +7,8 @@
 
 import type { mountPaperlessFolders } from '/components/paperless-folders.js';
 import type { Markup } from '/utils/lit-draw.ts';
-import type { createDocumentThumbs } from '/utils/document-thumbs.js';
-import type { wirePageSearch } from '/utils/page-search.js';
+import type { createDocumentThumbs } from '/utils/document-thumbs.ts';
+import type { wirePageSearch } from '/utils/page-search.ts';
 import type { wireTablist } from '/utils/tablist.js';
 
 type DocumentStatus = 'active' | 'archived';

@@ -871,7 +871,7 @@ test('eventWhenText: mehrtägiges Zeit-Event nennt Enddatum und Enduhrzeit', () 
 // R18: der Kopf der Leseansicht nennt die Zeit in Worten. Relativ wird nur der
 // EINTAEGIGE Termin; eine Spanne behaelt die Fassung von eventWhenText.
 // (`test()` dieser Datei wartet nicht - die Importe stehen deshalb davor.)
-const { dayHeading, dayHeadingLabel } = await import('/utils/day-label.js');
+const { dayHeading, dayHeadingLabel } = await import('/utils/day-label.ts');
 const { todayKey: headToday } = await import('/shared/timezone.ts');
 const { addLocalDays: headAddDays } = await import('/shared/date.ts');
 test('eventWhenRelative: der eintägige Termin nennt den Tag in Worten, die Spanne bleibt absolut', () => {
@@ -7405,7 +7405,7 @@ await test('R22-F: die kompakte Kalendersuche wird auch ohne :has() zur Lupe', a
   assert(fallback.every((r) => !/:has\(/.test(r.selector)), 'der Rueckfall selbst kommt ohne :has() aus');
 
   // Der Stand kommt aus dem Feld: Markup mit Wert und jede Eingabe.
-  const { renderPageSearch, wirePageSearch } = await import('../public/utils/page-search.js');
+  const { renderPageSearch, wirePageSearch } = await import('../public/utils/page-search.ts');
   assert(/class="page-search cal-toolbar__search is-filled"/.test(renderPageSearch(/** @type {{ className?: string | undefined; clearLabel?: string | undefined; value?: string | undefined; }} */ (/** @type {unknown} */ ({ id: 's', label: 'Suchen', value: 'Arzt', className: 'cal-toolbar__search' })))),
     'ein Begriff aus der Adresse steht schon im ersten Markup');
   assert(!/is-filled/.test(renderPageSearch(/** @type {{ className?: string | undefined; clearLabel?: string | undefined; value?: string | undefined; }} */ (/** @type {unknown} */ ({ id: 's', label: 'Suchen', className: 'cal-toolbar__search' })))), 'leer ohne Klasse');

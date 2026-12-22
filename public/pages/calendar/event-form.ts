@@ -9,7 +9,7 @@ import { t, getLocale, formatDateInput, parseDateInput, isDateInputValid, format
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { shiftEndDateKey } from '/shared/date.ts';
 import { requiresWholeSeriesConfirmation } from '/utils/recurrence-scope.js';
-import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
+import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { eventIconName, eventIconHtml } from '/utils/event-icon.js';
 import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
 import { withChosenPeople } from '/utils/people-picker.js';
@@ -19,7 +19,7 @@ import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { assigneeSyncTarget } from '/shared/sync-target.ts';
 import { nowFields } from '/shared/timezone.ts';
 import { holdDocumentAttachStyle } from '/components/document-attach.js';
-import { pathAccess } from '/utils/module-access.js';
+import { pathAccess } from '/utils/module-access.ts';
 import { state } from './state.ts';
 import type { CalendarEvent } from './state.ts';
 import { COLOR_INHERIT, EVENT_COLOR_NAMES, mayChangeEvent, pickerColors, readOnly } from './constants.ts';

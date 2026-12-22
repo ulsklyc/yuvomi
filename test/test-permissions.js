@@ -29,7 +29,7 @@ import {
   PERMISSION_CAPABILITIES,
 } from '../server/authorize/index.ts';
 import { effectiveCapabilityAccess, isPermissionDeviation } from '../public/utils/permission-group.js';
-import { WIDGET_IDS } from '../public/utils/dashboard-widgets.js';
+import { WIDGET_IDS } from '../public/utils/dashboard-widgets.ts';
 
 function freshDb() {
   return openSchemaDb(); // volles Schema aus der Baseline (test/helpers/schema-db.js)
@@ -430,7 +430,7 @@ function idsFromSource(relativePath, pattern) {
 test('jedes Dashboard-Widget ist sperrbar und in der Rechte-UI benannt', () => {
   /* AUS DEM MODUL, NICHT AUS SEINEM QUELLTEXT (Etappe 7, 2026-08-13). Diese
    * Zeile las `WIDGET_IDS` per Regex aus `public/pages/dashboard.js`, und
-   * `af2cac51` hat die Liste nach `utils/dashboard-widgets.js` gezogen: seitdem
+   * `af2cac51` hat die Liste nach `utils/dashboard-widgets.ts` gezogen: seitdem
    * fand das Muster nichts und die Suite war rot - auf ganzer Strecke, in einem
    * `npm test`, das niemand fuhr. Der Commit dort zaehlt sechs gruene Suiten
    * auf, und diese ist keine davon. Dieselbe Form wie beim Precache-Fund einen

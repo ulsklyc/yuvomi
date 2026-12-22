@@ -1,6 +1,6 @@
 # Frontend templates with lit-html
 
-How Yuvomi draws a component with [lit-html](https://lit.dev/docs/libraries/standalone-templates/) instead of markup strings. The first user was the quick-links manager (`public/components/quick-links-manager.ts`); since Phase 4 most pages cut into folders under `public/pages/<module>/` draw with it too, one page at a time. Most conventions below are held by a lint rule (seen red against a fixture) or by a browser test, named with the convention. Two are prose only, marked as such: no free text in `style`, and no `value=` attribute on a field.
+How Yuvomi draws a component with [lit-html](https://lit.dev/docs/libraries/standalone-templates/) instead of markup strings. The first user was the quick-links manager (`public/components/quick-links-manager.ts`); since Phase 4 the pages (`public/pages/<name>/`) draw with it too, except the calendar and the settings, which still build markup strings. The settings sheets and the remaining components follow one at a time. Most conventions below are held by a lint rule (seen red against a fixture) or by a browser test, named with the convention. Two are prose only, marked as such: no free text in `style`, and no `value=` attribute on a field.
 
 lit-html is a template library, not a framework: no virtual DOM, no components, no build step of its own. It is pinned exactly (`package.json`, `IMPORTED_PACKAGES` in `test/test-vendor-policy.js`) and bundled by Vite like any other import.
 
@@ -63,7 +63,7 @@ A `style` binding takes only values the schema already restricts (the quick-link
 
 ## Foreign markup
 
-Code that only exists as a markup string (the shared colour picker, `utils/color-picker.js`) enters a template as one node: the string is parsed into a holder with `insertAdjacentHTML` - the same escaping rules as any string markup - and the node is bound as a child value. lit owns the slot, the helper owns its subtree. Icons are nodes as well, bound inside `guard()` so they are created once.
+Code that only exists as a markup string (the shared colour picker, `utils/color-picker.ts`) enters a template in child position through `foreign(markup)` (`public/utils/lit-draw.ts`), inside an `<svg>` through `foreignSvg(markup)`. Both parse the string into nodes, so the escaping rules of string markup still hold inside the helper that built it. lit owns the slot, the helper owns its subtree. Icons are nodes as well, bound inside `guard()` so they are created once.
 
 ## Icons arrive with the draw
 
@@ -91,7 +91,7 @@ SortableJS moves the dragged row in the DOM itself; `repeat()` keeps two markers
 
 ## Tests run in a browser
 
-lit-html needs a real DOM; `test/mini-dom.js` is not one. A component drawn by lit is tested in a browser suite on the built app (`test:quick-links-browser`, `test:modal-signal-browser`, `test:dialog-a11y-browser`, all in `test:document-guards`; the first two also in the CI job `fasting-browser`) or in the component harness (`test:component-harness`, in both as well). A page drawn by lit is held by its golden master (`test:page-golden`, CI job `page-golden`: markup and computed style per seed state) and by behaviour suites that run the page. Node suites that read markup strings do not cover it.
+lit-html needs a real DOM; `test/mini-dom.js` is not one. A component drawn by lit is tested in a browser suite on the built app (`test:quick-links-browser`, `test:modal-signal-browser`, `test:dialog-a11y-browser`, all in `test:document-guards`; the first two also in the CI job `renderer-browser`) or in the component harness (`test:component-harness`, in both as well). A page drawn by lit is held by its golden master (`test:page-golden`, CI job `page-golden`: markup and computed style per seed state) and by behaviour suites that run the page. Node suites that read markup strings do not cover it.
 
 ## Not covered by a rule
 

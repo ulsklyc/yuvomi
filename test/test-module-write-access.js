@@ -4,7 +4,7 @@
  *        beantworten. Dieses Paket legt die gemeinsamen Teile hin und schliesst
  *        die zwei Befunde, die schon FERTIGE Seiten betrafen:
  *
- *        1. `public/utils/module-access.js` - EIN Helfer fuer „darf ich in
+ *        1. `public/utils/module-access.ts` - EIN Helfer fuer „darf ich in
  *           Modul X schreiben", fuer das eigene und ein fremdes Modul, gefragt
  *           mit dem API-Pfad. Er traegt eine KOPIE der Zuordnung aus
  *           `server/scopes.js`; der Drift-Guard unten haelt sie Eintrag fuer
@@ -24,7 +24,7 @@
  *           dessen Speichern im 403 endete - auf der als fertig gefuehrten
  *           Aufgabenseite. Gefahren wird der ECHTE bind() gegen ein Feld, das
  *           aus dem echten Markup gebaut ist, bis zum commit().
- *        4. `utils/kitchen-transfer.js`: Ruecknahme und Ausweg schreiben in den
+ *        4. `utils/kitchen-transfer.ts`: Ruecknahme und Ausweg schreiben in den
  *           Einkauf und fragen jetzt dessen Recht.
  *        5. `components/category-manager.js`: die Entscheidung „der Aufrufer
  *           versteckt den Ausloeser" traegt nur, solange jeder `basePath` dem
@@ -38,9 +38,10 @@
 import { markupOf } from './lit-markup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
+import { appSources } from './app-sources.js';
 
 // Die Aufgabenseite zieht Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten (Muster aus test-module-readonly-ui.js).
@@ -53,10 +54,10 @@ installMiniDom();
 const serverScopes = await import('../server/scopes.js');
 const serverPerms = await import('../server/authorize/index.ts');
 const { setPermissions, clearPermissions, isNavModuleReadOnly } = await import('../public/permissions.js');
-const access = await import('../public/utils/module-access.js');
+const access = await import('../public/utils/module-access.ts');
 const fab = await import('../public/utils/fab.js');
 const attach = await import('../public/components/document-attach.js');
-const transfer = await import('../public/utils/kitchen-transfer.js');
+const transfer = await import('../public/utils/kitchen-transfer.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 const PUBLIC_DIR = new URL('../public/', import.meta.url);
@@ -79,20 +80,7 @@ function withAccess(modules, fn, { admin = false } = {}) {
 }
 
 /** Alle .js- und .ts-Dateien unter public/ ausser vendor - relativ zu public/. */
-function publicSources(dir = PUBLIC_DIR, prefix = '') {
-  const out = [];
-  for (const entry of readdirSync(dir)) {
-    if (entry === 'vendor' || entry === 'locales') continue;
-    const url = new URL(entry, dir);
-    if (statSync(url).isDirectory()) {
-      out.push(...publicSources(new URL(`${entry}/`, dir), `${prefix}${entry}/`));
-    } else if (/\.(js|ts)$/.test(entry)) {
-      out.push({ rel: `${prefix}${entry}`, src: withoutCommentsKeepingLines(readFileSync(url, 'utf8')) });
-    }
-  }
-  return out;
-}
-const SOURCES = publicSources();
+const SOURCES = appSources().map((rel) => ({ rel, src: withoutCommentsKeepingLines(readFileSync(new URL(rel, PUBLIC_DIR), 'utf8')) }));
 
 /**
  * Das erste Argument eines Aufrufs ab `start` (dem Anfuehrungszeichen), als
@@ -236,7 +224,7 @@ test('Drift-Guard: die benannten Ausnahmen sind eine exakte Kopie von READ_LEVEL
     methods: e.methods === null ? null : [...e.methods], axes: [...e.axes],
   }));
   assert.deepEqual(plain(access.READ_LEVEL_WRITES), plain(serverScopes.READ_LEVEL_WRITES),
-    'public/utils/module-access.js muss server/scopes.js folgen - dort geaendert, hier nachziehen');
+    'public/utils/module-access.ts muss server/scopes.js folgen - dort geaendert, hier nachziehen');
   assert.deepEqual(serverScopes.READ_LEVEL_WRITES.map((e) => e.id), ['paperless-personal-token', 'schedule-preferences', 'recipe-to-shopping'],
     'eine neue Ausnahme ist eine Entscheidung - diese Liste haelt fest, welche Ausnahmen bewusst erlaubt sind');
 });
@@ -244,7 +232,7 @@ test('Drift-Guard: die benannten Ausnahmen sind eine exakte Kopie von READ_LEVEL
 test('Drift-Guard: die Tabelle ist eine exakte Kopie von SCOPE_MODULES', () => {
   const plain = (list) => list.map((m) => ({ key: m.key, prefixes: [...m.prefixes] }));
   assert.deepEqual(plain(access.SCOPE_MODULES), plain(serverScopes.SCOPE_MODULES),
-    'public/utils/module-access.js muss server/scopes.js folgen - dort geaendert, hier nachziehen');
+    'public/utils/module-access.ts muss server/scopes.js folgen - dort geaendert, hier nachziehen');
 });
 
 /** Jeder Pfad, den public/ an die API schickt, plus die Randfaelle. */
@@ -329,7 +317,7 @@ test('Aufrufer des Helfers fragen mit einem lesbaren Pfad in ein Rechte-Modul', 
   const frage = /\b(mayWritePath|pathAccess)\(/g;
   const funde = [];
   for (const { rel, src } of SOURCES) {
-    if (rel === 'utils/module-access.js') continue;
+    if (rel === 'utils/module-access.ts') continue;
     for (const m of src.matchAll(frage)) {
       const start = m.index + m[0].length;
       const pfad = /['"`]/.test(src[start]) ? literalAt(src, start) : null;
@@ -341,8 +329,8 @@ test('Aufrufer des Helfers fragen mit einem lesbaren Pfad in ein Rechte-Modul', 
   }
   for (const erwartet of [
     'components/document-attach.js /documents',
-    'utils/kitchen-transfer.js /shopping',
-    'utils/kitchen-transfer.js /shopping/items/undo-transfer',
+    'utils/kitchen-transfer.ts /shopping',
+    'utils/kitchen-transfer.ts /shopping/items/undo-transfer',
   ]) {
     assert.ok(funde.includes(erwartet), `${erwartet} fragt nicht (mehr) ueber den Helfer`);
   }

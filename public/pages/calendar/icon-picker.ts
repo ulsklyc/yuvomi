@@ -3,14 +3,14 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { attachOverlay } from '/utils/overlay-history.js';
-import { inertOutside } from '/utils/background-inert.js';
+import { attachOverlay } from '/utils/overlay-history.ts';
+import { inertOutside } from '/utils/background-inert.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { EVENT_ICON_CATEGORIES, eventIconHtml } from '/utils/event-icon.js';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { emptyHintHTML } from '/utils/empty-state.js';
-import { overlayHost } from '/utils/overlay-host.js';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
+import { emptyHintHTML } from '/utils/empty-state.ts';
+import { overlayHost } from '/utils/overlay-host.ts';
 
 function renderIconPickerResults(selectedIcon: string | null | undefined, query = ''): string {
   const q = query.trim().toLowerCase();

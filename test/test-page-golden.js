@@ -29,7 +29,16 @@
  * outside the cap. A dialog state names its click trail in `actions`: one selector a
  * step, clicked in the page once the previous step settled; the master is
  * taken after the last step settled. A selector that matches nothing fails
- * the state instead of drawing the page without its dialog.
+ * the state instead of drawing the page without its dialog. A step
+ * `{ select, value }` chooses that option of a select, as a user does (`input` and
+ * `change` follow); a value the select does not offer fails the state. A step
+ * `{ fill, value }` puts the text into a field (`input` follows).
+ *
+ * ICONS. The harness document does not load Lucide: a page draws its placeholders
+ * (`<i data-lucide>`), and no master moves with the icon file. A state whose part asks
+ * for the icons themselves (the icon picker opens only when they are there) says
+ * `lucide: true` and gets the two scripts of public/index.html. An app state loads
+ * them itself.
  *
  * A page whose `render()` rejects when its main read fails (the router then
  * draws its error card, public/router.js) names the rejection in `rejects`:
@@ -85,7 +94,7 @@ import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
 import { openComponentPage, openAppPage } from './component-harness.js';
-import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, markModuleReadonly, ROUTER_COMPONENTS, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
+import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, markModuleReadonly, ROUTER_COMPONENTS, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_STABLE_MS, waitSettled, runningAnimations } from './page-golden.js';
 import { DEVICES } from './document-guards-harness.js';
 import { PAGES, PAGE_DIR, parseShard, pagesOfShard } from './page-golden-pages.js';
 
@@ -113,6 +122,8 @@ const DRAWN = ONLY === null
 /** The checks beside the pages (normaliser, fonts, router context, widths) run in the first part, not with PAGE_GOLDEN_PAGES. */
 const SHARED = ONLY === null && (SHARD === null || SHARD.index === 1);
 const LOCALE = 'de';
+/** The icon scripts of public/index.html, in its order, for a state with `lucide: true`. */
+const LUCIDE_SCRIPTS = ['/lucide.min.js', '/lucide-scope.js'];
 
 /**
  * @typedef {import('./page-golden-pages.js').State} State
@@ -165,6 +176,34 @@ function cookiesOf(role) {
 }
 
 /**
+ * Takes one step of a state's `actions`. Runs in the page, so it uses nothing from
+ * this module. A click goes through the DOM, not the mouse: an entry of a closed
+ * popover menu is a step too, and the pointer position is no part of the state.
+ * @param {import('./page-golden-pages.js').Step} step
+ * @returns {string | null} what the step missed, or null
+ */
+function takeStep(step) {
+  const selector = typeof step === 'string' ? step : 'fill' in step ? step.fill : step.select;
+  const el = /** @type {HTMLElement | null} */ (document.querySelector(selector));
+  if (!el) return 'no element';
+  if (typeof step === 'string') {
+    el.click();
+  } else if ('fill' in step) {
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return 'no field';
+    el.value = step.value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  } else {
+    if (!(el instanceof HTMLSelectElement)) return 'no select';
+    if (![...el.options].some((o) => o.value === step.value && !o.disabled)) return 'no such option';
+    el.value = step.value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  /** @type {any} */ (window).__goldenLastChange = performance.now();
+  return null;
+}
+
+/**
  * Draws one state in a fresh page and returns its master text.
  * @param {PageSpec} spec
  * @param {State} state
@@ -187,7 +226,9 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     // An app state (`spec.app`, the `shell` page) loads public/index.html with the router;
     // every other state the empty harness document with the page's module.
     const app = spec.app ? await openAppPage(harness, opts) : null;
-    const components = app ?? await openComponentPage(harness, { ...opts, styles: [...APP_STYLES, spec.style] });
+    const components = app ?? await openComponentPage(harness, {
+      ...opts, styles: [...APP_STYLES, spec.style], scripts: state.lucide ? LUCIDE_SCRIPTS : [],
+    });
     const { page } = components;
     // Each state is one client: its reads count against its own address, as
     // golden-server.js http() does for its callers. Two pages with all their
@@ -321,21 +362,13 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       assert.fail(`render() rejected: ${rejected}`);
     }
 
-    const settle = async () => {
-      const started = performance.now();
-      for (;;) {
-        const { quietFor, transitions } = /** @type {{ quietFor: number, transitions: number }} */ (await page.evaluate(
-          '({ quietFor: performance.now() - window.__goldenLastChange, transitions: window.__goldenTransitions })'));
-        const now = performance.now();
-        const pending = [...open].filter((req) => !(answered.has(req) && now - /** @type {number} */ (answered.get(req)) >= SETTLE_QUIET_MS));
-        if (pending.length === 0 && transitions === 0 && quietFor >= SETTLE_QUIET_MS) break;
-        if (performance.now() - started > SETTLE_LIMIT_MS) {
-          const names = pending.map((req) => `${req.method()} ${new URL(req.url()).pathname}`).join(', ');
-          throw new Error(`not settled after ${SETTLE_LIMIT_MS} ms (${pending.length} request(s) in flight${names ? `: ${names}` : ''}, ${transitions} view transition(s) running)`);
-        }
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
+    const inFlight = () => {
+      const now = performance.now();
+      return [...open]
+        .filter((req) => !(answered.has(req) && now - /** @type {number} */ (answered.get(req)) >= SETTLE_QUIET_MS))
+        .map((req) => `${req.method()} ${new URL(req.url()).pathname}`);
     };
+    const settle = () => waitSettled(page, inFlight);
     await settle();
     // The connection drops after the page stood (`offline`): the shell's banner for it
     // (public/router.js initOfflineBanner) answers the browser's `offline` event.
@@ -344,17 +377,9 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       await page.evaluate('window.__goldenLastChange = performance.now()');
       await settle();
     }
-    for (const selector of state.actions ?? []) {
-      // A click through the DOM, not the mouse: an entry of a closed popover
-      // menu is a step too, and the pointer position is no part of the state.
-      const found = await page.evaluate(`(() => {
-        const el = document.querySelector(${JSON.stringify(selector)});
-        if (!el) return false;
-        el.click();
-        window.__goldenLastChange = performance.now();
-        return true;
-      })()`);
-      assert.ok(found, `the step ${selector} finds its element`);
+    for (const step of state.actions ?? []) {
+      const missed = /** @type {string | null} */ (await page.evaluate(`(${takeStep.toString()})(${JSON.stringify(step)})`));
+      assert.equal(missed, null, `the step ${JSON.stringify(step)} finds its element`);
       await settle();
     }
     const snapshot = styled
@@ -567,6 +592,67 @@ test('normaliser: the detail popover\'s placement is masked, a plain element\'s 
     assert.match(popover, /style="top: measured; left: measured; transform-origin: measured 100%;"/);
     assert.match(title, /style="top: 714\.969px; left: 8px; transform-origin: 0px 100%;"/, 'only the popover itself, not its parts');
     assert.match(plain, /style="top: 714\.969px; left: 8px; transform-origin: 0px 100%;"/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('settled: a finite animation is waited for, with what its end draws; an endless, a paused and a scroll-driven one are not (#3447)', { skip: !SHARED }, async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    // Four times the quiet window: the entry animation of a dialog on a loaded machine.
+    await page.evaluate(`(() => {
+      window.__goldenLastChange = performance.now();
+      window.__goldenTransitions = 0;
+      new MutationObserver(() => { window.__goldenLastChange = performance.now(); })
+        .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+      const root = document.getElementById('component-root');
+      const box = (id) => { const el = document.createElement('div'); el.id = id; el.textContent = id; root.append(el); return el; };
+      const fade = [{ opacity: 0 }, { opacity: 1 }];
+      const entry = box('entry').animate(fade, { duration: ${4 * SETTLE_QUIET_MS}, fill: 'both' });
+      entry.finished.then(() => setTimeout(() => box('drawn-at-the-end'), ${SETTLE_QUIET_MS / 2}));
+      box('endless').animate(fade, { duration: 500, iterations: Infinity });
+      box('paused').animate(fade, { duration: 60000 }).pause();
+      box('scrolled').animate(fade, { duration: 'auto', timeline: new ScrollTimeline({ source: document.documentElement }) });
+    })()`);
+    assert.deepEqual(await page.evaluate(`(${runningAnimations.toString()})()`), ['animation on div#entry'], 'only the one that ends');
+    await waitSettled(page, () => []);
+    assert.equal(await page.evaluate(`getComputedStyle(document.getElementById('entry')).opacity`), '1', 'the entry animation ended');
+    assert.ok(await page.evaluate(`document.getElementById('drawn-at-the-end') !== null`), 'the quiet window starts when it ended');
+  } finally {
+    await context.close();
+  }
+});
+
+test('a step chooses an option of a select or fills a field as a user does, and names what it misses', { skip: !SHARED }, async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    await page.evaluate(`(() => {
+      window.__seen = [];
+      const root = document.getElementById('component-root');
+      root.insertAdjacentHTML('beforeend', '<select id="s"><option value="1">One</option><option value="2">Two</option><option value="3" disabled>Three</option></select><button id="b">B</button><input id="i" value="old">');
+      for (const type of ['input', 'change', 'click']) root.addEventListener(type, (e) => window.__seen.push(type + ' ' + e.target.id + ' ' + e.target.value));
+    })()`);
+    const take = (/** @type {import('./page-golden-pages.js').Step} */ step) => page.evaluate(`(${takeStep.toString()})(${JSON.stringify(step)})`);
+    assert.equal(await take({ select: '#s', value: '2' }), null);
+    assert.equal(await take('#b'), null);
+    assert.deepEqual(await page.evaluate('window.__seen'), ['input s 2', 'change s 2', 'click b ']);
+    assert.equal(await take({ fill: '#i', value: 'new' }), null);
+    assert.deepEqual(await page.evaluate('window.__seen.slice(3)'), ['input i new']);
+    assert.equal(await take({ fill: '#b', value: 'new' }), 'no field');
+    assert.equal(await take({ select: '#s', value: '9' }), 'no such option');
+    assert.equal(await take({ select: '#s', value: '3' }), 'no such option', 'a disabled option is no choice of a user');
+    assert.equal(await take({ select: '#b', value: '2' }), 'no select');
+    assert.equal(await take('#gone'), 'no element');
+    assert.equal(await page.evaluate(`document.getElementById('s').value`), '2', 'a missed step changes nothing');
   } finally {
     await context.close();
   }

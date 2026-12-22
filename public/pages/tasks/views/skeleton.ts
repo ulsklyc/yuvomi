@@ -4,10 +4,10 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { renderPageSearch } from '/utils/page-search.js';
+import { renderPageSearch } from '/utils/page-search.ts';
 import { pageToolsMenuHtml } from '/utils/popover-menu.js';
 import { filterButtonHtml } from '/utils/filter-sheet.js';
-import { splitViewDetailHtml } from '/utils/master-detail.js';
+import { splitViewDetailHtml } from '/utils/master-detail.ts';
 import { foreign } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 import { readOnly } from '../access.ts';

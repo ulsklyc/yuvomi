@@ -18,7 +18,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
-import { handleFolderDeleteFailure, scheduleFolderDeleteWithUndo } from '/utils/document-folder-delete.js';
+import { handleFolderDeleteFailure, scheduleFolderDeleteWithUndo } from '/utils/document-folder-delete.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { docState, state, persistExpandedFolders } from './state.ts';
 import { readOnly } from './access.ts';

@@ -1,7 +1,7 @@
 /**
  * Tests: die Fehler der Dokumente (#1909)
  * Module: server/routes/documents/, server/routes/dms.js (link, push),
- *         public/pages/documents.js, public/utils/document-folder-delete.js
+ *         public/pages/documents.js, public/utils/document-folder-delete.ts
  *
  * Der Server nennt den Fall (`reason`), die Seite sagt den Satz der App - nie
  * den des Servers. Sagt der Grund, dass es das Ziel der Handlung nicht mehr

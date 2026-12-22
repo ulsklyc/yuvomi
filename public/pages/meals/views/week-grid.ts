@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { recipeAllowsMealType } from '/shared/recipe-meal-types.ts';
-import { mountEmptyState, mountLoadError } from '/utils/empty-state.js';
+import { mountEmptyState, mountLoadError } from '/utils/empty-state.ts';
 import { zonedWeekday } from '/shared/timezone.ts';
 import { wireRecipeThumbs } from '/utils/recipe-thumb.js';
 import { navigate } from '/shell/navigation.ts';

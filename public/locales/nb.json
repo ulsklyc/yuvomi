@@ -1587,6 +1587,7 @@
         "intervalMonthly": "Månedlig",
         "intervalWeekly": "Ukentlig",
         "intervalYearly": "Årlig",
+        "seriesEndDateLabel": "Slutter den (valgfritt)",
         "confirmFirstLabel": "Book kun etter bekreftelse",
         "confirmFirstHint": "Hver generert booking venter på din bekreftelse. Inntil da vises den i listen, men telles ikke med i totalsummen - du kan justere beløp og dato når du bekrefter.",
         "confirmFirstHintSingle": "Denne posteringen venter på bekreftelsen din. Inntil da vises den i listen, men teller ikke med i noen sum - du kan justere beløp og dato når du bekrefter.",
@@ -3678,6 +3679,8 @@
         "memberErrorGone": "Dette medlemmet finnes ikke lenger.",
         "memberErrorSsoEmailRequired": "En konto med bare SSO trenger en e-postadresse, slik at den første SSO-påloggingen finner den.",
         "memberErrorSsoEmailAmbiguous": "Et annet medlem har allerede denne e-postadressen. SSO kunne ikke skilt kontoene fra hverandre.",
+        "backupSchedulerFailedPushTitle": "Sikkerhetskopien mislyktes",
+        "backupSchedulerFailedPushBody": "Den automatiske sikkerhetskopien ble ikke kjørt. Årsaken står i {{path}}.",
         "twoFactorAlreadyEnabled": "Tofaktorautentisering er allerede aktivert. Last inn siden på nytt for å se gjeldende status.",
         "twoFactorSetupExpired": "Oppsettet har utløpt. Avbryt og start på nytt.",
         "oidcLinkErrorNotConfigured": "SSO er ikke lenger satt opp på denne serveren.",
@@ -3691,6 +3694,7 @@
         "icsErrorPrivateAddress": "Denne adressen ligger i et privat nettverk og hentes ikke av sikkerhetshensyn. Bruk en offentlig tilgjengelig adresse.",
         "icsErrorHttpStatus": "Adressen leverte ingen kalender (svar {{status}}). Sjekk adressen eller prøv igjen senere.",
         "icsErrorTooLarge": "Kalenderen på denne adressen er større enn {{limit_mb}} MB og kan ikke hentes.",
+        "icsErrorTooManyEvents": "Kalenderen har for mange hendelser eller gjentakelser og blir ikke importert.",
         "backupRestoreErrorFileEmpty": "Den valgte filen er tom. Velg sikkerhetskopifilen som Yuvomi lastet ned. Ingenting ble endret her.",
         "backupRestoreErrorNotYuvomi": "Filen er en database, men ikke fra Yuvomi. Velg en sikkerhetskopifil som Yuvomi lastet ned. Ingenting ble endret her.",
         "backupRestoreErrorNewerVersion": "Denne sikkerhetskopien kommer fra en nyere versjon av Yuvomi. Oppdater Yuvomi først, og gjenopprett den deretter. Ingenting ble endret her.",
@@ -3705,7 +3709,9 @@
         "remoteErrorStatus": "Serveren svarte med status {{status}}.",
         "remoteErrorUnreachable": "Serveren kan ikke nås. Sjekk adressen og om serveren kjører.",
         "remoteErrorFailed": "Forespørselen til serveren mislyktes.",
-        "caldavErrorAccountChanged": "Kontoen ble nettopp endret et annet sted. Lagre på nytt."
+        "caldavErrorAccountChanged": "Kontoen ble nettopp endret et annet sted. Lagre på nytt.",
+        "caldavErrorAccountGone": "Denne CalDAV-kontoen finnes ikke lenger.",
+        "outlookErrorAccountGone": "Denne Outlook-kontoen finnes ikke lenger."
     },
     "login": {
         "tagline": "Velkommen tilbake. Hjemmet ditt samlet på ett sted.",
@@ -3742,7 +3748,8 @@
         "ssoOnlyHint": "Innlogging til denne husholdningen skjer utelukkende via felles pålogging.",
         "guestPasswordLogin": "Gjestinnlogging med passord",
         "accountCannotSignIn": "Denne kontoen kan ikke logge inn. Vennligst kontakt administratoren for husholdningen din.",
-        "invalidCredentialsAskAdmin": "Ugyldige påloggingsdetaljer. Glemt passordet? Administratoren for husholdningen kan sette et nytt."
+        "invalidCredentialsAskAdmin": "Ugyldige påloggingsdetaljer. Glemt passordet? Administratoren for husholdningen kan sette et nytt.",
+        "pairWallTablet": "Par denne enheten som veggbrett"
     },
     "setup": {
         "title": "Velkommen til Yuvomi",
@@ -3950,6 +3957,8 @@
         "titlePlaceholder": "f.eks. Pasta Carbonara",
         "notesLabel": "Notater",
         "notesPlaceholder": "Valgfritt...",
+        "preparationLabel": "Fremgangsmåte",
+        "preparationPlaceholder": "Ett trinn per linje",
         "urlLabel": "Oppskriftslenke",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredienser",

@@ -49,11 +49,11 @@
  */
 
 import { api } from '/api.js';
-import { releaseAddressOnClose } from '/utils/master-detail.js';
+import { releaseAddressOnClose } from '/utils/master-detail.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { wirePeriodSwipe } from '/utils/period-swipe.js';
-import { localizeBirthdayEvent } from '/utils/birthday-event.js';
+import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { findPageFab } from '/utils/fab.js';
 import { todayKey } from '/shared/timezone.ts';

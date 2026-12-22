@@ -213,6 +213,19 @@ test('deleting one recurring instance deletes both legs and skips both anchors o
   assertPair(...await instances(anchor, '2045-03'));
 });
 
+test('#1742: an end_date sent to one leg of a running transfer series ends neither leg', async () => {
+  const anchor = await create({ is_recurring: true });
+  const generated = await instances(anchor);
+  assert.equal(generated.length, 2);
+  for (const leg of [anchor.id, anchor.transfer_entry_id]) {
+    const res = await call('PUT', `/${leg}`, { end_date: row(leg).date });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+  }
+  for (const entry of generated) assert.ok(row(entry.id), 'the generated pair stays');
+  assert.deepEqual(db.prepare('SELECT DISTINCT end_date FROM budget_series WHERE anchor_id IN (?, ?)').all(anchor.id, anchor.transfer_entry_id),
+    [{ end_date: null }]);
+});
+
 test('confirming a pending transfer instance corrects and books both legs only', async () => {
   const anchor = await create({ is_recurring: true, recurrence_confirm: true });
   const generated = await instances(anchor);

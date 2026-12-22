@@ -112,7 +112,7 @@ const { healthState: healthPageState } = await import('../public/pages/health/st
 const { handleDose, handlePrnDose } = await import('../public/pages/health/views/meds-doses.ts');
 const { handleOverviewDose } = await import('../public/pages/health/views/overview-tiles.ts');
 const { todayKey } = await import('../public/shared/date.ts');
-const { requireFastingWrite } = await import('../public/components/fasting-controls.js');
+const { requireFastingWrite } = await import('../public/components/fasting-controls.ts');
 
 /** Ein Modul auf 'read' stellen und danach wieder aufräumen. */
 function withAccess(modules, fn) {
@@ -973,7 +973,7 @@ test('eine Geld-Anfrage in der Liste: Betrag in Geld, nicht in Punkten - und nur
 test('Taschengeld: ein Betrag ueberlebt den Rundlauf durch das Feld, in jeder waehlbaren Waehrung', async () => {
   const { CURRENCY_CODES } = await import('../public/shared/currency-codes.ts');
   const { minorUnit, parseMoneyToMinor } = await import('../server/services/split-expenses.js');
-  const { toDecimalString, currencyFractionDigits } = await import('../public/utils/money.js');
+  const { toDecimalString, currencyFractionDigits } = await import('../public/utils/money.ts');
   assert.ok(CURRENCY_CODES.length >= 20, 'die Liste der Waehrungen ist da');
   const vorher = rewards.state.money;
   const abweichend = [];

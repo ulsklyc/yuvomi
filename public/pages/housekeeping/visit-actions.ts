@@ -5,10 +5,10 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { confirmOverModal, refocusAfterRender } from '/components/modal.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
-import { collapseRow } from '/utils/list-motion.js';
+import { collapseRow } from '/utils/list-motion.ts';
 import { showToast } from '/utils/toast-show.js';
 import { readOnly } from './access.ts';
 import { reportWriteError, deleteUnlessGone } from './data.ts';

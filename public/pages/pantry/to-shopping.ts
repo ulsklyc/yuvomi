@@ -4,7 +4,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferPantryToShopping } from '/utils/kitchen-transfer.js';
+import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferPantryToShopping } from '/utils/kitchen-transfer.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
 import { normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.ts';

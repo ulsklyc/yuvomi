@@ -31,6 +31,21 @@ const CHANGELOG = ['GET', '/api/v1/changelog', { data: { current_version: '1.0.0
 const NO_REMINDERS = ['GET', '/api/v1/reminders/pending', { data: [] }, 200];
 /** @type {Array<[string, string, unknown, number]>} */
 const BASE = [VERSION, CHANGELOG, NO_REMINDERS];
+/** Two releases, the newer one not installed: the account carries the dot, the dialog lists both. */
+/** @type {[string, string, unknown, number]} */
+const UPDATE = ['GET', '/api/v1/changelog', { data: {
+  current_version: '1.0.0',
+  latest_version: '1.1.0',
+  current_in_releases: true,
+  source: 'github',
+  releases: ['1.1.0', '1.0.0'].map((version) => ({
+    version,
+    sections: [{ title: 'Fixed', items: ['A short line.', `The list of ${version} opens. It stays open on a phone.`], entries: [
+      { lead: 'A short line.', detail: '' },
+      { lead: `The list of ${version} opens.`, detail: 'It stays open on a phone.' },
+    ] }],
+  })),
+} }, 200];
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
@@ -46,6 +61,17 @@ export const spec = {
     // The more sheet of the tab bar and the search palette of the sidebar.
     'admin-more': { role: 'admin', device: 'mobile', path: '/notes', stubs: BASE, actions: ['#more-btn'] },
     'admin-search': { role: 'admin', path: '/notes', stubs: BASE, actions: ['.nav-sidebar__search'] },
+    // What a person types into the search: pages first, then what the server found.
+    'admin-search-results': { role: 'admin', path: '/notes', stubs: BASE, actions: ['.nav-sidebar__search', { fill: '#search-input', value: 'matrix' }] },
+    // The parts of the sidebar a press changes: its width, the account menu, the dialogs behind it.
+    'admin-collapsed': { role: 'admin', path: '/notes', stubs: BASE, actions: ['.nav-sidebar__toggle'] },
+    'admin-account-menu': { role: 'admin', path: '/notes', stubs: BASE, actions: ['.nav-sidebar__account-trigger'] },
+    'admin-shortcuts': { role: 'admin', path: '/notes', stubs: BASE, actions: ['.nav-sidebar__account-trigger', '.nav-account__help'] },
+    'admin-update': { role: 'admin', path: '/notes', stubs: [VERSION, UPDATE, NO_REMINDERS] },
+    'admin-changelog': { role: 'admin', path: '/notes', stubs: [VERSION, UPDATE, NO_REMINDERS], actions: ['.nav-sidebar__account-trigger', '.nav-sidebar__account-menu .nav-item--changelog'] },
+    // Rights: read only in every module (no page button), and none in any (the navigation shrinks).
+    'member-read': { role: 'member_read', path: '/notes', stubs: BASE },
+    'member-none': { role: 'member_none', path: '/', stubs: BASE },
     // An address no route knows.
     'admin-unknown': { role: 'admin', path: '/golden-no-such-page', stubs: BASE },
     // The page's main read fails, its render() rejects: the router's error card with

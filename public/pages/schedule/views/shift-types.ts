@@ -8,7 +8,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
-import { emptyStateHTML } from '/utils/empty-state.js';
+import { emptyStateHTML } from '/utils/empty-state.ts';
 import { rowActionHtml } from '/utils/row-action.js';
 import { scheduleMod } from '../state.ts';
 import { clockLabel } from '../model.ts';

@@ -88,6 +88,7 @@ import { posix } from 'node:path';
 import { eachRule } from './css-rules.js';
 import { moduleSpecifiers, withoutHtmlComments } from './source-text.js';
 import { formatUnit, pickLocale } from '../public/i18n.js';
+import { appSources } from './app-sources.js';
 
 const REPO = new URL('../', import.meta.url);
 const PUBLIC = new URL('../public/', import.meta.url);
@@ -839,11 +840,7 @@ function syntaxHits(source) {
 // Vendor-Code ist fremd und steht fuer sich (PDF.js braucht mehr, das steht in
 // docs/installation.md); lucide.min.js ebenso.
 function appScripts() {
-  return readdirSync(PUBLIC, { recursive: true })
-    .map((entry) => String(entry).split('\\').join('/'))
-    .filter((entry) => /\.(m?js|ts)$/.test(entry) && !entry.endsWith('.d.ts') && !entry.startsWith('vendor/') && entry !== 'lucide.min.js')
-    .sort()
-    .map((entry) => `public/${entry}`);
+  return appSources().map((entry) => `public/${entry}`);
 }
 
 test('Leser: erkennt neuere Syntax, nicht ihre Doppelgaenger in Strings (erfundene Faelle)', () => {

@@ -1,8 +1,8 @@
 import { t, getLocale, formatTime, timeSuffix, getNumberFormat } from '/i18n.js';
-import { relativeDateLabel } from '/utils/day-label.js';
-import { dateText } from '/utils/date-format.js';
+import { relativeDateLabel } from '/utils/day-label.ts';
+import { dateText } from '/utils/date-format.ts';
 import { nowFields, zonedUTCProxy } from '/shared/timezone.ts';
-import { mealTypeList } from '/utils/meal-types.js';
+import { mealTypeList } from '/utils/meal-types.ts';
 
 // --------------------------------------------------------
 // Hilfsfunktionen

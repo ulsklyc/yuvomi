@@ -1676,6 +1676,7 @@
         "intervalMonthly": "Měsíčně",
         "intervalWeekly": "Týdně",
         "intervalYearly": "Ročně",
+        "seriesEndDateLabel": "Končí dne (volitelné)",
         "confirmFirstLabel": "Zaúčtovat až po potvrzení",
         "confirmFirstHint": "Každá vytvořená položka čeká na vaše potvrzení. Do té doby je v seznamu, ale nezapočítává se do žádného součtu - při potvrzení lze upravit částku i datum.",
         "confirmFirstHintSingle": "Tato položka čeká na tvé potvrzení. Do té doby je v seznamu, ale nezapočítává se do žádného součtu - částku a datum můžeš při potvrzení upravit.",
@@ -3796,6 +3797,8 @@
         "memberErrorGone": "Tento člen už neexistuje.",
         "memberErrorSsoEmailRequired": "Účet jen pro SSO potřebuje e-mailovou adresu, aby ho první přihlášení přes SSO našlo.",
         "memberErrorSsoEmailAmbiguous": "Tuto e-mailovou adresu už má jiný člen. SSO by účty nedokázalo rozlišit.",
+        "backupSchedulerFailedPushTitle": "Záloha se nezdařila",
+        "backupSchedulerFailedPushBody": "Automatická záloha neproběhla. Důvod najdete v {{path}}.",
         "twoFactorAlreadyEnabled": "Dvoufázové ověření je už zapnuté. Načti stránku znovu, abys viděl aktuální stav.",
         "twoFactorSetupExpired": "Nastavení vypršelo. Zruš ho a začni znovu.",
         "oidcLinkErrorNotConfigured": "SSO už na tomto serveru není nastavené.",
@@ -3809,6 +3812,7 @@
         "icsErrorPrivateAddress": "Tato adresa leží v soukromé síti a z bezpečnostních důvodů se nenačítá. Použij veřejně dostupnou adresu.",
         "icsErrorHttpStatus": "Adresa nevrátila kalendář (odpověď {{status}}). Zkontroluj adresu nebo to zkus později znovu.",
         "icsErrorTooLarge": "Kalendář na této adrese je větší než {{limit_mb}} MB a nelze ho načíst.",
+        "icsErrorTooManyEvents": "Kalendář obsahuje příliš mnoho událostí nebo opakování a nebude převzat.",
         "backupRestoreErrorFileEmpty": "Vybraný soubor je prázdný. Vyber soubor zálohy, který stáhl Yuvomi. Nic se tu nezměnilo.",
         "backupRestoreErrorNotYuvomi": "Soubor je databáze, ale ne z Yuvomi. Vyber soubor zálohy, který stáhl Yuvomi. Nic se tu nezměnilo.",
         "backupRestoreErrorNewerVersion": "Tato záloha pochází z novější verze Yuvomi. Nejdřív Yuvomi aktualizuj a pak ji obnov. Nic se tu nezměnilo.",
@@ -3823,7 +3827,9 @@
         "remoteErrorStatus": "Server odpověděl stavem {{status}}.",
         "remoteErrorUnreachable": "Server není dostupný. Zkontrolujte adresu a zda server běží.",
         "remoteErrorFailed": "Požadavek na server selhal.",
-        "caldavErrorAccountChanged": "Účet byl právě změněn jinde. Uložte prosím znovu."
+        "caldavErrorAccountChanged": "Účet byl právě změněn jinde. Uložte prosím znovu.",
+        "caldavErrorAccountGone": "Tento účet CalDAV už neexistuje.",
+        "outlookErrorAccountGone": "Tento účet Outlook už neexistuje."
     },
     "login": {
         "tagline": "Vítejte zpět. Váš domov na jednom místě.",
@@ -3860,7 +3866,8 @@
         "ssoOnlyHint": "Přihlášení do této domácnosti probíhá výhradně přes SSO.",
         "guestPasswordLogin": "Přihlášení hosta heslem",
         "accountCannotSignIn": "Tento účet se nemůže přihlásit. Obraťte se na správce vaší domácnosti.",
-        "invalidCredentialsAskAdmin": "Neplatné přihlašovací údaje. Zapomněl jsi heslo? Nové ti nastaví správce domácnosti."
+        "invalidCredentialsAskAdmin": "Neplatné přihlašovací údaje. Zapomněl jsi heslo? Nové ti nastaví správce domácnosti.",
+        "pairWallTablet": "Spárovat toto zařízení jako nástěnný tablet"
     },
     "setup": {
         "title": "Vítejte v Yuvomi",
@@ -4915,6 +4922,8 @@
         "titlePlaceholder": "např. Pasta Carbonara",
         "notesLabel": "Poznámky",
         "notesPlaceholder": "Volitelné…",
+        "preparationLabel": "Postup",
+        "preparationPlaceholder": "Jeden krok na řádek",
         "urlLabel": "Odkaz na recept",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Ingredience",

@@ -102,6 +102,7 @@ function changedSeriesBody(body: Record<string, any>, entry: BudgetEntry, { amou
     account_id: entry.account_id ?? null,
     visibility: entry.visibility,
     responsible_user_ids: (entry.responsible_users ?? []).map((u) => u.id),
+    end_date: entry.series_end_date ?? null,
   };
   const same = (a: unknown, b: unknown) => (Array.isArray(a) && Array.isArray(b)
     ? a.length === b.length && [...a].sort().every((v, i) => v === [...b].sort()[i])

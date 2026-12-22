@@ -37,7 +37,8 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
-import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource, settingsShellSource } from './page-files.js';
+import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
@@ -358,16 +359,7 @@ test('reduzierte Bewegung hat EINE "aus"-Konvention: 0s aus reset.css, kein 0.01
  *     swipe-row.js (`0.2s ease`), sortable.js (die Federkurve als zweite
  *     Quelle) und im Shadow Tree des Installationsbanners (0.35s, 0.15s).
  */
-function frontendScripts(dir = new URL('../public/', import.meta.url)) {
-  const out = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'vendor' || entry.name === 'locales') continue;
-    const url = new URL(entry.name + (entry.isDirectory() ? '/' : ''), dir);
-    if (entry.isDirectory()) out.push(...frontendScripts(url));
-    else if (/\.(js|ts)$/.test(entry.name)) out.push(url);
-  }
-  return out;
-}
+const frontendScripts = () => appSources().map((file) => new URL(`../public/${file}`, import.meta.url));
 
 test('Skripte: keine Literal-Dauer, kein Keyword und keine Literal-Kurve in Transition-Texten', () => {
   const scripts = frontendScripts();
@@ -1321,7 +1313,7 @@ const motionHost = (rows) => {
 test('swapContent: der Tausch laeuft einmal und VOR der Blende, die Blende beginnt bei 0,4 ohne Versatz', async () => {
   const restore = motionEnv();
   try {
-    const { swapContent, SWAP_FROM_OPACITY } = await import('../public/utils/content-swap.js');
+    const { swapContent, SWAP_FROM_OPACITY } = await import('../public/utils/content-swap.ts');
     const host = motionHost([]);
     const log = [];
     const origAnimate = host.animate;
@@ -1337,7 +1329,7 @@ test('swapContent: der Tausch laeuft einmal und VOR der Blende, die Blende begin
 });
 
 test('swapContent: gerichtet kommt der Inhalt von der Seite, zu der man blaettert - in RTL gespiegelt', async () => {
-  const { swapContent, SWAP_SHIFT_PX } = await import('../public/utils/content-swap.js');
+  const { swapContent, SWAP_SHIFT_PX } = await import('../public/utils/content-swap.ts');
   for (const [dir, direction, expected] of [['', 1, SWAP_SHIFT_PX], ['', -1, -SWAP_SHIFT_PX], ['', 7, SWAP_SHIFT_PX], ['rtl', 1, -SWAP_SHIFT_PX], ['rtl', -1, SWAP_SHIFT_PX]]) {
     const restore = motionEnv({ dir });
     try {
@@ -1351,7 +1343,7 @@ test('swapContent: gerichtet kommt der Inhalt von der Seite, zu der man blaetter
 test('swapContent: reduzierte Bewegung nimmt den Versatz, die kurze Blende bleibt', async () => {
   const restore = motionEnv({ reduced: true });
   try {
-    const { swapContent } = await import('../public/utils/content-swap.js');
+    const { swapContent } = await import('../public/utils/content-swap.ts');
     let ran = 0;
     const anim = swapContent(motionHost([]), () => { ran += 1; }, { direction: 1 });
     assert.equal(ran, 1);
@@ -1362,7 +1354,7 @@ test('swapContent: reduzierte Bewegung nimmt den Versatz, die kurze Blende bleib
 });
 
 test('swapContent: ohne Blende (verdeckt, kein animate, animate:false, kein Traeger) steht der Inhalt trotzdem', async () => {
-  const { swapContent } = await import('../public/utils/content-swap.js');
+  const { swapContent } = await import('../public/utils/content-swap.ts');
   const cases = [
     ['verdeckter Tab', { visibility: 'hidden' }, () => motionHost([]), {}],
     ['kein animate', {}, () => ({ style: {} }), {}],
@@ -1385,7 +1377,7 @@ test('swapContent: ohne Blende (verdeckt, kein animate, animate:false, kein Trae
 test('swapContent: ein neuer Aufruf bricht die laufende Blende ab; ein werfender Tausch startet keine', async () => {
   const restore = motionEnv();
   try {
-    const { swapContent } = await import('../public/utils/content-swap.js');
+    const { swapContent } = await import('../public/utils/content-swap.ts');
     const host = motionHost([]);
     swapContent(host, () => {});
     assert.equal(host.cancelled, 0);
@@ -1406,7 +1398,7 @@ test('swapContent: ein neuer Aufruf bricht die laufende Blende ab; ein werfender
 test('redrawList: ein Aufbau aus dem Leeren staffelt - einmal je Traeger - und klappt nichts auf', async () => {
   const restore = motionEnv();
   try {
-    const { redrawList } = await import('../public/utils/list-motion.js');
+    const { redrawList } = await import('../public/utils/list-motion.ts');
     const host = motionHost([]);
     let renders = 0;
     const opts = { selector: '.row', keyAttr: 'data-key' };
@@ -1437,7 +1429,7 @@ test('redrawList: ein Aufbau aus dem Leeren staffelt - einmal je Traeger - und k
 test('redrawList: eine neue Zeile klappt ein (ohne FLIP darueber), eine reine Umsortierung gleitet', async () => {
   const restore = motionEnv();
   try {
-    const { redrawList } = await import('../public/utils/list-motion.js');
+    const { redrawList } = await import('../public/utils/list-motion.ts');
     const opts = { selector: '.row', keyAttr: 'data-key' };
     const host = motionHost([motionEl('a', 0), motionEl('b', 48)]);
     redrawList(host, () => {}, opts); // erster Aufbau
@@ -1468,7 +1460,7 @@ test('redrawList: eine neue Zeile klappt ein (ohne FLIP darueber), eine reine Um
 test('redrawList/collapseRow: unter reduzierter Bewegung laeuft nur das Neuzeichnen', async () => {
   const restore = motionEnv({ reduced: true });
   try {
-    const { redrawList, collapseRow } = await import('../public/utils/list-motion.js');
+    const { redrawList, collapseRow } = await import('../public/utils/list-motion.ts');
     const opts = { selector: '.row', keyAttr: 'data-key' };
     const a = motionEl('a', 0);
     const host = motionHost([a]);
@@ -1601,7 +1593,7 @@ test('collapseOut R21 (D3): erst gleiten, dann schliessen - die Karte geht mit, 
 test('collapseRow: klappt die Zeile aus, mit der letzten Zeile die Gruppe - und loest auch ohne finish auf', async () => {
   const restore = motionEnv();
   try {
-    const { collapseRow } = await import('../public/utils/list-motion.js');
+    const { collapseRow } = await import('../public/utils/list-motion.ts');
     await collapseRow(null); // nichts zu tun
 
     const row = motionEl('a');
@@ -1758,10 +1750,10 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
   assert.deepEqual(bare, [], `Zeile ohne Wiedererkennungs-Attribut:\n  ${bare.join('\n  ')}`);
 });
 
-const publicSource = (path) => (path === 'settings/shell.js' ? settingsShellSource() : readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8'));
+const publicSource = (path) => readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8');
 
 test('Liste + Detail: ein Wechsel der Auswahl blendet die Detailspalte, ein Neuzeichnen derselben nicht', () => {
-  const md = publicSource('utils/master-detail.js');
+  const md = publicSource('utils/master-detail.ts');
   // Nur select() mit einer ANDEREN Auswahl blendet ...
   assert.match(md, /if \(!same \|\| bodyEl\.hidden\) paint\(selected, \{ swap: !same \}\);/);
   // ... und zwar NACH dem Zeichnen, ohne Richtung (nur opacity: ein transform
@@ -2113,14 +2105,9 @@ test('R18: der Aufgaben-Dialog schliesst mit dem Speichern - die aufziehende Zei
 // einander ERSETZEN: neben der Seitenleiste bzw. in der Split-Ansicht bleibt
 // es bei der Blende.
 // --------------------------------------------------------------------------
+// Die Einstellungen (Uebersicht <-> Blatt) haelt test-settings-loading-browser.js am
+// gezeichneten Wechsel; hier die Gesundheit.
 const DRILL_DOWN_HOSTS = [
-  ['settings/shell.js', /const drill = existingShell && !isSplit\(shell\) && wasLeaf !== Boolean\(activeLeaf\)\s*\? \(activeLeaf \? 1 : -1\)\s*: 0;/, 'Einstellungen: Uebersicht <-> Blatt, nur ohne Seitenleiste'],
-  // R19: mit ALTEM Bild (swapRegion) - hinein schiebt sich das Blatt darueber,
-  // zurueck schiebt es sich hinaus; der synchrone Teil laeuft im Wechsel.
-  // R21: der Wechsel wartet hoechstens FIRST_RENDER_WAIT_MS auf das Blatt
-  // (D1) - gestartet wird er weiter vor dem Laden.
-  ['settings/shell.js', /await swapRegion\(content, \(\) => \{\s*markLeaf\(\);\s*if \(toolbar\) renderToolbar\(toolbar, content, \{ activeLeaf, domain: leafDomain \}\);\s*loading = renderLeafContent\(content, activeLeaf, leafDomain, user, query\);\s*return loading;\s*\}, \{ direction: drill, fade: toolbar \}\);\s*await loading;/, 'Einstellungen: das Blatt gleitet mit seinem Geruest herein - vor dem Laden gestartet, nicht danach'],
-  ['settings/shell.js', /if \(drill\) \{\s*await swapRegion\(content, \(\) => \{\s*markLeaf\(\);\s*paintOverview\(\);\s*\}, \{ direction: drill, fade: toolbar \}\);/, 'Einstellungen: zurueck zur Uebersicht'],
   ['pages/health/areas-nav.ts', /const drill = !narrow \? 0 : id === HEALTH_OVERVIEW_ID \? -1 : previous === HEALTH_OVERVIEW_ID \? 1 : 0;\s*if \(previous && previous !== id\) markAreaEntering\(route, drill\);/, 'Gesundheit: Uebersicht <-> Bereich, nur schmal'],
   ['pages/health/areas-nav.ts', /if \(panel\) swapContent\(panel, null, \{ direction \}\);/, 'Gesundheit: ueber den geteilten Helfer'],
 ];
@@ -2131,8 +2118,6 @@ test('R18: Drill-down gleitet mit Richtung - hinein +1, zurueck -1, ueber swapCo
   // Die Ausnahme oeffnet die Tab-Regel nicht: keine `.page-transition--*`-Regel
   // versetzt, und kein Drill-down haengt eine solche Klasse an.
   for (const [file] of DRILL_DOWN_HOSTS) assert.doesNotMatch(publicSource(file), /page-transition--/, `${file} greift in die Seitenblende`);
-  // Kein Doppel: das Blatt, das hereingleitet, traegt nicht zusaetzlich die Blattwechsel-Blende.
-  assert.match(publicSource('settings/shell.js'), /const swapping = Boolean\(content\.querySelector\(':scope > \.settings-leaf'\)\);/);
 });
 
 // --------------------------------------------------------------------------
@@ -2817,14 +2802,7 @@ test('Glasfeder D1: linear()-Feder nur als @supports-Verfeinerung, gleicher Gipf
 test('jede @keyframes hat einen Nutzer - im Stylesheet oder im Skript', () => {
   const stripCss = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '');
   const sheets = allSheets.map((f) => stripCss(css(f)).replace(/@keyframes\s+[\w-]+/g, ''));
-  const scripts = [];
-  const walk = (dir) => {
-    for (const ent of readdirSync(dir, { withFileTypes: true })) {
-      const url = new URL(ent.name + (ent.isDirectory() ? '/' : ''), dir);
-      if (ent.isDirectory()) { if (ent.name !== 'vendor') walk(url); } else if (/\.(?:js|ts|html)$/.test(ent.name)) scripts.push(readFileSync(url, 'utf8'));
-    }
-  };
-  walk(new URL('../public/', import.meta.url));
+  const scripts = appSources({ html: true }).map((file) => readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8'));
   const used = (name) => {
     const word = new RegExp(`(?<![\\w-])${name}(?![\\w-])`);
     return sheets.some((s) => word.test(s)) || scripts.some((s) => word.test(s));
@@ -2886,7 +2864,7 @@ test('Diagramme der Gesundheit zeichnen sich einmal ein: Mini-Trends, Aktivitaet
 test('Leerzustand: unter der Seitenblende spielt empty-state-in nicht noch einmal (Critique 2026-10-16, A5)', () => {
   // Textguard; der Lauf steht im Browserbeleg (impl-G5/measure-after.json:
   // /tasks nach dem Wechsel `animationName: none`, vorher `empty-state-in`).
-  const src = publicSource('utils/empty-state.js');
+  const src = publicSource('utils/empty-state.ts');
   const el = src.slice(src.indexOf('export function emptyStateEl('), src.indexOf('export function mountEmptyState('));
   assert.match(el, /classList\?\.contains\('page-swapping'\)\)\s*\{\s*box\.style\.animationName = 'none';/,
     'entsteht der Leerzustand unter der Seitenblende, ist sie sein Einblenden');
@@ -2999,7 +2977,7 @@ function regionEnv({ api = true, types = true, modal = false } = {}) {
 test('swapRegion: altes Bild per View Transition, Richtung als Typ, Name nur fuer die Dauer', async () => {
   const env = regionEnv();
   try {
-    const { swapRegion, regionSwapType } = await import('../public/utils/content-swap.js');
+    const { swapRegion, regionSwapType } = await import('../public/utils/content-swap.ts');
     assert.deepEqual([1, -1, 0, 3, -2].map(regionSwapType), ['region-forward', 'region-back', 'region-fade', 'region-forward', 'region-back']);
     let ran = 0;
     const { transition, finished } = await swapRegion(env.host, () => { ran += 1; env.log.push('update'); }, { direction: 1 });
@@ -3028,7 +3006,7 @@ test('swapRegion: altes Bild per View Transition, Richtung als Typ, Name nur fue
 test('swapRegion D1: das neue Bild wartet auf die Ebene, der Kopf blendet an Ort und Stelle', async () => {
   const env = regionEnv();
   try {
-    const { swapRegion } = await import('../public/utils/content-swap.js');
+    const { swapRegion } = await import('../public/utils/content-swap.ts');
     const head = { style: {}, isConnected: true };
     let named = null;
     const t0 = Date.now();
@@ -3051,14 +3029,6 @@ test('swapRegion D1: das neue Bild wartet auf die Ebene, der Kopf blendet an Ort
   } finally {
     env.restore();
   }
-  // Die Einstellungen geben ihr Laden zurueck, markieren die Ebene erst im
-  // Wechsel und lassen den Kopf blenden - hinein wie zurueck.
-  const shell = stripComments(settingsShellSource());
-  assert.match(shell, /await swapRegion\(content, \(\) => \{\s*markLeaf\(\);[\s\S]*?loading = renderLeafContent\([^)]*\);\s*return loading;\s*\}, \{ direction: drill, fade: toolbar \}\);/,
-    'der Drill hinein wartet nicht auf das Blatt oder blendet den Kopf nicht');
-  assert.match(shell, /await swapRegion\(content, \(\) => \{\s*markLeaf\(\);\s*paintOverview\(\);\s*\}, \{ direction: drill, fade: toolbar \}\);/,
-    'der Drill zurueck markiert die Ebene nicht im Wechsel oder blendet den Kopf nicht');
-  assert.match(shell, /if \(!drill\) markLeaf\(\);/, 'ohne Drill wird die Ebene nicht mehr markiert');
   // Laedt das Blatt laenger als die Frist, ist die neue Ebene kurz - die
   // Gruppe schneidet nur waagerecht, senkrecht laeuft das alte Bild aus.
   const group = [...eachRule(css('layout.css'))].find((r) => !r.at.length && r.selector.replace(/\s+/g, '') === '::view-transition-group(region-swap)');
@@ -3087,7 +3057,7 @@ test('swapRegion und swapPage: wer zuerst endet, nimmt dem anderen die Chrome-Na
       return { updateCallbackDone, ready: updateCallbackDone, finished, skipTransition: () => resolve() };
     };
     try {
-      const { swapRegion } = await import('../public/utils/content-swap.js');
+      const { swapRegion } = await import('../public/utils/content-swap.ts');
       const { swapPage } = await import('../public/utils/view-transition.js');
       const content = { querySelector: () => null };
       const started = {};
@@ -3115,7 +3085,7 @@ test('swapRegion: ohne Typen-Unterstuetzung oder API faellt es auf swapContent z
   for (const opts of [{ types: false }, { api: false }]) {
     const env = regionEnv(opts);
     try {
-      const { swapRegion } = await import('../public/utils/content-swap.js');
+      const { swapRegion } = await import('../public/utils/content-swap.ts');
       let ran = 0;
       const { transition } = await swapRegion(env.host, () => { ran += 1; }, { direction: -1 });
       assert.equal(transition, false, JSON.stringify(opts));
@@ -3137,7 +3107,7 @@ test('swapRegion: ohne Typen-Unterstuetzung oder API faellt es auf swapContent z
 test('swapRegion: hinter einem offenen Dialog kein Wechsel per View Transition', async () => {
   const env = regionEnv({ modal: true });
   try {
-    const { swapRegion } = await import('../public/utils/content-swap.js');
+    const { swapRegion } = await import('../public/utils/content-swap.ts');
     let ran = 0;
     const { transition } = await swapRegion(env.host, () => { ran += 1; }, { direction: 1 });
     assert.equal(transition, false, 'ein Dialog liegt ueber der Region - keine Transition, die seine Tipps schluckt');

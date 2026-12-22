@@ -22,7 +22,7 @@ export {
 } from './calendar-occurrence-overrides/core.js';
 export {
   resolveEventRows, loadLinkedOverrides, classifyLocalSeries, isLocallyOwnedSeries,
-  buildRecurrenceCapabilityMap, isEligibleLocalSeries,
+  buildRecurrenceCapabilityMap, isEligibleLocalSeries, assertSlotChildVisible,
 } from './calendar-occurrence-overrides/read.js';
 export {
   upsertOccurrenceOverride, followInboundStartChange,

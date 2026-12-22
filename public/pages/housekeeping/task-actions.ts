@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { refocusAfterRender } from '/components/modal.js';
 import { vibrate, acknowledgeCheck, scheduleUndoableDelete, offerUndo } from '/utils/ux.js';
-import { collapseRow } from '/utils/list-motion.js';
+import { collapseRow } from '/utils/list-motion.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';

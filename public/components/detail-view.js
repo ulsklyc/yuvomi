@@ -24,10 +24,10 @@ import {
   focusFirstField, updateHeaderAction, rememberFocus, restoreFocusAfterClose,
   dockNextModal,
 } from '/components/modal.js';
-import { pushOverlay, dropOverlay } from '/utils/overlay-history.js';
+import { pushOverlay, dropOverlay } from '/utils/overlay-history.ts';
 import { durationToken } from '/utils/ux.js';
-import { detailPaneHeaderEl } from '/utils/master-detail.js';
-import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.js';
+import { detailPaneHeaderEl } from '/utils/master-detail.ts';
+import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { initials } from '/utils/initials.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 

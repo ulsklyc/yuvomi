@@ -11,7 +11,7 @@ import { createPageFab, setPageFabAction } from '/utils/fab.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { wireScrollFade } from '/utils/ux.js';
-import { swapContent } from '/utils/content-swap.js';
+import { swapContent } from '/utils/content-swap.ts';
 import { state, housekeepingState } from './state.ts';
 import type { HousekeepingTab } from './types.ts';
 import { readOnly, mayManageWorkers, readOnlyLatch } from './access.ts';

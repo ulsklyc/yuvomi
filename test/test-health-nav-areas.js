@@ -289,7 +289,7 @@ test('R23 D14 + R24 E9: Fasten - der FAB startet, der Ring traegt keinen Startkn
 });
 
 test('R24 G5 P2-5: das Fastenziel steht vor dem Start, dieselbe Leiste wie im Blatt, sie speichert sofort', async () => {
-  const { fastingPreferencesHtml } = await import('../public/components/fasting-controls.js');
+  const { fastingPreferencesHtml } = await import('../public/components/fasting-controls.ts');
   const presets = (/** @type {FakeEl} */ root) => root.querySelectorAll('[data-fasting-preset]').map((b) => b.getAttribute('data-fasting-preset'));
   await withHealth(fastenSeite(), async ({ container, writesAsked }) => {
     await zug();
@@ -429,7 +429,7 @@ const VITALWERTE = () => [
 ];
 
 test('R24 G5 P2-6/P3-2/P3-3: eine Zeitraum-Zeile, eine Kachel, Diagramm mit fester Hoehe, kein Loch', async () => {
-  const { CHART } = await import('../public/utils/chart.js');
+  const { CHART } = await import('../public/utils/chart.ts');
   const { CHANNEL_COLORS } = await import('../public/pages/health/charts.ts');
   health.setViewStateForTest('vitals', { range: 'month', anchor: heuteKey(), selectedType: 'bp', sheetType: null, moreExpanded: false });
   await withHealth({ route: '/health/vitals', width: 1280, answers: { '/health/vitals': { data: VITALWERTE() } } }, ({ container, doc }) => {

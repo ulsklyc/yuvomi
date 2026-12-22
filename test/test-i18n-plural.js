@@ -449,7 +449,7 @@ const ONE_WITHOUT_COUNT = {
   'calendar.prevDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
   'calendar.nextDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
   // dashboard.js: count ist die Konstante EXPIRY_SOON_DAYS = 7 (utils/pantry-status.js).
-  'dashboard.pantryExpiringEmpty': { counts: [7], where: 'public/utils/pantry-status.js EXPIRY_SOON_DAYS' },
+  'dashboard.pantryExpiringEmpty': { counts: [7], where: 'public/utils/pantry-status.ts EXPIRY_SOON_DAYS' },
   // cron-label.js formatCronSchedule: `count < 1 || count > 23` -> null.
   'settings.backupSchedulerCronHourly': { min: 1, max: 23, where: 'public/settings/cron-label.ts formatCronSchedule' },
   // modules-health.js typeIntervalLabel: 0/leer -> healthPreventionOneOff, sonst >= 1.

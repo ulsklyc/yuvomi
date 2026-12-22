@@ -8,7 +8,7 @@
  *        Verschieben sprang zurueck, das Loeschen kam nach dem
  *        Rueckgaengig-Fenster als Fehler wieder.
  *
- *        Die Regel (Kopf von public/utils/module-access.js):
+ *        Die Regel (Kopf von public/utils/module-access.ts):
  *          - Handlungen verschwinden, der Zustand bleibt (Regel 2). Ziehen hat
  *            kein Markup und bleibt deshalb UNVERDRAHTET (Regel 3).
  *          - Eine Mahlzeit oeffnet bei `read` eine Leseansicht mit allem, was

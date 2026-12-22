@@ -12,9 +12,9 @@ import {
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { attachOverlay } from '/utils/overlay-history.js';
-import { inertOutside } from '/utils/background-inert.js';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
+import { attachOverlay } from '/utils/overlay-history.ts';
+import { inertOutside } from '/utils/background-inert.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { docState, state } from '../state.ts';
 import { readOnly } from '../access.ts';

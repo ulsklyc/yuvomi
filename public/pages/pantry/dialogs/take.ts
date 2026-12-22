@@ -10,7 +10,7 @@ import { openModal as openSharedModal, closeModal as closeSharedModal, reportFie
 import { formRowsHtml, formRowHtml, formCompositeHtml } from '/utils/form-row.js';
 import { showToast, feedbackScope } from '/utils/toast-show.js';
 import { offerUndo } from '/utils/ux.js';
-import { parseAmountInput } from '/utils/money.js';
+import { parseAmountInput } from '/utils/money.ts';
 // The rule of a dose (#2069): a key per action, kept when the outcome is open.
 import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
 import { MAX_PANTRY_QUANTITY, normalizePantryQuantity } from '/shared/pantry-units.ts';

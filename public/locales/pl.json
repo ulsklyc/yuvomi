@@ -1778,6 +1778,7 @@
         "intervalMonthly": "Miesięcznie",
         "intervalWeekly": "Co tydzień",
         "intervalYearly": "Rocznie",
+        "seriesEndDateLabel": "Kończy się (opcjonalne)",
         "confirmFirstLabel": "Księguj dopiero po potwierdzeniu",
         "confirmFirstHint": "Każda utworzona pozycja czeka na Twoje potwierdzenie. Do tego czasu jest na liście, ale nie wlicza się do żadnej sumy - przy potwierdzaniu możesz poprawić kwotę i datę.",
         "confirmFirstHintSingle": "Ten wpis czeka na Twoje potwierdzenie. Do tego czasu jest widoczny na liście, ale nie wlicza się do żadnej sumy - kwotę i datę możesz zmienić przy potwierdzaniu.",
@@ -3922,6 +3923,8 @@
         "memberErrorGone": "Ten członek już nie istnieje.",
         "memberErrorSsoEmailRequired": "Konto tylko z SSO potrzebuje adresu e-mail, aby pierwsze logowanie przez SSO mogło je znaleźć.",
         "memberErrorSsoEmailAmbiguous": "Inny członek ma już ten adres e-mail. SSO nie rozróżniłoby kont.",
+        "backupSchedulerFailedPushTitle": "Kopia zapasowa nie powiodła się",
+        "backupSchedulerFailedPushBody": "Automatyczna kopia zapasowa nie została wykonana. Powód znajdziesz w {{path}}.",
         "twoFactorAlreadyEnabled": "Uwierzytelnianie dwuskładnikowe jest już włączone. Odśwież stronę, aby zobaczyć aktualny stan.",
         "twoFactorSetupExpired": "Konfiguracja wygasła. Anuluj ją i zacznij od nowa.",
         "oidcLinkErrorNotConfigured": "SSO nie jest już skonfigurowane na tym serwerze.",
@@ -3935,6 +3938,7 @@
         "icsErrorPrivateAddress": "Ten adres znajduje się w sieci prywatnej i ze względów bezpieczeństwa nie jest pobierany. Użyj adresu dostępnego publicznie.",
         "icsErrorHttpStatus": "Adres nie zwrócił kalendarza (odpowiedź {{status}}). Sprawdź adres lub spróbuj ponownie później.",
         "icsErrorTooLarge": "Kalendarz pod tym adresem jest większy niż {{limit_mb}} MB i nie można go pobrać.",
+        "icsErrorTooManyEvents": "Kalendarz zawiera zbyt wiele wydarzeń lub powtórzeń i nie zostanie zaimportowany.",
         "backupRestoreErrorFileEmpty": "Wybrany plik jest pusty. Wybierz plik kopii zapasowej pobrany przez Yuvomi. Nic tu nie zostało zmienione.",
         "backupRestoreErrorNotYuvomi": "Plik jest bazą danych, ale nie z Yuvomi. Wybierz plik kopii zapasowej pobrany przez Yuvomi. Nic tu nie zostało zmienione.",
         "backupRestoreErrorNewerVersion": "Ta kopia zapasowa pochodzi z nowszej wersji Yuvomi. Najpierw zaktualizuj Yuvomi, a potem ją przywróć. Nic tu nie zostało zmienione.",
@@ -3949,7 +3953,9 @@
         "remoteErrorStatus": "Serwer odpowiedział statusem {{status}}.",
         "remoteErrorUnreachable": "Serwer jest nieosiągalny. Sprawdź adres i czy serwer działa.",
         "remoteErrorFailed": "Żądanie do serwera nie powiodło się.",
-        "caldavErrorAccountChanged": "Konto zostało właśnie zmienione w innym miejscu. Zapisz ponownie."
+        "caldavErrorAccountChanged": "Konto zostało właśnie zmienione w innym miejscu. Zapisz ponownie.",
+        "caldavErrorAccountGone": "To konto CalDAV już nie istnieje.",
+        "outlookErrorAccountGone": "To konto Outlook już nie istnieje."
     },
     "login": {
         "tagline": "Witaj ponownie. Twój dom w jednym miejscu.",
@@ -3986,7 +3992,8 @@
         "ssoOnlyHint": "Logowanie do tego gospodarstwa domowego odbywa się wyłącznie przez SSO.",
         "guestPasswordLogin": "Logowanie gościa hasłem",
         "accountCannotSignIn": "To konto nie może się zalogować. Skontaktuj się z administratorem swojego gospodarstwa domowego.",
-        "invalidCredentialsAskAdmin": "Nieprawidłowe dane logowania. Nie pamiętasz hasła? Administrator gospodarstwa domowego może ustawić nowe."
+        "invalidCredentialsAskAdmin": "Nieprawidłowe dane logowania. Nie pamiętasz hasła? Administrator gospodarstwa domowego może ustawić nowe.",
+        "pairWallTablet": "Sparuj to urządzenie jako tablet ścienny"
     },
     "setup": {
         "title": "Witamy w Yuvomi",
@@ -4198,6 +4205,8 @@
         "titlePlaceholder": "np. Pasta Carbonara",
         "notesLabel": "Notatki",
         "notesPlaceholder": "Opcjonalnie…",
+        "preparationLabel": "Przygotowanie",
+        "preparationPlaceholder": "Jeden krok w wierszu",
         "urlLabel": "Link do przepisu",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Składniki",

@@ -9,65 +9,66 @@ import { canAccessNavModule, navModuleAccess, setExtensionNavMap } from '/permis
 import { setExtensionModules, selectThirdPartyModuleList } from '/utils/extension-widgets.js';
 import { initExtensionI18n, moduleDisplayLabel, reloadExtensionLocales } from '/utils/extension-i18n.js';
 import { clearApiCache, onServiceWorkerUpdate, UPDATE_RELOAD_DELAY_MS } from '/sw-register.js';
-import { forgetLayoutHint } from '/utils/dashboard-layout-hint.js';
+import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { initI18n, getLocale, t, formatTime, setWeekStart } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
 import { initials } from '/utils/initials.js';
-import { emptyHintEl, emptyStateEl } from '/utils/empty-state.js';
+import { emptyHintEl, emptyStateEl } from '/utils/empty-state.ts';
 import { wireScrollFade, wireCollapsingHeader, watchNavCapsuleHeight, bindNavMinimize } from '/utils/ux.js';
 import { glideSidebar } from '/utils/sidebar-glide.js';
 import { TOAST_SURFACES } from '/utils/toast-surface.js';
-import { inertOutside } from '/utils/background-inert.js';
+import { inertOutside } from '/utils/background-inert.ts';
 import { showToast, endModuleFeedback, feedbackScope } from '/utils/toast-show.js';
+import { followNavLink, wireNavLinks } from '/shell/nav-links.ts';
 import * as shellNavigation from '/shell/navigation.ts';
 import * as shellModules from '/shell/modules.ts';
 import * as shellTheme from '/shell/theme.ts';
 import { unknownPathDetour, publicPathDetour, detourPaths } from '/utils/unknown-route.js';
 import { createNavigate, prefetchPathOf, focusMainAfterNavigation, unlessAborted, isCurrentAddress } from '/utils/router-navigate.js';
-import { pageMountTarget } from '/utils/page-mount.js';
+import { pageMountTarget } from '/utils/page-mount.ts';
 import { unhandledErrorSentence } from '/utils/friendly-error.js';
-import { BULK_PILL_LAYER, clearBulkPill } from '/utils/bulk-pill.js';
+import { BULK_PILL_LAYER, clearBulkPill } from '/utils/bulk-pill.ts';
 import { dismissFilterPopovers } from '/utils/filter-sheet.js';
 import { watchToastPlacement } from '/utils/toast-placement.js';
-import { COMPOSITION_MODES } from '/utils/page-layout.js';
-import { applyModuleColorOverrides } from '/utils/module-color-overrides.js';
+import { COMPOSITION_MODES } from '/utils/page-layout.ts';
+import { applyModuleColorOverrides } from '/utils/module-color-overrides.ts';
 import { init as initReminders, stop as stopReminders } from '/reminders.js';
 import { initPush, stopPush, reportWallPauseState } from '/push.js';
 import { numberLocaleFor } from '/utils/region-presets.ts';
 import { setDisplayTimeZone, zonedDateKey } from '/shared/timezone.ts';
 import { rememberZonePrefs, forgetZonePrefs, noteZoneDecision } from '/utils/household-zone-hint.js';
-import { isKitchenRoute, getLastKitchenRoute } from '/utils/kitchen-tabs.js';
+import { isKitchenRoute, getLastKitchenRoute } from '/utils/kitchen-tabs.ts';
 import { ensurePopoverApi } from '/utils/popover-support.js';
 import { swapPage, swapTheme } from '/utils/view-transition.js';
-import { moduleAccentToken, moduleAccentVar } from '/utils/module-accent.js';
-import { brandMarkSvg } from '/utils/brand-mark.js';
+import { moduleAccentToken, moduleAccentVar } from '/utils/module-accent.ts';
+import { brandMarkSvg } from '/utils/brand-mark.ts';
 import { getLastHealthRoute, HEALTH_ROUTES } from '/utils/health-tabs.js';
 import { SCHEDULE_ROUTES } from '/utils/schedule-tabs.js';
 import { activityType } from '/utils/health-activity.js';
-import { localizeBirthdayEvent } from '/utils/birthday-event.js';
+import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
 import {
   SEARCH_SECTIONS, NEW_ACTIONS, searchResultCount, markSegments, paletteCommands, paletteStatusText,
   readRecent, rememberRecent, visibleRecent, forgetAllRecent, RECENT_MAX,
 } from '/utils/search-sections.js';
 import { buildHelpRows } from '/utils/help.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
-import { wirePaletteCombobox } from '/utils/palette-combobox.js';
+import { wirePaletteCombobox } from '/utils/palette-combobox.ts';
 import { triggerPageFab, syncFabName, fabActionLabel } from '/utils/fab.js';
-import { hasLeaveGuard, mayLeave } from '/utils/leave-guard.js';
-import { createUpdateFlow, isUserBusy } from '/utils/app-update.js';
+import { hasLeaveGuard, mayLeave } from '/utils/leave-guard.ts';
+import { createUpdateFlow, isUserBusy } from '/utils/app-update.ts';
 import { createStartHandoff } from '/utils/start-handoff.js';
 import { showSessionUnreachable, showPageUnreachable, isUnreachableFailure } from '/utils/session-unreachable.js';
-import { createOfflineSession } from '/utils/offline-session.js';
+import { createOfflineSession } from '/utils/offline-session.ts';
 import { wireSheetDrag } from '/utils/sheet-drag.js';
 import {
   handleBackNavigation, closeAllOverlays, consumeOverlayMarker,
   pushOverlay, dropOverlay, whenHistorySettled, historyStepPending, hasOpenOverlay,
-} from '/utils/overlay-history.js';
+} from '/utils/overlay-history.ts';
 import {
   applyNavBadges, setNavBadge, resetNavBadges, navBadgeRoutes,
   moduleCountsFrom, navBadgeCountsFrom,
-} from '/utils/nav-badges.js';
+} from '/utils/nav-badges.ts';
 import { isNewerVersion, displayVersion, releasesNewForMe, pendingUpdateFor, changelogReleasesToShow } from '/utils/version.js';
 import { setMaxUploadBytes } from '/utils/upload-limit.js';
 import { syncWallMode, onWallActiveChange, isWallActive } from '/utils/wall-mode.js';
@@ -83,12 +84,12 @@ import {
   noteRestoringScroll,
 } from '/utils/scroll-restore.js';
 import { openModal, confirmModal, closeModal, bindModalsToPage, leaveModalRoute } from '/components/modal.js';
-import { createDisplaySettingsSync } from '/utils/display-settings-sync.js';
+import { createDisplaySettingsSync } from '/utils/display-settings-sync.ts';
 import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { placeSidebarNavItems, splitPinnedNavItems } from '/utils/sidebar-pinned.js';
-import { prefersInkText } from '/utils/contrast.js';
-import { handleMasterDetailPopstate } from '/utils/master-detail.js';
+import { prefersInkText } from '/utils/contrast.ts';
+import { handleMasterDetailPopstate } from '/utils/master-detail.ts';
 import '/components/datepicker.js';
 import { NAV_ICONS, MODULE_ICON, moduleIconEl } from '/nav-icons.js';
 import {
@@ -128,12 +129,12 @@ let navMinimizer = null;
 // Seitenblatt laedt der Router es nur hier und wartet darauf (loadPageStyle).
 const AUTH_STYLE = '/styles/auth.css';
 const ROUTES = [
-  { path: '/login',    page: '/pages/login.js',    requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: null },
-  { path: '/setup',    page: '/pages/setup.js',    requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: null },
-  { path: '/forgot-password', page: '/pages/forgot-password.js', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'forgotPassword.title' },
-  { path: '/reset-password',  page: '/pages/reset-password.js',  requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'resetPassword.title' },
-  { path: '/join',     page: '/pages/join.js',     requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'join.title' },
-  { path: '/pair',     page: '/pages/pair-display.js', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'pairDisplay.title' },
+  { path: '/login',    page: '/pages/login/index.ts',    requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: null },
+  { path: '/setup',    page: '/pages/setup/index.ts',    requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: null },
+  { path: '/forgot-password', page: '/pages/forgot-password/index.ts', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'forgotPassword.title' },
+  { path: '/reset-password',  page: '/pages/reset-password/index.ts',  requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'resetPassword.title' },
+  { path: '/join',     page: '/pages/join/index.ts',     requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'join.title' },
+  { path: '/pair',     page: '/pages/pair-display/index.ts', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'pairDisplay.title' },
   { path: '/',         page: '/pages/dashboard/index.ts', requiresAuth: true, module: 'dashboard', titleKey: 'dashboard.title' },
   { path: '/tasks',    page: '/pages/tasks/index.ts', requiresAuth: true, module: 'tasks',     titleKey: 'nav.tasks' },
   { path: '/shopping', page: '/pages/shopping/index.ts', requiresAuth: true, module: 'shopping',  titleKey: 'nav.shopping' },
@@ -438,6 +439,17 @@ function scrollPageToTop() {
   }
 }
 
+// Der aktive Tab fuehrt nur nach oben, wie in einer iOS-Leiste (R20): kein
+// Neuaufbau, kein zweiter Eintrag.
+const navLinkActions = {
+  isOpen: (target) => isCurrentAddress(target, location),
+  toTop: () => {
+    window._closeMoreSheet?.({ restoreFocus: false });
+    scrollPageToTop();
+  },
+  navigate: (target) => navigate(target),
+};
+
 /**
  * DER RUECKWEG KENNT DEN EINTRAG UND DIE INNEREN PORTS (Critique R22, D2).
  *
@@ -526,10 +538,10 @@ const moduleCache = new Map();
 // Ordner `pages/<modul>/` mit `index.ts` als einzigem Einstieg (die Route nennt
 // dann '/pages/<modul>/index.ts'); Teile im Ordner laedt die Seite selbst per
 // `import()`, sie sind privat (depcruise page-private). Kein Modul steht in
-// beiden Formen (test:page-folders). Nach der letzten Seite faellt die erste
-// Form aus der Liste.
+// beiden Formen (test:page-folders). Seit den Konto-Seiten (Phase 4, R4) gibt
+// es nur noch die Ordnerform; die erste Form ist aus der Liste gefallen.
 // --------------------------------------------------------
-const PAGE_LOADERS = import.meta.glob(['./pages/*.js', './pages/*/index.ts']);
+const PAGE_LOADERS = import.meta.glob('./pages/*/index.ts');
 
 /** @type {Record<string, string> | null} */
 let _pageUrls = null;
@@ -575,7 +587,7 @@ function loadPageModule(pagePath) {
 // Veraltete Shell nach SW-Update (#616)
 //
 // Der Browser führt pro Dokument genau eine Modul-Map. Ist ein geteiltes Modul
-// (z. B. /utils/empty-state.js) einmal geladen, wird jeder spätere Import
+// (z. B. /utils/empty-state.ts) einmal geladen, wird jeder spätere Import
 // dagegen gebunden - auch der eines Seitenmoduls, das der neue Service Worker
 // frisch vom Netz geholt hat. Nach einem Update im laufenden Tab trifft dann
 // neues Seitenmodul auf alte Abhängigkeit, und ein in der neuen Version
@@ -1230,7 +1242,7 @@ async function openOwnAvailabilityModal() {
     const { data } = await api.get('/availability');
     currentAvail = data?.find((/** @type {{ user_id: number }} */ a) => a.user_id === userId) ?? null;
   } catch { /* ohne Vorbesetzung oeffnen - PUT/DELETE pruefen ohnehin serverseitig */ }
-  const { openAvailabilityModal } = await import('/components/availability-modal.js');
+  const { openAvailabilityModal } = await import('/components/availability-modal.ts');
   openAvailabilityModal(userId, currentAvail, refreshCurrentRoute);
 }
 
@@ -2683,20 +2695,9 @@ function renderAppShell(container) {
   applySidebarCollapsed(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1');
   updateBranding(routerState.currentPath || '/');
 
-  // Klick-Handler für alle Nav-Links. Der aktive Tab fuehrt nur nach oben,
-  // wie in einer iOS-Leiste (R20): kein Neuaufbau, kein zweiter Eintrag.
-  container.querySelectorAll('[data-route]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      e.preventDefault();
-      const target = el.dataset.navHref ?? el.dataset.route;
-      if (isCurrentAddress(target, location)) {
-        window._closeMoreSheet?.({ restoreFocus: false });
-        scrollPageToTop();
-        return;
-      }
-      navigate(target);
-    });
-  });
+  // Klicks auf alle Nav-Links, auch auf die, die rebuildNavigation() spaeter
+  // baut (Begruendung in shell/nav-links.ts).
+  wireNavLinks([sidebar, bottomNav, moreSheet], navLinkActions);
 
   // Prefetch auf Absicht: Hover (Desktop) und Pointer-Press (feuert vor dem
   // Klick, deckt Touch ab) wärmen Modul + CSS des Ziels vor. Delegation über
@@ -4394,7 +4395,7 @@ function renderSearchResults(container, data, onClose, { local = { places: [], a
  * Die Seitenwurzel eines Erweiterungsmoduls: `.app-page` im erklaerten Modus,
  * mit `--page-measure` gesetzt und `page.width` als Verfeinerung daran
  * (layout.css). Das Modul bekommt DIESE Wurzel als `container` und baut darin
- * Kopf und Koerper mit den Helfern aus /utils/page-layout.js - Geometrie
+ * Kopf und Koerper mit den Helfern aus /utils/page-layout.ts - Geometrie
  * gehoert dem Kern, nicht dem Modul.
  *
  * Der Modus ist serverseitig normalisiert (services/modules.js); der Rueckfall
@@ -4776,7 +4777,7 @@ async function disableFailedThirdPartyModule(moduleId) {
   }
 }
 
-/* Der Auflöser Modul → Ton steht in `/utils/module-accent.js`. Er war bis
+/* Der Auflöser Modul → Ton steht in `/utils/module-accent.ts`. Er war bis
  * 2026-08-18 hier privat, und deshalb hatte die Modul-Liste der Einstellungen
  * keinen - Begründung dort. Die Aussage bleibt dieselbe: die Küche ist im
  * ROUTING vier Module (vier Einträge in ROUTES mit vier eigenen
@@ -4835,7 +4836,7 @@ function kitchenNavButtonEl() {
   kitchenBtn.append(iconWrap, label);
   kitchenBtn.addEventListener('click', () => {
     const destination = currentKitchenDestination();
-    if (destination) navigate(destination.path);
+    if (destination) followNavLink(destination.path, navLinkActions);
   });
   return kitchenBtn;
 }
@@ -5644,13 +5645,8 @@ function rebuildNavigation({ updateLabels = true } = {}) {
     if (window.lucide) window.lucide.createIcons({ el: moreSheet });
   }
 
-  document.querySelectorAll('[data-route]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      e.preventDefault();
-      navigate(el.dataset.navHref ?? el.dataset.route);
-    });
-  });
-
+  // Kein Verdrahten hier: die Klicks haengen an den Containern (wireNavLinks in
+  // renderAppShell), die der Neuaufbau stehen laesst.
   updateNav(routerState.currentPath);
   updateBranding(routerState.currentPath || '/');
   // Die Einstiege zum Änderungsverlauf sind gerade neu entstanden - ein noch

@@ -10,7 +10,7 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
-import { parseAmountInput } from '/utils/money.js';
+import { parseAmountInput } from '/utils/money.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { state, budgetHooks } from './state.ts';
 import { readOnly } from './read-only.ts';

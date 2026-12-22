@@ -1587,6 +1587,7 @@
         "intervalMonthly": "Mensal",
         "intervalWeekly": "Semanal",
         "intervalYearly": "Anual",
+        "seriesEndDateLabel": "Termina em (opcional)",
         "confirmFirstLabel": "Lançar só após confirmação",
         "confirmFirstHint": "Cada lançamento gerado aguarda a sua confirmação. Até lá aparece na lista mas não conta em nenhum total - pode ajustar o valor e a data ao confirmar.",
         "confirmFirstHintSingle": "Este movimento aguarda a tua confirmação. Até lá, aparece na lista, mas não conta para nenhum total - podes ajustar o montante e a data ao confirmar.",
@@ -3678,6 +3679,8 @@
         "memberErrorGone": "Este membro já não existe.",
         "memberErrorSsoEmailRequired": "Uma conta só com SSO precisa de um endereço de e-mail para que o primeiro início de sessão por SSO a encontre.",
         "memberErrorSsoEmailAmbiguous": "Outro membro já tem este endereço de e-mail. O SSO não conseguiria distinguir as contas.",
+        "backupSchedulerFailedPushTitle": "A cópia de segurança falhou",
+        "backupSchedulerFailedPushBody": "A cópia de segurança automática não foi executada. Veja o motivo em {{path}}.",
         "twoFactorAlreadyEnabled": "A autenticação de dois fatores já está ativada. Recarrega a página para veres o estado atual.",
         "twoFactorSetupExpired": "A configuração expirou. Cancela e começa de novo.",
         "oidcLinkErrorNotConfigured": "O SSO já não está configurado neste servidor.",
@@ -3691,6 +3694,7 @@
         "icsErrorPrivateAddress": "Este endereço está numa rede privada e, por segurança, não é consultado. Usa um endereço acessível publicamente.",
         "icsErrorHttpStatus": "O endereço não entregou um calendário (resposta {{status}}). Verifica o endereço ou tenta novamente mais tarde.",
         "icsErrorTooLarge": "O calendário neste endereço tem mais de {{limit_mb}} MB e não pode ser obtido.",
+        "icsErrorTooManyEvents": "O calendário tem demasiados eventos ou repetições e não é importado.",
         "backupRestoreErrorFileEmpty": "O ficheiro selecionado está vazio. Escolhe o ficheiro de cópia de segurança que o Yuvomi transferiu. Nada foi alterado aqui.",
         "backupRestoreErrorNotYuvomi": "O ficheiro é uma base de dados, mas não do Yuvomi. Escolhe um ficheiro de cópia de segurança que o Yuvomi transferiu. Nada foi alterado aqui.",
         "backupRestoreErrorNewerVersion": "Esta cópia de segurança vem de uma versão mais recente do Yuvomi. Atualiza primeiro o Yuvomi e depois restaura-a. Nada foi alterado aqui.",
@@ -3705,7 +3709,9 @@
         "remoteErrorStatus": "O servidor respondeu com o estado {{status}}.",
         "remoteErrorUnreachable": "Não é possível aceder ao servidor. Verifique o endereço e se o servidor está em funcionamento.",
         "remoteErrorFailed": "O pedido ao servidor falhou.",
-        "caldavErrorAccountChanged": "A conta acabou de ser alterada noutro local. Guarde novamente."
+        "caldavErrorAccountChanged": "A conta acabou de ser alterada noutro local. Guarde novamente.",
+        "caldavErrorAccountGone": "Esta conta CalDAV já não existe.",
+        "outlookErrorAccountGone": "Esta conta Outlook já não existe."
     },
     "login": {
         "tagline": "Bem-vindo de volta. A tua casa num só lugar.",
@@ -3742,7 +3748,8 @@
         "ssoOnlyHint": "O acesso a este agregado familiar é feito exclusivamente através de SSO.",
         "guestPasswordLogin": "Início de sessão de convidado com senha",
         "accountCannotSignIn": "Esta conta não pode iniciar sessão. Contacte o administrador do seu agregado familiar.",
-        "invalidCredentialsAskAdmin": "Credenciais inválidas. Esqueceste a senha? O administrador do teu agregado familiar pode definir uma nova."
+        "invalidCredentialsAskAdmin": "Credenciais inválidas. Esqueceste a senha? O administrador do teu agregado familiar pode definir uma nova.",
+        "pairWallTablet": "Emparelhar este dispositivo como tablet de parede"
     },
     "setup": {
         "title": "Bem-vindo ao Yuvomi",
@@ -3833,6 +3840,8 @@
         "titlePlaceholder": "ex. Massa à Carbonara",
         "notesLabel": "Notas",
         "notesPlaceholder": "Opcional...",
+        "preparationLabel": "Preparação",
+        "preparationPlaceholder": "Um passo por linha",
         "urlLabel": "Link da receita",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredientes",

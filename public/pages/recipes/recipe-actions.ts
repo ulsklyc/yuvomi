@@ -68,6 +68,7 @@ export async function duplicateRecipe(recipe: Recipe) {
   const copySuffix = t('recipes.copySuffix');
   const title = `${recipe.title} (${copySuffix})`;
   const notes = recipe.notes || null;
+  const preparation = recipe.preparation || null;
   const recipe_url = recipe.recipe_url || null;
   const ingredients = (recipe.ingredients || []).map((ing) => ({
     name: ing.name,
@@ -78,7 +79,7 @@ export async function duplicateRecipe(recipe: Recipe) {
   const owner = recipesMod._container;
   try {
     // Die Kopie nimmt die Portionen mit: ihre Mengen gelten fuer dieselbe Zahl.
-    const res = await api.post('/recipes', { title, notes, recipe_url, servings: recipe.servings ?? null, ingredients });
+    const res = await api.post('/recipes', { title, notes, preparation, recipe_url, servings: recipe.servings ?? null, ingredients });
     state.recipes.push(res.data);
     renderRecipeList();
     // Die Kopie ist das, was man als Naechstes bearbeitet: in der Spalte steht

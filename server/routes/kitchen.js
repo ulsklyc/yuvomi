@@ -21,14 +21,14 @@
  * einer Woche. Bei leerer Woche stand dort 28 - die lauteste Zahl der Leiste für
  * den Zustand „nichts geplant" -, und mitgezählt wurden Tage, die schon vorbei
  * waren. Das Badge ist deshalb entfallen (Begründung am BADGES-Array in
- * public/utils/kitchen-tabs.js), und mit ihm die Rechnung: eine COUNT-DISTINCT-
+ * public/utils/kitchen-tabs.ts), und mit ihm die Rechnung: eine COUNT-DISTINCT-
  * Abfrage über `meals` plus ein sync_config-Lesevorgang auf JEDEM Küchen-
  * Seitenaufruf, deren Ergebnis niemand mehr liest.
  *
  * WARUM `today` VOM CLIENT KOMMT: „abgelaufen" hängt am lokalen Kalendertag des
  * Nutzers. Der Server rechnet in UTC und läge westlich von UTC bis zu einen Tag
  * daneben - genau die Fehlerklasse, gegen die `toLocalDateKey()` existiert (siehe
- * den Kommentarkopf von public/utils/pantry-status.js, wo dieselbe Entscheidung
+ * den Kommentarkopf von public/utils/pantry-status.ts, wo dieselbe Entscheidung
  * schon einmal getroffen wurde). Ohne `today` fällt die Route auf den UTC-Tag
  * zurück und meldet das nicht - sie liefert dann eine Zahl, die um höchstens einen
  * Tag verschoben ist, statt zu scheitern.
@@ -108,7 +108,7 @@ router.get('/summary', validateRequest(), (req, res) => {
   ).get().c;
 
   // Die drei Bedingungen spiegeln pantryStockStatus() und pantryItemStatus() in
-  // public/utils/pantry-status.js. Bleiben sie hier und dort nicht gleich, zeigt
+  // public/utils/pantry-status.ts. Bleiben sie hier und dort nicht gleich, zeigt
   // die Leiste eine andere Zahl als die Filter-Chips daneben - ein Guard in
   // test/test-frontend-audit.js hält die Definitionen zusammen.
   //

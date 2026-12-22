@@ -5,7 +5,7 @@
 // This runs at release time, by hand - NOT in the visitor's browser. The landing
 // page therefore makes no request to api.github.com when someone opens it, so no
 // visitor data is transmitted to a third country (USA).
-// See docs/datenschutz.html and docs/legal-audit/clean/F-003-github-api-call-fix.md.
+// See docs/datenschutz.html.
 //
 // Step 5 of docs/RELEASING.md calls it and stages BOTH files it writes. A weekly
 // workflow used to do this until 7 September 2026; it was dropped because a push

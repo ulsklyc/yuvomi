@@ -1,5 +1,5 @@
 /**
- * Modul: Verhalten von public/utils/money.js
+ * Modul: Verhalten von public/utils/money.ts
  * Zweck: Die Umschrift eingetippter Zahlen (`toDecimalString`) und die
  *        Cent-Umrechnung, gemessen unter WECHSELNDER Format-Locale.
  * Ausfuehren: node --loader ./test/test-browser-loader.mjs --test test/test-money-utils.js
@@ -15,8 +15,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatMoney, formatSignedAmount, formatMoneyAxis, currencySymbol, setFallbackCurrency } from '../public/utils/money.js';
-import { toDecimalString, toAmountDecimalString, amountInputToCents, centsToAmountInput, amountToInput, breaksOffAtSeparator, toStoredNumber, amountInputProblem, amountExample, amountPlaceholder, currencyFractionDigits, parseAmountInput, smallestUnitLabel } from '../public/utils/money.js';
+import { formatMoney, formatSignedAmount, formatMoneyAxis, currencySymbol, setFallbackCurrency } from '../public/utils/money.ts';
+import { toDecimalString, toAmountDecimalString, amountInputToCents, centsToAmountInput, amountToInput, breaksOffAtSeparator, toStoredNumber, amountInputProblem, amountExample, amountPlaceholder, currencyFractionDigits, parseAmountInput, smallestUnitLabel } from '../public/utils/money.ts';
 import { parseQuantity } from '../server/services/shopping-import.js';
 
 /**
@@ -491,7 +491,7 @@ test('amountToInput: der Dezimaltext des Servers geht nicht durch ein Gleitkomma
 
 // Critique R19: Vergleiche auf Geld erst nach dem Runden auf die Waehrung.
 test('roundToCurrency: Float-Rest wird 0, -0 wird 0, die Nachkommastellen folgen der Waehrung', async () => {
-  const { roundToCurrency } = await import('../public/utils/money.js');
+  const { roundToCurrency } = await import('../public/utils/money.ts');
   assert.equal(roundToCurrency(300.30 - 300.20 - 0.10, 'EUR'), 0);
   assert.ok(Object.is(roundToCurrency(-0.0000001, 'EUR'), 0), '-0 bleibt als Vorzeichen stehen');
   assert.equal(roundToCurrency(1700.10 - 1700.00, 'EUR'), 0.1);

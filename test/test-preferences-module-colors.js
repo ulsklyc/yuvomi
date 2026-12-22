@@ -16,6 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createPreferencesApp, PREFERENCES_PREFIX } from './preferences-app.js';
+import { appSources } from './app-sources.js';
 
 // Modulweiter Akteur wie in test-preferences-routes.js: die Auth-Stufe der
 // echten Kette (createPreferencesApp) liest ihn zur Request-Zeit. Eine eigene
@@ -188,7 +189,7 @@ test('PUT: empty object is a no-op (PATCH semantics)', async () => {
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 
-const overrides = await import('../public/utils/module-color-overrides.js');
+const overrides = await import('../public/utils/module-color-overrides.ts');
 const TOKENS_CSS = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
 
 /** tokens.css als Liste `{ selector, conditions, decls }`, wie readThemeDeclarations() sie aus dem CSSOM baut. */
@@ -336,15 +337,10 @@ test('#2406: Kueche und Budget faerben jede ihrer Flaechen, Erinnerungen stehen 
 });
 
 test('#2406: jede Zeile faerbt etwas - ihr Token steht ausserhalb von tokens.css in Gebrauch', async () => {
-  const { readdir } = await import('node:fs/promises');
   const root = new URL('../public/', import.meta.url);
-  /** @type {string[]} */
-  const sources = [];
-  for (const entry of await readdir(root, { recursive: true })) {
-    if (!/\.(css|js|ts)$/.test(entry) || entry.endsWith('tokens.css') || entry.includes('module-color-overrides')) continue;
-    if (entry.startsWith('vendor') || entry.includes('.min.')) continue;
-    sources.push(readFileSync(new URL(entry, root), 'utf8'));
-  }
+  const sources = appSources({ css: true })
+    .filter((entry) => !entry.endsWith('tokens.css') && !entry.includes('module-color-overrides'))
+    .map((entry) => readFileSync(new URL(entry, root), 'utf8'));
   const all = sources.join('\n');
   for (const id of overrides.BUILTIN_COLOR_MODULES) {
     const used = overrides.moduleColorTokens(id).filter((tok) => all.includes(`var(--module-${tok})`));

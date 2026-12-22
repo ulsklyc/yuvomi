@@ -9,7 +9,7 @@ import { html } from 'lit-html';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, beginModalOpen, confirmModal, refocusAfterRender } from '/components/modal.js';
 import { offerUndo } from '/utils/ux.js';
-import { collapseRow } from '/utils/list-motion.js';
+import { collapseRow } from '/utils/list-motion.ts';
 import { isRedeemable } from '/utils/reward-goal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { isGone } from '/utils/friendly-error.js';

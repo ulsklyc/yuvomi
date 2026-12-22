@@ -115,7 +115,7 @@ export async function renderPantry({
   const undos = [];
   /** @type {FakeElement[]} */
   const collapsed = [];
-  const kitchenTabs = await import('../public/utils/kitchen-tabs.js');
+  const kitchenTabs = await import('../public/utils/kitchen-tabs.ts');
   const restoreHooks = installGlobals({
     __apiStub: { get, post: writer('POST'), patch: writer('PATCH'), put: writer('PUT'), delete: writer('DELETE') },
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },

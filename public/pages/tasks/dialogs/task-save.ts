@@ -5,7 +5,7 @@
 import { api } from '/api.js';
 import { getRRuleValues } from '/rrule-ui.js';
 import { closeModal, whenModalClosed, validateAll, btnError, promptModal, refocusAfterRender, captureModalContext, reportFieldError } from '/components/modal.js';
-import { whenHistorySettled } from '/utils/overlay-history.js';
+import { whenHistorySettled } from '/utils/overlay-history.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { t, parseDateInput, isDateInputValid, parseTimeInput } from '/i18n.js';
 import { refresh as refreshReminders } from '/reminders.js';

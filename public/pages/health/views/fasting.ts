@@ -9,13 +9,15 @@ import { personSwitcherMarkup, wireWhoSees } from '/utils/health-person-switcher
 import { readHealthPerson, writeHealthPerson } from '/utils/health-person.js';
 import { fastingHistoryQuery, fastingSections, fastingStatsQuery, formatFastingDuration, shouldLoadFastingStats } from '/utils/health-fasting.js';
 import { rowActionHtml } from '/utils/row-action.js';
-import { emptyStateHTML } from '/utils/empty-state.js';
+import { emptyStateHTML } from '/utils/empty-state.ts';
 import { openModal, refocusAfterRender } from '/components/modal.js';
 import { moduleAccess } from '/permissions.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
-import { fastingEducationMarkup } from '/components/fasting-dial.js';
-import { renderFastingStats } from '/components/health-fasting-insights.js';
-import { fastingPreferencesHtml, fastingGoalHtml, wireFastingPreferences, startFasting, finishFasting, openFastingCreator, openFastingEditor, startFastingClock, fastingClockSwitchHtml, fastingStamp, fastingError, requireFastingWrite } from '/components/fasting-controls.js';
+import { fastingEducationMarkup } from '/components/fasting-dial.ts';
+import { renderFastingStats } from '/components/health-fasting-insights.ts';
+import type { FastingStats } from '/components/health-fasting-insights.ts';
+import { fastingPreferencesHtml, fastingGoalHtml, wireFastingPreferences, startFasting, finishFasting, openFastingCreator, openFastingEditor, startFastingClock, fastingClockSwitchHtml, fastingStamp, fastingError, requireFastingWrite } from '/components/fasting-controls.ts';
+import type { FastingDraft } from '/components/fasting-controls.ts';
 import type { HealthMember } from '../types.ts';
 import { showToast } from '/utils/toast-show.js';
 
@@ -56,7 +58,7 @@ interface FastingView {
   generation: number;
   stop: (() => void) | null;
   state: FastingState | null;
-  stats: object | null | undefined;
+  stats: FastingStats | null | undefined;
   statsError: boolean;
   displayTzid: string;
   onIntent: ((intent: FastingIntent) => void) | null;
@@ -290,7 +292,7 @@ function fastingMoreMenuHtml({ backfill = true } = {}) {
   });
 }
 
-function renderBody(view: FastingView, stats: object | null | undefined, statsError = false) {
+function renderBody(view: FastingView, stats: FastingStats | null | undefined, statsError = false) {
   // Drawn only once the status has loaded.
   const { root, state } = view as FastingView & { state: FastingState };
   const writable = view.subject === view.self && state.canWrite && moduleAccess('health') === 'write';
@@ -338,7 +340,7 @@ function renderBody(view: FastingView, stats: object | null | undefined, statsEr
   const reloadStats = () => refresh(view, { refreshStats: true });
   if (writable) {
     root.querySelector('[data-fasting-settings]')?.addEventListener('click', () => openFastingSettings(view, reload));
-    const goalHost = root.querySelector('[data-fasting-goal-host]');
+    const goalHost = root.querySelector<HTMLElement>('[data-fasting-goal-host]');
     if (goalHost) {
       // Dieselbe Verdrahtung wie im Blatt: jede Wahl speichert sofort, danach
       // zeichnet die Karte neu und der Fokus kehrt an die Wahl zurueck.
@@ -364,7 +366,7 @@ function renderBody(view: FastingView, stats: object | null | undefined, statsEr
     // fuehrt der FAB den Start (nur ohne laufendes Fasten und nur bei mir), der
     // Ring traegt das Beenden, Nachtragen und Einstellungen stehen im „...".
     view.onIntent?.({ canStart: !active, start: () => toggleFasting(null) });
-    root.querySelector('[data-fasting-edit-start]')?.addEventListener('click', () => openFastingEditor(active, reload));
+    root.querySelector('[data-fasting-edit-start]')?.addEventListener('click', () => openFastingEditor(active as FastingDraft, reload));
     const creator = async (completed: boolean) => { try { await openFastingCreator(completed ? reloadStats : reload, completed); } catch (error) { showToast(fastingError(error), 'danger'); } };
     root.querySelector('[data-fasting-earlier]')?.addEventListener('click', () => void creator(false));
     root.querySelectorAll<HTMLElement>('[data-fasting-backfill]').forEach((button) => button.addEventListener('click', () => void creator(true)));
@@ -398,7 +400,7 @@ function renderHistory(view: FastingView, writable: boolean) {
   if (!list) return;
   const rows = view.rows!.filter((row) => !pendingDeletes.has(deleteKey(view.self, row.id)));
   draw(list, rows.length ? html`<ul class="fasting-history">${rows.map((row) => html`<li class="fasting-history__row"><div class="fasting-history__dates"><strong>${fastingStamp(row.start_at, row.start_tzid)}</strong><span>${fastingStamp(row.end_at, row.start_tzid)}</span>${row.note ? html`<p>${row.note}</p>` : nothing}</div><div class="fasting-history__summary"><strong>${formatFastingDuration((Date.parse(row.end_at) - Date.parse(row.start_at)) / 60000)}</strong>${row.rating ? html`<span aria-label="${t('health.fasting.ratingValue', { value: row.rating })}">${'★'.repeat(row.rating)}${'☆'.repeat(5 - row.rating)}</span>` : nothing}</div>${writable ? html`<div class="fasting-history__actions">${foreign(historyActionsHtml(row))}</div>` : nothing}</li>`)}</ul>` : html`<p class="empty-hint">${t('health.fasting.noHistory')}</p>`);
-  list.querySelectorAll<HTMLElement>('[data-fast-edit]').forEach((button) => button.addEventListener('click', () => openFastingEditor(view.rows!.find((row) => row.id === Number(button.dataset.fastEdit)), () => refresh(view, { refreshStats: true }))));
+  list.querySelectorAll<HTMLElement>('[data-fast-edit]').forEach((button) => button.addEventListener('click', () => openFastingEditor(view.rows!.find((row) => row.id === Number(button.dataset.fastEdit)) as FastingDraft, () => refresh(view, { refreshStats: true }))));
   list.querySelectorAll<HTMLElement>('[data-fast-delete]').forEach((button) => button.addEventListener('click', () => {
     try { requireFastingWrite(); } catch (error) { showToast(fastingError(error), 'danger'); return; }
     const row = view.rows!.find((entry) => entry.id === Number(button.dataset.fastDelete))!;

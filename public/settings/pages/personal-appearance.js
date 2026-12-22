@@ -23,12 +23,12 @@ import {
   oneAfterAnother,
   readThemeDeclarations,
   surfaceColors,
-} from '/utils/module-color-overrides.js';
-import { colorPickerHtml, familyColorOptions, sameColor, wireColorPicker } from '/utils/color-picker.js';
+} from '/utils/module-color-overrides.ts';
+import { colorPickerHtml, familyColorOptions, sameColor, wireColorPicker } from '/utils/color-picker.ts';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { isWallModeEnabled, setWallModeEnabled } from '/utils/wall-mode.js';
-import { getNightHours, setNightHours } from '/utils/night-hours.js';
+import { getNightHours, setNightHours } from '/utils/night-hours.ts';
 import {
   SCREENSAVER_IDLE_STEPS,
   getScreensaverIdleSeconds,

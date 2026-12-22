@@ -1587,6 +1587,7 @@
         "intervalMonthly": "Aylık",
         "intervalWeekly": "Haftalık",
         "intervalYearly": "Yıllık",
+        "seriesEndDateLabel": "Bitiş tarihi (isteğe bağlı)",
         "confirmFirstLabel": "Yalnızca onaydan sonra işle",
         "confirmFirstHint": "Oluşturulan her kayıt onayınızı bekler. O ana kadar listede görünür ama hiçbir toplama girmez - onaylarken tutarı ve tarihi düzeltebilirsiniz.",
         "confirmFirstHintSingle": "Bu kayıt onayını bekler. O zamana kadar listede görünür ama hiçbir toplama dahil edilmez - onaylarken tutarı ve tarihi değiştirebilirsin.",
@@ -3678,6 +3679,8 @@
         "memberErrorGone": "Bu üye artık yok.",
         "memberErrorSsoEmailRequired": "Yalnızca SSO kullanan bir hesabın, ilk SSO girişinin onu bulabilmesi için bir e-posta adresine ihtiyacı var.",
         "memberErrorSsoEmailAmbiguous": "Bu e-posta adresi zaten başka bir üyede. SSO hesapları birbirinden ayıramaz.",
+        "backupSchedulerFailedPushTitle": "Yedekleme başarısız",
+        "backupSchedulerFailedPushBody": "Otomatik yedekleme çalışmadı. Nedenini {{path}} bölümünde görebilirsiniz.",
         "twoFactorAlreadyEnabled": "İki adımlı doğrulama zaten etkin. Güncel durumu görmek için sayfayı yeniden yükle.",
         "twoFactorSetupExpired": "Kurulumun süresi doldu. İptal et ve yeniden başla.",
         "oidcLinkErrorNotConfigured": "SSO bu sunucuda artık kurulu değil.",
@@ -3691,6 +3694,7 @@
         "icsErrorPrivateAddress": "Bu adres özel bir ağda bulunuyor ve güvenlik nedeniyle alınmıyor. Herkese açık bir adres kullan.",
         "icsErrorHttpStatus": "Adres bir takvim vermedi (yanıt {{status}}). Adresi kontrol et veya daha sonra yeniden dene.",
         "icsErrorTooLarge": "Bu adresteki takvim {{limit_mb}} MB'tan büyük ve alınamıyor.",
+        "icsErrorTooManyEvents": "Takvimde çok fazla etkinlik veya tekrar var ve içe aktarılmıyor.",
         "backupRestoreErrorFileEmpty": "Seçilen dosya boş. Yuvomi’nin indirdiği yedek dosyasını seç. Burada hiçbir şey değiştirilmedi.",
         "backupRestoreErrorNotYuvomi": "Dosya bir veritabanı, ama Yuvomi’ye ait değil. Yuvomi’nin indirdiği bir yedek dosyası seç. Burada hiçbir şey değiştirilmedi.",
         "backupRestoreErrorNewerVersion": "Bu yedek Yuvomi’nin daha yeni bir sürümünden geliyor. Önce Yuvomi’yi güncelle, sonra geri yükle. Burada hiçbir şey değiştirilmedi.",
@@ -3705,7 +3709,9 @@
         "remoteErrorStatus": "Sunucu {{status}} durumuyla yanıt verdi.",
         "remoteErrorUnreachable": "Sunucuya ulaşılamıyor. Adresi ve sunucunun çalışıp çalışmadığını kontrol edin.",
         "remoteErrorFailed": "Sunucuya yapılan istek başarısız oldu.",
-        "caldavErrorAccountChanged": "Hesap az önce başka bir yerde değiştirildi. Lütfen yeniden kaydedin."
+        "caldavErrorAccountChanged": "Hesap az önce başka bir yerde değiştirildi. Lütfen yeniden kaydedin.",
+        "caldavErrorAccountGone": "Bu CalDAV hesabı artık yok.",
+        "outlookErrorAccountGone": "Bu Outlook hesabı artık yok."
     },
     "login": {
         "tagline": "Tekrar hoş geldin. Evin tek bir yerde.",
@@ -3742,7 +3748,8 @@
         "ssoOnlyHint": "Bu haneye giriş yalnızca SSO ile yapılır.",
         "guestPasswordLogin": "Şifreyle misafir girişi",
         "accountCannotSignIn": "Bu hesap giriş yapamaz. Lütfen hane yöneticinizle iletişime geçin.",
-        "invalidCredentialsAskAdmin": "Geçersiz kimlik bilgileri. Şifreni mi unuttun? Hane yöneticin yeni bir şifre belirleyebilir."
+        "invalidCredentialsAskAdmin": "Geçersiz kimlik bilgileri. Şifreni mi unuttun? Hane yöneticin yeni bir şifre belirleyebilir.",
+        "pairWallTablet": "Bu cihazı duvar tableti olarak eşleştir"
     },
     "setup": {
         "title": "Yuvomi’a hoş geldiniz",
@@ -3833,6 +3840,8 @@
         "titlePlaceholder": "ör. Pasta Carbonara",
         "notesLabel": "Notlar",
         "notesPlaceholder": "İsteğe bağlı...",
+        "preparationLabel": "Hazırlanışı",
+        "preparationPlaceholder": "Her satıra bir adım",
         "urlLabel": "Tarif bağlantısı",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Malzemeler",

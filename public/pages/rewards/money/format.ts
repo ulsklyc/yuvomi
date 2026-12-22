@@ -4,12 +4,12 @@
  */
 
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
-import { formatMoney, amountPlaceholder, amountInputProblem, amountToInput, currencyFractionDigits, toAmountDecimalString } from '/utils/money.js';
-import { amountProblemText } from '/utils/amount-field.js';
+import { formatMoney, amountPlaceholder, amountInputProblem, amountToInput, currencyFractionDigits, toAmountDecimalString } from '/utils/money.ts';
+import { amountProblemText } from '/utils/amount-field.ts';
 import { state } from '../state.ts';
 import type { MoneyAccount, MoneyCandidate, MoneyLedgerRow, MoneyPlan, MoneyUnit, Redemption } from '../types.ts';
 

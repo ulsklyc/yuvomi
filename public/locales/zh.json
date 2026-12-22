@@ -1587,6 +1587,7 @@
         "intervalMonthly": "每月",
         "intervalWeekly": "每周",
         "intervalYearly": "每年",
+        "seriesEndDateLabel": "结束于（可选）",
         "confirmFirstLabel": "确认后再记账",
         "confirmFirstHint": "每笔生成的记账都会等待你确认。在此之前它显示在列表中，但不计入任何合计；确认时可以调整金额和日期。",
         "confirmFirstHintSingle": "这笔记录会等待你确认。在此之前它会显示在列表中，但不计入任何总额；确认时可以调整金额和日期。",
@@ -3678,6 +3679,8 @@
         "memberErrorGone": "此成员已不存在。",
         "memberErrorSsoEmailRequired": "仅限 SSO 的账户需要电子邮件地址，首次 SSO 登录才能找到它。",
         "memberErrorSsoEmailAmbiguous": "其他成员已在使用此电子邮件地址。SSO 无法区分这些账户。",
+        "backupSchedulerFailedPushTitle": "备份失败",
+        "backupSchedulerFailedPushBody": "自动备份未运行。请在{{path}}中查看原因。",
         "twoFactorAlreadyEnabled": "两步验证已经启用。请重新加载页面查看当前状态。",
         "twoFactorSetupExpired": "设置已过期。请取消后重新开始。",
         "oidcLinkErrorNotConfigured": "此服务器已不再配置 SSO。",
@@ -3691,6 +3694,7 @@
         "icsErrorPrivateAddress": "该地址位于专用网络中，出于安全原因不会获取。请使用可公开访问的地址。",
         "icsErrorHttpStatus": "该地址没有提供日历（响应 {{status}}）。请检查地址或稍后再试。",
         "icsErrorTooLarge": "该地址的日历超过 {{limit_mb}} MB，无法获取。",
+        "icsErrorTooManyEvents": "日历包含过多日程或重复项，未导入。",
         "backupRestoreErrorFileEmpty": "所选文件是空的。请选择 Yuvomi 下载的备份文件。这里没有任何更改。",
         "backupRestoreErrorNotYuvomi": "该文件是数据库，但不是 Yuvomi 的。请选择 Yuvomi 下载的备份文件。这里没有任何更改。",
         "backupRestoreErrorNewerVersion": "该备份来自更新版本的 Yuvomi。请先更新 Yuvomi，然后再恢复。这里没有任何更改。",
@@ -3705,7 +3709,9 @@
         "remoteErrorStatus": "服务器返回的状态为 {{status}}。",
         "remoteErrorUnreachable": "无法连接到服务器。请检查地址以及服务器是否正在运行。",
         "remoteErrorFailed": "对服务器的请求失败。",
-        "caldavErrorAccountChanged": "此账户刚在其他地方被更改。请再保存一次。"
+        "caldavErrorAccountChanged": "此账户刚在其他地方被更改。请再保存一次。",
+        "caldavErrorAccountGone": "此 CalDAV 账户已不存在。",
+        "outlookErrorAccountGone": "此 Outlook 账户已不存在。"
     },
     "login": {
         "tagline": "欢迎回来。您的家，尽在一处。",
@@ -3742,7 +3748,8 @@
         "ssoOnlyHint": "登录此家庭仅通过 SSO 进行。",
         "guestPasswordLogin": "以访客身份用密码登录",
         "accountCannotSignIn": "此账户无法登录，请联系您家庭的管理员。",
-        "invalidCredentialsAskAdmin": "用户名或密码错误。忘记密码了吗？家庭管理员可以为你设置新密码。"
+        "invalidCredentialsAskAdmin": "用户名或密码错误。忘记密码了吗？家庭管理员可以为你设置新密码。",
+        "pairWallTablet": "将此设备配对为壁挂平板"
     },
     "setup": {
         "title": "欢迎使用 Yuvomi",
@@ -3833,6 +3840,8 @@
         "titlePlaceholder": "例如：意大利面卡邦尼",
         "notesLabel": "备注",
         "notesPlaceholder": "可选...",
+        "preparationLabel": "做法",
+        "preparationPlaceholder": "每行一个步骤",
         "urlLabel": "食谱链接",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "材料",

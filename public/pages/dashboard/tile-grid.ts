@@ -1,7 +1,7 @@
 import { t } from '/i18n.js';
-import { WIDGET_SIZE_PRESETS, contentSpanRows, dashboardQuery, suggestGridHoleFill, fillGridSpans, fillRowCount } from '/utils/dashboard-widgets.js';
+import { WIDGET_SIZE_PRESETS, contentSpanRows, dashboardQuery, suggestGridHoleFill, fillGridSpans, fillRowCount } from '/utils/dashboard-widgets.ts';
 import { clampEventLimit } from '/shared/dashboard-event-limit.ts';
-import { rememberLayoutHint, rememberHeadHint } from '/utils/dashboard-layout-hint.js';
+import { rememberLayoutHint, rememberHeadHint } from '/utils/dashboard-layout-hint.ts';
 import { widgetSizeClass } from './customize/options-data.ts';
 import { widgetLabel } from './widgets.ts';
 import type { WidgetConfig } from './widgets.ts';

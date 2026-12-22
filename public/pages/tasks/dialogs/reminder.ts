@@ -4,7 +4,7 @@
 
 import { html, nothing } from 'lit-html';
 import { t, formatTime, timeSuffix, parseDateInput, parseTimeInput } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { getSelectedUserIds } from '/components/user-multi-select.js';
 import { resolveReminderPreset, remindAtFromPreset, parseRemindAtAsUtc } from '/utils/reminder-offset.js';

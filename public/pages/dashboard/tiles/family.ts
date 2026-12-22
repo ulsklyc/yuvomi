@@ -1,11 +1,11 @@
 import { html, nothing } from 'lit-html';
 import { t, formatTime, getLocale, getNumberFormat } from '/i18n.js';
-import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.js';
-import { relativeDateLabel } from '/utils/day-label.js';
+import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.ts';
+import { relativeDateLabel } from '/utils/day-label.ts';
 import { initials } from '/utils/initials.js';
 import { todayKey as householdToday } from '/shared/date.ts';
 import { findSettingsLeaf } from '/settings/registry.ts';
-import { TILE_GEOMETRY } from '/utils/dashboard-widgets.js';
+import { TILE_GEOMETRY } from '/utils/dashboard-widgets.ts';
 import { MODULE_ICON } from '/nav-icons.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { eventHasEnded, householdNowStamp, householdStamp, overviewEventSpan } from '../events.ts';
@@ -178,7 +178,7 @@ export function renderFamilyWidget(users: Member[], data: FamilyData | null | un
   // kommen vom Server; der Client prueft kein Verfallsdatum mehr.
   const availByUser = new Map<number, AvailabilityRow>(
     (Array.isArray(data?.familyStatuses) ? data.familyStatuses : [])
-      .map((/** @type {import('/components/availability-modal.js').AvailabilityRow} */ r) => [r.user_id, r])
+      .map((/** @type {import('/components/availability-modal.ts').AvailabilityRow} */ r) => [r.user_id, r])
   );
   // Eigene Termine je Mitglied (#1449): die Liste der Kachel ist bei fuenf
   // Kommenden gedeckelt und traegt deren „nur meine". Ein aelterer Server ohne

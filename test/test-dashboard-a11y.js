@@ -84,7 +84,7 @@ test('jedes Widget-Siegel nennt einen Modulton, den tokens.css kennt (R18)', asy
   const slugsOf = (html) => [...String(html).matchAll(/--seal-accent: var\(--module-([^,)]*)/g)].map((m) => m[1]);
 
   ensureWindow();
-  const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.js');
+  const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.ts');
   const cfg = WIDGET_IDS.map((id) => ({ id, visible: true, size: '1x1' }));
   // Mit Daten, wo eine leere Kachel ihren Kopf nicht zeigte.
   const data = {
@@ -529,7 +529,7 @@ test('R9 M7: mobil klappt "Heute wichtig" beim Anpassen auf die Kopfzeile zusamm
 // -------------------------------------------------------------------------
 
 test('Verlassen-Schutz: ohne Waechter frei, ein Nein haelt, ein Fehler sperrt nicht, Abmelden trifft nur den eigenen', async () => {
-  const { setLeaveGuard, mayLeave } = await import('../public/utils/leave-guard.js');
+  const { setLeaveGuard, mayLeave } = await import('../public/utils/leave-guard.ts');
   assert.equal(await mayLeave('/calendar'), true, 'ohne Waechter geht jeder Wechsel');
   const gefragt = [];
   const abmelden = setLeaveGuard(async (to) => { gefragt.push(to); return false; });
@@ -592,7 +592,7 @@ test('Anpassen: der Speed-Dial ist ausgeblendet, und der Neuaufbau meldet den Sc
   }
   // In der laufenden Uebersicht: jeder Neuaufbau gleicht Verlassen-Schutz und
   // Speed-Dial mit dem Modus ab, und der Schutz ist die Rueckfrage von Abbrechen.
-  const { hasLeaveGuard, mayLeave } = await import('../public/utils/leave-guard.js');
+  const { hasLeaveGuard, mayLeave } = await import('../public/utils/leave-guard.ts');
   const confirms = answerConfirms(false);
   await withOverview({ user: ADMIN }, async (page) => {
   assert.equal(page.fab.hidden, false, 'ausserhalb des Anpassens steht der Speed-Dial');
@@ -660,7 +660,7 @@ test('Router: jeder Wechsel einer angemeldeten Sitzung fragt den Verlassen-Schut
 });
 
 test('Router: ohne angemeldeten Waechter bleibt der Wechsel ohne Yield - zwei Klicks starten keine zwei Navigationen', async () => {
-  const { setLeaveGuard, hasLeaveGuard } = await import('../public/utils/leave-guard.js');
+  const { setLeaveGuard, hasLeaveGuard } = await import('../public/utils/leave-guard.ts');
   assert.equal(hasLeaveGuard(), false, 'ohne Anmeldung kein Waechter');
   const abmelden = setLeaveGuard(() => true);
   assert.equal(hasLeaveGuard(), true);

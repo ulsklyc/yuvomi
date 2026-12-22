@@ -161,7 +161,7 @@ export async function renderShopping({
   const confirms = [];
   /** @type {unknown[]} */
   const trailing = [];
-  const kitchenTabs = await import('../public/utils/kitchen-tabs.js');
+  const kitchenTabs = await import('../public/utils/kitchen-tabs.ts');
   const restoreHooks = installGlobals({
     __apiStub: apiStub,
     __openModal: (/** @type {unknown} */ opts) => { opened.push(opts); },

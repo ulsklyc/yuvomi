@@ -5,7 +5,7 @@
 import { attachmentLinksNode } from '/components/document-attach.js';
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { intervalUnitLabel } from '/rrule-ui.js';
 import { state } from '../state.ts';
 import { categoryLabel, subcategoryLabel } from '../categories.ts';

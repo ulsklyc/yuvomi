@@ -53,10 +53,12 @@ const VIEWPORT_META = '<meta name="viewport" content="width=device-width, initia
  * DOM; a case that measures layout names the sheets it needs.
  * @param {string} locale
  * @param {string[]} styles
+ * @param {string[]} scripts classic scripts, `defer` as in public/index.html
  */
-function pageHtml(locale, styles) {
+function pageHtml(locale, styles, scripts) {
   const links = styles.map((href) => `<link rel="stylesheet" href="${href}">`).join('');
-  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8">${VIEWPORT_META}${links}</head>`
+  const tags = scripts.map((src) => `<script src="${src}" defer></script>`).join('');
+  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8">${VIEWPORT_META}${links}${tags}</head>`
     + `<body><main id="${ROOT_ID}"></main></body></html>`;
 }
 
@@ -127,7 +129,7 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow }, se
   await page.setViewport(DEVICES[device]);
   await page.emulateTimezone('Europe/Berlin');
   await page.setRequestInterception(true);
-  /** Answers instead of the server, keyed `METHOD pathname`. @type {Map<string, { status: number, body: unknown }>} */
+  /** Answers instead of the server, keyed `METHOD pathname`; `script`: the body is a module. @type {Map<string, { status: number, body: unknown, script?: boolean }>} */
   const stubs = new Map();
   page.on('request', (req) => {
     const path = new URL(req.url()).pathname;
@@ -135,7 +137,8 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow }, se
     const key = `${req.method()} ${path}`;
     const stubbed = stubs.get(key);
     if (stubbed) {
-      req.respond({ status: stubbed.status, contentType: 'application/json', body: JSON.stringify(stubbed.body) });
+      if (stubbed.script) req.respond({ status: stubbed.status, contentType: 'text/javascript', body: String(stubbed.body) });
+      else req.respond({ status: stubbed.status, contentType: 'application/json', body: JSON.stringify(stubbed.body) });
       return;
     }
     req.continue();
@@ -156,15 +159,16 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow }, se
 /**
  * Opens the one page the cases share.
  * @param {{ baseUrl: string, context: import('puppeteer').BrowserContext, cookies?: any[], touched?: boolean }} harness from startHarness()
- * @param {{ locale?: string, styles?: string[], device?: keyof typeof DEVICES, signedIn?: boolean, frozenNow?: number | null }} [opts]
+ * @param {{ locale?: string, styles?: string[], scripts?: string[], device?: keyof typeof DEVICES, signedIn?: boolean, frozenNow?: number | null }} [opts]
+ *   `scripts`: classic scripts of the document, in this order (the icons: /lucide.min.js);
  *   `frozenNow`: pin clock, chance and Intl locale before any script runs (test:page-golden)
  */
-export async function openComponentPage(harness, { locale = 'en', styles = [], device = 'desktop', signedIn = true, frozenNow = null } = {}) {
+export async function openComponentPage(harness, { locale = 'en', styles = [], scripts = [], device = 'desktop', signedIn = true, frozenNow = null } = {}) {
   const csp = (await fetch(`${harness.baseUrl}/`)).headers.get('content-security-policy');
   if (!csp) throw new Error('the server sent no Content-Security-Policy - the harness would test without it');
   const { page, stubs, errors } = await openBarePage(harness, { locale, device, signedIn, frozenNow }, (req, path) => {
     if (path !== PAGE_PATH) return false;
-    req.respond({ status: 200, contentType: 'text/html', headers: { 'Content-Security-Policy': csp }, body: pageHtml(locale, styles) });
+    req.respond({ status: 200, contentType: 'text/html', headers: { 'Content-Security-Policy': csp }, body: pageHtml(locale, styles, scripts) });
     return true;
   });
   await page.goto(`${harness.baseUrl}${PAGE_PATH}`, { waitUntil: 'domcontentloaded' });
@@ -182,6 +186,16 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], d
      */
     stub(method, pathname, body, status = 200) {
       stubs.set(`${method} ${pathname}`, { status, body });
+    },
+
+    /**
+     * Serves `source` as the script at `pathname` until `clear()`, as the server serves
+     * the asset of an extension module. The browser keeps a module it has loaded: a case
+     * takes an address of its own.
+     * @param {string} pathname e.g. '/api/v1/modules/assets/x/settings.js' @param {string} source
+     */
+    stubScript(pathname, source) {
+      stubs.set(`GET ${pathname}`, { status: 200, body: source, script: true });
     },
 
     /** Errors the page reported since the last `takeErrors()`. */

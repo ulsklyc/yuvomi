@@ -22,7 +22,7 @@ import { hashPassword, normalizePassword, verifyPassword } from '../../utils/pas
 import { getSupportedLocales, isSupportedLocale, resolveHouseholdLocale } from '../../utils/i18n.js';
 import { isValidTimeZone } from '../../utils/timezone.js';
 import { LEGACY_SESSION_COOKIE, SESSION_COOKIE } from '../session.ts';
-import { TWO_FACTOR_WINDOW_MS } from '../limits.ts';
+import { TWO_FACTOR_WINDOW_MS, type AccountLimits } from '../limits.ts';
 import {
   avatarColors, canSignIn, invalidateUserSessions, isPasswordLoginEnabled, isSplitExpenseGuest, publicUser,
   syncFamilyMemberArtifacts, USER_PUBLIC_COLUMNS,
@@ -35,13 +35,13 @@ type Middleware = (req: any, res: any, next: (err?: unknown) => void) => void;
 type TargetRouter = any;
 
 /** Registriert `POST /login` (hinter den Passkey-Routen, vor dem Reset). */
-export function buildLoginRoute(targetRouter: TargetRouter, { loginLimiter }: { loginLimiter: Middleware }) {
+export function buildLoginRoute(targetRouter: TargetRouter, { loginLimiter, accountLimits }: { loginLimiter: Middleware, accountLimits: AccountLimits }) {
   /**
    * POST /api/v1/auth/login
    * Body: { username: string, password: string }
    * Response: { user: { id, username, display_name, avatar_color, role, family_role } }
    */
-  targetRouter.post('/login', loginLimiter, validateRequest(), async (req: any, res: any) => {
+  targetRouter.post('/login', loginLimiter, validateRequest(), accountLimits.signInPassword, async (req: any, res: any) => {
     const { username, password } = req.body;
 
     if (!username || !password) {
@@ -99,6 +99,8 @@ export function buildLoginRoute(targetRouter: TargetRouter, { loginLimiter }: { 
       log.warn('Login failed', { ip: req.ip, username, reason: 'password_changed_during_sign_in' });
       return res.status(401).json({ error: 'Invalid credentials.', code: 401 });
     }
+    // Only the counter of passwords: with a second factor, the codes go on counting.
+    accountLimits.clearSignInPassword(username);
 
     if (!canSignIn(db.get(), user.id)) {
       log.warn('Login blocked: this account cannot sign in', { ip: req.ip, username });

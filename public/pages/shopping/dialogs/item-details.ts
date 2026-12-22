@@ -5,13 +5,13 @@
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { readRowHtml } from '/utils/read-row.js';
 import { openModal, closeModal, captureModalContext, reportFieldError } from '/components/modal.js';
 import { categoryLabel } from '/utils/shopping-categories.js';
-import { amountPlaceholder, centsToAmountInput, amountInputToCents } from '/utils/money.js';
-import { amountFieldError } from '/utils/amount-field.js';
+import { amountPlaceholder, centsToAmountInput, amountInputToCents } from '/utils/money.ts';
+import { amountFieldError } from '/utils/amount-field.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';

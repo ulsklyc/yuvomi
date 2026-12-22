@@ -20,7 +20,7 @@ import {
   SCALAR_OVERRIDE_FIELDS, runTransaction, normalizeScalar, sameScalar, orderedIds, canonicalIds,
   canonicalOffsets, assignmentIds, assignmentPrimary, loadProjectedEvent, sameNumberSet,
 } from './core.js';
-import { loadSeriesForMutation } from './read.js';
+import { assertSlotChildVisible, loadSeriesForMutation } from './read.js';
 
 export function assertValidEffectiveInterval(values) {
   if (!values.end_datetime) return;
@@ -478,6 +478,7 @@ function loadOverrideSlot(database, seriesId, recurrenceId, actorId, isAdmin) {
   const forms = slotKeyForms(master, base, slotZone);
   assertOccurrenceSlotCanBeMutated(database, master.id, forms);
   const existing = findSlotChild(database, master.id, forms);
+  assertSlotChildVisible(database, existing, actorId);
   const current = existing ? resolveOccurrence(database, existing, master) : base;
   const existingFields = existing ? parseOverrideFields(existing.overridden_fields) : [];
   return { master, base, forms, existing, current, existingFields };

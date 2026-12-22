@@ -35,9 +35,3 @@ rules:
       # reusable workflow of this repository called by its local path; both name the same
       # file at this commit.
       - ci.yml
-
-  dependabot-cooldown:
-    ignore:
-      # No cooldown is configured, so updates come as soon as they are published. A
-      # cooldown changes when updates arrive; that is the maintainer's call.
-      - dependabot.yml

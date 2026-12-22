@@ -1,5 +1,5 @@
 /**
- * Modul: Der EINE Farbwaehler (public/utils/color-picker.js, Critique R24 E6)
+ * Modul: Der EINE Farbwaehler (public/utils/color-picker.ts, Critique R24 E6)
  * Zweck: Markup und Verdrahtung des geteilten Bausteins - Familientoene als
  *        radiogroup, "Eigene" dahinter, eine Farbe ausserhalb der Reihe als
  *        eigener, gewaehlter Swatch (nie still ersetzt), das Wertfeld traegt
@@ -15,9 +15,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 
-const { colorPickerHtml, familyColorOptions, wireColorPicker, setColorPickerValue, colorPickerValue, sameColor } = await import('../public/utils/color-picker.js');
-const { USER_COLORS } = await import('../public/utils/color.js');
-const SRC = readFileSync(new URL('../public/utils/color-picker.js', import.meta.url), 'utf8');
+const { colorPickerHtml, familyColorOptions, wireColorPicker, setColorPickerValue, colorPickerValue, sameColor } = await import('../public/utils/color-picker.ts');
+const { USER_COLORS } = await import('../public/utils/color.ts');
+const SRC = readFileSync(new URL('../public/utils/color-picker.ts', import.meta.url), 'utf8');
 const LAYOUT = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
 
 /**
@@ -189,7 +189,7 @@ test('Verdrahtung: Tipp waehlt, schreibt das Wertfeld und meldet input + change'
   assert.equal(f.swatches[0].getAttribute('aria-checked'), 'false');
   assert.equal(f.swatches[2].getAttribute('tabindex'), '0');
   assert.equal(f.swatches[0].getAttribute('tabindex'), '-1');
-  assert.equal(colorPickerValue(f.picker), '#333333');
+  assert.equal(colorPickerValue(/** @type {HTMLElement} */ (/** @type {unknown} */ (f.picker))), '#333333');
   // Ein zweiter Aufruf verdrahtet nicht doppelt.
   const before = f.listeners.click;
   wireColorPicker(f.picker);

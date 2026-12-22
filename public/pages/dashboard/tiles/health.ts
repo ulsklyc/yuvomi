@@ -2,13 +2,14 @@ import { html, nothing } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { moduleAccess } from '/permissions.js';
 import { t } from '/i18n.js';
-import { relativeDateLabel } from '/utils/day-label.js';
+import { relativeDateLabel } from '/utils/day-label.ts';
 import { PHASE, predictCycle } from '/shared/health-cycle.js';
 import { NUTRIENTS, nutrientProgress } from '/utils/health-nutrition.js';
-import { fastingClockSwitchHtml, finishFasting, startFasting, fastingError, startFastingClock } from '/components/fasting-controls.js';
+import { fastingClockSwitchHtml, finishFasting, startFasting, fastingError, startFastingClock } from '/components/fasting-controls.ts';
+import type { FastingAnchor, FastingSettings } from '/components/fasting-controls.ts';
 import { refocusAfterRender } from '/components/modal.js';
-import { TILE_GEOMETRY } from '/utils/dashboard-widgets.js';
-import { cardEmptyRowHtml } from '/utils/empty-state.js';
+import { TILE_GEOMETRY } from '/utils/dashboard-widgets.ts';
+import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { TILE_PARTS, emptySpan, tileColumns, tileSpan } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmpty, widgetHeader } from '../tile-parts.ts';
 import { foreign } from '../markup.ts';
@@ -39,9 +40,9 @@ interface CyclePrediction {
 }
 
 export interface FastingData {
-  active?: object;
-  lastCompleted?: object;
-  settings?: object;
+  active?: FastingAnchor & { id: number, revision?: number };
+  lastCompleted?: FastingAnchor;
+  settings?: FastingSettings;
 }
 
 export interface NutritionData {
@@ -264,7 +265,7 @@ export function wireFastingWidget(container: HTMLElement, refresh: () => unknown
       if (root.isConnected) root.querySelector('[data-fasting-widget-error]')!.textContent = fastingError(error);
     } finally { button.disabled = false; }
   }, { signal });
-  return startFastingClock(root, fasting.active, fasting.lastCompleted, fasting.settings, { refresh });
+  return startFastingClock(root as HTMLElement, fasting.active, fasting.lastCompleted, fasting.settings, { refresh });
 }
 
 // --------------------------------------------------------

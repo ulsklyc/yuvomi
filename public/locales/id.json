@@ -1606,6 +1606,7 @@
         "intervalMonthly": "Bulanan",
         "intervalWeekly": "Mingguan",
         "intervalYearly": "Tahunan",
+        "seriesEndDateLabel": "Berakhir pada (opsional)",
         "confirmFirstLabel": "Catat hanya setelah dikonfirmasi",
         "confirmFirstHint": "Setiap transaksi yang dibuat menunggu konfirmasi Anda. Sampai saat itu ia tampil di daftar tetapi tidak dihitung dalam total mana pun - jumlah dan tanggal dapat disesuaikan saat konfirmasi.",
         "confirmFirstHintSingle": "Entri ini menunggu konfirmasimu. Sampai saat itu entri tampil di daftar, tetapi tidak dihitung dalam total apa pun - jumlah dan tanggal bisa kamu sesuaikan saat mengonfirmasi.",
@@ -3696,6 +3697,8 @@
         "memberErrorGone": "Anggota ini sudah tidak ada.",
         "memberErrorSsoEmailRequired": "Akun khusus SSO memerlukan alamat email agar masuk pertama lewat SSO dapat menemukannya.",
         "memberErrorSsoEmailAmbiguous": "Anggota lain sudah memakai alamat email ini. SSO tidak dapat membedakan akun-akun tersebut.",
+        "backupSchedulerFailedPushTitle": "Pencadangan gagal",
+        "backupSchedulerFailedPushBody": "Pencadangan otomatis tidak berjalan. Buka {{path}} untuk melihat alasannya.",
         "twoFactorAlreadyEnabled": "Autentikasi dua faktor sudah aktif. Muat ulang halaman untuk melihat status terkini.",
         "twoFactorSetupExpired": "Penyiapan sudah kedaluwarsa. Batalkan dan mulai lagi.",
         "oidcLinkErrorNotConfigured": "SSO tidak lagi disiapkan di server ini.",
@@ -3709,6 +3712,7 @@
         "icsErrorPrivateAddress": "Alamat ini berada di jaringan pribadi dan demi keamanan tidak diambil. Gunakan alamat yang dapat diakses publik.",
         "icsErrorHttpStatus": "Alamat tidak memberikan kalender (respons {{status}}). Periksa alamatnya atau coba lagi nanti.",
         "icsErrorTooLarge": "Kalender di alamat ini lebih besar dari {{limit_mb}} MB dan tidak dapat diambil.",
+        "icsErrorTooManyEvents": "Kalender berisi terlalu banyak acara atau pengulangan dan tidak diimpor.",
         "backupRestoreErrorFileEmpty": "File yang dipilih kosong. Pilih file cadangan yang diunduh Yuvomi. Tidak ada yang diubah di sini.",
         "backupRestoreErrorNotYuvomi": "File ini adalah database, tetapi bukan milik Yuvomi. Pilih file cadangan yang diunduh Yuvomi. Tidak ada yang diubah di sini.",
         "backupRestoreErrorNewerVersion": "Cadangan ini berasal dari versi Yuvomi yang lebih baru. Perbarui Yuvomi terlebih dahulu, lalu pulihkan. Tidak ada yang diubah di sini.",
@@ -3723,7 +3727,9 @@
         "remoteErrorStatus": "Server menjawab dengan status {{status}}.",
         "remoteErrorUnreachable": "Server tidak dapat dijangkau. Periksa alamat dan apakah server sedang berjalan.",
         "remoteErrorFailed": "Permintaan ke server gagal.",
-        "caldavErrorAccountChanged": "Akun baru saja diubah di tempat lain. Silakan simpan lagi."
+        "caldavErrorAccountChanged": "Akun baru saja diubah di tempat lain. Silakan simpan lagi.",
+        "caldavErrorAccountGone": "Akun CalDAV ini sudah tidak ada.",
+        "outlookErrorAccountGone": "Akun Outlook ini sudah tidak ada."
     },
     "login": {
         "tagline": "Selamat datang kembali. Rumah Anda dalam satu tempat.",
@@ -3760,7 +3766,8 @@
         "ssoOnlyHint": "Masuk ke rumah tangga ini hanya melalui SSO.",
         "guestPasswordLogin": "Masuk tamu dengan kata sandi",
         "accountCannotSignIn": "Akun ini tidak dapat masuk. Silakan hubungi administrator rumah tangga Anda.",
-        "invalidCredentialsAskAdmin": "Kredensial tidak valid. Lupa kata sandi? Administrator rumah tangga Anda dapat menetapkan yang baru."
+        "invalidCredentialsAskAdmin": "Kredensial tidak valid. Lupa kata sandi? Administrator rumah tangga Anda dapat menetapkan yang baru.",
+        "pairWallTablet": "Pasangkan perangkat ini sebagai tablet dinding"
     },
     "setup": {
         "title": "Selamat datang di Yuvomi",
@@ -3969,6 +3976,8 @@
         "titlePlaceholder": "mis. Pasta Carbonara",
         "notesLabel": "Catatan",
         "notesPlaceholder": "Opsional…",
+        "preparationLabel": "Cara membuat",
+        "preparationPlaceholder": "Satu langkah per baris",
         "urlLabel": "Tautan resep",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Bahan",

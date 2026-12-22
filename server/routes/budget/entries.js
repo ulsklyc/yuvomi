@@ -317,11 +317,13 @@ router.get('/', validateRequest(), (req, res) => {
            p.loan_id AS loan_id,
            p.installment_number AS loan_installment_number,
            l.title AS loan_title,
-           l.borrower AS loan_borrower
+           l.borrower AS loan_borrower,
+           s.end_date AS series_end_date
     FROM budget_entries b
     LEFT JOIN users u ON u.id = b.created_by
     LEFT JOIN budget_loan_payments p ON p.budget_entry_id = b.id
     LEFT JOIN budget_loans l ON l.id = p.loan_id
+    LEFT JOIN budget_series s ON s.anchor_id = b.id
   `;
   const params = [];
 
@@ -421,11 +423,13 @@ function searchEntries(req, res) {
            p.loan_id AS loan_id,
            p.installment_number AS loan_installment_number,
            l.title AS loan_title,
-           l.borrower AS loan_borrower
+           l.borrower AS loan_borrower,
+           s.end_date AS series_end_date
     FROM budget_entries b
     LEFT JOIN users u ON u.id = b.created_by
     LEFT JOIN budget_loan_payments p ON p.budget_entry_id = b.id
     LEFT JOIN budget_loans l ON l.id = p.loan_id
+    LEFT JOIN budget_series s ON s.anchor_id = b.id
     WHERE 1 = 1
   `;
   const params = [];
@@ -469,6 +473,10 @@ router.post('/', validateRequest(), (req, res) => {
     const vCount = req.body.recurrence_interval_count !== undefined
       ? intervalCountCheck(req.body.recurrence_interval_count)
       : { value: 1, error: null };
+    const endDateRaw = req.body.end_date;
+    const vEndDate = (endDateRaw !== undefined && endDateRaw !== null && endDateRaw !== '')
+      ? validateDate(endDateRaw, 'end_date', true)
+      : { value: null, error: null };
     const errors  = [
       ...refusals('entry_title_invalid', [vTitle]),
       ...refusals('entry_amount_invalid', [vAmount]),
@@ -476,8 +484,12 @@ router.post('/', validateRequest(), (req, res) => {
       ...refusals('entry_date_invalid', [vDate]),
       ...refusals('entry_recurrence_invalid', [vRrule, vInterval]),
       ...refusals('entry_interval_count_invalid', [vCount]),
+      ...refusals('entry_end_date_invalid', [vEndDate]),
     ];
     if (errors.length) return refuse(res, errors);
+    if (req.body.is_recurring && vEndDate.value && vDate.value && vEndDate.value < vDate.value) {
+      return refuse(res, [refusal('series_end_before_start', "The end date can't be before the start date.")]);
+    }
     const subcategory = validateSubcategory(vCat.value, req.body.subcategory);
     if (subcategory === null) {
       return refuse(res, [refusal('entry_subcategory_invalid', 'Invalid subcategory.')]);
@@ -548,7 +560,13 @@ router.post('/', validateRequest(), (req, res) => {
     replaceResponsibles(result.lastInsertRowid, req.body.responsible_user_ids);
     // Eine neue Serie ist ihre eigene Vorlage (#1035): die Werte legt der
     // Trigger aus v228 an, die Zustaendigen kommen erst hier dazu.
-    if (isRecurring) seedSeriesResponsibles(result.lastInsertRowid);
+    if (isRecurring) {
+      seedSeriesResponsibles(result.lastInsertRowid);
+      if (vEndDate.value) {
+        db.get().prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ?')
+          .run(vEndDate.value, result.lastInsertRowid);
+      }
+    }
 
     const entry = entryWithLoanMeta(result.lastInsertRowid);
 
@@ -559,6 +577,64 @@ router.post('/', validateRequest(), (req, res) => {
     throw err;
   }
 });
+
+/**
+ * Wird die Bestaetigung einer Serie umgeschaltet, ziehen die Vorkommen ab heute
+ * mit; bestaetigte bleiben gebucht (#1742). Bliebe beim Einschalten alles
+ * gebucht stehen, gaelte jedes erzeugte Vorkommen danach als bestaetigt.
+ * @param {any} database
+ * @param {any} anchor  der Anker VOR der Aenderung
+ * @param {number} confirm  der neue Schalter
+ */
+function applySeriesConfirm(database, anchor, confirm) {
+  if (confirm === anchor.recurrence_confirm) return;
+  database.prepare(`
+    UPDATE budget_entries SET is_pending = ?
+     WHERE recurrence_parent_id = ? AND date >= ? AND (is_pending = 1 OR ? = 0)
+  `).run(confirm, anchor.id, todayKey(database), anchor.recurrence_confirm);
+}
+
+/**
+ * Die bestaetigten Vorkommen ab heute: gebucht, also behalten sie alles, auch
+ * ihre Zustaendigen (#1742). VOR einer Aenderung lesen - danach ist
+ * `is_pending` beim Ausschalten der Bestaetigung ueberschrieben.
+ * @param {any} database
+ * @param {any} anchor
+ * @returns {Set<number>}
+ */
+function confirmedOccurrenceIds(database, anchor) {
+  if (!anchor.recurrence_confirm) return new Set();
+  return new Set(database.prepare(
+    `SELECT e.id FROM budget_entries e WHERE e.recurrence_parent_id = ? AND e.date >= ?${bookedOnly('e')}`
+  ).pluck().all(anchor.id, todayKey(database)));
+}
+
+/**
+ * Das Enddatum einer Serie setzen oder loeschen (#1742): in die Definition, und
+ * was nach dem Ende liegt und noch nicht gebucht ist, faellt weg: ausstehende
+ * Vorkommen (is_pending = 1) jeden Datums und die uebrigen ab heute. In einer
+ * Serie mit Bestaetigung heisst "nicht ausstehend" bestaetigt, dahinter steht
+ * eine Zahlung - solche Zeilen bleiben immer, wie alles vor heute Gebuchte.
+ * Eine beendete Serie hat keine Definition - dann geschieht nichts. Auch ein
+ * unveraendert mitgeschicktes Ende raeumt nicht erneut auf: ein Vorkommen kann
+ * inzwischen einzeln dahinter verschoben worden sein.
+ *
+ * VOR freezeSeriesPast() aufrufen: es kappt am gespeicherten Ende und buchte
+ * mit dem alten Vorkommen nach dem neuen.
+ * @param {any} database
+ * @param {number} anchorId
+ * @param {string|null} endDate  YYYY-MM-DD; null loescht das Enddatum
+ */
+function applySeriesEnd(database, anchorId, endDate) {
+  const { changes } = database.prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ? AND end_date IS NOT ?')
+    .run(endDate, anchorId, endDate);
+  if (!changes || !endDate) return;
+  database.prepare(`
+    DELETE FROM budget_entries
+     WHERE recurrence_parent_id = ? AND date > ? AND (is_pending = 1 OR (date >= ?
+       AND NOT EXISTS (SELECT 1 FROM budget_entries a WHERE a.id = ? AND a.recurrence_confirm = 1)))
+  `).run(anchorId, endDate, todayKey(database), anchorId);
+}
 
 /**
  * PUT /api/v1/budget/:id/series
@@ -605,6 +681,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   if (req.body.recurrence_interval !== undefined) checks.push(['entry_recurrence_invalid', oneOf(req.body.recurrence_interval, RECURRENCE_INTERVAL_KEYS, 'Interval')]);
   if (req.body.recurrence_interval_count !== undefined) checks.push(['entry_interval_count_invalid', intervalCountCheck(req.body.recurrence_interval_count)]);
   if (req.body.start_date !== undefined) checks.push(['entry_start_date_invalid', validateDate(req.body.start_date, 'start_date', true)]);
+  if (req.body.end_date !== undefined && req.body.end_date !== null && req.body.end_date !== '') checks.push(['entry_end_date_invalid', validateDate(req.body.end_date, 'end_date', true)]);
   const errors = checks.flatMap(([reason, result]) => refusals(reason, [result]));
   if (errors.length) return refuse(res, errors);
   // EINE SERIEN-AENDERUNG BEENDET DIE SERIE NICHT (#1546).
@@ -738,6 +815,23 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   const currentStart = series?.start_date ?? parent.date;
   const finalStart   = req.body.start_date !== undefined ? req.body.start_date : currentStart;
   const startChanged = finalStart !== currentStart;
+  // end_date: undefined → keep existing; null/'' → clear; date string → set.
+  const endDateProvided = req.body.end_date !== undefined;
+  const finalEndDate = endDateProvided
+    ? (req.body.end_date || null)
+    : (series?.end_date ?? null);
+  // Geprueft gegen `finalEndDate`, nicht nur bei `endDateProvided`: ein
+  // Anfrage, die bloss `start_date` nach hinten schiebt, laesst das
+  // gespeicherte Enddatum unberuehrt - trifft der neue Starttag es aber,
+  // muss das genauso ablehnen wie ein zu frueh gesetztes Enddatum selbst
+  // (Review-Befund zu #1742). Eigener Grund `series_end_before_start`
+  // statt `series_start_too_early`: der Dialog zeigte sonst "the start day
+  // cannot lie in a month before the first entry" am Startfeld, wenn der
+  // eigentliche Fehler das Enddatum ist - der eigene Grund zeigt am
+  // Endfeld (#bm-end-date) die richtige Meldung.
+  if (finalEndDate && finalEndDate < finalStart) {
+    return refuse(res, [refusal('series_end_before_start', "The end date can't be before the start date.")]);
+  }
   // NICHT VOR DEN MONAT DER GEBUCHTEN ERSTEN BUCHUNG. Der Monatsaufruf laesst
   // nur den Monat des Starttags aus - er gehoert der ersten Buchung. Laege
   // der Starttag einen Monat frueher, entstuende in ihrem Monat ein zweites
@@ -761,13 +855,17 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     || finalRecurring !== parent.is_recurring
     || startChanged;
 
+  const confirmedIds = confirmedOccurrenceIds(db.get(), parent);
+
   withTx(db.get(), () => {
     // 0. DIE VERGANGENHEIT EINFRIEREN, solange das alte Raster noch gilt
     //    (Entscheidung in #1585). Ab Schritt 4 entsteht vor heute nichts mehr
     //    (grid_from); ein Monat, der nie aufgeschlagen wurde, bekommt seine
     //    Vorkommen deshalb jetzt - auf dem alten Raster, mit den Werten der
     //    Definition vor dieser Aenderung. Ohne Definition (beendete Serie,
-    //    die hier neu beginnt) gibt es kein altes Raster.
+    //    die hier neu beginnt) gibt es kein altes Raster. Ein neues Enddatum
+    //    gilt schon dafuer (siehe applySeriesEnd).
+    if (endDateProvided && series) applySeriesEnd(db.get(), parentId, finalEndDate);
     if (rhythmChanged && series) freezeSeriesPast(db.get(), parentId, cutoffDate);
 
     // 1. Der Anker: Rhythmus und Serienschalter immer - sie haben nur eine
@@ -786,6 +884,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
       WHERE id = ?
     `).run(finalRecurring, finalRrule, finalInterval, finalCount, finalVirtual,
            finalConfirm, nextVisibility, parentId);
+    if (endDateProvided && !series) applySeriesEnd(db.get(), parentId, finalEndDate);
 
     // 2. Seine WERTE nur, wenn er noch nicht gebucht ist - und mit ihnen
     //    sein Datum, wenn der Starttag sich aendert (#1545).
@@ -819,7 +918,8 @@ router.put('/:id/series', validateRequest(), (req, res) => {
         updated_at  = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
       WHERE anchor_id = ?
     `).run(finalTitle, storeAmount, finalFull, finalCategory, finalSubcat, nextVisibility,
-           accountProvided ? 1 : 0, accountValue, finalStart, parentId);
+           accountProvided ? 1 : 0, accountValue, finalStart,
+           parentId);
 
     // 4. Die vorhandenen Instanzen ab heute.
     //
@@ -857,6 +957,9 @@ router.put('/:id/series', validateRequest(), (req, res) => {
       // nicht mitgesendetes Feld lässt die Zuordnung in Ruhe. Eine virtuelle
       // Serie gibt ihr Konto nicht weiter - ihre Instanzen sind Planwerte,
       // und `generateRecurringInstances` hält es genauso.
+      // Ein bestaetigtes Vorkommen ist gebucht wie eins vor heute und bleibt,
+      // wie es ist: zurueck auf ausstehend gesetzt verloere es seinen Betrag,
+      // und das naechste Enddatum loeschte es (#1742).
       db.get().prepare(`
         UPDATE budget_entries SET
           title       = ?,
@@ -865,11 +968,11 @@ router.put('/:id/series', validateRequest(), (req, res) => {
           subcategory = ?,
           is_pending  = ?,
           account_id  = CASE WHEN ? = 1 THEN ? ELSE account_id END
-        WHERE recurrence_parent_id = ? AND date >= ?
+        WHERE recurrence_parent_id = ? AND date >= ? AND (is_pending = 1 OR ? = 0)
       `).run(finalTitle, storeAmount, finalCategory, finalSubcat,
              finalConfirm ? 1 : 0,
              accountProvided ? 1 : 0, finalVirtual ? null : accountValue,
-             parentId, cutoffDate);
+             parentId, cutoffDate, parent.recurrence_confirm);
     }
 
     // 5. Sichtbarkeit: jede Instanz, ohne Schnitt (siehe nextVisibility).
@@ -906,13 +1009,13 @@ router.put('/:id/series', validateRequest(), (req, res) => {
       const future = db.get().prepare(
         'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?'
       ).all(parentId, cutoffDate);
-      for (const row of future) replaceResponsibles(row.id, req.body.responsible_user_ids);
+      for (const row of future) if (!confirmedIds.has(row.id)) replaceResponsibles(row.id, req.body.responsible_user_ids);
     });
   }
 
   const updated = entryWithLoanMeta(parentId);
   const definition = db.get().prepare(`
-    SELECT title, amount, full_amount, category, subcategory, account_id, visibility, start_date
+    SELECT title, amount, full_amount, category, subcategory, account_id, visibility, start_date, end_date
       FROM budget_series WHERE anchor_id = ?
   `).get(parentId) ?? null;
   res.json({ data: {
@@ -951,6 +1054,30 @@ router.delete('/:id/series', validateRequest(), (req, res) => {
 });
 
 /**
+ * Validates an edit to one half of a transfer pair: recurrence, amount,
+ * category and account changes must keep the transfer's own invariants
+ * (opposite legs, matching currency, active accounts). Returns a refusal
+ * array, or null when the edit is fine.
+ * @param {any} req
+ * @param {any} entry
+ * @param {any} database
+ */
+function validateTransferPairEdit(req, entry, database) {
+  const partner = transferPair(database, entry);
+  const recurrenceFields = ['is_recurring', 'recurrence_interval', 'recurrence_interval_count', 'recurrence_virtual', 'recurrence_confirm', 'recurrence_rule'];
+  if (recurrenceFields.some((key) => req.body[key] !== undefined && req.body[key] !== entry[key])) return [refusal('transfer_series_required', 'Change transfer recurrence through the paired series.')];
+  if (req.body.amount !== undefined && !(Number(req.body.amount) * entry.amount > 0)) return [refusal('entry_amount_invalid', 'A transfer must retain its direction and a nonzero amount.')];
+  if (req.body.category !== undefined && !database.prepare('SELECT 1 FROM budget_categories WHERE key = ? AND type = ?').get(req.body.category, entry.amount > 0 ? 'income' : 'expense')) return [refusal('entry_category_invalid', 'Invalid transfer category.')];
+  if (req.body.account_id !== undefined && (!req.body.account_id || Number(req.body.account_id) === partner.account_id)) return [refusal('entry_account_invalid', 'Choose two different accounts.')];
+  const accountRef = validateAccountRef(req.body.account_id ?? entry.account_id, budgetFilter(req, 'e', { scoped: false }));
+  if (accountRef.error) return [refusal('entry_account_invalid', accountRef.error)];
+  if (accountRef.value !== entry.account_id && isArchivedBudgetAccount(accountRef.value)) return [refusal('transfer_account_archived', 'Choose active accounts for a transfer.')];
+  if (accountRef.value !== entry.account_id && !transferCurrenciesMatch(accountRef.value, partner.account_id)) return [refusal('transfer_currency_mismatch', 'Transfer accounts must use the same currency.')];
+  if (req.body.amount !== undefined && Number(req.body.amount) !== entry.amount && !transferAmountFitsCurrency(req.body.amount, accountRef.value)) return [refusal('entry_amount_invalid', 'Amount must match the account currency precision.')];
+  return null;
+}
+
+/**
  * PUT /api/v1/budget/:id
  * Eintrag bearbeiten.
  * Body: alle Felder optional
@@ -966,17 +1093,8 @@ router.put('/:id', validateRequest(), (req, res) => {
 
     if (req.body.transfer_entry_id !== undefined) return refuse(res, [refusal('transfer_invalid', 'transfer_entry_id is read-only.')]);
     if (entry.transfer_entry_id) {
-      const partner = transferPair(database, entry);
-      const recurrenceFields = ['is_recurring', 'recurrence_interval', 'recurrence_interval_count', 'recurrence_virtual', 'recurrence_confirm', 'recurrence_rule'];
-      if (recurrenceFields.some((key) => req.body[key] !== undefined && req.body[key] !== entry[key])) return refuse(res, [refusal('transfer_series_required', 'Change transfer recurrence through the paired series.')]);
-      if (req.body.amount !== undefined && !(Number(req.body.amount) * entry.amount > 0)) return refuse(res, [refusal('entry_amount_invalid', 'A transfer must retain its direction and a nonzero amount.')]);
-      if (req.body.category !== undefined && !database.prepare('SELECT 1 FROM budget_categories WHERE key = ? AND type = ?').get(req.body.category, entry.amount > 0 ? 'income' : 'expense')) return refuse(res, [refusal('entry_category_invalid', 'Invalid transfer category.')]);
-      if (req.body.account_id !== undefined && (!req.body.account_id || Number(req.body.account_id) === partner.account_id)) return refuse(res, [refusal('entry_account_invalid', 'Choose two different accounts.')]);
-      const accountRef = validateAccountRef(req.body.account_id ?? entry.account_id, budgetFilter(req, 'e', { scoped: false }));
-      if (accountRef.error) return refuse(res, [refusal('entry_account_invalid', accountRef.error)]);
-      if (accountRef.value !== entry.account_id && isArchivedBudgetAccount(accountRef.value)) return refuse(res, [refusal('transfer_account_archived', 'Choose active accounts for a transfer.')]);
-      if (accountRef.value !== entry.account_id && !transferCurrenciesMatch(accountRef.value, partner.account_id)) return refuse(res, [refusal('transfer_currency_mismatch', 'Transfer accounts must use the same currency.')]);
-      if (req.body.amount !== undefined && Number(req.body.amount) !== entry.amount && !transferAmountFitsCurrency(req.body.amount, accountRef.value)) return refuse(res, [refusal('entry_amount_invalid', 'Amount must match the account currency precision.')]);
+      const transferErrors = validateTransferPairEdit(req, entry, database);
+      if (transferErrors) return refuse(res, transferErrors);
     }
     const checks = [];
     if (req.body.title    !== undefined) checks.push(['entry_title_invalid', str(req.body.title,    'Title',  { max: MAX_TITLE, required: false })]);
@@ -986,6 +1104,13 @@ router.put('/:id', validateRequest(), (req, res) => {
     if (req.body.recurrence_rule !== undefined) checks.push(['entry_recurrence_invalid', rrule(req.body.recurrence_rule, 'recurrence_rule')]);
     if (req.body.recurrence_interval !== undefined) checks.push(['entry_recurrence_invalid', oneOf(req.body.recurrence_interval, RECURRENCE_INTERVAL_KEYS, 'Interval')]);
     if (req.body.recurrence_interval_count !== undefined) checks.push(['entry_interval_count_invalid', intervalCountCheck(req.body.recurrence_interval_count)]);
+    // end_date: nur Format hier, die Reihenfolge gegen den Starttag folgt
+    // weiter unten, sobald der endgueltige Starttag der Serie feststeht.
+    const endDateRaw = req.body.end_date;
+    const vEndDate = (endDateRaw !== undefined && endDateRaw !== null && endDateRaw !== '')
+      ? validateDate(endDateRaw, 'end_date', true)
+      : { value: null, error: null };
+    if (endDateRaw !== undefined) checks.push(['entry_end_date_invalid', vEndDate]);
     const errors = checks.flatMap(([reason, result]) => refusals(reason, [result]));
     if (errors.length) return refuse(res, errors);
     // Neu nur Haushaltsmitglieder (#1207); wer schon zustaendig ist, bleibt es.
@@ -1108,7 +1233,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     // Raster stehen, und der Monatsaufruf legte die des neuen daneben.
     const finalRrule = recurrence_rule !== undefined ? (recurrence_rule || null) : entry.recurrence_rule;
     const runningSeries = entry.is_recurring && finalRecurring && entry.recurrence_parent_id == null
-      && database.prepare('SELECT 1 FROM budget_series WHERE anchor_id = ?').get(id);
+      && database.prepare('SELECT start_date FROM budget_series WHERE anchor_id = ?').get(id);
     const gridChanged = Boolean(runningSeries) && (
       finalInterval !== entry.recurrence_interval
       || finalCount !== entry.recurrence_interval_count
@@ -1116,7 +1241,25 @@ router.put('/:id', validateRequest(), (req, res) => {
       || finalRrule !== entry.recurrence_rule);
     const cutoffDate = gridChanged ? todayKey(database) : null;
 
+    // WIRD EINE EINZELBUCHUNG HIER ZUR SERIE (#1035), legt der Trigger aus
+    // v228 die Definition an, aber ohne `end_date` - die Spalte existiert nur
+    // an budget_series, nicht an budget_entries, und der Trigger kennt nur
+    // Spalten der Zeile, die ihn ausloest. Ein `end_date` im selben Request
+    // ginge damit stillschweigend verloren (Review-Befund zu #1742). Der
+    // Starttag der frischen Serie ist der Anker-Tag selbst (#1545,
+    // `seriesDatesInMonth()` liest bei NULL `start_date` genauso).
+    const becomingSeries = !entry.is_recurring && finalRecurring && entry.recurrence_parent_id == null;
+    // An einer laufenden Serie gilt das Enddatum wie der Rhythmus fuer die ganze
+    // Serie, und ihr Starttag steht in der Definition (#1545). Eine
+    // Ueberweisungsserie kennt kein Ende: hier traefe es nur eine Haelfte.
+    const endDateProvided = endDateRaw !== undefined && !entry.transfer_entry_id && Boolean(becomingSeries || runningSeries);
+    const seriesStart = (runningSeries && runningSeries.start_date) || (date ?? entry.date);
+    if (endDateProvided && vEndDate.value && vEndDate.value < seriesStart) {
+      return refuse(res, [refusal('series_end_before_start', "The end date can't be before the start date.")]);
+    }
+
     withTx(database, () => {
+      if (endDateProvided && runningSeries) applySeriesEnd(database, id, vEndDate.value);
       if (gridChanged) freezeSeriesPast(database, id, cutoffDate);
 
       database.prepare(`
@@ -1173,11 +1316,17 @@ router.put('/:id', validateRequest(), (req, res) => {
         refreshLoanStatus(linkedPayment.loan_id);
       }
 
+      if (runningSeries) applySeriesConfirm(database, entry, finalConfirm);
       if (gridChanged) {
         database.prepare('DELETE FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?')
           .run(id, cutoffDate);
         database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(cutoffDate, id);
       }
+
+      // Nach der UPDATE oben hat der v228-Trigger die Definition angelegt
+      // (siehe Kommentar vor `becomingSeries`) - end_date greift hier, nicht
+      // vorher, sonst gaebe es die Zeile noch nicht.
+      if (endDateProvided && becomingSeries) applySeriesEnd(database, id, vEndDate.value);
     });
 
     // Belege (#583): nur anfassen, wenn das Feld mitkommt. Ein PUT, das nur den

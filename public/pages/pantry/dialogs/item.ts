@@ -5,7 +5,7 @@
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
@@ -14,7 +14,7 @@ import { openModal as openSharedModal, closeModal as closeSharedModal, captureMo
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
-import { locationLabel } from '/utils/pantry-locations.js';
+import { locationLabel } from '/utils/pantry-locations.ts';
 import { PANTRY_UNITS, normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { pantryHooks, state } from '../state.ts';

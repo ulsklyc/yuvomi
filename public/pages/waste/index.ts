@@ -18,8 +18,8 @@
  */
 
 import { t } from '/i18n.js';
-import { mountLoadError } from '/utils/empty-state.js';
-import { createPageController } from '/utils/page-lifecycle.js';
+import { mountLoadError } from '/utils/empty-state.ts';
+import { createPageController } from '/utils/page-lifecycle.ts';
 import { state, resetState, wasteState, wasteHooks } from './state.ts';
 import { loadData } from './data.ts';
 import { renderUpcoming } from './views/upcoming.ts';

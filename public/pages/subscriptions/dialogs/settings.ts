@@ -8,8 +8,8 @@ import { closeModal, openModal, reportFieldError, reportFieldErrors, constraintE
 import { html } from 'lit-html';
 import { directive } from 'lit-html/directive.js';
 import { t } from '/i18n.js';
-import { amountPlaceholder, amountToInput, parseAmountInput } from '/utils/money.js';
-import { setAmountCurrency, amountFieldError } from '/utils/amount-field.js';
+import { amountPlaceholder, amountToInput, parseAmountInput } from '/utils/money.ts';
+import { setAmountCurrency, amountFieldError } from '/utils/amount-field.ts';
 import { ElementAttributes } from '/utils/lit-draw.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';
@@ -20,7 +20,7 @@ import { reportError } from '../errors.ts';
 import { comboboxMarkup, currencyItems, wireCombobox } from './fields.ts';
 
 class AmountInput extends ElementAttributes {
-  protected attributes([currency, value]: unknown[]) {
+  protected attributes([currency, value]: [string | null | undefined, unknown?]) {
     return {
       type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false',
       placeholder: amountPlaceholder(currency), value: amountToInput(value ?? '', currency),

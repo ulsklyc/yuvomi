@@ -1127,7 +1127,7 @@ test('R24: der Bereich schlaegt die vorhandenen Bereiche vor, ohne Dubletten in 
 // R24 (E2): die Kurzzeile "in jeder Breite" ist EIN Baustein mit der mobilen
 // Zeile, keine zweite Bauart fuer den Desktop.
 test('R24 E2: metricGlanceHtml({ everywhere }) zeigt die Kurzzeile in jeder Breite', async () => {
-  const { metricGlanceHtml } = await import('../public/utils/metric-glance.js');
+  const { metricGlanceHtml } = await import('../public/utils/metric-glance.ts');
   assert.match(metricGlanceHtml({ label: 'L', value: '1', everywhere: true }), /class="row-carrier budget-glance budget-glance--everywhere"/);
   assert.doesNotMatch(metricGlanceHtml({ id: 'x', controls: 'y', label: 'L', value: '1', everywhere: true }), /budget-glance--everywhere/,
     'mit Aufklapper nicht - es gaebe keine Karten, die er zeigt');

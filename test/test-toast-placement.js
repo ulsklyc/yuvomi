@@ -22,7 +22,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -30,6 +30,7 @@ import {
 } from '../public/utils/toast-placement.js';
 import { PERSISTENT_TOAST_SELECTOR } from '../public/utils/toast-surface.js';
 import { eachRule } from './css-rules.js';
+import { appSources } from './app-sources.js';
 
 const box = (top, left, width, height) => ({
   top, left, width, height, right: left + width, bottom: top + height,
@@ -339,17 +340,6 @@ const DIALOG_ROLE = /(?<!\[)role="dialog"|setAttribute\(\s*'role'\s*,\s*'dialog'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
-function walk(dir, out = []) {
-  for (const name of readdirSync(dir)) {
-    // toast-placement.js liest Rolle und Auszeichnung als Selektoren, es baut keinen Dialog.
-    if (name === 'vendor' || name === 'locales' || name === 'toast-placement.js') continue;
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) walk(path, out);
-    else if (/\.(js|ts)$/.test(name)) out.push(path);
-  }
-  return out;
-}
-
 /** Quelltext ohne Kommentare: ein Kommentar baut keinen Dialog und zeichnet nichts aus. */
 function code(file) {
   return readFileSync(join(ROOT, file), 'utf8')
@@ -389,7 +379,8 @@ function markedBars(section) {
 
 test('jeder Dialog der App steht im Register, mit dem Weg zu seinen Knoepfen', () => {
   const found = {};
-  for (const path of walk(join(ROOT, 'public'))) {
+  // toast-placement.js liest Rolle und Auszeichnung als Selektoren, es baut keinen Dialog.
+  for (const path of appSources().filter((f) => !f.endsWith('/toast-placement.js')).map((f) => join(ROOT, 'public', f))) {
     const file = relative(ROOT, path).split(sep).join('/');
     const count = dialogSections(code(file)).sections.length;
     if (count) found[file] = count;
@@ -421,7 +412,8 @@ test('jeder Dialog zeichnet genau die Leisten aus, die das Register nennt - nach
     });
   }
   // Und keine Auszeichnung ausserhalb des Registers.
-  for (const path of walk(join(ROOT, 'public'))) {
+  // toast-placement.js liest Rolle und Auszeichnung als Selektoren, es baut keinen Dialog.
+  for (const path of appSources().filter((f) => !f.endsWith('/toast-placement.js')).map((f) => join(ROOT, 'public', f))) {
     const file = relative(ROOT, path).split(sep).join('/');
     if (DIALOG_REGISTRY[file]) continue;
     assert.equal(countMarks(code(file)), 0, `${file}: traegt data-dialog-actions, baut aber keinen registrierten Dialog`);

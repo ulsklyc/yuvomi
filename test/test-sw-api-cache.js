@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import { renderServiceWorker } from '../scripts/build/service-worker.ts';
 import { createNavigateHarness, HARNESS_ROUTES } from './router-navigate-harness.js';
-import { createOfflineSession } from '../public/utils/offline-session.js';
+import { createOfflineSession } from '../public/utils/offline-session.ts';
 
 const TEST_BUILD_REVISION = 'sw-api-cache-test';
 // Wie der Build ihn schreibt (scripts/build/service-worker.ts): Version aus

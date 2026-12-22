@@ -3,7 +3,7 @@
  * Zweck: Welche Module im Blatt „Heute wichtig" sprechen, in welcher Form, und
  *        nach welcher Regel das Blatt sortiert, deckelt und seine Coda setzt.
  * Abhaengigkeiten: /i18n.js, /permissions.js, /nav-icons.js, /utils/timezone.js,
- *                  /utils/pantry-status.js
+ *                  /utils/pantry-status.ts
  *
  * WARUM ES DIESEN VERTRAG GIBT (Dashboard-Critique 23.09.2026, P1). Das Blatt
  * las nur Termine, Aufgaben, Essen und Einkauf und schloss mit „Danach steht
@@ -38,8 +38,8 @@ import { t, formatTime } from '/i18n.js';
 import { canSeeWidget as canSeeWidgetDefault, isPermAdmin, moduleAccess } from '/permissions.js';
 import { MODULE_ICON } from '/nav-icons.js';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
-import { housekeepingSinceLabel } from '/utils/day-label.js';
-import { pantryExpiryPhrase } from '/utils/pantry-status.js';
+import { housekeepingSinceLabel } from '/utils/day-label.ts';
+import { pantryExpiryPhrase } from '/utils/pantry-status.ts';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 
 /** Zeitlose Plaetze im Tag - dieselben drei Stufen, die das Programm schon kennt. */
