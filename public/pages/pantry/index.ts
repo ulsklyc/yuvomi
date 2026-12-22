@@ -76,7 +76,7 @@ export async function render(container: HTMLElement, { user }: { user?: { id?: u
 
   // ZWEISPALTIG: category cards use both columns at wide widths. The filters
   // and toolbar span the same full width as the grid.
-  const [page] = elementsOf(html`<div class="pantry-page app-page app-page--full" data-composition="full"><header class="pantry-heading"><h1 class="pantry-title">${t('nav.pantry')}</h1><p class="pantry-heading__summary" hidden></p></header><div id="pantry-live" class="sr-only" role="status" aria-live="polite"></div><div class="page-toolbar page-toolbar--in-group">
+  const [page] = elementsOf(html`<div class="pantry-page app-page app-page--full" data-composition="full"><h1 class="sr-only">${t('nav.pantry')}</h1><p class="pantry-heading__summary" hidden></p><div id="pantry-live" class="sr-only" role="status" aria-live="polite"></div><div class="page-toolbar page-toolbar--in-group">
     ${foreign(search)}
     ${tools}</div><div class="pantry-body"><div class="list-scroller page-scrollport pantry-list" data-scroll-port="pantry" id="pantry-list" aria-busy="true"><div class="page-chip-row pantry-filters" id="pantry-filters" role="group" aria-label="${t('common.filters')}" hidden></div>${foreign(renderSkeletonList({ rows: 6, lines: 2 }))}</div></div><button class="page-fab" type="button" id="fab-new-pantry-item" aria-label="${t('pantry.addItem')}" data-dock-label="${t('newLabel.pantry')}"><i data-lucide="plus" aria-hidden="true"></i></button></div>`, container.ownerDocument);
   const toolbar = page.querySelector<HTMLElement>('.page-toolbar')!;

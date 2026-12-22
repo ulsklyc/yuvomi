@@ -342,36 +342,31 @@ main#component-root.has-kitchen-tabs
     flex-direction: column
     flex-grow: 1
     flex-basis: 0%
-    header.pantry-heading
-      display: flex
+    h1.sr-only
+      position: absolute
       box-sizing: border-box
-      min-width: auto
-      min-height: auto
+      margin-top: -1px
+      margin-right: -1px
+      margin-bottom: -1px
+      margin-left: -1px
+      overflow-x: hidden
+      overflow-y: hidden
+      font-size: 32px
+      font-weight: 600
+      line-height: 38.72px
+      white-space: nowrap
+    p.pantry-heading__summary
+      display: none
+      box-sizing: border-box
+      margin-top: 0px
+      margin-bottom: 0px
       padding-top: 12px
       padding-right: max(32px, 50% - 640px)
       padding-left: max(32px, 50% - 640px)
-      flex-wrap: wrap
-      align-items: baseline
-      row-gap: 4px
-      column-gap: 12px
-      h1.pantry-title
-        box-sizing: border-box
-        min-width: auto
-        min-height: auto
-        margin-top: 0px
-        margin-bottom: 0px
-        font-size: 22px
-        font-weight: 600
-        line-height: 26.62px
-      p.pantry-heading__summary
-        display: none
-        box-sizing: border-box
-        margin-top: 0px
-        margin-bottom: 0px
-        color: rgb(99, 97, 91)
-        font-size: 14px
-        font-variant-numeric: tabular-nums
-        line-height: 20.58px
+      color: rgb(99, 97, 91)
+      font-size: 14px
+      font-variant-numeric: tabular-nums
+      line-height: 20.58px
     div#pantry-live.sr-only
       position: absolute
       box-sizing: border-box

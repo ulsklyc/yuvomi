@@ -32,22 +32,9 @@
   height: calc(100% - var(--kitchen-tabs-height));
 }
 
-.pantry-heading {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-3) var(--page-inline-pad) 0;
-}
-
-.pantry-title {
-  margin: 0;
-  font-size: var(--text-2xl);
-  line-height: var(--line-height-tight);
-}
-
 .pantry-heading__summary {
   margin: 0;
+  padding: var(--space-3) var(--page-inline-pad) 0;
   color: var(--color-text-secondary);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;

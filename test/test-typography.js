@@ -502,7 +502,7 @@ test('kein sichtbarer Titel wiederholt den Namen des gewählten Eintrags einer A
   // Ein Titel-Slot ist, was die Shell als Titel setzt (.page-toolbar__title,
   // .panel-head__title) oder was als Überschrift ausgezeichnet ist. sr-only
   // zählt nicht: unsichtbare Wiederholung ist ausdrücklich erlaubt.
-  const TITLE_SLOT = /<(?:h[1-3]|span|div|p)\b([^>]*\b(?:page-toolbar__title|panel-head__title|list-header__name)\b[^>]*|[^>]*)>\s*\$\{(?:esc\()?\s*([\w.?[\]]+)/g;
+  const TITLE_SLOT = /<(?:span|div|p)\b([^>]*\bclass=["'][^"']*\b(?:page-toolbar__title|panel-head__title|list-header__name)\b[^"']*["'][^>]*)>\s*\$\{(?:esc\()?\s*([\w.?[\]]+)/g;
   const HEADING = /<h[1-3]\b([^>]*)>\s*\$\{(?:esc\()?\s*([\w.?[\]]+)/g;
 
   const failures = [];
