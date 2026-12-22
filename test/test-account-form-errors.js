@@ -161,3 +161,39 @@ test('#3002: der Verlauf zeichnet sich nach neuen Codes und nach dem Einschalten
 test('#3002: die Seite reicht das Neuzeichnen des Verlaufs an die 2FA-Karte weiter', () => {
   assert.match(accountSrc, /bindTwoFactorEvents\(container, \(\) => render\(container, \{ user: currentUser \}\), \(\) => renderSignInChanges\(container\.querySelector\('#sign-in-changes'\)\)\)/);
 });
+
+// #3311: die Verlaufskarte zeichnet sich auch dann neu, wenn gerade neue
+// Wiederherstellungscodes dastehen. Ein Screenreader soll dabei nur die
+// Statuszeile ansagen (leer, nicht ladbar), nie die bis zu 50 Zeilen.
+test('#3311: die Zeilen des Verlaufs stehen in keiner Live-Region, die Statuszeile schon', async () => {
+  const { FakeDocument } = await import('./fake-dom.js');
+  const { signInChangesCardHtml, renderSignInChanges } = await import('../public/settings/sign-in-changes.ts');
+  const doc = new FakeDocument();
+  doc.body.insertAdjacentHTML('beforeend', signInChangesCardHtml());
+  const history = /** @type {any} */ (doc.querySelector('#sign-in-changes'));
+  const live = '[aria-live], [role="status"], [role="alert"], [role="log"]';
+  // Die Region muss vor ihrem Text da sein, sonst sagt ihn niemand an.
+  const status = doc.querySelector(live);
+  assert.ok(status, 'die Karte bringt eine Statuszeile mit');
+  const announced = () => [...doc.querySelectorAll(live)].map((region) => region.textContent.trim()).join('');
+  const show = async (/** @type {() => Promise<unknown>} */ get) => {
+    /** @type {any} */ (globalThis).__apiStub = { get };
+    await renderSignInChanges(history);
+  };
+  const row = { kind: 'password_changed', actor: 'self', device: 'Windows', changed_at: '2026-12-01T10:00:00Z' };
+  try {
+    await show(async () => ({ data: [] }));
+    assert.equal(announced(), 'signInChanges.empty');
+
+    await show(async () => ({ data: [row, row] }));
+    assert.match(history.textContent, /signInChanges\.password_changed/, 'die Zeilen stehen in der Karte');
+    assert.equal(announced(), '', 'mit Zeilen sagt die Karte nichts an');
+
+    await show(async () => { throw new Error('offline'); });
+    assert.equal(announced(), 'signInChanges.unavailable');
+    assert.doesNotMatch(history.textContent, /password_changed/, 'keine veralteten Zeilen neben der Absage');
+    assert.equal(doc.querySelector(live), status, 'die Region bleibt dieselbe');
+  } finally {
+    delete /** @type {any} */ (globalThis).__apiStub;
+  }
+});

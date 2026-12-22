@@ -180,6 +180,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **Screen readers no longer read out the whole sign-in history** (#3311). The card under
+  Settings announces only its status line (no changes, or not loaded). The entries stay quiet
+  when the page opens and when the card redraws, for example while new recovery codes are on
+  screen.
+- **The sign-in history no longer calls an iPad "macOS"** (#3311). Safari on an iPad identifies
+  itself like Safari on a Mac, so such a change is now listed as "Apple". Chrome, Edge and
+  Firefox on a Mac still show as "macOS". Entries already in the history keep their label.
+- **Saving another member no longer waits for this device's push subscription** (#3311). The
+  app looked it up for up to a quarter of a second although the server only uses it when you
+  edit your own account.
 - **Tapping the menu entry of the page you are on scrolls to the top again.** After switching the
   language, reordering the menu or hiding a module, it loaded the whole page anew instead; the
   kitchen button in the phone's tab bar always did. And when an extension module was switched on

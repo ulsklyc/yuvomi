@@ -22,6 +22,22 @@ const CSRF_INVALID_REASON = 'csrf_invalid';
 /** In-Memory CSRF-Token (zuverlaessiger als document.cookie auf iOS Safari/PWA). */
 let _csrfToken = '';
 
+/** Die eigene Konto-ID aus /auth/me bzw. der Anmeldung; null = unbekannt. */
+let _ownUserId = /** @type {number|null} */ (null);
+
+/**
+ * Liest die Route den Fingerabdruck dieses Geraets? Unter `users/:id` nur, wenn
+ * das eigene Konto gemeint ist (server/auth/routes/users.ts und devices.ts) -
+ * sonst wartete ein Admin beim Speichern eines Mitglieds umsonst (#3311).
+ * Ohne bekannte eigene ID geht der Header mit, damit er nie fehlt.
+ * @param {string} path
+ */
+function wantsFingerprint(path) {
+  if (!SIGN_IN_CHANGE_PATH.test(path)) return false;
+  const member = /^\/auth\/users\/(\d+)/.exec(path)?.[1];
+  return !member || _ownUserId === null || Number(member) === _ownUserId;
+}
+
 /** Liest den CSRF-Token: bevorzugt In-Memory, Fallback auf Cookie. */
 function getCsrfToken() {
   if (_csrfToken) return _csrfToken;
@@ -79,7 +95,7 @@ async function apiFetch(path, options = {}, _retried = false) {
       if (answer?.ok) response = answer;
     }
     if (!response) {
-      const fingerprint = stateChanging && SIGN_IN_CHANGE_PATH.test(path) ? await currentPushFingerprint() : undefined;
+      const fingerprint = stateChanging && wantsFingerprint(path) ? await currentPushFingerprint() : undefined;
       response = await fetch(url, {
         credentials: 'same-origin',
         cache: 'no-store',
@@ -118,6 +134,7 @@ async function apiFetch(path, options = {}, _retried = false) {
       // hier endet - auch der stillen des Starts: angemeldet wird danach
       // vielleicht jemand anderes.
       forgetParkedSteps();
+      _ownUserId = null;
       if (quietExpiry) throw expired;
       window.dispatchEvent(new CustomEvent('auth:expired'));
       throw expired;
@@ -386,6 +403,7 @@ const auth = {
     setHouseholdSize(res?.householdSize);
     setOtherReaders(res?.othersCanRead);
     setInitialsRoster(res?.initialsRoster);
+    _ownUserId = res?.user?.id ?? null;
     return res;
   },
   login: async (username, password) => {
@@ -394,6 +412,7 @@ const auth = {
     setHouseholdSize(res?.householdSize);
     setOtherReaders(res?.othersCanRead);
     setInitialsRoster(res?.initialsRoster);
+    _ownUserId = res?.user?.id ?? null;
     return res;
   },
   // Zweiter Schritt der Anmeldung (#672). Der Code darf ein TOTP-Code oder ein
@@ -404,6 +423,7 @@ const auth = {
     setHouseholdSize(res?.householdSize);
     setOtherReaders(res?.othersCanRead);
     setInitialsRoster(res?.initialsRoster);
+    _ownUserId = res?.user?.id ?? null;
     return res;
   },
   // Verwaltung des eigenen zweiten Faktors.
@@ -418,6 +438,7 @@ const auth = {
     try {
       return await api.post('/auth/logout');
     } finally {
+      _ownUserId = null;
       clearPermissions();
       clearHouseholdSize();
       clearInitialsRoster();
@@ -443,6 +464,7 @@ const auth = {
     setHouseholdSize(res?.householdSize);
     setOtherReaders(res?.othersCanRead);
     setInitialsRoster(res?.initialsRoster);
+    _ownUserId = res?.user?.id ?? null;
     return res;
   },
   // `language` und `timezone` sind optional: fehlt eines, laesst JSON.stringify
