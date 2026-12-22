@@ -255,7 +255,7 @@ test('the own callers: the detail, the managers and the settings reach the handl
   assert.equal((await call('PUT', `/${a}`, { json: { title: 'A neu' } })).status, 200);
   assert.equal((await call('DELETE', `/${b}`)).status, 200);
 
-  // category-manager.js and tag-manager.ts.
+  // category-manager.ts and tag-manager.ts.
   const cat = await call('POST', '/categories', { json: { name: 'Garten' } });
   assert.equal(cat.status, 201);
   assert.equal((await call('PUT', `/categories/${cat.body.data.key}`, { json: { name: 'Hof' } })).status, 200);

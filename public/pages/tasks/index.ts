@@ -14,7 +14,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { wirePageSearch } from '/utils/page-search.ts';
-import '/components/category-manager.js';
+import '/components/category-manager.ts';
 import '/components/tag-manager.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { normalizeTagList } from '/utils/task-fields.ts';

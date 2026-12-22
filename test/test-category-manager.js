@@ -16,7 +16,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlge
 
 console.log('\n[Category-Manager-Test]\n');
 
-const comp = readFileSync(new URL('../public/components/category-manager.js', import.meta.url), 'utf8');
+const comp = readFileSync(new URL('../public/components/category-manager.ts', import.meta.url), 'utf8');
 const compCss = readFileSync(new URL('../public/styles/category-manager.css', import.meta.url), 'utf8');
 const settingsCss = readFileSync(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
 // The page as one text: notes.js until phase 4, the folder notes/ since (page-files.js).

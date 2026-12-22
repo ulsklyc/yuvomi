@@ -86,9 +86,100 @@ const COLOR_LABEL_KEYS = [
   'category.colorGrey',
 ];
 
+/** Eine Gruppe der Liste, wie `configure({ groups })` sie reicht. */
+interface CategoryGroup {
+  key: string;
+  labelKey?: string;
+  addLabelKey?: string;
+  subcategories?: boolean;
+}
+
+/** Eine Zeile der Server-Antwort oder einer Unterzeile, gelesen mit den Feldern dieser Komponente. */
+interface CategoryItem {
+  key?: string | number;
+  id?: string | number;
+  label?: string | null;
+  name?: string;
+  type?: string;
+  group?: string;
+  icon?: string | null;
+  color?: string | null;
+  subcategories?: CategoryItem[];
+  [field: string]: unknown;
+}
+
+/** Was ein Aufrufer dem Verwalter in `configure()` mitgibt. */
+interface CategoryManagerOptions {
+  basePath: string;
+  groups?: CategoryGroup[];
+  groupField?: string;
+  supportsSubcategories?: boolean;
+  localizedLabels?: boolean;
+  labelResolver?: (item: CategoryItem) => string | undefined;
+  titleKey?: string;
+  hintKey?: string;
+  addPlaceholderKey?: string;
+  colors?: string[];
+  unifiedAdd?: boolean;
+  rowIconResolver?: (item: CategoryItem) => string | null | undefined;
+  addScopeLabelKey?: string;
+  addScopeHelpKey?: string;
+  addMaxLength?: number;
+  deleteConfirmKey?: string;
+  deleteDetailKey?: string;
+  subDeleteDetailKey?: string;
+  errorFallbackKey?: string;
+  addedKey?: string;
+  renamedKey?: string;
+  deletedKey?: string;
+  deleteNamedKey?: string;
+  alreadyDeletedReason?: string;
+  numericKeys?: boolean;
+}
+
+/** Die Optionen, die dieser Verwalter dem Sortable-Wrapper uebergibt. */
+interface SortableOptions {
+  handle?: string;
+  draggable?: string;
+  onEnd?: (evt: SortableEndEvent) => void;
+  sort?: boolean;
+  rendererOwned?: boolean;
+}
+
+/** Die Sortable-Instanz, wie der Wrapper sie liefert. */
+interface SortableInstance {
+  el?: Element;
+  destroy: () => void;
+}
+
+/** Das rohe SortableJS-Ereignis am Drag-Ende. */
+interface SortableEndEvent {
+  item?: HTMLElement | null;
+}
+
+/** Ein gespeicherter Add-Eingabewert, den ein Teil-Render zurueckschreibt. */
+interface AddInputSnapshot {
+  isSub: boolean;
+  match: string;
+  value: string;
+}
+
+/** Fehlerform des Servers, wie `_errMsg` sie liest. */
+interface CategoryError {
+  status?: number;
+  data?: { reason?: string; count?: number };
+}
+
+/** Was `category-manager-changed` als `detail` traegt. */
+interface CategoryChangeDetail {
+  action?: string;
+  key?: string;
+  item?: CategoryItem;
+}
+
 /** Shared by the manager and the Notes editor; listeners belong to their root. */
-export function wireCategoryScopeHelp(root) {
-  const button = root.querySelector('.category-scope-help');
+export function wireCategoryScopeHelp(root: HTMLElement): () => void {
+  const button = root.querySelector<HTMLElement>('.category-scope-help');
   if (!button) return () => {};
   // Der Notizen-Editor rendert den Knopf selbst; ohne dieses Blatt stuende
   // sein Tooltip als offener Fliesstext neben dem Bereichsfeld.
@@ -96,7 +187,7 @@ export function wireCategoryScopeHelp(root) {
   const controller = new AbortController();
   const { signal } = controller;
   let pinned = false;
-  const setOpen = (open) => button.setAttribute('aria-expanded', String(open));
+  const setOpen = (open: boolean) => button.setAttribute('aria-expanded', String(open));
   setOpen(false);
   button.addEventListener('mouseenter', () => setOpen(true), { signal });
   button.addEventListener('focus', () => setOpen(true), { signal });
@@ -105,11 +196,11 @@ export function wireCategoryScopeHelp(root) {
   }, { signal });
   button.addEventListener('blur', () => { pinned = false; setOpen(false); }, { signal });
   button.addEventListener('click', () => { pinned = !pinned; setOpen(pinned); }, { signal });
-  button.addEventListener('keydown', (event) => {
+  button.addEventListener('keydown', (event: KeyboardEvent) => {
     if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
   }, { signal });
   // Hover does not move focus: Escape can originate in a different form field.
-  root.addEventListener('keydown', (event) => {
+  root.addEventListener('keydown', (event: KeyboardEvent) => {
     if (event.key === 'Escape' && button.getAttribute('aria-expanded') === 'true') {
       event.stopPropagation();
       pinned = false;
@@ -120,6 +211,42 @@ export function wireCategoryScopeHelp(root) {
 }
 
 class CategoryManagerElement extends HTMLElement {
+  declare _basePath: string;
+  declare _groups: CategoryGroup[];
+  declare _groupField: string;
+  declare _supportsSub: boolean;
+  declare _labelResolver: (item: CategoryItem) => string | undefined;
+  declare _titleKey: string;
+  declare _hintKey: string;
+  declare _addPlaceholderKey: string;
+  declare _deleteConfirmKey: string;
+  declare _deleteDetailKey: string;
+  declare _subDeleteDetailKey: string;
+  declare _addedKey: string;
+  declare _renamedKey: string;
+  declare _deletedKey: string;
+  declare _deleteNamedKey: string;
+  declare _errorFallbackKey: string | null;
+  declare _alreadyDeletedReason: string | null;
+  declare _numericKeys: boolean;
+  declare _colors: string[];
+  declare _unifiedAdd: boolean;
+  declare _rowIconResolver: ((item: CategoryItem) => string | null | undefined) | null;
+  declare _addScopeLabelKey: string;
+  declare _addScopeHelpKey: string;
+  declare _addMaxLength: number;
+  declare _cats: CategoryItem[];
+  declare _sortables: SortableInstance[];
+  declare _localizedLabels?: boolean;
+  declare _disposeScopeHelp?: () => void;
+  declare _root: HTMLElement;
+  declare _groupsEl: Element | null;
+  declare _announceEl: Element | null;
+  declare _renderDeferred?: boolean;
+  declare _reorderBusy?: boolean;
+  declare _dragWarned?: boolean;
+  declare _menuSeq?: number;
+
   constructor() {
     super();
     this._basePath = '';
@@ -128,7 +255,7 @@ class CategoryManagerElement extends HTMLElement {
     // (Notes uses `scope`) opt in without changing the legacy contract.
     this._groupField = 'type';
     this._supportsSub = false;
-    this._labelResolver = (item) => item.label ?? item.name; // Server liefert lokalisiertes `label`
+    this._labelResolver = (item: CategoryItem) => item.label ?? item.name; // Server liefert lokalisiertes `label`
     this._titleKey = 'category.manageTitle';
     this._hintKey = 'category.manageHint';
     // Der Vorrat verwaltet mit derselben Komponente Lagerorte, keine
@@ -184,7 +311,7 @@ class CategoryManagerElement extends HTMLElement {
     this._onKeydown = this._onKeydown.bind(this);
   }
 
-  configure(opts) {
+  configure(opts: CategoryManagerOptions): void {
     this._basePath = opts.basePath;
     if (Array.isArray(opts.groups) && opts.groups.length) this._groups = opts.groups;
     if (typeof opts.groupField === 'string' && opts.groupField) this._groupField = opts.groupField;
@@ -199,8 +326,8 @@ class CategoryManagerElement extends HTMLElement {
     this._rowIconResolver = typeof opts.rowIconResolver === 'function' ? opts.rowIconResolver : null;
     if (opts.addScopeLabelKey) this._addScopeLabelKey = opts.addScopeLabelKey;
     if (opts.addScopeHelpKey) this._addScopeHelpKey = opts.addScopeHelpKey;
-    if (Number.isInteger(opts.addMaxLength) && opts.addMaxLength > 0) {
-      this._addMaxLength = opts.addMaxLength;
+    if (Number.isInteger(opts.addMaxLength) && opts.addMaxLength! > 0) {
+      this._addMaxLength = opts.addMaxLength!;
     }
     if (opts.deleteConfirmKey) this._deleteConfirmKey = opts.deleteConfirmKey;
     if (opts.deleteDetailKey) this._deleteDetailKey = opts.deleteDetailKey;
@@ -219,7 +346,7 @@ class CategoryManagerElement extends HTMLElement {
     this._load();
   }
 
-  disconnectedCallback() {
+  disconnectedCallback(): void {
     this._disposeScopeHelp?.();
     this._root?.removeEventListener('click', this._onClick);
     this._root?.removeEventListener('submit', this._onSubmit);
@@ -227,7 +354,7 @@ class CategoryManagerElement extends HTMLElement {
     this._destroySortables();
   }
 
-  _renderShell() {
+  _renderShell(): void {
     this.replaceChildren();
     // Der Titel wird bewusst NICHT gerendert: die Komponente lebt stets in einem
     // Modal, dessen Kopfzeile denselben Titel (titleKey) bereits zeigt — ein
@@ -239,7 +366,7 @@ class CategoryManagerElement extends HTMLElement {
         <div class="sr-only" role="status" aria-live="polite" id="cat-manager-announce"></div>
         <div class="cat-manager__groups" id="cat-manager-groups"></div>
       </div>`);
-    this._root = this.querySelector('.cat-manager');
+    this._root = this.querySelector('.cat-manager') as HTMLElement;
     this._groupsEl = this.querySelector('#cat-manager-groups');
     this._announceEl = this.querySelector('#cat-manager-announce');
     this._root.addEventListener('click', this._onClick);
@@ -256,7 +383,7 @@ class CategoryManagerElement extends HTMLElement {
   // dessen Browser eine andere spricht (#1859). Gelesen je Abruf, nicht in
   // configure(): die Sprache kann zwischen zwei Abrufen wechseln. Nur am GET -
   // die Schreibwege bauen ihre Pfade weiter aus dem nackten basePath.
-  _listPath() {
+  _listPath(): string {
     if (!this._localizedLabels) return this._basePath;
     return `${this._basePath}?lang=${encodeURIComponent(getLocale())}`;
   }
@@ -264,42 +391,42 @@ class CategoryManagerElement extends HTMLElement {
   // GET ohne Render: setzt this._cats aus der Server-Antwort. Wirft weiter,
   // damit der aufrufende Mutations-Handler (mit eigenem try/catch) selbst
   // entscheidet, welchen Ausschnitt er danach neu zeichnet.
-  async _fetch() {
+  async _fetch(): Promise<void> {
     const res = await api.get(this._listPath());
     this._cats = res.data ?? [];
   }
 
   // Voll-Load: Erstbefüllung (configure) und generischer Refresh — lädt und
   // baut die gesamte Komponente neu auf.
-  async _load() {
+  async _load(): Promise<void> {
     try {
       await this._fetch();
       this._render();
     } catch (err) {
       // BEWUSST NICHT `_fail`: das Laden darf sich nicht selbst wieder
       // anstossen, wenn es scheitert.
-      window.yuvomi?.showToast(this._errMsg(err), 'danger');
+      window.yuvomi?.showToast(this._errMsg(err as CategoryError), 'danger');
     }
   }
 
-  _inGroup(groupKey) {
+  _inGroup(groupKey: string | null): CategoryItem[] {
     if (!groupKey) return this._cats;
     return this._cats.filter((c) => this._groupOf(c) === groupKey);
   }
 
-  _groupOf(item) {
-    return item?.[this._groupField] ?? item?.type ?? item?.group ?? '';
+  _groupOf(item: CategoryItem | null | undefined): string {
+    return item?.[this._groupField] as string ?? item?.type ?? item?.group ?? '';
   }
 
   /* Stabiler Zeilen-Schlüssel: Budget/Tasks/Kontakte liefern `key`,
    * Einkauf numerische `id` (Audit F-15 — eine Komponente für alle vier). */
-  _keyOf(item) {
+  _keyOf(item: CategoryItem): string {
     return String(item.key ?? item.id);
   }
 
   // Markup einer Gruppen-Sektion (cat-list + Add-Form; Sublists stecken in den
   // Zeilen via _rowHtml→_subListHtml). Geteilt von Voll- und Teil-Render.
-  _groupSectionHtml(g) {
+  _groupSectionHtml(g: CategoryGroup): string {
     const items = this._inGroup(g.key);
     return `
       <section class="cat-group" data-group="${esc(g.key)}">
@@ -316,7 +443,7 @@ class CategoryManagerElement extends HTMLElement {
       </section>`;
   }
 
-  _unifiedAddFormHtml() {
+  _unifiedAddFormHtml(): string {
     if (!this._unifiedAdd) return '';
     const hasScopeChoice = this._groups.length > 1;
     const help = hasScopeChoice && this._addScopeHelpKey
@@ -345,7 +472,7 @@ class CategoryManagerElement extends HTMLElement {
   // nächsten Frame verschieben, statt die aktive Sortable-Instanz mitten im Zug
   // zu zerstören und den laufenden Drag kommentarlos abzubrechen. Teil-Renderer
   // fallen in diesem seltenen Fall bewusst auf den (deferten) Voll-Render zurück.
-  _deferForDrag() {
+  _deferForDrag(): boolean {
     if (!isDragActive()) return false;
     if (!this._renderDeferred) {
       this._renderDeferred = true;
@@ -356,7 +483,7 @@ class CategoryManagerElement extends HTMLElement {
 
   // Voll-Render: baut alle Gruppen neu auf. Erstbefüllung + Fallback, wenn ein
   // Teil-Render sein Ziel nicht findet.
-  _render() {
+  _render(): void {
     if (!this._groupsEl) return;
     if (this._deferForDrag()) return;
     this._destroySortables();
@@ -364,7 +491,7 @@ class CategoryManagerElement extends HTMLElement {
     this._groups.forEach((g) => {
       const tmp = document.createElement('div');
       tmp.insertAdjacentHTML('beforeend', this._groupSectionHtml(g));
-      this._groupsEl.appendChild(tmp.firstElementChild);
+      this._groupsEl!.appendChild(tmp.firstElementChild as Element);
     });
     this._groupsEl.insertAdjacentHTML('beforeend', this._unifiedAddFormHtml());
     this._wireScopeHelp();
@@ -372,16 +499,16 @@ class CategoryManagerElement extends HTMLElement {
     this._wireSortableIn(this._groupsEl);
   }
 
-  _wireScopeHelp() {
+  _wireScopeHelp(): void {
     this._disposeScopeHelp?.();
-    this._disposeScopeHelp = wireCategoryScopeHelp(this.closest?.('.modal-panel') || this._groupsEl);
+    this._disposeScopeHelp = wireCategoryScopeHelp(this.closest?.('.modal-panel') as HTMLElement || this._groupsEl as HTMLElement);
   }
 
   // Teil-Render einer einzelnen Gruppe: baut nur deren Sektion (cat-list +
   // Add-Form + eigene Sublists) neu und verdrahtet ausschließlich deren
   // Sortable-Instanzen neu — andere Gruppen (samt Instanzen) bleiben unberührt.
   // Fällt bei laufendem Drag oder fehlender Sektion auf den Voll-Render zurück.
-  _renderGroup(groupKey) {
+  _renderGroup(groupKey: string): void {
     if (!this._groupsEl) return;
     if (this._deferForDrag()) return;
     const g = this._groups.find((gr) => gr.key === groupKey);
@@ -390,7 +517,7 @@ class CategoryManagerElement extends HTMLElement {
     this._destroySortablesIn(oldSection);
     const tmp = document.createElement('div');
     tmp.insertAdjacentHTML('beforeend', this._groupSectionHtml(g));
-    const newSection = tmp.firstElementChild;
+    const newSection = tmp.firstElementChild as Element;
     oldSection.replaceWith(newSection);
     if (window.lucide) window.lucide.createIcons({ el: newSection });
     this._wireSortableIn(newSection);
@@ -400,7 +527,7 @@ class CategoryManagerElement extends HTMLElement {
   // Parents und verdrahtet deren Sub-Sortable neu; die cat-list-Instanz des
   // Parents bleibt bestehen (die Sublist ist Enkel der Liste, kein direktes
   // Listen-Kind). Fällt bei Drag oder fehlendem Ziel auf den Voll-Render zurück.
-  _renderSublist(parentKey) {
+  _renderSublist(parentKey: string): void {
     if (!this._groupsEl || !this._supportsSub) return;
     if (this._deferForDrag()) return;
     const cat = this._cats.find((c) => this._keyOf(c) === parentKey);
@@ -431,14 +558,14 @@ class CategoryManagerElement extends HTMLElement {
    * Scope-fähig: `root` ist beim Voll-Render der Groups-Container, beim
    * Teil-Render nur die neu gebaute Gruppen-Sektion bzw. Parent-Zeile — so
    * werden ausschließlich die Listen des neu gezeichneten Ausschnitts verdrahtet. */
-  _wireSortableIn(root) {
-    root.querySelectorAll('.cat-list').forEach((listEl) => {
-      const groupKey = listEl.closest('.cat-group')?.dataset.group ?? '';
+  _wireSortableIn(root: Element): void {
+    root.querySelectorAll<HTMLElement>('.cat-list').forEach((listEl) => {
+      const groupKey = listEl.closest<HTMLElement>('.cat-group')?.dataset.group ?? '';
       makeSortable(listEl, {
         handle: '.cat-row__handle',
-        onEnd: (evt) => {
+        onEnd: (evt: SortableEndEvent) => {
           const movedKey = evt.item?.dataset.key;
-          const orderedKeys = Array.from(listEl.children).map((el) => el.dataset.key);
+          const orderedKeys = Array.from(listEl.children as HTMLCollectionOf<HTMLElement>).map((el) => el.dataset.key);
           // Nur der Drag-Pfad hat das DOM schon optimistisch umgestellt (SortableJS
           // verschiebt vor dem PATCH); ein Fehler braucht daher hier einen
           // Rollback-Render. Der Button-Pfad (_move) mutiert das DOM nie vorab.
@@ -446,36 +573,36 @@ class CategoryManagerElement extends HTMLElement {
           if (this._reorderBusy) { this._renderGroup(groupKey); return; }
           this._persistOrder(groupKey, orderedKeys, movedKey, { rollbackRender: true });
         },
-      }).then((instance) => this._trackSortable(instance, listEl)).catch((err) => this._warnDragUnavailable(err));
+      } as SortableOptions).then((instance) => this._trackSortable(instance as SortableInstance | null, listEl)).catch((err) => this._warnDragUnavailable(err));
     });
     if (!this._supportsSub) return;
-    root.querySelectorAll('.cat-sublist').forEach((subListEl) => {
-      const parentKey = subListEl.dataset.parent;
+    root.querySelectorAll<HTMLElement>('.cat-sublist').forEach((subListEl) => {
+      const parentKey = subListEl.dataset.parent as string;
       makeSortable(subListEl, {
         handle: '.cat-subrow__handle',
         draggable: '.cat-subrow',
-        onEnd: (evt) => {
+        onEnd: (evt: SortableEndEvent) => {
           const movedSubKey = evt.item?.dataset.subkey;
-          const orderedSubKeys = Array.from(subListEl.children)
+          const orderedSubKeys = Array.from(subListEl.children as HTMLCollectionOf<HTMLElement>)
             .filter((el) => el.matches('.cat-subrow'))
             .map((el) => el.dataset.subkey);
           if (this._reorderBusy) { this._renderSublist(parentKey); return; }
           this._persistSubOrder(parentKey, orderedSubKeys, movedSubKey, { rollbackRender: true });
         },
-      }).then((instance) => this._trackSortable(instance, subListEl)).catch((err) => this._warnDragUnavailable(err));
+      } as SortableOptions).then((instance) => this._trackSortable(instance as SortableInstance | null, subListEl)).catch((err) => this._warnDragUnavailable(err));
     });
   }
 
   // Instanzen einer inzwischen überholten _render()-Runde (Element schon aus
   // dem DOM entfernt, bevor der lazy SortableJS-Import fertig war) sofort
   // wieder freigeben statt sie in _sortables mitzuführen.
-  _trackSortable(instance, el) {
+  _trackSortable(instance: SortableInstance | null, el: Element): void {
     if (!instance) return;
     if (el.isConnected) this._sortables.push(instance);
     else instance.destroy();
   }
 
-  _destroySortables() {
+  _destroySortables(): void {
     this._sortables.forEach((s) => s?.destroy?.());
     this._sortables = [];
   }
@@ -483,7 +610,7 @@ class CategoryManagerElement extends HTMLElement {
   // Nur die Sortable-Instanzen freigeben, deren Liste (s.el) innerhalb von
   // `container` liegt — für Teil-Render, der andere Listen unangetastet lässt.
   // Vor dem DOM-Austausch aufrufen, solange s.el noch Nachfahre von container ist.
-  _destroySortablesIn(container) {
+  _destroySortablesIn(container: Element): void {
     this._sortables = this._sortables.filter((s) => {
       if (s?.el && container.contains(s.el)) { s.destroy?.(); return false; }
       return true;
@@ -496,44 +623,44 @@ class CategoryManagerElement extends HTMLElement {
   // Button am Listenrand nun deaktiviert, auf die Gegenrichtung ausweichen,
   // sonst auf den Umbenennen-Button (letzter Rückfall, nie <body>). Nur der
   // Button-Pfad ruft das auf — der Drag-Pfad übergibt bewusst keine Fokus-Absicht.
-  _restoreReorderFocus(rowSelector, dir, prefix = '', { fromHandle = false } = {}) {
-    const row = this._groupsEl?.querySelector(rowSelector);
+  _restoreReorderFocus(rowSelector: string, dir: string | null, prefix = '', { fromHandle = false }: { fromHandle?: boolean } = {}): void {
+    const row = this._groupsEl?.querySelector<HTMLElement>(rowSelector);
     if (!row) return;
-    const pick = (action) => {
-      const el = row.querySelector(`[data-action="${action}"]`);
+    const pick = (action: string) => {
+      const el = row.querySelector<HTMLButtonElement>(`[data-action="${action}"]`);
       return el && !el.disabled ? el : null;
     };
     // Seit R19 stehen Auf/Ab im Mehr-Menue der Zeile, das nach der Wahl zu
     // ist: der Fokus geht an dessen Knopf (die bewegte Zeile), nie auf <body>.
-    const own = (el) => el?.closest('.cat-row, .cat-subrow') === row;
+    const own = (el: Element | null | undefined) => el?.closest('.cat-row, .cat-subrow') === row;
     // Kam der Schritt vom Griff (Pfeiltaste), bleibt der Fokus auf dem Griff:
     // so laesst sich eine Zeile mit wiederholtem Druck weiterschieben. Die
     // Herkunft reist MIT DEM VORGANG (Codex an #2177): ein geteilter Merker
     // wurde von der ersten Antwort verbraucht, wenn eine zweite Pfeiltaste
     // waehrend der laufenden Anfrage kam, und die zweite fiel auf Mehr.
     const handle = fromHandle
-      ? [...row.querySelectorAll('[data-reorder-handle]')].find(own)
+      ? [...row.querySelectorAll<HTMLElement>('[data-reorder-handle]')].find(own)
       : null;
-    const more = [...row.querySelectorAll('.row-action--more')].find(own);
+    const more = [...row.querySelectorAll<HTMLElement>('.row-action--more')].find(own);
     const opposite = dir === 'down' ? 'up' : 'down';
     const target = handle
       || more
       || pick(`${prefix}${dir}`)
       || pick(`${prefix}${opposite}`)
-      || row.querySelector(`[data-action="${prefix}rename"]`);
+      || row.querySelector<HTMLElement>(`[data-action="${prefix}rename"]`);
     target?.focus();
   }
 
   // Einmalig warnen, wenn der lazy SortableJS-Import scheitert (statt bei jedem
   // Render still zu schlucken): Drag bleibt unverfügbar, die Auf/Ab-Buttons
   // funktionieren unbeeinflusst weiter. Diagnose-Log, kein Nutzer-Toast.
-  _warnDragUnavailable(err) {
+  _warnDragUnavailable(err: unknown): void {
     if (this._dragWarned) return;
     this._dragWarned = true;
     console.warn('[yuvomi-category-manager] Drag-and-Drop nicht verfügbar (SortableJS-Import fehlgeschlagen); Auf/Ab-Buttons bleiben nutzbar.', err);
   }
 
-  _announce(message) {
+  _announce(message: string): void {
     if (this._announceEl) this._announceEl.textContent = message;
   }
 
@@ -542,10 +669,10 @@ class CategoryManagerElement extends HTMLElement {
   // gebauten Ausschnitts, also die Werte vorher pro Gruppe/Elternschlüssel
   // einsammeln und danach zurückschreiben (nicht neu gebaute Felder bleiben
   // unberührt, das Zurückschreiben ist für sie ein No-op).
-  _snapshotAddInputs() {
-    const snapshot = [];
-    this._groupsEl?.querySelectorAll('.cat-add-form, .cat-subadd-form').forEach((form) => {
-      const input = form.querySelector('input');
+  _snapshotAddInputs(): AddInputSnapshot[] {
+    const snapshot: AddInputSnapshot[] = [];
+    this._groupsEl?.querySelectorAll<HTMLElement>('.cat-add-form, .cat-subadd-form').forEach((form) => {
+      const input = form.querySelector<HTMLInputElement>('input');
       if (input?.value) {
         snapshot.push({
           isSub: form.classList.contains('cat-subadd-form'),
@@ -557,18 +684,18 @@ class CategoryManagerElement extends HTMLElement {
     return snapshot;
   }
 
-  _restoreAddInputs(snapshot) {
+  _restoreAddInputs(snapshot: AddInputSnapshot[]): void {
     if (!snapshot?.length) return;
     snapshot.forEach(({ isSub, match, value }) => {
       const sel = isSub
         ? `.cat-subadd-form[data-parent="${CSS.escape(match)}"]`
         : `.cat-add-form[data-group="${CSS.escape(match)}"]`;
-      const input = this._groupsEl?.querySelector(sel)?.querySelector('input');
+      const input = this._groupsEl?.querySelector(sel)?.querySelector<HTMLInputElement>('input');
       if (input) input.value = value;
     });
   }
 
-  _rowHtml(cat, group, position, total) {
+  _rowHtml(cat: CategoryItem, group: CategoryGroup, position: number, total: number): string {
     const isFirst = position === 1;
     const isLast = position === total;
     return `
@@ -595,7 +722,7 @@ class CategoryManagerElement extends HTMLElement {
    * einen Screenreader nur „Loeschen" (Critique A7, Sam), waehrend die Familie
    * nebenan „Alex Johnson loeschen" sagte.
    */
-  _rowActionsHtml(name, { isFirst, isLast, sub = false }) {
+  _rowActionsHtml(name: string | undefined, { isFirst, isLast, sub = false }: { isFirst: boolean; isLast: boolean; sub?: boolean }): string {
     const prefix = sub ? 'sub-' : '';
     // EIN MEHR-KNOPF STATT VIER ICONS (R19, Critique 2026-10-16; Regel R18 in
     // ignore.md und DESIGN.md: hoechstens zwei sichtbare Zeilenaktionen plus
@@ -634,7 +761,7 @@ class CategoryManagerElement extends HTMLElement {
    * Mehr-Menue - fuer Schalter und Screenreader auf dem Telefon, die keine
    * Pfeiltaste haben. Das Label nennt Objekt und Position.
    */
-  _handleHtml(name, cls, position, total) {
+  _handleHtml(name: string | undefined, cls: string, position: number, total: number): string {
     const label = `${t('shopping.reorderHandle', { name })}, ${t('shopping.reorderPosition', { index: position, total })}`;
     return `<button type="button" class="row-action list-row__drag ${cls}" data-reorder-handle
               aria-label="${esc(label)}" title="${esc(t('shopping.reorderHandleHint'))}">
@@ -650,7 +777,7 @@ class CategoryManagerElement extends HTMLElement {
    * kuratierten Ton bleibt sie neutral - auch das ist die Vorschau, nicht ein
    * Fehlen.
    */
-  _markHtml(cat) {
+  _markHtml(cat: CategoryItem): string {
     const icon = this._rowIconResolver?.(cat) || cat.icon;
     // Ohne Palette bleibt es beim nackten Zeichen - fuenf der sechs Aufrufer
     // zeigen ihre Kategorien nirgends als farbige Marke.
@@ -677,7 +804,7 @@ class CategoryManagerElement extends HTMLElement {
    * Dialog; als Aufklapper zeigt die Zeile ihren Ton und die Wahl erscheint
    * dort, wo sie gebraucht wird. `radiogroup`, weil genau einer gilt.
    */
-  _colorStripHtml(cat) {
+  _colorStripHtml(cat: CategoryItem): string {
     if (!this._colors.length) return '';
     // EIN FARBWAEHLER (Critique R24, E6; Uebergabe S3): die Kategorietoene
     // sind kuratierte Token-Werte und gehen OHNE "Eigene" durch denselben
@@ -694,7 +821,7 @@ class CategoryManagerElement extends HTMLElement {
       </div>`;
   }
 
-  _subListHtml(cat, group) {
+  _subListHtml(cat: CategoryItem, group: CategoryGroup | undefined): string {
     if (!this._supportsSub || !group?.subcategories) return '';
     const subs = cat.subcategories || [];
     return `
@@ -732,7 +859,7 @@ class CategoryManagerElement extends HTMLElement {
    *   - Kein `changed`-Merker, der in onClose ausgewertet wird. Er stuende beim
    *     Loeschen auf false. Die Auffrischung gehoert in den Handler selbst.
    */
-  _notifyChanged(detail = {}) {
+  _notifyChanged(detail: CategoryChangeDetail = {}): void {
     this.dispatchEvent(new CustomEvent('category-manager-changed', { bubbles: true, detail }));
   }
 
@@ -742,7 +869,7 @@ class CategoryManagerElement extends HTMLElement {
   // Unbekannte Fehler (#1909): `errorSentence` sagt den Satz eines anderen
   // bekannten Grundes (der Laden heisst schon so, die Kategorie wurde
   // inzwischen geloescht) oder den allgemeinen der Stelle, nie den des Servers.
-  _errMsg(err) {
+  _errMsg(err: CategoryError | null | undefined): string {
     const reason = err?.data?.reason;
     const count = err?.data?.count;
     switch (reason) {
@@ -766,7 +893,7 @@ class CategoryManagerElement extends HTMLElement {
    * Aenderung, damit auch die Seite darunter nachzieht. Der Satz raet nicht
    * mehr zum Neuladen.
    */
-  _fail(err) {
+  _fail(err: CategoryError | null | undefined): void {
     window.yuvomi?.showToast(this._errMsg(err), 'danger');
     if (!isGone(err)) return;
     // Beim Loeschen ist das Element schon aus dem Dokument (siehe
@@ -775,24 +902,24 @@ class CategoryManagerElement extends HTMLElement {
     this._notifyChanged();
   }
 
-  async _onSubmit(e) {
+  async _onSubmit(e: SubmitEvent): Promise<void> {
     e.preventDefault();
-    const subForm = e.target.closest('.cat-subadd-form');
+    const subForm = (e.target as Element).closest<HTMLFormElement>('.cat-subadd-form');
     if (subForm) {
-      const input = subForm.querySelector('input');
+      const input = subForm.querySelector('input') as HTMLInputElement;
       const name = input.value.trim();
       if (!name) return;
-      await this._subAdd(subForm.dataset.parent, name);
+      await this._subAdd(subForm.dataset.parent as string, name);
       return;
     }
-    const form = e.target.closest('.cat-add-form');
+    const form = (e.target as Element).closest<HTMLFormElement>('.cat-add-form');
     if (!form) return;
-    const input = form.querySelector('input');
+    const input = form.querySelector('input') as HTMLInputElement;
     const name = input.value.trim();
     if (!name) return;
-    const group = form.querySelector('[name="category-scope"]')?.value || form.dataset.group;
+    const group = form.querySelector<HTMLSelectElement>('[name="category-scope"]')?.value || form.dataset.group;
     try {
-      const body = { name };
+      const body: Record<string, string> = { name };
       if (group) body[this._groupField] = group;
       const res = await api.post(this._basePath, body);
       this._cats.push(res.data);
@@ -801,28 +928,28 @@ class CategoryManagerElement extends HTMLElement {
       window.yuvomi?.showToast(t(this._addedKey), 'success');
       this._notifyChanged();
     } catch (err) {
-      this._fail(err);
+      this._fail(err as CategoryError);
     }
   }
 
-  async _onClick(e) {
-    const target = e.target.closest('[data-action]');
+  async _onClick(e: MouseEvent): Promise<void> {
+    const target = (e.target as Element).closest<HTMLElement>('[data-action]');
     if (!target) return;
-    const action = target.dataset.action;
+    const action = target.dataset.action as string;
     if (action.startsWith('sub-')) {
-      const subRow = target.closest('[data-subkey]');
+      const subRow = target.closest<HTMLElement>('[data-subkey]');
       if (!subRow) return;
-      const parent = subRow.dataset.parent;
-      const subKey = subRow.dataset.subkey;
+      const parent = subRow.dataset.parent as string;
+      const subKey = subRow.dataset.subkey as string;
       if (action === 'sub-rename') await this._subRename(parent, subKey);
       else if (action === 'sub-up') await this._subMove(parent, subKey, -1);
       else if (action === 'sub-down') await this._subMove(parent, subKey, 1);
       else if (action === 'sub-delete') await this._subDelete(parent, subKey);
       return;
     }
-    const row = target.closest('[data-key]');
+    const row = target.closest<HTMLElement>('[data-key]');
     if (!row) return;
-    const key = row.dataset.key;
+    const key = row.dataset.key as string;
     if (action === 'color') { this._toggleColors(row); return; }
     if (action === 'rename') await this._rename(key);
     else if (action === 'up') await this._move(key, -1);
@@ -835,24 +962,24 @@ class CategoryManagerElement extends HTMLElement {
    * um einen Platz, ueber dieselben `_move`/`_subMove` wie das Menue und damit
    * ueber denselben Persistenz-Pfad wie das Drag-Ende.
    */
-  async _onKeydown(e) {
+  async _onKeydown(e: KeyboardEvent): Promise<void> {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    const handle = e.target.closest?.('[data-reorder-handle]');
+    const handle = (e.target as Element).closest?.('[data-reorder-handle]');
     if (!handle) return;
     e.preventDefault();
     const delta = e.key === 'ArrowUp' ? -1 : 1;
-    const subRow = handle.closest('.cat-subrow');
+    const subRow = handle.closest<HTMLElement>('.cat-subrow');
     if (subRow) {
-      await this._subMove(subRow.dataset.parent, subRow.dataset.subkey, delta, { fromHandle: true });
+      await this._subMove(subRow.dataset.parent as string, subRow.dataset.subkey as string, delta, { fromHandle: true });
     } else {
-      const row = handle.closest('.cat-row');
-      if (row) await this._move(row.dataset.key, delta, { fromHandle: true });
+      const row = handle.closest<HTMLElement>('.cat-row');
+      if (row) await this._move(row.dataset.key as string, delta, { fromHandle: true });
     }
   }
 
-  _toggleColors(row) {
-    const strip = row.querySelector('.cat-row__colors');
-    const btn = row.querySelector('.cat-row__mark');
+  _toggleColors(row: HTMLElement): void {
+    const strip = row.querySelector<HTMLElement>('.cat-row__colors');
+    const btn = row.querySelector<HTMLElement>('.cat-row__mark');
     if (!strip || !btn) return;
     const open = strip.hidden;
     // Erst beim Aufklappen verdrahten: der Streifen wird bei jedem
@@ -862,18 +989,18 @@ class CategoryManagerElement extends HTMLElement {
       strip.dataset.wired = '1';
       wireColorPicker(strip);
       strip.querySelector('.cat-row__color-value')
-        ?.addEventListener('change', (e) => this._setColor(row.dataset.key, e.target.value));
+        ?.addEventListener('change', (e) => this._setColor(row.dataset.key as string, (e.target as HTMLInputElement).value));
     }
     // Nur eine Palette gleichzeitig: zwei offene Streifen in einer kurzen
     // Liste lesen sich als Mehrfachauswahl.
-    for (const other of this.querySelectorAll('.cat-row__colors')) other.hidden = true;
-    for (const other of this.querySelectorAll('.cat-row__mark')) other.setAttribute('aria-expanded', 'false');
+    for (const other of this.querySelectorAll<HTMLElement>('.cat-row__colors')) other.hidden = true;
+    for (const other of this.querySelectorAll<HTMLElement>('.cat-row__mark')) other.setAttribute('aria-expanded', 'false');
     strip.hidden = !open;
     btn.setAttribute('aria-expanded', String(open));
-    if (open) strip.querySelector('.color-swatch[aria-checked="true"], .color-swatch')?.focus();
+    if (open) strip.querySelector<HTMLElement>('.color-swatch[aria-checked="true"], .color-swatch')?.focus();
   }
 
-  async _setColor(key, color) {
+  async _setColor(key: string, color: string): Promise<void> {
     const cat = this._cats.find((c) => this._keyOf(c) === key);
     if (!cat || (cat.color ?? '') === color) return;
     try {
@@ -891,20 +1018,20 @@ class CategoryManagerElement extends HTMLElement {
       this._paintMark(key, res.data.color);
       this._notifyChanged();
     } catch (err) {
-      this._fail(err);
+      this._fail(err as CategoryError);
     }
   }
 
   /** Die Marke einer Zeile auf einen neuen Ton setzen, ohne die Zeile neu zu bauen. */
-  _paintMark(key, color) {
-    const mark = this.querySelector(`[data-key="${CSS.escape(String(key))}"] .cat-row__mark`);
+  _paintMark(key: string, color: string | null | undefined): void {
+    const mark = this.querySelector<HTMLElement>(`[data-key="${CSS.escape(String(key))}"] .cat-row__mark`);
     if (!mark) return;
     mark.classList.toggle('vivid-mark', !!color);
     if (color) mark.style.setProperty('--seal-accent', color);
     else mark.style.removeProperty('--seal-accent');
   }
 
-  async _rename(key) {
+  async _rename(key: string): Promise<void> {
     const cat = this._cats.find((c) => this._keyOf(c) === key);
     if (!cat) return;
     const { promptModal, captureModalContext, isModalContextCurrent } = await import('/components/modal.js');
@@ -923,8 +1050,8 @@ class CategoryManagerElement extends HTMLElement {
         this._notifyChanged();
         return;
       } catch (err) {
-        this._fail(err);
-        if (err?.status !== 409) return;
+        this._fail(err as CategoryError);
+        if ((err as CategoryError)?.status !== 409) return;
         // Der 409 darf nur den Prompt wiederholen, aus dem diese Anfrage kam.
         // Ein inzwischen geoeffnetes (selbst schon wieder geschlossenes)
         // Modal oder eine neue Seiteninstanz besitzt den Shared-Slot; dort
@@ -935,7 +1062,7 @@ class CategoryManagerElement extends HTMLElement {
     }
   }
 
-  async _move(key, delta, { fromHandle = false } = {}) {
+  async _move(key: string, delta: number, { fromHandle = false }: { fromHandle?: boolean } = {}): Promise<void> {
     // EIN ZUG ZUR ZEIT (Codex an #2177): ein zweiter Schritt, waehrend der
     // erste noch speichert, rechnete auf einem Stand, den der Server noch
     // nicht bestaetigt hat - scheitert der erste, stuende eine Folge da, die
@@ -975,12 +1102,12 @@ class CategoryManagerElement extends HTMLElement {
   // State stellt die servergültige Reihenfolge wieder her. Der Button-Pfad
   // rendert bewusst NICHT (sonst Fokusverlust auf dem gerade geklickten Auf/Ab-
   // Button und Verlust ungespeicherten Texts in offenen Add-Feldern).
-  async _persistOrder(groupKey, orderedKeys, movedKey, { rollbackRender = false, focusKey = null, focusDir = null, fromHandle = false } = {}) {
+  async _persistOrder(groupKey: string, orderedKeys: Array<string | undefined>, movedKey: string | undefined, { rollbackRender = false, focusKey = null, focusDir = null, fromHandle = false }: { rollbackRender?: boolean; focusKey?: string | null; focusDir?: string | null; fromHandle?: boolean } = {}): Promise<void> {
     this._reorderBusy = true;
     try {
       // Drag- und Button-Pfad laufen beide hier durch: die Schluessel sind Text
       // (dataset.key, _keyOf), eine id-gefuehrte Route bekommt Zahlen (#2810).
-      const body = { order: this._numericKeys ? orderedKeys.map(Number) : orderedKeys };
+      const body: Record<string, unknown> = { order: this._numericKeys ? orderedKeys.map(Number) : orderedKeys };
       if (groupKey) body[this._groupField] = groupKey;
       const res = await api.patch(`${this._basePath}/reorder`, body);
       if (Array.isArray(res?.data)) this._cats = res.data;
@@ -990,7 +1117,7 @@ class CategoryManagerElement extends HTMLElement {
       if (movedKey) this._announceMove(movedKey, { groupKey });
       this._notifyChanged();
     } catch (err) {
-      this._fail(err);
+      this._fail(err as CategoryError);
       if (rollbackRender) {
         const inputs = this._snapshotAddInputs();
         this._renderGroup(groupKey);
@@ -1005,9 +1132,9 @@ class CategoryManagerElement extends HTMLElement {
   // (nicht aus dem vor dem await berechneten orderedKeys-Array): bei einer
   // nebenläufigen Änderung könnte die lokal berechnete Liste sonst von der
   // tatsächlich gerenderten abweichen.
-  _announceMove(key, { groupKey = null, parentKey = null } = {}) {
-    let list;
-    let cat;
+  _announceMove(key: string, { groupKey = null, parentKey = null }: { groupKey?: string | null; parentKey?: string | null } = {}): void {
+    let list: CategoryItem[];
+    let cat: CategoryItem | undefined;
     if (parentKey != null) {
       const found = this._findSub(parentKey, key);
       if (!found) return;
@@ -1026,7 +1153,7 @@ class CategoryManagerElement extends HTMLElement {
     }));
   }
 
-  async _delete(key) {
+  async _delete(key: string): Promise<void> {
     const cat = this._cats.find((c) => this._keyOf(c) === key);
     if (!cat) return;
     const { confirmOverModal } = await import('/components/modal.js');
@@ -1051,18 +1178,18 @@ class CategoryManagerElement extends HTMLElement {
       window.yuvomi?.showToast(t(this._deletedKey), 'default');
       this._notifyChanged({ action: 'delete', key, item: cat });
     } catch (err) {
-      this._fail(err);
+      this._fail(err as CategoryError);
     }
   }
 
-  _findSub(parent, subKey) {
+  _findSub(parent: string, subKey: string): { cat: CategoryItem; sub: CategoryItem } | null {
     const cat = this._cats.find((c) => this._keyOf(c) === parent);
     if (!cat) return null;
     const sub = (cat.subcategories || []).find((s) => this._keyOf(s) === subKey);
     return sub ? { cat, sub } : null;
   }
 
-  async _subAdd(parent, name) {
+  async _subAdd(parent: string, name: string): Promise<unknown> {
     try {
       const res = await api.post(
         `${this._basePath}/${encodeURIComponent(parent)}/subcategories`,
@@ -1074,11 +1201,11 @@ class CategoryManagerElement extends HTMLElement {
       this._notifyChanged();
       return res;
     } catch (err) {
-      this._fail(err);
+      this._fail(err as CategoryError);
     }
   }
 
-  async _subRename(parent, subKey) {
+  async _subRename(parent: string, subKey: string): Promise<void> {
     const found = this._findSub(parent, subKey);
     if (!found) return;
     const { promptModal } = await import('/components/modal.js');
@@ -1095,11 +1222,11 @@ class CategoryManagerElement extends HTMLElement {
       window.yuvomi?.showToast(t('category.renamed'), 'success');
       this._notifyChanged();
     } catch (err) {
-      this._fail(err);
+      this._fail(err as CategoryError);
     }
   }
 
-  async _subMove(parent, subKey, delta, { fromHandle = false } = {}) {
+  async _subMove(parent: string, subKey: string, delta: number, { fromHandle = false }: { fromHandle?: boolean } = {}): Promise<void> {
     if (this._reorderBusy) return;
     const cat = this._cats.find((c) => this._keyOf(c) === parent);
     if (!cat) return;
@@ -1118,7 +1245,7 @@ class CategoryManagerElement extends HTMLElement {
   // Sub-Pendant zu _persistOrder, gleicher Vertrag (Auf/Ab-Buttons + Drag-Ende
   // in _wireSortableIn rufen beide diesen Handler mit der neuen Reihenfolge auf;
   // nur der Drag-Pfad rollt bei Fehlern per rollbackRender zurück).
-  async _persistSubOrder(parent, orderedSubKeys, movedSubKey, { rollbackRender = false, focusSubKey = null, focusDir = null, fromHandle = false } = {}) {
+  async _persistSubOrder(parent: string, orderedSubKeys: Array<string | undefined>, movedSubKey: string | undefined, { rollbackRender = false, focusSubKey = null, focusDir = null, fromHandle = false }: { rollbackRender?: boolean; focusSubKey?: string | null; focusDir?: string | null; fromHandle?: boolean } = {}): Promise<void> {
     this._reorderBusy = true;
     try {
       const res = await api.patch(
@@ -1133,7 +1260,7 @@ class CategoryManagerElement extends HTMLElement {
       if (movedSubKey) this._announceMove(movedSubKey, { parentKey: parent });
       this._notifyChanged();
     } catch (err) {
-      this._fail(err);
+      this._fail(err as CategoryError);
       if (rollbackRender) {
         const inputs = this._snapshotAddInputs();
         this._renderSublist(parent);
@@ -1144,7 +1271,7 @@ class CategoryManagerElement extends HTMLElement {
     }
   }
 
-  async _subDelete(parent, subKey) {
+  async _subDelete(parent: string, subKey: string): Promise<void> {
     const found = this._findSub(parent, subKey);
     if (!found) return;
     const { confirmOverModal } = await import('/components/modal.js');
@@ -1162,7 +1289,7 @@ class CategoryManagerElement extends HTMLElement {
       window.yuvomi?.showToast(t('category.deleted'), 'default');
       this._notifyChanged();
     } catch (err) {
-      this._fail(err);
+      this._fail(err as CategoryError);
     }
   }
 }

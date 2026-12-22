@@ -31,7 +31,7 @@ console.log('\n[Shopping-Test] Listen, Artikel, Sortierung\n');
 // Kategorie-Verwaltung wandert nach Shopping (Task 7)
 // --------------------------------------------------------
 test('Geteilter Category-Manager erfüllt die Web-Component-Verträge (Einkauf, Audit F-15)', () => {
-  const source = readFileSync(new URL('../public/components/category-manager.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../public/components/category-manager.ts', import.meta.url), 'utf8');
   assert(/customElements\.define\(\s*'yuvomi-category-manager'/.test(source), 'Tag-Name muss yuvomi-category-manager sein');
   assert(/disconnectedCallback/.test(source), 'Lifecycle-Cleanup muss vorhanden sein');
   // Numerische Shopping-IDs und String-Keys (Budget/Tasks/Kontakte) laufen über

@@ -8,7 +8,7 @@
  * dieses Ticket beheben soll. Getrieben werden deshalb die echten exportierten
  * Funktionen (`__test`), mit dem kleinstmoeglichen DOM-Stub: shopping.js
  * importiert am Modulkopf mehrere echte Browser-Module (u.a.
- * category-manager.js, ein Custom Element), die ohne `customElements`/
+ * category-manager.ts, ein Custom Element), die ohne `customElements`/
  * `HTMLElement`/`document` beim Laden selbst schon werfen - der Stub unten
  * deckt genau das ab, nichts, was das Modul beim Rendern einer Seite bräuchte.
  *

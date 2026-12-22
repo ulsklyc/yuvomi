@@ -88,7 +88,7 @@
  *    hinein. Dieselbe Regel fuer jede weitere Stelle: zwei Bedeutungen unter
  *    einem Namen sind ein Rueckfall, der beim naechsten Umbau passiert.
  *
- * 7. KATEGORIE-VERWALTER (`components/category-manager.js`): der AUFRUFER
+ * 7. KATEGORIE-VERWALTER (`components/category-manager.ts`): der AUFRUFER
  *    versteckt den Ausloeser mit seinem `readOnly()`, die Komponente fragt
  *    nicht selbst. Jeder `basePath` gehoert dem Modul der Seite, die ihn
  *    oeffnet (der Guard in der Suite haelt das), also ist die Frage dieselbe,

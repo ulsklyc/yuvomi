@@ -2652,7 +2652,7 @@ test('admin-system leaf owns the app name next to the read-only version rows', (
 });
 
 test('Shopping uses the shared category manager component (Audit F-15)', () => {
-  const component = read('../public/components/category-manager.js');
+  const component = read('../public/components/category-manager.ts');
   assert.match(component, /customElements\.define\(\s*'yuvomi-category-manager'/);
   assert.match(component, /import \{ api \} from '\/api\.js'/);
   // `t` unter den Importen, nicht die Schreibweise der Zeile: seit #1859 steht
@@ -12683,7 +12683,7 @@ test('jeder Nutzer des Category-Managers liefert seinen eigenen Folgentext', () 
   for (const file of walk()) {
     const src = readFileSync(file, 'utf8').replace(/\r/g, '');
     const label = decodeURIComponent(file.href.slice(base.href.length));
-    if (label === 'components/category-manager.js') continue;
+    if (label === 'components/category-manager.ts') continue;
     if (!src.includes('yuvomi-category-manager')) continue;
     // JEDER configure()-Aufruf der Datei, nicht der erste: eine Seite darf zwei
     // Manager mounten, und der zweite waere sonst ungeprueft durchgelaufen.
@@ -12743,7 +12743,7 @@ test('jeder Nutzer des Category-Managers liefert seinen eigenen Folgentext', () 
 // Element entsteht je Oeffnen neu und wird mit dem Overlay verworfen.
 test('kein Nutzer des Category-Managers meldet sich vom Aenderungs-Ereignis ab', () => {
   const nutzer = walkJsFiles('../public/').filter((file) => (
-    file !== '../public/components/category-manager.js' && read(file).includes('yuvomi-category-manager')
+    file !== '../public/components/category-manager.ts' && read(file).includes('yuvomi-category-manager')
   ));
 
   // Faellt die Erkennung aus, soll der Test das sagen und nicht still bestehen.
@@ -12844,7 +12844,7 @@ test('shopping: eine ueberholte Artikel-Antwort fasst den Stand nicht mehr an', 
 // (so macht es budget).
 test('kein Nutzer des Category-Managers verschluckt den Fehler seiner Auffrischung', () => {
   const nutzer = walkJsFiles('../public/').filter((file) => (
-    file !== '../public/components/category-manager.js' && read(file).includes('yuvomi-category-manager')
+    file !== '../public/components/category-manager.ts' && read(file).includes('yuvomi-category-manager')
   ));
   assert.ok(nutzer.length >= 5, `nur ${nutzer.length} Nutzer des Category-Managers gefunden`);
 
@@ -22393,7 +22393,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   // Der Einkauf steht als Ordner: der Zaehler schluesselt echte Dateipfade, `pages/shopping.js` gibt es nicht mehr.
   const shoppingParts = pageSourceFiles().filter((file) => file.startsWith('shopping/')).map((file) => `pages/${file}`);
   assert.ok(shoppingParts.length > 1, 'Reichweite: die Teile des Einkaufs stehen');
-  for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.js', 'utils/kitchen-transfer.ts', 'components/category-manager.js',
+  for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.js', 'utils/kitchen-transfer.ts', 'components/category-manager.ts',
     'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
     'components/task-detail.js', 'components/modal.js', 'pages/schedule.js',

@@ -37,7 +37,7 @@ globalThis.customElements = {
   get(name) { return defined.get(name); },
 };
 
-await import('../public/components/category-manager.js');
+await import('../public/components/category-manager.ts');
 await import('../public/components/tag-manager.ts');
 const CategoryManager = defined.get('yuvomi-category-manager');
 const TagManager = defined.get('yuvomi-tag-manager');

@@ -1,8 +1,8 @@
 {
  "docs/assets/site.js\toxlint/no-unused-vars": 3,
  "public/api.js\toxlint/no-restricted-syntax/SHELL-GLOBAL": 1,
- "public/components/category-manager.js\toxlint/no-restricted-syntax/MODAL-TOKEN": 1,
- "public/components/category-manager.js\toxlint/no-restricted-syntax/SHELL-GLOBAL": 8,
+ "public/components/category-manager.ts\toxlint/no-restricted-syntax/MODAL-TOKEN": 1,
+ "public/components/category-manager.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 8,
  "public/components/detail-view.js\toxlint/no-restricted-syntax/SHELL-GLOBAL": 1,
  "public/components/document-attach.ts\toxlint/no-restricted-syntax/SHELL-GLOBAL": 2,
  "public/components/fasting-controls.ts\toxlint/no-restricted-syntax/MODAL-TOKEN": 7,
