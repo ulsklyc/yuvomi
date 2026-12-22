@@ -1200,991 +1200,1288 @@ main#component-root
                           box-sizing: border-box
                           min-width: auto
                           min-height: auto
-              div.agenda-tasks
-                display: flex
-                box-sizing: border-box
-                isolation: isolate
-                padding-top: 10px
-                padding-bottom: 10px
-                flex-wrap: wrap
-                row-gap: 8px
-                column-gap: 4px
-                div.cal-task-chip.cal-task-chip--urgent
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--urgent
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(153, 27, 27)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--high
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--low
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(95, 94, 90)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    div.agenda-event__meta
+                      display: flex
+                      box-sizing: border-box
+                      margin-top: 2px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                      span.calendar-meta-item.calendar-meta-item--time
+                        display: flex
+                        box-sizing: border-box
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        i.calendar-meta-icon.icon-sm
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--high
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(180, 64, 14)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--high
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--low
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(95, 94, 90)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                    div.agenda-event__meta
+                      display: flex
+                      box-sizing: border-box
+                      margin-top: 2px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                      span.calendar-meta-item.calendar-meta-item--time
+                        display: flex
+                        box-sizing: border-box
+                        min-height: auto
+                        flex-shrink: 0
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        i.calendar-meta-icon.icon-sm
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--high
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(180, 64, 14)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--high
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--urgent
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(153, 27, 27)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--high
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(180, 64, 14)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--high
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--high
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(180, 64, 14)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--high
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(180, 64, 14)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--high
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--high
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(180, 64, 14)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--high
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(180, 64, 14)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--high
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--high
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(180, 64, 14)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--high
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(180, 64, 14)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--low
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--high
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(180, 64, 14)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--low
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(95, 94, 90)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--low
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--high
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(180, 64, 14)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--low
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(95, 94, 90)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--low
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--high
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(180, 64, 14)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--low
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(95, 94, 90)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--low
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--low
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(95, 94, 90)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--low
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(95, 94, 90)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--low
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--low
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(95, 94, 90)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--low
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(95, 94, 90)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--low
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--low
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(95, 94, 90)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--low
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(95, 94, 90)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--low
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--low
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(95, 94, 90)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--low
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(95, 94, 90)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--low
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--low
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(95, 94, 90)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--low
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(95, 94, 90)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
-                div.cal-task-chip.cal-task-chip--low
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--low
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(95, 94, 90)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--low
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(95, 94, 90)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--low
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(95, 94, 90)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
             div.agenda-day
               box-sizing: border-box
               margin-bottom: 16px
@@ -2424,76 +2721,82 @@ main#component-root
                           box-sizing: border-box
                           min-width: auto
                           min-height: auto
-              div.agenda-tasks
-                display: flex
-                box-sizing: border-box
-                isolation: isolate
-                padding-top: 10px
-                padding-bottom: 10px
-                flex-wrap: wrap
-                row-gap: 8px
-                column-gap: 4px
-                div.cal-task-chip.cal-task-chip--low
+                div.agenda-task.list-row
                   display: flex
                   position: relative
                   box-sizing: border-box
-                  min-height: 24px
-                  padding-top: 4px
-                  padding-right: 8px
-                  padding-bottom: 4px
-                  padding-left: 8px
-                  border-top-left-radius: 4px
-                  border-top-right-radius: 4px
-                  border-bottom-right-radius: 4px
-                  border-bottom-left-radius: 4px
-                  background-color: rgb(237, 234, 227)
-                  text-overflow: ellipsis
+                  isolation: isolate
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-top-style: solid
+                  border-top-color: rgb(237, 234, 227)
                   align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: none
-                  font-size: 13px
-                  font-weight: 500
-                  line-height: 16.9px
-                  white-space: nowrap
+                  row-gap: 8px
+                  column-gap: 8px
                   cursor: pointer
-                  ::before content: ""
-                    position: absolute
-                    box-sizing: border-box
-                    z-index: -1
-                    user-select: none
-                  i.icon-sm
-                    display: block
+                  span.agenda-task__glyph.check-ring.check-ring--static
+                    display: flex
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
                     flex-shrink: 0
-                    user-select: none
-                    font-style: italic
-                  span.priority-dot.priority-dot--low
-                    display: block
+                    ::after content: ""
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(107, 103, 95)
+                      border-right-color: rgb(107, 103, 95)
+                      border-bottom-color: rgb(107, 103, 95)
+                      border-left-color: rgb(107, 103, 95)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                  div.agenda-task__body
                     box-sizing: border-box
-                    min-width: auto
                     min-height: auto
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(95, 94, 90)
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    flex-shrink: 0
-                    user-select: none
-                  span
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    user-select: none
+                    flex-grow: 1
+                    flex-basis: 0%
+                    div.agenda-event__title
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      font-weight: 500
+                      span.priority-dot.priority-dot--low
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(95, 94, 90)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                      span
+                        display: flow-root
+                        box-sizing: border-box
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
             div.agenda-day
               box-sizing: border-box
               margin-bottom: 16px

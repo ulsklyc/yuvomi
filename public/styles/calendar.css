@@ -2256,6 +2256,25 @@
   min-width: 0;
 }
 
+/* DIE AUFGABE IST EINE ZEILE DERSELBEN LISTE (#1466). Titel, Metazeile, Hoehe
+ * und Druckbild kommen von der Terminzeile und `.list-row`; an der Stelle der
+ * Farbkante steht der offene Ring - der Unterschied ist eine Form, keine Farbe.
+ * `.check-ring` zeichnet ihn, `--static` nimmt ihm die Einladung. */
+.agenda-task {
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.agenda-task__glyph {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.agenda-task__body {
+  flex: 1;
+  min-width: 0;
+}
+
 /* --------------------------------------------------------
  * Termin-Dialog: EIN Takt fuer alle Felder (Critique 2026-09-24, P2).
  *
@@ -3125,61 +3144,6 @@
  * Block; `.month-day__event` und `.cal-task-chip` tragen ihre einzeilige
  * Grundregel (white-space: nowrap, text-overflow: ellipsis) wieder allein. */
 
-/* Aufgaben-Sektion in Agenda-Ansicht (und in der Tagesliste des
- * Telefon-Monats, die dieselben Zeilen baut).
- *
- * DIE TREFFERFLAECHE WAECHST, DER CHIP NICHT (Critique 2026-09-24, P1). Der
- * Chip war 23,6px hoch und in der Liste das einzige Ziel seiner Zeile - ein
- * freistehendes Ziel, das seine Zielgroesse halten muss (Zielgroessen-Regel,
- * tokens.css). Sichtbar bleibt er die flache Bar neben den Termin-Balken; die
- * Flaeche dehnt ein ::before senkrecht auf --target-base (44px am Zeiger,
- * 48px am Finger). Die Polsterung oben und unten ist die Dehnung eines
- * Chips - ein Treffer knapp neben der Aufgabe landet nie im Termin darueber.
- * `overflow: visible`, weil der Chip sein eigenes Pseudo sonst abschnitte; die
- * Ellipse traegt ohnehin der Titel-span.
- *
- * ZWISCHEN ZWEI AUFGABEN DUERFEN SICH DIE DEHNUNGEN UEBERLAPPEN (2026-09-24).
- * Der Zeilenabstand war die Dehnung zweier Chips, 20-24px Luft zwischen 24px-
- * Bars - eine Liste mit 48px Takt, die luftiger stand als die Terminzeilen
- * darueber. Jetzt 8px. Dass ein Tipp in der Luecke dann der unteren Aufgabe
- * gehoert, ist hinnehmbar; dass er die SICHTBARE Bar der oberen trifft, nicht.
- * Deshalb liegen die Dehnungen unter den Chips (`z-index: -1` im eigenen
- * Stapelkontext, `isolation`): gemalt und getroffen wird zuerst der Chip,
- * seine Flaeche gehoert immer ihm, die Dehnung nur die Luft daneben. Je Bar
- * bleiben 24px Ziel mit 8px Abstand - die Spacing-Ausnahme von WCAG 2.5.8
- * haelt auch ohne die Dehnung. */
-.agenda-tasks {
-  --task-hit-grow: calc((var(--target-base) - var(--space-6)) / 2);
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-1);
-  row-gap: var(--space-2);
-  /* Keine eigene Einrueckung (2026-09-24): Datum, Terminkarte und Chips
-   * stehen an EINER Kante. Mit 12px Einzug lagen die Chips auf einer dritten
-   * Fluchtlinie - weder an der Karte noch an deren Text. */
-  padding: var(--task-hit-grow) 0;
-  isolation: isolate;
-}
-
-.agenda-tasks .cal-task-chip {
-  margin-bottom: 0;
-  position: relative;
-  min-height: var(--space-6);
-  overflow: visible;
-  /* In der Liste ist der Chip eine Aufgabenzeile, kein Etikett: sein Titel
-   * steht in der Metazeilen-Stufe (Footnote 13) neben den Terminzeilen, nicht
-   * in der 12px-Caption der Badges (R21, D4). Das Raster behaelt seine 12. */
-  font-size: var(--type-caption);
-}
-
-.agenda-tasks .cal-task-chip::before {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  inset-block: calc(-1 * var(--task-hit-grow));
-  z-index: -1;
-}
-
 /* In der Ganztags-Zeile von Woche und Tag stehen Aufgaben als STAPEL - eine
  * Reihe, die ihre Dichte gemeinsam traegt (WCAG 2.5.8, Spacing-Ausnahme).
  * Wachsen kann dort keiner, ohne den Nachbarn zu verdecken; die 24px halten
@@ -3687,7 +3651,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  /* An der Kante von Datum und Karte, wie die Aufgaben (.agenda-tasks). */
+  /* An der Kante von Datum und Karte. */
   padding: var(--space-1) 0;
 }
 

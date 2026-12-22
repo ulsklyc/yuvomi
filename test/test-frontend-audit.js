@@ -7694,7 +7694,7 @@ test('calendar agenda events and task chips keep readable contrast in mobile age
   assert.doesNotMatch(eventBody, /background(-color)?:/, 'the agenda row is a row: its surface belongs to the carrier');
   assert.doesNotMatch(eventBody, /border:|box-shadow:/, 'the agenda row is a row: no own edge, no own shadow');
   // Der Traeger heisst seit dem Komponenten-Kanon (2026-09-26) `.row-carrier`.
-  assert.match(read('../public/pages/calendar.js'), /<div class="row-carrier">\$\{events/,
+  assert.match(read('../public/pages/calendar.js'), /<div class="row-carrier">\$\{rows\.join/,
     'agenda events must sit in exactly one carrier (.row-carrier), which carries surface and hairlines');
   // Die Kalenderfarbe ist seit 2026-09-24 die Kante der Bloecke, nicht mehr ein
   // 8px-Punkt (Critique P2, eine Termingrammatik): am TEXT der Zeile, nicht an

@@ -2653,15 +2653,10 @@ Sonde 6 hatte, als sie nach `.metric-grid` fragte und die Reihe nicht sah.
 eine Box-Messung meldet ihn als Verstoss, obwohl der Zeiger 44px findet. Das ist zugleich das Rezept fuer „kompakt
 aussehen, voll treffen".
 
-**Wo gedehnt wird, gehoert die sichtbare Flaeche immer dem eigenen Ziel** (2026-09-24). Die
-Aufgabe in Agenda und Tagesliste (`.agenda-tasks .cal-task-chip`) bleibt die 24px-Bar und dehnt
-ihre Flaeche per `::before` senkrecht auf `--target-base`; die Polsterung der Liste ist genau
-diese Dehnung (`--task-hit-grow`), sonst griffe die Flaeche in den Termin darueber. Zwischen zwei
-Aufgaben duerfen sich die Dehnungen ueberlappen (8px Zeilenabstand statt 20-24px, sonst stand
-die Liste im 48px-Takt luftiger als die Terminzeilen) - aber UNTER den Chips: `z-index: -1` im
-eigenen Stapelkontext (`isolation: isolate`), damit ein Tipp auf eine sichtbare Bar nie die
-Nachbarin trifft. Eine Ueberlappung auf der sichtbaren Flaeche ist ein Treffer fuer das
-falsche Ziel, eine in der Luft dazwischen nicht. Traegt das Ziel selbst
+**Wo gedehnt wird, gehoert die sichtbare Flaeche immer dem eigenen Ziel** (2026-09-24). Eine
+Ueberlappung zweier Dehnungen auf der sichtbaren Flaeche ist ein Treffer fuer das falsche
+Ziel, eine in der Luft dazwischen nicht (`z-index: -1` im eigenen Stapelkontext). (Die Aufgabe
+in Agenda und Tagesliste, fuer die das galt, ist seit #1466 eine Zeile in voller Hoehe.) Traegt das Ziel selbst
 `overflow: hidden`, schneidet es sein Pseudo ab: dann `overflow: visible` und die Ellipse ans
 Kind. Im Ganztags-Stapel der Woche bleibt die Aufgabe ein Reihen-Bauteil (24px, Spacing-
 Ausnahme) - dort kann keiner wachsen, ohne den Nachbarn zu verdecken.
@@ -5296,6 +5291,10 @@ Liste weisse Zeile mit 8px-Farbpunkt. Die Monatsbalken sind die Referenz, alle a
   traegt dieselbe Kante, am TEXT (`.agenda-event__body`), so hoch wie Titel und Metazeile.
   Das Craft-Verbot „farbige Seitenkante an Listenzeilen" ist hier bewusst gebrochen: die Kante
   ist die Kalenderfarbe selbst, dieselbe wie am Block, keine Dekoration.
+- **Die Aufgabe ist eine Zeile derselben Liste** (#1466): derselbe Traeger, Titel und Metazeile
+  wie beim Termin, an der Stelle der Kante der offene Ring (`.check-ring--static`, ein Zeichen,
+  kein Haekchen - der Tipp oeffnet die Aufgabe). Nach Uhrzeit einsortiert, ohne Uhrzeit zuletzt.
+  Monat, Woche und Tagesraster behalten den Chip.
 - **Die Icon-Regel.** Ein Terminicon erscheint nur, wenn jemand eines gewaehlt hat
   (`hasEventIcon()`: 'calendar' ist Spalten-Default und Rueckfall, ein Kalenderglyph im
   Kalender sagt nichts); die Serienmarke bei jeder Serie. Beides in JEDER Ansicht gleich, ueber

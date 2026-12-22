@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **In the calendar, tasks are rows between your appointments now** (#1466). In the agenda, in the
+  day list under the phone month and in the list beside the day view, a task with a due time stands
+  at its time among the events, and tasks without one follow them. A task row has an open ring where
+  an appointment has its colour edge, so the two differ by shape and not only by colour. A tap on the
+  row opens the task, as before; the ring is not a checkbox.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added
