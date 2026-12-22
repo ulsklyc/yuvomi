@@ -189,3 +189,16 @@ test('ein spaeterer Zeichenwechsel am FAB zeichnet das neue Zeichen', () => {
     assert.deepEqual(shape(fab.children[0]), drawnByCreateIcons('gift'), 'ohne icon bleibt das Zeichen');
   });
 });
+
+test('ohne Lucide traegt der FAB den Platzhalter, den updateNav() nachzeichnet', () => {
+  const before = { window: globalThis.window, document: globalThis.document };
+  Object.assign(globalThis, { window: {}, document: new FakeDocument() });
+  try {
+    const nav = document.createElement('div');
+    nav.appendChild(createPageFab({ icon: 'calendar-plus' }));
+    // The router's selector: it draws only the `<i>` placeholders.
+    assert.deepEqual([...nav.querySelectorAll('i[data-lucide]')].map((i) => i.getAttribute('data-lucide')), ['calendar-plus']);
+  } finally {
+    Object.assign(globalThis, before);
+  }
+});
