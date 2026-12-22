@@ -192,27 +192,32 @@ test('a section that fails counts as done', async () => {
 // Motion -----------------------------------------------------------------------
 
 test('a change between sheets fades the new one in, the first sheet comes without', async () => {
+  // Read the animations in the tick that builds the sheet, not at `animationstart`: that
+  // event waits for a frame, and this page, behind the phone's, may get one a second only.
+  // The fade is over by then, so getAnimations() has nothing left to say about it.
   await settings.page.evaluate(() => {
-    /** @type {any} */ (window).__fades = [];
-    const note = (/** @type {AnimationEvent} */ event) => {
-      const el = /** @type {HTMLElement} */ (event.target);
-      if (!el.matches('.settings-leaf, .settings-leaf-header')) return;
-      const effect = /** @type {KeyframeEffect} */ (el.getAnimations()[0]?.effect);
-      const moves = effect.getKeyframes().flatMap((frame) => Object.keys(frame)).filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key));
-      /** @type {any} */ (window).__fades.push({ on: el.matches('.settings-leaf') ? 'sheet' : 'head', properties: [...new Set(moves)], from: effect.getKeyframes()[0].opacity, ms: effect.getTiming().duration });
-    };
-    document.addEventListener('animationstart', note);
-    /** @type {any} */ (window).__stopNoting = () => document.removeEventListener('animationstart', note);
+    const win = /** @type {any} */ (window);
+    win.__fades = [];
+    const noted = new WeakSet();
+    const observer = new MutationObserver(() => {
+      for (const el of document.querySelectorAll('.settings-leaf, .settings-leaf-header')) {
+        for (const animation of el.getAnimations()) {
+          if (noted.has(animation)) continue;
+          noted.add(animation);
+          const effect = /** @type {KeyframeEffect} */ (animation.effect);
+          const moves = effect.getKeyframes().flatMap((frame) => Object.keys(frame)).filter((key) => !['offset', 'computedOffset', 'easing', 'composite'].includes(key));
+          win.__fades.push({ on: el.matches('.settings-leaf') ? 'sheet' : 'head', properties: [...new Set(moves)], from: effect.getKeyframes()[0].opacity, ms: effect.getTiming().duration });
+        }
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    win.__stopNoting = () => observer.disconnect();
   });
   const fades = () => settings.page.evaluate(() => /** @type {any} */ (window).__fades.splice(0));
   try {
     await settings.draw(ACCOUNT_SHEET, { waitFor: '.settings-leaf' });
-    // The event comes when the animation starts, on a loaded machine some frames later:
-    // time for one that must not come, and a wait for the two that must.
-    await new Promise((resolve) => setTimeout(resolve, 400));
     assert.deepEqual(await fades(), [], 'the first sheet comes with the page');
     await settings.update(TASKS_SHEET);
-    await settings.page.waitForFunction(() => /** @type {any} */ (window).__fades.length >= 2, { polling: 50, timeout: 3000 }).catch(() => {});
     const seen = await fades();
     assert.deepEqual(seen.map((/** @type {any} */ fade) => fade.on).sort(), ['head', 'sheet']);
     for (const fade of seen) {
