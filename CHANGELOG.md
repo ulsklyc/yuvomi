@@ -180,6 +180,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **A wall tablet no longer shows an empty "..." menu on the Tasks page** (#3143). On a tablet,
+  view and filter have buttons of their own in the page head, so for someone who may only read
+  tasks (a paired wall tablet, or a member with read access) nothing was left in the menu and it
+  opened as an empty strip. The button is now only there when the menu has something in it.
 - **Tapping the menu entry of the page you are on scrolls to the top again.** After switching the
   language, reordering the menu or hiding a module, it loaded the whole page anew instead; the
   kitchen button in the phone's tab bar always did. And when an extension module was switched on

@@ -352,6 +352,19 @@
   }
 }
 
+/* EIN „..." OHNE EINTRAG STEHT NICHT DA (#3143). Ansicht (ab 768px) und Filter
+ * (ab 390px Modulbreite) stehen als eigene Knoepfe im Kopf. Wer nur lesen darf -
+ * ein gekoppeltes Wandtablett, `tasks: read` - hat im Menue sonst nichts: es
+ * ging als leerer Streifen auf. Gefragt wird das Menue selbst und nicht das
+ * Recht, damit ein spaeterer Lese-Eintrag den Knopf von allein zurueckholt. */
+@media (min-width: 768px) {
+  @container tasks-page (width >= 390px) {
+    .tasks-toolbar .page-tools-btn:not(:has(+ .popover-menu .popover-menu__item:not([data-view-choice], [data-action="open-filters"]))) {
+      display: none;
+    }
+  }
+}
+
 /* --------------------------------------------------------
  * Filterblatt (utils/filter-sheet.js)
  * -------------------------------------------------------- */
