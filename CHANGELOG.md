@@ -168,6 +168,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   subcategories (Loans / Interest, Bank fees, Insurance and the others) stood there in English
   whatever the language; the form for an income or expense had them right. Subcategories you added
   yourself keep the name you gave them.
+- **The sign-in page links to the pairing of a wall tablet** (#3146). A tablet that opens Yuvomi
+  from its home screen has no address bar, so it could not reach `/pair` without signing in first.
+  The link stands below the sign-in form, also where single sign-on is the only way in.
 - **The schedule's round + button shows its icon from the start.** On the overview and the
   statistics it stood there as an empty button while the tab was still loading.
 - **Pantry: a change that hangs no longer blocks the item, and the list catches up when you are

@@ -3864,7 +3864,8 @@
         "ssoOnlyHint": "Přihlášení do této domácnosti probíhá výhradně přes SSO.",
         "guestPasswordLogin": "Přihlášení hosta heslem",
         "accountCannotSignIn": "Tento účet se nemůže přihlásit. Obraťte se na správce vaší domácnosti.",
-        "invalidCredentialsAskAdmin": "Neplatné přihlašovací údaje. Zapomněl jsi heslo? Nové ti nastaví správce domácnosti."
+        "invalidCredentialsAskAdmin": "Neplatné přihlašovací údaje. Zapomněl jsi heslo? Nové ti nastaví správce domácnosti.",
+        "pairWallTablet": "Spárovat toto zařízení jako nástěnný tablet"
     },
     "setup": {
         "title": "Vítejte v Yuvomi",

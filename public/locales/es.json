@@ -3746,7 +3746,8 @@
         "ssoOnlyHint": "El acceso a este hogar se realiza exclusivamente mediante SSO.",
         "guestPasswordLogin": "Acceso de invitado con contraseña",
         "accountCannotSignIn": "Esta cuenta no puede iniciar sesión. Ponte en contacto con la administración de tu hogar.",
-        "invalidCredentialsAskAdmin": "Credenciales incorrectas. ¿Olvidaste la contraseña? La administración de tu hogar puede asignarte una nueva."
+        "invalidCredentialsAskAdmin": "Credenciales incorrectas. ¿Olvidaste la contraseña? La administración de tu hogar puede asignarte una nueva.",
+        "pairWallTablet": "Vincular este dispositivo como tableta de pared"
     },
     "setup": {
         "title": "Bienvenido a Yuvomi",

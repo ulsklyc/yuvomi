@@ -3746,7 +3746,8 @@
         "ssoOnlyHint": "Inloggning till det här hushållet sker uteslutande via SSO.",
         "guestPasswordLogin": "Gästinloggning med lösenord",
         "accountCannotSignIn": "Det här kontot kan inte logga in. Kontakta administratören för ditt hushåll.",
-        "invalidCredentialsAskAdmin": "Ogiltiga användaruppgifter. Glömt lösenordet? Hushållets administratör kan ange ett nytt."
+        "invalidCredentialsAskAdmin": "Ogiltiga användaruppgifter. Glömt lösenordet? Hushållets administratör kan ange ett nytt.",
+        "pairWallTablet": "Parkoppla den här enheten som väggplatta"
     },
     "setup": {
         "title": "Välkommen till Yuvomi",

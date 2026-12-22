@@ -3746,7 +3746,8 @@
         "ssoOnlyHint": "登录此家庭仅通过 SSO 进行。",
         "guestPasswordLogin": "以访客身份用密码登录",
         "accountCannotSignIn": "此账户无法登录，请联系您家庭的管理员。",
-        "invalidCredentialsAskAdmin": "用户名或密码错误。忘记密码了吗？家庭管理员可以为你设置新密码。"
+        "invalidCredentialsAskAdmin": "用户名或密码错误。忘记密码了吗？家庭管理员可以为你设置新密码。",
+        "pairWallTablet": "将此设备配对为壁挂平板"
     },
     "setup": {
         "title": "欢迎使用 Yuvomi",
