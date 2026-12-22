@@ -9,11 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **`call_api_operation` accepts `path_params` and `query` as a JSON string, not only an
-  object** (#2744). A client that type-coerces every object-valued tool argument the same way it
-  already does for `payload` (#599) sent them as JSON text; `renderPath()` then looked up
-  `itemId` on a string instead of an object and reported it missing, for every write operation
-  with a path parameter (`DELETE`/`PATCH`/`PUT`), even though `path_params` was not actually
-  missing.
+  object** (#2744). A client that sends them as text - the same way `payload` could already
+  arrive as text (#599) - hit `renderPath()` looking up `itemId` on a string instead of an
+  object, reported as missing, for every write operation with a path parameter
+  (`DELETE`/`PATCH`/`PUT`), even though `path_params` was not actually missing.
 - **The email settings no longer show an empty form when they cannot be read** (#3432). After a
   failed load, saving that form replaced the configured server, port and sender with defaults. The
   page now says why the load failed and offers a retry.
