@@ -28,12 +28,14 @@ export function keepDueDay(database, occurrence, nextDate) {
 }
 
 /**
- * Der erste Tag des Monats oder der Montag der Woche, in der ein Tag liegt.
+ * Der Beginn des Jahres, des Monats oder der Woche (Montag), in der ein Tag
+ * liegt. Eine geglaettete Serie bucht monatlich, gleich in welchem Rhythmus.
  * @param {string} day  YYYY-MM-DD
- * @param {string} interval
+ * @param {{ recurrence_interval?: string, recurrence_virtual?: number }} anchor
  */
-function periodStart(day, interval) {
-  if (interval !== 'weekly') return `${day.slice(0, 7)}-01`;
+function periodStart(day, { recurrence_interval: interval, recurrence_virtual: virtual }) {
+  if (interval === 'yearly' && !virtual) return `${day.slice(0, 4)}-01-01`;
+  if (interval !== 'weekly' || virtual) return `${day.slice(0, 7)}-01`;
   return shiftDateKey(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
 }
 
@@ -46,12 +48,14 @@ function periodStart(day, interval) {
  *
  * Gezaehlt wird ihr Faelligkeitstag (`due_date`), nicht der Zahltag: eine im
  * Januar bezahlte Maerzrate deckt den Maerz, und ein vertipptes Jahr verschiebt
- * das Raster nicht um Jahrzehnte. Liegt eine fruehere Aenderung noch vor uns
- * (`grid_from`), gilt ihr Raster erst ab dort; davor beginnt auch dieses nicht.
+ * das Raster nicht um Jahrzehnte. Beginnt das jetzige Raster erst nach ihr
+ * (`grid_from` einer frueheren Aenderung), stammt sie aus einem aelteren, und ihr
+ * Zeitraum endet genau dort: im jetzigen weiterzusuchen uebersprang bei "auf
+ * jaehrlich und zurueck" ein ganzes Jahr.
  *
  * Bleibt der Rhythmus und zieht nur der Tag um (`sameRhythm`), zaehlt der ganze
- * Monat oder die ganze Woche: vom 15. auf den 1. verlegt, faellt der 1. April
- * nicht weg, obwohl er vor dem 15. liegt. Das Enddatum bleibt aussen vor, es
+ * Monat, die ganze Woche oder das ganze Jahr: vom 15. auf den 1. verlegt, faellt
+ * der 1. April nicht weg, obwohl er vor dem 15. liegt. Das Enddatum bleibt aussen vor, es
  * kappt die Vorkommen, nicht das Raster.
  * @param {import('better-sqlite3-multiple-ciphers').Database} database
  * @param {any} anchor  der Anker VOR der Aenderung
@@ -67,9 +71,9 @@ export function gridStartAfterConfirmed(database, anchor, series, today, sameRhy
     SELECT MAX(COALESCE(due_date, date)) FROM budget_entries
      WHERE recurrence_parent_id = ? AND confirmed_at IS NOT NULL AND (date >= ? OR due_date >= ?)
   `).pluck().get(anchor.id, today, today);
-  if (!last) return gridFrom > today ? gridFrom : today;
+  if (!last || gridFrom > last) return gridFrom > today ? gridFrom : today;
   const orig = { ...anchor, start_date: series?.start_date ?? anchor.date, end_date: null };
-  const from = gridFrom > last ? gridFrom : shiftDateKey(last, 1);
+  const from = shiftDateKey(last, 1);
   let next = from;
   let [y, m] = from.slice(0, 7).split('-').map(Number);
   // Der laengste Rhythmus ist "alle MAX_INTERVAL_COUNT Jahre": ein Umlauf reicht.
@@ -80,7 +84,7 @@ export function gridStartAfterConfirmed(database, anchor, series, today, sameRhy
     m += 1;
     if (m > 12) { y += 1; m = 1; }
   }
-  if (sameRhythm) next = periodStart(next, anchor.recurrence_interval);
+  if (sameRhythm) next = periodStart(next, anchor);
   return next > today ? next : today;
 }
 
