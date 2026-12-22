@@ -1986,6 +1986,7 @@
         "responsibleHint": "Siapa yang mengurus entri ini. Tidak memindahkan uang - untuk penyelesaian gunakan pengeluaran bersama.",
         "responsibleFilterTo": "Hanya entri {{name}}",
         "clearResponsibleFilter": "Hapus filter penanggung jawab",
+        "groupByDay": "Per hari",
         "groupByResponsible": "Menurut penanggung jawab",
         "responsibleNobody": "Tidak ada",
         "handoverToSplit": "Pindahkan ke pengeluaran bersama",

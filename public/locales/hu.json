@@ -1968,6 +1968,7 @@
         "responsibleHint": "Ki intézi ezt a tételt. Nem mozgat pénzt - az elszámoláshoz a közös kiadások vannak.",
         "responsibleFilterTo": "Csak {{name}} tételei",
         "clearResponsibleFilter": "Felelős szűrő törlése",
+        "groupByDay": "Naponta",
         "groupByResponsible": "Felelős szerint",
         "responsibleNobody": "Senki",
         "handoverToSplit": "Áthelyezés a közös kiadásokba",

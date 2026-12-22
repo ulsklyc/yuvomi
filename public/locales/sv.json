@@ -1968,6 +1968,7 @@
         "responsibleHint": "Vem som sköter den här posten. Flyttar inga pengar - använd delade utgifter för att göra upp.",
         "responsibleFilterTo": "Endast poster för {{name}}",
         "clearResponsibleFilter": "Rensa ansvarsfiltret",
+        "groupByDay": "Per dag",
         "groupByResponsible": "Efter ansvarig",
         "responsibleNobody": "Ingen",
         "handoverToSplit": "Flytta till delade utgifter",

@@ -2059,6 +2059,7 @@
         "responsibleHint": "Kdo se o tento záznam stará. Nepřesouvá peníze - k vyrovnání slouží sdílené výdaje.",
         "responsibleFilterTo": "Jen záznamy: {{name}}",
         "clearResponsibleFilter": "Zrušit filtr odpovědnosti",
+        "groupByDay": "Podle dne",
         "groupByResponsible": "Podle odpovědnosti",
         "responsibleNobody": "Nikdo",
         "handoverToSplit": "Převést do sdílených výdajů",

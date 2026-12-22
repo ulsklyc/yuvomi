@@ -1986,6 +1986,7 @@
         "responsibleHint": "Wer sich um diese Buchung kümmert. Bewegt kein Geld - zum Abrechnen gibt es die geteilten Ausgaben.",
         "responsibleFilterTo": "Nur Buchungen von {{name}}",
         "clearResponsibleFilter": "Zuständigen-Filter aufheben",
+        "groupByDay": "Nach Tagen",
         "groupByResponsible": "Nach Zuständigen",
         "responsibleNobody": "Niemand zuständig",
         "handoverToSplit": "In geteilte Ausgaben übernehmen",

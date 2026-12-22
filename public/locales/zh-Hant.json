@@ -1968,6 +1968,7 @@
         "responsibleHint": "由誰負責這筆記錄。不會轉移金錢，結算請使用共享支出。",
         "responsibleFilterTo": "僅顯示 {{name}} 的記錄",
         "clearResponsibleFilter": "清除負責人篩選",
+        "groupByDay": "按日期",
         "groupByResponsible": "按負責人",
         "responsibleNobody": "無負責人",
         "handoverToSplit": "轉入共享支出",

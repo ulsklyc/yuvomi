@@ -2233,6 +2233,7 @@
         "responsibleHint": "من يتولى هذا القيد. لا ينقل أي مبلغ - للتسوية استخدم النفقات المشتركة.",
         "responsibleFilterTo": "قيود {{name}} فقط",
         "clearResponsibleFilter": "إزالة مرشِّح المسؤول",
+        "groupByDay": "حسب اليوم",
         "groupByResponsible": "حسب المسؤول",
         "responsibleNobody": "لا أحد",
         "handoverToSplit": "نقل إلى النفقات المشتركة",

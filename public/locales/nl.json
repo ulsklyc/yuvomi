@@ -1968,6 +1968,7 @@
         "responsibleHint": "Wie deze boeking regelt. Verplaatst geen geld - afrekenen doe je bij gedeelde uitgaven.",
         "responsibleFilterTo": "Alleen boekingen van {{name}}",
         "clearResponsibleFilter": "Verantwoordelijkfilter wissen",
+        "groupByDay": "Per dag",
         "groupByResponsible": "Op verantwoordelijke",
         "responsibleNobody": "Niemand",
         "handoverToSplit": "Naar gedeelde uitgaven",

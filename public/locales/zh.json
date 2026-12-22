@@ -1968,6 +1968,7 @@
         "responsibleHint": "由谁负责这笔记录。不会转移金钱，结算请使用共享支出。",
         "responsibleFilterTo": "仅显示 {{name}} 的记录",
         "clearResponsibleFilter": "清除负责人筛选",
+        "groupByDay": "按日期",
         "groupByResponsible": "按负责人",
         "responsibleNobody": "无负责人",
         "handoverToSplit": "转入共享支出",

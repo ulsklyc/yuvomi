@@ -1968,6 +1968,7 @@
         "responsibleHint": "Chi si occupa di questa registrazione. Non muove denaro: per i conti ci sono le spese condivise.",
         "responsibleFilterTo": "Solo registrazioni di {{name}}",
         "clearResponsibleFilter": "Rimuovi il filtro responsabile",
+        "groupByDay": "Per giorno",
         "groupByResponsible": "Per responsabile",
         "responsibleNobody": "Nessuno",
         "handoverToSplit": "Passa alle spese condivise",

@@ -1968,6 +1968,7 @@
         "responsibleHint": "Bu kaydı kim üstleniyor. Para hareketi oluşturmaz - hesaplaşmak için paylaşılan giderleri kullanın.",
         "responsibleFilterTo": "Yalnızca {{name}} kayıtları",
         "clearResponsibleFilter": "Sorumlu filtresini kaldır",
+        "groupByDay": "Güne göre",
         "groupByResponsible": "Sorumluya göre",
         "responsibleNobody": "Kimse",
         "handoverToSplit": "Paylaşılan giderlere aktar",

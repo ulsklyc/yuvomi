@@ -2144,6 +2144,7 @@
         "responsibleHint": "Хто опікується цим записом. Гроші не рухаються - для розрахунків є спільні витрати.",
         "responsibleFilterTo": "Лише записи: {{name}}",
         "clearResponsibleFilter": "Скинути фільтр відповідального",
+        "groupByDay": "За днями",
         "groupByResponsible": "За відповідальним",
         "responsibleNobody": "Ніхто",
         "handoverToSplit": "Перенести до спільних витрат",

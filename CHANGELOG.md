@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **The budget month can be grouped by day** (#1889). Turn on "By day" in the menu of the
+  transaction list: the booked entries stand under one heading per day, each with the income and
+  the expenses of that day. Planned entries stay above the days and count in no day, and transfers
+  between accounts count as neither, as in the month's totals. The choice is remembered on the
+  device; "By day" and "By responsible" are one at a time.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added

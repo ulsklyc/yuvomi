@@ -1968,6 +1968,7 @@
         "responsibleHint": "Ποιος αναλαμβάνει αυτή την εγγραφή. Δεν μετακινεί χρήματα - για εξόφληση υπάρχουν τα κοινά έξοδα.",
         "responsibleFilterTo": "Μόνο εγγραφές του/της {{name}}",
         "clearResponsibleFilter": "Καθαρισμός φίλτρου υπευθύνου",
+        "groupByDay": "Ανά ημέρα",
         "groupByResponsible": "Ανά υπεύθυνο",
         "responsibleNobody": "Κανείς",
         "handoverToSplit": "Μεταφορά στα κοινά έξοδα",

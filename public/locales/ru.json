@@ -2144,6 +2144,7 @@
         "responsibleHint": "Кто занимается этой записью. Деньги не перемещаются - для расчётов есть общие расходы.",
         "responsibleFilterTo": "Только записи: {{name}}",
         "clearResponsibleFilter": "Сбросить фильтр по ответственному",
+        "groupByDay": "По дням",
         "groupByResponsible": "По ответственному",
         "responsibleNobody": "Никто",
         "handoverToSplit": "Перенести в общие расходы",

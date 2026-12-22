@@ -3468,6 +3468,59 @@ button.budget-entry__title {
   color: var(--color-text-tertiary);
 }
 
+/* Nach Tagen (#1889): links der Tag, rechts seine beiden Summen mit Wort. Wird
+   es eng, rutschen die Summen unter den Tag, und jede bleibt mit ihrem Wort in
+   einer Zeile. */
+.budget-day-group + .budget-day-group {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.budget-day-group > .budget-entry {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.budget-day-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  background: var(--color-surface-3);
+}
+
+.budget-day-group__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.budget-day-group__sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  margin-inline-start: auto;
+  font-size: var(--text-xs);
+}
+
+.budget-day-group__sum {
+  display: flex;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.budget-day-group__sum dt {
+  color: var(--color-text-secondary);
+}
+
+.budget-day-group__sum dd {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
 /* BETRAEGE STEHEN IN GLEICH BREITEN ZIFFERN - im ganzen Modul, an EINER Stelle
  * (Critique 2026-09-25). Einzelne Klassen trugen `tabular-nums` schon
  * (Buchungsbetrag, Plan, Kennzahlwert), Konten, Darlehen, Statistik, Abos und
@@ -3480,6 +3533,7 @@ button.budget-entry__title {
 .budget-account__balance,
 .budget-account__meta,
 .budget-account__figures,
+.budget-day-group__sums,
 .budget-loan-card__amounts span,
 .budget-loans__summary,
 .budget-stats__readout,

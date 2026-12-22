@@ -1968,6 +1968,7 @@
         "responsibleHint": "इस प्रविष्टि की देखभाल कौन करता है। इससे पैसा नहीं चलता - हिसाब बराबर करने के लिए साझा खर्च हैं।",
         "responsibleFilterTo": "केवल {{name}} की प्रविष्टियां",
         "clearResponsibleFilter": "जिम्मेदार फ़िल्टर हटाएं",
+        "groupByDay": "दिन के अनुसार",
         "groupByResponsible": "जिम्मेदार के अनुसार",
         "responsibleNobody": "कोई नहीं",
         "handoverToSplit": "साझा खर्च में ले जाएं",

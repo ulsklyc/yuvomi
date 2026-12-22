@@ -1968,6 +1968,7 @@
         "responsibleHint": "この記録を担当する人。お金は動きません。精算は共有支出で行います。",
         "responsibleFilterTo": "{{name}} の記録のみ",
         "clearResponsibleFilter": "担当フィルターを解除",
+        "groupByDay": "日ごと",
         "groupByResponsible": "担当ごと",
         "responsibleNobody": "担当なし",
         "handoverToSplit": "共有支出に移す",

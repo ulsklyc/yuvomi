@@ -1968,6 +1968,7 @@
         "responsibleHint": "Who takes care of this entry. Moves no money - use Split Expenses to settle up.",
         "responsibleFilterTo": "Only entries for {{name}}",
         "clearResponsibleFilter": "Clear responsible filter",
+        "groupByDay": "By day",
         "groupByResponsible": "By responsible",
         "responsibleNobody": "Nobody responsible",
         "handoverToSplit": "Move to Split Expenses",

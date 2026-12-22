@@ -1968,6 +1968,7 @@
         "responsibleHint": "Ai lo khoản này. Không chuyển tiền - dùng chi tiêu chung để thanh toán với nhau.",
         "responsibleFilterTo": "Chỉ các mục của {{name}}",
         "clearResponsibleFilter": "Xóa bộ lọc người phụ trách",
+        "groupByDay": "Theo ngày",
         "groupByResponsible": "Theo người phụ trách",
         "responsibleNobody": "Không ai",
         "handoverToSplit": "Chuyển sang chi tiêu chung",

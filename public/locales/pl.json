@@ -2162,6 +2162,7 @@
         "responsibleHint": "Kto zajmuje się tym wpisem. Nie przenosi pieniędzy - do rozliczeń służą wydatki wspólne.",
         "responsibleFilterTo": "Tylko wpisy: {{name}}",
         "clearResponsibleFilter": "Wyczyść filtr odpowiedzialnego",
+        "groupByDay": "Według dni",
         "groupByResponsible": "Wg odpowiedzialnego",
         "responsibleNobody": "Nikt",
         "handoverToSplit": "Przenieś do wydatków wspólnych",
