@@ -164,9 +164,10 @@ jobs:
   # (the quick-links manager, the editor the probe rebuilds) and
   # test:component-harness (one module in an empty page), and since P1
   # test:modal-signal-browser (the dialog signal of modal.js), and since Phase 4 R1 3a
-  # test:settings-shell-browser (the settings frame's behaviour) and test:passkey-card-browser
-  # (focus and status line of the passkey card). The job keeps its name
-  # because branch protection requires "Fasting browser suite (Node.js 24.x)".
+  # test:settings-shell-browser (the settings frame's behaviour) and
+  # test:passkey-card-browser (focus and status line of the passkey card). Branch
+  # protection does not name this job: until 22.12.2026 this comment said it did, and a
+  # red run could be merged. It counts through the job "CI gate" below.
   # One Node version is enough: the suites measure the document in the browser,
   # not the runtime; 24.x is the one of the image. Chromium comes with `npm ci`
   # (puppeteer, allowed under `allowScripts` in package.json), the harness starts
@@ -210,9 +211,9 @@ jobs:
   # Phase 4, ticket 13: the markup and computed style each page draws per seed
   # state. A page is cut only once its master stands here, green. Its own job
   # since 12.12.2026: inside the fasting job it grew with every page (about
-  # 1.5 minutes each) and pushed that job past its 30 minutes. Not a required
-  # check, like the fasting job's other suites; it builds the test layout
-  # through its own `pretest:` script.
+  # 1.5 minutes each) and pushed that job past its 30 minutes. It counts through
+  # the job "CI gate" below, never by the names of its parts, which change with
+  # their number; it builds the test layout through its own `pretest:` script.
   # In parts since 20.12.2026: one job took 22-25 minutes at a limit of 25.
   # Each part draws the pages test/page-golden-pages.js assigns it (PARTS, by
   # their number of states); test:page-golden-pages holds that this matrix
@@ -321,3 +322,43 @@ jobs:
           advanced-security: false
           annotations: true
           config: .github/zizmor.yml
+
+      # zizmor looks for security holes, actionlint for workflows GitHub refuses or
+      # misreads: unknown keys, wrong expressions, a `needs` without its job. Version
+      # and checksum are fixed here, Dependabot does not see them. shellcheck stays
+      # off: its findings of 22.12.2026 were no defects (single quotes meant as such,
+      # `printf | grep -q` on one short line).
+      - name: Check the workflow syntax (actionlint)
+        if: ${{ !cancelled() }}
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck= -color
+
+  # ONE NAME FOR BRANCH PROTECTION. A required check is a string: a renamed job or
+  # another number of page-golden parts would leave a check that never reports, or a job
+  # nobody waits for. This job is green only when every job it needs is green; skipped
+  # and cancelled count as red. `always()` is needed because a job whose `needs` failed
+  # is skipped otherwise, and branch protection reads a skipped check as passed.
+  # The restore drill stays out: it depends on release assets, not only on the diff.
+  # test:ci-gate holds that a new job in this file stands here or has a reason there.
+  ci-gate:
+    name: CI gate
+    if: ${{ always() }}
+    needs: [test, fasting-browser, page-golden, typecheck, lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+
+    steps:
+      - name: Check that every job is green
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'length > 0 and all(.[]; .result == "success")' > /dev/null

@@ -10,6 +10,6 @@
 
 - [ ] `npm test` passes
 - [ ] Follows [CONTRIBUTING.md](../CONTRIBUTING.md) conventions
-- [ ] No new frontend dependencies (vanilla JS, no frameworks)
+- [ ] Keeps the [Hard Constraints](../CONTRIBUTING.md) (no framework, no runtime CDN, no telemetry); a new package was agreed in an issue first
 - [ ] UI strings use `t('key')` (no hardcoded text)
 - [ ] CHANGELOG.md updated (if user-facing change)

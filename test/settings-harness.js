@@ -18,8 +18,12 @@
  *
  * THE USER IS THE SIGNED-IN ADMIN of the seed (startHarness), as the router
  * hands it to render(); `role` overrides only the role the frame sees, so a
- * member's view is drawn from the same session. The server still answers as the
- * admin: a case about what a member may READ belongs to the server tests.
+ * member's view is drawn from the same session, and `user` overrides further
+ * fields of the account (`sso_only`). The server still answers as the admin: a
+ * case about what a member may READ belongs to the server tests.
+ *
+ * AN ANSWER CAN BE HELD BACK (`hold`), so that a case sees the frame while a
+ * sheet loads: the request waits in the page until `release()`.
  */
 
 import { openComponentPage } from './component-harness.js';
@@ -47,10 +51,10 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
     /**
      * Draws the settings page at `path` and waits until the frame stands.
      * @param {string} path e.g. '/settings' or '/settings/personal/appearance?option=...'
-     * @param {{ role?: string, disabledModules?: string[], waitFor?: string }} [opts]
+     * @param {{ role?: string, user?: Record<string, unknown>, disabledModules?: string[], waitFor?: string }} [opts]
      *   `waitFor`: a selector the draw waits for (default: the frame itself)
      */
-    async draw(path, { role, disabledModules = [], waitFor = '.settings-shell' } = {}) {
+    async draw(path, { role, user = {}, disabledModules = [], waitFor = '.settings-shell' } = {}) {
       // A background tab runs no animation frames: the frame's reveal and every
       // waitForFunction (polling 'raf' by default) would stand still there.
       await page.bringToFront();
@@ -68,7 +72,7 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
           for (const [name, register] of Object.entries(shell)) if (/^register[A-Z]/.test(name)) register(standIn);
         }
         const { auth } = await import('/api.js');
-        const user = { ...((await auth.me())?.user ?? {}) };
+        const user = { ...((await auth.me())?.user ?? {}), ...${JSON.stringify(user)} };
         const role = ${JSON.stringify(role ?? null)};
         if (role) user.role = role;
         history.replaceState(history.state, '', ${JSON.stringify(path)});
@@ -97,9 +101,45 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
       return components.query(selector);
     },
 
-    /** Empties the frame and puts the address back. */
+    /**
+     * Holds every API request whose address contains `part` until `release()`.
+     * @param {string} part e.g. '/preferences'
+     */
+    async hold(part) {
+      await page.evaluate((held) => {
+        const win = /** @type {any} */ (window);
+        const real = window.fetch;
+        /** @type {Array<() => void>} */
+        const waiting = [];
+        window.fetch = (input, init) => {
+          const url = input instanceof Request ? input.url : String(input);
+          if (!url.includes(held)) return real(input, init);
+          return new Promise((resolve, reject) => { waiting.push(() => { real(input, init).then(resolve, reject); }); });
+        };
+        win.__settingsHeld = () => waiting.length;
+        win.__settingsRelease = () => {
+          window.fetch = real;
+          for (const go of waiting.splice(0)) go();
+        };
+      }, part);
+    },
+
+    /** How many requests wait right now (so a case can prove it held one). */
+    async heldCount() {
+      return /** @type {Promise<number>} */ (page.evaluate('window.__settingsHeld?.() ?? 0'));
+    },
+
+    /** Lets the held requests go to the server. */
+    async release() {
+      await page.evaluate('window.__settingsRelease?.()');
+    },
+
+    /** Empties the frame, lets held requests go, forgets the last sheet and puts the address back. */
     async clear(home = '/__component-harness') {
-      await page.evaluate((h) => history.replaceState(null, '', h), home);
+      await page.evaluate('window.__settingsRelease?.()');
+      // The page remembers the last sheet for the session and opens it at /settings:
+      // the next case would start where this one ended.
+      await page.evaluate((h) => { history.replaceState(null, '', h); sessionStorage.clear(); }, home);
       await components.clear();
     },
 
