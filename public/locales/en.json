@@ -3699,6 +3699,7 @@
         "icsErrorPrivateAddress": "This address is on a private network and is not fetched for security reasons. Use a publicly reachable address.",
         "icsErrorHttpStatus": "The address did not deliver a calendar (response {{status}}). Check the address or try again later.",
         "icsErrorTooLarge": "The calendar at this address is larger than {{limit_mb}} MB and cannot be fetched.",
+        "icsErrorTooManyEvents": "The calendar has too many events or repetitions and is not imported.",
         "backupRestoreErrorFileEmpty": "The selected file is empty. Choose the backup file that Yuvomi downloaded. Nothing was changed here.",
         "backupRestoreErrorNotYuvomi": "The file is a database, but not a Yuvomi one. Choose a backup file that Yuvomi downloaded. Nothing was changed here.",
         "backupRestoreErrorNewerVersion": "This backup comes from a newer version of Yuvomi. Update Yuvomi first, then restore it. Nothing was changed here.",

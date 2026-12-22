@@ -709,11 +709,11 @@ test('kein Weg legt ein Konto an, das seinen Zugang sofort verliert', async () =
   // meinen.
   const { inviteService } = await import('../server/services/invites.js');
   await withHousehold(async (/** @type {any} */ db) => {
-    account(db, 'sso-admin', { role: 'admin', sub: 'sub-admin' });
+    const issuer = account(db, 'sso-admin', { role: 'admin', sub: 'sub-admin' });
     const other = account(db, 'anderes-mitglied', { email: 'haupt@example.com' });
     const contact = db.prepare('SELECT id FROM contacts WHERE family_user_id = ?').get(other).id;
     db.prepare("INSERT INTO contact_emails (contact_id, value) VALUES (?, 'zweit@example.com')").run(contact);
-    const invite = (/** @type {string | null} */ email) => /** @type {any} */ (inviteService).createInvite(db, { email, username: `gast-${++ipCounter}`, displayName: 'Gast' });
+    const invite = (/** @type {string | null} */ email) => /** @type {any} */ (inviteService).createInvite(db, { email, username: `gast-${++ipCounter}`, displayName: 'Gast', createdBy: issuer });
     const isOpen = (/** @type {number} */ id) => db.prepare('SELECT accepted_at FROM invites WHERE id = ?').get(id).accepted_at === null;
 
     await withOidc({ AUTH_ALLOW_PASSWORD_LOGIN: 'false' }, async () => {

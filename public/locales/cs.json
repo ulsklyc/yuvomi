@@ -3817,6 +3817,7 @@
         "icsErrorPrivateAddress": "Tato adresa leží v soukromé síti a z bezpečnostních důvodů se nenačítá. Použij veřejně dostupnou adresu.",
         "icsErrorHttpStatus": "Adresa nevrátila kalendář (odpověď {{status}}). Zkontroluj adresu nebo to zkus později znovu.",
         "icsErrorTooLarge": "Kalendář na této adrese je větší než {{limit_mb}} MB a nelze ho načíst.",
+        "icsErrorTooManyEvents": "Kalendář obsahuje příliš mnoho událostí nebo opakování a nebude převzat.",
         "backupRestoreErrorFileEmpty": "Vybraný soubor je prázdný. Vyber soubor zálohy, který stáhl Yuvomi. Nic se tu nezměnilo.",
         "backupRestoreErrorNotYuvomi": "Soubor je databáze, ale ne z Yuvomi. Vyber soubor zálohy, který stáhl Yuvomi. Nic se tu nezměnilo.",
         "backupRestoreErrorNewerVersion": "Tato záloha pochází z novější verze Yuvomi. Nejdřív Yuvomi aktualizuj a pak ji obnov. Nic se tu nezměnilo.",

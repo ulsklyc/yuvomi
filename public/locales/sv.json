@@ -3699,6 +3699,7 @@
         "icsErrorPrivateAddress": "Den här adressen ligger i ett privat nätverk och hämtas inte av säkerhetsskäl. Använd en offentligt nåbar adress.",
         "icsErrorHttpStatus": "Adressen lämnade ingen kalender (svar {{status}}). Kontrollera adressen eller försök igen senare.",
         "icsErrorTooLarge": "Kalendern på den här adressen är större än {{limit_mb}} MB och kan inte hämtas.",
+        "icsErrorTooManyEvents": "Kalendern innehåller för många händelser eller upprepningar och importeras inte.",
         "backupRestoreErrorFileEmpty": "Den valda filen är tom. Välj säkerhetskopian som Yuvomi laddade ner. Inget har ändrats här.",
         "backupRestoreErrorNotYuvomi": "Filen är en databas, men inte från Yuvomi. Välj en säkerhetskopia som Yuvomi laddade ner. Inget har ändrats här.",
         "backupRestoreErrorNewerVersion": "Den här säkerhetskopian kommer från en nyare version av Yuvomi. Uppdatera Yuvomi först och återställ den sedan. Inget har ändrats här.",

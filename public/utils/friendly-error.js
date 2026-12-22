@@ -505,6 +505,7 @@ export const CASE_MESSAGES = new Map([
   ['calendar_ics_private_address', 'settings.icsErrorPrivateAddress'],
   ['calendar_ics_http_status', 'settings.icsErrorHttpStatus'],
   ['calendar_ics_too_large', 'settings.icsErrorTooLarge'],
+  ['calendar_ics_too_many_events', 'settings.icsErrorTooManyEvents'],
   // Stichwort einer Aufgabe, von einem anderen Geraet umbenannt oder geloescht.
   ['tasks_tag_not_found', 'tasks.errorTagGone'],
   // Immich-Bildschirmschoner in den Admin-Einstellungen (#1909). Die drei

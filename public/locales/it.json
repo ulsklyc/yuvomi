@@ -3699,6 +3699,7 @@
         "icsErrorPrivateAddress": "Questo indirizzo si trova in una rete privata e per sicurezza non viene consultato. Usa un indirizzo raggiungibile pubblicamente.",
         "icsErrorHttpStatus": "L’indirizzo non ha fornito un calendario (risposta {{status}}). Controlla l’indirizzo o riprova più tardi.",
         "icsErrorTooLarge": "Il calendario a questo indirizzo supera {{limit_mb}} MB e non può essere recuperato.",
+        "icsErrorTooManyEvents": "Il calendario contiene troppi eventi o ripetizioni e non viene importato.",
         "backupRestoreErrorFileEmpty": "Il file selezionato è vuoto. Scegli il file di backup scaricato da Yuvomi. Qui non è stato modificato nulla.",
         "backupRestoreErrorNotYuvomi": "Il file è un database, ma non di Yuvomi. Scegli un file di backup scaricato da Yuvomi. Qui non è stato modificato nulla.",
         "backupRestoreErrorNewerVersion": "Questo backup proviene da una versione più recente di Yuvomi. Aggiorna prima Yuvomi, poi ripristinalo. Qui non è stato modificato nulla.",
