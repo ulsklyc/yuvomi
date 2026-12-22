@@ -4887,8 +4887,9 @@ reminder run, on the start page and on the Health page alike (`public/shared/med
 is the shared rule). A schedule's own window still applies; the earlier end wins. "Ended" is
 computed when read: the medication keeps `active` as set, stays in the list with an "Ended"
 badge, sorted with the inactive ones, and moving or clearing the date makes it current again
-without creating doses for the days in between. Adherence and streak count its days up to the
-end date and none after; recorded doses stay in the log. An ended as-needed medication leaves
+without creating doses for the days in between. The gap is not recorded, so those days count as
+planned and missed in adherence and streak once the medication is current again. While the end
+date stands, both count its days up to that date and none after; recorded doses stay in the log. An ended as-needed medication leaves
 the "As needed" list. A past date is allowed (it records a finished course).
 
 **A medication and its plan in one request (#2054, v2.79.0).** `POST /api/v1/health/medications`

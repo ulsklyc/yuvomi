@@ -28,6 +28,7 @@ const { __test: page } = await import('../public/pages/health/index.ts');
 const { medicationEndedOn } = await import('../public/shared/medication-end.ts');
 const { utcDateKey } = await import('../server/utils/timezone.js');
 const tzClient = await import('../public/shared/timezone.ts');
+const { withHealth, settle } = await import('./health-harness.js');
 
 const ZONE = 'Europe/Berlin';
 // The household's last day of intake in most cases below.
@@ -305,3 +306,110 @@ test('#1942: the date is validated, a past one is allowed, leaving it out change
     assert.equal((await request('POST', '/health/medications', { name: 'Bad', end_date })).status, 400, end_date);
   }
 }); });
+
+test('#1942: the sort order goes by the household day where the UTC day is still the last one', () => { reset(); return at(NEXT_DAY_EARLY, async () => {
+  assert.equal(utcDateKey(new Date()), LAST_DAY, 'reach: in UTC it is still the last day');
+  await addMedication('Aaa-ended', { end_date: LAST_DAY });
+  await addMedication('Bbb-current');
+  const names = (await call('GET', '/health/medications')).data.map((/** @type {Record<string, any>} */ m) => m.name);
+  assert.deepEqual(names, ['Bbb-current', 'Aaa-ended']);
+}); });
+
+test('#1942: the "Medications" status line names current medications only, by the household day', () => at(NEXT_DAY_EARLY, async () => {
+  const list = [
+    { id: 1, user_id: 1, name: 'Antibiotic', active: 1, end_date: LAST_DAY },
+    { id: 2, user_id: 1, name: 'LastDayToday', active: 1, end_date: '2026-10-06' },
+    { id: 3, user_id: 1, name: 'Forever', active: 1, end_date: null },
+    { id: 4, user_id: 1, name: 'Off', active: 0, end_date: null },
+  ];
+  await withHealth({ route: '/health', answers: { '/health/medications': { data: list } } }, async ({ container }) => {
+    tzClient.setDisplayTimeZone(ZONE);
+    const { refreshAreaStatus } = await import('../public/pages/health/area-status.ts');
+    await refreshAreaStatus('meds');
+    await settle(10);
+    assert.equal(container.querySelector('[data-health-area-status="meds"]')?.textContent, 'LastDayToday, Forever');
+  });
+}));
+
+// ---------------------------------------------------------------------------
+// The dialog: the only way to the field in the app
+// ---------------------------------------------------------------------------
+
+/**
+ * Opens the real dialog, draws it with its own `mount` and submits it. `edit`
+ * changes the drawn fields before. The date picker's text field is the one part
+ * put in by hand: the component itself does not run here.
+ * @param {Record<string, any> | null} med
+ * @param {(panel: any) => void} edit
+ */
+async function submitDialog(med, edit) {
+  /** @type {Array<[string, string, Record<string, any>]>} */
+  const sent = [];
+  const answer = (/** @type {string} */ verb) => async (/** @type {string} */ path, /** @type {any} */ body) => { sent.push([verb, path, body]); return { data: { id: 7 } }; };
+  /** @type {string[]} */
+  const errors = [];
+  const g = /** @type {any} */ (globalThis);
+  await withHealth({ route: '/health/meds', writes: { post: answer('POST'), patch: answer('PATCH') } }, async ({ doc, opened }) => {
+    opened.length = 0;
+    page.openMedModal(/** @type {any} */ (med));
+    const opts = /** @type {any} */ (opened[0]);
+    assert.ok(opts, 'reach: the dialog opened');
+    const panel = doc.createElement('div');
+    doc.body.append(panel);
+    opts.mount(panel, { signal: new AbortController().signal });
+    opts.onSave(panel);
+    edit(panel);
+    g.__reportFieldError = (/** @type {any} */ field, /** @type {string} */ text) => { errors.push(`${field.id}: ${text}`); };
+    try {
+      panel.querySelector('#med-form')?.dispatchEvent({ type: 'submit', preventDefault() {} });
+      await settle(20);
+    } finally {
+      delete g.__reportFieldError;
+    }
+  });
+  return { sent, errors };
+}
+
+const STORED = { id: 7, user_id: 1, name: 'Antibiotic', active: 1, prn: 0, visibility: 'private', end_date: LAST_DAY };
+
+test('#1942: the dialog opens with the stored date, changing only the name sends it unchanged', async () => {
+  const { sent, errors } = await submitDialog(STORED, (panel) => { panel.querySelector('#med-name').value = 'Amoxicillin'; });
+  assert.deepEqual(errors, []);
+  assert.equal(sent.length, 1);
+  const [verb, path, body] = sent[0];
+  assert.deepEqual([verb, path, body.name, body.end_date], ['PATCH', '/health/medications/7', 'Amoxicillin', LAST_DAY]);
+});
+
+test('#1942: the dialog sends a new date, when adding and when editing', async () => {
+  const setDate = (/** @type {any} */ panel) => {
+    panel.querySelector('#med-name').value = 'Amoxicillin';
+    panel.querySelector('#med-end-date').value = '2026-11-01';
+  };
+  for (const [med, verb] of /** @type {Array<[any, string]>} */ ([[STORED, 'PATCH'], [null, 'POST']])) {
+    const { sent } = await submitDialog(med, setDate);
+    assert.deepEqual(sent.map(([v, , body]) => [v, body.end_date]), [[verb, '2026-11-01']]);
+  }
+});
+
+test('#1942: an unreadable date reports at the field and sends no request', async () => {
+  const { sent, errors } = await submitDialog(STORED, (panel) => {
+    const field = panel.querySelector('#med-end-date');
+    // What the picker does with a text it cannot read: the text stays, the value is empty.
+    field.insertAdjacentHTML('beforeend', '<input type="text">');
+    field.querySelector('input').value = '31.02.2026';
+    field.value = '';
+  });
+  assert.deepEqual(sent, []);
+  assert.deepEqual(errors, ['med-end-date: health.meds.endDateInvalid']);
+});
+
+test('#1942: an emptied field sends null and so clears the date', async () => {
+  const { sent, errors } = await submitDialog(STORED, (panel) => {
+    const field = panel.querySelector('#med-end-date');
+    field.insertAdjacentHTML('beforeend', '<input type="text">');
+    field.value = '';
+  });
+  assert.deepEqual(errors, []);
+  assert.equal(sent.length, 1);
+  assert.strictEqual(sent[0][2].end_date, null);
+});
