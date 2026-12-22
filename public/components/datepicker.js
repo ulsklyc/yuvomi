@@ -30,7 +30,7 @@ import {
   getWeekStart,
 } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { overlayHost } from '/utils/overlay-host.js';
+import { overlayHost } from '/utils/overlay-host.ts';
 import { todayKey, weekdayOrder, weekStartIndex, startOfLocalWeekKey, parseLocalDateKey } from '/shared/date.ts';
 import { swapContent } from '/utils/content-swap.ts';
 import { nowFields } from '/shared/timezone.ts';

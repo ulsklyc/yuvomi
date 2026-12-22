@@ -3,8 +3,8 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
-import { mayTransferMealToShopping } from '/utils/kitchen-transfer.js';
-import { mayWritePath } from '/utils/module-access.js';
+import { mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
+import { mayWritePath } from '/utils/module-access.ts';
 import type { Meal } from './types.ts';
 
 /**

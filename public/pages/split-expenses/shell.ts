@@ -3,7 +3,7 @@
  * Part of the split expenses page; the entry and the order of the parts: split-expenses/index.ts.
  */
 
-import { wirePageSearch } from '/utils/page-search.js';
+import { wirePageSearch } from '/utils/page-search.ts';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { findPageFab } from '/utils/fab.js';

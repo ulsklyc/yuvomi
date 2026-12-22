@@ -8,7 +8,7 @@ import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
-import { redrawList } from '/utils/list-motion.js';
+import { redrawList } from '/utils/list-motion.ts';
 import { ORDINAL_LABEL_KEYS, WEEKDAY_LABEL_KEYS } from '../constants.ts';
 import { pickupWhenLabel } from '../dates.ts';
 import { state, wasteState } from '../state.ts';

@@ -1,5 +1,5 @@
 import { t } from '/i18n.js';
-import { attachOverlay } from '/utils/overlay-history.js';
+import { attachOverlay } from '/utils/overlay-history.ts';
 import { dismissDialog, revealDialog } from '/utils/dialog-surface.ts';
 
 const CANVAS_SIZE = 288;

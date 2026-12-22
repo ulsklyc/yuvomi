@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { selectModal, refocusAfterRender } from '/components/modal.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferMealToShopping } from '/utils/kitchen-transfer.js';
+import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
 import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';

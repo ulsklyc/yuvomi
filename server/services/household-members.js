@@ -110,7 +110,7 @@ export function householdMemberSql(alias, ...rest) {
  * zu loeschen (Deaktivieren, Personal anlegen, Gast, Wandtablett) waeren vier,
  * und die fuenfte kaeme mit dem naechsten Kontotyp. Routen geben die Position
  * ueber diesen Ausdruck heraus (`... AS sort_order`), nie die rohe Spalte:
- * der Vergleich im Browser (public/utils/member-order.js) liest genau dieses
+ * der Vergleich im Browser (public/utils/member-order.ts) liest genau dieses
  * Feld und kaeme sonst zu einer anderen Reihenfolge als der Server.
  *
  * @param {string} alias Tabellenname oder -alias der users-Zeile

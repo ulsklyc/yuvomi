@@ -6,8 +6,8 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { maybeShowSwipeHint } from '/utils/swipe-row.js';
-import { redrawList } from '/utils/list-motion.js';
-import { wirePageSearch } from '/utils/page-search.js';
+import { redrawList } from '/utils/list-motion.ts';
+import { wirePageSearch } from '/utils/page-search.ts';
 import { state, subsState } from './state.ts';
 import type { RenderContentOptions, SortKey } from './types.ts';
 import { READ_SAFE_ACTIONS, readOnly, setHtml } from './common.ts';

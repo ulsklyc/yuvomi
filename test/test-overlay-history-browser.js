@@ -11,7 +11,7 @@
  * oeffnet das Formular erst, wenn die Erinnerungen da sind; "Loeschen" wartet
  * das Schliessen ab und fragt bei einer Serie dann nach der Reichweite.
  * Zwischen Abmelden und Anmelden liegt ein Tick - der Abgleich in
- * `utils/overlay-history.js` hatte sein `back()` schon abgeschickt, und der
+ * `utils/overlay-history.ts` hatte sein `back()` schon abgeschickt, und der
  * neue Marker entstand, bevor es ankam. Gemessen in 18 von 18 Wegen
  * (Bearbeiten, Loeschen aus der Leseansicht, Loeschen aus dem Formular; je
  * "Nur diesen Termin", "Diesen und folgende", "Ganze Serie", Abbrechen,

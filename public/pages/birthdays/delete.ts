@@ -6,7 +6,7 @@ import { api } from '/api.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { collapseRow } from '/utils/list-motion.js';
+import { collapseRow } from '/utils/list-motion.ts';
 import { state } from './state.ts';
 import { readOnly } from './common.ts';
 import { updateBirthdayBadge } from './data.ts';

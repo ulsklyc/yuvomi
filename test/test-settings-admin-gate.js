@@ -84,8 +84,7 @@ function collectMounts() {
 
   const expanded = [];
   for (const mount of top) {
-    let src;
-    try { src = read(mount.file); } catch { continue; }
+    const src = read(mount.file);
     // Die Routenmodule der Auth-Fassade (server/auth/routes/, #2810 Abschnitt G)
     // legen ihre Routen ueber Builder auf den Router von server/auth.js: sie
     // teilen dessen Praefix. Ohne diesen Zweig liessen sich die bewegten
@@ -114,8 +113,7 @@ function collectMounts() {
   // Routen liegen also dort, auf demselben Router und unter demselben Praefix.
   for (const mount of [...expanded]) {
     if (posix.basename(mount.file) !== 'index.ts') continue;
-    let src;
-    try { src = read(mount.file); } catch { continue; }
+    const src = read(mount.file);
     for (const m of src.matchAll(/import\s+\{[^}]*\bregister\w+[^}]*\}\s+from\s+'(\.\/[^'/]+\.ts)'/g)) {
       expanded.push({ prefix: mount.prefix, file: posix.resolve('/' + posix.dirname(mount.file), m[1]).slice(1) });
     }
@@ -134,8 +132,7 @@ function collectHandlers() {
   const handlers = [];
   const seen = new Set();
   for (const mount of collectMounts()) {
-    let src;
-    try { src = read(mount.file); } catch { continue; }
+    const src = read(mount.file);
     // `targetRouter.`: die Builder der Auth-Routenmodule (siehe collectMounts).
     const starts = [...src.matchAll(/(?:targetR|r)outer\.(get|post|put|patch|delete)\(\s*'([^']*)'/g)];
     starts.forEach((h, i) => {
@@ -191,8 +188,7 @@ test('kein adminOnly-Blatt bedient einen ungegateten per-Nutzer-Endpunkt', () =>
   let calls = 0;
 
   for (const leaf of collectLeaves().filter((l) => l.adminOnly)) {
-    let src;
-    try { src = read(leaf.file); } catch { continue; }
+    const src = read(leaf.file);
     for (const c of src.matchAll(/api\.(post|put|patch|delete)\(\s*[`']([^`']+)[`']/g)) {
       calls++;
       const key = `${c[1].toUpperCase()} ${normalizePath(c[2])}`;
@@ -272,8 +268,7 @@ test('kein adminOnly-Blatt schreibt eine per-Nutzer-Preference', () => {
   let scanned = 0;
 
   for (const leaf of collectLeaves().filter((l) => l.adminOnly)) {
-    let src;
-    try { src = read(leaf.file); } catch { continue; }
+    const src = read(leaf.file);
     // Ein Blatt, das den Cache-Helfer oder den rohen PUT benutzt, schreibt
     // Preferences. WELCHE, steht nicht immer im Aufruf: `modules-navigation`
     // baut sein `payload` als Variable und uebergibt es erst danach - wer nur

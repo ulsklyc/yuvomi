@@ -27,6 +27,7 @@ import { posix } from 'node:path';
 import { moduleSpecifiers, withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { distManifest, isPrecachedSource, readDist } from './dist-build.js';
+import { appSources } from './app-sources.js';
 
 const PUBLIC = new URL('../public/', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel.replace(/^\//, ''), PUBLIC), 'utf8');
@@ -239,16 +240,7 @@ test('wer Klassen eines nachgeladenen Blatts rendert, stellt das Blatt sicher', 
       for (const m of selector.matchAll(/\.([\w-]+)/g)) always.add(m[1]);
     }
   }
-  const sources = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(new URL(dir, PUBLIC), { withFileTypes: true })) {
-      const rel = `${dir}${entry.name}`;
-      if (entry.isDirectory()) { if (!['vendor/', 'locales/'].some((v) => `${rel}/`.endsWith(v))) walk(`${rel}/`); continue; }
-      // `.ts` too: the folder pages (pages/calendar/, pages/dashboard/) are TypeScript parts.
-      if (/\.(js|ts)$/.test(entry.name) && !/\.min\.js$/.test(entry.name)) sources.push(`/${rel}`);
-    }
-  };
-  walk('');
+  const sources = appSources().map((file) => `/${file}`);
   const code = new Map(sources.map((f) => [f, withoutCommentsKeepingLines(read(f))]));
 
   // Die Halter selbst muessen halten - sonst ist der Name nur ein Versprechen.

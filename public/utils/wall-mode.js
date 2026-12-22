@@ -72,7 +72,7 @@
  * zwei Wege.
  */
 
-import { isNightHours } from './night-hours.js';
+import { isNightHours } from './night-hours.ts';
 
 const WALL_KEY = 'yuvomi-wall-mode';
 const THEME_KEY = 'yuvomi-theme';

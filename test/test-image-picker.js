@@ -13,9 +13,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { appSources } from './app-sources.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -23,22 +24,7 @@ const CROP_MODULE = path.join(PUBLIC_DIR, 'utils/avatar-crop.ts');
 
 const cropSource = readFileSync(CROP_MODULE, 'utf8');
 
-/** Alle .js und .ts unter public/, ohne vendor (Fremdcode wird von Hand kopiert). */
-function jsFiles(dir) {
-  const out = [];
-  for (const entry of readdirSync(dir)) {
-    const full = path.join(dir, entry);
-    if (statSync(full).isDirectory()) {
-      if (entry === 'vendor' || entry === 'locales') continue;
-      out.push(...jsFiles(full));
-    } else if (/\.(js|ts)$/.test(entry)) {
-      out.push(full);
-    }
-  }
-  return out;
-}
-
-const FILES = jsFiles(PUBLIC_DIR);
+const FILES = appSources().map((file) => path.join(PUBLIC_DIR, file));
 const rel = (f) => path.relative(ROOT, f);
 /**
  * A file, or the whole folder page it is a part of (public/pages/<module>/, phase 4 E1): the field

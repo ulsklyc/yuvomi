@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pageMountTarget } from '../public/utils/page-mount.js';
+import { pageMountTarget } from '../public/utils/page-mount.ts';
 
 /** Ein Dokument, in dem `#main-content` das ist, was gerade im DOM steht. */
 function docWith(mainContent) {

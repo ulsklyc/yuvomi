@@ -130,7 +130,7 @@ test('Geburtstag: der Kalender-Hinweis steht am Datum, nicht ueber dem Fuss', as
 });
 
 test('Bild: das Vorschaubild ist der EINE Knopf, das Abzeichen sagt "aenderbar", Entfernen nur als Text mit Bild', async () => {
-  const { mediaPickerBadgeHtml } = await import('../public/utils/media-picker.js');
+  const { mediaPickerBadgeHtml } = await import('../public/utils/media-picker.ts');
   assert.equal(mediaPickerBadgeHtml(), '<span class="media-picker__badge" aria-hidden="true"><i data-lucide="pencil"></i></span>');
   /** @param {string | null} photo */
   const photoWrap = async (photo) => {

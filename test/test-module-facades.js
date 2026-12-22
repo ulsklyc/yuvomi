@@ -60,7 +60,7 @@ test('MODULES.md nennt genau die Fassaden aus scripts/build/static-files.ts', ()
 
 test('MODULES.md und die SPEC zeigen Drittmodulen nur Importe der Fassaden', () => {
   // Entscheidung 09.11.2026: genau drei Fassaden. Ein Beispiel, das einen
-  // anderen App-Pfad importiert (bis dahin /utils/page-layout.js), laedt im
+  // anderen App-Pfad importiert (bis dahin /utils/page-layout.ts), laedt im
   // Build nicht: der Pfad liegt gehasht im Buendel, der Server antwortet 404.
   const allowed = new Set(FACADES.map((f) => `/${f}`));
   const spec = readFileSync(new URL('../docs/SPEC.md', import.meta.url), 'utf8');

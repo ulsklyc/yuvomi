@@ -14,6 +14,7 @@ import { withoutHtmlComments } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
 import { pageSourceFiles, pageSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
@@ -25,7 +26,7 @@ const plans = budgetPartSource('plans.ts');
 const subscriptions = pageSource('subscriptions');
 const splitExpenses = pageSource('split-expenses');
 const housekeeping = pageSource('housekeeping');
-const money = read('../public/utils/money.js');
+const money = read('../public/utils/money.ts');
 const tokensCss = read('../public/styles/tokens.css');
 const budgetCss = read('../public/styles/budget.css');
 // Die geteilten Auswertungs-Bauteile (.panel-head, .segmented, .metric-grid,
@@ -601,17 +602,7 @@ const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], [
 
 /** Alle .js- und .ts-Dateien unter public/, ohne vendor - die ganze App, keine Liste. */
 function publicSources() {
-  const out = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
-      if (entry.name === 'vendor') continue;
-      const rel = `${dir}${entry.name}`;
-      if (entry.isDirectory()) walk(`${rel}/`);
-      else if (/\.(js|ts)$/.test(entry.name)) out.push([rel.replace('../public/', ''), read(rel)]);
-    }
-  };
-  walk('../public/');
-  return out;
+  return appSources().map((file) => [file, read(`../public/${file}`)]);
 }
 
 // Critique R23 P1 (D1): Chrome liest "1.200" in einem `type="number"`-Feld
@@ -3746,7 +3737,7 @@ test('Anteil hinter dem Betrag: Ausgabenkategorien rechnen gegen die Summe der A
 });
 
 test('Anteil hinter dem Betrag: sharePercent ist eine Stelle fuer Uebersicht und Statistik', async () => {
-  const { sharePercent } = await import('../public/utils/money.js');
+  const { sharePercent } = await import('../public/utils/money.ts');
   assert.match(sharePercent(25, 100), /^25\s?%$/);
   assert.match(sharePercent(-25, -100), /^25\s?%$/, 'das Vorzeichen spielt keine Rolle');
   assert.match(sharePercent(1, 999), /^<1\s?%$/, 'unter einem halben Prozent steht "<1 %", nicht "0 %"');
@@ -4004,8 +3995,8 @@ test('transfer category changes replace subcategory options and deletion delegat
  * damit "175.444,93 €" und "CHF 175'444.93" bei 390px nicht umbrechen (im
  * Browser gemessen: 252 bzw. 251px Textende vor dem Pfeil bei 346px). */
 test('R18: je Geld-Reiter fuehrt EINE Zahl, mobil in der Kurzzeile und in der Kennzahl-Reihe', async () => {
-  const { leadStep, leadCardClass } = await import('../public/utils/metric-card.js');
-  const { glanceLeadClass, metricGlanceHtml } = await import('../public/utils/metric-glance.js');
+  const { leadStep, leadCardClass } = await import('../public/utils/metric-card.ts');
+  const { glanceLeadClass, metricGlanceHtml } = await import('../public/utils/metric-glance.ts');
   // Die Stufe folgt der Zeichenzahl des fertigen Werts.
   assert.equal(leadStep('2.503,89 €'), '');
   assert.equal(leadStep('175.444,93 €'), 'long');
@@ -4106,7 +4097,7 @@ test('R18: je Geld-Reiter fuehrt EINE Zahl, mobil in der Kurzzeile und in der Ke
 });
 
 test('R23 D12: die Leitzahl wird nur kleiner, wenn sie nicht passt (fitMetricLeads)', async () => {
-  const { fitMetricLeads } = await import('../public/utils/metric-card.js');
+  const { fitMetricLeads } = await import('../public/utils/metric-card.ts');
   // Attrappe: eine Karte, deren Inhalt bei Title 1 (28) 40px, bei Title 2
   // (22) 10px ueberlaeuft und bei Title 3 passt - und eine, die gleich passt.
   const card = (overflowBySteps) => {
@@ -5350,7 +5341,7 @@ test('R24: die Umbuchung - Betrag mit Waehrungszeichen, Von -> Auf in einer Zeil
 
 test('Budget-Trendzeile: trendTemplate zeichnet dasselbe Markup wie trendMarkup (Paritaet)', async () => {
   const { trendTemplate } = await import('../public/pages/budget/format.ts');
-  const { trendMarkup } = await import('../public/utils/metric-card.js');
+  const { trendMarkup } = await import('../public/utils/metric-card.ts');
   const { esc } = await import('../public/utils/html.ts');
   // Attribute in fester Reihenfolge: lit setzt gebundene Attribute hinter die statischen.
   const sorted = (/** @type {string} */ markup) => markup.replace(/<(\w+)((?:\s+[\w-]+="[^"]*")+)\s*>/g, (/** @type {string} */ _m, /** @type {string} */ tag, /** @type {string} */ attrs) =>

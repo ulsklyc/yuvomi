@@ -9,7 +9,7 @@ import { dateText } from '/utils/date-format.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { CHART } from '/utils/chart.ts';
 import { drawChartOnce } from '/utils/ux.js';
-import { trendIcon, trendValence } from '/utils/metric-card.js';
+import { trendIcon, trendValence } from '/utils/metric-card.ts';
 import { computeVitalSeries, VITAL_METRICS, vitalMetric } from '/utils/health-vitals.js';
 import { emptyHintHTML } from '/utils/empty-state.ts';
 import { healthState, healthHooks } from '../state.ts';

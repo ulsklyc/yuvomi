@@ -12,12 +12,12 @@ import { render as renderSplitExpenses, canAddSplitExpense } from '/pages/split-
 import { clearSubscriptionFilters, render as renderSubscriptions } from '/pages/subscriptions/index.ts';
 import { renderStats } from '../stats.ts';
 import { renderPlans } from '../plans.ts';
-import { leadCardClass } from '/utils/metric-card.js';
-import { normalizeLedgerSort } from '/utils/ledger-order.js';
+import { leadCardClass } from '/utils/metric-card.ts';
+import { normalizeLedgerSort } from '/utils/ledger-order.ts';
 import { categoryColor, categoryTexture } from '/utils/budget-category-colors.ts';
 import { findPageFab, setPageFabAction } from '/utils/fab.js';
 import { mountLoadError } from '/utils/empty-state.ts';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { EXPENSES_ONLY_KEY, LEDGER_SORT_KEY, GROUP_RESPONSIBLE_KEY } from '../constants.ts';
 import { state, budgetMod } from '../state.ts';
 import { writeTabToUrl, tabCaps, TAB_CAPS } from '../tabs.ts';

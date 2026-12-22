@@ -1,6 +1,6 @@
 /**
  * Tests: das geteilte Modal laeuft auf einem nativen <dialog> (D7, Critique 2026-10-16)
- * Modul: /public/components/modal.js, /public/utils/overlay-host.js
+ * Modul: /public/components/modal.js, /public/utils/overlay-host.ts
  * Ausfuehren: npm run test:modal-dialog
  *
  * Bis hierher war das Overlay ein `div` ausserhalb der Top-Layer: `#app` blieb
@@ -176,7 +176,7 @@ function installDocument() {
 
 installDocument();
 const { openModal, closeModal, dockNextModal } = await import('../public/components/modal.js');
-const { overlayHost } = await import('../public/utils/overlay-host.js');
+const { overlayHost } = await import('../public/utils/overlay-host.ts');
 
 async function fresh() {
   reduce = true;

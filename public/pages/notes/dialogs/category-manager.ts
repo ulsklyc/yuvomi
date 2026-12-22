@@ -9,7 +9,7 @@ import { openModal as openSharedModal } from '/components/modal.js';
 // Der Kategorie-Verwalter (`<yuvomi-category-manager>`, unten) registriert
 // sich beim Import.
 import '/components/category-manager.js';
-import { pruneMissingNoteCategoryIds, removeNoteCategoryFromState } from '/utils/note-category-filter.js';
+import { pruneMissingNoteCategoryIds, removeNoteCategoryFromState } from '/utils/note-category-filter.ts';
 import { NOTE_CATEGORY_NAME_MAX_LENGTH } from '/shared/note-category-name.ts';
 import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';

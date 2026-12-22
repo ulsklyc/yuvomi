@@ -8,7 +8,7 @@ import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { stagger } from '/utils/ux.js';
-import { redrawList } from '/utils/list-motion.js';
+import { redrawList } from '/utils/list-motion.ts';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
 import { state } from '../state.ts';
 import { hostedHere, readOnly } from '../common.ts';

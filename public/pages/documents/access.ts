@@ -3,7 +3,7 @@
  */
 
 import { isPermAdmin } from '/permissions.js';
-import { mayWritePath } from '/utils/module-access.js';
+import { mayWritePath } from '/utils/module-access.ts';
 import { state } from './state.ts';
 import type { FamilyDocument } from './types.ts';
 

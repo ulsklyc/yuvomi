@@ -1,6 +1,6 @@
 /**
  * Tests: Die Zahl am Nav-Ziel (#868)
- * Modul: /public/utils/nav-badges.js
+ * Modul: /public/utils/nav-badges.ts
  *
  * Gemeldet war: nach dem Anmelden fehlt das Badge mit den ueberfaelligen
  * Aufgaben und erscheint erst nach einem Besuch der Aufgabenseite.
@@ -104,7 +104,7 @@ async function freshModule(routes = ['/tasks'], pageRoutes = []) {
       return [...navItems, ...pageItems].filter((item) => item.route === match[1]);
     },
   };
-  const mod = await import(`../public/utils/nav-badges.js?instance=${++instanceSeq}`);
+  const mod = await import(`../public/utils/nav-badges.ts?instance=${++instanceSeq}`);
   return {
     ...mod,
     rebuild() { navItems = routes.map(makeNavItem); },
@@ -263,7 +263,7 @@ test('das Badge haengt am Icon, nicht am ganzen Nav-Eintrag', async () => {
 // Fix: diese Tests haetten den Fehler in der ersten Sekunde gefangen.
 // --------------------------------------------------------
 
-const { moduleCountsFrom, navBadgeCountsFrom } = await import('../public/utils/nav-badges.js');
+const { moduleCountsFrom, navBadgeCountsFrom } = await import('../public/utils/nav-badges.ts');
 
 const DASHBOARD = Object.freeze({
   openTaskCount: 7,

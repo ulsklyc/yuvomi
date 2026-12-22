@@ -8,7 +8,7 @@ import { dateText } from '/utils/date-format.ts';
 import { html, svg, nothing } from 'lit-html';
 import { draw, foreignSvg } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { formatMoney } from '/utils/money.js';
+import { formatMoney } from '/utils/money.ts';
 import { CHART, chartScales, chartY, chartGridMarkup, niceDomain, chartTimePositions, chartTimeLabelsMarkup } from '/utils/chart.ts';
 import { inventoryState } from '../state.ts';
 import type { HistoryEntry, InventoryItem, ItemHistory } from '../types.ts';

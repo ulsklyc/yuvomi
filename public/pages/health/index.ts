@@ -16,7 +16,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import { createPageFab } from '/utils/fab.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { HEALTH_OVERVIEW_ID, healthAddress, healthAreaId, healthAreaRoute, legacyHealthTabPath } from '/utils/health-tabs.js';
-import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.js';
+import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.ts';
 import { HEALTH_PERSON_EVENT } from '/utils/health-person.js';
 import { healthState, healthHooks } from './state.ts';
 import type { HealthUser } from './types.ts';

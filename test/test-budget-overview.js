@@ -19,7 +19,7 @@ import { FakeElement } from './fake-dom.js';
 import { stylesheet, token, hasState, DESKTOP, PHONE } from './css-cascade.js';
 import { setPermissions } from '../public/permissions.js';
 import { mountedMarkup } from './lit-markup.js';
-import { fitMetricLeads } from '../public/utils/metric-card.js';
+import { fitMetricLeads } from '../public/utils/metric-card.ts';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 

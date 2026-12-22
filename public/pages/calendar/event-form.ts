@@ -19,7 +19,7 @@ import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { assigneeSyncTarget } from '/shared/sync-target.ts';
 import { nowFields } from '/shared/timezone.ts';
 import { holdDocumentAttachStyle } from '/components/document-attach.js';
-import { pathAccess } from '/utils/module-access.js';
+import { pathAccess } from '/utils/module-access.ts';
 import { state } from './state.ts';
 import type { CalendarEvent } from './state.ts';
 import { COLOR_INHERIT, EVENT_COLOR_NAMES, mayChangeEvent, pickerColors, readOnly } from './constants.ts';

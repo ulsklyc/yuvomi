@@ -1,6 +1,6 @@
 /**
  * Test: the lit twin of the page columns (public/utils/page-columns-frame.ts) draws what the
- * string helper renderPageColumns() (public/utils/page-layout.js) builds: the same elements,
+ * string helper renderPageColumns() (public/utils/page-layout.ts) builds: the same elements,
  * classes and order. The test document of lit-markup.js drops the text nodes that are only
  * white space, so the comparison closes up the space between tags; the line breaks themselves
  * hold the golden masters of the pages drawn in a browser (test:page-golden).
@@ -13,7 +13,7 @@ import { markupOf as litMarkup } from './lit-markup.js';
 /** @param {unknown} value */
 const markupOf = (value) => litMarkup(value).replace(/>\s+</g, '><');
 
-const { renderPageColumns } = await import('../public/utils/page-layout.js');
+const { renderPageColumns } = await import('../public/utils/page-layout.ts');
 const { pageColumnsFrame } = await import('../public/utils/page-columns-frame.ts');
 const { html, nothing } = await import('lit-html');
 

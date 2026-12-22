@@ -38,6 +38,7 @@ import test from 'node:test';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
@@ -358,16 +359,7 @@ test('reduzierte Bewegung hat EINE "aus"-Konvention: 0s aus reset.css, kein 0.01
  *     swipe-row.js (`0.2s ease`), sortable.js (die Federkurve als zweite
  *     Quelle) und im Shadow Tree des Installationsbanners (0.35s, 0.15s).
  */
-function frontendScripts(dir = new URL('../public/', import.meta.url)) {
-  const out = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'vendor' || entry.name === 'locales') continue;
-    const url = new URL(entry.name + (entry.isDirectory() ? '/' : ''), dir);
-    if (entry.isDirectory()) out.push(...frontendScripts(url));
-    else if (/\.(js|ts)$/.test(entry.name)) out.push(url);
-  }
-  return out;
-}
+const frontendScripts = () => appSources().map((file) => new URL(`../public/${file}`, import.meta.url));
 
 test('Skripte: keine Literal-Dauer, kein Keyword und keine Literal-Kurve in Transition-Texten', () => {
   const scripts = frontendScripts();
@@ -1406,7 +1398,7 @@ test('swapContent: ein neuer Aufruf bricht die laufende Blende ab; ein werfender
 test('redrawList: ein Aufbau aus dem Leeren staffelt - einmal je Traeger - und klappt nichts auf', async () => {
   const restore = motionEnv();
   try {
-    const { redrawList } = await import('../public/utils/list-motion.js');
+    const { redrawList } = await import('../public/utils/list-motion.ts');
     const host = motionHost([]);
     let renders = 0;
     const opts = { selector: '.row', keyAttr: 'data-key' };
@@ -1437,7 +1429,7 @@ test('redrawList: ein Aufbau aus dem Leeren staffelt - einmal je Traeger - und k
 test('redrawList: eine neue Zeile klappt ein (ohne FLIP darueber), eine reine Umsortierung gleitet', async () => {
   const restore = motionEnv();
   try {
-    const { redrawList } = await import('../public/utils/list-motion.js');
+    const { redrawList } = await import('../public/utils/list-motion.ts');
     const opts = { selector: '.row', keyAttr: 'data-key' };
     const host = motionHost([motionEl('a', 0), motionEl('b', 48)]);
     redrawList(host, () => {}, opts); // erster Aufbau
@@ -1468,7 +1460,7 @@ test('redrawList: eine neue Zeile klappt ein (ohne FLIP darueber), eine reine Um
 test('redrawList/collapseRow: unter reduzierter Bewegung laeuft nur das Neuzeichnen', async () => {
   const restore = motionEnv({ reduced: true });
   try {
-    const { redrawList, collapseRow } = await import('../public/utils/list-motion.js');
+    const { redrawList, collapseRow } = await import('../public/utils/list-motion.ts');
     const opts = { selector: '.row', keyAttr: 'data-key' };
     const a = motionEl('a', 0);
     const host = motionHost([a]);
@@ -1601,7 +1593,7 @@ test('collapseOut R21 (D3): erst gleiten, dann schliessen - die Karte geht mit, 
 test('collapseRow: klappt die Zeile aus, mit der letzten Zeile die Gruppe - und loest auch ohne finish auf', async () => {
   const restore = motionEnv();
   try {
-    const { collapseRow } = await import('../public/utils/list-motion.js');
+    const { collapseRow } = await import('../public/utils/list-motion.ts');
     await collapseRow(null); // nichts zu tun
 
     const row = motionEl('a');
@@ -1761,7 +1753,7 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
 const publicSource = (path) => readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8');
 
 test('Liste + Detail: ein Wechsel der Auswahl blendet die Detailspalte, ein Neuzeichnen derselben nicht', () => {
-  const md = publicSource('utils/master-detail.js');
+  const md = publicSource('utils/master-detail.ts');
   // Nur select() mit einer ANDEREN Auswahl blendet ...
   assert.match(md, /if \(!same \|\| bodyEl\.hidden\) paint\(selected, \{ swap: !same \}\);/);
   // ... und zwar NACH dem Zeichnen, ohne Richtung (nur opacity: ein transform
@@ -2810,14 +2802,7 @@ test('Glasfeder D1: linear()-Feder nur als @supports-Verfeinerung, gleicher Gipf
 test('jede @keyframes hat einen Nutzer - im Stylesheet oder im Skript', () => {
   const stripCss = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '');
   const sheets = allSheets.map((f) => stripCss(css(f)).replace(/@keyframes\s+[\w-]+/g, ''));
-  const scripts = [];
-  const walk = (dir) => {
-    for (const ent of readdirSync(dir, { withFileTypes: true })) {
-      const url = new URL(ent.name + (ent.isDirectory() ? '/' : ''), dir);
-      if (ent.isDirectory()) { if (ent.name !== 'vendor') walk(url); } else if (/\.(?:js|ts|html)$/.test(ent.name)) scripts.push(readFileSync(url, 'utf8'));
-    }
-  };
-  walk(new URL('../public/', import.meta.url));
+  const scripts = appSources({ html: true }).map((file) => readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8'));
   const used = (name) => {
     const word = new RegExp(`(?<![\\w-])${name}(?![\\w-])`);
     return sheets.some((s) => word.test(s)) || scripts.some((s) => word.test(s));

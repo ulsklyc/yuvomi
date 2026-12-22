@@ -10,7 +10,7 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { fieldDefault, foreign, lazyImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { formatMoney, amountPlaceholder, toAmountDecimalString, amountInputProblem } from '/utils/money.js';
+import { formatMoney, amountPlaceholder, toAmountDecimalString, amountInputProblem } from '/utils/money.ts';
 import { amountProblemText } from '/utils/amount-field.ts';
 import { exactShareBasis } from '/utils/split-conversion.js';
 import { initials } from '/utils/initials.js';

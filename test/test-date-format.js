@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { register } from 'node:module';
+import { appSources } from './app-sources.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Browser-absolute Pfade ('/i18n.js', '/utils/...') auf public/ - auf das
@@ -210,7 +211,6 @@ test(`TZ=${ZONE}: Zeitpunkt mit Tag und Uhrzeit, Jahr nur ausserhalb des laufend
 // Aufrufe in 30 Dateien. Erlaubt sind nur die Bausteine selbst und benannte
 // Formen mit eigener Aussage.
 test('R23: kein rohes formatDate/toLocaleDateString ausserhalb der Datums-Bausteine', async () => {
-  const { readdirSync, statSync } = await import('node:fs');
   const ALLOWED = {
     // Definition und interne Nutzer.
     'public/i18n.js': Infinity,
@@ -222,15 +222,7 @@ test('R23: kein rohes formatDate/toLocaleDateString ausserhalb der Datums-Bauste
     // Der Tageskopf der Wand: langer Wochentag + volles Datum, eine eigene Form.
     'public/pages/dashboard/clock.ts': 1,
   };
-  const files = [];
-  const walk = (dir) => {
-    for (const name of readdirSync(dir)) {
-      const full = path.join(dir, name);
-      if (statSync(full).isDirectory()) { if (name !== 'vendor') walk(full); continue; }
-      if (/\.(js|ts)$/.test(name)) files.push(full);
-    }
-  };
-  walk(path.join(root, 'public'));
+  const files = appSources().map((file) => path.join(root, 'public', file));
   const found = [];
   for (const full of files) {
     const rel = path.relative(root, full).split(path.sep).join('/');

@@ -5,7 +5,7 @@
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { openDetailView, leaveDetailTo } from '/components/detail-view.js';
-import { pathAccess } from '/utils/module-access.js';
+import { pathAccess } from '/utils/module-access.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
 import { readOnly, countdownLabel, photoAvatar } from '../common.ts';

@@ -6,7 +6,7 @@
 import { api } from '/api.js';
 import { closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { isDateInputValid, parseDateInput, t } from '/i18n.js';
-import { parseAmountInput } from '/utils/money.js';
+import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';

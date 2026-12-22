@@ -711,7 +711,7 @@ test('Wand: vier Zeilen, mit und ohne Telefon-Buehne dieselbe Flaeche (#2087)', 
 // 4. Die Stufe ist kein Filter, und Veroeffentlichen holt die Antwort neu
 // --------------------------------------------------------------------------
 
-const badges = await import('../public/utils/nav-badges.js');
+const badges = await import('../public/utils/nav-badges.ts');
 
 test('dashboardQueryFiltersCounts: events_limit allein ist kein Filter, alles andere schon', () => {
   const f = widgets.dashboardQueryFiltersCounts;

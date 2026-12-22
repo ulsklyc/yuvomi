@@ -7,7 +7,7 @@ import { selectModal } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { scheduleUndoableDelete } from '/utils/ux.js';
-import { collapseRow } from '/utils/list-motion.js';
+import { collapseRow } from '/utils/list-motion.ts';
 import { documentStorageBackend } from '/utils/document-thumbs.ts';
 import { isGone } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';

@@ -20,6 +20,7 @@ import {
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
 import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsShellSource } from './page-files.js';
+import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -52,17 +53,20 @@ const pageExists = (name) => existsSync(new URL(`../public/pages/${name}`, impor
 // (`attrs: { id: 'foo' }`). Beide meinen dasselbe gerenderte Attribut.
 const controlIdPattern = (id) => new RegExp(`id="${id}"|id:\\s*['"]${id}['"]`);
 
-// TypeScript modules count as script (Phase 3, P1: quick-links-manager.ts is the first under
-// public/). A walker that kept `.js` only would let every guard below lose a module silently
-// when it is renamed to `.ts`.
-function walkJsFiles(dir) {
-  const entries = readdirSync(new URL(dir, import.meta.url), { withFileTypes: true });
-  return entries.flatMap((entry) => {
-    const path = `${dir}${entry.name}`;
-    if (entry.isDirectory()) return walkJsFiles(`${path}/`);
-    return entry.isFile() && /\.(js|ts)$/.test(entry.name) ? [path] : [];
-  });
-}
+/** `../public/pages/` -> `pages`: the directory under public/ that appSources() takes. */
+const underPublic = (dir) => {
+  assert.ok(dir.startsWith('../public/'), `${dir} is not under public/`);
+  return dir.slice('../public/'.length).replace(/\/$/, '');
+};
+
+// The files come from test/app-sources.js: `.js` and `.ts`, without vendor, with a floor.
+const walkJsFiles = (dir) => appSources({ dirs: [underPublic(dir)] }).map((file) => `../public/${file}`);
+
+/**
+ * The directories a check of dialogs and focus walks folder by folder. Derived, not listed: with
+ * `settings/pages` written by hand five checks never saw settings/*.ts and settings/shell/.
+ */
+const SCREEN_DIRS = ['pages', ...appSourceDirs('components'), ...appSourceDirs('settings')].map((dir) => `../public/${dir}`);
 
 /**
  * The `.js` and `.ts` files of one directory; under pages/ also each folder page by its former
@@ -70,22 +74,15 @@ function walkJsFiles(dir) {
  * directory flat lost a page the moment it was cut into a folder (phase 4, C), and a file the
  * moment it became `.ts` (R4: the sign-in pages, R5: utils; measured 21.12.2026).
  * @param {string} dir
- * @param {URL} basis
  */
-function flatJsWithFolderPages(dir, basis) {
-  const names = readdirSync(basis).filter((f) => /\.(?:js|ts)$/.test(f));
+function flatJsWithFolderPages(dir) {
+  const own = underPublic(`${dir}/`.replace(/\/\/$/, '/'));
+  const names = appSources({ dirs: [own] }).map((f) => f.slice(own.length + 1)).filter((f) => !f.includes('/'));
   if (!/\/public\/pages\/?$/.test(dir)) return names;
   return [...names, ...pageEntries().filter((e) => e.includes('/')).map((e) => `${e.split('/')[0]}.js`)];
 }
 
-function walkFrontendFiles(dir) {
-  const entries = readdirSync(new URL(dir, import.meta.url), { withFileTypes: true });
-  return entries.flatMap((entry) => {
-    const path = `${dir}${entry.name}`;
-    if (entry.isDirectory()) return walkFrontendFiles(`${path}/`);
-    return entry.isFile() && /\.(html|js|ts)$/.test(entry.name) ? [path] : [];
-  });
-}
+const walkFrontendFiles = (dir) => appSources({ dirs: [underPublic(dir)], html: true }).map((file) => `../public/${file}`);
 
 /**
  * Die beiden Dark-Bloecke von tokens.css - ueber `eachRule()`, nicht ueber ein
@@ -1403,7 +1400,8 @@ test('jede matchMedia-Grenze einer Seite kennt ihr CSS auch', () => {
 
   const offenders = [];
   for (const path of walkJsFiles('../public/pages/')) {
-    const page = path.split('/').pop().replace(/\.js$/, '');
+    // The stylesheet belongs to the page, also for a part of a folder page (pages/tasks/views/list.ts -> tasks.css).
+    const page = path.slice('../public/pages/'.length).split('/')[0].replace(/\.(?:js|ts)$/, '');
     const cssPath = `../public/styles/${page}.css`;
     const own = new Set(shared);
     if (existsSync(new URL(cssPath, import.meta.url))) {
@@ -1582,13 +1580,15 @@ test('der Wischhinweis feuert hoechstens einmal je Seitenbesuch', () => {
  * Der Preis ist ein Bruchteil einer Sekunde je Datei; der Nutzen ist, dass der
  * Fehler dort gemeldet wird, wo er entstanden ist.
  */
-test('jede JS-Datei unter public/ ist syntaktisch gueltiges ESM', () => {
-  const files = walkFrontendFiles('../public/').filter((f) => f.endsWith('.js') && !f.includes('/vendor/'));
-  assert.ok(files.length > 100, `Nur ${files.length} JS-Dateien gefunden - der Scanner findet public/ nicht mehr.`);
+test('jede .js- und .ts-Datei unter public/ ist syntaktisch gueltiges ESM', () => {
+  const files = walkJsFiles('../public/');
 
   const offenders = [];
   for (const file of files) {
     try {
+      // TypeScript parst im Prozess (0,5 s fuer alle): das Entfernen der Typen wirft bei jedem Syntaxfehler
+      // und bei jeder Syntax, die sich nicht entfernen laesst (enum, namespace).
+      if (file.endsWith('.ts')) { appSourceAsJs(file.slice('../public/'.length)); continue; }
       // `node --check` liest den Modultyp aus package.json ("type": "module"),
       // parst also als ESM - `import`/`export` auf oberster Ebene sind erlaubt.
       execFileSync(process.execPath, ['--check', fileURLToPath(new URL(file, import.meta.url))], { stdio: 'pipe' });
@@ -1631,7 +1631,7 @@ test('jede JS-Datei unter public/ ist syntaktisch gueltiges ESM', () => {
 
 test('jede Sub-Tab-Leiste erklärt ihre Semantik, und zwar die, die ihre Routen hergeben', () => {
   // Küche: vier eigenständige Module (eigener `module:`-Wert je Route) -> Navigation.
-  const kitchen = read('../public/utils/kitchen-tabs.js');
+  const kitchen = read('../public/utils/kitchen-tabs.ts');
   assert.match(kitchen, /semantics:\s*'nav'/,
     'die Küchen-Leiste wechselt das Modul; das ist Navigation, keine Tabs');
   assert.doesNotMatch(kitchen, /panelFor/,
@@ -4557,7 +4557,7 @@ test('wer seinen eigenen Scrollport mitbringt, markiert ihn', () => {
   })).values()];
   for (const root of new Set(eigenerPort)) {
     const traeger = seiten.filter(({ src }) => src.includes(root));
-    assert.ok(traeger.length > 0, `kein public/pages/*.js rendert ${root}`);
+    assert.ok(traeger.length > 0, `keine Seite unter public/pages/ rendert ${root}`);
     for (const { f, src } of traeger) {
       assert.match(src, /page-scrollport/,
         `${f}: rendert ${root} (height:100% + overflow:hidden, scrollt also nicht selbst), `
@@ -5197,7 +5197,7 @@ test('jede Übergabe in den Einkauf geht über die eine Dublettenregel', () => {
  */
 test('der Zustand „keine Einkaufsliste" hat genau eine Antwort', () => {
   const de = JSON.parse(read('../public/locales/de.json'));
-  const helper = read('../public/utils/kitchen-transfer.js');
+  const helper = read('../public/utils/kitchen-transfer.ts');
 
   // Der Helfer kapselt Prüfung UND Antwort. Ein geteilter Locale-Key allein
   // hätte Ton, Ausweg und Vorprüfung unberührt gelassen - genau die Teile, die
@@ -5266,7 +5266,7 @@ test('der Zustand „keine Einkaufsliste" hat genau eine Antwort', () => {
  * stehen mit Begründung in CONFIRMED_TRANSFERS.
  */
 test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
-  const helper = read('../public/utils/kitchen-transfer.js');
+  const helper = read('../public/utils/kitchen-transfer.ts');
 
   // Eine Standzeit für alle, und sie ist länger als der Default: diese Toasts
   // tragen eine Aktion, der Nutzer muss lesen UND entscheiden können.
@@ -6136,7 +6136,7 @@ test('das Shell-Material behält im Reduced-Transparency-Fallback seinen dunklen
  */
 test('die Küchen-Tab-Leiste trägt den Zustand des Kreislaufs', () => {
   const route = read('../server/routes/kitchen.js');
-  const tabs = read('../public/utils/kitchen-tabs.js');
+  const tabs = read('../public/utils/kitchen-tabs.ts');
   const sub = read('../public/utils/sub-tabs.js');
   const index = read('../server/index.js');
 
@@ -6160,7 +6160,7 @@ test('die Küchen-Tab-Leiste trägt den Zustand des Kreislaufs', () => {
 
   // Die Zählbedingungen müssen mit pantryItemStatus() übereinstimmen, sonst zeigt
   // die Leiste eine andere Zahl als die Filter-Chips daneben.
-  const status = read('../public/utils/pantry-status.js');
+  const status = read('../public/utils/pantry-status.ts');
   assert.match(status, /const out = quantity <= 0/);
   assert.match(route, /quantity <= 0/, 'leer: dieselbe Bedingung wie pantryStockStatus');
   assert.match(route, /min_quantity IS NOT NULL AND quantity <= min_quantity/,
@@ -6918,7 +6918,7 @@ test('responsive adaptation keeps all four Kitchen tabs readable on narrow phone
     'ohne overflow-x: auto läuft die Leiste bei natürlicher Breite über statt zu scrollen');
   assert.match(read('../public/utils/sub-tabs.js'), /export function scrollActiveSubTabIntoView/,
     'der aktive Tab muss nachträglich eingescrollt werden können: die Badges kommen asynchron und verbreitern die Leiste');
-  assert.match(read('../public/utils/kitchen-tabs.js'), /scrollActiveSubTabIntoView\(_bar\)/,
+  assert.match(read('../public/utils/kitchen-tabs.ts'), /scrollActiveSubTabIntoView\(_bar\)/,
     'nach dem Setzen der Badges muss der aktive Tab wieder ins Bild geholt werden');
 });
 
@@ -9279,17 +9279,7 @@ test('keine spezifischere Regel ueberschreibt eine zurueckgenommene Zustandsrege
 
   // Mitklassen aus den Vorlagen: jede `class="..."`-Stelle in public/, die die
   // Zustandsklasse nennt, liefert die Klassen, die am selben Element sitzen.
-  const templateSources = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === 'vendor' || entry.name === 'styles') continue;
-      const url = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, dir);
-      if (entry.isDirectory()) walk(url);
-      // .ts dazu: die Ordnerseiten aus Phase 4 tragen ihre Vorlagen dort.
-      else if (/\.(js|ts)$/.test(entry.name)) templateSources.push(readFileSync(url, 'utf8'));
-    }
-  };
-  walk(new URL('../public/', import.meta.url));
+  const templateSources = walkJsFiles('../public/').map((file) => read(file));
   const coClassesOf = (stateClass) => {
     const name = stateClass.replace(/^\./, '');
     const found = new Set();
@@ -10061,7 +10051,7 @@ test('search fields keep visible labels after users enter a query', () => {
   // Split-expenses and subscriptions joined in the component canon (2026-09-26):
   // a server-side reload is a debounce setting of wirePageSearch, not a reason
   // for a sixth field.
-  const pageSearch = read('../public/utils/page-search.js');
+  const pageSearch = read('../public/utils/page-search.ts');
   assert.match(pageSearch, /<label[^>]*for="\$\{esc\(id\)\}"/);
   assert.match(pageSearch, /<input[^>]*id="\$\{esc\(id\)\}"/);
 
@@ -10109,7 +10099,7 @@ test('search fields keep visible labels after users enter a query', () => {
       source,
       /renderPageSearch\(\{/,
       `${entry} builds a search input by hand; use renderPageSearch() from `
-      + 'utils/page-search.js or add it to documentedExceptions with a reason',
+      + 'utils/page-search.ts or add it to documentedExceptions with a reason',
     );
   }
 });
@@ -10830,8 +10820,9 @@ test('page-inline-pad contract holds across every stylesheet (#577)', () => {
       addRails(classList, file);
     }
   }
-  for (const util of ['kitchen-tabs', 'health-tabs']) {
-    for (const [, cls] of read(`../public/utils/${util}.js`).matchAll(/extraClass:\s*'([^']+)'/g)) {
+  // Volle Dateinamen statt `${util}.js`: ein zusammengesetzter Pfad uebersteht keinen Rename.
+  for (const util of ['kitchen-tabs.ts', 'health-tabs.js']) {
+    for (const [, cls] of read(`../public/utils/${util}`).matchAll(/extraClass:\s*'([^']+)'/g)) {
       cls.split(/\s+/).filter(Boolean).forEach((c) => rails.add(`.${c}`));
     }
   }
@@ -12156,8 +12147,8 @@ test('das einmalig sichtbare API-Token laesst sich kopieren', () => {
 test('kein Kopier-Aufruf verschluckt die fehlende Zwischenablage per optionaler Kette', () => {
   const silent = /clipboard\?\.writeText\s*\(|writeText\?\.\s*\(/;
   const files = [
-    ...walkFrontendFiles('../public/').filter((f) => !f.startsWith('../public/vendor/')),
-    ...walkFrontendFiles('../tools/installer/'),
+    ...walkFrontendFiles('../public/'),
+    ...readdirSync(new URL('../tools/installer/', import.meta.url)).filter((f) => /\.(?:html|js|ts)$/.test(f)).map((f) => `../tools/installer/${f}`),
   ];
   const offenders = [];
   for (const file of files) {
@@ -12556,14 +12547,8 @@ function readOptionValue(call, name) {
 
 function collectDialogCalls() {
   const base = new URL('../public/', import.meta.url);
-  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const child = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, dir);
-    if (entry.isDirectory()) return walk(child);
-    return /\.(js|ts)$/.test(entry.name) ? [child] : [];
-  });
-
   const calls = [];
-  for (const file of walk(base)) {
+  for (const file of appSources().map((f) => new URL(f, base))) {
     const src = readFileSync(file, 'utf8').replace(/\r/g, '');
     const label = decodeURIComponent(file.href.slice(base.href.length));
     for (const fn of DIALOG_FNS) {
@@ -12689,11 +12674,7 @@ test('jeder als gefaehrlich markierte Dialog nennt seine Folgen', () => {
 // kennen: wer die Komponente einbindet, muss den Folgentext mitliefern.
 test('jeder Nutzer des Category-Managers liefert seinen eigenen Folgentext', () => {
   const base = new URL('../public/', import.meta.url);
-  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const child = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, dir);
-    if (entry.isDirectory()) return walk(child);
-    return /\.(js|ts)$/.test(entry.name) ? [child] : [];
-  });
+  const walk = () => appSources().map((f) => new URL(f, base));
 
   const de = JSON.parse(read('../public/locales/de.json'));
   const laenge = (key) => {
@@ -12702,7 +12683,7 @@ test('jeder Nutzer des Category-Managers liefert seinen eigenen Folgentext', () 
   };
 
   const nutzer = [];
-  for (const file of walk(base)) {
+  for (const file of walk()) {
     const src = readFileSync(file, 'utf8').replace(/\r/g, '');
     const label = decodeURIComponent(file.href.slice(base.href.length));
     if (label === 'components/category-manager.js') continue;
@@ -13402,7 +13383,7 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
 
   // Folder pages whole (read() joins the parts): the reveal and the function it calls can stand
   // in two parts of the page.
-  for (const file of flatJsWithFolderPages('../public/pages/', new URL('../public/pages/', import.meta.url))) {
+  for (const file of flatJsWithFolderPages('../public/pages/')) {
     const source = read(`../public/pages/${file}`);
 
     const actions = [];
@@ -14033,19 +14014,7 @@ test('wer sein Label verliert, bleibt ein volles Ziel', () => {
  * eine weite, die auf Vermutungen steht.
  */
 test('ein Umschalt-Knopf traegt seinen Namen selbst, nicht in einem Kind', () => {
-  const dateien = [];
-  const sammle = (verzeichnis) => {
-    for (const eintrag of readdirSync(verzeichnis, { withFileTypes: true })) {
-      const pfad = new URL(`${eintrag.name}${eintrag.isDirectory() ? '/' : ''}`, verzeichnis);
-      if (eintrag.isDirectory()) {
-        if (eintrag.name === 'vendor') continue;
-        sammle(pfad);
-      } else if (/\.(?:js|html)$/.test(eintrag.name)) {
-        dateien.push(pfad);
-      }
-    }
-  };
-  sammle(new URL('../public/', import.meta.url));
+  const dateien = appSources({ html: true }).map((f) => new URL(`../public/${f}`, import.meta.url));
 
   const namenlos = [];
   for (const datei of dateien) {
@@ -14359,10 +14328,9 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
     const page = block.match(/page:\s*'([^']+)'/)?.[1];
     const file = importedFrom.get(symbol);
     if (!page || !file) continue;
-    let source;
     // A folder page (`/pages/x/index.ts`) is read as a whole, under its former name.
     const folder = /^\/pages\/([\w-]+)\/index\.ts$/.exec(file);
-    try { source = read(folder ? `../public/pages/${folder[1]}.js` : `../public${file}`); } catch { continue; }
+    const source = read(folder ? `../public/pages/${folder[1]}.js` : `../public${file}`);
     const declaration = source.slice(source.indexOf(`export const ${symbol}`));
     const body = declaration.slice(0, declaration.indexOf('\n]'));
     const paths = [...body.matchAll(/path:\s*'([^']+)'/g)].map((p) => p[1]);
@@ -14409,14 +14377,13 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
   for (const r of routes) if (r.module && !pageOf.has(r.module)) pageOf.set(r.module, r.page);
 
   const sourcesOf = (pagePath) => {
-    let pageSrc;
     // A folder page (`/pages/x/index.ts`) is read as a whole, not just its entry file.
     const folder = /^\/pages\/([\w-]+)\/index\.ts$/.exec(pagePath);
-    try { pageSrc = folder ? pageSource(folder[1]) : read(`../public${pagePath}`); } catch { return []; }
+    const pageSrc = folder ? pageSource(folder[1]) : read(`../public${pagePath}`);
     const out = [pageSrc];
     for (const m of pageSrc.matchAll(/from\s+'(\/(?:utils|settings)\/[\w./-]+\.(?:js|ts))'/g)) {
       // The settings shell is a folder (R1, 1b): its entry is read with all its parts.
-      try { out.push(m[1] === '/settings/shell/index.ts' ? settingsShellSource() : read(`../public${m[1]}`)); } catch { /* nicht aufloesbar - ueberspringen */ }
+      out.push(m[1] === '/settings/shell/index.ts' ? settingsShellSource() : read(`../public${m[1]}`));
     }
     return out;
   };
@@ -15605,13 +15572,8 @@ test('kein var() auf ein Token, das nirgends entsteht', () => {
 
   const runtime = new Set();
   const collectJs = (dir) => {
-    for (const entry of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
-      if (entry.isDirectory()) {
-        if (entry.name !== 'vendor') collectJs(`${dir}${entry.name}/`);
-        continue;
-      }
-      if (!/\.(js|ts)$/.test(entry.name)) continue;
-      const src = read(`${dir}${entry.name}`);
+    for (const file of walkJsFiles(dir)) {
+      const src = read(file);
       for (const m of src.matchAll(/setProperty\(\s*['"`](--[\w-]+)/g)) runtime.add(m[1]);
       // Ein style-Attribut kann MEHRERE Properties tragen
       // (`style="--point-x:..;--point-slots:.."`): erst das Attribut greifen,
@@ -16464,8 +16426,8 @@ test('die Herkuenfte des Erinnerungs-Toasts sind die entity_type des Servers', (
 // Nutzer sieht sonst eine gelbe Zeile an einem Tag und bekommt die Meldung an
 // einem anderen, und keiner der beiden Tage ist erklaerbar.
 //
-// Geteilt werden koennen sie nicht: public/utils/pantry-status.js und
-// public/utils/inventory-warranty.js importieren `/shared/date.ts` als
+// Geteilt werden koennen sie nicht: public/utils/pantry-status.ts und
+// public/utils/inventory-warranty.ts importieren `/shared/date.ts` als
 // Browser-Wurzelpfad und laufen in Node nicht. Beide Kommentarkoepfe behaupten
 // die Gleichheit ("identisch zum server-seitigen Erinnerungs-Vorlauf") - bis zu
 // diesem Guard hat sie niemand geprueft.
@@ -16474,7 +16436,7 @@ test('der Vorlauf einer Fristmeldung ist die Schwelle, die die Zeile faerbt', ()
   const PAIRS = [
     {
       what: 'Vorrat: Mindesthaltbarkeit',
-      client: ['../public/utils/pantry-status.js', /EXPIRY_SOON_DAYS\s*=\s*(\d+)/],
+      client: ['../public/utils/pantry-status.ts', /EXPIRY_SOON_DAYS\s*=\s*(\d+)/],
       server: ['../server/services/pantry-reminders.js', /EXPIRY_REMINDER_OFFSET_DAYS\s*=\s*(\d+)/],
     },
     {
@@ -17182,7 +17144,7 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
   // utils/night-hours.js.
   const init = read('../public/theme-init.js');
   const core = read('../public/night-hours.js');
-  const mod = read('../public/utils/night-hours.js');
+  const mod = read('../public/utils/night-hours.ts');
   const wall = read('../public/utils/wall-mode.js');
 
   const initCode = init.split('\n').filter((line) => !/^\s*\/\//.test(line)).join('\n');
@@ -17210,7 +17172,7 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
       `${doc} laedt /night-hours.js vor /theme-init.js`);
   }
   assert.ok(distPrecache().includes('/night-hours.js'), 'im Precache des gebauten Service Workers');
-  assert.ok(isPrecachedSource('/utils/night-hours.js'), 'utils/night-hours.js liegt in keinem precachten Chunk');
+  assert.ok(isPrecachedSource('/utils/night-hours.ts'), 'utils/night-hours.ts liegt in keinem precachten Chunk');
 });
 
 test('the early screensaver delay in theme-init.js does not drift from utils/screensaver-idle.js (#885)', async () => {
@@ -17626,7 +17588,7 @@ test('jedes modale Overlay meldet sich an der Zurueck-Geste an (#871)', () => {
     'Dieses Overlay faengt die Zurueck-Geste nicht ab. Sie wechselt dann die Seite '
     + 'darunter und laesst das Overlay stehen (#871) - auf dem Telefon ist das die '
     + 'Wischgeste von links, also der haeufigste Weg hinaus. Melde es mit '
-    + '`attachOverlay(el, close)` aus /utils/overlay-history.js an; `pushOverlay` '
+    + '`attachOverlay(el, close)` aus /utils/overlay-history.ts an; `pushOverlay` '
     + `nur, wenn das Overlay einen eigenen Lebenszyklus fuehrt.\n${offenders.join('\n')}`);
 });
 
@@ -17754,14 +17716,14 @@ test('die Registrierung des Modal-Systems folgt dem Zustand (#871)', () => {
  * auch bei jedem `rebuildNavigation()` verschwinden.
  *
  * DER GUARD SCHUETZT DIE EINE STELLE, nicht die drei Aufrufer: wer eine
- * `.nav-badge` ausserhalb von `utils/nav-badges.js` baut, baut die Bauart
+ * `.nav-badge` ausserhalb von `utils/nav-badges.ts` baut, baut die Bauart
  * wieder auf, aus der der Fehler kam - und erbt weder den Icon-Wrapper noch
  * die Deckelung noch den Zugaenglichkeitsnamen.
  *
  * Guard-Ebene: Struktur (aus dem Quelltext gelesen).
  */
 test('nur EINE Stelle baut die Zahl am Nav-Ziel (#868)', () => {
-  const OWNER = '../public/utils/nav-badges.js';
+  const OWNER = '../public/utils/nav-badges.ts';
   const offenders = [];
 
   for (const file of walkJsFiles('../public/')) {
@@ -17777,7 +17739,7 @@ test('nur EINE Stelle baut die Zahl am Nav-Ziel (#868)', () => {
     'Diese Datei baut ihr Nav-Badge selbst. Genau daraus entstand #868: das '
     + 'Badge haengt dann am Zustand eines Moduls, das beim Anmelden noch gar '
     + 'nicht gerendert wurde, und faellt bei jedem Neuaufbau der Navigation '
-    + `weg. Benutze setNavBadge() aus /utils/nav-badges.js.\n${offenders.join('\n')}`);
+    + `weg. Benutze setNavBadge() aus /utils/nav-badges.ts.\n${offenders.join('\n')}`);
 });
 
 /**
@@ -17842,7 +17804,7 @@ test('das Mehr-Blatt zeichnet erst aus dem Speicher, dann nach (#868)', () => {
  * Guard-Ebene: Wert (aus beiden Quellen gelesen).
  */
 test('Server und Browser ziehen den Geburtstags-Schnitt beim selben Tag (#868)', () => {
-  const client = read('../public/utils/nav-badges.js');
+  const client = read('../public/utils/nav-badges.ts');
   const server = read('../server/services/birthdays-slices.ts');
 
   const c = /BIRTHDAY_BADGE_DAYS\s*=\s*(\d+)/.exec(client);
@@ -18427,7 +18389,7 @@ test('PAGE-004: layout width tokens exist and are wired', () => {
   assert.match(layout, /\.app-page\s*\{/, 'PAGE-004: .app-page primitive');
   assert.match(layout, /\.page-measure\s*\{/, 'PAGE-004: .page-measure primitive');
   assert.match(layout, /\.page-section--bleed\s*\{/, 'PAGE-004: bleed primitive');
-  assert.ok(existsSync(new URL('../public/utils/page-layout.js', import.meta.url)),
+  assert.ok(existsSync(new URL('../public/utils/page-layout.ts', import.meta.url)),
     'PAGE-004: page-layout.js must exist');
 });
 
@@ -18476,7 +18438,7 @@ test('PAGE-006: page-level negative margins are prohibited in scope', () => {
 });
 
 test('PAGE-007: page-layout helpers export the contract surface', () => {
-  const src = read('../public/utils/page-layout.js');
+  const src = read('../public/utils/page-layout.ts');
   for (const name of [
     'COMPOSITION_MODES',
     'compositionModeClass',
@@ -18492,7 +18454,7 @@ test('PAGE-007: page-layout helpers export the contract surface', () => {
     assert.match(src, new RegExp(`export (?:const|function) ${name}`),
       `PAGE-007: missing export ${name}`);
   }
-  assert.match(src, /COMPOSITION_MODES = Object\.freeze\(\[\s*'reading'/,
+  assert.match(src, /COMPOSITION_MODES(?:: [^=]+)? = Object\.freeze\(\[\s*'reading'/,
     'PAGE-007: modes must include reading');
 });
 
@@ -18528,7 +18490,7 @@ test('PAGE-007b: a header keeps its slots as direct children, whatever the optio
   // fand, dass die Box den Titel genauso versteckt - und die Kombination war
   // dokumentiert. Der Helper darf in KEINER Kombination einen Wrapper bauen:
   // zwischen der Leiste und ihrem Titel steht nichts.
-  const { renderPageHeader } = await import('../public/utils/page-layout.js');
+  const { renderPageHeader } = await import('../public/utils/page-layout.ts');
   const slots = {
     title: '<h1 class="page-toolbar__title">T</h1>',
     center: '<div class="page-search"></div>',
@@ -18656,7 +18618,7 @@ test('PAGE-014: page-layout helpers escape every attribute they emit', async () 
   // Attribut-SCHLUESSEL gingen roh in den String (claude-review, dritte Runde
   // an #995). Geprueft wird die AUSGABE, nicht die Schreibweise: ein Angriff
   // in jedem der drei Pfade muss als Text ankommen, nicht als Attribut.
-  const h = await import('../public/utils/page-layout.js');
+  const h = await import('../public/utils/page-layout.ts');
   const hostile = 'x" onclick="alert(1)';
   const cases = [
     ['renderAppPage id', h.renderAppPage({ id: hostile })],
@@ -18720,7 +18682,7 @@ test('PAGE-014: page-layout helpers escape every attribute they emit', async () 
   assert.match(h.renderPageBody({ content: '<p>x</p>' }), /<p>x<\/p>/,
     'PAGE-014: content slots are markup and must pass through');
   // Und die eine Escape-Funktion, nicht eine zweite von Hand.
-  const src = read('../public/utils/page-layout.js');
+  const src = read('../public/utils/page-layout.ts');
   assert.match(src, /import \{ esc \} from '\.\.\/shared\/html-escape\.(?:js|ts)'/,
     'PAGE-014: the helpers use the shared esc(), not a local replace');
   assert.doesNotMatch(src, /replace\(\/"\/g/, 'PAGE-014: no hand-rolled quote replacement next to esc()');
@@ -19209,7 +19171,7 @@ test('PAGE-010: full-bleed is an explicit --bleed declaration', () => {
   const layout = read('../public/styles/layout.css');
   assert.match(layout, /\.page-section--bleed\s*\{[\s\S]*?padding-inline:\s*var\(--page-inline-pad\)/,
     'PAGE-010: bleed primitive must use --page-inline-pad');
-  const helpers = read('../public/utils/page-layout.js');
+  const helpers = read('../public/utils/page-layout.ts');
   assert.match(helpers, /page-section--bleed/,
     'PAGE-010: helpers must emit bleed class');
 });
@@ -19704,9 +19666,7 @@ const griffeJeSeite = new Map();
 function seitenGriffe(datei) {
   const ordner = datei.replace(/\.js$/, '');
   if (!griffeJeSeite.has(ordner)) {
-    const dir = `../public/pages/${ordner}/`;
-    /** @type {string[]} */
-    const teile = existsSync(new URL(dir, import.meta.url)) ? walkFrontendFiles(dir).filter((/** @type {string} */ f) => f.endsWith('.ts')) : [];
+    const teile = walkJsFiles('../public/pages/').filter((f) => f.startsWith(`../public/pages/${ordner}/`));
     griffeJeSeite.set(ordner, teile.flatMap((f) => griffNamen(readFileSync(new URL(f, import.meta.url), 'utf8'))));
   }
   return griffeJeSeite.get(ordner) ?? [];
@@ -19984,12 +19944,11 @@ function rumpfAb(lines, i, baut, grenze = 2000) {
  * auskommentierten und bei einem geloeschten Aufruf, gemessen je 1 von 364.
  */
 test('jede Seite, die nach einem await neu rendert, zieht den Fokus nach', () => {
-  const dirs = ['../public/pages', '../public/components', '../public/settings/pages'];
+  const dirs = SCREEN_DIRS;
   /** @type {string[]} */
   const fehlend = [];
   for (const dir of dirs) {
-    const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of flatJsWithFolderPages(dir, basis)) {
+    for (const datei of flatJsWithFolderPages(dir)) {
       // Neutralisieren, sonst zaehlt ein auskommentierter Aufruf als vorhanden.
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       fehlend.push(...fokusLuecken(datei, lines));
@@ -20007,6 +19966,13 @@ test('jede Seite, die nach einem await neu rendert, zieht den Fokus nach', () =>
     ['quick-links-manager.ts', {
       test: 'test-quick-links-browser.js',
       haelt: ["'the focus is on the row that was added'", "'the focus is back on the row that was edited'"],
+    }],
+    // Der Knopf des entfernten Passkeys ist nach dem Neuzeichnen nicht wiederzufinden,
+    // refocusAfterRender() landete auf der Seitenwurzel. Die Karte nennt ihr Ziel selbst.
+    ['passkeys.ts', {
+      test: 'test-passkey-card-browser.js',
+      haelt: ["'removing a passkey moves the focus to the row that takes its place'",
+        "'removing the only passkey moves the focus to the title of the card, not into a text field'"],
     }],
   ]);
   for (const [datei, { test: suite, haelt }] of AUSGENOMMEN) {
@@ -20175,9 +20141,8 @@ function inVerschachtelterFunktion(lines, start, zeile) {
  */
 test('ein Handler, der bei offenem Dialog asynchron rendert, zieht den Fokus nach', () => {
   const fehlend = [];
-  for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
-    const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of flatJsWithFolderPages(dir, basis)) {
+  for (const dir of SCREEN_DIRS) {
+    for (const datei of flatJsWithFolderPages(dir)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const wrapper = rendererIn(lines);
       const starts = [];
@@ -20242,9 +20207,8 @@ test('ein Handler, der bei offenem Dialog asynchron rendert, zieht den Fokus nac
  */
 test('refocusAfterRender steht nach dem LETZTEN Neuaufbau im Block', () => {
   const zuFrueh = [];
-  for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
-    const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of flatJsWithFolderPages(dir, basis)) {
+  for (const dir of SCREEN_DIRS) {
+    for (const datei of flatJsWithFolderPages(dir)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const wrapper = rendererIn(lines);
       lines.forEach((zeile, i) => {
@@ -20288,8 +20252,7 @@ test('refocusAfterRender steht nach dem LETZTEN Neuaufbau im Block', () => {
 test('jede exportierte close-Fassade steht in SCHLIESS_FASSADEN', () => {
   const fehlend = [];
   for (const dir of ['../public/components', '../public/utils']) {
-    const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of flatJsWithFolderPages(dir, basis)) {
+    for (const datei of flatJsWithFolderPages(dir)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const grenzen = [];
       lines.forEach((l, i) => { if (/^(?:export )?(?:async )?function [A-Za-z_]/.test(l)) grenzen.push(i); });
@@ -20307,6 +20270,25 @@ test('jede exportierte close-Fassade steht in SCHLIESS_FASSADEN', () => {
     'Diese exportierten Funktionen schliessen den Dialog, stehen aber nicht in SCHLIESS_FASSADEN - '
     + 'die Focus-Guards sehen ihren Schliess-und-Rendern-Weg deshalb nicht:\n  ' + fehlend.join('\n  '));
 });
+
+
+/**
+ * Pfeilfunktionen INNERHALB einer Funktion, die einen Knoten neu fuellen
+ * (`const fill = (items) => { ... list.replaceChildren(); ... }` in
+ * settings/signed-in-devices.ts). rendererIn() kennt nur Funktionen der obersten
+ * Ebene. Nur fuer die Frage, ob vor einem refocusAfterRender() etwas gebaut wurde:
+ * dort macht ein Name mehr den Guard nicht blind, sondern nimmt ihm einen Fehlalarm.
+ * @param {string[]} lines
+ * @returns {string[]}
+ */
+function lokaleErbauer(lines) {
+  return lines.flatMap((zeile, i) => {
+    const m = /^(\s+)const (\w+) = (?:async )?\([^=]*\)[^=]*=> \{\s*$/.exec(zeile);
+    if (!m) return [];
+    const ende = lines.findIndex((l, j) => j > i && l.startsWith(`${m[1]}}`));
+    return /\.replaceChildren\(|\.insertAdjacentHTML\(/.test(lines.slice(i, ende).join('\n')) ? [m[2]] : [];
+  });
+}
 
 
 /* KEIN AUFRUF INS LEERE.
@@ -20328,9 +20310,8 @@ test('jede exportierte close-Fassade steht in SCHLIESS_FASSADEN', () => {
  */
 test('kein refocusAfterRender ohne ein Schliessen, auf das es sich beziehen kann', () => {
   const tot = [];
-  for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
-    const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of flatJsWithFolderPages(dir, basis)) {
+  for (const dir of SCREEN_DIRS) {
+    for (const datei of flatJsWithFolderPages(dir)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const schliesst = schliessNamen(lines, seitenGriffe(datei));
       const grenzen = [];
@@ -20373,7 +20354,8 @@ test('kein refocusAfterRender ohne ein Schliessen, auf das es sich beziehen kann
         }
         if (schliessZeile !== -1) {
           const dazwischen = lines.slice(schliessZeile + 1, i);
-          if (!dazwischen.some((x) => istNeuaufbau(x, rendererIn(lines)))) {
+          const baut = new Set([...rendererIn(lines), ...lokaleErbauer(lines)]);
+          if (!dazwischen.some((x) => istNeuaufbau(x, baut) || istSchliessen(x, baut))) {
             tot.push(`${datei}:${i + 1} - zwischen dem Schliessen und dem Aufruf wird nichts neu gebaut`);
             return;
           }
@@ -20593,9 +20575,8 @@ test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
 
 test('wer refocusAfterRender importiert, ruft es auch', () => {
   const tot = [];
-  for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
-    const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of flatJsWithFolderPages(dir, basis)) {
+  for (const dir of SCREEN_DIRS) {
+    for (const datei of flatJsWithFolderPages(dir)) {
       const src = withoutCommentsKeepingLines(read(`${dir}/${datei}`));
       const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/modal\.js'/.test(src);
       if (!importiert) continue;
@@ -21300,7 +21281,7 @@ test('R16: eine Kennzahlkarte je Zeile traegt Title 1 - die Seitenspalte sagt es
 });
 
 test('R16/R24 E2: Konten, Darlehen und Abos fuehren EINE Kurzzeile in jeder Breite, keine Kennzahlkarte daneben', () => {
-  const glance = read('../public/utils/metric-glance.js');
+  const glance = read('../public/utils/metric-glance.ts');
   assert.match(glance, /if \(!controls\) \{[\s\S]*?budget-glance__row budget-glance__row--static/,
     'ohne Aufklapp-Ziel ist die Zeile ein Zeichen, kein Knopf');
   const budget = read('../public/pages/budget.js');
@@ -22414,7 +22395,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   // Der Einkauf steht als Ordner: der Zaehler schluesselt echte Dateipfade, `pages/shopping.js` gibt es nicht mehr.
   const shoppingParts = pageSourceFiles().filter((file) => file.startsWith('shopping/')).map((file) => `pages/${file}`);
   assert.ok(shoppingParts.length > 1, 'Reichweite: die Teile des Einkaufs stehen');
-  for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.js', 'utils/kitchen-transfer.js', 'components/category-manager.js',
+  for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.js', 'utils/kitchen-transfer.ts', 'components/category-manager.js',
     'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
     'components/task-detail.js', 'components/modal.js', 'pages/schedule.js',
@@ -22881,7 +22862,7 @@ test('D3: die Unternavigation der Module ist Text, keine Icon-Reiter', () => {
   }
   // R22 S9 (Critique 2026-10-22, a2 P3): die Kueche trug am Desktop als
   // einzige Leiste eine Glyphe vor jedem Reiter-Wort.
-  const kitchen = read('../public/utils/kitchen-tabs.js');
+  const kitchen = read('../public/utils/kitchen-tabs.ts');
   const tabs = kitchen.slice(kitchen.indexOf('const TABS = () => ['), kitchen.indexOf('].filter', kitchen.indexOf('const TABS = () => [')));
   assert.match(tabs, /labelKey: 'nav\.pantry'/, 'Vorbedingung: die Kuechen-Reiter');
   assert.doesNotMatch(tabs, /icon:/, 'kitchen: Reiter tragen nur ihr Wort');
@@ -23271,14 +23252,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
     'settings/pages/personal-account.', 'settings/pages/admin-family.',
     'settings/passkeys.', // Current Yuvomi password for inline reauthentication.
   ];
-  const root = fileURLToPath(new URL('../public/', import.meta.url));
-  /** @param {string} dir @returns {string[]} */
-  const walk = (dir) => readdirSync(root + dir, { withFileTypes: true }).flatMap((entry) => {
-    const rel = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) return walk(rel);
-    return /\.(?:js|ts)$/.test(entry.name) ? [rel] : [];
-  });
-  const files = ['pages', 'settings', 'components'].flatMap(walk);
+  const files = appSources({ dirs: ['pages', 'settings', 'components'] });
   // Reichweite: eine Ordnerseite und eine .ts-Datei unter settings muessen dabei
   // sein, sonst ist der Guard wieder blind.
   assert.ok(files.includes('pages/split-expenses/dialogs/member.ts'), 'der Guard liest die Ordnerseiten');
@@ -23498,7 +23472,7 @@ test('every custom aria-modal layer makes its background inert and releases it',
   const offenders = [];
   const files = walkJsFiles('../public/').filter((f) => !f.includes('/vendor/') && !f.endsWith('.min.js'));
   for (const file of files) {
-    if (file.endsWith('/background-inert.js') || file.endsWith('/components/modal.js')) continue;
+    if (file.endsWith('/background-inert.ts') || file.endsWith('/components/modal.js')) continue;
     const src = withoutCommentsKeepingLines(read(file));
     const layers = (src.match(/aria-modal(?:="true"|['"],\s*['"]true['"])/g) ?? []).length;
     if (!layers) continue;

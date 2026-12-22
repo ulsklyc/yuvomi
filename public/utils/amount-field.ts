@@ -21,7 +21,7 @@
  */
 import { t, getNumberFormat } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { amountPlaceholder, amountToInput, amountExample, amountInputProblem, smallestUnitLabel, currencySymbol } from '/utils/money.js';
+import { amountPlaceholder, amountToInput, amountExample, amountInputProblem, smallestUnitLabel, currencySymbol } from '/utils/money.ts';
 
 /**
  * Die Attribute eines Betragsfeldes, ohne `id`, `class` und `required` - die

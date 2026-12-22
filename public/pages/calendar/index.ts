@@ -49,7 +49,7 @@
  */
 
 import { api } from '/api.js';
-import { releaseAddressOnClose } from '/utils/master-detail.js';
+import { releaseAddressOnClose } from '/utils/master-detail.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { wirePeriodSwipe } from '/utils/period-swipe.js';

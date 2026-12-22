@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
 import { healthSource, pageSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 
 // /i18n.js wird durch test-browser-loader.mjs gemockt (--loader Flag)
 const {
@@ -2017,19 +2018,9 @@ function footerChunks(source) {
 const DELETE_BUTTON = /class="[^"]*\bbtn--danger-(?:outline|ghost)\b|data-footer-delete(?!="off")/;
 
 test('A2 P1-2: in jedem Dialogfuss steht Loeschen am Anfang, Abbrechen und Primaer am Ende', async () => {
-  const { readdirSync, statSync } = await import('node:fs');
   const { join, relative } = await import('node:path');
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const files = [];
-  const walk = (dir) => {
-    for (const name of readdirSync(dir)) {
-      if (name === 'vendor' || name === 'locales') continue;
-      const path = join(dir, name);
-      if (statSync(path).isDirectory()) walk(path);
-      else if (/\.(js|ts)$/.test(name)) files.push(path);
-    }
-  };
-  walk(join(root, 'public'));
+  const files = appSources().map((file) => join(root, 'public', file));
 
   const rules = [...eachRule(layoutCss)].filter((r) => !r.at.length && /margin-inline-end:\s*auto/.test(r.body));
   const selectors = rules.flatMap((r) => r.selector.split(',').map((s) => s.trim().replace(/\s+/g, ' ')));

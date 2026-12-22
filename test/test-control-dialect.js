@@ -62,6 +62,7 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { pageSourceFiles, pageSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(REPO, 'public');
@@ -80,9 +81,7 @@ function walk(dir, out = []) {
 }
 
 const ALL_FILES = walk(PUBLIC);
-const JS = ALL_FILES
-  .filter((f) => /\.(js|ts)$/.test(f) && !f.endsWith('.min.js'))
-  .map((f) => ({ file: relative(REPO, f).split(sep).join('/'), src: readFileSync(f, 'utf8') }));
+const JS = appSources().map((f) => ({ file: `public/${f}`, src: readFileSync(join(PUBLIC, f), 'utf8') }));
 /**
  * JS with each folder page (public/pages/<module>/, phase 4 E1) as ONE entry `public/pages/<module>/`:
  * the parts joined in path order. For the checks that pair two places of one page ("the bar and its
@@ -2326,7 +2325,7 @@ test('jedes Suchfeld aus renderPageSearch ist verdrahtet: wirePageSearch mit der
   const idOf = (m) => m[1].trim();
   const offenders = [];
   for (const { file, src } of JS_PAGES) {
-    if (file.endsWith('page-search.js')) continue;
+    if (file.endsWith('page-search.ts')) continue;
     const rendered = [...src.matchAll(/renderPageSearch\(\{[\s\S]*?\bid:\s*([^,\n}]+)/g)].map(idOf);
     if (!rendered.length) continue;
     const wired = new Set([...src.matchAll(/wirePageSearch\([^,]+,\s*\{[\s\S]*?\bid:\s*([^,\n}]+)/g)].map(idOf));
@@ -2604,8 +2603,9 @@ test('Pillen-Rueckfrage: die Detailzeile nimmt eine ganze Zeile und bricht innen
 // `.toggle`-Bahn bleibt nur, wo eine Zeile ihren Namen schon traegt (Teilnehmer,
 // Overlay-Feld, Jahr unbekannt) - dann aber mit role=switch.
 test('D8: kein Moduldialog baut einen Schalter von Hand (role=switch, keine System-Checkbox als Schalter)', () => {
-  const files = ALL_FILES.map((path) => ({ path, rel: relative(REPO, path).split(sep).join('/') }))
-    .filter((f) => /^public\/(?:(?:pages|components|utils)\/.*|[^/]+)\.(?:js|ts)$/.test(f.rel) && !f.rel.endsWith('.min.js'));
+  // settings/ is out on purpose: components.ts there is the switch the dialogs take.
+  const files = appSources().filter((f) => /^(?:(?:pages|components|utils)\/|[^/]+$)/.test(f))
+    .map((f) => ({ path: join(PUBLIC, f), rel: `public/${f}` }));
   assert.ok(files.length > 50, 'die Suche sieht die Module');
   const offenders = [];
   for (const { path, rel } of files) {
@@ -2653,7 +2653,7 @@ test('N3: der Ziehplatz ist ein leerer Schlitz, das Ziehbild deckend, die Kurve 
 // Zaehlstand; nur der Auf/Zu-Winkel darf darin stehen.
 test('D10: kein Gruppentitel einer Liste traegt ein Zeichen (nur der Auf/Zu-Winkel)', () => {
   // Flat pages and the parts of a folder page (phase 4 C: pages/<module>/**/*.ts).
-  const files = ALL_FILES.filter((f) => /\/pages\/(?:[^/]+\.js|.+\.ts)$/.test(f.split(sep).join('/')));
+  const files = appSources({ dirs: ['pages'] }).map((f) => join(PUBLIC, f));
   const offenders = [];
   let sites = 0;
   for (const path of files) {

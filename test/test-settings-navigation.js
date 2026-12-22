@@ -77,6 +77,7 @@ import {
   parseGraceDaysInput,
 } from '../public/settings/pages/modules-countdowns.js';
 import { healthSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 
 const member = { role: 'member' };
 const admin = { role: 'admin' };
@@ -916,7 +917,7 @@ async function withGuardEnv(fn) {
   let antwort = false;
   globalThis.__confirmModal = async (title, options) => { gefragt.push({ title, options }); return antwort; };
   const guard = await import('/settings/dirty-guard.ts');
-  const leave = await import('/utils/leave-guard.js');
+  const leave = await import('/utils/leave-guard.ts');
   try {
     await fn({ guard, leave, gefragt, geschrieben, antworte: (a) => { antwort = a; } });
   } finally {
@@ -2783,10 +2784,9 @@ test('S2: der Controller leitet Alt-Adressen samt Abschnitt und Parametern um', 
   assert.equal(params.get('sync_ok'), 'google');
   assert.equal(params.getAll('section').length, 1);
   // Die Blaetter selbst verlinken intern auf die neuen Orte, nicht ueber die Umleitung.
-  const pages = await readdir(new URL('../public/settings/pages/', import.meta.url));
   const stale = [];
-  for (const file of pages.filter((name) => /\.(js|ts)$/.test(name))) {
-    const text = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
+  for (const file of appSources({ dirs: ['settings/pages'] })) {
+    const text = await readFile(new URL(`../public/${file}`, import.meta.url), 'utf8');
     for (const path of RENAMED_SETTINGS_SOURCE_PATHS) {
       if (text.includes(`'${path}'`) || text.includes(`"${path}"`)) stale.push(`${file}: ${path}`);
     }
@@ -2985,7 +2985,7 @@ test('S1: ein Modul geht nur in Aktive Module an und aus', async () => {
     }
     return text;
   };
-  const pages = (await readdir(new URL('../public/settings/pages/', import.meta.url))).filter((name) => /\.(js|ts)$/.test(name));
+  const pages = appSources({ dirs: ['settings/pages'] }).map((file) => file.slice('settings/pages/'.length));
   const writers = [];
   for (const file of pages) {
     const text = strip(await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8'));

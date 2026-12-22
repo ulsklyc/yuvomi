@@ -973,7 +973,7 @@ test('eine Geld-Anfrage in der Liste: Betrag in Geld, nicht in Punkten - und nur
 test('Taschengeld: ein Betrag ueberlebt den Rundlauf durch das Feld, in jeder waehlbaren Waehrung', async () => {
   const { CURRENCY_CODES } = await import('../public/shared/currency-codes.ts');
   const { minorUnit, parseMoneyToMinor } = await import('../server/services/split-expenses.js');
-  const { toDecimalString, currencyFractionDigits } = await import('../public/utils/money.js');
+  const { toDecimalString, currencyFractionDigits } = await import('../public/utils/money.ts');
   assert.ok(CURRENCY_CODES.length >= 20, 'die Liste der Waehrungen ist da');
   const vorher = rewards.state.money;
   const abweichend = [];

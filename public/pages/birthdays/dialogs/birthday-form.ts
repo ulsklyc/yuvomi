@@ -6,7 +6,7 @@ import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, reportFieldErrors, captureModalContext, dialogInitialFocus } from '/components/modal.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { t, parseDateInput, isDateInputValid } from '/i18n.js';
-import { mediaPickerBadgeHtml } from '/utils/media-picker.js';
+import { mediaPickerBadgeHtml } from '/utils/media-picker.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
