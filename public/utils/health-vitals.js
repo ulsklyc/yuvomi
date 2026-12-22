@@ -274,7 +274,7 @@ export function vitalPlausibility({ type, unit, value_num: v1, value_num2: v2, v
     else if (softRange && value > softRange[1]) soft.push({ channel, issue: 'high' });
   };
   if (type === 'bp') {
-    const bpUnit = vitalLimitReading('bp', unit ?? 'mmHg').unit;
+    const bpUnit = vitalLimitReading('bp', unit).unit;
     const hardBp = ownEntry(VITAL_HARD_LIMITS.bp, bpUnit);
     const softBp = ownEntry(VITAL_SOFT_RANGES.bp, bpUnit);
     check('sys', v1, hardBp?.sys, softBp?.sys);
