@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { recurrenceRow } from '/rrule-ui.js';
+import { recurrenceRow } from '/rrule-ui.ts';
 import { refocusAfterRender, beginModalOpen } from '/components/modal.js';
 import { openDetailView, visibilityRow, assignedRow } from '/components/detail-view.js';
 import { t, formatTime } from '/i18n.js';

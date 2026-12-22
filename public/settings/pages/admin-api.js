@@ -2,12 +2,12 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateTimeText } from '/utils/date-format.ts';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
-import { rowActionHtml } from '/utils/row-action.js';
+import { rowActionHtml } from '/utils/row-action.ts';
 import { confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { createRetryState, hintFoldHtml, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
-import { getExtensionModules } from '/utils/extension-widgets.js';
-import { moduleDisplayLabel } from '/utils/extension-i18n.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { getExtensionModules } from '/utils/extension-widgets.ts';
+import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 
 // Core scope keys — extension modules are appended from /permissions/catalog at render time.
 const CORE_SCOPE_MODULE_KEYS = [

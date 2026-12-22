@@ -6,7 +6,7 @@
  */
 
 import type { wirePageSearch } from '/utils/page-search.ts';
-import type { wireTablist } from '/utils/tablist.js';
+import type { wireTablist } from '/utils/tablist.ts';
 
 type SplitMethod = 'equal' | 'percentage' | 'exact' | 'shares';
 export type GroupStatus = 'active' | 'archived';

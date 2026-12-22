@@ -1,11 +1,11 @@
 import { t } from '/i18n.js';
 import { api } from '/api.js';
-import { renderSubTabs, selectSubTab, setSubTabBadge, scrollActiveSubTabIntoView } from '/utils/sub-tabs.js';
-import { navigationFrom } from '/utils/view-transition.js';
-import { MODULE_ICON, moduleIconEl } from '/nav-icons.js';
+import { renderSubTabs, selectSubTab, setSubTabBadge, scrollActiveSubTabIntoView } from '/utils/sub-tabs.ts';
+import { navigationFrom } from '/utils/view-transition.ts';
+import { MODULE_ICON, moduleIconEl } from '/nav-icons.ts';
 import { todayKey } from '/shared/date.ts';
 import { KITCHEN_MODULES as KITCHEN_MODULES_SOURCE } from '/utils/module-accent.ts';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 
 
 // Reihenfolge = Küchen-Kreislauf: planen → kochen → einkaufen → lagern.

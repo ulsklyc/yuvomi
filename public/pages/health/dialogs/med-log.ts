@@ -8,13 +8,13 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, type DialogHandle } from '/components/modal.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { findMedLog } from '../views/meds-model.ts';
 import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Einen Dosis-Eintrag korrigieren oder zurücknehmen (#701).

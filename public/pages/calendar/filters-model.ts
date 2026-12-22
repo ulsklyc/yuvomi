@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { moduleAccess } from '/permissions.js';
+import { moduleAccess } from '/permissions.ts';
 import { calState, state } from './state.ts';
 import { UNASSIGNED } from './constants.ts';
 import { addDays, localDate, localTime, timeToMinutes } from './dates.ts';

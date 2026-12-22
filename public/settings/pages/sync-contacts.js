@@ -17,12 +17,12 @@ import {
   createStatusSummary,
 } from '/settings/components.ts';
 import { withBusy } from '/utils/ux.js';
-import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
+import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
 
 /** Das Pflichtzeichen hinter einem Etikett - Markup, kein Text (aria-hidden). */
-import { renderSkeletonList } from '/utils/skeleton.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { errorSentence, errorSentenceWithDetail } from '/utils/friendly-error.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { errorSentence, errorSentenceWithDetail } from '/utils/friendly-error.ts';
 
 function formatSyncTime(value) {
   if (!value) return null;

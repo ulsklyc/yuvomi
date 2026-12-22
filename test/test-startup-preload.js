@@ -28,6 +28,7 @@ import { moduleSpecifiers, withoutHtmlComments, withoutCommentsKeepingLines } fr
 import { eachRule } from './css-rules.js';
 import { distManifest, isPrecachedSource, readDist } from './dist-build.js';
 import { appSources } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 const PUBLIC = new URL('../public/', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel.replace(/^\//, ''), PUBLIC), 'utf8');
@@ -114,7 +115,7 @@ test('die gebaute index.html laedt genau den Startgraphen vor: Eintrag und Ueber
  * alles andere faellt auf den Quellpfad der Route zurueck (CodeQL auf #2631).
  */
 test('pageModuleUrl nimmt aus der Liste nur gebaute Chunks, nie eine fremde Adresse', () => {
-  const router = read('router.js');
+  const router = routerSource();
   const start = router.indexOf('function pageModuleUrl(');
   assert.ok(start > 0, 'pageModuleUrl fehlt in router.js');
   const fn = router.slice(start, router.indexOf('\n}\n', start) + 2);
@@ -273,7 +274,7 @@ test('wer Klassen eines nachgeladenen Blatts rendert, stellt das Blatt sicher', 
 });
 
 test('auth.css ist das Seitenblatt jeder Zugangsseite', () => {
-  const router = read('router.js');
+  const router = routerSource();
   assert.match(router, /const AUTH_STYLE = '\/styles\/auth\.css';/);
   for (const path of ['/login', '/setup', '/forgot-password', '/reset-password', '/join', '/pair']) {
     const row = router.match(new RegExp(`\\{ path: '${path}',[^}]*\\}`))?.[0] ?? '';

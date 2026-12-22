@@ -52,7 +52,7 @@ import { dateText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { isPreviewable } from '/utils/document-preview.ts';
-import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
+import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.ts';
 import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
 import { pathAccess, mayWritePath } from '/utils/module-access.ts';

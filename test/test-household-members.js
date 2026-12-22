@@ -360,7 +360,7 @@ test('access_scope: /auth/me and the login answer name a guest a split_guest', a
 
 // --------------------------------------------------------------------------
 // initialsRoster: die Namen, aus denen der Client gleiche Initialen aufloest
-// (#1464, public/utils/initials.js)
+// (#1464, public/utils/initials.ts)
 // --------------------------------------------------------------------------
 
 test('initialsRoster: /auth/me and the login answer name every account, also a deactivated one, but no display - and nothing to a guest', async () => {
@@ -546,7 +546,7 @@ test('picker: members, then whoever is already chosen on the record, once', asyn
   // Ohne diesen Schritt bekaeme eine gespeicherte Haushaltskraft kein Haekchen,
   // und das naechste Speichern naehme sie still heraus - obwohl der Server den
   // gespeicherten Verweis ausdruecklich weiter annimmt.
-  const { withChosenPeople } = await import('../public/utils/people-picker.js');
+  const { withChosenPeople } = await import('../public/utils/people-picker.ts');
   const members = [{ id: ANNA, display_name: 'Anna', avatar_color: '#111111' }, { id: BEN, display_name: 'Ben', avatar_color: '#222222' }];
   const chosen = [
     { id: BEN, display_name: 'Ben', color: '#222222' },

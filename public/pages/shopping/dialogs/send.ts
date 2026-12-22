@@ -6,7 +6,7 @@ import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
 import { state } from '../state.ts';
 import { checkedOf } from '../sync.ts';

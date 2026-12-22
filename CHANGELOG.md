@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A confirmed budget payment is no longer doubled or lost** (#3489). Confirming a payment of a
+  recurring series with another date left its original day free, and the next look at the month
+  created a second payment there. Changing the rhythm of a series deleted payments you had already
+  confirmed for a later day. Both are fixed, also for recurring transfers: the new rhythm now
+  begins after the last payment you confirmed. A payment you still owe from before stays open on
+  its day, and no payment of the new rhythm is added within the period you already paid. An open
+  payment you moved to another day keeps that day and, with a new rhythm, its amount; the new
+  rhythm begins after the period it is for, or at once if you delete it. Yuvomi also remembers that
+  a payment was confirmed, so it stays when you later switch the confirmation off or give the
+  series an end date. Only you can set it back to open or delete it; set back to open after a new
+  rhythm, it keeps its amount. An open payment you move to another day no longer appears a second
+  time on its old day either. A payment you had moved before this update can still appear once more
+  as open on its old day; delete it there and it stays away.
+- **An ended budget series started again goes on where it stopped** (#3493). If you ended a
+  recurring entry and later switched "Recurring" back on, the app treated it as a new series: opening
+  an earlier month added payments there, so closed months and balances changed, and a first entry
+  you had corrected to another day moved every later payment. Now the months of the break stay
+  empty, the due day stays the one the series had, and payments you had edited are kept unless you
+  choose another rhythm or day. If you change the amount, title, category, account or responsible
+  people when you start it again, that value also applies to the open payments from today on in
+  months you had already opened. Confirmed and past payments stay as they are, and so do open ones
+  from an earlier rhythm. For a series that ended before this update, Yuvomi reads the due day from
+  its last payments, or from the first one if they do not agree.
+- **Leaving Health or the shift plan while it still loads no longer changes the address of the
+  next page.** On a slow connection the page left behind wrote its own address over it once its
+  answers came in, so a reload led back to Health or the shift plan instead of the page on screen.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added

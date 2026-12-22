@@ -4,7 +4,7 @@ import { dateText } from '/utils/date-format.ts';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { openModal as openHostModal, closeModal, captureModalContext, beginModalOpen, confirmModal as confirmHostModal, constraintErrors, reportFieldErrors, whenModalClosed } from '/components/modal.js';
 import { settingRowHtml } from '/settings/components.ts';
-import { createPasskey, usePasskey, passkeyErrorText, passkeysSupported } from '/utils/passkeys.js';
+import { createPasskey, usePasskey, passkeyErrorText, passkeysSupported } from '/utils/passkeys.ts';
 
 // Describe the host modal's existing runtime options at this call boundary.
 const openModal: (options: { title: string; size: string; dirtyGuard: boolean; onClose: () => void; content: string; onSave: (panel: HTMLElement) => void }) => void = openHostModal;

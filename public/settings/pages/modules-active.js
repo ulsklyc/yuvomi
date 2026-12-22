@@ -3,8 +3,8 @@ import { t } from '/i18n.js';
 import { dateTimeText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
-import { rowMenuHtml } from '/utils/row-action.js';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { rowMenuHtml } from '/utils/row-action.ts';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { emptyStateEl } from '/utils/empty-state.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { bindDisclosure, createDisclosure, createInfoList, hintFoldHtml, thirdPartyStatusLabel } from '/settings/components.ts';
@@ -19,12 +19,12 @@ import {
   NAV_SECTION_LABEL_KEYS,
   moduleSection,
 } from '/shell/module-order.ts';
-import { MODULE_ICON, moduleIconHTML } from '/nav-icons.js';
+import { MODULE_ICON, moduleIconHTML } from '/nav-icons.ts';
 import { moduleAccentVar } from '/utils/module-accent.ts';
-import { moduleDisplayLabel } from '/utils/extension-i18n.js';
+import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
 import { deleteErrorText, installErrorText } from '/settings/module-install-errors.ts';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Blatt: Einstellungen -> Module -> Aktive Module (adminOnly)

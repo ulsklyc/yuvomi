@@ -3,7 +3,7 @@ import type { DashboardUser, WeatherPrefs, WidgetConfig } from '../widgets.ts';
 import type { DashboardData } from '../layout.ts';
 import type { WeatherData } from '../weather.ts';
 import type { WallFit } from '../wall/program.ts';
-import type { mountFirstSteps } from '/utils/first-steps.js';
+import type { mountFirstSteps } from '/utils/first-steps.ts';
 import type { gridHoleSuggestion } from '../tile-grid.ts';
 import type { Markup } from '../markup.ts';
 

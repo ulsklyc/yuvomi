@@ -13,13 +13,13 @@ import { openModal, closeModal, captureModalContext, reportFieldErrors, constrai
 import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
-import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
+import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.ts';
 import { holdDocumentAttachStyle } from '/components/document-attach.js';
 import { pathAccess, mayWritePath } from '/utils/module-access.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { housekeepingHooks, state } from '../state.ts';
 import { amountsHidden, dialogBody, money, readFileAsDataUrl, visitTextPayload } from '../common.ts';
 import { readOnly } from '../access.ts';

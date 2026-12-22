@@ -5,7 +5,7 @@ import {
   isScreensaverClockOn,
   isScreensaverCoverOn,
   syncScreensaverIdleFromStorage,
-} from '/utils/screensaver-idle.js';
+} from '/utils/screensaver-idle.ts';
 import { ensureStyle } from '/utils/component-style.ts';
 import { isNightHours } from '/utils/night-hours.ts';
 
