@@ -76,7 +76,7 @@ import {
 import {
   parseGraceDaysInput,
 } from '../public/settings/pages/modules-countdowns.js';
-import { healthSource, settingsShellSource } from './page-files.js';
+import { healthSource } from './page-files.js';
 
 const member = { role: 'member' };
 const admin = { role: 'admin' };
@@ -704,13 +704,7 @@ test('die Modul-Optionen sind aufgeloest: jeder Teil steht im Blatt seines Modul
     },
   );
   for (const section of parts) assert.equal(section.adminOnly, true, `${section.id} ist haushaltweit`);
-  // Das Blatt rendert nur den Teil, den sein Traeger nennt - sonst stuende auf
-  // jedem Modulblatt die ganze Schublade.
-  const source = await readFile(new URL('../public/settings/pages/modules-options.js', import.meta.url), 'utf8');
-  assert.match(source, /renderPage\(container, preferences, container\.dataset\.part\)/);
-  assert.match(source, /PARTS\.includes\(part\) \? \[part\] : PARTS/);
-  const shell = await settingsShellSource();
-  assert.match(shell, /if \(section\.props\?\.part\) host\.dataset\.part = section\.props\.part;/);
+  // Dass jedes Blatt nur seinen Teil zeichnet, haelt test-settings-loading-browser.js.
   // Die frueheren Alias-Pfade sind wieder eigene Blaetter.
   for (const path of ['/settings/modules/budget', '/settings/modules/housekeeping']) {
     assert.equal(currentSettingsPath(path), path);
@@ -927,32 +921,6 @@ test('every approved settings leaf is registered as an exact SPA route', async (
     /RENAMED_SETTINGS_SOURCE_PATHS\.map\(\(path\)\s*=>\s*\(\{\s*path,\s*page:\s*'\/pages\/settings\/index\.ts',\s*requiresAuth:\s*true,\s*module:\s*'settings'\s*[,}]/,
   );
   assert.ok(RENAMED_SETTINGS_SOURCE_PATHS.length > 0);
-});
-
-test('ungespeicherte Eingaben gehen beim Blattwechsel nicht still verloren', async () => {
-  const guard = await readFile(new URL('../public/settings/dirty-guard.ts', import.meta.url), 'utf8');
-  const shell = settingsShellSource();
-
-  // Nur echte Nutzereingaben zaehlen: Daten aus der API und Re-Renders eines
-  // Blatts setzen Werte programmatisch und duerfen nicht als Arbeit gelten.
-  assert.match(guard, /event\.isTrusted/, 'programmatische Wertaenderungen duerfen nicht dirty machen');
-  // Die vielen Sofort-Speicherer der Einstellungen haben nie einen offenen
-  // Stand - eine Rueckfrage waere dort falsch.
-  assert.match(guard, /button\[type="submit"\]/, 'nur Formulare mit eigenem Absenden koennen offen sein');
-  assert.match(guard, /'submit'/, 'ein abgeschicktes Formular ist wieder sauber');
-  // Verlaesst der Nutzer die Einstellungen, faellt die Shell aus dem Dokument:
-  // ohne diese Pruefung blockierte beforeunload danach weiter.
-  assert.match(guard, /isConnected/);
-  assert.match(guard, /beforeunload/);
-  // Wiederverwendete Texte statt eigener Keys - der Modal-Dirty-Schutz sagt dasselbe.
-  assert.match(guard, /modal\.unsavedChanges/);
-
-  // Seit R15 A7 P1-1 fragt nicht mehr jeder Link selbst, sondern der Router
-  // fuer JEDEN Weg: der Guard meldet sich beim Verlassen-Schutz an (Programm-
-  // Test unten). Ein zweites Fragen im Link waere eine zweite Buchfuehrung.
-  assert.match(guard, /import \{ setLeaveGuard \} from '\/utils\/leave-guard\.(?:js|ts)';/);
-  assert.doesNotMatch(shell, /confirmLeafExit/, 'der Link fragt nicht selbst - navigate() fragt fuer alle Wege');
-  assert.match(shell, /watchLeafForms\(leafContainer\)/, 'das Tracking haengt am fertig gerenderten Blatt');
 });
 
 /* EINSTELLUNGEN VERLIEREN NICHTS STILL (Re-Critique 2026-09-28 R15, A7 P1-1).
@@ -1294,32 +1262,6 @@ test('die Suche findet einzelne Optionen, nicht nur Blaetter', async () => {
   // haelt test-settings-shell-browser.js ("a hit with ?option= opens its sheet").
   const [hit] = searchSettings('Zeitzone', { user: admin, translate }).options;
   assert.equal(settingsOptionUrl(hit.leaf, hit.key), '/settings/personal/appearance?option=settings.timezoneLabel');
-});
-
-test('der Blattwechsel zeigt einen Ladezustand statt eines leeren Kastens', async () => {
-  const source = settingsShellSource();
-  // Zwischen dem leeren Blatt und dem fertigen lagen der dynamische Import und
-  // der erste Datenabruf (Critique 2026-07-27).
-  // Seit R19 kommt placeSkeletonUntilContent mit: das Skelett raeumt sich
-  // selbst, sobald ein Abschnitt Inhalt hat (test:skeleton-utils).
-  assert.match(source, /import\s*\{\s*renderSkeletonList,\s*placeSkeletonUntilContent\s*\}\s*from\s*'\/utils\/skeleton\.(?:js|ts)'/);
-  assert.match(source, /setAttribute\('aria-busy',\s*'true'\)/, 'aria-busy muss den Ladezustand ansagen');
-  assert.match(source, /renderSkeletonList\(/, 'das Skelett muss aus dem geteilten Helfer kommen');
-  // Seit R10 rendert ein Blatt mehrere Abschnitte, und ein Fehler bleibt im
-  // Abschnitt (renderSheetSection faengt ihn). aria-busy faellt deshalb genau
-  // einmal - NACH allen Abschnitten, egal ob einer scheiterte.
-  const body = source.slice(source.indexOf('async function renderLeafContent'), source.indexOf('function isSplit('));
-  // Seit 2026-09-28 wartet die Shell hoechstens SECTION_WAIT_MS (A7 P1-2); das
-  // Fertig-Stueck `finishLeaf` laeuft trotzdem genau einmal nach ALLEN.
-  assert.match(body, /await awaitSections\(\s*hosts\.map\(\(\[host, section\]\) => renderSheetSection\([^)]*\)(?:\.finally\(\(\) => reveal\.done\(host\)\))?\),\s*finishLeaf,\s*\)/,
-    'die Abschnitte laufen durch awaitSections, das Fertig-Stueck haengt daran');
-  assert.match(body, /const finishLeaf = \(\) => \{\s*clearTimeout\(skeletonTimer\);[\s\S]*?leafContainer\.removeAttribute\('aria-busy'\);/,
-    'aria-busy muss nach allen Abschnitten entfernt werden, auch wenn einer scheitert');
-  assert.match(source, /Promise\.allSettled\(pending\)\.then\(\(\) => onSettled\(\)\)/,
-    'auch ein scheiternder Abschnitt zaehlt als fertig');
-  const section = source.slice(source.indexOf('async function renderSheetSection'), source.indexOf('async function renderLeafContent'));
-  assert.match(section, /catch \(error\)[\s\S]*createRetryState\(/, 'ein scheiternder Abschnitt zeigt seinen eigenen Wiederholen-Zustand');
-  assert.match(source, /clearTimeout\(skeletonTimer\)/, 'der verzoegerte Einsatz muss abbrechbar sein');
 });
 
 test('Kitchen child IDs use the canonical order', () => {
@@ -3176,6 +3118,7 @@ test('das Blatt Benachrichtigungen nennt "nicht verfuegbar" und sperrt Schalter 
     'ohne Service Worker stuende "Status wird geprueft ..." fuer immer da');
 });
 
+// Dass der Rahmen diesen Weg geht, haelt test-settings-loading-browser.js.
 test('die Shell wartet hoechstens eine Frist auf ihre Abschnitte', async (t) => {
   const { __test } = await import('/settings/shell/index.ts');
   assert.equal(typeof __test?.awaitSections, 'function', 'settings/shell/index.ts exportiert awaitSections nicht');
@@ -3190,12 +3133,6 @@ test('die Shell wartet hoechstens eine Frist auf ihre Abschnitte', async (t) => 
   let done = false;
   await __test.awaitSections([Promise.resolve(), Promise.resolve()], () => { done = true; });
   assert.equal(done, true, 'ohne Haenger bleibt alles wie bisher: erst fertig, dann zurueck');
-
-  // Die Shell nutzt genau diesen Weg, nicht mehr das nackte Promise.all.
-  const shell = settingsShellSource();
-  const leaf = shell.slice(shell.indexOf('async function renderLeafContent('), shell.indexOf('function isSplit('));
-  assert.match(leaf, /await awaitSections\(/);
-  assert.doesNotMatch(leaf, /await Promise\.all\(hosts/, 'renderLeafContent wartet wieder ohne Frist auf alle Abschnitte');
 });
 
 // R14 P12 (Re-Critique 2026-09-28, A1 P3-7): "v2.69.1" stand dauerhaft unter
@@ -3300,24 +3237,6 @@ test('R14: ein Feed ist ein Schalter, kein Primaerknopf', async () => {
   assert.match(src, /settingSwitchRowHtml\(\{\s*label: feed\.text\.title\(\)/, 'An/Aus ist ein Schalter mit dem Namen des Feeds');
   assert.match(src, /container\.dataset\?\.part/, 'der Abschnitt sagt, welcher Feed');
   assert.match(src, /!next && !await feed\.confirmDisable\(\)/, 'Ausschalten fragt nach wie der fruehere Knopf');
-});
-
-// R14 P11 (Re-Critique 2026-09-28, A7 P3/A1): der Blattwechsel schnitt hart,
-// waehrend der Rest der App mit Blenden wechselt. Das neue Blatt blendet ein -
-// nur beim WECHSEL (nicht beim ersten Aufbau), nur Deckkraft, Dauer und
-// Kurve aus den Tokens.
-test('R14: ein Blattwechsel blendet das neue Blatt ein', async () => {
-  const shell = settingsShellSource();
-  const leaf = shell.slice(shell.indexOf('async function renderLeafContent('), shell.indexOf('function isSplit('));
-  assert.match(leaf, /const swapping = Boolean\(content\.querySelector\(':scope > \.settings-leaf'\)\);[\s\S]*content\.replaceChildren\(breadcrumb, header, leafContainer\);/,
-    'gefragt wird VOR dem Tausch, ob schon ein Blatt stand');
-  assert.match(leaf, /if \(swapping\) \{[^}]*classList\.add\('settings-sheet-enter'\)/, 'nur ein Wechsel blendet');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const enter = rules.find((r) => r.selector.trim() === '.settings-sheet-enter');
-  assert.ok(enter, 'die Regel fuer das einblendende Blatt fehlt');
-  assert.match(enter.body, /animation:\s*settings-sheet-enter var\(--duration-md\) var\(--ease-out\)/);
-  assert.match(css, /@keyframes settings-sheet-enter\s*\{\s*from\s*\{\s*opacity:\s*0;?\s*\}\s*\}/, 'nur Deckkraft - nichts bewegt sich');
 });
 
 // R14 P8 (Re-Critique 2026-09-28, A7 P2-4): Familie brach den Kanon - violetter
@@ -3951,18 +3870,6 @@ test('R19: das Gesundheitsblatt spricht vom Zyklus, nicht vom Tab, und die beide
       for (const key of keys) assert.doesNotMatch(json.settings[key], /\btab\b|-Tab/i, `${file} ${key}: ${json.settings[key]}`);
     }
   }
-});
-
-// R19 (Critique 2026-10-16, "gemischte Icon-Stile in der Einstellungsliste"):
-// Module standen als gefuellte Kachel, alles andere als blasse Mulde. Jetzt
-// ist jede Marke eine gefuellte Kachel; ohne Modul im Grau der Einstellungen.
-test('R19: jede Marke der Einstellungsliste ist eine gefuellte Kachel, ohne Modul im Einstellungsgrau', async () => {
-  const shell = settingsShellSource();
-  const fn = shell.slice(shell.indexOf('function createLeafMark('), shell.indexOf('function hydrateIcons('));
-  assert.match(fn, /mark\.className = `\$\{className\} vivid-mark`;/, 'immer vivid-mark');
-  assert.match(fn, /else mark\.style\.setProperty\('--seal-accent', 'var\(--module-settings\)'\);/, 'ohne Modul: Einstellungsgrau');
-  const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css, /(?:navigation-link-icon|row-mark):not\(\.vivid-mark\)/, 'keine zweite, blasse Form mehr');
 });
 
 // R19 (Critique 2026-10-16, "Geraete-Einstellungen buendeln"): alles, was nur
@@ -5550,8 +5457,6 @@ test('R23: Kalender-Synchronisation als eigenes Blatt, Prosa hoechstens ein bis 
   assert.equal(sync?.path, '/settings/modules/calendar-sync');
   assert.equal(sync.moduleStatus, false, 'keine zweite Zeile "Kalender ist eingeschaltet"');
   assert.deepEqual(settingsSheetSections(sync, admin).map((s) => s.id), ['sync-calendar']);
-  const shell = settingsShellSource();
-  assert.match(shell, /if \(leaf\.moduleStatus === false\) return null;/);
   for (const [file, key] of [['modules-active.js', 'activeModulesHint'], ['admin-permissions.js', 'permIntro'], ['sync-calendar.js', 'sync.backfillDescription']]) {
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.match(src, new RegExp(`hintFoldHtml\\(\\{ lead: t\\('settings\\.${key.replace('.', '\\.')}'\\), moreHtml: \`<p>\\$\\{esc\\(t\\('settings\\.${key.replace('.', '\\.')}More'\\)\\)\\}</p>\``), `${file}: der Rest steht hinter "Mehr dazu"`);

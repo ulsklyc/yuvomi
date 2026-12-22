@@ -54,6 +54,17 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
   const styles = [...await appStylesheets(harness.baseUrl), '/styles/settings.css'];
   const components = await openComponentPage(harness, { device, locale, styles });
   const { page } = components;
+  // Under everything a case puts over fetch (hold), so that no release() takes it away.
+  await page.evaluate(() => {
+    const win = /** @type {any} */ (window);
+    win.__settingsReads = [];
+    const real = window.fetch;
+    window.fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.origin);
+      win.__settingsReads.push(`${init?.method ?? 'GET'} ${url.pathname}`);
+      return real(input, init);
+    };
+  });
 
   return {
     page,
@@ -95,14 +106,6 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
         window.__settingsUser = user;
         history.replaceState(${JSON.stringify(state)}, '', ${JSON.stringify(path)});
         const mod = await import(${JSON.stringify(SETTINGS_PAGE)});
-        if (!window.__settingsReads) {
-          const real = window.fetch;
-          window.fetch = (input, init) => {
-            const url = new URL(input instanceof Request ? input.url : String(input), location.origin);
-            window.__settingsReads.push((init?.method ?? 'GET') + ' ' + url.pathname);
-            return real(input, init);
-          };
-        }
         window.__settingsReads = [];
         try {
           await mod.render(root, { user });
@@ -137,7 +140,7 @@ export async function openSettingsPage(harness, { device = 'desktop', locale = '
       })()`));
     },
 
-    /** The API requests since render() began, as `METHOD /api/v1/...`. */
+    /** The API requests that left since render() began, as `METHOD /api/v1/...`. */
     async reads() {
       return /** @type {Promise<string[]>} */ (page.evaluate('window.__settingsReads ?? []'));
     },

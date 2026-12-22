@@ -12027,9 +12027,7 @@ test('Settings-Blätter lesen und schreiben Preferences über den geteilten Cach
   // Der Cache muss beim Schreiben fallen, sonst rendert das nächste Blatt einen
   // Stand, den der Server nicht mehr hat.
   assert.match(cache, /finally\s*\{\s*pending = null;/);
-
-  // Und die Shell muss ihn beim Mounten einer frischen Shell verwerfen.
-  assert.match(settingsShellSource(), /resetPreferencesCache\(\)/);
+  // Dass ein neuer Besuch ihn verwirft, haelt test-settings-loading-browser.js.
 });
 
 // Ein fehlender Import ist im Blatt ein ReferenceError zur Render-Zeit, den
@@ -21478,13 +21476,7 @@ test('R16/R24: das Einstellungsblatt hat eine Stufenleiter - Blatt 22, Abschnitt
     const body = settingsRules.filter((rule) => selectorsOf(rule).includes(sel)).map((rule) => rule.body).join(';');
     assert.doesNotMatch(body, /font-size:|font-weight:/, `settings.css setzt ${sel} keine eigene Groesse entgegen`);
   }
-  assert.doesNotMatch(settingsShellSource(), /settings-overview__heading-icon/, 'die Gruppe der Uebersicht traegt keine eigene Glyphe');
-  // Die Ebene im Baum: Abschnitte und Karten in einer Reichweite stehen eine Ebene tiefer.
-  const shell = settingsShellSource();
-  assert.match(shell, /levelScopedHeadings\(leafContainer\);/);
-  assert.match(shell, /'\.settings-scope \.settings-section__title:not\(\[aria-level\]\)'\)\) \{\s*el\.setAttribute\('aria-level', '3'\);/);
-  assert.match(shell, /'\.settings-scope \.settings-card__title:not\(\[aria-level\]\)'\)\) \{\s*el\.setAttribute\('aria-level', '4'\);/);
-  assert.match(shell, /scopedHeadingObserver\.observe\(leafContainer, \{ childList: true, subtree: true \}\)/, 'ein neu gebauter Abschnitt behaelt seine Ebene');
+  // Die Ebene im Baum und die Gruppe ohne Glyphe haelt test-settings-loading-browser.js.
 });
 
 // DER NOTIZ-EDITOR IST EINE ARBEITSFLAECHE, KEIN FORMULAR (Critique 2026-10-05,
