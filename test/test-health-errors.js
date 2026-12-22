@@ -480,6 +480,27 @@ const vorsorgeDialog = (row) => dialog(() => page.openPreventionModal(row), {
   '#prevention-next-due': null,
 });
 
+test('Seite: das Intervall-Feld der Vorsorge ist ein festbreites Wertfeld, keine schrumpfende Flex-Zeile (#3088)', async () => {
+  // Wert und Einheit teilten sich eine Flex-Zeile (`flex: 1` / `flex: 0 0
+  // auto`): die Auswahl behielt ihre volle Breite, die Zahl schrumpfte darum
+  // bis zur Unlesbarkeit. Die geteilte `.form-composite`-Klasse (schon fuer
+  // Vitalwerte im selben Modul im Einsatz) gibt dem Wertfeld eine feste
+  // Breite, die 600 (50 Jahre) immer zeigt.
+  page.setViewStateForTest('prevention', { types: [{ id: 12, name: 'Tetanus' }], records: [] });
+  try {
+    const d = await vorsorgeDialog({ id: 30, type_id: 12, given_on: '2026-01-05', interval_months: 6 });
+    assert.match(d.content, /class="form-composite"/, 'die Wert-Einheit-Zeile nutzt die geteilte Composite-Klasse');
+    assert.match(
+      d.content,
+      /id="prevention-interval"[^>]*class="form-input form-composite__part form-composite__part--wide"|class="form-input form-composite__part form-composite__part--wide"[^>]*id="prevention-interval"/,
+      'das Wertfeld traegt eine feste Mindestbreite statt flex:1',
+    );
+    assert.doesNotMatch(d.content, /health-prevention-interval-row/, 'die alte schrumpfende Flex-Zeile ist weg');
+  } finally {
+    page.setViewStateForTest('prevention', { types: [], records: [] });
+  }
+});
+
 test('Seite: die gewaehlte Vorsorgeart geht als Zahl ueber die Leitung (#2810)', async () => {
   // Der Wert des Selects ist Text; das Dokument nimmt Ziffern-Text nur noch
   // als Altform an, die Seite schickt die Id als Zahl.

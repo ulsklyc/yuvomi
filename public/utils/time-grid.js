@@ -5,7 +5,7 @@
  *        laufenden Stunde. Kalender (Woche) und Schichtplan (Uebersicht)
  *        bauen ihr Raster daraus; das Aussehen steht in styles/time-grid.css,
  *        das beide Seitenblaetter einbinden.
- * Abhaengigkeiten: /utils/html.js
+ * Abhaengigkeiten: /utils/html.ts
  *
  * WARUM (Critique R22, a3 P2 "zwei Wochenraster", D6): der Schichtplan baute
  * sein Raster selbst - Kopf "Mo 19.10." linksbuendig, eine verdichtete
@@ -22,7 +22,7 @@
  * Tastaturwege des Kalenders haengen an ihnen, und ein Baustein, der beim
  * Teilen seinen Namen wechselt, waere ein zweiter.
  */
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { formatTime } from '/i18n.js';
 
 /** Der Name der Stundenhoehe (tokens.css). */

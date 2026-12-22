@@ -1,6 +1,6 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText, dateTimeText } from '/utils/date-format.js';
+import { dateText, dateTimeText } from '/utils/date-format.ts';
 import {
   captureModalContext,
   captureOpenContext,
@@ -24,7 +24,7 @@ import {
 } from '/settings/components.ts';
 import { withBusy } from '/utils/ux.js';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { loadFamilyUsers } from '/settings/family-users.ts';
 import { buildAssigneeMenu } from '/settings/assignee-menu.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';

@@ -5,13 +5,13 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { dateText, dateRangeText } from '/utils/date-format.js';
+import { dateText, dateRangeText } from '/utils/date-format.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { drawChartOnce } from '/utils/ux.js';
 import { openModal } from '/components/modal.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { computeVitalSeries, stepVitalAnchor, VITAL_METRICS, vitalMetric } from '/utils/health-vitals.js';
-import { emptyHintHTML } from '/utils/empty-state.js';
+import { emptyHintHTML } from '/utils/empty-state.ts';
 import { periodStepperHtml } from '/utils/period-stepper.js';
 import { healthHooks } from '../state.ts';
 import { vitalUnitText, vitalValueText, type VitalMetric } from '../format.ts';

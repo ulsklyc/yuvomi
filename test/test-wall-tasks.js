@@ -770,9 +770,9 @@ test('Nacht: die Aufgaben unter den Gesichtern senken sich mit, der Haken gibt s
 // 6. Die Wand ist eine geteilte Flaeche: `audience=household`
 // --------------------------------------------------------------------------
 
-const { dashboardRequest, dashboardQueryFiltersCounts } = await import('../public/utils/dashboard-widgets.js');
+const { dashboardRequest, dashboardQueryFiltersCounts } = await import('../public/utils/dashboard-widgets.ts');
 const { overviewFetches, bellAndOverview } = await import('./wall-tasks-fixtures.js');
-const tzClient = await import('/shared/timezone.js');
+const tzClient = await import('/shared/timezone.ts');
 
 async function overview(userId, query = '') {
   viewer = userId;
@@ -1147,7 +1147,7 @@ test('Persoenliches: die Erinnerungen der Seite gehen durch dieselbe Stelle wie 
 // ging `/reminders/pending` zweimal hinaus: die Glocke fragte gleich nach der
 // Anmeldung, das Heute-Blatt der Uebersicht 0,7 s spaeter dieselbe Adresse.
 test('Erinnerungen: Glocke und Uebersicht teilen sich beim Start EINEN Abruf', async () => {
-  const { fetchPendingReminders, forgetPendingReminders, PENDING_SHARE_MS: SHARE_MS } = await import('../public/utils/dashboard-widgets.js');
+  const { fetchPendingReminders, forgetPendingReminders, PENDING_SHARE_MS: SHARE_MS } = await import('../public/utils/dashboard-widgets.ts');
   forgetPendingReminders();
   const asked = [];
   const get = async (path) => { asked.push(path); return { data: [{ id: asked.length }] }; };

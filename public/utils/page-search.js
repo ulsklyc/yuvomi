@@ -22,7 +22,7 @@
  * @param {string} [opts.className='']- extra class(es) on the .page-search root
  * @returns {string} markup for insertAdjacentHTML
  */
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 
 /**
  * The options are described in the comment above the import.

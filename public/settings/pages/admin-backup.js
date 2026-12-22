@@ -1,9 +1,9 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateTimeText } from '/utils/date-format.js';
+import { dateTimeText } from '/utils/date-format.ts';
 import { confirmModal, whenModalClosed } from '/components/modal.js';
 import { cronScheduleIntervalMs, formatCronSchedule } from '/settings/cron-label.ts';
-import { wirePasswordToggle } from '/utils/auth-ui.js';
+import { wirePasswordToggle } from '/utils/auth-ui.ts';
 import { errorSentenceWithDetail, errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
 import {
   backupKeyFieldHtml,

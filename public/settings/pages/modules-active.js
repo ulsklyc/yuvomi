@@ -1,11 +1,11 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateTimeText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { dateTimeText } from '/utils/date-format.ts';
+import { esc } from '/utils/html.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
-import { emptyStateEl } from '/utils/empty-state.js';
+import { emptyStateEl } from '/utils/empty-state.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { bindDisclosure, createDisclosure, createInfoList, hintFoldHtml, thirdPartyStatusLabel } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
@@ -358,24 +358,24 @@ function externalLink(href) {
 
 /**
  * Kopiert den vollen Commit. Ueber http im Heimnetz gibt es `navigator.clipboard`
- * nicht; dann steht der volle Commit markiert im Feld und `execCommand` kopiert
- * die Markierung, und scheitert auch das, bleibt er markiert stehen - dasselbe
- * Muster wie `copyFieldValue` (sync-calendar.js), nur auf Text statt auf einem
- * Eingabefeld. Gibt zurueck, ob kopiert wurde.
- * @param {HTMLElement} code  das `<code>` mit dem kurzen Commit
+ * nicht; dann kommt ein Feld mit dem vollen Commit dazu, `execCommand` kopiert
+ * dessen Markierung, und scheitert auch das, bleibt er markiert stehen - dasselbe
+ * Muster wie `copyFieldValue` (sync-calendar.js). Gibt zurueck, ob kopiert wurde.
  * @param {string} commit  der volle Commit
+ * @param {() => HTMLInputElement} showField  zeigt das Feld mit dem vollen Commit
  * @returns {Promise<boolean>}
  */
-export async function copyCommit(code, commit) {
+export async function copyCommit(commit, showField) {
   if (navigator.clipboard?.writeText) {
     try {
       await navigator.clipboard.writeText(commit);
       return true;
     } catch { /* auf den Auswahl-Weg zurueckfallen */ }
   }
-  code.textContent = commit;
   try {
-    window.getSelection()?.selectAllChildren(code);
+    const field = showField();
+    field.focus();
+    field.select();
     return document.execCommand('copy') === true;
   } catch {
     return false;
@@ -384,9 +384,12 @@ export async function copyCommit(code, commit) {
 
 /**
  * Kurzer Commit als Link auf GitHub, daneben "Commit kopieren" (kopiert den vollen).
+ * Scheitert das Kopieren, steht der volle Commit in einem eigenen Feld NEBEN dem
+ * Link (#3309): im Link oeffnete langes Druecken auf dem Telefon das Link-Menue
+ * statt der Textauswahl, genau dort, wo die Zwischenablage fehlt.
  * @param {{ commit: string, short: string, commitUrl: string }} links
  */
-function commitValueElement(links) {
+export function commitValueElement(links) {
   const wrap = document.createElement('span');
   wrap.className = 'settings-module-commit';
   const link = externalLink(links.commitUrl);
@@ -403,15 +406,24 @@ function commitValueElement(links) {
   icon.className = 'icon-sm';
   icon.setAttribute('aria-hidden', 'true');
   copy.append(icon, document.createTextNode(` ${t('settings.moduleCommitCopy')}`));
+
+  const field = document.createElement('input');
+  field.type = 'text';
+  field.className = 'form-input settings-module-commit__full';
+  field.readOnly = true;
+  field.value = links.commit;
+  field.setAttribute('aria-label', t('settings.moduleDetailCommit'));
+
   copy.addEventListener('click', async () => {
-    const copied = await copyCommit(code, links.commit);
-    if (copied) {
-      code.textContent = links.short;
-      window.getSelection()?.removeAllRanges();
+    const copied = await copyCommit(links.commit, () => {
+      if (!field.isConnected) wrap.appendChild(field);
+      return field;
+    });
+    if (copied && field.isConnected) {
+      // Das Feld hatte den Fokus; er geht zurueck auf den Knopf statt auf <body>.
+      field.remove();
+      copy.focus();
     }
-    // Der Name des Links nennt, was er zeigt (WCAG 2.5.3): nach gescheitertem
-    // Kopieren den vollen Commit, sonst wieder den kurzen.
-    link.setAttribute('aria-label', t('settings.moduleCommitOpen', { commit: code.textContent }));
     showToast(t(copied ? 'settings.moduleCommitCopied' : 'settings.moduleCommitCopyFailed'), copied ? 'success' : 'danger');
   });
   wrap.append(link, copy);

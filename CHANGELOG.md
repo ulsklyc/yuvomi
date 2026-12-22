@@ -34,11 +34,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A module installed from GitHub shows the commit that was installed, and a replace links the
   changes** (#2064). Settings > Modules > Active modules: the Details of a module from GitHub
   name the commit in its short form, linked to that commit on GitHub, with a button that copies
-  the full SHA. A branch or a tag can point somewhere else after the next push; the commit names
-  the code that is on the server. After a replace from the same repository with a different
-  commit, which arrives switched off as before, Details also offer "See changes on GitHub",
-  GitHub's comparison from the commit last approved to the new one, so the review before
-  switching it on again can start from what changed. The commit comes from the downloaded
+  the full SHA; where the browser cannot copy, the full SHA appears in its own field, selected
+  to copy by hand (#3309). A branch or a tag can point somewhere else after the next push; the
+  commit names the code that is on the server. After a replace from the same repository with a
+  different commit, which arrives switched off as before, Details also offer "See changes on
+  GitHub", GitHub's comparison from the commit last approved to the new one, so the review
+  before switching it on again can start from what changed. The commit comes from the downloaded
   archive itself, with no extra request to GitHub, and modules installed from GitHub since
   2.77.0 already have it recorded. A ZIP upload shows neither. Nothing here says the code was
   checked. For your own API clients: `install.previousCommit` in `GET /api/v1/modules?admin=1`,
@@ -149,6 +150,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   subcategories (Loans / Interest, Bank fees, Insurance and the others) stood there in English
   whatever the language; the form for an income or expense had them right. Subcategories you added
   yourself keep the name you gave them.
+- **The sign-in page links to the pairing of a wall tablet** (#3146). A tablet that opens Yuvomi
+  from its home screen has no address bar, so it could not reach `/pair` without signing in first.
+  The link stands below the sign-in form, also where single sign-on is the only way in.
 - **The schedule's round + button shows its icon from the start.** On the overview and the
   statistics it stood there as an empty button while the tab was still loading.
 - **Pantry: a change that hangs no longer blocks the item, and the list catches up when you are
@@ -178,6 +182,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Pantry: no double dot in front of a product's total.** With the list narrowed to one place,
   tapping plus or minus turned "1 l · 4 l in all" into "1 l · · 4 l in all" for a batch without a
   best-before date.
+- **Health > Prevention's interval field is wide enough to type into** (#3088). The number field
+  and its months/years selector shared a flex row where the selector kept its full width and the
+  number shrank to make room - narrow enough that a typed digit did not show. Both now use the
+  shared value-and-unit layout already in place for vitals in the same module, so the number
+  field keeps a fixed, readable width.
 - **A shopping item priced at 0 shows its price** (#3295). A free item showed no amount, as if
   it had no price, an estimate of 0 from an earlier purchase was dropped, and a list of only free
   items hid the price summary. It now shows 0.00, "~ 0.00" for an estimate, and the summary.

@@ -65,7 +65,7 @@ test('checkNavModules refuses a navModule that names no page', () => {
     name, spec: { module: `/pages/${name}.js`, style: `/styles/${name}.css`, navModule, states: {} },
   });
   assert.doesNotThrow(() => checkNavModules([page('budget', 'budget'), page('split-expenses', 'budget')]));
-  assert.doesNotThrow(() => checkNavModules([{ name: 'login', spec: { module: '/pages/login.js', style: '/styles/auth.css', navModule: null, states: {} } }]));
+  assert.doesNotThrow(() => checkNavModules([{ name: 'login', spec: { module: '/pages/login/index.js', style: '/styles/auth.css', navModule: null, states: {} } }]));
   assert.throws(() => checkNavModules([page('budget', 'budget'), page('split-expenses', 'buget')]),
     /split-expenses\.js: `navModule` 'buget' is no page/);
 });

@@ -2,7 +2,7 @@
  * Modul: Countdowns (#647)
  * Zweck: Die drei Zusicherungen, an denen dieses Feature hängt:
  *        1. die Formulierung schaltet an der richtigen Stelle von exakt auf grob
- *           (public/utils/countdown.js),
+ *           (public/utils/countdown.ts),
  *        2. das Einsammeln nimmt beide Quellen, hält die Sichtbarkeit ein und
  *           lässt Vergangenes weg (server/services/countdowns.js),
  *        3. die Markierung überlebt das, was sie überleben muss: den Sync-
@@ -24,7 +24,7 @@ const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { getCountdowns, nextEventDate, daysBetween } = await import('../server/services/countdowns.js');
 const { nextOccurrence } = await import('../server/services/recurrence.js');
 const { MIRRORED_FIELDS } = await import('../server/services/calendar-outbound.js');
-const { countdownPhrase, countdownRank, daysBetweenDateKeys } = await import('../public/utils/countdown.js');
+const { countdownPhrase, countdownRank, daysBetweenDateKeys } = await import('../public/utils/countdown.ts');
 
 // Die meisten Faelle interessiert nur die Liste; `total` hat seine eigenen
 // Tests weiter unten.

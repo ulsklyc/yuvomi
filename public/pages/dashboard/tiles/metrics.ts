@@ -1,9 +1,9 @@
 import { html, nothing } from 'lit-html';
 import { t, formatTime, getNumberFormat } from '/i18n.js';
-import { housekeepingSinceLabel } from '/utils/day-label.js';
-import { daysFromTodayText } from '/utils/date-format.js';
+import { housekeepingSinceLabel } from '/utils/day-label.ts';
+import { daysFromTodayText } from '/utils/date-format.ts';
 import { safeUrl } from '/utils/safe-url.ts';
-import { COCKPIT_COVERED_WIDGETS } from '/utils/dashboard-widgets.js';
+import { COCKPIT_COVERED_WIDGETS } from '/utils/dashboard-widgets.ts';
 import { moduleIconHTML } from '/nav-icons.js';
 import { formatCurrency } from '../format.ts';
 import { TILE_PARTS, tileColumns, tileSpan } from '../tile-grid.ts';

@@ -932,6 +932,11 @@ The three parts of the rule answer the three ways the gate could leak once it is
   `not_writable` with no server path in the message. `setModuleEnabled(id, false)` takes the
   same lock without waiting: free, it writes `approved: false` under it; held, the household
   switch alone turns the module off and the record write is skipped with a warning in the log.
+  For a module from GitHub an approval also writes the commit as `approvedCommit`. On a
+  replace from the same repository, `installFilesUnlocked()` reads the commit last approved
+  from the old record before staging and writes it as `previousCommit` when the incoming
+  commit differs (#2064, entry 15): the base of the compare link. Neither binds the approval
+  to the commit.
 - The delete and the replace: `deleteModule()` and the record check in `installFilesUnlocked()`
   in `server/services/module-install.js`, 409 `not_web_installed` without a record, checked
   before the overwrite question. An unreadable record counts as none for both; `readModule()`
@@ -1170,7 +1175,7 @@ grids, and the problem D6 solved - a head that never moved - is solved by the he
 
 ### Where the rule lives
 
-- `public/pages/schedule.js`: the head carries `page-toolbar--period page-toolbar--period-inline`
+- `public/pages/schedule/`: the head carries `page-toolbar--period page-toolbar--period-inline`
   and an empty center slot `.schedule-nav` that `renderOverviewNav()` fills on the overview;
   `renderOverview()` puts the grid in `#schedule-week-scroll` (`.page-scrollport`), every other
   tab scrolls in `.schedule-content.page-scrollport`. `public/styles/schedule.css` caps

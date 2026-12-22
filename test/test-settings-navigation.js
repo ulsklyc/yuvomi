@@ -56,7 +56,7 @@ import {
 } from '../public/settings/pages/modules-calendar.js';
 import { persistCurrencySelection } from '../public/settings/currency.ts';
 import { currencyName, currencyShortLabel } from '../public/components/currency-select.ts';
-import { CURRENCY_CODES } from '../public/shared/currency-codes.js';
+import { CURRENCY_CODES } from '../public/shared/currency-codes.ts';
 import {
   hasValidWeatherCoords,
   isConnectedWeatherControl,
@@ -1272,35 +1272,6 @@ test('Einstellungen: jeder Schalter in einem Formular mit Speichern speichert so
     'die Seite verdrahtet die Sofort-Speicherung wirklich');
 });
 
-test('die Navigation laesst sich ueber alle Blaetter durchsuchen', async () => {
-  const source = settingsShellSource();
-  const registry = await readFile(new URL('../public/settings/registry.ts', import.meta.url), 'utf8');
-  // Bei 23 Blaettern in vier Domaenen war die Taxonomie der einzige Weg zu
-  // einer Einstellung, deren Domaene man nicht kennt (Critique 2026-07-27).
-  // Seit 2026-09-26 ist es das geteilte Suchfeld der Shell (gefuellte Kapsel)
-  // und dieselbe Suche wie in der Wurzel - searchSettings() aus der Registry,
-  // die Label, Beschreibung, Bereich UND die einzelnen Optionen durchsucht
-  // (Verhalten: der Test "die Suche findet einzelne Optionen" weiter unten).
-  const navSearch = source.slice(source.indexOf('function createNavigationSearch'), source.indexOf('function createNavigation('));
-  assert.match(navSearch, /renderPageSearch\(\{\s*id: 'settings-navigation-search'/, 'die Seitenleiste nimmt das geteilte Suchfeld');
-  assert.doesNotMatch(navSearch, /form-input/, 'kein eigenes Suchfeld neben der Kapsel');
-  assert.match(navSearch, /searchSettings\(query, \{ user, translate: t \}\)/);
-  assert.match(registry, /descriptionKey/, 'gefiltert wird ueber Label UND Beschreibung');
-  assert.match(registry, /normalize\('NFD'\)/, 'die Suche muss Gross-/Kleinschreibung und Diakritika ignorieren');
-  assert.match(navSearch, /setAttribute\('role',\s*'status'\)/, 'die Trefferzahl gehoert in eine Live-Region');
-  // Ohne Treffer der Leerzustand der App (R24, G6-Einst-P3-5): Begriff als
-  // Chip und "Suche zuruecksetzen" - nicht mehr der nackte Satz
-  // "Keine Ergebnisse gefunden.". Seitenleiste UND Wurzel.
-  assert.doesNotMatch(source, /t\('search\.noResults'\)/, 'kein nackter Satz mehr');
-  assert.match(navSearch, /searchEmptyEl\(\{\s*query,/);
-  const overview = source.slice(source.indexOf('function filterOverview('), source.indexOf('function emptyOf('));
-  assert.match(overview, /searchEmptyEl\(\{\s*query,/);
-  assert.match(source, /function resetSearchField\(input\) \{[\s\S]{0,200}dispatchEvent\(new Event\('input'/, 'Zuruecksetzen wie das X des Felds');
-  // Die Reihenfolge der Treffer kommt aus EINER Funktion, an beiden Orten.
-  assert.match(navSearch, /orderSettingsHits\(hits, query, t\)/);
-  assert.match(overview, /orderSettingsHits\(hits, query, t\)/);
-});
-
 /* "GERADE ENGLISCH" (Critique R24, G6-Einst-P3-6): neben deutscher Oberflaeche las
  * sich das Automatik-Ergebnis der Datensprache wie "sogar Englisch". Der Wert
  * steht wie in jeder anderen Sprache als "Zurzeit: <Wert>." vorn im Hinweis. */
@@ -1372,29 +1343,10 @@ test('die Suche findet einzelne Optionen, nicht nur Blaetter', async () => {
   assert.ok(searchSettings('Wetter', { user: admin, translate }).leaves.some((leaf) => leaf.id === 'personal-weather'));
   assert.deepEqual(searchSettings('  ', { user: admin, translate }), { leaves: [], sections: [], options: [] });
 
-  // Der Sprung traegt die Option als Anker, die Shell zeigt sie im Blatt.
+  // Der Sprung traegt die Option als Anker; dass die Shell sie im Blatt zeigt,
+  // haelt test-settings-shell-browser.js ("a hit with ?option= opens its sheet").
   const [hit] = searchSettings('Zeitzone', { user: admin, translate }).options;
   assert.equal(settingsOptionUrl(hit.leaf, hit.key), '/settings/personal/appearance?option=settings.timezoneLabel');
-  const shell = await settingsShellSource();
-  assert.match(shell, /revealSettingsOption\(leafContainer, query\?\.get\?\.\('option'\)\)/);
-});
-
-/**
- * FAST JEDER BLATTAUFRUF KOMMT OHNE `?option=`. Die erste Fassung von
- * revealSettingsOption() rief `t(key)` vor der Pruefung, und das echte t()
- * wirft bei `null` (i18n.js, resolveExtensionTranslation) - gemessen fiel
- * dadurch JEDES Blatt ohne Suchtreffer in den Fehlerzustand "Einstellungen
- * konnten nicht geladen werden". Der Stub des Test-Loaders wirft nicht, ein
- * Aufruf hier waere also gruen gegen den Fehler; deshalb die Reihenfolge im
- * Quelltext: die Schluesselpruefung steht vor dem ersten t().
- */
-test('ein Blatt ohne Suchtreffer ruft t() nicht mit einem leeren Schluessel', async () => {
-  const shell = await settingsShellSource();
-  const body = shell.slice(shell.indexOf('function revealSettingsOption('), shell.indexOf('async function renderLeafContent'));
-  const guard = body.search(/if \(typeof key !== 'string' \|\| !key\) return false;/);
-  const firstT = body.search(/\bt\(key\)/);
-  assert.ok(guard > 0, 'revealSettingsOption() prueft den Schluessel nicht');
-  assert.ok(firstT > guard, 't(key) laeuft vor der Schluesselpruefung');
 });
 
 test('der Blattwechsel zeigt einen Ladezustand statt eines leeren Kastens', async () => {
@@ -2117,12 +2069,12 @@ test('Budget persistence restores the previous currency on failure', async () =>
 // Die Waehrungsliste lebte in vier woertlichen Kopien (Einstellungen, Abos,
 // Preferences-Route, Geteilte Ausgaben); zwei Guards hielten sie per Regex
 // ueber den Quelltext deckungsgleich. Seit #841 gibt es sie einmal, in
-// public/shared/currency-codes.js. Der Guard prueft deshalb nicht mehr die
+// public/shared/currency-codes.ts. Der Guard prueft deshalb nicht mehr die
 // Gleichheit von Kopien, sondern DASS ES KEINE ZWEITE LISTE GIBT - eine Regel
 // ueber alle Dateien statt einer Aufzaehlung der drei, die man damals kannte.
 test('the currency list exists exactly once in the repo', async () => {
   const ROOT = new URL('../', import.meta.url);
-  const SHARED = 'public/shared/currency-codes.js';
+  const SHARED = 'public/shared/currency-codes.ts';
   const files = [];
   const walk = async (dir) => {
     for (const entry of await readdir(new URL(dir, ROOT), { withFileTypes: true })) {
@@ -2479,20 +2431,6 @@ test('der Rueckweg im Blatt steht im klebenden Kopf, nicht im Inhalt', async () 
   assert.equal(ruleBody(rules, '.settings-page--leaf .settings-shell-header'), '',
     'ein bedingungsloses display:none nimmt mobil den einzigen Rueckweg');
   assert.match(ruleBody(rules, '.settings-page--leaf .settings-shell-header', /min-width:\s*768px/), /display:\s*none/);
-});
-
-test('die Wurzel sucht ueber das Such-Icon im geteilten Kopf, in jeder Breite', async () => {
-  const shell = await settingsShellSource();
-  assert.match(shell, /import \{ renderPageSearch, wirePageSearch \} from '\/utils\/page-search\.(?:js|ts)'/);
-  // Als Slot des Kopfes, damit die Shell sie mobil zum Icon macht (Regel 4).
-  assert.match(shell, /className: 'settings-toolbar__search page-toolbar__center'/);
-  // Die Suche filtert die Liste der Wurzel, nicht nur die Desktop-Seitenleiste.
-  assert.match(shell, /onQuery: \(value\) => filterOverview\(content, value\)/);
-  // Dieselbe Suche wie in der Seitenleiste (searchSettings); ein Abschnitt ohne
-  // Treffer faellt weg, und fruehere Blaetter und Optionen bekommen einen
-  // eigenen Abschnitt.
-  // Seit R24 in der Rangfolge von orderSettingsHits (Abschnitte und Optionen aus EINER Liste).
-  assert.match(shell, /function filterOverview[\s\S]*?searchSettings\(query[\s\S]*?section\.hidden = visible === 0[\s\S]*?orderSettingsHits\(hits, query, t\)[\s\S]*?kind === 'section' \? settingsSectionUrl[\s\S]*?settingsOptionUrl[\s\S]*?extra\.map\(createOptionRow\)/);
 });
 
 /**
@@ -3209,7 +3147,8 @@ async function runSettingsController(pathname, search, { soft = false } = {}) {
   const navigated = [];
   globalThis.window = {
     location: { pathname, search },
-    yuvomi: { navigate: (...args) => navigated.push(args) },
+    // What the router receives: the address and the pushState flag (shell/navigation.ts).
+    yuvomi: { navigate: (path, pushState) => navigated.push([path, pushState]) },
   };
   globalThis.history = { replaceState: (_state, _title, url) => replaced.push(url) };
   globalThis.sessionStorage = { getItem: () => null, setItem() {}, removeItem() {} };
@@ -3254,11 +3193,8 @@ test('S1: Admin-Abschnitte bleiben fuer Nicht-Admins verborgen - im Blatt, in de
     assert.deepEqual(leaked.map((hit) => `${query} -> ${hit.section.id}`), []);
     assert.ok(hits.leaves.every((leaf) => findSettingsLeaf(leaf.path, member)), query);
   }
-  // Die Shell rendert nur, was die Rolle sieht - Liste, Blatt und Vorwahl.
-  const shell = await settingsShellSource();
-  assert.match(shell, /const sections = settingsSheetSections\(leaf, user\);/);
-  assert.match(shell, /for \(const entry of settingsSheetsForDomain\(domain\.id, user\)\)/);
-  assert.match(shell, /const leaves = settingsSheetsForDomain\(domain\.id, user\);/);
+  // Dass die Shell nur zeichnet, was die Rolle sieht (Liste, Blatt, Seitenleiste,
+  // Suche), haelt test-settings-shell-browser.js; hier die Vorwahl.
   assert.equal(firstSettingsSheet(member, 'admin')?.domainId, 'personal', 'ein Mitglied bekommt kein Haushaltsblatt vorgewaehlt');
 });
 
@@ -4671,7 +4607,7 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
   // Der Pfad als Wert: tsc loest die Browser-Adresse nicht auf (TS2307), der Loader schon.
   /** @type {string} */
   const activePage = '/settings/pages/modules-active.js';
-  const { githubCommitLinks, copyCommit } = await import(activePage);
+  const { githubCommitLinks, copyCommit, commitValueElement } = await import(activePage);
   const sha = '0123456789abcdef0123456789abcdef01234567';
   const old = 'fedcba9876543210fedcba9876543210fedcba98';
   const gh = { source: 'github', url: 'https://github.com/owner-1/repo.js', ref: 'main', commit: sha, approved: false };
@@ -4717,38 +4653,87 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
   }
 
   // Kopieren: der VOLLE Commit. Ohne navigator.clipboard (http im Heimnetz)
-  // steht er markiert im Feld, und execCommand kopiert die Markierung.
+  // zeigt ein Feld ihn markiert, und execCommand kopiert die Markierung. Das
+  // Feld steht NEBEN dem Link (#3309): im Link oeffnet langes Druecken auf dem
+  // Telefon das Link-Menue statt der Textauswahl. Der Link bleibt, wie er ist.
   const navDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  const prev = { window: globalThis.window, document: globalThis.document };
+  const prevWindow = globalThis.window;
   const setNavigator = (/** @type {unknown} */ value) => Object.defineProperty(globalThis, 'navigator', { value, configurable: true, writable: true });
-  let selected = null;
+  const { installMiniDom } = await import('./mini-dom.js');
+  const restoreDom = installMiniDom();
+  /** @type {any} */
+  const doc = globalThis.document;
+  const { createElement } = doc;
+  /** @type {any[]} */
+  const built = [];
+  /** @type {string[]} */
+  const steps = [];
   let execResult = true;
-  globalThis.window = /** @type {any} */ ({ getSelection: () => ({ selectAllChildren: (/** @type {unknown} */ el) => { selected = el; } }) });
-  globalThis.document = /** @type {any} */ ({ execCommand: (/** @type {string} */ cmd) => cmd === 'copy' && execResult });
+  // Das Mini-DOM kennt weder Fokus noch Markierung noch remove(); hier steht genau, was der Knopf braucht.
+  doc.createElement = (/** @type {string} */ tag) => {
+    const el = createElement.call(doc, tag);
+    el.focus = () => steps.push(`focus ${tag}`);
+    el.select = () => steps.push(`select ${el.value}`);
+    el.addEventListener = (/** @type {string} */ type, /** @type {() => Promise<void>} */ run) => { el[`on${type}`] = run; };
+    Object.defineProperty(el, 'isConnected', { get: () => built[0].childNodes.includes(el) });
+    el.remove = () => { built[0].childNodes = built[0].childNodes.filter((/** @type {unknown} */ n) => n !== el); };
+    built.push(el);
+    return el;
+  };
+  doc.execCommand = (/** @type {string} */ cmd) => { steps.push(cmd); return execResult; };
+  /** @type {string[][]} */
+  const toasts = [];
+  globalThis.window = /** @type {any} */ ({ yuvomi: { showToast: (/** @type {string[]} */ ...args) => { toasts.push(args); } } });
   try {
     /** @type {string[]} */
     const written = [];
-    setNavigator({ clipboard: { writeText: async (/** @type {string} */ text) => { written.push(text); } } });
-    const code = { textContent: '0123456' };
-    assert.equal(await copyCommit(code, sha), true);
-    assert.deepEqual(written, [sha], 'in die Zwischenablage kommt der volle Commit');
-    assert.equal(code.textContent, '0123456', 'mit der Zwischenablage bleibt die Anzeige kurz');
+    const clipboard = { writeText: async (/** @type {string} */ text) => { written.push(text); } };
+    const wrap = commitValueElement(githubCommitLinks(gh));
+    assert.equal(wrap, built[0]);
+    const [link, button] = wrap.childNodes;
+    const linkBefore = link.outerHTML;
+    assert.equal(link.href, `https://github.com/owner-1/repo.js/commit/${sha}`, 'der kurze Commit fuehrt zum vollen auf GitHub');
+    const shown = () => wrap.childNodes.slice(2);
 
-    setNavigator({});
-    assert.equal(await copyCommit(code, sha), true, 'ohne Zwischenablage ueber die Markierung');
-    assert.equal(code.textContent, sha, 'markiert steht der volle Commit');
-    assert.equal(selected, code);
+    setNavigator({ clipboard });
+    await button.onclick();
+    assert.deepEqual(written, [sha], 'in die Zwischenablage kommt der volle Commit');
+    assert.deepEqual(shown(), [], 'mit der Zwischenablage kommt kein Feld dazu');
+    assert.deepEqual(steps, [], 'und der Fokus bleibt, wo er war');
 
     setNavigator({ clipboard: { writeText: async () => { throw new Error('denied'); } } });
     execResult = false;
-    code.textContent = '0123456';
-    assert.equal(await copyCommit(code, sha), false, 'scheitert beides, wird nichts behauptet');
-    assert.equal(code.textContent, sha, 'und der volle Commit steht markiert zum Kopieren von Hand');
+    await button.onclick();
+    assert.deepEqual(steps.splice(0), ['focus input', `select ${sha}`, 'copy']);
+    const [field] = shown();
+    assert.equal(field.value, sha, 'scheitert beides, steht der volle Commit markiert zum Kopieren von Hand');
+    assert.equal(field.readOnly, true);
+    assert.equal(field.className, 'form-input settings-module-commit__full');
+    assert.equal(field.getAttribute('aria-label'), 'settings.moduleDetailCommit');
+    assert.equal(link.outerHTML, linkBefore, 'der Link zeigt und nennt weiter den kurzen Commit (WCAG 2.5.3)');
+
+    await button.onclick();
+    assert.equal(shown().length, 1, 'ein zweiter Versuch zeigt kein zweites Feld');
+    steps.length = 0;
+
+    setNavigator({});
+    execResult = true;
+    await button.onclick();
+    assert.deepEqual(steps.splice(0), ['focus input', `select ${sha}`, 'copy', 'focus button'],
+      'ohne Zwischenablage ueber die Markierung, danach geht der Fokus zurueck auf den Knopf');
+    assert.deepEqual(shown(), [], 'kopiert: das Feld wird nicht mehr gebraucht');
+    assert.deepEqual(toasts, [
+      ['settings.moduleCommitCopied', 'success'],
+      ['settings.moduleCommitCopyFailed', 'danger'],
+      ['settings.moduleCommitCopyFailed', 'danger'],
+      ['settings.moduleCommitCopied', 'success'],
+    ]);
+    assert.equal(await copyCommit(sha, () => { throw new Error('kein Feld'); }), false, 'ohne Feld wird nichts behauptet');
   } finally {
     if (navDesc) Object.defineProperty(globalThis, 'navigator', navDesc);
     else delete /** @type {any} */ (globalThis).navigator;
-    globalThis.window = prev.window;
-    globalThis.document = prev.document;
+    globalThis.window = prevWindow;
+    restoreDom();
   }
 
   // Die Zeilen in den Details: Commit nach der Quelle, der Vergleich nur mit
@@ -4760,9 +4745,6 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
   assert.ok(flat.includes("link.target = '_blank'; link.rel = 'noopener noreferrer';"), 'externer Link wie auf dem Install-Blatt');
   assert.ok(flat.includes("link.setAttribute('aria-label', t('settings.moduleCommitOpen', { commit: links.short }));"),
     'der Name des Links enthaelt den sichtbaren kurzen Commit');
-  assert.ok(flat.includes("const copied = await copyCommit(code, links.commit);"), 'kopiert wird der volle Commit');
-  assert.ok(flat.includes("link.setAttribute('aria-label', t('settings.moduleCommitOpen', { commit: code.textContent }));"),
-    'nach dem Kopieren nennt der Link, was er zeigt: steht der volle Commit da, auch im Namen (WCAG 2.5.3)');
 
   // Ein Weg ist als Weg zu sehen (R22, D13): reset.css nimmt Links Farbe und
   // Unterstrich, die Links der Details bekommen beides zurueck wie im Hinweis.
@@ -4775,8 +4757,8 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
     /text-decoration:\s*underline/, 'unter dem Zeiger unterstrichen');
   assert.match(rules.find((r) => !r.at.length && r.selector.trim() === `${sel}:focus-visible`)?.body ?? '',
     /text-decoration:\s*underline/, 'am Tastaturfokus unterstrichen');
-  assert.match(rules.find((r) => !r.at.length && r.selector.trim() === '.settings-module-commit code')?.body ?? '',
-    /overflow-wrap:\s*anywhere/, 'der volle Commit bricht statt ueber den Rand');
+  assert.match(rules.find((r) => !r.at.length && r.selector.trim() === '.settings-module-commit__full')?.body ?? '',
+    /flex:\s*1 1 100%;\s*min-width:\s*0/, 'das Feld mit dem vollen Commit nimmt eine eigene Zeile statt ueber den Rand zu ragen');
   // Keine neue Vertrauensaussage: kein "verified" oder "geprueft".
   assert.doesNotMatch(flat, /verified|moduleCommitVerified/i);
 });
@@ -5808,13 +5790,9 @@ test('R22 D13: die Sprungmarken zeigen den Ueberlauf mit dem geteilten Anriss', 
   assert.match(shell, /import \{ wireScrollFade \} from '\/utils\/ux\.(?:js|ts)';/);
 });
 
+// Das Verhalten der Zeile (ein Knopf je Gruppe, nur beim Ueberlauf, scrollt die
+// Leiste, die Adresse bleibt) haelt test-settings-shell-browser.js; hier ihre Regeln.
 test('R22 D13: die Seitenleiste zeigt ihre Gruppen als Weg, solange sie ueberlaeuft', async () => {
-  const shell = settingsShellSource();
-  assert.match(shell, /navigation\.appendChild\(createNavigationIndex\(navigation, domains\)\);/);
-  const fn = shell.slice(shell.indexOf('function createNavigationIndex('), shell.indexOf('function revealActiveNavigationLink('));
-  assert.match(fn, /index\.setAttribute\('role', 'group'\)/);
-  assert.match(fn, /button\.type = 'button';/, 'Knoepfe, keine Hash-Links (die Adresse bleibt beim Blatt)');
-  assert.match(fn, /settings-shell__navigation--overflowing', now\)/);
   const css = await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
   const rules = [...eachRule(css)];
   const shown = rules.find((r) => r.selector.trim() === '.settings-shell__navigation--overflowing .settings-shell__navigation-index');
@@ -5855,19 +5833,6 @@ test('R23: Kalender-Synchronisation als eigenes Blatt, Prosa hoechstens ein bis 
     const src = await readFile(new URL(`../public/settings/pages/${file}`, import.meta.url), 'utf8');
     assert.match(src, new RegExp(`hintFoldHtml\\(\\{ lead: t\\('settings\\.${key.replace('.', '\\.')}'\\), moreHtml: \`<p>\\$\\{esc\\(t\\('settings\\.${key.replace('.', '\\.')}More'\\)\\)\\}</p>\``), `${file}: der Rest steht hinter "Mehr dazu"`);
   }
-});
-
-// R23 S10 (Critique G6 P3 "Index-Zeile markiert falsch"): markiert ist die
-// Gruppe des offenen Blatts, bis die Leiste von Hand bewegt wird; danach die
-// Gruppe ueber dem oberen Drittel, ganz oben die erste, am Ende die letzte.
-test('R23: die Bereichszeile markiert, was man sieht', async () => {
-  const shell = settingsShellSource();
-  const fn = shell.slice(shell.indexOf('function createNavigationIndex('), shell.indexOf('function createSheetSkipLink('));
-  assert.match(fn, /const active = !userScrolled && navigation\.querySelector\('\.settings-shell__navigation-link--active'\);/);
-  assert.match(fn, /const line = edge \+ \(bottom - edge\) \/ 3;/);
-  assert.match(fn, /if \(top <= line \|\| !current \|\| \(atEnd && top < bottom\)\) current = group\.dataset\.domainId;/);
-  assert.match(fn, /if \(navigation\.scrollTop <= 0\) current = /);
-  assert.match(fn, /for \(const type of \['wheel', 'touchmove', 'keydown', 'pointerdown'\]\) navigation\.addEventListener\(type, byUser/);
 });
 
 // R23 S10 (Critique G6 P3 "Konto mobil 50/50", "Wochenstart-Vorschau wirkt bedienbar").

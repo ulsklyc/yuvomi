@@ -6,15 +6,15 @@
 import { openDetailView, leaveDetailTo } from '/components/detail-view.js';
 import { wireScrollFade } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { periodStepperHtml } from '/utils/period-stepper.js';
-import { swapRegion } from '/utils/content-swap.js';
+import { swapRegion } from '/utils/content-swap.ts';
 import { wireTablist } from '/utils/tablist.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { filterButtonHtml } from '/utils/filter-sheet.js';
 import { attachSegmentIndicator, afterGlideStart } from '/utils/segment-indicator.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { moduleAccess } from '/permissions.js';
 import { calState, state } from './state.ts';
 import type { CalendarScheduleWarning, CalendarView } from './state.ts';

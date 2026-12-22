@@ -13,7 +13,7 @@ import { offerUndo } from '/utils/ux.js';
 import { parseAmountInput } from '/utils/money.js';
 // The rule of a dose (#2069): a key per action, kept when the outcome is open.
 import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
-import { MAX_PANTRY_QUANTITY, normalizePantryQuantity } from '/shared/pantry-units.js';
+import { MAX_PANTRY_QUANTITY, normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { quantityOf, withIntent, formatQuantity, quantityText } from '../format.ts';
 import { readOnly, stateItem } from '../common.ts';
 import { applyServerQuantity, reloadList, stockOutcomeOpen, markStockUnknown, writeErrorSentence } from '../stock.ts';

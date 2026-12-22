@@ -8,7 +8,7 @@ import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { openModal as openSharedModal, closeModal, btnError, reportFieldError, captureModalContext, decorateFooterDelete, dialogInitialFocus } from '/components/modal.js';
-import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
+import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { renderMarkdownToolbar, wireMarkdownToolbar } from '/utils/markdown-toolbar.js';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';

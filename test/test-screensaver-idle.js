@@ -278,7 +278,7 @@ test('on a signed-out page no request leaves the component, however long it idle
 test('signing in arms the timer without a reload', async () => {
   await page();
   assert.equal(requests.length, 0);
-  // What pages/login.js does with the answer of /auth/login. No gesture after
+  // What pages/login/index.ts does with the answer of /auth/login. No gesture after
   // it: the click that sent the form came before the session existed.
   await signIn();
   mock.timers.tick(299_999);

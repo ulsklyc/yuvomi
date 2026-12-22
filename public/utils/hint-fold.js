@@ -13,7 +13,7 @@
  * steht nur der Aufklapper.
  */
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 
 export function hintFoldHtml({ lead = '', moreHtml, className = '' }) {
   return `

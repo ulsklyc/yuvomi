@@ -7,11 +7,11 @@ import { api } from '/api.js';
 import { html, nothing } from 'lit-html';
 import { live } from 'lit-html/directives/live.js';
 import { t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { advancedSectionTemplate } from '../ui-parts.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus, type DialogHandle } from '/components/modal.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
 import { intervalMonthsToInput, intervalInputToMonths } from '/utils/health-prevention.js';
@@ -110,10 +110,10 @@ export function openPreventionModal(row: PreventionRecordRow | null) {
     <div class="modal-grid modal-grid--2">
       <div class="form-field">
         <label class="form-label" for="prevention-interval">${t('health.prevention.field.intervalMonths')}</label>
-        <div class="health-prevention-interval-row">
-          <input class="form-input health-prevention-interval-row__value" id="prevention-interval" type="number" inputmode="numeric" min="1" step="1" .value=${live(val(interval.value))}>
-          <select class="form-input health-prevention-interval-row__unit" id="prevention-interval-unit" aria-label="${t('common.unit')}">${preventionIntervalUnitOptions(interval.unit)}</select>
-        </div>
+        <span class="form-composite">
+          <input class="form-input form-composite__part form-composite__part--wide" id="prevention-interval" type="number" inputmode="numeric" min="1" step="1" .value=${live(val(interval.value))}>
+          <select class="form-input" id="prevention-interval-unit" aria-label="${t('common.unit')}">${preventionIntervalUnitOptions(interval.unit)}</select>
+        </span>
       </div>
       <div class="form-field">
         <label class="form-label" for="prevention-next-due">${t('health.prevention.field.nextDueOn')}</label>

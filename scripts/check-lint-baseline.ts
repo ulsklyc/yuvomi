@@ -69,7 +69,8 @@ const DEPCRUISE_TARGETS = ['server', 'public', 'scripts', 'tools', 'vite.config.
 // server/authorize/ (phase 2, B5): RIGHTS-MODULE (a module level compared with 'none'), the one door
 // (rights-only-through-authorize) and a permission module that never opens the database
 // (authorize-not-to-db). The settings registry stays a leaf under the services (phase 2,
-// C3: settings-is-a-leaf). A blanket or no-restricted-syntax suppression would switch them
+// C3: settings-is-a-leaf). The app never imports the html facade shim (phase 4, R5:
+// app-not-to-facade-shim): two files would claim utils/html.js in the modules build. A blanket or no-restricted-syntax suppression would switch them
 // off, so it is hard as well; so is one that names a pattern rule (`yv/tx-driver`), since every
 // tag is a rule key of its own. SYNC-ONLY (phase 2, F6c) keeps async/await out of the
 // permission module, the migrations, the database core and the read slices: the driver is
@@ -139,6 +140,7 @@ const HARD = new Set([
   'depcruise/server-not-to-public-except-shared',
   'depcruise/shared-is-self-contained',
   'depcruise/page-private',
+  'depcruise/app-not-to-facade-shim',
   'depcruise/page-private-across',
   'directive/blanket-disable',
   'directive/disable-no-restricted-syntax',

@@ -14,7 +14,7 @@
  * layout.css.
  */
 
-@layer legacy {
+@layer pages {
 
 /* DIE ZUGANGSSEITEN HABEN EINEN ORT (R18, 2026-10-07).
  *
@@ -409,4 +409,4 @@
 .auth-passkeys--pending {
   visibility: hidden;
 }
-} /* @layer legacy */
+} /* @layer pages */

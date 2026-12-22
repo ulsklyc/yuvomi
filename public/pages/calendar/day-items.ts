@@ -4,7 +4,7 @@
  */
 
 import { t, formatTime } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { state } from './state.ts';
 import type { CalendarEvent, CalendarHoliday, CalendarScheduleEntry, CalendarTask, CalendarTaskPriority, CalendarWasteOccurrence } from './state.ts';
 import { _dayIndex, eventsOnDay, passesPersonFilters } from './filters-model.ts';
