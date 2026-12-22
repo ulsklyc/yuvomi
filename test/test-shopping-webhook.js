@@ -29,6 +29,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { register } from 'node:module';
+// @ts-expect-error express 5 ships no type declarations (TS7016)
 import express from 'express';
 
 register('./test-browser-loader.mjs', import.meta.url);
@@ -51,7 +52,7 @@ const MEMBER = db.prepare(
 let actor = { id: ADMIN, role: 'admin' };
 const app = express();
 app.use(express.json());
-app.use((req, _res, next) => {
+app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {any} */ next) => {
   req.authUserId = actor.id;
   req.authRole = actor.role;
   req.session = { userId: actor.id, role: actor.role };
@@ -60,7 +61,7 @@ app.use((req, _res, next) => {
 app.use('/api/v1/preferences', preferencesRouter);
 app.use('/api/v1/shopping', shoppingRouter);
 const server = app.listen(0, '127.0.0.1');
-const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
+const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${/** @type {any} */ (server.address()).port}`)));
 
 // Eine zweite App, echter Token-Pfad: `requireAuth` authentifiziert das
 // Bearer-Token wirklich, und die Nachbildung von `tokenScopeGate`
@@ -72,7 +73,7 @@ const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://
 const tokenApp = express();
 tokenApp.use(express.json());
 tokenApp.use(requireAuth);
-tokenApp.use('/api/v1', (req, res, next) => {
+tokenApp.use('/api/v1', (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => {
   if (req.authScopes == null) return next();
   const { moduleKey, access } = tokenAccessRequirement(req.path, req.method);
   if (tokenAllows(req.authScopes, moduleKey, access)) return next();
@@ -80,8 +81,9 @@ tokenApp.use('/api/v1', (req, res, next) => {
 });
 tokenApp.use('/api/v1/shopping', shoppingRouter);
 const tokenServer = tokenApp.listen(0, '127.0.0.1');
-const tokenBaseUrl = await new Promise((r) => tokenServer.on('listening', () => r(`http://127.0.0.1:${tokenServer.address().port}`)));
+const tokenBaseUrl = await new Promise((r) => tokenServer.on('listening', () => r(`http://127.0.0.1:${/** @type {any} */ (tokenServer.address()).port}`)));
 
+/** @param {string} credential @param {{ subject?: number, scopes?: string[]|null }} [opts] */
 function mintToken(credential, { subject = ADMIN, scopes = null } = {}) {
   db.prepare(`
     INSERT INTO api_tokens (name, token_hash, token_prefix, created_by, subject_user_id, scopes)
@@ -91,7 +93,7 @@ function mintToken(credential, { subject = ADMIN, scopes = null } = {}) {
   return credential;
 }
 
-async function callWithToken(method, path, credential, body) {
+async function callWithToken(/** @type {any} */ method, /** @type {any} */ path, /** @type {any} */ credential, /** @type {any} */ body = undefined) {
   const res = await fetch(`${tokenBaseUrl}${path}`, {
     method,
     headers: {
@@ -105,6 +107,7 @@ async function callWithToken(method, path, credential, body) {
 }
 
 /** Das Ziel des Webhooks: ein echter Server, der mitschreibt, was ankommt. */
+/** @type {any[]} */
 const received = [];
 const target = http.createServer((req, res) => {
   let body = '';
@@ -115,14 +118,14 @@ const target = http.createServer((req, res) => {
   });
 });
 await new Promise((r) => target.listen(0, '127.0.0.1', r));
-const targetUrl = `http://127.0.0.1:${target.address().port}/hook`;
+const targetUrl = `http://127.0.0.1:${/** @type {any} */ (target.address()).port}/hook`;
 
 test.after(() => { server.close(); target.close(); tokenServer.close(); });
 
 const asAdmin  = { id: ADMIN,  role: 'admin' };
 const asMember = { id: MEMBER, role: 'member' };
 
-async function call(method, path, { as, body } = {}) {
+async function call(/** @type {any} */ method, /** @type {any} */ path, { as, body } = {}) {
   if (as) actor = as;
   const res = await fetch(`${baseUrl}${path}`, {
     method,
@@ -133,11 +136,11 @@ async function call(method, path, { as, body } = {}) {
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
 
-const setUrl = (value, as = asAdmin) =>
+const setUrl = (/** @type {any} */ value, as = asAdmin) =>
   call('PUT', '/api/v1/shopping/webhook', { as, body: { url: value } });
 
 /** Eine Liste mit den angegebenen Artikeln; `checked` kommt abgehakt hinein. */
-function seedList(name, items) {
+function seedList(/** @type {any} */ name, /** @type {any} */ items) {
   const listId = db.prepare('INSERT INTO shopping_lists (name, created_by) VALUES (?, ?)').run(name, ADMIN).lastInsertRowid;
   for (const [i, item] of items.entries()) {
     db.prepare(`
@@ -387,7 +390,7 @@ test('der Aufruf traegt ein Zeitlimit', async () => {
   // Test nicht selbst 8 Sekunden braucht.
   const slow = http.createServer(() => { /* nie antworten, nie enden */ });
   await new Promise((r) => slow.listen(0, '127.0.0.1', r));
-  const slowUrl = `http://127.0.0.1:${slow.address().port}/hook`;
+  const slowUrl = `http://127.0.0.1:${/** @type {any} */ (slow.address()).port}/hook`;
   process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK = 'true';
   __setWebhookTimeoutForTests(20);
   try {
