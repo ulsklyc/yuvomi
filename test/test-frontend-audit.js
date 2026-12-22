@@ -2918,35 +2918,6 @@ test('notification settings report real delivery and self-heal once', () => {
   assert.match(source, /t\('settings\.pushIosNotInstalled'\)/);
 });
 
-test('settings shell marks and focuses the active page', () => {
-  const source = settingsShellSource();
-
-  assert.match(source, /setAttribute\('aria-current',\s*'page'\)/);
-  assert.match(source, /\.tabIndex\s*=\s*-1/);
-  assert.match(source, /\.focus\(\{\s*preventScroll:\s*true\s*\}\)/);
-});
-
-test('settings retry focus only moves to a connected replacement button after retry failure', () => {
-  const source = settingsShellSource();
-
-  assert.match(source, /const loadAndRender = async \(\{\s*focusRetry = false\s*\} = \{\}\) =>/);
-  assert.match(source, /onRetry:\s*\(\) => loadAndRender\(\{\s*focusRetry:\s*true\s*\}\)/);
-  assert.match(
-    source,
-    /if \(focusRetry\)[\s\S]*requestAnimationFrame\(\(\) => \{[\s\S]*retryButton\?\.isConnected[\s\S]*retryButton\.focus\(\{\s*preventScroll:\s*true\s*\}\)/,
-  );
-  assert.match(source, /await loadAndRender\(\);/);
-});
-
-test('settings shell falls back to the domains overview for orphaned active leaves', () => {
-  const source = settingsShellSource();
-
-  // Ein Blatt ohne verfuegbaren Bereich meldet sich und faellt auf die Wurzel
-  // (die gruppierte Liste) zurueck, statt ein Blatt ohne Rueckweg zu rendern.
-  assert.match(source, /if \(activeLeaf && !leafDomain\)\s*\{[\s\S]*?console\.error\(/);
-  assert.match(source, /if \(activeLeaf && leafDomain\)\s*\{[\s\S]*?await renderLeafContent\(content,\s*activeLeaf,\s*leafDomain,\s*user,\s*query\)[\s\S]*?return;\s*\}\s*(?:const paintOverview = \(\) => \{\s*)?renderOverview\(content,\s*domains,\s*user\)/);
-});
-
 test('router hides inactive overlays from keyboard focus', () => {
   const source = read('../public/router.js');
   assert.match(source, /\.inert\s*=/);

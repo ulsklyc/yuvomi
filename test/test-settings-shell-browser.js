@@ -13,7 +13,7 @@
 import { test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { startHarness } from './document-guards-harness.js';
-import { openSettingsPage } from './settings-harness.js';
+import { DESKTOP, NARROW, SHORT, openSettingsPage, tokenValue } from './settings-harness.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
 // cannot tell them from a Node import that might reach server/db.js.
@@ -293,8 +293,6 @@ test('a sheet opened without ?option= draws its sections and marks nothing', asy
 // with the stylesheet) and "R23: die Bereichszeile markiert, was man sieht".
 // ---------------------------------------------------------------------------
 
-const SHORT = { width: 1280, height: 560, deviceScaleFactor: 1, isMobile: false, hasTouch: false };
-const DESKTOP = { width: 1280, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false };
 
 /** The index row and the groups, as the user sees them. */
 function indexState() {
@@ -527,8 +525,6 @@ test('the root list of a member holds no household sheet', async () => {
 
 /** Five sections: long enough for jump marks, and a module with its own mark. */
 const LONG_SHEET = '/settings/modules/calendar';
-/** Between the phone and the split: the head is off, the breadcrumb leads back. */
-const NARROW = { width: 900, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false };
 const OVERVIEW_OF_MODULES = '/settings?view=domain&domain=modules';
 
 /**
@@ -582,20 +578,6 @@ function headState(frame) {
       headingSeal: { seen: seen(headingSeal), inTree: inTree(headingSeal), width: headingSeal?.getBoundingClientRect().width ?? 0, drawn: Boolean(headingSeal?.querySelector('svg, i')) },
     };
   });
-}
-
-/** What a custom property of the app resolves to where it is used, e.g. '--color-accent' as a colour. */
-/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame @param {'color' | 'fontSize' | 'width'} property @param {string} token */
-function tokenValue(frame, property, token) {
-  return frame.page.evaluate((prop, name) => {
-    const probe = document.createElement('span');
-    probe.style.display = 'inline-block';
-    probe.style[/** @type {'color'} */ (prop)] = `var(${name})`;
-    document.querySelector('.settings-page')?.append(probe);
-    const value = getComputedStyle(probe)[/** @type {'color'} */ (prop)];
-    probe.remove();
-    return value;
-  }, property, token);
 }
 
 test('on a phone the head of a sheet is one row: the way back as a sign, the mark of the sheet and its name', async () => {

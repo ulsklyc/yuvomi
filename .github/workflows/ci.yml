@@ -164,7 +164,8 @@ jobs:
   # (the quick-links manager, the editor the probe rebuilds) and
   # test:component-harness (one module in an empty page), and since P1
   # test:modal-signal-browser (the dialog signal of modal.js), and since Phase 4 R1 3a
-  # test:settings-shell-browser (the settings frame's behaviour). The job keeps its name
+  # test:settings-shell-browser (the settings frame's behaviour) and
+  # test:settings-ways-browser (which page its addresses draw). The job keeps its name
   # because branch protection requires "Fasting browser suite (Node.js 24.x)".
   # One Node version is enough: the suites measure the document in the browser,
   # not the runtime; 24.x is the one of the image. Chromium comes with `npm ci`
@@ -204,7 +205,7 @@ jobs:
       # --ignore-scripts skips the two `pretest:` rebuilds of the same tree and
       # still runs the named scripts (npm run docs).
       - name: Run the renderer probe browser suites
-        run: npm run --ignore-scripts test:quick-links-browser && npm run --ignore-scripts test:component-harness && npm run --ignore-scripts test:modal-signal-browser && npm run --ignore-scripts test:settings-shell-browser
+        run: npm run --ignore-scripts test:quick-links-browser && npm run --ignore-scripts test:component-harness && npm run --ignore-scripts test:modal-signal-browser && npm run --ignore-scripts test:settings-shell-browser && npm run --ignore-scripts test:settings-ways-browser
 
   # Phase 4, ticket 13: the markup and computed style each page draws per seed
   # state. A page is cut only once its master stands here, green. Its own job
