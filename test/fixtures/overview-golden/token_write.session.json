@@ -1961,10 +1961,12 @@
       "balance": -30,
       "entryCount": 4,
       "topExpenseCategory": "Sonstiges",
+      "topExpenseCategoryName": null,
       "topExpenseAmount": 30,
       "topExpenses": [
         {
           "category": "Sonstiges",
+          "name": null,
           "amount": 30
         }
       ],
