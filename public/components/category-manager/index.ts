@@ -60,6 +60,7 @@ import { t, getLocale } from '/i18n.js';
 import { draw, elementsOf } from '/utils/lit-draw.ts';
 import { isDragActive } from '/utils/sortable.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { holdUntilStyled, warmStyle } from '/utils/component-style.ts';
 import { groupSection, subList, unifiedAddForm } from './markup.ts';
@@ -268,7 +269,7 @@ class CategoryManagerElement extends HTMLElement {
     } catch (err) {
       // BEWUSST NICHT `_fail`: das Laden darf sich nicht selbst wieder
       // anstossen, wenn es scheitert.
-      window.yuvomi?.showToast(this._errMsg(err as CategoryError), 'danger');
+      showToast(this._errMsg(err as CategoryError), 'danger');
     }
   }
 
@@ -413,7 +414,7 @@ class CategoryManagerElement extends HTMLElement {
    * mehr zum Neuladen.
    */
   _fail(err: CategoryError | null | undefined): void {
-    window.yuvomi?.showToast(this._errMsg(err), 'danger');
+    showToast(this._errMsg(err), 'danger');
     if (!isGone(err)) return;
     // Beim Loeschen ist das Element schon aus dem Dokument (siehe
     // `_notifyChanged`): dann gibt es hier nichts mehr zu zeichnen.
@@ -444,7 +445,7 @@ class CategoryManagerElement extends HTMLElement {
       this._cats.push(res.data);
       this._renderGroup(group ?? '');
       if (this._unifiedAdd) input.value = '';
-      window.yuvomi?.showToast(t(this._addedKey), 'success');
+      showToast(t(this._addedKey), 'success');
       this._notifyChanged();
     } catch (err) {
       this._fail(err as CategoryError);

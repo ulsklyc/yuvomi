@@ -7,6 +7,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { wireColorPicker } from '/utils/color-picker.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { isAlreadyDeleted } from '/utils/friendly-error.ts';
 import type { CategoryManagerElement } from './index.ts';
 import type { CategoryError } from './types.ts';
@@ -80,7 +81,7 @@ export async function renameCategory(m: CategoryManagerElement, key: string): Pr
       const idx = m._cats.findIndex((c) => m._keyOf(c) === key);
       if (idx >= 0) m._cats[idx] = res.data;
       m._renderGroup(m._groupOf(cat));
-      window.yuvomi?.showToast(t(m._renamedKey), 'success');
+      showToast(t(m._renamedKey), 'success');
       m._notifyChanged();
       return;
     } catch (err) {
@@ -118,7 +119,7 @@ export async function deleteCategory(m: CategoryManagerElement, key: string): Pr
     }
     m._cats = m._cats.filter((c) => m._keyOf(c) !== key);
     m._renderGroup(m._groupOf(cat));
-    window.yuvomi?.showToast(t(m._deletedKey), 'default');
+    showToast(t(m._deletedKey), 'default');
     m._notifyChanged({ action: 'delete', key, item: cat });
   } catch (err) {
     m._fail(err as CategoryError);
@@ -133,7 +134,7 @@ export async function addSub(m: CategoryManagerElement, parent: string, name: st
     );
     await m._fetch();
     m._renderSublist(parent);
-    window.yuvomi?.showToast(t('category.added'), 'success');
+    showToast(t('category.added'), 'success');
     m._notifyChanged();
     return res;
   } catch (err) {
@@ -155,7 +156,7 @@ export async function renameSub(m: CategoryManagerElement, parent: string, subKe
     );
     await m._fetch();
     m._renderSublist(parent);
-    window.yuvomi?.showToast(t('category.renamed'), 'success');
+    showToast(t('category.renamed'), 'success');
     m._notifyChanged();
   } catch (err) {
     m._fail(err as CategoryError);
@@ -177,7 +178,7 @@ export async function deleteSub(m: CategoryManagerElement, parent: string, subKe
     );
     await m._fetch();
     m._renderSublist(parent);
-    window.yuvomi?.showToast(t('category.deleted'), 'default');
+    showToast(t('category.deleted'), 'default');
     m._notifyChanged();
   } catch (err) {
     m._fail(err as CategoryError);
