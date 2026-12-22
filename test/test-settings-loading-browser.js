@@ -15,9 +15,11 @@
  * Einstellungsliste ist eine gefuellte Kachel, ohne Modul im Einstellungsgrau"; in
  * test-frontend-audit.js the frame part of "Settings-Blaetter lesen und schreiben
  * Preferences ueber den geteilten Cache" and of "R16/R24: das Einstellungsblatt hat eine
- * Stufenleiter"; in test-motion.js the settings part of "swapRegion D1" and of "R18: Drill-down gleitet mit
- * Richtung"; in test-skeleton-utils.js "die Einstellungs-Shell legt ihr Skelett ueber
- * placeSkeletonUntilContent".
+ * Stufenleiter"; in test-motion.js the settings part of "swapRegion D1" and of "R18:
+ * Drill-down gleitet mit Richtung"; in test-skeleton-utils.js "die Einstellungs-Shell
+ * legt ihr Skelett ueber placeSkeletonUntilContent". The case of an extension module drew the frame on
+ * test/mini-dom.js (test-settings-navigation.js, "extension settings sheet renders each
+ * section once inside its scope block"), where lit-html does not run.
  *
  * Dependencies: test/settings-harness.js, test/document-guards-harness.js
  */
@@ -446,4 +448,56 @@ test('the areas of the root are plain labels, only their sheets carry a mark', a
   }));
   assert.ok(marks.areas >= 3 && marks.inRows > 20, 'the case is real: there are areas and marks');
   assert.equal(marks.inAreas, 0);
+});
+
+// An extension module ------------------------------------------------------------
+
+test('the sheet of an extension module draws each of its sections once, with what the section is told', async () => {
+  // As a module brings it: a script below its assets, two scopes, no description.
+  const ENTRY = '/api/v1/modules/assets/frame-test/settings.js';
+  const PATH = '/settings/modules/ext/frame-test';
+  const register = (/** @type {unknown[]} */ modules) => settings.page.evaluate(`import('/settings/registry.js').then((registry) => registry.setExtensionSettingsModules(${JSON.stringify(modules)}))`);
+  settings.components.stubScript(ENTRY, `export async function render(container, { section, user, query }) {
+    const line = document.createElement('p');
+    line.dataset.told = JSON.stringify({ section, role: user.role, source: query.get('source') });
+    container.append(line);
+  }`);
+  await register([{ id: 'frame-test', name: 'Rahmentest', enabled: true, status: 'enabled', icon: 'star', settings: { entry: ENTRY, sections: ['household', 'mine'] } }]);
+  const seen = () => settings.page.evaluate((nav) => ({
+    title: document.querySelector('.settings-leaf-header h1')?.textContent?.trim(),
+    descriptions: document.querySelectorAll('.settings-leaf-header p').length,
+    scopes: [...document.querySelectorAll('.settings-leaf section[aria-labelledby] > h2')].map((el) => el.textContent.trim()),
+    // Each section in document order, under the heading of its scope.
+    told: [...document.querySelectorAll('.settings-leaf [data-told]')].map((el) => ({
+      ...JSON.parse(/** @type {HTMLElement} */ (el).dataset.told ?? '{}'),
+      under: el.closest('section[aria-labelledby]')?.querySelector('h2')?.textContent?.trim() ?? null,
+    })),
+    current: document.querySelector(`${nav} [aria-current="page"]`)?.textContent?.trim(),
+    status: document.querySelectorAll('.settings-sheet-status').length,
+  }), '.settings-shell__navigation');
+  try {
+    await settings.draw(`${PATH}?source=direct`, { waitFor: '.settings-leaf [data-told]' });
+    const admin = await seen();
+    assert.deepEqual([admin.title, admin.current], ['Rahmentest', 'Rahmentest'], 'the sheet stands in the sidebar under its name');
+    assert.deepEqual(admin.scopes, ['Für mich', 'Für den Haushalt']);
+    assert.deepEqual(admin.told, [
+      { section: 'mine', role: 'admin', source: 'direct', under: 'Für mich' },
+      { section: 'household', role: 'admin', source: 'direct', under: 'Für den Haushalt' },
+    ], 'the own first, whatever order the module names');
+    assert.equal(admin.descriptions, 0, 'a module without a description gets no empty line');
+    assert.equal(admin.status, 0, 'nor a line about being on');
+
+    await settings.draw(`${PATH}?source=direct`, { role: 'member', waitFor: '.settings-leaf [data-told]' });
+    const member = await seen();
+    assert.deepEqual(member.told, [{ section: 'mine', role: 'member', source: 'direct', under: null }], 'a member gets the own section, without a heading over one scope');
+    assert.deepEqual(member.scopes, []);
+    await settings.clear();
+
+    // The other side: a module that describes itself gets the line. (Its script is loaded already.)
+    await register([{ id: 'frame-test', name: 'Rahmentest', description: 'Was das Modul tut.', enabled: true, status: 'enabled', settings: { entry: ENTRY, sections: ['mine'] } }]);
+    await settings.draw(PATH, { waitFor: '.settings-leaf [data-told]' });
+    assert.equal(await settings.page.$eval('.settings-leaf-header p', (el) => el.textContent.trim()), 'Was das Modul tut.');
+  } finally {
+    await register([]);
+  }
 });

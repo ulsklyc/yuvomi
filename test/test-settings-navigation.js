@@ -81,58 +81,6 @@ import { healthSource } from './page-files.js';
 const member = { role: 'member' };
 const admin = { role: 'admin' };
 
-test('extension settings sheet renders each section once inside its scope block', async () => {
-  const registry = await import('../public/settings/registry.ts');
-  const { __test } = await import('/settings/shell/index.ts');
-  const { installMiniDom, MiniElement } = await import('./mini-dom.js');
-  const restore = installMiniDom();
-  // The mini DOM has no selectors on purpose; this sheet only needs class lookups.
-  const { querySelector, querySelectorAll } = MiniElement.prototype;
-  const walk = (node) => (node.childNodes ?? []).flatMap((child) => [child, ...walk(child)]);
-  MiniElement.prototype.querySelectorAll = function (selector) {
-    const name = selector.replace(/^:scope > /, '').slice(1);
-    return walk(this).filter((node) => node.className?.split(' ').includes(name));
-  };
-  MiniElement.prototype.querySelector = function (selector) { return this.querySelectorAll(selector)[0] ?? null; };
-  const entry = `data:text/javascript,${encodeURIComponent(`
-    export async function render(container, { section, user, query }) {
-      container.textContent = JSON.stringify({ section, userId: user.id, source: query.get('source') });
-    }
-  `)}`;
-  registry.setExtensionSettingsModules([{
-    id: 'section-test', name: 'Section test', enabled: true, status: 'enabled',
-    settings: { entry, sections: ['household', 'mine'] },
-  }]);
-  try {
-    const path = '/settings/modules/ext/section-test';
-    const domain = SETTINGS_DOMAINS.find((item) => item.id === 'modules');
-    for (const [user, expected] of [
-      [{ id: 1, role: 'admin' }, ['mine', 'household']],
-      [{ id: 2, role: 'member' }, ['mine']],
-    ]) {
-      const content = document.createElement('div');
-      const leaf = registry.findSettingsLeaf(path, user);
-      await __test.renderLeafContent(content, leaf, domain, user, new URLSearchParams('source=direct'));
-      const scopes = [...content.querySelectorAll('.settings-scope')];
-      // R19: scope blocks (and their headings) only when the sheet has two
-      // scopes - a member sees one, and a single scope heading only stacked.
-      const blocks = expected.length > 1 ? expected : [];
-      assert.deepEqual(scopes.map((group) => group.className), blocks.map((scope) => `settings-scope settings-scope--${scope}`));
-      const hosts = content.querySelectorAll('.settings-sheet-section');
-      assert.equal(hosts.length, expected.length, 'each declared section renders once');
-      for (const [index, host] of hosts.entries()) {
-        assert.deepEqual(JSON.parse(host.textContent), { section: expected[index], userId: user.id, source: 'direct' });
-      }
-      assert.equal(content.querySelector('.settings-leaf-header__description'), null,
-        'a module without description gets no empty paragraph');
-    }
-  } finally {
-    Object.assign(MiniElement.prototype, { querySelector, querySelectorAll });
-    registry.setExtensionSettingsModules([]);
-    restore();
-  }
-});
-
 test('extension settings sheet carries the navigation name and icon of its module', async () => {
   const registry = await import('../public/settings/registry.ts');
   const base = { id: 'name-test', name: 'Manifest name', enabled: true, status: 'enabled', menu: { label: 'Menu label' } };
