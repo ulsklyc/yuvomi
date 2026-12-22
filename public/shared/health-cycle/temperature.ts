@@ -2,7 +2,7 @@
  * Basal temperature: unit conversion, the chart series and the shift that confirms an ovulation.
  */
 
-import { dayKey, mean } from './stats.js';
+import { dayKey, mean } from './stats.ts';
 
 // --------------------------------------------------------
 // Basaltemperatur (BBT) — Eisprung-Bestätigung per Temperaturanstieg

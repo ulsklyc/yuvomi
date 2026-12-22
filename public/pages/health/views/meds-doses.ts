@@ -8,7 +8,7 @@ import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
-import { offerUndo } from '/utils/undo-delete.js';
+import { offerUndo } from '/utils/undo-delete.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';

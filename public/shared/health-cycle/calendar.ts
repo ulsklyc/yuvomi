@@ -4,11 +4,11 @@
  */
 
 import { todayKey as householdToday, startOfLocalWeekKey, addLocalDays } from '../date.ts';
-import { loggedPeriodPhase } from './phases.js';
-import { projectFutureCycles, predictCycle } from './prediction.js';
-import { sortPeriodsAsc, cycleStats, dayKey, daysBetween, pregnancyInfo } from './stats.js';
-import { symptomCyclePattern } from './symptoms.js';
-import { PHASE, FERTILE_WINDOW_DAYS, SYMPTOM_VALUES } from './vocabulary.js';
+import { loggedPeriodPhase } from './phases.ts';
+import { projectFutureCycles, predictCycle } from './prediction.ts';
+import { sortPeriodsAsc, cycleStats, dayKey, daysBetween, pregnancyInfo } from './stats.ts';
+import { symptomCyclePattern } from './symptoms.ts';
+import { PHASE, FERTILE_WINDOW_DAYS, SYMPTOM_VALUES } from './vocabulary.ts';
 
 /**
  * Baut das Monatsraster (6 Wochen) für den Monat um `anchorKey`. Jede Zelle trägt

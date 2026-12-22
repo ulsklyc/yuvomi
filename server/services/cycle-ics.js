@@ -25,7 +25,7 @@ import { randomBytes } from 'node:crypto';
 import { resolveHouseholdFormats, translate } from '../utils/i18n.js';
 import { escapeICSText, foldLine, emptyFeed } from './ics-export.js';
 import { activeAccountSql } from './account-state.js';
-import { projectFutureCycles, suppressesFertility } from '../../public/shared/health-cycle/prediction.js';
+import { projectFutureCycles, suppressesFertility } from '../../public/shared/health-cycle/prediction.ts';
 import { todayKey } from '../utils/timezone.js';
 
 function pad(n) { return String(n).padStart(2, '0'); }

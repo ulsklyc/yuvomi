@@ -5,7 +5,7 @@ import { secondaryMobileItems } from './nav-items.ts';
 import type { NavItem } from './state.ts';
 import { showHelpModal, confirmAndLogout, refreshModuleCounts } from './ports.ts';
 import { showChangelogModal } from './changelog.ts';
-import { wireScrollFade } from '/utils/scroll-fade.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { createFocusTrap, setOverlayInteractive, returnFocus } from './focus.ts';
 import { pushOverlay, dropOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';

@@ -15,7 +15,7 @@ import { emptyStateEl, searchEmptyOptions } from '/utils/empty-state.ts';
 import { formatMoney } from '/utils/money.ts';
 import { canSeeInventoryPrices } from '/permissions.ts';
 import { countUpcomingDeadlines, deadlineChipSpec } from '/utils/inventory-warranty.ts';
-import { scheduleUndoableDelete } from '/utils/undo-delete.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { redrawList, collapseRow } from '/utils/list-motion.ts';
 import { whenHistorySettled } from '/utils/overlay-history.ts';
 import { setNavBadge } from '/utils/nav-badges.ts';

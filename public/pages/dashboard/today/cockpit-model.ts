@@ -6,7 +6,7 @@ import { addLocalDays } from '/shared/date.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { isSoloHousehold } from '/utils/household.ts';
-import { toggleRegion } from '/utils/collapse.js';
+import { toggleRegion } from '/utils/collapse.ts';
 import { moduleIconHTML } from '/nav-icons.ts';
 import { firstStepsActive } from '/utils/first-steps.ts';
 import { isModuleDisabled } from '/shell/modules.ts';

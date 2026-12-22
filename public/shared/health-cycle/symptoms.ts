@@ -3,10 +3,10 @@
  */
 
 import { addLocalDays, todayKey as householdToday } from '../date.ts';
-import { reconstructCycles, classifyDayPhase } from './phases.js';
-import { projectFutureCycles } from './prediction.js';
-import { daysBetween, dayKey, mean, sortPeriodsAsc, MIN_HISTORY_GAPS } from './stats.js';
-import { PHASE, normalizeSymptomEntries, MOOD_VALUES } from './vocabulary.js';
+import { reconstructCycles, classifyDayPhase } from './phases.ts';
+import { projectFutureCycles } from './prediction.ts';
+import { daysBetween, dayKey, mean, sortPeriodsAsc, MIN_HISTORY_GAPS } from './stats.ts';
+import { PHASE, normalizeSymptomEntries, MOOD_VALUES } from './vocabulary.ts';
 
 /**
  * Generischer Kern von symptomFrequencyByPhase()/feelingFrequencyByPhase()

@@ -6,7 +6,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { vibrate, acknowledgeCheck } from '/utils/tactile.js';
+import { vibrate, acknowledgeCheck } from '/utils/tactile.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { splitKeepingLineEndings } from '/shared/markdown-checklist.ts';
 import { showToast } from '/utils/toast-show.ts';

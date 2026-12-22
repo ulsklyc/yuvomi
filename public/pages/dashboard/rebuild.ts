@@ -1,4 +1,4 @@
-import { durationToken, easingToken } from '/utils/motion-tokens.js';
+import { durationToken, easingToken } from '/utils/motion-tokens.ts';
 import { SWAP_FROM_OPACITY } from '/utils/content-swap.ts';
 import { nearestPreset } from '/utils/dashboard-widgets.ts';
 import { isExtensionWidget } from '/utils/extension-widgets.ts';

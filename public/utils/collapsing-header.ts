@@ -2,8 +2,8 @@
  * The collapsing page header of the shell: measures its rows, folds on scroll, docks the title.
  */
 
-import { nestedHeadParts, followingNeighbours, holdThenGlide } from './collapse.js';
-import { dockFoldables, dockFoldMenu, clearDockFoldItems, fillDockFoldItems } from './dock-fold.js';
+import { nestedHeadParts, followingNeighbours, holdThenGlide } from './collapse.ts';
+import { dockFoldables, dockFoldMenu, clearDockFoldItems, fillDockFoldItems } from './dock-fold.ts';
 import { flipSnapshotElements } from './flip.ts';
 
 /**

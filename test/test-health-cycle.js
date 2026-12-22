@@ -11,13 +11,13 @@ import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { markupOf, mountedMarkup } from './lit-markup.js';
 
-const { FLOW_LEVELS, FLOW_VALUES, flowLevel, SYMPTOM_TYPES, SYMPTOM_VALUES, symptomType, INTENSITY_LEVELS, symptomIntensityLabelKey, normalizeSymptomEntries, MOOD_TYPES, MOOD_VALUES, moodType, PHASE, TYPICAL_CYCLE_RANGE, CERVIX_MUCUS_TYPES, CERVIX_MUCUS_VALUES, TEST_RESULT_VALUES, INTIMACY_TYPES, INTIMACY_VALUES, CONTRACEPTION_TYPES, CONTRACEPTION_VALUES, HORMONAL_CONTRACEPTION_VALUES } = await import('../public/shared/health-cycle/vocabulary.js');
-const { daysBetween, sortPeriodsAsc, cycleGaps, periodLengths, cycleStats, pregnancyInfo, cycleLengthTrend, isTypicalCycleLength } = await import('../public/shared/health-cycle/stats.js');
-const { predictCycle, projectFutureCycles } = await import('../public/shared/health-cycle/prediction.js');
-const { buildCycleCalendar, cycleRing, pmsWindow } = await import('../public/shared/health-cycle/calendar.js');
-const { detectTemperatureShift, bbtSeries } = await import('../public/shared/health-cycle/temperature.js');
-const { symptomFrequencyByPhase, feelingFrequencyByPhase, normalizeFeelingEntries, symptomIntensityTrend, symptomCyclePattern, predictSymptomLikelihood } = await import('../public/shared/health-cycle/symptoms.js');
-const { periodFlowSummary, periodFlowLoad, periodFlowStats, heavyBleedingSignal, PAIN_SYMPTOM_VALUES, painSummary, peakPainDay } = await import('../public/shared/health-cycle/bleeding-pain.js');
+const { FLOW_LEVELS, FLOW_VALUES, flowLevel, SYMPTOM_TYPES, SYMPTOM_VALUES, symptomType, INTENSITY_LEVELS, symptomIntensityLabelKey, normalizeSymptomEntries, MOOD_TYPES, MOOD_VALUES, moodType, PHASE, TYPICAL_CYCLE_RANGE, CERVIX_MUCUS_TYPES, CERVIX_MUCUS_VALUES, TEST_RESULT_VALUES, INTIMACY_TYPES, INTIMACY_VALUES, CONTRACEPTION_TYPES, CONTRACEPTION_VALUES, HORMONAL_CONTRACEPTION_VALUES } = await import('../public/shared/health-cycle/vocabulary.ts');
+const { daysBetween, sortPeriodsAsc, cycleGaps, periodLengths, cycleStats, pregnancyInfo, cycleLengthTrend, isTypicalCycleLength } = await import('../public/shared/health-cycle/stats.ts');
+const { predictCycle, projectFutureCycles } = await import('../public/shared/health-cycle/prediction.ts');
+const { buildCycleCalendar, cycleRing, pmsWindow } = await import('../public/shared/health-cycle/calendar.ts');
+const { detectTemperatureShift, bbtSeries } = await import('../public/shared/health-cycle/temperature.ts');
+const { symptomFrequencyByPhase, feelingFrequencyByPhase, normalizeFeelingEntries, symptomIntensityTrend, symptomCyclePattern, predictSymptomLikelihood } = await import('../public/shared/health-cycle/symptoms.ts');
+const { periodFlowSummary, periodFlowLoad, periodFlowStats, heavyBleedingSignal, PAIN_SYMPTOM_VALUES, painSummary, peakPainDay } = await import('../public/shared/health-cycle/bleeding-pain.ts');
 
 const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
 const translate = (key) => key.split('.').reduce((value, segment) => value?.[segment], de);

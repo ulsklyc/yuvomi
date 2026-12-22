@@ -3,7 +3,7 @@
  * into sight.
  */
 
-import { durationToken, easingToken } from './motion-tokens.js';
+import { durationToken, easingToken } from './motion-tokens.ts';
 
 /**
  * Listen, deren erster Aufbau schon eingeblendet hat (Critique 2026-09-26, A3 P1-4).

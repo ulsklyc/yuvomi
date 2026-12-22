@@ -13,7 +13,7 @@
  * das Formular, aus dem die Wahl kam -, fokussiert deshalb nichts Inertes.
  */
 
-import { durationToken, easingToken } from '/utils/motion-tokens.js';
+import { durationToken, easingToken } from '/utils/motion-tokens.ts';
 
 /** Laenger als der laengste Ausgang (`--sheet-out`), nur das Netz. */
 const DISMISS_FALLBACK_MS = 400;

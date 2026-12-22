@@ -4,9 +4,9 @@
  */
 
 import { todayKey as householdToday } from '../date.ts';
-import { periodDateRange, reconstructCycles } from './phases.js';
-import { dayKey, daysBetween, sortPeriodsAsc, mean } from './stats.js';
-import { DEFAULT_PERIOD, flowLevel, normalizeSymptomEntries } from './vocabulary.js';
+import { periodDateRange, reconstructCycles } from './phases.ts';
+import { dayKey, daysBetween, sortPeriodsAsc, mean } from './stats.ts';
+import { DEFAULT_PERIOD, flowLevel, normalizeSymptomEntries } from './vocabulary.ts';
 
 /**
  * B-2/B-3: Blutungsstärke-Kennzahlen EINER Periode in

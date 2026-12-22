@@ -3,7 +3,7 @@
  * guard against Enter inside an IME composition.
  */
 
-import { durationToken, easingToken, settleAnimation } from './motion-tokens.js';
+import { durationToken, easingToken, settleAnimation } from './motion-tokens.ts';
 
 /**
  * Gehört dieser Tastendruck einer laufenden IME-Umwandlung (Japanisch,

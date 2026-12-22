@@ -5,7 +5,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import type { Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
-import { wireScrollFade } from '/utils/scroll-fade.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { settingsSheetJumpTargets, type SettingsLeaf, type SettingsUser } from '../registry.ts';
 
 // How long the jumped-to option stays marked, and how long its mark takes to fade out

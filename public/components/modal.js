@@ -31,8 +31,8 @@ import { esc } from '/utils/html.ts';
 import { pushOverlay, dropOverlay, isOverlayOpen } from '/utils/overlay-history.ts';
 import { wireSheetDrag } from '/utils/sheet-drag.ts';
 import { iconElement } from '/utils/lucide-icons.ts';
-import { durationToken, easingToken } from '/utils/motion-tokens.js';
-import { isImeComposing } from '/utils/tactile.js';
+import { durationToken, easingToken } from '/utils/motion-tokens.ts';
+import { isImeComposing } from '/utils/tactile.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { reportFieldError } from '/components/form-feedback.ts';
 import {

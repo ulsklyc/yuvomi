@@ -1,4 +1,4 @@
-import { wireScrollFade } from '/utils/scroll-fade.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 
 interface TablistRect {
   left: number;

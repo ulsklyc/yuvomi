@@ -36,7 +36,7 @@ import { syncCycleRemindersForUser, isEligibleCyclePartner, eligibleCyclePartner
 // (server/openapi/paths/health.js), das genau diese Listen importiert -
 // test/test-health-cycle.js haelt das am gebauten Dokument fest. Die Werte
 // fliessen hier in keinen Nachschlag, nur in die Spalte.
-import { normalizeSymptomEntries, BASAL_TEMP_UNITS } from '../../../public/shared/health-cycle/vocabulary.js';
+import { normalizeSymptomEntries, BASAL_TEMP_UNITS } from '../../../public/shared/health-cycle/vocabulary.ts';
 import { MAX_SYMPTOMS_COUNT } from '../../services/health-fields.js';
 import {
   log,

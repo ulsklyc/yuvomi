@@ -2,9 +2,9 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
-import { stagger } from '/utils/stagger.js';
-import { vibrate } from '/utils/tactile.js';
-import { growBars } from '/utils/chart-motion.js';
+import { stagger } from '/utils/stagger.ts';
+import { vibrate } from '/utils/tactile.ts';
+import { growBars } from '/utils/chart-motion.ts';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { dateRangeText } from '/utils/date-format.ts';

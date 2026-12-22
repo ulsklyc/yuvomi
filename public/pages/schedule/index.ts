@@ -5,7 +5,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
 import { createPageFab } from '/utils/fab.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
-import { wireScrollFade } from '/utils/scroll-fade.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { scheduleViewFromPath, scheduleRouteForView } from '/utils/schedule-tabs.ts';

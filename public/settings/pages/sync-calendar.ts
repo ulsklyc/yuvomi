@@ -22,7 +22,7 @@ import {
   settingRowHtml,
   settingSwitchRowHtml,
 } from '/settings/components.ts';
-import { withBusy } from '/utils/tactile.js';
+import { withBusy } from '/utils/tactile.ts';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { loadFamilyUsers } from '/settings/family-users.ts';

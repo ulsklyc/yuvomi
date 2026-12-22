@@ -7,7 +7,7 @@ import { t, getNumberFormat } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { stagger } from '/utils/stagger.js';
+import { stagger } from '/utils/stagger.ts';
 import { redrawList } from '/utils/list-motion.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { state, splitState } from '../state.ts';

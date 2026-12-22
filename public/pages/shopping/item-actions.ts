@@ -3,8 +3,8 @@
  */
 
 import { api } from '/api.js';
-import { vibrate, acknowledgeCheck } from '/utils/tactile.js';
-import { scheduleUndoableDelete } from '/utils/undo-delete.js';
+import { vibrate, acknowledgeCheck } from '/utils/tactile.ts';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
 import { isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { shopState, state } from './state.ts';

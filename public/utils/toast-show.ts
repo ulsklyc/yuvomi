@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { toastSurface } from '/utils/toast-surface.ts';
 // Relativ, nicht '/utils/ux.js': im Browser dieselbe URL, im Test aber das echte
 // Modul statt der Attrappe des Test-Loaders (die kennt keine Wischgeste).
-import { wireSwipeToDismiss } from './swipe-dismiss.js';
+import { wireSwipeToDismiss } from './swipe-dismiss.ts';
 
 type ToastType = 'default' | 'success' | 'danger' | 'warning' | 'info';
 type ToastAction = { label: string; onClick: () => void };

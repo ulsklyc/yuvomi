@@ -10,7 +10,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { createPageFab, setPageFabAction } from '/utils/fab.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
-import { wireScrollFade } from '/utils/scroll-fade.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { swapContent } from '/utils/content-swap.ts';
 import { state, housekeepingState } from './state.ts';
 import type { HousekeepingTab } from './types.ts';

@@ -2,7 +2,7 @@
  * Swipe a surface away (toasts).
  */
 
-import { settle } from './motion-tokens.js';
+import { settle } from './motion-tokens.ts';
 
 /**
  * Wischen zum Verwerfen für eine kurzlebige Fläche (Toast).

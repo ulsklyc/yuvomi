@@ -12,7 +12,7 @@ import { USER_COLORS, USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { sortMembers } from '/utils/member-order.ts';
 import { makeSortable } from '/utils/sortable.ts';
-import { vibrate } from '/utils/tactile.js';
+import { vibrate } from '/utils/tactile.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { openModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent, confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';

@@ -2,8 +2,8 @@
 // decision E2). Moved out of components/modal.js, which re-exports every name
 // until the last page imports from here.
 import { t, getNumberFormat } from '/i18n.js';
-import { expandIn } from '/utils/collapse.js';
-import { durationToken } from '/utils/motion-tokens.js';
+import { expandIn } from '/utils/collapse.ts';
+import { durationToken } from '/utils/motion-tokens.ts';
 
 /** Eingabefeld, das einen Wert und eine Pflichtregel hat. */
 type FieldControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;

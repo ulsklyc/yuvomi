@@ -4,8 +4,8 @@
  */
 
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
-import { stagger } from '/utils/stagger.js';
-import { wireScrollFade } from '/utils/scroll-fade.js';
+import { stagger } from '/utils/stagger.ts';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';

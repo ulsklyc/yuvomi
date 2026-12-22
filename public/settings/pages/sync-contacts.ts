@@ -16,7 +16,7 @@ import {
   createRetryState,
   createStatusSummary,
 } from '/settings/components.ts';
-import { withBusy } from '/utils/tactile.js';
+import { withBusy } from '/utils/tactile.ts';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
 
 /** Das Pflichtzeichen hinter einem Etikett - Markup, kein Text (aria-hidden). */

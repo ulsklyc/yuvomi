@@ -4,7 +4,7 @@
  */
 
 import { flipSnapshotElements, flipPlayElements } from './flip.ts';
-import { durationToken, easingToken, settleAnimation, settle } from './motion-tokens.js';
+import { durationToken, easingToken, settleAnimation, settle } from './motion-tokens.ts';
 
 /** Die Blockmasse, die beim Einklappen mit auf null gehen: Hoehe, Innen- und Aussenabstand, Rahmen. */
 const BLOCK_PROPS = ['height', 'paddingTop', 'paddingBottom', 'marginTop', 'marginBottom', 'borderTopWidth', 'borderBottomWidth'];

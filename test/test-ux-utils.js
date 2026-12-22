@@ -25,17 +25,17 @@ const { stagger, vibrate, withBusy, scheduleUndoableDelete, wireSwipeToDismiss, 
   });
   // The parts of the former utils/ux.js, as one object.
   const parts = await Promise.all([
-    import('../public/utils/stagger.js'),
-    import('../public/utils/tactile.js'),
-    import('../public/utils/motion-tokens.js'),
-    import('../public/utils/collapse.js'),
-    import('../public/utils/chart-motion.js'),
-    import('../public/utils/undo-delete.js'),
-    import('../public/utils/scroll-fade.js'),
-    import('../public/utils/collapsing-header.js'),
-    import('../public/utils/dock-fold.js'),
-    import('../public/utils/swipe-dismiss.js'),
-    import('../public/utils/nav-minimize.js'),
+    import('../public/utils/stagger.ts'),
+    import('../public/utils/tactile.ts'),
+    import('../public/utils/motion-tokens.ts'),
+    import('../public/utils/collapse.ts'),
+    import('../public/utils/chart-motion.ts'),
+    import('../public/utils/undo-delete.ts'),
+    import('../public/utils/scroll-fade.ts'),
+    import('../public/utils/collapsing-header.ts'),
+    import('../public/utils/dock-fold.ts'),
+    import('../public/utils/swipe-dismiss.ts'),
+    import('../public/utils/nav-minimize.ts'),
   ]);
   return Object.assign({}, ...parts);
 })();
@@ -74,7 +74,7 @@ test('stagger: je Zeile eine Animation von opacity 0, mit Versatz als delay und 
     assert.equal(timing.duration, 200);
     assert.equal(el.style.opacity, undefined, 'kein Inline-Wert');
   });
-  const src = readFileSync(new URL('../public/utils/stagger.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../public/utils/stagger.ts', import.meta.url), 'utf8');
   const body = src.slice(src.indexOf('export function stagger('));
   assert.doesNotMatch(body, /setTimeout\(/, 'stagger ist wieder eine Timer-Kette');
 });
@@ -202,7 +202,7 @@ test('stagger: ein neuer Traeger (Seite neu aufgebaut) blendet wieder ein', () =
 test('stagger: jeder Aufruf in public/ nennt seinen Listentraeger (host)', () => {
   const offenders = [];
   for (const file of appSources().map((f) => `public/${f}`)) {
-    if (file.endsWith('utils/stagger.js')) continue;
+    if (file.endsWith('utils/stagger.ts')) continue;
     const src = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
     for (const m of src.matchAll(/\bstagger\(/g)) {
       // Bis zur schliessenden Klammer des Aufrufs: Klammern zaehlen.
@@ -497,7 +497,7 @@ test('scheduleUndoableDelete: pagehide-Fehler kann den optimistischen Zustand ei
   };
 
   try {
-    const moduleUrl = new URL('../public/utils/undo-delete.js', import.meta.url);
+    const moduleUrl = new URL('../public/utils/undo-delete.ts', import.meta.url);
     moduleUrl.searchParams.set('pagehide-folder-test', String(Date.now()));
     const { scheduleUndoableDelete: freshSchedule } = await import(moduleUrl);
     const failure = new Error('keepalive failed');
@@ -546,7 +546,7 @@ test('scheduleUndoableDelete: regulärer Commit-Fehler wird einmalig zurückgese
   };
 
   try {
-    const moduleUrl = new URL('../public/utils/undo-delete.js', import.meta.url);
+    const moduleUrl = new URL('../public/utils/undo-delete.ts', import.meta.url);
     moduleUrl.searchParams.set('timeout-failure-test', String(Date.now()));
     const { scheduleUndoableDelete: freshSchedule } = await import(moduleUrl);
     const failure = new Error('regular commit failed');
@@ -582,7 +582,7 @@ test('scheduleUndoableDelete: regulärer Commit-Fehler wird einmalig zurückgese
 });
 
 test('scheduleUndoableDelete ist das einzige Undo-Löschmuster', () => {
-  const ux = readFileSync(new URL('../public/utils/undo-delete.js', import.meta.url), 'utf8');
+  const ux = readFileSync(new URL('../public/utils/undo-delete.ts', import.meta.url), 'utf8');
   assert.ok(
     ux.includes('export function scheduleUndoableDelete'),
     'scheduleUndoableDelete muss die kanonische Undo-Lösch-API bleiben',
@@ -780,7 +780,7 @@ test('showToast verdrahtet die Geste über den geteilten Helfer', () => {
     'der Router muss showToast aus utils/toast-show.js beziehen, sonst lebt ein Zwilling');
   assert.ok(
     toastShow.includes('wireSwipeToDismiss(toast'),
-    'der Toast muss die Geste aus utils/swipe-dismiss.js beziehen',
+    'der Toast muss die Geste aus utils/swipe-dismiss.ts beziehen',
   );
   for (const [name, src] of [['router.js', router], ['utils/toast-show.ts', toastShow]]) {
     assert.ok(
@@ -1546,7 +1546,7 @@ test('wireCollapsingHeader: ein einzeiliger Kopf mit mittig versetztem Inhalt be
 test('R20: weder Shell noch CSS kennen den Band-Modus noch', () => {
   const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /dock-band|data-dock-lead/);
-  const ux = readFileSync(new URL('../public/utils/collapsing-header.js', import.meta.url), 'utf8')
+  const ux = readFileSync(new URL('../public/utils/collapsing-header.ts', import.meta.url), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(ux, /dock-band|data-dock-lead/);
 });
@@ -1808,7 +1808,7 @@ function barEl(key, value) {
 }
 
 async function withBarEnv({ reduced = false, visibility = 'visible', raf = 'never' }, fn) {
-  const { growBars } = await import('../public/utils/chart-motion.js');
+  const { growBars } = await import('../public/utils/chart-motion.ts');
   const saved = { matchMedia: global.window.matchMedia, document: global.document, raf: global.requestAnimationFrame };
   const frames = [];
   global.window.matchMedia = (q) => /** @type {MediaQueryList} */ ({ matches: reduced && /prefers-reduced-motion/.test(q) });
@@ -1842,7 +1842,7 @@ async function withChartEnv({ reduced = false, visibility = 'visible' }, fn) {
   globalThis.window = { matchMedia: (q) => /** @type {MediaQueryList} */ ({ matches: reduced && /prefers-reduced-motion/.test(q) }) };
   globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ visibilityState: visibility, documentElement: {} }));
   globalThis.getComputedStyle = () => /** @type {CSSStyleDeclaration} */ ({ getPropertyValue: (name) => ({ '--duration-xl': '300ms', '--ease-out': 'cubic-bezier(0.16, 1, 0.3, 1)' }[name] ?? '') });
-  const { drawChartOnce } = await import('../public/utils/chart-motion.js');
+  const { drawChartOnce } = await import('../public/utils/chart-motion.ts');
   try { return await fn(drawChartOnce); } finally {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
@@ -1949,7 +1949,7 @@ test('growBars: reduzierte Bewegung, verdeckter Tab und fehlendes rAF fassen den
     });
   }
   // Nichts zu tun, nichts kaputt.
-  const { growBars } = await import('../public/utils/chart-motion.js');
+  const { growBars } = await import('../public/utils/chart-motion.ts');
   assert.equal(growBars(null, { selector: '.bar', memo: 'x' }), 0);
 });
 
@@ -1991,7 +1991,7 @@ function regionEl({ hidden = true, animates = true } = {}) {
 }
 
 test('toggleRegion: auf faellt hidden sofort, zu erst nach dem Einklappen - auch ohne finish', async () => {
-  const { toggleRegion } = await import('../public/utils/collapse.js');
+  const { toggleRegion } = await import('../public/utils/collapse.ts');
   const savedGcs = global.getComputedStyle;
   const savedDoc = global.document;
   global.getComputedStyle = () => /** @type {CSSStyleDeclaration} */ (/** @type {unknown} */ ({ getPropertyValue: () => '', opacity: '1', paddingTop: '0px', paddingBottom: '0px', marginTop: '0px', marginBottom: '0px', borderTopWidth: '0px', borderBottomWidth: '0px' }));
@@ -2276,7 +2276,7 @@ test('jeder Enter-Handler eines Textfelds fragt isImeComposing', () => {
 // Die Leiste wird als Ganzes gehalten und gleitet: 0.
 test('R21 S7: angedockt gleitet die Leiste als Ganzes, nicht nur ihre Reiter', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/utils/collapsing-header.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../public/utils/collapsing-header.ts', import.meta.url), 'utf8');
   const fn = src.slice(src.indexOf('const setDocked = (on) => {'), src.indexOf('const onModuleCollapse'));
   assert.match(fn, /flipSnapshotElements\(\[tabs\]\)/, 'der Kasten der Leiste wird gehalten');
   assert.doesNotMatch(fn, /flipSnapshotElements\(\[\.\.\.tabs\.children\]\)/);

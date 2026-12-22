@@ -26,7 +26,7 @@ function body(src, signature) {
 }
 
 test('undo-delete: offerUndo ist der eine Baustein der Quittung mit Rueckweg', () => {
-  const ux = read('public/utils/undo-delete.js');
+  const ux = read('public/utils/undo-delete.ts');
   const fn = body(ux, 'export function offerUndo(');
   assert.match(fn, /showToast\(message, 'default', duration, action, \{ scope, handle \}\)/, 'eine Form: default, Frist, Aktion (seit R24 mit Modul-Marke und Nachtrag)');
   // QUITTUNG IM TIPP (R24): Rueckgaengig wartet auf die laufende Anfrage und tut nichts, wenn sie scheiterte.

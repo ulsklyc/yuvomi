@@ -8,7 +8,7 @@ import { dashboardQuery } from '/utils/dashboard-widgets.ts';
 import { loadPendingReminders } from './helpers.ts';
 import { localizeEventLists } from '../events.ts';
 import { setCountdownAvailability } from '../widgets.ts';
-import { expandIn } from '/utils/collapse.js';
+import { expandIn } from '/utils/collapse.ts';
 
 export function installRefresh(ses: OverviewSession): void {
   // Was der neue Stand nicht mehr nennt, klappt aus, bevor die Flaeche ohne

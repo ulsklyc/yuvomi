@@ -25,7 +25,7 @@ import {
   dockNextModal,
 } from '/components/modal.js';
 import { pushOverlay, dropOverlay } from '/utils/overlay-history.ts';
-import { durationToken } from '/utils/motion-tokens.js';
+import { durationToken } from '/utils/motion-tokens.ts';
 import { detailPaneHeaderEl } from '/utils/master-detail.ts';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { initials } from '/utils/initials.ts';

@@ -15,8 +15,8 @@
  * seit jeher geteilt in layout.css - nur der JS-Teil fehlte.
  */
 
-import { vibrate } from '/utils/tactile.js';
-import { durationToken } from '/utils/motion-tokens.js';
+import { vibrate } from '/utils/tactile.ts';
+import { durationToken } from '/utils/motion-tokens.ts';
 import { t } from '/i18n.js';
 
 type SwipeSide = {

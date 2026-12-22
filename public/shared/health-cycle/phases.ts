@@ -4,8 +4,8 @@
  */
 
 import { addLocalDays } from '../date.ts';
-import { sortPeriodsAsc, cycleStats, dayKey, daysBetween } from './stats.js';
-import { PHASE } from './vocabulary.js';
+import { sortPeriodsAsc, cycleStats, dayKey, daysBetween } from './stats.ts';
+import { PHASE } from './vocabulary.ts';
 
 /**
  * Zyklus-Grenzen je geloggter Periode - die gemeinsame Basis von

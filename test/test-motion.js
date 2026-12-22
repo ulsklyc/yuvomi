@@ -1488,7 +1488,7 @@ test('collapseOut R19: nur transform und opacity - die Nachbarn gleiten per FLIP
   for (const reduced of [false, true]) {
     const restore = motionEnv({ reduced });
     try {
-      const { collapseOut } = await import('../public/utils/collapse.js');
+      const { collapseOut } = await import('../public/utils/collapse.ts');
       const neighbour = motionEl('n', 48);
       const row = motionEl('row', 0);
       row.nextElementSibling = neighbour;
@@ -1563,7 +1563,7 @@ test('collapseOut R21 (D3): erst gleiten, dann schliessen - die Karte geht mit, 
   globalThis.requestAnimationFrame = () => { throw new Error('rAF darf fuer den Endzustand nicht noetig sein'); };
   globalThis.CSS = { supports: () => true };
   try {
-    const { collapseOut } = await import('../public/utils/collapse.js');
+    const { collapseOut } = await import('../public/utils/collapse.ts');
     await collapseOut(row, { duration: 10 });
     const glide = row2.calls.find((c) => c.keyframes.some((k) => 'transform' in k));
     assert.ok(glide, 'die Zeile darunter gleitet nicht');
@@ -1787,7 +1787,7 @@ test('Large Title: der Titel blendet in seinen neuen Schnitt, Layout wird nicht 
   const titleRules = [...eachRule(css('layout.css'))].filter((r) => /page-title-settle/.test(r.body));
   assert.equal(titleRules.length, 2);
   for (const r of titleRules) assert.match(r.selector, /\.is-collapsed|\.was-collapsed/, `${r.selector}: Blende ohne Zustand`);
-  const ux = publicSource('utils/collapsing-header.js');
+  const ux = publicSource('utils/collapsing-header.ts');
   // Seit R20 schaltet setCollapsed (Einklappen mit FLIP) - der Merker faellt dort.
   assert.match(ux, /if \(top > 24\) setCollapsed\(true, states\);/, 'der Merker faellt beim ersten Einklappen');
   assert.match(ux, /if \(on\) toolbar\.classList\.add\(\.\.\.states, 'was-collapsed'\);/, 'der Merker faellt beim ersten Einklappen');
@@ -1866,7 +1866,7 @@ test('Diagramme: Kurven und Ring der Berichte zeichnen sich einmal ein (drawChar
   assert.match(stats, /const dasharray = `\$\{Math\.max\(frac \* C - gap, 0\.5\)\.toFixed\(2\)\} \$\{C\.toFixed\(2\)\}`;/);
   assert.match(stats, /stroke-dasharray="\$\{dasharray\}"/);
   // Der Helfer selbst: ohne fill (Endzustand = Markup), einmal je Sitzung.
-  const ux = publicSource('utils/chart-motion.js');
+  const ux = publicSource('utils/chart-motion.ts');
   const fn = ux.slice(ux.indexOf('export function drawChartOnce('));
   assert.doesNotMatch(fn, /fill:/, 'kein fill - faellt die Animation aus, steht das Diagramm');
   assert.match(fn, /prefers-reduced-motion: reduce/);
@@ -2001,7 +2001,7 @@ const scalesOf = (keyframes) => keyframes.map((k) => Number(String(k.transform).
 test('acknowledgeCheck: eine Quittung am beruehrten Element, ein Ueberschwinger, auch beim Zuruecknehmen', async () => {
   const restore = motionEnv();
   try {
-    const { acknowledgeCheck } = await import('../public/utils/tactile.js');
+    const { acknowledgeCheck } = await import('../public/utils/tactile.ts');
     const el = motionEl('haken');
     const started = Date.now();
     await acknowledgeCheck(el, { checked: true }); // `finished` loest in motionEl NIE auf
@@ -2037,7 +2037,7 @@ test('acknowledgeCheck: reduzierte Bewegung und verdeckter Tab bewegen nichts un
   for (const env of [{ reduced: true }, { visibility: 'hidden' }]) {
     const restore = motionEnv(env);
     try {
-      const { acknowledgeCheck } = await import('../public/utils/tactile.js');
+      const { acknowledgeCheck } = await import('../public/utils/tactile.ts');
       const el = motionEl('haken');
       await acknowledgeCheck(el, { checked: true });
       assert.equal(el.calls.length, 0, JSON.stringify(env));
@@ -2354,7 +2354,7 @@ test('R18: stagger startet nicht unter der Seitenblende - und holt es danach nic
   const classes = new Set(['page-swapping']);
   globalThis.document.documentElement.classList = { contains: (c) => classes.has(c) };
   try {
-    const { stagger } = await import('../public/utils/stagger.js');
+    const { stagger } = await import('../public/utils/stagger.ts');
     const host = motionEl('host');
     const rows = [motionEl('a'), motionEl('b')];
     stagger(/** @type {Parameters<typeof stagger>[0]} */ (/** @type {unknown} */ (rows)), /** @type {Parameters<typeof stagger>[1]} */ (/** @type {unknown} */ ({ host })));
@@ -2869,7 +2869,7 @@ test('Leerzustand: unter der Seitenblende spielt empty-state-in nicht noch einma
   assert.match(el, /classList\?\.contains\('page-swapping'\)\)\s*\{\s*box\.style\.animationName = 'none';/,
     'entsteht der Leerzustand unter der Seitenblende, ist sie sein Einblenden');
   // Die Regel ist dieselbe wie bei stagger - und die Grundregel blendet weiter.
-  assert.match(publicSource('utils/stagger.js'), /classList\?\.contains\('page-swapping'\)\) return;/);
+  assert.match(publicSource('utils/stagger.ts'), /classList\?\.contains\('page-swapping'\)\) return;/);
   const base = [...eachRule(css('layout.css'))].find((r) => r.selector === '.empty-state' && !r.at.length)?.body ?? '';
   assert.match(base, /animation:\s*empty-state-in var\(--duration-lg\) var\(--ease-out\) both/);
 });
@@ -3348,7 +3348,7 @@ test('easingToken reicht eine linear()-Kurve unveraendert durch', async () => {
   const prev = globalThis.getComputedStyle;
   globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => (name === '--ease-sheet' ? ` ${value} ` : '') });
   try {
-    const { easingToken } = await import('../public/utils/motion-tokens.js');
+    const { easingToken } = await import('../public/utils/motion-tokens.ts');
     assert.equal(easingToken('--ease-sheet', 'ease-out'), value);
   } finally { globalThis.getComputedStyle = prev; restore(); }
 });

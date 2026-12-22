@@ -8,7 +8,7 @@ import { elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { dateText } from '/utils/date-format.ts';
 import { readRowHintEl } from '/utils/read-row.ts';
 import { mayTransferPantryToShopping } from '/utils/kitchen-transfer.ts';
-import { durationToken, easingToken } from '/utils/motion-tokens.js';
+import { durationToken, easingToken } from '/utils/motion-tokens.ts';
 import { pantryUnitStep } from '/shared/pantry-units.ts';
 import { pantryStockStatus } from '/utils/pantry-status.ts';
 import { state } from '../state.ts';

@@ -3,7 +3,7 @@
  */
 
 import type { Markup } from '/utils/lit-draw.ts';
-import { wireScrollFade } from '/utils/scroll-fade.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';

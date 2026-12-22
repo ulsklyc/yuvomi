@@ -5,7 +5,7 @@
  */
 
 import { todayKey as householdToday, addLocalDays } from '../date.ts';
-import { TYPICAL_CYCLE_RANGE, MAX_HISTORY, DEFAULT_LUTEAL, DEFAULT_CYCLE, DEFAULT_PERIOD } from './vocabulary.js';
+import { TYPICAL_CYCLE_RANGE, MAX_HISTORY, DEFAULT_LUTEAL, DEFAULT_CYCLE, DEFAULT_PERIOD } from './vocabulary.ts';
 
 // erst ab 3 Lücken (4 geloggte Perioden) gilt der Mittelwert als belastbar; exportiert,
 // damit die UI dieselbe Schwelle für die "noch X Perioden"-Hinweise nutzen kann.

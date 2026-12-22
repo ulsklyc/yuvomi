@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { scheduleUndoableDelete } from '/utils/undo-delete.js';
+import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';

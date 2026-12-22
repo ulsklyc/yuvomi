@@ -29,7 +29,7 @@
  */
 // Relativ importiert (wie utils/sortable.js): im Browser dieselbe Modul-URL wie
 // '/utils/ux.js', und die Unit-Tests laden die Datei ohne Loader.
-import { durationToken, easingToken } from './motion-tokens.js';
+import { durationToken, easingToken } from './motion-tokens.ts';
 import { holdPageSwapping, awaitFirstRender, holdRunningAnimations } from './view-transition.ts';
 
 /** Versatz in Schrittrichtung, in px. */

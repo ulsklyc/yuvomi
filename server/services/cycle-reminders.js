@@ -37,7 +37,7 @@ import { reminderDateBefore } from '../utils/reminder-schedule.js';
 import { todayKey } from '../utils/timezone.js';
 import { actorForUser, authorize } from '../authorize/index.ts';
 import { createLogger } from '../logger.js';
-import { predictCycle } from '../../public/shared/health-cycle/prediction.js';
+import { predictCycle } from '../../public/shared/health-cycle/prediction.ts';
 import { readSetting } from '../settings/registry.ts';
 import { isHouseholdMember } from './household-members.js';
 import { listHouseholdMembers } from './member-email.js';

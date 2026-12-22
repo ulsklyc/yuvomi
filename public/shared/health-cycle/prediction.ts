@@ -4,9 +4,9 @@
  */
 
 import { todayKey as householdToday, addLocalDays } from '../date.ts';
-import { daysBetween, dayKey, sortPeriodsAsc, cycleStats, pregnancyInfo, MIN_HISTORY_GAPS } from './stats.js';
-import { detectTemperatureShift } from './temperature.js';
-import { HORMONAL_CONTRACEPTION_VALUES, FERTILE_WINDOW_DAYS, PHASE } from './vocabulary.js';
+import { daysBetween, dayKey, sortPeriodsAsc, cycleStats, pregnancyInfo, MIN_HISTORY_GAPS } from './stats.ts';
+import { detectTemperatureShift } from './temperature.ts';
+import { HORMONAL_CONTRACEPTION_VALUES, FERTILE_WINDOW_DAYS, PHASE } from './vocabulary.ts';
 
 // --------------------------------------------------------
 // Vorhersage

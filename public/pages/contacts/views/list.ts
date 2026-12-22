@@ -3,7 +3,7 @@
  */
 
 import type { Contact } from '../types.ts';
-import { stagger } from '/utils/stagger.js';
+import { stagger } from '/utils/stagger.ts';
 import { t } from '/i18n.js';
 import { popoverMenuHtml } from '/utils/popover-menu.ts';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';

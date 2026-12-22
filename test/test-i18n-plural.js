@@ -456,8 +456,8 @@ const ONE_WITHOUT_COUNT = {
   'settings.healthPreventionIntervalMonths': { min: 1, where: 'public/settings/pages/modules-health.ts typeIntervalLabel' },
   'settings.healthPreventionIntervalYears': { min: 1, where: 'public/settings/pages/modules-health.ts typeIntervalLabel' },
   // health-cycle/: source 'history' erst ab MIN_HISTORY_GAPS Luecken, count = Perioden >= 2.
-  'health.cycle.stats.source.history': { min: 2, where: 'public/shared/health-cycle/stats.js source/count' },
-  'health.cycle.stats.source.historyOther': { min: 2, where: 'public/shared/health-cycle/stats.js source/count' },
+  'health.cycle.stats.source.history': { min: 2, where: 'public/shared/health-cycle/stats.ts source/count' },
+  'health.cycle.stats.source.historyOther': { min: 2, where: 'public/shared/health-cycle/stats.ts source/count' },
   // server/db.js: cycle_length INTEGER NOT NULL CHECK (cycle_length BETWEEN 1 AND 366).
   'schedule.cycleDaysHint': { min: 1, max: 366, where: 'server/db.js shift_patterns.cycle_length CHECK' },
 };

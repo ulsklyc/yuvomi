@@ -4,7 +4,7 @@
  */
 
 import { todayKey } from '/shared/date.ts';
-import { PHASE } from '/shared/health-cycle/vocabulary.js';
+import { PHASE } from '/shared/health-cycle/vocabulary.ts';
 import type { CycleState, HealthMember } from '../types.ts';
 
 // ========================================================

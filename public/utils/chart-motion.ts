@@ -2,7 +2,7 @@
  * Charts that draw themselves once: bars grow, lines draw.
  */
 
-import { settle, durationToken, easingToken } from './motion-tokens.js';
+import { settle, durationToken, easingToken } from './motion-tokens.ts';
 
 /** Letzter gezeigter Wert je Balken, je Diagramm (`memo`) - ueberlebt das Neuzeichnen. */
 const barMemo = new Map();

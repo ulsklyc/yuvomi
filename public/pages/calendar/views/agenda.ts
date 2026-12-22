@@ -5,7 +5,7 @@
 
 import { mountMasterDetail, splitViewDetailHtml } from '/utils/master-detail.ts';
 import { beginRowFill, drawRowIcons } from '/utils/row-fill.ts';
-import { stagger } from '/utils/stagger.js';
+import { stagger } from '/utils/stagger.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { dayHeading } from '/utils/day-label.ts';

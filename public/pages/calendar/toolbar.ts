@@ -4,7 +4,7 @@
  */
 
 import { openDetailView, leaveDetailTo } from '/components/detail-view.ts';
-import { wireScrollFade } from '/utils/scroll-fade.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { periodStepperHtml } from '/utils/period-stepper.ts';

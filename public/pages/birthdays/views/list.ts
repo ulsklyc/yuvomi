@@ -3,7 +3,7 @@
  */
 
 import type { Birthday } from '../types.ts';
-import { stagger } from '/utils/stagger.js';
+import { stagger } from '/utils/stagger.ts';
 import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { t, formatMonthYear } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';

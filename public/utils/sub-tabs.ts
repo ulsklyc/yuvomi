@@ -60,7 +60,7 @@
  *                                               von der Stelle der alten.
  * @returns {HTMLElement} the rendered bar element
  */
-import { wireScrollFade } from '/utils/scroll-fade.js';
+import { wireScrollFade } from '/utils/scroll-fade.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 
 interface SubTabDefinition {
