@@ -2916,7 +2916,7 @@ test('R24 G2-Belohnungen-P2-1: eine Anfrage traegt EINE sichtbare Handlung, nie 
 });
 
 test('R24 G5-Kontakte-P3-2 / G3-Rezepte-P3-3: Seltenes steht im Mehr-Menue des Fusses, mit Wort', () => {
-  const view = jsOf('public/components/detail-view.js');
+  const view = jsOf('public/components/detail-view.ts');
   assert.match(view, /function footerMoreMenuEl\(actions, close\)/);
   assert.match(view, /if \(action\.more && folds\)/, 'nur falten, wenn daneben noch etwas steht');
   assert.match(pageSource('contacts'), /id: 'contact-detail-export',[\s\S]{0,200}more: true/);

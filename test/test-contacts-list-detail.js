@@ -157,7 +157,7 @@ test('in die Spalte befoerdert: das offene Blatt DIESES Eintrags geht zu, ein fr
   // Deep-Link unter der Schwelle oeffnet das Blatt; wird das Fenster breiter,
   // zeichnet der Baustein dieselbe Auswahl in die Spalte. Ohne Abgleich stand
   // das Detail doppelt da, und das Overlay blockierte die breite Ansicht.
-  const dv = await import('../public/components/detail-view.js');
+  const dv = await import('../public/components/detail-view.ts');
   let sheet = null;
   let closes = 0;
   globalThis.__openModal = (o) => { sheet = o; };
@@ -202,7 +202,7 @@ test('in die Spalte befoerdert, aber das Verwerfen abgelehnt: das Blatt bleibt v
   // Ungespeicherte Aenderungen im Blatt: closeModal() fragt, und wer „nicht
   // verwerfen" sagt, behaelt das Blatt. Wurde es dabei schon vergessen, schloss
   // die naechste Befoerderung es nie mehr - es stand ungefuehrt ueber der Spalte.
-  const dv = await import('../public/components/detail-view.js');
+  const dv = await import('../public/components/detail-view.ts');
   let sheet = null;
   let answer = false;
   const asked = [];

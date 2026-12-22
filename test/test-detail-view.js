@@ -2,7 +2,7 @@
  * Test: Detail-/Vorschauansicht für Termine und Aufgaben
  *
  * Deckt ab:
- *  - detail-view.js exportiert openDetailView und baut DOM ohne innerHTML
+ *  - detail-view.ts exportiert openDetailView und baut DOM ohne innerHTML
  *  - Präsentationsweiche: Popover nur bei Breakpoint UND Anker
  *  - modal.js trägt die drei Bausteine des Pane-Wechsels (initialFocus,
  *    refreshDirtySnapshot, mountFooter) - ohne sie bricht der Wechsel in der
@@ -35,7 +35,7 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
  */
 const reLiteral = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, (ch) => `\\${ch}`);
 
-const detailJs   = () => read('public/components/detail-view.js');
+const detailJs   = () => read('public/components/detail-view.ts');
 const detailCss  = () => read('public/styles/detail-view.css');
 const modalJs    = () => read('public/components/modal.js');
 // Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
@@ -64,7 +64,7 @@ const REMOVED_KEYS = { calendar: ['popupEdit'], tasks: ['swipeEdit'] };
 // Komponente
 // --------------------------------------------------------
 
-test('detail-view.js exportiert die öffentliche API', async () => {
+test('detail-view.ts exportiert die öffentliche API', async () => {
   const src = await detailJs();
   assert.match(src, /export function openDetailView\(/, 'openDetailView muss exportiert sein');
   assert.match(src, /export function closeDetailView\(/, 'closeDetailView muss exportiert sein');
@@ -721,7 +721,7 @@ test('R18: der Kopf der Leseansicht - Unterzeile mit Farbpunkt, Kennzahlen, Pers
   for (const k of ['document', 'HTMLElement']) saved[k] = Object.getOwnPropertyDescriptor(globalThis, k);
   Object.assign(globalThis, { document: { createElement: (tag) => new El(tag) }, HTMLElement: El });
   try {
-    const { detailHeadEl } = await import('../public/components/detail-view.js');
+    const { detailHeadEl } = await import('../public/components/detail-view.ts');
     assert.equal(detailHeadEl(undefined), null);
     assert.equal(detailHeadEl({ dot: '#00668F', subtitle: '  ', people: [], facts: [''] }), null, 'ohne einen Teil entsteht kein Kopf - auch kein Punkt allein');
 
@@ -985,7 +985,7 @@ test('die Detailansicht ist in der Shell eingebunden', async () => {
 
 test('Komponente und Stil liegen im Precache', () => {
   // Seit dem Build: gelesen am Artefakt (dist/sw.js + Chunk-Karte), nicht an einer Hand-Liste.
-  assert.ok(isPrecachedSource('/components/detail-view.js'), 'sonst fehlt sie offline');
+  assert.ok(isPrecachedSource('/components/detail-view.ts'), 'sonst fehlt sie offline');
   assert.ok(isPrecachedSource('/styles/detail-view.css'));
 });
 
@@ -1044,7 +1044,7 @@ test('die abgelösten Schlüssel sind überall entfernt', async () => {
  * ein Klick, der den Ablauf des Browsers nachgeht (Capture am Dokument, dann
  * das Ziel, dann Bubbling zurueck zum Dokument), und ein Seiten-Handler am
  * Ziel, der mitzaehlt. Der Loader leitet nur i18n und modal.js auf Stubs um;
- * detail-view.js und overlay-history.js laufen wie im Browser.
+ * detail-view.ts und overlay-history.js laufen wie im Browser.
  */
 test('Klick neben das Popover schliesst es und loest darunter nichts aus', async () => {
   const { register } = await import('node:module');
@@ -1152,7 +1152,7 @@ test('Klick neben das Popover schliesst es und loest darunter nichts aus', async
   });
 
   try {
-    const { openDetailView } = await import('../public/components/detail-view.js');
+    const { openDetailView } = await import('../public/components/detail-view.ts');
 
     // Die leere Wochenspalte: ihr Klick-Handler legt einen Termin an.
     const column = new FakeEl('div');
@@ -1209,7 +1209,7 @@ test('Klick neben das Popover schliesst es und loest darunter nichts aus', async
 // 45px je Feld (565px fuer zwoelf Zeilen). Die Info-Listen-Form stellt Label
 // und Wert einer Textzeile schmal in EINE Zeile (371px); opt-in je Leseansicht.
 test('R19: schmal stehen Label und Wert einer Textzeile in einer Zeile, wo die Ansicht es waehlt', async () => {
-  const dv = await read('public/components/detail-view.js');
+  const dv = await read('public/components/detail-view.ts');
   const css = await read('public/styles/detail-view.css');
   const inv = pageSource('inventory');
   assert.match(dv, /function detailBodyEl\(\{ accentColor, head, sections = \[\], rowLayout = 'stacked' \}\)/);
@@ -1230,7 +1230,7 @@ test('R19: schmal stehen Label und Wert einer Textzeile in einer Zeile, wo die A
 // "Zurueck" faellt dann weg; und der Countdown liegt ausgeschaltet hinter
 // "Weitere Einstellungen" wie Wiederholung und Erinnerung.
 test('R19: im Formular einer Leseansicht fuehrt Abbrechen zurueck, der Kopf traegt kein zweites Zurueck', async () => {
-  const dv = await read('public/components/detail-view.js');
+  const dv = await read('public/components/detail-view.ts');
   const form = dv.slice(dv.indexOf('async function switchToForm('), dv.indexOf('function switchToDetail('));
   assert.match(form, /state\.formCancel = state\.formFooter\?\.querySelector\('\[data-action="close-modal"\]'\) \?\? null;/);
   assert.match(form, /state\.formCancel\?\.addEventListener\('click', \(event\) => \{[\s\S]*?event\.stopImmediatePropagation\(\);\s*switchToDetail\(panel, opts, state\);[\s\S]*?\}, \{ capture: true \}\);/,
@@ -1356,6 +1356,6 @@ test('R24 S13: das Detail-Popover traegt als Fokusziel keinen Ring - Mahlzeit wi
   const quiet = rules.find((r) => !r.at.length && r.selector.trim() === '.detail-popover:focus');
   assert.ok(quiet, 'Regel fehlt - nach einem Mausklick stand ein violetter Ring um die ganze Karte');
   assert.match(quiet.body, /outline:\s*none/);
-  const js = readFileSync(new URL('../public/components/detail-view.js', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../public/components/detail-view.ts', import.meta.url), 'utf8');
   assert.match(js, /popover\.tabIndex = -1;/, 'die Regel gilt nur dem Behaelter als Fokusziel');
 });

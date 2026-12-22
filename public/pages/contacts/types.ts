@@ -123,7 +123,7 @@ export interface DetailRow {
   action?: DetailRowAction | null;
 }
 
-/** The follow-up action of a detail row (detail-view.js). */
+/** The follow-up action of a detail row (detail-view.ts). */
 export interface DetailRowAction {
   id: string;
   label: string;

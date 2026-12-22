@@ -7,7 +7,7 @@ import type { MvKind, MvRow } from './form-parts.ts';
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, refocusAfterRender, captureModalContext, reportFieldErrors, beginModalOpen } from '/components/modal.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
-import { closeDetailView } from '/components/detail-view.js';
+import { closeDetailView } from '/components/detail-view.ts';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { wireBirthDateField } from '/utils/birth-date.ts';
@@ -178,7 +178,7 @@ export function buildContactForm({ mode, contact = null }: { mode: 'create' | 'e
     content,
     wire(panel: HTMLElement) {
       // EIN RUECKWEG IM BEARBEITEN (R23 S11b, Critique G5 P3; Kanon R19 in
-      // detail-view.js): mit `data-action="close-modal"` erkennt die
+      // detail-view.ts): mit `data-action="close-modal"` erkennt die
       // Detailansicht das Abbrechen als den Weg zurueck in die Leseansicht und
       // nimmt ihr Kopf-"Zurueck" weg. Vorher standen mobil drei Ausgaenge da
       // (Zurueck, x, Abbrechen), und Abbrechen schloss das ganze Blatt. Der

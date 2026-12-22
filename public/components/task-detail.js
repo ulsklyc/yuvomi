@@ -4,7 +4,7 @@
  *        Teilaufgaben abhaken, Haken in der Beschreibung setzen, kommentieren,
  *        ablegen, löschen. Eine Fassung für jede Ansicht, die eine Aufgabe
  *        anzeigt.
- * Abhängigkeiten: components/detail-view.js (Präsentation), api.js,
+ * Abhängigkeiten: components/detail-view.ts (Präsentation), api.js,
  *                 utils/task-fields.js (was ein Feld bedeutet),
  *                 utils/day-label.js, tasks.css
  *
@@ -32,7 +32,7 @@
 import { api } from '/api.js';
 import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { openDetailView, closeDetailView, visibilityRow } from '/components/detail-view.js';
+import { openDetailView, closeDetailView, visibilityRow } from '/components/detail-view.ts';
 import { closeModal, btnLoading, refocusAfterRender } from '/components/modal.js';
 import { recurrenceRow } from '/rrule-ui.ts';
 import { scheduleUndoableDelete, acknowledgeCheck, isImeComposing, offerUndo } from '/utils/ux.js';
@@ -373,7 +373,7 @@ function subtaskListNode(task, ctx) {
     wrap.append(composer.add, composer.form);
     // Aus der Liste gekommen („Teilaufgabe hinzufügen" an der Karte): das Feld
     // steht offen, sobald die Ansicht im Dokument haengt.
-    // Nach dem Einhaengen und NACH dem Anfangsfokus des Blatts (detail-view.js
+    // Nach dem Einhaengen und NACH dem Anfangsfokus des Blatts (detail-view.ts
     // setzt ihn synchron auf "Bearbeiten"), sonst naehme der ihn wieder weg.
     if (ctx.composeSubtask) {
       const tryOpen = (left) => {
@@ -949,7 +949,7 @@ function taskReminderSummary(reminders) {
 }
 
 /**
- * Der Kopf der Aufgaben-Leseansicht (components/detail-view.js
+ * Der Kopf der Aufgaben-Leseansicht (components/detail-view.ts
  * `detailHeadEl`): wann sie faellig ist, in den Worten der Liste ("Heute
  * faellig", "Ueberfaellig · 11.08."), und wer sie hat - als Avatare mit Namen.
  */

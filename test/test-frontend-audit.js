@@ -19619,7 +19619,7 @@ test('dashboard: Timer und Listener haengen am Signal des eigenen Aufbaus, nicht
 /**
  * Fassaden, die den Dialog schliessen, ohne aus `modal.js` zu kommen.
  *
- * `closeDetailView()` in `components/detail-view.js` delegiert an `closeModal()`
+ * `closeDetailView()` in `components/detail-view.ts` delegiert an `closeModal()`
  * (dort am Ende von `closeDetailView`), und `task-detail.js` importiert es -
  * fuer den Guard sah dieser Weg nach gar keinem Schliessen aus (Review zu
  * #1070).
@@ -19678,7 +19678,7 @@ function schliessNamen(lines, griffe = []) {
   for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\.js'/g)) {
     for (const m of block[1].matchAll(/closeModal\s+as\s+([A-Za-z_]\w*)/g)) namen.add(m[1]);
   }
-  // DAS `close` EINER DETAILANSICHT-AKTION (#1083). detail-view.js reicht jeder
+  // DAS `close` EINER DETAILANSICHT-AKTION (#1083). detail-view.ts reicht jeder
   // Aktion `closeDetailView` als `close` herein: `onClick: async ({ close }) => {
   // await close({ force: true }); await removeItem(item); }`. Unter diesem Namen
   // war es fuer den Guard kein Schliessen. Gezaehlt wird nur, was aus einem

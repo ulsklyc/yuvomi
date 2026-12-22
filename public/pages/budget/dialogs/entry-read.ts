@@ -3,7 +3,7 @@
  */
 
 import { attachmentLinksNode } from '/components/document-attach.ts';
-import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
+import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { intervalUnitLabel } from '/rrule-ui.ts';

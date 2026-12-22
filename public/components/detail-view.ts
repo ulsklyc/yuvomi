@@ -41,7 +41,128 @@ const POPOVER_MIN_WIDTH = 768;
 const POPOVER_GAP = 8;
 const POPOVER_MARGIN = 8;
 
-let activePopover = null;
+/** Schliesst DIESE Ansicht: das Blatt, das Popover oder das Abmelden der Spalte. */
+export type DetailClose = (options?: { force?: boolean; fokus?: boolean }) => Promise<unknown>;
+
+/** Was ein Knopf der Leseansicht seinem Handler mitgibt. */
+interface DetailActionContext {
+  close: DetailClose;
+  button: HTMLButtonElement;
+}
+
+/** Eine Metazeile, siehe detailRowEl. `hidden` nimmt sie aus der Ansicht. */
+export interface DetailRow {
+  icon?: string;
+  label?: string;
+  value?: string | null;
+  node?: HTMLElement | null;
+  multiline?: boolean;
+  hidden?: boolean;
+  action?: {
+    id?: string;
+    label: string;
+    icon?: string;
+    onClick: (context: { button: HTMLButtonElement }) => unknown;
+  } | null;
+}
+
+/** Eine benannte Gruppe von Metazeilen, siehe detailGroupEl. */
+export interface DetailGroup {
+  group?: string;
+  rows: DetailEntry<DetailRow>[];
+  hidden?: boolean;
+}
+
+/** Ein Eintrag einer Liste, in der `bedingung && {…}` stehen darf. */
+type DetailEntry<T> = T | null | undefined | false | '' | 0;
+
+export type DetailSection = DetailEntry<DetailRow | DetailGroup>;
+
+/** Eine Person im Kopf der Leseansicht. */
+interface DetailPerson {
+  display_name?: string | null;
+  color?: string | null;
+  avatar_data?: string | null;
+}
+
+/** Der Kopf ueber den Zeilen, siehe detailHeadEl. */
+export interface DetailHead {
+  media?: HTMLElement | null;
+  dot?: string | null;
+  subtitle?: string | null;
+  subtitleLabel?: string;
+  facts?: DetailEntry<string>[];
+  people?: DetailPerson[];
+  peopleLabel?: string;
+}
+
+/** Eine Objektaktion der Fusszeile, siehe detailFooterEl. */
+export interface DetailAction {
+  id?: string;
+  label?: string;
+  icon?: string;
+  variant?: string;
+  align?: string;
+  /** Hinter die Ellipse statt in den Fuss. */
+  more?: boolean;
+  /** Das Formular dieser Aktion legt sich in die Detailspalte. */
+  dock?: boolean;
+  hidden?: boolean;
+  onClick?: (context: DetailActionContext) => unknown;
+}
+
+/** Der Weg ins Formular: im Blatt `mount`, in Popover und Spalte `standalone`. */
+interface DetailEdit {
+  label?: string;
+  title?: string;
+  ready?: PromiseLike<unknown> | null;
+  mount?: (panel: HTMLElement, pane: HTMLElement) => unknown;
+  standalone?: () => unknown;
+}
+
+/** Die Optionen von openDetailView; was jede bedeutet, steht dort. */
+export interface DetailViewOptions {
+  title?: string;
+  accentColor?: string | null;
+  head?: DetailHead | null;
+  anchor?: HTMLElement | null;
+  pane?: HTMLElement | null;
+  sections?: DetailSection[];
+  rowLayout?: string;
+  actions?: DetailEntry<DetailAction>[];
+  edit?: DetailEdit | null;
+  keepPrimary?: boolean;
+  size?: string;
+  onClose?: () => unknown;
+  key?: string | null;
+}
+
+/** Der Zustand eines Blatts zwischen Leseansicht und Formular. */
+interface SheetState {
+  mode: 'detail' | 'switching' | 'form';
+  detailPane: HTMLElement | null;
+  formPane: HTMLElement | null;
+  detailFooter: HTMLElement | null;
+  formFooter: HTMLElement | null;
+  primaryEdit: boolean;
+  formCancel?: HTMLElement | null;
+}
+
+/** Was updateHeaderAction am Kopfknopf umstellt; das Muster dort nennt nur `hidden` einen Typ. */
+type HeaderActionPatch = { label?: string; onClick?: () => unknown; hidden?: boolean };
+
+type ApplySections = (sections: DetailSection[]) => void;
+
+interface ActivePopover {
+  el: HTMLElement;
+  anchor: HTMLElement;
+  merker: ReturnType<typeof rememberFocus>;
+  onClose?: () => unknown;
+  overlayToken: number;
+  teardown: () => void;
+}
+
+let activePopover: ActivePopover | null = null;
 
 // Jede geöffnete Ansicht bekommt eine Nummer; nur die zuletzt geöffnete nimmt
 // nachgereichte Zeilen an. Sonst schriebe eine verspätete Serverantwort in die
@@ -55,13 +176,13 @@ let activeViewToken = 0;
 // sonst stuende das Detail doppelt da, und das Overlay blockierte die Spalte.
 // Der Schluessel ist die Grenze: ein Blatt eines anderen Eintrags oder eines
 // fremden Moduls bleibt stehen.
-let activeSheet = null;
+let activeSheet: { token: number; key: string | null } | null = null;
 
 function reduceMotion() {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function renderIcons(el) {
+function renderIcons(el: Element) {
   if (window.lucide) window.lucide.createIcons({ el });
 }
 
@@ -89,7 +210,7 @@ function renderIcons(el) {
  *   action?: {id?: string, label: string, icon?: string, onClick: Function}}} row
  * @returns {HTMLElement|null}
  */
-export function detailRowEl({ icon, label, value, node, multiline = false, action = null } = {}) {
+export function detailRowEl({ icon, label, value, node, multiline = false, action = null }: DetailRow = {}): HTMLElement | null {
   const hasContent = node instanceof HTMLElement || (typeof value === 'string' && value.trim().length > 0);
   if (!hasContent) return null;
 
@@ -123,7 +244,7 @@ export function detailRowEl({ icon, label, value, node, multiline = false, actio
   } else {
     const val = document.createElement('span');
     val.className = 'detail-row__value';
-    val.textContent = value;
+    val.textContent = value!;
     text.appendChild(val);
   }
 
@@ -162,7 +283,7 @@ export function detailRowEl({ icon, label, value, node, multiline = false, actio
  * @param {string|null|undefined} visibility - 'all' | 'assignees' | 'private'
  * @returns {{icon: string, label: string, value: string}}
  */
-export function visibilityRow(visibility) {
+export function visibilityRow(visibility: string | null | undefined) {
   const restricted = visibility && visibility !== 'all';
   return {
     icon: visibility === 'private' ? 'lock' : 'users',
@@ -183,7 +304,7 @@ export function visibilityRow(visibility) {
  *                                    sind (der Kalender führt freie Namen)
  * @returns {{icon: string, label: string, value: string}}
  */
-export function assignedRow(users, label, fallbackName = '') {
+export function assignedRow(users: Array<{ display_name?: string | null }> | null | undefined, label: string, fallbackName = '') {
   const names = (users ?? []).map((u) => u.display_name).filter(Boolean);
   return {
     icon: names.length > 1 ? 'users' : 'user',
@@ -223,7 +344,7 @@ export function assignedRow(users, label, fallbackName = '') {
  *   people?: Array<{display_name?: string, color?: string, avatar_data?: string}>, peopleLabel?: string}} [head]
  * @returns {HTMLElement|null}
  */
-export function detailHeadEl(head) {
+export function detailHeadEl(head?: DetailHead | null): HTMLElement | null {
   if (!head) return null;
   const subtitle = typeof head.subtitle === 'string' ? head.subtitle.trim() : '';
   const facts = (head.facts ?? []).filter((fact) => typeof fact === 'string' && fact.trim()).slice(0, 2);
@@ -269,7 +390,7 @@ export function detailHeadEl(head) {
     facts.forEach((fact) => {
       const item = document.createElement('span');
       item.className = 'detail-head__fact';
-      item.textContent = fact;
+      item.textContent = fact as string;
       row.appendChild(item);
     });
     el.appendChild(row);
@@ -285,7 +406,7 @@ export function detailHeadEl(head) {
       const avatar = personAvatarEl(person);
       const name = document.createElement('span');
       name.className = 'detail-head__name';
-      name.textContent = person.display_name;
+      name.textContent = person.display_name!;
       item.append(avatar, name);
       list.appendChild(item);
     });
@@ -300,7 +421,7 @@ export function detailHeadEl(head) {
  * user-multi-select.ts). Schmuck neben dem Namen, der daneben steht - deshalb
  * `aria-hidden` und ein leeres `alt`.
  */
-function personAvatarEl(person) {
+function personAvatarEl(person: DetailPerson) {
   const avatar = document.createElement('span');
   avatar.className = 'detail-head__avatar';
   avatar.setAttribute('aria-hidden', 'true');
@@ -326,7 +447,7 @@ function personAvatarEl(person) {
  * Zeilen ohne Inhalt fallen weg, statt als leere Zeile dazustehen - eine
  * Detailansicht zeigt, was da ist, und schweigt über den Rest.
  */
-function detailBodyEl({ accentColor, head, sections = [], rowLayout = 'stacked' }) {
+function detailBodyEl({ accentColor, head, sections = [], rowLayout = 'stacked' }: DetailViewOptions) {
   const view = document.createElement('div');
   // `rowLayout: 'inline'` (R19): schmal stehen Label und Wert einer Textzeile
   // in EINER Zeile, Label vorn, Wert am Ende - wie eine Info-Liste in iOS.
@@ -339,7 +460,7 @@ function detailBodyEl({ accentColor, head, sections = [], rowLayout = 'stacked' 
 
   // Mit einem Farbpunkt im Kopf entfaellt der Streifen: dieselbe Farbe stuende
   // sonst zweimal da, einmal davon ohne Bezug.
-  if (accentColor && !(headEl && head.dot)) {
+  if (accentColor && !(headEl && head!.dot)) {
     const accent = document.createElement('div');
     accent.className = 'detail-view__accent';
     accent.style.setProperty('--detail-accent', accentColor);
@@ -350,9 +471,9 @@ function detailBodyEl({ accentColor, head, sections = [], rowLayout = 'stacked' 
   rows.className = 'detail-view__rows';
   sections
     .filter((s) => s && !s.hidden)
-    .map((s) => (Array.isArray(s.rows) ? detailGroupEl(s) : detailRowEl(s)))
+    .map((s) => (Array.isArray((s as DetailGroup).rows) ? detailGroupEl(s as DetailGroup) : detailRowEl(s as DetailRow)))
     .filter(Boolean)
-    .forEach((row) => rows.appendChild(row));
+    .forEach((row) => rows.appendChild(row!));
   view.appendChild(rows);
 
   return view;
@@ -368,8 +489,8 @@ function detailBodyEl({ accentColor, head, sections = [], rowLayout = 'stacked' 
  * @param {{group: string, rows: Array}} section
  * @returns {HTMLElement|null}
  */
-function detailGroupEl({ group, rows = [] }) {
-  const built = rows.filter((r) => r && !r.hidden).map(detailRowEl).filter(Boolean);
+function detailGroupEl({ group, rows = [] }: DetailGroup) {
+  const built = (rows.filter((r) => r && !r.hidden) as DetailRow[]).map(detailRowEl).filter(Boolean);
   if (!built.length) return null;
   const box = document.createElement('section');
   box.className = 'detail-group';
@@ -382,7 +503,7 @@ function detailGroupEl({ group, rows = [] }) {
   }
   const list = document.createElement('div');
   list.className = 'detail-group__rows';
-  built.forEach((row) => list.appendChild(row));
+  built.forEach((row) => list.appendChild(row!));
   box.appendChild(list);
   return box;
 }
@@ -414,8 +535,8 @@ function detailGroupEl({ group, rows = [] }) {
  * @param {{ keepPrimary?: boolean }} [opts]
  * @returns {Array}
  */
-export function withPrimaryEdit(actions = [], edit = null, { keepPrimary = false } = {}) {
-  const list = (actions ?? []).filter(Boolean);
+export function withPrimaryEdit(actions: DetailEntry<DetailAction>[] | null = [], edit: DetailAction | null = null, { keepPrimary = false }: { keepPrimary?: boolean } = {}): DetailAction[] {
+  const list = (actions ?? []).filter(Boolean) as DetailAction[];
   const keep = keepPrimary ? list.findIndex((action) => action.variant === 'primary') : -1;
   if (!edit) return list;
   const stepped = list.map((action, i) => (action.variant === 'primary' && i !== keep ? { ...action, variant: 'secondary' } : action));
@@ -423,8 +544,8 @@ export function withPrimaryEdit(actions = [], edit = null, { keepPrimary = false
   return [...stepped.slice(0, keep), { icon: 'pencil', ...edit, variant: 'secondary' }, ...stepped.slice(keep)];
 }
 
-export function detailFooterEl(actions = [], close = closeDetailView) {
-  const visible = actions.filter((a) => a && !a.hidden);
+export function detailFooterEl(actions: DetailEntry<DetailAction>[] = [], close: DetailClose = closeDetailView): HTMLElement | null {
+  const visible = actions.filter((a) => a && !a.hidden) as DetailAction[];
   if (!visible.length) return null;
 
   const footer = document.createElement('div');
@@ -442,7 +563,7 @@ export function detailFooterEl(actions = [], close = closeDetailView) {
   // einer Ellipse ohne Nachbarn fragte nach nichts.
   const folds = visible.some((a) => !a.more);
   const overflow = folds ? visible.filter((a) => a.more) : [];
-  let moreSlot = null;
+  let moreSlot: HTMLElement | null = null;
 
   visible.forEach((action) => {
     if (action.more && folds) {
@@ -479,7 +600,7 @@ export function detailFooterEl(actions = [], close = closeDetailView) {
       btn.addEventListener('click', () => {
         // In der Detailspalte legt sich das Formular IN die Spalte (R19).
         if (action.dock) dockNextModal(btn.closest('.split-view__detail'));
-        action.onClick({ close, button: btn });
+        action.onClick!({ close, button: btn });
       });
     }
     footer.appendChild(btn);
@@ -494,7 +615,7 @@ export function detailFooterEl(actions = [], close = closeDetailView) {
  * Aktionen") und Panel in einer Huelle, damit der Fuss es wie EINEN Knopf
  * zaehlt. Die Eintraege rufen dieselben `onClick` wie ein Fussknopf.
  */
-function footerMoreMenuEl(actions, close) {
+function footerMoreMenuEl(actions: DetailAction[], close: DetailClose) {
   const wrap = document.createElement('div');
   wrap.className = 'detail-view__more';
   const panelId = `detail-view-more-${Math.random().toString(36).slice(2, 9)}`;
@@ -532,7 +653,7 @@ function footerMoreMenuEl(actions, close) {
       item.appendChild(i);
     }
     const name = document.createElement('span');
-    name.textContent = action.label;
+    name.textContent = action.label!;
     item.appendChild(name);
     item.addEventListener('click', () => {
       panel.hidePopover?.();
@@ -557,7 +678,7 @@ function footerMoreMenuEl(actions, close) {
  * Gemessen wird vor und nach dem Tausch; dazwischen liegt der Aufruf, der den
  * Inhalt austauscht. Unter `prefers-reduced-motion` läuft nur der Tausch.
  */
-function withHeightTransition(panel, swap) {
+function withHeightTransition(panel: HTMLElement, swap: () => void) {
   if (reduceMotion() || typeof panel.getBoundingClientRect !== 'function') {
     swap();
     return;
@@ -584,7 +705,7 @@ function withHeightTransition(panel, swap) {
   // Hintergrund), darf die feste Höhe nicht stehen bleiben. Im Normalfall kommt
   // das Ereignis nach ~200ms und räumt den Timer ab, sonst liefe er nach jedem
   // Wechsel noch einmal ins Leere.
-  let fallback = null;
+  let fallback: ReturnType<typeof setTimeout> | null = null;
   const done = () => {
     if (fallback) { clearTimeout(fallback); fallback = null; }
     panel.classList.remove('modal-panel--resizing');
@@ -597,7 +718,7 @@ function withHeightTransition(panel, swap) {
   fallback = setTimeout(done, 400);
 }
 
-function crossFade(el) {
+function crossFade(el: HTMLElement | null) {
   if (!el || reduceMotion()) return;
   el.classList.remove('detail-pane--enter');
   void el.offsetWidth; // Reflow: Animation bei jedem Wechsel neu starten
@@ -605,7 +726,7 @@ function crossFade(el) {
 }
 
 /** Die Kopfzeile benennt die Ansicht und wechselt mit ihr. */
-function setPanelTitle(panel, text) {
+function setPanelTitle(panel: HTMLElement, text: string) {
   const el = panel.querySelector('.modal-panel__title');
   if (el) el.textContent = text;
 }
@@ -618,8 +739,8 @@ function setPanelTitle(panel, text) {
  * aufbewahrt, statt sie zu verwerfen: `mountFooter` räumt konkurrierende
  * Fußzeilen weg, und ein verworfener Knoten wäre beim Zurückwechseln fort.
  */
-function detachFooter(panel) {
-  const footer = [...panel.children].find((el) => el.classList?.contains('modal-panel__footer'));
+function detachFooter(panel: HTMLElement): HTMLElement | null {
+  const footer = ([...panel.children] as HTMLElement[]).find((el) => el.classList?.contains('modal-panel__footer'));
   footer?.remove();
   return footer ?? null;
 }
@@ -652,7 +773,7 @@ function detachFooter(panel) {
  * Promise längst erfüllt (man liest erst, dann bearbeitet man), der Wechsel
  * kostet dann nur einen Microtask.
  */
-async function switchToForm(panel, opts, state) {
+async function switchToForm(panel: HTMLElement, opts: DetailViewOptions, state: SheetState) {
   const body = panel.querySelector('.modal-panel__body');
   if (!body || state.mode !== 'detail') return;
 
@@ -668,13 +789,13 @@ async function switchToForm(panel, opts, state) {
       // versorgt sich das Formular aus dem, was der Aufrufer sonst hat.
     }
     // Zwischenzeitlich geschlossen oder schon wieder zurückgewechselt.
-    if (state.mode !== 'switching' || !panel.isConnected) return;
+    if ((state.mode as SheetState['mode']) !== 'switching' || !panel.isConnected) return;
   }
 
   let firstMount = false;
 
   withHeightTransition(panel, () => {
-    state.detailPane.hidden = true;
+    state.detailPane!.hidden = true;
     state.detailFooter = detachFooter(panel) ?? state.detailFooter;
 
     if (!state.formPane) {
@@ -683,7 +804,7 @@ async function switchToForm(panel, opts, state) {
       pane.className = 'detail-view__form';
       body.appendChild(pane);
       state.formPane = pane;
-      opts.edit.mount(panel, pane);
+      opts.edit!.mount!(panel, pane);
       // mount() fuegt sein Markup erst jetzt ein - lange nach dem createIcons-
       // Lauf, der beim ersten Oeffnen der Leseansicht (renderIcons(panel) oben)
       // durchlief. Ohne diesen zweiten Lauf bleiben `data-lucide`-Platzhalter im
@@ -701,7 +822,7 @@ async function switchToForm(panel, opts, state) {
       // Rueckweg (wie in Apples Bearbeiten-Modus), das x schliesst, und der
       // Kopfknopf faellt weg (unten). Capture-Phase: vor dem delegierten
       // `close-modal` der Seite. Ein Formular ohne Abbrechen behaelt "Zurueck".
-      state.formCancel = state.formFooter?.querySelector('[data-action="close-modal"]') ?? null;
+      state.formCancel = state.formFooter?.querySelector<HTMLElement>('[data-action="close-modal"]') ?? null;
       state.formCancel?.addEventListener('click', (event) => {
         if (state.mode !== 'form') return;
         event.preventDefault();
@@ -728,7 +849,7 @@ async function switchToForm(panel, opts, state) {
   // Der Titel wechselt VOR dem Fokus: Auf Fingergeräten landet focusFirstField
   // genau auf dieser Überschrift, und sie soll die Ansicht nennen, in die man
   // gerade wechselt - nicht die, aus der man kommt.
-  if (opts.edit.title) setPanelTitle(panel, opts.edit.title);
+  if (opts.edit!.title) setPanelTitle(panel, opts.edit!.title);
   focusFirstField(panel);
 
   updateHeaderAction(panel, {
@@ -742,7 +863,7 @@ async function switchToForm(panel, opts, state) {
     label: t('common.back'),
     onClick: () => switchToDetail(panel, opts, state),
     hidden: Boolean(state.formCancel),
-  });
+  } as HeaderActionPatch);
   state.mode = 'form';
 }
 
@@ -756,7 +877,7 @@ async function switchToForm(panel, opts, state) {
  * offenen Eingaben: Sie aus den Live-Feldern nachzuziehen würde ungesicherte
  * Werte wie gesicherte aussehen lassen. Deshalb heißt der Knopf „Zurück".
  */
-function switchToDetail(panel, opts, state) {
+function switchToDetail(panel: HTMLElement, opts: DetailViewOptions, state: SheetState) {
   // Nur aus einem fertig aufgebauten Formular zurück. Während `switching` steht
   // noch kein Formular, und der Kopf-Button trägt dort weiterhin „Bearbeiten".
   if (state.mode !== 'form') return;
@@ -764,7 +885,7 @@ function switchToDetail(panel, opts, state) {
   withHeightTransition(panel, () => {
     if (state.formPane) state.formPane.hidden = true;
     state.formFooter = detachFooter(panel) ?? state.formFooter;
-    state.detailPane.hidden = false;
+    state.detailPane!.hidden = false;
     if (state.detailFooter) panel.appendChild(state.detailFooter);
   });
 
@@ -772,11 +893,11 @@ function switchToDetail(panel, opts, state) {
 
   setPanelTitle(panel, opts.title ?? '');
   const btn = updateHeaderAction(panel, {
-    label: state.primaryEdit ? t('common.back') : (opts.edit.label ?? t('common.edit')),
+    label: state.primaryEdit ? t('common.back') : (opts.edit!.label ?? t('common.edit')),
     onClick: () => switchToForm(panel, opts, state),
     hidden: state.primaryEdit,
-  });
-  (state.primaryEdit ? state.detailFooter?.querySelector('#detail-view-edit') : btn)?.focus();
+  } as HeaderActionPatch);
+  (state.primaryEdit ? state.detailFooter?.querySelector<HTMLElement>('#detail-view-edit') : btn)?.focus();
   state.mode = 'detail';
 }
 
@@ -784,15 +905,15 @@ function switchToDetail(panel, opts, state) {
 // Präsentation: Sheet
 // --------------------------------------------------------
 
-function openAsSheet(opts, token) {
-  const state = {
+function openAsSheet(opts: DetailViewOptions, token: number): ApplySections {
+  const state: SheetState = {
     mode: 'detail',
     detailPane: null, formPane: null,
     detailFooter: null, formFooter: null,
     // Immer, sobald es ein Bearbeiten gibt (R19, withPrimaryEdit).
     primaryEdit: Boolean(opts.edit),
   };
-  let panelRef = null;
+  let panelRef: HTMLElement | null = null;
   // BEARBEITEN ALS HAUPTAKTION UNTEN (Critique 2026-09-24, Persona Casey).
   // Im Sheet stand „Bearbeiten" oben im Kopf, ausser Reichweite des Daumens,
   // und „Löschen" unten in der Fusszeile - die riskanteste Aktion war die
@@ -823,23 +944,23 @@ function openAsSheet(opts, token) {
         ? { label: t('common.back'), id: 'detail-view-back' }
         : { label: opts.edit.label ?? t('common.edit'), id: 'detail-view-edit' })
       : null,
-    onSave(panel) {
+    onSave(panel: HTMLElement) {
       panelRef = panel;
       const body = panel.querySelector('.modal-panel__body');
 
       const pane = document.createElement('div');
       pane.className = 'detail-view__pane';
       pane.appendChild(detailBodyEl(opts));
-      body.replaceChildren(pane);
+      body!.replaceChildren(pane);
       state.detailPane = pane;
 
       const footer = detailFooterEl(withPrimaryEdit(opts.actions, primaryEdit ? {
         id: 'detail-view-edit',
-        label: opts.edit.label ?? t('common.edit'),
+        label: opts.edit!.label ?? t('common.edit'),
         onClick: () => switchToForm(panel, opts, state),
       } : null, { keepPrimary: opts.keepPrimary }));
       if (footer) {
-        body.appendChild(footer);
+        body!.appendChild(footer);
         // Die Fußzeile entstand erst jetzt, nach dem Umzug in openModal - also
         // ein zweites Mal anheben.
         state.detailFooter = mountFooter(panel);
@@ -848,10 +969,10 @@ function openAsSheet(opts, token) {
       renderIcons(panel);
 
       if (opts.edit) {
-        updateHeaderAction(panel, { onClick: () => switchToForm(panel, opts, state), hidden: primaryEdit });
-        (primaryEdit ? panel.querySelector('#detail-view-edit') : panel.querySelector('.modal-panel__action'))?.focus();
+        updateHeaderAction(panel, { onClick: () => switchToForm(panel, opts, state), hidden: primaryEdit } as HeaderActionPatch);
+        (primaryEdit ? panel.querySelector<HTMLElement>('#detail-view-edit') : panel.querySelector<HTMLElement>('.modal-panel__action'))?.focus();
       } else {
-        panel.querySelector('.modal-panel__close')?.focus();
+        panel.querySelector<HTMLElement>('.modal-panel__close')?.focus();
       }
     },
   });
@@ -872,7 +993,7 @@ function openAsSheet(opts, token) {
  * Übernommen aus der erprobten Logik des Termin-Popups und hierher gezogen,
  * damit jedes Modul dieselbe Verankerung bekommt.
  */
-function positionPopover(popover, anchor) {
+function positionPopover(popover: HTMLElement, anchor: HTMLElement) {
   const rect = anchor.getBoundingClientRect();
   const popRect = popover.getBoundingClientRect();
   const viewportWidth = document.documentElement.clientWidth;
@@ -903,7 +1024,7 @@ function positionPopover(popover, anchor) {
  * Kennung faellt sofort: das naechste Popover traegt sie, und zwei Knoten mit
  * `#detail-view-popover` faende jede Abfrage den falschen.
  */
-function leavePopover(el) {
+function leavePopover(el: HTMLElement) {
   el.removeAttribute('id');
   el.setAttribute('aria-hidden', 'true');
   el.inert = true;
@@ -911,7 +1032,7 @@ function leavePopover(el) {
   setTimeout(() => el.remove(), durationToken('--duration-xs', 120) + 40);
 }
 
-function openAsPopover(opts) {
+function openAsPopover(opts: DetailViewOptions): ApplySections {
   // Ein vorheriges Popover hat openDetailView bereits abgeräumt. Hier erneut zu
   // schließen nähme dieser Ansicht ihre gerade vergebene Nummer, und alles
   // Nachgereichte fiele stillschweigend auf den Boden.
@@ -948,7 +1069,7 @@ function openAsPopover(opts) {
   const edit = opts.edit?.standalone ? {
     label: opts.edit.label ?? t('common.edit'),
     id: 'detail-popover-edit',
-    onClick: () => { closeDetailView(); opts.edit.standalone(); },
+    onClick: () => { closeDetailView(); opts.edit!.standalone!(); },
   } : null;
 
   const footer = detailFooterEl(withPrimaryEdit(opts.actions, edit, { keepPrimary: opts.keepPrimary }));
@@ -959,9 +1080,9 @@ function openAsPopover(opts) {
 
   document.body.appendChild(popover);
   renderIcons(popover);
-  positionPopover(popover, opts.anchor);
+  positionPopover(popover, opts.anchor!);
 
-  const onKeydown = (e) => {
+  const onKeydown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.stopPropagation();
       // Den Fokus gibt closeDetailView() an den Ausloeser zurueck (#1083).
@@ -971,7 +1092,7 @@ function openAsPopover(opts) {
     if (e.key !== 'Tab') return;
     // Fokus im Popover halten: Es liegt am Ende des Body, ein durchlaufender
     // Tab würde sonst hinter dem Auslöser landen und den Bezug verlieren.
-    const focusable = popover.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    const focusable = popover.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
     if (!focusable.length) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
@@ -984,8 +1105,8 @@ function openAsPopover(opts) {
     }
   };
 
-  const onOutsideClick = (e) => {
-    if (popover.isConnected && popover.contains(e.target)) return;
+  const onOutsideClick = (e: MouseEvent) => {
+    if (popover.isConnected && popover.contains(e.target as Node)) return;
     // DER KLICK DANEBEN SCHLIESST NUR (Re-Kritik 2026-09-28, P1). Er lief
     // weiter zu dem, was darunter lag: im Kalender war das die leere
     // Wochenspalte, und wer die Leseansicht wegklickte, bekam das Formular
@@ -998,7 +1119,7 @@ function openAsPopover(opts) {
     // Klicks in einer ANDEREN Ebene (Dialog, Rueckfrage, Toast): sie liegen
     // ueber dem Popover, und ihr Knopf muss tun, was er sagt. Ebenso
     // Klicks aus Code (`el.click()`), die niemand "daneben" gesetzt hat.
-    const inOtherLayer = typeof e.target?.closest === 'function' && Boolean(e.target.closest(
+    const inOtherLayer = typeof (e.target as Element | null)?.closest === 'function' && Boolean((e.target as Element).closest(
       '.modal-overlay, .toast-container, [role="dialog"], [role="alertdialog"]',
     ));
     if (popover.isConnected && e.isTrusted && !inOtherLayer) {
@@ -1012,10 +1133,10 @@ function openAsPopover(opts) {
 
   activePopover = {
     el: popover,
-    anchor: opts.anchor,
+    anchor: opts.anchor!,
     // Wie `openModal` den Ausloeser merkt - damit das Schliessen ihn auch nach
     // einem Neuaufbau wiederfindet (#1083).
-    merker: rememberFocus(opts.anchor),
+    merker: rememberFocus(opts.anchor!),
     onClose: opts.onClose,
     // Die Sheet-Praesentation erbt den Marker der Zurueck-Geste von modal.js;
     // das Popover ist der zweite Weg dieser API und braucht deshalb seinen
@@ -1043,7 +1164,7 @@ function openAsPopover(opts) {
     renderIcons(next);
     // Die Karte ist gewachsen oder geschrumpft; sonst hinge sie schief am Anker
     // oder ragte unten heraus.
-    positionPopover(popover, opts.anchor);
+    positionPopover(popover, opts.anchor!);
   };
 }
 
@@ -1066,8 +1187,8 @@ function openAsPopover(opts) {
  * man bearbeitet, wo man liest, und das Formular behaelt seine Fusszeile,
  * seinen Dirty-Check, seine Fokusfuehrung und den einen History-Marker.
  */
-function openInPane(opts, token) {
-  const pane = opts.pane;
+function openInPane(opts: DetailViewOptions, token: number): ApplySections {
+  const pane = opts.pane!;
   const close = () => {
     if (activeViewToken === token) activeViewToken = 0;
     opts.onClose?.();
@@ -1078,7 +1199,7 @@ function openInPane(opts, token) {
     id: 'detail-pane-edit',
     // Das Formular legt sich in diese Spalte (R19), statt als Fenster darueber.
     dock: true,
-    onClick: () => opts.edit.standalone(),
+    onClick: () => opts.edit!.standalone!(),
   } : null;
 
   const view = document.createElement('div');
@@ -1138,7 +1259,7 @@ function openInPane(opts, token) {
  *          Handle zum Nachreichen von Zeilen, die beim Öffnen noch nicht da
  *          waren. Siehe `update`.
  */
-export function openDetailView(opts = {}) {
+export function openDetailView(opts: DetailViewOptions = {}) {
   const usePane = Boolean(opts.pane);
   const usePopover = !usePane && window.innerWidth >= POPOVER_MIN_WIDTH && !!opts.anchor;
 
@@ -1172,7 +1293,7 @@ export function openDetailView(opts = {}) {
 
   const applySections = usePane
     ? openInPane(opts, token)
-    : (usePopover ? openAsPopover(opts, token) : openAsSheet(opts, token));
+    : (usePopover ? (openAsPopover as typeof openAsSheet)(opts, token) : openAsSheet(opts, token));
 
   return {
     isOpen: () => activeViewToken === token,
@@ -1191,7 +1312,7 @@ export function openDetailView(opts = {}) {
      *
      * @returns {boolean} ob die Aktualisierung angekommen ist
      */
-    update(sections) {
+    update(sections: DetailSection[]) {
       if (activeViewToken !== token) return false;
       applySections(sections);
       return true;
@@ -1230,12 +1351,12 @@ export function openDetailView(opts = {}) {
  * auf der sie stand, geht gleich weg.
  * @param {string} url  Ziel innerhalb der App (`/birthdays?open=4`)
  */
-export async function leaveDetailTo(url) {
+export async function leaveDetailTo(url: string) {
   await closeDetailView({ force: true, fokus: false });
   window.yuvomi?.navigate?.(url);
 }
 
-export function closeDetailView({ force = false, fokus = true } = {}) {
+export function closeDetailView({ force = false, fokus = true }: { force?: boolean; fokus?: boolean } = {}): Promise<unknown> {
   activeViewToken = 0;
   if (activePopover) {
     const { el, teardown, onClose, overlayToken, merker } = activePopover;
