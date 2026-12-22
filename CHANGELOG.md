@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A contact for a former household member can be removed from Contacts** (#3402). A
+  deactivated account is no longer a household member (#1381) - its mirrored contact card
+  deletes like any contact without a linked member now, in `DELETE /api/v1/contacts/:id`
+  and the bulk `DELETE /api/v1/contacts`. A contact for a current, active member is still
+  protected.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added
