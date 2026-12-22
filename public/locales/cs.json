@@ -6540,6 +6540,15 @@
         "putOutToday": "Vystavit dnes"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} chce uplatnit odměnu.",
+        "notifyWithdrawalRequest": "{{name}} chce vybrat kapesné.",
+        "notifyDepositRequest": "{{name}} chce vložit kapesné.",
+        "notifyRewardApproved": "{{name}}: tvoje odměna byla schválena.",
+        "notifyRewardRejected": "{{name}}: tvoje odměna byla zamítnuta.",
+        "notifyWithdrawalApproved": "{{name}}: tvůj výběr byl schválen.",
+        "notifyWithdrawalRejected": "{{name}}: tvůj výběr byl zamítnut.",
+        "notifyDepositApproved": "{{name}}: tvůj vklad byl schválen.",
+        "notifyDepositRejected": "{{name}}: tvůj vklad byl zamítnut.",
         "title": "Odměny",
         "tabPoints": "Body",
         "tabCatalog": "Odměny",

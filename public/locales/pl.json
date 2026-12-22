@@ -6681,6 +6681,15 @@
         "putOutToday": "Wystaw dziś"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} chce wymienić punkty na nagrodę.",
+        "notifyWithdrawalRequest": "{{name}} chce wypłacić kieszonkowe.",
+        "notifyDepositRequest": "{{name}} chce wpłacić kieszonkowe.",
+        "notifyRewardApproved": "{{name}}: Twoja nagroda została zatwierdzona.",
+        "notifyRewardRejected": "{{name}}: Twoja nagroda została odrzucona.",
+        "notifyWithdrawalApproved": "{{name}}: Twoja wypłata została zatwierdzona.",
+        "notifyWithdrawalRejected": "{{name}}: Twoja wypłata została odrzucona.",
+        "notifyDepositApproved": "{{name}}: Twoja wpłata została zatwierdzona.",
+        "notifyDepositRejected": "{{name}}: Twoja wpłata została odrzucona.",
         "title": "Nagrody",
         "tabPoints": "Punkty",
         "tabCatalog": "Nagrody",

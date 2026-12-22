@@ -17,7 +17,9 @@ import { syncAllCycleReminders } from './cycle-reminders.js';
 import { syncAllScheduleReminders } from './schedule-reminders.js';
 import { syncAllWasteReminders } from './waste-reminders.js';
 import { withoutModulesDeniedToRecipient, withoutSwitchedOffModules } from './reminder-origins.js';
-import { reminderTargetPublicSql, visibleWhere } from '../authorize/index.ts';
+import { actorForUser, authorize, reminderTargetPublicSql, visibleWhere } from '../authorize/index.ts';
+import { householdDisabledModules } from './household-modules.js';
+import { isHouseholdMember } from './household-members.js';
 import { withoutGoneEvents } from './reminder-deleted-occurrence.js';
 import { syncAllPreventionReminders } from './prevention-reminders.js';
 import { syncAllFastingReminders } from './fasting-reminders.js';
@@ -894,6 +896,39 @@ export async function processDueNotifications(activeDb, {
 
   if (counters.sent) log.info(`Sent ${counters.sent} notification target(s).`);
   return counters;
+}
+
+/**
+ * One message to one person, now and outside the reminder table (#1749): Web
+ * Push and the person's OWN channels - never one the household shares, the rest
+ * of the household must not learn of it (same rule as the medication
+ * scheduler, #2598).
+ *
+ * The recipient check is here, beside the send: a household member (no display,
+ * guest, staff or deactivated account) who may receive the module, in a
+ * household that has it switched on. It runs before the first `await`.
+ *
+ * Best effort and without retry: a failing target is logged and stops nothing.
+ *
+ * @param {any} activeDb
+ * @param {number} userId
+ * @param {{ module: string, payload: Record<string, string> }} message
+ */
+export async function sendPersonalNotice(activeDb, userId, { module, payload }) {
+  if (householdDisabledModules(activeDb).has(module)) return;
+  if (!isHouseholdMember(activeDb, userId)) return;
+  if (!authorize(actorForUser(activeDb, userId), 'receive', { module }).allowed) return;
+
+  const channels = createNotificationChannelStore({ db: activeDb })
+    .listEnabledChannelsForUser(userId)
+    .flatMap((channel) => (channel?.scope === 'user' ? [channel] : []));
+  const results = await Promise.allSettled([
+    (async () => defaultPushService.sendPushToUser(activeDb, userId, payload))(),
+    ...channels.map((channel) => sendToChannel({ db: activeDb, channel, payload, providers: defaultProviders })),
+  ]);
+  for (const result of results) {
+    if (result.status === 'rejected') log.warn(`Notice delivery failed (${payload.tag}):`, safeError(result.reason));
+  }
 }
 
 export const notificationService = createNotificationService();

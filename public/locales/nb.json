@@ -6387,6 +6387,15 @@
         "putOutToday": "Sett ut i dag"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} vil løse inn en belønning.",
+        "notifyWithdrawalRequest": "{{name}} vil ta ut lommepenger.",
+        "notifyDepositRequest": "{{name}} vil sette inn lommepenger.",
+        "notifyRewardApproved": "{{name}}: belønningen din ble godkjent.",
+        "notifyRewardRejected": "{{name}}: belønningen din ble avslått.",
+        "notifyWithdrawalApproved": "{{name}}: uttaket ditt ble godkjent.",
+        "notifyWithdrawalRejected": "{{name}}: uttaket ditt ble avslått.",
+        "notifyDepositApproved": "{{name}}: innskuddet ditt ble godkjent.",
+        "notifyDepositRejected": "{{name}}: innskuddet ditt ble avslått.",
         "title": "Belønninger",
         "tabPoints": "Poeng",
         "tabCatalog": "Belønninger",

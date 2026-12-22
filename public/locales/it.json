@@ -6387,6 +6387,15 @@
         "putOutToday": "Da esporre oggi"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} vuole riscattare un premio.",
+        "notifyWithdrawalRequest": "{{name}} vuole prelevare dalla paghetta.",
+        "notifyDepositRequest": "{{name}} vuole versare nella paghetta.",
+        "notifyRewardApproved": "{{name}}: il tuo premio è stato approvato.",
+        "notifyRewardRejected": "{{name}}: il tuo premio è stato rifiutato.",
+        "notifyWithdrawalApproved": "{{name}}: il tuo prelievo è stato approvato.",
+        "notifyWithdrawalRejected": "{{name}}: il tuo prelievo è stato rifiutato.",
+        "notifyDepositApproved": "{{name}}: il tuo versamento è stato approvato.",
+        "notifyDepositRejected": "{{name}}: il tuo versamento è stato rifiutato.",
         "title": "Ricompense",
         "tabPoints": "Punti",
         "tabCatalog": "Premi",

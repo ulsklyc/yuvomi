@@ -6387,6 +6387,15 @@
         "putOutToday": "Taruh di luar hari ini"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} ingin menukarkan hadiah.",
+        "notifyWithdrawalRequest": "{{name}} ingin menarik uang saku.",
+        "notifyDepositRequest": "{{name}} ingin menyetor uang saku.",
+        "notifyRewardApproved": "{{name}}: hadiahmu disetujui.",
+        "notifyRewardRejected": "{{name}}: hadiahmu ditolak.",
+        "notifyWithdrawalApproved": "{{name}}: penarikanmu disetujui.",
+        "notifyWithdrawalRejected": "{{name}}: penarikanmu ditolak.",
+        "notifyDepositApproved": "{{name}}: setoranmu disetujui.",
+        "notifyDepositRejected": "{{name}}: setoranmu ditolak.",
         "title": "Hadiah",
         "tabPoints": "Poin",
         "tabCatalog": "Hadiah",

@@ -6387,6 +6387,15 @@
         "putOutToday": "आज बाहर रखें"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} एक इनाम रिडीम करना चाहते हैं।",
+        "notifyWithdrawalRequest": "{{name}} जेब खर्च निकालना चाहते हैं।",
+        "notifyDepositRequest": "{{name}} जेब खर्च जमा करना चाहते हैं।",
+        "notifyRewardApproved": "{{name}}: आपका इनाम स्वीकृत हो गया।",
+        "notifyRewardRejected": "{{name}}: आपका इनाम अस्वीकृत हो गया।",
+        "notifyWithdrawalApproved": "{{name}}: आपकी निकासी स्वीकृत हो गई।",
+        "notifyWithdrawalRejected": "{{name}}: आपकी निकासी अस्वीकृत हो गई।",
+        "notifyDepositApproved": "{{name}}: आपकी जमा राशि स्वीकृत हो गई।",
+        "notifyDepositRejected": "{{name}}: आपकी जमा राशि अस्वीकृत हो गई।",
         "title": "पुरस्कार",
         "tabPoints": "अंक",
         "tabCatalog": "इनाम",

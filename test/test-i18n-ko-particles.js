@@ -554,6 +554,10 @@ const DYNAMIC_KEY_SITES = {
   // reminderPayload(): `translate(locale, origin.titleKey)` - die Titel der
   // Herkunftstabelle REMINDER_ORIGINS, importiert statt aus dem Text geschnitten.
   'services/notifications.js|origin.titleKey': () => Object.values(REMINDER_ORIGINS).map((o) => o.titleKey),
+  // #1749: reward-notices.js, payloadFor() - je Art der Anfrage die Anfrage und
+  // die zwei Ausgaenge.
+  'services/reward-notices.js|key': () => ['Reward', 'Withdrawal', 'Deposit']
+    .flatMap((kind) => ['Request', 'Approved', 'Rejected'].map((what) => `rewards.notify${kind}${what}`)),
 };
 
 function serverSourceFiles(dir = SERVER_DIR, out = []) {

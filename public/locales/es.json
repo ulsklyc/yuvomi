@@ -6387,6 +6387,15 @@
         "putOutToday": "Sacar hoy"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} quiere canjear una recompensa.",
+        "notifyWithdrawalRequest": "{{name}} quiere retirar dinero de la paga.",
+        "notifyDepositRequest": "{{name}} quiere ingresar dinero en la paga.",
+        "notifyRewardApproved": "{{name}}: tu recompensa se ha aprobado.",
+        "notifyRewardRejected": "{{name}}: tu recompensa se ha rechazado.",
+        "notifyWithdrawalApproved": "{{name}}: tu retirada se ha aprobado.",
+        "notifyWithdrawalRejected": "{{name}}: tu retirada se ha rechazado.",
+        "notifyDepositApproved": "{{name}}: tu ingreso se ha aprobado.",
+        "notifyDepositRejected": "{{name}}: tu ingreso se ha rechazado.",
         "title": "Recompensas",
         "tabPoints": "Puntos",
         "tabCatalog": "Premios",

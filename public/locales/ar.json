@@ -6829,6 +6829,15 @@
         "putOutToday": "أخرِجها اليوم"
     },
     "rewards": {
+        "notifyRewardRequest": "يريد {{name}} استبدال جائزة.",
+        "notifyWithdrawalRequest": "يريد {{name}} سحب مصروف.",
+        "notifyDepositRequest": "يريد {{name}} إيداع مصروف.",
+        "notifyRewardApproved": "{{name}}: تمت الموافقة على جائزتك.",
+        "notifyRewardRejected": "{{name}}: تم رفض جائزتك.",
+        "notifyWithdrawalApproved": "{{name}}: تمت الموافقة على طلب السحب.",
+        "notifyWithdrawalRejected": "{{name}}: تم رفض طلب السحب.",
+        "notifyDepositApproved": "{{name}}: تمت الموافقة على طلب الإيداع.",
+        "notifyDepositRejected": "{{name}}: تم رفض طلب الإيداع.",
         "title": "المكافآت",
         "tabPoints": "النقاط",
         "tabCatalog": "الجوائز",

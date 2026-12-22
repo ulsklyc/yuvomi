@@ -6387,6 +6387,15 @@
         "putOutToday": "Pôr na rua hoje"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} quer resgatar uma recompensa.",
+        "notifyWithdrawalRequest": "{{name}} quer levantar dinheiro da mesada.",
+        "notifyDepositRequest": "{{name}} quer depositar dinheiro na mesada.",
+        "notifyRewardApproved": "{{name}}: a tua recompensa foi aprovada.",
+        "notifyRewardRejected": "{{name}}: a tua recompensa foi recusada.",
+        "notifyWithdrawalApproved": "{{name}}: o teu levantamento foi aprovado.",
+        "notifyWithdrawalRejected": "{{name}}: o teu levantamento foi recusado.",
+        "notifyDepositApproved": "{{name}}: o teu depósito foi aprovado.",
+        "notifyDepositRejected": "{{name}}: o teu depósito foi recusado.",
         "title": "Recompensas",
         "tabPoints": "Pontos",
         "tabCatalog": "Prêmios",

@@ -6387,6 +6387,15 @@
         "putOutToday": "À sortir aujourd’hui"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} souhaite échanger une récompense.",
+        "notifyWithdrawalRequest": "{{name}} souhaite retirer de l’argent de poche.",
+        "notifyDepositRequest": "{{name}} souhaite déposer de l’argent de poche.",
+        "notifyRewardApproved": "{{name}} : ta récompense a été approuvée.",
+        "notifyRewardRejected": "{{name}} : ta récompense a été refusée.",
+        "notifyWithdrawalApproved": "{{name}} : ton retrait a été approuvé.",
+        "notifyWithdrawalRejected": "{{name}} : ton retrait a été refusé.",
+        "notifyDepositApproved": "{{name}} : ton dépôt a été approuvé.",
+        "notifyDepositRejected": "{{name}} : ton dépôt a été refusé.",
         "title": "Récompenses",
         "tabPoints": "Points",
         "tabCatalog": "Récompenses",

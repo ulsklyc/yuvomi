@@ -6681,6 +6681,15 @@
         "putOutToday": "Виставити сьогодні"
     },
     "rewards": {
+        "notifyRewardRequest": "{{name}} хоче обміняти бали на нагороду.",
+        "notifyWithdrawalRequest": "{{name}} хоче зняти кишенькові гроші.",
+        "notifyDepositRequest": "{{name}} хоче внести кишенькові гроші.",
+        "notifyRewardApproved": "{{name}}: твою нагороду схвалено.",
+        "notifyRewardRejected": "{{name}}: твою нагороду відхилено.",
+        "notifyWithdrawalApproved": "{{name}}: твоє зняття схвалено.",
+        "notifyWithdrawalRejected": "{{name}}: твоє зняття відхилено.",
+        "notifyDepositApproved": "{{name}}: твоє внесення схвалено.",
+        "notifyDepositRejected": "{{name}}: твоє внесення відхилено.",
         "title": "Нагороди",
         "tabPoints": "Бали",
         "tabCatalog": "Нагороди",

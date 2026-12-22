@@ -17,6 +17,7 @@ import {
   parseMoneyAmount, postMoney, readOptionalText, readPlanInput, resolveMoneyCurrency, savePlan,
 } from '../services/reward-money.js';
 import { minorUnit } from '../services/split-expenses.js';
+import { notifyRewardDecision, notifyRewardRequest } from '../services/reward-notices.js';
 import { isHouseholdMember } from '../services/household-members.js';
 import { householdMemberSql, memberOrderSql, memberPositionSql, newNonMembers, nonMemberMessage } from '../services/household-members.js';
 import { isAdminRequest, refuseAdmin, requireAdmin } from '../middleware/require-admin.js';
@@ -512,6 +513,7 @@ router.post('/redemptions', validateRequest(), (req, res) => {
   }
 
   const row = d.prepare('SELECT * FROM reward_redemptions WHERE id = ?').get(ausgang.id);
+  notifyRewardRequest(d, row, me);
   res.status(201).json({ data: row });
 });
 
@@ -580,6 +582,7 @@ function fileMoneyRequest(req, res, d, me) {
     return res.status(400).json({ error: 'Insufficient funds.', code: 400, reason: 'insufficient_funds' });
   }
   const row = d.prepare('SELECT * FROM reward_redemptions WHERE id = ?').get(out.id);
+  notifyRewardRequest(d, row, me);
   return res.status(201).json({ data: row });
 }
 
@@ -628,6 +631,7 @@ function decideMoneyRequest(res, d, row, action, me) {
     return null;
   });
   const updated = d.prepare('SELECT * FROM reward_redemptions WHERE id = ?').get(row.id);
+  notifyRewardDecision(d, updated, me);
   if (refused === 'insufficient_funds') {
     return res.status(409).json({
       error: 'The balance no longer covers this withdrawal; the request stays open.',
@@ -797,6 +801,7 @@ router.patch('/redemptions/:id', validateRequest(), (req, res) => {
   });
 
   const updated = d.prepare('SELECT * FROM reward_redemptions WHERE id = ?').get(row.id);
+  notifyRewardDecision(d, updated, me);
   if (vergriffen) {
     return res.status(409).json({
       error: 'No units of this reward are left; the request was rejected and the points returned.',
