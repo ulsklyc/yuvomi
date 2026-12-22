@@ -500,8 +500,7 @@ describe('CardDAV Sync Service', () => {
         username TEXT NOT NULL,
         display_name TEXT,
         avatar_color TEXT,
-        avatar_data  TEXT,
-        deactivated_at TEXT
+        avatar_data  TEXT
       );
 
       CREATE TABLE contacts (
@@ -2626,7 +2625,8 @@ describe('Contacts API - Multi-Value Fields', () => {
         username TEXT NOT NULL,
         display_name TEXT,
         avatar_color TEXT,
-        avatar_data  TEXT
+        avatar_data  TEXT,
+        deactivated_at TEXT
       );
 
       CREATE TABLE contacts (
