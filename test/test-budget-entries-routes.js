@@ -2605,3 +2605,99 @@ test('#3489: ein Neubeginn ueber PUT /:id/series mit Enddatum loescht keine best
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(db.prepare('SELECT amount FROM budget_entries WHERE id = ?').get(ahead.id)?.amount, -77);
 });
+
+// ── #3489: die Bestaetigung ist gespeichert, nicht erschlossen ───────────────────
+const series3489Off = async (/** @type {string} */ path, /** @type {number} */ anchor, /** @type {object} */ body) => {
+  const r = await call('PUT', `/${anchor}${path}`, { body });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+};
+
+for (const [route, path] of [['PUT /:id/series', '/series'], ['PUT /:id', '']]) {
+  test(`#3489: ${route}: Bestaetigung aus, dann ein Ende davor - die bestaetigte Zahlung bleibt`, async () => {
+    const { anchor, march } = await series3489(`off-end${path}`);
+    await confirm3489(march, { amount: 77 });
+    await series3489Off(path, anchor, { recurrence_confirm: 0 });
+    await series3489Off(path, anchor, { end_date: '2090-02-15' });
+    assert.deepEqual(month3489(anchor), ['2090-03-01 -77 gebucht']);
+  });
+
+  test(`#3489: ${route}: Bestaetigung aus und wieder ein laesst die bestaetigte Zahlung gebucht`, async () => {
+    const { anchor, march } = await series3489(`off-on${path}`);
+    await open3489('2090-04');
+    await confirm3489(march, { amount: 77 });
+    await series3489Off(path, anchor, { recurrence_confirm: 0 });
+    await series3489Off(path, anchor, { recurrence_confirm: 1 });
+    assert.deepEqual(month3489(anchor), ['2090-03-01 -77 gebucht']);
+    assert.deepEqual(month3489(anchor, '2090-04'), ['2090-04-01 -40 offen'], 'nur Unbestaetigtes wartet wieder');
+  });
+
+  test(`#3489: ${route}: nach dem Ausschalten loescht auch ein neuer Rhythmus die Zahlung nicht`, async () => {
+    const { anchor, march } = await series3489(`off-rhythm${path}`);
+    await confirm3489(march, { amount: 77 });
+    await series3489Off(path, anchor, { recurrence_confirm: 0 });
+    await series3489Off(path, anchor, { recurrence_interval_count: 2 });
+    assert.equal(on3489(anchor, '2090-03-01')?.id, march);
+    assert.equal(on3489(anchor, '2090-03-01').amount, -77);
+  });
+
+  test(`#3489: ${route}: eine zurueckgenommene Bestaetigung schuetzt nicht mehr`, async () => {
+    const { anchor, march } = await series3489(`taken-back${path}`);
+    await confirm3489(march, { amount: 77 });
+    assert.equal((await call('PUT', `/${march}`, { body: { is_pending: 1 } })).status, 200);
+    await series3489Off(path, anchor, { recurrence_confirm: 0 });
+    await series3489Off(path, anchor, { end_date: '2090-02-15' });
+    assert.deepEqual(month3489(anchor), []);
+  });
+}
+
+test('#3489: wer die Buchung im Dialog selbst als gebucht speichert, hat sie bestaetigt', async () => {
+  const { anchor, march } = await series3489('booked-by-edit');
+  assert.equal((await call('PUT', `/${march}`, { body: { is_pending: 0 } })).status, 200);
+  await series3489Off('/series', anchor, { recurrence_confirm: 0 });
+  await series3489Off('/series', anchor, { end_date: '2090-02-15' });
+  assert.deepEqual(month3489(anchor), ['2090-03-01 -40 gebucht']);
+});
+
+test('#3489: eine Werteaenderung nach dem Ausschalten ueberschreibt die bestaetigte Zahlung nicht', async () => {
+  const { anchor, march } = await series3489('off-values');
+  await confirm3489(march, { amount: 77 });
+  await series3489Off('/series', anchor, { recurrence_confirm: 0 });
+  await series3489Off('/series', anchor, { amount: -50 });
+  assert.deepEqual(month3489(anchor), ['2090-03-01 -77 gebucht']);
+});
+
+test('#3489: die Bestaetigung steht in keiner Antwort', async () => {
+  const { anchor, march } = await series3489('hidden-flag');
+  const confirmed = await call('PATCH', `/${march}/confirm`, { body: {} });
+  const list = await call('GET', '/?month=2090-03');
+  const search = await call('GET', '/?q=hidden-flag');
+  const series = await call('PUT', `/${anchor}/series`, { body: { title: 'hidden-flag' } });
+  for (const row of [confirmed.body.data, series.body.data, ...list.body.data, ...search.body.data]) {
+    assert.equal('is_confirmed' in row, false);
+  }
+});
+
+test('#3489: Bestand von vorher gilt nicht als bestaetigt, nur weil er gebucht ist', async () => {
+  const { anchor, march } = await series3489('legacy');
+  db.prepare('UPDATE budget_entries SET is_pending = 0 WHERE id = ?').run(march);
+  await series3489Off('/series', anchor, { recurrence_confirm: 0 });
+  await series3489Off('/series', anchor, { end_date: '2090-02-15' });
+  assert.deepEqual(month3489(anchor), []);
+});
+
+test('#3489: die Bestaetigung uebersteht eine spaetere Korrektur von Betrag und Datum', async () => {
+  const { anchor, march } = await series3489('corrected');
+  await confirm3489(march, { amount: 77 });
+  assert.equal((await call('PUT', `/${march}`, { body: { amount: -78, date: '2090-03-09' } })).status, 200);
+  await series3489Off('/series', anchor, { recurrence_confirm: 0 });
+  await series3489Off('/series', anchor, { end_date: '2090-02-15' });
+  assert.deepEqual(month3489(anchor), ['2090-03-09 -78 gebucht']);
+});
+
+test('#3489: nach dem Ausschalten behaelt die bestaetigte Zahlung ihre Zustaendigen', async () => {
+  const { anchor, march } = await series3489('off-responsible');
+  await confirm3489(march, { amount: 77 });
+  await series3489Off('/series', anchor, { recurrence_confirm: 0 });
+  await series3489Off('/series', anchor, { responsible_user_ids: [A] });
+  assert.deepEqual(db.prepare('SELECT user_id FROM budget_entry_responsibles WHERE entry_id = ?').all(march), []);
+});

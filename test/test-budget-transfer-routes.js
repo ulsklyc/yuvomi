@@ -539,3 +539,48 @@ test('#3489: a moved, still expected transfer survives a new rhythm with both ha
   assert.equal(row(series.out.id)?.date, '2045-02-14');
   assertPair(row(series.out.id), row(series.into.id));
 });
+
+test('#3489: switching confirmation off and on keeps a confirmed transfer booked, with its amount', async () => {
+  const series = await confirmedTransferSeries();
+  assert.equal((await call('PATCH', `/${series.out.id}/confirm`, { amount: 75 })).status, 200);
+  for (const recurrence_confirm of [false, true]) {
+    const res = await call('PUT', `/transfers/${series.anchor.id}/series`, { recurrence_confirm });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal('is_confirmed' in res.body.data, false);
+    assert.equal('is_confirmed' in res.body.data.series, false);
+  }
+  assertPair(row(series.out.id), row(series.into.id));
+  assert.deepEqual([row(series.out.id).amount, row(series.out.id).is_pending], [-75, 0]);
+});
+
+test('#3489: a transfer confirmation taken back through PUT /transfers/:id no longer protects the pair', async () => {
+  const series = await confirmedTransferSeries();
+  assert.equal((await call('PATCH', `/${series.out.id}/confirm`, {})).status, 200);
+  assert.equal((await call('PUT', `/transfers/${series.out.id}`, { is_pending: true })).status, 200);
+  const res = await call('PUT', `/transfers/${series.anchor.id}/series`, { recurrence_interval: 'yearly' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(row(series.out.id), undefined);
+});
+
+for (const side of /** @type {const} */ (['out', 'into'])) {
+  test(`#3489: a transfer confirmed on its ${side} leg keeps both halves after confirmation is off and the rhythm changes`, async () => {
+    const series = await confirmedTransferSeries();
+    assert.equal((await call('PATCH', `/${series[side].id}/confirm`, { amount: 75 })).status, 200);
+    for (const body of [{ recurrence_confirm: false }, { recurrence_interval: 'yearly' }]) {
+      const res = await call('PUT', `/transfers/${series.anchor.id}/series`, body);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+    }
+    assertPair(row(series.out.id), row(series.into.id));
+    assert.equal(row(series.out.id).amount, -75);
+  });
+}
+
+test('#3489: a transfer marked as booked through PUT /transfers/:id counts as confirmed', async () => {
+  const series = await confirmedTransferSeries();
+  assert.equal((await call('PUT', `/transfers/${series.out.id}`, { is_pending: false })).status, 200);
+  for (const body of [{ recurrence_confirm: false }, { recurrence_interval: 'yearly' }]) {
+    const res = await call('PUT', `/transfers/${series.anchor.id}/series`, body);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+  }
+  assert.ok(row(series.out.id) && row(series.into.id));
+});

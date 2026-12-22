@@ -593,7 +593,7 @@ function applySeriesConfirm(database, anchor, confirm) {
   if (confirm === anchor.recurrence_confirm) return;
   database.prepare(`
     UPDATE budget_entries SET is_pending = ?
-     WHERE recurrence_parent_id = ? AND date >= ? AND (is_pending = 1 OR ? = 0)
+     WHERE recurrence_parent_id = ? AND date >= ? AND is_confirmed = 0 AND (is_pending = 1 OR ? = 0)
   `).run(confirm, anchor.id, todayKey(database), anchor.recurrence_confirm);
 }
 
@@ -606,10 +606,10 @@ function applySeriesConfirm(database, anchor, confirm) {
  * @returns {Set<number>}
  */
 function confirmedOccurrenceIds(database, anchor) {
-  if (!anchor.recurrence_confirm) return new Set();
   return new Set(database.prepare(
-    `SELECT e.id FROM budget_entries e WHERE e.recurrence_parent_id = ? AND e.date >= ?${bookedOnly('e')}`
-  ).pluck().all(anchor.id, todayKey(database)));
+    `SELECT e.id FROM budget_entries e WHERE e.recurrence_parent_id = ? AND e.date >= ?
+       AND (e.is_confirmed = 1 OR (? = 1${bookedOnly('e')}))`
+  ).pluck().all(anchor.id, todayKey(database), anchor.recurrence_confirm));
 }
 
 /**
@@ -652,7 +652,7 @@ function applySeriesEnd(database, anchorId, endDate, confirmed = false) {
   if (!changes || !endDate) return;
   database.prepare(`
     DELETE FROM budget_entries
-     WHERE recurrence_parent_id = ? AND date > ? AND (is_pending = 1 OR (date >= ? AND ? = 0
+     WHERE recurrence_parent_id = ? AND date > ? AND is_confirmed = 0 AND (is_pending = 1 OR (date >= ? AND ? = 0
        AND NOT EXISTS (SELECT 1 FROM budget_entries a WHERE a.id = ? AND a.recurrence_confirm = 1)))
   `).run(anchorId, endDate, todayKey(database), confirmed ? 1 : 0, anchorId);
 }
@@ -989,7 +989,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
           subcategory = ?,
           is_pending  = ?,
           account_id  = CASE WHEN ? = 1 THEN ? ELSE account_id END
-        WHERE recurrence_parent_id = ? AND date >= ? AND (is_pending = 1 OR ? = 0)
+        WHERE recurrence_parent_id = ? AND date >= ? AND is_confirmed = 0 AND (is_pending = 1 OR ? = 0)
       `).run(finalTitle, storeAmount, finalCategory, finalSubcat,
              finalConfirm ? 1 : 0,
              accountProvided ? 1 : 0, finalVirtual ? null : accountValue,
@@ -1297,6 +1297,7 @@ router.put('/:id', validateRequest(), (req, res) => {
             recurrence_virtual     = ?,
             recurrence_confirm     = ?,
             is_pending             = ?,
+            is_confirmed           = CASE WHEN ? = 1 THEN 0 ELSE MAX(is_confirmed, is_pending) END,
             recurrence_full_amount = ?,
             visibility             = COALESCE(?, visibility),
             account_id             = CASE WHEN ? = 1 THEN ? ELSE account_id END
@@ -1313,7 +1314,7 @@ router.put('/:id', validateRequest(), (req, res) => {
         finalCount,
         finalVirtual,
         finalConfirm,
-        finalPending,
+        finalPending, finalPending,
         nextFull,
         nextVisibility,
         accountProvided ? 1 : 0,
@@ -1421,9 +1422,10 @@ router.patch('/:id/confirm', validateRequest(), (req, res) => {
   keepDueDayOccupied(db.get(), entry, req.body.date);
   db.get().prepare(`
     UPDATE budget_entries
-       SET is_pending = 0,
-           amount     = ?,
-           date       = COALESCE(?, date)
+       SET is_pending   = 0,
+           is_confirmed = 1,
+           amount       = ?,
+           date         = COALESCE(?, date)
      WHERE id = ?
   `).run(nextAmount, req.body.date ?? null, id);
   if (entry.transfer_entry_id) {

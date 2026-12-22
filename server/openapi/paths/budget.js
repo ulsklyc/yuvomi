@@ -129,7 +129,7 @@ const ENTRY_FIELDS = {
     type: ['string', 'null'],
     pattern: OPTIONAL_DATE_PATTERN,
     'x-reason': { pattern: 'entry_end_date_invalid' },
-    description: 'Recurring entries only: the last date (`YYYY-MM-DD`) the series may generate an occurrence, for the whole series also on `PUT /budget/{id}` of its first entry. `null` or empty clears it; anything that is not a date is refused with `entry_end_date_invalid`. Setting it removes later occurrences that are pending or lie today or later; booked entries before today stay, and so do confirmed ones while the series waits for confirmation (`recurrence_confirm`). A date before the start of the series is refused with `series_end_before_start`. Ignored on a single entry and on transfers.',
+    description: 'Recurring entries only: the last date (`YYYY-MM-DD`) the series may generate an occurrence, for the whole series also on `PUT /budget/{id}` of its first entry. `null` or empty clears it; anything that is not a date is refused with `entry_end_date_invalid`. Setting it removes later occurrences that are pending or lie today or later; booked entries before today stay, and so do confirmed ones, also after confirmation (`recurrence_confirm`) is switched off. A date before the start of the series is refused with `series_end_before_start`. Ignored on a single entry and on transfers.',
   },
   is_pending: { ...FLAG, description: 'A single entry waits for confirmation (PATCH /budget/{id}/confirm) and counts in no total until then. Ignored on a series anchor and on a loan repayment; a series sets it on its instances through `recurrence_confirm`.' },
   account_id: { ...ROW_ID_OR_NULL, description: '`null` books the entry without an account.' },

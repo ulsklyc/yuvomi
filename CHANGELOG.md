@@ -187,6 +187,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stay, and other new expected entries of that period count only once you confirm them. An
   entry you moved to another date also stays when the rhythm changes. A second entry that
   already appeared is not removed automatically: delete it once.
+  A confirmation is now stored, so switching the confirmation of a series off (and on again)
+  keeps the entries you confirmed, with their amount, and a later end date or new rhythm does
+  not remove them. Confirmations made before this update cannot be told apart once the switch
+  is off.
 - **Restarting an ended budget series no longer adds entries to past months** (#3493). When
   you switched "Recurring" on again at the first entry, for example with a weekly rhythm,
   closed months filled up with new entries that counted in their totals and in the account

@@ -1332,10 +1332,10 @@ export function responsibleNonMembers(database, entryId, rawUserIds, { series = 
   return newNonMembers(database, ids, { stored });
 }
 
-/** Das JSON aus RESPONSIBLE_USERS_SQL in ein Array wandeln. */
+/** Das JSON aus RESPONSIBLE_USERS_SQL in ein Array wandeln; `is_confirmed` bleibt intern (#3489). */
 export function withResponsibles(row) {
   if (!row) return row;
-  const { responsible_users_json, ...rest } = row;
+  const { responsible_users_json, is_confirmed: _internal, ...rest } = row;
   let parsed = [];
   try { parsed = responsible_users_json ? JSON.parse(responsible_users_json) : []; } catch { parsed = []; }
   return { ...rest, responsible_users: parsed };

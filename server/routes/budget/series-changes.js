@@ -59,8 +59,10 @@ export function movedOccurrenceIds(database, anchorId) {
 
 /**
  * Raeumt die Vorkommen einer Serie ab `from` ab, die das neue Raster ersetzt.
- * In einer Serie mit Bestaetigung heisst "nicht ausstehend" bestaetigt: eine
- * Zahlung, die nie weggeworfen wird (#1742, #3489). Verlegte bleiben auch.
+ * Bestaetigte (`is_confirmed`) sind Zahlungen und werden nie weggeworfen, auch
+ * ohne den Schalter. In einer Serie mit Bestaetigung zaehlt "nicht ausstehend"
+ * genauso: Bestand von vorher traegt die Spalte nicht (#1742, #3489).
+ * Verlegte bleiben auch.
  * @param {any} database
  * @param {any} anchor  der Anker VOR der Aenderung
  * @param {string | null} from  YYYY-MM-DD; null nur ohne Rasteraenderung
@@ -69,7 +71,7 @@ export function movedOccurrenceIds(database, anchorId) {
 export function deleteOpenOccurrences(database, anchor, from, moved = new Set()) {
   const ids = database.prepare(`
     SELECT id FROM budget_entries
-     WHERE recurrence_parent_id = ? AND date >= ? AND (is_pending = 1 OR ? = 0)
+     WHERE recurrence_parent_id = ? AND date >= ? AND is_confirmed = 0 AND (is_pending = 1 OR ? = 0)
   `).pluck().all(anchor.id, from, anchor.recurrence_confirm);
   const remove = database.prepare('DELETE FROM budget_entries WHERE id = ?');
   for (const id of ids) if (!moved.has(id)) remove.run(id);

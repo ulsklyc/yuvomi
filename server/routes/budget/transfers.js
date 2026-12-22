@@ -39,11 +39,13 @@ function transferSeries(entry) {
     base: { ...anchor, ...definition, date: definition.start_date },
     other: { ...partner, ...otherDefinition, date: otherDefinition.start_date } };
 }
+/** `is_confirmed` ist Buchfuehrung des Servers und steht in keiner Antwort (#3489). */
+const withoutConfirmation = (/** @type {any} */ { is_confirmed: _internal, ...row }) => row;
 function response(entry) {
   const partner = transferPair(db.get(), entry);
   const current = transferSeries(entry);
-  return { ...entry, from_account_id: entry.account_id, to_account_id: partner.account_id,
-    ...(current ? { series: { ...current.base, from_account_id: current.base.account_id, to_account_id: current.other.account_id } } : {}) };
+  return { ...withoutConfirmation(entry), from_account_id: entry.account_id, to_account_id: partner.account_id,
+    ...(current ? { series: { ...withoutConfirmation(current.base), from_account_id: current.base.account_id, to_account_id: current.other.account_id } } : {}) };
 }
 function values(req, base = null, currentPartner = null) {
   const body = req.body;
@@ -137,6 +139,9 @@ router.put('/transfers/:id', validateRequest(), (req, res) => {
   }
   withTx(db.get(), () => {
     keepDueDayOccupied(db.get(), entry, v.date);
+    // Hier sagt die Anfrage selbst, ob gebucht ist: vor writeBooking(), das spiegelt.
+    db.get().prepare('UPDATE budget_entries SET is_confirmed = CASE WHEN ? = 1 THEN 0 ELSE MAX(is_confirmed, is_pending) END WHERE id = ?')
+      .run(v.is_pending, entry.id);
     writeBooking(entry, v);
   });
   res.json({ data: response(load(entry.id)) });
@@ -170,7 +175,8 @@ router.put('/transfers/:id/series', validateRequest(), (req, res) => {
       db.get().prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id IN (?, ?)').run(cutoff, anchor.id, partner.id);
       if (anchor.date < cutoff && v.date >= cutoff) materializeSeriesStart(db.get(), anchor.id);
     } else {
-      const future = db.get().prepare('SELECT * FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?').all(anchor.id, cutoff);
+      const future = db.get().prepare('SELECT * FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ? AND is_confirmed = 0')
+        .all(anchor.id, cutoff);
       for (const row of future) {
         writeBooking(row, { ...v, date: row.date });
         db.get().prepare('UPDATE budget_entries SET is_pending = ? WHERE id IN (?, ?)').run(v.recurrence_confirm, row.id, row.transfer_entry_id);
