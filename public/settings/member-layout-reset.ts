@@ -4,6 +4,7 @@ import { confirmModal } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
 import { setHiddenModules, setModuleOrder, setMobileNavOrder } from '/shell/modules.ts';
+import { resetPreferencesCache } from '/settings/preferences-cache.ts';
 
 interface MemberRow {
   id: number;
@@ -38,6 +39,8 @@ export function bindResetLayoutButtons(container: ParentNode, currentUser: { id?
       try {
         await api.post(`/preferences/users/${id}/reset-layout`);
         if (currentUser?.id === id) {
+          // The settings cache would redraw the old layout, and the next save there would store it again.
+          resetPreferencesCache();
           setHiddenModules([]);
           setModuleOrder([]);
           setMobileNavOrder([]);

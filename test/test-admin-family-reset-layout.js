@@ -7,7 +7,8 @@
  *            - cancelling makes no API call and shows no toast;
  *            - confirming posts to /preferences/users/:id/reset-layout and shows a success toast;
  *            - resetting the admin's own layout updates live shell navigation state;
- *            - API failure shows a danger toast with the error sentence.
+ *            - API failure shows a danger toast with the error sentence;
+ *            - resetting the own layout drops the settings preferences cache, any other outcome keeps it.
  * Run: npm run test:admin-family-reset-layout
  */
 
@@ -15,6 +16,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { __test: family } = await import('../public/settings/pages/admin-family.js');
+const { getPreferences, resetPreferencesCache } = await import('../public/settings/preferences-cache.ts');
 
 /** @type {any} */
 const g = globalThis;
@@ -197,4 +199,57 @@ test('shows danger toast on API error', async () => {
     delete g.__confirmModal;
     delete g.__apiStub;
   }
+});
+
+/**
+ * The settings cache outlives a sheet change: a Navigation sheet opened after an own reset must not
+ * draw (and then save back) the old layout. Counts the GET requests behind getPreferences().
+ */
+/** @param {{ id: number, fails?: boolean }} options */
+async function resetWithLoadedPreferences({ id, fails = false }) {
+  const old = { module_order: ['tasks', 'calendar'], hidden_modules: ['budget'] };
+  const fresh = { module_order: [], hidden_modules: [] };
+  let stored = old;
+  let reads = 0;
+  g.__confirmModal = async () => true;
+  g.__apiStub = {
+    get: async () => { reads += 1; return { data: stored }; },
+    post: async () => {
+      if (fails) throw new Error('Network error');
+      if (id === 1) stored = fresh;
+      return { data: {} };
+    },
+  };
+  g.window = { ...g.window, yuvomi: { showToast() {}, setHiddenModules() {}, setModuleOrder() {}, setMobileNavOrder() {} } };
+
+  try {
+    resetPreferencesCache();
+    assert.deepEqual(await getPreferences(), old);
+    const buttons = [fakeButton({ resetLayout: String(id), name: 'Someone' })];
+    family.bindResetLayoutButtons(/** @type {any} */ (fakeContainer(buttons)), { id: 1, role: 'admin' });
+    await buttons[0].click();
+    return { preferences: await getPreferences(), reads, old, fresh };
+  } finally {
+    resetPreferencesCache();
+    delete g.__confirmModal;
+    delete g.__apiStub;
+  }
+}
+
+test('resetting the own layout drops the settings cache, the next read is a new request', async () => {
+  const { preferences, reads, fresh } = await resetWithLoadedPreferences({ id: 1 });
+  assert.equal(reads, 2);
+  assert.deepEqual(preferences, fresh);
+});
+
+test('resetting another member keeps the settings cache', async () => {
+  const { preferences, reads, old } = await resetWithLoadedPreferences({ id: 2 });
+  assert.equal(reads, 1);
+  assert.deepEqual(preferences, old);
+});
+
+test('a failed reset of the own layout keeps the settings cache', async () => {
+  const { preferences, reads, old } = await resetWithLoadedPreferences({ id: 1, fails: true });
+  assert.equal(reads, 1);
+  assert.deepEqual(preferences, old);
 });
