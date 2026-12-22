@@ -7,7 +7,7 @@ import { CATEGORY_SERIES_COLORS, CATEGORY_OTHER_COLOR, categoryColorIndex, categ
 import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
 import { dateRangeText, dateText } from '/utils/date-format.ts';
-import { renderSkeletonChart } from '/utils/skeleton.js';
+import { renderSkeletonChart } from '/utils/skeleton.ts';
 import { growBars, drawChartOnce } from '/utils/ux.js';
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.ts';
 import { CHART, chartX, chartY, chartGridMarkup, chartXLabelsMarkup, calmDomain } from '/utils/chart.ts';

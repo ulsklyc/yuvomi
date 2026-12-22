@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { maxUploadBytes } from '/utils/upload-limit.js';
+import { maxUploadBytes } from '/utils/upload-limit.ts';
 import { applyPendingFolderDeleteOverlay } from '/utils/document-folder-delete.ts';
 import {
   applyLatestMembersResponse,

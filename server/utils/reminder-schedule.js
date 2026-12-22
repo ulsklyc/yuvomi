@@ -13,7 +13,7 @@
  * "reminderDateForWarranty" sagt am Gegenstand mehr als der generische Name.
  *
  * KEIN ZEITZONEN-SUFFIX am Ergebnis, bewusst: `reminders.remind_at` wird im
- * ganzen Baum als naiv-UTC gelesen (siehe public/utils/reminder-offset.js).
+ * ganzen Baum als naiv-UTC gelesen (siehe public/utils/reminder-offset.ts).
  * Ein 'Z' hier wäre kein Detail, sondern ein zweiter Offset obendrauf.
  */
 

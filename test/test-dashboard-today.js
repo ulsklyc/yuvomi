@@ -2368,7 +2368,7 @@ test('D6: der Telefon-Fit rechnet die Ueberschrift mit, sobald der Deckel ueber 
 // Vergangenen, das Kommende war abgeschnitten. Jetzt bis zum Knie (volle
 // Stunde von jetzt - 1 h) hoechstens ein Drittel, danach volle Breite; alle
 // Teile der Leiste lesen dieselbe Abbildung, die Kurzfassung bleibt linear.
-const { timelineScale: d7Scale, TIMELINE_PAST_SHARE: D7_SHARE } = await import('../public/utils/today-timeline.js');
+const { timelineScale: d7Scale, TIMELINE_PAST_SHARE: D7_SHARE } = await import('../public/utils/today-timeline.ts');
 /** 16:30 auf der Achse 07-22 des rushHour-Tages: Knie 15:00. */
 const D7_AXIS = { start: 420, end: 1320, knee: 900 };
 const d7Close = (actual, expected, message) => assert.ok(Math.abs(Number(actual) - expected) < 1e-9, `${message}: ${actual} statt ${expected}`);

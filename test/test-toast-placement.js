@@ -1,6 +1,6 @@
 /**
  * Modul: Toast-Lage ueber offenen Dialogen (#1160) - reine Platzierung + Dialog-Register
- * Zweck: Zwei Zusagen von public/utils/toast-placement.js, die ohne Browser
+ * Zweck: Zwei Zusagen von public/utils/toast-placement.ts, die ohne Browser
  *        pruefbar sind.
  *   1. Die Lage, die `chooseToastPlacement` waehlt, liegt IMMER ganz im Bild
  *      (innerhalb der Sicherheitszonen), und sie verdeckt keine Bedienleiste,
@@ -27,8 +27,8 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   chooseToastPlacement, persistentToastMustYield, placeToastStack, KEEPOUT_SELECTOR, listColumnDock,
-} from '../public/utils/toast-placement.js';
-import { PERSISTENT_TOAST_SELECTOR } from '../public/utils/toast-surface.js';
+} from '../public/utils/toast-placement.ts';
+import { PERSISTENT_TOAST_SELECTOR } from '../public/utils/toast-surface.ts';
 import { eachRule } from './css-rules.js';
 import { appSources } from './app-sources.js';
 
@@ -316,7 +316,7 @@ const DIALOG_REGISTRY = {
   // R17 (E13): das Filter-Popover am Desktop baut das Filterblatt selbst, fuer
   // jedes Modul, das es am Knopf oeffnet (Aufgaben, Kalender). Inhalt und Fuss
   // sind die des Blatts.
-  'public/utils/filter-sheet.js': [
+  'public/utils/filter-sheet.ts': [
     { none: true, why: 'Filter-Popover: Haken und Fuss kommen fertig aus dem Filterblatt, ausgezeichnet wird nichts eigenes' },
   ],
   'public/router.js': [
@@ -380,7 +380,7 @@ function markedBars(section) {
 test('jeder Dialog der App steht im Register, mit dem Weg zu seinen Knoepfen', () => {
   const found = {};
   // toast-placement.js liest Rolle und Auszeichnung als Selektoren, es baut keinen Dialog.
-  for (const path of appSources().filter((f) => !f.endsWith('/toast-placement.js')).map((f) => join(ROOT, 'public', f))) {
+  for (const path of appSources().filter((f) => !f.endsWith('/toast-placement.ts')).map((f) => join(ROOT, 'public', f))) {
     const file = relative(ROOT, path).split(sep).join('/');
     const count = dialogSections(code(file)).sections.length;
     if (count) found[file] = count;
@@ -413,7 +413,7 @@ test('jeder Dialog zeichnet genau die Leisten aus, die das Register nennt - nach
   }
   // Und keine Auszeichnung ausserhalb des Registers.
   // toast-placement.js liest Rolle und Auszeichnung als Selektoren, es baut keinen Dialog.
-  for (const path of appSources().filter((f) => !f.endsWith('/toast-placement.js')).map((f) => join(ROOT, 'public', f))) {
+  for (const path of appSources().filter((f) => !f.endsWith('/toast-placement.ts')).map((f) => join(ROOT, 'public', f))) {
     const file = relative(ROOT, path).split(sep).join('/');
     if (DIALOG_REGISTRY[file]) continue;
     assert.equal(countMarks(code(file)), 0, `${file}: traegt data-dialog-actions, baut aber keinen registrierten Dialog`);
@@ -472,7 +472,7 @@ test('M14: ein dauerhafter Toast weicht, sobald seine Lage den Dialog beruehrt',
 });
 
 test('M14: die Toast-Lage nimmt dauerhafte Toasts zurueck, statt sie ueber dem Dialog stehen zu lassen', () => {
-  const src = readFileSync(new URL('../public/utils/toast-placement.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../public/utils/toast-placement.ts', import.meta.url), 'utf8');
   const fn = src.slice(src.indexOf('export function placeToastStack'), src.indexOf('export function watchToastPlacement'));
   assert.match(fn, /querySelectorAll\(PERSISTENT_TOAST_SELECTOR\)/, 'die Lage kennt die dauerhaften Toasts');
   assert.match(fn, /persistentToastMustYield\(/, 'und fragt, ob sie weichen muessen');
@@ -1010,7 +1010,7 @@ test('A1 P2-2: der Toast ist im Dunkeln nicht die hellste Flaeche, und alles dar
 // Stapel ganz - zurueckgenommen, inert, Frist angehalten - und kommt mit dem
 // Schliessen wieder.
 test('R21: vor dem offenen Mehr-Blatt weicht der Stapel ganz und kommt mit dem Schliessen wieder', async () => {
-  const { placeToastStack, YIELD_SELECTOR } = await import('../public/utils/toast-placement.js');
+  const { placeToastStack, YIELD_SELECTOR } = await import('../public/utils/toast-placement.ts');
   const events = [];
   const classes = new Set(['toast']);
   const toast = {

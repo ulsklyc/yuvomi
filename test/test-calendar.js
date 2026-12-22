@@ -26,7 +26,7 @@ import { calendarSource, pageSource } from './page-files.js';
 /** @typedef {NonNullable<import('../public/pages/calendar/state.ts').CalendarEvent['assigned_users']>[number]} CalendarPerson */
 /** @typedef {Parameters<typeof import('../public/pages/calendar/filters-model.ts').passesPersonFilters>[0]} PersonFilterItem */
 const { __test: calendarHelpers } = await import('../public/pages/calendar/index.ts');
-const periodSwipe = await import('../public/utils/period-swipe.js');
+const periodSwipe = await import('../public/utils/period-swipe.ts');
 
 // Ein synchroner Rumpf laeuft sofort, ein async-Rumpf wird abgewartet (#1783):
 // siehe test/plain-harness.js. Wer geteilten Zustand anfasst (window,
@@ -2390,7 +2390,7 @@ test('Filterblatt (D2): Kalender und Aufgaben fahren EINEN Baustein - Personen a
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   assert(de.common.filtersReset === undefined, 'common.filtersReset ist durch common.filtersResetDefault ersetzt');
   assert(de.calendar.filtersReset === undefined, 'calendar.filtersReset ist durch common.filtersResetDefault ersetzt');
-  const sheet = readFileSync(new URL('../public/utils/filter-sheet.js', import.meta.url), 'utf8');
+  const sheet = readFileSync(new URL('../public/utils/filter-sheet.ts', import.meta.url), 'utf8');
   assert(/resetLabel = t\('common\.filtersResetDefault'\)/.test(sheet), 'der Baustein traegt den einen Text als Vorgabe');
 });
 
@@ -5226,7 +5226,7 @@ test('Termin-Dialog: jede Klasse im Markup hat eine Regel in einem Blatt, das /c
 // utils/week-strip.js, dieselbe Packung wie die Uebersichtskachel), mit
 // offenem Ende, wo der Termin ueber die Zeile hinauslaeuft.
 // --------------------------------------------------------
-const { packLanes } = await import('../public/utils/week-strip.js');
+const { packLanes } = await import('../public/utils/week-strip.ts');
 const bandDays = (from, n = 7) => Array.from({ length: n }, (_, i) => {
   const d = new Date(`${from}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + i);

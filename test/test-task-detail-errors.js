@@ -53,7 +53,7 @@ const { createTasksApp } = await import('./tasks-app.js');
 const { setPermissions } = await import('../public/permissions.js');
 const taskDetail = await import('../public/components/task-detail.js');
 const { __test: detail } = taskDetail;
-const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 
 // ---------------------------------------------------------------------------
 // Server

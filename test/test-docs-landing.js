@@ -145,6 +145,7 @@ import { dictBlock, dictValue, decodeEntities, stripTags, unescapeJs } from './d
 import { eachRule } from './css-rules.js';
 import { probeAuth } from './helpers/auth-probe.js';
 import { PLACEHOLDER_PREFIX } from '../tools/installer/field-checks.js';
+import { appSourceAsJs } from './app-sources.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = resolve(ROOT, 'docs');
@@ -3210,8 +3211,8 @@ const FAQ_CLAIMS = [
     },
     what: 'Read-only-Cache der fuenf Module (public/sw.js API_CACHE_WHITELIST)' },
   { where: 'long_a6', says: { en: /ticking something off while offline is refused with a note/, de: /Abhaken ohne Netz lehnt Yuvomi mit einem Hinweis ab/ },
-    holds: (s) => /err\?\.status === 0\) return 'common\.errorOfflineMutation'/.test(s.friendlyErrorModule),
-    what: 'Offline-Hinweis bei Aenderungen (public/utils/friendly-error.js common.errorOfflineMutation)' },
+    holds: (s) => /err[\s)]*\?\.status === 0\) return 'common\.errorOfflineMutation'/.test(s.friendlyErrorModule),
+    what: 'Offline-Hinweis bei Aenderungen (public/utils/friendly-error.ts common.errorOfflineMutation)' },
   { where: 'long_a7', says: { en: /It is not a CalDAV server itself/, de: /Ein CalDAV-Server ist es selbst aber nicht/ },
     // `client.propfind(...)` in cardav-sync.js ist der ausgehende Abgleich und
     // zaehlt nicht; gesucht ist ein Endpunkt, der selbst DAV beantwortet.
@@ -3260,7 +3261,7 @@ function faqSources() {
   return {
     manifest: src('public/manifest.json'),
     sw: src('public/sw.js'),
-    friendlyErrorModule: src('public/utils/friendly-error.js'),
+    friendlyErrorModule: appSourceAsJs('utils/friendly-error.ts'), // ohne Typen und Casts
     serverSources: serverSources(),
     caldavOutbound: has('server/services/caldav-outbound.js'),
     caldavReminders: src('server/services/caldav-reminders-sync.js'),

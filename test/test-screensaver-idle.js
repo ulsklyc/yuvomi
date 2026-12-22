@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createNavigateHarness } from './router-navigate-harness.js';
 
-const idle = await import('../public/utils/screensaver-idle.js');
+const idle = await import('../public/utils/screensaver-idle.ts');
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 function makeStorage(entries = {}) {

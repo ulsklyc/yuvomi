@@ -42,7 +42,7 @@ g.document.documentElement.classList = {
   toggle() {}, add() {}, remove() {}, contains() { return false; },
 };
 
-const { dueClearBody, ownRemindAts, sentRemindAts, clearTaskDue } = await import('../public/utils/task-due.js');
+const { dueClearBody, ownRemindAts, sentRemindAts, clearTaskDue } = await import('../public/utils/task-due.ts');
 const { openTaskDetail, __test: detail } = await import('../public/components/task-detail.js');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');

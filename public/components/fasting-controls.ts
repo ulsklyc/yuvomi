@@ -4,15 +4,15 @@ import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
 import { openModal, closeModal, confirmModal, refocusAfterRender, captureModalContext, isModalContextCurrent, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { FASTING_PRESETS, normalizeGoalHours, fastingDisplayModel, fastingNotificationAvailability, fastingServerDate, fastingServerClock, formatFastingClock } from '/utils/health-fasting.js';
+import { FASTING_PRESETS, normalizeGoalHours, fastingDisplayModel, fastingNotificationAvailability, fastingServerDate, fastingServerClock, formatFastingClock } from '/utils/health-fasting.ts';
 import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/shared/timezone.ts';
 import { moduleAccess } from '/permissions.js';
 import { updateFastingDial } from '/components/fasting-dial.ts';
 import { fastingHelpHtml } from '/components/fasting-help.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
-import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { wireTablist } from '/utils/tablist.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 
 type Control = HTMLInputElement | HTMLButtonElement | HTMLSelectElement;
 

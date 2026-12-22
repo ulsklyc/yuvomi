@@ -1,6 +1,6 @@
 /**
  * Modul: Toast anzeigen - Frist und Ansage (Re-Critique 2026-09-28, A1 P2-3/P2-4)
- * Zweck: Zwei Zusagen von public/utils/toast-show.js, die man einem Toast im
+ * Zweck: Zwei Zusagen von public/utils/toast-show.ts, die man einem Toast im
  *        Browser nur mit Stoppuhr ansieht:
  *   1. DIE FRIST PAUSIERT, solange Zeiger oder Fokus auf dem Toast liegen, und
  *      setzt danach mit mindestens 2s Rest fort. Vorher lief `setTimeout(dismiss,
@@ -101,7 +101,7 @@ test('Frist: Zeiger auf dem Toast haelt ihn, danach bleiben mindestens 2s', asyn
   const { polite } = installDom();
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
-    const { showToast } = await import('../public/utils/toast-show.js');
+    const { showToast } = await import('../public/utils/toast-show.ts');
     showToast('Geloescht', 'default', 5000, () => {});
     const [toast] = toastsIn(polite);
     assert.ok(toast, 'kein Toast angelegt');
@@ -127,7 +127,7 @@ test('Frist: weicht der Stapel einer Flaeche (toast:hold), steht die Frist bis t
   const { polite } = installDom();
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
-    const { showToast } = await import('../public/utils/toast-show.js');
+    const { showToast } = await import('../public/utils/toast-show.ts');
     showToast('Aufgabe erledigt', 'default', 3000, () => {});
     const [toast] = toastsIn(polite);
     mock.timers.tick(500);
@@ -155,7 +155,7 @@ test('Frist: weicht der Stapel einer Flaeche (toast:hold), steht die Frist bis t
  * scheduleUndoableDelete -> window.yuvomi.showToast -> Toast.
  */
 async function undoableDelete(polite, duration = 5000) {
-  const { showToast } = await import('../public/utils/toast-show.js');
+  const { showToast } = await import('../public/utils/toast-show.ts');
   const { scheduleUndoableDelete } = await import('../public/utils/ux.js');
   globalThis.window = { addEventListener: () => {}, yuvomi: { showToast } };
   const log = { commits: 0, restores: 0 };
@@ -243,7 +243,7 @@ test('Frist: Fokus im Toast haelt ihn, ein Fokuswechsel innerhalb laesst ihn ste
   const { polite } = installDom();
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
-    const { showToast } = await import('../public/utils/toast-show.js');
+    const { showToast } = await import('../public/utils/toast-show.ts');
     showToast('Geloescht', 'default', 5000, () => {});
     const [toast] = toastsIn(polite);
     const undo = toast.children.find((c) => c.className === 'toast__undo');
@@ -269,7 +269,7 @@ test('Frist: Zeiger UND Fokus - erst wenn beide gehen, laeuft sie weiter', async
   const { polite } = installDom();
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
-    const { showToast } = await import('../public/utils/toast-show.js');
+    const { showToast } = await import('../public/utils/toast-show.ts');
     showToast('Geloescht', 'default', 5000, () => {});
     const [toast] = toastsIn(polite);
     toast.dispatch('pointerenter');
@@ -290,7 +290,7 @@ test('Ohne Beruehrung geht der Toast nach seiner Frist', async () => {
   const { polite } = installDom();
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
-    const { showToast } = await import('../public/utils/toast-show.js');
+    const { showToast } = await import('../public/utils/toast-show.ts');
     showToast('Gespeichert', 'default', 3000);
     const [toast] = toastsIn(polite);
     mock.timers.tick(2999);
@@ -307,7 +307,7 @@ test('Erfolgs-Zaehler: ab dem 51. verstummt die Flaeche, die Ansage bleibt', asy
   const { polite, store } = installDom();
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
-    const { showToast, TOAST_SUCCESS_MAX } = await import('../public/utils/toast-show.js');
+    const { showToast, TOAST_SUCCESS_MAX } = await import('../public/utils/toast-show.ts');
     store.set('yuvomi:toastSuccessCount', String(TOAST_SUCCESS_MAX));
     showToast('Gespeichert', 'success');
     assert.equal(toastsIn(polite).length, 0, 'die sichtbare Flaeche darf nach dem Zaehler still sein');
@@ -331,7 +331,7 @@ test('Erfolgs-Zaehler: ein Speicher, der wirft, kostet keine Rueckmeldung', asyn
   };
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
-    const { showToast } = await import('../public/utils/toast-show.js');
+    const { showToast } = await import('../public/utils/toast-show.ts');
     assert.doesNotThrow(() => showToast('Gespeichert', 'success'));
     assert.equal(toastsIn(polite).length, 1, 'ohne Speicher zaehlt nichts - der Toast erscheint');
   } finally {
@@ -347,7 +347,7 @@ test('Gleiches steht einmal da: dieselbe Meldung zaehlt mit, statt sich zu stape
   const { polite, assertive } = installDom();
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
-    const { showToast } = await import('../public/utils/toast-show.js');
+    const { showToast } = await import('../public/utils/toast-show.ts');
     showToast('Konnte nicht speichern', 'danger', 4000);
     mock.timers.tick(3000);
     showToast('Konnte nicht speichern', 'danger', 4000);
@@ -385,7 +385,7 @@ test('D18: ein neuer Toast ersetzt den stehenden, dessen Handlung gilt; Erinneru
   const { polite, assertive } = installDom();
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
-    const { showToast, endFeedbackToasts } = await import('../public/utils/toast-show.js');
+    const { showToast, endFeedbackToasts } = await import('../public/utils/toast-show.ts');
     const reminder = document.createElement('div');
     reminder.className = 'toast toast--reminder';
     polite.appendChild(reminder);
@@ -415,7 +415,7 @@ test('D18: ein neuer Toast ersetzt den stehenden, dessen Handlung gilt; Erinneru
 // machten Platz, indem sie den aeltesten Toast der Flaeche entfernten - war das
 // die eine Rueckmeldung, verschwand ihr "Rueckgaengig" vor der Frist.
 test('S10: eine neue Erinnerung verdraengt nur eine aeltere Erinnerung, nie die Rueckmeldung', async () => {
-  const { capPersistentToasts, PERSISTENT_TOAST_SELECTOR } = await import('../public/utils/toast-surface.js');
+  const { capPersistentToasts, PERSISTENT_TOAST_SELECTOR } = await import('../public/utils/toast-surface.ts');
   assert.equal(PERSISTENT_TOAST_SELECTOR, '.toast--reminder, [data-toast-persistent]');
   const make = (kind) => {
     const el = { kind, removed: false, classList: { contains: (c) => c === 'toast' }, matches: (sel) => sel === PERSISTENT_TOAST_SELECTOR && kind !== 'feedback', remove() { this.removed = true; container.children = container.children.filter((c) => c !== this); } };
@@ -466,7 +466,7 @@ test('R24: eine Quittung mit der Marke eines verlassenen Moduls erscheint nicht,
   const { polite, assertive } = installDom();
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
-    const { showToast, feedbackScope, endModuleFeedback } = await import('../public/utils/toast-show.js');
+    const { showToast, feedbackScope, endModuleFeedback } = await import('../public/utils/toast-show.ts');
     const scope = feedbackScope();
     assert.equal(showToast('Frisch', 'default', 5000, () => {}, { scope }), true, 'gleiche Marke: der Toast steht');
     const ended = [];
@@ -506,7 +506,7 @@ test('R23 D6: ein Toast mit Rueckgaengig traegt kein Haekchen, ohne Aktion bleib
   const { polite, assertive } = installDom();
   mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   try {
-    const { showToast } = await import('../public/utils/toast-show.js');
+    const { showToast } = await import('../public/utils/toast-show.ts');
     const hasIcon = (toast) => toast.children.some((c) => c.getAttribute?.('class') === 'toast__icon');
     showToast('„Ibuprofen“ eingenommen.', 'success', 5000, () => {});
     assert.equal(hasIcon(toastsIn(polite)[0]), false, 'mit Rueckgaengig: kein Haekchen');

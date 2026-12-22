@@ -1,14 +1,14 @@
-import { todaySheetContext, speakingSourceIds, collectSourceRows, composeTodaySheet, codaAllowed } from '/utils/today-sheet.js';
+import { todaySheetContext, speakingSourceIds, collectSourceRows, composeTodaySheet, codaAllowed } from '/utils/today-sheet.ts';
 import { t, formatTime } from '/i18n.js';
 import { relativeDateLabel } from '/utils/day-label.ts';
 import { html, nothing } from 'lit-html';
 import { addLocalDays } from '/shared/date.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { renderAvatarStack } from '/components/user-multi-select.js';
-import { isSoloHousehold } from '/utils/household.js';
+import { isSoloHousehold } from '/utils/household.ts';
 import { toggleRegion } from '/utils/ux.js';
 import { moduleIconHTML } from '/nav-icons.js';
-import { firstStepsActive } from '/utils/first-steps.js';
+import { firstStepsActive } from '/utils/first-steps.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 import { calendarEventRoute, eventOccurrenceDateKey, eventStartDate } from '../events.ts';
 import { formatDateTime } from '../format.ts';

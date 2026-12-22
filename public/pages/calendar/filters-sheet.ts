@@ -5,7 +5,7 @@
 
 import { closeModal } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { openFilterSheet, filtersAsPopover, personChipsHtml } from '/utils/filter-sheet.js';
+import { openFilterSheet, filtersAsPopover, personChipsHtml } from '/utils/filter-sheet.ts';
 // See the note on this import in ./reminders.ts.
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { moduleAccess } from '/permissions.js';

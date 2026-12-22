@@ -328,7 +328,7 @@ test('#1821 Einkauf im Heute-Blatt: eine einzige Liste mit Offenem ist das Ziel,
 // --------------------------------------------------------
 
 test('#1821 Prefetch: die Query faellt auch von `data-route` ab', async () => {
-  const { prefetchPathOf } = await import('../public/utils/router-navigate.js');
+  const { prefetchPathOf } = await import('../public/utils/router-navigate.ts');
   // Bis #1821 fiel sie nur von `data-nav-href` ab: diese Ziele fanden keine Route.
   assert.equal(prefetchPathOf({ route: '/shopping?list=7' }), '/shopping');
   assert.equal(prefetchPathOf({ route: '/calendar?open=3&date=2026-10-08' }), '/calendar');
@@ -357,7 +357,7 @@ test('Router (falls mit router.js): der Hover-/Press-Handler der Shell waermt mi
 });
 
 test('#1821 Suche: ein Geburtstags-Treffer fuehrt zu SEINEM Anlass', async () => {
-  const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.js');
+  const { SEARCH_SECTIONS } = await import('../public/utils/search-sections.ts');
   const route = (bucket, item) => /** @type {(typeof SEARCH_SECTIONS)[number]} */ (SEARCH_SECTIONS.find((s) => s.bucket === bucket)).route(item, {});
   assert.equal(route('birthdays', { id: 4 }), '/birthdays?open=4');
   // Derselbe Parameter wie bei den Nachbarn mit Tiefenlink.
@@ -374,7 +374,7 @@ test('#1821 Suche: ein Geburtstags-Treffer fuehrt zu SEINEM Anlass', async () =>
  * @param {{ path?: string, active?: unknown, overlayOpen?: boolean, inMain?: unknown[], atFrame?: ((ctx: { doc: { activeElement: unknown }, main: unknown, openOverlay: () => void }) => void) | null }} opts
  */
 async function navigateFocus({ path = '/', active, overlayOpen = false, inMain = [], atFrame = null }) {
-  const { focusMainAfterNavigation } = await import('../public/utils/router-navigate.js');
+  const { focusMainAfterNavigation } = await import('../public/utils/router-navigate.ts');
   const frames = [];
   const focused = [];
   const doc = { activeElement: active };
@@ -450,7 +450,7 @@ test('#1821 Router-Fokus: Anmeldung und Einrichtung bleiben unberuehrt, und navi
   // ruft den Fokus-Schritt einmal je Navigation, mit dem Pfad, NACHDEM die
   // Seite gezeichnet ist - sonst faende er die neue <main> nicht.
   const { createNavigateHarness } = await import('./router-navigate-harness.js');
-  const { createNavigate } = await import('../public/utils/router-navigate.js');
+  const { createNavigate } = await import('../public/utils/router-navigate.ts');
   const { env, log } = createNavigateHarness({ user: { id: 1, role: 'admin' } });
   /** @type {Array<{ path: string, rendered: string[] }>} */
   const focused = [];

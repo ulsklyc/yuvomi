@@ -9,7 +9,7 @@ import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { redrawList } from '/utils/list-motion.ts';
-import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.js';
+import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { state, housekeepingHooks } from '../state.ts';
 import { urgencyLabel, TASK_ROW } from '../common.ts';
 import { readOnly } from '../access.ts';

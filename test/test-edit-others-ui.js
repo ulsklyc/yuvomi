@@ -20,7 +20,7 @@ import { withHealth, settle } from './health-harness.js';
 
 const perms = await import('../public/permissions.js');
 const { childStartSummary } = await import('../public/settings/pages/admin-permissions.js');
-const hp = await import('../public/utils/health-person.js');
+const hp = await import('../public/utils/health-person.ts');
 const { update: updateHealth } = await import('../public/pages/health/index.ts');
 
 const src = (/** @type {string} */ rel) => readFileSync(new URL(`../public/${rel}`, import.meta.url), 'utf8');

@@ -193,7 +193,7 @@ test('offene Geld-Anfragen (#1734) zaehlen im Hinweis mit, obwohl der Server sie
 });
 
 test('das Heute-Blatt nennt offene Geld-Anfragen mit, und weiter nur fuer den, der freigibt', async () => {
-  const { TODAY_SHEET_SOURCES } = await import('../public/utils/today-sheet.js');
+  const { TODAY_SHEET_SOURCES } = await import('../public/utils/today-sheet.ts');
   const approvals = TODAY_SHEET_SOURCES.find((source) => source.id === 'approvals');
   assert.ok(approvals, 'die Quelle der Freigaben');
   const title = (rewards) => approvals.collect({ rewards })[0]?.title.replace(/&quot;/g, '"');

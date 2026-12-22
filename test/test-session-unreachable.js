@@ -15,8 +15,8 @@ import assert from 'node:assert/strict';
 import { createNavigateHarness } from './router-navigate-harness.js';
 import { installMiniDom } from './mini-dom.js';
 
-const { sessionRetryDelay, showSessionUnreachable, showPageUnreachable, isUnreachableFailure, unreachableTitleKey } = await import('../public/utils/session-unreachable.js');
-const { loadErrorSentence } = await import('../public/utils/friendly-error.js');
+const { sessionRetryDelay, showSessionUnreachable, showPageUnreachable, isUnreachableFailure, unreachableTitleKey } = await import('../public/utils/session-unreachable.ts');
+const { loadErrorSentence } = await import('../public/utils/friendly-error.ts');
 
 const USER = { id: 1, access_scope: 'family', role: 'admin' };
 
@@ -106,7 +106,7 @@ function fakeEnv() {
 
 function fakeContainer() {
   return {
-    child: null,
+    child: /** @type {any} */ (null),
     replaceChildren(node) {
       if (this.child) this.child.isConnected = false;
       this.child = node;
@@ -246,7 +246,9 @@ test('offline: eigener Zustand statt "Etwas ist schiefgelaufen", und bei online 
     assert.match(html, /role="status"/, 'ein Zustand, kein Alarm');
     assert.match(html, /data-action="page-retry"/);
     assert.match(html, /<pre>TypeError: Failed to fetch/, 'die Ursache steht in den Details');
-    assert.equal(main.child, box);
+    // Als Vergleich, nicht als assert.equal: das verengte `child` auf den Knotentyp,
+    // und dessen `isConnected` ist unten nicht mehr beschreibbar.
+    assert.ok(main.child === box, 'der Zustand steht im Inhalt');
     listeners.get('online')();
     assert.equal(retried, 1, 'online zeichnet neu');
     assert.equal(listeners.has('online'), false, 'und nur einmal');

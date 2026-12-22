@@ -810,7 +810,7 @@ test('ohne Startdatum wird kein Tag erfunden (#1607)', () => {
 // --------------------------------------------------------
 
 test('seriesEndsBeforeStart erkennt ein Ende vor dem Starttag, nicht am Starttag (#1607)', async () => {
-  const { seriesEndsBeforeStart } = await import('../public/utils/recurrence-scope.js');
+  const { seriesEndsBeforeStart } = await import('../public/utils/recurrence-scope.ts');
   assert.equal(typeof seriesEndsBeforeStart, 'function', 'die Pruefung fehlt');
   const { endsBeforeStart } = await import('../server/services/recurrence.js');
   const faelle = [

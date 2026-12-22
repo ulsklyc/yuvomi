@@ -22,10 +22,10 @@ import { trackedDateRow, updateWarrantyStatus, wireTrackedDateRows } from './tra
 import { photoField, wirePhoto } from './item-photo.ts';
 import type { InventoryItem, PickedBooking } from '../types.ts';
 import { api } from '/api.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { amountToInput } from '/utils/money.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { showToast } from '/utils/toast-show.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { loadItems } from '../data.ts';
 import { renderList, removeItem } from '../views/list.ts';
 import { renderLinkedEntries, openBookingPicker } from './booking-picker.ts';

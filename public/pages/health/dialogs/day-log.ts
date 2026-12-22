@@ -11,7 +11,7 @@ import { live } from 'lit-html/directives/live.js';
 import { draw } from '/utils/lit-draw.ts';
 import { openModal, reportFieldErrors, constraintErrors, refocusAfterRender, type DialogHandle } from '/components/modal.js';
 import { FLOW_LEVELS, SYMPTOM_TYPES, MOOD_TYPES, normalizeSymptomEntries, CERVIX_MUCUS_TYPES, TEST_RESULT_VALUES, INTIMACY_TYPES, BASAL_TEMP_UNITS } from '/shared/health-cycle.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { cycle } from '../views/cycle-model.ts';
 import { readOnly } from '../access.ts';
@@ -20,7 +20,7 @@ import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
 import { cycleVisibilityFor } from './period.ts';
 import type { CycleDayLogRow } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
 
 // --------------------------------------------------------

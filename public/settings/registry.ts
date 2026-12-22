@@ -4,7 +4,7 @@
  *          sheets, the router the paths, `searchSettings()` the sections and options; the old
  *          addresses (`MOVED_SETTINGS_PATHS` and friends) redirect to today's sheet. Used by
  *          router.js, shell/, pages/settings/index.ts and the settings sheets.
- * Dependencies: ../shell/module-order.ts, ../permissions.js, ../utils/extension-i18n.js.
+ * Dependencies: ../shell/module-order.ts, ../permissions.js, ../utils/extension-i18n.ts.
  */
 import { sortNavigationItems } from '../shell/module-order.ts';
 // Relative and not '/permissions.js': this file is also loaded by Node suites without the browser
@@ -12,7 +12,7 @@ import { sortNavigationItems } from '../shell/module-order.ts';
 // pointed at the file system root. In the browser both resolve to the same address, so there is
 // ONE permission store.
 import { canAccessNavModule } from '../permissions.js';
-import { moduleDisplayLabel, resolveExtensionLabel } from '../utils/extension-i18n.js';
+import { moduleDisplayLabel, resolveExtensionLabel } from '../utils/extension-i18n.ts';
 
 export const SETTINGS_STORAGE_KEY = 'yuvomi:settings:path';
 export const LEGACY_SETTINGS_STORAGE_KEY = 'yuvomi:settings:tab';

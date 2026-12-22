@@ -1367,7 +1367,7 @@ test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten 
 });
 
 test('R22 D6: das Raster steht beim Oeffnen auf der laufenden Stunde, der Morgen beginnt mit der ersten Schicht', async () => {
-  const { alignedHourScroll } = await import('../public/utils/time-grid.js');
+  const { alignedHourScroll } = await import('../public/utils/time-grid.ts');
   const h = 56;
   assert.equal(alignedHourScroll({ hour: 15, hourHeight: h, max: 24 * h, visible: 13 * h }), 7 * h, 'Kalender-Regel: morgens ab 07:00');
   assert.equal(alignedHourScroll({ hour: 15, hourHeight: h, max: 24 * h, visible: 13 * h, morning: 6 }), 6 * h, 'eine Fruehschicht um 06:00 steht ganz da');
@@ -1386,7 +1386,7 @@ test('R22 D6: das Raster steht beim Oeffnen auf der laufenden Stunde, der Morgen
 // wie im Schichtplan. Und ein Block, der um 00:00 beginnt (Fortsetzung von
 // gestern), setzt den Morgen nicht.
 test('R24 S7b: scrollGridToNow rechnet ohne die verdeckte Tab-Leiste, der Morgen ab dem ersten Block', async () => {
-  const { scrollGridToNow } = await import('../public/utils/time-grid.js');
+  const { scrollGridToNow } = await import('../public/utils/time-grid.ts');
   const HOUR = 56;
   const prevGcs = globalThis.getComputedStyle;
   const run = ({ hour, covered, blocks = [] }) => {
@@ -1919,7 +1919,7 @@ test('the quick-start label names the action', () => {
 });
 
 test('the schedule-tabs helper resolves a path to exactly one of the four known tab ids, and back again (S-10)', async () => {
-  const { scheduleViewFromPath, scheduleRouteForView, SCHEDULE_ROUTES } = await import('../public/utils/schedule-tabs.js');
+  const { scheduleViewFromPath, scheduleRouteForView, SCHEDULE_ROUTES } = await import('../public/utils/schedule-tabs.ts');
   assert.strictEqual(scheduleViewFromPath('/schedule'), null, 'the bare root has no specific tab - the caller decides the default');
   assert.strictEqual(scheduleViewFromPath('/schedule/shifts'), 'shifts');
   assert.strictEqual(scheduleViewFromPath('/schedule/patterns'), 'patterns');
@@ -2004,8 +2004,8 @@ test('a read-only Schedule member can still save their own reminder offset and w
 
 test('the reminder-offset select accepts a custom value beyond the fixed presets, matching the server\'s 0-1440 range (S-23)', () => {
   // Seit R14 geteilt zwischen Zusatzschicht-Formular und Modulblatt.
-  const schedulePage = readFileSync(new URL('../public/utils/schedule-reminder-offset.js', import.meta.url), 'utf8');
-  assert.match(schedulePage, /async function pickCustomReminderOffset\(select, onResolved\)/);
+  const schedulePage = readFileSync(new URL('../public/utils/schedule-reminder-offset.ts', import.meta.url), 'utf8');
+  assert.match(schedulePage, /async function pickCustomReminderOffset\(select(?::[^,]+)?, onResolved(?::[^{]+)?\)/);
   const fnBody = schedulePage.slice(schedulePage.indexOf('async function pickCustomReminderOffset'), schedulePage.indexOf('async function pickCustomReminderOffset') + 1200);
   assert.match(fnBody, /minutes < 0 \|\| minutes > 1440/, 'must mirror the server\'s own MAX_OFFSET_MINUTES range, not invent a narrower one');
   assert.match(fnBody, /select\.value = previous;/, 'cancelling or an invalid value must revert the select, not leave "custom" selected');
@@ -2232,7 +2232,7 @@ test('Planblock auf der Achse wie der Kalender-Termin, Punkt nur ohne Stunde', a
 test('Uebersicht: Tage rasten an der Achse ein, am Telefon ganze Tage; ein Reiterwechsel haelt seinen Stand', async () => {
   const { eachRule } = await import('./css-rules.js');
   const css = readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8');
-  const router = readFileSync(new URL('../public/utils/router-navigate.js', import.meta.url), 'utf8');
+  const router = readFileSync(new URL('../public/utils/router-navigate.ts', import.meta.url), 'utf8');
   const all = [...eachRule(css)];
   const scroller = all.find((r) => r.selector.trim() === '.schedule-overview__scroll' && !r.at.length);
   assert.match(scroller.body, /scroll-snap-type:\s*x mandatory/);
@@ -2965,7 +2965,7 @@ test('R21: der erste Reiter heisst Uebersicht, und ein ausgeblendeter Reiter ist
     assert.equal(loc.schedule.overview, loc.health.tabs.overview, `${file}: der erste Reiter heisst wie die Uebersicht der Gesundheit`);
   }
   // Der versteckte Reiter und der Titel nur im Baum: test-schedule-page.js.
-  const tablist = readFileSync(new URL('../public/utils/tablist.js', import.meta.url), 'utf8');
+  const tablist = readFileSync(new URL('../public/utils/tablist.ts', import.meta.url), 'utf8');
   assert.match(tablist, /const buttons = \(\) => \[\.\.\.container\.querySelectorAll\('\[data-tab-id\]'\)\]\.filter\(\(b\) => !b\.hidden\);/,
     'ein ausgeblendeter Reiter ist kein Ziel der Pfeiltasten');
 });
@@ -2994,7 +2994,7 @@ test('R21 S7: Segment in Inhaltsbreite, Nebenabschnitte ohne Eintrag als ruhige 
 test('R22 D5: das Kuerzel doppelt den Namen nicht, und kein Ort schreibt das Etikett selbst', async () => {
   // Das Etikett auf den Reitern des Schichtplans misst test-schedule-page.js;
   // hier bleiben die anderen Orte, die Schichten nennen.
-  for (const file of ['pages/calendar/', 'pages/dashboard/', 'utils/today-sheet.js']) {
+  for (const file of ['pages/calendar/', 'pages/dashboard/', 'utils/today-sheet.ts']) {
     const src = file === 'pages/dashboard/' ? pageSource('dashboard') : file === 'pages/calendar/' ? pageSource('calendar') : readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /short_code\}? ?(?:\+ ' · ' \+|· \$\{)/, `${file}: das Etikett kommt aus shiftTypeLabel()`);
   }
