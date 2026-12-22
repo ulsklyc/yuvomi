@@ -2,7 +2,7 @@
  * Swipe a surface away (toasts).
  */
 
-import { settle } from './motion-tokens.ts';
+type SwipeDismissOptions = { onDismiss?: () => void; threshold?: number; slop?: number; fade?: number };
 
 /**
  * Wischen zum Verwerfen für eine kurzlebige Fläche (Toast).
@@ -29,14 +29,12 @@ import { settle } from './motion-tokens.ts';
  * Browser sich die Deutung offen, übernimmt die waagerechte Geste als Bildlauf
  * und beendet den Zeiger mit `pointercancel`, bevor die Schwelle fällt.
  *
- * @param {HTMLElement} el
- * @param {Object} opts
- * @param {() => void} opts.onDismiss   - Läuft, wenn über die Schwelle gewischt wurde
- * @param {number} [opts.threshold=40]  - Strecke in px, ab der verworfen wird
- * @param {number} [opts.slop=10]       - Strecke in px, bis zu der es noch ein Klick ist
- * @param {number} [opts.fade=120]      - Strecke in px, über die auf 0 ausgeblendet wird
+ * @param opts.onDismiss - Läuft, wenn über die Schwelle gewischt wurde
+ * @param opts.threshold - Strecke in px, ab der verworfen wird
+ * @param opts.slop - Strecke in px, bis zu der es noch ein Klick ist
+ * @param opts.fade - Strecke in px, über die auf 0 ausgeblendet wird
  */
-export function wireSwipeToDismiss(el, { onDismiss, threshold = 40, slop = 10, fade = 120 } = {}) {
+export function wireSwipeToDismiss(el: HTMLElement, { onDismiss, threshold = 40, slop = 10, fade = 120 }: SwipeDismissOptions = {}): void {
   let startX = 0;
   let pressed = false;
   let swiping = false;

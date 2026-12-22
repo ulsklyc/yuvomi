@@ -12,13 +12,8 @@
  * Ein-/Ausklappen, Font-Nachladen) UND Inhaltswechsel (MutationObserver:
  * Re-Render via replaceChildren/insertAdjacentHTML ändert scrollWidth, ohne
  * dass sich die Elementgröße ändert — der RO allein sähe das nicht).
- *
- * @param {HTMLElement | null} el
- * @param {Object} [opts]
- * @param {'x'|'y'} [opts.axis='x']
- * @returns {{ update: () => void, destroy: () => void }}
  */
-export function wireScrollFade(el, { axis = 'x' } = {}) {
+export function wireScrollFade(el: Element | null | undefined, { axis = 'x' }: { axis?: 'x' | 'y' } = {}): { update: () => void; destroy: () => void } {
   if (!el) return { update: () => {}, destroy: () => {} };
   // Marker für die geteilte Scroll-Affordanz-Regel (filter-chip.css): die Maske
   // allein reicht nicht, die Leiste braucht auch ein Scroll-Polster, damit ein

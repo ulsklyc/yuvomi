@@ -8,14 +8,14 @@
  * Die kennt keine Custom Properties in `duration` - die Skala bleibt trotzdem
  * die in tokens.css, der Rueckfall greift nur ohne Stylesheet (Node-Tests).
  */
-export function durationToken(name, fallback) {
+export function durationToken(name: string, fallback: number): number {
   const raw = rootToken(name);
   const ms = raw.endsWith('ms') ? parseFloat(raw) : raw.endsWith('s') ? parseFloat(raw) * 1000 : NaN;
   return Number.isFinite(ms) ? ms : fallback;
 }
 
 /** Wert eines Kurven-Tokens (`--ease-*`); WAAPI nimmt `cubic-bezier(...)` direkt. */
-export function easingToken(name, fallback = 'ease-out') {
+export function easingToken(name: string, fallback: string = 'ease-out'): string {
   return rootToken(name) || fallback;
 }
 
@@ -30,9 +30,9 @@ export function easingToken(name, fallback = 'ease-out') {
  * (das Stylesheet kann noch fehlen). Ein anderes `getComputedStyle`
  * (Node-Test mit eigenem Stub) beginnt einen neuen Speicher.
  */
-let _tokenCache = { source: null, values: new Map() };
+let _tokenCache: { source: typeof getComputedStyle | null; values: Map<string, string> } = { source: null, values: new Map() };
 
-function rootToken(name) {
+function rootToken(name: string): string {
   if (typeof getComputedStyle !== 'function' || typeof document === 'undefined') return '';
   if (_tokenCache.source !== getComputedStyle) _tokenCache = { source: getComputedStyle, values: new Map() };
   const known = _tokenCache.values.get(name);
@@ -42,10 +42,10 @@ function rootToken(name) {
   return raw;
 }
 
-export const settle = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export const settle = (ms: number): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export function settleAnimation(anim, duration) {
-  return new Promise((resolve) => {
+export function settleAnimation(anim: Animation, duration: number): Promise<void> {
+  return new Promise<void>((resolve) => {
     let done = false;
     const finish = () => { if (!done) { done = true; resolve(); } };
     anim.finished.then(finish, finish);

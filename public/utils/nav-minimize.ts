@@ -19,11 +19,10 @@
  * Token-Hoehe als Rueckfall - ohne Messung (kein ResizeObserver, Kapsel nicht
  * gerendert) gilt wieder genau die alte Rechnung.
  *
- * @param {Element} items              - die Kapsel `.nav-bottom__items`
- * @param {Element} [root]             - Traeger der Variable
- * @returns {ResizeObserver|null}
+ * @param items - die Kapsel `.nav-bottom__items`
+ * @param root - Traeger der Variable
  */
-export function watchNavCapsuleHeight(items, root = document.documentElement) {
+export function watchNavCapsuleHeight(items: HTMLElement | null | undefined, root: HTMLElement = document.documentElement): ResizeObserver | null {
   if (!items || typeof ResizeObserver !== 'function') return null;
   const observer = new ResizeObserver(([entry]) => {
     // Eine ersetzte Kapsel (Neuaufbau der Navigation) meldet beim Abhaengen 0 -
@@ -36,7 +35,7 @@ export function watchNavCapsuleHeight(items, root = document.documentElement) {
     // nicht: die Zone darunter haelt die ausgefahrene Hoehe, sonst rueckten
     // Nachlauf und Toasts bei jedem Scroll um 8px.
     if (items.closest?.('.nav-bottom--minimized, .nav-bottom--settling')) return;
-    const height = entry?.borderBoxSize?.[0]?.blockSize ?? entry?.target?.offsetHeight ?? 0;
+    const height = entry?.borderBoxSize?.[0]?.blockSize ?? (entry?.target as HTMLElement | undefined)?.offsetHeight ?? 0;
     // 0 heisst: nicht gerendert (Desktop mit Sidebar, Wand-Modus).
     // Ungerundet: aufgerundet reservierte die Zone bei 60,09px schon 61, und
     // jede Flaeche ueber der Leiste rueckte auf allen Telefonen 1px hoch.
@@ -62,16 +61,25 @@ export function watchNavCapsuleHeight(items, root = document.documentElement) {
  *     ein Scroll-Restore oder `scrollIntoView` liest nicht
  *   - aufwaerts >= NAV_MINIMIZE_UP: ausgefahren, auch im Nachschwung ohne
  *     Geste - sonst bliebe die Kapsel nach einem Wisch an den Anfang klein
- *
- * @param {{minimized: boolean, travel: number}} state
- * @param {{top: number, max: number, delta: number, gesture: boolean}} step
- * @returns {{minimized: boolean, travel: number}}
  */
 export const NAV_MINIMIZE_DOWN = 24;
 
+type NavMinimizeState = { minimized: boolean; travel: number };
+type NavMinimizeStep = { top: number; max: number; delta: number; gesture: boolean };
+type NavPillInput = {
+  first: { left: number; right: number };
+  active: { left: number; right: number; width: number };
+  padStart: number;
+  border?: number;
+  rtl?: boolean;
+};
+type NavMinimizeOptions = { doc?: Document; settleMs?: number };
+type NavMinimizeHandle = { nav: HTMLElement; expand: () => void; destroy: () => void };
+
+
 export const NAV_MINIMIZE_UP = 16;
 
-export function nextNavMinimized(state, { top, max, delta, gesture }) {
+export function nextNavMinimized(state: NavMinimizeState, { top, max, delta, gesture }: NavMinimizeStep): NavMinimizeState {
   if (top <= 8 || max - top <= 2) return { minimized: false, travel: 0 };
   if (!delta) return state;
   const travel = Math.sign(delta) === Math.sign(state.travel) ? state.travel + delta : delta;
@@ -94,14 +102,10 @@ export function nextNavMinimized(state, { top, max, delta, gesture }) {
  *   - `shift`: wie weit das aktive Ziel zum ersten wandert (in RTL nach rechts)
  *   - `itemWidth`: die Breite, auf der die Tabs waehrenddessen stehen bleiben -
  *     schrumpfte ihr Flex-Slot mit, wanderten sie (und das aktive verzoege)
- *
- * @param {{ first: {left: number, right: number}, active: {left: number, right: number, width: number},
- *   padStart: number, border?: number, rtl?: boolean }} m
- * @returns {{ width: number, shift: number, itemWidth: number }}
  */
 export const NAV_PILL_MAX_INNER = 64;
 
-export function navPillGeometry({ first, active, padStart, border = 0, rtl = false }) {
+export function navPillGeometry({ first, active, padStart, border = 0, rtl = false }: NavPillInput): { width: number; shift: number; itemWidth: number } {
   // Am Tablet ist ein Slot ~100px breit; die Pille bleibt trotzdem eine
   // Pille (hoechstens NAV_PILL_MAX_INNER Inhalt), das Ziel steht mittig darin
   // und ragt seitlich unter die Kante - sichtbar und tippbar bleiben 64px.
@@ -116,16 +120,15 @@ export function navPillGeometry({ first, active, padStart, border = 0, rtl = fal
 }
 
 /** Ein Ziel der Kapsel, das gerade gezeichnet wird (der Kuechen-Tab fehlt je nach Modulen). */
-const isShownNavItem = (el) => Boolean(el?.classList?.contains('nav-item') && el.getClientRects?.().length);
+const isShownNavItem = (el: Element): boolean => Boolean(el?.classList?.contains('nav-item') && el.getClientRects?.().length);
 
 /**
  * Misst die Pille an der ausgefahrenen Kapsel und schreibt sie als Variablen
  * an `.nav-bottom` (layout.css liest sie im minimierten Zustand). Das aktive
  * Ziel traegt `.nav-item--pill`. Ohne aktives Ziel (Einstellungen ueber Mehr
  * ohne Markierung) steht das erste in der Pille.
- * @param {Element} nav
  */
-function measureNavPill(nav) {
+function measureNavPill(nav: HTMLElement): void {
   const items = nav.querySelector?.('.nav-bottom__items');
   if (!items) return;
   const tabs = [...items.children].filter(isShownNavItem);
@@ -156,13 +159,12 @@ function measureNavPill(nav) {
 /**
  * Der Stauchfaktor der minimierten Kapsel (R21). Rein, damit der Test die
  * Rechnung pruefen kann. Null, wenn nichts zu stauchen ist.
- * @param {number} full  ausgefahrene Hoehe (px)
- * @param {number} flat  minimierte Hoehe (px)
- * @returns {{scale: number, unscale: number}|null}
+ * @param full  ausgefahrene Hoehe (px)
+ * @param flat  minimierte Hoehe (px)
  */
-export function navFlatScale(full, flat) {
+export function navFlatScale(full: number, flat: number): { scale: number; unscale: number } | null {
   if (!(full > 0) || !(flat > 0) || flat >= full) return null;
-  const round = (n) => Math.round(n * 1e4) / 1e4;
+  const round = (n: number): number => Math.round(n * 1e4) / 1e4;
   return { scale: round(flat / full), unscale: round(full / flat) };
 }
 
@@ -170,10 +172,8 @@ export function navFlatScale(full, flat) {
  * Die minimierte Hoehe in px - aus `--nav-height-minimized`, aufgeloest am
  * Browser statt in JS nachgerechnet (der Token ist ein calc() aus Zielgroesse
  * und Abstand). Ein unsichtbarer Messfuehler in der Zone, einmal je Kapsel.
- * @param {Element} nav
- * @returns {number}
  */
-function flatCapsuleHeight(nav) {
+function flatCapsuleHeight(nav: HTMLElement): number {
   let probe = nav.querySelector?.(':scope > .nav-bottom__probe');
   if (!probe && nav.ownerDocument?.createElement) {
     probe = nav.ownerDocument.createElement('span');
@@ -197,19 +197,17 @@ function flatCapsuleHeight(nav) {
  * oder zurueckgleitet (`--settling`). Nachlauf, Toasts und Mehr-Blatt stehen
  * also still; nur der FAB rueckt in die flachere Kapsel nach (layout.css).
  *
- * @param {Element} nav - `.nav-bottom`
- * @param {{ doc?: Document, settleMs?: number }} [opts]
- * @returns {{ nav: Element, expand: () => void, destroy: () => void }|null}
+ * @param nav - `.nav-bottom`
  */
-export function watchNavMinimize(nav, { doc = document, settleMs = 450 } = {}) {
+export function watchNavMinimize(nav: HTMLElement | null | undefined, { doc = document, settleMs = 450 }: NavMinimizeOptions = {}): NavMinimizeHandle | null {
   if (!nav) return null;
-  const last = new WeakMap();
-  let state = { minimized: false, travel: 0 };
+  const last = new WeakMap<Element, number>();
+  let state: NavMinimizeState = { minimized: false, travel: 0 };
   let gestureAt = -Infinity;
-  let settleTimer = 0;
+  let settleTimer: ReturnType<typeof setTimeout> | number = 0;
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-  const apply = (minimized) => {
+  const apply = (minimized: boolean): void => {
     if (minimized === nav.classList.contains('nav-bottom--minimized')) return;
     clearTimeout(settleTimer);
     // Gemessen wird ausgefahren - im Rueckweg (`--settling`) stehen die Tabs
@@ -223,12 +221,12 @@ export function watchNavMinimize(nav, { doc = document, settleMs = 450 } = {}) {
     if (!minimized) settleTimer = setTimeout(() => nav.classList.remove('nav-bottom--settling'), settleMs);
   };
 
-  const inContent = (el) => el instanceof Element
+  const inContent = (el: unknown): el is Element => el instanceof Element
     && Boolean(el.closest('.app-content'))
     && !el.closest('dialog, [popover], .modal-overlay, .more-sheet');
 
-  const onGesture = (e) => { if (inContent(e.target)) gestureAt = now(); };
-  const onScroll = (e) => {
+  const onGesture = (e: Event): void => { if (inContent(e.target)) gestureAt = now(); };
+  const onScroll = (e: Event): void => {
     const port = e.target;
     if (!inContent(port)) return;
     // Nur wo die Kapsel steht (unter 1024px); am Desktop gibt es nichts zu minimieren.
@@ -255,7 +253,7 @@ export function watchNavMinimize(nav, { doc = document, settleMs = 450 } = {}) {
   // `:focus-within` schon aus, bevor der `click` kommt.
   let pillTap = false;
   const onPillDown = () => { pillTap = nav.classList.contains('nav-bottom--minimized'); };
-  const onPillClick = (e) => {
+  const onPillClick = (e: MouseEvent): void => {
     if (!pillTap) return;
     pillTap = false;
     e.preventDefault();
@@ -263,7 +261,7 @@ export function watchNavMinimize(nav, { doc = document, settleMs = 450 } = {}) {
     expand();
     // Bliebe der Fokus im Tab, haelt `:focus-within` die Kapsel offen, und
     // sie minimierte beim naechsten Lesen nicht mehr.
-    if (e.detail > 0) e.target?.closest?.('.nav-item')?.blur?.();
+    if (e.detail > 0) (e.target as Element | null)?.closest?.<HTMLElement>('.nav-item')?.blur?.();
   };
   nav.addEventListener?.('pointerdown', onPillDown, { capture: true, passive: true });
   nav.addEventListener?.('click', onPillClick, { capture: true });
@@ -291,11 +289,9 @@ export function watchNavMinimize(nav, { doc = document, settleMs = 450 } = {}) {
  * Dieselbe Kapsel behaelt ihren Minimierer, eine neue bekommt einen neuen,
  * der alte haengt ab.
  *
- * @param {ReturnType<typeof watchNavMinimize>} current
- * @param {Element|null} nav - die aktuelle `.nav-bottom`
- * @param {{ doc?: Document, settleMs?: number }} [opts]
+ * @param nav - die aktuelle `.nav-bottom`
  */
-export function bindNavMinimize(current, nav, opts) {
+export function bindNavMinimize(current: NavMinimizeHandle | null | undefined, nav: HTMLElement | null | undefined, opts?: NavMinimizeOptions): NavMinimizeHandle | null {
   if (current && current.nav === nav) return current;
   if (current) current.destroy();
   return watchNavMinimize(nav, opts);

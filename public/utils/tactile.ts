@@ -11,11 +11,8 @@ import { durationToken, easingToken, settleAnimation } from './motion-tokens.ts'
  * weder absenden noch einen Vorschlag übernehmen. `keyCode 229` fängt Safari,
  * das das bestätigende Enter schon mit `isComposing: false` meldet (WebKit-Bug
  * 165004).
- *
- * @param {KeyboardEvent} event
- * @returns {boolean}
  */
-export function isImeComposing(event) {
+export function isImeComposing(event: { isComposing?: boolean; keyCode?: number } | null | undefined): boolean {
   return Boolean(event?.isComposing || event?.keyCode === 229);
 }
 
@@ -23,16 +20,16 @@ export function isImeComposing(event) {
  * Vibrationsmuster abspielen, wenn die API verfügbar ist und
  * keine reduzierte Bewegung gewünscht wird.
  *
- * @param {number|number[]} pattern - ms oder [an, aus, an, ...]-Array
+ * @param pattern - ms oder [an, aus, an, ...]-Array
  */
-export function vibrate(pattern) {
+export function vibrate(pattern: number | number[]): void {
   if (!navigator.vibrate) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   navigator.vibrate(pattern);
 }
 
 /** Haken -> laufende Quittung: ein zweiter Tipp bricht die erste ab. */
-const checkPops = new WeakMap();
+const checkPops = new WeakMap<Element, Animation>();
 
 /**
  * Die Quittung eines Hakens - ausgeloest vom HANDLER, am beruehrten Element,
@@ -63,12 +60,11 @@ const checkPops = new WeakMap();
  * Reduzierte Bewegung: nichts - der Farbwechsel des Zustands traegt die
  * Rueckmeldung allein (Audit F-07).
  *
- * @param {Element|null} el              der beruehrte Haken
- * @param {Object} [opts]
- * @param {boolean} [opts.checked=true]  true: abgehakt, false: zurueckgenommen
- * @returns {Promise<void>} aufgeloest, wenn die Quittung ausgespielt ist
+ * @param el              der beruehrte Haken
+ * @param opts.checked  true: abgehakt, false: zurueckgenommen
+ * @returns aufgeloest, wenn die Quittung ausgespielt ist
  */
-export function acknowledgeCheck(el, { checked = true } = {}) {
+export function acknowledgeCheck(el: Element | null | undefined, { checked = true }: { checked?: boolean } = {}): Promise<void> {
   if (!el || typeof el.animate !== 'function') return Promise.resolve();
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return Promise.resolve();
@@ -97,13 +93,12 @@ export function acknowledgeCheck(el, { checked = true } = {}) {
  * wenn das Control ihn vorher hatte und noch im Dokument hängt - nach einem
  * Re-Render ist es abgehängt und ein focus() ginge ins Leere.
  *
- * @param {HTMLElement} control                 - Button, Checkbox, Select …
- * @param {() => Promise<any>} task             - Die auszuführende Aktion
- * @param {Object} [opts]
- * @param {string|null} [opts.loadingClass]     - Klasse während der Aktion, z. B. 'btn--loading'
- * @returns {Promise<any>} Rückgabewert von task
+ * @param control - Button, Checkbox, Select …
+ * @param task - Die auszuführende Aktion
+ * @param opts.loadingClass - Klasse während der Aktion, z. B. 'btn--loading'
+ * @returns Rückgabewert von task
  */
-export async function withBusy(control, task, { loadingClass = null } = {}) {
+export async function withBusy<T>(control: HTMLElement & { disabled?: boolean }, task: () => T | Promise<T>, { loadingClass = null }: { loadingClass?: string | null } = {}): Promise<T> {
   const hadFocus = document.activeElement === control;
   if (loadingClass) control.classList.add(loadingClass);
   control.setAttribute('aria-busy', 'true');

@@ -5,6 +5,9 @@
 
 import { durationToken, easingToken } from './motion-tokens.ts';
 
+type DrawIconsOptions = { rowSelector: string; rowsNow?: number; chunk?: number };
+type StaggerOptions = { host?: Element | null; delay?: number; duration?: number; max?: number };
+
 /**
  * Listen, deren erster Aufbau schon eingeblendet hat (Critique 2026-09-26, A3 P1-4).
  *
@@ -20,12 +23,12 @@ import { durationToken, easingToken } from './motion-tokens.ts';
  * naechsten Besuch wieder ein. Eine WeakSet haelt keinen abgehaengten Traeger am
  * Leben.
  */
-const staggeredHosts = new WeakSet();
+const staggeredHosts = new WeakSet<Element>();
 
 /** Der tiefste gemeinsame Vorfahr - nur der Rueckfall, wenn kein `host` kommt. */
-function commonHost(els) {
+function commonHost(els: Element[]): Element | null {
   let host = els[0]?.parentElement ?? null;
-  while (host && !els.every((el) => host.contains?.(el))) host = host.parentElement;
+  while (host && !els.every((el) => host!.contains?.(el))) host = host.parentElement;
   return host;
 }
 
@@ -40,22 +43,20 @@ function commonHost(els) {
  * einziger Happen im Frame des Wechsels. Ein neueres Zeichnen derselben Liste
  * bricht den Rest ab; was nicht mehr im Dokument haengt, bleibt liegen.
  *
- * @param {Element} listEl
- * @param {object} opts
- * @param {string} opts.rowSelector  Selektor einer Zeile
- * @param {number} [opts.rowsNow=30] so viele Zeilen sofort - mehr stehen auf keinem Bildschirm
- * @param {number} [opts.chunk=120]  so viele Zeichen je Nachlauf-Task
+ * @param opts.rowSelector  Selektor einer Zeile
+ * @param opts.rowsNow so viele Zeilen sofort - mehr stehen auf keinem Bildschirm
+ * @param opts.chunk  so viele Zeichen je Nachlauf-Task
  */
-const iconRuns = new WeakMap();
+const iconRuns = new WeakMap<Element, number>();
 
-export function drawIconsInSightOrder(listEl, { rowSelector, rowsNow = 30, chunk = 120 } = {}) {
+export function drawIconsInSightOrder(listEl: Element | null | undefined, { rowSelector, rowsNow = 30, chunk = 120 }: DrawIconsOptions = {} as DrawIconsOptions): void {
   if (!window.lucide || !listEl) return;
   const run = (iconRuns.get(listEl) ?? 0) + 1;
   iconRuns.set(listEl, run);
   const later = new Set([...listEl.querySelectorAll(rowSelector)].slice(rowsNow));
-  const rest = [];
+  const rest: Element[] = [];
   for (const node of listEl.querySelectorAll('i[data-lucide]')) {
-    if (later.size && later.has(node.closest(rowSelector))) rest.push(node);
+    if (later.size && later.has(node.closest(rowSelector)!)) rest.push(node);
     else window.lucide.createIcons({ el: node });
   }
   const next = () => {
@@ -82,14 +83,12 @@ export const STAGGER_ROWS = 24;
  * Ein Aufruf ohne Zeilen verbraucht den Merker nicht: das Skelett oder der
  * Leerzustand ist nicht der erste Aufbau der Liste.
  *
- * @param {NodeListOf<Element>|Element[]} elements
- * @param {Object} [opts]
- * @param {Element|null} [opts.host]   - Traeger der Liste, der das Neuzeichnen ueberlebt
- * @param {number} [opts.delay=30]     - ms zwischen jedem Element
- * @param {number} [opts.duration]     - ms pro Element, Standard `--duration-md`
- * @param {number} [opts.max=5]        - Maximale Anzahl gestaffelter Elemente
+ * @param opts.host - Traeger der Liste, der das Neuzeichnen ueberlebt
+ * @param opts.delay - ms zwischen jedem Element
+ * @param opts.duration - ms pro Element, Standard `--duration-md`
+ * @param opts.max - Maximale Anzahl gestaffelter Elemente
  */
-export function stagger(elements, { host = null, delay = 30, duration = durationToken('--duration-md', 200), max = 5 } = {}) {
+export function stagger(elements: Iterable<Element> | ArrayLike<Element> | null | undefined, { host = null, delay = 30, duration = durationToken('--duration-md', 200), max = 5 }: StaggerOptions = {}): void {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const els = Array.from(elements ?? []);
   if (!els.length) return;

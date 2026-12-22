@@ -2,10 +2,10 @@
  * Charts that draw themselves once: bars grow, lines draw.
  */
 
-import { settle, durationToken, easingToken } from './motion-tokens.ts';
+import { durationToken, easingToken } from './motion-tokens.ts';
 
 /** Letzter gezeigter Wert je Balken, je Diagramm (`memo`) - ueberlebt das Neuzeichnen. */
-const barMemo = new Map();
+const barMemo = new Map<string, Map<string, string>>();
 
 /**
  * Laesst Balken an ihren Wert WACHSEN - vom zuletzt gezeigten Wert aus, beim
@@ -27,19 +27,17 @@ const barMemo = new Map();
  * hat, ruehrt sich nicht: ein Neuzeichnen (Filter, Speichern) ist kein Anlass,
  * alle Balken neu wachsen zu lassen. Wiedererkannt wird er an `data-bar-key`.
  *
- * @param {ParentNode|null} root
- * @param {Object} opts
- * @param {string} opts.selector  die Balken (tragen `--bar-scale` inline)
- * @param {string} opts.memo      Name des Diagramms; Balken desselben Diagramms teilen ein Gedaechtnis
- * @returns {number} wie viele Balken wachsen
+ * @param opts.selector  die Balken (tragen `--bar-scale` inline)
+ * @param opts.memo      Name des Diagramms; Balken desselben Diagramms teilen ein Gedaechtnis
+ * @returns wie viele Balken wachsen
  */
-export function growBars(root, { selector, memo }) {
+export function growBars(root: ParentNode | null | undefined, { selector, memo }: { selector: string; memo: string }): number {
   if (!root?.querySelectorAll) return 0;
-  const seen = barMemo.get(memo) ?? new Map();
-  const next = new Map();
-  const moving = [];
+  const seen = barMemo.get(memo) ?? new Map<string, string>();
+  const next = new Map<string, string>();
+  const moving: Array<[el: HTMLElement, from: string, value: string]> = [];
   let index = 0;
-  for (const el of root.querySelectorAll(selector)) {
+  for (const el of root.querySelectorAll<HTMLElement>(selector)) {
     const value = el.style?.getPropertyValue?.('--bar-scale')?.trim() ?? '';
     const key = el.dataset?.barKey ?? `#${index}`;
     index += 1;
@@ -71,7 +69,9 @@ export function growBars(root, { selector, memo }) {
 }
 
 /** Diagramme, die sich in dieser Sitzung schon eingezeichnet haben (`memo`). */
-const drawnCharts = new Set();
+const drawnCharts = new Set<string>();
+
+type ChartMarks = { lines?: Element | null; arcs?: Iterable<Element> | null; bars?: Iterable<Element> | null };
 
 /**
  * Laesst ein Diagramm sich EINMAL einzeichnen - beim ersten Erscheinen in
@@ -97,14 +97,13 @@ const drawnCharts = new Set();
  * Mehr-Blatt (Critique 2026-10-16, A5: "Bewegung faellt weg, Ueberblenden
  * bleibt"). Raster und Achse stehen auch dort.
  *
- * @param {string} memo  Name des Diagramms
- * @param {Object} marks
- * @param {Element|null} [marks.lines]  Gruppe der Linien (zeichnet sich in Leserichtung der Zeitachse ein)
- * @param {Iterable<Element>} [marks.arcs]  Ringsegmente (`<circle>` mit stroke-dasharray "Laenge Umfang")
- * @param {Iterable<Element>} [marks.bars]  Balken (`.chart__bar`, wachsen aus der Grundlinie)
- * @returns {number} wie viele Marken sich einzeichnen
+ * @param memo  Name des Diagramms
+ * @param marks.lines  Gruppe der Linien (zeichnet sich in Leserichtung der Zeitachse ein)
+ * @param marks.arcs  Ringsegmente (`<circle>` mit stroke-dasharray "Laenge Umfang")
+ * @param marks.bars  Balken (`.chart__bar`, wachsen aus der Grundlinie)
+ * @returns wie viele Marken sich einzeichnen
  */
-export function drawChartOnce(memo, { lines = null, arcs = [], bars = [] } = {}) {
+export function drawChartOnce(memo: string, { lines = null, arcs = [], bars = [] }: ChartMarks = {}): number {
   const segments = [...(arcs ?? [])].filter((el) => typeof el?.animate === 'function');
   const columns = [...(bars ?? [])].filter((el) => typeof el?.animate === 'function');
   const group = typeof lines?.animate === 'function' ? lines : null;

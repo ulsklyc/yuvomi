@@ -7,15 +7,12 @@
  * `page-tools-btn`) - das „..." , in das angedockt gefaltet wird. Ohne es
  * faltet nichts: eine Kontrolle, die verschwindet, ohne irgendwo
  * wiederzukommen, waere eine gestrichene Funktion.
- *
- * @param {Element} actions
- * @returns {{trigger: Element, panel: Element}|null}
  */
-export function dockFoldMenu(actions) {
-  const trigger = actions?.querySelector?.(':scope > .page-tools-btn[popovertarget]');
+export function dockFoldMenu(actions: Element | null | undefined): { trigger: HTMLElement; panel: Element } | null {
+  const trigger = actions?.querySelector?.<HTMLElement>(':scope > .page-tools-btn[popovertarget]');
   if (!trigger) return null;
   const id = trigger.getAttribute('popovertarget');
-  const panel = [...actions.children].find((el) => el.id === id) ?? document.getElementById(id);
+  const panel = [...actions!.children].find((el) => el.id === id) ?? document.getElementById(id!);
   return panel ? { trigger, panel } : null;
 }
 
@@ -23,11 +20,8 @@ export function dockFoldMenu(actions) {
  * Was angedockt falten darf: jedes sichtbare Kind der Aktionen, das ein Knopf
  * ist oder Knoepfe traegt (Segment, Filter), ausser dem Menue selbst und der
  * Suche. `data-dock-keep` nimmt eine Kontrolle heraus, die stehen bleiben muss.
- *
- * @param {Element} actions
- * @returns {Element[]}
  */
-export function dockFoldables(actions) {
+export function dockFoldables(actions: Element | null | undefined): Element[] {
   const menu = dockFoldMenu(actions);
   return [...(actions?.children ?? [])].filter((el) => el !== menu?.trigger
     && el !== menu?.panel
@@ -36,12 +30,12 @@ export function dockFoldables(actions) {
     && (el.matches('button') || Boolean(el.querySelector('button'))));
 }
 
-function dockFoldLabel(btn) {
+function dockFoldLabel(btn: Element): string {
   return (btn.getAttribute('aria-label') || btn.getAttribute('title') || btn.textContent || '')
     .replace(/\s+/g, ' ').trim();
 }
 
-export function clearDockFoldItems(panel, trigger = null) {
+export function clearDockFoldItems(panel: Element, trigger: HTMLElement | null = null): void {
   // DER FOKUS GEHT VOR DEM ABBAU ZUM AUSLOESER. Das Menue schliesst, sobald
   // ein Eintrag gewaehlt ist, und der Stellvertreter faellt hier aus dem DOM,
   // BEVOR die Popover-API den Fokus zurueckgibt - sie gibt ihn nur zurueck,
@@ -62,17 +56,14 @@ export function clearDockFoldItems(panel, trigger = null) {
  * auseinanderlaufen koennte. Ein Segment (Knoepfe mit `aria-pressed`, Radio,
  * Tab) wird eine Einfachauswahl (`menuitemradio`), wie die Ansichtswahl im
  * Kalender-Werkzeugmenue.
- *
- * @param {Element} panel
- * @param {Element[]} controls
  */
-export function fillDockFoldItems(panel, controls) {
-  const items = [];
+export function fillDockFoldItems(panel: Element, controls: Element[]): void {
+  const items: HTMLButtonElement[] = [];
   for (const control of controls) {
     const single = control.matches('button');
-    const buttons = single ? [control] : [...control.querySelectorAll('button')];
+    const buttons = single ? [control as HTMLButtonElement] : [...control.querySelectorAll('button')];
     const choice = !single && buttons.some((b) => b.hasAttribute('aria-pressed')
-      || ['radio', 'tab', 'menuitemradio'].includes(b.getAttribute('role')));
+      || ['radio', 'tab', 'menuitemradio'].includes(b.getAttribute('role')!));
     for (const btn of buttons) {
       // `inert` wie `disabled`: ein Reset, der gerade nichts zuruecksetzt
       // ("Heute" im laufenden Zeitraum), ist kein Eintrag.
