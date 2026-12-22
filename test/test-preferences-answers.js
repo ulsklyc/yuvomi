@@ -243,7 +243,7 @@ const PUSH = PUSH_PREFIX;
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/device-admin';
 const ENDPOINT_MEM = 'https://updates.push.services.mozilla.com/wpush/v2/device-mem';
 const KEYS = { p256dh: 'BPublicKeyOfTheDevice', auth: 'AuthSecret' };
-/** PushSubscription.toJSON() as public/push.js sends it. @param {string} endpoint */
+/** PushSubscription.toJSON() as public/push.ts sends it. @param {string} endpoint */
 const subscription = (endpoint) => ({ endpoint, expirationTime: null, keys: KEYS });
 /** The stored subscriptions, for the probe rows. */
 const subscriptions = () => database().prepare('SELECT user_id, endpoint, p256dh, auth, wall_paused_at IS NOT NULL AS paused FROM push_subscriptions ORDER BY id').all()

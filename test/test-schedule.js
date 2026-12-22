@@ -9,7 +9,7 @@ import express from 'express';
 import { get } from '../server/db.js';
 import scheduleRouter, { isStillReferenced, validateFieldValues, fieldValuesFor } from '../server/routes/schedule.js';
 import { cyclePosition, resolveEntries } from '../server/services/schedule.js';
-import { pageSource } from './page-files.js';
+import { pageSource, routerSource } from './page-files.js';
 import { litDocument, nodesMarkup } from './lit-markup.js';
 // Fuer die Verhaltenstests von overrideGroups()/rangeDifference() unten - laedt
 // public/pages/schedule.js als echtes Modul statt nur seinen Quelltext zu lesen.
@@ -1894,7 +1894,7 @@ test('R17/E1: seven day columns fit the 996px stage for one person', async () =>
 // Der Reiterklick selbst (navigate() statt activateView()) ist Verhalten in
 // test-schedule-page.js; hier steht nur, was der Router dafuer registriert.
 test('the router registers one exact route per schedule tab (S-10)', () => {
-  const routerJs = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const routerJs = routerSource();
   assert.match(routerJs, /import \{ SCHEDULE_ROUTES \} from '\/utils\/schedule-tabs\.(?:js|ts)';/);
   assert.match(routerJs, /const SCHEDULE_PAGE_ROUTES = SCHEDULE_ROUTES\.map\(\(path\) => \(\{\s*\n\s*path, page: '\/pages\/schedule\/index\.ts', requiresAuth: true, module: 'schedule', titleKey: 'nav\.schedule',\s*\n\s*\}\)\);/);
   assert.match(routerJs, /ROUTES\.push\(\.\.\.SCHEDULE_PAGE_ROUTES\);/);

@@ -433,7 +433,7 @@ test('Haushaltweit abgeschaltet: die Trefferart faellt, auch fuer den Admin, und
 // --------------------------------------------------------------------------
 test('Die Suchoberflaeche kennt genau die Trefferarten der Antwort, jede mit Siegel und Text', async () => {
   const { SEARCH_SECTIONS, searchScopeModules, searchResultCount } = await import('../public/utils/search-sections.ts');
-  const { MODULE_ICON } = await import('../public/nav-icons.js');
+  const { MODULE_ICON } = await import('../public/nav-icons.ts');
   const { emptySearchResults } = await import('../server/services/search.js');
   const { readFileSync } = await import('node:fs');
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));

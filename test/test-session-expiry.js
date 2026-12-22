@@ -19,6 +19,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createNavigateHarness } from './router-navigate-harness.js';
+import { routerSource } from './page-files.js';
 
 const USER = { id: 1, access_scope: 'family', role: 'admin' };
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 10); });
@@ -107,7 +108,7 @@ test('der Router reicht dem Listener seine Aufraeumfunktion, und es gibt keinen 
   // Der Listener steht in router-navigate.js; router.js gibt ihm
   // forgetSessionState() mit und haengt selbst keinen eigenen mehr an - zwei
   // Listener hiessen zwei Entscheidungen.
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const nav = readFileSync(new URL('../public/utils/router-navigate.ts', import.meta.url), 'utf8');
   assert.match(router, /createNavigate\(routerState, \{[^}]*\bforgetSessionState\b[^}]*\}\)/);
   assert.equal(/addEventListener\(\s*'auth:expired'/.test(router), false, 'router.js haengt wieder einen eigenen Listener an');

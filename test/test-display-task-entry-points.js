@@ -116,7 +116,7 @@ test('am Display faellt nur die SCHREIB-Seite der Wischgeste weg, die Lese-Seite
 
 const { readFileSync } = await import('node:fs');
 const { stylesheet, elementOf, select, parseHtml, token, DESKTOP } = await import('./css-cascade.js');
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const blatt = (/** @type {string} */ name) => readFileSync(new URL(`../public/styles/${name}`, import.meta.url), 'utf8');
 // Der Ring steht in list-row.css, Masse und Zustandszeichen in tasks.css -
 // gemessen wird die Kaskade in Ladereihenfolge (list-row.css vor dem Seitenblatt).

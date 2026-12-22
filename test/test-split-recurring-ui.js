@@ -39,7 +39,7 @@ globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setI
 const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
 test.after(() => { miniDomAbraeumen(); mock.timers.reset(); });

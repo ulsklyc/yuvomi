@@ -597,7 +597,7 @@ test('clearApiCache leert den API-Cache auch ohne steuernden Service Worker', as
   globalThis.window ??= { addEventListener() {} };
   globalThis.document ??= { addEventListener() {} };
   try {
-    const { clearApiCache } = await import(`../public/sw-register.js?logout=${Date.now()}`);
+    const { clearApiCache } = await import(`../public/sw-register.ts?logout=${Date.now()}`);
     await clearApiCache({ timeoutMs: 50 });
     assert.deepEqual((await storage.keys()).sort(), ['yuvomi-shell-2.81.0-x'], 'nur die API-Caches gehen, die Shell bleibt');
   } finally {

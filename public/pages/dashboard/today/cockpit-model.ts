@@ -7,7 +7,7 @@ import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { isSoloHousehold } from '/utils/household.ts';
 import { toggleRegion } from '/utils/ux.js';
-import { moduleIconHTML } from '/nav-icons.js';
+import { moduleIconHTML } from '/nav-icons.ts';
 import { firstStepsActive } from '/utils/first-steps.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 import { calendarEventRoute, eventOccurrenceDateKey, eventStartDate } from '../events.ts';

@@ -12,7 +12,7 @@ import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { draw, foreign, lazyImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { isNavModuleReadOnly } from '/permissions.js';
+import { isNavModuleReadOnly } from '/permissions.ts';
 import { nextRewardGoal } from '/utils/reward-goal.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { state } from './state.ts';

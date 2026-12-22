@@ -50,7 +50,7 @@ globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setI
 const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { pathAccess } = await import('../public/utils/module-access.ts');
 const { budgetDoor: budget } = await import('./budget-door.js');
 const { __test: plans } = await import('../public/pages/budget/plans.ts');

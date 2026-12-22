@@ -2,7 +2,7 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { renderRRuleFields } from '/rrule-ui.js';
+import { renderRRuleFields } from '/rrule-ui.ts';
 import { html, nothing } from 'lit-html';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';

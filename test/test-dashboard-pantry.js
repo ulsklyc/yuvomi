@@ -85,7 +85,7 @@ test('Registrierung: Rechte hängen am Modul pantry', () => {
 
 test('Registrierung: Modulschalter, Dispatch, Beschriftung und Ton sind verdrahtet', async () => {
   const { isWidgetModuleEnabled, widgetLabel } = await import('../public/pages/dashboard/widgets.ts');
-  const perms = await import('../public/permissions.js');
+  const perms = await import('../public/permissions.ts');
   const { dashboardTileRenderers, dashboardTileListed, renderWidgetBody } = __test;
   const prevWindow = globalThis.window;
   /** @type {string[]} */
@@ -556,7 +556,7 @@ test('Vorratsseite: render() nimmt den Filter aus dem Link, ein unbekannter laes
  * nicht und sagte daneben „Danach steht heute nichts mehr an". Die Quelle
  * spricht nach denselben drei Riegeln wie jede andere (Modul an, Widget-Recht,
  * Kein-Echo gegen die Vorrats-Kachel) und hält die Coda auf. */
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 
 function withSheet(perms, fn) {
   const prevWindow = global.window;

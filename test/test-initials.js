@@ -26,6 +26,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { appSources } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -430,7 +431,7 @@ test('Ueberlappungszeichen (utils/seal-pair.js)', async () => {
 test('Kontozeile der Seitenleiste (router.js)', () => {
   // router.js laesst sich hier nicht laden (der Loader stubt seine Nachbarn),
   // also laeuft die Funktion selbst: ihr Quelltext, mit dem ECHTEN Helfer.
-  const router = read('router.js');
+  const router = routerSource();
   assert.match(router, /^import \{ initials \} from '\/utils\/initials\.(?:js|ts)';$/m, 'der Router laedt den Helfer');
   const start = router.indexOf('function syncSidebarAccount(');
   const end = router.indexOf('\n}\n', start);
@@ -739,7 +740,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
   };
 
   // Die Kontozeile der Seitenleiste: derselbe Weg wie im Test weiter oben.
-  const router = read('router.js');
+  const router = routerSource();
   const start = router.indexOf('function syncSidebarAccount(');
   const source = router.slice(start, router.indexOf('\n}\n', start) + 2);
   const node = () => ({

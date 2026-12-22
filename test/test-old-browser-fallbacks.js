@@ -89,6 +89,7 @@ import { eachRule } from './css-rules.js';
 import { moduleSpecifiers, withoutHtmlComments } from './source-text.js';
 import { formatUnit, pickLocale } from '../public/i18n.js';
 import { appSources } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 const REPO = new URL('../', import.meta.url);
 const PUBLIC = new URL('../public/', import.meta.url);
@@ -1365,7 +1366,7 @@ test('der Popover-Polyfill laedt nur dynamisch und nur hinter der Probe', () => 
   const probe = fn.indexOf('if (!needsPopoverPolyfill()) return false;');
   assert.ok(probe > 0 && probe < fn.indexOf(`import('${POLYFILL}/fn')`), 'der Import steht hinter der Probe');
   // Der Router wartet vor dem ersten Seitenaufbau darauf.
-  const router = read('public/router.js');
+  const router = routerSource();
   const ready = router.indexOf('const popoverReady = ensurePopoverApi();');
   const awaited = router.indexOf('await popoverReady;');
   assert.ok(ready > 0 && awaited > ready && awaited < router.indexOf('navigate(location.pathname, false)', awaited),

@@ -73,7 +73,13 @@ const GLYPH_CLASS = 'module-glyph';
  * Browser voraussetzen. Aus der Beschreibung leiten sich BEIDE Formen ab, und
  * keine der beiden ist die Quelle der anderen.
  */
-const ICON_SHAPES = {
+/** Attribute eines SVG-Elements; alle Werte sind Zeichenketten. */
+type SvgAttrs = Record<string, string>;
+
+/** Ein Zeichen: seine Formen als `[tag, attribute]`. */
+type IconShapes = readonly (readonly [tag: string, attrs: SvgAttrs])[];
+
+const ICON_SHAPES: Record<string, IconShapes> = {
   'layout-dashboard': [
     ['rect', { x: '3.5', y: '3.5', width: '7.5', height: '7.5', rx: '2.2' }],
     ['rect', { x: '13', y: '3.5', width: '7.5', height: '5', rx: '2' }],
@@ -276,10 +282,10 @@ const ICON_SHAPES = {
  * (router.js) ein bestehendes Zeichen ERSETZT statt eines anzulegen und dabei
  * die Klassen des alten übernimmt. */
 export const NAV_ICONS = Object.fromEntries(
-  Object.keys(ICON_SHAPES).map((name) => [name, () => svgEl(ICON_SHAPES[name])]),
+  Object.keys(ICON_SHAPES).map((name) => [name, () => svgEl(ICON_SHAPES[name]!)]),
 );
 
-function svgEl(shapes) {
+function svgEl(shapes: IconShapes) {
   const s = document.createElementNS(NS, 'svg');
   for (const [k, v] of Object.entries(ROOT_ATTRS)) s.setAttribute(k, v);
   for (const [tag, shapeAttrs] of shapes) {
@@ -293,13 +299,13 @@ function svgEl(shapes) {
 /* Attributwerte für den Zeichenketten-Weg. Alle Werte dieses Moduls sind
  * literale Zahlen und Pfade; escapt wird trotzdem, weil ein Icon-NAME aus
  * Modul-Metadaten Dritter kommen kann und derselbe Weg ihn ausgibt. */
-function attrs(map) {
+function attrs(map: SvgAttrs) {
   return Object.entries(map)
     .map(([k, v]) => ` ${k}="${String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"`)
     .join('');
 }
 
-function svgMarkup(shapes, className) {
+function svgMarkup(shapes: IconShapes, className: string) {
   const children = shapes.map(([tag, a]) => `<${tag}${attrs(a)}/>`).join('');
   return `<svg${attrs({ ...ROOT_ATTRS, class: className })}>${children}</svg>`;
 }
@@ -314,7 +320,7 @@ function svgMarkup(shapes, className) {
  * aber dieselbe Absender-Rolle im Widget-Kopf und gehören deshalb in dieselbe
  * Tabelle.
  */
-export const MODULE_ICON = {
+export const MODULE_ICON: Record<string, string> = {
   dashboard:        'layout-dashboard',
   calendar:         'calendar',
   // Schichtplan: eine Arbeitstasche (Lucide), NICHT die Kalenderform - mit
@@ -357,11 +363,10 @@ export const MODULE_ICON = {
 /**
  * Das Zeichen zu einem Icon-Namen als Element — Yuvomis Hand, wo es sie gibt,
  * sonst Lucide unter demselben Namen.
- * @param {string} name        Icon-Name (Schlüssel dieses Satzes / Lucide)
- * @param {string} [className] Zusätzliche Klasse für das erzeugte Element
- * @returns {SVGElement|HTMLElement}
+ * @param name      Icon-Name (Schlüssel dieses Satzes / Lucide)
+ * @param className Zusätzliche Klasse für das erzeugte Element
  */
-export function moduleIconEl(name, className) {
+export function moduleIconEl(name: string, className?: string): SVGElement | HTMLElement {
   const shapes = ICON_SHAPES[name];
   const el = shapes ? svgEl(shapes) : document.createElement('i');
   if (!shapes) {
@@ -378,9 +383,8 @@ export function moduleIconEl(name, className) {
  * Dasselbe für die Bau-Stellen, die ihr Markup als Zeichenkette zusammensetzen
  * (Dashboard, Einstellungen). OHNE `document`: die Beschreibung wird direkt
  * serialisiert — siehe den Kommentar an ICON_SHAPES.
- * @returns {string}
  */
-export function moduleIconHTML(name, className) {
+export function moduleIconHTML(name: string, className?: string): string {
   const cls = `${GLYPH_CLASS}${className ? ` ${className}` : ''}`;
   const shapes = ICON_SHAPES[name];
   if (shapes) return svgMarkup(shapes, cls);

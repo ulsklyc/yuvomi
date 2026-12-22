@@ -11,7 +11,7 @@ import { fastingHistoryQuery, fastingSections, fastingStatsQuery, formatFastingD
 import { rowActionHtml } from '/utils/row-action.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { openModal, refocusAfterRender } from '/components/modal.js';
-import { moduleAccess } from '/permissions.js';
+import { moduleAccess } from '/permissions.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { fastingEducationMarkup } from '/components/fasting-dial.ts';
 import { renderFastingStats } from '/components/health-fasting-insights.ts';

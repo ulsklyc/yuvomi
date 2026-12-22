@@ -14,7 +14,7 @@ import { rowMenuHtml } from '/utils/row-action.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { errorSentence, isAlreadyDeleted, isGone } from '/utils/friendly-error.ts';
 import { overlayHost } from '/utils/overlay-host.ts';
-import { isPermAdmin, moduleAccess } from '/permissions.js';
+import { isPermAdmin, moduleAccess } from '/permissions.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { calHooks, state } from './state.ts';
 import type { CalendarLocalCalendar } from './state.ts';

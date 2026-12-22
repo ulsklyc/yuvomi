@@ -5,10 +5,10 @@
  */
 
 import { api, auth, isAbortError } from '/api.js';
-import { canAccessNavModule, navModuleAccess, setExtensionNavMap } from '/permissions.js';
+import { canAccessNavModule, navModuleAccess, setExtensionNavMap } from '/permissions.ts';
 import { setExtensionModules, selectThirdPartyModuleList } from '/utils/extension-widgets.ts';
 import { initExtensionI18n, moduleDisplayLabel, reloadExtensionLocales } from '/utils/extension-i18n.ts';
-import { clearApiCache, onServiceWorkerUpdate, UPDATE_RELOAD_DELAY_MS } from '/sw-register.js';
+import { clearApiCache, onServiceWorkerUpdate, UPDATE_RELOAD_DELAY_MS } from '/sw-register.ts';
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { initI18n, getLocale, t, formatTime, setWeekStart } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
@@ -33,8 +33,8 @@ import { dismissFilterPopovers } from '/utils/filter-sheet.ts';
 import { watchToastPlacement } from '/utils/toast-placement.ts';
 import { COMPOSITION_MODES } from '/utils/page-layout.ts';
 import { applyModuleColorOverrides } from '/utils/module-color-overrides.ts';
-import { init as initReminders, stop as stopReminders } from '/reminders.js';
-import { initPush, stopPush, reportWallPauseState } from '/push.js';
+import { init as initReminders, stop as stopReminders } from '/reminders.ts';
+import { initPush, stopPush, reportWallPauseState } from '/push.ts';
 import { numberLocaleFor } from '/utils/region-presets.ts';
 import { setDisplayTimeZone, zonedDateKey } from '/shared/timezone.ts';
 import { rememberZonePrefs, forgetZonePrefs, noteZoneDecision } from '/utils/household-zone-hint.ts';
@@ -91,7 +91,7 @@ import { placeSidebarNavItems, splitPinnedNavItems } from '/utils/sidebar-pinned
 import { prefersInkText } from '/utils/contrast.ts';
 import { handleMasterDetailPopstate } from '/utils/master-detail.ts';
 import '/components/datepicker.js';
-import { NAV_ICONS, MODULE_ICON, moduleIconEl } from '/nav-icons.js';
+import { NAV_ICONS, MODULE_ICON, moduleIconEl } from '/nav-icons.ts';
 import {
   RENAMED_SETTINGS_SOURCE_PATHS, SETTINGS_LEAVES, extensionSettingsPaths, findSettingsLeaf, setExtensionSettingsModules, settingsLeafLabel, searchSettings, settingsOptionUrl, settingsSectionUrl,
 } from '/settings/registry.ts';

@@ -2,17 +2,18 @@
  * Modul: Erinnerungen (Reminders)
  * Zweck: Clientseitiges Polling für fällige Erinnerungen, Browser-Benachrichtigungen,
  *        In-App-Toasts und Bell-Badge-Aktualisierung.
- * Abhängigkeiten: /api.js, /i18n.js
+ * Abhängigkeiten: /api.js, /i18n.js, /shell/navigation.ts
  */
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
-import { isPushSubscribed } from '/push.js';
-import { moduleIconEl } from '/nav-icons.js';
+import { isPushSubscribed } from '/push.ts';
+import { moduleIconEl } from '/nav-icons.ts';
 import { toastSurface, capPersistentToasts } from '/utils/toast-surface.ts';
 import { dashboardRequest, fetchPendingReminders, forgetPendingReminders } from '/utils/dashboard-widgets.ts';
 import { wallShowsOn } from '/utils/wall-mode.ts';
+import { navigate } from '/shell/navigation.ts';
 
 // --------------------------------------------------------
 // Konfiguration
@@ -28,8 +29,21 @@ const MAX_DEFERRED_RETRIES = 5;
 // Zustand
 // --------------------------------------------------------
 
-let _pollTimer     = null;
-let _shownIds      = new Set(); // bereits angezeigte Reminder-IDs in dieser Session
+/** Eine Zeile aus `GET /reminders/pending` (server/routes/reminders.js), so weit sie hier gelesen wird. */
+interface Reminder {
+  id: number;
+  entity_type: string;
+  entity_title?: string | null;
+  target_url?: string | null;
+  cycle_anchor_kind?: string | null;
+  cycle_owner_name?: string | null;
+  assigned_from?: number | null;
+  prevention_subject_name?: string | null;
+  move_notice?: { reason: string; item_name: string; back_list_name: string; target_list_name: string } | null;
+}
+
+let _pollTimer: ReturnType<typeof setInterval> | null = null;
+let _shownIds      = new Set<number>(); // bereits angezeigte Reminder-IDs in dieser Session
 let _isInitialized = false;
 let _deferredRetries = 0;
 
@@ -39,18 +53,16 @@ let _deferredRetries = 0;
 
 /**
  * Aktuellen Benachrichtigungs-Permission-Status zurückgeben.
- * @returns {'granted'|'denied'|'default'|'unsupported'}
  */
-function notificationStatus() {
+function notificationStatus(): NotificationPermission | 'unsupported' {
   if (!('Notification' in window)) return 'unsupported';
   return Notification.permission;
 }
 
 /**
  * Browser-Benachrichtigung anfordern.
- * @returns {Promise<'granted'|'denied'|'default'>}
  */
-async function requestPermission() {
+async function requestPermission(): Promise<NotificationPermission | 'unsupported'> {
   if (!('Notification' in window)) return 'unsupported';
   if (Notification.permission === 'granted') return 'granted';
   return Notification.requestPermission();
@@ -65,12 +77,8 @@ async function requestPermission() {
  * Plattformen. Denselben Titel setzt der Server fuer den Push-Weg
  * (REMINDER_TITLE_KEYS in server/services/notifications.js); hier uebersetzt der
  * Client, der seine eigene Sprache kennt.
- *
- * @param {string} title
- * @param {string} body
- * @param {string|null} targetUrl
  */
-function showBrowserNotification(title, body, targetUrl = null) {
+function showBrowserNotification(title: string, body: string, targetUrl: string | null = null) {
   if (isPushSubscribed()) return; // Web Push übernimmt die System-Benachrichtigung
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   try {
@@ -78,7 +86,7 @@ function showBrowserNotification(title, body, targetUrl = null) {
     if (typeof targetUrl === 'string' && targetUrl.startsWith('/') && !targetUrl.startsWith('//')) {
       n.onclick = () => {
         window.focus?.();
-        window.yuvomi?.navigate(targetUrl);
+        navigate(targetUrl);
         n.close();
       };
     }
@@ -94,16 +102,15 @@ function showBrowserNotification(title, body, targetUrl = null) {
 
 /**
  * Aktualisiert den Badge-Zähler am Bell-Icon in der Navigation.
- * @param {number} count
  */
-function updateBellBadge(count) {
+function updateBellBadge(count: number) {
   const navLabel = count > 0
     ? t(count === 1 ? 'reminders.pendingBadgeTitle' : 'reminders.pendingBadgeTitlePlural', { count })
     : t('nav.reminders');
   document.querySelectorAll('[data-route="/reminders"]').forEach((navItem) => {
     navItem.setAttribute('aria-label', navLabel);
   });
-  document.querySelectorAll('.reminder-bell-badge').forEach((badge) => {
+  document.querySelectorAll<HTMLElement>('.reminder-bell-badge').forEach((badge) => {
     if (count > 0) {
       badge.setAttribute('aria-hidden', 'true');
       badge.textContent = count > 9 ? '9+' : String(count);
@@ -173,7 +180,16 @@ function createBellSvg() {
  * kuenftiger `entity_type` zeigt den Erinnerungs-Ton und das Glocken-Zeichen,
  * bis er hier eingetragen ist.
  */
-const REMINDER_ORIGINS = {
+interface ReminderOrigin {
+  accent: string;
+  icon: string;
+  labelKey: string;
+  url?: string;
+  toastTitleKey?: string;
+  sentence?: boolean;
+}
+
+const REMINDER_ORIGINS: Record<string, ReminderOrigin> = {
   task:                   { accent: 'var(--module-tasks)',     icon: 'check-square', labelKey: 'nav.tasks' },
   event:                  { accent: 'var(--module-calendar)',  icon: 'calendar',     labelKey: 'nav.calendar' },
   subscription:           { accent: 'var(--module-budget)',    icon: 'wallet',       labelKey: 'subscriptions.tabLabel' },
@@ -195,12 +211,12 @@ const REMINDER_ORIGINS = {
   shopping_move_returned:  { accent: 'var(--module-shopping)',  icon: 'shopping-cart', labelKey: 'nav.shopping', toastTitleKey: 'nav.shopping', sentence: true, url: '/shopping' },
 };
 
-function reminderTargetUrl(reminder) {
+function reminderTargetUrl(reminder: Reminder): string | null {
   const target = reminder.target_url || REMINDER_ORIGINS[reminder.entity_type]?.url;
   return typeof target === 'string' && target.startsWith('/') && !target.startsWith('//') ? target : null;
 }
 
-function createOriginSeal(entityType) {
+function createOriginSeal(entityType: string) {
   const origin = REMINDER_ORIGINS[entityType];
   const seal = document.createElement('span');
   // Hier stand zusaetzlich `module-seal--vivid`: der Toast ist die eine
@@ -221,9 +237,8 @@ function createOriginSeal(entityType) {
 
 /**
  * Verarbeitet eine Liste fälliger Erinnerungen und zeigt Toast + Browser-Notification.
- * @param {Array} reminders
  */
-function processReminders(reminders) {
+function processReminders(reminders: Reminder[]) {
   const newOnes = reminders.filter((r) => !_shownIds.has(r.id));
   if (!newOnes.length) return;
 
@@ -281,9 +296,9 @@ function processReminders(reminders) {
  * NICHT auf den eigenen "Nächste Periode"-Text zurueckfallen - das behauptet
  * faelschlich die eigene Periode der empfangenden Person. Ein neutraler
  * Platzhaltertext (`partnerNextPeriodNeutral`) nennt niemanden.
- * @returns {string|null} null für jede andere Erinnerungsart - Aufrufer fällt dann auf entity_title zurück.
+ * @returns null für jede andere Erinnerungsart - Aufrufer fällt dann auf entity_title zurück.
  */
-function cycleReminderBody(reminder) {
+function cycleReminderBody(reminder: Reminder): string | null {
   if (reminder.entity_type === 'cycle_log_nudge') return t('health.cycle.settings.remindLogDaily');
   if (reminder.entity_type === 'cycle_period') {
     if (reminder.cycle_anchor_kind === 'partner_period') {
@@ -305,7 +320,7 @@ function cycleReminderBody(reminder) {
   return null;
 }
 
-function fastingReminderBody(reminder) {
+function fastingReminderBody(reminder: Reminder): string | null {
   if (reminder.entity_type === 'fasting_goal') return t('health.fasting.goalReached');
   if (reminder.entity_type === 'fasting_next_start') return t('health.fasting.remindNext');
   return null;
@@ -316,7 +331,7 @@ function fastingReminderBody(reminder) {
  * wohin, und warum. Die Namen kommen aus der Momentaufnahme der Meldung
  * (`move_notice`), nicht aus den Listen von jetzt.
  */
-function moveReturnedBody(reminder) {
+function moveReturnedBody(reminder: Reminder): string | null {
   if (reminder.entity_type !== 'shopping_move_returned') return null;
   const notice = reminder.move_notice;
   if (!notice) return null;
@@ -325,16 +340,15 @@ function moveReturnedBody(reminder) {
   });
 }
 
-function reminderBody(reminder) {
+function reminderBody(reminder: Reminder): string {
   return moveReturnedBody(reminder) ?? fastingReminderBody(reminder) ?? cycleReminderBody(reminder) ?? reminder.entity_title ?? '';
 }
 
 /**
  * Zeigt einen persistenten Toast für eine Erinnerung mit Verwerfen-Button.
- * @param {{ id: number, entity_type: string, entity_title: string }} reminder
- * @returns {boolean} ob der Toast tatsächlich angehängt wurde
+ * @returns ob der Toast tatsächlich angehängt wurde
  */
-function showReminderToast(reminder) {
+function showReminderToast(reminder: Reminder): boolean {
   // Höflich, nicht bestimmend: die bestimmte Live-Region gehört den Meldungen,
   // die eine laufende Vorlesung unterbrechen dürfen (Fehler, Warnungen) -
   // dieselbe Zuordnung, die auch `showToast` in der Shell trifft.
@@ -350,7 +364,7 @@ function showReminderToast(reminder) {
   if (REMINDER_ORIGINS[reminder.entity_type]?.sentence) toast.classList.add('toast--sentence');
   // Keine eigene Live-Rolle: die hoefliche Region sagt an. `role="alert"`
   // machte die Erinnerung bestimmt und liess sie doppelt ansagen.
-  toast.dataset.reminderId = reminder.id;
+  toast.dataset.reminderId = String(reminder.id);
 
   const seal = createOriginSeal(reminder.entity_type);
 
@@ -397,7 +411,7 @@ function showReminderToast(reminder) {
     clearTimeout(dismissTimer);
     dismissReminder(reminder.id);
     toast.remove();
-    if (targetUrl) window.yuvomi?.navigate(targetUrl);
+    if (targetUrl) navigate(targetUrl);
   });
 
   return true;
@@ -409,9 +423,8 @@ function showReminderToast(reminder) {
 
 /**
  * Verwirft eine Erinnerung serverseitig.
- * @param {number} id
  */
-async function dismissReminder(id) {
+async function dismissReminder(id: number) {
   try {
     await api.patch(`/reminders/${id}/dismiss`, {});
     forgetPendingReminders();
@@ -437,7 +450,7 @@ async function poll({ fresh = false } = {}) {
     const wall = wallShowsOn();
     // Geteilt mit der Uebersicht (fetchPendingReminders in utils/dashboard-widgets.js):
     // beim Start ging dieselbe Frage sonst zweimal hinaus. Das Intervall fragt ohnehin neu.
-    const data = await fetchPendingReminders(dashboardRequest('/reminders/pending', { wall }), { get: (path) => api.get(path), fresh });
+    const data = await fetchPendingReminders(dashboardRequest('/reminders/pending', { wall }), { get: (path: string) => api.get(path), fresh });
     // Persoenlich gefragt, ueber einer Wand angekommen (jemand ist waehrend
     // des Abrufs zur Uebersicht gewechselt): die Antwort gehoert nicht auf
     // diese Flaeche. Verworfen, nicht verbucht - der naechste Abruf fragt

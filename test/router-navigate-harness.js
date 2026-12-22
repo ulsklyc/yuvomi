@@ -94,7 +94,7 @@ export function createNavigateHarness({
     publicPathDetour,
     detourPaths,
     // Wie im Router: die Rechte kommen mit der Anmeldung (`auth.me()` setzt
-    // sie), davor ist alles offen - public/permissions.js gibt ohne Eintrag frei.
+    // sie), davor ist alles offen - public/permissions.ts gibt ohne Eintrag frei.
     canAccessNavModule: (module) => (env.currentUser ? canAccess(module) : true),
     // ── Browser ──
     location: { search: '', hash: '', ...location },

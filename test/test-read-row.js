@@ -37,7 +37,7 @@ installMiniDom();
 globalThis.window.yuvomi = { showToast() {}, ...globalThis.window.yuvomi };
 globalThis.window.innerWidth = 1280;
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { readRowHtml, readRowHintHtml, readRowHintEl, readDetailsLabel } = await import('../public/utils/read-row.ts');
 const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 const { __test: shopping } = await import('../public/pages/shopping/index.ts');

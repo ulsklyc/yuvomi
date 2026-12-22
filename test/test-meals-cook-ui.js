@@ -53,7 +53,7 @@ globalThis.__renderAvatarStack = picker.renderAvatarStack;
 globalThis.__getSelectedUserIds = picker.getSelectedUserIds;
 globalThis.__bindUserMultiSelect = picker.bindUserMultiSelect;
 
-const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.ts');
 const { toLocalDateKey } = await import('../public/shared/date.ts');
 const { __test: meals } = await import('../public/pages/meals/index.ts');

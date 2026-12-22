@@ -14,6 +14,7 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createNavigateHarness } from './router-navigate-harness.js';
+import { routerSource } from './page-files.js';
 
 const idle = await import('../public/utils/screensaver-idle.ts');
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -639,7 +640,7 @@ test('signing out takes a showing screensaver down and disarms', async () => {
 // forgetSessionState() is the one function both ways out run through, and the
 // router hands the component's own arming to navigate().
 test('the router disarms where every session ends and hands navigate() the arming', () => {
-  const router = read('../public/router.js');
+  const router = routerSource();
   const forget = router.slice(router.indexOf('function forgetSessionState()'));
   const body = forget.slice(0, forget.indexOf('\n}\n'));
   assert.match(body, /^\s*disarmScreensaver\(\);$/m, 'forgetSessionState() disarms the screensaver');

@@ -22,13 +22,14 @@ import { FakeDocument } from './fake-dom.js';
 import { readFileSync } from 'node:fs';
 import { createNavigateHarness, HARNESS_ROUTES } from './router-navigate-harness.js';
 import { appSources } from './app-sources.js';
+import { routerSource } from './page-files.js';
 
 const load = () => import('../public/utils/unknown-route.ts');
 // navigate() steht seit #1657 in einem eigenen Modul. Der Verdrahtungsteil liest
 // BEIDE Dateien als einen Text: "genau ein Aufrufer" und "Hinweis genau einmal"
 // gelten ueber den Router samt Modul, nicht nur ueber die Datei, die uebrig blieb.
 const navigateSrc = readFileSync(new URL('../public/utils/router-navigate.ts', import.meta.url), 'utf8');
-const routerSrc = `${readFileSync(new URL('../public/router.js', import.meta.url), 'utf8')}\n${navigateSrc}`;
+const routerSrc = `${routerSource()}\n${navigateSrc}`;
 
 const KNOWN = [
   '/login', '/setup', '/pair', '/', '/tasks', '/budget', '/health', '/health/vitals',
@@ -433,7 +434,7 @@ test('laufende Sitzung: dieselbe Adresse ersetzt den Eintrag, eine andere Query 
 // altem Seitenbaum festhielt - Module tragen ihr letztes Signal in einer
 // Variablen. Nach 44 Wechseln hielt die Uebersicht 52.522 Knoten (live 1.130).
 test('ein Seitenabbruch traegt einen festen Grund statt einer neuen Ausnahme mit Stapel', async () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /const PAGE_LEFT = new DOMException\('[^']+', 'AbortError'\);/, 'der Abbruchgrund der Seite fehlt');
   assert.doesNotMatch(router, /_pageController\?\.abort\(\)/, 'ein Seitenabbruch ohne festen Grund');
   assert.equal((router.match(/_pageController\?\.abort\(PAGE_LEFT\)/g) ?? []).length, 2);
@@ -522,7 +523,7 @@ test('eine Zeile im Seiteninhalt mit data-route gehoert der Seite, nicht der Lei
 });
 
 test('der Router verdrahtet die Leisten einmal ueber wireNavLinks und bindet keine Klicks an [data-route]', () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.equal(router.match(/wireNavLinks\(/g)?.length, 1);
   assert.match(router, /wireNavLinks\(\[sidebar, bottomNav, moreSheet\], navLinkActions\);/);
   const loops = [...router.matchAll(/querySelectorAll\('\[data-route\]'\)\.forEach\(\(el\) => \{([\s\S]*?)\n {2}\}\);/g)].map((m) => m[1]);
@@ -808,7 +809,7 @@ test('jedes woertliche navigate()-Ziel in public/ ist eine Route', async () => {
 // ueberholtes Seitenmodul rendert nach seinem Laden nichts, sein Blatt geht
 // wieder, und eine schon getauschte Seite verliert ihr Signal.
 test('renderPage: ein ueberholtes Ziel rendert nach dem Laden nichts, sein Blatt geht wieder', () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const render = router.slice(router.indexOf('async function renderPage('));
   assert.match(render, /^async function renderPage\(route, previousPath = null, scrollTarget = 0, \{ signal = null, onSwap = null \} = \{\}\)/);
   // Seit Review #2049 endet schon das Warten auf Modul und Blatt mit dem

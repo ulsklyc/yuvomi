@@ -6,7 +6,7 @@ import { initials } from '/utils/initials.ts';
 import { todayKey as householdToday } from '/shared/date.ts';
 import { findSettingsLeaf } from '/settings/registry.ts';
 import { TILE_GEOMETRY } from '/utils/dashboard-widgets.ts';
-import { MODULE_ICON } from '/nav-icons.js';
+import { MODULE_ICON } from '/nav-icons.ts';
 import { shiftTypeLabel } from '/utils/shift-label.ts';
 import { eventHasEnded, householdNowStamp, householdStamp, overviewEventSpan } from '../events.ts';
 import { TILE_PARTS, tileSpan } from '../tile-grid.ts';

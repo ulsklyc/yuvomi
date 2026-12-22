@@ -2,7 +2,7 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
-import { isPermAdmin } from '/permissions.js';
+import { isPermAdmin } from '/permissions.ts';
 import { mayWritePath } from '/utils/module-access.ts';
 import { state } from './state.ts';
 import type { FamilyDocument } from './types.ts';

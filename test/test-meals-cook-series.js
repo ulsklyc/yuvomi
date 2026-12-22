@@ -57,7 +57,7 @@ globalThis.__renderAvatarStack = picker.renderAvatarStack;
 globalThis.__getSelectedUserIds = picker.getSelectedUserIds;
 globalThis.__bindUserMultiSelect = picker.bindUserMultiSelect;
 
-const { setPermissions } = await import('../public/permissions.js');
+const { setPermissions } = await import('../public/permissions.ts');
 const { setHouseholdSize } = await import('../public/utils/household.ts');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 setPermissions({ admin: false, modules: { meals: 'write', shopping: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });
