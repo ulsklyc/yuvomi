@@ -2066,7 +2066,11 @@ test('Budget: die Top-Ausgabe zeigt den aktuellen Namen der Kategorie, nicht nur
   // Ignorierte budgetCategoryLabel() ihr zweites Argument, kaemen beide Faelle
   // trotzdem gruen - der Schluessel "urlaub2026" waere selbst kein schlechter
   // Platzhalter. Nur der Name im Markup beweist, dass er wirklich durchgereicht wird.
-  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const { __test: dashTest } = await import('../public/pages/dashboard/index.ts');
+  // `renderBudgetWidget` ist schon an der bestehenden Stelle (#U1 b) nicht im
+  // Typ von `__test` - keine neue Schuld, nur derselbe Cast an zwei weiteren
+  // Stellen, damit die tsc-Baseline nicht steigt.
+  const __test = /** @type {any} */ (dashTest);
   const einzeln = markupOf(__test.renderBudgetWidget({
     entryCount: 1, income: 0, expenses: 500, balance: -500,
     topExpenseCategory: 'urlaub2026', topExpenseCategoryName: 'Sommerurlaub', topExpenseAmount: 500,
