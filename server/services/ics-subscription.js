@@ -18,7 +18,7 @@ import { assignDefaultToEvent, settlePastInheritedReminders } from './sync-assig
 import { assigneeFields, readAllDefaultAssignees, readDefaultAssignees, validateAssigneeIds, writeDefaultAssignees } from './default-assignees.js';
 import { setEventAssignments } from './event-assignments.ts';
 import { remindAtCompareKey } from '../utils/reminder-schedule.js';
-import { parseICS, expandRRULE, normalizeRecurrenceOverrides, providerStatusOf } from './ics-parser.js';
+import { parseICS, createExpansionBudget, expandRRULE, IcsLimitError, MAX_ICS_ENTRIES, normalizeRecurrenceOverrides, providerStatusOf } from './ics-parser.js';
 import { isBlockedAddress, readPrivateNetworkOptIn, createGuardedLookup, BlockedAddressError } from '../utils/ssrf.js';
 import { safeRequest } from '../utils/http.js';
 import { followInboundStartChange } from './calendar-occurrence-overrides.js';
@@ -60,6 +60,20 @@ function isPrivateNetworkAllowed() {
  */
 function icsFailure(message, code, params) {
   return Object.assign(new Error(message), { code }, params ? { params } : {});
+}
+
+/**
+ * Reads or expands a foreign calendar; one that asks for too much
+ * (IcsLimitError) becomes a case the page can name. Which limit it was, and its
+ * number, stay in the message.
+ * @template T
+ * @param {() => T} read
+ * @returns {T}
+ */
+function withinIcsLimits(read) {
+  try { return read(); } catch (err) {
+    throw err instanceof IcsLimitError ? icsFailure(err.message, 'calendar_ics_too_many_events') : err;
+  }
 }
 
 function normalizeUrl(raw) {
@@ -135,7 +149,7 @@ async function fetchAndParse(urlRaw, etag, lastModified) {
   }
 
   return {
-    events:          parseICS(body),
+    events:          withinIcsLimits(() => parseICS(body, { maxEntries: MAX_ICS_ENTRIES })),
     newEtag:         res.headers.get('etag') || null,
     newLastModified: res.headers.get('last-modified') || null,
     notModified:     false,
@@ -188,9 +202,11 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
     // Instanzen bleiben als eigenständige Termine erhalten (#549).
     const normalized = normalizeRecurrenceOverrides(events);
     const flatEvents = [];
+    // Vor dem ersten Schreiben: ueber der Grenze bleibt der bisherige Stand stehen.
+    const budget = createExpansionBudget();
     for (const ev of normalized) {
       if (ev.rrule) {
-        flatEvents.push(...expandRRULE(ev, windowStart, windowEnd));
+        flatEvents.push(...withinIcsLimits(() => expandRRULE(ev, windowStart, windowEnd, budget)));
       } else if (ev.dtstart >= windowStart && ev.dtstart <= windowEnd) {
         flatEvents.push(ev);
       }
@@ -486,7 +502,7 @@ class ImportRefusedAfterFeed extends TypeError {
 async function importToLocal(database, userId, { ics, url, color, localCalendarId = null, assigneeIds = [], assertStillAllowed = () => {} } = {}) {
   let rawEvents;
   if (typeof ics === 'string' && ics.trim()) {
-    rawEvents = parseICS(ics);
+    rawEvents = withinIcsLimits(() => parseICS(ics, { maxEntries: MAX_ICS_ENTRIES }));
   } else if (typeof url === 'string' && url.trim()) {
     const result = await fetchAndParse(url, null, null);
     rawEvents = result.events || [];

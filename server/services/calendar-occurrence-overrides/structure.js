@@ -17,7 +17,7 @@ import {
   SCALAR_OVERRIDE_FIELDS, runTransaction, normalizeScalar, sameScalar, orderedIds, canonicalIds,
   canonicalOffsets, assignmentIds, assignmentPrimary, loadProjectedEvent, sameNumberSet,
 } from './core.js';
-import { hasConfiguredOutlookAutoSyncTarget, loadSeriesForMutation } from './read.js';
+import { assertSlotChildVisible, hasConfiguredOutlookAutoSyncTarget, loadSeriesForMutation } from './read.js';
 import {
   attachmentValues, sameAttachment, attachmentDocumentExists, detachedAttachmentCloneRequests,
   independentAttachmentValues, syncOwnedAttachmentAccess, wallTimeMs, assertValidEffectiveInterval,
@@ -137,6 +137,7 @@ export function deleteOccurrence(database, {
     const slot = baseOccurrenceFor(master, recurrenceId, zone, { ambiguous: 'reject' });
     const forms = slotKeyForms(master, slot, zone);
     const child = findSlotChild(database, master.id, forms);
+    assertSlotChildVisible(database, child, actorId);
     if (child) {
       deleteEventReminders(database, [child.id]);
       database.prepare('DELETE FROM calendar_events WHERE id = ?').run(child.id);
@@ -162,6 +163,9 @@ export function truncateSeries(database, {
     const master = loadSeriesForMutation(database, seriesId, actorId, isAdmin);
     const zone = householdTimeZone(database);
     const selected = baseOccurrenceFor(master, recurrenceId, zone, { ambiguous: 'reject' });
+    assertSlotChildVisible(
+      database, findSlotChild(database, master.id, slotKeyForms(master, selected, zone)), actorId,
+    );
     const seriesDay = occurrenceSlotOf(selected).day;
     const futureChildren = linkedChildren(
       database, master.id, seriesDay, occurrenceClock(master, zone).keyOrder,
@@ -360,6 +364,7 @@ export function splitSeries(database, {
     const selectedBase = baseOccurrenceFor(master, recurrenceId, seriesZone, { ambiguous: 'reject' });
     const forms = slotKeyForms(master, selectedBase, seriesZone);
     assertOccurrenceSlotCanBeMutated(database, master.id, forms);
+    assertSlotChildVisible(database, findSlotChild(database, master.id, forms), actorId);
     if (selectedBase.is_series_start) {
       const normalizedChanges = firstSlotSeriesChanges(master, selectedBase, changes);
       assertValidEffectiveInterval({ ...master, ...normalizedChanges });

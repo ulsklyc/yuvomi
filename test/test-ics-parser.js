@@ -1,5 +1,8 @@
 import { unfoldLines, unescapeICSText, parseICS, parseVTODO, expandRRULE, tzLocalToUTC } from '../server/services/ics-parser.js';
 import { resolveIcalColor } from '../server/utils/ical-color.js';
+import { countSteps } from './regex-steps.js';
+import { countOccurrences } from './occurrence-count.js';
+import * as icsParser from '../server/services/ics-parser.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -507,6 +510,92 @@ test('expandRRULE: ohne BYDAY bleiben Tag und Schluessel, die Uhrzeit haelt uebe
     '2026-03-01', '2026-03-31');
   assert(keys(daily) === '2026-03-07,2026-03-08,2026-03-09,2026-03-10,2026-03-11', keys(daily));
 });
+
+// The parser reads text from outside (a feed, an import), so its work has to grow
+// with the length of the text and not with its square. Counted steps, no clock:
+// twice the text costs about twice the steps (4x when the work is quadratic).
+{
+  /** @type {Array<[string, (ics: string) => unknown, (n: number) => string]>} */
+  const growing = [
+    ['VEVENT blocks that never end', parseICS, (n) => 'BEGIN:VEVENT\n'.repeat(n)],
+    ['VTODO blocks that never end', parseVTODO, (n) => 'BEGIN:VTODO\n'.repeat(n)],
+  ];
+  // `^` also matches after a lone carriage return, so both line ends count.
+  for (const [lineEnd, end] of [['LF', '\n'], ['CR', '\r']]) {
+    for (const prop of ['DTSTART', 'DTEND', 'RECURRENCE-ID', 'EXDATE', 'STATUS', 'RDATE', 'DURATION']) {
+      growing.push([`${prop} lines without a value in a VEVENT (${lineEnd})`, parseICS,
+        (n) => `BEGIN:VEVENT\nUID:a\nDTSTART:20260501T100000Z\n${`${prop};X${end}`.repeat(n)}END:VEVENT`]);
+    }
+    for (const prop of ['DUE', 'DTSTART', 'RELATED-TO', 'CATEGORIES']) {
+      growing.push([`${prop} lines without a value in a VTODO (${lineEnd})`, parseVTODO,
+        (n) => `BEGIN:VTODO\nUID:a\n${`${prop};X${end}`.repeat(n)}END:VTODO`]);
+    }
+  }
+  for (const [name, parser, text] of growing) {
+    test(`linear: ${name}`, () => {
+      const once = countSteps(() => parser(text(100)));
+      const twice = countSteps(() => parser(text(200)));
+      assert(once > 100, `the counter saw the search: ${once}`);
+      assert(twice < once * 2.5, `200 lines cost ${(twice / once).toFixed(2)} times the steps of 100 (${once} -> ${twice})`);
+    });
+  }
+}
+
+test('blocks: text between BEGIN and the next END, and an unfinished block at the end is none', () => {
+  const event = (/** @type {string} */ uid) => `BEGIN:VEVENT\nUID:${uid}\nDTSTART:20260501T100000Z\nEND:VEVENT\n`;
+  const uids = (/** @type {string} */ ics) => parseICS(ics).map((/** @type {any} */ e) => e.uid).join();
+  assert(uids(`${event('a')}noise\n${event('b')}BEGIN:VEVENT\nUID:c\nDTSTART:20260501T100000Z\n`) === 'a,b', uids(event('a')));
+  assert(uids(`END:VEVENT\n${event('a')}`) === 'a', 'an END before the first BEGIN');
+  assert(uids(`BEGIN:VEVENT\nUID:open\n${event('a')}${event('b')}`) === 'open,b', 'a block without END runs to the next END');
+});
+
+test('a parameter list ends with its line', () => {
+  const [ev] = parseICS('BEGIN:VEVENT\nUID:a\nDTSTART;TZID=Europe/Berlin:20260501T100000\nDTEND;BROKEN\nSUMMARY:x\nSTATUS;BROKEN\nLOCATION:CANCELLED\nEND:VEVENT');
+  assert(ev.dtstart === '2026-05-01T08:00:00Z', ev.dtstart);
+  assert(ev.dtend === null && ev.status === null, JSON.stringify([ev.dtend, ev.status]));
+});
+
+test('many RELATED-TO children keep their order, each once', () => {
+  const [todo] = parseVTODO('BEGIN:VTODO\nUID:p\nRELATED-TO;RELTYPE=CHILD:a\nRELATED-TO;RELTYPE=CHILD:b\nRELATED-TO;RELTYPE=CHILD:a\nEND:VTODO');
+  assert(todo.childUids.join() === 'a,b', todo.childUids.join());
+});
+
+// --- What one run over a foreign calendar may take ------------------------
+{
+  const series = (/** @type {Record<string, any>} */ extra = {}) => ({ uid: 'a', summary: 's', description: null, location: null, allDay: true, dtstart: '2026-01-01', dtend: null, rrule: 'RRULE:FREQ=DAILY', exdates: [], ...extra });
+  const limit = (/** @type {() => unknown} */ fn) => { try { fn(); return 'accepted'; } catch (err) { const e = /** @type {any} */ (err); return `${e.what} ${e.limit}`; } };
+
+  test('limit: all series of a run share one allowance, and it ends the run while it expands', () => {
+    const budget = icsParser.createExpansionBudget?.();
+    const run = countOccurrences(() => { for (let i = 0; i < 100; i++) expandRRULE(series(), '2026-01-01', '2027-06-30', budget); });
+    assert(run.built === 50_000, `${run.built} occurrences built`);
+    assert(run.error?.what === 'occurrences' && run.error.limit === 50_000, String(run.error));
+  });
+
+  test('limit: dates looked at count too, when a series yields nothing in the window', () => {
+    const budget = icsParser.createExpansionBudget?.();
+    const old = series({ dtstart: '2000-01-01' });
+    const run = countOccurrences(() => { for (let i = 0; i < 334; i++) expandRRULE(old, '2026-01-01', '2027-06-30', budget); });
+    assert(run.built === 0, `${run.built}`);
+    assert(run.error?.what === 'steps' && run.error.limit === 500_000, String(run.error));
+  });
+
+  test('limit: the text of all occurrences together', () => {
+    const budget = icsParser.createExpansionBudget?.();
+    const run = countOccurrences(() => expandRRULE(series({ description: 'x'.repeat(100_000) }), '2026-01-01', '2027-06-30', budget));
+    assert(run.error?.what === 'text', String(run.error));
+    assert(run.built <= 336, `${run.built} occurrences built`);
+  });
+
+  test('limit: entries and EXDATE values, each up to the number', () => {
+    const event = (/** @type {string} */ body) => `BEGIN:VEVENT\nUID:a\nDTSTART;VALUE=DATE:20260101\n${body}END:VEVENT\n`;
+    const read = (/** @type {string} */ ics, /** @type {number | undefined} */ maxEntries) => limit(() => parseICS(ics, { maxEntries }));
+    assert(read(event('').repeat(3), 3) === 'accepted', '3 of 3');
+    assert(read(event('').repeat(4), 3) === 'entries 3', '4 of 3');
+    assert(read(event('EXDATE;VALUE=DATE:20260102,20260103\n').repeat(2), 3) === 'entries 3', 'EXDATE values over two events');
+    assert(read(event('').repeat(4), undefined) === 'accepted', 'without a number there is no limit');
+  });
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

@@ -27,6 +27,105 @@ function unescapeICSText(str) {
     .replace(/\\\\/g, '\\');
 }
 
+/**
+ * A calendar from outside asks for more than one run may hold. The whole run is
+ * refused, never cut short: the missing events would look deleted.
+ */
+class IcsLimitError extends Error {
+  /** @param {'entries' | 'occurrences' | 'steps' | 'text'} what @param {number} limit */
+  constructor(what, limit) {
+    super({
+      entries: `The calendar holds more than ${limit} entries.`,
+      occurrences: `The calendar expands to more than ${limit} occurrences.`,
+      steps: `The calendar needs more than ${limit} steps to expand its series.`,
+      text: `The calendar expands to more than ${limit} characters of text.`,
+    }[what]);
+    this.name = 'IcsLimitError';
+    this.what = what;
+    this.limit = limit;
+  }
+}
+
+// What one run over a foreign calendar may take, sized for a server with 1 GB
+// of memory. A few bytes of RRULE stand for hundreds of occurrences, so the size
+// of the text says nothing about the size of the result.
+//   entries      VEVENTs, and EXDATE values on top, each up to this number. A
+//                busy household writes about 1000 events a year.
+//   occurrences  what the series of the calendar become within the window, all
+//                together. 50000 are 640 weekly series over the 18 months of a
+//                subscription, or 91 daily ones.
+//   steps        dates looked at on the way there: a series that started long
+//                ago walks from its first day. 260 weekly series, ten years old
+//                each, take about 150000.
+//   text         characters over all occurrences: each one is stored with title,
+//                description and place of its own.
+const MAX_ICS_ENTRIES     = 25_000;
+const MAX_ICS_OCCURRENCES = 50_000;
+const MAX_ICS_STEPS       = 500_000;
+const MAX_ICS_TEXT        = 32 * 1024 * 1024;
+
+/**
+ * The allowance all series of one run share. `expandRRULE` draws from it before
+ * it builds an occurrence and throws IcsLimitError once it is used up.
+ */
+function createExpansionBudget() {
+  let steps = 0;
+  let occurrences = 0;
+  let text = 0;
+  return {
+    step() {
+      if (++steps > MAX_ICS_STEPS) throw new IcsLimitError('steps', MAX_ICS_STEPS);
+    },
+    /** @param {{ uid?: string|null, summary?: string|null, description?: string|null, location?: string|null }} vevent */
+    occurrence(vevent) {
+      if (++occurrences > MAX_ICS_OCCURRENCES) throw new IcsLimitError('occurrences', MAX_ICS_OCCURRENCES);
+      for (const part of [vevent.uid, vevent.summary, vevent.description, vevent.location]) text += part?.length ?? 0;
+      if (text > MAX_ICS_TEXT) throw new IcsLimitError('text', MAX_ICS_TEXT);
+    },
+  };
+}
+
+/**
+ * The text of every `BEGIN:<name>` ... `END:<name>` component, from a BEGIN to
+ * the next END. An unfinished block at the end is none. One pass: without a
+ * further END the search stops, instead of looking for one from every BEGIN.
+ * @param {string} text  unfolded
+ * @param {'VEVENT'|'VTODO'} name
+ * @param {number} [max]  more components than this throw IcsLimitError
+ * @returns {string[]}
+ */
+function componentBlocks(text, name, max = Infinity) {
+  const begin = `BEGIN:${name}`;
+  const end = `END:${name}`;
+  const blocks = [];
+  let at = text.indexOf(begin);
+  while (at !== -1) {
+    const from = at + begin.length;
+    const to = text.indexOf(end, from);
+    if (to === -1) break;
+    if (blocks.length >= max) throw new IcsLimitError('entries', max);
+    blocks.push(text.slice(from, to));
+    at = text.indexOf(begin, to + end.length);
+  }
+  return blocks;
+}
+
+// A character of a parameter: anything up to the colon, and never beyond the
+// line. The set holds every character after which `^` matches, so that a line
+// without a colon ends its search where the next line starts.
+const PARAM_CHAR = '[^:\\r\\n\\u2028\\u2029]';
+const PARAM_PART = '[^:;\\r\\n\\u2028\\u2029]';
+
+/**
+ * `<prop>[;params]:<value>` at the start of a line; group 1 the parameters,
+ * group 2 the value.
+ * @param {string} prop
+ * @param {string} [flags]
+ */
+function propertyLine(prop, flags = 'im') {
+  return new RegExp(`^${prop}((?:;${PARAM_PART}*)*):(.*)$`, flags);
+}
+
 // Maximal übernommene Tags je Aufgabe und Zeichen je Tag. Die Werte kommen von
 // fremden Servern; ohne Deckel wandert ein absurd getaggtes VTODO ungebremst in
 // die Datenbank und in jede Filterleiste. Beide Grenzen gelten identisch in der
@@ -73,7 +172,7 @@ function splitCategoryList(value) {
 }
 
 function parseCategories(block) {
-  const re  = /^CATEGORIES(?:;[^:\n]*)?:(.*)$/gim;
+  const re  = new RegExp(`^CATEGORIES(?:;${PARAM_CHAR}*)?:(.*)$`, 'gim');
   const out = [];
   const seen = new Set();
   let m;
@@ -101,8 +200,8 @@ function parseCategories(block) {
 // hier aber nur eine Zeile; wer sie schreibt, verlöre seine Hierarchie sonst
 // genauso still. SIBLING ist keine Hierarchie und wird verworfen.
 function parseRelations(block) {
-  const re = /^RELATED-TO((?:;[^:;\n]*)*):(.*)$/gim;
-  const childUids = [];
+  const re = propertyLine('RELATED-TO', 'gim');
+  const childUids = new Set();
   let parentUid = null;
   let m;
   while ((m = re.exec(block)) !== null) {
@@ -110,9 +209,9 @@ function parseRelations(block) {
     const value = unescapeICSText(m[2].trim())?.trim();
     if (!value) continue;
     if (relType === 'PARENT') { if (!parentUid) parentUid = value; }
-    else if (relType === 'CHILD' && !childUids.includes(value)) childUids.push(value);
+    else if (relType === 'CHILD') childUids.add(value);
   }
-  return { parentUid, childUids };
+  return { parentUid, childUids: [...childUids] };
 }
 
 // Wert einer Property im Block. Der Doppelpunkt vor dem Wert ist der erste
@@ -137,7 +236,7 @@ function propertyValue(block, prop) {
 
 /**
  * @param {string} ics
- * @param {{onSkip?: (info: {uid: string|null, reason: string, summary: string|null}) => void, allowMissingUid?: boolean}} [opts]
+ * @param {{onSkip?: (info: {uid: string|null, reason: string, summary: string|null}) => void, allowMissingUid?: boolean, maxEntries?: number}} [opts]
  *   `onSkip` meldet jeden VEVENT, den der Parser verwirft. Ohne den Haken war ein
  *   übersprungener Termin von einem nie gelieferten nicht zu unterscheiden: er
  *   fehlte einfach, und der Sync meldete Erfolg (#883).
@@ -149,14 +248,15 @@ function propertyValue(block, prop) {
  *   eine eigene deterministische Ersatz-Identität zu bilden - dieser Parser
  *   tut das bewusst nicht, weil eine sinnvolle Ersatz-Identität vom Label
  *   abhängt, das erst der jeweilige Aufrufer kennt.
+ *   `maxEntries` begrenzt die VEVENTs und ebenso die EXDATE-Werte: darueber
+ *   wirft er IcsLimitError, bevor er den ersten VEVENT liest bzw. den naechsten
+ *   Wert ablegt.
  */
-function parseICS(ics, { onSkip, allowMissingUid = false } = {}) {
+function parseICS(ics, { onSkip, allowMissingUid = false, maxEntries = Infinity } = {}) {
+  let exceptionValues = 0;
   const unfolded = unfoldLines(ics);
   const events   = [];
-  const vEventRe = /BEGIN:VEVENT([\s\S]*?)END:VEVENT/g;
-  let match;
-  while ((match = vEventRe.exec(unfolded)) !== null) {
-    const block = match[1];
+  for (const block of componentBlocks(unfolded, 'VEVENT', maxEntries)) {
     const get = (prop) => propertyValue(block, prop);
     const uid         = get('UID');
     const summary     = unescapeICSText(get('SUMMARY') || '(kein Titel)');
@@ -166,8 +266,7 @@ function parseICS(ics, { onSkip, allowMissingUid = false } = {}) {
     // RFC 7986: COLOR trägt einen CSS3-Namen (oder Hex) für die Event-Eigenfarbe.
     const color       = resolveIcalColor(get('COLOR'));
     const parseDTLine = (prop) => {
-      const re = new RegExp(`^${prop}((?:;[^:;]*)*):(.*)$`, 'im');
-      const m = block.match(re);
+      const m = block.match(propertyLine(prop));
       if (!m) return { value: null, tzid: null };
       const params  = m[1];
       const value   = m[2].trim();
@@ -187,8 +286,8 @@ function parseICS(ics, { onSkip, allowMissingUid = false } = {}) {
       dtend = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
     if (!dtend && dtstart) {
-      const durMatch = /^DURATION(?:;[^:]*)?:(.*)$/im.exec(block);
-      if (durMatch) dtend = applyDuration(dtstart, durMatch[1].trim(), allDay);
+      const durMatch = propertyLine('DURATION').exec(block);
+      if (durMatch) dtend = applyDuration(dtstart, durMatch[2].trim(), allDay);
     }
     // EXDATE: ausgenommene Einzel-Vorkommen einer Serie (RFC 5545). Mehrere
     // EXDATE-Zeilen und komma-separierte Werte sind erlaubt; TZID/VALUE=DATE
@@ -202,7 +301,7 @@ function parseICS(ics, { onSkip, allowMissingUid = false } = {}) {
     // der das Heilen die Zeile von frueher erkennt.
     const exdates = [];
     const exdateRaws = [];
-    const exRe = /^EXDATE((?:;[^:;]*)*):(.*)$/gim;
+    const exRe = propertyLine('EXDATE', 'gim');
     let exMatch;
     while ((exMatch = exRe.exec(block)) !== null) {
       const params  = exMatch[1];
@@ -212,6 +311,7 @@ function parseICS(ics, { onSkip, allowMissingUid = false } = {}) {
       for (const rawVal of exMatch[2].split(',')) {
         const v = rawVal.trim();
         if (!v) continue;
+        if (++exceptionValues > maxEntries) throw new IcsLimitError('entries', maxEntries);
         const conv = formatICSDate(v, isDate, exTz);
         if (conv) {
           exdates.push(conv.slice(0, 10));
@@ -251,12 +351,12 @@ function parseICS(ics, { onSkip, allowMissingUid = false } = {}) {
     // STATUS:CANCELLED (RFC 5545 §3.8.1.11): ein abgesagtes Vorkommen. Ohne
     // diese Markierung würde Waste eine Absage wie ein normales Vorkommen
     // importieren; der Aufrufer entscheidet, ob/wie er sie ausschließt.
-    const status = (/^STATUS(?:;[^:]*)?:(.*)$/im.exec(block)?.[1] || '').trim().toUpperCase() || null;
+    const status = (propertyLine('STATUS').exec(block)?.[2] || '').trim().toUpperCase() || null;
     // RDATE (RFC 5545 §3.8.5.2) wird von diesem Parser nicht expandiert - nur
     // erkannt. Ein Feed, der zusätzliche Einzeltermine über RDATE statt über
     // eigene VEVENTs einträgt, würde sonst still unvollständig importiert;
     // der Aufrufer entscheidet, ob das den Import blockiert.
-    const hasRDate = /^RDATE(?:;[^:]*)?:/im.test(block);
+    const hasRDate = propertyLine('RDATE').test(block);
     // Ob der VEVENT eine COLOR-Zeile TRAEGT, unabhaengig davon, ob ihr Wert
     // lesbar ist: `color` ist null fuer "keine Zeile" wie fuer "Wert
     // unbekannt" (etwa #RRGGBBAA). Die Farb-Heilung des CalDAV-Syncs (#1270)
@@ -353,7 +453,7 @@ function completedInstant(raw) {
  * einen Wert mit Z, null fuer ein reines Datum oder eine schwebende Zeit.
  */
 function dateLineZone(block, prop) {
-  const m = new RegExp(`^${prop}((?:;[^:;]*)*):(.*)$`, 'im').exec(block);
+  const m = propertyLine(prop).exec(block);
   if (!m) return null;
   const value = m[2].trim();
   if (/;VALUE=DATE(?![-\w])/i.test(m[1]) || /^\d{8}$/.test(value)) return null;
@@ -369,7 +469,7 @@ function dateLineZone(block, prop) {
  * auf eine andere Zeit (Review auf #2543). Ohne DTSTART: false.
  */
 function startDiffersFromDue(block) {
-  const line = (prop) => new RegExp(`^${prop}((?:;[^:;]*)*):(.*)$`, 'im').exec(block);
+  const line = (prop) => propertyLine(prop).exec(block);
   const start = line('DTSTART');
   if (!start) return false;
   const due = line('DUE');
@@ -385,10 +485,7 @@ function startDiffersFromDue(block) {
 function parseVTODO(ics) {
   const unfolded = unfoldLines(ics);
   const todos    = [];
-  const vTodoRe  = /BEGIN:VTODO([\s\S]*?)END:VTODO/g;
-  let match;
-  while ((match = vTodoRe.exec(unfolded)) !== null) {
-    const block = match[1];
+  for (const block of componentBlocks(unfolded, 'VTODO')) {
     const get = (prop) => propertyValue(block, prop);
     const uid = get('UID');
     if (!uid) continue;
@@ -399,8 +496,7 @@ function parseVTODO(ics) {
     const completed   = statusRaw === 'COMPLETED' || completedAt !== null;
     const status      = statusRaw ? statusRaw.toLowerCase() : (completed ? 'completed' : 'needs-action');
     // DUE date / datetime (reuse VEVENT date-line parsing semantics)
-    const dueRe   = /^DUE((?:;[^:;]*)*):(.*)$/im;
-    const dueM    = block.match(dueRe);
+    const dueM    = block.match(propertyLine('DUE'));
     let   due     = null;
     if (dueM) {
       const params  = dueM[1];
@@ -492,7 +588,11 @@ function applyDuration(dtstart, dur, allDay) {
   return base.toISOString().replace('.000Z', 'Z');
 }
 
-function expandRRULE(vevent, windowStart, windowEnd) {
+/**
+ * @param {any} vevent @param {string} windowStart @param {string} windowEnd
+ * @param {ReturnType<typeof createExpansionBudget>} [budget]  one for ALL series of a run
+ */
+function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBudget()) {
   if (!vevent.rrule) return [];
   const results    = [];
   const startDate  = vevent.dtstart.slice(0, 10);
@@ -577,6 +677,7 @@ function expandRRULE(vevent, windowStart, windowEnd) {
   let occurrence = 0;
   while (current <= windowEnd && iterations < MAX_ITER) {
     iterations++;
+    budget.step();
 
     // BYDAY-FILTER VOR DEM ZAEHLEN, EXDATE DANACH (RFC 5545, #513). Ein Tag
     // ausserhalb des Musters ist gar kein Vorkommen der Serie und darf nicht
@@ -608,6 +709,7 @@ function expandRRULE(vevent, windowStart, windowEnd) {
     // Die alte Form einer Ausnahme ist der UTC-Tag des Vorkommens.
     if (occStart !== null && !exdateSet.has(wall ? occStart.slice(0, 10) : current)
         && !(exactKeys.size && exactKeys.has(instantKey(occStart)))) {
+      budget.occurrence(vevent);
       let occEnd = null;
       if (durationMs !== null) {
         if (vevent.allDay) {
@@ -655,4 +757,4 @@ function providerStatusOf(ev) {
   return s === 'TENTATIVE' || s === 'CONFIRMED' || s === 'CANCELLED' ? s : null;
 }
 
-export { providerStatusOf, unfoldLines, unescapeICSText, parseICS, parseVTODO, parseCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN, formatICSDate, tzLocalToUTC, applyDuration, expandRRULE, normalizeRecurrenceOverrides };
+export { IcsLimitError, MAX_ICS_ENTRIES, createExpansionBudget, providerStatusOf, unfoldLines, unescapeICSText, parseICS, parseVTODO, parseCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN, formatICSDate, tzLocalToUTC, applyDuration, expandRRULE, normalizeRecurrenceOverrides };

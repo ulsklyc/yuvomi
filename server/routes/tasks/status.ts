@@ -10,7 +10,7 @@ import { syncTaskRewards } from '../../services/rewards.js';
 import { syncTaskCompletion } from '../../services/task-completions.js';
 import { markTodoOutbound } from '../../services/caldav-todo-outbound.js';
 import { toggleChecklistLine } from '../../../public/shared/markdown-checklist.ts';
-import { householdVisible, rowVisible } from '../../authorize/index.ts';
+import { householdTaskVisible, rowVisible } from '../../authorize/index.ts';
 import { isAdminRequest, refuseAdmin } from '../../middleware/require-admin.js';
 import { isHouseholdMember, nonMemberMessage } from '../../services/household-members.js';
 import { displayActingPerson, isDisplayRequest } from '../../services/display-acting.js';
@@ -157,7 +157,7 @@ export function registerStatusRoute(router: any) {
     // derselben 404 wie fuer eine, die es nie gab.
     let displayDoneBy = null;
     if (isDisplayRequest(req)) {
-      if (!householdVisible(prev)) {
+      if (!householdTaskVisible(db.get(), prev)) {
         return res.status(404).json({ error: 'Task not found.', code: 404, reason: 'tasks_task_not_found' });
       }
       if (status !== 'done') {

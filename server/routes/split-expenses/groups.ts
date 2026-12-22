@@ -10,6 +10,7 @@ import { collectErrors, date as validateDate, id as validateId, str, MAX_TEXT, M
 import { isAdminRequest } from '../../middleware/require-admin.js';
 import { documentViewer } from '../../services/document-links.js';
 import { nextRunNotBefore } from '../../services/split-expenses-scheduler.js';
+import { usableBookingSql } from '../../services/split-expenses.js';
 import { CURRENCY_CODES } from '../../../public/shared/currency-codes.ts';
 import {
   householdMemberSql, memberOrderOverColumnsSql, memberOrderSql, memberPositionSql, newNonMembers, staffMessage,
@@ -50,6 +51,7 @@ function registerGroupCrudRoutes(router: any) {
     JOIN expense_groups g ON g.id = l.group_id AND g.status = 'active'
     LEFT JOIN users u ON u.id = l.user_id
     WHERE (@isGuest = 0 OR l.group_id = @restrictedGroupId)
+      AND ${usableBookingSql('l')}
     GROUP BY l.currency, l.user_id
   `).all({ uid, restrictedGroupId, isGuest });
     const mine = balances.filter((row: any) => row.user_id === uid);
