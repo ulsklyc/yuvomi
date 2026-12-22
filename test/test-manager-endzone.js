@@ -249,7 +249,7 @@ test('Kategorien: ein Zug zur Zeit - ein zweiter Schritt waehrend der Anfrage en
 
 test('Tags: Zeile endet [Mehr] ohne Griff, Umbenennen und Entfernen (danger) im Menue', () => {
   const manager = new TagManager();
-  const row = manager._rowMarkup('einkauf', 4, 0);
+  const row = markupOf(manager._rowMarkup('einkauf', 4, 0));
   const zone = endzone(row);
   assertD10(zone, { sortable: false }, 'Tag-Zeile');
   assert.deepEqual(zone, ['more']);
