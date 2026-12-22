@@ -67,8 +67,6 @@ const FIRST = 'settings-section-personal-tasks';
 const SECOND = 'settings-section-options-tasks';
 const THIRD = 'settings-section-sync-reminders';
 
-const frames = (/** @type {Awaited<ReturnType<typeof openSettingsPage>>} */ frame) => frame.page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
-
 /** The sheet while it loads: which sections show, and where a skeleton stands. */
 /** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame */
 function loadState(frame) {
@@ -209,10 +207,12 @@ test('a change between sheets fades the new one in, the first sheet comes withou
   const fades = () => settings.page.evaluate(() => /** @type {any} */ (window).__fades.splice(0));
   try {
     await settings.draw(ACCOUNT_SHEET, { waitFor: '.settings-leaf' });
-    await frames(settings);
+    // The event comes when the animation starts, on a loaded machine some frames later:
+    // time for one that must not come, and a wait for the two that must.
+    await new Promise((resolve) => setTimeout(resolve, 400));
     assert.deepEqual(await fades(), [], 'the first sheet comes with the page');
     await settings.update(TASKS_SHEET);
-    await frames(settings);
+    await settings.page.waitForFunction(() => /** @type {any} */ (window).__fades.length >= 2, { polling: 50, timeout: 3000 }).catch(() => {});
     const seen = await fades();
     assert.deepEqual(seen.map((/** @type {any} */ fade) => fade.on).sort(), ['head', 'sheet']);
     for (const fade of seen) {

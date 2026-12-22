@@ -431,7 +431,7 @@ export async function startHarness() {
       async close() {
         const lid = setTimeout(() => {
           console.error('[document-guards-harness] Der Browser schloss nicht binnen 20 s und wurde beendet.');
-          browser.process()?.kill('SIGKILL');
+          harness.browser.process()?.kill('SIGKILL');
         }, 20_000);
         try {
           await browser.close();
