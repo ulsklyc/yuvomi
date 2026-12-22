@@ -41,6 +41,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startFakeDavServer } from './caldav-fake-server.js';
+import { withTableGone } from './helpers/forced-db-error.js';
 
 const dbmod = await import('../server/db.js');
 const db = dbmod.get();
@@ -3239,4 +3240,147 @@ test('Einkaufsartikel: woanders gespiegelt und dort von einer anderen App gelös
   assert.deepEqual([now.external_source, now.external_object_url, now.list_id],
     ['caldav', `${url}${uid}.ics`, way.listId], 'der Artikel steht nicht, wo der Server ihn führt');
   noBookkeepingLeft();
+});
+
+// ── Unlesbare Buchführung scheitert laut (#3181) ────────────────────────────────
+//
+// Vorher fing ein catch jeden Lesefehler und meldete "nichts notiert" bzw.
+// "nichts vorgemerkt". Der Abruf legte dann einen gelöschten Eintrag wieder an.
+
+const fake = /** @type {any} */ (dav);
+
+/** Hat der Lauf sich als gelungen vermerkt? @param {any} way */
+function markedAsSynced(way) {
+  if (way.source === 'apple') return appleCalendar.getStatus(db).lastSync !== null;
+  return db.prepare('SELECT COUNT(*) AS n FROM caldav_accounts WHERE name = ? AND last_sync IS NOT NULL').get('Fake').n > 0;
+}
+function forgetLastSync() {
+  db.prepare('UPDATE caldav_accounts SET last_sync = NULL').run();
+  db.prepare("DELETE FROM sync_config WHERE key = 'apple_last_sync'").run();
+}
+/** Der iCloud-Lauf wirft an den Aufrufer, die CalDAV-Läufe fangen je Konto. @param {any} way */
+async function syncAsScheduler(way) {
+  if (way.source !== 'apple') return way.sync();
+  await assert.rejects(way.sync(), /no such table/);
+  assert.match(String(appleCalendar.getStatus(db).lastError), /no such table/);
+}
+
+for (const [label, way] of Object.entries(WAYS)) {
+  const { rows, names } = helpers(way);
+
+  test(`${label}: Upload-Notizen nicht lesbar - der gelöschte Eintrag wird nicht importiert (#3181)`, async () => {
+    reset();
+    const url = way.setup();
+    const id  = way.create(url, 'Wird gelöscht');
+    await uploadWithLostAnswer(way, url, id);
+    deleteLikeTheRoute(way, id);
+    forgetLastSync();
+
+    await withTableGone(db, 'caldav_upload_attempts', () => syncAsScheduler(way));
+    assert.equal(rows().length, 0, 'der gelöschte Eintrag ist zurück');
+    assert.equal(markedAsSynced(way), false, 'das Konto gilt als synchronisiert');
+
+    await way.sync();
+    assert.equal(rows().length, 0);
+    assert.deepEqual(names(url), [], 'der nächste Lauf hat den Rest nicht entfernt');
+  });
+
+  // Der Wurf darf nicht im catch je Eintrag enden: der übersprungene Eintrag
+  // zählte als nicht gesehen, und der Prune löschte seine Zeile.
+  test(`${label}: Upload-Notizen nicht lesbar - der Prune löscht den gespiegelten Eintrag nicht (#3181)`, async () => {
+    reset();
+    const url = way.setup();
+    const id  = way.create(url, 'Bleibt');
+    await way.upload();
+    await way.sync();
+    assert.equal(rows()[0]?.external_source, way.source, 'der Fall ist nicht nachgestellt: nicht gespiegelt');
+
+    await withTableGone(db, 'caldav_upload_attempts', () => syncAsScheduler(way));
+    assert.deepEqual(rows().map((/** @type {any} */ r) => r.id), [id], 'die Zeile ist fort oder verdoppelt');
+  });
+}
+
+test('leftoverHoldsCarriedItem wirft, wenn die Upload-Notizen nicht lesbar sind (#3181)', async () => {
+  reset();
+  await withTableGone(db, 'caldav_upload_attempts', async () => {
+    assert.throws(() => todoOutbound.leftoverHoldsCarriedItem(db, 'x@test', fake.url),
+      /no such table: caldav_upload_attempts/);
+  });
+});
+
+for (const label of /** @type {const} */ (['Termin', 'iCloud-Termin'])) {
+  const way = WAYS[label];
+  const { rows, names } = helpers(way);
+
+  // Die Tabelle wird erst während des Abrufs unlesbar: davor liest der Lauf
+  // sie an anderen Stellen, und geprüft wird der Leser des Abrufs.
+  test(`${label}: Löschaufträge nicht lesbar - der gelöschte Termin wird nicht wieder angelegt (#3181)`, async () => {
+    reset();
+    const url = way.setup();
+    const id  = way.create(url, 'Wird gelöscht');
+    await way.upload();
+    await way.sync();
+    assert.equal(deleteLikeTheRoute(way, id), true, 'der Fall ist nicht nachgestellt: nichts vorgemerkt');
+    forgetLastSync();
+
+    // Ein zweites CalDAV-Konto kommt danach an die Reihe und liest wieder.
+    if (way.source === 'caldav') {
+      const other = addCalendar('work');
+      db.prepare('UPDATE caldav_calendar_selection SET account_id = ? WHERE calendar_url = ?')
+        .run(secondAccount(), other);
+    }
+
+    let gone = false;
+    let restored = false;
+    const restore = () => {
+      if (!gone || restored) return;
+      db.exec('ALTER TABLE calendar_pending_deletions_gone RENAME TO calendar_pending_deletions');
+      restored = true;
+    };
+    fake.refuse({ method: 'REPORT', status: 500, when: () => {
+      if (!gone) {
+        db.exec('ALTER TABLE calendar_pending_deletions RENAME TO calendar_pending_deletions_gone');
+        gone = true;
+      }
+      return false;
+    } });
+    // Die erste Anfrage NACH dem Abbruch stellt die Tabelle wieder her.
+    fake.refuse({ method: 'PROPFIND', status: 500, when: () => { restore(); return false; } });
+    try {
+      await syncAsScheduler(way);
+    } finally {
+      restore();
+      fake.allowAll();
+    }
+    assert.ok(gone, 'der Abruf lief nicht');
+    assert.equal(rows().length, 0, 'der gelöschte Termin ist zurück');
+    assert.equal(eventTombstones().length, 1, 'der Löschauftrag wartet nicht mehr');
+    assert.equal(markedAsSynced(way), false, 'das Konto gilt als synchronisiert');
+    if (way.source === 'caldav') {
+      assert.notEqual(db.prepare("SELECT last_sync FROM caldav_accounts WHERE name <> 'Fake'").get().last_sync, null,
+        'das zweite Konto wurde nicht mehr synchronisiert');
+    }
+
+    await way.sync();
+    assert.equal(rows().length, 0);
+    assert.deepEqual(names(url), [], 'die Löschung ging nicht hinaus');
+  });
+}
+
+// Bewusst NICHT geworfen: die Frage "welche Konten haben etwas zu senden" nimmt
+// nur dem Sofortversuch Arbeit, der volle Lauf fragt nicht danach.
+test('Sofortversuch: unlesbare Zuordnung verschiebt Einkaufs-Uploads nur auf den nächsten Lauf (#3181)', async () => {
+  reset();
+  const way = WAYS.Einkaufsartikel;
+  const { row, names } = helpers(way);
+  const url = way.setup();
+  const id  = way.create(url, 'Wartet');
+
+  await withTableGone(db, 'caldav_reminder_selection', () => way.push());
+  assert.equal(row(id).external_source, 'local');
+  assert.deepEqual(names(url), []);
+
+  await way.sync();
+  assert.equal(row(id).external_source, 'caldav');
+  assert.deepEqual(names(url), [`${ownUid('item', id, db)}.ics`]);
 });

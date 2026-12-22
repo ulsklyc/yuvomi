@@ -530,6 +530,8 @@ async function runSync(conn, { makeClient } = {}) {
           log.warn(`Skipped VEVENT (${reason}) uid=${uid ?? '(none)'} at ${obj.url ?? '(unknown URL)'}`),
       }));
       for (const ev of parsed) {
+        // Vor dem catch (#3181): eine unlesbare Notiz beendet den Lauf.
+        const unbooked = outbound.isUnbookedOwnUpload(conn, { source: 'apple', uid: ev.uid, calendarUrl: cal.url });
         try {
           // Für den Leer-Guard des Prune zählt jedes gelieferte Objekt; als
           // "iCloud führt diesen Termin noch" (`accountUids`) zählt die UID
@@ -556,8 +558,7 @@ async function runSync(conn, { makeClient } = {}) {
           // keiner Zeile und zählt nicht als gesehen. Sonst hielte er die
           // Zeile fest, die inzwischen woanders Spiegel derselben UID ist und
           // dort auf dem Server gelöscht wurde - so lange, wie er liegt.
-          if (outbound.isUnbookedOwnUpload(conn, { source: 'apple', uid: ev.uid, calendarUrl: cal.url })
-              && !adoptOwn()) continue;
+          if (unbooked && !adoptOwn()) continue;
           accountUids.add(ev.uid);
 
           // Objekt merken: ausgehende Löschungen brauchen die URL, Änderungen
