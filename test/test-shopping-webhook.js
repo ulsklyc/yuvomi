@@ -40,6 +40,7 @@ const { default: shoppingRouter, __setWebhookTimeoutForTests } = await import('.
 const { default: preferencesRouter } = await import('../server/routes/preferences.js');
 const { requireAuth } = await import('../server/auth.js');
 const { tokenAccessRequirement, tokenAllows } = await import('../server/scopes.js');
+const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const db = dbmod.get();
 
 const ADMIN = db.prepare(
@@ -60,6 +61,11 @@ app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {any} */ nex
 });
 app.use('/api/v1/preferences', preferencesRouter);
 app.use('/api/v1/shopping', shoppingRouter);
+// validateRequest() refuses an undocumented body by throwing (HttpError), so
+// the app needs the real error handler - without it, Express's own default
+// HTML error page answers instead of the documented 400 JSON (#2509-Review,
+// Punkt 2: {} on PUT jetzt abgewiesen, weil url Pflicht im Schema ist).
+app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 const server = app.listen(0, '127.0.0.1');
 const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${/** @type {any} */ (server.address()).port}`)));
 
@@ -189,22 +195,33 @@ test('ein auf shopping:write beschraenktes Token eines Mitglieds erreicht die Ad
   assert.equal(getR.body.reason, 'admin_required');
 });
 
-test('ein auf shopping:write beschraenktes Token der Adminperson erreicht die Adresse wie ein unbeschraenktes', async () => {
-  // Gegenprobe: der Scope engt das MODUL ein, nicht die ROLLE - ein Token, das
-  // auf die Adminperson selbst lautet, bleibt admin, auch nur mit
-  // `shopping:write` beschraenkt. Das Scoping eines Integrations-Tokens ist
-  // also KEIN Schutz fuer diese Adresse, solange das Token auf eine
-  // Adminperson lautet - nur der Token-Subjekt entscheidet.
+test('ein auf shopping:write beschraenktes Token der Adminperson erreicht die Adresse trotzdem nicht', async () => {
+  // Gegenprobe zur vorherigen Runde (#2509-Review, Punkt 5): ein Token mit
+  // `shopping:write` ist typischerweise fuer eine Integration ausgestellt, die
+  // Artikel abhakt - nicht fuer die Verwaltung des Haushalts. Es soll die
+  // Home-Assistant- oder n8n-Adresse weder lesen noch umbiegen koennen, auch
+  // wenn das Token auf die Adminperson lautet. Dieselbe Luecke wie bei den
+  // Abo-Quell-URLs (integrationDetailsVisible() in server/scopes.js) - nur
+  // dass es hier kein Feld gibt, das man stattdessen zeigen koennte, darum
+  // die volle Absage statt einer gekuerzten Antwort.
   const credential = mintToken('shopping-admin-token', { subject: ADMIN, scopes: ['shopping:write'] });
   const putR = await callWithToken('PUT', '/api/v1/shopping/webhook', credential, { url: 'https://example.com/hook' });
-  assert.equal(putR.status, 200);
-  assert.equal(putR.body.data.url, 'https://example.com/hook');
+  assert.equal(putR.status, 403);
+  assert.equal(putR.body.reason, 'admin_required');
 
   const getR = await callWithToken('GET', '/api/v1/shopping/webhook', credential);
-  assert.equal(getR.status, 200);
-  assert.equal(getR.body.data.url, 'https://example.com/hook');
+  assert.equal(getR.status, 403);
+  assert.equal(getR.body.reason, 'admin_required');
+});
 
-  await setUrl(null, asAdmin); // aufgeraeumt fuer die folgenden Proben
+test('ein auf shopping:read beschraenktes Token der Adminperson liest die Adresse trotzdem nicht', async () => {
+  // Dieselbe Absage wie bei shopping:write oben, jetzt am LESENDEN Scope: ein
+  // `shopping:read`-Token deckt GET /shopping/webhook am Scope-Gate formal ab,
+  // bleibt aber ein Integrations-Token, kein Verwaltungszugang.
+  const credential = mintToken('shopping-read-admin-token', { subject: ADMIN, scopes: ['shopping:read'] });
+  const getR = await callWithToken('GET', '/api/v1/shopping/webhook', credential);
+  assert.equal(getR.status, 403);
+  assert.equal(getR.body.reason, 'admin_required');
 });
 
 test('ein auf health:write beschraenktes Token der Adminperson erreicht die Adresse gar nicht erst', async () => {
@@ -275,6 +292,27 @@ test('PUT /shopping/webhook: null und der leere String loeschen die Adresse', as
     const prefs = await call('GET', '/api/v1/preferences', { as: asAdmin });
     assert.equal(prefs.body.data.shopping_webhook_configured, false);
   }
+});
+
+test('PUT /shopping/webhook: {} loescht die Adresse nicht - url ist Pflicht im Schema (#2509-Review, Punkt 2)', async () => {
+  // Vorher antwortete ein Tippfehler im Feldnamen ("urll" statt "url") mit 200
+  // und loeschte die Adresse: { url: rawUrl } = req.body destrukturierte zu
+  // undefined, und das zaehlte als "loeschen". `url` ist jetzt im OpenAPI-
+  // Schema Pflicht, also weist validateRequest() einen Koerper ohne das Feld
+  // schon vorher mit 400 ab.
+  await setUrl('https://example.com/hook', asAdmin);
+  const r = await call('PUT', '/api/v1/shopping/webhook', { as: asAdmin, body: {} });
+  assert.equal(r.status, 400);
+  const after = await call('GET', '/api/v1/shopping/webhook', { as: asAdmin });
+  assert.equal(after.body.data.url, 'https://example.com/hook', 'unveraendert');
+});
+
+test('PUT /shopping/webhook: ein Mitglied mit ungueltigem Koerper bekommt 403, nicht 400 (#2509-Review, Punkt 1)', async () => {
+  // requireAdmin steht jetzt vor validateRequest() - ein Mitglied darf nicht
+  // erst aus dem Inhalt seines Koerpers lernen, dass die Route admin-only ist.
+  const r = await call('PUT', '/api/v1/shopping/webhook', { as: asMember, body: { url: 123 } });
+  assert.equal(r.status, 403);
+  assert.equal(r.body.reason, 'admin_required');
 });
 
 // --------------------------------------------------------
@@ -377,6 +415,45 @@ test('POST send-webhook: die Nutzlast traegt nur die offenen Artikel, in der For
       { name: 'Apfel', quantity: '6 Stk', category: 'Obst' },
     ], 'das abgehakte Brot steht NICHT darin, und jeder Artikel traegt genau die drei Felder');
     assert.match(payload.sentAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/, 'sentAt ist ein ISO-Zeitpunkt');
+  } finally {
+    delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+  }
+});
+
+test('POST send-webhook: die Nutzlast folgt der Kategorie-Reihenfolge, nicht nur sort_order (#2509-Review, Should change)', async () => {
+  // Die echten, vorab angelegten Kategorien (server/migrations/baseline.sql):
+  // 'Backwaren' steht vor 'Tiefkühl'. Die Artikel stehen hier in der
+  // umgekehrten Reihenfolge angelegt (Tiefkühl zuerst, sort_order 0), damit
+  // ein reines ORDER BY sort_order sie falsch herum sendete.
+  process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK = 'true';
+  try {
+    await setUrl(targetUrl, asAdmin);
+    const listId = seedList('Kategorie-Reihenfolge', [
+      { name: 'Fischstaebchen', category: 'Tiefkühl' },
+      { name: 'Brot', category: 'Backwaren' },
+    ]);
+    const before = received.length;
+    const r = await call('POST', `/api/v1/shopping/${listId}/send-webhook`, { as: asMember, body: {} });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const payload = JSON.parse(received[before].body);
+    assert.deepEqual(payload.items.map((i) => i.name), ['Brot', 'Fischstaebchen'],
+      'Backwaren (sort_order 1) kommt vor Tiefkühl (sort_order 4), trotz spaeterer Anlage');
+  } finally {
+    delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+  }
+});
+
+test('POST send-webhook: eine Anfrage ganz ohne Koerper wird angenommen (#2509-Review, Should change)', async () => {
+  // Die Route liest nie einen Koerper - das Schema verlangte trotzdem einen
+  // (jsonBody(null)), und ein echter, bodyloser POST (wie ihn /send-webhook
+  // nie braucht, anders als /send mit seinem userId) waere am Schema
+  // gescheitert, bevor die Route ueberhaupt lief.
+  process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK = 'true';
+  try {
+    await setUrl(targetUrl, asAdmin);
+    const listId = seedList('ohne Koerper', [{ name: 'Milch' }]);
+    const r = await call('POST', `/api/v1/shopping/${listId}/send-webhook`, { as: asMember });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
   } finally {
     delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
   }
