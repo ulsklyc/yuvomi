@@ -34,14 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving Health or the shift plan while it still loads no longer changes the address of the
   next page.** On a slow connection the page left behind wrote its own address over it once its
   answers came in, so a reload led back to Health or the shift plan instead of the page on screen.
-- **A Google Calendar event that fails to save is no longer skipped for good** (#3529). Google's
-  inbound sync is a delta: each run reads only what changed since the last `syncToken` and then
-  advances it. An event whose upsert failed (for example a malformed entry that fails the
-  database's own constraints) was logged and skipped, but the `syncToken` still advanced past it
-  - the next run would never see that event again, since Google does not resend a change once the
-  token has moved past it. The `syncToken` for a calendar is now only stored when every event in
-  that run's responses saved; a run with a failure retries the same delta next time, which is safe
-  since the upsert itself is idempotent.
+- **A Google Calendar event that fails to save is no longer skipped for good** (#3529). Google only
+  sends what changed since the last sync, so an event that could not be saved once never came back.
+  Yuvomi now asks for the same changes again, up to three times for each event. After that the
+  event no longer holds back the calendar: Yuvomi tries it on its own in every sync, keeps the
+  version it already has, and the calendar settings say how many events are missing.
 
 ## [2.101.0] - 2026-12-22
 

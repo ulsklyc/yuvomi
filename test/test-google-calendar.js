@@ -634,9 +634,11 @@ test('upsertGoogleEvents meldet die ID eines Events, dessen Insert scheitert', (
   const broken = { id: 'evt-3529-broken', summary: 'Kaputter Eintrag', status: 'confirmed' };
   const ok      = { ...gEvent, id: 'evt-3529-ok' };
 
+  /** @type {string[]} */
   const errors = [];
   const realError = console.error;
   console.error = (...args) => errors.push(args.join(' '));
+  /** @type {{ failedIds: Array<string|undefined> }} */
   let result;
   try { result = upsertGoogleEvents(db, [broken, ok], calRefId, '#FF0000', COLOR_MAP); }
   finally { console.error = realError; }

@@ -392,6 +392,7 @@ export function setCalendarEnabled(conn, calendarId, enabled, meta = {}) {
     conn.prepare(
       'UPDATE google_calendar_selection SET sync_token = NULL, last_sync = NULL WHERE calendar_id = ?'
     ).run(id);
+    forgetFailedEvents(conn, [id]);
   }
 }
 
@@ -413,6 +414,105 @@ export function getSyncToken(conn, calendarId) {
     'SELECT sync_token FROM google_calendar_selection WHERE calendar_id = ?'
   ).get(calendarId);
   return row ? row.sync_token : null;
+}
+
+// --------------------------------------------------------
+// Termine, die sich nicht speichern ließen (#3529)
+//
+// Steht je Verbindung in sync_config, nicht im Speicher: die Versuche müssen
+// einen Neustart überleben. Form: { [calendarId]: { [eventId]: Versuche } }.
+// Danach rückt der Token vor, der Eintrag bleibt: jeder Lauf holt den Termin
+// einzeln und versucht ihn erneut, bis er gespeichert oder bei Google gelöscht
+// ist. Bis dahin nennt ihn die Statuszeile.
+// --------------------------------------------------------
+
+const FAILED_EVENTS_KEY = 'google_failed_events';
+
+/** So viele Läufe hält ein gescheiterter Termin den syncToken seines Kalenders auf. */
+export const MAX_EVENT_ATTEMPTS = 3;
+
+/**
+ * @param {Connection} conn
+ * @returns {Record<string, Record<string, number>>}
+ */
+function readFailedEvents(conn) {
+  const raw = cfgGet(conn, FAILED_EVENTS_KEY);
+  return raw ? JSON.parse(raw) : {};
+}
+
+/**
+ * @param {Connection} conn
+ * @param {Record<string, Record<string, number>>} all
+ */
+function writeFailedEvents(conn, all) {
+  if (Object.keys(all).length) cfgSet(conn, FAILED_EVENTS_KEY, JSON.stringify(all));
+  else cfgDel(conn, FAILED_EVENTS_KEY);
+}
+
+/**
+ * Schreibt das Ergebnis eines Kalender-Laufs fort und sagt, ob ein Termin noch
+ * einen Versuch bekommt - dann darf der syncToken nicht vorrücken.
+ * @param {Connection} conn
+ * @param {string} calendarId
+ * @param {{ seen: Set<string>, failed: Set<string> }} run alle IDs der Antwort und die gescheiterten
+ * @returns {boolean}
+ */
+export function recordFailedEvents(conn, calendarId, { seen, failed }) {
+  return withTx(conn, () => {
+    const all = readFailedEvents(conn);
+    const events = new Map(Object.entries(all[calendarId] ?? {}));
+    for (const id of seen) if (!failed.has(id)) events.delete(id);
+    let retry = false;
+    for (const id of failed) {
+      const attempts = (events.get(id) ?? 0) + 1;
+      events.set(id, attempts);
+      if (attempts < MAX_EVENT_ATTEMPTS) retry = true;
+    }
+    if (events.size) all[calendarId] = Object.fromEntries(events);
+    else delete all[calendarId];
+    writeFailedEvents(conn, all);
+    return retry;
+  });
+}
+
+/** So viele aufgegebene Termine holt ein Lauf je Kalender höchstens einzeln nach. */
+const MAX_SINGLE_RETRIES = 20;
+
+/**
+ * Die Termine, auf die der syncToken nicht mehr wartet, seltener versuchte zuerst.
+ * @param {Connection} conn
+ * @param {string} calendarId
+ * @param {Set<string>} seen in diesem Lauf schon versucht
+ * @returns {string[]}
+ */
+export function overdueFailedEvents(conn, calendarId, seen) {
+  return Object.entries(readFailedEvents(conn)[calendarId] ?? {})
+    .filter(([id, attempts]) => attempts >= MAX_EVENT_ATTEMPTS && !seen.has(id))
+    .sort((a, b) => a[1] - b[1])
+    .slice(0, MAX_SINGLE_RETRIES)
+    .map(([id]) => id);
+}
+
+/**
+ * Vergisst die Vermerke abgewählter Kalender.
+ * @param {Connection} conn
+ * @param {string[]} calendarIds
+ */
+function forgetFailedEvents(conn, calendarIds) {
+  const all = readFailedEvents(conn);
+  for (const id of calendarIds) delete all[id];
+  writeFailedEvents(conn, all);
+}
+
+/**
+ * Wie viele Termine der ausgewählten Kalender zurzeit nicht gespeichert sind.
+ * @param {Connection} conn
+ */
+export function countFailedEvents(conn) {
+  const all = readFailedEvents(conn);
+  let count = 0;
+  for (const id of enabledCalendarIds(conn)) count += Object.keys(all[id] ?? {}).length;
+  return count;
 }
 
 /**
@@ -641,6 +741,7 @@ async function dropUnreachableSelection(conn) {
     const del = conn.prepare('DELETE FROM google_calendar_selection WHERE calendar_id = ?');
     const ids = listSelection(conn).map((row) => row.calendar_id).filter((id) => !offered.has(id));
     for (const id of ids) del.run(id);
+    forgetFailedEvents(conn, ids);
     return ids;
   });
   if (gone === null) {
@@ -715,7 +816,7 @@ export function disconnect(conn, { deleteEvents = false } = {}) {
      'google_last_sync', 'google_readonly', 'google_needs_reauth',
      // Der Fehlerstand gehoert zur Verbindung: bliebe er stehen, meldete die
      // Karte nach dem Trennen einen Ausfall, den es nicht mehr gibt (#820).
-     'google_last_error', 'google_last_error_at'].forEach((key) => cfgDel(conn, key));
+     'google_last_error', 'google_last_error_at', FAILED_EVENTS_KEY].forEach((key) => cfgDel(conn, key));
     conn.prepare('DELETE FROM google_calendar_selection').run();
     // Offene Löschungen verfallen mit der Verbindung: ohne Token gibt es niemanden
     // mehr, bei dem gelöscht werden könnte (#593).
