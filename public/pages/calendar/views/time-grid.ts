@@ -392,10 +392,10 @@ export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; t
   const height = `calc(${hourOffset(duration)} - 2px)`;
   // Beruehrt der Termin eine Schicht, beginnt seine Spalte hinter deren
   // Baendern (`--band-inset`, calendar.css) - E5. Sonst die volle Spalte.
-  const { left, width } = bandLanes
+  const { inset, width } = bandLanes
     ? bandedEventBox(layout, 2, 4)
     : {
-      left: layout ? `calc(${(layout.colIndex / layout.totalCols) * 100}% + 2px)` : '2px',
+      inset: layout ? `calc(${(layout.colIndex / layout.totalCols) * 100}% + 2px)` : '2px',
       // Nie `auto`: der Block ist ein Groessen-Container (calendar.css,
       // `container: ev-block / size`) und haette ohne feste Breite keine.
       width: layout ? `calc(${100 / layout.totalCols}% - 4px)` : 'calc(100% - 4px)',
@@ -403,7 +403,7 @@ export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; t
 
   return `
     <div class="week-event" data-id="${ev.id}"
-         style="top:${top};height:${height};left:${left};width:${width};${bandInsetStyle(bandLanes)}${eventSurfaceStyle(ev)}"
+         style="top:${top};height:${height};inset-inline-start:${inset};width:${width};${bandInsetStyle(bandLanes)}${eventSurfaceStyle(ev)}"
          title="${esc(ev.title)}${chipAssigneeTitleSuffix(ev)}"${eventBlockAttrs(ev, eventTimeText(ev, dayStr), dayStr)}${occurrenceAttr(ev)}>
       <div class="week-event__title">${eventGlyphsHtml(ev)}<span>${esc(ev.title)}</span></div>
       <div class="week-event__time"><span class="week-event__when">${gridTimeText(ev, dayStr)}</span>${chipAssigneeStack(ev, { size: 14, maxVisible: 2 })}</div>

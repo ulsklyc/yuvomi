@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving Health or the shift plan while it still loads no longer changes the address of the
   next page.** On a slow connection the page left behind wrote its own address over it once its
   answers came in, so a reload led back to Health or the shift plan instead of the page on screen.
+- **In Arabic and Persian an event in the calendar no longer covers the shift of the same hours**
+  (#3481). In the week and day view the shift band stood on the right and the free space for it on
+  the left, so the event lay on the band and the shift could not be tapped. Events that overlap each
+  other now also start on the right in these two languages.
 
 ## [2.101.0] - 2026-12-22
 
