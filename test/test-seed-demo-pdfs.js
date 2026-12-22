@@ -336,7 +336,7 @@ test('Seed: "Fast leer" ist ein Signal - hoechstens ein Viertel des Vorrats', ()
 // (resolveEntries), nicht die Zeilen der Tabellen.
 test('Seed (de): der Schichtplan steht in der laufenden Woche - zwei Personen, ein Tag mit vier Eintraegen', async () => {
   const { resolveEntries } = await import('../server/services/schedule.js');
-  const { shortCodeAddsToName } = await import('../public/utils/shift-label.js');
+  const { shortCodeAddsToName } = await import('../public/utils/shift-label.ts');
   const data = readSeeded('de', (db) => ({
     types: db.prepare('SELECT * FROM schedule_shift_types').all(),
     patterns: db.prepare('SELECT * FROM schedule_patterns').all(),

@@ -37,7 +37,7 @@ globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast: (text, kind
 const { MIGRATIONS, _setTestDatabase } = await import('../server/db.js');
 const { __test: page } = await import('../public/pages/health/index.ts');
 const { __test: settings } = await import('../public/settings/pages/modules-health.js');
-const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.ts');
 
 // ---------------------------------------------------------------------------
 // Server

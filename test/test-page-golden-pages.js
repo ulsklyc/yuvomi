@@ -6,7 +6,7 @@
  *            (375) and the desktop (1280) lie the width steps of the page sheets, and a
  *            page without the state leaves them unseen;
  *          - every `navModule` names a page (test/page-golden-pages.js checkNavModules):
- *            public/permissions.js answers an unknown module with `write`, so a typo
+ *            public/permissions.ts answers an unknown module with `write`, so a typo
  *            draws the read-only states without `html[data-module-readonly]` (#3284);
  *          - the CI parts (`page-golden` in .github/workflows/ci.yml, its matrix
  *            `shard`) draw every page in exactly one part: a part missing from the

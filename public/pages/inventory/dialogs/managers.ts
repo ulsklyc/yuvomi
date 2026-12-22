@@ -5,8 +5,8 @@
 
 import { t } from '/i18n.js';
 import { openModal as openSharedModal, refocusAfterRender, beginModalOpen } from '/components/modal.js';
-import { loadErrorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
+import { loadErrorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { readOnly, categoryLabel } from '../common.ts';
 import { loadLocations, loadItems, loadCategories } from '../data.ts';
 import { renderList, updateAttentionBadge } from '../views/list.ts';

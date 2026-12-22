@@ -4,11 +4,11 @@
  *          (server/services/module-install.js, REASON_STATUS). Here it becomes
  *          a sentence in the UI language - one place for both sheets that show
  *          it: "Add own module" and the delete toast in "Active modules".
- * Dependencies: /i18n.js, /utils/friendly-error.js.
+ * Dependencies: /i18n.js, /utils/friendly-error.ts.
  */
 
 import { formatTime, t } from '/i18n.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 
 type ApiError = {
   status?: number;

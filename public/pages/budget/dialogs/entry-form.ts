@@ -14,8 +14,8 @@ import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
 import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.js';
 import { isImeComposing } from '/utils/ux.js';
-import { wireTablist } from '/utils/tablist.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
+import { wireTablist } from '/utils/tablist.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
@@ -27,7 +27,7 @@ import { setAmountCurrency, amountFieldError } from '/utils/amount-field.ts';
 import { attachOverlay } from '/utils/overlay-history.ts';
 import { inertOutside } from '/utils/background-inert.ts';
 import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import type { BudgetEntry } from '../types.ts';
 import { readOnly } from '../read-only.ts';
@@ -43,7 +43,7 @@ import { recurringChoiceModal, occurrenceSeriesBody, anchorSeriesBody } from './
 import { deleteEntry } from '../entry-actions.ts';
 import { optionalAttr } from '../attrs.ts';
 import { saveLoanFromPanel } from './loan-save.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Hinweis unter "Erst nach Bestaetigung buchen" (#2534): an einer Serie wartet

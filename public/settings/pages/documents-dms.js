@@ -9,8 +9,8 @@ import {
   createStatusSummary,
   settingRowHtml,
 } from '/settings/components.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 
 function showToast(message, tone = 'default') {
   window.yuvomi?.showToast(message, tone);

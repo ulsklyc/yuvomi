@@ -6,7 +6,7 @@
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
-import { renderSkeletonList, renderSkeletonChart } from '/utils/skeleton.js';
+import { renderSkeletonList, renderSkeletonChart } from '/utils/skeleton.ts';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.ts';
 import { PANELS } from './panels.ts';
 import type { AreaState } from './types.ts';

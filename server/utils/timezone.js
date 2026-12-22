@@ -329,6 +329,19 @@ export function shiftDateKey(dateKey, days) {
 }
 
 /**
+ * Die Monate ab `first` (Jahr * 12 + Monat - 1) bis zu dem von `day`, gezaehlt und
+ * nicht als Text verglichen: nach 9999-12 kaeme "10000-01", und das ist kleiner.
+ * @param {number} first
+ * @param {string} day  YYYY-MM-DD
+ */
+export function* monthsUntil(first, day) {
+  const [year, month] = day.split('-').map(Number);
+  for (let i = first; i < year * 12 + month; i += 1) {
+    yield `${String(Math.floor(i / 12)).padStart(4, '0')}-${String((i % 12) + 1).padStart(2, '0')}`;
+  }
+}
+
+/**
  * Ganze Kalendertage zwischen zwei Datumsschluesseln (YYYY-MM-DD).
  *
  * Die Rechnung bleibt ueber DST-Grenzen korrekt, weil Datumsschluessel als

@@ -3,12 +3,12 @@
  */
 
 import { vibrate, acknowledgeCheck } from '/utils/ux.js';
-import { wireSwipeRows } from '/utils/swipe-row.js';
+import { wireSwipeRows } from '/utils/swipe-row.ts';
 import { t } from '/i18n.js';
-import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.js';
+import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.ts';
 import { setTaskArchived, toggleSubtaskStatus } from '/components/task-detail.js';
-import { errorSentence } from '/utils/friendly-error.js';
-import { feedbackScope, showToast } from '/utils/toast-show.js';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { feedbackScope, showToast } from '/utils/toast-show.ts';
 import { taskState, state } from './state.ts';
 import { readOnly, READ_SAFE_ACTIONS, DISPLAY_WRITE_ACTIONS, actingAsDisplay } from './access.ts';
 import { reloadIfTaskGone } from './common.ts';

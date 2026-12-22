@@ -8,8 +8,8 @@ import {
   createStatusSummary,
 } from '/settings/components.ts';
 import { withBusy } from '/utils/ux.js';
-import { errorSentence, errorSentenceWithDetail, loadErrorSentence } from '/utils/friendly-error.js';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { errorSentence, errorSentenceWithDetail, loadErrorSentence } from '/utils/friendly-error.ts';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { buildAssigneeMenu } from '/settings/assignee-menu.ts';
 
 function formatSyncTime(value) {

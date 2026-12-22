@@ -259,7 +259,7 @@ test('settings require explicit valid sections and preserve their asset URL', as
 
 test('extension settings sheets follow enable state, role and module permissions', async () => {
   const registry = await import('../public/settings/registry.ts');
-  const permissions = await import('../public/permissions.js');
+  const permissions = await import('../public/permissions.ts');
   const admin = { role: 'admin' };
   const member = { role: 'member' };
   try {

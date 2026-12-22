@@ -8,7 +8,7 @@ import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
-import { categoryLabel } from '/utils/shopping-categories.js';
+import { categoryLabel } from '/utils/shopping-categories.ts';
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { state, mealsHooks } from '../state.ts';

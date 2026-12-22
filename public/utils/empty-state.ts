@@ -33,7 +33,7 @@ import { esc } from '/utils/html.ts';
 // Nur fuer `mountLoadError` (Critique R19): der Satz zur Ursache und das Wort
 // fuer die Details. Der Rest des Renderers bleibt i18n-frei, siehe oben.
 import { t } from '/i18n.js';
-import { loadErrorSentence } from '/utils/friendly-error.js';
+import { loadErrorSentence } from '/utils/friendly-error.ts';
 
 type EmptyStateTone = string;
 

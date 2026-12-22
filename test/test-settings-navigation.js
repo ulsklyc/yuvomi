@@ -76,7 +76,7 @@ import {
 import {
   parseGraceDaysInput,
 } from '../public/settings/pages/modules-countdowns.js';
-import { healthSource } from './page-files.js';
+import { healthSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 
 const member = { role: 'member' };
@@ -107,7 +107,7 @@ test('extension settings sheet carries the navigation name and icon of its modul
 });
 
 test('router wires extension settings sheets into routes, titles and module sync', async () => {
-  const router = await readFile(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const sync = router.slice(router.indexOf('async function syncThirdPartyModules('), router.indexOf('function allRoutes('));
   assert.match(sync, /setExtensionModules\(_thirdPartyModules\);\s*setExtensionSettingsModules\(_thirdPartyModules\);/,
     'the settings sheets follow the same module list as the navigation');
@@ -847,10 +847,7 @@ test('ein Eintrag merkt sich, dass er die Uebersicht zeigte - ohne Adresse und R
 });
 
 test('every approved settings leaf is registered as an exact SPA route', async () => {
-  const source = await readFile(
-    new URL('../public/router.js', import.meta.url),
-    'utf8',
-  );
+  const source = routerSource();
   // Der Router muss seine Settings-Routen aus der Registry ableiten, nie aus
   // einer Handliste - sonst driften Registry und Routentabelle auseinander.
   assert.match(source, /import\s*\{[^}]*\bSETTINGS_LEAVES\b[^}]*\}\s*from\s*'\/settings\/registry\.ts'/);
@@ -1365,7 +1362,7 @@ test('R19: eine Sektion mit nur einem Eintrag hat keinen Namen in der Navigation
   assert.equal(counts.get(NAV_SECTION.plan), 2);
   assert.equal(counts.get(NAV_SECTION.household), 1, 'die vier Kuechen-Kinder sind EIN Eintrag');
   assert.equal(counts.get(NAV_SECTION.finance), 1);
-  const router = await readFile(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const sidebar = router.slice(router.indexOf('function sidebarNavItems()'), router.indexOf('function isModuleDisabled('));
   assert.match(sidebar, /navSectionLabelKey\(section, entryCounts\.get\(section\)\)/, 'die Seitenleiste fragt die Regel');
   assert.doesNotMatch(router, /const NAV_SECTION_LABEL_KEYS = /, 'keine Abschrift der Namen-Tabelle im Router');
@@ -2109,7 +2106,7 @@ test('der Sitzungs-Teardown vergisst jeden per-Nutzer-Zustand, den die Navigatio
   // sich am geteilten Geraet an das naechste Mitglied. Geprueft wird die REGEL:
   // jeder per-Nutzer-Zustand, den `navItems()` liest, muss in der einen
   // Aufraeumfunktion vorkommen, und beide Wege muessen sie rufen.
-  const source = await readFile(new URL('../public/router.js', import.meta.url), 'utf8');
+  const source = routerSource();
 
   const teardown = source.slice(source.indexOf('function forgetSessionState()'));
   const body = teardown.slice(0, teardown.indexOf('\n}'));
@@ -2444,7 +2441,7 @@ const walkNodes = (nodes) => nodes.flatMap((node) => [node, ...walkNodes(node.ch
 async function withTasksDefaults({ preferences = {}, syncTargets, householdSize = 2, otherReaders = [] }, run) {
   const { render } = await import('/settings/pages/personal-tasks.js');
   const { resetPreferencesCache } = await import('/settings/preferences-cache.ts');
-  const { setHouseholdSize, setOtherReaders, clearHouseholdSize } = await import('/utils/household.js');
+  const { setHouseholdSize, setOtherReaders, clearHouseholdSize } = await import('/utils/household.ts');
   const prev = { window: globalThis.window, document: globalThis.document, error: console.error };
   const navigations = [];
   const puts = [];
@@ -2572,7 +2569,7 @@ test('solo task defaults hide privacy controls and keep saved values when changi
     await target.fire('change');
     assert.deepEqual(puts, [['/preferences', { tasks_default_target: target.value }]], 'hidden defaults are never reset');
 
-    const { setHouseholdSize } = await import('/utils/household.js');
+    const { setHouseholdSize } = await import('/utils/household.ts');
     setHouseholdSize(2);
     await render(host, { user: { role: 'member' } });
     assert.match(host.html, /value="private" selected/, 'saved visibility returns with another member');
@@ -3032,7 +3029,7 @@ test('pushStatus: ein nie bereiter Service Worker meldet "nicht verfuegbar" stat
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const restore = stubPushGlobals(new Promise(() => {}));
   try {
-    const { pushStatus, SW_READY_TIMEOUT_MS } = await import('/push.js');
+    const { pushStatus, SW_READY_TIMEOUT_MS } = await import('/push.ts');
     const pending = pushStatus();
     // 5s sind die Obergrenze, die sich noch nicht wie ein Haenger anfuehlt.
     t.mock.timers.tick(5000);
@@ -3051,7 +3048,7 @@ test('pushStatus: ein nie bereiter Service Worker meldet "nicht verfuegbar" stat
 test('pushStatus: ein bereiter Service Worker bleibt verfuegbar', async () => {
   const restore = stubPushGlobals(Promise.resolve({ pushManager: { getSubscription: async () => ({ endpoint: 'x' }) } }));
   try {
-    const { pushStatus } = await import('/push.js');
+    const { pushStatus } = await import('/push.ts');
     const status = await pushStatus();
     assert.equal(status.available, true);
     assert.equal(status.subscribed, true);
@@ -3087,7 +3084,7 @@ test('die Shell wartet hoechstens eine Frist auf ihre Abschnitte', async (t) => 
 // der Wortmarke - Chrome-Rauschen. Die Version steht, wo man sie sucht: im
 // Blatt "Neuigkeiten" (aktuelle Version) und im Blatt "System".
 test('R14: die Versionsnummer steht nicht mehr unter der Wortmarke', async () => {
-  const router = await readFile(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.doesNotMatch(router, /className = 'nav-sidebar__version'/, 'keine Versionszeile in der Seitenleiste');
   assert.match(router, /changelog\.currentVersion/, 'die Neuigkeiten nennen die installierte Version');
   const system = await readFile(new URL('../public/settings/pages/admin-system.js', import.meta.url), 'utf8');
@@ -3125,7 +3122,7 @@ test('R14: Modulblaetter stehen in der Reihenfolge der Seitenleiste', async () =
   const custom = ids(['tasks', 'schedule', 'calendar', 'rewards', 'kitchen']).slice(2, -1);
   assert.ok(custom.indexOf('tasks') < custom.indexOf('calendar'), 'die eigene Reihenfolge des Haushalts zaehlt');
   assert.ok(custom.indexOf('rewards') < custom.indexOf('kitchen'), 'Planen vor Haushalt');
-  const router = await readFile(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /moduleOrder: \(\) => _moduleOrder\.slice\(\)/, 'die Einstellungen lesen dieselbe Reihenfolge wie die Seitenleiste');
 });
 
@@ -3281,7 +3278,7 @@ test('R14: "Meine Einstellungen" des Schichtplans stehen im Modulblatt, auch fue
 // Quelltext.
 test('#1607: ein Modulblatt folgt dem Modulrecht - none blendet aus, read bleibt', async () => {
   const { settingsSheetsForDomain } = await import('../public/settings/registry.ts');
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   const member = { role: 'member' };
   const translate = (key) => key;
   const sheetIds = () => settingsSheetsForDomain('modules', member).map((leaf) => leaf.id);
@@ -3689,7 +3686,7 @@ test('R17: die gruppierte Zeile - Label links, Bedienelement rechts, der Hinweis
 // Erfassungsdialoge (utils/form-row.js, layout.css "Formularzeile")
 // --------------------------------------------------------
 test('R18: formRowHtml baut Etikett links / Wert rechts mit verknuepftem Etikett, die Einstellungszeile baut darauf', async () => {
-  const { formRowHtml, formRowsHtml } = await import('../public/utils/form-row.js');
+  const { formRowHtml, formRowsHtml } = await import('../public/utils/form-row.ts');
   const row = formRowHtml({
     label: 'Art <b>', labelFor: 'kind', description: 'Nur & hier', descriptionId: 'kind-hint',
     control: '<select class="form-input" id="kind"></select>', field: true,
@@ -3714,7 +3711,7 @@ test('R18: formRowHtml baut Etikett links / Wert rechts mit verknuepftem Etikett
 });
 
 test('R18: ein zusammengesetztes Feld ist eine benannte Gruppe, jedes Teilfeld hat einen eigenen Namen', async () => {
-  const { formCompositeHtml } = await import('../public/utils/form-row.js');
+  const { formCompositeHtml } = await import('../public/utils/form-row.ts');
   const pair = formCompositeHtml({
     labelledBy: 'bp-label',
     unit: 'mmHg',
@@ -4450,7 +4447,7 @@ test('calendar feed birthday switch persists changes and restores its visual sta
 // der Kalender (`calendar-clock` neben `calendar`, beide blau, Nachbarn in
 // "Planen"). Er bekommt ein eigenes Zeichen aus dem gebuendelten Lucide.
 test('R19: der Schichtplan hat eine eigene Glyphe, keine Kalenderform', async () => {
-  const { MODULE_ICON } = await import('../public/nav-icons.js');
+  const { MODULE_ICON } = await import('../public/nav-icons.ts');
   const glyph = MODULE_ICON.schedule;
   assert.ok(!/^calendar/.test(glyph), `Schichtplan zeichnet "${glyph}" - wieder eine Kalenderform`);
   const neighbours = ['calendar', 'tasks', 'rewards', 'notes'].map((id) => MODULE_ICON[id]);
@@ -4458,7 +4455,7 @@ test('R19: der Schichtplan hat eine eigene Glyphe, keine Kalenderform', async ()
   const pascal = glyph.replace(/(^|-)(\w)/g, (_m, _d, c) => c.toUpperCase());
   const lucide = await readFile(new URL('../public/lucide.min.js', import.meta.url), 'utf8');
   assert.match(lucide, new RegExp(`\\b${pascal}\\b`), `${pascal} fehlt im gebuendelten Lucide (public/lucide.min.js)`);
-  const reminders = await readFile(new URL('../public/reminders.js', import.meta.url), 'utf8');
+  const reminders = await readFile(new URL('../public/reminders.ts', import.meta.url), 'utf8');
   assert.match(reminders, new RegExp(`schedule_entry:[^\\n]*icon: '${glyph}'`), 'die Erinnerung des Schichtplans traegt sein Zeichen');
 });
 

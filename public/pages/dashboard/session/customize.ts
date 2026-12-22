@@ -13,13 +13,13 @@ import { getNumberFormat, t } from '/i18n.js';
 import { createPendingIcons, replaceProgramSheet } from '../today/program.ts';
 import { isWidgetModuleEnabled, widgetLabel } from '../widgets.ts';
 import { wireLinks } from '../links.ts';
-import { wireRecipeThumbs } from '/utils/recipe-thumb.js';
+import { wireRecipeThumbs } from '/utils/recipe-thumb.ts';
 import { fitMetricLeads } from '/utils/metric-card.ts';
-import { isExtensionWidget } from '/utils/extension-widgets.js';
+import { isExtensionWidget } from '/utils/extension-widgets.ts';
 import { wireFastingWidget } from '../tiles/health.ts';
 import { wireNoteCategoryOverflow } from '/utils/note-category-overflow.ts';
 import { wireWeatherRefresh } from '../weather.ts';
-import { installPopoverMenus } from '/utils/popover-menu.js';
+import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { WIDGET_SIZE_OPTIONS, WIDGET_SIZE_PRESETS } from '/utils/dashboard-widgets.ts';
 import { openWidgetOptions } from '../dialogs/widget-options.ts';
 import { html } from 'lit-html';
@@ -467,7 +467,7 @@ function installEditMode(ses: OverviewSession): void {
      * Uebersicht bleibt ohne sortable.js. Scheitert das Laden, bleiben Hoch,
      * Runter und die Pfeiltasten. */
     const ownWiring = ses.editWiring;
-    void import('/utils/sortable.js')
+    void import('/utils/sortable.ts')
       .then(({ makeSortable }) => (ownWiring.signal.aborted ? null : (makeSortable as MakeSortable)(grid, {
         handle: '[data-widget-drag-handle]',
         draggable: '.widget-wrapper[data-widget-id]',

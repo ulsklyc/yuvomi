@@ -21,8 +21,8 @@
 import { test } from 'node:test';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
+import { routerSource } from './page-files.js';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'dashboard-rewards-test-secret';
@@ -193,7 +193,7 @@ test('offene Geld-Anfragen (#1734) zaehlen im Hinweis mit, obwohl der Server sie
 });
 
 test('das Heute-Blatt nennt offene Geld-Anfragen mit, und weiter nur fuer den, der freigibt', async () => {
-  const { TODAY_SHEET_SOURCES } = await import('../public/utils/today-sheet.js');
+  const { TODAY_SHEET_SOURCES } = await import('../public/utils/today-sheet.ts');
   const approvals = TODAY_SHEET_SOURCES.find((source) => source.id === 'approvals');
   assert.ok(approvals, 'die Quelle der Freigaben');
   const title = (rewards) => approvals.collect({ rewards })[0]?.title.replace(/&quot;/g, '"');
@@ -793,7 +793,7 @@ test('Uebersicht ohne Teilnehmende: die offene Anfrage steht trotzdem da und ist
   // Der haerteste Fall: die Anfragende war die LETZTE Teilnehmende und wurde
   // ausgetragen. `balances` ist leer, die Uebersicht kehrte mit dem
   // Leerzustand zurueck - vor dem Anfragen-Panel.
-  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
   // Der Leerzustand BAUT Knoten (emptyStateHTML): dafuer das Mini-DOM, nur hier.
   const { installMiniDom } = await import('./mini-dom.js');
   const domZurueck = installMiniDom();
@@ -1078,7 +1078,7 @@ test('R24 P3-3: Taschengeld bietet keine Elternrolle als Konto an, Mitglieder oh
 // Gesundheit (`/health/*`). Der Router laedt fuer beide Adressen dieselbe
 // Seite und wechselt per Soft-Navigation (update()).
 test('R24 S8-F1: der Verlauf hat die Adresse /rewards/history, der Router fuehrt sie als Teil der Belohnungen', () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /\{ path: '\/rewards\/history',\s*page: '\/pages\/rewards\/index\.ts',\s*requiresAuth: true,\s*module: 'rewards'/,
     'eigene Route, dieselbe Seite, dasselbe Modul (Rechte- und Modul-Gates gelten wie fuer /rewards)');
   assert.match(router, /function topLevelSection\(path\) \{[\s\S]*?path === '\/rewards\/history'[\s\S]*?return '\/rewards'/,

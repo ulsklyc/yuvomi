@@ -4,8 +4,8 @@ import { esc } from '/utils/html.ts';
 import { caldavTargetValue, SYNC_TARGET_LOCAL } from '/shared/sync-target.ts';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.ts';
 import { createRetryState, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
-import { errorSentence } from '/utils/friendly-error.js';
-import { hidesPrivacyControls } from '/utils/household.js';
+import { errorSentence } from '/utils/friendly-error.ts';
+import { hidesPrivacyControls } from '/utils/household.ts';
 
 /**
  * Standardwerte, die nur für die eigenen neuen Aufgaben gelten (#695).
