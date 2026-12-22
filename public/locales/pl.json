@@ -3951,7 +3951,9 @@
         "remoteErrorStatus": "Serwer odpowiedział statusem {{status}}.",
         "remoteErrorUnreachable": "Serwer jest nieosiągalny. Sprawdź adres i czy serwer działa.",
         "remoteErrorFailed": "Żądanie do serwera nie powiodło się.",
-        "caldavErrorAccountChanged": "Konto zostało właśnie zmienione w innym miejscu. Zapisz ponownie."
+        "caldavErrorAccountChanged": "Konto zostało właśnie zmienione w innym miejscu. Zapisz ponownie.",
+        "caldavErrorAccountGone": "To konto CalDAV już nie istnieje.",
+        "outlookErrorAccountGone": "To konto Outlook już nie istnieje."
     },
     "login": {
         "tagline": "Witaj ponownie. Twój dom w jednym miejscu.",
@@ -4200,6 +4202,8 @@
         "titlePlaceholder": "np. Pasta Carbonara",
         "notesLabel": "Notatki",
         "notesPlaceholder": "Opcjonalnie…",
+        "preparationLabel": "Przygotowanie",
+        "preparationPlaceholder": "Jeden krok w wierszu",
         "urlLabel": "Link do przepisu",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Składniki",

@@ -25,6 +25,7 @@ let calls;
 let handler;
 let server;
 let base;
+/** @type {{ base_url: string, api_token: string, external_url?: string }} */
 let account;
 
 before(async () => {
@@ -180,6 +181,39 @@ test('listRecipeSummaries: next-Link mit abweichendem Host (Reverse-Proxy) wird 
   assert.equal(calls.length, 2);
   assert.equal(calls[1].url, `${base}/api/recipe/?page=2&page_size=50`);
   assert.deepEqual(summaries.map((s) => s.id), ['1', '2']);
+});
+
+// --------------------------------------------------------------------------
+// Zubereitung (#1751): Step.name / instructions_markdown -> preparation
+// --------------------------------------------------------------------------
+
+test('getRecipe: steps werden zur nummerierten preparation, Vorlagen-Tags zu Text (#1751)', async () => {
+  mockHandler((/** @type {unknown} */ _req, /** @type {any} */ res) => sendJson(res, {
+    id: 6, updated_at: 't6', name: 'Bread', description: 'Simple', image: null,
+    steps: [
+      {
+        name: 'Dough', show_as_header: true, ingredients: [],
+        instruction: 'Mix {{ ingredients[0] }}.',
+        instructions_markdown: "<p>Mix <scalable-number v-bind:number='500.0' v-bind:factor='ingredient_factor'></scalable-number> g "
+          + '<plural-name singular="egg" plural="eggs" v-bind:amount=\'2.0\' v-bind:factor=\'ingredient_factor\' :no-amount=\'false\'></plural-name> '
+          + "and <scalable-number v-bind:number='0.3333333' v-bind:factor='ingredient_factor'></scalable-number> l "
+          + '<plural-name singular="cup" plural="cups" v-bind:amount=\'1.0\' v-bind:factor=\'ingredient_factor\' :no-amount=\'false\'></plural-name>.</p>',
+      },
+      { name: 'Only a group', ingredients: [], instruction: '' },
+      { name: 'Hidden', show_as_header: false, ingredients: [], instructions_markdown: '<p>Bake.<br />\nCool.</p>' },
+      { name: '', ingredients: [], instruction: 'Serve **warm**.' },
+    ],
+  }));
+  const recipe = await new TandoorAdapter(account).getRecipe('6');
+  assert.equal(recipe.notes, 'Simple');
+  assert.equal(recipe.preparation, 'Dough\n1. Mix 500 g eggs and 0.33 l cup.\n2. Bake.\nCool.\n3. Serve warm.');
+});
+
+test('getRecipe: ohne Schrittexte ist preparation null; mirrorFormat holt Bestand nach (#1751)', async () => {
+  mockHandler((/** @type {unknown} */ _req, /** @type {any} */ res) => sendJson(res, { id: 7, updated_at: 't7', name: 'X', steps: [{ ingredients: [] }] }));
+  const adapter = new TandoorAdapter(account);
+  assert.equal((await adapter.getRecipe('7')).preparation, null);
+  assert.ok(adapter.mirrorFormat >= 2);
 });
 
 // --------------------------------------------------------------------------

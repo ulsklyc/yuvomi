@@ -1667,6 +1667,12 @@
   color: var(--color-text-primary);
 }
 
+/* The title takes the focus when the last passkey is gone (settings/passkeys.ts). It is no control:
+ * a ring would promise one, as on .modal-panel__title (layout.css). */
+.settings-card__title[tabindex="-1"]:focus {
+  outline: none;
+}
+
 .settings-pwa-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

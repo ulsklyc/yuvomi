@@ -20,6 +20,7 @@ import { glideSidebar } from '/utils/sidebar-glide.js';
 import { TOAST_SURFACES } from '/utils/toast-surface.js';
 import { inertOutside } from '/utils/background-inert.ts';
 import { showToast, endModuleFeedback, feedbackScope } from '/utils/toast-show.js';
+import { followNavLink, wireNavLinks } from '/shell/nav-links.ts';
 import * as shellNavigation from '/shell/navigation.ts';
 import * as shellModules from '/shell/modules.ts';
 import * as shellTheme from '/shell/theme.ts';
@@ -437,6 +438,17 @@ function scrollPageToTop() {
     if (el?.isConnected && main.contains(el) && el.scrollTop > 0) el.scrollTo({ top: 0, behavior });
   }
 }
+
+// Der aktive Tab fuehrt nur nach oben, wie in einer iOS-Leiste (R20): kein
+// Neuaufbau, kein zweiter Eintrag.
+const navLinkActions = {
+  isOpen: (target) => isCurrentAddress(target, location),
+  toTop: () => {
+    window._closeMoreSheet?.({ restoreFocus: false });
+    scrollPageToTop();
+  },
+  navigate: (target) => navigate(target),
+};
 
 /**
  * DER RUECKWEG KENNT DEN EINTRAG UND DIE INNEREN PORTS (Critique R22, D2).
@@ -2683,20 +2695,9 @@ function renderAppShell(container) {
   applySidebarCollapsed(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1');
   updateBranding(routerState.currentPath || '/');
 
-  // Klick-Handler für alle Nav-Links. Der aktive Tab fuehrt nur nach oben,
-  // wie in einer iOS-Leiste (R20): kein Neuaufbau, kein zweiter Eintrag.
-  container.querySelectorAll('[data-route]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      e.preventDefault();
-      const target = el.dataset.navHref ?? el.dataset.route;
-      if (isCurrentAddress(target, location)) {
-        window._closeMoreSheet?.({ restoreFocus: false });
-        scrollPageToTop();
-        return;
-      }
-      navigate(target);
-    });
-  });
+  // Klicks auf alle Nav-Links, auch auf die, die rebuildNavigation() spaeter
+  // baut (Begruendung in shell/nav-links.ts).
+  wireNavLinks([sidebar, bottomNav, moreSheet], navLinkActions);
 
   // Prefetch auf Absicht: Hover (Desktop) und Pointer-Press (feuert vor dem
   // Klick, deckt Touch ab) wärmen Modul + CSS des Ziels vor. Delegation über
@@ -4835,7 +4836,7 @@ function kitchenNavButtonEl() {
   kitchenBtn.append(iconWrap, label);
   kitchenBtn.addEventListener('click', () => {
     const destination = currentKitchenDestination();
-    if (destination) navigate(destination.path);
+    if (destination) followNavLink(destination.path, navLinkActions);
   });
   return kitchenBtn;
 }
@@ -5644,13 +5645,8 @@ function rebuildNavigation({ updateLabels = true } = {}) {
     if (window.lucide) window.lucide.createIcons({ el: moreSheet });
   }
 
-  document.querySelectorAll('[data-route]').forEach((el) => {
-    el.addEventListener('click', (e) => {
-      e.preventDefault();
-      navigate(el.dataset.navHref ?? el.dataset.route);
-    });
-  });
-
+  // Kein Verdrahten hier: die Klicks haengen an den Containern (wireNavLinks in
+  // renderAppShell), die der Neuaufbau stehen laesst.
   updateNav(routerState.currentPath);
   updateBranding(routerState.currentPath || '/');
   // Die Einstiege zum Änderungsverlauf sind gerade neu entstanden - ein noch

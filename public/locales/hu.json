@@ -3707,7 +3707,9 @@
         "remoteErrorStatus": "A szerver {{status}} állapottal válaszolt.",
         "remoteErrorUnreachable": "A szerver nem érhető el. Ellenőrizd a címet, és hogy fut-e a szerver.",
         "remoteErrorFailed": "A szerverhez intézett kérés sikertelen.",
-        "caldavErrorAccountChanged": "A fiókot épp máshol módosították. Mentse újra."
+        "caldavErrorAccountChanged": "A fiókot épp máshol módosították. Mentse újra.",
+        "caldavErrorAccountGone": "Ez a CalDAV-fiók már nem létezik.",
+        "outlookErrorAccountGone": "Ez az Outlook-fiók már nem létezik."
     },
     "login": {
         "tagline": "Üdv újra! Az otthon ügyei egy helyen.",
@@ -3952,6 +3954,8 @@
         "titlePlaceholder": "pl. Spagetti Carbonara",
         "notesLabel": "Megjegyzések",
         "notesPlaceholder": "Opcionális...",
+        "preparationLabel": "Elkészítés",
+        "preparationPlaceholder": "Soronként egy lépés",
         "urlLabel": "Recept link",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Hozzávalók",

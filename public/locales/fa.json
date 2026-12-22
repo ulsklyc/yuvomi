@@ -3725,7 +3725,9 @@
         "remoteErrorStatus": "سرور با وضعیت {{status}} پاسخ داد.",
         "remoteErrorUnreachable": "سرور در دسترس نیست. نشانی را بررسی کنید و اینکه سرور در حال اجراست.",
         "remoteErrorFailed": "درخواست به سرور ناموفق بود.",
-        "caldavErrorAccountChanged": "این حساب همین حالا جای دیگری تغییر کرد. لطفاً دوباره ذخیره کنید."
+        "caldavErrorAccountChanged": "این حساب همین حالا جای دیگری تغییر کرد. لطفاً دوباره ذخیره کنید.",
+        "caldavErrorAccountGone": "این حساب CalDAV دیگر وجود ندارد.",
+        "outlookErrorAccountGone": "این حساب Outlook دیگر وجود ندارد."
     },
     "login": {
         "tagline": "دوباره خوش آمدید. خانهٔ شما در یک جا.",
@@ -3971,6 +3973,8 @@
         "titlePlaceholder": "مثلاً پاستا کاربونارا",
         "notesLabel": "یادداشت‌ها",
         "notesPlaceholder": "اختیاری…",
+        "preparationLabel": "طرز تهیه",
+        "preparationPlaceholder": "هر مرحله در یک خط",
         "urlLabel": "پیوند دستور غذا",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "مواد اولیه",

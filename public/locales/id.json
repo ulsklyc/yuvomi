@@ -3725,7 +3725,9 @@
         "remoteErrorStatus": "Server menjawab dengan status {{status}}.",
         "remoteErrorUnreachable": "Server tidak dapat dijangkau. Periksa alamat dan apakah server sedang berjalan.",
         "remoteErrorFailed": "Permintaan ke server gagal.",
-        "caldavErrorAccountChanged": "Akun baru saja diubah di tempat lain. Silakan simpan lagi."
+        "caldavErrorAccountChanged": "Akun baru saja diubah di tempat lain. Silakan simpan lagi.",
+        "caldavErrorAccountGone": "Akun CalDAV ini sudah tidak ada.",
+        "outlookErrorAccountGone": "Akun Outlook ini sudah tidak ada."
     },
     "login": {
         "tagline": "Selamat datang kembali. Rumah Anda dalam satu tempat.",
@@ -3971,6 +3973,8 @@
         "titlePlaceholder": "mis. Pasta Carbonara",
         "notesLabel": "Catatan",
         "notesPlaceholder": "Opsional…",
+        "preparationLabel": "Cara membuat",
+        "preparationPlaceholder": "Satu langkah per baris",
         "urlLabel": "Tautan resep",
         "urlPlaceholder": "https://…",
         "ingredientsLabel": "Bahan",

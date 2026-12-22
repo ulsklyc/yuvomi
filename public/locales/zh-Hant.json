@@ -3707,7 +3707,9 @@
         "remoteErrorStatus": "伺服器回應的狀態為 {{status}}。",
         "remoteErrorUnreachable": "無法連線到伺服器。請檢查位址以及伺服器是否正在執行。",
         "remoteErrorFailed": "對伺服器的請求失敗。",
-        "caldavErrorAccountChanged": "此帳戶剛在其他地方被變更。請再儲存一次。"
+        "caldavErrorAccountChanged": "此帳戶剛在其他地方被變更。請再儲存一次。",
+        "caldavErrorAccountGone": "此 CalDAV 帳戶已不存在。",
+        "outlookErrorAccountGone": "此 Outlook 帳戶已不存在。"
     },
     "login": {
         "tagline": "歡迎回來。你的家，盡在一處。",
@@ -3835,6 +3837,8 @@
         "titlePlaceholder": "例如：義大利麵卡邦尼",
         "notesLabel": "備註",
         "notesPlaceholder": "可選...",
+        "preparationLabel": "作法",
+        "preparationPlaceholder": "每行一個步驟",
         "urlLabel": "食譜連結",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "材料",
