@@ -3,6 +3,12 @@
  */
 
 import { dayKey, mean } from './stats.ts';
+import type { CycleDayLog } from './vocabulary.ts';
+
+export interface TemperatureReading {
+  date: string;
+  celsius: number;
+}
 
 // --------------------------------------------------------
 // Basaltemperatur (BBT) — Eisprung-Bestätigung per Temperaturanstieg
@@ -19,7 +25,7 @@ const TEMP_BASELINE_READINGS = 6;
 const TEMP_SUSTAINED_DAYS = 3;
 
 /** Celsius aus einem Wert + Einheit ('c'|'f'), oder null bei unbrauchbarer Eingabe. */
-function toCelsius(value, unit) {
+function toCelsius(value: unknown, unit: string | null | undefined): number | null {
   const n = Number(value);
   if (!Number.isFinite(n)) return null;
   return unit === 'f' ? (n - 32) * 5 / 9 : n;
@@ -29,15 +35,14 @@ function toCelsius(value, unit) {
  * Basaltemperatur-Messungen aus Tages-Logs, nach Celsius vereinheitlicht,
  * chronologisch sortiert. Geteilte Grundlage für detectTemperatureShift() und
  * bbtSeries() - beide brauchen dieselbe Extraktion, nur mit/ohne Zyklus-Filter.
- * @param {Array<Object>} dayLogs
- * @param {string} [sinceKey] - nur Messungen ab diesem Datum (YYYY-MM-DD).
+ * @param sinceKey - nur Messungen ab diesem Datum (YYYY-MM-DD).
  */
-function temperatureReadings(dayLogs, sinceKey = null) {
+function temperatureReadings(dayLogs: readonly CycleDayLog[] | null | undefined, sinceKey: string | null = null): TemperatureReading[] {
   const since = sinceKey ? dayKey(sinceKey) : null;
   return (dayLogs || [])
     .filter((l) => l && l.basal_temp != null && (!since || dayKey(l.log_date) >= since))
     .map((l) => ({ date: dayKey(l.log_date), celsius: toCelsius(l.basal_temp, l.basal_temp_unit) }))
-    .filter((r) => r.celsius != null)
+    .filter((r): r is TemperatureReading => r.celsius != null)
     .sort((a, b) => (a.date < b.date ? -1 : (a.date > b.date ? 1 : 0)));
 }
 
@@ -45,10 +50,8 @@ function temperatureReadings(dayLogs, sinceKey = null) {
  * Basaltemperatur-Reihe für die Trend-Ansicht (Phase 4) - alle geloggten
  * Messungen, nicht nur die des laufenden Zyklus (anders als
  * detectTemperatureShift(), das bewusst nur den AKTUELLEN Zyklus bewertet).
- * @param {Array<Object>} dayLogs
- * @returns {Array<{date: string, celsius: number}>}
  */
-export function bbtSeries(dayLogs) {
+export function bbtSeries(dayLogs: readonly CycleDayLog[] | null | undefined): TemperatureReading[] {
   return temperatureReadings(dayLogs);
 }
 
@@ -66,11 +69,11 @@ export function bbtSeries(dayLogs) {
  * kann. Rauschen (ein Tag unter der Schwelle innerhalb der drei) lässt diesen
  * Kandidaten scheitern; die Schleife prüft den nächsten möglichen Starttag.
  *
- * @param {Array<Object>} dayLogs  - cycle_day_logs-Zeilen (log_date, basal_temp, basal_temp_unit).
- * @param {string} cycleStart      - Beginn des aktuellen Zyklus (YYYY-MM-DD); Messungen davor zählen nicht.
- * @returns {string|null} Datum (YYYY-MM-DD) des ersten Tages im Anstieg, oder null ohne hinreichenden Befund.
+ * @param dayLogs - cycle_day_logs-Zeilen (log_date, basal_temp, basal_temp_unit).
+ * @param cycleStart - Beginn des aktuellen Zyklus (YYYY-MM-DD); Messungen davor zählen nicht.
+ * @returns Datum (YYYY-MM-DD) des ersten Tages im Anstieg, oder null ohne hinreichenden Befund.
  */
-export function detectTemperatureShift(dayLogs, cycleStart) {
+export function detectTemperatureShift(dayLogs: readonly CycleDayLog[] | null | undefined, cycleStart: string): string | null {
   const readings = temperatureReadings(dayLogs, cycleStart);
 
   if (readings.length < TEMP_BASELINE_READINGS + TEMP_SUSTAINED_DAYS) return null;

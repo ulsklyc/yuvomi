@@ -6,6 +6,44 @@
 
 import { todayKey as householdToday, addLocalDays } from '../date.ts';
 import { TYPICAL_CYCLE_RANGE, MAX_HISTORY, DEFAULT_LUTEAL, DEFAULT_CYCLE, DEFAULT_PERIOD } from './vocabulary.ts';
+import type { CyclePeriod, CycleSettingsInput } from './vocabulary.ts';
+
+/** Kennzahlen aus der Perioden-Historie, Einstellungen zuerst. */
+export interface CycleStats {
+  count: number;
+  avgCycle: number;
+  avgPeriod: number;
+  lutealLength: number;
+  minCycle: number | null;
+  maxCycle: number | null;
+  variation: number | null;
+  regular: boolean | null;
+  trackFertility: boolean;
+  excludedGaps: number;
+  plausibleGapCount: number;
+  source: 'settings' | 'history' | 'insufficient_history' | 'default';
+}
+
+/** Schwangerschafts-Status; die Zeitangaben gibt es nur mit Termin im aktiven Modus. */
+export type PregnancyInfo =
+  | {
+    active: boolean; hasDue: boolean; dueDate: string | null;
+    lmpDate?: undefined; daysUntilDue?: undefined; gestationalDays?: undefined; gestWeeks?: undefined;
+    gestDays?: undefined; trimester?: undefined; overdue?: undefined; progress?: undefined;
+  }
+  | {
+    active: true; hasDue: true; dueDate: string;
+    lmpDate: string; daysUntilDue: number; gestationalDays: number; gestWeeks: number;
+    gestDays: number; trimester: number; overdue: boolean; progress: number;
+  };
+
+interface CycleGaps {
+  plausible: number[];
+  long: number[];
+  chronological: Array<{ gap: number; long: boolean }>;
+  trulyExcludedCount: number;
+  rawCount: number;
+}
 
 // erst ab 3 Lücken (4 geloggte Perioden) gilt der Mittelwert als belastbar; exportiert,
 // damit die UI dieselbe Schwelle für die "noch X Perioden"-Hinweise nutzen kann.
@@ -14,7 +52,7 @@ export const MIN_HISTORY_GAPS = 3;
 const GESTATION_DAYS = 280;    // Naegele-Regel: 40 Wochen von der letzten Periode
 
 /** Liegt eine Zykluslaenge (Tage) im allgemein ueblichen Bereich? */
-export function isTypicalCycleLength(days) {
+export function isTypicalCycleLength(days: number) {
   return Number.isFinite(days) && days >= TYPICAL_CYCLE_RANGE.min && days <= TYPICAL_CYCLE_RANGE.max;
 }
 
@@ -22,32 +60,32 @@ export function isTypicalCycleLength(days) {
 // Datums-Helfer (YYYY-MM-DD, ohne UTC-Shift-Fallen)
 // --------------------------------------------------------
 
-export function dayKey(value) {
+export function dayKey(value: unknown): string {
   return String(value ?? '').slice(0, 10);
 }
 
 /** Ganzzahlige Tagesdifferenz b − a (beide YYYY-MM-DD). */
-export function daysBetween(aKey, bKey) {
+export function daysBetween(aKey: unknown, bKey: unknown): number {
   const a = Date.parse(`${dayKey(aKey)}T00:00:00Z`);
   const b = Date.parse(`${dayKey(bKey)}T00:00:00Z`);
   if (Number.isNaN(a) || Number.isNaN(b)) return NaN;
   return Math.round((b - a) / 86400000);
 }
 
-function clampInt(n, lo, hi) {
+function clampInt(n: number | null, lo: number, hi: number): number | null {
   if (!Number.isFinite(n)) return null;
-  return Math.min(hi, Math.max(lo, Math.round(n)));
+  return Math.min(hi, Math.max(lo, Math.round(n!)));
 }
 
 /** Zahl oder null — behandelt null/undefined/'' als „nicht gesetzt" (nicht als 0). */
-function numOrNull(val) {
+function numOrNull(val: unknown): number | null {
   if (val === null || val === undefined || val === '') return null;
   const n = Number(val);
   return Number.isFinite(n) ? n : null;
 }
 
-export function mean(nums) {
-  const list = nums.filter((n) => Number.isFinite(n));
+export function mean(nums: ReadonlyArray<number | null | undefined>): number | null {
+  const list = nums.filter((n): n is number => Number.isFinite(n));
   if (!list.length) return null;
   return list.reduce((s, n) => s + n, 0) / list.length;
 }
@@ -57,7 +95,7 @@ export function mean(nums) {
 // --------------------------------------------------------
 
 /** Perioden aufsteigend nach Startdatum (älteste zuerst); tolerant ggü. Rohdaten. */
-export function sortPeriodsAsc(periods) {
+export function sortPeriodsAsc<T extends CyclePeriod>(periods: readonly T[] | null | undefined): T[] {
   return [...(periods || [])]
     .filter((p) => p && p.start_date)
     .sort((a, b) => {
@@ -105,16 +143,13 @@ const LONG_GAP_MAX_DAYS = 365;
  * Gruppe). Gemeinsame Basis von cycleGaps() (nur `plausible`) und cycleStats()
  * (das zusätzlich `long` und die Ausschluss-Anzahl braucht) - eine zweite
  * Kopie derselben Iteration wäre die Alternative gewesen.
- * @returns {{ plausible: number[], long: number[],
- *             chronological: Array<{gap: number, long: boolean}>,
- *             trulyExcludedCount: number, rawCount: number }}
  */
-function classifyCycleGaps(periods, todayKey) {
+function classifyCycleGaps(periods: readonly CyclePeriod[] | null | undefined, todayKey: string): CycleGaps {
   const asc = sortPeriodsAsc(periods);
   const today = dayKey(todayKey);
-  const plausible = [];
-  const long = [];
-  const chronological = [];
+  const plausible: number[] = [];
+  const long: number[] = [];
+  const chronological: CycleGaps['chronological'] = [];
   let trulyExcludedCount = 0;
   let rawCount = 0;
   for (let i = 1; i < asc.length; i += 1) {
@@ -146,10 +181,9 @@ function classifyCycleGaps(periods, todayKey) {
  * eigenen Rohwerte: ein Trend-Chart soll einen Ausreißer SEHEN, nicht
  * verschwinden lassen - nur der gleitende Mittelwert (cycleStats()) braucht
  * den Schutz vor einer einzelnen verzerrenden Lücke.
- * @param {Array<Object>} periods
- * @param {string} [todayKey] - Referenz-„heute" für die Zukunfts-Prüfung.
+ * @param todayKey - Referenz-„heute" für die Zukunfts-Prüfung.
  */
-export function cycleGaps(periods, todayKey = householdToday()) {
+export function cycleGaps(periods: readonly CyclePeriod[] | null | undefined, todayKey: string = householdToday()): number[] {
   return classifyCycleGaps(periods, todayKey).plausible;
 }
 
@@ -159,12 +193,10 @@ export function cycleGaps(periods, todayKey = householdToday()) {
  * nackten Zahl, und über die GESAMTE Historie statt der letzten MAX_HISTORY:
  * cycleStats() begrenzt den gleitenden Mittelwert bewusst, ein Trend-Chart
  * soll dagegen genau zeigen, ob/wie sich der Rhythmus über die Zeit verändert.
- * @param {Array<Object>} periods
- * @returns {Array<{date: string, days: number}>}
  */
-export function cycleLengthTrend(periods) {
+export function cycleLengthTrend(periods: readonly CyclePeriod[] | null | undefined): Array<{ date: string; days: number }> {
   const asc = sortPeriodsAsc(periods);
-  const trend = [];
+  const trend: Array<{ date: string; days: number }> = [];
   for (let i = 1; i < asc.length; i += 1) {
     const days = daysBetween(asc[i - 1].start_date, asc[i].start_date);
     if (Number.isFinite(days) && days > 0) trend.push({ date: dayKey(asc[i].start_date), days });
@@ -173,7 +205,7 @@ export function cycleLengthTrend(periods) {
 }
 
 /** Periodenlängen (Ende − Start + 1) abgeschlossener Episoden. */
-export function periodLengths(periods) {
+export function periodLengths(periods: readonly CyclePeriod[] | null | undefined): number[] {
   return sortPeriodsAsc(periods)
     .filter((p) => p.end_date)
     .map((p) => daysBetween(p.start_date, p.end_date) + 1)
@@ -187,13 +219,10 @@ export function periodLengths(periods) {
  * Default. `source` unterscheidet die vier Fälle: 'settings' | 'history' |
  * 'insufficient_history' (Historie vorhanden, aber noch unter der Schwelle) |
  * 'default'.
- * @param {string} [todayKey] - Referenz-„heute" für die Zukunfts-Prüfung der
+ * @param todayKey - Referenz-„heute" für die Zukunfts-Prüfung der
  *        Lücken (siehe classifyCycleGaps()); Default wie im Rest des Moduls.
- * @returns {{ count, avgCycle, avgPeriod, lutealLength, minCycle, maxCycle,
- *             variation, regular, trackFertility, excludedGaps,
- *             plausibleGapCount, source }}
  */
-export function cycleStats(periods, settings = {}, todayKey = householdToday()) {
+export function cycleStats(periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}, todayKey: string = householdToday()): CycleStats {
   const asc = sortPeriodsAsc(periods);
   const {
     plausible: allPlausible, long: allLong, chronological, trulyExcludedCount, rawCount,
@@ -239,9 +268,9 @@ export function cycleStats(periods, settings = {}, todayKey = householdToday()) 
 
   const minCycle = gaps.length ? Math.min(...gaps) : null;
   const maxCycle = gaps.length ? Math.max(...gaps) : null;
-  const variation = minCycle != null ? maxCycle - minCycle : null;
+  const variation = minCycle != null ? maxCycle! - minCycle : null;
   // „Regelmäßig", wenn die Schwankung der letzten (plausiblen) Zyklen ≤ 7 Tage liegt.
-  const regularFromGaps = gaps.length >= 2 ? variation <= 7 : null;
+  const regularFromGaps = gaps.length >= 2 ? variation! <= 7 : null;
   // Im Perimenopause-Modus ist Unregelmäßigkeit ERWARTET - das
   // Regelmäßig/Unregelmäßig-Urteil wäre hier keine falsche Berechnung, aber
   // eine irreführende Aussage, deshalb explizit unterdrückt (null) statt eines
@@ -292,11 +321,10 @@ export function cycleStats(periods, settings = {}, todayKey = householdToday()) 
  * (Schwangerschaftswoche), Trimester und Countdown per Naegele-Regel abgeleitet:
  * die letzte Periode (LMP) liegt 280 Tage vor dem ET.
  *
- * @param {Object} settings   - cycle_settings-Zeile.
- * @param {string} [todayKey] - Referenz-„heute" (YYYY-MM-DD).
- * @returns {{ active, dueDate, hasDue, ... }}
+ * @param settings - cycle_settings-Zeile.
+ * @param todayKey - Referenz-„heute" (YYYY-MM-DD).
  */
-export function pregnancyInfo(settings = {}, todayKey = householdToday()) {
+export function pregnancyInfo(settings: CycleSettingsInput = {}, todayKey: string = householdToday()): PregnancyInfo {
   const active = !!(settings.pregnancy_mode === 1 || settings.pregnancy_mode === true);
   const dueRaw = settings.pregnancy_due_date ? dayKey(settings.pregnancy_due_date) : null;
   const hasDue = !!dueRaw && !Number.isNaN(Date.parse(`${dueRaw}T00:00:00Z`));

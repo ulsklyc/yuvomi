@@ -7,6 +7,26 @@ import { todayKey as householdToday } from '../date.ts';
 import { periodDateRange, reconstructCycles } from './phases.ts';
 import { dayKey, daysBetween, sortPeriodsAsc, mean } from './stats.ts';
 import { DEFAULT_PERIOD, flowLevel, normalizeSymptomEntries } from './vocabulary.ts';
+import type { CycleDayLog, CyclePeriod, CycleSettingsInput, SymptomEntry } from './vocabulary.ts';
+
+export interface PeriodFlowStats {
+  heaviest: string | null;
+  load: number;
+  loggedDays: number;
+}
+
+export interface PainSummary {
+  currentCyclePainDays: number;
+  avgPainDaysPerCycle: number | null;
+  avgIntensity: number | null;
+}
+
+export interface PeakPainDay {
+  cycleDay: number;
+  symptomKey: string;
+  avgIntensity: number;
+  cycles: number;
+}
 
 /**
  * B-2/B-3: Blutungsstärke-Kennzahlen EINER Periode in
@@ -20,18 +40,17 @@ import { DEFAULT_PERIOD, flowLevel, normalizeSymptomEntries } from './vocabulary
  * identische Schleifen über dieselbe Spanne; sie bleiben als dünne Wrapper
  * bestehen (kleinerer Diff an den bestehenden Aufrufstellen in health.js).
  *
- * @param {Object} period - eine Zeile aus cycle.periods (start_date, end_date?).
- * @param {Array<Object>} logs - cycle_day_logs (log_date, flow).
- * @param {number} [avgPeriod=DEFAULT_PERIOD] - Fallback-Länge einer offenen
+ * @param period - eine Zeile aus cycle.periods (start_date, end_date?).
+ * @param logs - cycle_day_logs (log_date, flow).
+ * @param avgPeriod - Fallback-Länge einer offenen
  *        Episode; Aufrufer sollten cycleStats(...).avgPeriod durchreichen,
  *        wenn bekannt (History kennt die echte Zyklushistorie).
- * @returns {{heaviest: string|null, load: number, loggedDays: number}|null}
  *          null, wenn im Zeitraum kein einziger Tag einen Flow-Wert trägt.
  */
-export function periodFlowStats(period, logs, avgPeriod = DEFAULT_PERIOD) {
+export function periodFlowStats(period: CyclePeriod, logs: readonly CycleDayLog[] | null | undefined, avgPeriod: number = DEFAULT_PERIOD): PeriodFlowStats | null {
   const { start, end } = periodDateRange(period, avgPeriod);
   let heaviestRank = 0;
-  let heaviest = null;
+  let heaviest: string | null = null;
   let load = 0;
   let loggedDays = 0;
   for (const log of (logs || [])) {
@@ -49,13 +68,13 @@ export function periodFlowStats(period, logs, avgPeriod = DEFAULT_PERIOD) {
 }
 
 /** Dünner Wrapper um periodFlowStats() - nur der stärkste Flow-Wert + Anzahl geloggter Tage (B-2, Historie-Chip). */
-export function periodFlowSummary(period, logs, avgPeriod = DEFAULT_PERIOD) {
+export function periodFlowSummary(period: CyclePeriod, logs: readonly CycleDayLog[] | null | undefined, avgPeriod: number = DEFAULT_PERIOD): Omit<PeriodFlowStats, 'load'> | null {
   const stats = periodFlowStats(period, logs, avgPeriod);
   return stats ? { heaviest: stats.heaviest, loggedDays: stats.loggedDays } : null;
 }
 
 /** Dünner Wrapper um periodFlowStats() - nur die Blutungslast + Anzahl geloggter Tage (B-3, Trend). */
-export function periodFlowLoad(period, logs, avgPeriod = DEFAULT_PERIOD) {
+export function periodFlowLoad(period: CyclePeriod, logs: readonly CycleDayLog[] | null | undefined, avgPeriod: number = DEFAULT_PERIOD): Omit<PeriodFlowStats, 'heaviest'> | null {
   const stats = periodFlowStats(period, logs, avgPeriod);
   return stats ? { load: stats.load, loggedDays: stats.loggedDays } : null;
 }
@@ -83,11 +102,8 @@ const LONG_PERIOD_THRESHOLD_DAYS = 7;
  * (end_date gesetzt) - eine noch laufende Periode ist weder als "schwer" noch
  * als "lang" fertig beobachtet. 'heavy' hat Vorrang vor 'long', wenn beides
  * zuträfe - die UI zeigt ohnehin nur EINEN Hinweis, keine Rangfolge sonst nötig.
- * @param {Array<Object>} periods
- * @param {Array<Object>} logs
- * @returns {false|'heavy'|'long'}
  */
-export function heavyBleedingSignal(periods, logs) {
+export function heavyBleedingSignal(periods: readonly CyclePeriod[] | null | undefined, logs: readonly CycleDayLog[] | null | undefined): false | 'heavy' | 'long' {
   const completed = sortPeriodsAsc(periods).filter((p) => p.end_date).slice(-HEAVY_BLEEDING_LOOKBACK);
   if (!completed.length) return false;
 
@@ -103,7 +119,7 @@ export function heavyBleedingSignal(periods, logs) {
 // Die vier schmerzbezogenen Symptom-Presets - eine feste, kleine Liste
 // (kein weiteres Preset-Feld auf SYMPTOM_TYPES, das jedes andere Symptom auch
 // bräuchte, nur um an EINER Stelle vier Werte auszuzeichnen).
-export const PAIN_SYMPTOM_VALUES = Object.freeze(['cramps', 'headache', 'backache', 'joint_pain']);
+export const PAIN_SYMPTOM_VALUES: readonly string[] = Object.freeze(['cramps', 'headache', 'backache', 'joint_pain']);
 
 /**
  * Schmerz-Zusammenfassung über die vier schmerzbezogenen Symptome
@@ -123,15 +139,11 @@ export const PAIN_SYMPTOM_VALUES = Object.freeze(['cramps', 'headache', 'backach
  * `null` als Ganzes, wenn noch nie ein Schmerz-Symptom geloggt wurde - keine
  * Kachel ohne jede Grundlage.
  *
- * @param {Array<Object>} dayLogs
- * @param {Array<Object>} periods
- * @param {Object} [settings] - cycle_settings-Zeile (für luteal_length).
- * @param {string} [todayKey]
- * @returns {{currentCyclePainDays: number, avgPainDaysPerCycle: number|null, avgIntensity: number|null}|null}
+ * @param settings - cycle_settings-Zeile (für luteal_length).
  */
-export function painSummary(dayLogs, periods, settings = {}, todayKey = householdToday()) {
-  const isPainEntry = (entry) => PAIN_SYMPTOM_VALUES.includes(entry.key);
-  const painEntriesOf = (log) => normalizeSymptomEntries(log?.symptoms).filter(isPainEntry);
+export function painSummary(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}, todayKey: string = householdToday()): PainSummary | null {
+  const isPainEntry = (entry: SymptomEntry) => PAIN_SYMPTOM_VALUES.includes(entry.key);
+  const painEntriesOf = (log: CycleDayLog | null | undefined) => normalizeSymptomEntries(log?.symptoms).filter(isPainEntry);
 
   const hasAnyPain = (dayLogs || []).some((log) => painEntriesOf(log).length > 0);
   if (!hasAnyPain) return null;
@@ -141,8 +153,8 @@ export function painSummary(dayLogs, periods, settings = {}, todayKey = househol
 
   // Schmerztage je rekonstruiertem Zyklus (ein Set aus Datumsschlüsseln - ein
   // Tag mit mehreren Schmerz-Symptomen zählt trotzdem nur einmal).
-  const painDaysByCycle = cycles.map(() => new Set());
-  const intensities = [];
+  const painDaysByCycle = cycles.map(() => new Set<string>());
+  const intensities: number[] = [];
   for (const log of (dayLogs || [])) {
     if (!log?.log_date) continue;
     const entries = painEntriesOf(log);
@@ -205,12 +217,9 @@ const MIN_AVG_INTENSITY_FOR_PEAK_PAIN_DAY = 2;
  * zuerst in PAIN_SYMPTOM_VALUES steht - beides eine feste, willkuerliche, aber
  * deterministische Regel statt eines unklaren "irgendeins".
  *
- * @param {Array<Object>} dayLogs
- * @param {Array<Object>} periods
- * @param {Object} [settings] - cycle_settings-Zeile (für luteal_length).
- * @returns {{cycleDay: number, symptomKey: string, avgIntensity: number, cycles: number}|null}
+ * @param settings - cycle_settings-Zeile (für luteal_length).
  */
-export function peakPainDay(dayLogs, periods, settings = {}) {
+export function peakPainDay(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}): PeakPainDay | null {
   const allCycles = reconstructCycles(periods, settings);
   // Der letzte Eintrag ist der laufende Zyklus (siehe Dokblock) - hier immer
   // ausgeschlossen, unabhaengig von "heute", weil diese Funktion rein aus der
@@ -223,7 +232,7 @@ export function peakPainDay(dayLogs, periods, settings = {}) {
   // (per Index) ueberhaupt beigetragen haben - Letzteres zaehlt VERSCHIEDENE
   // Zyklen, nicht Einzel-Eintraege (ein Symptom kommt je Tag ohnehin nur
   // einmal normalisiert vor, siehe normalizeSymptomEntries()).
-  const buckets = new Map();
+  const buckets = new Map<string, { intensities: number[]; cycleIdxs: Set<number> }>();
   let maxDay = 0;
   for (const log of (dayLogs || [])) {
     if (!log?.log_date) continue;
@@ -242,12 +251,12 @@ export function peakPainDay(dayLogs, periods, settings = {}) {
     }
   }
 
-  let best = null;
+  let best: PeakPainDay | null = null;
   for (let day = 1; day <= maxDay; day += 1) {
     for (const symptomKey of PAIN_SYMPTOM_VALUES) {
       const b = buckets.get(`${symptomKey}|${day}`);
       if (!b || b.cycleIdxs.size < MIN_CYCLES_FOR_PEAK_PAIN_DAY) continue;
-      const avgIntensity = mean(b.intensities);
+      const avgIntensity = mean(b.intensities)!;
       if (avgIntensity < MIN_AVG_INTENSITY_FOR_PEAK_PAIN_DAY) continue;
       // Strikt groesser statt >=: die aufsteigende Tagesschleife trifft den
       // frueheren Tag zuerst, ein Gleichstand darf ihn deshalb nicht verdraengen.

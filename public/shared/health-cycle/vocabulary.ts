@@ -5,6 +5,53 @@
  * Pure and DOM-free like every part of shared/health-cycle/; label keys are translated by the UI.
  */
 
+/** Eine Zeile aus cycle_periods, soweit die Rechnung sie liest. */
+export interface CyclePeriod {
+  id?: number | null;
+  start_date?: string | null;
+  end_date?: string | null;
+}
+
+/** Ein Symptom-Eintrag, wie ihn die Datenbank oder ein Formular liefert. */
+export interface RawSymptomEntry {
+  key?: string | null;
+  intensity?: number | string | null;
+}
+
+/** Ein normalisierter Symptom- oder Stimmungs-Eintrag. */
+export interface SymptomEntry {
+  key: string;
+  intensity: number | null;
+}
+
+/** Eine Zeile aus cycle_day_logs, soweit die Rechnung sie liest. */
+export interface CycleDayLog {
+  log_date?: string | null;
+  flow?: string | null;
+  symptoms?: string | Array<string | RawSymptomEntry> | null;
+  feelings?: string[] | null;
+  mood?: string | null;
+  note?: string | null;
+  cervix_mucus?: string | null;
+  lh_test?: string | null;
+  pregnancy_test?: string | null;
+  basal_temp?: number | string | null;
+  basal_temp_unit?: string | null;
+}
+
+/** Die cycle_settings-Zeile, soweit die Rechnung sie liest; `{}` heisst Vorgaben. */
+export interface CycleSettingsInput {
+  cycle_length_avg?: number | string | null;
+  period_length_avg?: number | string | null;
+  luteal_length?: number | string | null;
+  track_fertility?: number | boolean | null;
+  perimenopause_mode?: number | boolean | null;
+  pregnancy_mode?: number | boolean | null;
+  pregnancy_due_date?: string | null;
+  contraception?: string | null;
+  show_pms?: number | boolean | null;
+}
+
 // --------------------------------------------------------
 // Preset-Definitionen
 // --------------------------------------------------------
@@ -20,7 +67,7 @@ export const FLOW_LEVELS = Object.freeze([
 export const FLOW_VALUES = Object.freeze(FLOW_LEVELS.map((f) => f.value));
 
 /** Preset-Definition zu einem Flow-Wert oder null. */
-export function flowLevel(value) {
+export function flowLevel(value: unknown) {
   return FLOW_LEVELS.find((f) => f.value === value) || null;
 }
 
@@ -64,7 +111,7 @@ export const INTENSITY_LEVELS = Object.freeze([
 ]);
 
 /** labelKey zu einer Intensitaet (1-3) oder null, wenn keine gueltige Stufe. */
-export function symptomIntensityLabelKey(intensity) {
+export function symptomIntensityLabelKey(intensity: unknown): string | null {
   const level = INTENSITY_LEVELS.find((l) => l.value === Number(intensity));
   return level ? level.labelKey : null;
 }
@@ -80,14 +127,11 @@ const SYMPTOM_KEY_RE = /^[a-z0-9_]{1,32}$/;
  * String-Array ohne Intensität entgegen - beide ergeben `intensity: null`.
  * Unbekannte/unlesbare Einträge werden still verworfen, nicht als Fehler
  * gemeldet: dieselbe Haltung wie die frühere `normalizeSymptoms()`.
- *
- * @param {Array<string|{key: string, intensity?: number}>|string} raw
- * @returns {Array<{key: string, intensity: number|null}>}
  */
-export function normalizeSymptomEntries(raw) {
+export function normalizeSymptomEntries(raw: unknown): SymptomEntry[] {
   if (raw === undefined || raw === null || raw === '') return [];
-  const list = typeof raw === 'string' ? raw.split(',') : (Array.isArray(raw) ? raw : []);
-  const byKey = new Map();
+  const list: Array<string | RawSymptomEntry | null> = typeof raw === 'string' ? raw.split(',') : (Array.isArray(raw) ? raw : []);
+  const byKey = new Map<string, SymptomEntry>();
   for (const item of list) {
     const isObj = item !== null && typeof item === 'object';
     const key = String(isObj ? (item.key ?? '') : item).trim().toLowerCase();
@@ -100,7 +144,7 @@ export function normalizeSymptomEntries(raw) {
 }
 
 /** Preset-Definition zu einem Symptom-Wert oder null (unbekannt/entfernt). */
-export function symptomType(value) {
+export function symptomType(value: unknown) {
   return SYMPTOM_TYPES.find((s) => s.value === value) || null;
 }
 
@@ -118,7 +162,7 @@ export const MOOD_TYPES = Object.freeze([
 export const MOOD_VALUES = Object.freeze(MOOD_TYPES.map((m) => m.value));
 
 /** Preset-Definition zu einem Mood-Wert oder null. */
-export function moodType(value) {
+export function moodType(value: unknown) {
   return MOOD_TYPES.find((m) => m.value === value) || null;
 }
 
@@ -201,6 +245,8 @@ export const PHASE = Object.freeze({
   OVULATION: 'ovulation',
   LUTEAL: 'luteal',
 });
+
+export type CyclePhase = (typeof PHASE)[keyof typeof PHASE];
 
 // Voreinstellungen, wenn (noch) keine Historie/Einstellung vorliegt.
 export const DEFAULT_CYCLE = 28;

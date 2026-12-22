@@ -7,6 +7,50 @@ import { todayKey as householdToday, addLocalDays } from '../date.ts';
 import { daysBetween, dayKey, sortPeriodsAsc, cycleStats, pregnancyInfo, MIN_HISTORY_GAPS } from './stats.ts';
 import { detectTemperatureShift } from './temperature.ts';
 import { HORMONAL_CONTRACEPTION_VALUES, FERTILE_WINDOW_DAYS, PHASE } from './vocabulary.ts';
+import type { CycleStats, PregnancyInfo } from './stats.ts';
+import type { CycleDayLog, CyclePeriod, CyclePhase, CycleSettingsInput } from './vocabulary.ts';
+
+interface PredictionBase {
+  pregnancy: PregnancyInfo;
+  stats: CycleStats;
+  trackFertility: boolean;
+  fertilitySuppressed: 'contraception' | null;
+}
+
+/** Die Felder, die es nur mit Historie und ausserhalb einer Schwangerschaft gibt. */
+interface PredictionValues {
+  lastStart: string;
+  cycleDay: number;
+  avgCycle: number;
+  avgPeriod: number;
+  lutealLength: number;
+  nextStart: string;
+  daysUntilNext: number;
+  ovulationDate: string | null;
+  ovulationConfirmed: boolean;
+  fertileStart: string | null;
+  fertileEnd: string | null;
+  daysUntilOvulation: number | null;
+  phase: CyclePhase;
+  inLoggedPeriod: boolean;
+  isPredictedOverdue: boolean;
+  perimenopause: boolean;
+  nextStartRange: { min: string; max: string } | null;
+}
+
+/** `hasData && !isPregnant` heisst: die Vorhersagefelder sind da. */
+export type CyclePrediction =
+  | (PredictionBase & { hasData: true; isPregnant: false } & PredictionValues)
+  | (PredictionBase & { hasData: false; isPregnant: false } & { [K in keyof PredictionValues]?: undefined })
+  | (PredictionBase & { hasData: boolean; isPregnant: true } & { [K in keyof PredictionValues]?: undefined });
+
+export interface ProjectedCycle {
+  start: string;
+  end: string;
+  ovulation: string;
+  fertileStart: string;
+  fertileEnd: string;
+}
 
 // --------------------------------------------------------
 // Vorhersage
@@ -19,8 +63,8 @@ import { HORMONAL_CONTRACEPTION_VALUES, FERTILE_WINDOW_DAYS, PHASE } from './voc
  * predictCycle() unten - der abonnierte Feed soll nicht weiter Eisprung-/
  * Fruchtbares-Fenster-Termine verschicken, waehrend der Zyklus-Tab selbst die
  * Vorhersage pausiert. */
-export function suppressesFertility(settings = {}) {
-  return HORMONAL_CONTRACEPTION_VALUES.includes(settings?.contraception);
+export function suppressesFertility(settings: CycleSettingsInput | null = {}): boolean {
+  return HORMONAL_CONTRACEPTION_VALUES.includes(settings?.contraception as string);
 }
 
 /**
@@ -36,11 +80,11 @@ export function suppressesFertility(settings = {}) {
  * die geloggte künftige Periode. Mit einer einzigen Regel liefert
  * projectFutureCycles()[0] jetzt exakt denselben Start wie predictCycle()s
  * `nextStart`.
- * @param {Array<Object>} asc - aufsteigend sortierte Perioden (sortPeriodsAsc()).
- * @param {string} today - Referenz-„heute" (YYYY-MM-DD, bereits normalisiert).
- * @returns {string} YYYY-MM-DD
+ * @param asc - aufsteigend sortierte Perioden (sortPeriodsAsc()).
+ * @param today - Referenz-„heute" (YYYY-MM-DD, bereits normalisiert).
+ * @returns YYYY-MM-DD
  */
-function latestNonFutureStart(asc, today) {
+function latestNonFutureStart(asc: readonly CyclePeriod[], today: string): string {
   const past = asc.filter((p) => daysBetween(p.start_date, today) >= 0);
   const anchor = past.length ? past[past.length - 1] : asc[asc.length - 1];
   return dayKey(anchor.start_date);
@@ -71,13 +115,13 @@ function latestNonFutureStart(asc, today) {
  * (Abwärtskompatibilität für bestehende Aufrufer). Die Typisch/Atypisch-Badge-
  * Entscheidung aus dieser Spanne ist bewusst Sache des UI, nicht dieser Funktion.
  *
- * @param {Array<Object>} periods - Perioden-Historie (start_date/end_date).
- * @param {Object} settings       - cycle_settings-Zeile (kann leer sein).
- * @param {string} [todayKey]     - Referenz-„heute" (YYYY-MM-DD), Default: heute.
- * @param {Array<Object>} [dayLogs] - Tages-Logs (fuer die BBT-Bestätigung; ohne sie bleibt es Kalendermethode).
- * @returns {Object} { hasData, ..., fertilitySuppressed, perimenopause, nextStartRange }
+ * @param periods - Perioden-Historie (start_date/end_date).
+ * @param settings - cycle_settings-Zeile (kann leer sein).
+ * @param todayKey - Referenz-„heute" (YYYY-MM-DD), Default: heute.
+ * @param dayLogs - Tages-Logs (fuer die BBT-Bestätigung; ohne sie bleibt es Kalendermethode).
+ * @returns { hasData, ..., fertilitySuppressed, perimenopause, nextStartRange }
  */
-export function predictCycle(periods, settings = {}, todayKey = householdToday(), dayLogs = []) {
+export function predictCycle(periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}, todayKey: string = householdToday(), dayLogs: readonly CycleDayLog[] | null | undefined = []): CyclePrediction {
   const asc = sortPeriodsAsc(periods);
   const today = dayKey(todayKey);
   const stats = cycleStats(asc, settings, today);
@@ -134,7 +178,7 @@ export function predictCycle(periods, settings = {}, todayKey = householdToday()
   const fertileEnd = ovulationDate;
 
   // Phasen-Bestimmung für „heute".
-  let phase = PHASE.FOLLICULAR;
+  let phase: CyclePhase = PHASE.FOLLICULAR;
   if (inLoggedPeriod || (cycleDay >= 1 && cycleDay <= avgPeriod)) {
     phase = PHASE.MENSTRUATION;
   } else if (trackFertility && daysBetween(today, ovulationDate) === 0) {
@@ -157,7 +201,7 @@ export function predictCycle(periods, settings = {}, todayKey = householdToday()
   // anzeigen kann statt den Modus fälschlich als aus zu behandeln).
   const perimenopauseMode = !!(settings.perimenopause_mode === 1 || settings.perimenopause_mode === true);
   const nextStartRange = (perimenopauseMode && stats.plausibleGapCount >= MIN_HISTORY_GAPS)
-    ? { min: addLocalDays(lastStart, stats.minCycle), max: addLocalDays(lastStart, stats.maxCycle) }
+    ? { min: addLocalDays(lastStart, stats.minCycle!), max: addLocalDays(lastStart, stats.maxCycle!) }
     : null;
 
   return {
@@ -197,13 +241,8 @@ export function predictCycle(periods, settings = {}, todayKey = householdToday()
  * Leer im Schwangerschafts-Modus oder ganz ohne Historie - keine Projektion
  * ohne Basis, dieselbe Regel wie predictCycle()/buildCycleCalendar() schon
  * immer befolgt haben.
- *
- * @param {Array<Object>} periods
- * @param {Object} [settings]
- * @param {string} [todayKey]
- * @returns {Array<{start: string, end: string, ovulation: string, fertileStart: string, fertileEnd: string}>}
  */
-export function projectFutureCycles(periods, settings = {}, todayKey = householdToday()) {
+export function projectFutureCycles(periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}, todayKey: string = householdToday()): ProjectedCycle[] {
   const asc = sortPeriodsAsc(periods);
   if (!asc.length || pregnancyInfo(settings, todayKey).active) return [];
 
@@ -213,7 +252,7 @@ export function projectFutureCycles(periods, settings = {}, todayKey = household
   // in der Zukunft lag (siehe Dokblock dort für den dadurch entstandenen
   // Kalender-Bug).
   const lastStart = latestNonFutureStart(asc, dayKey(todayKey));
-  const projected = [];
+  const projected: ProjectedCycle[] = [];
   for (let k = 1; k <= 3; k += 1) {
     const start = addLocalDays(lastStart, stats.avgCycle * k);
     const ovulation = addLocalDays(start, -stats.lutealLength);

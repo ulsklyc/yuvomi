@@ -6,6 +6,17 @@
 import { addLocalDays } from '../date.ts';
 import { sortPeriodsAsc, cycleStats, dayKey, daysBetween } from './stats.ts';
 import { PHASE } from './vocabulary.ts';
+import type { CyclePeriod, CycleSettingsInput } from './vocabulary.ts';
+
+export interface ReconstructedCycle {
+  cycleStart: string;
+  nextStart: string;
+  mensEnd: string;
+  lutealStart: string;
+}
+
+/** Die grobe Einordnung eines Tages im rekonstruierten Zyklus. */
+export type DayPhase = typeof PHASE.MENSTRUATION | typeof PHASE.LUTEAL | 'other';
 
 /**
  * Zyklus-Grenzen je geloggter Periode - die gemeinsame Basis von
@@ -17,11 +28,9 @@ import { PHASE } from './vocabulary.ts';
  * er fällt auf Ø-Zykluslänge (cycleStats()) zurück, dieselbe Regel wie
  * predictCycle().
  *
- * @param {Array<Object>} periods
- * @param {Object} [settings] - cycle_settings-Zeile (für luteal_length).
- * @returns {Array<{cycleStart: string, nextStart: string, mensEnd: string, lutealStart: string}>}
+ * @param settings - cycle_settings-Zeile (für luteal_length).
  */
-export function reconstructCycles(periods, settings = {}) {
+export function reconstructCycles(periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}): ReconstructedCycle[] {
   const asc = sortPeriodsAsc(periods);
   if (!asc.length) return [];
   const stats = cycleStats(asc, settings);
@@ -49,11 +58,10 @@ export function reconstructCycles(periods, settings = {}) {
  * alles andere fällt in eine dritte "other"-Sammelkategorie - kein eigener
  * PHASE-Wert, weil sie bewusst KEIN fruchtbares Fenster behauptet.
  *
- * @param {{cycleStart: string, mensEnd: string, lutealStart: string}} cyc - ein Eintrag aus reconstructCycles().
- * @param {string} dateKey
- * @returns {string} PHASE.MENSTRUATION | PHASE.LUTEAL | 'other'
+ * @param cyc - ein Eintrag aus reconstructCycles().
+ * @returns PHASE.MENSTRUATION | PHASE.LUTEAL | 'other'
  */
-export function classifyDayPhase(cyc, dateKey) {
+export function classifyDayPhase(cyc: Omit<ReconstructedCycle, 'nextStart'>, dateKey: string): DayPhase {
   if (daysBetween(cyc.cycleStart, dateKey) >= 0 && daysBetween(dateKey, cyc.mensEnd) >= 0) return PHASE.MENSTRUATION;
   if (daysBetween(cyc.lutealStart, dateKey) >= 0) return PHASE.LUTEAL;
   return 'other';
@@ -69,14 +77,14 @@ export function classifyDayPhase(cyc, dateKey) {
  * loggedPeriodPhase() (Kalenderzellen) UND periodFlowSummary() (B-2,
  * Historie-Chip) geteilt, statt die "offene Episode" Regel zweimal zu pflegen.
  */
-export function periodDateRange(period, avgPeriod) {
+export function periodDateRange(period: CyclePeriod, avgPeriod: number): { start: string; end: string } {
   const s = dayKey(period.start_date);
   const e = period.end_date ? dayKey(period.end_date) : addLocalDays(s, avgPeriod - 1);
   return { start: s, end: e };
 }
 
 /** Deckt ein Datum eine geloggte Periode ab? (offene Episode → avgPeriod Tage). */
-export function loggedPeriodPhase(dateKey, periodsAsc, avgPeriod) {
+export function loggedPeriodPhase(dateKey: string, periodsAsc: readonly CyclePeriod[], avgPeriod: number): boolean {
   return periodsAsc.some((p) => {
     const { start: s, end: e } = periodDateRange(p, avgPeriod);
     return daysBetween(s, dateKey) >= 0 && daysBetween(dateKey, e) >= 0;

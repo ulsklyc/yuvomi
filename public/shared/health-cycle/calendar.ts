@@ -9,6 +9,43 @@ import { projectFutureCycles, predictCycle } from './prediction.ts';
 import { sortPeriodsAsc, cycleStats, dayKey, daysBetween, pregnancyInfo } from './stats.ts';
 import { symptomCyclePattern } from './symptoms.ts';
 import { PHASE, FERTILE_WINDOW_DAYS, SYMPTOM_VALUES } from './vocabulary.ts';
+import type { CyclePrediction } from './prediction.ts';
+import type { CycleDayLog, CyclePeriod, CyclePhase, CycleSettingsInput } from './vocabulary.ts';
+
+export interface CycleCalendarOptions {
+  periods?: readonly CyclePeriod[];
+  logs?: readonly CycleDayLog[] | null;
+  settings?: CycleSettingsInput;
+  todayKey?: string;
+  weekStartsOn?: number;
+}
+
+export interface CalendarCell {
+  dateKey: string;
+  day: number;
+  inMonth: boolean;
+  isToday: boolean;
+  isFuture: boolean;
+  phase: CyclePhase | null;
+  predicted: boolean;
+  confirmed: boolean;
+  flow: string | null;
+  hasLog: boolean;
+}
+
+export interface CycleRingValues {
+  total: number;
+  segments: Array<{ phase: CyclePhase; start: number; end: number }>;
+  ovulationFrac: number | null;
+  currentFrac: number;
+  ovulationConfirmed: boolean;
+}
+
+export interface PmsWindow {
+  start: string;
+  end: string;
+  symptomKeys: string[];
+}
 
 /**
  * Baut das Monatsraster (6 Wochen) für den Monat um `anchorKey`. Jede Zelle trägt
@@ -39,22 +76,16 @@ import { PHASE, FERTILE_WINDOW_DAYS, SYMPTOM_VALUES } from './vocabulary.ts';
  * gilt hier auch für die reine Kalender-Projektion der Folgezyklen, sonst
  * widerspräche der Kalender dem Ring in genau demselben Fall.
  *
- * @param {string} anchorKey - Datum im Zielmonat (YYYY-MM-DD).
- * @param {Object} opts
- * @param {Array}  opts.periods
- * @param {Array}  opts.logs      - cycle_day_logs (für Flow-Punkte + BBT).
- * @param {Object} opts.settings
- * @param {string} [opts.todayKey]
- * @param {number} [opts.weekStartsOn=1]
- * @returns {{ month, weeks: Array<Array<Object>> }}
+ * @param anchorKey - Datum im Zielmonat (YYYY-MM-DD).
+ * @param opts.logs - cycle_day_logs (für Flow-Punkte + BBT).
  */
-export function buildCycleCalendar(anchorKey, { periods = [], logs = [], settings = {}, todayKey = householdToday(), weekStartsOn = 1 } = {}) {
+export function buildCycleCalendar(anchorKey: string, { periods = [], logs = [], settings = {}, todayKey = householdToday(), weekStartsOn = 1 }: CycleCalendarOptions = {}): { month: string; weeks: CalendarCell[][] } {
   const asc = sortPeriodsAsc(periods);
   const stats = cycleStats(asc, settings, todayKey);
   const { avgPeriod } = stats;
   const today = dayKey(todayKey);
 
-  const logByDate = new Map();
+  const logByDate = new Map<string, CycleDayLog>();
   for (const l of (logs || [])) {
     if (l && l.log_date) logByDate.set(dayKey(l.log_date), l);
   }
@@ -79,11 +110,11 @@ export function buildCycleCalendar(anchorKey, { periods = [], logs = [], setting
   const firstOfMonth = `${monthStr}-01`;
   const gridStart = startOfLocalWeekKey(firstOfMonth, weekStartsOn);
 
-  const cell = (dateKey) => {
+  const cell = (dateKey: string): CalendarCell => {
     const inMonth = dateKey.slice(0, 7) === monthStr;
     const log = logByDate.get(dateKey) || null;
 
-    let phase = null;
+    let phase: CyclePhase | null = null;
     let predicted = false;
     let confirmed = false;
     if (loggedPeriodPhase(dateKey, asc, avgPeriod)) {
@@ -152,9 +183,9 @@ export function buildCycleCalendar(anchorKey, { periods = [], logs = [], setting
     };
   };
 
-  const weeks = [];
+  const weeks: CalendarCell[][] = [];
   for (let w = 0; w < 6; w += 1) {
-    const row = [];
+    const row: CalendarCell[] = [];
     for (let d = 0; d < 7; d += 1) {
       row.push(cell(addLocalDays(gridStart, w * 7 + d)));
     }
@@ -172,26 +203,24 @@ export function buildCycleCalendar(anchorKey, { periods = [], logs = [], setting
  * Widget. Tag 1 des Zyklus liegt bei Bruch 0; ein voller Zyklus füllt den Kreis.
  * Das UI mappt Bruch → Winkel (frac × 360°, Start oben).
  *
- * @param {Object} prediction - Rückgabe von predictCycle (hasData=true).
- * @returns {null|{ total, segments:Array<{phase,start,end}>, ovulationFrac,
- *                  currentFrac }}
+ * @param prediction - Rückgabe von predictCycle (hasData=true).
  */
-export function cycleRing(prediction) {
+export function cycleRing(prediction: CyclePrediction | null | undefined): CycleRingValues | null {
   if (!prediction || !prediction.hasData) return null;
   // Kein Zyklus-Ring während der Schwangerschaft (keine avgCycle-Basis).
   if (prediction.isPregnant) return null;
   const total = prediction.avgCycle;
-  const seg = (fromDay, toDay) => ({
+  const seg = (fromDay: number, toDay: number) => ({
     start: Math.max(0, (fromDay - 1) / total),
     end: Math.min(1, toDay / total),
   });
 
-  const segments = [];
+  const segments: CycleRingValues['segments'] = [];
   // Menstruation: Tag 1..avgPeriod.
   const m = seg(1, prediction.avgPeriod);
   segments.push({ phase: PHASE.MENSTRUATION, start: m.start, end: m.end });
 
-  let ovulationFrac = null;
+  let ovulationFrac: number | null = null;
   if (prediction.trackFertility) {
     // Kalendermethode: Zyklustag des Eisprungs = Zykluslänge − Lutealphase.
     // Bei bestätigtem Anstieg (Phase 3) zählt stattdessen der TATSÄCHLICHE
@@ -252,23 +281,20 @@ export function cycleRing(prediction) {
  * `null`, wenn: Schwangerschafts-Modus aktiv, `settings.show_pms === 0`, keine
  * Historie/Vorhersage möglich, oder kein einziges Symptom ein Muster zeigt.
  *
- * @param {Array<Object>} dayLogs
- * @param {Array<Object>} periods
- * @param {Object} [settings] - cycle_settings-Zeile.
- * @param {string} [todayKey] - optionale Erweiterung über die Kern-Signatur
+ * @param settings - cycle_settings-Zeile.
+ * @param todayKey - optionale Erweiterung über die Kern-Signatur
  *        hinaus, für deterministische Aufrufe/Tests; Default wie im Rest des
  *        Moduls das echte "heute" (predictCycle()s `nextStart` hängt bei
  *        einer bereits vergangenen letzten Periode ohnehin nicht davon ab).
- * @returns {{start: string, end: string, symptomKeys: string[]}|null}
  */
-export function pmsWindow(dayLogs, periods, settings = {}, todayKey = householdToday()) {
+export function pmsWindow(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}, todayKey: string = householdToday()): PmsWindow | null {
   if (settings.show_pms === 0) return null;
   if (pregnancyInfo(settings, todayKey).active) return null;
 
   const prediction = predictCycle(periods, settings, todayKey, dayLogs);
   if (!prediction.hasData || !prediction.nextStart) return null;
 
-  const daysBeforeBySymptom = new Map();
+  const daysBeforeBySymptom = new Map<string, number>();
   for (const key of SYMPTOM_VALUES) {
     const pattern = symptomCyclePattern(dayLogs, periods, settings, key);
     if (pattern.typicalDaysBeforePeriod != null) daysBeforeBySymptom.set(key, pattern.typicalDaysBeforePeriod);
