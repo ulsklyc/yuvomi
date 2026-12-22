@@ -4,7 +4,9 @@
  *          more sheet, the search, focus and scroll, the contract of `window.yuvomi` - checked in
  *          the running app (test/router-harness.js). The groups follow the cut (4a-4d): each cut
  *          moves the code of its group and must leave the cases as they are. Above a case stand
- *          the text readers of router.js it covers; they fall with the cut that moves their code.
+ *          the text readers of router.js: "Replaces" says all a reader asserts about the router holds here,
+ *          "In part" names what this case holds of it. A reader falls with the cut that moves its code,
+ *          one held in part only once the rest has a case too.
  * Dependencies: test/router-harness.js, test/document-guards-harness.js
  */
 
@@ -62,8 +64,9 @@ const routes = (items) => items.map((item) => item.href);
 // 4a: routes, page style, shortcuts, changelog
 // ---------------------------------------------------------------------------
 
-// Readers: frontend-audit "jede Route erklaert ihren Dokumenttitel", health-nav (title, topLevelSection),
-// schedule S-10, dashboard-rewards S8-F1, display-pairing-address (route part).
+// Replaces: health-nav "topLevelSection faltet /health/*";
+//   health-nav "jede /health-Route traegt nav.health als Titel"; dashboard-rewards "R24 S8-F1" (router part).
+// In part: frontend-audit "jede Route erklaert ihren Dokumenttitel" (five addresses).
 test('4a: every address has its own title, and a sub-address marks its module in the sidebar', async () => {
   const tab = await app();
   await tab.load('/tasks');
@@ -82,8 +85,8 @@ test('4a: every address has its own title, and a sub-address marks its module in
   }
 });
 
-// Readers: frontend-audit "module accent is recomputed on every runtime theme switch",
-// "the standalone status bar colour is recomputed ...", "the status bar colour is the page background".
+// In part: frontend-audit "module accent is recomputed ..."; frontend-audit "the standalone status bar colour ...";
+//   frontend-audit "the status bar colour is the page background" (not the token values, not a switch of the system theme).
 test('4a: accent and status bar colour follow the module and a theme switch without a reload', async () => {
   const tab = await app({ installed: true });
   await tab.load('/notes');
@@ -107,7 +110,7 @@ test('4a: accent and status bar colour follow the module and a theme switch with
   assert.ok(new Set(tasks.bars).size > 1, 'without a choice the two system themes differ');
 });
 
-// Readers: unknown-route "renderPage: ein ueberholtes Ziel ...", frontend-audit "every page sheet @import ...".
+// In part: unknown-route "renderPage: ein ueberholtes Ziel ..." (the sheet left behind).
 test('4a: the sheet of the page stands before the page draws, and the one left behind goes', async () => {
   const tab = await app();
   await tab.load('/notes');
@@ -119,12 +122,14 @@ test('4a: the sheet of the page stands before the page draws, and the one left b
   assert.ok(!now.some((href) => /\/notes\.css/.test(href)), 'notes.css is gone');
 });
 
-// Readers: calendar (two on shortcuts), health-nav "g h", module-write-access "`n` im Router ...", calendar-breakpoint "f".
+// Replaces: health-nav "Keyboard-Shortcut g h".
 test('4a: the key chords lead to their pages, and a field keeps its keys', async () => {
   const tab = await app();
   await tab.load('/notes');
   await tab.press('g', 't');
   await tab.arrived('/tasks');
+  await tab.press('g', 'h');
+  await tab.until('location.pathname.startsWith("/health")', 'the health page');
   await tab.press('g', 'k', 's');
   await tab.arrived('/shopping');
 
@@ -138,6 +143,8 @@ test('4a: the key chords lead to their pages, and a field keeps its keys', async
   assert.equal(new URL(tab.page.url()).pathname, '/shopping', 'typing leads nowhere');
 });
 
+// Replaces: calendar "Kuerzel: ein keydown ohne key"; calendar-breakpoint "das Kuerzel f".
+// In part: calendar "Kuerzel: t, j/k und m/w/d/a" (t, w).
 test('4a: the calendar keys speak only on the calendar, and a keydown without a key does nothing', async () => {
   const tab = await app();
   await tab.load('/notes');
@@ -151,13 +158,18 @@ test('4a: the calendar keys speak only on the calendar, and a keydown without a 
   await tab.go('/calendar');
   await tab.press('t', 'w');
   assert.deepEqual(await commands(), [{ command: 'today' }, { command: 'view', view: 'week' }]);
+  await tab.press('f');
+  assert.equal(await tab.page.evaluate(() => document.activeElement?.id), 'cal-search-input', 'f leads into the search of the calendar');
+  await tab.page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur());
   // Password autofill sends a keydown without `key`; it threw once (takeErrors would tell).
   await tab.page.evaluate(() => document.dispatchEvent(new Event('keydown', { bubbles: true })));
   assert.equal((await commands()).length, 2);
 });
 
-// Readers: search-palette "R20: der Kuerzel-Dialog ist der geteilte Dialog", "R19: ... heisst Tastenkombinationen",
-// toast-placement "der Tastenkuerzel-Dialog ...", first-steps "Hilfe: der Knopf merkt den Wunsch ...".
+// Replaces: toast-placement "der Tastenkuerzel-Dialog ...".
+// In part: search-palette "R20: der Kuerzel-Dialog ..." (not the columns);
+//   search-palette "R19: der Kuerzel-Dialog heisst ..." (desktop);
+//   first-steps "Hilfe: der Knopf ..." (the way, not the stored wish).
 test('4a: ? opens the key list as the shared dialog, names calendar keys only there, and gives the focus back', async () => {
   const tab = await app();
   await tab.load('/notes');
@@ -178,13 +190,16 @@ test('4a: ? opens the key list as the shared dialog, names calendar keys only th
   assert.ok(!onNotes.keys.includes('w'), 'the calendar keys are not');
   await tab.press('Escape');
   await tab.until(`!document.querySelector('${DIALOG}')`, 'the dialog to close');
-  assert.equal(await tab.page.evaluate(() => document.activeElement?.id), 'main-content', 'the focus is back where it was');
+  await tab.until('document.activeElement?.id === "main-content"', 'the focus back where it was');
 
   await tab.go('/calendar');
   assert.ok((await dialog()).keys.includes('w'), 'on the calendar its keys are listed');
+  await clickPastDeadTime(tab.page, `${DIALOG} [data-help-tour]`);
+  await tab.arrived('/');
+  assert.equal(await tab.page.evaluate(`document.querySelector('${DIALOG} .shortcuts-list')`), null, 'the tour leads to the overview, the dialog is gone');
 });
 
-// Readers: changelog (both), first-steps, search-palette R14.
+// In part: changelog "pendingUpdateFor ..." (the admin side in the app).
 test('4a: a newer release marks the account and the entry for an admin, the running one does not', async () => {
   const release = (/** @type {string} */ latest) => ({ data: { current_version: '1.0.0', latest_version: latest, releases: [], source: 'github' } });
   for (const [latest, marked] of /** @type {Array<[string, boolean]>} */ ([['1.0.0', false], ['1.1.0', true]])) {
@@ -204,8 +219,9 @@ test('4a: a newer release marks the account and the entry for an admin, the runn
 // 4b: navigation, counts, more sheet, account
 // ---------------------------------------------------------------------------
 
-// Readers: frontend-audit "global navigation derives exactly one Kitchen destination", "kitchen tab discloses ...",
-// "global navigation groups domains ...", module-registry-parity, help "jedes Navigationsziel ...", docs-landing.
+// Replaces: frontend-audit "global navigation derives exactly one Kitchen destination";
+//   frontend-audit "kitchen tab discloses ..." (not the locales);
+//   frontend-audit "phase 4 keeps Kitchen navigation identity stable".
 test('4b: the sidebar carries each destination once, the kitchen as one that names where it leads', async () => {
   const tab = await app();
   await tab.load('/pantry');
@@ -219,8 +235,8 @@ test('4b: the sidebar carries each destination once, the kitchen as one that nam
   assert.ok(!items.some((item) => ['Einkauf', 'Vorrat', 'Rezepte'].includes(item.text)), 'its tabs are no entries of their own');
 });
 
-// Readers: sidebar-pinned, settings-navigation "R14: Modulblaetter ...", frontend-audit "die Display-Leiste filtert ...",
-// "mobile navigation derives five stable destinations ...".
+// In part: frontend-audit "mobile navigation derives five stable destinations ...";
+//   sidebar-pinned "rebuildNavigation und renderAppShell ..." (the redraw, not the pinned entry).
 test('4b: switching a module off and reordering redraw the navigation at once, on both bars', async () => {
   const desktop = await app();
   await desktop.load('/notes');
@@ -248,8 +264,10 @@ test('4b: switching a module off and reordering redraw the navigation at once, o
   assert.deepEqual(own.slice(1), ['/notes', '/tasks', '/health']);
 });
 
-// Readers: frontend-audit "mobile More sheet trigger controls its dialog and traps keyboard focus", "router hides inactive
-// overlays ...", "More sheet closes route clicks ...", "phase 4 keeps More bottom-nav identity ...", mobile-chrome "Mehr ist ... aktiv".
+// Replaces: frontend-audit "mobile More sheet trigger ..."; frontend-audit "More button active state ...";
+//   frontend-audit "More sheet closes route clicks ..."; frontend-audit "phase 4 keeps More bottom-nav identity ...";
+//   mobile-chrome "Mehr ist auf einem Einstellungsblatt sofort aktiv".
+// In part: frontend-audit "router hides inactive overlays ..." (the sheet).
 test('4b: the more sheet opens from its button, holds the focus, and closes with Escape or a destination', async () => {
   const tab = await app({ device: 'mobile' });
   // Not from the overview: its first visit shows the tour above everything, and Escape is the tour's.
@@ -293,7 +311,7 @@ test('4b: the more sheet opens from its button, holds the focus, and closes with
   assert.equal((await tab.read('#more-btn'))[0].current, 'page');
 });
 
-// Readers: frontend-audit "das Mehr-Blatt zeichnet erst aus dem Speicher, dann nach (#868)", "rebuildNavigation zeichnet die Nav-Zahlen nach (#868)".
+// Replaces: frontend-audit "rebuildNavigation zeichnet die Nav-Zahlen nach (#868)".
 test('4b: a count changed by a module is asked again and shown, and survives a redraw of the navigation', async () => {
   const tab = await app();
   await tab.load('/notes');
@@ -320,7 +338,8 @@ test('4b: a count changed by a module is asked again and shown, and survives a r
   assert.equal((await badge()).text, String(overdue), 'the redraw keeps the count');
 });
 
-// Readers: frontend-audit "Suche und Einklappen der Seitenleiste folgen dem Sprachwechsel", "runtime locale changes ...".
+// Replaces: frontend-audit "runtime locale changes ...".
+// In part: frontend-audit "Suche und Einklappen ... folgen dem Sprachwechsel" (the open sidebar).
 test('4b: a language switch renames the navigation and its tools, and turns the reading direction', async () => {
   const tab = await app();
   await tab.load('/notes');
@@ -353,8 +372,8 @@ test('4b: the collapsed sidebar stays collapsed after a reload', async () => {
   assert.ok(await width() < wide * 0.6, 'still narrow');
 });
 
-// Readers: settings-navigation "der Sitzungs-Teardown ...", search-palette "R19: beim Abmelden gehen alle Listen",
-// frontend-audit "jeder Wechsel des handelnden Kontos leert den API-Cache", screensaver-idle, household-zone-hint.
+// Replaces: search-palette "R19: beim Abmelden gehen alle Listen" (router part).
+// In part: settings-navigation "der Sitzungs-Teardown ..." (navigation and visited places).
 test('4b: logging out asks first, then leaves nothing of the session behind', async () => {
   const tab = await app();
   // The session of the suite lives on: only the browser side is under test here.
@@ -385,7 +404,8 @@ async function openPalette(tab) {
   await tab.until(`document.querySelector('${PALETTE}') && document.activeElement?.id === 'search-input'`, 'the search');
 }
 
-// Readers: frontend-audit "⌘K bei offener Suche ...", search-palette "Palette: Kacheln ...", "A1 P1-1", "R22 D16".
+// Replaces: frontend-audit "⌘K bei offener Suche ...".
+// In part: search-palette "A1 P1-1 ..." (role and list, not the marks).
 test('4c: Ctrl+K opens the search once, Escape closes it and gives the focus back', async () => {
   const tab = await app();
   await tab.load('/notes');
@@ -402,8 +422,9 @@ test('4c: Ctrl+K opens the search once, Escape closes it and gives the focus bac
   await tab.until('document.activeElement?.classList.contains("nav-sidebar__search")', 'the focus on the button it came from');
 });
 
-// Readers: search-palette "ein Termin-Treffer ...", "R20: Daten vor den Anlege-Befehlen", "R19/R22: Zuletzt besucht",
-// "jede Anlege-Aktion ...", "ein Zeichen ohne lokalen Treffer ...".
+// In part: search-palette "R19/R22: ... Zuletzt besucht";
+//   search-palette "R22 D16 ..." (visited places, not the commands);
+//   search-palette "Palette: Kacheln ..." (places before data).
 test('4c: the search finds a page, asks the server for data, leads there, and remembers the place', async () => {
   const tab = await app();
   await tab.load('/notes');
@@ -430,8 +451,8 @@ test('4c: the search finds a page, asks the server for data, leads there, and re
   assert.ok(!rows.some((row) => row.text === 'Aufgaben'), 'not the one already open');
 });
 
-// Readers: frontend-audit "der Page-FAB haengt in der Shell ...", dashboard-clarity "der Plus-Knopf dockt ...",
-// recipes-fab-dock (router parts), hidden-cascade "der Andock-Slot ...", motion R18, module-write-access.
+// Replaces: frontend-audit "der Page-FAB haengt in der Shell ..." (router part).
+// In part: dashboard-clarity "der Plus-Knopf dockt ..." (both sides of the width, not the width).
 test('4c: the page button sits in the head on a desktop and floats in the shell on a phone, one per page', async () => {
   const at = (/** @type {Awaited<ReturnType<typeof openRouterApp>>} */ tab) => tab.page.$$eval('.page-fab', (fabs) => fabs.map((fab) => ({
     id: fab.id, docked: fab.classList.contains('page-fab--docked'), inMain: Boolean(fab.closest('main')), visible: fab.checkVisibility(),
@@ -459,8 +480,9 @@ test('4c: the page button sits in the head on a desktop and floats in the shell 
   assert.deepEqual(await at(phone), [], 'a page without one leaves none standing');
 });
 
-// Readers: frontend-audit "SPA navigation can move focus ...", dashboard-clarity "der Fokus-Schritt ...",
-// mobile-scroll-layout "the router resets ...", "the router remembers and restores ...".
+// Replaces: frontend-audit "SPA navigation can move focus ..."; dashboard-clarity "der Fokus-Schritt ...";
+//   mobile-scroll-layout "the router remembers and restores ...".
+// In part: mobile-scroll-layout "the router resets ...".
 test('4c: a new page starts at its top with the focus on the content, the way back returns to the place', async () => {
   const tab = await app({ device: 'mobile' });
   await tab.load('/calendar');
@@ -484,7 +506,7 @@ test('4c: a new page starts at its top with the focus on the content, the way ba
   await tab.until(`(${scroller}) && Math.abs((${scroller}).scrollTop - 180) < 4`, 'the place on the notes page');
 });
 
-// Readers: unknown-route "renderPage: ein ueberholtes Ziel ...", frontend-audit "ein AbortController je Seitenaufbau (#976)".
+// In part: unknown-route "renderPage: ein ueberholtes Ziel ..." (nothing draws).
 test('4c: a page overtaken by the next one never shows', async () => {
   const tab = await app();
   await tab.load('/tasks');
@@ -521,7 +543,8 @@ test('4c: a page overtaken by the next one never shows', async () => {
   assert.equal(await tab.page.$('.notes-page, #fab-new-note'), null, 'nothing of the notes page');
 });
 
-// Readers: frontend-audit "router: ein AbortController je Seitenaufbau ... (#976)", unknown-route "ein Seitenabbruch traegt einen festen Grund".
+// Replaces: frontend-audit "ein AbortController je Seitenaufbau (#976)".
+// In part: unknown-route "ein Seitenabbruch ..." (the end, not its reason).
 test('4c: whatever a page tied to its lifetime ends when the page is left', async () => {
   const tab = await app();
   await tab.load('/tasks');
@@ -541,7 +564,7 @@ test('4c: whatever a page tied to its lifetime ends when the page is left', asyn
   assert.ok((/** @type {boolean[]} */ (await tab.page.evaluate(alive))).every(Boolean), 'all of them ended with the page');
 });
 
-// Readers: unknown-route "bricht der Verlassen-Schutz ab ...", "navigate() loest den Umweg selbst auf".
+// In part: unknown-route "bricht der Verlassen-Schutz ab ..." (the address, not the notice).
 test('4c: a page that keeps unsaved work holds the address and itself', async () => {
   const tab = await app();
   await tab.load('/tasks');
@@ -567,7 +590,6 @@ async function pressOwnEntry(tab) {
   return tab.page.evaluate('window.__page === document.querySelector("main#main-content").firstElementChild');
 }
 
-// Reader: unknown-route "der aktive Tab fuehrt nach oben statt neu zu laden".
 test('4b: the entry of the open page leads back to its top and does not load it again', async () => {
   const tab = await app();
   await tab.page.setViewport({ width: 1280, height: 600 });
@@ -575,21 +597,49 @@ test('4b: the entry of the open page leads back to its top and does not load it 
   assert.equal(await pressOwnEntry(tab), true, 'the same page, not a new one');
 });
 
-// KNOWN FAULT, pinned as it is: once the navigation was redrawn (language, order, hidden modules)
-// the same press loads the page again. rebuildNavigation() gives the new entries a handler that
-// always navigates; the text reader above only saw the one of the first build. A page with an
-// update() of its own (the rewards) absorbs it, the others ask the server for everything again.
-// The fix turns the `false` into `true`; a cut must leave it as it is.
-test('4b: ... but after a redraw of the navigation the same press loads the page again', async () => {
+// The navigation is redrawn on a language switch, a new order or a hidden module; its entries
+// are new nodes then, and rows of the page that carry `data-route` stay as they were.
+test('4b: a redrawn navigation works like the first one, and the rows of the page keep their own answer', async () => {
   const tab = await app();
   await tab.page.setViewport({ width: 1280, height: 600 });
   await tab.load('/housekeeping');
-  await tab.page.evaluate(() => /** @type {any} */ (window).yuvomi.setModuleOrder(['housekeeping', 'tasks']));
-  await tab.until(`document.querySelector('.nav-sidebar__items [data-route="/housekeeping"]')?.getAttribute('aria-current') === 'page'`, 'the redrawn entry');
-  assert.equal(await pressOwnEntry(tab), false);
+  const redraw = () => tab.page.evaluate(() => {
+    const { yuvomi } = /** @type {any} */ (window);
+    const old = document.querySelector('.nav-sidebar__items [data-route="/housekeeping"]');
+    yuvomi.setModuleOrder(['housekeeping', 'tasks']);
+    yuvomi.setModuleOrder(['tasks', 'housekeeping']);
+    return old?.isConnected;
+  });
+  assert.equal(await redraw(), false, 'the entries were replaced');
+  assert.equal(await pressOwnEntry(tab), true, 'the entry of the open page leads to its top, it does not load it again');
+
+  const overview = await app();
+  await overview.load('/');
+  await overview.page.evaluate(() => {
+    const { yuvomi } = /** @type {any} */ (window);
+    yuvomi.setModuleOrder(['housekeeping', 'tasks']);
+    yuvomi.setModuleOrder(['tasks', 'housekeeping']);
+  });
+  await overview.page.$eval('main [data-route][data-object-kind="task"]', (row) => /** @type {HTMLElement} */ (row).click());
+  await overview.until(`document.querySelector('${DIALOG}')`, 'the task over the overview');
+  await overview.page.evaluate('new Promise((r) => setTimeout(r, 400))');
+  assert.equal(await overview.page.evaluate('location.pathname'), '/', 'the overview stays');
 });
 
-// Readers: frontend-audit "die Display-Leiste filtert ...", module-registry-parity, module-write-access.
+// The tab bar has one button for the kitchen; it names the tab it leads to.
+test('4b: the kitchen button on its own page leads to the top and does not load the page again', async () => {
+  const tab = await app({ device: 'mobile' });
+  await tab.load('/meals');
+  await tab.page.evaluate('window.__page = document.querySelector("main#main-content").firstElementChild; undefined');
+  tab.takeRequests();
+  await tab.page.click('#kitchen-btn');
+  await tab.page.evaluate('new Promise((r) => setTimeout(r, 500))');
+  assert.equal(await tab.page.evaluate('window.__page === document.querySelector("main#main-content").firstElementChild'), true);
+  // Late reads of the first draw (the badges of the tabs) may still arrive; the page itself asks nothing again.
+  assert.deepEqual(tab.takeRequests().filter((r) => r.includes('/api/v1/meals')), []);
+});
+
+// Replaces: module-write-access "`n` im Router ...".
 test('4b: a module without access is in no navigation, one to read has no page button', async () => {
   const tab = await app();
   await tab.load('/tasks');
@@ -601,11 +651,16 @@ test('4b: a module without access is in no navigation, one to read has no page b
   await tab.load('/notes');
   assert.ok(!routes(await tab.read(SIDEBAR)).includes('/budget'), 'no entry for a module without access');
   assert.equal(await tab.page.$$eval('.page-fab', (fabs) => fabs.filter((f) => f.checkVisibility()).length), 0, 'nothing to add in a module one may only read');
+  // The button is in the page and only hidden by CSS, so its key must not press it either (#1265).
+  assert.equal(await tab.page.$$eval('.page-fab', (fabs) => fabs.length), 1);
+  await tab.page.evaluate(`window.__pressed = 0; document.addEventListener('click', (e) => { if (e.target.closest?.('.page-fab')) window.__pressed += 1; }, true)`);
+  await tab.press('n');
+  assert.equal(await tab.page.evaluate('window.__pressed'), 0, 'nor does its key reach the hidden button');
   await tab.go('/tasks');
   assert.equal((await tab.read('.page-fab')).length, 1, 'elsewhere the button is back');
 });
 
-// Readers: frontend-audit "der popstate-Handler fragt zuerst die offenen Overlays (#871)", master-detail "der Router fragt den Baustein ...".
+// Replaces: frontend-audit "der popstate-Handler fragt zuerst ... (#871)".
 test('4c: Back closes an open search first, the page behind it only with the next step', async () => {
   const tab = await app({ device: 'mobile' });
   await tab.load('/tasks');
@@ -656,7 +711,8 @@ test('4d: window.yuvomi and its old name window.oikos are one contract over the 
   });
 });
 
-// Readers: start-handoff (four), frontend-audit "the start asks ...".
+// Replaces: start-handoff "the dashboard takes the preferences ...".
+// In part: start-handoff "syncPreferencesOnce ..." (each request once, not side by side).
 test('4d: the start asks for version, session and preferences once each, and the overview takes them over', async () => {
   const tab = await app();
   await tab.load('/');
