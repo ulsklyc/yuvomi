@@ -18,6 +18,10 @@
  *      sparse `tasks = none` row applies again (403 on a tasks read route).
  *   3. Counter cases: a real admin stays admin even with a `tasks = none` row
  *      on their id, and even when their session row says `member`.
+ *   4. What only an admin can hand out ends with the role: API tokens issued
+ *      for ANOTHER account and open invitations. Both are revoked with the
+ *      demotion, and both are refused when the row says it is not revoked (a
+ *      row from a backup). The own token stays, with the rights of a member.
  *
  * Run: npm run test:session-role-freshness
  */
@@ -28,7 +32,7 @@ import { startTestServer, cookieHeader } from './server-ready.js';
 
 const { baseUrl: BASE } = await startTestServer({
   name: 'session-role-freshness',
-  env: { SESSION_SECRET: 'test-session-role-freshness-secret-32ch' },
+  env: { SESSION_SECRET: 'test-session-role-freshness-secret-32ch', RATE_LIMIT_MAX_ATTEMPTS: '100' },
 });
 const db = (await import('../server/db.js')).get();
 
@@ -43,7 +47,10 @@ async function login(username, password) {
 }
 
 function as(session) {
-  const headers = { 'Content-Type': 'application/json', Cookie: session.cookie, 'X-CSRF-Token': session.csrfToken };
+  /** @type {Record<string, string>} */
+  const headers = session.token
+    ? { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` }
+    : { 'Content-Type': 'application/json', Cookie: session.cookie, 'X-CSRF-Token': session.csrfToken };
   return async (method, path, body) => {
     const res = await fetch(`${BASE}/api/v1${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
     let json = null;
@@ -151,4 +158,86 @@ test('counter case: a real admin stays admin when their session row says member'
 
   assert.equal((await u.call('GET', '/auth/api-tokens')).status, 200);
   assert.equal((await u.call('GET', '/auth/me')).body.user.role, 'admin');
+});
+
+/** @param {any} u */
+const demote = (u) => admin('PATCH', `/auth/users/${u.id}`, { system_admin: false });
+/** @param {string} token */
+const acceptInvite = (token) => as({ cookie: '', csrfToken: '' })('POST', '/auth/invites/accept', { token, password: 'invited-pass-123' });
+
+test('demotion ends tokens issued for other accounts; the own token stays, as a member', async () => {
+  const u = await secondAdmin();
+  const own = await u.call('POST', '/auth/api-tokens', { name: 'own' });
+  const forAdmin = await u.call('POST', '/auth/api-tokens', { name: 'for admin', subject_user_id: ADMIN });
+  const fromAdmin = await admin('POST', '/auth/api-tokens', { name: 'from admin', subject_user_id: u.id });
+  for (const t of [own, forAdmin, fromAdmin]) {
+    assert.equal(t.status, 201);
+    assert.equal((await as({ token: t.body.token })('GET', '/auth/users')).status, 200, 'precondition: the token works');
+  }
+  assert.equal((await admin('PATCH', `/auth/users/${u.id}`, { display_name: 'Renamed' })).status, 200);
+  assert.equal((await as({ token: forAdmin.body.token })('GET', '/auth/users')).status, 200, 'an admin who stays admin keeps their tokens');
+
+  assert.equal((await demote(u)).status, 200);
+  assert.equal((await as({ token: forAdmin.body.token })('PATCH', `/auth/users/${u.id}`, { system_admin: true })).status, 401);
+  assert.equal(db.prepare('SELECT role FROM users WHERE id = ?').get(u.id).role, 'member');
+  /** @param {string} name */
+  const revokedAt = (name) => db.prepare('SELECT revoked_at FROM api_tokens WHERE created_by = ? AND name = ?').get(u.id, name).revoked_at;
+  assert.ok(revokedAt('for admin'), 'revoked, not deleted');
+  assert.equal(revokedAt('own'), null);
+  assert.equal((await as({ token: own.body.token })('GET', '/tasks')).status, 200, 'the own token still works');
+  assert.equal((await as({ token: own.body.token })('GET', '/auth/api-tokens')).status, 403, 'with the rights of a member');
+  assert.equal((await as({ token: fromAdmin.body.token })('GET', '/tasks')).status, 200, 'a token issued by an admin stays');
+});
+
+test('a token for another account is refused after the demotion even when its row is not revoked', async () => {
+  const u = await secondAdmin();
+  const t = await u.call('POST', '/auth/api-tokens', { name: 'from a backup', subject_user_id: ADMIN });
+  assert.equal(t.status, 201);
+  assert.equal((await demote(u)).status, 200);
+  db.prepare('UPDATE api_tokens SET revoked_at = NULL WHERE created_by = ?').run(u.id);
+  assert.equal((await as({ token: t.body.token })('GET', '/auth/users')).status, 401);
+});
+
+test('demotion ends the open invitations of the account; redeemed and foreign ones stay', async () => {
+  const u = await secondAdmin();
+  const open = await u.call('POST', '/auth/invites', { username: 'invited-one', system_admin: true });
+  const redeemed = await u.call('POST', '/auth/invites', { username: 'invited-two' });
+  const foreign = await admin('POST', '/auth/invites', { username: 'invited-three' });
+  for (const i of [open, redeemed, foreign]) assert.equal(i.status, 201);
+  assert.equal((await acceptInvite(redeemed.body.data.token)).status, 201, 'precondition: an invitation can be redeemed');
+
+  assert.equal((await demote(u)).status, 200);
+  const refused = await acceptInvite(open.body.data.token);
+  assert.equal(refused.status, 400);
+  assert.deepEqual(refused.body, { error: 'Invalid or expired token.', code: 400 });
+  const rows = db.prepare('SELECT accepted_at, revoked_at FROM invites WHERE created_by = ? ORDER BY id').all(u.id);
+  assert.ok(rows[0].revoked_at && !rows[0].accepted_at, 'the open one is revoked');
+  assert.ok(rows[1].accepted_at && !rows[1].revoked_at, 'the redeemed one stays as it is');
+  assert.equal((await acceptInvite(foreign.body.data.token)).status, 201);
+});
+
+test('demotion ends the open display pairing codes of the account', async () => {
+  const u = await secondAdmin();
+  const made = await u.call('POST', '/displays', { display_name: 'Wall' });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const displayId = made.body.data.id;
+  const issued = await u.call('POST', `/displays/${displayId}/pairing-code`, {});
+  assert.equal(issued.status, 201, JSON.stringify(issued.body));
+  const open = () => db.prepare('SELECT COUNT(*) AS n FROM display_pairing_codes WHERE created_by = ? AND used_at IS NULL').get(u.id).n;
+  assert.equal(open(), 1, 'precondition: an open code');
+  assert.equal((await demote(u)).status, 200);
+  assert.equal(open(), 0);
+});
+
+test('an invitation is refused after the demotion even when its row is not revoked', async () => {
+  const u = await secondAdmin();
+  const open = await u.call('POST', '/auth/invites', { username: 'invited-four', system_admin: true });
+  assert.equal(open.status, 201);
+  assert.equal((await demote(u)).status, 200);
+  db.prepare('UPDATE invites SET revoked_at = NULL WHERE created_by = ?').run(u.id);
+  const preview = await as({ cookie: '', csrfToken: '' })('GET', `/auth/invites/preview?token=${open.body.data.token}`);
+  assert.deepEqual(preview.body.data, { valid: false });
+  assert.equal((await acceptInvite(open.body.data.token)).status, 400);
+  const listed = (await admin('GET', '/auth/invites')).body.data.invites.map((/** @type {any} */ i) => i.username);
+  assert.ok(!listed.includes('invited-four'), 'and it is not listed as open');
 });

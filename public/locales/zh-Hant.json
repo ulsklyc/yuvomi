@@ -3694,6 +3694,7 @@
         "icsErrorPrivateAddress": "該網址位於私人網路中，基於安全考量不會取得。請使用可公開存取的網址。",
         "icsErrorHttpStatus": "該網址沒有提供日曆（回應 {{status}}）。請檢查網址或稍後再試。",
         "icsErrorTooLarge": "該網址的日曆超過 {{limit_mb}} MB，無法取得。",
+        "icsErrorTooManyEvents": "日曆包含過多活動或重複項目，未匯入。",
         "backupRestoreErrorFileEmpty": "所選檔案是空的。請選擇 Yuvomi 下載的備份檔案。這裡沒有任何變更。",
         "backupRestoreErrorNotYuvomi": "這個檔案是資料庫，但不是 Yuvomi 的。請選擇 Yuvomi 下載的備份檔案。這裡沒有任何變更。",
         "backupRestoreErrorNewerVersion": "這份備份來自較新版本的 Yuvomi。請先更新 Yuvomi，再進行還原。這裡沒有任何變更。",
