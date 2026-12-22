@@ -28,7 +28,7 @@ import {
   requestLang, localizedSubcategory, localizedCategory,
   refusal, refusals, refuse,
 } from './helpers.js';
-import { gridStartAfterConfirmed, moveSeriesGrid, restartSeriesGrid, confirmationTime, keepDueDay, recordCoverage } from './confirmed-entries.js';
+import { gridStartAfterConfirmed, moveSeriesGrid, endedGrid, resumeSeries, confirmationTime, keepDueDay, recordCoverage } from './confirmed-entries.js';
 import { nonMemberMessage } from '../../services/household-members.js';
 import {
   expectedSubscriptionEntries, expectedSubscriptionTotals,
@@ -796,7 +796,11 @@ router.put('/:id/series', validateRequest(), (req, res) => {
   // Ein neuer Starttag verschiebt das Raster und wird deshalb wie ein
   // geaenderter Rhythmus behandelt (Schritt 4). Die erste Buchung zieht mit,
   // solange sie selbst noch vor uns liegt - wie ihre Werte in Schritt 2.
-  const currentStart = series?.start_date ?? parent.date;
+  // Eine beendete Serie, die hier wieder laufen soll, hat ihr Raster noch (#3493).
+  const resumed = finalRecurring && !series ? endedGrid(db.get(), parent) : null;
+  const before  = { ...parent, ...resumed };
+  const grid    = series ?? resumed;
+  const currentStart = grid?.start_date ?? parent.date;
   const finalStart   = req.body.start_date !== undefined ? req.body.start_date : currentStart;
   const startChanged = finalStart !== currentStart;
   // end_date: undefined → keep existing; null/'' → clear; date string → set.
@@ -832,29 +836,29 @@ router.put('/:id/series', validateRequest(), (req, res) => {
 
   // Verschieben sich die Termine (Rhythmus oder Starttag)? Dann gilt ab heute
   // ein neues Raster - Schritt 0 und 4.
-  const gridMoved = finalInterval !== parent.recurrence_interval
-    || finalCount !== parent.recurrence_interval_count
-    || finalVirtual !== parent.recurrence_virtual
-    || finalRrule !== parent.recurrence_rule
-    || finalRecurring !== parent.is_recurring;
+  const gridMoved = finalInterval !== before.recurrence_interval
+    || finalCount !== before.recurrence_interval_count
+    || finalVirtual !== before.recurrence_virtual
+    || finalRrule !== before.recurrence_rule;
   const rhythmChanged = gridMoved || startChanged;
 
-  const unitChanged = finalVirtual !== parent.recurrence_virtual;
+  const unitChanged = finalVirtual !== before.recurrence_virtual;
 
   // Ab hier gilt ein neues Raster: heute, oder nach der letzten bestaetigten
   // Buchung (#3489).
-  const gridStart = rhythmChanged ? gridStartAfterConfirmed(db.get(), parent, series, cutoffDate, !gridMoved) : cutoffDate;
+  const gridStart = rhythmChanged ? gridStartAfterConfirmed(db.get(), before, grid, cutoffDate, !gridMoved) : cutoffDate;
 
   withTx(db.get(), () => {
     // 0. DIE VERGANGENHEIT EINFRIEREN, solange das alte Raster noch gilt
     //    (Entscheidung in #1585). Ab Schritt 4 entsteht vor heute nichts mehr
     //    (grid_from); ein Monat, der nie aufgeschlagen wurde, bekommt seine
     //    Vorkommen deshalb jetzt - auf dem alten Raster, mit den Werten der
-    //    Definition vor dieser Aenderung. Ohne Definition (beendete Serie,
-    //    die hier neu beginnt) gibt es kein altes Raster. Ein neues Enddatum
+    //    Definition vor dieser Aenderung. Eine beendete Serie, die hier neu
+    //    beginnt, nimmt es zuerst wieder auf (#3493). Ein neues Enddatum
     //    gilt schon dafuer (siehe applySeriesEnd).
-    if (endDateProvided && series) applySeriesEnd(db.get(), parentId, finalEndDate);
-    if (rhythmChanged && series) freezeSeriesPast(db.get(), parentId, gridStart);
+    if (resumed) resumeSeries(db.get(), parent, resumed, finalConfirm, cutoffDate);
+    if (endDateProvided && grid) applySeriesEnd(db.get(), parentId, finalEndDate);
+    if (rhythmChanged && grid) freezeSeriesPast(db.get(), parentId, gridStart);
 
     // 1. Der Anker: Rhythmus und Serienschalter immer - sie haben nur eine
     //    Bedeutung. Beendet `is_recurring = 0` die Serie, raeumt der Trigger
@@ -872,7 +876,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
       WHERE id = ?
     `).run(finalRecurring, finalRrule, finalInterval, finalCount, finalVirtual,
            finalConfirm, nextVisibility, parentId);
-    if (endDateProvided && !series) applySeriesEnd(db.get(), parentId, finalEndDate);
+    if (endDateProvided && !grid) applySeriesEnd(db.get(), parentId, finalEndDate);
 
     // 2. Seine WERTE nur, wenn er noch nicht gebucht ist - und mit ihnen
     //    sein Datum, wenn der Starttag sich aendert (#1545).
@@ -1215,11 +1219,6 @@ router.put('/:id', validateRequest(), (req, res) => {
     const finalRrule = recurrence_rule !== undefined ? (recurrence_rule || null) : entry.recurrence_rule;
     const runningSeries = entry.is_recurring && finalRecurring && entry.recurrence_parent_id == null
       && database.prepare('SELECT start_date, grid_from FROM budget_series WHERE anchor_id = ?').get(id);
-    const rhythmChanged = finalInterval !== entry.recurrence_interval
-      || finalCount !== entry.recurrence_interval_count
-      || finalVirtual !== entry.recurrence_virtual
-      || finalRrule !== entry.recurrence_rule;
-    const gridChanged = Boolean(runningSeries) && rhythmChanged;
 
     // WIRD EINE EINZELBUCHUNG HIER ZUR SERIE (#1035), legt der Trigger aus
     // v228 die Definition an, aber ohne `end_date` - die Spalte existiert nur
@@ -1229,22 +1228,36 @@ router.put('/:id', validateRequest(), (req, res) => {
     // Starttag der frischen Serie ist der Anker-Tag selbst (#1545,
     // `seriesDatesInMonth()` liest bei NULL `start_date` genauso).
     const becomingSeries = !entry.is_recurring && finalRecurring && entry.recurrence_parent_id == null;
+    // War sie schon einmal eine, laeuft sie auf ihrem letzten Raster weiter
+    // (#3493): die Anfrage aendert es wie an einer laufenden Serie. Ihr Starttag
+    // zieht nur mit, wenn das Datum hier ein anderes wird - es kann laengst
+    // einzeln korrigiert worden sein.
+    const resumed = becomingSeries ? endedGrid(database, entry) : null;
+    const series = runningSeries || resumed;
+    const before = { ...entry, ...resumed };
+    const startDate = resumed && (date ?? entry.date) !== entry.date ? date : series?.start_date;
+    const rhythmChanged = finalInterval !== before.recurrence_interval
+      || finalCount !== before.recurrence_interval_count
+      || finalVirtual !== before.recurrence_virtual
+      || finalRrule !== before.recurrence_rule;
+    const gridChanged = Boolean(series) && (rhythmChanged || startDate !== series.start_date);
+
     // An einer laufenden Serie gilt das Enddatum wie der Rhythmus fuer die ganze
     // Serie, und ihr Starttag steht in der Definition (#1545). Eine
     // Ueberweisungsserie kennt kein Ende: hier traefe es nur eine Haelfte.
-    // Auch ein Neubeginn laesst den Zeitraum frei, den eine bestaetigte Buchung
-    // von frueher abdeckt (#3489); ohne eine solche beginnt er wie eine neue Serie.
     const today = todayKey(database);
-    const gridStart = gridChanged || becomingSeries
-      ? gridStartAfterConfirmed(database, entry, runningSeries || null, today) : today;
+    const gridStart = gridChanged ? gridStartAfterConfirmed(database, before, series, today, !rhythmChanged) : today;
     const endDateProvided = endDateRaw !== undefined && !entry.transfer_entry_id && Boolean(becomingSeries || runningSeries);
-    const seriesStart = (runningSeries && runningSeries.start_date) || (date ?? entry.date);
+    const seriesStart = startDate || (date ?? entry.date);
     if (endDateProvided && vEndDate.value && vEndDate.value < seriesStart) {
       return refuse(res, [refusal('series_end_before_start', "The end date can't be before the start date.")]);
     }
 
     withTx(database, () => {
-      if (endDateProvided && runningSeries) applySeriesEnd(database, id, vEndDate.value);
+      if (resumed) resumeSeries(database, entry, resumed, finalConfirm, today);
+      if (endDateProvided && series) applySeriesEnd(database, id, vEndDate.value);
+      // Auch das Beenden friert ein: danach kennt der Monatsaufruf die Serie nicht mehr.
+      if (entry.is_recurring && !finalRecurring) freezeSeriesPast(database, id, today);
       if (gridChanged) freezeSeriesPast(database, id, gridStart);
 
       database.prepare(`
@@ -1306,13 +1319,23 @@ router.put('/:id', validateRequest(), (req, res) => {
       }
 
       if (runningSeries || becomingSeries) applySeriesConfirm(database, entry, finalConfirm);
+      // Die Vorlage nimmt ihre Werte aus dieser Buchung, wie beim ersten Start.
+      if (resumed) {
+        database.prepare(`
+          UPDATE budget_series SET
+            (title, amount, full_amount, category, subcategory, account_id, visibility) =
+              (SELECT title, amount, recurrence_full_amount, category, subcategory, account_id, visibility
+                 FROM budget_entries WHERE id = @id),
+            start_date = @startDate
+           WHERE anchor_id = @id
+        `).run({ id, startDate });
+      }
       if (gridChanged) moveSeriesGrid(database, id, gridStart, today);
-      if (becomingSeries) restartSeriesGrid(database, id, gridStart, today, rhythmChanged);
 
       // Nach der UPDATE oben hat der v228-Trigger die Definition angelegt
       // (siehe Kommentar vor `becomingSeries`) - end_date greift hier, nicht
       // vorher, sonst gaebe es die Zeile noch nicht.
-      if (endDateProvided && becomingSeries) applySeriesEnd(database, id, vEndDate.value);
+      if (endDateProvided && becomingSeries && !resumed) applySeriesEnd(database, id, vEndDate.value);
     });
 
     // Belege (#583): nur anfassen, wenn das Feld mitkommt. Ein PUT, das nur den

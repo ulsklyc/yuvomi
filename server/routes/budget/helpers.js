@@ -597,6 +597,39 @@ export function freezeSeriesPast(database, anchorId, cutoffDate) {
   const orig = database.prepare(`${SERIES_SELECT} AND a.id = ?`).get(anchorId);
   if (!orig) return 0;
   const writeOccurrence = occurrenceWriter(database);
+  let created = 0;
+  for (const date of seriesDatesBefore(orig, cutoffDate)) if (writeOccurrence(orig, date)) created += 1;
+  return created;
+}
+
+/**
+ * Eine Serie war beendet und laeuft wieder (#3493): die Faelligkeitstage vor
+ * heute, an denen es keine Buchung gibt, gelten als uebersprungen. In der Pause
+ * wurde nichts faellig, und was vor ihr lag, hat das Beenden eingefroren.
+ * Uebersprungen und nicht ueber grid_from: das hiesse "neues Raster" und
+ * verkuerzte den Zeitraum, den eine bestaetigte Buchung abdeckt (#3489).
+ * @param {import('better-sqlite3-multiple-ciphers').Database} database
+ * @param {number} anchorId
+ * @param {string} today  YYYY-MM-DD
+ */
+export function skipSeriesPause(database, anchorId, today) {
+  const orig = database.prepare(`${SERIES_SELECT} AND a.id = ?`).get(anchorId);
+  if (!orig) return;
+  const skip = database.prepare(`
+    INSERT OR IGNORE INTO budget_recurrence_skipped (parent_id, date)
+    SELECT @anchorId, @date WHERE NOT EXISTS (
+      SELECT 1 FROM budget_entries WHERE recurrence_parent_id = @anchorId AND COALESCE(due_date, date) = @date)
+  `);
+  for (const date of seriesDatesBefore(orig, today)) skip.run({ anchorId, date });
+}
+
+/**
+ * Die Faelligkeitstage einer Serie auf ihrem jetzigen Raster vor `cutoffDate`.
+ * @param {any} orig  eine Zeile aus SERIES_SELECT
+ * @param {string} cutoffDate  YYYY-MM-DD
+ * @returns {Generator<string>}
+ */
+function* seriesDatesBefore(orig, cutoffDate) {
   const lastMonth = cutoffDate.slice(0, 7);
   // Wie generateRecurringInstances(): ab dem Monat NACH dem Starttag (dessen
   // Monat gehoert der ersten Buchung), und vor einer frueheren
@@ -607,17 +640,13 @@ export function freezeSeriesPast(database, anchorId, cutoffDate) {
     const [gy, gm] = orig.grid_from.slice(0, 7).split('-').map(Number);
     if (gy * 12 + gm > y * 12 + m) { y = gy; m = gm; }
   }
-  let created = 0;
   for (;;) {
     if (m > 12) { y += 1; m = 1; }
     const month = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
-    if (month > lastMonth) break;
-    for (const date of seriesDatesInMonth(orig, month)) {
-      if (date < cutoffDate && writeOccurrence(orig, date)) created += 1;
-    }
+    if (month > lastMonth) return;
+    for (const date of seriesDatesInMonth(orig, month)) if (date < cutoffDate) yield date;
     m += 1;
   }
-  return created;
 }
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

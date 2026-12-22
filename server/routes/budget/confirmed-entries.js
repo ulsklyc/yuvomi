@@ -4,7 +4,7 @@
  * bestaetigte Buchung weder verloren geht noch eine zweite neben sich bekommt.
  */
 import { shiftDateKey } from '../../utils/timezone.js';
-import { MAX_INTERVAL_COUNT, seriesDatesInMonth } from './helpers.js';
+import { MAX_INTERVAL_COUNT, effectiveMonthly, seedSeriesResponsibles, seriesDatesInMonth, skipSeriesPause } from './helpers.js';
 
 /** Der Zeitstempel einer Bestaetigung (`confirmed_at`), in der Form der uebrigen Spalten. */
 export const confirmationTime = () => new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -118,8 +118,13 @@ export function gridStartAfterConfirmed(database, anchor, series, today, sameRhy
 export function recordCoverage(database, id) {
   const entry = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(id);
   const until = () => {
-    const anchor = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(entry.recurrence_parent_id);
-    const series = database.prepare('SELECT start_date, grid_from FROM budget_series WHERE anchor_id = ?').get(entry.recurrence_parent_id);
+    let anchor = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(entry.recurrence_parent_id);
+    let series = database.prepare('SELECT start_date, grid_from FROM budget_series WHERE anchor_id = ?').get(entry.recurrence_parent_id);
+    // Auch nach dem Beenden wird noch bestaetigt: dann gilt das letzte Raster (#3493).
+    if (anchor && !series) {
+      series = endedGrid(database, anchor);
+      anchor = { ...anchor, ...series };
+    }
     if (!anchor || !series) return null;
     const due = entry.due_date ?? entry.date;
     return series.grid_from > due ? series.grid_from : nextDueDay(anchor, series, due);
@@ -157,38 +162,44 @@ export function moveSeriesGrid(database, anchorId, gridStart, today) {
 }
 
 /**
- * Eine beendete Serie beginnt neu (#3493). Das Beenden hat ihre Definition samt
- * `grid_from` geloescht; ohne neuen Rasterbeginn fuellte der Monatsaufruf jeden
- * Monat seit dem Starttag, auch laengst abgeschlossene. Was vor heute steht,
- * bleibt deshalb, wie es ist.
- *
- * Laeuft sie auf demselben Raster weiter, bleiben auch die kuenftigen Vorkommen
- * stehen, samt allem, was jemand daran geaendert hat, und es beginnt heute. Auf
- * einem anderen gilt dasselbe wie bei jeder Rasteraenderung (moveSeriesGrid()).
- * Ob es dasselbe ist, sagen die Vorkommen selbst: der letzte Starttag ist mit
- * der Definition verloren.
- *
- * Nach dem Schreiben des Ankers aufrufen. Eine Buchung ohne Vorkommen war noch
- * keine Serie und beginnt an ihrem eigenen Tag (#1035).
+ * Das Raster einer beendeten Serie (`budget_series_ended`, #3493), oder null:
+ * die Buchung war nie eine Serie, oder sie laeuft gerade.
  * @param {any} database
- * @param {number} anchorId
- * @param {string} gridStart  aus gridStartAfterConfirmed()
- * @param {string} today  YYYY-MM-DD
- * @param {boolean} rhythmChanged
+ * @param {any} anchor
+ * @returns {any}
  */
-export function restartSeriesGrid(database, anchorId, gridStart, today, rhythmChanged) {
-  const occurrences = database.prepare(`
-    SELECT COALESCE(due_date, date) AS due, confirmed_at, confirmed_until
-      FROM budget_entries WHERE recurrence_parent_id = ?
-  `).all(anchorId);
-  if (!occurrences.length) return;
-  const anchor = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(anchorId);
-  const orig = { ...anchor, start_date: anchor.date, end_date: null };
-  const sameGrid = !rhythmChanged && occurrences
-    .filter((/** @type {{ due: string }} */ { due }) => due >= today)
-    .every((/** @type {{ due: string, confirmed_at: string|null, confirmed_until: string|null }} */ entry) =>
-      seriesDatesInMonth(orig, entry.due.slice(0, 7)).includes(entry.due)
-      && (!entry.confirmed_at || !entry.confirmed_until || entry.confirmed_until === nextDueDay(anchor, null, entry.due)));
-  if (sameGrid) database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(today, anchorId);
-  else moveSeriesGrid(database, anchorId, gridStart, today);
+export function endedGrid(database, anchor) {
+  if (anchor.is_recurring) return null;
+  return database.prepare(`
+    SELECT start_date, grid_from, recurrence_rule, recurrence_interval, recurrence_interval_count, recurrence_virtual
+      FROM budget_series_ended WHERE anchor_id = ?
+  `).get(anchor.id) ?? null;
+}
+
+/**
+ * Eine beendete Serie laeuft wieder: zuerst genau so, wie sie aufgehoert hat, auf
+ * ihrem alten Raster und ohne die Tage der Pause. Was die Anfrage daran aendert,
+ * behandelt der Aufrufer danach wie an jeder laufenden Serie. Damit gibt es fuer
+ * den Neustart keine eigenen Regeln: gleiches Raster heisst, dass nichts
+ * wegfaellt, ein anderes beginnt nach der letzten bestaetigten Buchung.
+ * @param {any} database
+ * @param {any} anchor  der Anker VOR der Aenderung
+ * @param {any} grid  aus endedGrid()
+ * @param {number} confirm  der neue Schalter: beim Beenden ist er geloescht worden
+ * @param {string} today  YYYY-MM-DD
+ */
+export function resumeSeries(database, anchor, grid, confirm, today) {
+  database.prepare(`
+    UPDATE budget_entries SET is_recurring = 1, recurrence_confirm = ?, recurrence_rule = ?,
+      recurrence_interval = ?, recurrence_interval_count = ?, recurrence_virtual = ?
+     WHERE id = ?
+  `).run(confirm, grid.recurrence_rule, grid.recurrence_interval, grid.recurrence_interval_count, grid.recurrence_virtual, anchor.id);
+  // Beendet traegt der Anker den Betrag der Periode, ein geglaettetes Vorkommen den Monatsanteil.
+  const share = grid.recurrence_virtual
+    ? effectiveMonthly(anchor.amount, grid.recurrence_interval, grid.recurrence_interval_count) : anchor.amount;
+  database.prepare('UPDATE budget_series SET start_date = ?, grid_from = ?, amount = ?, full_amount = ? WHERE anchor_id = ?')
+    .run(grid.start_date, grid.grid_from, share, grid.recurrence_virtual ? anchor.amount : null, anchor.id);
+  seedSeriesResponsibles(anchor.id);
+  database.prepare('DELETE FROM budget_series_ended WHERE anchor_id = ?').run(anchor.id);
+  skipSeriesPause(database, anchor.id, today);
 }
