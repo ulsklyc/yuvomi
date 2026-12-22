@@ -131,22 +131,24 @@ test('theme_color folgt dem Rohwert von --_neutral-100 aus tokens.css', () => {
     'der App-Grund im Manifest ist nicht mehr der Token-Wert');
 });
 
-// #3291: eine installierte WebAPK malt ihre Systemleisten (Statusleiste,
-// Android-Gestenbereich) nach dem Manifest, nicht nach den theme-color-Metas
-// von index.html - die reagieren nur innerhalb von Chrome selbst auf
-// prefers-color-scheme. Ohne user_preferences.color_scheme_dark blieb die
-// installierte App im System-Dark bei der hellen Buehne #F5F3ED.
-test('user_preferences.color_scheme_dark folgt dem Rohwert von --_neutral-100 im Dark-Block', () => {
+// Refs #3291: der W3C-Entwurf definiert color_scheme_dark auf oberster Ebene
+// des Manifests (nicht unter user_preferences, einem frueheren, nicht
+// geltenden Entwurf). Das deckt den Streifen aus #3291 selbst noch nicht ab -
+// Android folgt diesem Schluessel heute, so weit bekannt, noch nicht fuer eine
+// installierte App - es ist fuer Browser, die ihn lesen.
+test('color_scheme_dark folgt dem Rohwert von --_neutral-100 im Dark-Block', () => {
   const tokens = fs.readFileSync(path.join(HERE, '..', 'public', 'styles', 'tokens.css'), 'utf8');
   const darkBlock = tokens.match(/@media screen and \(prefers-color-scheme: dark\)[\s\S]*?--_neutral-100:\s*(#[0-9a-fA-F]{3,8})\s*;/);
   assert.notEqual(darkBlock, null, '--_neutral-100 nicht im Dark-Media-Block gefunden');
   const darkValue = darkBlock[1].trim().toUpperCase();
 
-  for (const [label, manifest] of [['statische Datei', staticManifest], ['Server-Route', serverManifest()]]) {
-    assert.ok(manifest.user_preferences?.color_scheme_dark, `user_preferences.color_scheme_dark fehlt (${label})`);
-    assert.equal(manifest.user_preferences.color_scheme_dark.theme_color.toUpperCase(), darkValue,
+  /** @type {Array<[string, any]>} */
+  const manifests = [['statische Datei', staticManifest], ['Server-Route', serverManifest()]];
+  for (const [label, manifest] of manifests) {
+    assert.ok(manifest.color_scheme_dark, `color_scheme_dark fehlt (${label})`);
+    assert.equal(manifest.color_scheme_dark.theme_color.toUpperCase(), darkValue,
       `color_scheme_dark.theme_color ist nicht der dunkle Token-Wert (${label})`);
-    assert.equal(manifest.user_preferences.color_scheme_dark.background_color.toUpperCase(), darkValue,
+    assert.equal(manifest.color_scheme_dark.background_color.toUpperCase(), darkValue,
       `color_scheme_dark.background_color ist nicht der dunkle Token-Wert (${label})`);
   }
 

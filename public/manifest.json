@@ -9,11 +9,9 @@
   "display_override": ["standalone", "minimal-ui"],
   "theme_color": "#F5F3ED",
   "background_color": "#F5F3ED",
-  "user_preferences": {
-    "color_scheme_dark": {
-      "theme_color": "#191816",
-      "background_color": "#191816"
-    }
+  "color_scheme_dark": {
+    "theme_color": "#191816",
+    "background_color": "#191816"
   },
   "lang": "de-DE",
   "categories": ["productivity", "lifestyle"],

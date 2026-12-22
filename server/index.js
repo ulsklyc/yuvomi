@@ -531,16 +531,16 @@ app.get('/manifest.webmanifest', apiLimiter, (req, res) => {
     // (#F5F3ED = --neutral-100, warmes Papier).
     theme_color: '#F5F3ED',
     background_color: '#F5F3ED',
-    // Installierte App im System-Dark (#3291): ohne das hier blieb Android bei
-    // #F5F3ED fuer die Systemleisten (Statusleiste, Gestenbereich) der
-    // installierten WebAPK, auch wenn die App selbst dunkel lief - derselbe
-    // #191816-Wert wie die dunkle theme-color-Meta in index.html und
-    // --_neutral-100 im Dark-Block von tokens.css.
-    user_preferences: {
-      color_scheme_dark: {
-        theme_color: '#191816',
-        background_color: '#191816',
-      },
+    // Fuer Browser, die das lesen (Refs #3291): der W3C-Entwurf definiert
+    // color_scheme_dark auf oberster Ebene des Manifests, nicht unter
+    // user_preferences (das ist ein frueherer Entwurf, kein geltender). Android
+    // selbst folgt dem heute, so weit bekannt, noch nicht - der Streifen aus
+    // #3291 bleibt also vorerst. Derselbe #191816-Wert wie die dunkle
+    // theme-color-Meta in index.html und --_neutral-100 im Dark-Block von
+    // tokens.css.
+    color_scheme_dark: {
+      theme_color: '#191816',
+      background_color: '#191816',
     },
     lang: 'de-DE',
     categories: ['productivity', 'lifestyle'],
