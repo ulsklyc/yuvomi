@@ -6,7 +6,7 @@
 import { html, nothing, svg } from 'lit-html';
 import type { TemplateResult } from 'lit-html';
 import { t } from '/i18n.js';
-import { dateText, dateRangeText } from '/utils/date-format.js';
+import { dateText, dateRangeText } from '/utils/date-format.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.ts';
 import { weekdayIndex } from '/utils/health-meds.js';

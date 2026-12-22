@@ -10,10 +10,10 @@ import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { initials } from '/utils/initials.js';
 import { confirmModal, reportFieldError, reportFieldErrors } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
-import { prefersInkText } from '/utils/contrast.js';
+import { prefersInkText } from '/utils/contrast.ts';
 import { settingRowHtml } from '/settings/components.ts';
-import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
-import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.js';
+import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
+import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.ts';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.js';
 import { bindSignedInDevices, signedInDevicesCardHtml } from '/settings/signed-in-devices.ts';
 
@@ -863,7 +863,7 @@ function bindEvents(container, user, profileState, { gravatarHost = '' } = {}) {
     // mehr, und „nochmal anders zuschneiden" täte gar nichts.
     avatarFile.value = '';
     try {
-      const { pickCroppedImage } = await import('/utils/avatar-crop.js');
+      const { pickCroppedImage } = await import('/utils/avatar-crop.ts');
       const avatarData = await pickCroppedImage(file);
       if (avatarData === undefined) return; // abgebrochen: bisheriges Bild bleibt
       profileState.avatarData = avatarData;

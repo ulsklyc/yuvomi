@@ -3678,6 +3678,8 @@
         "memberErrorGone": "このメンバーはもう存在しません。",
         "memberErrorSsoEmailRequired": "SSOのみのアカウントには、最初のSSOサインインで見つけられるようにメールアドレスが必要です。",
         "memberErrorSsoEmailAmbiguous": "このメールアドレスは別のメンバーが使用しています。SSOではアカウントを区別できません。",
+        "backupSchedulerFailedPushTitle": "バックアップに失敗しました",
+        "backupSchedulerFailedPushBody": "自動バックアップが実行されませんでした。理由は{{path}}で確認できます。",
         "twoFactorAlreadyEnabled": "二要素認証はすでに有効です。ページを再読み込みして現在の状態を確認してください。",
         "twoFactorSetupExpired": "設定の有効期限が切れました。キャンセルしてやり直してください。",
         "oidcLinkErrorNotConfigured": "このサーバーでは SSO が設定されていません。",
@@ -3705,7 +3707,9 @@
         "remoteErrorStatus": "サーバーはステータス {{status}} で応答しました。",
         "remoteErrorUnreachable": "サーバーに接続できません。アドレスとサーバーが稼働しているかを確認してください。",
         "remoteErrorFailed": "サーバーへのリクエストに失敗しました。",
-        "caldavErrorAccountChanged": "このアカウントは別の場所で変更されたばかりです。もう一度保存してください。"
+        "caldavErrorAccountChanged": "このアカウントは別の場所で変更されたばかりです。もう一度保存してください。",
+        "caldavErrorAccountGone": "この CalDAV アカウントはもう存在しません。",
+        "outlookErrorAccountGone": "この Outlook アカウントはもう存在しません。"
     },
     "login": {
         "tagline": "おかえりなさい。暮らしのことを一か所に。",
@@ -3742,7 +3746,8 @@
         "ssoOnlyHint": "この世帯へのサインインは SSO のみです。",
         "guestPasswordLogin": "ゲストとしてパスワードでサインイン",
         "accountCannotSignIn": "このアカウントはサインインできません。世帯の管理者にお問い合わせください。",
-        "invalidCredentialsAskAdmin": "ユーザー名またはパスワードが正しくありません。パスワードを忘れた場合は、世帯の管理者が新しいパスワードを設定できます。"
+        "invalidCredentialsAskAdmin": "ユーザー名またはパスワードが正しくありません。パスワードを忘れた場合は、世帯の管理者が新しいパスワードを設定できます。",
+        "pairWallTablet": "このデバイスを壁掛けタブレットとしてペアリング"
     },
     "setup": {
         "title": "Yuvomi へようこそ",
@@ -3833,6 +3838,8 @@
         "titlePlaceholder": "例：パスタカルボナーラ",
         "notesLabel": "メモ",
         "notesPlaceholder": "オプション...",
+        "preparationLabel": "作り方",
+        "preparationPlaceholder": "1行に1ステップ",
         "urlLabel": "レシピリンク",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "材料",

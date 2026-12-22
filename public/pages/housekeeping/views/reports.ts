@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { t, formatDayMonth } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { periodStepperHtml, syncPeriodReset, swapPeriod, periodArrowKeys, wirePeriodArrowKeys } from '/utils/period-stepper.js';

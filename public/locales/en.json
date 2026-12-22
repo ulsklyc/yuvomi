@@ -3678,6 +3678,8 @@
         "memberErrorGone": "This member no longer exists.",
         "memberErrorSsoEmailRequired": "An SSO-only account needs an email address so the first SSO sign-in can find it.",
         "memberErrorSsoEmailAmbiguous": "Another member already has this email address. SSO could not tell the accounts apart.",
+        "backupSchedulerFailedPushTitle": "Backup failed",
+        "backupSchedulerFailedPushBody": "The automatic backup did not run. Open {{path}} to see why.",
         "twoFactorAlreadyEnabled": "Two-factor authentication is already enabled. Reload the page to see the current state.",
         "twoFactorSetupExpired": "The setup has expired. Cancel and start it again.",
         "oidcLinkErrorNotConfigured": "SSO is no longer set up on this server.",
@@ -3705,7 +3707,9 @@
         "remoteErrorStatus": "The server answered with status {{status}}.",
         "remoteErrorUnreachable": "The server cannot be reached. Check the address and whether the server is running.",
         "remoteErrorFailed": "The request to the server failed.",
-        "caldavErrorAccountChanged": "The account was just changed elsewhere. Please save again."
+        "caldavErrorAccountChanged": "The account was just changed elsewhere. Please save again.",
+        "caldavErrorAccountGone": "This CalDAV account no longer exists.",
+        "outlookErrorAccountGone": "This Outlook account no longer exists."
     },
     "login": {
         "tagline": "Welcome back. Your home in one place.",
@@ -3742,7 +3746,8 @@
         "ssoOnlyHint": "Signing in to this household works exclusively through single sign-on.",
         "guestPasswordLogin": "Guest sign-in with password",
         "accountCannotSignIn": "This account cannot sign in. Please contact your household's administrator.",
-        "invalidCredentialsAskAdmin": "Invalid credentials. Forgot your password? Your household's administrator can set a new one."
+        "invalidCredentialsAskAdmin": "Invalid credentials. Forgot your password? Your household's administrator can set a new one.",
+        "pairWallTablet": "Pair this device as a wall tablet"
     },
     "setup": {
         "title": "Welcome to Yuvomi",
@@ -3950,6 +3955,8 @@
         "titlePlaceholder": "e.g. Pasta Carbonara",
         "notesLabel": "Notes",
         "notesPlaceholder": "Optional...",
+        "preparationLabel": "Preparation",
+        "preparationPlaceholder": "One step per line",
         "urlLabel": "Recipe link",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Ingredients",

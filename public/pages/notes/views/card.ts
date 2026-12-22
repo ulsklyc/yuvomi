@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { renderMarkdownLight } from '/utils/html.ts';
 import { foreign, lazyImage } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
-import { AVATAR_FALLBACK_COLOR } from '/utils/color.js';
+import { AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { CHECKLIST_OPTS, mayChange, noteName } from '../common.ts';
 import { renderCategoryBadge } from './read.ts';
 import type { Note } from '../types.ts';

@@ -32,7 +32,7 @@ function taskRows(rowsEl: HTMLElement): HTMLElement[] {
  * bei der Tastaturbedienung ist der Griff das fokussierte Element, und seine
  * Beschriftung die einzige Rueckmeldung darueber, wo die Aufgabe jetzt steht.
  */
-function refreshTaskHandleLabels(rowsEl: HTMLElement | null) {
+export function refreshTaskHandleLabels(rowsEl: HTMLElement | null) {
   if (!rowsEl) return;
   const rows = taskRows(rowsEl);
   rows.forEach((row, idx) => {

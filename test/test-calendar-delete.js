@@ -11,7 +11,7 @@ import {
   beginOptimisticCalendarDelete,
   createCalendarLoadCoordinator,
   scheduleCalendarDeleteWithUndo,
-} from '../public/utils/calendar-delete.js';
+} from '../public/utils/calendar-delete.ts';
 
 function makeState() {
   return {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPasskey, usePasskey, decodeBase64url, encodeBase64url, passkeysSupported } from '../public/utils/passkeys.js';
+import { stage } from './overview-harness/stage.js';
 
 // These tests deliberately install partial browser and modal doubles at this boundary.
 /** @type {Record<string, any>} */
@@ -58,7 +59,7 @@ test('insecure or unsupported browsers do not advertise passkey support', () => 
  * @returns {Record<string,any>}
  */
 function node(extra = {}) {
-  return { disabled:false, value:'', handlers:{}, addEventListener(/** @type {string} */ type, /** @type {any} */ fn) { this.handlers[type] = fn; }, ...extra };
+  return { disabled:false, value:'', handlers:{}, focus() {}, addEventListener(/** @type {string} */ type, /** @type {any} */ fn) { this.handlers[type] = fn; }, ...extra };
 }
 async function inlineFixture() {
   browser.HTMLElement ??= class {};
@@ -173,60 +174,69 @@ test('passkey confirmation submits a second-factor code when enabled', async () 
 });
 
 
+/** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
+
+/**
+ * The drawn node for `selector`; a missing one is a finding, not a double.
+ * @param {FakeElement} root
+ * @param {string} selector
+ */
+function found(root, selector) {
+  const el = root.querySelector(selector);
+  assert.ok(el, `${selector} is drawn`);
+  return el;
+}
+
 test('password submission works while passkey config is pending and the late button stays after the form', async () => {
-  const { render } = await import('../public/pages/login.js');
-  /** @returns {Record<string,any>} */
-  const element = () => ({
-    handlers:{}, value:'', hidden:true, disabled:false, isConnected:true,
-    classList:{toggle(){}, remove(){}, add(){}},
-    addEventListener(/** @type {string} */ name, /** @type {any} */ handler) { this.handlers[name] = handler; },
-    setAttribute(){}, removeAttribute(){}, focus(){}, select(){}, remove(){},
-    closest() { return {classList:this.classList}; },
-    insertBefore(){}, querySelectorAll(){ return []; },
-  });
-  const username = element(); username.value = 'member';
-  const password = element(); password.value = 'private-password';
-  const label = element(); const submit = element(); submit.querySelector = () => label;
-  const form = element(); form.username = username; form.password = password;
-  form.querySelector = /** @param {string} key */ key => (/** @type {Record<string,any>} */ ({'#username':username, '#password':password}))[key] ?? null;
-  const error = element(); const caps = element(); const button = element(); const passkeyError = element();
-  const card = element(); let visible = false;
-  card.classList.remove = /** @param {string} name */ name => { if (name === 'auth-passkeys--pending') visible = true; };
-  card.querySelector = /** @param {string} key */ key => (/** @type {Record<string,any>} */ ({'#passkey-login':button, '#passkey-login-error':passkeyError}))[key];
-  const container = element();
-  let markup = '';
-  container.replaceChildren = () => {}; container.insertAdjacentHTML = (/** @type {string} */ _position, /** @type {string} */ html) => { markup = html; };
-  container.querySelector = /** @param {string} key */ key => (/** @type {Record<string,any>} */ ({'#auth-form':form, '#auth-btn':submit, '#form-error':error, '#auth-capslock':caps, '#username':username, '.auth-card':card, '#passkey-login-slot':card}))[key] ?? null;
-  browser.localStorage = {getItem:()=>null};
-  browser.location = {search:'', pathname:'/login'};
-  browser.document = {querySelector:()=>null, createElement:element};
+  const { render } = await import('../public/pages/login/index.ts');
+  // The login page draws with lit-html (Phase 4 R4): it runs on the tree DOM of
+  // test/fake-dom.js, on the stage of test/overview-harness/stage.js, instead of
+  // the element doubles that only knew the ids the page looked up.
   let navigated = false;
-  browser.window = {isSecureContext:true, location:browser.location, yuvomi:{navigate:()=>{navigated=true;}}};
-  browser.PublicKeyCredential = class {};
-  browser.fetch = async () => ({json:async()=>({enabled:false})});
-  /** @type {(value:any)=>void} */ let resolveConfig = (/** @type {any} */ _value) => { throw new Error('Configuration request has not started'); }; /** @type {any[]} */ let loginArgs;
+  const s = stage({
+    yuvomi: { navigate: async () => { navigated = true; } },
+    globals: { fetch: async () => ({ json: async () => ({ enabled: false }) }), PublicKeyCredential: class {} },
+  });
+  /** @type {any} */ (s.window).isSecureContext = true;
+  s.window.location.pathname = '/login';
+  /** @type {(value:any)=>void} */ let resolveConfig = (/** @type {any} */ _value) => { throw new Error('Configuration request has not started'); };
+  /** @type {unknown[]} */
+  let loginArgs = [];
   browser.__apiStub = {
     get:()=>new Promise(resolve=>{resolveConfig=resolve;}),
     /** @param {...any} args */
     login:async (...args)=>{loginArgs=args; return {user:{id:1}};},
   };
-  /** @type {ReturnType<typeof setTimeout>|undefined} */ let timer;
   try {
-    await Promise.race([render(/** @type {HTMLElement} */ (/** @type {unknown} */ (container))), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('render waited for passkey config')), 500); })]);
-  } finally { clearTimeout(timer); }
-  assert.equal(typeof form.handlers.submit, 'function', 'the handler is attached without waiting for config');
-  let prevented = false;
-  await form.handlers.submit({preventDefault(){prevented=true;}});
-  assert.equal(prevented, true);
-  assert.deepEqual(loginArgs, ['member','private-password']);
-  assert.equal(navigated, true);
-  resolveConfig({data:{enabled:true, login_enabled:true}});
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.ok(markup.indexOf('id="passkey-login-slot"') > markup.indexOf('</form>'), 'the reserved slot starts after the password form');
-  assert.equal(visible, true);
-  assert.equal(button.disabled, false);
-  assert.equal(typeof button.handlers.click, 'function');
-  delete browser.__apiStub;
+    const container = s.doc.createElement('div');
+    s.doc.body.append(container);
+    /** @type {ReturnType<typeof setTimeout>|undefined} */ let timer;
+    try {
+      await Promise.race([render(/** @type {HTMLElement} */ (/** @type {unknown} */ (container))), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('render waited for passkey config')), 500); })]);
+    } finally { clearTimeout(timer); }
+    const form = found(container, '#auth-form');
+    assert.equal((form.listeners.get('submit') ?? []).length, 1, 'the handler is attached without waiting for config');
+    found(container, '#username').value = 'member';
+    found(container, '#password').value = 'private-password';
+    /** @type {any} */ const submit = { type: 'submit', bubbles: true, cancelable: true };
+    form.dispatchEvent(submit);
+    await Promise.all(form.lastDispatch ?? []);
+    assert.equal(submit.defaultPrevented, true);
+    assert.deepEqual(loginArgs, ['member','private-password']);
+    assert.equal(navigated, true);
+    resolveConfig({data:{enabled:true, login_enabled:true}});
+    await new Promise(resolve=>setImmediate(resolve));
+    const slot = found(container, '#passkey-login-slot');
+    const card = found(container, '.auth-card');
+    assert.ok(card.children.indexOf(slot) > card.children.indexOf(form), 'the reserved slot starts after the password form');
+    assert.equal(slot.classList.contains('auth-passkeys--pending'), false);
+    const button = found(container, '#passkey-login');
+    assert.equal(button.disabled, false);
+    assert.equal((button.listeners.get('click') ?? []).length, 1);
+  } finally {
+    delete browser.__apiStub;
+    s.restore();
+  }
 });
 
 

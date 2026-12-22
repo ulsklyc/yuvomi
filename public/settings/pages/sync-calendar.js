@@ -1,6 +1,6 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText, dateTimeText } from '/utils/date-format.js';
+import { dateText, dateTimeText } from '/utils/date-format.ts';
 import {
   captureModalContext,
   captureOpenContext,

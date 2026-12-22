@@ -429,7 +429,7 @@ const VITALWERTE = () => [
 ];
 
 test('R24 G5 P2-6/P3-2/P3-3: eine Zeitraum-Zeile, eine Kachel, Diagramm mit fester Hoehe, kein Loch', async () => {
-  const { CHART } = await import('../public/utils/chart.js');
+  const { CHART } = await import('../public/utils/chart.ts');
   const { CHANNEL_COLORS } = await import('../public/pages/health/charts.ts');
   health.setViewStateForTest('vitals', { range: 'month', anchor: heuteKey(), selectedType: 'bp', sheetType: null, moreExpanded: false });
   await withHealth({ route: '/health/vitals', width: 1280, answers: { '/health/vitals': { data: VITALWERTE() } } }, ({ container, doc }) => {

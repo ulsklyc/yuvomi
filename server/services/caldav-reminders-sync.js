@@ -25,6 +25,7 @@ import { runSerializedDb } from '../utils/sync-lock.js';
 import { calendarDisplayName } from '../utils/calendar-meta.js';
 import { readAllDefaultAssignees, readDefaultAssignees, writeDefaultAssignees } from './default-assignees.js';
 import { REMINDER_LIST_TARGETS } from './calendar-fields.js';
+import { HttpError } from '../utils/http-error.js';
 import { accountGoneError, sameConnection } from '../utils/caldav-account-check.js';
 
 /** @typedef {ReturnType<typeof import('../db.js').get>} Connection */
@@ -146,7 +147,7 @@ const createClient = createCalDAVClient;
 async function getReminderLists(conn, accountId, { refresh = false, createClient: makeClient, assertStillAllowed = () => {} } = {}) {
   const account = getAccountById(conn, accountId);
   if (!account) {
-    throw new Error(`Account ${accountId} not found.`);
+    throw new HttpError(404, 'CalDAV account not found.', { reason: 'caldav_account_not_found' });
   }
 
   // Ohne gelaufene Suche entdeckt ein frisch angelegtes Konto nur Kalender: die
@@ -283,19 +284,19 @@ function ensureShoppingList(conn, sel) {
 function updateReminderSelection(conn, accountId, listUrl, { enabled, targetModule, defaultAssigneeUserIds } = {}) {
   const account = getAccountById(conn, accountId);
   if (!account) {
-    throw new Error(`Account ${accountId} not found.`);
+    throw new HttpError(404, 'CalDAV account not found.', { reason: 'caldav_account_not_found' });
   }
 
   const sel = conn.prepare(
     'SELECT * FROM caldav_reminder_selection WHERE account_id = ? AND list_url = ?'
   ).get(accountId, listUrl);
   if (!sel) {
-    throw new Error(`Reminder list not found for account ${accountId}.`);
+    throw new HttpError(404, 'Reminder list not found for this account.', { reason: 'caldav_reminder_list_not_found' });
   }
 
   const newModule = targetModule || sel.target_module;
   if (!REMINDER_LIST_TARGETS.includes(newModule)) {
-    throw new Error('Invalid target module (expected "tasks" or "shopping").');
+    throw new HttpError(400, 'Invalid target module (expected "tasks" or "shopping").');
   }
   const newEnabled = enabled === undefined ? sel.enabled : (enabled ? 1 : 0);
   // Ein Einkaufseintrag hat keine Person (#1221).

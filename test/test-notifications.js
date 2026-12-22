@@ -306,6 +306,32 @@ test('channel updates preserve secrets when omitted and clear them explicitly', 
   assert.equal(JSON.parse(cleared.secret_json).token, '');
 });
 
+test('listEnabledChannelsForUser returns enabled household and own personal channels only (#2988)', async () => {
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  const cfg = { baseUrl: 'https://ntfy.example.test', topic: 'ch' };
+  const household = store.createChannel({ provider: 'ntfy', name: 'Household', enabled: true, scope: 'household', config: cfg, secrets: {} });
+  store.createChannel({ provider: 'ntfy', name: 'Disabled household', enabled: false, scope: 'household', config: cfg, secrets: {} });
+  const aliceOwn = store.createChannel({ provider: 'ntfy', name: 'Alice', enabled: true, scope: 'user', userId: 1, config: cfg, secrets: {} });
+  const bobOwn = store.createChannel({ provider: 'ntfy', name: 'Bob', enabled: true, scope: 'user', userId: 2, config: cfg, secrets: {} });
+  store.createChannel({ provider: 'ntfy', name: 'Alice disabled', enabled: false, scope: 'user', userId: 1, config: cfg, secrets: {} });
+  // Off-domain scope (no SQL CHECK on notification_channels.scope) with user_id set must not leak.
+  db.prepare(
+    "INSERT INTO notification_channels (provider, name, enabled, scope, user_id, config_json, secret_json) VALUES ('ntfy', 'Odd', 1, 'other', 1, ?, '{}')",
+  ).run(JSON.stringify(cfg));
+
+  assert.ok(household && aliceOwn && bobOwn);
+  assert.deepEqual(
+    store.listEnabledChannelsForUser(1).map((c) => c?.id),
+    [aliceOwn.id, household.id],
+  );
+  assert.deepEqual(
+    store.listEnabledChannelsForUser(2).map((c) => c?.id),
+    [bobOwn.id, household.id],
+  );
+});
+
 test('gotify provider maps reminder payload to Gotify request', async () => {
   const { gotifyProvider } = await import('../server/services/notification-providers/gotify.js');
   const calls = [];

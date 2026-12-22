@@ -1667,6 +1667,12 @@
   color: var(--color-text-primary);
 }
 
+/* The title takes the focus when the last passkey is gone (settings/passkeys.ts). It is no control:
+ * a ring would promise one, as on .modal-panel__title (layout.css). */
+.settings-card__title[tabindex="-1"]:focus {
+  outline: none;
+}
+
 .settings-pwa-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -3540,10 +3546,13 @@
   gap: var(--space-2);
 }
 
-/* Ein voller Commit (nach gescheitertem Kopieren steht er markiert da) hat
-   keine Trennstelle: er bricht an jeder Stelle statt ueber den Rand. */
-.settings-module-commit code {
-  overflow-wrap: anywhere;
+/* Der volle Commit nach gescheitertem Kopieren: ein eigenes Feld in der Zeile
+   darunter, nicht im Link (#3309). 40 Zeichen passen auf dem Telefon nicht
+   ganz hinein; das Feld scrollt, markiert ist der ganze Commit. */
+.settings-module-commit__full {
+  flex: 1 1 100%;
+  min-width: 0;
+  font-family: var(--font-mono);
 }
 
 /* EIN WEG IST ALS WEG ZU SEHEN (R22, D13), wie im Hinweis oben: reset.css

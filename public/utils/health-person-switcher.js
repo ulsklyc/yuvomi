@@ -9,7 +9,7 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { initials } from '/utils/initials.js';
-import { getReadableTextColor, safeHexColor } from '/utils/color.js';
+import { getReadableTextColor, safeHexColor } from '/utils/color.ts';
 
 // Geteilter Personen-Umschalter: EIN Knopf mit der aktiven Person statt einer
 // Dauer-Pillenzeile (Critique 2026-08-31: 6 Ansichts-Tabs + 4 Personen-Pillen

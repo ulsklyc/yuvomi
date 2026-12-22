@@ -6,7 +6,7 @@ import { openModal as openSharedModal, refocusAfterRender } from '/components/mo
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
-import { budgetCategoryLabel } from '/utils/category-labels.js';
+import { budgetCategoryLabel } from '/utils/category-labels.ts';
 import '/components/category-manager.js';
 import { budgetHooks } from '../state.ts';
 import { readOnly } from '../read-only.ts';

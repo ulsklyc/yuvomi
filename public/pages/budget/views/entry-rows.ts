@@ -7,7 +7,7 @@ import { directive } from 'lit-html/directive.js';
 import { t, formatDayMonth } from '/i18n.js';
 import { ElementAttributes, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { categoryPaint } from '/utils/budget-category-colors.js';
+import { categoryPaint } from '/utils/budget-category-colors.ts';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { state } from '../state.ts';
 import { readOnly } from '../read-only.ts';

@@ -10,7 +10,7 @@ import {
   defaultWidgetSize,
   defaultWidgetVisible,
   DEFAULT_HIDDEN_WIDGETS,
-} from './dashboard-widgets.js';
+} from './dashboard-widgets.ts';
 
 let _extensionModules = [];
 

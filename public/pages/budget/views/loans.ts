@@ -12,7 +12,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { LOAN_SORTS, DEFAULT_LOAN_SORT, normalizeLoanSort, sortLoans, groupLoans } from '/utils/loan-order.js';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { metricGlanceHtml } from '/utils/metric-glance.js';
-import { emptyStateHTML } from '/utils/empty-state.js';
+import { emptyStateHTML } from '/utils/empty-state.ts';
 import { LOAN_SORT_KEY } from '../constants.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
 import { readOnly } from '../read-only.ts';

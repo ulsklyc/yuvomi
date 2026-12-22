@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { elementsOf, type Markup } from '/utils/lit-draw.ts';
 // Alias, weil dieses Modul selbst eine `emptyStateEl()`-Funktion hat, die den
 // Renderer mit den Vorrats-Texten füllt.
-import { emptyStateEl as emptyStateComponentEl, searchEmptyEl } from '/utils/empty-state.js';
+import { emptyStateEl as emptyStateComponentEl, searchEmptyEl } from '/utils/empty-state.ts';
 import { redrawList } from '/utils/list-motion.js';
 import { locationLabel } from '/utils/pantry-locations.js';
 import { pantryMod, state } from '../state.ts';

@@ -13,7 +13,7 @@ import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { todayKey } from '/shared/date.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { birthDateFieldHtml, wireBirthDateField } from '/utils/birth-date.js';
+import { birthDateFieldHtml, wireBirthDateField } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
 import { readOnly, dialogBody } from '../common.ts';
 import { reminderOpensAdvanced, REMINDER_AMOUNT_MAX, reminderToSave, renderBirthdayReminderSection } from '../reminders.ts';
@@ -144,7 +144,7 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
         (e.target as HTMLInputElement).value = '';
         let ImageProblemType = null;
         try {
-          const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.js');
+          const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.ts');
           ImageProblemType = ImageProblem;
           const cropped = await pickCroppedImage(file);
           // Abgebrochener Zuschnitt: das bisherige Bild bleibt stehen.

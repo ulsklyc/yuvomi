@@ -991,7 +991,7 @@ test('#1748 Die Frage nennt die Daten, die der Server rechnet: geklemmt auf den 
     await panel.feuere('submit');
     gezeigteDaten.push(spur.fragen[0].satz, spur.fragen[0].knoepfe[0].text, spur.fragen[0].knoepfe[1].text);
   });
-  const { dateText } = await import('../public/utils/date-format.js');
+  const { dateText } = await import('../public/utils/date-format.ts');
   assert.ok(gezeigteDaten[0].includes(JSON.stringify(dateText('2026-08-31'))), 'seit dem eingegebenen Datum');
   assert.ok(gezeigteDaten[1].includes(JSON.stringify(dateText('2026-10-31'))), 'ab dem 31.10. - 30.09. war versaeumt, der Anker hebt wieder auf den 31.');
   assert.ok(gezeigteDaten[2].includes(JSON.stringify(dateText('2026-08-31'))), 'nachbuchen ab dem eingegebenen Datum');

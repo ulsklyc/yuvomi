@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { emptyStateHTML } from '/utils/empty-state.js';
+import { emptyStateHTML } from '/utils/empty-state.ts';
 import { TYPE_PRESETS } from '../constants.ts';
 import { state } from '../state.ts';
 import { presetLabel, readOnly } from '../common.ts';

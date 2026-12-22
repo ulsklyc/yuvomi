@@ -3678,6 +3678,8 @@
         "memberErrorGone": "Ez a tag már nem létezik.",
         "memberErrorSsoEmailRequired": "A csak SSO-s fióknak e-mail-cím kell, hogy az első SSO-bejelentkezés megtalálja.",
         "memberErrorSsoEmailAmbiguous": "Ez az e-mail-cím már egy másik tagé. Az SSO nem tudná megkülönböztetni a fiókokat.",
+        "backupSchedulerFailedPushTitle": "A biztonsági mentés nem sikerült",
+        "backupSchedulerFailedPushBody": "Az automatikus biztonsági mentés nem futott le. Az okát a {{path}} alatt találja.",
         "twoFactorAlreadyEnabled": "A kétlépcsős azonosítás már be van kapcsolva. Töltsd újra az oldalt az aktuális állapotért.",
         "twoFactorSetupExpired": "A beállítás lejárt. Szakítsd meg, és kezdd újra.",
         "oidcLinkErrorNotConfigured": "Az SSO már nincs beállítva ezen a szerveren.",
@@ -3705,7 +3707,9 @@
         "remoteErrorStatus": "A szerver {{status}} állapottal válaszolt.",
         "remoteErrorUnreachable": "A szerver nem érhető el. Ellenőrizd a címet, és hogy fut-e a szerver.",
         "remoteErrorFailed": "A szerverhez intézett kérés sikertelen.",
-        "caldavErrorAccountChanged": "A fiókot épp máshol módosították. Mentse újra."
+        "caldavErrorAccountChanged": "A fiókot épp máshol módosították. Mentse újra.",
+        "caldavErrorAccountGone": "Ez a CalDAV-fiók már nem létezik.",
+        "outlookErrorAccountGone": "Ez az Outlook-fiók már nem létezik."
     },
     "login": {
         "tagline": "Üdv újra! Az otthon ügyei egy helyen.",
@@ -3742,7 +3746,8 @@
         "ssoOnlyHint": "Az ebbe a háztartásba való belépés kizárólag SSO-val történik.",
         "guestPasswordLogin": "Vendég bejelentkezés jelszóval",
         "accountCannotSignIn": "Ez a fiók nem tud bejelentkezni. Kérjük, forduljon a háztartás rendszergazdájához.",
-        "invalidCredentialsAskAdmin": "Érvénytelen hitelesítő adatok. Elfelejtetted a jelszót? A háztartás rendszergazdája újat állíthat be."
+        "invalidCredentialsAskAdmin": "Érvénytelen hitelesítő adatok. Elfelejtetted a jelszót? A háztartás rendszergazdája újat állíthat be.",
+        "pairWallTablet": "Eszköz párosítása fali táblagépként"
     },
     "setup": {
         "title": "Üdvözöljük a Yuvomi-ban",
@@ -3950,6 +3955,8 @@
         "titlePlaceholder": "pl. Spagetti Carbonara",
         "notesLabel": "Megjegyzések",
         "notesPlaceholder": "Opcionális...",
+        "preparationLabel": "Elkészítés",
+        "preparationPlaceholder": "Soronként egy lépés",
         "urlLabel": "Recept link",
         "urlPlaceholder": "https://...",
         "ingredientsLabel": "Hozzávalók",

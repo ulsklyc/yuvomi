@@ -1,6 +1,6 @@
 import { todaySheetContext, speakingSourceIds, collectSourceRows, composeTodaySheet, codaAllowed } from '/utils/today-sheet.js';
 import { t, formatTime } from '/i18n.js';
-import { relativeDateLabel } from '/utils/day-label.js';
+import { relativeDateLabel } from '/utils/day-label.ts';
 import { html, nothing } from 'lit-html';
 import { addLocalDays } from '/shared/date.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';

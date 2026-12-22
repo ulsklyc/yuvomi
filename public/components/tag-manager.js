@@ -24,7 +24,7 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
-import { holdUntilStyled } from '/utils/component-style.js';
+import { holdUntilStyled } from '/utils/component-style.ts';
 import { isImeComposing } from '/utils/ux.js';
 
 /**
