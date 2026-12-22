@@ -47,6 +47,8 @@ const topFunction = (src, signature) => {
 };
 /** @param {string} name */
 const pageExists = (name) => existsSync(new URL(`../public/pages/${name}`, import.meta.url)) || folderPage(`../public/pages/${name}`) !== null;
+// A removed module stays removed under either ending.
+const moduleGone = (/** @type {string} */ path) => ['.js', '.ts'].every((ending) => !existsSync(new URL(path + ending, import.meta.url)));
 
 // Control-IDs stehen seit dem Toggle-Primitiv in zwei Formen im Quelltext:
 // literal im Markup (`id="foo"`) und als Option von toggleRowHtml
@@ -2401,7 +2403,7 @@ test('Shopping uses the shared category manager component (Audit F-15)', () => {
   assert.match(openMgr, /const onCategoriesChanged = async \(\) => \{[\s\S]*?loadCategories\(\)/);
 
   // Die frühere Shopping-Sonderkomponente ist entfernt — kein Duplikat mehr.
-  assert.equal(existsSync(new URL('../public/components/shopping-category-manager.js', import.meta.url)), false);
+  assert.equal(moduleGone('../public/components/shopping-category-manager'), true);
 });
 
 test('Kitchen settings copy directs Recipes and Shopping content settings to their modules', () => {
@@ -4562,11 +4564,11 @@ test('der FAB weicht der Zeile, statt eine Gasse zu reservieren', () => {
   // verbietet die MECHANIK, nicht den einen Klassennamen, unter dem sie stand.
   assert.doesNotMatch(layout.replace(/\/\*[\s\S]*?\*\//g, ''), /\.page-fab--retracted/,
     '.page-fab--retracted ist entfallen (#634) und darf nicht zurückkehren');
-  assert.doesNotMatch(router, /fab-scroll\.js|installFabRetract/,
+  assert.doesNotMatch(router, /fab-scroll\.[jt]s|installFabRetract/,
     'router.js darf keinen Scroll-Mechanismus mehr am FAB verdrahten (#634)');
-  assert.equal(existsSync(new URL('../public/utils/fab-scroll.js', import.meta.url)), false,
+  assert.equal(moduleGone('../public/utils/fab-scroll'), true,
     'utils/fab-scroll.js ist entfallen (#634)');
-  assert.doesNotMatch(read('../public/sw.js'), /fab-scroll\.js/,
+  assert.doesNotMatch(read('../public/sw.js'), /fab-scroll\.[jt]s/,
     'sw.js darf die entfallene Datei nicht precachen - ein 404 lässt die gesamte SW-Installation scheitern');
 
   // Und niemand baut sie unter anderem Namen nach: kein Modul darf dem FAB seine
@@ -7191,7 +7193,7 @@ test('settings cutover: the controller is a thin shell delegate without the lega
 });
 
 test('settings cutover: obsolete navigation modules and stylesheet are removed', () => {
-  assert.equal(existsSync(new URL('../public/utils/settings-nav.js', import.meta.url)), false);
+  assert.equal(moduleGone('../public/utils/settings-nav'), true);
   assert.equal(existsSync(new URL('../public/styles/settings-nav.css', import.meta.url)), false);
 });
 

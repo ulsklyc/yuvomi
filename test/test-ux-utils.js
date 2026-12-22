@@ -1546,9 +1546,10 @@ test('wireCollapsingHeader: ein einzeiliger Kopf mit mittig versetztem Inhalt be
 test('R20: weder Shell noch CSS kennen den Band-Modus noch', () => {
   const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /dock-band|data-dock-lead/);
-  const ux = readFileSync(new URL('../public/utils/collapsing-header.ts', import.meta.url), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  assert.doesNotMatch(ux, /dock-band|data-dock-lead/);
+  // The header is cut into parts, and any of them could bring the band back: all of utils/ is read.
+  const offenders = appSources({ dirs: ['utils'] }).filter((file) => /dock-band|data-dock-lead/.test(
+    readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')));
+  assert.deepEqual(offenders, []);
 });
 
 test('M9: das CSS blendet nur angedockt und gefaltet aus und haelt die Zeilenhoehe', () => {
