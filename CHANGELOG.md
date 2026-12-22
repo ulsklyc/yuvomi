@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **The email settings no longer show an empty form when they cannot be read** (#3432). After a
+  failed load, saving that form replaced the configured server, port and sender with defaults. The
+  page now says why the load failed and offers a retry.
 - **A confirmed budget payment is no longer doubled or lost** (#3489). Confirming a payment of a
   recurring series with another date left its original day free, and the next look at the month
   created a second payment there. Changing the rhythm of a series deleted payments you had already
