@@ -1,0 +1,88 @@
+# GET /api/v1/auth/oidc/config 200
+# GET /api/v1/auth/passkeys/config 200
+# GET /api/v1/version 200
+<main id="component-root">
+  <main class="auth-page" id="main-content">
+    <div class="auth-hero">
+      <span aria-hidden="true" class="auth-hero__mark">
+        <svg aria-hidden="true" class="brand-mark" fill="none" focusable="false" viewBox="0 0 160 160">
+          <defs>
+            <linearGradient gradientUnits="userSpaceOnUse" id="yuvomi-brand-mark-1" x1="0" x2="160" y1="0" y2="160">
+              <stop class="brand-mark__from" offset="0%">
+              </stop>
+              <stop class="brand-mark__to" offset="100%">
+              </stop>
+            </linearGradient>
+          </defs>
+          <rect fill="url(#yuvomi-brand-mark-1)" height="160" rx="36" width="160">
+          </rect>
+          <g class="brand-mark__circles">
+            <circle cx="64" cy="72" r="27">
+            </circle>
+            <circle cx="100" cy="78" r="25">
+            </circle>
+            <circle cx="80" cy="106" r="24">
+            </circle>
+          </g>
+        </svg>
+      </span>
+      <h1 class="auth-hero__title">
+        Yuvomi
+      </h1>
+      <p class="auth-hero__tagline">
+        Willkommen zurück. Dein Zuhause an einem Ort.
+      </p>
+    </div>
+    <div class="auth-card card card--padded">
+      <form class="auth-form" id="auth-form" novalidate>
+        <div class="form-group">
+          <label class="label" for="username">
+            Benutzername
+          </label>
+          <input :value autocapitalize="none" autocomplete="username" autocorrect="off" class="input" id="username" name="username" required type="text">
+        </div>
+        <div class="form-group">
+          <label class="label" for="password">
+            Passwort
+          </label>
+          <div class="input-password-wrapper">
+            <input :value autocomplete="current-password" class="input" id="password" name="password" required type="password">
+            <button aria-label="Passwort anzeigen" class="password-toggle" type="button">
+              <i aria-hidden="true" data-lucide="eye">
+              </i>
+            </button>
+          </div>
+          <p class="auth-capslock" hidden id="auth-capslock" role="status">
+            <i aria-hidden="true" data-lucide="arrow-up">
+            </i>
+            <span>
+              Feststelltaste (Caps Lock) ist aktiv.
+            </span>
+          </p>
+        </div>
+        <div class="form-error" hidden id="form-error" role="alert" tabindex="-1">
+        </div>
+        <button class="auth-form__submit btn btn--primary" id="auth-btn" type="submit">
+          <span class="auth-btn__label">
+            Anmelden
+          </span>
+        </button>
+        <p class="auth-form__forgot">
+          <a data-link href="/forgot-password">
+            Passwort vergessen?
+          </a>
+        </p>
+      </form>
+      <div class="auth-form auth-passkeys--pending" id="passkey-login-slot">
+        <button class="auth-form__submit btn btn--secondary" disabled id="passkey-login" type="button">
+          Mit Passkey anmelden
+        </button>
+        <div class="form-error" hidden id="passkey-login-error" role="alert" tabindex="-1">
+        </div>
+      </div>
+    </div>
+    <p class="auth-version" id="auth-version">
+      v1.0.0
+    </p>
+  </main>
+</main>

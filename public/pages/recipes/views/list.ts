@@ -6,7 +6,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { elementsOf, foreign } from '/utils/lit-draw.ts';
 import { popoverMenuHtml } from '/utils/popover-menu.js';
-import { mountLoadError, mountEmptyState, mountSearchEmpty } from '/utils/empty-state.js';
+import { mountLoadError, mountEmptyState, mountSearchEmpty } from '/utils/empty-state.ts';
 import { recipeThumbEl } from '/utils/recipe-thumb.js';
 import { readOnly } from '../access.ts';
 import { state, recipesMod } from '../state.ts';

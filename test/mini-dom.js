@@ -2,7 +2,7 @@
  * Modul: Mini-DOM für Markup-Tests (kein jsdom)
  * Zweck: Gerade genug `document`, damit Renderer, die Knoten BAUEN statt
  *        Template-Literale zurückzugeben, im Node-Test laufen - allen voran
- *        `emptyStateHTML()` aus public/utils/empty-state.js, durch das jeder
+ *        `emptyStateHTML()` aus public/utils/empty-state.ts, durch das jeder
  *        Leerzustand der App geht.
  *
  * WARUM NICHT jsdom: dieses Repo hat bewusst keine solche Abhängigkeit (siehe

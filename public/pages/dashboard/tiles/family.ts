@@ -1,11 +1,11 @@
 import { html, nothing } from 'lit-html';
 import { t, formatTime, getLocale, getNumberFormat } from '/i18n.js';
-import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.js';
-import { relativeDateLabel } from '/utils/day-label.js';
+import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.ts';
+import { relativeDateLabel } from '/utils/day-label.ts';
 import { initials } from '/utils/initials.js';
-import { todayKey as householdToday } from '/shared/date.js';
+import { todayKey as householdToday } from '/shared/date.ts';
 import { findSettingsLeaf } from '/settings/registry.ts';
-import { TILE_GEOMETRY } from '/utils/dashboard-widgets.js';
+import { TILE_GEOMETRY } from '/utils/dashboard-widgets.ts';
 import { MODULE_ICON } from '/nav-icons.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { eventHasEnded, householdNowStamp, householdStamp, overviewEventSpan } from '../events.ts';
@@ -147,7 +147,7 @@ function familyNameList(names: string[]) {
 
 /* „VERWALTEN" FUEHRT AN EIN FESTES BLATT, ODER NIRGENDWOHIN (Re-Critique
  * 2026-09-27, A7 P1-1). Der Link zeigte auf `/settings`, und die Wurzel stellt
- * das zuletzt besuchte Blatt wieder her (pages/settings.js): nach einem Besuch
+ * das zuletzt besuchte Blatt wieder her (pages/settings/index.ts): nach einem Besuch
  * der Darstellung landete „Verwalten" dort. Das Ziel ist deshalb das Blatt
  * selbst, und ob es erscheint, entscheidet DERSELBE Guard, der das Blatt
  * oeffnet (`findSettingsLeaf`) - wer es nicht oeffnen darf, bekaeme sonst einen

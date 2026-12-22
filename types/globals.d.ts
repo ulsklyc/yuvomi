@@ -31,6 +31,8 @@ interface Window {
   /** Legacy-Alias fuer Drittanbieter-Module (public/router.js). */
   oikos: YuvomiApi;
   lucide?: any;
+  /** Definition: public/boot-fetch.js (klassisches Skript); api.js holt dort die Vorab-Antworten ab. */
+  __yuvomiTakeBoot?: (url: string | null) => Promise<Response> | null;
   /** Nur im Service Worker: vom Build vorangestellt (scripts/build/service-worker.ts). */
   __PRECACHE__?: string[];
   /** Nur im Service Worker: vom Build vorangestellt (scripts/build/service-worker.ts). */

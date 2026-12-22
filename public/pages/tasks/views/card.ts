@@ -4,7 +4,7 @@
 
 import { collapseOut, expandIn } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
@@ -13,7 +13,7 @@ import { rowMenuHtml } from '/utils/row-action.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { isSoloHousehold } from '/utils/household.js';
 import { popoverMenuHtml } from '/utils/popover-menu.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { PRIORITY_LABELS, statusLabel, FALLBACK_CATEGORY, isArchived, formatDueDate, repeatsElsewhere } from '/utils/task-fields.js';
 import { taskHooks, state } from '../state.ts';
 import { readOnly, canEditTaskDefinition, reminderAccess, actingAsDisplay } from '../access.ts';

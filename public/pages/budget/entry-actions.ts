@@ -6,7 +6,7 @@ import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender } from '/components/modal.js';
 import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';

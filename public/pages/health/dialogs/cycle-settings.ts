@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
-import { addLocalDays, todayKey } from '/shared/date.js';
+import { addLocalDays, todayKey } from '/shared/date.ts';
 import { openModal, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';

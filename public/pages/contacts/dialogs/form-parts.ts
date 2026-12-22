@@ -6,8 +6,8 @@
 
 import type { Contact, ContactCategory } from '../types.ts';
 import { t } from '/i18n.js';
-import { birthDateText, birthDateFieldHtml } from '/utils/birth-date.js';
-import { CONTACT_PHONE_MAX_LENGTH } from '/shared/contact-limits.js';
+import { birthDateText, birthDateFieldHtml } from '/utils/birth-date.ts';
+import { CONTACT_PHONE_MAX_LENGTH } from '/shared/contact-limits.ts';
 import { html, nothing } from 'lit-html';
 import { foreign, fieldDefault } from '/utils/lit-draw.ts';
 import { catLabel } from '../common.ts';

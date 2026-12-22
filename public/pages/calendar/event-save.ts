@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { getRRuleValues } from '/rrule-ui.js';
 import { closeModal, askOverModal, reportFieldError, reportFieldErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { t, isDateInputValid, parseTimeInput } from '/i18n.js';
-import { isEndBeforeStart } from '/shared/date.js';
+import { isEndBeforeStart } from '/shared/date.ts';
 import { calendarOccurrenceMutationTarget, canOverrideCalendarOccurrence, canEditCalendarOccurrence, followingMeansWholeSeries, isLocalRecurringSeries, requestCalendarOccurrenceMutation, requiresWholeSeriesConfirmation, shiftEndForStart, shiftSeriesStart } from '/utils/recurrence-scope.js';
 import { eventIconName } from '/utils/event-icon.js';
 import { refresh as refreshReminders } from '/reminders.js';

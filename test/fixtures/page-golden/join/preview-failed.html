@@ -1,0 +1,103 @@
+# GET /api/v1/auth/invites/preview?token=golden-invite 500
+<main id="component-root">
+  <main class="auth-page" id="main-content">
+    <div class="auth-hero auth-hero--compact">
+      <span aria-hidden="true" class="auth-hero__mark">
+        <svg aria-hidden="true" class="brand-mark" fill="none" focusable="false" viewBox="0 0 160 160">
+          <defs>
+            <linearGradient gradientUnits="userSpaceOnUse" id="yuvomi-brand-mark-1" x1="0" x2="160" y1="0" y2="160">
+              <stop class="brand-mark__from" offset="0%">
+              </stop>
+              <stop class="brand-mark__to" offset="100%">
+              </stop>
+            </linearGradient>
+          </defs>
+          <rect fill="url(#yuvomi-brand-mark-1)" height="160" rx="36" width="160">
+          </rect>
+          <g class="brand-mark__circles">
+            <circle cx="64" cy="72" r="27">
+            </circle>
+            <circle cx="100" cy="78" r="25">
+            </circle>
+            <circle cx="80" cy="106" r="24">
+            </circle>
+          </g>
+        </svg>
+      </span>
+      <p class="auth-hero__title">
+        Yuvomi
+      </p>
+    </div>
+    <div class="auth-card card card--padded">
+      <h1 class="auth-card__title" id="join-title">
+        Konto einrichten
+      </h1>
+      <p class="auth-card__intro" hidden id="join-intro">
+        Du wurdest zu Yuvomi eingeladen. Lege hier deine Zugangsdaten fest.
+      </p>
+      <div class="form-error" id="join-error" role="alert" tabindex="-1">
+        Die Einladung konnte gerade nicht geprüft werden. Bitte lade die Seite in einem Moment neu.
+      </div>
+      <div aria-live="polite" class="form-success" hidden id="join-success" role="status">
+      </div>
+      <form class="auth-form" hidden id="join-form" novalidate>
+        <div class="form-group">
+          <label class="label" for="join-username">
+            Benutzername
+          </label>
+          <input :value autocapitalize="none" autocomplete="username" class="input" id="join-username" name="username" required spellcheck="false" type="text">
+          <p class="auth-form__hint" hidden id="join-username-hint">
+            Von der Einladung vorgegeben.
+          </p>
+        </div>
+        <div class="form-group">
+          <label class="label" for="join-display-name">
+            Anzeigename (optional)
+          </label>
+          <input :value autocomplete="name" class="input" id="join-display-name" maxlength="128" name="displayName" type="text">
+          <p class="auth-form__hint" hidden id="join-display-name-hint">
+            Von der Einladung vorgegeben.
+          </p>
+        </div>
+        <div class="form-group" id="join-password-group">
+          <label class="label" for="join-password">
+            Passwort
+          </label>
+          <div class="input-password-wrapper">
+            <input :value aria-describedby="join-password-rule" autocomplete="new-password" class="input" id="join-password" minlength="8" name="password" required type="password">
+            <button aria-label="Passwort anzeigen" class="password-toggle" type="button">
+              <i aria-hidden="true" data-lucide="eye">
+              </i>
+            </button>
+          </div>
+          <p class="auth-form__hint" id="join-password-rule">
+            Mindestens 8 Zeichen.
+          </p>
+        </div>
+        <div class="form-group" id="join-confirm-group">
+          <label class="label" for="join-confirm">
+            Passwort bestätigen
+          </label>
+          <div class="input-password-wrapper">
+            <input :value autocomplete="new-password" class="input" id="join-confirm" name="confirm" required type="password">
+            <button aria-label="Passwort anzeigen" class="password-toggle" type="button">
+              <i aria-hidden="true" data-lucide="eye">
+              </i>
+            </button>
+          </div>
+        </div>
+        <button class="auth-form__submit btn btn--primary" disabled id="join-btn" type="submit">
+          Konto erstellen
+        </button>
+      </form>
+      <a class="auth-form__submit btn btn--primary" data-link hidden href="/login" id="join-to-login">
+        Zur Anmeldung
+      </a>
+      <p class="auth-form__forgot auth-form__forgot--emphasis" id="join-login">
+        <a data-link href="/login">
+          Zurück zur Anmeldung
+        </a>
+      </p>
+    </div>
+  </main>
+</main>

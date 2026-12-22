@@ -56,7 +56,7 @@ class ClickableElement extends MiniElement {
 }
 globalThis.document.createElement = (tag) => new ClickableElement(tag);
 
-const tz = await import('../public/shared/timezone.js');
+const tz = await import('../public/shared/timezone.ts');
 const hint = await import('../public/utils/household-zone-hint.js');
 
 const ADMIN = { id: 1, role: 'admin' };
@@ -96,13 +96,13 @@ test('browserTimeZone: ein Browser, der seine Zone verschweigt, nennt keine', ()
  * trugen je eine eigene Fassung samt eigener Liste der Zonen, die keine Auskunft
  * sind. Zwei Listen driften: eine Zone, die nur in einer steht, wird in der
  * Ersteinrichtung gespeichert und im Hinweis verschwiegen, oder umgekehrt. */
-test('browserTimeZone: beide Aufrufer fragen shared/timezone.js und fuehren keine eigene Liste', () => {
-  for (const file of ['public/pages/setup.js', 'public/utils/household-zone-hint.js']) {
+test('browserTimeZone: beide Aufrufer fragen shared/timezone.ts und fuehren keine eigene Liste', () => {
+  for (const file of ['public/pages/setup/index.ts', 'public/utils/household-zone-hint.js']) {
     const src = read(file);
     assert.doesNotMatch(src, /function\s+browserTimeZone\b/, `${file} definiert die Frage selbst`);
     assert.doesNotMatch(src, /Etc\/UTC|Etc\/Unknown/, `${file} fuehrt eine eigene Liste`);
-    assert.match(src, /import\s*\{[^}]*\bbrowserTimeZone\b[^}]*\}\s*from\s*'(?:\/shared|\.\.\/shared)\/timezone\.js'/,
-      `${file} importiert browserTimeZone nicht aus shared/timezone.js`);
+    assert.match(src, /import\s*\{[^}]*\bbrowserTimeZone\b[^}]*\}\s*from\s*'(?:\/shared|\.\.\/shared)\/timezone\.(?:js|ts)'/,
+      `${file} importiert browserTimeZone nicht aus shared/timezone.ts`);
     assert.match(src.replace(/import\s*\{[^}]*\}\s*from[^;]*;/g, ''), /\bbrowserTimeZone\(/, `${file} ruft sie nicht`);
   }
 });

@@ -8,7 +8,7 @@ import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, fieldDefault, imageSource } from '/utils/lit-draw.ts';
 import { attachOverlay } from '/utils/overlay-history.js';
-import { inertOutside } from '/utils/background-inert.js';
+import { inertOutside } from '/utils/background-inert.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
 import { setHtml } from '../common.ts';

@@ -2148,7 +2148,7 @@ test('der Zykluskopf der Browser-Sonde hat die Bauart der gezeichneten Seite', a
 const { withHealth } = await import('./health-harness.js');
 const { parseHtml } = await import('./fake-dom.js');
 const { sheet, token, px, PHONE, DESKTOP, at } = await import('./css-cascade.js');
-const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.js');
+const { todayKey: heuteKey, addLocalDays } = await import('../public/shared/date.ts');
 const healthCss = sheet('health.css');
 
 /**

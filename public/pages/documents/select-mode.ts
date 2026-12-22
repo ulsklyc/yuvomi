@@ -5,7 +5,7 @@
 import { api } from '/api.js';
 import { selectModal, refocusAfterRender } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { setBulkPill, clearBulkPill } from '/utils/bulk-pill.js';
+import { setBulkPill, clearBulkPill } from '/utils/bulk-pill.ts';
 import { docState, state } from './state.ts';
 import { readOnly, mayManage } from './access.ts';
 import { stillShown } from './common.ts';

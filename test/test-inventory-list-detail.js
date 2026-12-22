@@ -263,7 +263,7 @@ test('die geteilte Leseansicht zeichnet Gruppen mit Titel und laesst leere ganz 
 // auf die linke Kante - ein Punkt, keine Linie. Die geteilte Geometrie
 // (utils/chart.js#chartTimePositions) verteilt dann nach dem Index.
 test('Kilometerstand: Wartungen am selben Tag fallen nicht auf einen Punkt', async () => {
-  const { chartScales } = await import('../public/utils/chart.js');
+  const { chartScales } = await import('../public/utils/chart.ts');
   const { left, right } = chartScales();
   // Gebundene Attribute stehen im Markup nach den festen (lit-html): cx irgendwo im Tag.
   const cxOf = (svg) => [...svg.matchAll(/<circle\b[^>]*\scx="([\d.]+)"/g)].map((m) => Number(m[1]));
@@ -469,7 +469,7 @@ test('R22: „Gegenstand bearbeiten" steht in den Sprachen', () => {
 // (utils/amount-attrs.ts) ist der Zwilling von `amountInputAttrs()` und muss
 // dieselben Attribute setzen, die der Helfer als Text anhaengt.
 test('Betragsfeld-Zwilling: amountAttrs setzt die Attribute, die amountInputAttrs anhaengt', async () => {
-  const { amountInputAttrs } = await import('../public/utils/amount-field.js');
+  const { amountInputAttrs } = await import('../public/utils/amount-field.ts');
   const { amountAttrs } = await import('../public/utils/amount-attrs.ts');
   const { html } = await import('lit-html');
   const attrs = (markup) => {

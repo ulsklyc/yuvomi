@@ -25,7 +25,7 @@ import {
 } from '../../services/task-scope.js';
 import { sqlInList } from '../../utils/sql-in-list.ts';
 import { markTodoOutbound, queueTodoDeletion } from '../../services/caldav-todo-outbound.js';
-import { parseSyncTargetValue } from '../../../public/shared/sync-target.js';
+import { parseSyncTargetValue } from '../../../public/shared/sync-target.ts';
 import { rowVisible, taskReader, taskVisibleWhere } from '../../authorize/index.ts';
 import { isAdminRequest, refuseAdmin } from '../../middleware/require-admin.js';
 import { newNonMembers, nonMemberMessage } from '../../services/household-members.js';

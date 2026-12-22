@@ -35,7 +35,7 @@
  * about it. A version check on the server (#3388) would let it grow again.
  */
 
-import { normalizePantryQuantity } from '/shared/pantry-units.js';
+import { normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { PANTRY_OUTBOX_KEY as OUTBOX_KEY } from '/utils/pantry-outbox.js';
 
 /** How long a parked step may be written on the next load; older ones are only told. */

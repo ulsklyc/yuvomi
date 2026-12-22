@@ -6,7 +6,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import type { Markup } from '/utils/lit-draw.ts';
 import { sharePercent, roundToCurrency } from '/utils/money.js';
-import { categoryColor, categoryTexture } from '/utils/budget-category-colors.js';
+import { categoryColor, categoryTexture } from '/utils/budget-category-colors.ts';
 import { glanceLeadClass } from '/utils/metric-glance.js';
 import { state, budgetMod } from '../state.ts';
 import { categoryLabel, categoryColors, subcategoryLabel, getSubcategories, expenseCategories } from '../categories.ts';

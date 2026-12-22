@@ -32,7 +32,7 @@ const router = express.Router();
 const log = createLogger('Schedule');
 // Startfarbe einer Schichtart ohne eigene Wahl (nur NEUE Datensaetze; keine
 // Migration). Vorher '#6C3AED' - die Marke selbst. Wert aus der EINEN
-// Startpalette `USER_COLOR_DEFAULT` in public/utils/color.js (der Server kann
+// Startpalette `USER_COLOR_DEFAULT` in public/utils/color.ts (der Server kann
 // das Frontend-Modul nicht importieren; test-schedule.js haelt beide gleich).
 const SHIFT_COLOR_DEFAULT = '#0891B2';
 const actorId = (req) => req.authUserId || req.session?.userId;

@@ -141,6 +141,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **The page for browsers that are too old no longer throws in exactly those browsers.**
+  `night-hours.js` handed `globalThis` (ES2020) to its wrapper, so a browser without it logged a
+  ReferenceError on that page and the night hours stayed unset there. It now falls back to the
+  classic script's `this`.
 - **The transfer form in Budget names its subcategories in your language.** The built-in
   subcategories (Loans / Interest, Bank fees, Insurance and the others) stood there in English
   whatever the language; the form for an income or expense had them right. Subcategories you added

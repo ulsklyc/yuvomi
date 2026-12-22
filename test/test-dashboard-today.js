@@ -317,7 +317,7 @@ test('#1457: /calendar/upcoming und MCP (ohne fromToday) bleiben „ab jetzt"', 
 
 // --- dieselben Termine im Browser: Kachel, Tagesprogramm, Familienkarte ---
 
-const tz = await import('/shared/timezone.js');
+const tz = await import('/shared/timezone.ts');
 const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 
@@ -988,13 +988,15 @@ test('R20: bei knappem Platz fallen die fremden Aufgaben eines Kindes zuerst unt
   })));
 
 test('R20: die Kinder-Vorgabe der Kacheln - Punkte zuerst und sichtbar, Budget aus, nur bei gefolgter Vorgabe', async () => {
-  const { childDefaultWidgetConfig, DEFAULT_WIDGET_CONFIG } = await import('../public/utils/dashboard-widgets.js');
+  const { childDefaultWidgetConfig, DEFAULT_WIDGET_CONFIG } = await import('../public/utils/dashboard-widgets.ts');
   // Ein Haushalt, der das Budget eingeblendet hat (seit R21 ist es ab Werk aus).
   const household = DEFAULT_WIDGET_CONFIG.map((w) => (w.id === 'budget' ? { ...w, visible: true } : w));
   const kid = childDefaultWidgetConfig(household);
   assert.equal(kid[0].id, 'rewards');
   assert.equal(kid[0].visible, true);
-  assert.equal(kid.find((w) => w.id === 'budget').visible, false);
+  const budget = kid.find((w) => w.id === 'budget');
+  assert.ok(budget);
+  assert.equal(budget.visible, false);
   assert.deepEqual(kid.map((w) => w.order), kid.map((_, i) => i));
   assert.equal(kid.length, DEFAULT_WIDGET_CONFIG.length, 'keine Kachel verschwindet aus dem Anpassen-Tray');
   assert.equal(household.find((w) => w.id === 'budget').visible, true, 'die Eingabe bleibt unberuehrt');

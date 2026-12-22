@@ -6,14 +6,14 @@
 import { api } from '/api.js';
 import { html, nothing, svg } from 'lit-html';
 import { t, formatTime } from '/i18n.js';
-import { dateText, dateRangeText } from '/utils/date-format.js';
+import { dateText, dateRangeText } from '/utils/date-format.ts';
 import { draw, foreign, foreignSvg } from '/utils/lit-draw.ts';
-import { CHART, chartScales, chartGridMarkup, calmDomain } from '/utils/chart.js';
-import { todayKey } from '/shared/date.js';
+import { CHART, chartScales, chartGridMarkup, calmDomain } from '/utils/chart.ts';
+import { todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.js';
 import { activityType, weekSummary, activityTotals, stepActivityAnchor } from '/utils/health-activity.js';
-import { emptyHintHTML, cardEmptyRowHtml } from '/utils/empty-state.js';
+import { emptyHintHTML, cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { periodStepperHtml } from '/utils/period-stepper.js';
 import { healthState } from '../state.ts';
 import type { ActivityRow } from '../types.ts';

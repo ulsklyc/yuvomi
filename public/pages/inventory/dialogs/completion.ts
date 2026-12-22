@@ -10,7 +10,7 @@ import { draw } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.js';
 import { openModal as openSharedModal, closeModal as closeSharedModal, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { inventoryState } from '../state.ts';
 import { mayChangeItem, categoryTracksOdometer } from '../common.ts';
 import { applyGone } from '../views/list.ts';
