@@ -1029,7 +1029,7 @@ test('Re-Kritik P1: Starten, Archivieren und Loeschen einer Aufgabe stehen in je
   // Die Spalte traegt `detail-view__footer` (detail-view.ts) - die Regel trifft sie.
   const js = readFileSync(new URL('../public/components/detail-view.ts', import.meta.url), 'utf8');
   assert.match(js, /footer\.className = 'detail-view__footer split-view__detail-footer'/);
-  const src = readFileSync(new URL('../public/components/task-detail.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
   assert.match(src, /wireDetailMoreMenu\(task, overflowIds, pane\)/, 'das Menue wird auch in der Spalte verdrahtet');
 });
 

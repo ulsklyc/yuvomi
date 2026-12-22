@@ -46,7 +46,7 @@ globalThis.CSS = globalThis.CSS ?? { escape: (v) => String(v) };
 globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = /** @type {any} */ ({ showToast() {} });
 
-const { openTaskDetail } = await import('../public/components/task-detail.js');
+const { openTaskDetail } = await import('../public/components/task-detail.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { taskHooks } = await import('../public/pages/tasks/state.ts');
 

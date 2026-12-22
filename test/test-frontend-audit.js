@@ -17973,7 +17973,7 @@ test('das Wochenraster der Kueche schneidet keine Karte ab', () => {
  * ──────────────────────────────────────────────────────────────────────────── */
 test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail traegt dieselben Wege (#925, R18/D6)', () => {
   const page   = read('../public/pages/tasks.js');
-  const detail = read('../public/components/task-detail.js');
+  const detail = read('../public/components/task-detail.ts');
   const css    = read('../public/styles/tasks.css');
 
   // 1. KEINE REGEL BLENDET DEN MEHR-KNOPF AUS (Critique 2026-10-16). Bis hier
@@ -19620,7 +19620,7 @@ test('dashboard: Timer und Listener haengen am Signal des eigenen Aufbaus, nicht
  * Fassaden, die den Dialog schliessen, ohne aus `modal.js` zu kommen.
  *
  * `closeDetailView()` in `components/detail-view.ts` delegiert an `closeModal()`
- * (dort am Ende von `closeDetailView`), und `task-detail.js` importiert es -
+ * (dort am Ende von `closeDetailView`), und `task-detail.ts` importiert es -
  * fuer den Guard sah dieser Weg nach gar keinem Schliessen aus (Review zu
  * #1070).
  *
@@ -22396,7 +22396,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   for (const name of [...shoppingParts, 'pages/waste.js', 'pages/health.js', 'settings/pages/modules-health.js', 'utils/kitchen-transfer.ts', 'components/category-manager.ts',
     'pages/documents.js', 'utils/document-folder-delete.ts', 'pages/subscriptions.js',
     'pages/inventory.js', 'pages/notes.js', 'pages/contacts.js', 'pages/birthdays.js', 'pages/tasks.js',
-    'components/task-detail.js', 'components/modal.js', 'pages/schedule.js',
+    'components/task-detail.ts', 'components/modal.js', 'pages/schedule.js',
     'components/quick-links-manager.ts', 'settings/pages/modules-kitchen.js', 'pages/calendar.js',
     'settings/pages/admin-immich.js', 'pages/dashboard.js', 'pages/meals.js', 'pages/pantry.js']) {
     assert.equal(SERVER_TEXT_OPEN.has(name), false, `${name} steht auf 0 und gehoert nicht in die Liste`);

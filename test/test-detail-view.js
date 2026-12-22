@@ -42,7 +42,7 @@ const modalJs    = () => read('public/components/modal.js');
 const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = async () => pageSource('calendar');
 const tasksJs    = () => pageSource('tasks');
-const taskDetailJs = () => read('public/components/task-detail.js');
+const taskDetailJs = () => read('public/components/task-detail.ts');
 const dashboardJs  = () => overviewBuildSource();
 const contactsJs = () => pageSource('contacts');
 const rruleJs    = () => read('public/rrule-ui.ts');
@@ -1285,7 +1285,7 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
   // Reihe - Loeschen tritt zu Starten und Archivieren ins Mehr-Menue (dort
   // weiter destruktiv gefaerbt), Bearbeiten steht als Stift vor dem vollen
   // Erledigen (Ulas 2026-10-16).
-  const task = readFileSync(new URL('../public/components/task-detail.js', import.meta.url), 'utf8');
+  const task = readFileSync(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
   // Seit R22 (D17) steht auch „Wer hat erledigt?" im Menue, als erster Eintrag.
   // Seit #2705 steht „Faelligkeit entfernen" (CLEAR_DUE_BUTTON_ID) im selben Menue.
   assert.match(task, /const overflowIds = \[DOER_BUTTON_ID, 'task-detail-start', CLEAR_DUE_BUTTON_ID, 'task-detail-archive', 'task-detail-delete'\];/);

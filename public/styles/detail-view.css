@@ -455,7 +455,7 @@
 }
 
 /* Die Eingabezeile, in die sich „Teilaufgabe hinzufuegen" verwandelt (A3
- * P1-1, task-detail.js `subtaskComposer`): ein kanonisches Feld ueber die
+ * P1-1, task-detail.ts `subtaskComposer`): ein kanonisches Feld ueber die
  * Breite der Liste, so hoch wie eine Teilaufgaben-Zeile. Enter oder der Knopf
  * daneben legt an, der Fokus bleibt fuer die naechste. `[hidden]` braucht fuer Feld UND Knopf die
  * eigene Regel, weil `display: flex` das Browser-`hidden` sonst sticht
@@ -692,7 +692,7 @@
  *
  * Der Fuss einer offenen Aufgabe brach auf dem Telefon auf zwei Reihen
  * (gemessen 133px; "Aufgabe archivieren" allein 188px). Starten, Archivieren
- * und Loeschen traten dort in EIN Mehr-Menue (task-detail.js,
+ * und Loeschen traten dort in EIN Mehr-Menue (task-detail.ts,
  * wireDetailMoreMenu); ihre Knoepfe bleiben verborgen im Fuss, weil das Menue
  * sie ausloest. Am Desktop sollten "alle Aktionen passen" - seit Erledigen der
  * volle Primaerknopf ist, stimmte das nicht mehr: in der Detailspalte brauchte

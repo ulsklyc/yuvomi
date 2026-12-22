@@ -2106,7 +2106,7 @@ const PENDING = {
   // #2152: Tag-Verwalter und Abo-Verwalter fuehren Umbenennen und Loeschen im
   // Mehr-Knopf.
   'row-primary-count': {
-    'public/components/task-detail.js': 1,
+    'public/components/task-detail.ts': 1,
     'public/pages/documents/dialogs/viewer.ts': 1,
     'public/pages/documents/views/card.ts': 1,
     'public/pages/health/views/fasting.ts': 1,
@@ -2129,7 +2129,7 @@ const PENDING = {
   // #2152: Tag-Verwalter, Abo-Verwalter, Familie (Mitglied entfernen,
   // Einladung widerrufen) ebenso.
   'row-danger-visible': {
-    'public/components/task-detail.js': 1,
+    'public/components/task-detail.ts': 1,
     'public/pages/contacts/dialogs/form-parts.ts': 1,
     'public/pages/health/dialogs/lab.ts': 1,
     'public/pages/health/dialogs/med.ts': 1,

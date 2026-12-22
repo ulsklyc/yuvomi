@@ -57,18 +57,177 @@ import {
   docMime, docHref, docIcon, formatDueDate, seriesDoneText, repeatsElsewhere,
 } from '/utils/task-fields.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import type { DetailAction, DetailClose, DetailHead, DetailRow, DetailSection } from '/components/detail-view.ts';
+
+type Id = number | string;
+
+/** Eine Person des Haushalts, wie die Ansicht sie liest. */
+interface TaskPerson {
+  id: number;
+  display_name: string;
+  avatar_data?: string | null;
+}
+
+/** Eine Teilaufgabe: die Kurzform der Liste oder die angelegte Zeile. */
+interface TaskStep {
+  id: number;
+  title: string;
+  status: string;
+}
+
+/** Ein verknuepftes Dokument der Aufgabe. */
+interface TaskDocument {
+  id: number | null;
+  name?: string | null;
+  original_name?: string | null;
+  mime_type?: string | null;
+}
+
+/** Ein Dokument, das einen Link tragen kann. */
+type LinkedDocument = TaskDocument & { id: number };
+
+/** Die Aufgabe, soweit die Leseansicht sie liest (TaskDetail in server/openapi/schemas/tasks.ts). */
+interface DetailTask {
+  id: number;
+  title: string;
+  status: string;
+  description?: string | null;
+  category?: string | null;
+  priority?: string | null;
+  start_date?: string | null;
+  due_date?: string | null;
+  due_time?: string | null;
+  parent_task_id?: number | null;
+  is_recurring?: number | boolean | null;
+  recurrence_rule?: string | null;
+  recurrence_from_completion?: number | boolean | null;
+  points?: number | null;
+  visibility?: string | null;
+  countdown?: number | boolean | null;
+  locked?: number | boolean | null;
+  archived_at?: string | null;
+  created_at?: string;
+  created_by?: number | null;
+  created_by_name?: string | null;
+  assigned_users?: DetailHead['people'];
+  tags?: string[];
+  rotation_mode?: string | null;
+  rotation_pool?: number[] | null;
+  rotation_next_user?: number | null;
+  subtasks?: TaskStep[];
+  documents?: TaskDocument[] | null;
+}
+
+/** Ein Kommentar aus `GET /tasks/{id}/comments`. */
+interface TaskComment {
+  id: number;
+  task_id: number;
+  user_id: number | null;
+  author_name?: string | null;
+  comment: string;
+  created_at: string;
+  updated_at?: string | null;
+}
+
+/** Eine Erledigung aus `GET /tasks/{id}/completions`. */
+interface TaskCompletion {
+  completed_at: string;
+  person_name?: string | null;
+  user_name?: string | null;
+  user_id?: number | null;
+  done_by_user_id?: number | null;
+  source?: string | null;
+}
+
+/** Die eigenen Erinnerungen an der Aufgabe: keine, eine oder mehrere. */
+type TaskReminders = object | object[] | null;
+
+type OnChanged = () => unknown;
+
+/** Die Umgebung, wie openTaskDetail sie an die Bausteine reicht. */
+interface TaskDetailContext {
+  users: TaskPerson[];
+  currentUserId: Id | null;
+  isAdmin: boolean;
+  categories: Array<{ key: string }>;
+  container: HTMLElement | null;
+  onChanged: OnChanged;
+  onStale?: OnChanged | null;
+  inPane?: boolean;
+  composeSubtask?: boolean;
+  showCreator?: boolean;
+}
+
+// Was ein Baustein aus der Umgebung liest: nur das steht in seiner Signatur.
+type WriteContext = Pick<TaskDetailContext, 'onChanged' | 'onStale' | 'inPane'>;
+type SubtaskContext = Pick<TaskDetailContext, 'onChanged' | 'composeSubtask'>
+  & Partial<Pick<TaskDetailContext, 'currentUserId' | 'isAdmin'>>;
+type CommentContext = Pick<TaskDetailContext, 'currentUserId'>
+  & Partial<Pick<TaskDetailContext, 'users' | 'isAdmin'>>;
+
+/** Was ein Schreibweg von der Aufgabe wissen muss; den Rest liest er, wenn er da ist. */
+type WritableTask = Pick<DetailTask, 'id'> & Partial<DetailTask>;
+
+/** Der gedrueckte Knopf: die Schreibwege vergleichen ihn nur und reichen ihn an btnLoading. */
+type LoadingButton = object;
+
+/** Der Ort der Fusszeile: die Detailspalte oder, ohne sie, das Dokument. */
+type FooterRoot = Pick<ParentNode, 'querySelector'>;
+
+/** Was eine Kommentarzeile von ihrem Abschnitt braucht. */
+interface CommentRowOptions {
+  onChanged: OnChanged;
+  ctx: CommentContext;
+}
+
+/** Die Optionen von rowActionEl; das Muster dort nennt nur einem Teil der Felder einen Typ. */
+type RowActionOptions = NonNullable<Parameters<typeof rowActionEl>[0]> & {
+  icon?: string;
+  label?: string;
+  onClick?: () => unknown;
+};
+
+/** Eine Weiterschaltung des Status, siehe STATUS_ACTIONS. */
+interface StatusStep {
+  id: string;
+  status: string;
+  labelKey: string;
+  icon: string;
+  variant: string;
+}
+
+/** Die Optionen von openTaskDetail; was jede bedeutet, steht dort. */
+interface TaskDetailOptions {
+  task: DetailTask;
+  reminder?: TaskReminders;
+  users?: TaskPerson[];
+  currentUserId?: Id | null;
+  isAdmin?: boolean;
+  categories?: Array<{ key: string }>;
+  container?: HTMLElement | null;
+  onChanged?: OnChanged;
+  edit?: {
+    mount?: (panel: HTMLElement, pane: HTMLElement) => void;
+    standalone?: () => void;
+  } | null;
+  pane?: HTMLElement | null;
+  onClose?: (() => void) | null;
+  onStale?: OnChanged | null;
+  composeSubtask?: boolean;
+  showCreator?: boolean;
+}
 
 // --------------------------------------------------------
 // Schreibwege, die die Ansicht selbst geht
 // --------------------------------------------------------
 
-export async function toggleSubtaskStatus(id, currentStatus) {
+export async function toggleSubtaskStatus(id: Id, currentStatus: string | undefined) {
   const next = currentStatus === 'done' ? 'open' : 'done';
   await api.patch(`/tasks/${id}/status`, { status: next });
 }
 
 /** Ablegen bzw. zurückholen (#688) - der Status bleibt dabei, wie er war. */
-export async function setTaskArchived(id, archived) {
+export async function setTaskArchived(id: Id, archived: boolean) {
   await api.patch(`/tasks/${id}/archive`, { archived });
 }
 
@@ -89,9 +248,9 @@ export async function setTaskArchived(id, archived) {
  * Nur die äußersten Treffer: die Aufgabenkarte trägt ihre Id, und die
  * Mehrfachauswahl-Box darin ein zweites Mal.
  */
-function taskRowsIn(container, id) {
+function taskRowsIn(container: HTMLElement | null, id: Id): HTMLElement[] {
   if (!container) return [];
-  const hits = [...container.querySelectorAll(
+  const hits = [...container.querySelectorAll<HTMLElement>(
     `[data-task-id="${id}"], [data-object-kind="task"][data-object-id="${id}"]`,
   )];
   return hits.filter((el) => !hits.some((other) => other !== el && other.contains(el)));
@@ -104,14 +263,14 @@ function taskRowsIn(container, id) {
  * die Zeile im DOM hat - die Liste, das Widget, der Kalendertag -, sieht sie
  * sofort gehen. Wer nicht, sieht sie mit `onChanged` verschwinden.
  */
-export async function deleteTaskWithUndo(id, { container = null, onChanged = () => {} } = {}) {
+export async function deleteTaskWithUndo(id: Id, { container = null, onChanged = () => {} }: { container?: HTMLElement | null; onChanged?: OnChanged } = {}) {
   closeModal({ force: true });
   const rows = taskRowsIn(container, id);
   for (const el of rows) el.style.display = 'none';
 
   scheduleUndoableDelete({
     message: t('tasks.deletedToast'),
-    commit: async ({ keepalive }) => {
+    commit: async ({ keepalive }: { keepalive: boolean }) => {
       // Die Erinnerungen der Aufgabe raeumt der Server mit ab (Migration v217,
       // AFTER-DELETE-Trigger auf `tasks`). Hier stand dafuer ein zweiter Aufruf
       // mit stummem `catch` - er ging beim Zuklappen des Tabs verloren, lief bei
@@ -129,9 +288,9 @@ export async function deleteTaskWithUndo(id, { container = null, onChanged = () 
       refreshReminders();
       await onChanged();
     },
-    restore: (err) => {
+    restore: (err: unknown) => {
       for (const el of rows) el.style.display = '';
-      if (err) window.yuvomi.showToast(errorSentence(err), 'danger');
+      if (err) window.yuvomi!.showToast(errorSentence(err), 'danger');
     },
   });
 }
@@ -146,7 +305,7 @@ export async function deleteTaskWithUndo(id, { container = null, onChanged = () 
  * diese Funktion den Titel selbst per `promptModal` ab - ein Dialog je
  * Teilschritt, fünf Punkte kosteten fünfzehn Gesten (A3 P1-1).
  */
-export async function addSubtask(parentId, title, { onChanged = () => {} } = {}) {
+export async function addSubtask(parentId: Id, title: string | null | undefined, { onChanged = () => {} }: { onChanged?: OnChanged } = {}): Promise<TaskStep | null> {
   const clean = String(title ?? '').trim();
   if (!clean) return null;
   try {
@@ -158,7 +317,7 @@ export async function addSubtask(parentId, title, { onChanged = () => {} } = {})
   } catch (err) {
     // Der Satz der App, nie der des Servers (#1909). Ist die Aufgabe selbst
     // inzwischen weg, kommt die Umgebung frisch - sie zeigt sie dann nicht mehr.
-    window.yuvomi.showToast(errorSentence(err), 'danger');
+    window.yuvomi!.showToast(errorSentence(err), 'danger');
     if (isAlreadyDeleted(err, 'tasks_parent_not_found')) await Promise.resolve(onChanged()).catch(() => {});
     return null;
   }
@@ -186,7 +345,7 @@ export async function addSubtask(parentId, title, { onChanged = () => {} } = {})
 //
 // Das Zwischenstadium bleibt: `in_progress` ist eine Angabe über die Aufgabe,
 // keine Durchgangsstation. Es steht nur nicht mehr im Weg.
-const STATUS_ACTIONS = {
+const STATUS_ACTIONS: Record<string, StatusStep[]> = {
   open: [
     // ERLEDIGEN IST DIE HAUPTAKTION DER AUFGABE (Critique R18, 2026-10-07;
     // Ulas 2026-10-16). Der haeufigste Grund, eine Aufgabe zu oeffnen, ist sie
@@ -212,18 +371,18 @@ const STATUS_ACTIONS = {
  * zwei Stufen kleiner. Der Punkt bleibt die Rangmarke, der Text ist ein Wert
  * wie jeder andere in der Leseansicht (`.detail-priority`, tasks.css).
  */
-function priorityNode(priority) {
+function priorityNode(priority: string | null | undefined) {
   if (!priority || priority === 'none') return null;
   const badge = document.createElement('span');
   badge.className = 'detail-priority';
   const dot = document.createElement('span');
   dot.className = `priority-dot priority-dot--${priority}`;
-  badge.append(dot, document.createTextNode(PRIORITY_LABELS()[priority] ?? priority));
+  badge.append(dot, document.createTextNode((PRIORITY_LABELS() as Record<string, string>)[priority] ?? priority));
   return badge;
 }
 
 /** Eine Chip-Reihe aus einer Liste. Beschriftung liefert der Aufrufer. */
-function chipListNode(items, toLabel) {
+function chipListNode<T>(items: T[], toLabel: (item: T) => string) {
   if (!items.length) return null;
   const wrap = document.createElement('div');
   wrap.className = 'detail-chips';
@@ -237,8 +396,8 @@ function chipListNode(items, toLabel) {
 }
 
 /** Tags als Chips. In der Leseansicht benennen sie, sie filtern nicht. */
-function tagChipsNode(tags) {
-  return chipListNode(normalizeTagList(tags), (tag) => tag);
+function tagChipsNode(tags: string[] | null | undefined) {
+  return chipListNode(normalizeTagList(tags) as string[], (tag) => tag);
 }
 
 /** Teilaufgaben mit ihrem Stand - die Liste führt sie, also führt die Ansicht sie auch. */
@@ -263,7 +422,7 @@ function tagChipsNode(tags) {
  * Auf dem iPhone gab es damit keinen Weg zur ERSTEN Teilaufgabe, während jede
  * weitere über die aufgeklappte Liste ging (#925).
  */
-function subtaskListNode(task, ctx) {
+function subtaskListNode(task: DetailTask, ctx: SubtaskContext) {
   const mayAdd = canEditTaskDefinition(task, null, ctx) && !isArchived(task) && !task.parent_task_id;
   if (!task.subtasks?.length && !mayAdd) return null;
   const wrap = document.createElement('div');
@@ -279,16 +438,16 @@ function subtaskListNode(task, ctx) {
   // Teilaufgabe der Liste (public/pages/tasks.js) und am Tablett (#1209).
   const nurLesen = isNavModuleReadOnly('tasks');
 
-  const paint = (row, status, title) => {
+  const paint = (row: HTMLElement, status: string | undefined, title: string) => {
     row.className = [
       'detail-subtask',
       status === 'done' ? 'detail-subtask--done' : '',
       nurLesen ? 'detail-subtask--static' : '',
     ].filter(Boolean).join(' ');
-    row.dataset.status = status;
+    row.dataset.status = status!;
     if (nurLesen) {
       row.setAttribute('role', 'img');
-      row.setAttribute('aria-label', `${title}: ${statusLabel(status)}`);
+      row.setAttribute('aria-label', `${title}: ${statusLabel(status!)}`);
     } else {
       row.setAttribute('aria-pressed', String(status === 'done'));
       row.setAttribute('aria-label', t('tasks.subtaskMarkDone', { title }));
@@ -312,8 +471,8 @@ function subtaskListNode(task, ctx) {
     if (window.lucide) window.lucide.createIcons({ el: row });
   };
 
-  const appendRow = (s) => {
-    const row = document.createElement(nurLesen ? 'span' : 'button');
+  const appendRow = (s: TaskStep): HTMLElement => {
+    const row = document.createElement(nurLesen ? 'span' : 'button') as HTMLButtonElement;
     if (!nurLesen) row.type = 'button';
     row.dataset.subtaskId = String(s.id);
     paint(row, s.status, s.title);
@@ -338,7 +497,7 @@ function subtaskListNode(task, ctx) {
         // Elternkarte - die Liste, das Widget, der Kalendertag.
         await ctx.onChanged();
       } catch (err) {
-        window.yuvomi.showToast(errorSentence(err), 'danger');
+        window.yuvomi!.showToast(errorSentence(err), 'danger');
         if (isAlreadyDeleted(err, 'tasks_task_not_found')) {
           // Den Teilschritt gibt es nicht mehr: die Zeile geht, die Umgebung
           // (Fortschritt der Elternkarte) kommt frisch.
@@ -376,7 +535,7 @@ function subtaskListNode(task, ctx) {
     // Nach dem Einhaengen und NACH dem Anfangsfokus des Blatts (detail-view.ts
     // setzt ihn synchron auf "Bearbeiten"), sonst naehme der ihn wieder weg.
     if (ctx.composeSubtask) {
-      const tryOpen = (left) => {
+      const tryOpen = (left: number) => {
         if (composer.form.isConnected) composer.open();
         else if (left > 0) setTimeout(() => tryOpen(left - 1), 50);
       };
@@ -399,7 +558,7 @@ function subtaskListNode(task, ctx) {
  *
  * `onCreated(sub)` hängt die neue Zeile an; der Anlegeweg ist `addSubtask`.
  */
-function subtaskComposer(task, ctx, { onCreated }) {
+function subtaskComposer(task: DetailTask, ctx: SubtaskContext, { onCreated }: { onCreated: (created: TaskStep) => void }) {
   const add = document.createElement('button');
   add.type = 'button';
   add.className = 'detail-subtask detail-subtask--add';
@@ -478,7 +637,7 @@ function subtaskComposer(task, ctx, { onCreated }) {
     close();
   });
   form.addEventListener('focusout', (e) => {
-    if (pending || form.contains(e.relatedTarget)) return;
+    if (pending || form.contains(e.relatedTarget as Node | null)) return;
     if (!input.value.trim()) close({ refocus: false });
   });
 
@@ -502,9 +661,9 @@ function subtaskComposer(task, ctx, { onCreated }) {
  * wie attachmentLinksNode, denn jeder Link ginge dort ins 403. Ein Eintrag ohne
  * ID wird nie zu einem Link auf `/documents/null`.
  */
-function documentListNode(docs) {
+function documentListNode(docs: TaskDocument[] | null | undefined) {
   if (pathAccess('/documents') === 'none') return null;
-  const list = (Array.isArray(docs) ? docs : []).filter((doc) => doc?.id);
+  const list = (Array.isArray(docs) ? docs : []).filter((doc) => doc?.id) as LinkedDocument[];
   if (!list.length) return null;
 
   const images = list.filter((doc) => docMime(doc).startsWith('image/'));
@@ -565,7 +724,7 @@ function documentListNode(docs) {
 // --------------------------------------------------------
 
 /** Kommentartext als DOM, Erwähnungen hervorgehoben. Kein innerHTML nötig. */
-function commentTextNode(text, ctx) {
+function commentTextNode(text: string, ctx: CommentContext) {
   const box = document.createElement('div');
   box.className = 'task-comment__text';
   for (const segment of splitMentions(text, ctx.users)) {
@@ -586,7 +745,7 @@ function commentTextNode(text, ctx) {
 }
 
 /** Eine Zeile der Unterhaltung. */
-function commentRowNode(comment, { onChanged, ctx }) {
+function commentRowNode(comment: TaskComment, { onChanged, ctx }: CommentRowOptions) {
   const row = document.createElement('article');
   row.className = 'task-comment';
 
@@ -621,7 +780,7 @@ function commentRowNode(comment, { onChanged, ctx }) {
         label: t('tasks.commentEdit'),
         attrs: { title: t('tasks.commentEdit') },
         onClick: () => startCommentEdit(row, comment, { onChanged, ctx }),
-      });
+      } as RowActionOptions);
       actions.appendChild(edit);
     }
 
@@ -630,7 +789,7 @@ function commentRowNode(comment, { onChanged, ctx }) {
       tone: 'danger',
       label: t('tasks.commentDelete'),
       attrs: { title: t('tasks.commentDelete') },
-    });
+    } as RowActionOptions);
     // Kein Bestätigungsdialog, sondern der Rückgängig-Toast, den diese Seite
     // schon fürs Löschen einer Aufgabe benutzt. Zwei Gründe: Eine Rückfrage
     // wäre hier ein Modal über einem Modal - `confirmModal` verdrängt die
@@ -642,7 +801,7 @@ function commentRowNode(comment, { onChanged, ctx }) {
       row.hidden = true;
       scheduleUndoableDelete({
         message: t('tasks.commentDeletedToast'),
-        commit: async ({ keepalive }) => {
+        commit: async ({ keepalive }: { keepalive: boolean }) => {
           try {
             await api.delete(`/tasks/${comment.task_id}/comments/${comment.id}`, { keepalive });
           } catch (err) {
@@ -652,9 +811,9 @@ function commentRowNode(comment, { onChanged, ctx }) {
           if (keepalive) return; // Seite verschwindet - kein Nachladen mehr
           await onChanged();
         },
-        restore: (err) => {
+        restore: (err: unknown) => {
           row.hidden = false;
-          if (err) window.yuvomi.showToast(errorSentence(err), 'danger');
+          if (err) window.yuvomi!.showToast(errorSentence(err), 'danger');
         },
       });
     });
@@ -667,7 +826,7 @@ function commentRowNode(comment, { onChanged, ctx }) {
 }
 
 /** Eine Zeile gegen ein Eingabefeld tauschen, ohne die Liste neu zu laden. */
-function startCommentEdit(row, comment, { onChanged, ctx }) {
+function startCommentEdit(row: HTMLElement, comment: TaskComment, { onChanged, ctx }: CommentRowOptions) {
   const form = document.createElement('form');
   form.className = 'task-comment__edit';
 
@@ -707,7 +866,7 @@ function startCommentEdit(row, comment, { onChanged, ctx }) {
       await onChanged();
     } catch (err) {
       save.disabled = false;
-      window.yuvomi.showToast(errorSentence(err), 'danger');
+      window.yuvomi!.showToast(errorSentence(err), 'danger');
       // Kommentar oder Aufgabe sind inzwischen weg: die Liste kommt frisch.
       if (isAlreadyDeleted(err, 'tasks_comment_not_found') || isAlreadyDeleted(err, 'tasks_task_not_found')) {
         await Promise.resolve(onChanged()).catch(() => {});
@@ -727,9 +886,9 @@ function startCommentEdit(row, comment, { onChanged, ctx }) {
  * Komfort, keine Bedingung: wer den Namen ausschreibt, wird genauso erwähnt -
  * gelesen wird am Ende der Text, nicht die Auswahl (utils/mentions.js).
  */
-function wireMentionSuggest(field, ctx) {
-  let box = null;
-  let matches = [];
+function wireMentionSuggest(field: HTMLTextAreaElement, ctx: CommentContext) {
+  let box: HTMLElement | null = null;
+  let matches: TaskPerson[] = [];
   let active = 0;
 
   const close = () => { box?.remove(); box = null; matches = []; };
@@ -747,7 +906,7 @@ function wireMentionSuggest(field, ctx) {
     return { at, typed };
   };
 
-  const apply = (user) => {
+  const apply = (user: TaskPerson) => {
     // Die Frage wird hier NOCH EINMAL gestellt, statt sich auf den Stand vom
     // letzten Tastendruck zu verlassen: liegt der Cursor inzwischen woanders,
     // gibt es nichts zu ersetzen, und ein blindes Einfuegen zerschnitte den
@@ -765,7 +924,7 @@ function wireMentionSuggest(field, ctx) {
       box = document.createElement('div');
       box.className = 'task-comment__suggest';
       box.setAttribute('role', 'listbox');
-      field.parentElement.appendChild(box);
+      field.parentElement!.appendChild(box);
     }
     box.replaceChildren();
     matches.forEach((user, index) => {
@@ -780,7 +939,7 @@ function wireMentionSuggest(field, ctx) {
       // mousedown statt click: ein Klick käme erst nach dem blur, und das
       // schließt die Liste, bevor der Treffer übernommen wäre.
       option.addEventListener('mousedown', (e) => { e.preventDefault(); apply(user); });
-      box.appendChild(option);
+      box!.appendChild(option);
     });
   };
 
@@ -789,7 +948,7 @@ function wireMentionSuggest(field, ctx) {
     const query = currentQuery();
     if (!query) { close(); return; }
     const needle = query.typed.toLowerCase();
-    matches = ctx.users
+    matches = ctx.users!
       .filter((u) => u.display_name && u.display_name.toLowerCase().startsWith(needle))
       .slice(0, 6);
     active = 0;
@@ -821,7 +980,7 @@ function wireMentionSuggest(field, ctx) {
 }
 
 /** Der ganze Abschnitt: Liste, Eingabe, Nachladen. */
-function commentsNode(task, ctx) {
+function commentsNode(task: DetailTask, ctx: TaskDetailContext) {
   const wrap = document.createElement('div');
   wrap.className = 'task-comments';
 
@@ -835,7 +994,7 @@ function commentsNode(task, ctx) {
   const load = async () => {
     try {
       const res = await api.get(`/tasks/${task.id}/comments`);
-      const comments = res.data ?? [];
+      const comments: TaskComment[] = res.data ?? [];
       list.replaceChildren();
       if (!comments.length) {
         const empty = document.createElement('p');
@@ -922,7 +1081,7 @@ function commentsNode(task, ctx) {
       field.value = '';
       await reloadAfterSave(() => load());
     } catch (err) {
-      window.yuvomi.showToast(errorSentence(err), 'danger');
+      window.yuvomi!.showToast(errorSentence(err), 'danger');
     } finally {
       saving = false;
       submit.disabled = false;
@@ -936,8 +1095,8 @@ function commentsNode(task, ctx) {
 }
 
 /** Erinnerung im Klartext, aus dem gespeicherten Zeitpunkt. */
-function taskReminderSummary(reminders) {
-  const list = Array.isArray(reminders) ? reminders : (reminders ? [reminders] : []);
+function taskReminderSummary(reminders: TaskReminders) {
+  const list: Array<{ remind_at?: string | null }> = Array.isArray(reminders) ? reminders : (reminders ? [reminders] : []);
   return list
     .map((r) => {
       if (!r?.remind_at) return '';
@@ -953,7 +1112,7 @@ function taskReminderSummary(reminders) {
  * `detailHeadEl`): wann sie faellig ist, in den Worten der Liste ("Heute
  * faellig", "Ueberfaellig · 11.08."), und wer sie hat - als Avatare mit Namen.
  */
-function taskDetailHead(task) {
+function taskDetailHead(task: DetailTask): DetailHead {
   const due = formatDueDate(task.due_date, task.due_time, task.status === 'done' || isArchived(task));
   return {
     subtitle: due?.label ?? '',
@@ -987,7 +1146,7 @@ const CLEAR_DUE_BUTTON_ID = 'task-detail-clear-due';
  * @param {{canEdit: boolean}} viewer
  * @returns {boolean}
  */
-function mayClearDueHere(task, reminders, { canEdit }) {
+function mayClearDueHere(task: DetailTask, reminders: TaskReminders, { canEdit }: { canEdit: boolean }): boolean {
   if (!canEdit) return false;
   if (!task?.due_date && !task?.due_time) return false;
   if (isArchived(task) || task.is_recurring) return false;
@@ -1011,11 +1170,11 @@ function mayClearDueHere(task, reminders, { canEdit }) {
  * @param {any} ctx
  * @param {Function} [close]
  */
-async function clearDueFromDetail(task, reminders, button, ctx, close = closeDetailView) {
-  const stop = btnLoading(button);
+async function clearDueFromDetail(task: WritableTask, reminders: TaskReminders, button: LoadingButton, ctx: WriteContext, close: DetailClose = closeDetailView) {
+  const stop = btnLoading(button as HTMLButtonElement);
   let result;
   try {
-    result = await clearTaskDue(api, task, reminders);
+    result = await clearTaskDue(api, task as Parameters<typeof clearTaskDue>[1], reminders);
   } catch (err) {
     stop();
     await sayWriteFailed(err, ctx, close);
@@ -1036,7 +1195,7 @@ async function clearDueFromDetail(task, reminders, button, ctx, close = closeDet
       // zeigt den Stand OHNE Datum. `onStale` zeichnet sie frisch vom Server.
       ctx.onStale?.();
     },
-    onError: (/** @type {any} */ err) => showToast(errorSentence(err), 'danger'),
+    onError: (err: unknown) => showToast(errorSentence(err), 'danger'),
   });
   await afterConfirmedWrite(ctx, close);
 }
@@ -1052,7 +1211,7 @@ async function clearDueFromDetail(task, reminders, button, ctx, close = closeDet
  * Irrtumsmoeglichkeit. Keine erfundene Prognose - ein Name, der nicht da
  * steht, ist schlechter als keiner, weil ihn jemand als Zusage liest.
  */
-function rotationDetailRow(task, ctx) {
+function rotationDetailRow(task: DetailTask, ctx: Pick<TaskDetailContext, 'users'>): DetailRow {
   const row = { icon: 'users', label: t('tasks.rotationLabel'), value: '' };
   // Nur die feste Reihenfolge (upstream #1763); ein Modus aus einer anderen
   // Welt: eher schweigen als raten.
@@ -1081,17 +1240,17 @@ function rotationDetailRow(task, ctx) {
  * @param {{ created_by_name?: string | null, created_at?: string }} task
  * @param {{ showCreator?: boolean }} ctx
  */
-function creatorDetailRow(task, ctx) {
+function creatorDetailRow(task: Pick<DetailTask, 'created_by_name' | 'created_at'>, ctx: { showCreator?: boolean }): DetailRow | null {
   return ctx.showCreator && task.created_by_name && !isSoloHousehold()
     ? { icon: 'user-pen', label: t('tasks.createdByLabel'),
         value: `${task.created_by_name} · ${dateText(task.created_at)}` }
     : null;
 }
 
-function renderTaskDetail(task, reminders = [], ctx) {
+function renderTaskDetail(task: DetailTask, reminders: TaskReminders = [], ctx: TaskDetailContext): DetailSection[] {
 
   return [
-    { icon: 'circle-dot', label: t('tasks.statusLabel'), value: STATUS_LABELS()[task.status] ?? task.status },
+    { icon: 'circle-dot', label: t('tasks.statusLabel'), value: (STATUS_LABELS() as Record<string, string>)[task.status] ?? task.status },
     // Eigene Zeile statt eines Ersatzes für den Status: die Ablage sagt etwas
     // ANDERES als „offen/erledigt", nicht dasselbe anders (#688).
     { icon: 'archive', label: t('tasks.archivedLabel'), value: isArchived(task) ? dateText(task.archived_at) : '' },
@@ -1156,7 +1315,7 @@ function renderTaskDetail(task, reminders = [], ctx) {
  * Der Renderer maskiert selbst, deshalb ist insertAdjacentHTML hier zulaessig -
  * dieselbe Zusicherung, auf der notes.js und dashboard.js bereits stehen.
  */
-function descriptionNode(task) {
+function descriptionNode(task: DetailTask) {
   const text = (task.description ?? '').trim();
   if (!text) return null;
   const box = document.createElement('div');
@@ -1182,7 +1341,7 @@ function descriptionNode(task) {
   }));
   if (nurLesen) return box;
   box.addEventListener('click', (e) => {
-    const hit = e.target.closest('.note-md-box[data-md-line]');
+    const hit = (e.target as Element).closest<HTMLElement>('.note-md-box[data-md-line]');
     if (hit) toggleDescriptionCheck(task, hit);
   });
   return box;
@@ -1203,13 +1362,13 @@ function descriptionNode(task) {
  * sonst liefe `expect` beim zweiten Tap gegen einen Text, den nur der Client
  * kennt.
  */
-async function toggleDescriptionCheck(task, box) {
+async function toggleDescriptionCheck(task: Pick<DetailTask, 'id' | 'description'>, box: Pick<HTMLElement, 'dataset' | 'setAttribute' | 'closest'>) {
   // Der Riegel neben dem weggelassenen Listener - dieselbe Paarung wie an der
   // Teilaufgabenzeile: ausgeblendet ist nicht dasselbe wie unerreichbar.
   if (isNavModuleReadOnly('tasks')) return;
-  const line    = parseInt(box.dataset.mdLine, 10);
+  const line    = parseInt(box.dataset.mdLine!, 10);
   const checked = box.dataset.mdChecked !== '1';
-  const expect  = splitKeepingLineEndings(task.description)[line * 2];
+  const expect  = splitKeepingLineEndings(task.description!)[line * 2];
 
   // Der eigene Stand kennt die angetippte Zeile gar nicht mehr - dasselbe
   // Ergebnis wie ein 409, nur ohne den Umweg über den Server. Ausdrücklich
@@ -1219,21 +1378,21 @@ async function toggleDescriptionCheck(task, box) {
     return;
   }
 
-  const paint = (on) => {
+  const paint = (on: boolean) => {
     box.setAttribute('aria-checked', String(on));
     box.dataset.mdChecked = on ? '1' : '0';
     box.closest('.note-md-check')?.classList.toggle('is-checked', on);
   };
 
   paint(checked);
-  acknowledgeCheck(box, { checked });
+  acknowledgeCheck(box as HTMLElement, { checked });
   try {
     const res = await api.patch(`/tasks/${task.id}/check`, { line, checked, expect });
     task.description = res.data.description;
   } catch (err) {
     paint(!checked);
     window.yuvomi?.showToast(
-      err.status === 409 ? t('tasks.checkConflict') : errorSentence(err, 'common.unknownError'),
+      (err as { status?: number }).status === 409 ? t('tasks.checkConflict') : errorSentence(err, 'common.unknownError'),
       'danger',
     );
   }
@@ -1307,8 +1466,8 @@ export function openTaskDetail({
   onStale = null,
   composeSubtask = false,
   showCreator = false,
-}) {
-  const ctx = { users, currentUserId, isAdmin, categories, container, onChanged, onStale, inPane: Boolean(pane), composeSubtask, showCreator };
+}: TaskDetailOptions) {
+  const ctx: TaskDetailContext = { users, currentUserId, isAdmin, categories, container, onChanged, onStale, inPane: Boolean(pane), composeSubtask, showCreator };
   const archived = isArchived(task);
   const statusActions = archived ? [] : (STATUS_ACTIONS[task.status] ?? []);
   // Gesperrte Aufgabe (#830): der Weiterschalt-Knopf bleibt, Loeschen, Ablegen
@@ -1316,7 +1475,7 @@ export function openTaskDetail({
   // der Zeile - blendete nur die Zeile aus, waere die Sperre hier zu umgehen.
   const canEdit = canEditTaskDefinition(task, null, ctx);
 
-  const actions = canEdit ? [{
+  const actions: DetailAction[] = canEdit ? [{
     id: 'task-detail-delete',
     label: t('common.delete'),
     variant: 'danger-outline',
@@ -1335,12 +1494,12 @@ export function openTaskDetail({
   // und nicht im Kopf, der auffaelligsten Stelle der Ansicht (Antwort des
   // Maintainers). `mayClearDueHere` sagt, wann es den Eintrag gibt.
   if (mayClearDueHere(task, reminder, { canEdit })) {
-    actions.push(/** @type {any} */ ({
+    actions.push(({
       id: CLEAR_DUE_BUTTON_ID,
       label: t('tasks.clearDue'),
       variant: 'ghost',
       icon: 'calendar-x',
-      onClick: (/** @type {{button: any, close: Function}} */ { button, close }) => clearDueFromDetail(task, reminder, button, ctx, close),
+      onClick: ({ button, close }) => clearDueFromDetail(task, reminder, button, ctx, close),
     }));
   }
 
@@ -1366,13 +1525,13 @@ export function openTaskDetail({
   // Die Schliessfunktion DIESER Ansicht (Sheet oder Spalte). Die Fusszeile
   // reicht sie nur an `onClick`; das Personenmenue daneben ist ein Popover,
   // dessen Eintraege spaeter kommen - der Ausloeser merkt sie sich deshalb.
-  let viewClose = closeDetailView;
+  let viewClose: DetailClose = closeDetailView;
   const doers = doerChoices(task, ctx, archived);
   if (!isNavModuleReadOnly('tasks')) {
     // Der Primaerknopf (Erledigen/Wieder oeffnen) steht zuletzt, direkt vor
     // seinem Personenknopf: am Ende des Fusses, wo der Daumen liegt, und
     // Bearbeiten tritt sekundaer davor (withPrimaryEdit, `keepPrimary`).
-    [...statusActions].sort((a, b) => (a.variant === 'primary') - (b.variant === 'primary')).forEach((step) => {
+    [...statusActions].sort((a, b) => ((a.variant === 'primary') as unknown as number) - ((b.variant === 'primary') as unknown as number)).forEach((step) => {
       actions.push({
         id: step.id,
         label: t(step.labelKey),
@@ -1403,7 +1562,7 @@ export function openTaskDetail({
   // Eintrag mit Wort („Erledigt von ..."); die Personen gehen ueber dem
   // Mehr-Knopf auf.
   const overflowIds = [DOER_BUTTON_ID, 'task-detail-start', CLEAR_DUE_BUTTON_ID, 'task-detail-archive', 'task-detail-delete'];
-  if (actions.some((a) => overflowIds.includes(a.id))) {
+  if (actions.some((a) => overflowIds.includes(a.id!))) {
     actions.push({ id: MORE_BUTTON_ID, label: '', variant: 'ghost', icon: 'more-horizontal' });
   }
 
@@ -1444,11 +1603,11 @@ const MORE_BUTTON_ID = 'task-detail-more';
  * (verborgen) im Fuss, damit statusActionButtons() sie weiter mitsperrt und
  * btnLoading() seinen Knopf findet - ein Handler, eine Sperrlogik.
  */
-function wireDetailMoreMenu(task, overflowIds, pane = null) {
-  const root = pane ?? document;
-  const button = root.querySelector?.(`#${MORE_BUTTON_ID}`);
+function wireDetailMoreMenu(task: Pick<DetailTask, 'id' | 'title'>, overflowIds: string[], pane: FooterRoot | null = null) {
+  const root: FooterRoot = pane ?? document;
+  const button = root.querySelector?.<HTMLElement>(`#${MORE_BUTTON_ID}`);
   if (!button) return;
-  const targets = overflowIds.map((id) => root.querySelector?.(`#${id}`)).filter(Boolean);
+  const targets = overflowIds.map((id) => root.querySelector?.<HTMLButtonElement>(`#${id}`)).filter(Boolean) as HTMLButtonElement[];
   if (!targets.length) { button.remove(); return; }
   const label = t('common.moreActionsNamed', { name: task.title });
   const panelId = `task-detail-more-${task.id}`;
@@ -1475,7 +1634,7 @@ function wireDetailMoreMenu(task, overflowIds, pane = null) {
     item.setAttribute('role', 'menuitem');
     const icon = document.createElement('i');
     icon.dataset.lucide = doer ? 'user-round-check'
-      : target.querySelector('[data-lucide]')?.dataset.lucide
+      : target.querySelector<HTMLElement>('[data-lucide]')?.dataset.lucide
         ?? target.querySelector('svg[data-lucide]')?.getAttribute('data-lucide') ?? 'circle';
     icon.className = 'icon-md';
     icon.setAttribute('aria-hidden', 'true');
@@ -1491,13 +1650,13 @@ function wireDetailMoreMenu(task, overflowIds, pane = null) {
       // ginge das Menue in der Fensterecke auf. Es steht ueber dem Mehr-Knopf,
       // an seiner Anfangskante, wo der Finger gerade war.
       const rect = button.getBoundingClientRect?.();
-      const people = document.getElementById?.(target.getAttribute('popovertarget'));
-      showPopoverMenuAt(people, rect ? { x: rect.left, y: rect.top - 4, above: true } : undefined);
+      const people = document.getElementById?.(target.getAttribute('popovertarget')!);
+      showPopoverMenuAt(people!, rect ? { x: rect.left, y: rect.top - 4, above: true } : undefined);
     });
     panel.appendChild(item);
   }
   button.after(panel);
-  installPopoverMenus(button.parentElement);
+  installPopoverMenus(button.parentElement!);
   if (window.lucide) window.lucide.createIcons({ el: panel });
 }
 
@@ -1515,16 +1674,16 @@ function wireDetailMoreMenu(task, overflowIds, pane = null) {
  */
 const DOER_BUTTON_ID = 'task-detail-done-by';
 
-function doerChoices(task, ctx, archived) {
+function doerChoices(task: Pick<DetailTask, 'status'>, ctx: Pick<TaskDetailContext, 'users'>, archived: boolean): TaskPerson[] {
   if (archived || task.status === 'done') return [];
   if (isNavModuleReadOnly('tasks')) return [];
   const members = (ctx.users ?? []).filter((u) => u && u.id != null);
   return members.length >= 2 ? members : [];
 }
 
-function wireDetailDoerMenu(task, doers, ctx, close, pane = null) {
-  const root = pane ?? document;
-  const button = root.querySelector?.(`#${DOER_BUTTON_ID}`);
+function wireDetailDoerMenu(task: Pick<DetailTask, 'id' | 'title'>, doers: TaskPerson[], ctx: WriteContext, close: DetailClose, pane: FooterRoot | null = null) {
+  const root: FooterRoot = pane ?? document;
+  const button = root.querySelector?.<HTMLButtonElement>(`#${DOER_BUTTON_ID}`);
   if (!button) return;
   const label = t('tasks.doneByPick', { title: task.title });
   const panelId = `task-detail-doer-${task.id}`;
@@ -1558,7 +1717,7 @@ function wireDetailDoerMenu(task, doers, ctx, close, pane = null) {
     panel.appendChild(item);
   }
   button.after(panel);
-  installPopoverMenus(button.parentElement);
+  installPopoverMenus(button.parentElement!);
   if (window.lucide) window.lucide.createIcons({ el: panel });
 }
 
@@ -1566,8 +1725,8 @@ function wireDetailDoerMenu(task, doers, ctx, close, pane = null) {
 // dieselbe Frist wie die Quittungen der Liste.
 const SERIES_TOAST_MS = 5000;
 
-async function completeFor(task, person, button, ctx, close) {
-  const stop = btnLoading(button);
+async function completeFor(task: WritableTask, person: TaskPerson, button: LoadingButton, ctx: WriteContext, close: DetailClose) {
+  const stop = btnLoading(button as HTMLButtonElement);
   const siblings = statusActionButtons().filter((el) => el !== button);
   siblings.forEach((el) => { el.disabled = true; });
   let response;
@@ -1584,8 +1743,8 @@ async function completeFor(task, person, button, ctx, close) {
   // wann es weitergeht (#1603).
   const name = person.display_name ?? '';
   const seriesText = seriesDoneText(response, { name });
-  if (seriesText) window.yuvomi.showToast(seriesText, 'default', SERIES_TOAST_MS);
-  else window.yuvomi.showToast(t('tasks.doneByToast', { name }));
+  if (seriesText) window.yuvomi!.showToast(seriesText, 'default', SERIES_TOAST_MS);
+  else window.yuvomi!.showToast(t('tasks.doneByToast', { name }));
   await afterConfirmedWrite(ctx, close);
 }
 
@@ -1615,17 +1774,17 @@ async function completeFor(task, person, button, ctx, close) {
  */
 const STATUS_ACTION_IDS = Object.values(STATUS_ACTIONS).flat().map((step) => step.id);
 
-function statusActionButtons() {
+function statusActionButtons(): HTMLButtonElement[] {
   // Die Personenwahl (R9 M1) ist ein dritter Weg nach „erledigt" und wird
   // mitgesperrt, solange ein anderer laeuft.
   return [...new Set([...STATUS_ACTION_IDS, DOER_BUTTON_ID])]
     .map((id) => document.getElementById(id))
-    .filter(Boolean);
+    .filter(Boolean) as HTMLButtonElement[];
 }
 
-async function advanceTaskStatus(task, status, button, ctx, close = closeDetailView) {
+async function advanceTaskStatus(task: WritableTask, status: string, button: LoadingButton, ctx: WriteContext, close: DetailClose = closeDetailView) {
   const previous = task.status;
-  const stop = btnLoading(button);
+  const stop = btnLoading(button as HTMLButtonElement);
   // Die Geschwister werden nur gesperrt, nicht in den Ladezustand versetzt: der
   // Spinner gehoert an den Knopf, den jemand gedrueckt hat.
   const siblings = statusActionButtons().filter((el) => el !== button);
@@ -1648,7 +1807,7 @@ async function advanceTaskStatus(task, status, button, ctx, close = closeDetailV
   // diese. Ohne Serie bleibt es still wie bisher - der Knopf selbst und die
   // verschwindende Zeile sind dort die Quittung.
   const seriesText = status === 'done' ? seriesDoneText(response, { title: task.title }) : null;
-  if (seriesText) window.yuvomi.showToast(seriesText, 'default', SERIES_TOAST_MS);
+  if (seriesText) window.yuvomi!.showToast(seriesText, 'default', SERIES_TOAST_MS);
   await afterConfirmedWrite(ctx, close);
 }
 
@@ -1658,8 +1817,8 @@ async function advanceTaskStatus(task, status, button, ctx, close = closeDetailV
  * gestellt), hat die Ansicht nichts mehr zu zeigen - sie geht zu, und die
  * Umgebung kommt frisch, wie nach einem Erfolg.
  */
-async function sayWriteFailed(err, ctx, close) {
-  window.yuvomi.showToast(errorSentence(err), 'danger');
+async function sayWriteFailed(err: unknown, ctx: WriteContext, close: DetailClose) {
+  window.yuvomi!.showToast(errorSentence(err), 'danger');
   if (isAlreadyDeleted(err, 'tasks_task_not_found')) await afterConfirmedWrite(ctx, close);
 }
 
@@ -1674,7 +1833,7 @@ async function sayWriteFailed(err, ctx, close) {
  * Folgeinstanz verworfen. Hier bleibt der neue Stand, die alten Aktionen
  * bleiben gesperrt, und die Umgebung zeichnet neu (`onStale`).
  */
-async function afterConfirmedWrite(ctx, close) {
+async function afterConfirmedWrite(ctx: WriteContext, close: DetailClose) {
   try {
     // Der Stand steht bereits beim Server - eine Verwerfen-Frage danach böte
     // an, etwas rückgängig zu machen, was gar nicht mehr aussteht (#625).
@@ -1689,7 +1848,7 @@ async function afterConfirmedWrite(ctx, close) {
     // Zusammenhang; dort fuehrt die Umgebung ihn selbst.
     if (!ctx.inPane) refocusAfterRender();
   } catch {
-    window.yuvomi.showToast(t('tasks.listLoadError'), 'danger');
+    window.yuvomi!.showToast(t('tasks.listLoadError'), 'danger');
     ctx.onStale?.();
   }
 }
@@ -1699,8 +1858,8 @@ async function afterConfirmedWrite(ctx, close) {
  * die Ansicht danach: die Aufgabe wechselt die Liste, und ein Panel, das über
  * einem verschwundenen Eintrag stehen bleibt, hat nichts mehr zu zeigen.
  */
-async function toggleTaskArchive(task, button, ctx, close = closeDetailView) {
-  const stop = btnLoading(button);
+async function toggleTaskArchive(task: WritableTask, button: LoadingButton, ctx: WriteContext, close: DetailClose = closeDetailView) {
+  const stop = btnLoading(button as HTMLButtonElement);
   const archived = isArchived(task);
   try {
     await setTaskArchived(task.id, !archived);
@@ -1710,7 +1869,7 @@ async function toggleTaskArchive(task, button, ctx, close = closeDetailView) {
     return;
   }
   task.archived_at = archived ? null : new Date().toISOString();
-  window.yuvomi.showToast(archived ? t('tasks.unarchivedToast') : t('tasks.archivedToast'), 'success');
+  window.yuvomi!.showToast(archived ? t('tasks.unarchivedToast') : t('tasks.archivedToast'), 'success');
   // Derselbe Grund wie beim Status: ein gescheitertes Nachladen gibt den
   // Ablage-Knopf nicht frei - er zeigte den alten Stand und schaltete zurueck.
   await afterConfirmedWrite(ctx, close);
@@ -1724,7 +1883,7 @@ async function toggleTaskArchive(task, button, ctx, close = closeDetailView) {
  * eine Historie an jeder davon wäre Ladearbeit für eine Zeile, die man erst
  * beim Öffnen sieht.
  */
-function seriesHistoryNode(task) {
+function seriesHistoryNode(task: DetailTask) {
   // Ohne eigene Ueberschrift: die Detailzeile traegt ihr Label schon, und eine
   // zweite daneben saehe aus wie ein zweiter Abschnitt.
   const list = document.createElement('div');
@@ -1734,8 +1893,8 @@ function seriesHistoryNode(task) {
   placeholder.textContent = t('common.loading');
   list.appendChild(placeholder);
 
-  api.get(`/tasks/${task.id}/completions?limit=10`).then((res) => {
-    const entries = res.data ?? [];
+  api.get(`/tasks/${task.id}/completions?limit=10`).then((res: { data?: TaskCompletion[] }) => {
+    const entries: TaskCompletion[] = res.data ?? [];
     list.replaceChildren();
     if (!entries.length) {
       const none = document.createElement('p');

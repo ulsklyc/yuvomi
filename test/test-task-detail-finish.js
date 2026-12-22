@@ -12,7 +12,7 @@
  *        wie davor, also wirkte der Tipp verschluckt (#1251).
  *
  * WARUM ALS VERHALTENSTEST UND NICHT ALS TEXTGUARD. `test:detail-view` liest
- * task-detail.js als Quelltext und haelt fest, dass die Ansicht ueberhaupt
+ * task-detail.ts als Quelltext und haelt fest, dass die Ansicht ueberhaupt
  * Statusknoepfe baut - genau deshalb sah sie den Fehler nicht: die Knoepfe gab
  * es, sie standen nur nie gleichzeitig zur Verfuegung. Gemessen wird hier
  * deshalb, was bei einem GEGEBENEN Status herauskommt. Der Loader-Stub von
@@ -43,7 +43,7 @@ globalThis.document.documentElement.classList = {
   toggle() {}, add() {}, remove() {}, contains() { return false; },
 };
 
-const { openTaskDetail, __test: detailTest } = await import('../public/components/task-detail.js');
+const { openTaskDetail, __test: detailTest } = await import('../public/components/task-detail.ts');
 
 const BASIS = { id: 7, title: 'Tisch decken', visibility: 'all', created_by: 2, subtasks: [] };
 
