@@ -106,6 +106,23 @@ test('the sidebar has the one shared search field and lists every sheet while it
   assert.equal(state.statusRole, 'status', 'the count line is a live region');
 });
 
+test('the sidebar and the root list name every sheet alike, each with a line of its own in the list', async () => {
+  await settings.draw(SHEET, { waitFor: NAV });
+  const sidebar = await settings.page.$$eval(`${NAV} .settings-shell__navigation-group a`, (links) =>
+    links.map((a) => ({ href: a.getAttribute('href'), name: (a.textContent ?? '').replace(/\s+/g, ' ').trim() })));
+  assert.deepEqual(sidebar.find((link) => link.href === SHEET), { href: SHEET, name: 'Darstellung' });
+  assert.ok(sidebar.every((link) => link.name), `a sheet without a name: ${JSON.stringify(sidebar.filter((link) => !link.name))}`);
+
+  await phone.draw('/settings', { waitFor: '.settings-overview' });
+  const rows = await phone.page.$$eval('.settings-overview__section:not([hidden]) .settings-overview__row', (links) => links.map((a) => ({
+    href: a.getAttribute('href'),
+    name: (a.querySelector('.settings-overview__row-title')?.textContent ?? '').trim(),
+    line: (a.querySelector('.settings-overview__row-description')?.textContent ?? '').trim(),
+  })));
+  assert.deepEqual(rows.map(({ href, name }) => ({ href, name })), sidebar, 'the same sheets by the same names, in the same order');
+  assert.ok(rows.every((row) => row.line), `a sheet without a line: ${JSON.stringify(rows.filter((row) => !row.line))}`);
+});
+
 test('searching the sidebar finds an option by its own name and puts it first, with a count in the live region', async () => {
   await settings.draw(SHEET, { waitFor: NAV });
   await searchSidebar('Zeitzone');
