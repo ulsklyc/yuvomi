@@ -119,6 +119,8 @@ test('the detector tells the filters apart', () => {
   assert.deepEqual(kinds("const js = (f) => f.endsWith('.js');"), [], 'no listing near');
 });
 
+const escapeRe = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /** A directory under public/ that holds no source code. */
 const NO_CODE = /styles|locales|icons|vendor|fonts|images|widgets/;
 
@@ -135,7 +137,7 @@ export function ownListings(source) {
   for (const m of code.matchAll(/\b(?:readdir(?:Sync)?|globSync)\(\s*([^;{]*)/g)) {
     let names = m[1];
     const ident = /^([A-Za-z_$][\w$]*)/.exec(names)?.[1];
-    const decl = ident && [...code.slice(0, m.index).matchAll(new RegExp(`(?:const|let|var)\\s+${ident.replace(/\$/g, '\\$')}\\s*=\\s*([^;\\n]*)`, 'g'))].at(-1)?.[1];
+    const decl = ident && [...code.slice(0, m.index).matchAll(new RegExp(`(?:const|let|var)\\s+${escapeRe(ident)}\\s*=\\s*([^;\\n]*)`, 'g'))].at(-1)?.[1];
     if (decl) names = `${names} ${decl}`;
     if (/['"`/]public\b|\bPUBLIC(?:_DIR)?\b/.test(names) && !NO_CODE.test(names)) lines.push(code.slice(0, m.index).split('\n').length);
   }
@@ -150,7 +152,7 @@ export function ownListings(source) {
 export function swallowedReads(source) {
   /** @type {number[]} */
   const lines = [];
-  for (const m of source.matchAll(/\btry\s*\{((?:[^{}]|\{[^{}]*\}|\$\{[^{}]*\})*)\}\s*catch\s*(?:\([^)]*\))?\s*\{([^{}]*)\}/g)) {
+  for (const m of source.matchAll(/\btry\s*\{((?:[^{}]|\{[^{}]*\})*)\}\s*catch\s*(?:\([^)]*\))?\s*\{([^{}]*)\}/g)) {
     const [, body, answer] = m;
     if (!/\b(?:read|readFileSync|readFile|pageSource|readAppSource)\(/.test(body) || !/public|pageSource|\.file\b/.test(body)) continue;
     if (/\bthrow\b|assert|push\(/.test(answer)) continue;
@@ -163,10 +165,12 @@ test('the detectors for own listings and swallowed reads', () => {
   const at = (/** @type {string[]} */ ...l) => ownListings(l.join('\n'));
   assert.deepEqual(at("for (const f of readdirSync(new URL('../public/components/', import.meta.url))) {}"), [1]);
   assert.deepEqual(at("const dir = join(ROOT, 'public', 'utils');", 'readdirSync(dir).map(read);'), [2]);
+  assert.deepEqual(at("const $dir$ = join(ROOT, 'public', 'utils');", 'readdirSync($dir$).map(read);'), [2]);
   assert.deepEqual(at("readdirSync(new URL('../public/styles/', import.meta.url))", "readdirSync('../server/routes')", "// readdirSync('../public/utils/')"), []);
   const swallow = (/** @type {string} */ s) => swallowedReads(s).length;
   assert.equal(swallow("try { src = readFileSync(new URL('../public/pages/a.js', b), 'utf8'); } catch { continue; }"), 1);
   assert.equal(swallow('try { return pageSource(`${name}`); } catch { return []; }'), 1);
+  assert.equal(swallow(`try { ${'${}'.repeat(5000)}`), 0, 'many holes and no end: linear, not exponential');
   assert.equal(swallow("try { src = read('../public/a.js'); } catch (err) { throw new Error(`gone: ${err}`); }"), 0);
   assert.equal(swallow("try { readFileSync(tmp); } catch { /* not there yet */ }"), 0);
 });
