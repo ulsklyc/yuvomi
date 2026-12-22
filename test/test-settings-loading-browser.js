@@ -490,7 +490,7 @@ test('the sheet of an extension module draws each of its sections once, with wha
   // As a module brings it: a script below its assets, two scopes, no description.
   const ENTRY = '/api/v1/modules/assets/frame-test/settings.js';
   const PATH = '/settings/modules/ext/frame-test';
-  const register = (/** @type {unknown[]} */ modules) => settings.page.evaluate(`import('/settings/registry.js').then((registry) => registry.setExtensionSettingsModules(${JSON.stringify(modules)}))`);
+  const register = (/** @type {unknown[]} */ modules) => settings.page.evaluate(async (path, own) => { (await import(path)).setExtensionSettingsModules(own); }, '/settings/registry.js', modules);
   settings.components.stubScript(ENTRY, `export async function render(container, { section, user, query }) {
     const line = document.createElement('p');
     line.dataset.told = JSON.stringify({ section, role: user.role, source: query.get('source') });
