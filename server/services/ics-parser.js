@@ -26,14 +26,73 @@ function unescapeICSText(str) {
 }
 
 /**
+ * A calendar from outside asks for more than one run may hold. The whole run is
+ * refused, never cut short: the missing events would look deleted.
+ */
+class IcsLimitError extends Error {
+  /** @param {'entries' | 'occurrences' | 'steps' | 'text'} what @param {number} limit */
+  constructor(what, limit) {
+    super({
+      entries: `The calendar holds more than ${limit} entries.`,
+      occurrences: `The calendar expands to more than ${limit} occurrences.`,
+      steps: `The calendar needs more than ${limit} steps to expand its series.`,
+      text: `The calendar expands to more than ${limit} characters of text.`,
+    }[what]);
+    this.name = 'IcsLimitError';
+    this.what = what;
+    this.limit = limit;
+  }
+}
+
+// What one run over a foreign calendar may take, sized for a server with 1 GB
+// of memory. A few bytes of RRULE stand for hundreds of occurrences, so the size
+// of the text says nothing about the size of the result.
+//   entries      VEVENTs, and EXDATE values on top, each up to this number. A
+//                busy household writes about 1000 events a year.
+//   occurrences  what the series of the calendar become within the window, all
+//                together. 50000 are 640 weekly series over the 18 months of a
+//                subscription, or 91 daily ones.
+//   steps        dates looked at on the way there: a series that started long
+//                ago walks from its first day. 260 weekly series, ten years old
+//                each, take about 150000.
+//   text         characters over all occurrences: each one is stored with title,
+//                description and place of its own.
+const MAX_ICS_ENTRIES     = 25_000;
+const MAX_ICS_OCCURRENCES = 50_000;
+const MAX_ICS_STEPS       = 500_000;
+const MAX_ICS_TEXT        = 32 * 1024 * 1024;
+
+/**
+ * The allowance all series of one run share. `expandRRULE` draws from it before
+ * it builds an occurrence and throws IcsLimitError once it is used up.
+ */
+function createExpansionBudget() {
+  let steps = 0;
+  let occurrences = 0;
+  let text = 0;
+  return {
+    step() {
+      if (++steps > MAX_ICS_STEPS) throw new IcsLimitError('steps', MAX_ICS_STEPS);
+    },
+    /** @param {{ uid?: string|null, summary?: string|null, description?: string|null, location?: string|null }} vevent */
+    occurrence(vevent) {
+      if (++occurrences > MAX_ICS_OCCURRENCES) throw new IcsLimitError('occurrences', MAX_ICS_OCCURRENCES);
+      for (const part of [vevent.uid, vevent.summary, vevent.description, vevent.location]) text += part?.length ?? 0;
+      if (text > MAX_ICS_TEXT) throw new IcsLimitError('text', MAX_ICS_TEXT);
+    },
+  };
+}
+
+/**
  * The text of every `BEGIN:<name>` ... `END:<name>` component, from a BEGIN to
  * the next END. An unfinished block at the end is none. One pass: without a
  * further END the search stops, instead of looking for one from every BEGIN.
  * @param {string} text  unfolded
  * @param {'VEVENT'|'VTODO'} name
+ * @param {number} [max]  more components than this throw IcsLimitError
  * @returns {string[]}
  */
-function componentBlocks(text, name) {
+function componentBlocks(text, name, max = Infinity) {
   const begin = `BEGIN:${name}`;
   const end = `END:${name}`;
   const blocks = [];
@@ -42,6 +101,7 @@ function componentBlocks(text, name) {
     const from = at + begin.length;
     const to = text.indexOf(end, from);
     if (to === -1) break;
+    if (blocks.length >= max) throw new IcsLimitError('entries', max);
     blocks.push(text.slice(from, to));
     at = text.indexOf(begin, to + end.length);
   }
@@ -174,7 +234,7 @@ function propertyValue(block, prop) {
 
 /**
  * @param {string} ics
- * @param {{onSkip?: (info: {uid: string|null, reason: string, summary: string|null}) => void, allowMissingUid?: boolean}} [opts]
+ * @param {{onSkip?: (info: {uid: string|null, reason: string, summary: string|null}) => void, allowMissingUid?: boolean, maxEntries?: number}} [opts]
  *   `onSkip` meldet jeden VEVENT, den der Parser verwirft. Ohne den Haken war ein
  *   übersprungener Termin von einem nie gelieferten nicht zu unterscheiden: er
  *   fehlte einfach, und der Sync meldete Erfolg (#883).
@@ -186,11 +246,15 @@ function propertyValue(block, prop) {
  *   eine eigene deterministische Ersatz-Identität zu bilden - dieser Parser
  *   tut das bewusst nicht, weil eine sinnvolle Ersatz-Identität vom Label
  *   abhängt, das erst der jeweilige Aufrufer kennt.
+ *   `maxEntries` begrenzt die VEVENTs und ebenso die EXDATE-Werte: darueber
+ *   wirft er IcsLimitError, bevor er den ersten VEVENT liest bzw. den naechsten
+ *   Wert ablegt.
  */
-function parseICS(ics, { onSkip, allowMissingUid = false } = {}) {
+function parseICS(ics, { onSkip, allowMissingUid = false, maxEntries = Infinity } = {}) {
+  let exceptionValues = 0;
   const unfolded = unfoldLines(ics);
   const events   = [];
-  for (const block of componentBlocks(unfolded, 'VEVENT')) {
+  for (const block of componentBlocks(unfolded, 'VEVENT', maxEntries)) {
     const get = (prop) => propertyValue(block, prop);
     const uid         = get('UID');
     const summary     = unescapeICSText(get('SUMMARY') || '(kein Titel)');
@@ -245,6 +309,7 @@ function parseICS(ics, { onSkip, allowMissingUid = false } = {}) {
       for (const rawVal of exMatch[2].split(',')) {
         const v = rawVal.trim();
         if (!v) continue;
+        if (++exceptionValues > maxEntries) throw new IcsLimitError('entries', maxEntries);
         const conv = formatICSDate(v, isDate, exTz);
         if (conv) {
           exdates.push(conv.slice(0, 10));
@@ -521,7 +586,11 @@ function applyDuration(dtstart, dur, allDay) {
   return base.toISOString().replace('.000Z', 'Z');
 }
 
-function expandRRULE(vevent, windowStart, windowEnd) {
+/**
+ * @param {any} vevent @param {string} windowStart @param {string} windowEnd
+ * @param {ReturnType<typeof createExpansionBudget>} [budget]  one for ALL series of a run
+ */
+function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBudget()) {
   if (!vevent.rrule) return [];
   const results    = [];
   const startDate  = vevent.dtstart.slice(0, 10);
@@ -586,6 +655,7 @@ function expandRRULE(vevent, windowStart, windowEnd) {
   let occurrence = 0;
   while (current <= windowEnd && iterations < MAX_ITER) {
     iterations++;
+    budget.step();
 
     // BYDAY-FILTER VOR DEM ZAEHLEN, EXDATE DANACH (RFC 5545, #513). Ein Tag
     // ausserhalb des Musters ist gar kein Vorkommen der Serie und darf nicht
@@ -615,6 +685,7 @@ function expandRRULE(vevent, windowStart, windowEnd) {
       ? (occStartAt ?? (tzAware ? localToUTCOccurrence(`${current}T${wall.time}`, vevent.tzid) : current + timeSuffix))
       : null;
     if (occStart !== null && !(exactKeys.size && exactKeys.has(instantKey(occStart)))) {
+      budget.occurrence(vevent);
       let occEnd = null;
       if (durationMs !== null) {
         if (vevent.allDay) {
@@ -662,4 +733,4 @@ function providerStatusOf(ev) {
   return s === 'TENTATIVE' || s === 'CONFIRMED' || s === 'CANCELLED' ? s : null;
 }
 
-export { providerStatusOf, unfoldLines, unescapeICSText, parseICS, parseVTODO, parseCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN, formatICSDate, tzLocalToUTC, applyDuration, expandRRULE, normalizeRecurrenceOverrides };
+export { IcsLimitError, MAX_ICS_ENTRIES, createExpansionBudget, providerStatusOf, unfoldLines, unescapeICSText, parseICS, parseVTODO, parseCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN, formatICSDate, tzLocalToUTC, applyDuration, expandRRULE, normalizeRecurrenceOverrides };

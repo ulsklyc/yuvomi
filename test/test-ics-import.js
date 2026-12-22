@@ -356,3 +356,11 @@ test('#513: COUNT counts excluded occurrences (EXDATE does not shift the limit)'
 });
 
 test.after(() => server.close());
+
+test('importToLocal: more entries than one run takes are refused before anything is stored', async () => {
+  const count = () => db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+  const before = count();
+  const ics = Array.from({ length: 25_001 }, (_, i) => `BEGIN:VEVENT\nUID:many-${i}\nDTSTART;VALUE=DATE:20260301\nEND:VEVENT\n`).join('');
+  await assert.rejects(importToLocal(db, uid, /** @type {any} */ ({ ics })), { code: 'calendar_ics_too_many_events', message: /more than 25000 entries/ });
+  assert.equal(count(), before);
+});

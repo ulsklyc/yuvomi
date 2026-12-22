@@ -1,5 +1,6 @@
 import { openSchemaDb } from './helpers/schema-db.js';
 import http from 'node:http';
+import { shiftDateKey, todayKey } from '../server/utils/timezone.js';
 import { normalizeUrl, checkSSRF, isPrivateNetworkAllowed, fetchAndParse } from '../server/services/ics-subscription.js';
 
 let passed = 0, failed = 0;
@@ -416,6 +417,65 @@ await (async () => {
         `ETag blieb: ${JSON.stringify(r)}`);
     });
 
+    // One run over a feed has an allowance, shared by all its series. Above it
+    // the whole run is refused: cutting it short would show the missing events as
+    // deleted. The numbers stay small enough that the old code only gets slow.
+    {
+      const day = (/** @type {number} */ offset) => shiftDateKey(todayKey(syncDb), offset).replaceAll('-', '');
+      const feed = (/** @type {string[]} */ events) => ['BEGIN:VCALENDAR', ...events, 'END:VCALENDAR'].join('\r\n');
+      const event = (/** @type {string} */ uid, /** @type {string} */ start, rule = '') => `BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:${uid}\r\nDTSTART;VALUE=DATE:${start}\r\n${rule ? `RRULE:${rule}\r\n` : ''}END:VEVENT`;
+      const list = (/** @type {number} */ n, /** @type {(i: number) => string} */ make) => Array.from({ length: n }, (_, i) => make(i));
+      const bodies = { limited: feed([event('stays', day(1)), event('stays-too', day(2))]), beside: feed([event('beside', day(3))]) };
+      const feeds = http.createServer((req, res) => {
+        res.writeHead(200, { 'Content-Type': 'text/calendar' });
+        res.end(req.url?.includes('beside') ? bodies.beside : bodies.limited);
+      });
+      await new Promise((r) => { feeds.listen(0, '127.0.0.1', () => r(undefined)); });
+      const feedPort = /** @type {import('node:net').AddressInfo} */ (feeds.address()).port;
+      const subscribe = (/** @type {string} */ name) => Number(syncDb.prepare("INSERT INTO ics_subscriptions (name, url, color, created_by) VALUES (?, ?, '#123456', 1)")
+        .run(name, `http://127.0.0.1:${feedPort}/${name}.ics`).lastInsertRowid);
+      const titles = (/** @type {number} */ id) => syncDb.prepare('SELECT title FROM calendar_events WHERE subscription_id = ? ORDER BY title LIMIT 5').all(id).map((/** @type {any} */ r) => r.title).join();
+      const refusal = async (/** @type {number} */ id) => {
+        try { await sync(id, { rethrowFetch: true }); return null; } catch (err) { return /** @type {any} */ (err); }
+      };
+      const limited = subscribe('limited');
+      try {
+        await sync(limited);
+        await atest('Limit: a feed whose series become too many occurrences is refused as a whole, and its events stay', async () => {
+          assert(titles(limited) === 'stays,stays-too', titles(limited));
+          bodies.limited = feed(list(100, (i) => event(`daily-${i}`, day(-170), 'FREQ=DAILY')));
+          const refused = await refusal(limited);
+          assert(refused?.code === 'calendar_ics_too_many_events' && /more than 50000 occurrences/.test(refused.message), String(refused));
+          assert(titles(limited) === 'stays,stays-too', `the former state is gone: ${titles(limited)}`);
+        });
+        await atest('Limit: the run over all subscriptions goes on with the next one', async () => {
+          const beside = subscribe('beside');
+          await sync();
+          assert(titles(beside) === 'beside', titles(beside));
+          assert(titles(limited) === 'stays,stays-too', titles(limited));
+        });
+        await atest('Limit: too many entries are refused as well', async () => {
+          bodies.limited = feed(list(25_001, (i) => event(`e${i}`, day(1))));
+          const refused = await refusal(limited);
+          assert(refused?.code === 'calendar_ics_too_many_events' && /more than 25000 entries/.test(refused.message), String(refused));
+          assert(titles(limited) === 'stays,stays-too', titles(limited));
+        });
+        await atest('Limit: a large real feed passes - 300 weekly series, five years old, and 3000 single events', async () => {
+          bodies.limited = feed([
+            ...list(300, (i) => event(`week-${i}`, day(-5 * 365 + (i % 7)), 'FREQ=WEEKLY')),
+            ...list(3000, (i) => event(`single-${i}`, day((i % 500) - 150))),
+          ]);
+          const refused = await refusal(limited);
+          assert(refused === null, String(refused));
+          const n = syncDb.prepare('SELECT COUNT(*) AS n FROM calendar_events WHERE subscription_id = ?').get(limited).n;
+          assert(n > 3000 + 300 * 75 && n < 3000 + 300 * 80, `${n} events`);
+        });
+      } finally {
+        syncDb.prepare('DELETE FROM ics_subscriptions').run();
+        await new Promise((r) => { feeds.close(() => r(undefined)); });
+      }
+    }
+
     // #2566: ein Feed, der nicht ausliefert, galt beim Anlegen und beim
     // Aktualisieren-Knopf als Erfolg - syncOne() schluckte den Abruffehler.
     // Wer wartet, erfaehrt ihn jetzt; der Scheduler bleibt still.
@@ -520,6 +580,18 @@ await (async () => {
           const json = await res.json();
           assert(res.status === 200 && json.data?.id === liveId && Array.isArray(json.data?.default_assignee_user_ids),
             `Antwort: ${res.status} ${JSON.stringify(json)}`);
+        });
+        await atest('POST /subscriptions/:id/sync: a feed that has grown over the limit answers 400 with its reason, and the events stay', async () => {
+          const stored = () => JSON.stringify(syncDb.prepare('SELECT id, title FROM calendar_events WHERE subscription_id = ? ORDER BY id').all(liveId));
+          const [former, before] = [body, stored()];
+          assert(before !== '[]', 'the subscription has no events to keep');
+          body = Array.from({ length: 25_001 }, (_, i) => `BEGIN:VEVENT\r\nUID:g${i}\r\nDTSTART;VALUE=DATE:20260301\r\nEND:VEVENT\r\n`).join('');
+          try {
+            const res = await fetch(`${base}/subscriptions/${liveId}/sync`, { method: 'POST' });
+            const json = await res.json();
+            assert(res.status === 400 && json.reason === 'calendar_ics_too_many_events' && !('params' in json), `${res.status} ${JSON.stringify(json)}`);
+            assert(stored() === before, stored());
+          } finally { body = former; }
         });
         await atest('DELETE /subscriptions/:id: 204 und das Abo ist weg', async () => {
           const res = await fetch(`${base}/subscriptions/${liveId}`, { method: 'DELETE' });

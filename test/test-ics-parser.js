@@ -1,6 +1,8 @@
 import { unfoldLines, unescapeICSText, parseICS, parseVTODO, expandRRULE, tzLocalToUTC } from '../server/services/ics-parser.js';
 import { resolveIcalColor } from '../server/utils/ical-color.js';
 import { countSteps } from './regex-steps.js';
+import { countOccurrences } from './occurrence-count.js';
+import * as icsParser from '../server/services/ics-parser.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -461,6 +463,43 @@ test('many RELATED-TO children keep their order, each once', () => {
   const [todo] = parseVTODO('BEGIN:VTODO\nUID:p\nRELATED-TO;RELTYPE=CHILD:a\nRELATED-TO;RELTYPE=CHILD:b\nRELATED-TO;RELTYPE=CHILD:a\nEND:VTODO');
   assert(todo.childUids.join() === 'a,b', todo.childUids.join());
 });
+
+// --- What one run over a foreign calendar may take ------------------------
+{
+  const series = (/** @type {Record<string, any>} */ extra = {}) => ({ uid: 'a', summary: 's', description: null, location: null, allDay: true, dtstart: '2026-01-01', dtend: null, rrule: 'RRULE:FREQ=DAILY', exdates: [], ...extra });
+  const limit = (/** @type {() => unknown} */ fn) => { try { fn(); return 'accepted'; } catch (err) { const e = /** @type {any} */ (err); return `${e.what} ${e.limit}`; } };
+
+  test('limit: all series of a run share one allowance, and it ends the run while it expands', () => {
+    const budget = icsParser.createExpansionBudget?.();
+    const run = countOccurrences(() => { for (let i = 0; i < 100; i++) expandRRULE(series(), '2026-01-01', '2027-06-30', budget); });
+    assert(run.built === 50_000, `${run.built} occurrences built`);
+    assert(run.error?.what === 'occurrences' && run.error.limit === 50_000, String(run.error));
+  });
+
+  test('limit: dates looked at count too, when a series yields nothing in the window', () => {
+    const budget = icsParser.createExpansionBudget?.();
+    const old = series({ dtstart: '2000-01-01' });
+    const run = countOccurrences(() => { for (let i = 0; i < 334; i++) expandRRULE(old, '2026-01-01', '2027-06-30', budget); });
+    assert(run.built === 0, `${run.built}`);
+    assert(run.error?.what === 'steps' && run.error.limit === 500_000, String(run.error));
+  });
+
+  test('limit: the text of all occurrences together', () => {
+    const budget = icsParser.createExpansionBudget?.();
+    const run = countOccurrences(() => expandRRULE(series({ description: 'x'.repeat(100_000) }), '2026-01-01', '2027-06-30', budget));
+    assert(run.error?.what === 'text', String(run.error));
+    assert(run.built <= 336, `${run.built} occurrences built`);
+  });
+
+  test('limit: entries and EXDATE values, each up to the number', () => {
+    const event = (/** @type {string} */ body) => `BEGIN:VEVENT\nUID:a\nDTSTART;VALUE=DATE:20260101\n${body}END:VEVENT\n`;
+    const read = (/** @type {string} */ ics, /** @type {number | undefined} */ maxEntries) => limit(() => parseICS(ics, { maxEntries }));
+    assert(read(event('').repeat(3), 3) === 'accepted', '3 of 3');
+    assert(read(event('').repeat(4), 3) === 'entries 3', '4 of 3');
+    assert(read(event('EXDATE;VALUE=DATE:20260102,20260103\n').repeat(2), 3) === 'entries 3', 'EXDATE values over two events');
+    assert(read(event('').repeat(4), undefined) === 'accepted', 'without a number there is no limit');
+  });
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

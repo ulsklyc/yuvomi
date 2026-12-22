@@ -3712,6 +3712,7 @@
         "icsErrorPrivateAddress": "Nasa pribadong network ang address na ito at hindi kinukuha para sa seguridad. Gumamit ng address na naaabot ng publiko.",
         "icsErrorHttpStatus": "Walang ibinigay na kalendaryo ang address (sagot {{status}}). Tingnan ang address o subukan muli mamaya.",
         "icsErrorTooLarge": "Mas malaki sa {{limit_mb}} MB ang kalendaryo sa address na ito at hindi ito makukuha.",
+        "icsErrorTooManyEvents": "Masyadong maraming kaganapan o pag-uulit ang kalendaryo at hindi ito ii-import.",
         "backupRestoreErrorFileEmpty": "Walang laman ang napiling file. Piliin ang backup file na na-download ng Yuvomi. Walang binago rito.",
         "backupRestoreErrorNotYuvomi": "Database ang file, pero hindi galing sa Yuvomi. Pumili ng backup file na na-download ng Yuvomi. Walang binago rito.",
         "backupRestoreErrorNewerVersion": "Galing ang backup na ito sa mas bagong bersyon ng Yuvomi. I-update muna ang Yuvomi, saka ito i-restore. Walang binago rito.",
