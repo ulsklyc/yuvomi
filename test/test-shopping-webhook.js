@@ -16,6 +16,9 @@
  *        - der SSRF-Schutz greift wirklich: ein Ziel im eigenen Netz wird ohne
  *          NOTIFICATION_ALLOW_PRIVATE_NETWORK abgewiesen - gegen den echten
  *          Guard, nicht gegen einen eingesetzten Lookup
+ *        - ein erreichtes Ziel, das selbst mit 4xx/5xx antwortet, ist 502 mit
+ *          seinem eigenen Status in der Meldung, nicht demselben "nicht
+ *          erreichbar" wie ein echter Netzwerkfehler
  * Ausführen: npm run test:shopping-webhook
  */
 
@@ -36,7 +39,7 @@ register('./test-browser-loader.mjs', import.meta.url);
 
 const dbmod = await import('../server/db.js');
 const { CASE_MESSAGES } = await import('../public/utils/friendly-error.ts');
-const { default: shoppingRouter, __setWebhookTimeoutForTests } = await import('../server/routes/shopping/index.ts');
+const { default: shoppingRouter, __setWebhookTimeoutForTests, __test: shoppingInternals } = await import('../server/routes/shopping/index.ts');
 const { default: preferencesRouter } = await import('../server/routes/preferences.js');
 const { requireAuth } = await import('../server/auth.js');
 const { tokenAccessRequirement, tokenAllows } = await import('../server/scopes.js');
@@ -130,6 +133,13 @@ test.after(() => { server.close(); target.close(); tokenServer.close(); });
 
 const asAdmin  = { id: ADMIN,  role: 'admin' };
 const asMember = { id: MEMBER, role: 'member' };
+
+/** Die Versandschranke gilt je IP, und in dieser Suite kommen alle Faelle von derselben (test-shopping-send.js). */
+function resetSendLimiter() {
+  for (const key of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) {
+    try { shoppingInternals.sendListLimiter.resetKey(key); } catch { /* Schluessel unbekannt */ }
+  }
+}
 
 async function call(/** @type {any} */ method, /** @type {any} */ path, { as, body } = {}) {
   if (as) actor = as;
@@ -479,6 +489,49 @@ test('der Aufruf traegt ein Zeitlimit', async () => {
     __setWebhookTimeoutForTests();
     delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
     await new Promise((r) => slow.close(r));
+    await setUrl(targetUrl, asAdmin);
+  }
+});
+
+test('ein Ziel, das selbst mit 4xx/5xx antwortet, ist 502 mit seinem eigenen Status, nicht "nicht erreichbar"', async () => {
+  // Gegen ein echtes Ziel, das eine abgelehnte Nutzlast meldet (z.B. der
+  // Webhook-Dienst selbst lehnt den Request ab) statt gegen den Quelltext:
+  // `response.ok` ist hier false, obwohl das Ziel durchaus erreicht wurde -
+  // der Code ist 502 (der Versand ist fehlgeschlagen), aber die Meldung
+  // nennt den tatsaechlichen Status des Ziels statt eines generischen Satzes.
+  const rejecting = http.createServer((req, res) => { res.writeHead(403).end('forbidden'); });
+  await new Promise((resolve) => rejecting.listen(0, '127.0.0.1', () => resolve(undefined)));
+  const rejectingUrl = `http://127.0.0.1:${/** @type {any} */ (rejecting.address()).port}/hook`;
+  process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK = 'true';
+  resetSendLimiter();
+  try {
+    const listId = seedList('Ziel lehnt ab', [{ name: 'Brot' }]);
+    await setUrl(rejectingUrl, asAdmin);
+    const r = await call('POST', `/api/v1/shopping/${listId}/send-webhook`, { as: asMember, body: {} });
+    assert.equal(r.status, 502);
+    assert.match(r.body.error, /403/, 'die Meldung nennt den Status, mit dem das Ziel selbst geantwortet hat');
+  } finally {
+    delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    await new Promise((r) => rejecting.close(r));
+    await setUrl(targetUrl, asAdmin);
+  }
+});
+
+test('ein Ziel, das mit 500 antwortet, ist ebenso 502 mit seinem Status', async () => {
+  const erroring = http.createServer((req, res) => { res.writeHead(500).end('boom'); });
+  await new Promise((resolve) => erroring.listen(0, '127.0.0.1', () => resolve(undefined)));
+  const erroringUrl = `http://127.0.0.1:${/** @type {any} */ (erroring.address()).port}/hook`;
+  process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK = 'true';
+  resetSendLimiter();
+  try {
+    const listId = seedList('Ziel 500', [{ name: 'Brot' }]);
+    await setUrl(erroringUrl, asAdmin);
+    const r = await call('POST', `/api/v1/shopping/${listId}/send-webhook`, { as: asMember, body: {} });
+    assert.equal(r.status, 502);
+    assert.match(r.body.error, /500/);
+  } finally {
+    delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    await new Promise((r) => erroring.close(r));
     await setUrl(targetUrl, asAdmin);
   }
 });
