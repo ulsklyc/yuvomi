@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **The manifest declares a dark `theme_color`/`background_color` for browsers that support
+  it** (Refs #3291). Android currently still paints an installed app's status bar and
+  gesture-navigation area from the manifest's top-level `theme_color`/`background_color`
+  regardless of system dark mode, so #3291's light strip there stays for now; this adds the
+  top-level `color_scheme_dark` key (`#191816`, the same value as the dark `theme-color` meta
+  and `--_neutral-100`) for the browsers that do read it.
 - **The email settings no longer show an empty form when they cannot be read** (#3432). After a
   failed load, saving that form replaced the configured server, port and sender with defaults. The
   page now says why the load failed and offers a retry.

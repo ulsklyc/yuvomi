@@ -4348,7 +4348,7 @@
  "test/test-push.js\tTS7016": 1,
  "test/test-push.js\tTS7034": 8,
  "test/test-push.js\tTS7053": 2,
- "test/test-pwa-manifest.js\tTS18047": 1,
+ "test/test-pwa-manifest.js\tTS18047": 2,
  "test/test-pwa-manifest.js\tTS7006": 1,
  "test/test-qrcode.js\tTS2345": 2,
  "test/test-qrcode.js\tTS7005": 2,
