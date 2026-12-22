@@ -384,7 +384,7 @@ test('R17: der Kalenderkopf ist eingeklappt EINE Zeile, und was weicht, kommt im
   assert.match(branch, /getClientRects\(\)\.length === 0/,
     'und nur fuer das, was gerade nicht zu sehen ist - sonst stuende dieselbe Handlung zweimal da');
   assert.match(read('../public/utils/dock-fold.ts'), /btn\.disabled \|\| btn\.inert/, 'ein inerter Reset ("Heute" im laufenden Zeitraum) ist kein Eintrag');
-  assert.match(ux, /reserve \+ shorter/, 'die Reserve-Regel rechnet mit der AUSGEKLAPPTEN Hoehe, sonst pendelt eine knappe Liste');
+  assert.match(read('../public/utils/head-fold.ts'), /reserve \+ shorter/, 'die Reserve-Regel rechnet mit der AUSGEKLAPPTEN Hoehe, sonst pendelt eine knappe Liste');
 });
 
 test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt', () => {

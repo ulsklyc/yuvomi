@@ -2277,7 +2277,7 @@ test('jeder Enter-Handler eines Textfelds fragt isImeComposing', () => {
 test('R21 S7: angedockt gleitet die Leiste als Ganzes, nicht nur ihre Reiter', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../public/utils/collapsing-header.ts', import.meta.url), 'utf8');
-  const fn = src.slice(src.indexOf('const setDocked = (on) => {'), src.indexOf('const onModuleCollapse'));
+  const fn = src.slice(src.indexOf('const setDocked = '), src.indexOf('const onModuleCollapse'));
   assert.match(fn, /flipSnapshotElements\(\[tabs\]\)/, 'der Kasten der Leiste wird gehalten');
   assert.doesNotMatch(fn, /flipSnapshotElements\(\[\.\.\.tabs\.children\]\)/);
   assert.match(fn, /holdThenGlide\(before\)/);
