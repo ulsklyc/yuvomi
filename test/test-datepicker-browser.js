@@ -6,7 +6,7 @@
  *          "type in", Esc and a finished choice return the focus, the grid keys are bound once
  *          per popover, the month swap keeps the grid element, the time columns, the label of
  *          the inner field, and the clean-up of popover and document listeners.
- * Run: npm run test:datepicker-browser (in CI in the job of the fasting browser suite, by hand in test:document-guards; no build needed:
+ * Run: npm run test:datepicker-browser (in CI in the job renderer-browser, by hand in test:document-guards; no build needed:
  *      the raw public/ tree through serveTs()).
  */
 import { test, before, after } from 'node:test';
