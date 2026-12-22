@@ -9,6 +9,7 @@ import { todayKey } from '../../utils/timezone.js';
 import { createTransfer, transferPair, mirrorTransfer, transferIncomeCategory, TRANSFER_SAVING_CATEGORY, TRANSFER_SAVING_SUBCATEGORY } from '../../services/budget-transfers.js';
 import { budgetFilter, mayEdit, getBudgetMode, defaultCategory, validExpenseCategoryKeys, validateSubcategory, validateAccountRef, transferCurrenciesMatch, isArchivedBudgetAccount, transferAmountFitsCurrency, budgetAccountCurrency,
   RECURRENCE_INTERVAL_KEYS, MAX_INTERVAL_COUNT, freezeSeriesPast, materializeSeriesStart } from './helpers.js';
+import { deleteOpenOccurrences, keepDueDayOccupied } from './series-changes.js';
 
 const router = express.Router();
 
@@ -134,7 +135,10 @@ router.put('/transfers/:id', validateRequest(), (req, res) => {
     && (k === 'recurrence_interval' ? v[k] !== entry[k] : Number(v[k]) !== Number(entry[k])))) {
     return res.status(400).json({ error: 'Change the recurrence through the transfer series.', reason: 'transfer_series_required', code: 400 });
   }
-  withTx(db.get(), () => writeBooking(entry, v));
+  withTx(db.get(), () => {
+    keepDueDayOccupied(db.get(), entry, v.date);
+    writeBooking(entry, v);
+  });
   res.json({ data: response(load(entry.id)) });
 });
 router.put('/transfers/:id/series', validateRequest(), (req, res) => {
@@ -161,7 +165,7 @@ router.put('/transfers/:id/series', validateRequest(), (req, res) => {
     }
     if (anchor.date >= cutoff) writeBooking(anchor, v);
     if (gridChanged) {
-      db.get().prepare('DELETE FROM budget_entries WHERE recurrence_parent_id IN (?, ?) AND date >= ?').run(anchor.id, partner.id, cutoff);
+      for (const leg of [anchor, partner]) deleteOpenOccurrences(db.get(), leg, cutoff);
       db.get().prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id IN (?, ?)').run(cutoff, anchor.id, partner.id);
       if (anchor.date < cutoff && v.date >= cutoff) materializeSeriesStart(db.get(), anchor.id);
     } else {

@@ -28,7 +28,7 @@ import {
   requestLang, localizedSubcategory, localizedCategory,
   refusal, refusals, refuse,
 } from './helpers.js';
-import { hasOccurrences, restartSeries } from './series-changes.js';
+import { deleteOpenOccurrences, hasOccurrences, keepDueDayOccupied, restartSeries } from './series-changes.js';
 import { nonMemberMessage } from '../../services/household-members.js';
 import {
   expectedSubscriptionEntries, expectedSubscriptionTotals,
@@ -956,9 +956,7 @@ router.put('/:id/series', validateRequest(), (req, res) => {
     // aktualisiert statt ersetzt. Der Schnitt bleibt derselbe: was vor
     // heute liegt, ist gebucht und wird nicht mehr angefasst.
     if (rhythmChanged) {
-      db.get().prepare(`
-        DELETE FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?
-      `).run(parentId, cutoffDate);
+      deleteOpenOccurrences(db.get(), parent, cutoffDate);
       // Das neue Raster gilt ab heute, auch fuer den Monatsaufruf: davor
       // steht der Bestand auf dem alten (Schritt 0), und ein Vorkommen auf
       // dem neuen daneben waere eine zweite Buchung fuer denselben Zeitraum
@@ -1278,6 +1276,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     withTx(database, () => {
       if (endDateProvided && runningSeries) applySeriesEnd(database, id, vEndDate.value);
       if (gridChanged) freezeSeriesPast(database, id, cutoffDate);
+      keepDueDayOccupied(database, entry, date);
 
       database.prepare(`
         UPDATE budget_entries
@@ -1333,10 +1332,11 @@ router.put('/:id', validateRequest(), (req, res) => {
         refreshLoanStatus(linkedPayment.loan_id);
       }
 
+      // Erst abraeumen, dann den Schalter anwenden: er bucht offene Vorkommen,
+      // die danach wie bestaetigte aussaehen.
+      if (gridChanged) deleteOpenOccurrences(database, entry, cutoffDate);
       if (runningSeries) applySeriesConfirm(database, entry, finalConfirm);
       if (gridChanged) {
-        database.prepare('DELETE FROM budget_entries WHERE recurrence_parent_id = ? AND date >= ?')
-          .run(id, cutoffDate);
         database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(cutoffDate, id);
       }
 
@@ -1413,6 +1413,7 @@ router.patch('/:id/confirm', validateRequest(), (req, res) => {
     : entry.transfer_entry_id ? (entry.amount < 0 ? -corrected : corrected) : cents(entry.amount < 0 ? -corrected : corrected);
 
   withTx(db.get(), () => {
+  keepDueDayOccupied(db.get(), entry, req.body.date);
   db.get().prepare(`
     UPDATE budget_entries
        SET is_pending = 0,

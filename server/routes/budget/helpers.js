@@ -566,6 +566,21 @@ export function materializeSeriesStart(database, anchorId) {
 }
 
 /**
+ * Legt das auf `date` faellige, noch fehlende Vorkommen an (#3489), BEVOR eine
+ * Buchung auf diesen Tag verlegt wird: sonst gaelte sie als dieses Vorkommen.
+ * @param {any} database
+ * @param {number} anchorId
+ * @param {string} date  YYYY-MM-DD
+ */
+export function materializeDueDate(database, anchorId, date) {
+  const orig = database.prepare(`${SERIES_SELECT} AND a.id = ?`).get(anchorId);
+  const month = date.slice(0, 7);
+  if (orig && month > orig.start_date.slice(0, 7) && seriesDatesInMonth(orig, month).includes(date)) {
+    occurrenceWriter(database)(orig, date);
+  }
+}
+
+/**
  * Friert die Vergangenheit einer Serie ein, BEVOR sich ihr Raster aendert
  * (#1545, Entscheidung in #1585): jedes Vorkommen vom Monat nach dem Start
  * bis vor `cutoffDate`, das noch nicht angelegt ist, entsteht jetzt - im

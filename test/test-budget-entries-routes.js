@@ -2391,3 +2391,150 @@ test('#3493: ein Neubeginn ohne recurrence_confirm wartet nicht auf Bestaetigung
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.data.recurrence_confirm, 0);
 });
+
+// ── #3489: bestaetigte Vorkommen ─────────────────────────────────────────────────
+const month3489 = (/** @type {any} */ anchor, month = '2090-03') => occurrences(anchor).filter((/** @type {any} */ r) => r.startsWith(month));
+/** @returns {any} */
+const on3489 = (/** @type {any} */ anchor, /** @type {string} */ date) => db.prepare(
+  'SELECT * FROM budget_entries WHERE recurrence_parent_id = ? AND date = ?').get(anchor, date);
+const open3489 = async (/** @type {string[]} */ ...months) => {
+  for (const month of months) await call('GET', `/?month=${month}`);
+};
+const expenses3489 = async (/** @type {number} */ account, month = '2090-03') =>
+  (await call('GET', `/summary?month=${month}&account_id=${account}`)).body.data.expenses;
+const projected3489 = async (/** @type {number} */ account) =>
+  (await call('GET', '/accounts')).body.data.accounts.find((/** @type {any} */ a) => a.id === account).projected_balance;
+/**
+ * Monatsserie am 1. ab Januar 2090 auf eigenem Konto (Startsaldo 1000, die
+ * erste Buchung geht schon davon ab), Maerz geoeffnet.
+ * @param {string} title
+ */
+async function series3489(title, confirm = 1) {
+  const account = await account3493(title);
+  const created = await call('POST', '/', { body: {
+    title, amount: -40, category: 'housing', subcategory: 'utilities', date: '2090-01-01',
+    account_id: account, is_recurring: 1, recurrence_interval: 'monthly', recurrence_confirm: confirm,
+  } });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const anchor = created.body.data.id;
+  await open3489('2090-03');
+  return { account, anchor, march: on3489(anchor, '2090-03-01').id };
+}
+const confirm3489 = async (/** @type {number} */ id, /** @type {object} */ body) => {
+  const r = await call('PATCH', `/${id}/confirm`, { body });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+};
+
+test('#3489: mit anderem Datum bestaetigt, entsteht das Vorkommen nicht noch einmal', async () => {
+  const { account, anchor, march } = await series3489('moved-confirm');
+  await confirm3489(march, { date: '2090-03-04', amount: 77 });
+  await open3489('2090-03');
+  assert.deepEqual(month3489(anchor), ['2090-03-04 -77 gebucht']);
+  assert.equal(await expenses3489(account), -77);
+  assert.equal(await projected3489(account), 883);
+});
+
+for (const [label, target, month, expected] of /** @type {const} */ ([
+  ['in den naechsten Monat auf dessen Faelligkeit', '2090-04-01', '2090-04', ['2090-04-01 -77 gebucht', '2090-04-01 -40 offen']],
+  ['in den naechsten Monat daneben', '2090-04-03', '2090-04', ['2090-04-01 -40 offen', '2090-04-03 -77 gebucht']],
+  ['in den Vormonat', '2090-02-27', '2090-02', ['2090-02-01 -40 offen', '2090-02-27 -77 gebucht']],
+])) {
+  test(`#3489: ${label} bestaetigt, bleiben beide Perioden je einmal stehen`, async () => {
+    const { anchor, march } = await series3489(`across-${target}`);
+    await confirm3489(march, { date: target, amount: 77 });
+    await open3489(month, '2090-03', month);
+    assert.deepEqual(month3489(anchor, month).sort(), [...expected].sort());
+    assert.deepEqual(month3489(anchor), [], 'der Maerz ist bezahlt');
+  });
+}
+
+test('#3489: ein einzeln verlegtes gebuchtes Vorkommen entsteht am alten Tag nicht neu', async () => {
+  const { account, anchor, march } = await series3489('moved-edit', 0);
+  assert.equal((await call('PUT', `/${march}`, { body: { date: '2090-03-09' } })).status, 200);
+  await open3489('2090-03');
+  assert.deepEqual(month3489(anchor), ['2090-03-09 -40 gebucht']);
+  assert.equal(await expenses3489(account), -40);
+  assert.equal(await projected3489(account), 920);
+});
+
+test('#3489: eine verlegte Bestaetigung laesst sich zuruecknehmen, zurueckverlegen und loeschen', async () => {
+  const { account, anchor, march } = await series3489('moved-undo');
+  await confirm3489(march, { date: '2090-03-04', amount: 77 });
+  assert.equal((await call('PUT', `/${march}`, { body: { is_pending: 1 } })).status, 200);
+  await open3489('2090-03');
+  assert.deepEqual(month3489(anchor), ['2090-03-04 -77 offen']);
+  assert.equal(await projected3489(account), 960);
+  assert.equal((await call('PUT', `/${march}`, { body: { date: '2090-03-01' } })).status, 200);
+  await open3489('2090-03');
+  assert.deepEqual(month3489(anchor), ['2090-03-01 -77 offen']);
+  await confirm3489(march, { date: '2090-03-04' });
+  assert.equal((await call('DELETE', `/${march}`)).status, 204);
+  await open3489('2090-03');
+  assert.deepEqual(month3489(anchor), [], 'geloescht bleibt geloescht, am alten wie am neuen Tag');
+  assert.equal(await expenses3489(account), 0);
+  assert.equal(await projected3489(account), 960);
+});
+
+test('#3489: Bestand von vorher - die Doublette zaehlt nirgends und bleibt nach dem Loeschen weg', async () => {
+  const { account, anchor, march } = await series3489('moved-before');
+  // So hinterliess es die alte Route: verlegt und gebucht, der Faelligkeitstag nirgends vermerkt.
+  db.prepare("UPDATE budget_entries SET date = '2090-03-04', amount = -77, is_pending = 0 WHERE id = ?").run(march);
+  await open3489('2090-03');
+  assert.deepEqual(month3489(anchor), ['2090-03-01 -40 offen', '2090-03-04 -77 gebucht']);
+  assert.equal(await expenses3489(account), -77);
+  assert.equal(await projected3489(account), 883);
+  assert.equal((await call('DELETE', `/${on3489(anchor, '2090-03-01').id}`)).status, 204);
+  await open3489('2090-03');
+  assert.deepEqual(month3489(anchor), ['2090-03-04 -77 gebucht']);
+});
+
+for (const [route, path] of [['PUT /:id/series', '/series'], ['PUT /:id', '']]) {
+  test(`#3489: ${route}: ein neuer Rhythmus loescht kein bestaetigtes Vorkommen`, async () => {
+    const { account, anchor, march } = await series3489(`rhythm${path}`);
+    await confirm3489(march, { amount: 77 });
+    const r = await call('PUT', `/${anchor}${path}`, { body: { recurrence_interval: 'weekly' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(on3489(anchor, '2090-03-01')?.id, march);
+    await open3489('2090-03');
+    const rows = month3489(anchor);
+    assert.equal(rows[0], '2090-03-01 -77 gebucht');
+    assert.ok(rows.length > 1 && rows.slice(1).every((/** @type {any} */ x) => x.endsWith('-40 offen')), `neues Raster nur offen: ${rows}`);
+    assert.equal(await expenses3489(account), -77, 'nichts zaehlt doppelt');
+    assert.equal(await projected3489(account), 883);
+    assert.equal((await call('DELETE', `/${march}`)).status, 204);
+    await open3489('2090-03');
+    assert.equal(on3489(anchor, '2090-03-01'), undefined, 'geloescht bleibt geloescht');
+  });
+
+  test(`#3489: ${route}: auch ein verlegt bestaetigtes Vorkommen bleibt, sein Faelligkeitstag bleibt belegt`, async () => {
+    const { anchor, march } = await series3489(`rhythm-moved${path}`);
+    await confirm3489(march, { date: '2090-03-04', amount: 77 });
+    // Alle zwei Monate vom selben Starttag: der 1. Maerz liegt im neuen Raster.
+    const r = await call('PUT', `/${anchor}${path}`, { body: { recurrence_interval_count: 2 } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    await open3489('2090-03');
+    assert.deepEqual(month3489(anchor), ['2090-03-04 -77 gebucht']);
+  });
+
+  test(`#3489: ${route}: Bestaetigung aus und neuer Rhythmus in EINER Anfrage`, async () => {
+    const { anchor, march } = await series3489(`rhythm-off${path}`);
+    await open3489('2090-04');
+    await confirm3489(march, { amount: 77 });
+    const r = await call('PUT', `/${anchor}${path}`, { body: { recurrence_confirm: 0, recurrence_interval_count: 2 } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(occurrences(anchor), ['2090-03-01 -77 gebucht'],
+      'das bestaetigte bleibt; offene des alten Rasters gehen, auch wenn die Anfrage sie buchte');
+  });
+}
+
+test('#3489: ein virtuelles Vorkommen in den Startmonat verlegt legt dort keinen zweiten Planwert an', async () => {
+  const created = await call('POST', '/', { body: {
+    title: 'virtuell', amount: -120, category: 'housing', subcategory: 'utilities', date: '2090-01-05',
+    is_recurring: 1, recurrence_interval: 'yearly', recurrence_virtual: 1,
+  } });
+  const anchor = created.body.data.id;
+  await open3489('2090-03');
+  assert.equal((await call('PUT', `/${on3489(anchor, '2090-03-05').id}`, { body: { date: '2090-01-05' } })).status, 200);
+  await open3489('2090-03', '2090-01');
+  assert.deepEqual(occurrences(anchor), ['2090-01-05 -10 gebucht']);
+});

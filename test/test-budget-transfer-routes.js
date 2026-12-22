@@ -473,3 +473,60 @@ test('Savings chart filters select the stored subcategory without colliding with
   const own = await call('GET', '/?month=2045-01&category=saving');
   assert.deepEqual(own.body.data.map(e => e.id), [ordinary.body.data.id]);
 });
+
+// ── #3489 ────────────────────────────────────────────────────────────────────────
+const projected = async (/** @type {number} */ id) => (await call('GET', '/accounts')).body.data.accounts.find((/** @type {any} */ a) => a.id === id).projected_balance;
+async function confirmedTransferSeries() {
+  const from = account(), to = account();
+  const anchor = await create({ from_account_id: from, to_account_id: to, is_recurring: true, recurrence_confirm: true });
+  const [out, into] = await instances(anchor);
+  return { anchor, out, into, from, to };
+}
+
+/** @type {Array<[string, string, (id: number) => string]>} */
+const MOVES = [
+  ['PATCH /:id/confirm', 'PATCH', (id) => `/${id}/confirm`],
+  ['PUT /:id', 'PUT', (id) => `/${id}`],
+  ['PUT /transfers/:id', 'PUT', (id) => `/transfers/${id}`],
+];
+for (const [label, method, path] of MOVES) {
+  for (const side of /** @type {const} */ (['out', 'into'])) {
+    test(`#3489: ${label} (${side}): a moved transfer occurrence is not generated a second time`, async () => {
+      const series = await confirmedTransferSeries();
+      const res = await call(method, path(series[side].id), { date: '2045-02-14' });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      const rows = await instances(series.anchor);
+      assert.equal(rows.length, 2, JSON.stringify(rows.map((/** @type {any} */ r) => r.date)));
+      assertPair(rows[0], rows[1]);
+      assert.equal(rows[0].date, '2045-02-14');
+      assert.equal((await call('DELETE', `/${rows[0].id}`)).status, 204);
+      assert.equal((await instances(series.anchor)).length, 0, 'deleted stays deleted');
+      assert.equal(await projected(series.from), -100, 'only the first booking is left');
+      assert.equal(await projected(series.to), 100);
+    });
+  }
+}
+
+test('#3489: a transfer occurrence moved onto the next due day leaves that one in place', async () => {
+  const series = await confirmedTransferSeries();
+  assert.equal((await call('PATCH', `/${series.out.id}/confirm`, { date: '2045-03-10' })).status, 200);
+  const march = await instances(series.anchor, '2045-03');
+  assert.deepEqual(march.map((/** @type {any} */ r) => [r.date, r.is_pending]).sort(), [
+    ['2045-03-10', 0], ['2045-03-10', 0], ['2045-03-10', 1], ['2045-03-10', 1],
+  ]);
+  assert.equal((await instances(series.anchor)).length, 0);
+});
+
+test('#3489: a new rhythm keeps a confirmed transfer and does not count it twice', async () => {
+  const series = await confirmedTransferSeries();
+  assert.equal((await call('PATCH', `/${series.out.id}/confirm`, { amount: 75 })).status, 200);
+  const res = await call('PUT', `/transfers/${series.anchor.id}/series`, { recurrence_interval: 'weekly' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assertPair(row(series.out.id), row(series.into.id));
+  assert.equal(row(series.out.id).amount, -75);
+  const rows = await instances(series.anchor);
+  assert.deepEqual(rows.filter((/** @type {any} */ r) => !r.is_pending).map((/** @type {any} */ r) => r.id).sort(), [series.out.id, series.into.id].sort());
+  assert.ok(rows.length > 2, 'the weekly grid applies');
+  assert.equal(await projected(series.from), -175);
+  assert.equal(await projected(series.to), 175);
+});
