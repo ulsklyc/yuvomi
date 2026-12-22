@@ -554,6 +554,8 @@ const DYNAMIC_KEY_SITES = {
   // reminderPayload(): `translate(locale, origin.titleKey)` - die Titel der
   // Herkunftstabelle REMINDER_ORIGINS, importiert statt aus dem Text geschnitten.
   'services/notifications.js|origin.titleKey': () => Object.values(REMINDER_ORIGINS).map((o) => o.titleKey),
+  // buildMealsFeed() (#1759): der Name der Mahlzeit, solange der Haushalt keinen eigenen gesetzt hat.
+  'services/meals-ics.js|(TYPE_LABEL_KEYS)[meal.meal_type]': () => ['meals.typeBreakfast', 'meals.typeLunch', 'meals.typeDinner', 'meals.typeSnack'],
 };
 
 function serverSourceFiles(dir = SERVER_DIR, out = []) {
