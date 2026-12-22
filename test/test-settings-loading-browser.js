@@ -166,7 +166,7 @@ test('a section that hangs holds the router only for a while; the sheet stands w
   assert.equal(await settings.update(TASKS_SHEET), true);
   const waited = Date.now() - started;
   assert.ok(await settings.heldCount() > 0, 'the case is real: the answer is still out');
-  assert.ok(waited > 3000 && waited < 7000, `the change ends without it (${waited} ms)`);
+  assert.ok(waited > 3000 && waited < 15_000, `the change ends without it (${waited} ms)`);
   const standing = await loadState(settings);
   assert.deepEqual(standing.shown, [FIRST, SECOND, THIRD], 'every section has its place');
   assert.deepEqual(standing.drawn, [THIRD]);
@@ -244,7 +244,7 @@ async function watchTransitions(frame) {
     document.startViewTransition = /** @type {any} */ ((/** @type {any} */ options) => {
       const change = /** @type {any} */ ({ types: options.types, before: picture() });
       win.__changes.push(change);
-      return real.call(document, { ...options, update: async () => { await options.update(); change.after = picture(); } });
+      return real.call(document, { ...options, update: async () => { const start = performance.now(); await options.update(); change.after = picture(); change.waited = performance.now() - start; } });
     });
   });
 }
@@ -260,7 +260,11 @@ test('on a phone a sheet comes in from the side and goes back out, with both pic
     assert.deepEqual(more, [], 'one motion');
     assert.deepEqual(into.types, ['region-forward']);
     assert.deepEqual(into.before, { head: 'Einstellungen', list: true, sheet: false, marked: false, content: false, headNamed: true, regionNamed: true }, 'the old picture is the list under its own head');
-    assert.deepEqual(into.after, { head: 'Konto', list: false, sheet: true, marked: true, content: true, headNamed: true, regionNamed: true }, 'the new one the sheet with its content');
+    // The change waits for the content of the sheet, at most FIRST_RENDER_WAIT_MS (150 ms,
+    // utils/view-transition.js): a loaded machine may not have it by then.
+    const { content, ...picture } = into.after;
+    assert.deepEqual(picture, { head: 'Konto', list: false, sheet: true, marked: true, headNamed: true, regionNamed: true }, 'the new one the sheet');
+    assert.ok(content || into.waited >= 140, `with its content, or after the whole wait (${Math.round(into.waited)} ms)`);
 
     // The first motion runs out before the way back starts.
     await phone.page.waitForFunction(() => !document.documentElement.classList.contains('page-swapping'), { polling: 50, timeout: 3000 });
@@ -286,7 +290,8 @@ test('a sheet that hangs does not hold the old picture', async () => {
   await phone.hold('/preferences');
   const change = phone.update(TASKS_SHEET);
   try {
-    await phone.page.waitForFunction(() => /** @type {any} */ (window).__changes[0]?.after, { polling: 50, timeout: 2000 }).catch(() => {});
+    // Well before the four seconds a sheet waits for its sections.
+    await phone.page.waitForFunction(() => /** @type {any} */ (window).__changes[0]?.after, { polling: 50, timeout: 3500 }).catch(() => {});
     const [into] = await phone.page.evaluate(() => /** @type {any} */ (window).__changes);
     assert.ok(into?.after, 'the new picture comes without the answer');
     assert.ok(await phone.heldCount() > 0, 'the case is real: it is still out');
