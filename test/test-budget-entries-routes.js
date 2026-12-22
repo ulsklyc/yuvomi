@@ -3073,6 +3073,45 @@ test('#3493: erste Buchung korrigiert und eine Pause: offene Monate davor kommen
   assert.deepEqual(await datesBetween(anchor, dayFromNow(-49), dayFromNow(7)), [-49, -42, -35, 0, 7].map(dayFromNow));
 });
 
+test('#3489: was vor heute gebucht ist, haelt beim neuen Rhythmus nichts frei, auch einmal korrigiert', async () => {
+  const today = todayKey(db);
+  /** @type {Record<string, string>} */
+  const first = {};
+  for (const corrected of [false, true]) {
+    const anchor = seriesSince(`booked long ago ${corrected}`, dayFromNow(-400), 'yearly');
+    // Vor gut einem Monat faellig, einen Tag spaeter abgebucht; die Serie kennt keine Bestaetigung.
+    const [due] = await datesBetween(anchor, dayFromNow(-45), dayFromNow(-25));
+    if (corrected) await seriesPut(occurrenceOn(anchor, due), { date: shiftDateKey(due, 1) }, '');
+    await seriesPut(anchor, { recurrence_interval: 'weekly' });
+    first[String(corrected)] = (await datesBetween(anchor, today, dayFromNow(21)))[0];
+  }
+  assert.ok(first.false);
+  assert.equal(first.true, first.false);
+});
+
+for (const gone of ['geloescht', 'vom Ende entfernt']) test(`#3489: die alte Rate ${gone}: ihr Zeitraum ist wieder frei`, async () => {
+  const anchor = await waitingSeries(`frees its period ${gone}`, '2090-02');
+  const february = occurrenceOn(anchor, '2090-02-01');
+  await seriesPut(february, { date: '2090-02-03' }, '');
+  await seriesPut(anchor, { recurrence_interval: 'weekly' });
+  assert.deepEqual(await datesBetween(anchor, '2090-02-01', '2090-02-28'), ['2090-02-03']);
+  if (gone === 'geloescht') {
+    assert.ok((await call('DELETE', `/${february}`)).status < 300);
+  } else {
+    await seriesPut(anchor, { end_date: '2090-01-20' });
+    await seriesPut(anchor, { end_date: null });
+  }
+  // 2090-01-01 ist ein Sonntag.
+  assert.deepEqual(await datesBetween(anchor, '2090-02-01', '2090-02-28'), ['2090-02-05', '2090-02-12', '2090-02-19', '2090-02-26']);
+});
+
+test('#3489: eine offene Monatsrate steht auch fuer eine Jahresrate am selben Tag, wie eine bestaetigte', async () => {
+  const anchor = await waitingSeries('monthly for yearly', '2090-02');
+  await seriesPut(occurrenceOn(anchor, '2090-02-01'), { date: '2090-02-03' }, '');
+  await seriesPut(anchor, { recurrence_interval: 'yearly', start_date: '2090-02-01', amount: -1200 });
+  assert.deepEqual(await datesBetween(anchor, '2090-02-01', '2091-02-28'), ['2090-02-03', '2091-02-01']);
+});
+
 test('#3489: am Ende des Kalenders kommt eine Serienaenderung zurueck', async () => {
   const anchor = insertSeries('end of the calendar', '9999-01-01', []);
   await seriesPut(anchor, { recurrence_confirm: 1 });

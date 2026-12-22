@@ -193,13 +193,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   recurring series with another date left its original day free, and the next look at the month
   created a second payment there. Changing the rhythm of a series deleted payments you had already
   confirmed for a later day. Both are fixed, also for recurring transfers: the new rhythm now
-  begins after the last payment you confirmed. A payment you still owe from before stays
-  open on its day, and no payment of the new rhythm is added within the period you already paid. An
-  open payment you moved to another day keeps that day and, with a new rhythm, its amount. Yuvomi also remembers that a payment was confirmed,
-  so it stays when you later switch the confirmation off or give the series an end date. Only you
-  can set it back to open or delete it. An open payment you move to another day no longer appears
-  a second time on its old day either. A payment you had moved before this update can still
-  appear once more as open on its old day; delete it there and it stays away.
+  begins after the last payment you confirmed. A payment you still owe from before stays open on
+  its day, and no payment of the new rhythm is added within the period you already paid. An open
+  payment you moved to another day keeps that day and, with a new rhythm, its amount; the new
+  rhythm begins after the period it is for, or at once if you delete it. Yuvomi also remembers that
+  a payment was confirmed, so it stays when you later switch the confirmation off or give the
+  series an end date. Only you can set it back to open or delete it. An open payment you move to
+  another day no longer appears a second time on its old day either. A payment you had moved before
+  this update can still appear once more as open on its old day; delete it there and it stays away.
 - **An ended budget series started again goes on where it stopped** (#3493). If you ended a
   recurring entry and later switched "Recurring" back on, the app treated it as a new series: opening
   an earlier month added payments there, so closed months and balances changed, and a first entry

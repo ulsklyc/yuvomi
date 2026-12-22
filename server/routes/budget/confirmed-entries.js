@@ -170,7 +170,7 @@ function dueDaysBetween(orig, from, to) {
  * Eine offene, die so stehen bleibt, ist weiter die Zahlung IHRES Zeitraums:
  * - neuer Rhythmus: `covers_until` haelt dessen Ende fest. Sie behaelt damit auch
  *   ihren Betrag (100 im Monat sind keine 1200 im Jahr), und der neue Rhythmus
- *   legt in diesem Zeitraum nichts daneben.
+ *   legt in diesem Zeitraum nichts daneben, solange es sie gibt (occurrenceWriter()).
  * - nur der Tag zieht um: es ist dieselbe Zahlung im neuen Raster, ihr
  *   Faelligkeitstag zieht mit.
  *
@@ -198,25 +198,48 @@ export function moveSeriesGrid(database, anchor, series, { gridStart, today, sam
   // occurrenceWriter().
   database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(gridStart, anchor.id);
 
+  if (sameRhythm) keepMovedInPeriod(database, anchor, series, gridStart);
+  else holdOldPeriods(database, anchor, series, today);
+}
+
+/**
+ * Neuer Rhythmus: was ab heute offen stehen bleibt, haelt das Ende seines alten
+ * Zeitraums fest. Dieselbe Grenze wie bei den bestaetigten in
+ * gridStartAfterConfirmed(): was vor heute faellig war und datiert ist, ist
+ * gebucht und haelt nichts frei.
+ * @param {any} database
+ * @param {any} anchor
+ * @param {any} series
+ * @param {string} today
+ */
+function holdOldPeriods(database, anchor, series, today) {
+  const kept = database.prepare(`
+    SELECT id, COALESCE(due_date, date) AS due FROM budget_entries
+     WHERE recurrence_parent_id = ? AND confirmed_at IS NULL AND covers_until IS NULL AND (date >= ? OR due_date >= ?)
+  `).all(anchor.id, today, today);
+  const write = database.prepare('UPDATE budget_entries SET covers_until = ? WHERE id = ?');
+  for (const { id, due } of kept) write.run(periodEnd(anchor, series, due), id);
+}
+
+/**
+ * Nur der Tag zieht um: der Faelligkeitstag einer verlegten Zahlung geht auf den
+ * desselben Zeitraums im neuen Raster, sonst stuende dort eine zweite.
+ * @param {any} database
+ * @param {any} anchor
+ * @param {any} series
+ * @param {string} gridStart
+ */
+function keepMovedInPeriod(database, anchor, series, gridStart) {
   const orig = seriesRow(database, anchor.id);
   const held = database.prepare('SELECT 1 FROM budget_entries WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) = ?');
-  const skip = database.prepare('INSERT OR IGNORE INTO budget_recurrence_skipped (parent_id, date) VALUES (?, ?)');
-  const kept = database.prepare(`
-    SELECT id, COALESCE(due_date, date) AS due, due_date, covers_until FROM budget_entries
-     WHERE recurrence_parent_id = ? AND confirmed_at IS NULL AND (date >= ? OR due_date IS NOT NULL OR covers_until > ?)
-     ORDER BY due
-  `).all(anchor.id, today, today);
-  for (const { id, due, due_date: moved, covers_until: earlier } of kept) {
-    const until = earlier ?? periodEnd(anchor, series, due);
-    if (sameRhythm && !earlier) {
-      const day = moved && dueDaysBetween(orig, periodStart(due, anchor), periodStart(until, anchor))
-        .find((next) => next >= gridStart && !held.get(anchor.id, next));
-      if (day) database.prepare('UPDATE budget_entries SET due_date = ? WHERE id = ?').run(day, id);
-      continue;
-    }
-    database.prepare('UPDATE budget_entries SET covers_until = ? WHERE id = ?').run(until, id);
-    for (const day of dueDaysBetween(orig, due > gridStart ? due : gridStart, until)) {
-      if (!held.get(anchor.id, day)) skip.run(anchor.id, day);
-    }
+  const moved = database.prepare(`
+    SELECT id, due_date AS due FROM budget_entries
+     WHERE recurrence_parent_id = ? AND confirmed_at IS NULL AND covers_until IS NULL AND due_date IS NOT NULL
+     ORDER BY due_date
+  `).all(anchor.id);
+  for (const { id, due } of moved) {
+    const day = dueDaysBetween(orig, periodStart(due, anchor), periodStart(periodEnd(anchor, series, due), anchor))
+      .find((next) => next >= gridStart && !held.get(anchor.id, next));
+    if (day) database.prepare('UPDATE budget_entries SET due_date = ? WHERE id = ?').run(day, id);
   }
 }

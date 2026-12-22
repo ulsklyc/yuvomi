@@ -396,9 +396,14 @@ function occurrenceWriter(database) {
   const skipStmt = database.prepare(
     'SELECT 1 FROM budget_recurrence_skipped WHERE parent_id = ? AND date = ?'
   );
-  const existsStmt = database.prepare(
-    'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) = ?'
-  );
+  // An dem Tag faellig, oder eine Zahlung, deren Zeitraum ihn noch abdeckt.
+  const heldStmt = database.prepare(`
+    SELECT id FROM budget_entries
+     WHERE recurrence_parent_id = @parent AND COALESCE(due_date, date) <= @date
+       AND (COALESCE(due_date, date) = @date OR covers_until > @date)
+     ORDER BY COALESCE(due_date, date) DESC LIMIT 1
+  `);
+  const existsStmt = { get: (/** @type {number} */ parent, /** @type {string} */ date) => heldStmt.get({ parent, date }) };
   const insertStmt = database.prepare(`
     INSERT INTO budget_entries
       (title, amount, category, subcategory, date, is_recurring, recurrence_parent_id,
@@ -442,6 +447,8 @@ function occurrenceWriter(database) {
     // Fälligkeitstag geprüft (`due_date`, sobald das Datum verlegt ist, #3489),
     // nicht am Monat: eine Wochenserie hat mehrere pro
     // Monat, und ein gelöschter Dienstag darf die übrigen nicht mitnehmen.
+    // Eine Zahlung aus einem früheren Rhythmus hält ihren ganzen Zeitraum
+    // (`covers_until`), solange es sie gibt: gelöscht gibt sie ihn wieder frei.
     if (skipStmt.get(orig.id, date)) return false;
     if (existsStmt.get(orig.id, date)) return false;
 
