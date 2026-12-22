@@ -25,7 +25,7 @@ import { runSerializedDb } from '../utils/sync-lock.js';
 import { unfoldLines, parseICS, formatICSDate, tzLocalToUTC, applyDuration, normalizeRecurrenceOverrides, providerStatusOf } from './ics-parser.js';
 import { upsertExternalCalendar } from './external-calendars.js';
 import * as outbound from './calendar-outbound/index.js';
-import { dropUploadAttemptsOf } from './caldav-upload-attempts.js';
+import { assertUploadNotesReadable, dropUploadAttemptsOf } from './caldav-upload-attempts.js';
 import { processPendingDeletions, processPendingUpdates, flushAccount } from './caldav-outbound.js';
 import { rruleLine } from './recurrence.js';
 import { eventDateTimeFields, rruleForDtstart } from '../utils/ics-datetime.js';
@@ -488,6 +488,9 @@ async function runSync(conn, { makeClient } = {}) {
   const objectIndex     = new Map();
   const calendarsByUrl  = new Map();
   const ownCalendarUrls = new Set();
+
+  // Vor dem ersten Import (#3181).
+  assertUploadNotesReadable(conn);
 
   for (const cal of syncCalendars) {
     let calObjects;

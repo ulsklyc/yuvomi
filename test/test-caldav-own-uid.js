@@ -3384,3 +3384,133 @@ test('Sofortversuch: unlesbare Zuordnung verschiebt Einkaufs-Uploads nur auf den
   assert.equal(row(id).external_source, 'caldav');
   assert.deepEqual(names(url), [`${ownUid('item', id, db)}.ics`]);
 });
+
+// Ein fremder Termin VOR dem eigenen Objekt war schon geschrieben, als die Frage
+// nach den Notizen warf: nie als gesehen markiert, blieb er nach seiner
+// Löschung auf dem Server für immer stehen.
+for (const [label, way] of Object.entries(WAYS)) {
+  const { names } = helpers(way);
+  test(`${label}: Upload-Notizen nicht lesbar - der Lauf importiert nichts, eine spätere Löschung am Server lässt keine Zeile zurück (#3181)`, async () => {
+    reset();
+    const url = way.setup();
+    const id  = way.create(url, 'Wird gelöscht');
+    await uploadWithLostAnswer(way, url, id);
+    deleteLikeTheRoute(way, id);
+    // Ein neuer fremder Eintrag, den der Abruf VOR dem eigenen Objekt liefert
+    // (die Attrappe liefert in der Reihenfolge des Anlegens).
+    const [ownName] = names(url);
+    const ownData = fake.getObject(url, ownName).data;
+    fake.removeObject(url, ownName);
+    fake.putObject(url, 'gone.ics', ics(way.component, 'gone@test', 'Nachbar'));
+    fake.putObject(url, ownName, ownData);
+    const uids = () => db.prepare(`SELECT ${way.uidColumn} AS uid FROM ${way.table}`).all()
+      .map((/** @type {any} */ r) => r.uid);
+    const before = uids();
+
+    await withTableGone(db, 'caldav_upload_attempts', () => syncAsScheduler(way));
+    const during = uids();
+    fake.removeObject(url, 'gone.ics');
+    await way.sync();
+
+    assert.equal(uids().includes('gone@test'), false, 'eine am Server gelöschte Zeile bleibt stehen');
+    assert.deepEqual(during, before, 'der abgebrochene Lauf hat importiert');
+  });
+}
+
+/** Die `nth`-te Abfrage der Notizen zu DIESER UID scheitert, als wäre die Tabelle nicht lesbar. */
+function failUploadNoteRead(/** @type {any} */ t, /** @type {string} */ failUid, /** @type {number} */ nth) {
+  const original = /** @type {any} */ (db.prepare);
+  const seen = { reads: 0 };
+  t.mock.method(db, 'prepare', function prepare(/** @type {string} */ sql) {
+    // @ts-ignore TS2683: `this` ist die Verbindung
+    const statement = original.call(this, sql);
+    if (!/FROM caldav_upload_attempts\s+WHERE source = \? AND kind = \? AND uid = \?/.test(sql)) return statement;
+    return {
+      all: (/** @type {any[]} */ ...args) => {
+        if (args[2] === failUid && ++seen.reads === nth) throw new Error('forced: upload notes not readable');
+        return statement.all(...args);
+      },
+    };
+  });
+  return seen;
+}
+
+// Die zweite Frage (`leftoverHoldsCarriedItem`) muss wie die erste vor dem catch
+// je Eintrag stehen: dort verschluckt, zählte die UID nicht als gesehen.
+test('Einkaufsartikel: scheitert nur die Frage nach dem mitgenommenen Rest, stoppt der Lauf vor dem Prune (#3181)', async (t) => {
+  reset();
+  const way = WAYS.Einkaufsartikel;
+  const { row, names } = helpers(way);
+  const url   = way.setup();
+  const other = fake.addCollection('shop2', { name: 'Drogerie', components: ['VTODO'] });
+  fake.putObject(other, 'neighbour2.ics', ics('VTODO', 'neighbour2@test', 'Nachbar'));
+  const otherList = db.prepare("INSERT INTO shopping_lists (name, created_by) VALUES ('Drogerie', 1) RETURNING id").get().id;
+  db.prepare(`
+    INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, target_module, enabled, target_list_id)
+    VALUES (?, ?, 'Drogerie', 'shopping', 1, ?)
+  `).run(/** @type {any} */ (db.prepare('SELECT id FROM caldav_accounts').get()).id, other, otherList);
+  const id  = way.create(url, 'Wandert');
+  const uid = await uploadWithLostAnswer(way, url, id);
+  db.prepare('UPDATE shopping_items SET list_id = ? WHERE id = ?').run(otherList, id);
+  fake.refuse({ method: 'DELETE', status: 403 });
+  await way.push();
+  fake.allowAll();
+  assertMirroredWithLeftover(way, { id, uid, url, other });
+  // Ein Lauf sieht die Kopie in der zweiten Liste: erst eine gesehene Zeile
+  // löscht der Prune. Der Rest bleibt, der Server lehnt sein Entfernen ab.
+  fake.refuse({ method: 'DELETE', status: 403 });
+  await way.sync();
+  fake.allowAll();
+  assert.equal(row(id).seen_on_server, 1, 'der Fall ist nicht nachgestellt: die Zeile wurde nie gesehen');
+  await deletedByAnotherApp(other, `${uid}.ics`);
+  const before = row(id);
+  forgetLastSync();
+
+  const seen = failUploadNoteRead(t, uid, 2);
+  await way.sync();
+  t.mock.restoreAll();
+
+  assert.ok(seen.reads >= 2, 'die zweite Frage kam nicht');
+  assert.deepEqual(row(id), before, 'der Prune hat die Zeile angefasst');
+  assert.equal(markedAsSynced(way), false, 'das Konto gilt als synchronisiert');
+  assert.deepEqual(names(url), [`${uid}.ics`]);
+});
+
+// Scheitert das Neulesen nach der Atempause, darf der Lauf nicht mit dem Stand
+// von davor weiterschreiben: eine Löschung aus der Pause stünde nicht darin.
+test('Termin: Löschaufträge nach der Atempause nicht lesbar - der in der Pause gelöschte Termin kommt nicht zurück (#3181)', async (t) => {
+  reset();
+  const way = WAYS.Termin;
+  const url = way.setup();
+  // Mehr Objekte, als der Lauf ohne Atempause verarbeitet (YIELD_EVERY = 50).
+  for (let i = 0; i < 60; i++) fake.putObject(url, `bulk-${i}.ics`, ics('VEVENT', `bulk-${i}@test`, 'Masse'));
+  await way.sync();
+  const find = (/** @type {string} */ uid) => db.prepare('SELECT * FROM calendar_events WHERE external_calendar_id = ?').get(uid);
+  const victim = find('bulk-59@test');
+  assert.ok(victim, 'der Lauf hat den Termin nicht gespiegelt');
+  // Übernimmt der Lauf `bulk-0`, steht er in der Schleife: die erste Atempause
+  // danach ist seine.
+  fake.putObject(url, 'bulk-0.ics', ics('VEVENT', 'bulk-0@test', 'Geändert'));
+  forgetLastSync();
+
+  const original = /** @type {any} */ (globalThis.setImmediate);
+  let gone = false;
+  t.mock.method(globalThis, 'setImmediate', (/** @type {any[]} */ ...args) => {
+    if (!gone && find('bulk-0@test').title === 'Geändert') {
+      assert.equal(deleteLikeTheRoute(way, victim.id), true);
+      db.exec('ALTER TABLE calendar_pending_deletions RENAME TO calendar_pending_deletions_gone');
+      gone = true;
+    }
+    return original(...args);
+  });
+  try {
+    await way.sync();
+  } finally {
+    t.mock.restoreAll();
+    if (gone) db.exec('ALTER TABLE calendar_pending_deletions_gone RENAME TO calendar_pending_deletions');
+  }
+
+  assert.ok(gone, 'nichts fiel in die Atempause - der Fall misst nichts');
+  assert.equal(find('bulk-59@test'), undefined, 'der gelöschte Termin ist zurück');
+  assert.equal(markedAsSynced(way), false, 'das Konto gilt als synchronisiert');
+});

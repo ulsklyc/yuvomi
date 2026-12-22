@@ -11,6 +11,7 @@ import {
   assignNewOverride, calendarDefaultAssignees, reassignDefaultOnCalendarMove,
 } from '../sync-assignment.js';
 import { pruneDeletedEvents } from '../calendar-prune.js';
+import { assertUploadNotesReadable } from '../caldav-upload-attempts.js';
 import * as outbound from '../calendar-outbound/index.js';
 import {
   processPendingDeletions, processPendingUpdates, flushAccount, ObjectIndex,
@@ -435,6 +436,8 @@ async function syncAccount(account, makeClient, inbound) {
   // Neu gelesen nach jedem await der Schleife (#2941): eine Löschung
   // während des Abrufs zählt mit, bis zum Schreiben liegt kein await.
   const readDeletionGuard = () => outbound.pendingDeletionGuard(conn, 'caldav', { accountId: account.id });
+  // Vor dem ersten Import (#3181), wie der Wächter oben.
+  assertUploadNotesReadable(conn);
   // Was die Termine dieses Kontos im Lauf zusammentragen (applyInboundEvent).
   /** @type {AccountState} */
   const acc = {

@@ -184,8 +184,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of bringing deleted entries back.** When the calendar events deleted here but not yet
   removed on the server, or the notes of uploads that were never confirmed, could not be read,
   the sync treated them as empty: it could restore a deleted event, task or shopping item. That
-  run now stops for the affected account before the unread entry is imported, logs the error and
-  tries again next time. For iCloud the error also shows in the calendar settings (#3181).
+  run now stops for the affected account before the unread entry is imported - a calendar sync
+  before it imports anything - logs the error and tries again next time. For iCloud the error
+  also shows in the calendar settings (#3181).
 - **Tapping the menu entry of the page you are on scrolls to the top again.** After switching the
   language, reordering the menu or hiding a module, it loaded the whole page anew instead; the
   kitchen button in the phone's tab bar always did. And when an extension module was switched on
