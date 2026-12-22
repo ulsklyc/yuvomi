@@ -21,6 +21,7 @@ import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
 import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsShellSource } from './page-files.js';
 import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
+import { ROUTER_COMPONENTS } from './page-golden.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -23707,6 +23708,59 @@ test('router: every page sheet @import is preloaded alongside its sheet', () => 
   assert.match(load, /preloadStyleImports\(href\);/, 'loadPageStyle() laedt die Importe mit');
   const prefetch = router.slice(router.indexOf('function prefetchRoute('), router.indexOf('function prefetchRoute(') + 2600);
   assert.match(prefetch, /preloadStyleImports\(cssHref\);/, 'prefetchRoute() waermt die Importe mit vor');
+});
+
+/** @param {string} source */
+function routerBareImports(source) {
+  const code = withoutCommentsKeepingLines(source);
+  const bare = withoutCommentsKeepingLines(source, { blankLiterals: true });
+  const imports = [];
+  for (const m of code.matchAll(/(?:^|(?<=;))[ \t]*(import\s*)(['"])([^'"\n]+)\2[ \t]*(?:;|$)/gm)) {
+    const start = m.index + m[0].indexOf('import');
+    const quote = start + m[1].length;
+    if (bare.slice(start, quote) === code.slice(start, quote)) imports.push(m[3]);
+  }
+  return imports;
+}
+
+test('router: ROUTER_COMPONENTS matches bare side-effect imports in public/router.js', () => {
+  assert.deepEqual(routerBareImports([
+    "import { api } from '/api.js';",
+    "import * as nav from '/shell/navigation.ts';",
+    "import def from '/utils/def.js';",
+    "import('/components/dynamic.js');",
+    "// import '/components/line-comment.js';",
+    "/* import '/components/block-comment.js'; */",
+    'const sample = `',
+    "import '/components/in-template.js';",
+    '`;',
+    "import '/components/single.js';",
+    'import "/components/double.js";',
+    "import '/components/no-semi.js'",
+    "import '/components/trailing.js'; // side effect",
+    "import'/components/tight.js';",
+    "import '/components/first.js'; import '/components/second.js';",
+    'import',
+    "  '/components/multiline.js';",
+  ].join('\n')), [
+    '/components/single.js',
+    '/components/double.js',
+    '/components/no-semi.js',
+    '/components/trailing.js',
+    '/components/tight.js',
+    '/components/first.js',
+    '/components/second.js',
+    '/components/multiline.js',
+  ]);
+
+  const router = read('../public/router.js');
+  const actual = [...new Set(routerBareImports(router))].sort();
+  const declared = [...ROUTER_COMPONENTS].sort();
+  assert.deepEqual(
+    declared,
+    actual,
+    'ROUTER_COMPONENTS in test/page-golden.js must match bare side-effect imports in public/router.js',
+  );
 });
 
 /**
