@@ -1,5 +1,6 @@
 import { unfoldLines, unescapeICSText, parseICS, parseVTODO, expandRRULE, tzLocalToUTC } from '../server/services/ics-parser.js';
 import { resolveIcalColor } from '../server/utils/ical-color.js';
+import { countSteps } from './regex-steps.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -410,6 +411,55 @@ test('expandRRULE: UNTIL als reines Datum schliesst den ganzen Tag ein (#1269)',
   const occ = expandRRULE(ev, '2026-09-01', '2026-09-30').map((o) => o.dtstart);
   assert(occ.join() === '2026-09-01,2026-09-02,2026-09-03',
     `der UNTIL-Tag zaehlt noch dazu: ${occ.join()}`);
+});
+
+// The parser reads text from outside (a feed, an import), so its work has to grow
+// with the length of the text and not with its square. Counted steps, no clock:
+// twice the text costs about twice the steps (4x when the work is quadratic).
+{
+  /** @type {Array<[string, (ics: string) => unknown, (n: number) => string]>} */
+  const growing = [
+    ['VEVENT blocks that never end', parseICS, (n) => 'BEGIN:VEVENT\n'.repeat(n)],
+    ['VTODO blocks that never end', parseVTODO, (n) => 'BEGIN:VTODO\n'.repeat(n)],
+  ];
+  // `^` also matches after a lone carriage return, so both line ends count.
+  for (const [lineEnd, end] of [['LF', '\n'], ['CR', '\r']]) {
+    for (const prop of ['DTSTART', 'DTEND', 'RECURRENCE-ID', 'EXDATE', 'STATUS', 'RDATE', 'DURATION']) {
+      growing.push([`${prop} lines without a value in a VEVENT (${lineEnd})`, parseICS,
+        (n) => `BEGIN:VEVENT\nUID:a\nDTSTART:20260501T100000Z\n${`${prop};X${end}`.repeat(n)}END:VEVENT`]);
+    }
+    for (const prop of ['DUE', 'DTSTART', 'RELATED-TO', 'CATEGORIES']) {
+      growing.push([`${prop} lines without a value in a VTODO (${lineEnd})`, parseVTODO,
+        (n) => `BEGIN:VTODO\nUID:a\n${`${prop};X${end}`.repeat(n)}END:VTODO`]);
+    }
+  }
+  for (const [name, parser, text] of growing) {
+    test(`linear: ${name}`, () => {
+      const once = countSteps(() => parser(text(100)));
+      const twice = countSteps(() => parser(text(200)));
+      assert(once > 100, `the counter saw the search: ${once}`);
+      assert(twice < once * 2.5, `200 lines cost ${(twice / once).toFixed(2)} times the steps of 100 (${once} -> ${twice})`);
+    });
+  }
+}
+
+test('blocks: text between BEGIN and the next END, and an unfinished block at the end is none', () => {
+  const event = (/** @type {string} */ uid) => `BEGIN:VEVENT\nUID:${uid}\nDTSTART:20260501T100000Z\nEND:VEVENT\n`;
+  const uids = (/** @type {string} */ ics) => parseICS(ics).map((/** @type {any} */ e) => e.uid).join();
+  assert(uids(`${event('a')}noise\n${event('b')}BEGIN:VEVENT\nUID:c\nDTSTART:20260501T100000Z\n`) === 'a,b', uids(event('a')));
+  assert(uids(`END:VEVENT\n${event('a')}`) === 'a', 'an END before the first BEGIN');
+  assert(uids(`BEGIN:VEVENT\nUID:open\n${event('a')}${event('b')}`) === 'open,b', 'a block without END runs to the next END');
+});
+
+test('a parameter list ends with its line', () => {
+  const [ev] = parseICS('BEGIN:VEVENT\nUID:a\nDTSTART;TZID=Europe/Berlin:20260501T100000\nDTEND;BROKEN\nSUMMARY:x\nSTATUS;BROKEN\nLOCATION:CANCELLED\nEND:VEVENT');
+  assert(ev.dtstart === '2026-05-01T08:00:00Z', ev.dtstart);
+  assert(ev.dtend === null && ev.status === null, JSON.stringify([ev.dtend, ev.status]));
+});
+
+test('many RELATED-TO children keep their order, each once', () => {
+  const [todo] = parseVTODO('BEGIN:VTODO\nUID:p\nRELATED-TO;RELTYPE=CHILD:a\nRELATED-TO;RELTYPE=CHILD:b\nRELATED-TO;RELTYPE=CHILD:a\nEND:VTODO');
+  assert(todo.childUids.join() === 'a,b', todo.childUids.join());
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

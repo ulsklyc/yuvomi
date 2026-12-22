@@ -25,6 +25,45 @@ function unescapeICSText(str) {
     .replace(/\\\\/g, '\\');
 }
 
+/**
+ * The text of every `BEGIN:<name>` ... `END:<name>` component, from a BEGIN to
+ * the next END. An unfinished block at the end is none. One pass: without a
+ * further END the search stops, instead of looking for one from every BEGIN.
+ * @param {string} text  unfolded
+ * @param {'VEVENT'|'VTODO'} name
+ * @returns {string[]}
+ */
+function componentBlocks(text, name) {
+  const begin = `BEGIN:${name}`;
+  const end = `END:${name}`;
+  const blocks = [];
+  let at = text.indexOf(begin);
+  while (at !== -1) {
+    const from = at + begin.length;
+    const to = text.indexOf(end, from);
+    if (to === -1) break;
+    blocks.push(text.slice(from, to));
+    at = text.indexOf(begin, to + end.length);
+  }
+  return blocks;
+}
+
+// A character of a parameter: anything up to the colon, and never beyond the
+// line. The set holds every character after which `^` matches, so that a line
+// without a colon ends its search where the next line starts.
+const PARAM_CHAR = '[^:\\r\\n\\u2028\\u2029]';
+const PARAM_PART = '[^:;\\r\\n\\u2028\\u2029]';
+
+/**
+ * `<prop>[;params]:<value>` at the start of a line; group 1 the parameters,
+ * group 2 the value.
+ * @param {string} prop
+ * @param {string} [flags]
+ */
+function propertyLine(prop, flags = 'im') {
+  return new RegExp(`^${prop}((?:;${PARAM_PART}*)*):(.*)$`, flags);
+}
+
 // Maximal übernommene Tags je Aufgabe und Zeichen je Tag. Die Werte kommen von
 // fremden Servern; ohne Deckel wandert ein absurd getaggtes VTODO ungebremst in
 // die Datenbank und in jede Filterleiste. Beide Grenzen gelten identisch in der
@@ -71,7 +110,7 @@ function splitCategoryList(value) {
 }
 
 function parseCategories(block) {
-  const re  = /^CATEGORIES(?:;[^:\n]*)?:(.*)$/gim;
+  const re  = new RegExp(`^CATEGORIES(?:;${PARAM_CHAR}*)?:(.*)$`, 'gim');
   const out = [];
   const seen = new Set();
   let m;
@@ -99,8 +138,8 @@ function parseCategories(block) {
 // hier aber nur eine Zeile; wer sie schreibt, verlöre seine Hierarchie sonst
 // genauso still. SIBLING ist keine Hierarchie und wird verworfen.
 function parseRelations(block) {
-  const re = /^RELATED-TO((?:;[^:;\n]*)*):(.*)$/gim;
-  const childUids = [];
+  const re = propertyLine('RELATED-TO', 'gim');
+  const childUids = new Set();
   let parentUid = null;
   let m;
   while ((m = re.exec(block)) !== null) {
@@ -108,9 +147,9 @@ function parseRelations(block) {
     const value = unescapeICSText(m[2].trim())?.trim();
     if (!value) continue;
     if (relType === 'PARENT') { if (!parentUid) parentUid = value; }
-    else if (relType === 'CHILD' && !childUids.includes(value)) childUids.push(value);
+    else if (relType === 'CHILD') childUids.add(value);
   }
-  return { parentUid, childUids };
+  return { parentUid, childUids: [...childUids] };
 }
 
 // Wert einer Property im Block. Der Doppelpunkt vor dem Wert ist der erste
@@ -151,10 +190,7 @@ function propertyValue(block, prop) {
 function parseICS(ics, { onSkip, allowMissingUid = false } = {}) {
   const unfolded = unfoldLines(ics);
   const events   = [];
-  const vEventRe = /BEGIN:VEVENT([\s\S]*?)END:VEVENT/g;
-  let match;
-  while ((match = vEventRe.exec(unfolded)) !== null) {
-    const block = match[1];
+  for (const block of componentBlocks(unfolded, 'VEVENT')) {
     const get = (prop) => propertyValue(block, prop);
     const uid         = get('UID');
     const summary     = unescapeICSText(get('SUMMARY') || '(kein Titel)');
@@ -164,8 +200,7 @@ function parseICS(ics, { onSkip, allowMissingUid = false } = {}) {
     // RFC 7986: COLOR trägt einen CSS3-Namen (oder Hex) für die Event-Eigenfarbe.
     const color       = resolveIcalColor(get('COLOR'));
     const parseDTLine = (prop) => {
-      const re = new RegExp(`^${prop}((?:;[^:;]*)*):(.*)$`, 'im');
-      const m = block.match(re);
+      const m = block.match(propertyLine(prop));
       if (!m) return { value: null, tzid: null };
       const params  = m[1];
       const value   = m[2].trim();
@@ -185,8 +220,8 @@ function parseICS(ics, { onSkip, allowMissingUid = false } = {}) {
       dtend = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
     if (!dtend && dtstart) {
-      const durMatch = /^DURATION(?:;[^:]*)?:(.*)$/im.exec(block);
-      if (durMatch) dtend = applyDuration(dtstart, durMatch[1].trim(), allDay);
+      const durMatch = propertyLine('DURATION').exec(block);
+      if (durMatch) dtend = applyDuration(dtstart, durMatch[2].trim(), allDay);
     }
     // EXDATE: ausgenommene Einzel-Vorkommen einer Serie (RFC 5545). Mehrere
     // EXDATE-Zeilen und komma-separierte Werte sind erlaubt; TZID/VALUE=DATE
@@ -200,7 +235,7 @@ function parseICS(ics, { onSkip, allowMissingUid = false } = {}) {
     // der das Heilen die Zeile von frueher erkennt.
     const exdates = [];
     const exdateRaws = [];
-    const exRe = /^EXDATE((?:;[^:;]*)*):(.*)$/gim;
+    const exRe = propertyLine('EXDATE', 'gim');
     let exMatch;
     while ((exMatch = exRe.exec(block)) !== null) {
       const params  = exMatch[1];
@@ -249,12 +284,12 @@ function parseICS(ics, { onSkip, allowMissingUid = false } = {}) {
     // STATUS:CANCELLED (RFC 5545 §3.8.1.11): ein abgesagtes Vorkommen. Ohne
     // diese Markierung würde Waste eine Absage wie ein normales Vorkommen
     // importieren; der Aufrufer entscheidet, ob/wie er sie ausschließt.
-    const status = (/^STATUS(?:;[^:]*)?:(.*)$/im.exec(block)?.[1] || '').trim().toUpperCase() || null;
+    const status = (propertyLine('STATUS').exec(block)?.[2] || '').trim().toUpperCase() || null;
     // RDATE (RFC 5545 §3.8.5.2) wird von diesem Parser nicht expandiert - nur
     // erkannt. Ein Feed, der zusätzliche Einzeltermine über RDATE statt über
     // eigene VEVENTs einträgt, würde sonst still unvollständig importiert;
     // der Aufrufer entscheidet, ob das den Import blockiert.
-    const hasRDate = /^RDATE(?:;[^:]*)?:/im.test(block);
+    const hasRDate = propertyLine('RDATE').test(block);
     // Ob der VEVENT eine COLOR-Zeile TRAEGT, unabhaengig davon, ob ihr Wert
     // lesbar ist: `color` ist null fuer "keine Zeile" wie fuer "Wert
     // unbekannt" (etwa #RRGGBBAA). Die Farb-Heilung des CalDAV-Syncs (#1270)
@@ -351,7 +386,7 @@ function completedInstant(raw) {
  * einen Wert mit Z, null fuer ein reines Datum oder eine schwebende Zeit.
  */
 function dateLineZone(block, prop) {
-  const m = new RegExp(`^${prop}((?:;[^:;]*)*):(.*)$`, 'im').exec(block);
+  const m = propertyLine(prop).exec(block);
   if (!m) return null;
   const value = m[2].trim();
   if (/;VALUE=DATE(?![-\w])/i.test(m[1]) || /^\d{8}$/.test(value)) return null;
@@ -367,7 +402,7 @@ function dateLineZone(block, prop) {
  * auf eine andere Zeit (Review auf #2543). Ohne DTSTART: false.
  */
 function startDiffersFromDue(block) {
-  const line = (prop) => new RegExp(`^${prop}((?:;[^:;]*)*):(.*)$`, 'im').exec(block);
+  const line = (prop) => propertyLine(prop).exec(block);
   const start = line('DTSTART');
   if (!start) return false;
   const due = line('DUE');
@@ -383,10 +418,7 @@ function startDiffersFromDue(block) {
 function parseVTODO(ics) {
   const unfolded = unfoldLines(ics);
   const todos    = [];
-  const vTodoRe  = /BEGIN:VTODO([\s\S]*?)END:VTODO/g;
-  let match;
-  while ((match = vTodoRe.exec(unfolded)) !== null) {
-    const block = match[1];
+  for (const block of componentBlocks(unfolded, 'VTODO')) {
     const get = (prop) => propertyValue(block, prop);
     const uid = get('UID');
     if (!uid) continue;
@@ -397,8 +429,7 @@ function parseVTODO(ics) {
     const completed   = statusRaw === 'COMPLETED' || completedAt !== null;
     const status      = statusRaw ? statusRaw.toLowerCase() : (completed ? 'completed' : 'needs-action');
     // DUE date / datetime (reuse VEVENT date-line parsing semantics)
-    const dueRe   = /^DUE((?:;[^:;]*)*):(.*)$/im;
-    const dueM    = block.match(dueRe);
+    const dueM    = block.match(propertyLine('DUE'));
     let   due     = null;
     if (dueM) {
       const params  = dueM[1];
