@@ -1019,6 +1019,7 @@
         "dayEmptyHintTouch": "Nog geen afspraken. Houd een tijdstip ingedrukt om er een toe te voegen.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "W{{week}} · {{month}} {{year}}",
+        "weekOfYear": "Weeknummer {{week}}",
         "titleLabel": "Titel",
         "titlePlaceholder": "bijv. Tandarts",
         "allDayToggle": "Hele dag",

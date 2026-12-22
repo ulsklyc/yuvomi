@@ -1037,6 +1037,7 @@
         "dayEmptyHintTouch": "هنوز رویدادی نیست. یک ساعت را لمس کن و نگه دار تا اضافه کنی.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "هفته {{week}} · {{month}} {{year}}",
+        "weekOfYear": "هفته {{week}}",
         "titleLabel": "عنوان",
         "titlePlaceholder": "مثلاً دندان‌پزشک",
         "allDayToggle": "تمام‌روز",

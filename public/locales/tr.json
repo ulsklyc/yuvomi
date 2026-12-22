@@ -1019,6 +1019,7 @@
         "dayEmptyHintTouch": "Henüz etkinlik yok. Eklemek için bir saate basılı tut.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "H{{week}} · {{month}} {{year}}",
+        "weekOfYear": "{{week}}. hafta",
         "titleLabel": "Başlık",
         "titlePlaceholder": "örn. Diş hekimi",
         "allDayToggle": "Tüm gün",

@@ -1017,6 +1017,7 @@
         "dayEmptyHintTouch": "Ainda sem eventos. Toque e segure em um horário para criar um.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "Sem {{week}} · {{month}} {{year}}",
+        "weekOfYear": "Semana {{week}}",
         "titleLabel": "Título",
         "titlePlaceholder": "Ex.: Dentista",
         "allDayToggle": "Dia inteiro",

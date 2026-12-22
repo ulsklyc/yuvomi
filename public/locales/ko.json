@@ -1037,6 +1037,7 @@
         "dayEmptyHintTouch": "아직 일정이 없습니다. 시간을 길게 눌러 추가하세요.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "{{week}}주 · {{month}} {{year}}",
+        "weekOfYear": "{{week}}주",
         "titleLabel": "제목",
         "titlePlaceholder": "예: 치과",
         "allDayToggle": "종일",

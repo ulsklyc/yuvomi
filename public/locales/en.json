@@ -1019,6 +1019,7 @@
         "dayEmptyHintTouch": "No events yet. Touch and hold a time to add one.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "W{{week}} · {{month}} {{year}}",
+        "weekOfYear": "Week {{week}}",
         "titleLabel": "Title",
         "titlePlaceholder": "e.g. Dentist",
         "allDayToggle": "All day",

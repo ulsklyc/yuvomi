@@ -1019,6 +1019,7 @@
         "dayEmptyHintTouch": "Nessun appuntamento. Tieni premuto un orario per crearne uno.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "S{{week}} · {{month}} {{year}}",
+        "weekOfYear": "Settimana {{week}}",
         "titleLabel": "Titolo",
         "titlePlaceholder": "es. Dentista",
         "allDayToggle": "Tutto il giorno",

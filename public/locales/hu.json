@@ -1019,6 +1019,7 @@
         "dayEmptyHintTouch": "Még nincs esemény. Tartsd lenyomva egy időpontot a létrehozáshoz.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "H{{week}} · {{month}} {{year}}",
+        "weekOfYear": "{{week}}. hét",
         "titleLabel": "Cím",
         "titlePlaceholder": "pl. Fogorvos",
         "allDayToggle": "Egész nap",

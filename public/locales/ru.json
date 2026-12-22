@@ -1175,6 +1175,7 @@
         "dayEmptyHintTouch": "Пока нет событий. Нажмите и удерживайте время, чтобы создать.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "Н{{week}} · {{month}} {{year}}",
+        "weekOfYear": "Неделя {{week}}",
         "titleLabel": "Заголовок",
         "titlePlaceholder": "напр. Врач",
         "allDayToggle": "Весь день",

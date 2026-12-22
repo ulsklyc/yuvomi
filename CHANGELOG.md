@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The month view shows the calendar week of every row** (#2878). A narrow column in front of
+  the seven days carries the ISO week number. On phones it is left out, so the days keep their
+  width. If your week starts on Sunday or Saturday, a row spans two ISO weeks and takes the
+  number of the one most of its days are in; the title of the week view now follows the same
+  rule, so it no longer names the previous week while the selected day is that first Sunday or
+  Saturday.
 - **A recipe has a field for the preparation** (#1751). Write one step per line in the recipe
   form; the recipe shows it in its own section under the ingredients, and search finds it.
   Recipes mirrored from Mealie and Tandoor take the instructions of their source after the next

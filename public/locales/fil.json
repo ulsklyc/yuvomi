@@ -1037,6 +1037,7 @@
         "dayEmptyHintTouch": "Wala pang kaganapan. Pindutin nang matagal ang isang oras para magdagdag.",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "L{{week}} · {{month}} {{year}}",
+        "weekOfYear": "Linggo {{week}}",
         "titleLabel": "Pamagat",
         "titlePlaceholder": "hal. Dentista",
         "allDayToggle": "Buong araw",

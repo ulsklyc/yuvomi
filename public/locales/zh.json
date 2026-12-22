@@ -1019,6 +1019,7 @@
         "dayEmptyHintTouch": "还没有日程。长按时间即可创建。",
         "dayRangeLabel": "{{from}} - {{to}}",
         "weekNumberLabel": "第 {{week}} 周 · {{month}} {{year}}",
+        "weekOfYear": "第 {{week}} 周",
         "titleLabel": "标题",
         "titlePlaceholder": "例如：牙医预约",
         "allDayToggle": "全天",
