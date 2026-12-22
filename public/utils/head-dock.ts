@@ -62,7 +62,7 @@ export function foldDockActions(toolbar: HTMLElement, { actions, dockable, lastL
 // DER ANGEDOCKTE TITEL - nur in der scrollenden Architektur.
 //
 // Dort wandert der Large Title aus dem Bild, statt einzuklappen: die Höhe
-// des Kopfes darf sich nicht ändern (Begründung am negativen `top` oben),
+// des Kopfes darf sich nicht ändern (Begründung am negativen `top` in collapsing-header.ts),
 // und ein schrumpfender Titel wäre genau das. Übrig blieb eine Leiste aus
 // Icons, die nicht mehr beantwortet, wo man ist - der Zweck, für den ein
 // kollabierender Titel überhaupt existiert. In der gedeckelten Architektur
@@ -81,8 +81,8 @@ export function foldDockActions(toolbar: HTMLElement, { actions, dockable, lastL
 // Kopfhöhe und Lead-Zone beim Andocken (Belohnungen 110→145px,
 // Haushaltshilfe 122→157px). Das ist exakt die Oszillation, gegen die das
 // negative `top` gewählt wurde. Gemessen statt aufgezählt, damit die Regel
-// auch beim sechsten Modul noch gilt. Was dann geschieht, steht unten bei
-// der Faltung.
+// auch beim sechsten Modul noch gilt. Was dann geschieht, steht in
+// collapsing-header.ts.
 export function createDockTitle(toolbar: HTMLElement): {
   element: () => HTMLElement | null;
   place: (heading: Element, anchor: Element | null) => void;
@@ -98,8 +98,8 @@ export function createDockTitle(toolbar: HTMLElement): {
         dockTitle.className = 'page-toolbar__dock-title';
         dockTitle.setAttribute('aria-hidden', 'true');
       }
-      // NUR SCHREIBEN, WENN SICH ETWAS ÄNDERT: der MutationObserver unten
-      // beobachtet den Teilbaum und ruft `update` erneut auf. Ein
+      // NUR SCHREIBEN, WENN SICH ETWAS ÄNDERT: der MutationObserver in
+      // collapsing-header.ts beobachtet den Teilbaum und ruft `update` erneut auf. Ein
       // bedingungsloses textContent tauscht den Textknoten jedes Mal aus und
       // triggert sich damit selbst.
       const text = (heading.textContent as string).trim();

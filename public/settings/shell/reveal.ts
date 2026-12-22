@@ -164,7 +164,7 @@ export function sheetJump(leaf: SettingsLeaf, user: SettingsUser | null | undefi
     event.preventDefault();
     const leafContainer = (event.currentTarget as Element).closest<HTMLElement>('.settings-leaf');
     if (leafContainer) revealSheetSection(leafContainer, sectionId);
-    // `path` comes along: Back reads the entry before the address (router.js,
+    // `path` comes along: Back reads the entry before the address (shell/router/global-events.ts,
     // popstate) and would otherwise arrive at the old section.
     window.history?.replaceState?.({ ...window.history.state, path: url }, '', url);
   };

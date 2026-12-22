@@ -149,7 +149,7 @@ test('Frist: weicht der Stapel einer Flaeche (toast:hold), steht die Frist bis t
 /*
  * DAS LOESCHEN LAEUFT MIT DER FRIST DES TOASTS (Review an #2142). Seit R21
  * steht die Frist still, solange der Stapel dem Mehr-Blatt weicht
- * (`toast:hold`). scheduleUndoableDelete (utils/ux.js) loeschte aber nach
+ * (`toast:hold`). scheduleUndoableDelete (utils/undo-delete.ts) loeschte aber nach
  * seiner eigenen Uhr: blieb das Blatt laenger offen als die Frist, war der
  * Eintrag schon weg, und nach dem Schliessen stand ein "Rueckgaengig" da, das
  * stillschweigend nichts tat. Geprueft wird die echte Kette:

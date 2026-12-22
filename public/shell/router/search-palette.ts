@@ -24,7 +24,7 @@ import type { PaletteItem } from './search-results.ts';
 // HANDLUNGEN, dann Daten. Die Orte sind genau die Ziele der Navigation
 // (navItems - abgeschaltet, gesperrt oder ausgeblendet faellt heraus), dazu die
 // Einstellungsblaetter aus derselben Suche wie in den Einstellungen; die
-// Handlungen sind die Anlege-Aktionen (utils/search-sections.js NEW_ACTIONS),
+// Handlungen sind die Anlege-Aktionen (utils/search-sections.ts NEW_ACTIONS),
 // nur wo der Betrachter schreiben darf.
 function paletteLocal(q: string) {
   const targets = navItems();
@@ -74,7 +74,7 @@ export function initSearch(container: HTMLElement): (() => void) | null {
   // Das Feld ist eine Combobox ueber der Trefferliste (Re-Critique
   // 2026-09-28, A1 P1-1): Enter oeffnet die markierte Zeile, Pfeiltasten
   // bewegen nur die Markierung, der Fokus bleibt im Feld. Nach jedem Rendern
-  // liest `combo.refresh()` die Zeilen neu ein (utils/palette-combobox.js).
+  // liest `combo.refresh()` die Zeilen neu ein (utils/palette-combobox.ts).
   const combo = wirePaletteCombobox({ input, listbox: results } as unknown as Parameters<typeof wirePaletteCombobox>[0]);
 
   function setStatus(text: string) {
@@ -161,7 +161,7 @@ export function initSearch(container: HTMLElement): (() => void) | null {
     if (searchOverlayToken === null) searchOverlayToken = pushOverlay(() => closeSearch());
     setOverlayInteractive(overlay, true);
     // Die Seite hinter der Suche ist gesperrt, solange sie offen ist
-    // (utils/background-inert.js).
+    // (utils/background-inert.ts).
     releaseSearchBackground?.();
     releaseSearchBackground = inertOutside(overlay);
     overlay.classList.add('search-overlay--visible');

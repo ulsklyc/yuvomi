@@ -133,7 +133,7 @@ export function wireCategoryPicker(panel: HTMLElement, { editorIsCurrent, savePe
   let pendingCategoryCreate: Promise<unknown> | null = null;
 
   const selectedCreationScope = () => categoryScopeSelect?.value || 'personal';
-  // The exact match in the chosen scope (utils/note-category-picker.js types its
+  // The exact match in the chosen scope (utils/note-category-picker.ts types its
   // scope parameter by its default, null).
   const exactCategory = (name: string): NoteCategory | null => findExactCategory(assignableCategories(), name, selectedCreationScope() as never);
 

@@ -1919,7 +1919,7 @@ test('der Sitzungs-Teardown vergisst jeden per-Nutzer-Zustand, den die Navigatio
   assert.equal(/_disabledModules\s*=/.test(body), false,
     '_disabledModules ist haushaltweit - es zurueckzusetzen oeffnet die Route, die der Haushalt abgeschaltet hat');
 
-  // Der Listener auf `auth:expired` steht seit #1945 in utils/router-navigate.js
+  // Der Listener auf `auth:expired` steht seit #1945 in utils/router-navigate.ts
   // und ruft die Funktion, die ihm der Router mitgibt (test:session-expiry misst ihn).
   assert.match(source, /createNavigate\(routerState, \{[^}]*\bforgetSessionState\b[^}]*\}\)/,
     'der Sitzungsablauf raeumt nicht auf');
@@ -3228,7 +3228,7 @@ test('R17: die gruppierte Zeile - Label links, Bedienelement rechts, der Hinweis
     control: '<select id="tz"></select>', extra: '<div id="tz-error" hidden></div>',
   });
   // Seit R18 (2026-10-07) IST die Einstellungszeile eine Formularzeile
-  // (utils/form-row.js): jede Klasse `settings-setting-row*` traegt ihr
+  // (utils/form-row.ts): jede Klasse `settings-setting-row*` traegt ihr
   // `form-row*` daneben. Reihenfolge, Verknuepfung und Escaping sind die alten.
   assert.match(row, /^<div class="settings-setting-row form-row"><div class="settings-setting-row__copy form-row__copy"><label class="settings-setting-row__label form-row__label" for="tz">Zeit &lt;zone&gt;<\/label>/);
   assert.match(row, /<p class="settings-setting-row__description form-row__description" id="tz-hint">Gilt &amp; wirkt<\/p><div id="tz-error" hidden><\/div><\/div><div class="settings-setting-row__control form-row__control"><select id="tz"><\/select><\/div><\/div>$/);
@@ -3301,7 +3301,7 @@ test('settingRowTemplate and settingSwitchRowTemplate draw the nodes of the stri
 
 // --------------------------------------------------------
 // R18 (2026-10-07): die Formularzeile - EIN Baustein fuer Einstellungen und
-// Erfassungsdialoge (utils/form-row.js, layout.css "Formularzeile")
+// Erfassungsdialoge (utils/form-row.ts, layout.css "Formularzeile")
 // --------------------------------------------------------
 test('R18: formRowHtml baut Etikett links / Wert rechts mit verknuepftem Etikett, die Einstellungszeile baut darauf', async () => {
   const { formRowHtml, formRowsHtml } = await import('../public/utils/form-row.ts');
@@ -4538,7 +4538,7 @@ test('R22 D13: lange Erklaerungen vor dem ersten Feld - Kern vorn, der Rest hint
     const sentences = de.settings[key].split(/(?<=[.!?])\s+/).length;
     assert.ok(sentences <= 2, `${key}: ${sentences} Saetze vor dem ersten Feld`);
   }
-  // Seit R24 ein geteilter Baustein (utils/hint-fold.js), die Regeln in layout.css.
+  // Seit R24 ein geteilter Baustein (utils/hint-fold.ts), die Regeln in layout.css.
   const css = await readFile(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
   const summary = [...eachRule(css)].find((r) => r.selector.trim() === '.settings-hint-fold__summary');
   assert.ok(summary, 'der Ausloeser hat eine Regel');

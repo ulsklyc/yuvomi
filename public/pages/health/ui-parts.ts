@@ -11,7 +11,7 @@ import { writeHealthPerson } from '/utils/health-person.ts';
 import type { AreaState, HealthMember } from './types.ts';
 
 // Der Personen-Umschalter (`personSwitcherMarkup`) wohnt seit Runde 7 in
-// utils/health-person-switcher.js: das Fasten (pages/health-fasting.js) nutzt
+// utils/health-person-switcher.ts: das Fasten (pages/health-fasting.js) nutzt
 // dieselbe Pille statt eines nativen Vollbreit-Selects (Kanon, D6).
 
 /**

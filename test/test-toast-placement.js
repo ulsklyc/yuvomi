@@ -308,7 +308,7 @@ const DIALOG_REGISTRY = {
   'public/components/datepicker/index.ts': [{ none: true, why: 'Monatsraster ohne Leiste; jeder Tag ist ein Knopf und damit selbst Leiste' }],
   'public/pages/budget/dialogs/entry-form.ts': [{ bars: ['budget-inline-modal__header', 'budget-inline-modal__footer'] }],
   // Das eigene Filter-Popover des Kalenders ist seit D2 (Critique 2026-10-16)
-  // weg: der Kalender oeffnet das geteilte Filterblatt (utils/filter-sheet.js).
+  // weg: der Kalender oeffnet das geteilte Filterblatt (utils/filter-sheet.ts).
   'public/pages/calendar/icon-picker.ts': [{ panel: ['modal-panel__header'] }],
   'public/pages/dashboard/onboarding.ts': [{ bars: ['onboarding-actions'] }],
   'public/pages/documents/dialogs/dms-link.ts': [{ bars: ['dms-preview__header', 'dms-preview__actions'] }],

@@ -106,7 +106,7 @@ export async function render(container: HTMLElement) {
       // das Netz fehlt. Ohne dieses Leeren bekaeme das eingeschraenkte Display
       // im Offline-Fall die privaten Daten der Person, die das Geraet vorher
       // benutzt hat. Abmelden und Sitzungsende tun dasselbe und aus demselben
-      // Grund (api.js, router.js).
+      // Grund (api.js, router.ts).
       // GEWARTET, NICHT NUR ABGESCHICKT: das Neuladen unten darf erst
       // losgehen, wenn der Worker den Cache wirklich geleert hat.
       await clearApiCache();

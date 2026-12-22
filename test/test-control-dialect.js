@@ -20,7 +20,7 @@
  *          row-checkbox        Auswahl in Listenzeilen ohne native Checkbox
  *          segment-indicator   jede Segment-/Tab-Leiste gleitet mit dem geteilten Indikator
  *          search-width        Breite und Lage der Kopfsuche gehoeren page-search.css
- *          sheet-drag          ein Blatt zieht ueber utils/sheet-drag.js, nicht per Eigenbau
+ *          sheet-drag          ein Blatt zieht ueber utils/sheet-drag.ts, nicht per Eigenbau
  *        Runde 14 (Re-Critique 2026-09-28, A6 P2-5):
  *          native-date         ein Datumsfeld ist `yuvomi-datepicker`, kein `<input type="date">`
  *        R21 (Critique 2026-10-21, D10 Zeilen-Endzone):
@@ -889,7 +889,7 @@ export function scanRowCheckbox(src) {
  * `documents-view-toggle`; dazu `renderSubTabs(`-Aufrufe) minus
  * Anschluesse (`attachSegmentIndicator(` und `renderSubTabs(` mit
  * `indicator`). Die Bausteine selbst (sub-tabs.js, tablist.js, der Indikator)
- * zaehlen nicht. Kanon: utils/segment-indicator.js.
+ * zaehlen nicht. Kanon: utils/segment-indicator.ts.
  */
 const SEGMENT_KIT = new Set(['public/utils/sub-tabs.ts', 'public/utils/tablist.ts', 'public/utils/segment-indicator.ts']);
 const SEGMENT_CLASS = /(?:^|\s)(?:segmented|sub-tabs-bar|group-toggle|documents-view-toggle)(?=\s|$)/;
@@ -968,7 +968,7 @@ export function scanSearchWidth(css, classes) {
  * Element, das `sheet` oder `panel` heisst, ausserhalb des geteilten Helfers.
  * Vorher gab es zwei Grammatiken (Mehr-Blatt: erst bei touchend ab 60px;
  * Dialog: Faktor 0.6, ohne Tempo). Kanon: `wireSheetDrag()` aus
- * utils/sheet-drag.js.
+ * utils/sheet-drag.ts.
  */
 export function scanSheetDrag(src, file = '') {
   if (file === 'public/utils/sheet-drag.ts') return [];
@@ -1006,7 +1006,7 @@ export function scanNativeDate(src, file = '') {
 
 /**
  * EIN FARBWAEHLER (Critique R24, E6): ein natives Farbfeld gibt es nur noch
- * als "Eigene" im Baustein utils/color-picker.js - sonst stand es als
+ * als "Eigene" im Baustein utils/color-picker.ts - sonst stand es als
  * violetter Balken (Schichtplan, Haushaltshilfe, Abos) oder als runder Knopf
  * (Konto, Kalender-Import) neben fuenf Swatch-Reihen.
  */
@@ -1873,7 +1873,7 @@ test('Scanner: sheet-drag faengt Touch-Gesten an Blatt und Tafel ausserhalb des 
 });
 
 // ---------------------------------------------------------------------------
-// Der Helfer der Zeilenaktion (utils/row-action.js)
+// Der Helfer der Zeilenaktion (utils/row-action.ts)
 // ---------------------------------------------------------------------------
 
 const { rowActionHtml } = await import('../public/utils/row-action.ts');
@@ -2170,7 +2170,7 @@ const PENDING = {
   // D4: leer - Breite und Lage der Kopfsuche traegt page-search.css allein.
   'search-width': {},
   // D2: leer seit Runde 7, Schritt 1 - Dialog-Sheet und Mehr-Blatt ziehen
-  // ueber utils/sheet-drag.js.
+  // ueber utils/sheet-drag.ts.
   'sheet-drag': {},
   // --- Runde 14, Bestand 2026-09-28 (g14, z14), nach der Integration (i14). ---
   // D9: leer - die letzten fuenf (documents.js 1, health.js 2,
@@ -2213,39 +2213,39 @@ const HEAD_SEARCH = headSearchClasses(JS);
 const JS_BY_FILE = new Map(JS.map(({ file, src }) => [file, src]));
 
 const RULES = {
-  'row-action': { files: JS, scan: (s) => scanRowAction(s), canon: '`.row-action` / `.row-action--danger` (utils/row-action.js `rowActionHtml`)' },
+  'row-action': { files: JS, scan: (s) => scanRowAction(s), canon: '`.row-action` / `.row-action--danger` (utils/row-action.ts `rowActionHtml`)' },
   'row-action-name': { files: JS, scan: (s) => scanRowActionName(s), canon: 'aria-label mit Objekt, z. B. `t(\'common.deleteNamed\', { name })`' },
-  'row-action-count': { files: JS, scan: (s) => scanRowActionCount(s), canon: 'hoechstens zwei sichtbare `.row-action` je Zeile, der Rest in `rowMenuHtml()` (utils/row-action.js)' },
+  'row-action-count': { files: JS, scan: (s) => scanRowActionCount(s), canon: 'hoechstens zwei sichtbare `.row-action` je Zeile, der Rest in `rowMenuHtml()` (utils/row-action.ts)' },
   'row-endzone-order': { files: JS, scan: (s) => scanRowEndzoneOrder(s), canon: 'Endzone [eine Handlung][Mehr-Knopf][Griff] - der Griff zuletzt, keine Aktion hinter dem Mehr-Knopf (DESIGN.md D10)' },
   'row-primary-count': { files: JS, scan: (s) => scanRowPrimaryCount(s), canon: 'hoechstens EINE sichtbare Handlung je Zeile, der Rest in `rowMenuHtml()` (DESIGN.md D10)' },
   'form-novalidate': { files: JS, scan: (s) => scanFormNovalidate(s), canon: '`<form novalidate>` + `reportFieldErrors(constraintErrors(form))` (components/modal.js) - keine Browser-Blase' },
   'row-chevron-with-menu': { files: JS, scan: (s) => scanRowChevronWithMenu(s), canon: 'Chevron nur an reiner Navigation; eine Zeile mit Mehr-Knopf traegt keinen (DESIGN.md D10)' },
   'row-text-capsule': { files: JS, scan: (s) => scanRowTextCapsule(s), canon: 'Bearbeiten/Loeschen einer Listenzeile = `rowMenuHtml()`, keine beschriftete `.btn`-Kapsel' },
   'row-danger-visible': { files: JS, scan: (s) => scanRowDangerVisible(s), canon: 'Loeschen einer Zeile = Eintrag in `rowMenuHtml()` (`danger: true`), kein sichtbarer Papierkorb' },
-  'search-field': { files: JS, scan: (s) => scanSearchField(s), canon: '`renderPageSearch()` aus utils/page-search.js (gefuellte Kapsel)' },
+  'search-field': { files: JS, scan: (s) => scanSearchField(s), canon: '`renderPageSearch()` aus utils/page-search.ts (gefuellte Kapsel)' },
   'list-rows': { files: [...JS, ...CSS], scan: (s, f) => (f.endsWith('.css') ? scanListRowsCss(s) : scanListRowsJs(s)), canon: '`.row-carrier` (list-row.css)' },
-  'floating-fab': { files: JS, scan: (s) => scanFloatingFab(s), canon: '`page-fab` mit `dockLabel` (utils/fab.js)' },
+  'floating-fab': { files: JS, scan: (s) => scanFloatingFab(s), canon: '`page-fab` mit `dockLabel` (utils/fab.ts)' },
   'body-actions': { files: JS, scan: (s) => scanBodyActions(s), canon: '`.modal-panel__footer` (mountFooter hebt sie an den Blattrand)' },
   'cancel-ghost': { files: JS, scan: (s) => scanCancelGhost(s), canon: 'Abbrechen = `btn btn--secondary` (nie ghost)' },
   'footer-icon-delete': { files: JS, scan: (s) => scanFooterIconDelete(s), canon: 'Loeschen im Dialogfuss = `btn btn--danger-outline` mit Text, links' },
   'settings-checkbox': { files: JS, scan: (s, f) => scanSettingsCheckbox(s, f), canon: '`toggleRowHtml({ ..., control: \'switch\' })`' },
   'dead-i-rule': { files: CSS, scan: (s) => scanDeadIRules(s), canon: 'keine Regel auf `<i>` - Lucide rendert `<svg>`; auf `svg` zielen' },
-  'toolbar-new-btn': { files: [...JS, ...CSS], scan: (s) => scanToolbarNewBtn(s), canon: '`createPageFab({ dockLabel })` (utils/fab.js) - die Shell dockt ihn an' },
+  'toolbar-new-btn': { files: [...JS, ...CSS], scan: (s) => scanToolbarNewBtn(s), canon: '`createPageFab({ dockLabel })` (utils/fab.ts) - die Shell dockt ihn an' },
   'hover-reveal': { files: CSS, scan: (s) => scanHoverReveal(s), canon: 'Aktionen dauerhaft sichtbar, ruhig per Tertiaerfarbe (ignore.md)' },
-  'row-checkbox': { files: JS, scan: (s) => scanRowCheckbox(s), canon: 'Auswahlkreis ersetzt den Statuskreis, Leiste = `setBulkPill()` (utils/bulk-pill.js)' },
-  'segment-indicator': { files: JS_PAGES, scan: (s, f) => scanSegmentIndicator(s, f), canon: '`attachSegmentIndicator(bar)` bzw. `renderSubTabs({ indicator })` (utils/segment-indicator.js)' },
+  'row-checkbox': { files: JS, scan: (s) => scanRowCheckbox(s), canon: 'Auswahlkreis ersetzt den Statuskreis, Leiste = `setBulkPill()` (utils/bulk-pill.ts)' },
+  'segment-indicator': { files: JS_PAGES, scan: (s, f) => scanSegmentIndicator(s, f), canon: '`attachSegmentIndicator(bar)` bzw. `renderSubTabs({ indicator })` (utils/segment-indicator.ts)' },
   'search-width': { files: CSS.filter((f) => f.file !== 'public/styles/page-search.css'), scan: (s) => scanSearchWidth(s, HEAD_SEARCH), canon: '`--page-search-width` + Center-Slot (page-search.css), keine Modulbreite' },
-  'sheet-drag': { files: JS, scan: (s, f) => scanSheetDrag(s, f), canon: '`wireSheetDrag()` (utils/sheet-drag.js)' },
+  'sheet-drag': { files: JS, scan: (s, f) => scanSheetDrag(s, f), canon: '`wireSheetDrag()` (utils/sheet-drag.ts)' },
   'native-date': { files: JS, scan: (s, f) => scanNativeDate(s, f), canon: '`<yuvomi-datepicker type="date">` (components/datepicker/)' },
   'section-action': { files: JS, scan: (s) => scanSectionAction(s), canon: 'genau EINE `btn--secondary btn--sm` (Icon + Wort) im Abschnittskopf; Nebenaktionen hinter `popover-menu__trigger` mit `<modul>-section-tools` (DESIGN.md D5)' },
   'section-toolbar-create': { files: JS, scan: (s) => scanSectionToolbarCreate(s), canon: 'Erstell-Aktion im Abschnittskopf hinter `popover-menu__trigger`, kein nackter `btn--icon` mit Plus-Icon (DESIGN.md D5)' },
   'action-hook': { files: JS, scan: (s, f) => scanActionHook(s, importedSources(s, f, JS_BY_FILE)), canon: 'jedes `[data-action="x"]` im Listener hat ein `x` im Markup derselben Datei oder eines importierten Moduls (#2119)' },
-  'native-color': { files: JS, scan: (s, f) => scanNativeColor(s, f), canon: '`colorPickerHtml()` + `wireColorPicker()` (utils/color-picker.js) - Familientoene, "Eigene" dahinter (E6)' },
+  'native-color': { files: JS, scan: (s, f) => scanNativeColor(s, f), canon: '`colorPickerHtml()` + `wireColorPicker()` (utils/color-picker.ts) - Familientoene, "Eigene" dahinter (E6)' },
   'edit-autofocus': { files: JS, scan: (s) => scanEditAutofocus(s), canon: '`initialFocus: \'edit\'` an jedem Dialog, der auch bearbeitet (components/modal.js, R23 D13)' },
   'advanced-hint': { files: JS, scan: (s, f) => scanAdvancedHint(s, f), canon: '`advancedSection(html, { hint })` - "Weitere Angaben" nennt, was dahinter liegt (Inventar-Muster)' },
   'primary-disabled': { files: JS, scan: (s) => scanPrimaryDisabled(s), canon: 'Primaerknopf immer aktiv, Pruefung beim Absenden (`reportFieldErrors(constraintErrors(form))`)' },
   'people-checkbox': { files: JS, scan: (s, f) => scanPeopleCheckbox(s, f), canon: '`renderUserMultiSelect()` (components/user-multi-select.ts) statt nativer Kaestchen je Person' },
-  'swatch-dialect': { files: JS, scan: (s, f) => scanSwatchDialect(s, f), canon: '`.color-swatch` aus `colorPickerHtml()` (utils/color-picker.js), keine eigene Swatch-Klasse je Modul' },
+  'swatch-dialect': { files: JS, scan: (s, f) => scanSwatchDialect(s, f), canon: '`.color-swatch` aus `colorPickerHtml()` (utils/color-picker.ts), keine eigene Swatch-Klasse je Modul' },
   // JS_PAGES: the action and its binding can stand in two parts of a folder page.
   'cta-hook': { files: JS_PAGES, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
 };
@@ -2485,7 +2485,7 @@ test('Auswahlkreis: EIN Baustein in der Shell (layout.css), jede Mehrfachauswahl
 });
 
 // ---------------------------------------------------------------------------
-// Die Rueckfrage der Sammelaktions-Pille (utils/bulk-pill.js) als Programm
+// Die Rueckfrage der Sammelaktions-Pille (utils/bulk-pill.ts) als Programm
 //
 // ANLASS (R11, 2026-09-27): die Dokumente-Auswahl zog in die Pille, und dabei
 // ging der Satz verloren, der vor dem Sammel-Loeschen stand - einen Papierkorb

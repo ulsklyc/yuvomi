@@ -243,7 +243,7 @@ shellNavigation.registerNavigation({
   replacePageFab: replaceShellPageFab,
   clearSession: clearClientSession,
   // Der Router reicht der Seite sein `/preferences` des Starts.
-  // Begruendung in utils/start-handoff.js.
+  // Begruendung in utils/start-handoff.ts.
   takeStartPreferences: () => startHandoff.takePreferences(),
 });
 shellModules.registerModules({
@@ -292,7 +292,7 @@ window.yuvomi = {
   restoreThemeColor: shellTheme.restoreThemeColor,
   showToast,
   // Die Modul-Marke einer Quittung, die erst nach einer Anfrage kommt (R24,
-  // utils/toast-show.js): VOR dem `await` nehmen, als `{ scope }` reichen.
+  // utils/toast-show.ts): VOR dem `await` nehmen, als `{ scope }` reichen.
   feedbackScope,
 };
 

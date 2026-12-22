@@ -74,7 +74,7 @@ export function renderShell(container: HTMLElement) {
   // ZWISCHEN Titel und Reiter, und die Leiste sprang beim Wechsel auf
   // "Berichte" von y=53 auf y=105 unter dem Finger weg (Kopf 118 -> 170px).
   // Im Kopf UNTER die Leiste ruecken geht nicht: die Shell dockt den Kopf an
-  // seiner letzten Zeile an (der Andock-Helfer in utils/ux.js), dann wanderten
+  // seiner letzten Zeile an (der Andock-Helfer in utils/collapsing-header.ts), dann wanderten
   // die Reiter aus dem Bild und der Stepper bliebe stehen. Dieselbe Stelle wie
   // im Schichtplan/Vergleich: der Zeitraum gehoert dem Reiter, also steht er
   // an dessen Anfang. Der Slot liegt AUSSERHALB von #housekeeping-content,
@@ -138,7 +138,7 @@ export function renderShell(container: HTMLElement) {
 }
 
 /* `direction` kommt nur vom Reiterwechsel (wireTablist): dann blendet der neue
- * Reiter in Schrittrichtung ein (utils/content-swap.js). Jeder andere Aufruf -
+ * Reiter in Schrittrichtung ein (utils/content-swap.ts). Jeder andere Aufruf -
  * erster Aufbau, Auffrischen nach einer Handlung - tauscht ohne Blende; dort
  * traegt die betroffene Zeile die Bewegung (redrawList/collapseRow). */
 export function renderCurrentTab(container: HTMLElement, { direction = null }: { direction?: number | string | null } = {}) {

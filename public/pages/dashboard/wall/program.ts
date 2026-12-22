@@ -91,7 +91,7 @@ function renderWallRow(row: WallRow) {
   const time = row.timeLabel
     ? html`<span class="wall-row__time${row.overdue ? ' wall-row__time--overdue' : ''}">${row.timeLabel}${end}</span>`
     : nothing;
-  // Das Zeichen baut programRowGlyph aus nav-icons.js bzw. utils/event-icon.js als String.
+  // Das Zeichen baut programRowGlyph aus nav-icons.js bzw. utils/event-icon.ts als String.
   return html`
     <li class="wall-row wall-row--${row.tone}">
       <span class="module-seal wall-row__seal">${foreign(programRowGlyph(row))}</span>

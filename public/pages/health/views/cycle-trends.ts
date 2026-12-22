@@ -115,7 +115,7 @@ function dateScaledXLabelsMarkup(points: Array<{ date: string }>, xFor: (index: 
 
 /**
  * Ein einzelnes, unaufgefülltes Liniendiagramm (Zykluslänge, BBT) - dieselbe
- * Geometrie wie die Vitalwerte-Charts (utils/chart.js), aber ohne deren
+ * Geometrie wie die Vitalwerte-Charts (utils/chart.ts), aber ohne deren
  * Mehrkanal-/Zeitraum-Maschinerie, die hier keine Entsprechung hat: ein Trend
  * zeigt die GESAMTE Historie, keinen gewählten Ausschnitt.
  *
@@ -352,7 +352,7 @@ function bbtTrendChartMarkup(series: ReturnType<typeof bbtSeries>) {
  * nackten Zahl 1-3 - eine ordinale Skala ohne Einheit ist als Wort auf Anhieb
  * lesbar, eine Zahl bräuchte eine zusätzliche Legende dafür. Wie breit die
  * Wörter sind, entscheidet die Sprache ("Mäßig" 36px, "Umiarkowane" 78px):
- * den Platz dafür misst `watchChartGutters()` (utils/chart.js, #1722).
+ * den Platz dafür misst `watchChartGutters()` (utils/chart.ts, #1722).
  */
 function symptomIntensityTrendChartMarkup(trend: ReturnType<typeof symptomIntensityTrend>, symptomLabel: string) {
   return simpleLineChartMarkup({

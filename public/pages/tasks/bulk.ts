@@ -22,7 +22,7 @@ import { openBulkTagDialog } from './dialogs/tags.ts';
 
 /**
  * Die Sammelaktionen der Mehrfachauswahl - in der Pille der Shell
- * (utils/bulk-pill.js), wie Einkauf, Kontakte und Vorrat (Re-Critique
+ * (utils/bulk-pill.ts), wie Einkauf, Kontakte und Vorrat (Re-Critique
  * 2026-09-27, D5). Vorher stand hier eine eigene Leiste ueber der Liste mit
  * sechs `.btn`-Knoepfen und einem gefuellten roten „Loeschen", ohne Weg
  * zurueck ausser ueber das Menue.

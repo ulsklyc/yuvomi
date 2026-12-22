@@ -108,7 +108,7 @@ export function renderRecentLedger(): Markup {
 
 export function renderLedger(el: HTMLElement) {
   el.replaceChildren();
-  // EINE PERSONENZEILE (personChipsHtml, utils/filter-sheet.js; Critique R24
+  // EINE PERSONENZEILE (personChipsHtml, utils/filter-sheet.ts; Critique R24
   // G2-Quer-P2-1): Scheibe + Vorname wie im Aufgaben-Verlauf und im Kalender.
   const filterChips = foreign(personChipsHtml({
     filter: 'ledger-member',

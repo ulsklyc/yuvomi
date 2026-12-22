@@ -265,7 +265,7 @@ export function initMoreSheet(container: HTMLElement, openSearch: (() => void) |
   // Der Marker der Zurueck-Geste, solange das Blatt offen ist (#871).
   let sheetOverlayToken: ReturnType<typeof pushOverlay> | null = null;
   // Die Seite hinter dem Blatt ist gesperrt, solange es offen ist
-  // (utils/background-inert.js). Abdunklung und Mehr-Knopf bleiben bedienbar:
+  // (utils/background-inert.ts). Abdunklung und Mehr-Knopf bleiben bedienbar:
   // beide schliessen das Blatt.
   let releaseSheetBackground: (() => void) | null = null;
 
@@ -341,7 +341,7 @@ export function initMoreSheet(container: HTMLElement, openSearch: (() => void) |
    * BEGINN der Geste gemerkt, nicht am Ende.
    *
    * Die Geste selbst ist seit der Re-Critique 2026-09-27 dieselbe wie am
-   * Dialog-Sheet (utils/sheet-drag.js): das Blatt geht 1:1 mit, schliesst ab
+   * Dialog-Sheet (utils/sheet-drag.ts): das Blatt geht 1:1 mit, schliesst ab
    * 80px ODER bei einem Flick, federt sonst zurueck. Vorher entschied erst
    * `touchend` ab 60px, und das Blatt stand waehrenddessen still. */
   wireSheetDrag(sheet, {

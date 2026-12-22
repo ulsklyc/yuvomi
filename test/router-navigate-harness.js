@@ -10,7 +10,7 @@
  * den Zustand des Routers (`currentUser`, `isNavigating`, ...) als les- und
  * schreibbare Felder und alles andere als Attrappe, die mitschreibt. Die
  * Entscheidungen selbst (`unknownPathDetour`, `publicPathDetour`,
- * `detourPaths`) sind die echten aus utils/unknown-route.js.
+ * `detourPaths`) sind die echten aus utils/unknown-route.ts.
  *
  * Die Namen unten sind der Vertrag des Moduls (NAVIGATE_STATE, NAVIGATE_DEPS).
  * Fehlt hier einer, wirft createNavigate() beim Erzeugen: der Helfer veraltet
@@ -132,7 +132,7 @@ export function createNavigateHarness({
         return { user: sessionUser };
       },
     },
-    // Fehlerzustand der Shell (utils/session-unreachable.js): mitschreiben,
+    // Fehlerzustand der Shell (utils/session-unreachable.ts): mitschreiben,
     // der Test ruft `retry` selbst.
     sessionError,
     showSessionUnreachable: (error, retry) => { log.unreachable.push({ error, retry }); },
@@ -196,7 +196,7 @@ export function createNavigateHarness({
     updateThemeColorForRoute: () => {},
     updateBranding: () => {},
     focusMainContentAfterNavigation: () => {},
-    // Wie utils/toast-show.js: ohne Flaeche geht der Toast still verloren.
+    // Wie utils/toast-show.ts: ohne Flaeche geht der Toast still verloren.
     showToast: (message) => { log.toasts.push({ message, shown: shell }); },
     t: (key) => key,
   };

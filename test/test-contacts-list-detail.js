@@ -1,6 +1,6 @@
 /**
  * Test: Kontakte in Liste + Detail (Breitenregel, DESIGN.md)
- * Zweck: Die Kontakte haengen den geteilten Baustein utils/master-detail.js ein.
+ * Zweck: Die Kontakte haengen den geteilten Baustein utils/master-detail.ts ein.
  *        Der Baustein findet seine Zeilen NUR ueber `data-md-id` und fokussiert
  *        bei Pfeiltasten das Element mit `data-md-focus` - fehlt eines, steht
  *        die Detailspalte, aber keine Zeile ist waehlbar. Die Spalte zeigt
@@ -58,7 +58,7 @@ test('jede Kontaktzeile ist fuer den Baustein waehlbar (data-md-id) und fokussie
   const html = markupOf(contacts.renderContactItem(KONTAKT));
   const row = html.match(/<div class="list-row[^"]*contact-item"[^>]*>/)?.[0];
   assert.ok(row, 'Zeile nicht gefunden - der Test liest das Markup nicht mehr');
-  assert.match(row, /data-md-id="42"/, 'die Zeile traegt ihre ID fuer utils/master-detail.js');
+  assert.match(row, /data-md-id="42"/, 'die Zeile traegt ihre ID fuer utils/master-detail.ts');
   const main = html.match(/<button[^>]*class="contact-item__open[^>]*>/)?.[0];
   assert.ok(main, 'Hauptknopf nicht gefunden');
   assert.match(main, /\bdata-md-focus\b/, 'der Hauptknopf ist das Fokusziel der Pfeiltasten');
@@ -362,7 +362,7 @@ test('Neuer Kontakt ist nicht als „Arzt" vorbelegt: aktive Filterkategorie, so
 // weil nur er das abgewiesene Feld nannte. Jetzt nennt der Server den Fall
 // (`reason`, `params.limit`, server/routes/contacts.js), und der Satz der App
 // nennt Feld und Grenze. Gemessen wird am echten Aufrufer mit der echten
-// Zuordnung (utils/friendly-error.js).
+// Zuordnung (utils/friendly-error.ts).
 // -------------------------------------------------------------------------
 test('Import-Toast: schlaegt alles fehl, nennt er das Feld als Satz der App, nie den Servertext (#1909)', async () => {
   // Wie der Fehler aus api.js kommt: `message` und `data.error` tragen den Text des Servers.

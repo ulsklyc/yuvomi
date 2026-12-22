@@ -222,7 +222,7 @@ async function page() {
 // THE SESSION, THROUGH THE ROUTER'S OWN navigate() (#1919). Nobody arms the
 // component by hand here: signing in is `navigate('/', user)` from the sign-in
 // page, a page load with a running session is the auth guard answering
-// `/auth/me` - the real utils/router-navigate.js both times, with the real
+// `/auth/me` - the real utils/router-navigate.ts both times, with the real
 // component as its `armScreensaver`. Only the two ways out are played by hand,
 // because router.js cannot be imported: `auth:expired` as api.js fires it, and
 // `disarmScreensaver()` as forgetSessionState() calls it.

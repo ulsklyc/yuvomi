@@ -292,7 +292,7 @@ export function wireCollapsingHeader(toolbar: HTMLElement | null, opts: { sealIc
     // so 31px tief stehen - 3px unter dem 28px-Rahmen, und der Kopf dockte nie
     // an (Sonde 8). Gemessen statt aus Polster und Luecke gerechnet, damit auch
     // ein hoeherer Nachbar in der ersten Zeile mitzaehlt - und an der Kante
-    // von JETZT: `tb` stammt von vor dem Schreiben von Lead-Zone und Streifen,
+    // von JETZT: `tb` in measureLines() stammt von vor dem Schreiben von Lead-Zone und Streifen,
     // und der klebende Kopf rueckt mit beiden.
     const firstBottom = firstEl.getBoundingClientRect().bottom - toolbar.getBoundingClientRect().top;
     const overhang = Math.max(0, Math.ceil(firstBottom - lead));

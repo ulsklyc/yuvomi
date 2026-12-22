@@ -99,7 +99,7 @@ export function stagger(elements: Iterable<Element> | ArrayLike<Element> | null 
   }
   // NICHT UNTER DER SEITENBLENDE (Critique R18). Solange der Router die Seite
   // als View Transition ueberblendet (`html.page-swapping`,
-  // utils/view-transition.js), IST die Blende das Einblenden dieses Aufbaus -
+  // utils/view-transition.ts), IST die Blende das Einblenden dieses Aufbaus -
   // gemessen liefen beide uebereinander: die Zeilen fuhren von 8px unten ein,
   // waehrend die Seite noch blendete. Der Merker oben ist verbraucht, ein
   // spaeteres Neuzeichnen holt es nicht nach.

@@ -115,7 +115,7 @@ test('(2) keine Chipreihe und keine Filterzeile klebt ueber dem Port', () => {
   }
   assert.deepEqual(offenders, [],
     'Filter-Chips gehoeren IN den Scrollport (`.page-chip-row`, scrollt weg) oder hinter „Filter (n)" '
-    + '(utils/filter-sheet.js) - nie als feste Zeile ueber dem Inhalt');
+    + '(utils/filter-sheet.ts) - nie als feste Zeile ueber dem Inhalt');
 });
 
 test('(2) der Chipreihen-Baustein selbst ist kein fester Streifen', () => {
@@ -245,7 +245,7 @@ test('(5) die geteilten Bausteine existieren an einer Stelle', async () => {
     'der Werkzeugknopf traegt die Form des Dokumente-Vorbilds und seine Kennklasse');
   const sheet = read('../public/utils/filter-sheet.ts');
   for (const name of ['filterButtonHtml', 'syncFilterButton', 'openFilterSheet', 'defaultFilterLabels']) {
-    assert.match(sheet, new RegExp(`export function ${name}\\(`), `${name} fehlt in utils/filter-sheet.js`);
+    assert.match(sheet, new RegExp(`export function ${name}\\(`), `${name} fehlt in utils/filter-sheet.ts`);
   }
   for (const cls of ['.page-filter-btn', '.page-filter-btn__count', '.filter-sheet__heading', '.page-chip-row']) {
     assert.equal(topLevel(layoutCss, cls).length >= 1, true, `${cls} gehoert in layout.css (global geladen)`);
@@ -594,7 +594,7 @@ test('#2443: der Entsorgungstitel kuerzt nur, wo er nicht passt', () => {
 // R16 (Critique 2026-10-05, P1 mobil): KENNZAHLEN ALS KURZZEILE. Inventar trug
 // 136px Kacheln vor der Liste (eine fuer „0"), die Haushaltshilfe ein 2x2-
 // Raster vor den Besuchen. Beide nutzen mobil die Kurzzeile des Budgets
-// (utils/metric-glance.js). Die steht dafuer in panel.css: budget.css laedt
+// (utils/metric-glance.ts). Die steht dafuer in panel.css: budget.css laedt
 // nur im Budget, und die Zeile waere in jedem anderen Modul unsichtbar
 // (`display: none` als Basis) oder ungestylt gewesen.
 test('R16: die Kennzahl-Kurzzeile ist ein geteilter Baustein, und Inventar und Haushaltshilfe nutzen ihn', () => {

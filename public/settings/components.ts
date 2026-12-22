@@ -50,7 +50,7 @@ export function createDisclosure({
 }
 
 // The explanation with "Mehr dazu" (more about it) has been a shared building block since R24
-// (utils/hint-fold.js); the settings keep importing it from here.
+// (utils/hint-fold.ts); the settings keep importing it from here.
 export { hintFoldHtml } from '/utils/hint-fold.ts';
 
 /**
@@ -155,7 +155,7 @@ export function settingRowHtml({
   // then stands under the row, across both columns, instead of squeezing the field (layout.css,
   // `.form-row`).
   // THE SETTINGS ROW IS A FORM ROW (R18, 2026-10-07): the same building block as in the entry
-  // dialogs (utils/form-row.js). The classes `settings-setting-row*` stay in front - settings.css
+  // dialogs (utils/form-row.ts). The classes `settings-setting-row*` stay in front - settings.css
   // takes the sheet's measures from them - `form-row*` comes along and brings what the row holds:
   // the borderless select, the date as a value, the composite field.
   return formRowHtml({
@@ -372,7 +372,7 @@ export function createSettingRow({ label, description, control }: {
     formControl.setAttribute('aria-describedby', describedBy.join(' '));
   }
 
-  // The same class pairs as `settingRowHtml()` (utils/form-row.js).
+  // The same class pairs as `settingRowHtml()` (utils/form-row.ts).
   const title = String(label ?? '');
   const [row] = elementsOf(html`<div class="settings-setting-row form-row"
     ><div class="settings-setting-row__copy form-row__copy"

@@ -35,8 +35,8 @@ export function createHeadSeal(toolbar: HTMLElement, sealIcon?: SealIcon): { syn
       headSeal.appendChild(icon);
     }
     // NUR SCHREIBEN, WENN SICH ETWAS ÄNDERT - derselbe Grund wie beim
-    // angedockten Titel: der MutationObserver unten beobachtet diesen Teilbaum
-    // und ruft `update` erneut auf.
+    // angedockten Titel: der MutationObserver in collapsing-header.ts
+    // beobachtet diesen Teilbaum und ruft `update` erneut auf.
     if (headSeal.parentElement !== toolbar || headSeal.nextElementSibling !== heading) {
       toolbar.insertBefore(headSeal, heading);
     }

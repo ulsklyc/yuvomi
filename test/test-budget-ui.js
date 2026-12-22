@@ -392,7 +392,7 @@ test('keine Datenreihe deckt sich mit dem Modulton einer Seite, die Diagramme ze
   //    aus einer Liste hier - eine Liste wäre wieder die Allowlist von oben.
   const users = pageSourceFiles()
     // Seit der Critique 2026-10-16 steht die Budget-Palette in
-    // utils/budget-category-colors.js: wer sie importiert, bezieht sie.
+    // utils/budget-category-colors.ts: wer sie importiert, bezieht sie.
     .filter((f) => {
       const src = read(`../public/pages/${f}`);
       return src.includes('--chart-series-') || src.includes('/utils/budget-category-colors.ts');
@@ -608,7 +608,7 @@ function publicSources() {
 // Critique R23 P1 (D1): Chrome liest "1.200" in einem `type="number"`-Feld
 // unter de als 1,2 und speichert still ein Tausendstel des Gemeinten;
 // "1.234,56" lehnt es ab. Geld nimmt deshalb nur noch der eine Baustein an
-// (utils/amount-field.js: Textfeld + amountInputProblem). Die Regel, nicht die
+// (utils/amount-field.ts: Textfeld + amountInputProblem). Die Regel, nicht die
 // Liste: ein Zahlenfeld ist ein Geldfeld, sobald es einen Geld-Helfer ruft
 // oder sein Name es sagt (Betrag, Preis, Saldo, Rahmen, Satz, Zuschlag).
 // Prozentsaetze, Kurse und Zaehler (lm-fixed-rate, lm-exchange-rate) sind
@@ -625,7 +625,7 @@ test('kein Geldfeld ist ein type="number" (D1)', () => {
       if (MONEY_FIELD_NAME.test(input) || MONEY_HELPER.test(input)) funde.push(`${file}: ${input.replace(/\s+/g, ' ').slice(0, 140)}`);
     }
   }
-  assert.deepEqual(funde, [], `Geldbetrag als type="number" - amountInputAttrs() aus utils/amount-field.js nutzen:\n${funde.join('\n')}`);
+  assert.deepEqual(funde, [], `Geldbetrag als type="number" - amountInputAttrs() aus utils/amount-field.ts nutzen:\n${funde.join('\n')}`);
 });
 
 test('jedes Betragsfeld ist der D1-Baustein: Textfeld, Grund am Feld, Wert ueber parseAmountInput', () => {
@@ -651,7 +651,7 @@ test('Geldbeträge gehen als Punkt-Dezimalstring an den Server', () => {
   // pl trennt ein Komma. Ohne Umschrift stimmt die Client-Prüfung zu und der
   // Server lehnt danach ab, mit einem Fehler, der auf kein Feld zeigt.
   const src = withoutComments(splitExpenses);
-  assert.match(src, /toAmountDecimalString[^\n]*from '\/utils\/money\.(?:js|ts)'/, 'die Umschrift kommt aus utils/money.js');
+  assert.match(src, /toAmountDecimalString[^\n]*from '\/utils\/money\.(?:js|ts)'/, 'die Umschrift kommt aus utils/money.ts');
   assert.match(src, /decimalString\s*=\s*toAmountDecimalString/, 'die Umschrift fehlt');
   // Jeder Payload-Betrag läuft durch die Umschrift: FormData liefert den
   // Rohwert des Textfeldes, nicht den normalisierten.
@@ -665,7 +665,7 @@ test('Geldbeträge gehen als Punkt-Dezimalstring an den Server', () => {
   // nur das ASCII-Komma: unter fa oder ar-EG zeigt der Platzhalter "۰٫۰۰" bzw.
   // "٠٫٠٠", und wer das abtippt, schickt Zeichen, die Number() nicht kennt.
   const impl = withoutComments(money).match(/export function toDecimalString[\s\S]*?\n\}/);
-  assert.ok(impl, 'toDecimalString fehlt in utils/money.js');
+  assert.ok(impl, 'toDecimalString fehlt in utils/money.ts');
   assert.match(impl[0], /getNumberFormat\(/, 'die Ziffern müssen aus Intl kommen, nicht aus einer Tabelle');
   // Gruppierung wird abgewiesen, nicht aufgelöst: in de-DE heisst "1.000"
   // tausend, als Dezimalzahl aber eins. Wer das still deutet, liegt bei Geld im
@@ -754,8 +754,8 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   // dafuer steht schon in toDecimalString - eine zweite Fassung daneben ist
   // genau die Dopplung, gegen die dieses Modul angelegt wurde.
   const clean = withoutComments(money);
-  assert.match(clean, /export function centsToAmountInput/, 'centsToAmountInput fehlt in utils/money.js');
-  assert.match(clean, /export function amountInputToCents/, 'amountInputToCents fehlt in utils/money.js');
+  assert.match(clean, /export function centsToAmountInput/, 'centsToAmountInput fehlt in utils/money.ts');
+  assert.match(clean, /export function amountInputToCents/, 'amountInputToCents fehlt in utils/money.ts');
 
   const rein = clean.match(/export function amountInputToCents[\s\S]*?\n\}/)[0];
   assert.match(rein, /toAmountDecimalString\(/, 'die Eingabe muss durch die gemeinsame Betrags-Umschrift laufen');
@@ -778,7 +778,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   // der Preis im Artikel-Dialog test:shopping-page (gruppiert, oestliche Ziffern),
   // die Mengenangabe test:shopping-ux an parseShoppingQuantity.
 
-  // Dasselbe fuer das Skalieren einer Zutatenmenge (utils/scale-quantity.js, bis
+  // Dasselbe fuer das Skalieren einer Zutatenmenge (utils/scale-quantity.ts, bis
   // R24 in pages/meals.js - seitdem rechnen Rezept und Mahlzeit damit): es LIEST eine
   // Zahl und SCHREIBT sie wieder, und beide Richtungen haengen an der Region. Die
   // Ausgabe schaute sich den Trenner vorher aus der Eingabe ab (`useComma`) - eine
@@ -807,7 +807,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   //  - ohne `useGrouping: false` schriebe sie einen Wert, den toDecimalString
   //    beim naechsten Skalieren abweist.
   const gespeichert = clean.match(/export function toStoredNumber[\s\S]*?\n\}/);
-  assert.ok(gespeichert, 'toStoredNumber fehlt in utils/money.js');
+  assert.ok(gespeichert, 'toStoredNumber fehlt in utils/money.ts');
   assert.match(gespeichert[0], /getNumberFormat\(/, 'der Trenner muss aus der Region kommen');
   assert.doesNotMatch(gespeichert[0], /numberingSystem/,
     'der gespeicherte Wert folgt der Region - der Server liest sie inzwischen mit');
@@ -817,7 +817,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   // der waehlbaren Regionen. Eine Zeichenklasse „alles ausser Leerraum und
   // Ziffer" war zu breit und traf die Multiplikator-Schreibweise „2x500 g" mit.
   const abbruch = clean.match(/export function breaksOffAtSeparator[\s\S]*?\n\}/);
-  assert.ok(abbruch, 'breaksOffAtSeparator fehlt in utils/money.js');
+  assert.ok(abbruch, 'breaksOffAtSeparator fehlt in utils/money.ts');
   assert.doesNotMatch(abbruch[0], /\[\^\\s\\d\]/,
     'die Trennzeichen duerfen nicht als „alles ausser Leerraum und Ziffer" geraten werden');
   assert.match(clean, /function numberSeparators[\s\S]*?REGION_CODES/,
@@ -842,7 +842,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
     assert.doesNotMatch(
       withoutComments(read(`../public/pages/${datei}`)),
       /\.replace\(\s*(?:'[,.]'|"[,.]"|\/[,.]\/[a-z]*)\s*,\s*(?:'[,.]'|"[,.]")\s*\)/,
-      `pages/${datei} schreibt einen Trenner von Hand um - toDecimalString aus utils/money.js nutzen`,
+      `pages/${datei} schreibt einen Trenner von Hand um - toDecimalString aus utils/money.ts nutzen`,
     );
   }
 });
@@ -889,7 +889,7 @@ test('Geldbeträge laufen über den Modul-Formatierer, nicht über eigene', () =
     assert.doesNotMatch(
       src,
       /getNumberFormat\(\{[^}]*style:\s*'currency'/,
-      `${file}: Währungsformat gehört in utils/money.js, nicht in die Page`,
+      `${file}: Währungsformat gehört in utils/money.ts, nicht in die Page`,
     );
   }
   assert.match(money, /export function formatSignedAmount/);
@@ -900,7 +900,7 @@ test('jede Rolle des Geld-Vokabulars ist in money.js dokumentiert und behandelt'
   // Das Vokabular ist der eigentliche Baustein: wer einen neuen Betrag rendert,
   // wählt eine Rolle statt eine fünfte Schreibweise zu erfinden.
   const roles = money.match(/export const MONEY_ROLES = \[([^\]]*)\]/);
-  assert.ok(roles, 'MONEY_ROLES fehlt in utils/money.js');
+  assert.ok(roles, 'MONEY_ROLES fehlt in utils/money.ts');
   for (const role of ['flow', 'total', 'balance', 'plain']) {
     assert.ok(roles[1].includes(`'${role}'`), `Rolle '${role}' fehlt in MONEY_ROLES`);
     assert.ok(
@@ -4480,7 +4480,7 @@ test('#1781: der Reiterwechsel nimmt den angefragten Monat mit, nicht den noch g
   });
 });
 
-/* Der Wisch (utils/period-swipe.js) blendet nach onStep das erste Kind des
+/* Der Wisch (utils/period-swipe.ts) blendet nach onStep das erste Kind des
  * Traegers ein. Hat der Schritt nicht gezeichnet, ist das noch das ALTE Panel.
  * Gemessen an der echten Geste: Finger auf, Finger weiter, Finger ab. */
 const periodSwipe = await import('../public/utils/period-swipe.ts');

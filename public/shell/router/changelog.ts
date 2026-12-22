@@ -54,7 +54,7 @@ const UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 /** Neuere Version, die noch niemand angesehen hat - oder '' wenn alles gesehen/aktuell. */
 export function pendingUpdateVersion() {
-  // Nur fuer Admins (Critique R19, Regel und Begruendung in utils/version.js).
+  // Nur fuer Admins (Critique R19, Regel und Begruendung in utils/version.ts).
   return pendingUpdateFor({
     latest: localStorage.getItem(UPDATE_LATEST_KEY) || '',
     current: getAppVersion(),

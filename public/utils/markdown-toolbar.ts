@@ -2,7 +2,8 @@
  * Modul: Markdown-Formatierungsleiste
  * Zweck: Die eine Leiste ueber jedem Textfeld, dessen Inhalt als Markdown
  *        gelesen wird - damit niemand Syntax auswendig koennen muss.
- * Abhaengigkeiten: /i18n.js, /utils/html.ts, /utils/ux.js
+ * Abhaengigkeiten: /i18n.js, /utils/html.ts, /utils/collapse.ts,
+ *                 /utils/scroll-fade.ts
  *
  * Sie stand bis zuletzt in notes.js, und die Aufgaben rendern ihre Notiz seit
  * v2.7.0 durch denselben Renderer, hatten aber kein Werkzeug, sie zu schreiben

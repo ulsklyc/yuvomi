@@ -184,7 +184,7 @@ export function buildTodayCockpitModel(data: OverviewData | null | undefined, cf
 
   // Die uebrigen Quellen des Blatts (Dosen, Freigaben, Abfuhr, Geburtstag,
   // Schicht, Erinnerungen, Haushaltshilfe) sprechen ueber den Beitrags-Vertrag
-  // in utils/today-sheet.js - mit denselben drei Riegeln wie oben
+  // in utils/today-sheet.ts - mit denselben drei Riegeln wie oben
   // (Modulschalter, Recht, Kein-Echo) und derselben Zeilenform. Cockpit und
   // Wand fragen beide hier; die Wand reicht nur keine Kachel-Konfiguration mit.
   const sheetContext = todaySheetContextFor(cfg, now, program.rows, { isDisplay });

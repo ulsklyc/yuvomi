@@ -103,7 +103,7 @@ export async function mountFasting(root: HTMLElement, { userId, onIntent = null 
 
 /**
  * Kopf des Fasten-Panels: die Personen-Pille wie auf jedem Gesundheits-Tab
- * (utils/health-person-switcher.js) statt des nativen Vollbreit-Selects mit
+ * (utils/health-person-switcher.ts) statt des nativen Vollbreit-Selects mit
  * eigenem Label (Re-Critique 2026-09-27, A6 P2-5; Kanon D6). Ein Haushalt mit
  * nur einer Person bekommt - wie ueberall - keinen Umschalter.
  *

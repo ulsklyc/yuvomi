@@ -5,8 +5,8 @@
  *        ablegen, löschen. Eine Fassung für jede Ansicht, die eine Aufgabe
  *        anzeigt.
  * Abhängigkeiten: components/detail-view.ts (Präsentation), api.js,
- *                 utils/task-fields.js (was ein Feld bedeutet),
- *                 utils/day-label.js, tasks.css
+ *                 utils/task-fields.ts (was ein Feld bedeutet),
+ *                 utils/day-label.ts, tasks.css
  *
  * API:
  *   openTaskDetail({ task, reminder, users, currentUserId, isAdmin,
@@ -772,7 +772,7 @@ function commentRowNode(comment: TaskComment, { onChanged, ctx }: CommentRowOpti
     actions.className = 'task-comment__actions';
 
     // Ändern darf nur der Autor - ein Admin moderiert, er schreibt nicht um.
-    // Die geteilte Zeilenaktion (utils/row-action.js, DESIGN.md
+    // Die geteilte Zeilenaktion (utils/row-action.ts, DESIGN.md
     // "Komponenten-Kanon"): hier standen 28px-Eigenbauten, die kleinste
     // Handlung der ganzen Detailansicht.
     if (mine) {
@@ -1158,7 +1158,7 @@ function mayClearDueHere(task: DetailTask, reminders: TaskReminders, { canEdit }
 /**
  * Entfernt die Faelligkeit aus der Leseansicht (Eintrag im Menue „Mehr") und
  * bietet „Rueckgaengig" an. Der Server nimmt Countdown und ALLE Erinnerungen
- * der Aufgabe mit (#2705, utils/task-due.js); „Rueckgaengig" holt nur die
+ * der Aufgabe mit (#2705, utils/task-due.ts); „Rueckgaengig" holt nur die
  * eigene zurueck, und der Toast sagt es, wenn auch fremde gegangen sind.
  *
  * Danach wie jede Fuss-Aktion (Status, Ablage): Ansicht abmelden, Umgebung
@@ -1450,7 +1450,7 @@ async function toggleDescriptionCheck(task: Pick<DetailTask, 'id' | 'description
  * `onStale` ruft die Ansicht, wenn ein Schreibvorgang BESTAETIGT ist, aber das
  * Nachladen danach scheiterte: was dasteht, ist veraltet. Die Umgebung zeichnet
  * neu (in der Spalte: frisch vom Server oder der Fehlerzustand mit „Erneut
- * versuchen", utils/master-detail.js) - die alten Aktionen kommen nie zurueck.
+ * versuchen", utils/master-detail.ts) - die alten Aktionen kommen nie zurueck.
  */
 export function openTaskDetail({
   task,
@@ -1572,7 +1572,7 @@ export function openTaskDetail({
     key: `task:${task.id}`,
     size: 'lg',
     head: taskDetailHead(task),
-    // DIE DETAILSPALTE (Liste + Detail, utils/master-detail.js): dieselbe
+    // DIE DETAILSPALTE (Liste + Detail, utils/master-detail.ts): dieselbe
     // Ansicht, nur in der rechten Spalte statt im Sheet. Bearbeiten fuehrt dort
     // ins eigene Formular-Modal (`edit.standalone`), weil die Spalte ein
     // Leseort ist; ohne `standalone` bleibt der Knopf weg.

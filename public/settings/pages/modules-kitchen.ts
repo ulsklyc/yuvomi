@@ -64,7 +64,7 @@ function showToast(message: string, tone = 'default') {
  * gescheiterte Schreibvorgang dieses Blatts `err.message` - den englischen Text
  * des Servers ("Base URL must start with http(s)://") oder den des Browsers.
  * Jetzt nennt der Server den Fall (`reason`, server/routes/recipe-providers.js),
- * und utils/friendly-error.js haelt den Satz dazu; alles andere bekommt den
+ * und utils/friendly-error.ts haelt den Satz dazu; alles andere bekommt den
  * allgemeinen Satz der Stelle. */
 const ACCOUNT_GONE = 'recipe_providers_account_not_found';
 

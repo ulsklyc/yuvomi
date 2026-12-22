@@ -9,13 +9,13 @@ import { t } from '/i18n.js';
 
 /**
  * Navigiert zu einem Pfad und rendert die entsprechende Seite. Die Funktion
- * selbst steht in utils/router-navigate.js (#1657), damit Tests sie importieren
+ * selbst steht in utils/router-navigate.ts (#1657), damit Tests sie importieren
  * koennen; hier bekommt sie den Zustand und die echten Abhaengigkeiten. Die
  * Namen sind der Vertrag (NAVIGATE_DEPS): fehlt einer, wirft createNavigate()
  * schon beim Laden.
  */
 // Kaltstart ohne Verbindung aus dem Abzug der letzten Sitzung (#2293,
-// utils/offline-session.js): der Hinweisstreifen sagt es, und sobald der
+// utils/offline-session.ts): der Hinweisstreifen sagt es, und sobald der
 // Server antwortet, startet die Sitzung wie jede andere und die Seite holt
 // ihren frischen Stand. Eine 401 dabei meldet api.js als `auth:expired`.
 export const offlineSession = createOfflineSession({

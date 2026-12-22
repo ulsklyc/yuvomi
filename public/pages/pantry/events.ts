@@ -17,7 +17,7 @@ import { openItemReadModal, openItemModal } from './dialogs/item.ts';
  * blendet die Zeile selbst aus und holt sie bei "Rueckgaengig" wieder.
  */
 export function wirePantrySwipe(list: HTMLElement) {
-  // Regel 3 in utils/module-access.js: bei Nur-lesen bleibt die VERDRAHTUNG
+  // Regel 3 in utils/module-access.ts: bei Nur-lesen bleibt die VERDRAHTUNG
   // aus, samt Wisch-Hinweis. Ein Riegel in `run` kaeme zu spaet - die Zeile
   // waere schon weggewischt, bevor jemand fragt.
   if (readOnly()) return null;

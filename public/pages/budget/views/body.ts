@@ -361,7 +361,7 @@ function renderSideTab(body: Element): boolean {
 /** Die Bedienung der Monatsuebersicht, nachdem renderBody() sie gezeichnet hat. */
 function wireOverview(body: Element) {
   // Die Kategorie-Balken wachsen an ihren Wert (vom letzten gezeigten aus) -
-  // ihre Transition lief nie, weil der Endwert schon im Markup steht (ux.js).
+  // ihre Transition lief nie, weil der Endwert schon im Markup steht (chart-motion.ts).
   growBars(body, { selector: '.budget-bar-row__fill', memo: 'budget-categories' });
   watchAsideFit(body.querySelector('.budget-tab-panel--budget'));
   const ledgerSearch = wirePageSearch(body, { id: 'budget-ledger-search', delay: 250, onQuery: runLedgerSearch });

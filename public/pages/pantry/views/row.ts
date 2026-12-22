@@ -121,7 +121,7 @@ export function rowMarkup(item: PantryItem, opts: PantryRowOptions = rowOptions(
   const stage = ro ? 'swipe-row swipe-row--static pantry-swipe' : 'swipe-row pantry-swipe';
   // Nur-lesen: die Buehne bleibt (Zeilenschluessel fuer Neuzeichnen und
   // Auffrischung), das Loeschen-Panel entfaellt - es verspraeche ein DELETE,
-  // das im 403 endet (Regel 3 in utils/module-access.js).
+  // das im 403 endet (Regel 3 in utils/module-access.ts).
   const reveal = ro ? nothing : deleteReveal();
 
   // Geteilte Zeilen-Grammatik (styles/list-row.css). Ohne --reserve-end: der
@@ -270,7 +270,7 @@ export function rowMarkup(item: PantryItem, opts: PantryRowOptions = rowOptions(
   // genau der Grund, aus dem der Knopf ursprünglich an die Zeilenkante wanderte.
   //
   // Der Warenkorb schreibt in den EINKAUF, gefragt wird also dessen Recht
-  // (#1265, Regel 1 in utils/module-access.js). Der Slot bleibt trotzdem.
+  // (#1265, Regel 1 in utils/module-access.ts). Der Slot bleibt trotzdem.
   const mayShop = mayTransferPantryToShopping();
   const cart = stock && (stock.out || stock.low) && mayShop ? cartMarkup(item, controlName) : nothing;
   const cartSlot = html`<div class="pantry-row__cart-slot">${cart}</div>`;

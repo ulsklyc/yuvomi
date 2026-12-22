@@ -883,7 +883,7 @@ for (const [name, answer] of [
       await page.click('#cal-view-tab-day');
       await page.waitForSelector('#cal-view-tab-day[aria-selected="true"]');
       // DER WECHSEL MUSS DURCH SEIN (R19): die Ansicht gleitet seither per
-      // View Transition herein (swapRegion, utils/content-swap.js), und
+      // View Transition herein (swapRegion, utils/content-swap.ts), und
       // solange sie laeuft, trifft Chromium nur <html> - ein Tipp beendet sie
       // bloss, der naechste erreicht die Seite. `aria-selected` steht schon,
       // bevor die Daten der Tagesansicht geladen sind und der Wechsel beginnt;
@@ -2448,7 +2448,7 @@ async function headDocking(page) {
  * MIT DER GESTE DAVOR: seit der Re-Kritik 2026-09-25 klappt ein gedeckelter
  * Kopf (Budget, Kalender, Notizen, Kontakte) nur auf einen Scroll ein, dem
  * eine Nutzergeste im selben Port vorausging (`wireCollapsingHeader`,
- * utils/ux.js) - sonst klappte der Sprung der Woche auf „jetzt" ihn ein. Ein
+ * utils/collapsing-header.ts) - sonst klappte der Sprung der Woche auf „jetzt" ihn ein. Ein
  * blosses `scrollTop` ist fuer die Shell genau so ein Sprung; das Rad-Ereignis
  * davor macht daraus den Nutzer-Scroll, den diese Sonde nachstellen will.
  */
@@ -3491,7 +3491,7 @@ async function openFabModal(page) {
 
     // DIE BOX IST NICHT DIE TREFFERFLAECHE - Falle 1 aus Sonde 4, hier erst
     // seit R24 S15 gebraucht. Bis dahin stand in keinem Dialog ein Knopf, der
-    // seine Flaeche per `::before` dehnt; der Farbwaehler (utils/color-picker.js)
+    // seine Flaeche per `::before` dehnt; der Farbwaehler (utils/color-picker.ts)
     // ist seit R24 eine radiogroup aus echten <button>s - vorher waren es
     // `div[role=radio]`, die diese Sonde gar nicht fragte - und ist 28px gross
     // bei 44/48px Trefferflaeche. Getastet wird wie in Sonde 4 mit

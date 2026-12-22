@@ -50,7 +50,7 @@ function _ensureFieldError(group: HTMLElement, input: Element, message: string |
     // Direkt hinter das Feld, nicht ans Gruppenende: liegen Hinweistexte
     // dazwischen, rutscht die Meldung sonst weit weg (gemessen 86px beim
     // Passwortfeld) und liest sich als Fehler des ganzen Formulars.
-    // AUSNAHME DIE FORMULARZEILE (`.form-row`, utils/form-row.js; R19): dort
+    // AUSNAHME DIE FORMULARZEILE (`.form-row`, utils/form-row.ts; R19): dort
     // steht das Feld in der rechten Spalte, und eine Meldung dahinter drueckte
     // es auf seine Mindestbreite (gemessen 52px im CardDAV-Dialog bei 390).
     // Die Meldung gehoert unter die Zeile, ueber beide Spalten (layout.css).

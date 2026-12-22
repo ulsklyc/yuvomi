@@ -27,7 +27,7 @@ const NOTE_CARD = '.note-card[data-id]';
 /* `motion: true` setzt, wer die DATEN geaendert hat (Notiz angelegt,
  * gespeichert, angepinnt, geloescht, per "Rueckgaengig" zurueckgeholt): die
  * neue Karte zieht auf, und was dadurch die Stelle wechselt, gleitet
- * (utils/list-motion.js). Die Karte, die geht, klappt hier NICHT vorher aus:
+ * (utils/list-motion.ts). Die Karte, die geht, klappt hier NICHT vorher aus:
  * im Raster haelt die Nachbarkarte die Zeilenhoehe, das Ausklappen liesse nur
  * ein Loch stehen - die Nachbarn gleiten stattdessen in die Luecke (FLIP).
  * Filter und Suche zeichnen ohne Bewegung neu - dort wechselt die Frage,

@@ -3,7 +3,7 @@
  * Die Leiste ueber jedem Textfeld, dessen Inhalt als Markdown gelesen wird -
  * Notizen und Aufgaben-Notizen (#731). Global eingebunden wie die anderen
  * geteilten Komponenten (.sub-tab, .list-row), weil sie zu keiner Seite
- * gehoert; Verhalten und Beschriftungen in /utils/markdown-toolbar.js.
+ * gehoert; Verhalten und Beschriftungen in /utils/markdown-toolbar.ts.
  */
 
 @layer legacy {
@@ -13,7 +13,7 @@
  * dem sie dient. Sie laeuft jetzt einzeilig; was nicht passt, liegt hinter dem
  * Rand-Fade (`wireScrollFade`, filter-chip.css `.has-fade-end`) und kommt per
  * Wisch oder Pfeiltaste. Sichtbar wird sie erst mit dem Fokus im Feld
- * (utils/markdown-toolbar.js) - deshalb die [hidden]-Regel darunter: eine
+ * (utils/markdown-toolbar.ts) - deshalb die [hidden]-Regel darunter: eine
  * Autorenregel mit `display` schluege sonst das UA-`[hidden]`. */
 .md-toolbar {
   display: flex;

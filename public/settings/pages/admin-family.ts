@@ -270,7 +270,7 @@ function memberHtml(u: FamilyMember, currentUserId: number | undefined, { ordera
 /* DIE FAMILIEN-DIALOGE SPRECHEN DEN ZEILEN-DIALEKT (R19, Einstellungen B7).
  * Bis dahin standen Felder unter ihren Etiketten, zwei Felder nebeneinander
  * im Raster und Schalter als Zeilen dazwischen - zwei Dialekte in einem
- * Dialog. Jetzt Zeilen im Traeger (utils/form-row.js) wie in der
+ * Dialog. Jetzt Zeilen im Traeger (utils/form-row.ts) wie in der
  * iOS-Kontoanlage: Etikett links, Wert rechts, Hinweis unter der Zeile; ein
  * Schalter ist eine Zeile des Traegers (formSwitchRowHtml). Jede Feldzeile ist die
  * Fehlergruppe ihres Felds (`field: true`). Der Kopf mit Bild im

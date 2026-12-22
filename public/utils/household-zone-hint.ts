@@ -221,7 +221,7 @@ export function noteZoneDecision(timezone: string | null | undefined): void {
 /**
  * Die Anzeige auf die Zone des Haushalts stellen und offene Ansichten neu
  * zeichnen - dasselbe Paar, das das Auswahlfeld der Einstellungen nach seinem
- * Speichern ausloest (router.js haengt an `timezone-changed`).
+ * Speichern ausloest (shell/router/nav-update.ts haengt an `timezone-changed`).
  */
 function mirror(timezone: string | null | undefined): void {
   setDisplayTimeZone(timezone ?? null);

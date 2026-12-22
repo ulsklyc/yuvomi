@@ -53,7 +53,7 @@ export function birthdayItemHtml(birthday: Birthday, { next = false } = {}) {
   // bringt Knopf-Reset und Zielgroesse mit. Deshalb ist die Metazeile ein
   // `span` - in einem `button` steht nur Phrasing-Inhalt.
   const ro = readOnly();
-  // EIN MEHR-KNOPF (Entscheidung 2026-10-07, utils/row-action.js): der
+  // EIN MEHR-KNOPF (Entscheidung 2026-10-07, utils/row-action.ts): der
   // Tipp auf die Zeile oeffnet den Editor schon, Stift und Papierkorb
   // standen trotzdem in jeder Zeile. Beide sind jetzt Eintraege mit
   // Wort; Wischen bleibt der Zusatzweg.
@@ -157,7 +157,7 @@ const BIRTHDAY_ROW = '.swipe-row[data-swipe-id]';
 
 /* `motion: true` setzt, wer die DATEN geaendert hat (angelegt, gespeichert,
  * geloescht, per "Rueckgaengig" zurueckgeholt): die neue Zeile zieht auf, und
- * was dadurch die Stelle wechselt, gleitet (utils/list-motion.js). Die Suche
+ * was dadurch die Stelle wechselt, gleitet (utils/list-motion.ts). Die Suche
  * zeichnet ohne Bewegung neu - dort wechselt die Frage, nicht die Liste. */
 export function renderList({ repaint = false, motion = false } = {}) {
   const host = state._container!.querySelector('#birthdays-list');

@@ -232,7 +232,7 @@ test('R14: im Palettenfeld steht EIN X - das native Leeren ist aus', async () =>
  * ENTER OEFFNET DEN ERSTEN TREFFER (Re-Critique 2026-09-28, A1 P1-1).
  * ⌘K, "kal", Enter: der Pfad blieb `/`, die Palette offen - der Tastenhandler
  * kannte nur Pfeiltasten, und die schoben den Fokus aus dem Feld. Gefahren
- * wird der echte Handler aus utils/palette-combobox.js gegen einen kleinsten
+ * wird der echte Handler aus utils/palette-combobox.ts gegen einen kleinsten
  * Stub (`querySelectorAll`, `setAttribute`, `click`, mehr fasst er nicht an);
  * der Textteil haelt die Verdrahtung in router.js, denn ein Handler, den
  * niemand aufruft, waere sonst gruen.

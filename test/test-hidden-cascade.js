@@ -60,7 +60,7 @@
  *   - Markup, das per `+` aus Stuecken zusammengesetzt wird
  *     (`'<fieldset' + (x ? ' hidden' : '') + '>'`), ist fuer den Markup-Leser
  *     kein Tag. Und eine ID, die eine Hilfsfunktion als Parameter einsetzt
- *     (`fabHtml(id)` in utils/fab.js), laesst sich nicht mit der ID an der
+ *     (`fabHtml(id)` in utils/fab.ts), laesst sich nicht mit der ID an der
  *     Aufrufstelle verbinden - deshalb haengt kein `.page-fab`-Element an
  *     diesem Guard. `.page-fab[hidden]` haelt weiter test:budget-ui.
  *   - Inline-`style` und `style.display` aus JS bleiben aussen vor (#1340,

@@ -113,7 +113,7 @@ const STUBS = {
     export const getLocale = () => globalThis.__locale ?? 'de';
     // Die Format-Locale ist im Browser eine Einstellung des Haushalts und
     // entscheidet ueber Ziffernsystem, Dezimaltrenner und Gruppierung. Tests, die
-    // genau das pruefen (utils/money.js und alles, was dessen Umschrift nutzt),
+    // genau das pruefen (utils/money.ts und alles, was dessen Umschrift nutzt),
     // setzen globalThis.__formatLocale; ohne das bleibt es bei 'de' wie bisher.
     export const getFormatLocale = () => globalThis.__formatLocale ?? 'de';
     export const getNumberFormat = (options = {}) =>
@@ -481,7 +481,7 @@ const STUBS = {
     export const collapseOut = (el) => Promise.resolve(globalThis.__collapseOutStub?.(el));
     // Wer sehen will, WELCHE Zeile einzieht, setzt globalThis.__expandIn.
     export const expandIn = (el) => { globalThis.__expandIn?.(el); return Promise.resolve(); };
-    // Token-Leser ohne Stylesheet: der Rueckfall ist der Wert (utils/flip.js).
+    // Token-Leser ohne Stylesheet: der Rueckfall ist der Wert (utils/flip.ts).
     // Region auf-/zuklappen: ohne Layout bleibt nur der Zustand selbst (hidden).
     // Wer sehen will, DASS geklappt wird, setzt globalThis.__motionStub (wie swapContent).
     export const toggleRegion = (region, open) => { globalThis.__motionStub?.('toggleRegion', region, open); if (region) region.hidden = !open; return Promise.resolve(); };
@@ -502,7 +502,7 @@ const STUBS = {
   `,
   // Inhaltswechsel und Listenbewegung (R16): ohne Layout gibt es nichts zu
   // bewegen - der Tausch selbst muss trotzdem laufen, genau einmal und
-  // synchron. Die Originale importieren ux.js RELATIV und bekaemen hier das
+  // synchron. Die Originale importieren motion-tokens.ts, collapse.ts, stagger.ts RELATIV und bekaemen hier das
   // echte statt des Stubs darueber; test:motion faehrt sie ungestubbt.
   // Suiten, die pruefen wollen, OB und WIE eine Seite den Uebergang anfragt,
   // setzen globalThis.__motionStub = (name, ...args) => {}.
@@ -657,7 +657,7 @@ const STUBS = {
   // sie sind, und ohne window.yuvomi bleibt jeder Aufruf still (undefined).
   '/shell/navigation.ts': shellStub('navigation', 'registerNavigation'),
   '/shell/modules.ts': shellStub('modules', 'registerModules'),
-  // showToast ist ein Modul (utils/toast-show.js), keine Shell-Funktion; die
+  // showToast ist ein Modul (utils/toast-show.ts), keine Shell-Funktion; die
   // Suiten pruefen Rueckmeldungen aber am window.yuvomi.showToast-Stub. Der
   // Rest des Moduls bleibt echt (test:toast-show laedt es relativ, ungestubbt).
   '/utils/toast-show.ts': `

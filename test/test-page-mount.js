@@ -1,5 +1,5 @@
 /**
- * Einhaengepunkt der Seite (utils/page-mount.js)
+ * Einhaengepunkt der Seite (utils/page-mount.ts)
  *
  * Eine Seite ohne Anmeldung bringt ihr eigenes `<main id="main-content">` mit.
  * Wechselt man von einer solchen Seite zur naechsten, darf der Router dieses

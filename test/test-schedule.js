@@ -2945,7 +2945,7 @@ test('R21 S7: Segment in Inhaltsbreite, Nebenabschnitte ohne Eintrag als ruhige 
 });
 
 // R22 (Critique a3 Klein, D5): "24 · 24-Stunden-Schicht" und "1 · 1. Stunde" -
-// das Kuerzel wiederholte den Namen. EIN Etikett (utils/shift-label.js) fuer
+// das Kuerzel wiederholte den Namen. EIN Etikett (utils/shift-label.ts) fuer
 // Schichtplan, Kalender, Uebersicht und Heute-Blatt; das Kuerzel steht nur, wo
 // es etwas sagt, was der Name nicht schon sagt.
 test('R22 D5: das Kuerzel doppelt den Namen nicht, und kein Ort schreibt das Etikett selbst', async () => {

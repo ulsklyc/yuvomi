@@ -772,12 +772,12 @@ test('der Toast überlässt die waagerechte Geste dem Script', () => {
 test('showToast verdrahtet die Geste über den geteilten Helfer', () => {
   // Der Inline-Zwilling im Router war die Fassung mit den zwei Fallen. Bleibt
   // er weg, kann er sie nicht ein zweites Mal einsammeln.
-  // showToast lebt seit 2026-09-28 in utils/toast-show.js (Frist mit Pause);
+  // showToast lebt seit 2026-09-28 in utils/toast-show.ts (Frist mit Pause);
   // der Router reicht sie nur weiter. Beide duerfen keinen Zwilling halten.
   const router = routerSource();
   const toastShow = readFileSync(new URL('../public/utils/toast-show.ts', import.meta.url), 'utf8');
   assert.match(router, /import \{ showToast(?:, \w+)* \} from '\/utils\/toast-show\.(?:js|ts)'/,
-    'der Router muss showToast aus utils/toast-show.js beziehen, sonst lebt ein Zwilling');
+    'der Router muss showToast aus utils/toast-show.ts beziehen, sonst lebt ein Zwilling');
   assert.ok(
     toastShow.includes('wireSwipeToDismiss(toast'),
     'der Toast muss die Geste aus utils/swipe-dismiss.ts beziehen',
@@ -2244,7 +2244,7 @@ test('watchNavCapsuleHeight: minimiert oder auf dem Rueckweg misst die Kapsel ni
  * isComposing=false, aber keyCode 229 (WebKit-Bug 165004).
  */
 test('isImeComposing erkennt das Enter einer laufenden IME-Umwandlung', () => {
-  assert.equal(typeof isImeComposing, 'function', 'utils/ux.js exportiert isImeComposing');
+  assert.equal(typeof isImeComposing, 'function', 'utils/tactile.ts exportiert isImeComposing');
   assert.equal(isImeComposing(/** @type {KeyboardEvent} */ (/** @type {unknown} */ ({ key: 'Enter', isComposing: true, keyCode: 13 }))), true);
   assert.equal(isImeComposing(/** @type {KeyboardEvent} */ (/** @type {unknown} */ ({ key: 'Enter', isComposing: false, keyCode: 229 }))), true, 'Safari');
   assert.equal(isImeComposing(/** @type {KeyboardEvent} */ (/** @type {unknown} */ ({ key: 'Enter', isComposing: false, keyCode: 13 }))), false);
@@ -2318,7 +2318,7 @@ test('R22 D22: drawIconsInSightOrder zeichnet je Zeile, der Rest folgt in eigene
 
 /**
  * Critique R22-F (F2.1): LANGE LISTEN - ERST WAS IM BILD STEHT, DER REST IN
- * HAPPEN (utils/row-fill.js). Der Wechsel in die Aufgaben mit 261 Eintraegen
+ * HAPPEN (utils/row-fill.ts). Der Wechsel in die Aufgaben mit 261 Eintraegen
  * hielt das alte Bild 276 ms (mobil, 4x CPU), der Einkauf 216 ms, am Laptop
  * 315 bzw. 396 ms - fast alles fuer Zeilen, die niemand sah.
  *

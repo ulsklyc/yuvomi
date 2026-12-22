@@ -474,7 +474,7 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
 // Nachladen, das im selben try wie das Schreiben wartet, macht aus einem
 // Netzwackler beim Nachladen ein "nicht gespeichert" - der Dialog bleibt offen,
 // und das zweite Speichern legt den Eintrag doppelt an. Das Nachladen laeuft
-// deshalb ueber reloadAfterSave() (utils/reload-after-save.js), das seinen
+// deshalb ueber reloadAfterSave() (utils/reload-after-save.ts), das seinen
 // Fehler selbst faengt und als Aktualisierungsproblem meldet. Scanner und
 // Grenzen: reload-after-write.js.
 //
@@ -518,7 +518,7 @@ test('jede Dosis-Buchung traegt einen Idempotency-Key, den ein Wiederholversuch 
   // Seit die Dosis den Bestand in derselben Anfrage abzieht, kostet eine
   // verlorene Antwort mit erneutem Tipp nicht nur einen doppelten Log, sondern
   // einen doppelten Abzug. Der Schluessel laesst die Idempotenz-Middleware die
-  // erste Antwort wiedergeben (Regeln: utils/health-meds.js createDoseAttempts).
+  // erste Antwort wiedergeben (Regeln: utils/health-meds.ts createDoseAttempts).
   const src = withoutCommentsKeepingLines(healthSource());
   const fn = (name) => {
     const at = src.search(new RegExp(`(?:async )?function ${name}\\(`));
@@ -5503,7 +5503,7 @@ test('eine destruktive Sammelaktion fragt zurück, bevor sie ausführt', () => {
   //
   // Erkannt wird die Pillen-Kapsel an ihrer FORM: die Pille kennt genau
   // `label`, `ariaLabel`, `count`, `danger`, `confirm` und `onClick`
-  // (utils/bulk-pill.js). Ein Literal mit einem fremden Schluessel gehoert
+  // (utils/bulk-pill.ts). Ein Literal mit einem fremden Schluessel gehoert
   // einer anderen Grammatik und wird hier nicht beurteilt.
   const PILLEN_SCHLUESSEL = new Set(['label', 'ariaLabel', 'count', 'danger', 'confirm', 'onClick']);
   const istPillenKapsel = (lit) => {
@@ -6784,12 +6784,12 @@ test('hardening uses logical alignment for RTL-sensitive adapted controls', () =
 test('route failures expose a localized recoverable alert instead of raw technical errors', () => {
   const router = routerSource();
   const notesPage = read('../public/pages/notes.js');
-  // Die Zuordnung Fehler -> Satz steht seit #1640 in utils/friendly-error.js
+  // Die Zuordnung Fehler -> Satz steht seit #1640 in utils/friendly-error.ts
   // und laeuft dort als Programm (test:friendly-error).
   const friendly = read('../public/utils/friendly-error.ts');
 
   // Die Rolle kommt seit der Vereinheitlichung aus der Variante des geteilten
-  // Renderers (`error` -> `role="alert"`, utils/empty-state.js) statt aus einem
+  // Renderers (`error` -> `role="alert"`, utils/empty-state.ts) statt aus einem
   // setAttribute hier. Geprueft wird deshalb die Variante - die Rolle selbst
   // haelt der Renderer-Guard weiter oben fest.
   // Seit der Re-Critique 2026-10-17 nimmt renderError den Seitennamen mit
@@ -7418,7 +7418,7 @@ test('R19: die Pfeile jedes Zeitraum-Steppers stehen neutral, kein Modul faerbt 
   }
   assert.deepEqual(offenders, [], 'eigene Pfeilfarbe im Zeitraum-Stepper');
   for (const page of ['meals', 'calendar', 'budget']) {
-    assert.match(read(`../public/pages/${page}.js`), /periodStepperHtml\(\{/, `${page}: der Stepper kommt aus utils/period-stepper.js`);
+    assert.match(read(`../public/pages/${page}.js`), /periodStepperHtml\(\{/, `${page}: der Stepper kommt aus utils/period-stepper.ts`);
   }
 });
 
@@ -9754,7 +9754,7 @@ test('search fields keep visible labels after users enter a query', () => {
   // jemand daran denken muss, es hier einzutragen.
   const documentedExceptions = new Set([
     // Kalender: schwergewichtige Server-FTS-Ergebnisansicht mit eigener
-    // Icon-Reveal-Leiste, kein Client-Filter (siehe utils/page-search.js).
+    // Icon-Reveal-Leiste, kein Client-Filter (siehe utils/page-search.ts).
     'calendar.js',
   ]);
   for (const entry of pageSourceFiles()) {
@@ -10078,7 +10078,7 @@ test('remaining audited mobile controls use 48px touch targets', () => {
   assertRuleUsesToken(read('../public/styles/panel.css'), '.segmented__item', 'min-height', '--target-base', '../public/styles/panel.css');
   // Der Raten-Filter der Darlehenskarte steht seit D6 (Critique 2026-10-16)
   // als Eintrag im Mehr-Knopf der Karte; dessen Ausloeser traegt `.row-action`
-  // (--target-lg, utils/row-action.js).
+  // (--target-lg, utils/row-action.ts).
   assert.match(read('../public/pages/budget.js'), /rowMenuHtml\(\{\s*id: `budget-loan-menu-\$\{loan\.id\}`[\s\S]{0,300}action: 'loan-filter'/);
   assertRuleUsesToken(read('../public/styles/layout.css'), '.row-action', 'width', '--target-lg', '../public/styles/layout.css');
   assertRuleUsesToken(read('../public/styles/layout.css'), '.row-action', 'height', '--target-lg', '../public/styles/layout.css');
@@ -10101,7 +10101,7 @@ test('contacts keep one primary call action and disclose the rest through a labe
   assert.doesNotMatch(contactsPage, /row-action--success/, 'Anrufen in der Zeile ohne eigene Farbe');
   // Sekundäraktionen leben im „Mehr"-Menü als BESCHRIFTETE Einträge (Icon + Text),
   // identisch auf Desktop und Mobile. Seit R16 (Re-Critique 2026-09-28) ist es
-  // das geteilte Menü aus utils/popover-menu.js - Popover, Pfeiltasten und
+  // das geteilte Menü aus utils/popover-menu.ts - Popover, Pfeiltasten und
   // aria-expanded baut es dort; Verhalten: test-module-readonly-ui.js.
   assert.match(contactsPage, /popoverMenuHtml\(\{[\s\S]*triggerClass: 'row-action contact-more-menu__trigger'/);
   // Löschen ist ein abgesetzter Danger-Eintrag im selben Menü.
@@ -10233,7 +10233,7 @@ test('housekeeping exposes its page title as the primary heading', () => {
   assert.doesNotMatch(housekeeping, /<div class="page-toolbar__title" id="housekeeping-title">/);
 });
 
-// Modulkopf-Familien (R2/F4): Es gibt ZWEI bewusste, in utils/tablist.js
+// Modulkopf-Familien (R2/F4): Es gibt ZWEI bewusste, in utils/tablist.ts
 // dokumentierte Kopf-Muster, kein Ausreißer:
 //   (1) In-Page-Tabs  — Tabs leben im kanonischen `.page-toolbar` mit sichtbarem
 //       `<h1 class="page-toolbar__title">`, verdrahtet via wireTablist. Der Tab-
@@ -11051,7 +11051,7 @@ test('every primary "new" control names its noun from newLabel.* (one register)'
   const fabFactory = stripJs(read('../public/utils/fab.ts'));
   for (const fn of ['pageFabHtml', 'createPageFab', 'setPageFabAction']) {
     const signature = fabFactory.match(new RegExp(`export function ${fn}\\s*\\([^)]*\\)`));
-    assert.ok(signature, `${fn} not found in utils/fab.js`);
+    assert.ok(signature, `${fn} not found in utils/fab.ts`);
     assert.match(signature[0], /dockLabel/, `utils/fab.ts ${fn} muss dockLabel als Parameter annehmen`);
   }
   // Und ein Nomen, das zum vorigen Tab gehoerte, muss weichen statt zu bleiben.
@@ -13906,7 +13906,7 @@ test('der Modulkopf gehoert der Shell - kein Modul setzt seine Richtung oder sei
       if (selectorMatchesHead(selector) && /flex-direction:/.test(body)) {
         offenders.push(`${name}: ${selector} setzt flex-direction auf einer Kopf-Klasse`);
       }
-      // (b) Die Lead-Hoehe misst `wireCollapsingHeader` (utils/ux.js). Ein
+      // (b) Die Lead-Hoehe misst `wireCollapsingHeader` (utils/collapsing-header.ts). Ein
       //     geschriebener Wert waere eine zweite Wahrheit ueber dieselbe Zahl.
       //     `the collapsing header is wired once, by the shell` prueft dasselbe
       //     im JS; das CSS war dort nicht abgedeckt.
@@ -16012,7 +16012,7 @@ test('ein versteckter Datei-Input ohne <label for> ist benannt und ausser Tab-Fo
 // und stand dabei in einer Region, die selbst ansagt - auch in der hoeflichen.
 // Eine Erfolgsmeldung oder Erinnerung unterbrach damit die laufende Vorlesung,
 // und je nach Screenreader kam sie zweimal (einmal fuer die Region, einmal fuer
-// die Rolle). Die Dringlichkeit waehlt die Region (utils/toast-surface.js); ein
+// die Rolle). Die Dringlichkeit waehlt die Region (utils/toast-surface.ts); ein
 // Toast darin traegt keine eigene Live-Rolle.
 // --------------------------------------------------------------------------
 test('ein Toast traegt keine eigene Live-Rolle - die Region sagt an', () => {
@@ -16203,7 +16203,7 @@ test('das Überlappungszeichen kommt aus einer Hand', () => {
   }
 
   assert.deepEqual(offenders, [],
-    'Überlappungszeichen von Hand gebaut — `whoMark()`/`withWho()` aus utils/seal-pair.js '
+    'Überlappungszeichen von Hand gebaut — `whoMark()`/`withWho()` aus utils/seal-pair.ts '
     + 'nehmen, sonst fehlen die Bedingungen (Person vorhanden, Haushalt > 1)');
 
   // Und die Gegenrichtung: der Baustein muss die Solo-Bedingung tatsächlich
@@ -16793,10 +16793,10 @@ test('der Wand-Modus laesst die Shell abtreten - und versteckt den FAB NICHT per
     'der Wand-Modus raeumt den FAB im JS ab, wie es der Fehlerzustand tut');
 });
 
-test('der Vorab-Wand-Modus in theme-init.js driftet nicht von utils/wall-mode.js', () => {
+test('der Vorab-Wand-Modus in theme-init.js driftet nicht von utils/wall-mode.ts', () => {
   // theme-init.js laeuft als klassisches <script> im <head>, vor jedem Modul -
   // es KANN nicht importieren und traegt Schluessel und Route deshalb als
-  // Literale. Die Quelle der Wahrheit bleibt utils/wall-mode.js; hier steht die Naht.
+  // Literale. Die Quelle der Wahrheit bleibt utils/wall-mode.ts; hier steht die Naht.
   const init = read('../public/theme-init.js');
   const mod = appSourceAsJs('utils/wall-mode.ts');
 
@@ -16813,7 +16813,7 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
   // Bis #2234 standen die Stunden zweimal da (Konstanten im Modul, Literale im
   // Kopf) und lasen zwei Uhren. Jetzt rechnet nur /night-hours.js; der Kopf
   // fragt es mit Stunden und Zone aus dem Storage, die Module ueber
-  // utils/night-hours.js.
+  // utils/night-hours.ts.
   const init = read('../public/theme-init.js');
   const core = read('../public/night-hours.js');
   const mod = read('../public/utils/night-hours.ts');
@@ -16847,10 +16847,10 @@ test('die Nacht hat EINE Rechnung: theme-init.js und isWallNight fragen /night-h
   assert.ok(isPrecachedSource('/utils/night-hours.ts'), 'utils/night-hours.ts liegt in keinem precachten Chunk');
 });
 
-test('the early screensaver delay in theme-init.js does not drift from utils/screensaver-idle.js (#885)', async () => {
+test('the early screensaver delay in theme-init.js does not drift from utils/screensaver-idle.ts (#885)', async () => {
   // Same seam as wall mode above: theme-init.js runs as a classic <script>
   // before any module and carries the key and the steps as literals. The
-  // source of truth is utils/screensaver-idle.js.
+  // source of truth is utils/screensaver-idle.ts.
   const init = read('../public/theme-init.js');
   const mod = read('../public/utils/screensaver-idle.ts');
 
@@ -17229,7 +17229,7 @@ test('jedes modale Overlay meldet sich an der Zurueck-Geste an (#871)', () => {
    *   1. `aria-modal="true"` an einem selbstgebauten Kasten,
    *   2. `showModal()` an einem nativen `<dialog>`. Es traegt kein Attribut -
    *      das setzt der Browser implizit -, ist aber genauso modal und liegt in
-   *      der Top-Layer sogar DARUEBER. Der Bildzuschnitt (utils/avatar-crop.js)
+   *      der Top-Layer sogar DARUEBER. Der Bildzuschnitt (utils/avatar-crop.ts)
    *      ist so gebaut und oeffnet ueber geteilten Modals; ohne Anmeldung nahm
    *      die Zurueck-Geste den Eintrag des Modals darunter. */
   const OPENS_OVERLAY = /aria-modal["']?\s*[,:=]\s*["']?true|\.showModal\s*\(/g;
@@ -17469,7 +17469,7 @@ test('das Mehr-Blatt zeichnet erst aus dem Speicher, dann nach (#868)', () => {
  *
  * Der Server zaehlt sie fuer den Startwert (`birthdaySoonCount` in
  * services/birthdays-slices.ts), der Browser fuer die laufende Aktualisierung
- * (`BIRTHDAY_BADGE_DAYS` in utils/nav-badges.js). Laufen sie auseinander,
+ * (`BIRTHDAY_BADGE_DAYS` in utils/nav-badges.ts). Laufen sie auseinander,
  * springt die Zahl beim ersten Besuch der Geburtstagsseite - dieselbe Frage,
  * zwei Antworten, und keine davon sichtbar falsch.
  *
@@ -18154,7 +18154,7 @@ test('PAGE-006b: a page without a measure does not narrow its header', () => {
 
 test('PAGE-007b: a header keeps its slots as direct children, whatever the options', async () => {
   // Das Absender-Siegel und der Dock-Titel suchen `:scope > .page-toolbar__title`
-  // (ux.js), die Large-Title-Regeln `.page-toolbar > .page-toolbar__title`
+  // (head-seal.ts, collapsing-header.ts), die Large-Title-Regeln `.page-toolbar > .page-toolbar__title`
   // (typography.css). Ein Wrapper um die Slots macht beides blind - auf
   // /birthdays fehlten Siegel und Dock-Titel, weil `measured` den Titel eine
   // Ebene tiefer legte. Runde eins an #995 nahm den Rail fuer `narrow` heraus
@@ -18635,7 +18635,7 @@ test('PAGE-017: jede Seite steht in genau einem der drei Breitenregime', () => {
         `PAGE-017 ${name}: eigene Liste-+-Detail-Shell ohne @container ${container} in ${css}`);
     } else if (regime === 'Liste + Detail') {
       assert.ok(usesListDetail(src) || modes.includes('split'),
-        `PAGE-017 ${name}: Liste + Detail verlangt .app-page--list-detail plus utils/master-detail.js (oder split)`);
+        `PAGE-017 ${name}: Liste + Detail verlangt .app-page--list-detail plus utils/master-detail.ts (oder split)`);
     } else {
       assert.ok(!/app-page--list-detail/.test(src),
         `PAGE-017 ${name}: steht als Flaeche in der Tabelle, traegt aber den Liste-+-Detail-Baustein`);
@@ -18950,7 +18950,7 @@ test('PAGE composition: there is no toolbar rail element anywhere under public/'
   // die Doku nannte die Kombination - und jeder, der sie nahm, verlor Siegel
   // und Dock-Titel (PAGE-007b). Rail und Modifier sind weg. Taucht einer der
   // beiden Namen wieder auf, ist das der Wrapper auf dem Rueckweg, und dann
-  // muessen ZUERST ux.js und typography.css den Titel auch als Enkel finden.
+  // muessen ZUERST head-seal.ts, collapsing-header.ts und typography.css den Titel auch als Enkel finden.
   const styleDir = new URL('../public/styles/', import.meta.url);
   const files = [
     ...readdirSync(styleDir).filter((f) => f.endsWith('.css')).map((f) => `../public/styles/${f}`),
@@ -20695,7 +20695,7 @@ test('.week-nav__today bleibt unter 640px pfeilbreit (icon-only), statt eine eig
 
 /* Die Achsenschrift einer Auswertungsflaeche rendert in EINER Groesse, egal wie
  * breit das Diagramm steht (Critique 2026-09-26). Die geteilte Geometrie
- * (utils/chart.js) skaliert proportional: 12 Einheiten Schrift im viewBox
+ * (utils/chart.ts) skaliert proportional: 12 Einheiten Schrift im viewBox
  * 600x200 waren bei 390px Breite ~6,5px und bei 1440px ~22px - groesser als
  * der Kartentitel. Jedes SVG dieser Geometrie traegt deshalb `.chart`: es ist
  * sein eigener Container, und `.chart__axis` teilt die Schrift durch den
@@ -21942,7 +21942,7 @@ test('R18: die Formularzeile haelt in RTL den Platz des Datumsknopfs und die Rei
  *
  * Der Server benennt den Fall (`reason`), die App besitzt den Satz: eine Seite
  * macht aus einem gefangenen Fehler ueber `errorSentence()`
- * (utils/friendly-error.js) den Satz des Falls oder den allgemeinen. Wer
+ * (utils/friendly-error.ts) den Satz des Falls oder den allgemeinen. Wer
  * stattdessen `err.data.error` liest, zeigt den Text des Servers - englisch
  * oder deutsch, in keiner Sprache des Nutzers ("Unbekannte Liste." in einer
  * englischen Sitzung).
@@ -21956,7 +21956,7 @@ test('R18: die Formularzeile haelt in RTL den Platz des Datumsknopfs und die Rei
  * RATCHET: die noch offenen Dateien stehen mit ihrer Zahl hier. Die Zahl darf
  * sinken (dann hier nachziehen), nie steigen; eine Datei, die nicht in der
  * Liste steht, steht auf 0. Der Einkauf (pages/shopping/,
- * utils/kitchen-transfer.js) ist die erste Seite auf 0.
+ * utils/kitchen-transfer.ts) ist die erste Seite auf 0.
  *
  * GRENZE: `err.message` traegt bei einem ApiError denselben Text; das misst die
  * zweite Regel darunter.
@@ -22059,7 +22059,7 @@ test('keine Seite zeigt den Text des Servers ohne Zuordnung, die offenen stehen 
   }
   assert.deepEqual(grown, [],
     'Eine Stelle liest `err.data.error` und zeigt damit den Satz des Servers statt den der App. '
-    + 'errorSentence(err, fallbackKey) aus utils/friendly-error.js nehmen; ein Fall, den ein Nutzer erreicht, '
+    + 'errorSentence(err, fallbackKey) aus utils/friendly-error.ts nehmen; ein Fall, den ein Nutzer erreicht, '
     + 'bekommt am Server einen `reason` und in CASE_MESSAGES einen Schluessel.');
   assert.deepEqual(shrunk, [],
     'Eine Datei liest den Servertext seltener als die Liste sagt - SERVER_TEXT_OPEN auf die neue Zahl senken '
@@ -22252,7 +22252,7 @@ test('kein Toast zeigt den Text eines Fehlers, in keiner Datei (#1909)', () => {
   assert.ok(toasts > 400, `nur ${toasts} Toasts gesehen - der Scan greift nicht mehr`);
   assert.deepEqual(raw, [],
     'Ein Toast zeigt den Text eines Fehlers: englisch vom Server oder vom Browser, in keiner Sprache des Nutzers. '
-    + 'errorSentence(err, fallbackKey) aus utils/friendly-error.js nehmen; ein Fall, den ein Nutzer erreicht, '
+    + 'errorSentence(err, fallbackKey) aus utils/friendly-error.ts nehmen; ein Fall, den ein Nutzer erreicht, '
     + 'bekommt am Server einen `reason` und in CASE_MESSAGES einen Schluessel.');
 });
 
@@ -22965,7 +22965,7 @@ test('Esc in Combobox und Logo-Picker des Abo-Formulars schliesst nur das Widget
 });
 
 /* Der Name einer Kachel kann aus dem Manifest eines Erweiterungsmoduls kommen
- * (`widgetDisplayLabel`, utils/extension-i18n.js), und `t()` escaped seine
+ * (`widgetDisplayLabel`, utils/extension-i18n.ts), und `t()` escaped seine
  * Parameter nicht. Fuenf Stellen im Anpassen-Modus und in der Fehlerkachel
  * setzten ihn roh ins Markup, zwei Zeilen darueber stand er in `esc()`.
  */
@@ -23138,7 +23138,7 @@ test('forced colors: switches, active chips, active segments and focused fields 
  * Screenreader; ohne `inert` lief der virtuelle Cursor in die Seite dahinter,
  * und Klick und Tab erreichten sie. Wer eine solche Ebene baut statt
  * `openModal()` (natives <dialog>), ruft `inertOutside()` aus
- * utils/background-inert.js - je Ebene einmal - und gibt frei.
+ * utils/background-inert.ts - je Ebene einmal - und gibt frei.
  */
 test('every custom aria-modal layer makes its background inert and releases it', () => {
   const offenders = [];
@@ -23454,7 +23454,7 @@ test('R22 D4: zeilenweise erst ab Zeile 20, Platzhalter = Content-Box der Zeile'
 
 /**
  * Critique R22-F (F2.1): LANGE LISTEN ZEICHNEN BEIM ERSTEN AUFBAU NUR, WAS IM
- * BILD STEHT (utils/row-fill.js). Der Wechsel in die Aufgaben (261 Eintraege)
+ * BILD STEHT (utils/row-fill.ts). Der Wechsel in die Aufgaben (261 Eintraege)
  * hielt das alte Bild mobil bei 4x CPU 276 ms, der Einkauf am Laptop 396 ms.
  * Jede andere Zeile steht als Platzhalter in IHRER Hoehe da: dieselbe
  * Content-Box wie der D4-Platzhalter oben, sonst wuerde der Bildlauf beim
@@ -23844,7 +23844,7 @@ test('F4.8: in der schmalen Listenbahn traegt der Aufgaben-Platzhalter die zweiz
  * zog als einzige Stelle der App per HTML5-Drag-and-Drop: `draggable="true"`
  * am Wrapper, die Quelle als `opacity: 0.45`-Abbild, ein Browser-Geisterbild,
  * eine 4-px-Linie als Ziel, die Nachbarn standen still - und per Finger ging
- * es nicht. Seit N3 (R23) zieht jede Liste ueber utils/sortable.js: der Platz
+ * es nicht. Seit N3 (R23) zieht jede Liste ueber utils/sortable.ts: der Platz
  * ist der geteilte Schlitz `.sortable-ghost` (layout.css), das Ziehbild deckend
  * (`liftDragImage`). Das DOM-Attribut `draggable` schaltete natives Ziehen ein
  * und naehme SortableJS die Geste (Lehre draggable/SortableJS). Eine Zieh-
@@ -23857,7 +23857,7 @@ test('DW-P2-3: die Uebersicht zieht ueber den geteilten Baustein - kein natives 
   for (const type of ['dragstart', 'dragover', 'dragleave', 'dragend', 'drop']) {
     assert.doesNotMatch(js, new RegExp(`addEventListener\\('${type}'`), `kein HTML5-Zuhoerer "${type}" mehr`);
   }
-  assert.match(js, /import\('\/utils\/sortable\.(?:js|ts)'\)/, 'gezogen wird ueber utils/sortable.js');
+  assert.match(js, /import\('\/utils\/sortable\.(?:js|ts)'\)/, 'gezogen wird ueber utils/sortable.ts');
 
   const offenders = [];
   let dragRules = 0;

@@ -14,7 +14,7 @@
  *    warten - alles hinter Blaettern und Startskripten.
  * 2. KOMPONENTEN-BLAETTER STEHEN NICHT IM START. Datumsfeld, Kategorien,
  *    Symbolauswahl, Dokumentanhang und Bildschirmschoner laden ihr Blatt selbst
- *    (utils/component-style.js) und warten darauf; auth.css ist das
+ *    (utils/component-style.ts) und warten darauf; auth.css ist das
  *    Seitenblatt der Zugangsseiten. Geprueft wird, dass der AUFRUFER es tut,
  *    nicht nur, dass die Funktion es kann - und das Verhalten der Funktion an
  *    einem kleinen Dokument.

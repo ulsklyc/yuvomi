@@ -302,13 +302,13 @@ const polyfillRequests = (paths) => paths.filter((p) => /^\/assets\/popover-fn-[
  * HTMLPopoverAttribute` wirkt nicht mehr (gemessen an Chrome 156). Deshalb
  * zwei Eingriffe, die zusammen den alten Browser nachstellen:
  *   - JS: `popover` und die drei Methoden fehlen am Prototyp - so fragt die
- *     Probe in utils/popover-support.js, und so findet der Polyfill sie vor;
+ *     Probe in utils/popover-support.ts, und so findet der Polyfill sie vor;
  *   - CSS: jedes `:popover-open` (nicht das escapte `.\:popover-open`) wird in
  *     den ausgelieferten Blaettern zu einer unbekannten Pseudoklasse. Damit
  *     faellt jede Regel damit weg wie im alten Browser, und
  *     `@supports not selector(...)` in reset.css greift.
  * Geoeffnet wird ueber `showPopover()` am Panel, wie showPopoverMenuAt() in
- * utils/popover-menu.js es tut: ein Klick auf den `popovertarget`-Knopf liefe
+ * utils/popover-menu.ts es tut: ein Klick auf den `popovertarget`-Knopf liefe
  * in diesem Chrome zusaetzlich durch die native Aktivierung und belegte nichts.
  */
 /**

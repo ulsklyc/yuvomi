@@ -33,7 +33,7 @@ function closedFrame(): Keyframe {
  *      transform) - die Nachbarn stehen still.
  *   2. Sie faellt in EINEM Frame auf null (die geschlossene Form, gehalten mit
  *      `fill: 'forwards'` wie bisher), und die Nachbarn gleiten per FLIP
- *      (utils/flip.js) nur mit `transform` von ihrer alten Lage in die neue.
+ *      (utils/flip.ts) nur mit `transform` von ihrer alten Lage in die neue.
  * Unter `prefers-reduced-motion` blendet die Zeile nur aus, und die Nachbarn
  * blenden an ihrer neuen Stelle ein, statt hart um die Zeilenhoehe zu springen
  * (gemessen vorher: 49px Sprung).
@@ -341,7 +341,7 @@ export function holdThenGlide(before: Map<Element, { left: number; top: number }
  * von null auf ihr Mass - Layout in jedem Frame fuer das Element und alles
  * darunter. Jetzt steht das Element sofort in seiner vollen Hoehe und blendet
  * mit einer kleinen Skalierung ein (opacity, transform); die Nachbarn gleiten
- * per FLIP (utils/flip.js) nur mit `transform` von dort, wo sie ohne das
+ * per FLIP (utils/flip.ts) nur mit `transform` von dort, wo sie ohne das
  * Element standen, an ihre neue Stelle. Die alte Lage misst EIN Frame mit
  * `display: none` am Element - darin faellt auch der `gap` des Traegers weg,
  * den die alte Option `absorbGap` von Hand mitnehmen musste.

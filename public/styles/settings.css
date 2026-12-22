@@ -657,7 +657,7 @@
 
 /* Initialen auf einer frei gewählten Hintergrundfarbe: weiß war fix, und auf
    hellen Tönen ergab das gemessene 3,5:1 und 2,8:1 (Critique 2026-07-27).
-   `prefersInkText()` in `/utils/contrast.js` entscheidet je Farbe; das Token
+   `prefersInkText()` in `/utils/contrast.ts` entscheidet je Farbe; das Token
    ist laut tokens.css:104 genau dafür da. */
 .settings-avatar--ink,
 .perm-chip__avatar--ink {

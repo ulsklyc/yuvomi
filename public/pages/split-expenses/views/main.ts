@@ -73,7 +73,7 @@ const SPLIT_ROW = '[data-row-key]';
 
 /* `motion: true` setzt, wer die DATEN der Gruppe geaendert hat (Ausgabe oder
  * Serie angelegt, gespeichert, geloescht): die neue Zeile zieht auf, und was
- * dadurch die Stelle wechselt, gleitet (utils/list-motion.js). Traeger ist
+ * dadurch die Stelle wechselt, gleitet (utils/list-motion.ts). Traeger ist
  * `#split-main` - die Abschnitte darin baut jedes Zeichnen neu. Gruppen- und
  * Archivwechsel zeichnen ohne Bewegung neu: dort wechselt die Frage. */
 export function renderMain({ motion = false } = {}) {

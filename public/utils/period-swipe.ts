@@ -2,7 +2,7 @@
  * Modul: Zeitraum-Wisch (geteilt)
  * Zweck: Waagerechtes Wischen ueber einer Zeitraum-Ansicht blaettert einen
  *        Zeitraum vor oder zurueck - Monat, Woche, Tag im Kalender.
- * Abhängigkeiten: utils/ux.js (vibrate), utils/swipe-row.js (Schwellen)
+ * Abhängigkeiten: utils/tactile.ts, utils/motion-tokens.ts (vibrate), utils/swipe-row.ts (Schwellen)
  *
  * WARUM (Critique 2026-09-24, P1): Vor/Zurueck lagen mobil bei y 57-105, also
  * ausserhalb der Daumenzone, und eine Geste gab es nicht. Die Pfeilknoepfe

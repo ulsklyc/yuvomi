@@ -20,7 +20,7 @@
  *     gegeben (Inhalt schwang 2px ueber).
  *  4. DIE SHEET-EINFAHRT AUF DER GLASFEDER HEBT 24px, NICHT 40 %. Den vollen
  *     Weg faehrt nur die kritisch gedaempfte Blattfeder (#1802).
- *  5. swapPage (utils/view-transition.js): Tausch im Callback, Kopf benannt
+ *  5. swapPage (utils/view-transition.ts): Tausch im Callback, Kopf benannt
  *     und danach wieder frei, ohne API ein direkter Tausch.
  *  6. DIE KUECHEN-LEISTE STEHT IM NEUEN BILD. Der Browser nimmt das neue Bild
  *     gleich nach dem synchronen Teil von render() auf. Setzt eine Kuechen-
@@ -355,7 +355,7 @@ test('reduzierte Bewegung hat EINE "aus"-Konvention: 0s aus reset.css, kein 0.01
  * 10. BEWEGUNG AUS SKRIPTEN NIMMT DIESELBEN TOKENS. Eine Inline-Transition
  *     darf auf Custom Properties zeigen (`transform var(--duration-md)
  *     var(--ease-out)`), die Web Animations API bekommt ihre Zahl aus
- *     `durationToken()`/`easingToken()` (utils/ux.js). Literale standen in
+ *     `durationToken()`/`easingToken()` (utils/motion-tokens.ts). Literale standen in
  *     swipe-row.js (`0.2s ease`), sortable.js (die Federkurve als zweite
  *     Quelle) und im Shadow Tree des Installationsbanners (0.35s, 0.15s).
  */
@@ -1248,9 +1248,9 @@ test('swapPage: die Chrome-Namen stehen nur waehrend des Wechsels (html.page-swa
 
 /*
  * 11. DIE ZWEI GETEILTEN HELFER (Critique R16, P2 Bewegung): `swapContent`
- *     (utils/content-swap.js) fuer "derselbe Traeger, neuer Inhalt" und
- *     `redrawList`/`collapseRow` (utils/list-motion.js) fuer neu gezeichnete
- *     Listen. Gefahren werden die ECHTEN Module samt echtem ux.js und flip.js -
+ *     (utils/content-swap.ts) fuer "derselbe Traeger, neuer Inhalt" und
+ *     `redrawList`/`collapseRow` (utils/list-motion.ts) fuer neu gezeichnete
+ *     Listen. Gefahren werden die ECHTEN Module samt echtem collapse.ts, stagger.ts, motion-tokens.ts und flip.js -
  *     gestubbt sind nur DOM und Uhr. Drei Zusagen je Helfer:
  *       a) der Tausch laeuft immer, genau einmal und synchron;
  *       b) unter reduzierter Bewegung bewegt sich nichts;
@@ -1710,7 +1710,7 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
     ['contacts', /collapseRow\(row, \{ group: row\?\.closest\('\.contact-group'\), selector: CONTACT_ROW \}\)/, 'geloeschter Kontakt klappt aus, mit dem letzten die Gruppe'],
     ['budget', /redrawList\(body, budgetHooks\.renderBody!, \{ selector: BUDGET_ENTRY, keyAttr: 'data-id' \}\)/, 'Buchungsliste'],
     ['budget', /summaryWith\(state\.summary, \[entry\], -1\);[\s\S]{0,260}collapseEntryThenRedraw\(id\);/, 'geloeschte Buchung klappt aus'],
-    // Seit Stufe C (Budget PR 2b) kommt showToast als Import aus utils/toast-show.js.
+    // Seit Stufe C (Budget PR 2b) kommt showToast als Import aus utils/toast-show.ts.
     ['budget', /closeModal\(\{ force: true, context: modalContext \}\);\s*redrawEntries\(\);\s*showToast\(t\('budget\.addedToast'\)/, 'neue Buchung zieht auf'],
     ['inventory', /redrawList\(host, renderListBody, \{ selector: INVENTORY_ITEM_ROW, keyAttr: 'data-id' \}\)/, 'Gegenstaende'],
     // Seit dem Schnitt (Inventar PR 2) liest der Teil `inventoryState._container` und fragt typisiert.
@@ -1949,7 +1949,7 @@ test('R18: keine Drehung auf einem Knopf, der Text tragen kann - es dreht das Ic
 // Gegenregel geflickt.
 //
 // Die Regel: eine Zustandsklasse traegt Aussehen, keine Animation. Die
-// Quittung startet der Handler (`acknowledgeCheck` in utils/ux.js), am
+// Quittung startet der Handler (`acknowledgeCheck` in utils/tactile.ts), am
 // beruehrten Element, einmal.
 // --------------------------------------------------------------------------
 
@@ -2236,7 +2236,7 @@ test('DW-P3-11: der Speed-Dial der Uebersicht schliesst schneller, als er aufgeh
 });
 
 // DW-P3-10: sechs Balken der Uebersicht trugen eine Transition, die nie lief -
-// der Endwert steht im Markup, die Flaeche wird neu gezeichnet (ux.js,
+// der Endwert steht im Markup, die Flaeche wird neu gezeichnet (chart-motion.ts,
 // growBars: "eine gebaute Bewegung, die nie zu sehen ist"). Ein Balken der
 // Uebersicht bewegt sich nur, wenn dashboard.js ihn ueber growBars waechst.
 test('DW-P3-10: kein Balken der Uebersicht traegt eine Transition, die nie laeuft', () => {
@@ -2928,7 +2928,7 @@ test('R19: die Uebersicht blendet vom Skelett zum Inhalt ueber swapContent', () 
 /* 12. GERICHTETER WECHSEL EINER REGION (R19, Critique 2026-10-16): der
  *     Kalender-Ansichtswechsel war eine reine Blende ohne raeumliche
  *     Fortfuehrung, der Drill-down (Einstellungen, Gesundheit) zeigte nur den
- *     neuen Inhalt. swapRegion (utils/content-swap.js) nimmt das alte Bild per
+ *     neuen Inhalt. swapRegion (utils/content-swap.ts) nimmt das alte Bild per
  *     View Transition auf und gibt die Richtung als Typ an layout.css. */
 function regionEnv({ api = true, types = true, modal = false } = {}) {
   const log = [];
@@ -2943,7 +2943,7 @@ function regionEnv({ api = true, types = true, modal = false } = {}) {
     documentElement: {
       dir: '',
       // add/remove: die Marke geht seit Review #2049 (Runde 2) ueber
-      // holdPageSwapping() in utils/view-transition.js, wie bei swapPage.
+      // holdPageSwapping() in utils/view-transition.ts, wie bei swapPage.
       classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) },
     },
     querySelector: (sel) => (modal && sel === ':modal' ? { tagName: 'DIALOG' } : null),

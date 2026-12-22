@@ -264,7 +264,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
             *
             * Verschwindet im Solo-Haushalt: eine Zustaendigkeitsfrage mit genau
             * einer moeglichen Antwort ist ein Formularfeld ohne Frage (dieselbe
-            * Regel wie in utils/household.js). */ nothing}
+            * Regel wie in utils/household.ts). */ nothing}
         ${responsiblePicker({ members: state.members, entry, isEdit })}
 
         ${/* Ein erzeugtes Vorkommen traegt den Rhythmus seiner Serie NICHT
@@ -780,7 +780,7 @@ function requestNameInPanel(panel: HTMLElement, { title, label, placeholder }: {
     // <body> — das Overlay liegt über einem offenen Modal.
     const opener = document.activeElement as HTMLElement | null;
     // Das Formular darunter ist gesperrt, solange die Abfrage offen ist
-    // (utils/background-inert.js) - erst NACH dem Merken des Ausloesers, sonst
+    // (utils/background-inert.ts) - erst NACH dem Merken des Ausloesers, sonst
     // gaebe der Browser seinen Fokus ab; freigegeben VOR der Fokus-Rueckgabe.
     const releaseBackground = inertOutside(overlay);
     const cleanup = (value = '') => {

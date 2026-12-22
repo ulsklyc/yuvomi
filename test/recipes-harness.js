@@ -3,7 +3,7 @@
  * Zweck: Die echte `render()` aus public/pages/recipes/index.ts zeichnet in den
  *        Baum aus test/fake-dom.js, auf der Buehne aus test/overview-harness/stage.js,
  *        mit der Netzschicht und den Haken des Loaders (test/test-browser-loader.mjs)
- *        und dem ECHTEN Baustein utils/master-detail.js. Gemessen wird in der
+ *        und dem ECHTEN Baustein utils/master-detail.ts. Gemessen wird in der
  *        Suite: was gezeichnet ist, was ein Tipp oeffnet, was an den Server geht.
  *
  * GRENZEN: Das Netz kennt genau die Pfade aus `answers`. Ein anderer WIRFT, und

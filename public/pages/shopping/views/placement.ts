@@ -332,7 +332,7 @@ export const ICON_ROWS_NOW = 30;
 
 /**
  * DIE ZEICHEN DER LISTE KOMMEN IN SICHT-REIHENFOLGE (Critique R22, D22; der
- * Baustein ist `drawIconsInSightOrder` in utils/ux.js, wie bei den Aufgaben).
+ * Baustein ist `drawIconsInSightOrder` in utils/stagger.ts, wie bei den Aufgaben).
  * Jede Zeile traegt Haken, Mehr-Knopf und Griff als Lucide-Platzhalter; bei
  * 259 Artikeln ersetzte `createIcons` rund 800 davon im Frame des Wechsels
  * (100 ms bei 4x CPU am Laptop).
@@ -347,7 +347,7 @@ export function updateItemsList(container: HTMLElement) {
     // FLIP (Re-Critique 2026-09-28, A4 P2-8): ein abgehakter Artikel sprang
     // beim Neubau ans Gruppenende. Die Lage wird VOR dem Neubau gemessen und
     // jede bewegte Zeile gleitet danach von dort an ihre neue Stelle
-    // (utils/flip.js; reduzierte Bewegung springt wie bisher).
+    // (utils/flip.ts; reduzierte Bewegung springt wie bisher).
     const before = flipSnapshot(listEl, '.swipe-row[data-swipe-id]', 'data-swipe-id');
     dropHiddenRows(listEl, before);
     // mountItems() verdrahtet den CTA des Leerzustands selbst; der frühere
@@ -356,7 +356,7 @@ export function updateItemsList(container: HTMLElement) {
     flipPlay(listEl, '.swipe-row[data-swipe-id]', 'data-swipe-id', before);
     drawItemIcons(listEl);
     stagger(listEl.querySelectorAll<HTMLElement>('.shopping-item'), { host: listEl });
-    // Regel 3 in utils/module-access.js: Wischen und Ziehen haben kein Markup,
+    // Regel 3 in utils/module-access.ts: Wischen und Ziehen haben kein Markup,
     // das man wegnehmen koennte - bei `read` bleibt die VERDRAHTUNG aus. Ein
     // Riegel im Ende-Handler kaeme zu spaet, die Zeile waere schon weggewischt.
     // Der Wisch-Hinweis zeigte eine Geste, die es dann nicht gibt.
@@ -393,7 +393,7 @@ export function updateItemsList(container: HTMLElement) {
  */
 export function revealHighlightedItem(container: HTMLElement, id: number) {
   // Die angesteuerte Zeile muss stehen, auch wenn sie im ersten Aufbau erst
-  // spaeter gekommen waere (utils/row-fill.js).
+  // spaeter gekommen waere (utils/row-fill.ts).
   flushRowFill(container.querySelector?.<HTMLElement>('#items-list') ?? null);
   const el = container.querySelector<HTMLElement>(`.shopping-item[data-item-id="${id}"]`);
   if (!el) return;

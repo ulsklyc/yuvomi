@@ -89,7 +89,7 @@ const ROUTER_FUNCTIONS = ['adoptPageFab', 'dockFabIntoToolbar', 'markFabShortcut
 const { syncFabName, fabActionLabel } = await import('../public/utils/fab.ts');
 
 function routerFabFunctions(doc, win) {
-  // Die Namensregel des FAB (angedockt vs. schwebend) lebt in utils/fab.js und
+  // Die Namensregel des FAB (angedockt vs. schwebend) lebt in utils/fab.ts und
   // ist im Router importiert - die Sandbox bekommt sie wie der Router.
   const context = createContext({ document: doc, window: win, syncFabName, fabActionLabel });
   const source = ROUTER_FUNCTIONS.map((n) => functionSource(ROUTER, n)).join('\n');
@@ -103,7 +103,7 @@ function routerFabFunctions(doc, win) {
 const recipe = (id, source) => ({ id, title: `Rezept ${id}`, source, ingredients: [], notes: '', meal_types: [] });
 
 /**
- * Adresse und History, soweit Liste + Detail sie liest (utils/master-detail.js
+ * Adresse und History, soweit Liste + Detail sie liest (utils/master-detail.ts
  * schreibt `?open=` per pushState/replaceState und liest `location`).
  * `window.location` und `location` sind derselbe Gegenstand, wie im Browser.
  */
@@ -247,7 +247,7 @@ for (const [label, recipes] of [
     assert.equal(filter.hidden, !mirrored, 'der Filter steht genau dann, wenn es gespiegelte Rezepte gibt');
     assertButtonUsable(doc, 'nach dem Rendern');
 
-    // Der `n`-Kurzbefehl erreicht denselben Knopf (utils/fab.js, wie im Router).
+    // Der `n`-Kurzbefehl erreicht denselben Knopf (utils/fab.ts, wie im Router).
     const { triggerPageFab } = await import('../public/utils/fab.ts');
     let reached = false;
     newRecipeButton(doc).click = () => { reached = true; };

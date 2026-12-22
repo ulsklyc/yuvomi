@@ -92,7 +92,7 @@ export function scheduleUndoableDelete({
   // DAS LOESCHEN HAENGT AN DER FRIST DES TOASTS, nicht an einer eigenen Uhr
   // (Review an #2142). Die Frist steht still, solange der Toast gehalten ist:
   // unter Zeiger und Fokus, und seit R21, waehrend der Stapel dem Mehr-Blatt
-  // weicht (`toast:hold`, utils/toast-placement.js). Ein eigener Timer loeschte
+  // weicht (`toast:hold`, utils/toast-placement.ts). Ein eigener Timer loeschte
   // nach `duration` trotzdem, und nach dem Schliessen stand ein "Rueckgaengig"
   // da, das nichts mehr zuruecknahm. Jetzt loescht das Ende der Frist
   // (`onExpire`): mit ihr angehalten, mit ihrer Restzeit weiter. Die eigene Uhr

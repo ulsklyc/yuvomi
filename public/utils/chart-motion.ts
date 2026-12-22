@@ -82,7 +82,7 @@ type ChartMarks = { lines?: Element | null; arcs?: Iterable<Element> | null; bar
  * EINMAL, NICHT BEI JEDEM ZEITRAUM: wer blaettert, vergleicht - eine Kurve,
  * die sich bei jedem Schritt neu einzeichnet, hielte die Antwort 300ms zurueck
  * und waere beim dritten Mal Dekoration. Den Zeitraumwechsel traegt der
- * gerichtete Inhaltswechsel (utils/content-swap.js). `memo` benennt das
+ * gerichtete Inhaltswechsel (utils/content-swap.ts). `memo` benennt das
  * Diagramm; ein Aufruf ohne Marken (leeres Diagramm) verbraucht ihn nicht.
  *
  * DER ENDZUSTAND STEHT IM MARKUP. Alle Bewegungen laufen ueber die Web

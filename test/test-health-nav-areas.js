@@ -690,12 +690,12 @@ test('2c-5: der Befunddialog traegt den Bestand; Bearbeiten markiert die Zeile, 
 });
 
 // 2c-6: die Formularzeilen der Gesundheitsdialoge sind Vorlagen
-// (pages/health/form-rows.ts), Zwillinge von utils/form-row.js, das andere
+// (pages/health/form-rows.ts), Zwillinge von utils/form-row.ts, das andere
 // Seiten weiter als String nutzen. Diese Probe haelt beide gleich - jede
 // Variante gegen das echte Original. Die Attributreihenfolge zaehlt nicht
 // (lit-html setzt gebundene Attribute nach den festen; der Browser und der
 // Golden Master lesen sie ungeordnet), Leerraum zwischen Elementen auch nicht.
-test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dasselbe wie utils/form-row.js', async () => {
+test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dasselbe wie utils/form-row.ts', async () => {
   const { formRowsHtml, formRowHtml, formCompositeHtml } = await import('../public/utils/form-row.ts');
   const { formRowsTemplate, formRowTemplate, formCompositeTemplate } = await import('../public/pages/health/form-rows.ts');
   const { foreign } = await import('../public/utils/lit-draw.ts');

@@ -94,7 +94,7 @@ function openCycleSettingsFromQuery({ loc = window.location } = {}) {
   if (params.get('open') !== 'settings') return false;
   params.delete('open');
   const rest = params.toString();
-  // `path` zieht mit: Zurueck liest den Eintrag vor der Adresse (router.js).
+  // `path` zieht mit: Zurueck liest den Eintrag vor der Adresse (shell/router/global-events.ts).
   const url = `${loc.pathname}${rest ? `?${rest}` : ''}${loc.hash ?? ''}`;
   history.replaceState({ ...history.state, path: url }, '', url);
   if (cycle.error || !isOwnCycleView() || !cycleCanEdit()) return false;

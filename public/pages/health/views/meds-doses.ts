@@ -379,7 +379,7 @@ export async function handlePrnDose(btn: HTMLButtonElement) {
     // nach verlorener Antwort davon ab, doppelt zu buchen und abzuziehen. Er
     // gilt nur fuer den unmittelbaren Wiederholversuch: nach dem Wiederhol-
     // fenster oder dem naechsten Laden der Dosis-Daten ist ein Tipp eine neue
-    // Dosis mit neuem Schluessel (createDoseAttempts, utils/health-meds.js).
+    // Dosis mit neuem Schluessel (createDoseAttempts, utils/health-meds.ts).
     booked = await postDose(`prn:${medId}`, `/health/medications/${medId}/logs`, () => ({
       status: 'taken',
       // Wanduhrzeit, keine ISO-Zone: die Route kuerzt den Wert auf Minuten und
@@ -526,7 +526,7 @@ export function medLogHistoryMarkup() {
 /**
  * Offene Dosis-Buchungen (#2069): Schluessel und Rumpf eines Versuchs, dessen
  * Antwort ausblieb, bis die Wiederholung durch ist. Regeln in
- * utils/health-meds.js (createDoseAttempts).
+ * utils/health-meds.ts (createDoseAttempts).
  */
 export const doseAttempts = createDoseAttempts();
 

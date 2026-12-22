@@ -361,7 +361,7 @@ export function renderTaskCard(task: Task, opts: TaskCardOptions = {}): Markup {
         ${/* Bleibt auch mit vorhandenen Unteraufgaben: bis D#1017 verschwand der
               Einstieg nach der ersten, und der zweite Einstieg lag am Ende der
               eingeklappten Liste - gelesen als "nur eine Unteraufgabe je Aufgabe". */ nothing}
-        ${/* EIN MEHR-KNOPF (Entscheidung 2026-10-07, utils/row-action.js): die
+        ${/* EIN MEHR-KNOPF (Entscheidung 2026-10-07, utils/row-action.ts): die
               Zeile trug drei Dauer-Aktionen (Unteraufgabe, Stift, Archiv)
               neben Haken und Avataren. Der Tipp auf den Titel oeffnet die
               Aufgabe; Bearbeiten, Unteraufgabe und Archivieren sind Eintraege

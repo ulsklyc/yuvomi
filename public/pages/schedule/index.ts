@@ -267,7 +267,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
 
 /**
  * S-10: Soft-Navigation zwischen Schedule-Tabs (vom Router aufgerufen, wenn
- * dieses Modul bereits gerendert ist - siehe router.js' SCHEDULE_PAGE_ROUTES).
+ * dieses Modul bereits gerendert ist - siehe shell/router/routes.ts' SCHEDULE_PAGE_ROUTES).
  * Tauscht nur `.schedule-body` aus (ueber activateView(), dieselbe Funktion
  * wie ein Tab-Klick), kein Full-Reload. Rueckgabe false erzwingt volles
  * Rendern (hier nur, wenn der Container bereits verschwunden ist).
@@ -284,7 +284,7 @@ export async function update({ path }: { path?: string } = {}) {
     await activateView(nextView);
     // Den Stand des neuen Reiters hat renderPage() in dessen eigenem Port
     // gesetzt (oben, die Uebersicht auf der laufenden Stunde) - der Router
-    // fasst den Seitenport nicht noch einmal an (utils/router-navigate.js).
+    // fasst den Seitenport nicht noch einmal an (utils/router-navigate.ts).
     return 'own-scroll';
   }
   return true;

@@ -419,7 +419,7 @@ test('Avatar-Stapel und Personenauswahl (components/user-multi-select.ts)', asyn
   assert.ok(!SHOWS(ums.renderAvatarStack([user], { size: 16 }), '수'), 'unter 20px bleibt die Scheibe ohne Text');
 });
 
-test('Ueberlappungszeichen (utils/seal-pair.js)', async () => {
+test('Ueberlappungszeichen (utils/seal-pair.ts)', async () => {
   const { isSoloHousehold } = await import('../public/utils/household.ts');
   const { whoMark } = await import('../public/utils/seal-pair.ts');
   assert.equal(isSoloHousehold(), false, 'ohne gezaehlten Haushalt erscheint das Zeichen');

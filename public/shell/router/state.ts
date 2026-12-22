@@ -82,7 +82,7 @@ interface RouterState {
 // --------------------------------------------------------
 // Globaler App-State
 // --------------------------------------------------------
-// Der Zustand, den navigate() liest UND schreibt (utils/router-navigate.js,
+// Der Zustand, den navigate() liest UND schreibt (utils/router-navigate.ts,
 // #1657). EIN Objekt, das der Router und createNavigate() teilen: es gibt keine
 // zweite Fassung dieser Felder, auch hier laeuft jeder Zugriff ueber
 // `routerState.<name>`. Die Namen sind NAVIGATE_STATE im Modul.
@@ -105,7 +105,7 @@ export const routerState: RouterState = {
   _setupRequired: false,
 };
 
-// Was der Start schon angefragt hat, reicht er weiter (utils/start-handoff.js):
+// Was der Start schon angefragt hat, reicht er weiter (utils/start-handoff.ts):
 // `/auth/me` an den Auth-Guard, `/version` an syncPreferencesOnce(), das
 // laufende `/preferences` an die Seite, die gleich zeichnet.
 export const startHandoff = createStartHandoff({

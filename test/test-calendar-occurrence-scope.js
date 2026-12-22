@@ -255,7 +255,7 @@ function openForm(event, { syncTargets = null, attachment = false } = {}) {
 
   // Farbwahl: der Erben-Swatch und eine eigene Farbe, als role="radio" mit
   // aria-checked wie im Dialog - seit R24 E6 im geteilten Farbwaehler
-  // (utils/color-picker.js), der am Traeger `[data-color-picker]` horcht.
+  // (utils/color-picker.ts), der am Traeger `[data-color-picker]` horcht.
   const picker = add('div', 'event-color-picker', { attrs: { 'data-color-picker': '' } });
   for (const color of ['', '#FF9500']) {
     const swatch = add('button', null, { classes: ['color-swatch'], attrs: { role: 'radio', 'aria-checked': 'false' } }, picker);

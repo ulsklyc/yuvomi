@@ -60,7 +60,7 @@ export interface TimelinePlaced extends TimelineTimed {
   state: TimelineState;
 }
 
-/** The weighted axis of the timeline (timelineScale in utils/today-timeline.js). */
+/** The weighted axis of the timeline (timelineScale in utils/today-timeline.ts). */
 interface TimelineScale {
   start: number;
   end: number;
@@ -329,7 +329,7 @@ function todayShiftsForTimeline(data: OverviewData | null | undefined, viewer: O
         tone: 'schedule',
         route: '/schedule',
         who: viewer,
-        // Wie die Schicht des Beitrags-Vertrags (utils/today-sheet.js): ein
+        // Wie die Schicht des Beitrags-Vertrags (utils/today-sheet.ts): ein
         // Rahmen des Tages, kein Auftrag.
         priority: 50,
         open: false,
@@ -473,7 +473,7 @@ const timelineTone = (item: TimelineEntry | TimelinePlaced) => `var(--module-${T
 
 /**
  * DIE ZEITLEISTE DES TAGES (Entwurf „Heute wichtig", 2026-10-26; Modell in
- * utils/today-timeline.js). Eine Spur fuer den Haushalt, eine je Person mit
+ * utils/today-timeline.ts). Eine Spur fuer den Haushalt, eine je Person mit
  * etwas Gezeitetem heute; Vergangenes tritt zurueck, ein Strich sagt „jetzt",
  * das Ganztaegige steht als Band ueber der Achse.
  *

@@ -110,7 +110,7 @@ export function renderShell(container: HTMLElement) {
  * Jetzt bleibt stehen, was da ist, bis die Antwort kommt:
  *   - erster Aufbau der Seite: Skelett, dann gestaffelt einblenden;
  *   - Reiterwechsel (`direction`): der neue Reiter blendet in Schrittrichtung
- *     ein (utils/content-swap.js);
+ *     ein (utils/content-swap.ts);
  *   - Auffrischen nach einer Handlung: Tausch ohne Blende - die Bewegung traegt
  *     dort die betroffene Zeile selbst (`collapseRow` in decideRedemption).
  * `renderSeq` verwirft eine Antwort, die ein spaeterer Wechsel ueberholt hat. */
