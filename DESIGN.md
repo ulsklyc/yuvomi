@@ -2317,7 +2317,7 @@ sind Dokumente (ein Werkzeugmenue), Kalender (Filterblatt, Dialogfuss) und der B
   Breadcrumb, ab 1024px traegt der Kopf den Modulnamen mit dem Zahnrad. Die Sprungmarken sind
   in jeder Breite EINE Zeile mit Anriss (`wireScrollFade`) - der Umbruch ab 768px (R20) liess
   „Termine" allein in einer zweiten Reihe stehen. Laeuft die Seitenleiste ueber, klebt an ihrem unteren Rand
-  eine Zeile mit den drei Gruppen als Weg (`createNavigationIndex`). Guard:
+  eine Zeile mit den drei Gruppen als Weg (`navigationIndex`). Guard:
   `test:settings-navigation` ("R22 D13"), `test:manager-endzone`.
 
 **Die Zeilenregel in der Kueche (R16, Critique 2026-10-05).** In Abhak-Listen des Einkaufs

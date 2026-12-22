@@ -4,7 +4,6 @@
 import { swapRegion } from '/utils/content-swap.ts';
 import { resetPreferencesCache } from '../preferences-cache.ts';
 import { filterSettingsDomains, findSettingsLeaf, firstSettingsSheet, type SettingsLeaf, type SettingsUser } from '../registry.ts';
-import { hydrateIcons } from './common.ts';
 import { createNavigation, revealActiveNavigationLink, updateNavigationActiveState } from './navigation.ts';
 import { renderOverview, revealOverviewSection } from './overview.ts';
 import { renderToolbar } from './leaf-header.ts';
@@ -161,9 +160,6 @@ export async function renderSettingsShell(container: HTMLElement, {
     page.append(toolbar, body);
     container.replaceChildren(page);
     watchHeadBlock(page, toolbar);
-    // Sidebar icons are hydrated once at mount; the detail icons are hydrated
-    // separately on each render (only in the content area).
-    hydrateIcons(navigation);
     requestAnimationFrame(() => revealActiveNavigationLink(navigation));
   }
 
@@ -233,7 +229,6 @@ export async function renderSettingsShell(container: HTMLElement, {
   }
   const paintOverview = () => {
     renderOverview(content, domains, user);
-    hydrateIcons(content);
     if (toolbar) renderToolbar(toolbar, content, {} as Parameters<typeof renderToolbar>[2]);
   };
   if (drill) {

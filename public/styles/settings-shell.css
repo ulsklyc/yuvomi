@@ -972,7 +972,7 @@
     background: var(--color-surface);
   }
 
-  /* DIE BEREICHE ALS WEG (R22, D13; shell.js createNavigationIndex): klebt
+  /* DIE BEREICHE ALS WEG (R22, D13; settings/shell navigationIndex): klebt
    * am unteren Rand, solange die Liste ueberlaeuft - derselbe Streifen im
    * Grund der Leiste wie die Suche oben, ueber den Polsterrand gezogen. */
   .settings-shell__navigation-index {
@@ -1048,7 +1048,7 @@
   }
 }
 
-/* Die Sprungmarke zum Blatt (R20, settings/shell.js createSheetSkipLink)
+/* Die Sprungmarke zum Blatt (R20, settings/shell sheetSkipLink)
  * gilt nur, wo ein Blatt NEBEN der Leiste steht. Auf der Uebersicht gibt es
  * keins - dort waere sie ein Stopp, der nirgends hinfuehrt. Schmal steht die
  * Leiste beim Blatt ohnehin nicht da. */
