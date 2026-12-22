@@ -203,6 +203,9 @@ function takeStep(step) {
   return null;
 }
 
+/** Where drawState() serves `extraModule`. */
+const EXTRA_MODULE = '/golden-extra-module.js';
+
 /**
  * Draws one state in a fresh page and returns its master text.
  * @param {PageSpec} spec
@@ -212,12 +215,13 @@ function takeStep(step) {
  * layout (the list-detail split asks the detail pane for `display`,
  * utils/master-detail.js isSplit), and without its CSS a phone state drew the
  * desktop split instead of the sheet the app opens (#3245).
- * @param {{ systemFonts?: Record<string, string>, styled?: boolean }} [opts] `systemFonts`: the
+ * @param {{ systemFonts?: Record<string, string>, styled?: boolean, extraModule?: string }} [opts] `systemFonts`: the
  *   browser's generic font families (CDP Page.setFontFamilies), to stand in
  *   for a machine with other default fonts; `styled`: return the
- *   computed-style master instead of the markup master
+ *   computed-style master instead of the markup master; `extraModule`: source of a
+ *   module loaded after ROUTER_COMPONENTS, before the page
  */
-export async function drawState(spec, state, { systemFonts, styled = false } = {}) {
+export async function drawState(spec, state, { systemFonts, styled = false, extraModule } = {}) {
   const context = await browser.createBrowserContext();
   try {
     const signedIn = state.role !== ANONYMOUS;
@@ -244,6 +248,10 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     ]);
     if (systemFonts) await (await page.createCDPSession()).send('Page.setFontFamilies', { fontFamilies: systemFonts });
     for (const [method, path, body, status] of state.stubs ?? []) components.stub(method, path, body, status);
+    if (extraModule !== undefined) {
+      assert.ok('stubScript' in components, 'an app state loads its own modules only');
+      components.stubScript(EXTRA_MODULE, extraModule);
+    }
     // The page lays out at the width of the device it names: a phone state
     // that lays out at Chromium's default 980 px draws the wide stage. An app
     // state has no document yet (about:blank has no viewport line): it is
@@ -334,13 +342,14 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       await page.evaluate(`(async () => {
       ${machine}
       ${watch}
-      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js'], ${JSON.stringify(ROUTER_COMPONENTS)}, ${JSON.stringify(signedIn)});
+      const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js'], ${JSON.stringify([...ROUTER_COMPONENTS, ...(extraModule === undefined ? [] : [EXTRA_MODULE])])}, ${JSON.stringify(signedIn)});
       const path = ${JSON.stringify(state.path ?? null)};
       if (path !== null) history.replaceState(history.state, '', path);
       const mod = await import(${JSON.stringify(spec.module)});
       const root = document.getElementById('component-root');
       const controller = new AbortController();
       window.__goldenController = controller;
+      window.__goldenRestartRandom();
       window.__goldenRejected = null;
       try {
         await mod.render(root, { ...${JSON.stringify({ ...spec.params, ...state.params })}, user: ctx.user, signal: controller.signal });
@@ -767,7 +776,7 @@ test('router context: a read-only state draws under html[data-module-readonly], 
 });
 
 test('router context: <yuvomi-datepicker> is defined, a date field draws its input and gives its value (#3286)', { skip: UPDATE || !SHARED }, async () => {
-  // Only public/router.js imports /components/datepicker.js; a page relies on it. Undefined,
+  // Only public/router.js imports /components/datepicker/index.ts; a page relies on it. Undefined,
   // the element stays empty, `.value` is undefined and the meal-plan import never asks for
   // its preview.
   const text = await drawState(PAGES.shopping, PAGES.shopping.states['admin-meal-import']);
@@ -776,6 +785,17 @@ test('router context: <yuvomi-datepicker> is defined, a date field draws its inp
   assert.ok(at >= 0, 'the dialog has the from field');
   assert.match(lines[at + 1], /^\s+<(?!\/yuvomi-datepicker)/, 'the field draws children of its own');
   assert.match(text, /^# POST \/api\/v1\/shopping\/\d+\/import-meal-plan 200$/m, 'the dialog asks for its preview with the dates of the fields');
+});
+
+test('chance: a module that draws a random value at load leaves the master as it is', { skip: UPDATE || !SHARED }, async () => {
+  // lit-html takes one value of Math.random() when it loads. Without a fresh start of the
+  // sequence before the page draws, the default colour of a new member (admin-family.js)
+  // followed the number of modules loaded, not the page.
+  const spec = PAGES['settings-admin-family'];
+  const state = spec.states['admin-new-member'];
+  const plain = await drawState(spec, state);
+  assert.match(plain, /aria-checked="true"[^>]* data-color="#/, 'the state draws the random choice');
+  assertSameMaster(await drawState(spec, state, { extraModule: 'Math.random();' }), plain, 'settings-admin-family/admin-new-member with one more draw at load');
 });
 
 test('normaliser: a random id is named by its order, not by the stream it came from (#3289)', { skip: !SHARED }, async () => {
@@ -790,7 +810,7 @@ test('normaliser: a random id is named by its order, not by the stream it came f
       const styles = () => (${serializeComputedStyle.toString()})(['display'], []);
       const root = document.getElementById('component-root');
       const rid = () => 'more-' + Math.random().toString(36).slice(2, 9);
-      // As components/detail-view.js draws its menu: a trigger and the panel it names.
+      // As components/detail-view.ts draws its menu: a trigger and the panel it names.
       const draw = (trigger, panel) => {
         const label = document.createElement('label');
         label.htmlFor = 'username';

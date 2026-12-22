@@ -11,11 +11,11 @@
  *        `faded` nennt die Leisten mit Scroll-Fade (Loader-Stub) und ob ihr Griff abgeraeumt ist.
  * Ausfuehren: nur als Helfer (test-notes-page.js und die Suiten, die die Seite messen).
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { renderMarkdownLight } from '../public/utils/html.ts';
 import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
 
-// category-manager.js (aus dem Kategorie-Dialog) erbt beim Laden von HTMLElement.
+// category-manager.ts (aus dem Kategorie-Dialog) erbt beim Laden von HTMLElement.
 globalThis.HTMLElement = globalThis.HTMLElement ?? /** @type {any} */ (class {});
 globalThis.customElements = globalThis.customElements ?? /** @type {any} */ ({ define() {}, get() {} });
 

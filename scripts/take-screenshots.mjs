@@ -56,7 +56,7 @@ const SESSION_SECRET = 'screenshots_secret_123';
 //     gezeigt werden soll das Abendessen;
 //   - welche Termine das Tagesblatt noch fuehrt (beendete fallen raus, #1449);
 //   - ob der Wand-Modus hell ist: zwischen 22 und 6 Uhr erzwingt er Dunkel
-//     (WALL_NIGHT_FROM/TO in public/utils/wall-mode.js), das helle Motiv waere
+//     (WALL_NIGHT_FROM/TO in public/utils/wall-mode.ts), das helle Motiv waere
 //     nachts dunkel.
 // 18:10 liegt nach dem Mittagsfenster, vor dem Filmabend (20 Uhr) und weit vor
 // der Nachtabsenkung. Nur der Browser: der Server laeuft auf der echten Uhr und
@@ -155,7 +155,7 @@ const MODULES = [
   { path: '/health/labs',     name: 'health-labs'     },
   { path: '/health/activity', name: 'health-activity' },
   // Der Wand-Modus: kein Route-Eintrag, sondern ein geraetelokaler Zustand der
-  // Uebersicht (public/utils/wall-mode.js, Schluessel `yuvomi-wall-mode`).
+  // Uebersicht (public/utils/wall-mode.ts, Schluessel `yuvomi-wall-mode`).
   // Deshalb `wall: true` statt eines Pfads, und nur im Tablet-Querformat des
   // web-Profils (1376x1032) - so haengt das Wandtablett. Am Ende der Liste,
   // damit kein anderes Motiv den Zustand erbt.

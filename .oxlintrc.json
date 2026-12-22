@@ -766,7 +766,7 @@
       "files": [
         "server/mcp/tools.js",
         "server/utils/upload-limit.js",
-        "public/utils/upload-limit.js",
+        "public/utils/upload-limit.ts",
         "public/utils/avatar-crop.ts"
       ],
       "rules": {

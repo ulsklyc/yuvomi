@@ -37,7 +37,7 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
-import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource } from './page-files.js';
+import { componentSource, pageSource as pageText, overviewBuildSource, calendarSource, healthSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
@@ -449,7 +449,7 @@ function stubDocument({ api = true, visibility = 'visible' } = {}) {
 }
 
 test('swapPage: tauscht im Callback der View Transition und benennt den Kopf nur fuer die Dauer', async () => {
-  const { swapPage } = await import('../public/utils/view-transition.js');
+  const { swapPage } = await import('../public/utils/view-transition.ts');
   const env = stubDocument();
   globalThis.document = env.doc;
   globalThis.matchMedia = () => ({ matches: false });
@@ -480,7 +480,7 @@ test('swapPage: der erste Tipp waehrend der Blende bricht sie ab, danach haengt 
   // (gemessen 2026-09-27, trotz `::view-transition { pointer-events: none }`):
   // Tipps bis zum Ende der Blende verpufften alle. Ein pointerdown in der
   // Capture-Phase beendet sie, damit der naechste Tipp die neue Seite erreicht.
-  const { swapPage } = await import('../public/utils/view-transition.js');
+  const { swapPage } = await import('../public/utils/view-transition.ts');
   const env = stubDocument();
   globalThis.document = env.doc;
   globalThis.matchMedia = () => ({ matches: false });
@@ -508,7 +508,7 @@ test('swapPage: der erste Tipp waehrend der Blende bricht sie ab, danach haengt 
 test('swapPage R19: der Tipp, der die Blende abbricht, kommt nach ihrem Ende an seinem Ziel an', async () => {
   // Er traf <html>, sein `click` ebenfalls (gemeinsamer Vorfahr von Druck und
   // Loslassen) - in schneller Folge ging so etwa jeder achte Tipp verloren.
-  const { swapPage } = await import('../public/utils/view-transition.js');
+  const { swapPage } = await import('../public/utils/view-transition.ts');
   const env = stubDocument();
   const html = { tag: 'html', classList: { add: () => {}, remove: () => {}, contains: () => false } };
   const clicked = [];
@@ -550,7 +550,7 @@ test('swapPage R19: der Tipp, der die Blende abbricht, kommt nach ihrem Ende an 
     // Der Router reicht erst nach, wenn seine Navigation durch ist: navigate()
     // verwirft jeden Aufruf, solange `isNavigating` steht (im Browser gemessen:
     // ohne das kam der erste Tipp einer Runde nicht an).
-    const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+    const router = routerSource();
     assert.match(router, /await swapPage\(swap, \{[^}]*whenSettled: navigationIdle,/);
     assert.match(router, /function navigationIdle\(\) \{[\s\S]*?routerState\.isNavigating/);
   } finally {
@@ -563,7 +563,7 @@ test('swapPage R20: was ausfaehrt, steht vor dem alten Bild am Ende - kein Mehr-
   // Re-Critique 2026-10-17 P1: der Tipp auf ein Ziel im Mehr-Blatt startete
   // den Wechsel mitten in dessen Ausfahrt; das alte Bild fror das Blatt mit
   // Deckkraft 0,31-0,60 ueber der neuen Seite ein (100-400 ms Doppelbelichtung).
-  const { swapPage } = await import('../public/utils/view-transition.js');
+  const { swapPage } = await import('../public/utils/view-transition.ts');
   const env = stubDocument();
   globalThis.document = env.doc;
   globalThis.matchMedia = () => ({ matches: false });
@@ -586,7 +586,7 @@ test('swapPage R20: was ausfaehrt, steht vor dem alten Bild am Ende - kein Mehr-
     delete globalThis.document;
     delete globalThis.matchMedia;
   }
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.match(router, /await swapPage\(swap, \{[^}]*settle: settleClosingOverlays,/, 'der Router reicht das Beenden der Ausfahrt nicht an swapPage');
   assert.match(router, /function settleClosingOverlays\(\) \{[\s\S]*?\.more-sheet, \.more-backdrop[\s\S]*?anim\.finish\(\)/,
     'settleClosingOverlays beendet die Ausfahrt von Mehr-Blatt und Abdunklung nicht');
@@ -601,7 +601,7 @@ test('swapPage R20: was ausfaehrt, steht vor dem alten Bild am Ende - kein Mehr-
  * neuen Skeletts noch einmal (lucide-scope.js waehlt `[data-lucide]`).
  */
 test('R22-F F2.1: Seitenwechsel ohne Ausfahrt-Stil, ohne verborgene Indikatoren, ohne zweites Zeichnen', () => {
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   const settle = router.slice(router.indexOf('function settleClosingOverlays()'), router.indexOf('// Modul-Cache'));
   assert.match(settle, /if \(performance\.now\(\) - _sheetClosingSince > SHEET_SETTLE_WINDOW_MS\) return;\n\s*document\.querySelectorAll\('\.more-sheet, \.more-backdrop'\)/,
     'settleClosingOverlays fragt getAnimations() auch ohne fahrendes Blatt');
@@ -623,7 +623,7 @@ test('R22-F F2.1: Seitenwechsel ohne Ausfahrt-Stil, ohne verborgene Indikatoren,
 // spaeter mitten in die Blende. Der Callback wartet jetzt auf den Render der
 // Seite, hoechstens FIRST_RENDER_WAIT_MS.
 test('swapPage D1: das neue Bild wartet auf den Render der Seite - hoechstens FIRST_RENDER_WAIT_MS', async () => {
-  const vt = await import('../public/utils/view-transition.js');
+  const vt = await import('../public/utils/view-transition.ts');
   const { swapPage } = vt;
   assert.equal(vt.FIRST_RENDER_WAIT_MS, 150, 'D1: die Frist ist 150 ms - laenger stuende das alte Bild wie ein Haenger');
   const env = stubDocument();
@@ -664,7 +664,7 @@ test('swapPage D1: das neue Bild wartet auf den Render der Seite - hoechstens FI
   }
   // Der Router gibt den Render zurueck - samt Scrollstand des Rueckwegs und
   // nachzueglerndem FAB, die zum ersten Bild gehoeren.
-  const router = stripComments(readFileSync(new URL('../public/router.js', import.meta.url), 'utf8'));
+  const router = stripComments(routerSource());
   const swap = router.match(/const swap = \(\) => \{([\s\S]*?)\n {4}\};/)?.[1] ?? '';
   assert.ok(swap, 'der Tausch im Router ist nicht mehr zu finden - der Guard liest nichts');
   assert.match(swap, /return Promise\.resolve\(renderPromise\)\.then\(\(\) => \{[\s\S]*?scrollTarget[\s\S]*?adoptPageFab\(\)/,
@@ -676,7 +676,7 @@ test('swapPage D1: was laeuft, setzt nach dem Warten dort fort, wo das alte Bild
   // zeichnet der Browser nichts, die Zeitleiste steht - und mit dem ersten
   // Frame danach sprang sie 74px (100 -> 26). `pause()` und `currentTime`
   // wirkten dort nicht; der Start ruckt um die gewartete Zeit.
-  const { swapPage, holdRunningAnimations } = await import('../public/utils/view-transition.js');
+  const { swapPage, holdRunningAnimations } = await import('../public/utils/view-transition.ts');
   const running = { playState: 'running', startTime: 1000 };
   const paused = { playState: 'paused', startTime: 900 };
   const replaced = { playState: 'running', startTime: 950 };
@@ -722,7 +722,7 @@ test('swapPage D1: was laeuft, setzt nach dem Warten dort fort, wo das alte Bild
 // Transition nur das alte Bild bis zum ersten Render und schneidet dann; der
 // eigene Typ `kitchen` (R21 D11, nur der Koerper blendete) ist darin aufgegangen.
 test('swapPage D1: der Seitenwechsel schneidet - html.page-cut fuer die Dauer, keine Blende in Wurzel und Kopf', async () => {
-  const { swapPage } = await import('../public/utils/view-transition.js');
+  const { swapPage } = await import('../public/utils/view-transition.ts');
   const classes = new Set();
   const env = stubDocument();
   const start = env.doc.startViewTransition;
@@ -766,7 +766,7 @@ test('swapPage D1: der Seitenwechsel schneidet - html.page-cut fuer die Dauer, k
     'der Typ kitchen ist im Schnitt aufgegangen');
   assert.deepEqual(rules.filter((r) => /\.page-transition--in/.test(r.selector)).map((r) => r.selector), [],
     'kein Rueckfall blendet die Seite ohne View Transition');
-  const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
+  const router = routerSource();
   assert.doesNotMatch(router, /types: isKitchenRoute/, 'der Router setzt noch einen eigenen Typ fuer die Kueche');
 });
 
@@ -776,8 +776,8 @@ test('swapPage D1: der Seitenwechsel schneidet - html.page-cut fuer die Dauer, k
 // Inhalt ans Ziel.
 test('navigate D1: die Navigation wechselt im Tausch und springt - vorab nur, wenn das Laden die Frist reisst', async () => {
   const { createNavigateHarness } = await import('./router-navigate-harness.js');
-  const { NAV_ACK_MS } = await import('../public/utils/router-navigate.js');
-  const { FIRST_RENDER_WAIT_MS } = await import('../public/utils/view-transition.js');
+  const { NAV_ACK_MS } = await import('../public/utils/router-navigate.ts');
+  const { FIRST_RENDER_WAIT_MS } = await import('../public/utils/view-transition.ts');
   assert.equal(NAV_ACK_MS, FIRST_RENDER_WAIT_MS, 'die Frist der Quittung und die des alten Bildes laufen auseinander');
 
   const user = { id: 1, role: 'admin' };
@@ -808,7 +808,7 @@ test('swapPage: ein zweiter Wechsel vor dem Ende des ersten behaelt den Kopfname
   // `finished` loest auf, waehrend die zweite ihr altes Bild noch nicht
   // aufgenommen hat. Bleibt der Kopf ueber den Wechsel derselbe Knoten, darf das
   // Aufraeumen der ersten ihm den Namen nicht mitten in der zweiten nehmen.
-  const { swapPage } = await import('../public/utils/view-transition.js');
+  const { swapPage } = await import('../public/utils/view-transition.ts');
   const env = stubDocument();
   const finishers = [];
   const start = env.doc.startViewTransition;
@@ -839,7 +839,7 @@ test('swapPage: ein zweiter Wechsel vor dem Ende des ersten behaelt den Kopfname
 });
 
 test('swapPage: ohne API, verdeckt oder beim Kaltstart tauscht es direkt', async () => {
-  const { swapPage } = await import('../public/utils/view-transition.js');
+  const { swapPage } = await import('../public/utils/view-transition.ts');
   const cases = [
     { name: 'ohne API', env: stubDocument({ api: false }), reduce: false, animate: true },
     { name: 'verdeckt', env: stubDocument({ visibility: 'hidden' }), reduce: false, animate: true },
@@ -921,7 +921,7 @@ test('View Transition: ein Bild, das unter einer stehenden Gruppe blendet, haelt
 });
 
 test('reduzierte Bewegung: Theme-Wechsel und Regionen blenden - die Gruppen stehen, die Bilder blenden kurz', async () => {
-  const { swapPage, swapTheme } = await import('../public/utils/view-transition.js');
+  const { swapPage, swapTheme } = await import('../public/utils/view-transition.ts');
   for (const [name, run] of [['swapPage', (env) => swapPage(() => {}, { content: env.content })], ['swapTheme', () => swapTheme(() => {})]]) {
     const env = stubDocument();
     env.doc.documentElement = { classList: { add() {}, remove() {}, contains: () => false } };
@@ -1209,7 +1209,7 @@ test('swapPage: die Chrome-Namen stehen nur waehrend des Wechsels (html.page-swa
   // Der Name macht die Leiste zur Backdrop Root (Guard oben). Er muss schon beim
   // Aufnehmen des alten Bildes stehen - also VOR startViewTransition - und nach
   // dem letzten Wechsel wieder weg sein, sonst blurrt die Kapsel nie.
-  const { swapPage } = await import('../public/utils/view-transition.js');
+  const { swapPage } = await import('../public/utils/view-transition.ts');
   const env = stubDocument();
   const classes = new Set();
   env.doc.documentElement = {
@@ -2054,7 +2054,7 @@ test('R18: jeder Abhak-Handler quittiert selbst - die Zeilen-Auffrischung nicht'
   assert.match(tasks, /const settled = acknowledgeCheck\(target, \{ checked: subtaskDone \}\);[\s\S]{0,200}await toggleSubtaskStatus\(id, target\.dataset\.status\);\s*await settled;/, 'Teilaufgabe ebenso');
   assert.match(pageSource('housekeeping'), /const settled = acknowledgeCheck\(button, \{ checked: true \}\);/);
   assert.match(pageSource('notes'), /paintCheck\(noteId, line, checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Notiz-Checkliste: am angetippten Kasten, nicht an jeder Ansicht');
-  assert.match(publicSource('components/task-detail.js'), /paint\(checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Checkliste in der Aufgabenbeschreibung');
+  assert.match(componentSource('task-detail'), /paint\(checked\);\s*acknowledgeCheck\(box, \{ checked \}\);/, 'Checkliste in der Aufgabenbeschreibung');
   // Der alte Warter hing an `animationend` - das feuert die Web Animations API nicht.
   assert.doesNotMatch(publicSource('utils/ux.js'), /export function animationSettled/);
 });
@@ -2326,7 +2326,7 @@ test('R18: die Kapsel behaelt ihr Glas - der Name sitzt am Glas-Element, nicht a
 });
 
 test('R18: der FAB steht ueber den Wechsel, poppt nur ohne Vorgaenger, und seine Reserve haelt bis zum Ende des Aufbaus', () => {
-  const router = stripComments(publicSource('router.js'));
+  const router = stripComments(routerSource());
   const swap = router.slice(router.indexOf('const swap = () => {'), router.indexOf('await swapPage(swap,'));
   assert.ok(swap.length > 300, 'Vorbedingung: der Tausch-Callback ist gefunden');
   // VOR dem Tausch gefragt - danach gibt es den alten FAB nicht mehr: der
@@ -2431,7 +2431,7 @@ test('Blatt-Geste: nach dem Flick faehrt das Blatt von der Lage des Fingers aus 
   const restore = motionEnv();
   globalThis.requestAnimationFrame = (fn) => fn();
   try {
-    const { wireSheetDrag, travelDuration } = await import('../public/utils/sheet-drag.js');
+    const { wireSheetDrag, travelDuration } = await import('../public/utils/sheet-drag.ts');
     let dismissed = 0;
     const sheet = gestureSheet({ height: 500 });
     wireSheetDrag(sheet.panel, { onDismiss: () => { dismissed += 1; } });
@@ -2459,7 +2459,7 @@ test('Blatt-Geste: ein schneller Flick an einem kurzen Blatt ist schneller draus
   const restore = motionEnv();
   globalThis.requestAnimationFrame = (fn) => fn();
   try {
-    const { wireSheetDrag } = await import('../public/utils/sheet-drag.js');
+    const { wireSheetDrag } = await import('../public/utils/sheet-drag.ts');
     const sheet = gestureSheet({ height: 300 });
     wireSheetDrag(sheet.panel, { onDismiss: () => {} });
     sheet.start(600);
@@ -2474,7 +2474,7 @@ test('Blatt-Geste: unter der Schwelle federt es mit dem Tempo des Loslassens zur
   const restore = motionEnv();
   globalThis.requestAnimationFrame = (fn) => fn();
   try {
-    const { wireSheetDrag } = await import('../public/utils/sheet-drag.js');
+    const { wireSheetDrag } = await import('../public/utils/sheet-drag.ts');
     let dismissed = 0;
     const sheet = gestureSheet({ height: 500 });
     wireSheetDrag(sheet.panel, { onDismiss: () => { dismissed += 1; } });
@@ -2499,7 +2499,7 @@ test('Blatt-Geste: die Abdunklung folgt dem Zug, kehrt beim Zurueckfedern zuruec
   const restore = motionEnv();
   globalThis.requestAnimationFrame = (fn) => fn();
   try {
-    const { wireSheetDrag } = await import('../public/utils/sheet-drag.js');
+    const { wireSheetDrag } = await import('../public/utils/sheet-drag.ts');
     const dim = dimEl();
     const sheet = gestureSheet({ height: 400 });
     const drag = wireSheetDrag(sheet.panel, { onDismiss: () => {}, dim: () => dim, resetAfterDismiss: true });
@@ -2531,7 +2531,7 @@ test('Blatt-Geste: ohne animate oder unter reduzierter Bewegung bleibt es beim A
     const restore = motionEnv(/** @type {Parameters<typeof motionEnv>[0]} */ (/** @type {unknown} */ (env)));
     globalThis.requestAnimationFrame = (fn) => fn();
     try {
-      const { wireSheetDrag } = await import('../public/utils/sheet-drag.js');
+      const { wireSheetDrag } = await import('../public/utils/sheet-drag.ts');
       let dismissed = 0;
       const sheet = gestureSheet(/** @type {Parameters<typeof gestureSheet>[0]} */ (/** @type {unknown} */ (opts)));
       wireSheetDrag(sheet.panel, { onDismiss: () => { dismissed += 1; } });
@@ -2546,17 +2546,17 @@ test('Blatt-Geste: ohne animate oder unter reduzierter Bewegung bleibt es beim A
 });
 
 test('Blatt-Geste: Verdrahtung - das Mehr-Blatt reicht seinen Backdrop durch, dessen Deckkraft folgt der Custom Property', () => {
-  assert.match(publicSource('router.js'), /wireSheetDrag\(sheet, \{[\s\S]{0,200}resetAfterDismiss: true,[\s\S]{0,160}dim: \(\) => backdrop,/);
+  assert.match(routerSource(), /wireSheetDrag\(sheet, \{[\s\S]{0,200}resetAfterDismiss: true,[\s\S]{0,160}dim: \(\) => backdrop,/);
   // Der Zug wirkt am OFFENEN Backdrop; geschlossen steht er auf 0 (Nav-Polish 2026-10-15).
   const backdrop = ruleBodies('layout.css', '.more-backdrop--visible').join(';');
   assert.match(backdrop, /opacity:\s*calc\(1 - var\(--sheet-pull, 0\)\)/, 'nur opacity - kein Layout, kein Neuzeichnen der Flaeche');
   // Der Tipp-/Esc-Ausgang bleibt der kurze Hub (Entscheidung 05.10.).
   assert.match(keyframesBody('sheet-out'), /translateY\(var\(--sheet-lift\)\)/);
   // Der Helfer schreibt weiter `translate`, nie `transform` (eine gefuellte Einfahrt schluege es).
-  const src = stripComments(publicSource('utils/sheet-drag.js'));
+  const src = stripComments(publicSource('utils/sheet-drag.ts'));
   assert.doesNotMatch(src, /transform/);
   // Und er mutiert das DOM nicht im touchend: Marke und Versatz fallen im rAF.
-  const end = src.slice(src.indexOf('const end = (e) => {'), src.indexOf("sheet.addEventListener('touchend', end);"));
+  const end = src.slice(src.indexOf('const end = (e'), src.indexOf("sheet.addEventListener('touchend', end);"));
   assert.match(end, /raf\(\(\) => settle\(/);
 });
 
@@ -2633,7 +2633,7 @@ test('R18: das Detail-Popover hat einen Ausgang - in der Grammatik des Popover-M
   assert.match(enter, /animation:\s*detail-pane-enter var\(--duration-sm\) var\(--ease-out\)/, 'Einfahrt (150ms) laenger als der Ausgang (120ms)');
   assert.match(ruleBodies('detail-view.css', '.detail-popover.detail-popover--closing').join(';'), /pointer-events:\s*none/, 'der Ausgang nimmt keinen Zeiger mehr');
   // Der Ursprung kommt mit der Position aus JS - die Karte waechst vom Anker aus.
-  const dv = publicSource('components/detail-view.js');
+  const dv = publicSource('components/detail-view.ts');
   assert.match(dv, /popover\.style\.transformOrigin = /);
   // Schliessen: Zustand sofort (Marker, Fokus, onClose), der Knoten geht nach dem Ausgang.
   const close = dv.slice(dv.indexOf('export function closeDetailView('), dv.indexOf('export function closeDetailView(') + 1800);
@@ -2665,15 +2665,15 @@ test('R18: die Vitalwert-Kurven zeichnen sich einmal ein (drawChartOnce), Raster
 });
 
 test('R18: der Theme-Wechsel blendet ueber die Wurzel - nur der gewaehlte, nicht der Nachtwechsel der Wand', async () => {
-  const router = publicSource('router.js');
+  const router = routerSource();
   // Seit B2 (Phase 4) ist der Wechsel die benannte Funktion, die der Router bei public/shell/theme.ts registriert.
   assert.match(router, /registerTheme\(\{[\s\S]*?\bapplyTheme: applyChosenTheme,/, 'die Shell bekommt den gewaehlten Wechsel');
   assert.ok(router.includes('function applyChosenTheme(value) {'), 'applyChosenTheme fehlt');
   const apply = router.slice(router.indexOf('function applyChosenTheme(value) {'), router.indexOf('function applyChosenTheme(value) {') + 2600);
   assert.match(apply, /swapTheme\(\(\) => \{/, 'der sichtbare Wechsel laeuft im Callback');
-  assert.doesNotMatch(publicSource('utils/wall-mode.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), /swapTheme|startViewTransition/, 'die Wand schaltet nachts ohne Blende');
+  assert.doesNotMatch(publicSource('utils/wall-mode.ts').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), /swapTheme|startViewTransition/, 'die Wand schaltet nachts ohne Blende');
 
-  const { swapTheme } = await import('../public/utils/view-transition.js');
+  const { swapTheme } = await import('../public/utils/view-transition.ts');
   // Mit API: der Tausch laeuft im Callback, die Klasse steht fuer die Dauer.
   const env = stubDocument();
   const classes = new Set();
@@ -3058,7 +3058,7 @@ test('swapRegion und swapPage: wer zuerst endet, nimmt dem anderen die Chrome-Na
     };
     try {
       const { swapRegion } = await import('../public/utils/content-swap.ts');
-      const { swapPage } = await import('../public/utils/view-transition.js');
+      const { swapPage } = await import('../public/utils/view-transition.ts');
       const content = { querySelector: () => null };
       const started = {};
       for (const which of order) {
@@ -3416,7 +3416,7 @@ test('R24 S12: die Seitenleiste klappt in einem Layout, die Kanten gleiten per V
   const images = rules.find((r) => /::view-transition-new\(sidebar-content\)/.test(r.selector))?.body ?? '';
   assert.match(images, /object-fit:\s*none/, 'nichts wird gestaucht');
 
-  const { glideSidebar } = await import('../public/utils/sidebar-glide.js');
+  const { glideSidebar } = await import('../public/utils/sidebar-glide.ts');
   const classes = new Set();
   const log = [];
   const doc = (reduce) => ({

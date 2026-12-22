@@ -16,7 +16,7 @@
  * Ausfuehren: keine eigene Suite - Helfer von test-recipes-page.js (Loader
  * test/test-browser-loader.mjs).
  */
-import { setPermissions, clearPermissions } from '../public/permissions.js';
+import { setPermissions, clearPermissions } from '../public/permissions.ts';
 import { installGlobals, settle, stage, PlainEvent } from './overview-harness/stage.js';
 
 export { settle };

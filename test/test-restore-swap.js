@@ -849,9 +849,9 @@ test('#1431 Compose-Restore auf eine leere Datenbankdatei: das Journal ueberlebt
 });
 
 test('#1431 der Compose-Restore in der App ist derselbe Befehl wie in docs/installation.md', () => {
-  const source = readFileSync(new URL('../public/settings/pages/admin-backup.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../public/settings/pages/admin-backup.ts', import.meta.url), 'utf8');
   const raw = source.split('\n').find((l) => l.startsWith('docker compose run --rm -v "$BACKUP:/tmp/yuvomi-restore.db:ro"'));
-  assert.ok(raw, 'admin-backup.js muss den Compose-Restore zeigen');
+  assert.ok(raw, 'admin-backup.ts muss den Compose-Restore zeigen');
   // So, wie er auf dem Bildschirm steht: das Template-Literal wertet \${ zu ${
   // aus, das HTML die Entities zu Zeichen.
   assert.ok(!/(^|[^\\])\$\{/.test(raw), 'kein unmaskiertes ${ - das Template-Literal setzte dort etwas ein');

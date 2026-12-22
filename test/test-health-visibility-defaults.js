@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
 import { createHealthApp } from './health-app.js';
+import { settingsLeafSource } from './page-files.js';
 import Database from 'better-sqlite3-multiple-ciphers';
 
 process.env.DB_PATH = ':memory:';
@@ -157,7 +158,7 @@ test('jeder FLAT_SCOPES-Schluessel hat eine Zeile im Settings-Blatt', async () =
   const { fileURLToPath } = await import('node:url');
   const root = fileURLToPath(new URL('..', import.meta.url));
   const serverSrc = readFileSync(`${root}server/routes/health/visibility-defaults.js`, 'utf8');
-  const clientSrc = readFileSync(`${root}public/settings/pages/personal-health.js`, 'utf8');
+  const clientSrc = settingsLeafSource('public/settings/pages/personal-health.ts');
 
   const flatScopesBlock = serverSrc.match(/const FLAT_SCOPES = Object\.freeze\(\{([\s\S]*?)\}\);/)[1];
   const serverKeys = [...flatScopesBlock.matchAll(/^\s*(\w+):/gm)].map((m) => m[1]).sort();

@@ -57,7 +57,7 @@ function buildDigitMap(): Map<string, string> {
   // gelesen, alles andere laeuft.
   //
   // Dieselbe Absicherung wie bei `Intl.supportedValuesOf('timeZone')` in
-  // settings/pages/personal-appearance.js.
+  // settings/pages/personal-appearance.ts.
   let systems: string[] = [];
   try {
     systems = Intl.supportedValuesOf('numberingSystem');

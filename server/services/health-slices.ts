@@ -141,14 +141,14 @@ export function healthOverviewSlice(
   const userId = actor.userId;
   const todayLocalKey = ctx.today;
   // The weekday from the key, not from a clock: Monday = 0 ... Sunday = 6, the
-  // convention of public/utils/health-meds.js. A Date WITH an argument reads no
+  // convention of public/utils/health-meds.ts. A Date WITH an argument reads no
   // clock, and getDay() would read the container's zone instead of the household's.
   const localWeekdayIdx = (new Date(`${todayLocalKey}T00:00:00Z`).getUTCDay() + 6) % 7;
 
   // Due doses of the OWN medications (private and family-visible alike) plus the
   // refill hint. The overview is strictly personal: foreign medications never
   // appear, not even with visibility='family' (#592). Due-ness is computed inline
-  // (days_mask, period, log status) because public/utils/health-meds.js imports
+  // (days_mask, period, log status) because public/utils/health-meds.ts imports
   // browser paths and cannot load on the server.
   const health = guard('health', (): HealthTile => {
     const meds = db.prepare(`

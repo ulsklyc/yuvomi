@@ -6,14 +6,14 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
 import { foreign, type Markup } from '/utils/lit-draw.ts';
-import { rowActionHtml } from '/utils/row-action.js';
+import { rowActionHtml } from '/utils/row-action.ts';
 // Im Solo-Haushalt hat „Wer darf das sehen" genau eine Antwort - gefragt wird
 // dann nicht (utils/household.js). Das Feld bleibt im DOM und behaelt seinen
 // Wert, es ist nur `hidden`: der Absende-Pfad liest es unveraendert, und kommt
 // ein zweites Mitglied dazu, steht es wieder da.
 
-import { hidesPrivacyControls } from '/utils/household.js';
-import { renderAvatarStack } from '/components/user-multi-select.js';
+import { hidesPrivacyControls } from '/utils/household.ts';
+import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { expiryChipSpec, expiryViewerSpec } from '/shared/document-expiry.ts';
 import { documentStorageBackend, documentThumbKind } from '/utils/document-thumbs.ts';
 import { showsFolderChip, showsVisibility } from '/utils/document-facets.ts';

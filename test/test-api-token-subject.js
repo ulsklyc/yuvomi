@@ -101,7 +101,7 @@ test('admin may create a scoped token for a selected member and token writes bel
 });
 
 test('API token settings let an admin select the token subject', () => {
-  const source = readFileSync(new URL('../public/settings/pages/admin-api.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../public/settings/pages/admin-api.ts', import.meta.url), 'utf8');
   assert.match(source, /id="api-token-subject"/);
   assert.match(source, /subject_user_id/);
   assert.match(source, /tokenResponse\.subjects/);

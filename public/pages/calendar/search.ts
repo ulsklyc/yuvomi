@@ -8,7 +8,7 @@ import { stagger } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { localizeBirthdayEvent } from '/utils/birthday-event.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
 import { searchEmptyEl } from '/utils/empty-state.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarEvent } from './state.ts';

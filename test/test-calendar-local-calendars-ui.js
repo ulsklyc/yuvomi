@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getPermissions, setPermissions } from '../public/permissions.js';
+import { getPermissions, setPermissions } from '../public/permissions.ts';
 /** @typedef {import('../public/pages/calendar/state.ts').CalendarEvent} CalendarEvent */
 /** @typedef {import('../public/pages/calendar/state.ts').CalendarLocalCalendar} CalendarLocalCalendar */
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */

@@ -1,9 +1,9 @@
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { nearestPreset, WIDGET_SIZE_PRESETS } from '/utils/dashboard-widgets.ts';
-import { allWidgetIds } from '/utils/extension-widgets.js';
-import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { popoverMenuHtml } from '/utils/popover-menu.js';
+import { allWidgetIds } from '/utils/extension-widgets.ts';
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
+import { popoverMenuHtml } from '/utils/popover-menu.ts';
 import { renderSizeMiniGrid } from './options-data.ts';
 import { foreign } from '../markup.ts';
 import { isWidgetModuleEnabled, widgetHasOptions, widgetIcon, widgetLabel } from '../widgets.ts';

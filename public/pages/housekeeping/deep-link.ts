@@ -5,8 +5,8 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { loadErrorSentence } from '/utils/friendly-error.js';
-import { showToast } from '/utils/toast-show.js';
+import { loadErrorSentence } from '/utils/friendly-error.ts';
+import { showToast } from '/utils/toast-show.ts';
 import { readOnly } from './access.ts';
 import { openVisitEditModal } from './dialogs/visit-edit.ts';
 import { openVisitReportModal } from './dialogs/visit-report.ts';
@@ -19,7 +19,7 @@ import { renderCurrentTab } from './shell.ts';
 // normalen Dashboard, nicht unterscheidbar von einem funktionierenden Link
 // (#1139). Die fehlgeschlagene Kennung wird sofort aus der URL entfernt (nur
 // sie: uebrige Parameter, Hash und `history.state` bleiben stehen, wie in
-// `sync-calendar.js`/`documents-storage.js`), damit ein erneutes Rendern
+// `sync-calendar.ts`/`documents-storage.ts`), damit ein erneutes Rendern
 // (Zurueck-Navigation, Reload) den Aufruf nicht wiederholt; ein erneuter
 // Versuch ueber den Retry-Toast haelt die ID dafuer in diesem Closure fest.
 // Jeder 4xx-Status ausser 429 (404 fehlt, 403 kein Zugriff, 400 z.B. eine

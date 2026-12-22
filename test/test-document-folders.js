@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import fsPromises from 'node:fs/promises';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,6 +30,32 @@ moduleDatabase.close();
 const ADMIN_ID = seedUser();
 
 test.after(() => suiteDatabase.close());
+
+/**
+ * Haelt das Loeschen der Dateien nach der ERSTEN an, bis `release()` kommt.
+ * Vorher schaute eine Schleife alle 1ms nach der ersten Datei und handelte
+ * dann: auf einer beschaeftigten Maschine waren bis dahin alle Dateien samt
+ * Ordner weg, und die Probe scheiterte am Fremdschluessel.
+ * @param {string} storageRoot
+ */
+function holdDeletionAfterFirstFile(storageRoot) {
+  const unlink = fsPromises.unlink;
+  let calls = 0;
+  /** @type {(value?: unknown) => void} */
+  let release = () => {};
+  /** @type {(value?: unknown) => void} */
+  let reached = () => {};
+  const gate = new Promise((resolve) => { release = resolve; });
+  const held = new Promise((resolve) => { reached = resolve; });
+  fsPromises.unlink = async (path, ...rest) => {
+    if (String(path).startsWith(storageRoot)) {
+      calls += 1;
+      if (calls === 2) { reached(); await gate; }
+    }
+    return unlink(path, ...rest);
+  };
+  return { held, release() { fsPromises.unlink = unlink; release(); } };
+}
 
 function applyMigration(db, migration) {
   if (typeof migration.up === 'function') migration.up(db);
@@ -713,6 +740,8 @@ test('DELETE with documents retains the folder when its contents change during s
   const previousStoragePath = process.env.DOCUMENT_STORAGE_LOCAL_PATH;
   process.env.DOCUMENT_STORAGE_LOCAL_PATH = storageRoot;
   const h = await createHarness();
+  /** @type {ReturnType<typeof holdDeletionAfterFirstFile> | undefined} */
+  let hold;
   try {
     const folder = await h.call('POST', '/folders', { name: `Concurrent-${randomUUID()}` });
     const insert = get().prepare(`
@@ -727,14 +756,12 @@ test('DELETE with documents retains the folder when its contents change during s
     }
 
     const impact = await h.call('GET', `/folders/${folder.body.data.id}/delete-impact`);
+    hold = holdDeletionAfterFirstFile(storageRoot);
     const deletion = h.call(
       'DELETE',
       `/folders/${folder.body.data.id}?documents=delete&expected_documents=40&expected_folders=1&expected_snapshot=${impact.body.data.snapshot}`,
     );
-    const deadline = Date.now() + 2000;
-    while (existsSync(join(storageRoot, storageKeys[0])) && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 1));
-    }
+    await Promise.race([hold.held, deletion]);
     assert.equal(existsSync(join(storageRoot, storageKeys[0])), false, 'deletion must have started');
     const addedId = insert.run(
       'Added during deletion',
@@ -745,6 +772,7 @@ test('DELETE with documents retains the folder when its contents change during s
       ADMIN_ID,
     ).lastInsertRowid;
 
+    hold.release();
     const del = await deletion;
 
     assert.equal(del.status, 207);
@@ -758,6 +786,7 @@ test('DELETE with documents retains the folder when its contents change during s
       .get(addedId, folder.body.data.id));
     assert.ok(get().prepare('SELECT id FROM family_document_folders WHERE id = ?').get(folder.body.data.id));
   } finally {
+    hold?.release();
     await h.close();
     if (previousStoragePath === undefined) delete process.env.DOCUMENT_STORAGE_LOCAL_PATH;
     else process.env.DOCUMENT_STORAGE_LOCAL_PATH = previousStoragePath;
@@ -775,6 +804,8 @@ test('DELETE with documents locks previewed documents and folders against concur
   `).run(`folder-lock-member-${randomUUID()}`, 'Folder Lock Member').lastInsertRowid;
   const h = await createHarness();
   const memberHarness = await createHarness({ userId: memberId, role: 'member' });
+  /** @type {ReturnType<typeof holdDeletionAfterFirstFile> | undefined} */
+  let hold;
   try {
     const root = await h.call('POST', '/folders', { name: `Locked-${randomUUID()}` });
     const child = await h.call('POST', '/folders', { name: 'Child', parent_id: root.body.data.id });
@@ -809,14 +840,12 @@ test('DELETE with documents locks previewed documents and folders against concur
       ADMIN_ID,
     ).lastInsertRowid;
     const impact = await h.call('GET', `/folders/${root.body.data.id}/delete-impact`);
+    hold = holdDeletionAfterFirstFile(storageRoot);
     const deletion = h.call(
       'DELETE',
       `/folders/${root.body.data.id}?documents=delete&expected_snapshot=${impact.body.data.snapshot}`,
     );
-    const deadline = Date.now() + 2000;
-    while (existsSync(join(storageRoot, documents[0].storageKey)) && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 1));
-    }
+    await Promise.race([hold.held, deletion]);
     assert.equal(existsSync(join(storageRoot, documents[0].storageKey)), false, 'deletion must have started');
 
     const taskId = get().prepare("INSERT INTO tasks (title, created_by) VALUES ('Concurrent link', ?)")
@@ -868,10 +897,12 @@ test('DELETE with documents locks previewed documents and folders against concur
     assert.equal(deleteDocumentDuringDelete.body.reason, 'DOCUMENT_DELETE_IN_PROGRESS');
     assert.equal(get().prepare('SELECT COUNT(*) AS count FROM task_documents WHERE task_id = ?')
       .get(taskId).count, 0);
+    hold.release();
     const del = await deletion;
     assert.equal(del.status, 200);
     assert.equal(del.body.data.folder_deleted, true);
   } finally {
+    hold?.release();
     await Promise.all([h.close(), memberHarness.close()]);
     if (previousStoragePath === undefined) delete process.env.DOCUMENT_STORAGE_LOCAL_PATH;
     else process.env.DOCUMENT_STORAGE_LOCAL_PATH = previousStoragePath;
@@ -1223,6 +1254,8 @@ test('a hidden document that arrives during the deletion is not named in the 207
   process.env.DOCUMENT_STORAGE_LOCAL_PATH = storageRoot;
   const ownerId = seedMember('race-hidden-owner');
   const h = await createHarness();
+  /** @type {ReturnType<typeof holdDeletionAfterFirstFile> | undefined} */
+  let hold;
   try {
     const folder = await h.call('POST', '/folders', { name: `Hidden-race-${randomUUID()}` });
     const insert = get().prepare(`
@@ -1237,19 +1270,18 @@ test('a hidden document that arrives during the deletion is not named in the 207
     }
 
     const impact = await h.call('GET', `/folders/${folder.body.data.id}/delete-impact`);
+    hold = holdDeletionAfterFirstFile(storageRoot);
     const deletion = h.call(
       'DELETE',
       `/folders/${folder.body.data.id}?documents=delete&expected_snapshot=${impact.body.data.snapshot}`,
     );
-    const deadline = Date.now() + 2000;
-    while (existsSync(join(storageRoot, storageKeys[0])) && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 1));
-    }
+    await Promise.race([hold.held, deletion]);
     assert.equal(existsSync(join(storageRoot, storageKeys[0])), false, 'deletion must have started');
     const hiddenId = insert.run(
       'Private tax letter', 'private.txt', Buffer.from('p'), null, 'private', folder.body.data.id, ownerId,
     ).lastInsertRowid;
 
+    hold.release();
     const del = await deletion;
 
     assert.equal(JSON.stringify(del.body).includes('Private tax letter'), false,
@@ -1262,6 +1294,7 @@ test('a hidden document that arrives during the deletion is not named in the 207
     assert.ok(hidden, 'the hidden newcomer keeps its row');
     assert.equal(hidden.folder_id, null);
   } finally {
+    hold?.release();
     await h.close();
     if (previousStoragePath === undefined) delete process.env.DOCUMENT_STORAGE_LOCAL_PATH;
     else process.env.DOCUMENT_STORAGE_LOCAL_PATH = previousStoragePath;

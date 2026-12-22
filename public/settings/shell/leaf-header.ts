@@ -3,7 +3,7 @@
  */
 import { t } from '/i18n.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
-import { MODULE_ICON, moduleIconHTML } from '/nav-icons.js';
+import { MODULE_ICON, moduleIconHTML } from '/nav-icons.ts';
 import { KITCHEN_CHILD_IDS } from '../../shell/module-order.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 import {

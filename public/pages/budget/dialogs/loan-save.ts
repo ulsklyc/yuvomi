@@ -11,7 +11,7 @@ import { draw } from '/utils/lit-draw.ts';
 import { dateText } from '/utils/date-format.ts';
 import { todayKey } from '/shared/date.ts';
 import { parseAmountInput } from '/utils/money.ts';
-import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { state, budgetHooks } from '../state.ts';
 import type { BudgetLoan } from '../types.ts';
 import { readOnly } from '../read-only.ts';
@@ -19,7 +19,7 @@ import { rejectAmount, showLoanSaveError, showBudgetError } from '../refusals.ts
 import { reloadMonth } from '../data.ts';
 import { loanPaymentDate } from '../views/loan-card.ts';
 import { loanFormFields, wireLoanFormFields } from './loan-form.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Prueft "Bereits gezahlte Raten" am Feld, bevor etwas gesendet wird (#1656).

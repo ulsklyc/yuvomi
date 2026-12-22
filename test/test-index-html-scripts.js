@@ -1,0 +1,98 @@
+/**
+ * Modul: Test-Infrastruktur - jeder Skriptpfad aus index.html zeigt auf eine Datei
+ * Zweck: public/index.html nennt seine Modul-Skripte beim QUELLNAMEN, auch eine `.ts`-Quelle
+ *        (/sw-register.ts). Drei Welten lesen die Seite, und in jeder muss jeder Pfad aufgehen:
+ *          - roher Baum: Quelldatei unter public/, eine `.ts` liefert serveTs() als JavaScript;
+ *          - modules-Build (YUVOMI_BUILD_LAYOUT=modules, die Browser-Suiten): jedes Modul liegt
+ *            unter `.js`. Kopiert der Build index.html unveraendert, ist `/sw-register.ts` dort ein
+ *            404, und die App startet ohne das Skript, ohne dass eine Suite es merkt;
+ *          - Produktions-Build: Vite setzt den Pfad des gehashten Eintrags ein.
+ *        Beide Builds laufen hier in ein eigenes Temp-Verzeichnis: das Ergebnis haengt nicht daran,
+ *        welcher Build zuletzt in dist/ lag, und dist/ bleibt, wie es ist.
+ *
+ * Ausfuehren: npm run test:index-html-scripts
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serveTs } from './serve-public.js';
+import { tempDir } from './tmp-dir.js';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const PUBLIC = join(ROOT, 'public');
+const VITE = join(ROOT, 'node_modules/vite/bin/vite.js');
+
+/**
+ * Jedes `<script src>` einer Seite, ohne auskommentierte.
+ * @param {string} html
+ * @returns {{ src: string, module: boolean }[]}
+ */
+function scripts(html) {
+  return [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<script\b([^>]*)>/gi)]
+    .map((m) => ({ src: /\bsrc="([^"]+)"/i.exec(m[1])?.[1] ?? '', module: /\btype="module"/i.test(m[1]) }))
+    .filter((s) => s.src);
+}
+
+/**
+ * Baut in ein Temp-Verzeichnis und liest die Seite, die dabei herauskommt.
+ * @param {Record<string, string>} env
+ */
+function build(env) {
+  const out = tempDir('yuvomi-index-html-');
+  const base = { ...process.env };
+  delete base.YUVOMI_BUILD_LAYOUT;
+  const run = spawnSync(process.execPath, [VITE, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'error'], {
+    cwd: ROOT, encoding: 'utf8', env: { ...base, ...env },
+  });
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  return { out, scripts: scripts(readFileSync(join(out, 'index.html'), 'utf8')) };
+}
+
+/**
+ * Die Skriptpfade, unter denen im Verzeichnis keine (oder eine leere) Datei liegt.
+ * @param {string} dir
+ * @param {{ src: string }[]} list
+ */
+const missing = (dir, list) => list.map((s) => s.src)
+  .filter((src) => !existsSync(join(dir, src)) || statSync(join(dir, src)).size === 0);
+
+const source = scripts(readFileSync(join(PUBLIC, 'index.html'), 'utf8'));
+const sourceModules = source.filter((s) => s.module);
+
+test('Reichweite: index.html nennt klassische und Modul-Skripte, darunter eine .ts-Quelle', () => {
+  assert.ok(sourceModules.length >= 5, `nur ${sourceModules.length} Modul-Skripte gelesen`);
+  assert.ok(source.length > sourceModules.length, 'kein klassisches Skript gelesen');
+  assert.ok(sourceModules.some((s) => s.src.endsWith('.ts')),
+    'ohne .ts-Quelle prueft diese Suite nicht, wofuer sie da ist');
+});
+
+test('roher Baum: jeder Pfad ist eine Quelldatei, eine .ts kommt als JavaScript', () => {
+  assert.deepEqual(missing(PUBLIC, source), []);
+  const serve = serveTs(PUBLIC);
+  for (const { src } of source.filter((s) => s.src.endsWith('.ts'))) {
+    let type = '';
+    let body = '';
+    serve({ method: 'GET', path: src },
+      { type(t) { type = t; return { send(b) { body = b; } }; } },
+      () => assert.fail(`${src}: serveTs() kennt die Datei nicht`));
+    assert.equal(type, 'text/javascript');
+    assert.ok(body.length > 0, `${src}: leer`);
+  }
+});
+
+test('modules-Build: jeder Pfad geht auf, und jedes Modul-Skript behaelt seinen Platz', () => {
+  const built = build({ YUVOMI_BUILD_LAYOUT: 'modules' });
+  assert.deepEqual(missing(built.out, built.scripts), [], 'diese Skripte gibt es im modules-Build nicht (404 beim Start)');
+  assert.deepEqual(built.scripts, source.map((s) => (s.module ? { ...s, src: s.src.replace(/\.ts$/, '.js') } : s)),
+    'dieselben Skripte in derselben Reihenfolge, eine .ts-Quelle unter .js');
+});
+
+test('Produktions-Build: jeder Pfad geht auf, die Modul-Skripte sind ein Eintrag', () => {
+  const built = build({});
+  assert.deepEqual(missing(built.out, built.scripts), []);
+  assert.equal(built.scripts.filter((s) => s.module).length, 1, 'ein gebuendelter Eintrag');
+  assert.deepEqual(built.scripts.filter((s) => !s.module), source.filter((s) => !s.module), 'die klassischen Skripte unveraendert');
+});

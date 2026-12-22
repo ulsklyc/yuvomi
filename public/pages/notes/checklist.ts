@@ -7,9 +7,9 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { vibrate, acknowledgeCheck } from '/utils/ux.js';
-import { errorSentence } from '/utils/friendly-error.js';
+import { errorSentence } from '/utils/friendly-error.ts';
 import { splitKeepingLineEndings } from '/shared/markdown-checklist.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { state } from './state.ts';
 import { readOnly, mayCheck } from './common.ts';
 import { dropGoneNote, reloadNotes } from './data.ts';

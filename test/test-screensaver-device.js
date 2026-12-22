@@ -24,7 +24,7 @@ import { readFileSync } from 'node:fs';
 // subclass of the mock would lose its getHours() (the night-hours cases below).
 const RealDate = Date;
 
-const prefs = await import('../public/utils/screensaver-idle.js');
+const prefs = await import('../public/utils/screensaver-idle.ts');
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 function makeStorage(entries = {}) {
@@ -289,7 +289,7 @@ test('both choices are read at every start, so a change needs no reload', async 
 
 test('the switches under Appearance store the choice and confirm it', async () => {
   await page();
-  const { bindScreensaverSwitch } = await import('../public/settings/pages/personal-appearance.js');
+  const { bindScreensaverSwitch } = await import('../public/settings/pages/personal-appearance.ts');
   const makeToggle = (checked) => ({
     checked, handlers: {}, addEventListener(name, handler) { this.handlers[name] = handler; },
   });
@@ -313,7 +313,7 @@ test('the switches under Appearance store the choice and confirm it', async () =
   prefs.setScreensaverCoverOn(false);
 
   // Rendered below the delay, wired to exactly these handlers, and searchable.
-  const appearance = read('../public/settings/pages/personal-appearance.js');
+  const appearance = read('../public/settings/pages/personal-appearance.ts');
   const at = (needle) => appearance.indexOf(needle);
   assert.ok(at("id: 'screensaver-clock-toggle'") > at('id="screensaver-idle-select"'));
   assert.ok(at("id: 'screensaver-cover-toggle'") > at("id: 'screensaver-clock-toggle'"));
@@ -567,7 +567,7 @@ test('by hand, a tap: no move follows, it stays open until the next tap', async 
 // nie, die drei Optionen standen trotzdem aktiv da. Ohne Verbindung steht EINE
 // Zeile, die sagt, was fehlt; Admins bekommen den Weg dorthin.
 test('without Immich the device sheet shows one row instead of three dead options', async () => {
-  const { render } = await import('../public/settings/pages/personal-appearance.js');
+  const { render } = await import('../public/settings/pages/personal-appearance.ts');
   const keep = globalThis.__apiStub;
   const sheet = () => {
     const c = { dataset: { part: 'device' }, html: '', replaceChildren() { this.html = ''; }, insertAdjacentHTML(_, h) { this.html += h; }, querySelector: () => null, querySelectorAll: () => [] };
@@ -579,7 +579,7 @@ test('without Immich the device sheet shows one row instead of three dead option
       resetPreferencesCache();
       globalThis.__apiStub = { get: async () => ({ data: { screensaver_enabled: enabled } }) };
       const c = sheet();
-      await render(c, { user: { role } });
+      await render(/** @type {any} */ (c), { user: { role } });
       if (enabled) {
         assert.match(c.html, /id="screensaver-idle-select"/, 'mit Immich: die Optionen');
         assert.doesNotMatch(c.html, /screensaver-off-row/);
@@ -669,7 +669,7 @@ test('night hours: across midnight and within one day, on the household clock', 
 
 test('the wall dims in the hours chosen on this device (#2234)', async () => {
   await page();
-  const { isWallNight } = await import('../public/utils/wall-mode.js');
+  const { isWallNight } = await import('../public/utils/wall-mode.ts');
   const at = new Date(Date.parse('2026-10-08T14:30:00Z')); // 20:00 in Kolkata
   setZone('Asia/Kolkata');
   try {
@@ -739,7 +739,7 @@ test('the night rule dims photo, clock and caption alike, and glides only with m
 
 test('the night-hours selects under Appearance open on the stored hours, store and confirm', async () => {
   await page();
-  const { nightHourOptions, bindNightHoursSelects } = await import('../public/settings/pages/personal-appearance.js');
+  const { nightHourOptions, bindNightHoursSelects } = await import('../public/settings/pages/personal-appearance.ts');
   const html = nightHourOptions(22, 6);
   assert.equal((html.match(/<option /g) || []).length, 24, 'every whole hour');
   assert.match(html, /<option value="22" selected>/);

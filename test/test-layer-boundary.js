@@ -217,7 +217,7 @@ test('the popover polyfill layer comes before every app layer', () => {
   const polyfill = readFileSync(path.join(PUBLIC_DIR, '..', 'node_modules/@oddbird/popover-polyfill/dist/popover-fn.js'), 'utf8');
   const layer = /DEFAULT_LAYER_NAME = "([^"]+)"/.exec(polyfill)?.[1];
   assert.ok(layer, 'the polyfill no longer names its layer in DEFAULT_LAYER_NAME - read where it puts its sheet');
-  const support = readFileSync(path.join(PUBLIC_DIR, 'utils/popover-support.js'), 'utf8');
+  const support = readFileSync(path.join(PUBLIC_DIR, 'utils/popover-support.ts'), 'utf8');
   assert.match(support, /\bapply\(\);/, 'popover-support.js calls apply() without a layerName - the default layer is the one in use');
   const order = layerStatements(readFileSync(path.join(STYLES_DIR, 'tokens.css'), 'utf8'))[0] ?? [];
   assert.equal(order[0], layer, `the order in tokens.css starts with ${layer}`);

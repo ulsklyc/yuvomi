@@ -5,7 +5,7 @@
 
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
-import { LAB_FLAGS } from '/utils/health-labs.js';
+import { LAB_FLAGS } from '/utils/health-labs.ts';
 import type { LabsState } from '../types.ts';
 
 // ========================================================

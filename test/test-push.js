@@ -6,12 +6,12 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
 import { buildRouter } from '../server/routes/push.js';
 import { createPreferencesApp, PUSH_PREFIX } from './preferences-app.js';
 import { processDuePushes } from '../server/services/push-scheduler.js';
 import { MIGRATIONS } from '../server/db.js';
 import { fetchRetry } from './fetch-retry.js';
+import { routerSource } from './page-files.js';
 
 // --- Minimal-Schema -------------------------------------------------------
 function makeDb() {
@@ -604,7 +604,7 @@ test('wall-mode: syncWallMode ruft den Hook nur bei Uebergaengen, isWallActive m
   global.localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) };
   global.window = { yuvomi: {} };
 
-  const { syncWallMode, onWallActiveChange, isWallActive, setWallModeEnabled } = await import('../public/utils/wall-mode.js');
+  const { syncWallMode, onWallActiveChange, isWallActive, setWallModeEnabled } = await import('../public/utils/wall-mode.ts');
   const calls = [];
   onWallActiveChange((v) => calls.push(v));
 
@@ -647,7 +647,6 @@ test('wall-mode: syncWallMode ruft den Hook nur bei Uebergaengen, isWallActive m
 // den Koerper von initPushAndReport sah nicht, ob navigate() sie ueberhaupt
 // bekommt - `initPush: initPushAndReport` -> `initPush` blieb gruen.
 // ---------------------------------------------------------------------------
-const routerSource = () => readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
 
 /** Ab `start` bis zur Klammer, die die erste `open`-Klammer schliesst (Strings und Kommentare uebersprungen). */
 function balancedFrom(src, start, open) {
@@ -1033,7 +1032,7 @@ test('a private push skips the originating subscription and subscriptions moved 
 // gemacht hat, bekommt seine eigene Meldung. Die Liste nennt jede Stelle in
 // server/auth/routes, die `X-Push-Subscription-Fingerprint` liest.
 test('#3002: der Client schickt den Fingerabdruck an jede Route, die ihn liest', async () => {
-  const { SIGN_IN_CHANGE_PATH } = await import('../public/utils/push-fingerprint.js');
+  const { SIGN_IN_CHANGE_PATH } = await import('../public/utils/push-fingerprint.ts');
   const readers = [
     ['passkeys.ts', '/auth/passkeys/register/verify'],
     ['passkeys.ts', '/auth/passkeys/12'],
