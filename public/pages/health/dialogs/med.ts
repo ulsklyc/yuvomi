@@ -10,7 +10,8 @@ import { live } from 'lit-html/directives/live.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
-import { rowActionHtml } from '/utils/row-action.js';
+import { rowMenuHtml } from '/utils/row-action.js';
+import { installPopoverMenus } from '/utils/popover-menu.js';
 import { formRowsHtml } from '/utils/form-row.js';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { daysMaskToIndices, indicesToDaysMask, WEEKDAY_COUNT } from '/utils/health-meds.js';
@@ -302,12 +303,17 @@ function schedRowMarkup(s: SchedRow) {
     <li class="health-sched-row" data-schedule-id="${s.id}">
       <span class="health-sched-row__time">${s.time_of_day}</span>
       <span class="health-sched-row__days">${daysLabel}${doseText}</span>
-      ${foreign(rowActionHtml({ icon: 'trash-2', tone: 'danger', label: t('common.deleteNamed', { name: `${s.time_of_day}, ${daysLabel}` }), attrs: { 'data-sched-del': s.id } }))}
+      ${foreign(rowMenuHtml({
+        id: `med-sched-menu-${s.id}`,
+        label: t('common.moreActionsNamed', { name: `${s.time_of_day}, ${daysLabel}` }),
+        items: [{ action: 'sched-del', icon: 'trash-2', label: t('common.delete'), danger: true, attrs: { 'data-sched-del': s.id } }],
+      }))}
     </li>`;
 }
 
 function wireSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft: ScheduleDraft[] | null = null) {
   const host = panel.querySelector('#med-sched-editor')!;
+  installPopoverMenus(host as HTMLElement);
   const isDraft = !med?.id;
 
   host.querySelectorAll('.health-weekday').forEach((btn) =>

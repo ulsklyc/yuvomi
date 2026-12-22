@@ -1112,7 +1112,7 @@
           <span class="form-label">
             Einnahmeplan
           </span>
-          <div id="med-sched-editor">
+          <div data-popover-menus="true" id="med-sched-editor">
             <ul class="health-sched-list">
               <li class="health-sched-row" data-schedule-id="1">
                 <span class="health-sched-row__time">
@@ -1121,10 +1121,19 @@
                 <span class="health-sched-row__days">
                   Täglich · 1×
                 </span>
-                <button aria-label="08:00, Täglich löschen" class="row-action row-action--danger" data-sched-del="1" type="button">
-                  <i aria-hidden="true" data-lucide="trash-2">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für 08:00, Täglich" class="popover-menu__trigger row-action row-action--more" popovertarget="med-sched-menu-1" title="Weitere Aktionen für 08:00, Täglich" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                   </i>
                 </button>
+                <div class="popover-menu" id="med-sched-menu-1" popover role="menu">
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="sched-del" data-sched-del="1" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
               </li>
               <li class="health-sched-row" data-schedule-id="6">
                 <span class="health-sched-row__time">
@@ -1133,10 +1142,19 @@
                 <span class="health-sched-row__days">
                   Täglich · 1×
                 </span>
-                <button aria-label="12:00, Täglich löschen" class="row-action row-action--danger" data-sched-del="6" type="button">
-                  <i aria-hidden="true" data-lucide="trash-2">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für 12:00, Täglich" class="popover-menu__trigger row-action row-action--more" popovertarget="med-sched-menu-6" title="Weitere Aktionen für 12:00, Täglich" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                   </i>
                 </button>
+                <div class="popover-menu" id="med-sched-menu-6" popover role="menu">
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="sched-del" data-sched-del="6" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
               </li>
               <li class="health-sched-row" data-schedule-id="5">
                 <span class="health-sched-row__time">
@@ -1145,10 +1163,19 @@
                 <span class="health-sched-row__days">
                   Täglich · 1×
                 </span>
-                <button aria-label="13:00, Täglich löschen" class="row-action row-action--danger" data-sched-del="5" type="button">
-                  <i aria-hidden="true" data-lucide="trash-2">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für 13:00, Täglich" class="popover-menu__trigger row-action row-action--more" popovertarget="med-sched-menu-5" title="Weitere Aktionen für 13:00, Täglich" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                   </i>
                 </button>
+                <div class="popover-menu" id="med-sched-menu-5" popover role="menu">
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="sched-del" data-sched-del="5" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
               </li>
               <li class="health-sched-row" data-schedule-id="2">
                 <span class="health-sched-row__time">
@@ -1157,10 +1184,19 @@
                 <span class="health-sched-row__days">
                   Täglich · 1×
                 </span>
-                <button aria-label="20:00, Täglich löschen" class="row-action row-action--danger" data-sched-del="2" type="button">
-                  <i aria-hidden="true" data-lucide="trash-2">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für 20:00, Täglich" class="popover-menu__trigger row-action row-action--more" popovertarget="med-sched-menu-2" title="Weitere Aktionen für 20:00, Täglich" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                   </i>
                 </button>
+                <div class="popover-menu" id="med-sched-menu-2" popover role="menu">
+                  <button class="popover-menu__item popover-menu__item--danger" data-action="sched-del" data-sched-del="2" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
               </li>
             </ul>
             <div class="health-sched-add">

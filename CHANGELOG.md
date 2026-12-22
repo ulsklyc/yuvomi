@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Delete sits behind the row's "More" button in the remaining lists** (#1800). Task comments,
+  the fasting history, calendar subscriptions, revoked or expired API tokens, lab values and
+  medication schedules no longer show a trash can in every row. Open "More" and choose Delete
+  (Remove for a token). Calendar subscriptions keep "Sync" in the row; "Edit" moved into the same
+  menu. Who may delete and what asks for confirmation or can be undone is unchanged.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added

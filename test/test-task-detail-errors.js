@@ -307,10 +307,12 @@ test('Kommentar loeschen: schon geloescht zaehlt als geloescht; alles andere ste
     let row;
     await mit({ delete: async () => { throw err; } }, async () => {
       row = detail.commentRowNode(comment, { onChanged: async () => { changed += 1; }, ctx: { currentUserId: ada, isAdmin: false } });
-      const [, del] = mitHandler(row, 'click');
-      assert.ok(del, 'kein Loeschen-Knopf');
+      // #1800: Loeschen ist ein Eintrag im Mehr-Knopf, gehoert wird am Traeger.
+      const [aktionen] = mitHandler(row, 'click');
+      assert.ok(aktionen, 'kein Zeilenmenue');
+      const eintrag = { closest: (/** @type {string} */ sel) => (sel === '[data-action="delete-comment"]' ? {} : null) };
       globalThis.__undoStub = (o) => { opts = o; };
-      try { del.handlers.click(); } finally { delete globalThis.__undoStub; }
+      try { aktionen.handlers.click({ target: eintrag }); } finally { delete globalThis.__undoStub; }
       assert.ok(opts, 'kein Ruecknahme-Fenster');
       toasts.length = 0;
       try { await opts.commit({ keepalive: false }); } catch (e) { opts.restore(e); }

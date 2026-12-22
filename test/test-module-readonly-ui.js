@@ -3614,6 +3614,10 @@ test('R8 H9: ein Laborwert laesst sich korrigieren, nicht nur loeschen', async (
   assert.match(zeile, /<li class="list-row health-results-row"[^>]*>\s*<button type="button" class="list-row__main list-row__main--interactive health-results-row__open" data-result-edit="3">\s*<span class="health-results-row__analyte">Ferritin<\/span>/);
   assert.doesNotMatch(zeile, /data-lucide="pencil"|common\.editNamed/, 'kein Stift neben dem Papierkorb');
   assert.match(zeile, /data-result-del="3"/);
+  // #1800: das Loeschen (sofort am Server) steht im Mehr-Knopf, der den Analyten nennt.
+  assert.doesNotMatch(zeile, /row-action--danger/, 'kein dauerhaft sichtbarer Papierkorb');
+  assert.match(zeile, /aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;Ferritin&quot;\}"/);
+  assert.match(zeile, /role="menuitem"\s+class="popover-menu__item popover-menu__item--danger"\s+data-action="result-del" data-result-del="3"/);
   // 2c: die Felder tragen den Bestand als Eigenschaft (`.value`), nicht als Attribut -
   // gelesen am gezeichneten Baum.
   /** @param {unknown} vorlage */
@@ -3650,6 +3654,8 @@ async function analytSpeichern(report, { editId = null, felder = {}, badInput = 
   let markup = '';
   const host = {
     ownerDocument: litDocument,
+    dataset: {},
+    addEventListener() {},
     replaceChildren(/** @type {any[]} */ ...nodes) { markup = nodesMarkup(nodes); elemente.clear(); },
     querySelector: (sel) => element(sel),
     querySelectorAll: () => [],

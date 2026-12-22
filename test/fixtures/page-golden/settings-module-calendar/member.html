@@ -353,19 +353,31 @@
                             Noch nicht synchronisiert
                           </span>
                         </div>
-                        <div class="row-actions">
+                        <div class="row-actions" data-popover-menus="true">
                           <button aria-label="matrix shared jetzt synchronisieren" class="row-action" type="button">
                             <i aria-hidden="true" data-lucide="refresh-cw">
                             </i>
                           </button>
-                          <button aria-label="matrix shared bearbeiten" class="row-action" type="button">
-                            <i aria-hidden="true" data-lucide="pencil">
+                          <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für matrix shared" class="popover-menu__trigger row-action row-action--more" popovertarget="ics-sub-menu-2" title="Weitere Aktionen für matrix shared" type="button">
+                            <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                             </i>
                           </button>
-                          <button aria-label="matrix shared löschen" class="row-action row-action--danger" type="button">
-                            <i aria-hidden="true" data-lucide="trash-2">
-                            </i>
-                          </button>
+                          <div class="popover-menu" id="ics-sub-menu-2" popover role="menu">
+                            <button class="popover-menu__item" data-action="edit-subscription" role="menuitem" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                              </i>
+                              <span>
+                                Bearbeiten
+                              </span>
+                            </button>
+                            <button class="popover-menu__item popover-menu__item--danger" data-action="delete-subscription" role="menuitem" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                              </i>
+                              <span>
+                                Löschen
+                              </span>
+                            </button>
+                          </div>
                         </div>
                       </li>
                       <li class="settings-member settings-member--sync-row">
@@ -382,19 +394,31 @@
                             Noch nicht synchronisiert
                           </span>
                         </div>
-                        <div class="row-actions">
+                        <div class="row-actions" data-popover-menus="true">
                           <button aria-label="matrix unshared jetzt synchronisieren" class="row-action" type="button">
                             <i aria-hidden="true" data-lucide="refresh-cw">
                             </i>
                           </button>
-                          <button aria-label="matrix unshared bearbeiten" class="row-action" type="button">
-                            <i aria-hidden="true" data-lucide="pencil">
+                          <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für matrix unshared" class="popover-menu__trigger row-action row-action--more" popovertarget="ics-sub-menu-1" title="Weitere Aktionen für matrix unshared" type="button">
+                            <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                             </i>
                           </button>
-                          <button aria-label="matrix unshared löschen" class="row-action row-action--danger" type="button">
-                            <i aria-hidden="true" data-lucide="trash-2">
-                            </i>
-                          </button>
+                          <div class="popover-menu" id="ics-sub-menu-1" popover role="menu">
+                            <button class="popover-menu__item" data-action="edit-subscription" role="menuitem" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                              </i>
+                              <span>
+                                Bearbeiten
+                              </span>
+                            </button>
+                            <button class="popover-menu__item popover-menu__item--danger" data-action="delete-subscription" role="menuitem" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                              </i>
+                              <span>
+                                Löschen
+                              </span>
+                            </button>
+                          </div>
                         </div>
                       </li>
                     </ul>

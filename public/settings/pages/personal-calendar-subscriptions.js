@@ -32,7 +32,8 @@ import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/co
 import { USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { assigneeIdsOf, buildAssigneeMenu } from '/settings/assignee-menu.ts';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.js';
-import { rowActionEl } from '/utils/row-action.js';
+import { rowActionEl, rowMenuHtml } from '/utils/row-action.js';
+import { installPopoverMenus } from '/utils/popover-menu.js';
 import { loadErrorSentence, errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
 
 function formatSyncTime(value) {
@@ -238,15 +239,22 @@ function buildIcsActions(container, sub, subs, user) {
   });
   actions.appendChild(syncBtn);
 
-  const editBtn = rowActionEl({
-    icon: 'pencil',
-    label: t('common.editNamed', { name }),
-    onClick: () => openIcsEditModal(container, sub, subs, user),
-  });
-  actions.appendChild(editBtn);
+  // EINE sichtbare Handlung plus Mehr-Knopf (DESIGN.md D10): sichtbar bleibt
+  // Synchronisieren, die Handlung, die es nur an einem Abo gibt.
+  actions.insertAdjacentHTML('beforeend', rowMenuHtml({
+    id: `ics-sub-menu-${sub.id}`,
+    label: t('common.moreActionsNamed', { name }),
+    items: [
+      { action: 'edit-subscription', icon: 'pencil', label: t('common.edit') },
+      { action: 'delete-subscription', icon: 'trash-2', label: t('common.delete'), danger: true },
+    ],
+  }));
+  installPopoverMenus(actions);
 
-  const delBtn = rowActionEl({ icon: 'trash-2', tone: 'danger', label: t('common.deleteNamed', { name }) });
-  delBtn.addEventListener('click', async () => {
+  actions.querySelector('[data-action="edit-subscription"]')
+    ?.addEventListener('click', () => openIcsEditModal(container, sub, subs, user));
+
+  actions.querySelector('[data-action="delete-subscription"]')?.addEventListener('click', async () => {
     if (!await confirmModal(t('settings.ics.confirm_delete'), {
       danger: true,
       confirmLabel: t('common.delete'),
@@ -266,7 +274,6 @@ function buildIcsActions(container, sub, subs, user) {
       showToast(errorSentence(err), 'danger');
     }
   });
-  actions.appendChild(delBtn);
 
   return actions;
 }

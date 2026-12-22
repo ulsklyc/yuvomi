@@ -2,7 +2,8 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateTimeText } from '/utils/date-format.ts';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
-import { rowActionHtml } from '/utils/row-action.js';
+import { rowMenuHtml } from '/utils/row-action.js';
+import { installPopoverMenus } from '/utils/popover-menu.js';
 import { confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { createRetryState, hintFoldHtml, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { getExtensionModules } from '/utils/extension-widgets.js';
@@ -123,11 +124,13 @@ function apiTokenHtml(token, active) {
     ? `<button class="btn btn--icon btn--danger-outline" data-revoke-api-token="${token.id}" data-name="${esc(token.name)}" aria-label="${esc(t('settings.apiTokenRevoke'))}">
         <i data-lucide="ban" aria-hidden="true"></i>
       </button>`
-    : rowActionHtml({
-      icon: 'trash-2',
-      tone: 'danger',
-      label: t('common.removeNamed', { name: token.name }),
-      attrs: { 'data-remove-api-token': token.id, 'data-name': token.name },
+    : rowMenuHtml({
+      id: `api-token-menu-${token.id}`,
+      label: t('common.moreActionsNamed', { name: token.name }),
+      items: [{
+        action: 'remove-api-token', icon: 'trash-2', label: t('settings.apiTokenRemove'), danger: true,
+        attrs: { 'data-remove-api-token': token.id, 'data-name': token.name },
+      }],
     });
 
   return `
@@ -168,6 +171,7 @@ export function renderApiTokenList(container, tokens) {
 
   const inactiveSection = container.querySelector('#api-token-inactive-section');
   const inactiveList = container.querySelector('#api-token-inactive-list');
+  if (inactiveList) installPopoverMenus(inactiveList);
   if (inactiveSection && inactiveList) {
     fillTokenList(inactiveList, inactive, false);
     inactiveSection.hidden = inactive.length === 0;
