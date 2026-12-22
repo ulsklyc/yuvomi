@@ -10,7 +10,7 @@
  *      test:document-guards and in the CI job `renderer-browser`)
  *
  * NOT HERE: the rows as markup (test:manager-endzone), the requests per option of
- * `configure()` (test:category-manager-lifecycle), the drag (test:component-harness), the look
+ * `configure()` and the sentences of a refusal (test:category-manager), the look
  * (the page masters components-tasks, components-budget, components-contacts).
  */
 import { test, before, after, afterEach } from 'node:test';
@@ -367,9 +367,107 @@ test('categories: a sub row is added and moved within its own list, the rows abo
   assert.deepEqual(sent, [['PATCH', `${CATEGORIES}/home/subcategories/reorder`, { order: ['rent', 'water', 'power'] }]]);
   assert.deepEqual(await texts(`.cat-sublist[data-parent="home"] .cat-subrow__name`), ['Rent', 'Water', 'Power']);
   assert.deepEqual(await focus(), ['water', 'list-row__drag']);
+  components.stub('GET', CATEGORIES, { data: homeWith(water, rent, power) });
+  await choose(subRow('water'), 'sub-up');
+  await until(() => /** @type {any} */ (window).__events.length === 3);
+  assert.deepEqual(sent[1], ['PATCH', `${CATEGORIES}/home/subcategories/reorder`, { order: ['water', 'rent', 'power'] }]);
+  assert.deepEqual(await focus(), ['water', 'row-action--more']);
   assert.deepEqual(await kept(), [true, true, true]);
   // The add form stays the last entry of the list.
   assert.equal(await components.page.$eval('#component-root .cat-sublist[data-parent="home"]', (ul) => Boolean(ul.lastElementChild?.querySelector('.cat-subadd-form'))), true);
+});
+
+const SORTABLE = '/vendor/sortablejs/sortable.esm.min.js';
+/** Which of the lists at `selector` can be dragged right now. @param {string} selector @returns {Promise<boolean[]>} */
+const draggable = (selector) => components.page.evaluate(async (path, s) => {
+  const { default: Sortable } = await import(path);
+  return [...document.querySelectorAll(s)].map((el) => Boolean(Sortable.get(el)));
+}, SORTABLE, `#component-root ${selector}`);
+/** SortableJS loads after the rows are drawn: a drag before that lands on nothing. @param {string} selector */
+async function sortableReady(selector) {
+  await until(async (/** @type {string} */ path, /** @type {string} */ s) => {
+    const { default: Sortable } = await import(path);
+    return [...document.querySelectorAll(s)].every((el) => Sortable.get(el));
+  }, SORTABLE, `#component-root ${selector}`);
+}
+
+/** Drags the row at `from` by its handle over the row at `to`. @param {string} from @param {string} to */
+async function drag(from, to) {
+  const { page } = components;
+  const box = async (/** @type {string} */ selector) => {
+    const b = await (await page.$(selector))?.boundingBox();
+    assert.ok(b, `${selector} has no box`);
+    return b;
+  };
+  const start = await box(`${from} [data-reorder-handle]`);
+  const end = await box(to);
+  const x = start.x + start.width / 2;
+  const y = start.y + start.height / 2;
+  const goal = end.y + (end.y > start.y ? end.height * 0.8 : end.height * 0.2);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 15; i += 1) {
+    await page.mouse.move(x, y + ((goal - y) * i) / 15);
+    await new Promise((r) => { setTimeout(r, 30); });
+  }
+  await new Promise((r) => { setTimeout(r, 250); });
+  await page.mouse.up();
+}
+
+test('categories: a dragged sub row sends its list without the add form, the focus is not moved', async () => {
+  await openCategories();
+  await sortableReady('.cat-sublist');
+  components.stub('PATCH', `${CATEGORIES}/home/subcategories/reorder`, { data: [
+    { ...CATS[0], subcategories: [{ key: 'power', name: 'Power' }, { key: 'rent', name: 'Rent' }] }, CATS[1], CATS[2]] });
+  await drag(subRow('rent'), subRow('power'));
+  await until(() => /** @type {any} */ (window).__events.length === 1);
+  assert.deepEqual(sent, [['PATCH', `${CATEGORIES}/home/subcategories/reorder`, { order: ['power', 'rent'] }]]);
+  assert.deepEqual(await texts('.cat-sublist[data-parent="home"] .cat-subrow__name'), ['Power', 'Rent']);
+  assert.deepEqual(await texts('[role="status"]'), [await said('category.reorderAnnounce', { name: 'Rent', position: 2, total: 2 })]);
+});
+
+test('categories: a refused drag puts the row back and keeps what was typed in the add forms', async () => {
+  await openCategories();
+  await sortableReady('.cat-list, .cat-sublist');
+  await components.page.type(addField('expense'), 'half');
+  await components.page.type('#component-root .cat-subadd-form[data-parent="home"] input', 'sub half');
+  const values = () => components.page.$$eval('#component-root form input', (els) => els.map((el) => /** @type {HTMLInputElement} */ (el).value));
+  const before = await values();
+  assert.deepEqual(before, ['sub half', '', 'half', '']);
+  components.stub('PATCH', `${CATEGORIES}/home/subcategories/reorder`, { error: 'no', code: 500 }, 500);
+  await drag(subRow('rent'), subRow('power'));
+  await until(() => /** @type {any} */ (window).__toasts.length === 1);
+  await settled();
+  assert.deepEqual(await texts('.cat-sublist[data-parent="home"] .cat-subrow__name'), ['Rent', 'Power']);
+  assert.deepEqual(await values(), before);
+
+  components.stub('PATCH', `${CATEGORIES}/reorder`, { error: 'no', code: 500 }, 500);
+  await sortableReady('.cat-list');
+  await drag(catRow('food'), catRow('home'));
+  await until(() => document.querySelector('#component-root .cat-row')?.getAttribute('data-key') === 'home');
+  await settled();
+  assert.deepEqual(sent.map(([, path]) => path), [`${CATEGORIES}/home/subcategories/reorder`, `${CATEGORIES}/reorder`]);
+  assert.deepEqual(await texts('.cat-group[data-group="expense"] .cat-row > .cat-row__name'), ['Home', 'Food']);
+  assert.deepEqual(await values(), before);
+});
+
+test('categories: a redrawn part can be dragged again, the lists left alone never stop, a closed manager lets go', async () => {
+  await openCategories();
+  await sortableReady('.cat-list, .cat-sublist');
+  await mark('.cat-list, .cat-sublist');
+  const marked = () => components.page.evaluate(async (path) => {
+    const { default: Sortable } = await import(path);
+    return /** @type {any} */ (window).__marked.map((/** @type {HTMLElement} */ el) => [el.isConnected, Boolean(Sortable.get(el))]);
+  }, SORTABLE);
+  components.stub('POST', CATEGORIES, { data: { key: 'gift', name: 'Gift', type: 'income' } }, 201);
+  await components.page.type(addField('income'), 'Gift');
+  await components.page.keyboard.press('Enter');
+  await components.page.waitForSelector(catRow('gift'));
+  assert.deepEqual(await marked(), [[true, true], [true, true], [true, true], [false, false]]);
+  await sortableReady('.cat-list, .cat-sublist');
+  assert.deepEqual(await draggable('.cat-list, .cat-sublist'), [true, true, true, true]);
+  await components.page.evaluate(() => document.querySelector('yuvomi-category-manager')?.remove());
+  assert.deepEqual((await marked()).map((/** @type {boolean[]} */ [, live]) => live), [false, false, false, false]);
 });
 
 test('categories: the colour strip opens one at a time, a choice paints the mark and leaves the row', async () => {

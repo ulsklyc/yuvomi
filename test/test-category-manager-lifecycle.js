@@ -462,6 +462,28 @@ test('ohne errorFallbackKey sagt der Verwalter den allgemeinen Satz, nie den des
   }
 });
 
+test('laesst sich SortableJS nicht laden, warnt der Verwalter einmal und schweigt danach', () => {
+  const manager = managerWithCategory();
+  const warn = console.warn;
+  let warned = 0;
+  console.warn = () => { warned += 1; };
+  try {
+    manager._warnDragUnavailable(new Error('offline'));
+    manager._warnDragUnavailable(new Error('offline'));
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(warned, 1);
+});
+
+test('die eigenen Gruende des Verwalters sagen seinen Satz, mit der Zahl der Eintraege', () => {
+  const manager = managerWithCategory();
+  for (const [reason, sentence] of [
+    ['category_in_use', 'category.errorInUse{"count":3}'], ['category_last', 'category.errorLast'], ['category_exists', 'category.errorExists'],
+    ['subcategory_in_use', 'category.errorSubInUse{"count":3}'], ['subcategory_last', 'category.errorSubLast'], ['subcategory_exists', 'category.errorSubExists'],
+  ]) assert.equal(manager._errMsg({ status: 409, data: { reason, count: 3 } }), sentence, reason);
+});
+
 // Der Einkauf verlangt den allgemeinen Satz an beiden Verwaltern: test:shopping-page
 // misst errorFallbackKey an dem, was die Seite den beiden Verwaltern uebergibt.
 
