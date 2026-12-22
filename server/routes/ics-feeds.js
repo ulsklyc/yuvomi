@@ -1,13 +1,13 @@
 /**
  * Module: the public read-only ICS feeds (Discussion #387)
- * Purpose: the six subscription addresses `/feed/<kind>/<token>.ics` that a
+ * Purpose: the seven subscription addresses `/feed/<kind>/<token>.ics` that a
  *          calendar app polls. Mounted by server/index.js at `/feed`, outside
  *          `/api/v1`: no session, no CSRF, the token in the URL is the secret.
  *          Until group 13 of #2810 these were inline routes in server/index.js;
  *          here they carry `validateRequest()` like every other route file.
  *
  *          Order per route: `feedLimiter` (30 requests per minute and address,
- *          ONE instance, so the six feeds share one count as before), then
+ *          ONE instance, so the seven feeds share one count), then
  *          `validateRequest()`, then the handler. The schema of `token` is
  *          only `type: string` (decision 2): the length and the lookup stay in
  *          the sink (`findUserIdByFeedToken`), an unknown token stays a 404.
@@ -32,10 +32,11 @@ import * as inventoryDeadlinesIcs from '../services/inventory-deadlines-ics.js';
 import * as cycleIcs from '../services/cycle-ics.js';
 import * as scheduleIcs from '../services/schedule-ics.js';
 import * as wasteIcs from '../services/waste-ics.js';
+import * as mealsIcs from '../services/meals-ics.js';
 
 const router = express.Router();
 
-/** One limiter for all six feeds: they share the count per address. */
+/** One limiter for all seven feeds: they share the count per address. */
 const feedLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 30,
@@ -156,6 +157,18 @@ router.get('/waste/:token.ics', feedLimiter, validateRequest(), (/** @type {any}
     : wasteIcs.buildWasteFeed(db.get(), userId);
   res.set('Cache-Control', 'private, no-store');
   res.set('Content-Disposition', 'inline; filename="yuvomi-waste.ics"');
+  res.type('text/calendar; charset=utf-8').send(ics);
+});
+
+// The meal plan (#1759): household-wide like waste, no user id in the content.
+router.get('/meals/:token.ics', feedLimiter, validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const userId = mealsIcs.findUserIdByFeedToken(db.get(), req.params.token);
+  if (!userId) return res.status(404).type('text/plain').send('Not found');
+  const ics = feedModuleDenied(userId, 'meals')
+    ? mealsIcs.buildEmptyMealsFeed(db.get())
+    : mealsIcs.buildMealsFeed(db.get());
+  res.set('Cache-Control', 'private, no-store');
+  res.set('Content-Disposition', 'inline; filename="yuvomi-meals.ics"');
   res.type('text/calendar; charset=utf-8').send(ics);
 });
 

@@ -132,6 +132,7 @@ const FEEDS = [
   { feed: 'cycle', column: 'cycle_feed_token', module: 'health', file: 'yuvomi-cycle.ics' },
   { feed: 'schedule', column: 'schedule_feed_token', module: 'schedule', file: 'yuvomi-schedule.ics' },
   { feed: 'waste', column: 'waste_feed_token', module: 'waste', file: 'yuvomi-waste.ics' },
+  { feed: 'meals', column: 'meal_feed_token', module: 'meals', file: 'yuvomi-meals.ics' },
 ];
 const owner = insertUser();
 const denied = insertUser();

@@ -538,7 +538,7 @@ function clearFeedToken(conn, userId) {
 }
 
 /** Spalten, die `findUserIdByFeedToken` lesen darf - niemals aus dem Input. */
-const FEED_TOKEN_COLUMNS = new Set(['calendar_feed_token', 'waste_feed_token', 'birthday_feed_token']);
+const FEED_TOKEN_COLUMNS = new Set(['calendar_feed_token', 'waste_feed_token', 'birthday_feed_token', 'meal_feed_token']);
 
 /**
  * Findet den Besitzer eines Feed-Tokens ueber timingSafeEqual statt einer
@@ -550,7 +550,7 @@ const FEED_TOKEN_COLUMNS = new Set(['calendar_feed_token', 'waste_feed_token', '
  * nichts Geheimes, sie steht nur davor, weil timingSafeEqual bei
  * ungleicher Laenge wirft.
  *
- * `column` muss eine der drei bekannten Feed-Token-Spalten sein - sie kommt
+ * `column` muss eine der vier bekannten Feed-Token-Spalten sein - sie kommt
  * aus einer Konstante im Aufrufer, nie aus dem Request.
  */
 function findUserIdByFeedToken(conn, column, token) {

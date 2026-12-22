@@ -8,7 +8,7 @@ import express from 'express';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { str, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT, DATE_RE } from '../api/formats.ts';
-import { addDays, mealWeekday, datesForTemplateInRange } from '../services/meal-recurrence.js';
+import { addDays, mealWeekday, pendingOccurrences } from '../services/meal-recurrence.js';
 import { todayKey } from '../utils/timezone.js';
 import { mayWriteModule } from '../authorize/index.ts';
 import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, mealPlanSource } from '../services/kitchen-handover.js';
@@ -21,8 +21,6 @@ import { sqlInList } from '../utils/sql-in-list.ts';
 // Mahlzeit-Typen und die `scope`-Werte prueft seit #2810 allein das Schema
 // (`enum` aus server/services/meals-fields.js), bevor ein Handler laeuft.
 const router  = express.Router();
-
-const VALID_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6]; // 0 = Monday, 6 = Sunday
 
 // Haushaltsweit gültige Wochenstartag-Werte, gespiegelt aus preferences.js.
 const WEEK_START_DAY = { monday: 1, sunday: 0, saturday: 6 };
@@ -148,47 +146,6 @@ function createMealRecord({ date, meal_type, title, notes, recipe_url, recipe_id
 }
 
 /**
- * Die Vorkommen von Wochenserien im Zeitraum from..to (einschliesslich), die
- * noch keine Zeile haben und angelegt werden muessten: `[{ template, date }]`,
- * nach Vorlage und Datum sortiert. EINE Regel fuer den Materialisierer und fuer
- * die Belegt-Pruefung von apply-plan - eine Kopie liefe beim naechsten
- * Randfall (Serienende, Ausnahme) still auseinander. Ein Vorkommen faellt weg,
- * wenn eine Ausnahme es streicht (geloescht oder weggeschoben) oder die Serie
- * an dem Tag schon eine Zeile hat; die zaehlt dann selbst, mit ihrem heutigen
- * meal_type. Liest nur.
- */
-function pendingOccurrences(from, to) {
-  const templates = db.get().prepare(`
-    SELECT *
-    FROM meal_recurrence_templates
-    WHERE start_date <= ?
-      AND (end_date IS NULL OR end_date >= ?)
-    ORDER BY id ASC
-  `).all(to, from);
-  if (!templates.length) return [];
-
-  const hasException = db.get().prepare(`
-    SELECT 1
-    FROM meal_recurrence_exceptions
-    WHERE template_id = ? AND date = ?
-  `);
-  const hasMeal = db.get().prepare(`
-    SELECT 1
-    FROM meals
-    WHERE recurrence_template_id = ? AND date = ?
-  `);
-  const pending = [];
-  for (const template of templates) {
-    if (!VALID_WEEKDAYS.includes(template.weekday)) continue;
-    for (const date of datesForTemplateInRange(template, from, to)) {
-      if (hasException.get(template.id, date) || hasMeal.get(template.id, date)) continue;
-      pending.push({ template, date });
-    }
-  }
-  return pending;
-}
-
-/**
  * Pruefer fuer apply-plan mit skip_occupied: ist der Slot (date + meal_type)
  * belegt? Belegt heisst: eine gespeicherte Mahlzeit ODER ein Vorkommen einer
  * Wochenserie, das `materializeRecurringMeals` beim Aufschlagen der Woche
@@ -204,13 +161,13 @@ function slotOccupancyChecker() {
   const pendingByDate = new Map();
   return (date, mealType) => {
     if (hasMeal.get(date, mealType)) return true;
-    if (!pendingByDate.has(date)) pendingByDate.set(date, pendingOccurrences(date, date));
+    if (!pendingByDate.has(date)) pendingByDate.set(date, pendingOccurrences(db.get(), date, date));
     return pendingByDate.get(date).some((occurrence) => occurrence.template.meal_type === mealType);
   };
 }
 
 function materializeRecurringMeals(from, to) {
-  const pending = pendingOccurrences(from, to);
+  const pending = pendingOccurrences(db.get(), from, to);
   if (!pending.length) return;
 
   withTx(db.get(), () => {
