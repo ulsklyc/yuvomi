@@ -148,6 +148,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **Reminders over ntfy work in every language and no longer stop the server.** The title of a
+  reminder is the name of its module in the household's language. In 15 languages, among them
+  Russian, Greek, Arabic, Chinese, Japanese, Polish, Czech and Turkish, some or all of these names
+  have characters the request could not carry: the server ended when such a reminder came due, and
+  could end again at the next start because the reminder was still waiting. Titles with umlauts or
+  accents arrived with wrong characters. All of them now arrive as written; this needs ntfy 2.4.0
+  (April 2023) or newer, and a title in plain English letters is sent as before.
 - **The page for browsers that are too old no longer throws in exactly those browsers.**
   `night-hours.js` handed `globalThis` (ES2020) to its wrapper, so a browser without it logged a
   ReferenceError on that page and the night hours stayed unset there. It now falls back to the

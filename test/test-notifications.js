@@ -720,6 +720,129 @@ test('ohne fetchImpl geht die faellige Erinnerung ueber den SSRF-Schutz - ein pr
   }
 });
 
+/**
+ * Liest einen Titel-Header wie ntfy (Go `mime.WordDecoder.DecodeHeader`): jedes
+ * encoded-word einzeln, der Leerraum zwischen zweien entfaellt (RFC 2047, 6.2).
+ * @param {unknown} header
+ */
+function decodeTitle(header) {
+  return String(header)
+    .replace(/(=\?UTF-8\?B\?[^?]*\?=)\s+(?==\?UTF-8\?B\?)/g, '$1')
+    .replace(/=\?UTF-8\?B\?([^?]*)\?=/g, (_word, base64) => new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(base64, 'base64')));
+}
+
+/**
+ * Ein ntfy auf 127.0.0.1, das jede Meldung aufschreibt.
+ * @param {(url: string) => number} [statusFor]
+ * @returns {Promise<{ seen: { url: string, title: string, click: unknown }[], base: string, close: () => Promise<void> }>}
+ */
+async function startNtfy(statusFor = () => 200) {
+  /** @type {{ url: string, title: string, click: unknown }[]} */
+  const seen = [];
+  /** @type {import('node:http').RequestListener} */
+  const record = (req, res) => {
+    req.resume();
+    req.on('end', () => {
+      seen.push({ url: String(req.url), title: String(req.headers.title), click: req.headers.click });
+      res.writeHead(statusFor(String(req.url)), { 'content-type': 'application/json' });
+      res.end('{}');
+    });
+  };
+  return { seen, ...(await startLocalServer(record)) };
+}
+
+test('ntfy: ein Titel kommt in jeder Schrift unveraendert an', async () => {
+  const { ntfyProvider } = await import('../server/services/notification-providers/ntfy.js');
+  const send = /** @type {(options: object) => Promise<unknown>} */ (ntfyProvider.send);
+  const { seen, base, close } = await startNtfy();
+  // node:http lehnt im Header alles jenseits von Latin-1 ab ("Календарь"), und
+  // "Müll" ginge als einzelnes Latin-1-Byte hinaus, das kein UTF-8 ist.
+  const titles = ['Tasks "A" & B', 'Müll', 'Календарь', '予定表', '🗑️ Müll', 'a\nb', '🗓️ очень длинный заголовок '.repeat(6).trim()];
+  try {
+    await withPrivateNetworkAllowed(async () => {
+      for (const title of titles) {
+        await send({ channel: { config: { baseUrl: base, topic: 'family' }, secrets: {} }, payload: { title, body: 'x', url: '/tasks' } });
+      }
+    });
+    assert.deepEqual(seen.map(({ title }) => decodeTitle(title)), titles);
+    assert.equal(seen[0].title, titles[0], 'reines ASCII bleibt lesbar im Header');
+    for (const { title } of seen.slice(1)) {
+      for (const word of title.split(' ')) assert.ok(word.length <= 75, `encoded-word laenger als RFC 2047 erlaubt: ${word.length}`);
+    }
+  } finally {
+    await close();
+  }
+});
+
+test('ntfy: der Titel jeder Erinnerung laesst sich in jeder Sprache senden', async () => {
+  const { ntfyProvider } = await import('../server/services/notification-providers/ntfy.js');
+  const send = /** @type {(options: object) => Promise<unknown>} */ (ntfyProvider.send);
+  const { REMINDER_ORIGINS } = await import('../server/services/notifications.js');
+  const { getSupportedLocales, translate } = await import('../server/utils/i18n.js');
+  const { validateHeaderValue } = await import('node:http');
+  // `health.tabs.meds` ist der Titel aus medication-scheduler.js.
+  const origins = [...Object.values(REMINDER_ORIGINS), { titleKey: 'health.tabs.meds', url: '/health/meds' }];
+  let checked = 0;
+  for (const locale of getSupportedLocales()) {
+    for (const { titleKey, url } of origins) {
+      const title = translate(locale, titleKey);
+      await send({
+        channel: { config: { baseUrl: 'https://ntfy.example.test', topic: 'family' }, secrets: {} },
+        payload: { title, body: 'x', url },
+        fetchImpl: async (/** @type {string} */ _url, /** @type {{ headers: Record<string, string> }} */ { headers }) => {
+          for (const [name, value] of Object.entries(headers)) {
+            validateHeaderValue(name, value);
+            assert.match(value, /^[\x20-\x7e]*$/, `${locale} ${titleKey}: ${name} ist nicht reines ASCII`);
+          }
+          assert.equal(decodeTitle(headers.Title), title, `${locale} ${titleKey}`);
+          checked += 1;
+          return { ok: true, status: 200 };
+        },
+      });
+    }
+  }
+  assert.ok(checked >= 27 * 12, `nur ${checked} Titel geprueft`);
+});
+
+test('ntfy: eine russische Erinnerung wird zugestellt, ein gescheiterter Kanal zaehlt nur fuer sich', async () => {
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const { processDueNotifications } = await import('../server/services/notifications.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  const { seen, base, close } = await startNtfy((url) => (url === '/kaputt' ? 500 : 200));
+  db.prepare("INSERT INTO sync_config (key, value) VALUES ('language', 'ru')").run();
+  db.prepare("INSERT INTO tasks (id, title, created_by) VALUES (1, 'Мусор', 1)").run();
+  db.prepare("INSERT INTO calendar_events (id, title) VALUES (2, 'Врач')").run();
+  for (const [id, type] of [[1, 'task'], [2, 'event']]) {
+    db.prepare('INSERT INTO reminders (id, entity_type, entity_id, remind_at, created_by) VALUES (?, ?, ?, ?, 1)')
+      .run(id, type, id, '2026-06-19T09:59:00.000Z');
+  }
+  const pushService = /** @type {any} */ ({ sendPushToUser: async () => 0 });
+  try {
+    const counters = await withPrivateNetworkAllowed(() => {
+      for (const topic of ['kaputt', 'family']) {
+        store.createChannel({ provider: 'ntfy', name: topic, enabled: true, config: { baseUrl: base, topic }, secrets: {} });
+      }
+      return processDueNotifications(db, { channelStore: store, pushService, now: new Date('2026-06-19T10:00:00.000Z') });
+    });
+    assert.equal(counters.sent, 2);
+    assert.equal(counters.failed, 2);
+    assert.deepEqual(seen.filter(({ url }) => url === '/family').map(({ title }) => decodeTitle(title)), ['Задачи', 'Календарь']);
+    const rows = db.prepare(`
+      SELECT c.name, d.status, d.attempt_count FROM notification_deliveries d
+      JOIN notification_channels c ON c.id = d.channel_id ORDER BY c.name, d.reminder_id
+    `).all();
+    assert.deepEqual(rows.map((row) => ({ ...row })), [
+      { name: 'family', status: 'sent', attempt_count: 1 },
+      { name: 'family', status: 'sent', attempt_count: 1 },
+      { name: 'kaputt', status: 'failed', attempt_count: 1 },
+      { name: 'kaputt', status: 'failed', attempt_count: 1 },
+    ]);
+  } finally {
+    await close();
+  }
+});
+
 test('providers throw sanitized HTTP errors', async () => {
   const { gotifyProvider } = await import('../server/services/notification-providers/gotify.js');
   await assert.rejects(() => gotifyProvider.send({
