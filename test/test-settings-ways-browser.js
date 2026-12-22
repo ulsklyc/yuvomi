@@ -549,7 +549,7 @@ test('mail settings that could not be read show the failure and a retry, never a
 
   settings.stub('GET', EMAIL_CONFIG, { data: {
     host: 'smtp.example.org', port: 465, secure: 'ssl', user: 'mailer',
-    fromAddress: 'home@example.org', fromName: 'Home', passwordSet: true, envControlled: {},
+    fromAddress: 'home@example.org', fromName: 'Home', passwordSet: true, envControlled: { host: true },
   } });
   await settings.page.click('.settings-retry-state button');
   await settings.page.waitForSelector('#email-form', { timeout: 5000 });
@@ -560,8 +560,29 @@ test('mail settings that could not be read show the failure and a retry, never a
     host: 'smtp.example.org', port: '465', secure: 'ssl', user: 'mailer',
     fromAddress: 'home@example.org', fromName: 'Home',
   });
+  const locks = await settings.page.evaluate(() => ['host', 'port'].map((name) => {
+    const field = /** @type {HTMLInputElement} */ (document.querySelector(`#email-form [name="${name}"]`));
+    const hint = /** @type {HTMLElement} */ (document.querySelector(`#email-form [data-env-hint="${name}"]`));
+    return [name, field.disabled, field.readOnly, !hint.hidden];
+  }));
+  assert.deepEqual(locks, [['host', true, true, true], ['port', false, false, false]], 'the field the environment sets is locked and says why');
   const errors = settings.takeErrors();
   assert.ok(errors.every((line) => /status of 500/.test(line)), errors.join('\n'));
+});
+
+test('a 200 that is not the answer of the server is a failure too', async () => {
+  const draw = async () => {
+    await settings.draw(EMAIL_SHEET, { waitFor: '.settings-leaf :is(.settings-retry-state, #email-form)' });
+    const sheet = await mailSheet(settings);
+    return { failed: sheet.failure !== null, forms: sheet.forms, saving: sheet.saving };
+  };
+  const failure = { failed: true, forms: 0, saving: 0 };
+
+  // The login page of a proxy: `stubScript` sends its source as it is, not as JSON.
+  settings.components.stubScript(EMAIL_CONFIG, '<!doctype html><title>Sign in</title>');
+  assert.deepEqual(await draw(), failure, 'a body that is not JSON');
+  settings.stub('GET', EMAIL_CONFIG, {});
+  assert.deepEqual(await draw(), failure, 'JSON without `data`');
 });
 
 test('mail that was never set up is not a failure: the empty form stands', async () => {

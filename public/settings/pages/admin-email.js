@@ -86,7 +86,11 @@ export async function render(container) {
   let cfg;
   try {
     const res = await email.getConfig();
-    cfg = { ...DEFAULTS, ...(res?.data ?? {}) };
+    // Der Server schickt immer alle Felder unter `data`. Ohne `data` ist es nicht
+    // seine Antwort (Anmeldeseite eines Proxys: api.js macht daraus `null`) und
+    // nicht "nie eingerichtet".
+    if (!res?.data) throw new Error('email config: answer without data');
+    cfg = { ...DEFAULTS, ...res.data };
   } catch (error) {
     // Kein Formular aus Vorgaben: wer es speichert, ueberschreibt die Konfiguration (#3432).
     container.replaceChildren(createRetryState({
