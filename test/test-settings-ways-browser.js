@@ -450,6 +450,67 @@ test('the sidebar sticks below the head and ends above what the shell keeps at t
   }
 });
 
+// A list that could not be read ------------------------------------------------
+
+const DISPLAYS_SHEET = '/settings/admin/displays';
+const DISPLAYS = '/api/v1/displays';
+
+/** What the list of wall tablets says: why it is missing, that there is none, or which ones there are. */
+/** @param {Awaited<ReturnType<typeof openSettingsPage>>} frame */
+function displayList(frame) {
+  return frame.page.evaluate(() => {
+    const list = /** @type {HTMLElement} */ (document.querySelector('#display-list'));
+    return {
+      items: [...list.children].map((el) => el.localName),
+      failure: list.querySelector('.settings-retry-state [role="alert"]')?.textContent ?? null,
+      retries: list.querySelectorAll('.settings-retry-state button').length,
+      empty: list.querySelector(':scope > .form-hint')?.textContent ?? null,
+      names: [...list.querySelectorAll('.settings-card__title')].map((el) => el.textContent),
+    };
+  });
+}
+
+test('wall tablets that could not be read show the failure and a retry, not that there are none', async () => {
+  settings.stub('GET', DISPLAYS, { error: 'Internal server error.', code: 500 }, 500);
+  await settings.draw(DISPLAYS_SHEET, { waitFor: '#display-list > li' });
+  const failed = await displayList(settings);
+  assert.equal(failed.empty, null, 'nobody knows yet whether there is one');
+  assert.match(failed.failure ?? '', /Server/, 'the sentence of the cause');
+  assert.deepEqual([failed.items, failed.retries, failed.names], [['li'], 1, []], 'one entry of the list, with its button');
+
+  // Still failing: the same state again, on a new button.
+  await settings.page.evaluate(() => { /** @type {any} */ (window).__button = document.querySelector('#display-list button'); });
+  await settings.page.click('#display-list .settings-retry-state button');
+  await settings.page.waitForFunction(() => {
+    const button = document.querySelector('#display-list .settings-retry-state button');
+    return button && /** @type {any} */ (window).__button !== button;
+  }, { polling: 50, timeout: 5000 });
+  assert.deepEqual(await displayList(settings), failed);
+
+  settings.stub('GET', DISPLAYS, { data: [{ id: 7, display_name: 'Flur', show_screensaver: false, device_settings: null, devices: [] }], area_modules: ['calendar'] });
+  await settings.page.click('#display-list .settings-retry-state button');
+  await settings.page.waitForSelector('#display-list [data-display="7"]', { timeout: 5000 });
+  assert.deepEqual(await displayList(settings), { items: ['li'], failure: null, retries: 0, empty: null, names: ['Flur'] });
+  const errors = settings.takeErrors();
+  assert.ok(errors.every((line) => /status of 500/.test(line)), errors.join('\n'));
+});
+
+test('a 200 that is not the answer of the server is no empty list of wall tablets either', async () => {
+  // The login page of a proxy: `stubScript` sends its source as it is, not as JSON.
+  settings.components.stubScript(DISPLAYS, '<!doctype html><title>Sign in</title>');
+  await settings.draw(DISPLAYS_SHEET, { waitFor: '#display-list > li' });
+  const list = await displayList(settings);
+  assert.deepEqual([list.empty, list.failure !== null, list.retries], [null, true, 1]);
+});
+
+test('a household without a wall tablet is not a failure: the list says so', async () => {
+  settings.stub('GET', DISPLAYS, { data: [], area_modules: ['calendar'] });
+  await settings.draw(DISPLAYS_SHEET, { waitFor: '#display-list > li' });
+  const list = await displayList(settings);
+  assert.deepEqual([list.failure, list.retries], [null, 0]);
+  assert.match(list.empty ?? '', /Noch kein Wandtablett/);
+});
+
 // A section that fails ----------------------------------------------------------
 
 test('a section that fails says so in its place and leaves the others alone; a retry that fails again keeps the focus', async () => {

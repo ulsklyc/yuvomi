@@ -17,7 +17,7 @@ import { nightHourOptions } from '/settings/night-hour-options.ts';
 import { dateTimeText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
 import { confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { hintFoldHtml, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
+import { createRetryState, hintFoldHtml, settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { DISPLAY_DEVICE_DEFAULTS, DISPLAY_IDLE_STEPS, normalizeDisplayDeviceSettings } from '/shared/display-device-settings.ts';
 import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
@@ -309,6 +309,26 @@ async function reload(container) {
 }
 
 /**
+ * Das erste Laden und jeder neue Versuch. Scheitert es, sagt die Liste warum und
+ * bietet den naechsten Versuch an: "noch kein Wandtablett" waere eine Auskunft,
+ * die niemand hat (#3431).
+ * @param {HTMLElement} container
+ */
+async function load(container) {
+  try {
+    await reload(container);
+  } catch (err) {
+    // Die Liste ist ein <ul>, der Kasten steht deshalb in einem Eintrag.
+    const item = document.createElement('li');
+    item.append(createRetryState({
+      message: loadErrorSentence(err) ?? t('common.errorGeneric'),
+      onRetry: () => load(container),
+    }));
+    container.querySelector('#display-list')?.replaceChildren(item);
+  }
+}
+
+/**
  * Welche Code-Anfrage je Display die juengste ist. Eine Antwort, deren Nummer
  * nicht mehr stimmt, wurde ueberholt und darf nichts mehr schreiben.
  */
@@ -525,11 +545,7 @@ function bindEvents(container) {
 
 export async function render(container) {
   renderPage(container);
-  try {
-    await reload(container);
-  } catch {
-    renderList(container, []);
-  }
+  await load(container);
   bindEvents(container);
   window.lucide?.createIcons({ el: container });
 }

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **The wall tablet settings no longer claim there is no tablet when the list cannot be loaded**
+  (#3431). After a failed load the page said "No wall tablet created yet.", as in a household
+  without one. It now says why the list is missing and offers another try.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added
