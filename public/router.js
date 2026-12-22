@@ -90,7 +90,7 @@ import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { placeSidebarNavItems, splitPinnedNavItems } from '/utils/sidebar-pinned.ts';
 import { prefersInkText } from '/utils/contrast.ts';
 import { handleMasterDetailPopstate } from '/utils/master-detail.ts';
-import '/components/datepicker.js';
+import '/components/datepicker/index.ts';
 import { NAV_ICONS, MODULE_ICON, moduleIconEl } from '/nav-icons.ts';
 import {
   RENAMED_SETTINGS_SOURCE_PATHS, SETTINGS_LEAVES, extensionSettingsPaths, findSettingsLeaf, setExtensionSettingsModules, settingsLeafLabel, searchSettings, settingsOptionUrl, settingsSectionUrl,

@@ -767,7 +767,7 @@ test('router context: a read-only state draws under html[data-module-readonly], 
 });
 
 test('router context: <yuvomi-datepicker> is defined, a date field draws its input and gives its value (#3286)', { skip: UPDATE || !SHARED }, async () => {
-  // Only public/router.js imports /components/datepicker.js; a page relies on it. Undefined,
+  // Only public/router.js imports /components/datepicker/index.ts; a page relies on it. Undefined,
   // the element stays empty, `.value` is undefined and the meal-plan import never asks for
   // its preview.
   const text = await drawState(PAGES.shopping, PAGES.shopping.states['admin-meal-import']);

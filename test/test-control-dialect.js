@@ -990,10 +990,10 @@ export function scanSheetDrag(src, file = '') {
  * noch Datumsformat der Einstellungen. Gezaehlt wird das Template
  * (`<input ... type="date">`) und die DOM-API (`.type = 'date'`,
  * `setAttribute('type', 'date')`). Kanon: `<yuvomi-datepicker type="date">`
- * (components/datepicker.js), der das native Feld intern selbst verwaltet.
+ * (components/datepicker/), der das native Feld intern selbst verwaltet.
  */
 export function scanNativeDate(src, file = '') {
-  if (file === 'public/components/datepicker.js') return [];
+  if (file.startsWith('public/components/datepicker/')) return [];
   const found = [];
   const re = /<input\b[^>]*\btype=(["'])date\1[^>]*>|\.type\s*=\s*(["'])date\2|setAttribute\(\s*(["'])type\3\s*,\s*(["'])date\4\s*\)/g;
   let m;
@@ -1678,7 +1678,7 @@ test('Scanner: native-date faengt das native Datumsfeld (Template und DOM) und l
     // <input type="date"> stand hier bis R14
     el.dataset.type = 'dates';`;
   assert.deepEqual(scanNativeDate(good, 'public/pages/x.js'), []);
-  assert.deepEqual(scanNativeDate(bad, 'public/components/datepicker.js'), [], 'der Baustein selbst zaehlt nicht');
+  assert.deepEqual(scanNativeDate(bad, 'public/components/datepicker/index.ts'), [], 'der Baustein selbst zaehlt nicht');
 });
 
 test('Scanner: native-color faengt das native Farbfeld (Template und DOM) und laesst den Baustein durch', () => {
@@ -2236,7 +2236,7 @@ const RULES = {
   'segment-indicator': { files: JS_PAGES, scan: (s, f) => scanSegmentIndicator(s, f), canon: '`attachSegmentIndicator(bar)` bzw. `renderSubTabs({ indicator })` (utils/segment-indicator.js)' },
   'search-width': { files: CSS.filter((f) => f.file !== 'public/styles/page-search.css'), scan: (s) => scanSearchWidth(s, HEAD_SEARCH), canon: '`--page-search-width` + Center-Slot (page-search.css), keine Modulbreite' },
   'sheet-drag': { files: JS, scan: (s, f) => scanSheetDrag(s, f), canon: '`wireSheetDrag()` (utils/sheet-drag.js)' },
-  'native-date': { files: JS, scan: (s, f) => scanNativeDate(s, f), canon: '`<yuvomi-datepicker type="date">` (components/datepicker.js)' },
+  'native-date': { files: JS, scan: (s, f) => scanNativeDate(s, f), canon: '`<yuvomi-datepicker type="date">` (components/datepicker/)' },
   'section-action': { files: JS, scan: (s) => scanSectionAction(s), canon: 'genau EINE `btn--secondary btn--sm` (Icon + Wort) im Abschnittskopf; Nebenaktionen hinter `popover-menu__trigger` mit `<modul>-section-tools` (DESIGN.md D5)' },
   'section-toolbar-create': { files: JS, scan: (s) => scanSectionToolbarCreate(s), canon: 'Erstell-Aktion im Abschnittskopf hinter `popover-menu__trigger`, kein nackter `btn--icon` mit Plus-Icon (DESIGN.md D5)' },
   'action-hook': { files: JS, scan: (s, f) => scanActionHook(s, importedSources(s, f, JS_BY_FILE)), canon: 'jedes `[data-action="x"]` im Listener hat ein `x` im Markup derselben Datei oder eines importierten Moduls (#2119)' },

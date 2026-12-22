@@ -184,7 +184,7 @@ test('die defer-Skripte im Kopf laden mit hoher Prioritaet - die Modulskripte wa
 // --------------------------------------------------------
 
 const LAZY = {
-  datepicker: ['/components/datepicker.js'],
+  datepicker: ['/components/datepicker/index.ts'],
   'category-manager': ['/components/category-manager.js', '/components/tag-manager.js'],
   'icon-picker': ['/components/icon-picker.js'],
   'document-attach': ['/components/document-attach.js'],
@@ -257,12 +257,17 @@ test('wer Klassen eines nachgeladenen Blatts rendert, stellt das Blatt sicher', 
 
   const missing = [];
   for (const [name, owners] of Object.entries(LAZY)) {
+    // A component that is a folder (an owner index.ts plus its parts): the parts draw only
+    // inside the element, and the element holds itself until its sheet is there. Only the
+    // direct siblings of an owner index.ts count; a file in a subfolder or outside does not.
+    const folders = owners.filter((f) => f.endsWith('/index.ts')).map((f) => f.slice(0, -'index.ts'.length));
+    const part = (/** @type {string} */ file) => folders.some((dir) => file.startsWith(dir) && !file.slice(dir.length).includes('/'));
     const own = new Set();
     for (const { selector } of eachRule(read(`styles/${name}.css`))) {
       for (const m of selector.matchAll(/\.([\w-]+)/g)) if (!always.has(m[1])) own.add(m[1]);
     }
     for (const [file, src] of code) {
-      if (owners.includes(file) || file === '/utils/component-style.ts') continue;
+      if (owners.includes(file) || part(file) || file === '/utils/component-style.ts') continue;
       const used = [...own].filter((cls) => new RegExp(`['"\`\\s.]${cls}(?![\\w-])`).test(src));
       if (!used.length) continue;
       const ensures = src.includes(`/styles/${name}.css`) && /\b(ensureStyle|holdUntilStyled)\(/.test(src);

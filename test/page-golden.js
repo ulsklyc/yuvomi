@@ -307,7 +307,7 @@ export async function pinFont(regularUrl, boldUrl) {
  * import never asked for its preview (#3286). A new `import '/...'` at the
  * top of the router belongs here as well.
  */
-export const ROUTER_COMPONENTS = ['/components/datepicker.js'];
+export const ROUTER_COMPONENTS = ['/components/datepicker/index.js'];
 
 /**
  * Sets in the page what the router sets before a page's first render and
