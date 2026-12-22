@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
-import { pageSourceFiles, overviewBuildSource, pageSource } from './page-files.js';
+import { pageSourceFiles, overviewBuildSource, pageSource, componentSource } from './page-files.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -35,14 +35,14 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
  */
 const reLiteral = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, (ch) => `\\${ch}`);
 
-const detailJs   = () => read('public/components/detail-view.ts');
+const detailJs   = async () => componentSource('detail-view');
 const detailCss  = () => read('public/styles/detail-view.css');
 const modalJs    = () => read('public/components/modal.js');
 // Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
 const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = async () => pageSource('calendar');
 const tasksJs    = () => pageSource('tasks');
-const taskDetailJs = () => read('public/components/task-detail.ts');
+const taskDetailJs = async () => componentSource('task-detail');
 const dashboardJs  = () => overviewBuildSource();
 const contactsJs = () => pageSource('contacts');
 const rruleJs    = () => read('public/rrule-ui.ts');
@@ -316,7 +316,7 @@ test('jeder Weg zu einem Termin führt in die Detailansicht', async () => {
   // Seit R22-F auch ueber der Uebersicht (openEventById ruft denselben Einstieg).
   assert.match(src, /async function openEventDetail\(ev: CalendarEventDetail, anchor: HTMLElement \| null = null, \{ pane = null, formReady: formReadyExtra = null \}: \{[^}]*\} = \{\}\)/, 'ein einziger Einstieg');
   assert.match(src, /await openEventDetail\(ev, anchor, \{ formReady: away\?\.ready \}\);/, 'auch der Termin ueber der Uebersicht');
-  assert.match(src, /import \{ openDetailView.*\} from '\/components\/detail-view\.js'/);
+  assert.match(src, /import \{ openDetailView.*\} from '\/components\/detail-view\.ts'/);
 
   // Kein Aufrufpfad darf an der Detailansicht vorbei ins Formular führen; der
   // Anlege-Pfad und der Popover-Rückfall sind die benannten Ausnahmen.
@@ -1209,7 +1209,7 @@ test('Klick neben das Popover schliesst es und loest darunter nichts aus', async
 // 45px je Feld (565px fuer zwoelf Zeilen). Die Info-Listen-Form stellt Label
 // und Wert einer Textzeile schmal in EINE Zeile (371px); opt-in je Leseansicht.
 test('R19: schmal stehen Label und Wert einer Textzeile in einer Zeile, wo die Ansicht es waehlt', async () => {
-  const dv = await read('public/components/detail-view.ts');
+  const dv = componentSource('detail-view');
   const css = await read('public/styles/detail-view.css');
   const inv = pageSource('inventory');
   assert.match(dv, /function detailBodyEl\(\{ accentColor, head, sections = \[\], rowLayout = 'stacked' \}\)/);
@@ -1230,7 +1230,7 @@ test('R19: schmal stehen Label und Wert einer Textzeile in einer Zeile, wo die A
 // "Zurueck" faellt dann weg; und der Countdown liegt ausgeschaltet hinter
 // "Weitere Einstellungen" wie Wiederholung und Erinnerung.
 test('R19: im Formular einer Leseansicht fuehrt Abbrechen zurueck, der Kopf traegt kein zweites Zurueck', async () => {
-  const dv = await read('public/components/detail-view.ts');
+  const dv = componentSource('detail-view');
   const form = dv.slice(dv.indexOf('async function switchToForm('), dv.indexOf('function switchToDetail('));
   assert.match(form, /state\.formCancel = state\.formFooter\?\.querySelector\('\[data-action="close-modal"\]'\) \?\? null;/);
   assert.match(form, /state\.formCancel\?\.addEventListener\('click', \(event\) => \{[\s\S]*?event\.stopImmediatePropagation\(\);\s*switchToDetail\(panel, opts, state\);[\s\S]*?\}, \{ capture: true \}\);/,
@@ -1285,7 +1285,7 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
   // Reihe - Loeschen tritt zu Starten und Archivieren ins Mehr-Menue (dort
   // weiter destruktiv gefaerbt), Bearbeiten steht als Stift vor dem vollen
   // Erledigen (Ulas 2026-10-16).
-  const task = readFileSync(new URL('../public/components/task-detail.ts', import.meta.url), 'utf8');
+  const task = componentSource('task-detail');
   // Seit R22 (D17) steht auch „Wer hat erledigt?" im Menue, als erster Eintrag.
   // Seit #2705 steht „Faelligkeit entfernen" (CLEAR_DUE_BUTTON_ID) im selben Menue.
   assert.match(task, /const overflowIds = \[DOER_BUTTON_ID, 'task-detail-start', CLEAR_DUE_BUTTON_ID, 'task-detail-archive', 'task-detail-delete'\];/);
@@ -1356,6 +1356,6 @@ test('R24 S13: das Detail-Popover traegt als Fokusziel keinen Ring - Mahlzeit wi
   const quiet = rules.find((r) => !r.at.length && r.selector.trim() === '.detail-popover:focus');
   assert.ok(quiet, 'Regel fehlt - nach einem Mausklick stand ein violetter Ring um die ganze Karte');
   assert.match(quiet.body, /outline:\s*none/);
-  const js = readFileSync(new URL('../public/components/detail-view.ts', import.meta.url), 'utf8');
+  const js = componentSource('detail-view');
   assert.match(js, /popover\.tabIndex = -1;/, 'die Regel gilt nur dem Behaelter als Fokusziel');
 });

@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, existsSync } from 'node:fs';
-import { pageSource } from './page-files.js';
+import { componentSource, pageSource } from './page-files.js';
 import { markupOf } from './lit-markup.js';
 import { appSourceAsJs } from './app-sources.js';
 
@@ -97,7 +97,7 @@ test('vendor: LICENSE und README dokumentieren Version/Quelle', () => {
 // category-manager.ts - Drag-Handle, Tastatur-Fallback, geteilter Persistenz-Pfad
 // --------------------------------------------------------
 
-const comp = read('../public/components/category-manager.ts');
+const comp = componentSource('category-manager');
 
 test('category-manager: importiert den Sortable-Wrapper', () => {
   assert.match(comp, /import \{[^}]*\bmakeSortable\b[^}]*\} from '\/utils\/sortable\.(?:js|ts)'/);

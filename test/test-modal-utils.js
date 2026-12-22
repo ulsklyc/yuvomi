@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
-import { healthSource, pageSource, routerSource } from './page-files.js';
+import { componentSource, healthSource, pageSource, routerSource } from './page-files.js';
 import { appSources } from './app-sources.js';
 
 // /i18n.js wird durch test-browser-loader.mjs gemockt (--loader Flag)
@@ -1071,7 +1071,7 @@ test('refocusAfterRender behaelt seinen Merker fuer weitere Neuaufbauten', () =>
  * dort weiter, wo diese Schicht nicht beteiligt war, und setzt den Fokus in
  * einen fremden Zusammenhang. */
 test('closeDetailView verwirft den Merker, wenn es am Modal vorbei schliesst', () => {
-  const src = readFileSync(new URL('../public/components/detail-view.ts', import.meta.url), 'utf8');
+  const src = componentSource('detail-view');
   const fn = src.match(/export function closeDetailView\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.ok(fn, 'closeDetailView nicht gefunden');
   assert.match(fn, /forgetRestore\(\)/,
@@ -1194,7 +1194,7 @@ test('renderKeepingFocus traegt den Fokus ueber einen Neuaufbau ohne Schliessen 
 });
 
 test('das Popover gibt den Fokus nur zurueck, wo niemand woanders hin wollte (#1083)', () => {
-  const src = readFileSync(new URL('../public/components/detail-view.ts', import.meta.url), 'utf8');
+  const src = componentSource('detail-view');
   const fn = src.match(/export function closeDetailView\([\s\S]*?\n\}/)?.[0] ?? '';
   assert.match(fn, /if \(fokus && merker\) restoreFocusAfterClose\(merker\);\s*else forgetRestore\(\);/,
     'Rueckgabe mit eigenem Merker, sonst verwerfen - nie einen fremden stehen lassen');

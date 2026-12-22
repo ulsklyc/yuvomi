@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { pageSource } from './page-files.js';
+import { componentSource, pageSource } from './page-files.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -16,7 +16,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlge
 
 console.log('\n[Category-Manager-Test]\n');
 
-const comp = readFileSync(new URL('../public/components/category-manager.ts', import.meta.url), 'utf8');
+const comp = componentSource('category-manager');
 const compCss = readFileSync(new URL('../public/styles/category-manager.css', import.meta.url), 'utf8');
 const settingsCss = readFileSync(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
 // The page as one text: notes.js until phase 4, the folder notes/ since (page-files.js).
@@ -80,11 +80,11 @@ test('Unterstützt Subkategorien unter basePath/:key/subcategories', () => {
 
 const budgetPage = pageSource('budget');
 test('Budget importiert die generische Komponente', () => {
-  assert(/components\/category-manager\.js/.test(budgetPage), 'budget.js muss die Komponente importieren');
+  assert(/components\/category-manager\.ts/.test(budgetPage), 'budget.js muss die Komponente importieren');
   assert(/yuvomi-category-manager/.test(budgetPage), 'budget.js muss das Element verwenden');
 });
 test('Notizen importieren die generische Komponente auch beim direkten Seitenaufruf', () => {
-  assert(/components\/category-manager\.js/.test(notesPage), 'notes.js muss die Komponente importieren');
+  assert(/components\/category-manager\.ts/.test(notesPage), 'notes.js muss die Komponente importieren');
   assert(/yuvomi-category-manager/.test(notesPage), 'notes.js muss das Element verwenden');
 });
 test('Notiz-Kategorien nutzen eine gemeinsame scope-fähige Eingabe und Scope-Icons', () => {

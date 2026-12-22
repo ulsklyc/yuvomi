@@ -2666,7 +2666,7 @@ test('Shopping uses the shared category manager component (Audit F-15)', () => {
   assert.doesNotMatch(component, /#[0-9a-f]{6}/i);
 
   const shopping = pageSource('shopping');
-  assert.match(shopping, /components\/category-manager\.js/);
+  assert.match(shopping, /components\/category-manager\.ts/);
   assert.match(shopping, /<yuvomi-category-manager>/);
   assert.match(shopping, /basePath: '\/shopping\/categories'/);
   assert.match(shopping, /shopping\.manageCategories/);
