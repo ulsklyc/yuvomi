@@ -221,9 +221,16 @@ for (const row of ROWS) {
 
 const TOKEN_SCOPE = { error: 'Token scope does not permit this operation.', code: 403 };
 
-test('a scoped token of an admin: every requireAdmin route refuses it', async () => {
+test('every admin gate that is not requireAdmin says what a scoped token gets', () => {
+  const silent = [...ROWS, ...EXCEPTIONS, ...MIXED]
+    .filter((row) => row.form !== 'requireAdmin' && row.scoped !== 'refused' && !/^data rule: \S/.test(row.scoped ?? ''))
+    .map((row) => `${row.form} ${row.file} ${row.key}`);
+  assert.deepEqual(silent, [], "a setting needs requireAdmin (or scoped: 'refused'), a rule about records needs scoped: 'data rule: <why>'");
+});
+
+test('a scoped token of an admin: every route of a setting refuses it', async () => {
   const failed = [];
-  for (const row of ROWS.filter((r) => r.form === 'requireAdmin')) {
+  for (const row of ROWS.filter((r) => r.form === 'requireAdmin' || r.scoped === 'refused')) {
     const res = await http(row.method, pathOf(row), { headers: scopedHeaders, body: row.body });
     if (res.status !== 403 || JSON.stringify(res.body) !== JSON.stringify(TOKEN_SCOPE)) {
       failed.push(`${row.method} ${pathOf(row)}: ${res.status} ${JSON.stringify(res.body)?.slice(0, 120)}`);

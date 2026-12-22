@@ -7,7 +7,7 @@ import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { hashPassword, normalizePassword } from '../../utils/password.js';
 import { collectErrors, date as validateDate, id as validateId, str, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
-import { isAdminRequest, refuseScopedCredential, sendScopeRefused } from '../../middleware/require-admin.js';
+import { isAdminRequest, isScopedCredential, refuseScopedCredential, sendScopeRefused } from '../../middleware/require-admin.js';
 import { documentViewer } from '../../services/document-links.js';
 import { nextRunNotBefore } from '../../services/split-expenses-scheduler.js';
 import { usableBookingSql } from '../../services/split-expenses.js';
@@ -343,7 +343,7 @@ function registerGroupMemberRoutes(router: any) {
       if (!known) return res.status(404).json({ error: 'Contact not found.', code: 404 });
       if (!known.family_user_id) {
         // Ein neues Konto ueberlebt das Token: nicht mit einem eingeschraenkten.
-        if (req.authScopes != null) return sendScopeRefused(res);
+        if (isScopedCredential(req)) return sendScopeRefused(res);
         // Ein freier Kontakt bekommt ein Konto: `userFromContact()` setzt
         // `family_user_id` und schreibt Name, Telefon und E-Mail ueber
         // `syncGuestArtifacts()`; ab da spiegelt das Konto den Kontakt. Das

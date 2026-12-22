@@ -72,9 +72,10 @@ export function sendNotAuthenticated(res) {
 
 /**
  * The credential is limited to modules: a scoped token or a paired display.
+ * Asked where a route hands out an access of its own.
  * @param {{ authScopes?: readonly string[] | null }} req
  */
-function isScopedCredential(req) {
+export function isScopedCredential(req) {
   return req.authScopes != null;
 }
 
@@ -100,6 +101,23 @@ export function refuseScopedCredential(req, res, next) {
 }
 
 /**
+ * Whether the request may change the settings of the household: the admin role
+ * and a credential without scopes ('administer' in server/authorize/modules.ts).
+ * @param {object} req
+ */
+function administerVerdict(req) {
+  return authorize(actorFromRequest(req), 'administer', { household: true });
+}
+
+/**
+ * @param {object} req
+ * @returns {boolean}
+ */
+export function mayAdminister(req) {
+  return administerVerdict(req).allowed;
+}
+
+/**
  * Lets only admins through; everyone else gets the one refusal (refuseAdmin).
  *
  * A SCOPED TOKEN NEVER PASSES, ALSO NOT AN ADMIN'S. Its scopes name modules and
@@ -109,6 +127,7 @@ export function refuseScopedCredential(req, res, next) {
  * the token acts with the role of its subject.
  */
 export function requireAdmin(req, res, next) {
-  if (!manageVerdict(req).allowed) return refuseAdmin(req, res);
-  return refuseScopedCredential(req, res, next);
+  const verdict = administerVerdict(req);
+  if (verdict.allowed) return next();
+  return verdict.reason === 'scope' ? sendScopeRefused(res) : refuseAdmin(req, res);
 }
