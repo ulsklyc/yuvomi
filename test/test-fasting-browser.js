@@ -74,6 +74,41 @@ test('overlapping fasting renders discard stale responses and keep one timer', a
   } finally { await harness.close(); }
 });
 
+// The settings save by themselves, and whoever changes one closes the sheet right after:
+// the button still stands where it was when the answer arrives (#3557). The ready card on
+// the page has the same line, above its own buttons.
+test('the answer to a saved setting moves neither the close button of the sheet nor the buttons of the card', async () => {
+  const harness = await startHarness();
+  const CARD = '[data-fasting-goal-host]', EARLIER = '[data-fasting-earlier]', CLOSE = '.modal-panel [data-action="close-modal"]';
+  try {
+    for (const device of ['desktop', 'mobile']) {
+      await harness.reset();
+      const page = await openPage(harness, { device, locale: 'cs' });
+      const centre = (/** @type {string} */ selector) => page.$eval(selector, (/** @type {Element} */ el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+      // The line gets its text and its place in one step: no need to wait any longer.
+      const saved = (/** @type {string} */ scope) => page.waitForFunction((/** @type {string} */ s) => document.querySelector(`${s} [data-fasting-preferences-status]`)?.textContent === 'Uloženo', {}, scope);
+      await gotoRoute(page, '/health/fasting');
+      await page.waitForSelector(EARLIER);
+      const earlier = await centre(EARLIER);
+      await page.click(`${CARD} [data-fasting-preset="12"]`);
+      await saved(CARD);
+      assert.deepEqual(await centre(EARLIER), earlier, `${device}: the button below the goal`);
+
+      await openFastingSettings(page);
+      const close = await centre(CLOSE);
+      await page.select('.modal-panel [data-fasting-zone-mode]', 'educational');
+      await saved('.modal-panel');
+      assert.deepEqual(await centre(CLOSE), close, `${device}: the close button`);
+      await page.mouse.click(close.x, close.y);
+      await page.waitForFunction(() => !document.querySelector('.modal-panel'));
+      await page.close();
+    }
+  } finally { await harness.close(); }
+});
+
 // Real browser, API, database, styles and modal. Catches the original unstyled
 // controls, repeated acknowledgement, frozen timer and incomplete finish flow.
 test('fasting acceptance: desktop and mobile journal controls preserve data and render accessibly', async () => {

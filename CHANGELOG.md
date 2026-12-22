@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Leaving Health or the shift plan while it still loads no longer changes the address of the
   next page.** On a slow connection the page left behind wrote its own address over it once its
   answers came in, so a reload led back to Health or the shift plan instead of the page on screen.
+- **The close button of the fasting settings no longer moves while a change is saved** (#3557). The
+  "Saved" line took up space only once it had text, so the sheet grew when the answer arrived and a
+  click could miss the button. The buttons below the goal on the fasting page stay in place too.
 
 ## [2.101.0] - 2026-12-22
 
