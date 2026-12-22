@@ -28,7 +28,7 @@ import {
   requestLang, localizedSubcategory, localizedCategory,
   refusal, refusals, refuse,
 } from './helpers.js';
-import { gridStartAfterConfirmed, moveSeriesGrid, confirmationTime, keepDueDay } from './confirmed-entries.js';
+import { gridStartAfterConfirmed, moveSeriesGrid, confirmationTime, keepDueDay, recordCoverage } from './confirmed-entries.js';
 import { nonMemberMessage } from '../../services/household-members.js';
 import {
   expectedSubscriptionEntries, expectedSubscriptionTotals,
@@ -1288,6 +1288,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       );
 
       keepDueDay(database, entry, date);
+      recordCoverage(database, id);
       if (entry.transfer_entry_id) mirrorTransfer(database, id);
 
       if (linkedPayment) {
@@ -1386,6 +1387,7 @@ router.patch('/:id/confirm', validateRequest(), (req, res) => {
      WHERE id = ?
   `).run(confirmationTime(), nextAmount, req.body.date ?? null, id);
   keepDueDay(db.get(), entry, req.body.date);
+  recordCoverage(db.get(), id);
   if (entry.transfer_entry_id) {
     if (!nextAmount) throw new Error('A transfer cannot have a zero amount');
     mirrorTransfer(db.get(), id);

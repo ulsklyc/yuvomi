@@ -48,8 +48,8 @@ export function mirrorTransfer(database, id) {
   const entry = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(id);
   const partner = transferPair(database, entry);
   database.prepare(`UPDATE budget_entries SET amount = ?, title = ?, date = ?,
-    visibility = ?, is_pending = ?, confirmed_at = ?, due_date = ? WHERE id = ?`)
-    .run(-entry.amount, entry.title, entry.date, entry.visibility, entry.is_pending, entry.confirmed_at, entry.due_date, partner.id);
+    visibility = ?, is_pending = ?, confirmed_at = ?, confirmed_until = ?, due_date = ? WHERE id = ?`)
+    .run(-entry.amount, entry.title, entry.date, entry.visibility, entry.is_pending, entry.confirmed_at, entry.confirmed_until, entry.due_date, partner.id);
 }
 
 export function deleteTransfer(database, entry) {

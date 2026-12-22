@@ -28,22 +28,52 @@ export function keepDueDay(database, occurrence, nextDate) {
 }
 
 /**
- * Der Beginn des Jahres, des Monats oder der Woche (Montag), in der ein Tag
- * liegt. Eine geglaettete Serie bucht monatlich, gleich in welchem Rhythmus.
+ * Ab wann ein verlegter Tag zum Zeitraum des Faelligkeitstags `day` zaehlt: vom
+ * Beginn seiner Woche (Montag), seines Monats oder Jahres an. Liegen mehrere
+ * dazwischen ("alle 6 Monate"), kommt die Haelfte davon dazu - sonst fiele eine
+ * Zahlung aus, sobald der Starttag in einen anderen Monat zieht. Eine geglaettete
+ * Serie bucht monatlich, gleich in welchem Rhythmus.
  * @param {string} day  YYYY-MM-DD
- * @param {{ recurrence_interval?: string, recurrence_virtual?: number }} anchor
+ * @param {{ recurrence_interval?: string, recurrence_interval_count?: number, recurrence_virtual?: number }} anchor
  */
-function periodStart(day, { recurrence_interval: interval, recurrence_virtual: virtual }) {
-  if (interval === 'yearly' && !virtual) return `${day.slice(0, 4)}-01-01`;
-  if (interval !== 'weekly' || virtual) return `${day.slice(0, 7)}-01`;
-  return shiftDateKey(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+function periodStart(day, { recurrence_interval: interval, recurrence_interval_count: count, recurrence_virtual: virtual }) {
+  const [year, month] = day.split('-').map(Number);
+  const back = virtual ? 0 : Math.floor(((count ?? 1) - 1) / 2);
+  if (interval === 'yearly' && !virtual) return `${String(year - back).padStart(4, '0')}-01-01`;
+  if (interval === 'weekly' && !virtual) {
+    return shiftDateKey(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7) - 7 * back);
+  }
+  const months = year * 12 + (month - 1) - back;
+  return `${String(Math.floor(months / 12)).padStart(4, '0')}-${String((months % 12) + 1).padStart(2, '0')}-01`;
+}
+
+/**
+ * Der naechste Faelligkeitstag nach `day` im Raster der Serie. Das Enddatum
+ * bleibt aussen vor, es kappt die Vorkommen, nicht das Raster.
+ * @param {any} anchor
+ * @param {{ start_date?: string|null }|null|undefined} series
+ * @param {string} day  YYYY-MM-DD
+ * @returns {string}
+ */
+function nextDueDay(anchor, series, day) {
+  const orig = { ...anchor, start_date: series?.start_date ?? anchor.date, end_date: null };
+  let [y, m] = day.slice(0, 7).split('-').map(Number);
+  // Der laengste Rhythmus ist "alle MAX_INTERVAL_COUNT Jahre": ein Umlauf reicht.
+  for (let i = 0; i <= 12 * MAX_INTERVAL_COUNT; i += 1) {
+    const month = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
+    const due = seriesDatesInMonth(orig, month).find((date) => date > day);
+    if (due) return due;
+    m += 1;
+    if (m > 12) { y += 1; m = 1; }
+  }
+  return shiftDateKey(day, 1);
 }
 
 /**
  * Der erste Tag, an dem ein neues Raster gelten darf (#3489): heute, oder - wenn
  * es ab heute schon eine bestaetigte Buchung gibt - der naechste Faelligkeitstag
  * des ALTEN Rasters nach der letzten. Sie bleibt, und der Zeitraum, den sie
- * abdeckt, bekommt keine zweite: monatlich am 1. Maerz bestaetigt und auf
+ * abdeckt (`confirmed_until`), bekommt keine zweite: monatlich am 1. Maerz bestaetigt und auf
  * woechentlich gestellt beginnt der neue Rhythmus im April.
  *
  * Gezaehlt wird ihr Faelligkeitstag (`due_date`), nicht der Zahltag: eine im
@@ -55,8 +85,7 @@ function periodStart(day, { recurrence_interval: interval, recurrence_virtual: v
  *
  * Bleibt der Rhythmus und zieht nur der Tag um (`sameRhythm`), zaehlt der ganze
  * Monat, die ganze Woche oder das ganze Jahr: vom 15. auf den 1. verlegt, faellt
- * der 1. April nicht weg, obwohl er vor dem 15. liegt. Das Enddatum bleibt aussen vor, es
- * kappt die Vorkommen, nicht das Raster.
+ * der 1. April nicht weg, obwohl er vor dem 15. liegt.
  * @param {import('better-sqlite3-multiple-ciphers').Database} database
  * @param {any} anchor  der Anker VOR der Aenderung
  * @param {{ start_date?: string|null, grid_from?: string|null }|null|undefined} series  die
@@ -68,24 +97,34 @@ function periodStart(day, { recurrence_interval: interval, recurrence_virtual: v
 export function gridStartAfterConfirmed(database, anchor, series, today, sameRhythm = false) {
   const gridFrom = series?.grid_from ?? '';
   const last = database.prepare(`
-    SELECT MAX(COALESCE(due_date, date)) FROM budget_entries
+    SELECT COALESCE(due_date, date) AS due, confirmed_until FROM budget_entries
      WHERE recurrence_parent_id = ? AND confirmed_at IS NOT NULL AND (date >= ? OR due_date >= ?)
-  `).pluck().get(anchor.id, today, today);
-  if (!last || gridFrom > last) return gridFrom > today ? gridFrom : today;
-  const orig = { ...anchor, start_date: series?.start_date ?? anchor.date, end_date: null };
-  const from = shiftDateKey(last, 1);
-  let next = from;
-  let [y, m] = from.slice(0, 7).split('-').map(Number);
-  // Der laengste Rhythmus ist "alle MAX_INTERVAL_COUNT Jahre": ein Umlauf reicht.
-  for (let i = 0; i <= 12 * MAX_INTERVAL_COUNT; i += 1) {
-    const month = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
-    const due = seriesDatesInMonth(orig, month).find((date) => date >= from);
-    if (due) { next = due; break; }
-    m += 1;
-    if (m > 12) { y += 1; m = 1; }
-  }
+     ORDER BY due DESC LIMIT 1
+  `).get(anchor.id, today, today);
+  if (!last || gridFrom > last.due) return gridFrom > today ? gridFrom : today;
+  let next = last.confirmed_until ?? nextDueDay(anchor, series, last.due);
   if (sameRhythm) next = periodStart(next, anchor);
   return next > today ? next : today;
+}
+
+/**
+ * Haelt an einer eben bestaetigten Buchung fest, bis wann sie gilt, solange das
+ * Raster dafuer bekannt ist; an einer wieder offenen loescht es das. Nach dem
+ * Schreiben der Zeile aufrufen, bei einer Ueberweisung vor dem Spiegeln.
+ * @param {import('better-sqlite3-multiple-ciphers').Database} database
+ * @param {number} id
+ */
+export function recordCoverage(database, id) {
+  const entry = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(id);
+  const until = () => {
+    const anchor = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(entry.recurrence_parent_id);
+    const series = database.prepare('SELECT start_date, grid_from FROM budget_series WHERE anchor_id = ?').get(entry.recurrence_parent_id);
+    if (!anchor || !series) return null;
+    const due = entry.due_date ?? entry.date;
+    return series.grid_from > due ? series.grid_from : nextDueDay(anchor, series, due);
+  };
+  const value = entry.confirmed_at && entry.recurrence_parent_id != null ? entry.confirmed_until ?? until() : null;
+  if (value !== entry.confirmed_until) database.prepare('UPDATE budget_entries SET confirmed_until = ? WHERE id = ?').run(value, id);
 }
 
 /**

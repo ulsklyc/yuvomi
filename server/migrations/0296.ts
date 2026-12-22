@@ -14,12 +14,18 @@ export default {
     // A running series whose switch was turned off before this migration leaves
     // no trace; its entries stay unmarked.
     //
+    // `confirmed_until`: the next due day at the time of the confirmation, the end
+    // of the period the payment covers. A new rhythm begins there. Ending a series
+    // deletes its definition, and with it the only record of where its last grid
+    // began. NULL on what was confirmed before: then it is derived from the grid.
+    //
     // `due_date`: the day of the series an occurrence stands for, set once its
     // `date` is moved away from it; NULL means `date` is that day. Without it
     // the next look at the month created a second entry on the day left behind.
     // The index carries the question of occurrenceWriter(), asked per due day.
     up: `
       ALTER TABLE budget_entries ADD COLUMN confirmed_at TEXT;
+      ALTER TABLE budget_entries ADD COLUMN confirmed_until TEXT;
       ALTER TABLE budget_entries ADD COLUMN due_date TEXT;
       CREATE INDEX idx_budget_parent_due ON budget_entries(recurrence_parent_id, COALESCE(due_date, date));
       UPDATE budget_entries

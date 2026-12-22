@@ -2285,10 +2285,12 @@ test('#3489: das Bestaetigen setzt das Merkmal, wieder auf offen stellen nimmt e
   assert.equal(confirmedAt(march), null);
   await call('PUT', `/${march}`, { body: { is_pending: 0 } });
   assert.ok(confirmedAt(march), 'von Hand auf gebucht gestellt ist bestaetigt');
+  const until = () => db.prepare('SELECT confirmed_until FROM budget_entries WHERE id = ?').get(march).confirmed_until;
+  assert.equal(until(), '2090-04-01');
   await call('PUT', `/${march}`, { body: { title: 'x' } });
   assert.ok(confirmedAt(march), 'eine andere Aenderung laesst es stehen');
   await call('PUT', `/${march}`, { body: { is_pending: 1 } });
-  assert.equal(confirmedAt(march), null);
+  assert.deepEqual([confirmedAt(march), until()], [null, null]);
   const single = insertEntry({ date: '2090-01-05', is_pending: 1 });
   await call('PATCH', `/${single}/confirm`, { body: {} });
   assert.ok(confirmedAt(single));
@@ -2609,6 +2611,130 @@ test('#3489: nur der Tag wird verlegt, jaehrlich und geglaettet: keine Zahlung f
   await seriesPut(smooth, { start_date: '2090-01-01' });
   await openMonths('2090-03', '2090-04');
   assert.deepEqual(datesOf(smooth).filter((/** @type {string} */ d) => d >= '2090-03'), ['2090-03-15', '2090-04-01']);
+});
+
+/**
+ * Die Uebergaenge eines Rasters neben einer bestaetigten Buchung (#3489).
+ * `from`: der Rhythmus, in dem die Buchung entstand; `due`: ihr Faelligkeitstag;
+ * `steps`: die Aenderungen danach; `next`: die ersten Faelligkeiten nach ihr.
+ * Kurzform eines Rhythmus: 'monthly', 'weekly/2', 'yearly~' (~ geglaettet); ein
+ * Datum als Schritt verlegt den Starttag, 'end' beendet die Serie, der Rhythmus
+ * danach beginnt sie neu.
+ * @type {Array<{ start?: string, from: string, due: string, steps: string[], next: string[] }>}
+ */
+const TRANSITIONS = [
+  // Ein Wechsel: der neue Rhythmus beginnt nach dem Zeitraum der bestaetigten.
+  { from: 'monthly', due: '2090-03-01', steps: ['weekly'], next: ['2090-04-02', '2090-04-09'] },
+  { from: 'monthly', due: '2090-03-01', steps: ['weekly/2'], next: ['2090-04-09', '2090-04-23'] },
+  { from: 'monthly', due: '2090-03-01', steps: ['monthly/2'], next: ['2090-05-01', '2090-07-01'] },
+  { from: 'monthly', due: '2090-03-01', steps: ['yearly'], next: ['2091-01-01', '2092-01-01'] },
+  { from: 'monthly', due: '2090-03-01', steps: ['yearly~'], next: ['2090-04-01', '2090-05-01'] },
+  { from: 'monthly/3', due: '2090-04-01', steps: ['monthly'], next: ['2090-07-01', '2090-08-01'] },
+  { from: 'weekly', due: '2090-03-05', steps: ['monthly'], next: ['2090-04-01', '2090-05-01'] },
+  { from: 'weekly', due: '2090-03-05', steps: ['weekly/2'], next: ['2090-03-12', '2090-03-26'] },
+  { from: 'weekly/2', due: '2090-03-12', steps: ['weekly'], next: ['2090-03-26', '2090-04-02'] },
+  { from: 'yearly', due: '2091-01-01', steps: ['monthly'], next: ['2092-01-01', '2092-02-01'] },
+  { from: 'yearly', due: '2091-01-01', steps: ['weekly'], next: ['2092-01-06', '2092-01-13'] },
+  { from: 'yearly~', due: '2090-03-01', steps: ['yearly'], next: ['2091-01-01', '2092-01-01'] },
+  { from: 'yearly~', due: '2090-03-01', steps: ['monthly'], next: ['2090-04-01', '2090-05-01'] },
+  { from: 'weekly~', due: '2090-03-01', steps: ['weekly'], next: ['2090-04-02', '2090-04-09'] },
+  // Hin und zurueck: nichts faellt aus, nichts kommt doppelt.
+  { from: 'monthly', due: '2090-03-01', steps: ['yearly', 'monthly'], next: ['2090-04-01', '2090-05-01'] },
+  { from: 'monthly', due: '2090-03-01', steps: ['weekly', 'monthly'], next: ['2090-04-01', '2090-05-01'] },
+  { from: 'monthly', due: '2090-03-01', steps: ['yearly~', 'monthly'], next: ['2090-04-01', '2090-05-01'] },
+  { from: 'weekly', due: '2090-03-05', steps: ['yearly', 'weekly'], next: ['2090-03-12', '2090-03-19'] },
+  { from: 'weekly', due: '2090-03-05', steps: ['monthly', 'weekly'], next: ['2090-03-12', '2090-03-19'] },
+  { from: 'yearly', due: '2091-01-01', steps: ['monthly', 'yearly'], next: ['2092-01-01', '2093-01-01'] },
+  { from: 'yearly~', due: '2090-03-01', steps: ['yearly', 'yearly~'], next: ['2090-04-01', '2090-05-01'] },
+  // Drei und mehr Wechsel.
+  { from: 'monthly', due: '2090-03-01', steps: ['weekly', 'yearly', 'monthly'], next: ['2090-04-01', '2090-05-01'] },
+  { from: 'monthly', due: '2090-03-01', steps: ['yearly', 'weekly', 'yearly', 'weekly/2'], next: ['2090-04-09', '2090-04-23'] },
+  // Nur der Tag zieht um: je Woche, Monat oder Jahr bleibt es bei einer.
+  { start: '2090-01-15', from: 'monthly', due: '2090-03-15', steps: ['2090-01-01'], next: ['2090-04-01', '2090-05-01'] },
+  { start: '2090-01-15', from: 'monthly', due: '2090-03-15', steps: ['2090-01-28'], next: ['2090-04-28', '2090-05-28'] },
+  { from: 'weekly', due: '2090-03-05', steps: ['2090-01-05'], next: ['2090-03-09', '2090-03-16'] },
+  { from: 'yearly', due: '2091-01-01', steps: ['2090-06-15'], next: ['2092-06-15', '2093-06-15'] },
+  { start: '2090-06-15', from: 'yearly', due: '2091-06-15', steps: ['2090-06-01'], next: ['2092-06-01', '2093-06-01'] },
+  { start: '2090-01-15', from: 'weekly~', due: '2090-03-15', steps: ['2090-01-01'], next: ['2090-04-01', '2090-05-01'] },
+  // Bei mehreren Wochen, Monaten oder Jahren Abstand gilt der naehere Zeitraum.
+  { start: '2090-01-15', from: 'monthly/6', due: '2090-07-15', steps: ['2090-06-15'], next: ['2090-12-15', '2091-06-15'] },
+  { start: '2090-03-15', from: 'monthly/3', due: '2090-06-15', steps: ['2090-02-15'], next: ['2090-08-15', '2090-11-15'] },
+  { start: '2090-01-15', from: 'monthly/3', due: '2090-04-15', steps: ['2090-02-15'], next: ['2090-08-15', '2090-11-15'] },
+  { from: 'weekly/3', due: '2090-03-05', steps: ['2090-01-10'], next: ['2090-03-14', '2090-04-04'] },
+  { from: 'yearly/3', due: '2093-01-01', steps: ['2091-06-01'], next: ['2097-06-01', '2100-06-01'] },
+  { start: '2090-01-15', from: 'monthly/3~', due: '2090-03-15', steps: ['2090-01-28'], next: ['2090-04-28', '2090-05-28'] },
+  // Tag und Rhythmus, in beiden Reihenfolgen, und der Tag hin und zurueck.
+  { from: 'monthly', due: '2090-03-01', steps: ['weekly', '2090-01-05'], next: ['2090-04-06', '2090-04-13'] },
+  { start: '2090-01-15', from: 'monthly', due: '2090-03-15', steps: ['2090-01-01', 'weekly'], next: ['2090-04-02', '2090-04-09'] },
+  { start: '2090-01-15', from: 'monthly', due: '2090-03-15', steps: ['2090-01-01', '2090-01-15'], next: ['2090-04-15', '2090-05-15'] },
+  // Beendet und neu begonnen; der Wochentag kommt dann von der ersten Buchung,
+  // hier Mittwoch, der 1.1.2020.
+  { from: 'monthly', due: '2090-03-01', steps: ['end', 'monthly'], next: ['2090-04-01', '2090-05-01'] },
+  { from: 'monthly', due: '2090-03-01', steps: ['end', 'weekly'], next: ['2090-04-05', '2090-04-12'] },
+  { from: 'monthly', due: '2090-03-01', steps: ['yearly', 'end', 'monthly'], next: ['2090-04-01', '2090-05-01'] },
+  { from: 'monthly', due: '2091-01-01', steps: ['yearly', 'end', 'monthly'], next: ['2091-02-01', '2091-03-01'] },
+  { from: 'monthly', due: '2090-03-01', steps: ['end', 'yearly', 'monthly'], next: ['2090-04-01', '2090-05-01'] },
+];
+
+test('#3489: die Tabelle der Uebergaenge, ueber beide Routen', async () => {
+  const rhythm = (/** @type {string} */ short) => {
+    const [, interval, count, smooth] = /** @type {RegExpMatchArray} */ (short.match(/^(\w+?)(?:\/(\d+))?(~?)$/));
+    return { recurrence_interval: interval, recurrence_interval_count: Number(count ?? 1), recurrence_virtual: smooth ? 1 : 0 };
+  };
+  const wrong = [];
+  for (const row of TRANSITIONS) for (const path of ['/series', '']) {
+    const label = `${row.from} ${row.due} -> ${row.steps.join(' -> ')} (PUT /:id${path})`;
+    const anchor = insertSeries(label, row.start ?? '2090-01-01', []);
+    await seriesPut(anchor, { recurrence_confirm: 1, ...rhythm(row.from) });
+    // Die Serie laeuft schon: ihre erste Buchung ist gebucht und zieht nicht mit.
+    db.prepare("UPDATE budget_entries SET date = '2020-01-01' WHERE id = ?").run(anchor);
+    await openMonths(row.due.slice(0, 7));
+    const id = occurrenceOn(anchor, row.due);
+    await call('PATCH', `/${id}/confirm`, { body: { amount: 77 } });
+    for (const step of row.steps) {
+      if (step === 'end') await seriesPut(anchor, { is_recurring: 0 }, '');
+      else if (/^\d/.test(step)) await seriesPut(anchor, { start_date: step });
+      else {
+        const running = db.prepare('SELECT is_recurring FROM budget_entries WHERE id = ?').get(anchor).is_recurring;
+        await seriesPut(running || !path ? anchor : id, { is_recurring: 1, recurrence_confirm: 1, ...rhythm(step) }, path);
+      }
+    }
+    const [from, to] = [row.due.slice(0, 7), row.next[1].slice(0, 7)];
+    for (let [y, m] = [from.split('-').map(Number)].flat(); `${y}-${String(m).padStart(2, '0')}` <= to; m === 12 ? (y += 1, m = 1) : m += 1) {
+      await openMonths(`${y}-${String(m).padStart(2, '0')}`);
+    }
+    const got = db.prepare(`SELECT date FROM budget_entries WHERE recurrence_parent_id = ? AND date > ? ORDER BY date LIMIT 2`)
+      .all(anchor, row.due).map((/** @type {{ date: string }} */ entry) => entry.date);
+    const kept = db.prepare('SELECT date, ABS(amount) AS amount, is_pending FROM budget_entries WHERE id = ?').get(id);
+    if (got.join() !== row.next.join()) wrong.push(`${label}: ${got.join(', ')} statt ${row.next.join(', ')}`);
+    if (kept?.date !== row.due || kept.amount !== 77 || kept.is_pending) wrong.push(`${label}: bestaetigte ${JSON.stringify(kept)}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('#3489: bis wann eine bestaetigte Buchung gilt, steht an ihr und bleibt', async () => {
+  const untilOf = (/** @type {any} */ id) => db.prepare('SELECT confirmed_until FROM budget_entries WHERE id = ?').get(id).confirmed_until;
+  const anchor = await waitingSeries('coverage', '2090-02', '2090-03');
+  const [february, march] = ['2090-02-01', '2090-03-01'].map((day) => occurrenceOn(anchor, day));
+  await call('PATCH', `/${march}/confirm`, { body: {} });
+  await seriesPut(anchor, { recurrence_interval: 'yearly' });
+  // Der Februar steht noch im alten Raster: er gilt bis zum Beginn des neuen.
+  await call('PATCH', `/${february}/confirm`, { body: {} });
+  assert.deepEqual([untilOf(february), untilOf(march)], ['2090-04-01', '2090-04-01']);
+  // Beendet kennt niemand mehr das Raster; eine Korrektur darf den Tag nicht verlieren.
+  await seriesPut(anchor, { is_recurring: 0 }, '');
+  await seriesPut(march, { title: 'corrected' }, '');
+  await seriesPut(anchor, { is_recurring: 1, recurrence_interval: 'monthly' }, '');
+  assert.equal(gridFromOf(anchor), '2090-04-01');
+});
+
+test('#3489: vor dem Update Bestaetigtes kennt seinen Zeitraum nicht, dann gilt das Raster', async () => {
+  const anchor = await waitingSeries('legacy confirmed', '2090-03');
+  const march = occurrenceOn(anchor, '2090-03-01');
+  await call('PATCH', `/${march}/confirm`, { body: {} });
+  db.prepare('UPDATE budget_entries SET confirmed_until = NULL WHERE id = ?').run(march);
+  await seriesPut(anchor, { recurrence_interval: 'weekly' });
+  assert.equal(gridFromOf(anchor), '2090-04-01');
 });
 
 test('#3489: die ganze Serie oder die einzelne Buchung ausdruecklich loeschen geht weiter', async () => {

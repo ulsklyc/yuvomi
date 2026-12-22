@@ -9,7 +9,7 @@ import { todayKey } from '../../utils/timezone.js';
 import { createTransfer, transferPair, mirrorTransfer, transferIncomeCategory, TRANSFER_SAVING_CATEGORY, TRANSFER_SAVING_SUBCATEGORY } from '../../services/budget-transfers.js';
 import { budgetFilter, mayEdit, getBudgetMode, defaultCategory, validExpenseCategoryKeys, validateSubcategory, validateAccountRef, transferCurrenciesMatch, isArchivedBudgetAccount, transferAmountFitsCurrency, budgetAccountCurrency,
   RECURRENCE_INTERVAL_KEYS, MAX_INTERVAL_COUNT, freezeSeriesPast, materializeSeriesStart } from './helpers.js';
-import { gridStartAfterConfirmed, moveSeriesGrid, confirmationTime, keepDueDay } from './confirmed-entries.js';
+import { gridStartAfterConfirmed, moveSeriesGrid, confirmationTime, keepDueDay, recordCoverage } from './confirmed-entries.js';
 
 const router = express.Router();
 
@@ -118,6 +118,7 @@ function writeBooking(entry, v) {
     confirmed_at = CASE WHEN ? = is_pending OR ? THEN confirmed_at WHEN is_pending = 1 THEN ? END WHERE id = ?`)
     .run(v.title, -v.amount, v.category, v.subcategory, v.date, v.from_account_id, v.visibility, pending, pending, v.generated ? 1 : 0, confirmationTime(), entry.id);
   keepDueDay(database, entry, v.date);
+  recordCoverage(database, entry.id);
   database.prepare(`UPDATE budget_entries SET account_id = ?, category = ?, subcategory = '' WHERE id = ?`)
     .run(v.to_account_id, transferIncomeCategory(database), partner.id);
   mirrorTransfer(database, entry.id);
