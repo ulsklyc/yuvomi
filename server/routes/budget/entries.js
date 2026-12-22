@@ -28,6 +28,7 @@ import {
   requestLang, localizedSubcategory, localizedCategory,
   refusal, refusals, refuse,
 } from './helpers.js';
+import { hasOccurrences, restartSeries } from './series-changes.js';
 import { nonMemberMessage } from '../../services/household-members.js';
 import {
   expectedSubscriptionEntries, expectedSubscriptionTotals,
@@ -610,6 +611,22 @@ function confirmedOccurrenceIds(database, anchor) {
 }
 
 /**
+ * `recurrence_confirm` nach PUT /:id. Eine beendete Serie behaelt den Schalter
+ * (#3493): ohne ihn waeren ihre bestaetigten Vorkommen beim Neubeginn von
+ * geplanten nicht mehr zu unterscheiden. Ein Neubeginn ohne die Angabe wartet
+ * nicht auf Bestaetigung.
+ * @param {any} entry  die Buchung VOR der Aenderung
+ * @param {number} recurring  ob sie danach eine Serie traegt
+ * @param {unknown} requested  `recurrence_confirm` aus dem Rumpf
+ * @returns {number}
+ */
+function entryConfirm(entry, recurring, requested) {
+  if (!recurring) return entry.recurrence_confirm;
+  if (requested !== undefined) return requested ? 1 : 0;
+  return entry.is_recurring ? entry.recurrence_confirm : 0;
+}
+
+/**
  * Das Enddatum einer Serie setzen oder loeschen (#1742): in die Definition, und
  * was nach dem Ende liegt und noch nicht gebucht ist, faellt weg: ausstehende
  * Vorkommen (is_pending = 1) jeden Datums und die uebrigen ab heute. In einer
@@ -624,16 +641,18 @@ function confirmedOccurrenceIds(database, anchor) {
  * @param {any} database
  * @param {number} anchorId
  * @param {string|null} endDate  YYYY-MM-DD; null loescht das Enddatum
+ * @param {boolean} [confirmed]  die vorhandenen Vorkommen stammen aus einer
+ *   Serie mit Bestaetigung, auch wenn der Anker das schon nicht mehr sagt
  */
-function applySeriesEnd(database, anchorId, endDate) {
+function applySeriesEnd(database, anchorId, endDate, confirmed = false) {
   const { changes } = database.prepare('UPDATE budget_series SET end_date = ? WHERE anchor_id = ? AND end_date IS NOT ?')
     .run(endDate, anchorId, endDate);
   if (!changes || !endDate) return;
   database.prepare(`
     DELETE FROM budget_entries
-     WHERE recurrence_parent_id = ? AND date > ? AND (is_pending = 1 OR (date >= ?
+     WHERE recurrence_parent_id = ? AND date > ? AND (is_pending = 1 OR (date >= ? AND ? = 0
        AND NOT EXISTS (SELECT 1 FROM budget_entries a WHERE a.id = ? AND a.recurrence_confirm = 1)))
-  `).run(anchorId, endDate, todayKey(database), anchorId);
+  `).run(anchorId, endDate, todayKey(database), confirmed ? 1 : 0, anchorId);
 }
 
 /**
@@ -1194,10 +1213,7 @@ router.put('/:id', validateRequest(), (req, res) => {
       ? (req.body.recurrence_virtual ? 1 : 0)
       : entry.recurrence_virtual;
     if (!finalRecurring) finalVirtual = 0;
-    let finalConfirm = req.body.recurrence_confirm !== undefined
-      ? (req.body.recurrence_confirm ? 1 : 0)
-      : entry.recurrence_confirm;
-    if (!finalRecurring) finalConfirm = 0;
+    const finalConfirm = entryConfirm(entry, finalRecurring, req.body.recurrence_confirm);
     let finalPending = req.body.is_pending !== undefined
       ? (req.body.is_pending ? 1 : 0)
       : entry.is_pending;
@@ -1249,6 +1265,7 @@ router.put('/:id', validateRequest(), (req, res) => {
     // Starttag der frischen Serie ist der Anker-Tag selbst (#1545,
     // `seriesDatesInMonth()` liest bei NULL `start_date` genauso).
     const becomingSeries = !entry.is_recurring && finalRecurring && entry.recurrence_parent_id == null;
+    const restarting = becomingSeries && hasOccurrences(database, id);
     // An einer laufenden Serie gilt das Enddatum wie der Rhythmus fuer die ganze
     // Serie, und ihr Starttag steht in der Definition (#1545). Eine
     // Ueberweisungsserie kennt kein Ende: hier traefe es nur eine Haelfte.
@@ -1326,7 +1343,10 @@ router.put('/:id', validateRequest(), (req, res) => {
       // Nach der UPDATE oben hat der v228-Trigger die Definition angelegt
       // (siehe Kommentar vor `becomingSeries`) - end_date greift hier, nicht
       // vorher, sonst gaebe es die Zeile noch nicht.
-      if (endDateProvided && becomingSeries) applySeriesEnd(database, id, vEndDate.value);
+      if (restarting) restartSeries(database, entry);
+      if (endDateProvided && becomingSeries) {
+        applySeriesEnd(database, id, vEndDate.value, Boolean(restarting && entry.recurrence_confirm));
+      }
     });
 
     // Belege (#583): nur anfassen, wenn das Feld mitkommt. Ein PUT, das nur den

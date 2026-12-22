@@ -2121,6 +2121,8 @@ test('#1742: eine wieder eingeschaltete Serie raeumt alte Vorkommen nach dem End
   assert.equal(storedEnd(anchor), undefined, 'ohne Serie keine Definition');
   const r = await call('PUT', `/${anchor}`, { body: { is_recurring: 1, end_date: '2090-02-10' } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
+  // Ab heute baut der Neubeginn neu (#3493): erst der Monatsaufruf legt sie an.
+  for (const month of ['2090-02', '2090-03']) await call('GET', `/?month=${month}`);
   assert.deepEqual(occurrenceDates(anchor), ['2090-02-01']);
 });
 
@@ -2306,4 +2308,86 @@ test('#2403: blank title on PUT /:id/series keeps the stored series title unchan
   const r = await call('PUT', `/${created.id}/series`, { body: { title: '' } });
   assert.equal(r.status, 200, 'series updated');
   assert.equal(r.body.data.title, 'Miete', 'series title must not be overwritten by blank');
+});
+
+// ── #3493: Neubeginn an der ersten Buchung ───────────────────────────────────────
+const account3493 = async (/** @type {string} */ name) => (await call('POST', '/accounts', { body: { name, type: 'checking', starting_balance: 1000 } })).body.data.id;
+const balance3493 = async (/** @type {number} */ id) => (await call('GET', '/accounts')).body.data.accounts.find((/** @type {any} */ a) => a.id === id).current_balance;
+/** @returns {any[]} */
+const rows3493 = (/** @type {any} */ anchor) => db.prepare(
+  'SELECT id, date, amount, is_pending FROM budget_entries WHERE recurrence_parent_id = ? ORDER BY date').all(anchor);
+
+/** Monatsserie am 1. seit vier Monaten, heute -4 .. +2 einmal geoeffnet, dann beendet. */
+/** @param {object} fields */
+async function endedSeries3493(fields) {
+  const now = todayKeyOf1546().slice(0, 7);
+  const created = await call('POST', '/', { body: {
+    title: 'Abo', amount: -40, category: 'housing', subcategory: 'utilities',
+    date: `${addMonths1546(now, -4)}-01`, is_recurring: 1, recurrence_interval: 'monthly', ...fields,
+  } });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const anchor = created.body.data.id;
+  for (let i = -3; i <= 2; i++) await call('GET', `/?month=${addMonths1546(now, i)}`);
+  return { anchor, now };
+}
+
+for (const interval of ['weekly', 'monthly']) {
+  test(`#3493: eine beendete Serie, an der ersten Buchung neu begonnen (${interval}), laesst vergangene Monate stehen`, async () => {
+    const account = await account3493(`restart-${interval}`);
+    const { anchor, now } = await endedSeries3493({ account_id: account });
+    assert.equal((await call('PUT', `/${anchor}`, { body: { is_recurring: false } })).status, 200);
+    const today = todayKeyOf1546();
+    const past = () => rows3493(anchor).filter((r) => r.date < today);
+    const before = past();
+    const balance = await balance3493(account);
+    const summary = async (/** @type {number} */ i) => (await call('GET', `/summary?month=${addMonths1546(now, i)}`)).body.data.expenses;
+    const totals = [await summary(-3), await summary(-2), await summary(-1)];
+
+    const r = await call('PUT', `/${anchor}`, { body: { is_recurring: true, recurrence_interval: interval } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    for (let i = -3; i <= 0; i++) await call('GET', `/?month=${addMonths1546(now, i)}`);
+    const restored = past().filter((row) => !before.some((b) => b.id === row.id));
+    assert.deepEqual(restored.map((row) => row.date), [], 'vor heute entsteht nichts');
+    assert.deepEqual(past(), before, 'die alten Buchungen bleiben');
+    assert.equal(await balance3493(account), balance, 'Kontosaldo unveraendert');
+    assert.deepEqual([await summary(-3), await summary(-2), await summary(-1)], totals, 'Monatssummen unveraendert');
+
+    const ahead = addMonths1546(now, 2);
+    await call('GET', `/?month=${ahead}`);
+    const next = rows3493(anchor).filter((row) => row.date.startsWith(ahead));
+    assert.ok(interval === 'weekly' ? next.length >= 4 : next.length === 1,
+      `ab heute im Rhythmus ${interval}, nicht daneben im alten: ${next.map((x) => x.date)}`);
+  });
+}
+
+test('#3493: der Neubeginn loescht keine bestaetigte Zahlung ab heute', async () => {
+  const { anchor, now } = await endedSeries3493({ recurrence_confirm: 1 });
+  const paid = rows3493(anchor).find((r) => r.date.startsWith(addMonths1546(now, 1)));
+  assert.equal((await call('PATCH', `/${paid.id}/confirm`, { body: { amount: 77 } })).status, 200);
+  // Der Dialog beendet mit recurrence_confirm 0 im Rumpf.
+  assert.equal((await call('PUT', `/${anchor}`, { body: { is_recurring: false, recurrence_confirm: 0 } })).status, 200);
+  const r = await call('PUT', `/${anchor}`, { body: {
+    is_recurring: true, recurrence_interval: 'weekly', recurrence_confirm: 0, end_date: todayKeyOf1546(),
+  } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const kept = rows3493(anchor).find((row) => row.id === paid.id);
+  assert.equal(kept?.amount, -77, 'die bestaetigte Zahlung bleibt, mit ihrem Betrag');
+  assert.equal(kept.is_pending, 0);
+  assert.deepEqual(rows3493(anchor).filter((row) => row.date >= todayKeyOf1546() && row.id !== paid.id), [],
+    'offene Vorkommen des alten Rasters sind weg');
+});
+
+test('#3493: eine Einzelbuchung, die erstmals zur Serie wird, fuellt die Monate seit ihrem Datum wie bisher', async () => {
+  const plain = insertEntry({ title: 'erstmals', date: '2020-03-09' });
+  await call('PUT', `/${plain}`, { body: { is_recurring: true } });
+  await call('GET', '/?month=2020-05');
+  assert.deepEqual(rows3493(plain).map((r) => r.date), ['2020-05-09']);
+});
+
+test('#3493: ein Neubeginn ohne recurrence_confirm wartet nicht auf Bestaetigung', async () => {
+  const { anchor } = await endedSeries3493({ recurrence_confirm: 1 });
+  await call('PUT', `/${anchor}`, { body: { is_recurring: false } });
+  const r = await call('PUT', `/${anchor}`, { body: { is_recurring: true } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.data.recurrence_confirm, 0);
 });

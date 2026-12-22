@@ -180,6 +180,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **Restarting an ended budget series no longer adds entries to past months** (#3493). When
+  you switched "Recurring" on again at the first entry, for example with a weekly rhythm,
+  closed months filled up with new entries that counted in their totals and in the account
+  balance. Past months now stay as they were, and the series starts again from today.
+  Occurrences already listed from today on are rebuilt, except confirmed ones; receipts linked
+  to the rebuilt ones have to be linked again. Entries that an earlier restart already added
+  are not removed.
 - **Tapping the menu entry of the page you are on scrolls to the top again.** After switching the
   language, reordering the menu or hiding a module, it loaded the whole page anew instead; the
   kitchen button in the phone's tab bar always did. And when an extension module was switched on

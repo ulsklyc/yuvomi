@@ -298,7 +298,7 @@
 ["paths /api/v1/budget/loans/{id}/payments","69872a52d198708399b1f682a50d6da0694ff29ef1c79b274e45bd6afb994b58"],
 ["paths /api/v1/budget/loans/{id}/payments/{paymentId}","3c71cae4af0adcf0525a87a586f0a428f691d129734c1ffbdce8f1f4c6c58f3f"],
 ["paths /api/v1/budget","9b2ceca185a70042a99b3f52779cfe9b485d02cbaa9cad0443261930fb6c920f"],
-["paths /api/v1/budget/{id}","57261f73a6445c9e3bea62bfb60d3bb68eb0d08b1ed51c44da014fb54694f64c"],
+["paths /api/v1/budget/{id}","57c447980718a0449830c978b6c69e9245dd92852bdb30183a38fb8563a954c7"],
 ["paths /api/v1/budget/{id}/confirm","9fccbe83294d5ca05ed2731ad6bbdebb13693e073711b4f5d2a63f1b4b60bfe6"],
 ["paths /api/v1/budget/{id}/series","8fa6213d75cbd7c63c60f2479f0e1990e90de8947851c52f091468a32000bc15"],
 ["paths /api/v1/budget/stats","769a4f93c7c1481f8692653c561540939a5cd23c8a514e620c61c6ffd8a27ed5"],
