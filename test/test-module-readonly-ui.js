@@ -112,7 +112,7 @@ const { healthState: healthPageState } = await import('../public/pages/health/st
 const { handleDose, handlePrnDose } = await import('../public/pages/health/views/meds-doses.ts');
 const { handleOverviewDose } = await import('../public/pages/health/views/overview-tiles.ts');
 const { todayKey } = await import('../public/shared/date.ts');
-const { requireFastingWrite } = await import('../public/components/fasting-controls.js');
+const { requireFastingWrite } = await import('../public/components/fasting-controls.ts');
 
 /** Ein Modul auf 'read' stellen und danach wieder aufräumen. */
 function withAccess(modules, fn) {

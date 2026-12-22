@@ -22,26 +22,32 @@ const VISIBLE_GAP = 3;
 const CAP = (STROKE / 2) / (2 * Math.PI * RADIUS / 100);
 const ZONE_RADIUS = 41;
 
-function dialGeometry(count) {
+/** The model of a ring, as `fastingDialModel` builds it. */
+type DialModel = ReturnType<typeof fastingDialModel>;
+type DialInput = Parameters<typeof fastingDialModel>[0];
+type Goal = number | null | undefined;
+type ZoneMode = string | null | undefined;
+
+function dialGeometry(count: number) {
   const gap = count > 1 ? VISIBLE_GAP + 2 * CAP : 0;
   return { gap, arc: 100 / count - gap };
 }
 
-function round(value) {
+function round(value: number) {
   return Math.round(value * 1000) / 1000;
 }
 
-function traceDash(arc, progress) {
+function traceDash(arc: number, progress: number) {
   const length = round(Math.max(0, arc * progress));
   return { dash: `${length} ${round(100 - length)}`, empty: length === 0 };
 }
 
-function dialShape(model, goalMinutes, zoneMode) {
+function dialShape(model: DialModel, goalMinutes: Goal, zoneMode: ZoneMode) {
   return `${model.visibleDaySegments.length}|${goalMinutes ?? ''}|${zoneMode}|${model.additionalDays}`;
 }
 
-export function fastingDialMarkup(elapsedMinutes, goalMinutes, zoneMode = 'timer') {
-  const model = fastingDialModel({ elapsedMinutes, goalMinutes, zoneMode });
+export function fastingDialMarkup(elapsedMinutes: number, goalMinutes?: Goal, zoneMode: ZoneMode = 'timer') {
+  const model = fastingDialModel({ elapsedMinutes, goalMinutes, zoneMode } as DialInput);
   const count = model.visibleDaySegments.length;
   const { arc } = dialGeometry(count);
   const traces = model.visibleDaySegments.map((day, i) => {
@@ -61,8 +67,8 @@ export function fastingDialMarkup(elapsedMinutes, goalMinutes, zoneMode = 'timer
  * der Wert wirklich aendert (der Takt ruft sekuendlich). Gibt zurueck, ob neu
  * gebaut wurde.
  */
-export function updateFastingDial(host, elapsedMinutes, goalMinutes, zoneMode = 'timer') {
-  const model = fastingDialModel({ elapsedMinutes, goalMinutes, zoneMode });
+export function updateFastingDial(host: HTMLElement, elapsedMinutes: number, goalMinutes?: Goal, zoneMode: ZoneMode = 'timer') {
+  const model = fastingDialModel({ elapsedMinutes, goalMinutes, zoneMode } as DialInput);
   const shape = dialShape(model, goalMinutes, zoneMode);
   if (host.dataset.fastingDialShape !== shape) {
     host.dataset.fastingDialShape = shape;
