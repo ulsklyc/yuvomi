@@ -543,7 +543,7 @@ test('4c: a page overtaken by the next one never shows', async () => {
   assert.equal(await tab.page.$('.notes-page, #fab-new-note'), null, 'nothing of the notes page');
 });
 
-// Replaces: frontend-audit "ein AbortController je Seitenaufbau (#976)".
+// Replaces: frontend-audit "ein AbortController je Seitenaufbau ... (#976)".
 // In part: unknown-route "ein Seitenabbruch ..." (the end, not its reason).
 test('4c: whatever a page tied to its lifetime ends when the page is left', async () => {
   const tab = await app();
