@@ -10,7 +10,7 @@ import { state, chosenFactor, recipesMod } from './state.ts';
 import { reportError, stillShown } from './errors.ts';
 import { renderRecipeList } from './views/list.ts';
 import type { Recipe } from './types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 export async function transferRecipe(recipe: Recipe, btn: HTMLButtonElement | null) {
   // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.js).

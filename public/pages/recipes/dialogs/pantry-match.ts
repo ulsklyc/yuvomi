@@ -11,7 +11,7 @@ import { errorSentence } from '/utils/friendly-error.ts';
 import { mayMatchIngredient } from '../access.ts';
 import { pantryChoices, pantrySelectOptions, applyHouseholdMatch, offerCurrentPantryItems } from '../pantry-choices.ts';
 import { reportError, stillShown, isSelectedPantryItemGone } from '../errors.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { renderIngredientSections } from '../views/detail.ts';
 import { openMatchIngredients } from '../views/pantry-match.ts';
 import { recipesMod } from '../state.ts';

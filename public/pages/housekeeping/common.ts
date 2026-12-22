@@ -8,7 +8,7 @@ import { dateText, timeSpanText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { draw, namedImage } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { canSeeHousekeepingAmounts } from '/permissions.js';
 import { todayKey } from '/shared/date.ts';

@@ -62,7 +62,7 @@ const { createErrorHandler } = await import('../server/middleware/error-handler.
 const { buildOpenApiSpec } = await import('../server/openapi.js');
 const fields = await import('../server/services/split-expense-fields.js');
 const { CURRENCY_CODES } = await import('../public/shared/currency-codes.ts');
-const { keptConversion, exactShareBasis, conversionKept } = await import('../public/utils/split-conversion.js');
+const { keptConversion, exactShareBasis, conversionKept } = await import('../public/utils/split-conversion.ts');
 const db = dbmod.get();
 
 const SENTENCE = 'The request does not match the documented schema.';
@@ -649,7 +649,7 @@ function putCalls(source, pathPart) {
 }
 
 // The edit dialog sends the stored conversion back while amount and currency
-// stay unchanged (public/utils/split-conversion.js). The browser's display
+// stay unchanged (public/utils/split-conversion.ts). The browser's display
 // precision is not the storage precision: HUF, IDR, IRR and COP show no
 // decimals, the server keeps two; JPY keeps none. A save without a change
 // must leave conversion and ledger as they were (Codex at #2841).
@@ -703,7 +703,7 @@ test('PUT /expenses/{id}: the dialog saves a converted expense whose stored rate
 // Exact shares of a converted expense (Codex P2 at #2841): with the stored
 // conversion kept, the server adds the shares up against `converted_amount`
 // in `converted_currency`, and the stored shares come back in that currency.
-// exactShareBasis (public/utils/split-conversion.js) is what the dialog checks
+// exactShareBasis (public/utils/split-conversion.ts) is what the dialog checks
 // against: what it accepts, the server accepts; the entered amount is a 400.
 test('PUT /expenses/{id}: exact shares of a kept conversion add up to the converted amount, as the dialog checks them', async () => {
   const created = await call('POST', `/split-expenses/groups/${GROUP}/expenses`, {

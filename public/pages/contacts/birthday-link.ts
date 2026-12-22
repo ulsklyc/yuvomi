@@ -8,7 +8,7 @@ import { errorSentence } from '/utils/friendly-error.ts';
 import { leaveDetailTo } from '/components/detail-view.js';
 import { t } from '/i18n.js';
 import { mayWritePath, pathAccess } from '/utils/module-access.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 import { state } from './state.ts';

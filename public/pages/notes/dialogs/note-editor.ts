@@ -13,7 +13,7 @@ import { renderMarkdownToolbar, wireMarkdownToolbar } from '/utils/markdown-tool
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { state } from '../state.ts';

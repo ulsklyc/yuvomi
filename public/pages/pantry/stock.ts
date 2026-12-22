@@ -6,7 +6,7 @@
 import { doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.ts';
 import { normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { api } from '/api.js';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { t, getLocale } from '/i18n.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { pantryMod, pantryHooks, intents, unknownStock, settledAt } from './state.ts';

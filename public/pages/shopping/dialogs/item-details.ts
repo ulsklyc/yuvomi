@@ -9,7 +9,7 @@ import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { readRowHtml } from '/utils/read-row.ts';
 import { openModal, closeModal, captureModalContext, reportFieldError } from '/components/modal.js';
-import { categoryLabel } from '/utils/shopping-categories.js';
+import { categoryLabel } from '/utils/shopping-categories.ts';
 import { amountPlaceholder, centsToAmountInput, amountInputToCents } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';

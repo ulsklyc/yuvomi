@@ -22,7 +22,7 @@ import { loadPreventionTypes, prevention } from '../views/prevention-model.ts';
 import { commitPendingDelete, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
 import { reportError, restoreOrReload } from '../reload.ts';
 import type { PreventionRecordRow } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Der Fehlerkoerper, den api.js im catch wirft (Envelope aus status/data). */
 interface ApiErrorLike {

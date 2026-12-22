@@ -188,7 +188,7 @@ test('new folder-upload locale copy does not introduce em or en dashes', () => {
 // --------------------------------------------------------
 // Teilen ueber das Teilen-Menue des Geraets (D#1014)
 // --------------------------------------------------------
-import { SHAREABLE_MIME, isShareableMime, fileShareSupport } from '../public/utils/web-share.js';
+import { SHAREABLE_MIME, isShareableMime, fileShareSupport } from '../public/utils/web-share.ts';
 import { allowedPluralVariant } from './i18n-plural-keys.js';
 
 test('die Teilbarkeit eines Typs wohnt in web-share.js und ist eine Teilmenge der Upload-Typen', () => {

@@ -14,7 +14,7 @@ import { renderAvatarStack } from '/components/user-multi-select.js';
 import { isSoloHousehold } from '/utils/household.ts';
 import { popoverMenuHtml } from '/utils/popover-menu.ts';
 import { todayKey } from '/shared/date.ts';
-import { PRIORITY_LABELS, statusLabel, FALLBACK_CATEGORY, isArchived, formatDueDate, repeatsElsewhere } from '/utils/task-fields.js';
+import { PRIORITY_LABELS, statusLabel, FALLBACK_CATEGORY, isArchived, formatDueDate, repeatsElsewhere } from '/utils/task-fields.ts';
 import { taskHooks, state } from '../state.ts';
 import { readOnly, canEditTaskDefinition, reminderAccess, actingAsDisplay } from '../access.ts';
 import { catLabel } from '../common.ts';

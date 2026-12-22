@@ -8,7 +8,7 @@ import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { state } from '../state.ts';
 import { isSelectedTypeGone } from '../data.ts';
 import { reloadAndRender } from '../page-mode.ts';

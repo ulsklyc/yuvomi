@@ -1281,7 +1281,7 @@ test('_tryRefocus schreibt das tatsaechlich gesetzte Ziel in den Merker zurueck'
 // 1:1 gewichen (vorher `translateY(24px)` fuer 50px Weg, jetzt 40px).
 // --------------------------------------------------------
 const { __test: modalInternals } = await import('../public/components/modal.js');
-const sheetDrag = await import('../public/utils/sheet-drag.js');
+const sheetDrag = await import('../public/utils/sheet-drag.ts');
 
 function fakeSheet({ wire = (panel) => modalInternals.wireSheetSwipe(panel), top = 100 } = {}) {
   const handlers = {};

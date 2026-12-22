@@ -19,7 +19,7 @@ import type { FastingStats } from '/components/health-fasting-insights.ts';
 import { fastingPreferencesHtml, fastingGoalHtml, wireFastingPreferences, startFasting, finishFasting, openFastingCreator, openFastingEditor, startFastingClock, fastingClockSwitchHtml, fastingStamp, fastingError, requireFastingWrite } from '/components/fasting-controls.ts';
 import type { FastingDraft } from '/components/fasting-controls.ts';
 import type { HealthMember } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Was der FAB im Fasten kann (state.ts, healthState.fastingIntent). */
 type FastingIntent = { canStart: boolean; start: (() => void) | null };

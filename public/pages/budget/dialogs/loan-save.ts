@@ -19,7 +19,7 @@ import { rejectAmount, showLoanSaveError, showBudgetError } from '../refusals.ts
 import { reloadMonth } from '../data.ts';
 import { loanPaymentDate } from '../views/loan-card.ts';
 import { loanFormFields, wireLoanFormFields } from './loan-form.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Prueft "Bereits gezahlte Raten" am Feld, bevor etwas gesendet wird (#1656).

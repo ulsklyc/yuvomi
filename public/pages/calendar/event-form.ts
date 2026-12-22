@@ -10,7 +10,7 @@ import { esc, REQUIRED_MARK } from '/utils/html.ts';
 import { shiftEndDateKey } from '/shared/date.ts';
 import { requiresWholeSeriesConfirmation } from '/utils/recurrence-scope.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
-import { eventIconName, eventIconHtml } from '/utils/event-icon.js';
+import { eventIconName, eventIconHtml } from '/utils/event-icon.ts';
 import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
 import { withChosenPeople } from '/utils/people-picker.ts';
 import { othersCanRead } from '/utils/household.ts';

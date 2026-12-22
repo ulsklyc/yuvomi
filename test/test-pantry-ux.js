@@ -1833,7 +1833,7 @@ function takeHandle(closed = []) {
 }
 
 /** The module mark of utils/toast-show.js: the loader's stub re-exports this very module (only showToast is a stand-in). */
-const toastShow = await import('../public/utils/toast-show.js');
+const toastShow = await import('../public/utils/toast-show.ts');
 
 test('#1891: the item dialog has "Take an amount" under quantity and unit for a batch with stock, not for an empty one or a new item', () => {
   resetPantry();

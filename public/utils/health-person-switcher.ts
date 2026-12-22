@@ -8,7 +8,7 @@
  */
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { getReadableTextColor, safeHexColor } from '/utils/color.ts';
 
 // Geteilter Personen-Umschalter: EIN Knopf mit der aktiven Person statt einer

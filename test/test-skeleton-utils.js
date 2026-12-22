@@ -1,11 +1,11 @@
 /**
- * Tests: Skeleton-Lade-Hilfen (public/utils/skeleton.js)
+ * Tests: Skeleton-Lade-Hilfen (public/utils/skeleton.ts)
  * Reine String-Funktionen — kein DOM erforderlich.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
-import { renderSkeletonCard, renderSkeletonList, placeSkeletonUntilContent } from '../public/utils/skeleton.js';
+import { renderSkeletonCard, renderSkeletonList, placeSkeletonUntilContent } from '../public/utils/skeleton.ts';
 
 test('renderSkeletonCard: Default = 2 Zeilen (Titel + 1)', () => {
   const html = renderSkeletonCard();
@@ -66,7 +66,7 @@ test('renderSkeletonList: nutzt nur global definierte Klassen (keine widget-skel
 
 // R16 (Bewegung): die Statistik laedt in Diagrammform, nicht als Liste.
 test('renderSkeletonChart: Titel, Diagrammblock und Legendenzeile je Karte', async () => {
-  const { renderSkeletonChart } = await import('../public/utils/skeleton.js');
+  const { renderSkeletonChart } = await import('../public/utils/skeleton.ts');
   const html = renderSkeletonChart({ charts: 2 });
   assert.equal((html.match(/class="skeleton skeleton-chart"/g) || []).length, 2);
   assert.equal((html.match(/skeleton-line--title/g) || []).length, 2);

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mountedMarkup } from './lit-markup.js';
 
-const ext = await import('../public/utils/extension-widgets.js');
+const ext = await import('../public/utils/extension-widgets.ts');
 
 const savedExtWidget = {
   id: 'akahu:balance',

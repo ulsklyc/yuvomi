@@ -25,9 +25,9 @@ import {
   surfaceColors,
 } from '/utils/module-color-overrides.ts';
 import { colorPickerHtml, familyColorOptions, sameColor, wireColorPicker } from '/utils/color-picker.ts';
-import { wireTablist } from '/utils/tablist.js';
+import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
-import { isWallModeEnabled, setWallModeEnabled } from '/utils/wall-mode.js';
+import { isWallModeEnabled, setWallModeEnabled } from '/utils/wall-mode.ts';
 import { getNightHours, setNightHours } from '/utils/night-hours.ts';
 import {
   SCREENSAVER_IDLE_STEPS,
@@ -56,7 +56,7 @@ import {
   numberLocaleFor,
 } from '/utils/region-presets.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // Der Name jedes Segments ist sein sichtbares Wort - vorher trug es ein
 // abweichendes aria-label („Dunkles Design" zu „Dunkel"), und die Gruppe

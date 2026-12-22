@@ -3,11 +3,11 @@
  * Part of the rewards page; the entry and the order of the parts: rewards/index.ts.
  */
 
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t, getNumberFormat } from '/i18n.js';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { draw, foreign, lazyImage } from '/utils/lit-draw.ts';

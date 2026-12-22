@@ -25,7 +25,7 @@ import { api } from '/api.js';
 import { formatUnit, t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { captureOpenContext, confirmModal, isModalContextCurrent } from '/components/modal.js';
-import { moduleDisplayLabel } from '/utils/extension-i18n.js';
+import { moduleDisplayLabel } from '/utils/extension-i18n.ts';
 import { createDisclosure, createRetryState, createStatusSummary, settingRowHtml } from '/settings/components.ts';
 import { installErrorText } from '/settings/module-install-errors.ts';
 import { loadErrorSentence } from '/utils/friendly-error.ts';

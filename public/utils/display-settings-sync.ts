@@ -2,7 +2,7 @@
 import { api } from '/api.js';
 import { applyDisplayDeviceSettings } from './display-device-state.ts';
 import { getScreensaverIdleSeconds } from './screensaver-idle.ts';
-import { syncWallMode } from './wall-mode.js';
+import { syncWallMode } from './wall-mode.ts';
 
 type DisplaySettingsDocument = {
   hidden: boolean;

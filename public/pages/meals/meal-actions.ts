@@ -11,7 +11,7 @@ import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferMe
 import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { state, mealsState, mealsHooks } from './state.ts';
 import { readOnly } from './access.ts';
 import { loadWeek } from './data.ts';

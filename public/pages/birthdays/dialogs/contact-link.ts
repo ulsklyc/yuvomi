@@ -14,7 +14,7 @@ import { readOnly } from '../common.ts';
 import { loadData } from '../data.ts';
 import { renderList } from '../views/list.ts';
 import type { Birthday } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 
 /**

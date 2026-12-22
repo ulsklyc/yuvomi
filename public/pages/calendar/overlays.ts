@@ -6,9 +6,9 @@
 import { openModal as openSharedModal } from '/components/modal.js';
 import { t, getLocale, formatTime } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { initials } from '/utils/initials.js';
-import { shiftTypeLabel } from '/utils/shift-label.js';
-import { hourOffset } from '/utils/time-grid.js';
+import { initials } from '/utils/initials.ts';
+import { shiftTypeLabel } from '/utils/shift-label.ts';
+import { hourOffset } from '/utils/time-grid.ts';
 import { getReadableTextColor } from '/utils/color.ts';
 import { shiftTimeText, dateText } from '/utils/date-format.ts';
 import { state } from './state.ts';

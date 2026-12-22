@@ -10,7 +10,7 @@ import { isGone } from '/utils/friendly-error.ts';
 import { errorText, stillShown } from './common.ts';
 import { loadFolders, loadDocuments, loadMetaOptions } from './data.ts';
 import { renderDmsHeaderBtn, renderAll } from './views/frame.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 type ModalContext = ReturnType<typeof captureModalContext>;
 

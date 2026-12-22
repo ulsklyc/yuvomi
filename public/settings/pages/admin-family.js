@@ -6,12 +6,12 @@ import {
 } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { esc, REQUIRED_MARK } from '/utils/html.ts';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { prefersInkText } from '/utils/contrast.ts';
 import { USER_COLORS, USER_COLOR_DEFAULT } from '/utils/color.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { sortMembers } from '/utils/member-order.ts';
-import { makeSortable } from '/utils/sortable.js';
+import { makeSortable } from '/utils/sortable.ts';
 import { vibrate } from '/utils/ux.js';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';

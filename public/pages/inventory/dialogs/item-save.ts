@@ -12,7 +12,7 @@ import { amountFieldError } from '/utils/amount-field.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import type { bindDocumentAttachField } from '/components/document-attach.js';
 import { draw } from '/utils/lit-draw.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { inventoryState } from '../state.ts';
 import { readOnly, itemCurrency, categoryTracksOdometer, locationOptions } from '../common.ts';
 import { loadItems, loadLocations } from '../data.ts';

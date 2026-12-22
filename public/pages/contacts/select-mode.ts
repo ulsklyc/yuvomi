@@ -7,7 +7,7 @@ import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { setSelectionBulk } from '/utils/master-detail.ts';
 import type { BulkAction } from '/utils/bulk-pill.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { pageToolsMenuHtml } from '/utils/popover-menu.ts';
 import { html, nothing } from 'lit-html';
 import { foreign } from '/utils/lit-draw.ts';

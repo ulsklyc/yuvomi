@@ -1,6 +1,6 @@
 /**
  * Modul: Uebergabe des Starts (Critique R18, "fuenf serielle Startabrufe")
- * Zweck: public/utils/start-handoff.js als Programm, dazu die Verdrahtung im
+ * Zweck: public/utils/start-handoff.ts als Programm, dazu die Verdrahtung im
  *        Router. Gemessen am gedrosselten Telefon liefen `/version`,
  *        `/auth/me`, `/preferences`, `/version`, `/modules` strikt
  *        nacheinander, bevor die Uebersicht ihre Daten anfragte. Was davon
@@ -15,7 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createStartHandoff } from '../public/utils/start-handoff.js';
+import { createStartHandoff } from '../public/utils/start-handoff.ts';
 import { isPrecachedSource } from './dist-build.js';
 import { overviewBuildSource, healthSource } from './page-files.js';
 
@@ -30,7 +30,8 @@ function setup(me) {
     },
     dispatchExpired: () => { seen.expired += 1; },
   });
-  return { handoff, seen };
+  // Der Vertrag laesst die Antwort von auth offen (unknown); die Faelle hier kennen ihre Form.
+  return { handoff, seen, auth: /** @type {any} */ (handoff.auth) };
 }
 
 const expired = () => Object.assign(new Error('Sitzung abgelaufen.'), { status: 401 });
@@ -73,23 +74,23 @@ test('a network error is no session end', async () => {
 
 test('the answer is handed out once; afterwards the guard asks for itself', async () => {
   let n = 0;
-  const { handoff, seen } = setup(async () => ({ user: { id: (n += 1) } }));
+  const { handoff, seen, auth } = setup(async () => ({ user: { id: (n += 1) } }));
   handoff.askSession();
 
-  assert.equal((await handoff.auth.me()).user.id, 1);
-  assert.equal((await handoff.auth.me()).user.id, 2);
+  assert.equal((await auth.me()).user.id, 1);
+  assert.equal((await auth.me()).user.id, 2);
   assert.deepEqual(seen.calls, [{ quietExpiry: true }, null], 'die zweite Frage ist ein gewoehnliches auth.me()');
 });
 
 test('what the first navigation did not collect expires with it', async () => {
   let n = 0;
-  const { handoff } = setup(async () => ({ user: { id: (n += 1) } }));
+  const { handoff, auth } = setup(async () => ({ user: { id: (n += 1) } }));
   handoff.askSession();
   handoff.holdVersion({ version: '1.0.0' });
   handoff.expireStart();
 
   assert.equal(handoff.takeVersion(), null);
-  assert.equal((await handoff.auth.me()).user.id, 2, 'eine spaetere Anmeldung bekommt keine fruehere Sitzung');
+  assert.equal((await auth.me()).user.id, 2, 'eine spaetere Anmeldung bekommt keine fruehere Sitzung');
 });
 
 test('without an early question the guard asks as before', async () => {
@@ -99,8 +100,8 @@ test('without an early question the guard asks as before', async () => {
 });
 
 test('the other auth methods pass through untouched', () => {
-  const { handoff } = setup(async () => ({}));
-  assert.equal(handoff.auth.logout(), 'logout');
+  const { auth } = setup(async () => ({}));
+  assert.equal(auth.logout(), 'logout');
 });
 
 test('version: only the full answer of a signed-in start is reused, and only once', () => {
@@ -201,5 +202,5 @@ test('health takes the preferences of the start instead of asking again', () => 
 
 test('the handoff module ships with the shell', () => {
   // Seit dem Build: die Liste schreibt Vite (dist/sw.js), das Modul liegt in einem precachten Chunk.
-  assert.ok(isPrecachedSource('/utils/start-handoff.js'), '/utils/start-handoff.js liegt in keinem precachten Chunk');
+  assert.ok(isPrecachedSource('/utils/start-handoff.ts'), '/utils/start-handoff.ts liegt in keinem precachten Chunk');
 });

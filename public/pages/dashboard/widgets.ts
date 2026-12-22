@@ -1,8 +1,8 @@
 import { moduleAccess, canSeeWidget, canUseFasting } from '/permissions.js';
 import { t } from '/i18n.js';
 import { isSoloHousehold } from '/utils/household.ts';
-import { getExtensionWidgetMeta, isExtensionWidget } from '/utils/extension-widgets.js';
-import { widgetDisplayLabel } from '/utils/extension-i18n.js';
+import { getExtensionWidgetMeta, isExtensionWidget } from '/utils/extension-widgets.ts';
+import { widgetDisplayLabel } from '/utils/extension-i18n.ts';
 import { MODULE_ICON } from '/nav-icons.js';
 import { isModuleDisabled } from '/shell/modules.ts';
 

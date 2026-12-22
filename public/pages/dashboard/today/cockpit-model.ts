@@ -1,4 +1,4 @@
-import { todaySheetContext, speakingSourceIds, collectSourceRows, composeTodaySheet, codaAllowed } from '/utils/today-sheet.js';
+import { todaySheetContext, speakingSourceIds, collectSourceRows, composeTodaySheet, codaAllowed } from '/utils/today-sheet.ts';
 import { t, formatTime } from '/i18n.js';
 import { relativeDateLabel } from '/utils/day-label.ts';
 import { html, nothing } from 'lit-html';

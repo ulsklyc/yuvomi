@@ -6,31 +6,31 @@
 
 import { api, auth, isAbortError } from '/api.js';
 import { canAccessNavModule, navModuleAccess, setExtensionNavMap } from '/permissions.js';
-import { setExtensionModules, selectThirdPartyModuleList } from '/utils/extension-widgets.js';
-import { initExtensionI18n, moduleDisplayLabel, reloadExtensionLocales } from '/utils/extension-i18n.js';
+import { setExtensionModules, selectThirdPartyModuleList } from '/utils/extension-widgets.ts';
+import { initExtensionI18n, moduleDisplayLabel, reloadExtensionLocales } from '/utils/extension-i18n.ts';
 import { clearApiCache, onServiceWorkerUpdate, UPDATE_RELOAD_DELAY_MS } from '/sw-register.js';
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { initI18n, getLocale, t, formatTime, setWeekStart } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { esc } from '/utils/html.ts';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { emptyHintEl, emptyStateEl } from '/utils/empty-state.ts';
 import { wireScrollFade, wireCollapsingHeader, watchNavCapsuleHeight, bindNavMinimize } from '/utils/ux.js';
-import { glideSidebar } from '/utils/sidebar-glide.js';
-import { TOAST_SURFACES } from '/utils/toast-surface.js';
+import { glideSidebar } from '/utils/sidebar-glide.ts';
+import { TOAST_SURFACES } from '/utils/toast-surface.ts';
 import { inertOutside } from '/utils/background-inert.ts';
-import { showToast, endModuleFeedback, feedbackScope } from '/utils/toast-show.js';
+import { showToast, endModuleFeedback, feedbackScope } from '/utils/toast-show.ts';
 import { followNavLink, wireNavLinks } from '/shell/nav-links.ts';
 import * as shellNavigation from '/shell/navigation.ts';
 import * as shellModules from '/shell/modules.ts';
 import * as shellTheme from '/shell/theme.ts';
-import { unknownPathDetour, publicPathDetour, detourPaths } from '/utils/unknown-route.js';
+import { unknownPathDetour, publicPathDetour, detourPaths } from '/utils/unknown-route.ts';
 import { createNavigate, prefetchPathOf, focusMainAfterNavigation, unlessAborted, isCurrentAddress } from '/utils/router-navigate.ts';
 import { pageMountTarget } from '/utils/page-mount.ts';
 import { unhandledErrorSentence } from '/utils/friendly-error.ts';
 import { BULK_PILL_LAYER, clearBulkPill } from '/utils/bulk-pill.ts';
 import { dismissFilterPopovers } from '/utils/filter-sheet.ts';
-import { watchToastPlacement } from '/utils/toast-placement.js';
+import { watchToastPlacement } from '/utils/toast-placement.ts';
 import { COMPOSITION_MODES } from '/utils/page-layout.ts';
 import { applyModuleColorOverrides } from '/utils/module-color-overrides.ts';
 import { init as initReminders, stop as stopReminders } from '/reminders.js';
@@ -40,7 +40,7 @@ import { setDisplayTimeZone, zonedDateKey } from '/shared/timezone.ts';
 import { rememberZonePrefs, forgetZonePrefs, noteZoneDecision } from '/utils/household-zone-hint.ts';
 import { isKitchenRoute, getLastKitchenRoute } from '/utils/kitchen-tabs.ts';
 import { ensurePopoverApi } from '/utils/popover-support.ts';
-import { swapPage, swapTheme } from '/utils/view-transition.js';
+import { swapPage, swapTheme } from '/utils/view-transition.ts';
 import { moduleAccentToken, moduleAccentVar } from '/utils/module-accent.ts';
 import { brandMarkSvg } from '/utils/brand-mark.ts';
 import { getLastHealthRoute, HEALTH_ROUTES } from '/utils/health-tabs.ts';
@@ -52,15 +52,15 @@ import {
   readRecent, rememberRecent, visibleRecent, forgetAllRecent, RECENT_MAX,
 } from '/utils/search-sections.ts';
 import { buildHelpRows } from '/utils/help.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
 import { wirePaletteCombobox } from '/utils/palette-combobox.ts';
 import { triggerPageFab, syncFabName, fabActionLabel } from '/utils/fab.ts';
 import { hasLeaveGuard, mayLeave } from '/utils/leave-guard.ts';
 import { createUpdateFlow, isUserBusy } from '/utils/app-update.ts';
-import { createStartHandoff } from '/utils/start-handoff.js';
-import { showSessionUnreachable, showPageUnreachable, isUnreachableFailure } from '/utils/session-unreachable.js';
+import { createStartHandoff } from '/utils/start-handoff.ts';
+import { showSessionUnreachable, showPageUnreachable, isUnreachableFailure } from '/utils/session-unreachable.ts';
 import { createOfflineSession } from '/utils/offline-session.ts';
-import { wireSheetDrag } from '/utils/sheet-drag.js';
+import { wireSheetDrag } from '/utils/sheet-drag.ts';
 import {
   handleBackNavigation, closeAllOverlays, consumeOverlayMarker,
   pushOverlay, dropOverlay, whenHistorySettled, historyStepPending, hasOpenOverlay,
@@ -69,9 +69,9 @@ import {
   applyNavBadges, setNavBadge, resetNavBadges, navBadgeRoutes,
   moduleCountsFrom, navBadgeCountsFrom,
 } from '/utils/nav-badges.ts';
-import { isNewerVersion, displayVersion, releasesNewForMe, pendingUpdateFor, changelogReleasesToShow } from '/utils/version.js';
-import { setMaxUploadBytes } from '/utils/upload-limit.js';
-import { syncWallMode, onWallActiveChange, isWallActive } from '/utils/wall-mode.js';
+import { isNewerVersion, displayVersion, releasesNewForMe, pendingUpdateFor, changelogReleasesToShow } from '/utils/version.ts';
+import { setMaxUploadBytes } from '/utils/upload-limit.ts';
+import { syncWallMode, onWallActiveChange, isWallActive } from '/utils/wall-mode.ts';
 import {
   rememberScrollPosition,
   scrollPositionFor,
@@ -87,7 +87,7 @@ import { openModal, confirmModal, closeModal, bindModalsToPage, leaveModalRoute 
 import { createDisplaySettingsSync } from '/utils/display-settings-sync.ts';
 import { armScreensaver, disarmScreensaver } from '/components/photo-screensaver.js';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
-import { placeSidebarNavItems, splitPinnedNavItems } from '/utils/sidebar-pinned.js';
+import { placeSidebarNavItems, splitPinnedNavItems } from '/utils/sidebar-pinned.ts';
 import { prefersInkText } from '/utils/contrast.ts';
 import { handleMasterDetailPopstate } from '/utils/master-detail.ts';
 import '/components/datepicker.js';

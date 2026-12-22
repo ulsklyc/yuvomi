@@ -20,7 +20,7 @@ import { reloadMonth, findEntry } from './data.ts';
 import { collapseEntryThenRedraw, redrawEntries } from './views/ledger.ts';
 import { recurringChoiceModal, deleteEntrySeries } from './dialogs/series.ts';
 import type { BudgetEntry } from './types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Eintrag löschen

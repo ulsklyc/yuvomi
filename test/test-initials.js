@@ -3,7 +3,7 @@
  *
  * Drei Zusagen:
  *
- * 1. DIE REGEL als Tabelle am Helfer `public/utils/initials.js`.
+ * 1. DIE REGEL als Tabelle am Helfer `public/utils/initials.ts`.
  * 2. ES GIBT NUR DIESEN EINEN. Der Guard liest jede JS-Datei unter `public/`
  *    und wird rot, wenn dort wieder eine eigene Initialen-Regel steht - an
  *    ihrer DEFINITION (eine Funktion oder Variable dieses Namens) und an ihrer
@@ -15,7 +15,7 @@
  *    richtig schrieb (김민수 -> 민수) - ein Aufrufer, der eine eigene Regel
  *    behielte oder zurueckbekaeme, schriebe 김.
  *
- * Laeuft mit dem Browser-Loader. `/utils/initials.js` ist dort KEIN Stub, die
+ * Laeuft mit dem Browser-Loader. `/utils/initials.ts` ist dort KEIN Stub, die
  * Seiten laden also den echten Helfer; `/components/user-multi-select.js` ist
  * einer, darum wird die Komponente hier ueber ihren Dateipfad geladen.
  */
@@ -35,7 +35,7 @@ installMiniDom();
 
 const {
   initials, compactInitials, graphemes, resolveInitials, setInitialsRoster, clearInitialsRoster,
-} = await import('../public/utils/initials.js');
+} = await import('../public/utils/initials.ts');
 
 const PUBLIC = new URL('../public/', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel, PUBLIC), 'utf8');
@@ -288,7 +288,7 @@ test('der Detektor sieht jede der frueheren Kopien, am Namen und an der Form', (
 
 test('der Detektor laesst den Aufruf des Helfers durch', () => {
   for (const ok of [
-    "import { initials } from '/utils/initials.js';",
+    "import { initials } from '/utils/initials.ts';",
     "const text = fits ? initials(u.display_name) : compactInitials(u.display_name);",
     "const memberInitials = initials(m.display_name, '?');",
     "swatchLabel: initials(u.display_name),",
@@ -315,13 +315,13 @@ test('unter public/ steht keine eigene Initialen-Regel mehr', () => {
 
   const found = [];
   for (const rel of files) {
-    if (rel === 'utils/initials.js') continue;
+    if (rel === 'utils/initials.ts') continue;
     for (const hit of findLocalRules(read(rel))) {
       if (NOT_A_PERSON[rel] === hit.why) continue;
       found.push(`${rel}:${hit.line} ${hit.why}: ${hit.text.replace(/\s+/g, ' ')}`);
     }
   }
-  assert.deepEqual(found, [], 'Initialen kommen aus /utils/initials.js - siehe den Kopf jener Datei');
+  assert.deepEqual(found, [], 'Initialen kommen aus /utils/initials.ts - siehe den Kopf jener Datei');
 
   // Die Ausnahme darf nicht veralten: gibt es die Form dort nicht mehr, faellt sie weg.
   for (const [rel, why] of Object.entries(NOT_A_PERSON)) {

@@ -15,7 +15,7 @@ import { addDays, getRangeForView } from './dates.ts';
 import { UP_NEXT_DAYS, scheduleEnabled, wasteEnabled } from './filters-model.ts';
 import { filterTasksForCalendar } from './day-items.ts';
 import { scheduleCrossesMidnight } from './overlays.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // API

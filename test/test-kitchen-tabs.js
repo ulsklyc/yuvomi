@@ -531,7 +531,7 @@ test('Kueche mobil: die Leiste passt bei 375px in allen vier Tabs ohne Scrollen 
 // --------------------------------------------------------
 test('Kueche D1: die Auswahl wechselt erst mit dem Inhalt - nicht beim Tipp, und dann ohne Gleiten', () => {
   const kitchen = readSrc('../public/utils/kitchen-tabs.ts');
-  const subTabs = readSrc('../public/utils/sub-tabs.js');
+  const subTabs = readSrc('../public/utils/sub-tabs.ts');
   assert.match(kitchen, /markOnNavigate: false,\s*onChange: onTabChosen,/, 'die Kuechen-Leiste markiert den Reiter weiter beim Tipp');
   const chosen = kitchen.slice(kitchen.indexOf('function onTabChosen('), kitchen.indexOf('export function renderKitchenTabsBar('));
   assert.doesNotMatch(chosen.replace(/\/\/.*$/gm, ''), /placeIndicator|applyBadges|_activeRoute =/, 'der Tipp bewegt Kapsel oder Zahlen vor dem Inhalt');

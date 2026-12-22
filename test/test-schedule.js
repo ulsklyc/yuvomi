@@ -1367,7 +1367,7 @@ test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten 
 });
 
 test('R22 D6: das Raster steht beim Oeffnen auf der laufenden Stunde, der Morgen beginnt mit der ersten Schicht', async () => {
-  const { alignedHourScroll } = await import('../public/utils/time-grid.js');
+  const { alignedHourScroll } = await import('../public/utils/time-grid.ts');
   const h = 56;
   assert.equal(alignedHourScroll({ hour: 15, hourHeight: h, max: 24 * h, visible: 13 * h }), 7 * h, 'Kalender-Regel: morgens ab 07:00');
   assert.equal(alignedHourScroll({ hour: 15, hourHeight: h, max: 24 * h, visible: 13 * h, morning: 6 }), 6 * h, 'eine Fruehschicht um 06:00 steht ganz da');
@@ -1386,7 +1386,7 @@ test('R22 D6: das Raster steht beim Oeffnen auf der laufenden Stunde, der Morgen
 // wie im Schichtplan. Und ein Block, der um 00:00 beginnt (Fortsetzung von
 // gestern), setzt den Morgen nicht.
 test('R24 S7b: scrollGridToNow rechnet ohne die verdeckte Tab-Leiste, der Morgen ab dem ersten Block', async () => {
-  const { scrollGridToNow } = await import('../public/utils/time-grid.js');
+  const { scrollGridToNow } = await import('../public/utils/time-grid.ts');
   const HOUR = 56;
   const prevGcs = globalThis.getComputedStyle;
   const run = ({ hour, covered, blocks = [] }) => {
@@ -2965,7 +2965,7 @@ test('R21: der erste Reiter heisst Uebersicht, und ein ausgeblendeter Reiter ist
     assert.equal(loc.schedule.overview, loc.health.tabs.overview, `${file}: der erste Reiter heisst wie die Uebersicht der Gesundheit`);
   }
   // Der versteckte Reiter und der Titel nur im Baum: test-schedule-page.js.
-  const tablist = readFileSync(new URL('../public/utils/tablist.js', import.meta.url), 'utf8');
+  const tablist = readFileSync(new URL('../public/utils/tablist.ts', import.meta.url), 'utf8');
   assert.match(tablist, /const buttons = \(\) => \[\.\.\.container\.querySelectorAll\('\[data-tab-id\]'\)\]\.filter\(\(b\) => !b\.hidden\);/,
     'ein ausgeblendeter Reiter ist kein Ziel der Pfeiltasten');
 });
@@ -2994,7 +2994,7 @@ test('R21 S7: Segment in Inhaltsbreite, Nebenabschnitte ohne Eintrag als ruhige 
 test('R22 D5: das Kuerzel doppelt den Namen nicht, und kein Ort schreibt das Etikett selbst', async () => {
   // Das Etikett auf den Reitern des Schichtplans misst test-schedule-page.js;
   // hier bleiben die anderen Orte, die Schichten nennen.
-  for (const file of ['pages/calendar/', 'pages/dashboard/', 'utils/today-sheet.js']) {
+  for (const file of ['pages/calendar/', 'pages/dashboard/', 'utils/today-sheet.ts']) {
     const src = file === 'pages/dashboard/' ? pageSource('dashboard') : file === 'pages/calendar/' ? pageSource('calendar') : readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /short_code\}? ?(?:\+ ' · ' \+|· \$\{)/, `${file}: das Etikett kommt aus shiftTypeLabel()`);
   }

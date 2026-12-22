@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import {
   openModal as openSharedModal,
   closeModal,

@@ -12,7 +12,7 @@ import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { healthHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { reportError } from '../reload.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Der Fehlerkoerper, den api.js im catch wirft (Envelope aus status/data). */
 interface ApiErrorLike {

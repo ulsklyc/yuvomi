@@ -7,7 +7,7 @@
 import { clearApiCache } from '/sw-register.js';
 import { setPermissions, clearPermissions } from '/permissions.js';
 import { setHouseholdSize, setOtherReaders, clearHouseholdSize } from '/utils/household.ts';
-import { setInitialsRoster, clearInitialsRoster } from '/utils/initials.js';
+import { setInitialsRoster, clearInitialsRoster } from '/utils/initials.ts';
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
 import { forgetParkedSteps } from '/utils/pantry-outbox.ts';
 import { t } from '/i18n.js';

@@ -4,7 +4,7 @@
 
 import { flushRowFill } from '/utils/row-fill.ts';
 import { stagger, collapseOut, expandIn, durationToken, drawIconsInSightOrder } from '/utils/ux.js';
-import { maybeShowSwipeHint } from '/utils/swipe-row.js';
+import { maybeShowSwipeHint } from '/utils/swipe-row.ts';
 import { flipSnapshot, flipPlay } from '/utils/flip.ts';
 import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';

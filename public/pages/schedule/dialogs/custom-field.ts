@@ -13,7 +13,7 @@ import { scheduleErrorMessage } from '../errors.ts';
 import { formData } from '../form-values.ts';
 import { formField } from '../form-fields.ts';
 import type { CustomField } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // Eigenes, kleines Modal statt eines vierten Zweigs in saveCreatedSchedule():
 // die Registrierung eines Feldes ist ein Ein-Feld-Formular ohne Beruehrung mit

@@ -5,7 +5,7 @@
 
 import { closeModal, refocusAfterRender, isOwnModalOpen } from '/components/modal.js';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { isCurrentOwner, state } from './state.ts';
 import type { ApiErrorLike, ModalContext, PageOwner } from './types.ts';
 import { reload } from './data.ts';

@@ -3,7 +3,7 @@ import { t } from '/i18n.js';
 import { getReadableTextColor } from '/utils/color.ts';
 import { relativeDateLabel } from '/utils/day-label.ts';
 import { daysFromTodayText } from '/utils/date-format.ts';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { countdownPhrase, countdownRank } from '/utils/countdown.ts';
 import { dateAndCount, fillMore, fillRows, listMoreLine, listRowCap, listTotal, tileSpan } from '../tile-grid.ts';
 import { widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';

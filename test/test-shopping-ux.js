@@ -2471,7 +2471,7 @@ test('R20: die Kapseln der Sammel-Pille haben am Finger eine 48px-Trefferflaeche
 // sieht, und die Zeichen kommen in Sicht-Reihenfolge.
 // --------------------------------------------------------------------------
 
-const { expandSwipeReveals, deferredRevealHtml, wireSwipeRows, maybeShowSwipeHint } = await import('../public/utils/swipe-row.js');
+const { expandSwipeReveals, deferredRevealHtml, wireSwipeRows, maybeShowSwipeHint } = await import('../public/utils/swipe-row.ts');
 
 test('R22 D22: Mehr-Menue und Aufdeck-Flaechen einer Einkaufszeile entstehen erst bei Bedarf', () => {
   resetShoppingState();

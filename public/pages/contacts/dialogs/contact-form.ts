@@ -12,7 +12,7 @@ import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { wireBirthDateField } from '/utils/birth-date.ts';
 import { composeDisplayName, splitDisplayName } from '/shared/contact-name.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
 import { html } from 'lit-html';
 import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';

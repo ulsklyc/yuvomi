@@ -604,7 +604,7 @@ test('wall-mode: syncWallMode ruft den Hook nur bei Uebergaengen, isWallActive m
   global.localStorage = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) };
   global.window = { yuvomi: {} };
 
-  const { syncWallMode, onWallActiveChange, isWallActive, setWallModeEnabled } = await import('../public/utils/wall-mode.js');
+  const { syncWallMode, onWallActiveChange, isWallActive, setWallModeEnabled } = await import('../public/utils/wall-mode.ts');
   const calls = [];
   onWallActiveChange((v) => calls.push(v));
 

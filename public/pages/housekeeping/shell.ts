@@ -8,7 +8,7 @@ import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { createPageFab, setPageFabAction } from '/utils/fab.ts';
-import { wireTablist } from '/utils/tablist.js';
+import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { wireScrollFade } from '/utils/ux.js';
 import { swapContent } from '/utils/content-swap.ts';

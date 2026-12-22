@@ -12,7 +12,7 @@ import { isImeComposing } from '/utils/ux.js';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { state, subsState, pageOwner, isCurrentOwner } from '../state.ts';
 import { SUBSCRIPTION_COLOR_DEFAULT, categoryLabel, dialogBody, paymentMethodLabel, readOnly } from '../common.ts';
 import { reload } from '../data.ts';

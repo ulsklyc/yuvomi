@@ -32,7 +32,7 @@ import { t } from '/i18n.js';
 import { openModal, closeModal } from '/components/modal.js';
 import { durationToken } from '/utils/ux.js';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR, safeHexColor } from '/utils/color.ts';
-import { initials, sharedSurname } from '/utils/initials.js';
+import { initials, sharedSurname } from '/utils/initials.ts';
 
 type FilterLabels = {
   /** Sichtbarer Blatt-Titel und `title`-Tooltip, z.B. t('common.filters'). */

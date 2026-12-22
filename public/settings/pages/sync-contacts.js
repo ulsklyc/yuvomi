@@ -20,7 +20,7 @@ import { withBusy } from '/utils/ux.js';
 import { formRowHtml, formRowsHtml } from '/utils/form-row.ts';
 
 /** Das Pflichtzeichen hinter einem Etikett - Markup, kein Text (aria-hidden). */
-import { renderSkeletonList } from '/utils/skeleton.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, errorSentenceWithDetail } from '/utils/friendly-error.ts';
 

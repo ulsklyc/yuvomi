@@ -12,7 +12,7 @@ import { dateText, dateRangeText } from '/utils/date-format.ts';
 import { openModal, closeModal, captureModalContext, beginModalOpen, confirmOverModal, btnLoading, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { deleteOrAlreadyGone, isSelectedTypeGone, reportError } from '../data.ts';
 import { fetchFailureSentence, lastFailureSentence, sourceHealthBadgeInfo } from '../views/sources.ts';
 import { reloadAndRender } from '../page-mode.ts';

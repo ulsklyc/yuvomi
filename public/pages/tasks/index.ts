@@ -17,7 +17,7 @@ import { wirePageSearch } from '/utils/page-search.ts';
 import '/components/category-manager.js';
 import '/components/tag-manager.js';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
-import { normalizeTagList } from '/utils/task-fields.js';
+import { normalizeTagList } from '/utils/task-fields.ts';
 import { openTaskDetail } from '/components/task-detail.js';
 import { taskState, taskHooks, state, SHOW_FUTURE_KEY } from './state.ts';
 import { readOnly, actingAsDisplay } from './access.ts';

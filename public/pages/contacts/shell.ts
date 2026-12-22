@@ -5,7 +5,7 @@
 import type { Markup } from '/utils/lit-draw.ts';
 import { wireScrollFade } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { renderSkeletonList } from '/utils/skeleton.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.ts';
 import { splitViewDetailHtml } from '/utils/master-detail.ts';

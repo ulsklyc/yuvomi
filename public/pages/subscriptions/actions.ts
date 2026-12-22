@@ -11,7 +11,7 @@ import { dateText } from '/utils/date-format.ts';
 import { collapseRow } from '/utils/list-motion.ts';
 import { isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { state, subsState, pageOwner, isCurrentOwner, pendingDeletes } from './state.ts';
 import type { ApiErrorLike, Subscription } from './types.ts';
 import { readOnly } from './common.ts';

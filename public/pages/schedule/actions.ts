@@ -22,7 +22,7 @@ import { openPatternEditModal } from './dialogs/pattern.ts';
 import { openScheduleCreateModal } from './dialogs/create.ts';
 import { openOverrideEditModal, openExtraGroupEditModal } from './dialogs/occurrence-edit.ts';
 import { navigateToView, activateView } from './views/shell.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // Jede `data-action` dieser Seite, die NICHT schreibt (reine Navigation/
 // Ansicht). Eine Positivliste, damit eine spaeter ergaenzte Schreib-Aktion

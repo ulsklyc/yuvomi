@@ -29,7 +29,7 @@
  *        Node-Kontext läuft, entscheidet auch, was es selbst importiert. Beide
  *        Fassungen sind an derselben Stelle gescheitert - ein Guard kann die
  *        Absicht nicht lesen, nur die Schreibweise. Der Hinweis bleibt als
- *        Hinweis: /rrule-ui.js, /utils/html.js, /utils/shopping-categories.js
+ *        Hinweis: /rrule-ui.js, /utils/html.js, /utils/shopping-categories.ts
  *        und /components/user-multi-select.js sind Kandidaten, deren Stub
  *        entbehrlich sein könnte - zu prüfen einzeln und mit laufender Suite,
  *        nicht per Regel.

@@ -1017,8 +1017,11 @@ test('R22 D3: ein Termin aus der Uebersicht oeffnet sein Blatt ueber ihr, die an
   const unnamed = buildTodayProgram({ todayMeals: /** @type {OverviewMeal[]} */ (/** @type {unknown} */ (bare)), upcomingEvents: [], urgentTasks: [] }, { includeTasks: false, includeCalendar: false });
   assert.equal((Array.isArray(unnamed) ? unnamed : unnamed.rows).find((r) => r.kind === 'meal')?.route, '/meals', 'ohne Id das Modul');
 
-  const { TODAY_SHEET_SOURCES } = await import('../public/utils/today-sheet.js');
-  const ctx = { todayKey: '2026-10-23', tomorrowKey: '2026-10-24', nowTime: '09:00', existing: [] };
+  const { TODAY_SHEET_SOURCES } = await import('../public/utils/today-sheet.ts');
+  const ctx = {
+    todayKey: '2026-10-23', tomorrowKey: '2026-10-24', nowTime: '09:00', existing: [],
+    isAdmin: false, viewer: null, moduleOff: () => false, canSeeWidget: () => true, widgetShown: () => false,
+  };
   const doses = /** @type {(typeof TODAY_SHEET_SOURCES)[number]} */ (TODAY_SHEET_SOURCES.find((s) => s.id === 'doses')).collect({ health: { dosesTotal: 1, dosesTaken: 0, nextDose: { name: 'Eisen', time: '08:00' } } }, ctx);
   assert.equal(doses[0].route, '/health/meds', 'die Dosis fuehrt in den Bereich, in dem eingenommen wird');
   const birthdays = /** @type {(typeof TODAY_SHEET_SOURCES)[number]} */ (TODAY_SHEET_SOURCES.find((s) => s.id === 'birthdays')).collect({ birthdays: [{ id: 4, name: 'Oma', days_until: 0 }] }, ctx);

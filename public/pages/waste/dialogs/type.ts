@@ -12,7 +12,7 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { TYPE_PRESETS, WASTE_TYPE_COLORS } from '../constants.ts';
 import { deleteOrAlreadyGone, reportError } from '../data.ts';
 import { reloadAndRender } from '../page-mode.ts';

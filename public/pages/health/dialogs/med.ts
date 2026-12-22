@@ -22,7 +22,7 @@ import { defaultVisibility, ownerField, readOnly } from '../access.ts';
 import { WEEKDAY_KEYS, WEEKDAY_LABEL_KEYS, meds } from '../views/meds-model.ts';
 import { reportError } from '../reload.ts';
 import { advancedSectionTemplate } from '../ui-parts.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Medikament-Modal (Anlegen/Bearbeiten inkl. Einnahmeplan)

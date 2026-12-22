@@ -7,7 +7,7 @@
 import { esc } from '/utils/html.ts';
 import { t } from '/i18n.js';
 import { getReadableTextColor, safeHexColor } from '/utils/color.ts';
-import { initials, compactInitials, sharedSurname } from '/utils/initials.js';
+import { initials, compactInitials, sharedSurname } from '/utils/initials.ts';
 
 // Der Rand von `.avatar-stack__item` (user-multi-select.css). Er steht hier
 // als Zahl, weil die Scheibe ihre Groesse und Schrift ohnehin inline in px

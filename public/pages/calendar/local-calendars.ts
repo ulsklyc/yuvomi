@@ -22,7 +22,7 @@ import { sameColor } from './constants.ts';
 import { loadLocalCalendars } from './data.ts';
 import type { ApiErrorLike } from './series-scope.ts';
 import { navigate } from '/shell/navigation.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { localCalendarDisplayName } from './filters-model.ts';
 
 /** The answer of the calendar sheet: the name and the colour the user chose. */

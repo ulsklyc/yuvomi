@@ -12,7 +12,7 @@ import { toggleRowHtml, type ToggleRowOptions } from '/components/toggle-row.ts'
 import { attrsHtml, type AttrValue } from '/utils/html-attrs.ts';
 import { formRowHtml } from '/utils/form-row.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Anything `appendContent()` writes into a container: a node, or a value that becomes text. */
 type ContentValue = Node | string | number | boolean | null | undefined;

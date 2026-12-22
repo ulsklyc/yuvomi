@@ -1,7 +1,7 @@
 import { errorSentence } from '/utils/friendly-error.ts';
 import { openAvailabilityModal } from '/components/availability-modal.ts';
 import { navigate } from '/shell/navigation.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { wireTodayMore, wireTodayOverdue } from './today/cockpit-model.ts';
 import { wireTodayTimeline } from './today/timeline.ts';
 import type { DashboardRefresh, DashboardUser } from './widgets.ts';

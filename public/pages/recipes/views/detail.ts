@@ -8,7 +8,7 @@ import { elementsOf, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
 import { externalHref } from '/utils/html.ts';
-import { categoryLabel } from '/utils/shopping-categories.js';
+import { categoryLabel } from '/utils/shopping-categories.ts';
 import { mayTransferRecipeToShopping } from '/utils/kitchen-transfer.ts';
 import { normalizeRecipeMealTypes } from '/shared/recipe-meal-types.ts';
 import { scaleQuantityText } from '/utils/scale-quantity.ts';

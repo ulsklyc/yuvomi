@@ -34,7 +34,7 @@ import { cycleTrendsMarkup } from './cycle-trends.ts';
 import { cycleCalendarMarkup } from './cycle-calendar.ts';
 import { cycleBubbleMarkup, cyclePregnancyMarkup, cycleRingLegendMarkup, cycleRingMarkup, cycleStatsMarkup } from './cycle-bubble.ts';
 import { cycleFooterMarkup, cycleHistoryMarkup } from './cycle-history.ts';
-import { feedbackScope, showToast } from '/utils/toast-show.js';
+import { feedbackScope, showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
 
 export function maybeMountCycle(activeRoute: string) {

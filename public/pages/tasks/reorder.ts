@@ -5,10 +5,10 @@
 import { api } from '/api.js';
 import { vibrate } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { makeSortable } from '/utils/sortable.js';
+import { makeSortable } from '/utils/sortable.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { taskState, state } from './state.ts';
 import { reloadIfTaskGone, canReorderTasks } from './common.ts';
 import { loadTasks } from './data.ts';

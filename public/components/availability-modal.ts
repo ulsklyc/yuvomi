@@ -8,7 +8,7 @@ import { esc } from '/utils/html.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { openModal, closeModal, captureModalContext } from '/components/modal.js';
 import { nowFields, wallTimeToInstantMs } from '/shared/timezone.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 export interface AvailabilityRow {
   user_id?: number;

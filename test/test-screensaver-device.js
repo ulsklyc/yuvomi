@@ -669,7 +669,7 @@ test('night hours: across midnight and within one day, on the household clock', 
 
 test('the wall dims in the hours chosen on this device (#2234)', async () => {
   await page();
-  const { isWallNight } = await import('../public/utils/wall-mode.js');
+  const { isWallNight } = await import('../public/utils/wall-mode.ts');
   const at = new Date(Date.parse('2026-10-08T14:30:00Z')); // 20:00 in Kolkata
   setZone('Asia/Kolkata');
   try {

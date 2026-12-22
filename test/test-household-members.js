@@ -360,7 +360,7 @@ test('access_scope: /auth/me and the login answer name a guest a split_guest', a
 
 // --------------------------------------------------------------------------
 // initialsRoster: die Namen, aus denen der Client gleiche Initialen aufloest
-// (#1464, public/utils/initials.js)
+// (#1464, public/utils/initials.ts)
 // --------------------------------------------------------------------------
 
 test('initialsRoster: /auth/me and the login answer name every account, also a deactivated one, but no display - and nothing to a guest', async () => {

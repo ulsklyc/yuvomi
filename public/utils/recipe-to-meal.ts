@@ -10,7 +10,7 @@
  * mitziehen.
  */
 
-import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
+import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 
 type RecipeIngredientInput = {
   name: string;

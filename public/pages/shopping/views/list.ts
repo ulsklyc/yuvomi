@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
+import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.ts';
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.ts';
 import { shopState, shopHooks, state } from '../state.ts';
 import { listSections } from '../model.ts';

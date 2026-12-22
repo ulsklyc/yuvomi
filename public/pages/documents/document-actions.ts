@@ -22,7 +22,7 @@ import { reportError } from './errors.ts';
 import { applyFilters } from './filters.ts';
 import { renderAll } from './views/frame.ts';
 import type { FamilyDocument } from './types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // Overflow-Menü einer Dokumentkarte/-zeile: Sekundäraktionen aus der Aktionszeile
 // (bearbeiten, archivieren, an DMS senden, löschen) — hält die Zeile auf zwei

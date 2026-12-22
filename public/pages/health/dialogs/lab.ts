@@ -20,7 +20,7 @@ import type { LabReportRow, LabResultRow } from '../types.ts';
 import { flagIndicatorMarkup, labs } from '../views/labs-model.ts';
 import { disclaimerMarkup } from '../ui-parts.ts';
 import { reportError } from '../reload.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Befund-Modal (Kopf-Felder + Analyt-Editor)

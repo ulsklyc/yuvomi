@@ -4,7 +4,7 @@ import { t } from '/i18n.js';
 import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.ts';
 import { sortMembers } from '/utils/member-order.ts';
 import { dateText } from '/utils/date-format.ts';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { todayKey as householdToday, addLocalDays } from '/shared/date.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
 import { nextRewardGoal } from '/utils/reward-goal.ts';

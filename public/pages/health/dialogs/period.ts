@@ -17,7 +17,7 @@ import { readOnly } from '../access.ts';
 import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
 import type { CyclePeriodRow } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // Sichtbarkeit für ein Zyklus-Event vorauswählen: bestehender Wert gewinnt,
 // sonst greift die persönliche Default-Preference aus den Cycle-Settings,

@@ -371,7 +371,7 @@ test('auth.updateUser holt danach /auth/me, damit othersCanRead in derselben Sit
 // ECHTEN Helfer: was `initials()` nach dem Aufruf liefert.
 
 test('auth.me, login und verifyTwoFactor reichen initialsRoster an den Initialen-Helfer; logout nimmt ihn zurueck', async () => {
-  const { initials, clearInitialsRoster } = await import('../public/utils/initials.js');
+  const { initials, clearInitialsRoster } = await import('../public/utils/initials.ts');
   for (const [name, run] of [
     ['me', () => auth.me()],
     ['login', () => auth.login('linda', 'pw')],
@@ -402,7 +402,7 @@ test('auth.me, login und verifyTwoFactor reichen initialsRoster an den Initialen
 });
 
 test('auth.updateProfile holt danach /auth/me: der eigene neue Name steht sofort im Haushalt', async () => {
-  const { initials, clearInitialsRoster } = await import('../public/utils/initials.js');
+  const { initials, clearInitialsRoster } = await import('../public/utils/initials.ts');
   setup();
   clearInitialsRoster();
   const calls = [];

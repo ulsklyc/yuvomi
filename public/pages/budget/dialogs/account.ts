@@ -21,7 +21,7 @@ import { formatAmount } from '../format.ts';
 import { showBudgetError, BUDGET_SAVE_FAILED } from '../refusals.ts';
 import { reloadMonth, loadAccounts, deleteEmptyAccountWithUndo } from '../data.ts';
 import type { BudgetAccount } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Der Kontoauszug eines Kontos (Drilldown-Filter in der Buchungsliste). Kommt

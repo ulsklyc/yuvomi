@@ -5226,7 +5226,7 @@ test('Termin-Dialog: jede Klasse im Markup hat eine Regel in einem Blatt, das /c
 // utils/week-strip.js, dieselbe Packung wie die Uebersichtskachel), mit
 // offenem Ende, wo der Termin ueber die Zeile hinauslaeuft.
 // --------------------------------------------------------
-const { packLanes } = await import('../public/utils/week-strip.js');
+const { packLanes } = await import('../public/utils/week-strip.ts');
 const bandDays = (from, n = 7) => Array.from({ length: n }, (_, i) => {
   const d = new Date(`${from}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + i);

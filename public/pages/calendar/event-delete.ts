@@ -17,7 +17,7 @@ import { mayChangeEvent } from './constants.ts';
 import { reloadCalendarRangeAfterDelete } from './data.ts';
 import { confirmLocalWholeSeriesDelete, deleteUnlessGone, hostedHere, notifyAwayChanged, occurrenceErrorMessage, recurringScopeChoice } from './series-scope.ts';
 import type { ApiErrorLike } from './series-scope.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** An event as the delete paths read it: a series occurrence carries its recurrence id, a birthday its kind. */
 type DeletableEvent = CalendarEvent & { recurrence_id?: string | null; birthday_event_kind?: string };

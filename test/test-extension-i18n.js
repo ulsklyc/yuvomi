@@ -22,7 +22,7 @@ import {
   widgetDisplayLabel,
   optionFieldLabel,
   reloadExtensionLocales,
-} from '../public/utils/extension-i18n.js';
+} from '../public/utils/extension-i18n.ts';
 import { readFileSync } from 'node:fs';
 
 test.after(() => {

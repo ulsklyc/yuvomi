@@ -20,7 +20,7 @@ import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
 import { cycleVisibilityFor } from './period.ts';
 import type { CycleDayLogRow } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
 
 // --------------------------------------------------------

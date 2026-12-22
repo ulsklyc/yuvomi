@@ -45,7 +45,7 @@
  */
 
 import { vibrate, durationToken, easingToken } from '/utils/ux.js';
-import { SWIPE_THRESHOLD, SWIPE_MAX_VERT } from '/utils/swipe-row.js';
+import { SWIPE_THRESHOLD, SWIPE_MAX_VERT } from '/utils/swipe-row.ts';
 
 type PeriodSwipeOptions = { rtl?: boolean };
 type GhostBox = { top: string; left: string; width: string; height: string };

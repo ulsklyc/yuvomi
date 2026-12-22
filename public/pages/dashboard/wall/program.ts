@@ -2,7 +2,7 @@ import { t } from '/i18n.js';
 import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.ts';
 import { compareMembers } from '/utils/member-order.ts';
 import { html, nothing } from 'lit-html';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { isSoloHousehold } from '/utils/household.ts';
 import { moduleIconHTML } from '/nav-icons.js';
 import { WALL_ROW_CAP, WALL_WHO_CAP } from '../clock.ts';

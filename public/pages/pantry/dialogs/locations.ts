@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { openModal as openSharedModal, beginModalOpen, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { locationLabel } from '/utils/pantry-locations.ts';
 import { pantryHooks } from '../state.ts';
 import { readOnly } from '../common.ts';

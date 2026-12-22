@@ -11,7 +11,7 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { todayKey } from '/shared/date.ts';
 import { openModal, closeModal, captureModalContext, confirmModal, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { state } from '../state.ts';
 import { dialogBody, typeById } from '../common.ts';
 import { deleteOrAlreadyGone, reportError } from '../data.ts';

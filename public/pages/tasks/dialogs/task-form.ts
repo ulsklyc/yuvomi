@@ -15,7 +15,7 @@ import { withChosenPeople } from '/utils/people-picker.ts';
 import { renderDocumentAttachField } from '/components/document-attach.js';
 import { isSoloHousehold, hidesPrivacyControls } from '/utils/household.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
-import { PRIORITIES, STATUSES, FALLBACK_CATEGORY } from '/utils/task-fields.js';
+import { PRIORITIES, STATUSES, FALLBACK_CATEGORY } from '/utils/task-fields.ts';
 import { state } from '../state.ts';
 import type { Task, TaskUser } from '../types.ts';
 import { catLabel } from '../common.ts';

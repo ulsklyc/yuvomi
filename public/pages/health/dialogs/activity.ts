@@ -21,7 +21,7 @@ import { formRowsTemplate, formRowTemplate, formCompositeTemplate, type FormComp
 import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
 import type { ActivityRow } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Was der Dialog von aussen bekommt: der Rueckweg nach dem Speichern. */
 interface OpenActivityOptions {

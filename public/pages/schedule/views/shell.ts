@@ -11,7 +11,7 @@ import { swapPeriod, wirePeriodArrowKeys } from '/utils/period-stepper.ts';
 import { swapContent } from '/utils/content-swap.ts';
 import { setPageFabAction } from '/utils/fab.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
-import { wireTablist } from '/utils/tablist.js';
+import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { scheduleRouteForView } from '/utils/schedule-tabs.ts';
 import { scheduleMod, scheduleHooks } from '../state.ts';

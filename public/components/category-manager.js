@@ -57,7 +57,7 @@
 import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
 import { esc } from '/utils/html.ts';
-import { makeSortable, isDragActive } from '/utils/sortable.js';
+import { makeSortable, isDragActive } from '/utils/sortable.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';

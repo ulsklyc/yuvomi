@@ -4,7 +4,7 @@
  */
 
 import { wirePageSearch } from '/utils/page-search.ts';
-import { wireTablist } from '/utils/tablist.js';
+import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { findPageFab } from '/utils/fab.ts';
 import { state, splitState } from './state.ts';

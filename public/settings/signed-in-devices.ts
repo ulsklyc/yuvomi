@@ -14,7 +14,7 @@ import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { clockText, dateTimeText } from '/utils/date-format.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { esc } from '/utils/html.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 type SignedInDevice = { id: number; name: string; platform: string; last_used_at: string | null; current?: boolean };
 

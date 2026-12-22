@@ -23,7 +23,7 @@ import { canEditFor, readOnly } from '../access.ts';
 import { allLogsInRange, allSchedules, findLogForDose, meds } from './meds-model.ts';
 import { overview } from './overview-model.ts';
 import { reportError } from '../reload.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 export function dueTodayMarkup() {
   const today = todayKey();

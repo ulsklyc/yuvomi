@@ -8,7 +8,7 @@ import { dateRangeText } from '/utils/date-format.ts';
 import { html } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { renderSkeletonList } from '/utils/skeleton.js';
+import { renderSkeletonList } from '/utils/skeleton.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { redrawList } from '/utils/list-motion.ts';
 import { errorSentence } from '/utils/friendly-error.ts';

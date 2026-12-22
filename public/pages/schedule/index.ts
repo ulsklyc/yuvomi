@@ -6,7 +6,7 @@ import { todayKey } from '/shared/date.ts';
 import { createPageFab } from '/utils/fab.ts';
 import { mountLoadError } from '/utils/empty-state.ts';
 import { wireScrollFade } from '/utils/ux.js';
-import { wireTablist } from '/utils/tablist.js';
+import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { scheduleViewFromPath, scheduleRouteForView } from '/utils/schedule-tabs.ts';
 import { scheduleMod, scheduleHooks } from './state.ts';

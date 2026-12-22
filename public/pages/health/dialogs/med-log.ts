@@ -14,7 +14,7 @@ import { readOnly } from '../access.ts';
 import { findMedLog } from '../views/meds-model.ts';
 import { deleteRowWithUndo } from '../undo-delete.ts';
 import { reportError } from '../reload.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Einen Dosis-Eintrag korrigieren oder zurücknehmen (#701).

@@ -9,7 +9,7 @@ import { draw } from '/utils/lit-draw.ts';
 import { wireMarkdownToolbar } from '/utils/markdown-toolbar.ts';
 import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
 import { bindDocumentAttachField } from '/components/document-attach.js';
-import { normalizeTagList } from '/utils/task-fields.js';
+import { normalizeTagList } from '/utils/task-fields.ts';
 import { deleteTaskWithUndo } from '/components/task-detail.js';
 import { taskState, state } from '../state.ts';
 import type { Task, TaskUser } from '../types.ts';

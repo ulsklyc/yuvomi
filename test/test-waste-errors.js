@@ -629,7 +629,7 @@ for (const [name, err, satz] of [
 
 test('Import-Vorschau: eine Datei ueber der Grenze geht gar nicht erst an den Server, der Satz nennt die Grenze', async () => {
   zustand();
-  const { maxUploadBytes, maxUploadMb } = await import('../public/utils/upload-limit.js');
+  const { maxUploadBytes, maxUploadMb } = await import('../public/utils/upload-limit.ts');
   const d = await assistent(null, { '#wiz-file': { files: [datei(maxUploadBytes() + 1)] } });
   const { calls } = await mit({ post: async () => { throw new Error('darf nicht senden'); } }, () => d.klick('#wiz-preview'));
   assert.deepEqual(calls, []);

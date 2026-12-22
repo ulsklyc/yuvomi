@@ -40,13 +40,13 @@ import { rowActionEl } from '/utils/row-action.ts';
 import { renderMarkdownLight } from '/utils/html.ts';
 import { splitKeepingLineEndings } from '/shared/markdown-checklist.ts';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { splitMentions, applyMention } from '/shared/mentions.ts';
 import { refresh as refreshReminders } from '/reminders.js';
 import { parseRemindAtAsUtc } from '/utils/reminder-offset.ts';
 import { isNavModuleReadOnly, navModuleAccess } from '/permissions.js';
 import { isSoloHousehold } from '/utils/household.ts';
-import { clearTaskDue, ownRemindAts } from '/utils/task-due.js';
+import { clearTaskDue, ownRemindAts } from '/utils/task-due.ts';
 import { pathAccess } from '/utils/module-access.ts';
 import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.ts';
 import { zonedDateKey } from '/shared/timezone.ts';
@@ -55,7 +55,7 @@ import {
   FALLBACK_CATEGORY, PRIORITY_LABELS, STATUS_LABELS, statusLabel,
   isArchived, canEditTaskDefinition, catLabel, normalizeTagList,
   docMime, docHref, docIcon, formatDueDate, seriesDoneText, repeatsElsewhere,
-} from '/utils/task-fields.js';
+} from '/utils/task-fields.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 
 // --------------------------------------------------------

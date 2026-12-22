@@ -2,7 +2,7 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { safeHexColor, getReadableTextColor } from '/utils/color.ts';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';

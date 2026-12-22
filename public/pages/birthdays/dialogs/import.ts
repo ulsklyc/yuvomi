@@ -16,7 +16,7 @@ import { readOnly, dialogBody } from '../common.ts';
 import { loadData } from '../data.ts';
 import { renderList } from '../views/list.ts';
 import type { ImportCandidate, ImportCandidates } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 export function importCandidateRowHtml(c: ImportCandidate) {
   if (c.already_imported) {

@@ -10,7 +10,7 @@ import { vibrate, acknowledgeCheck, scheduleUndoableDelete, offerUndo } from '/u
 import { collapseRow } from '/utils/list-motion.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { state, housekeepingHooks, housekeepingState } from './state.ts';
 import { TASK_ROW } from './common.ts';
 import { readOnly } from './access.ts';

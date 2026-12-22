@@ -9,11 +9,11 @@ import { closeModal, askOverModal, reportFieldError, reportFieldErrors, refocusA
 import { t, isDateInputValid, parseTimeInput } from '/i18n.js';
 import { isEndBeforeStart } from '/shared/date.ts';
 import { calendarOccurrenceMutationTarget, canOverrideCalendarOccurrence, canEditCalendarOccurrence, followingMeansWholeSeries, isLocalRecurringSeries, requestCalendarOccurrenceMutation, requiresWholeSeriesConfirmation, shiftEndForStart, shiftSeriesStart } from '/utils/recurrence-scope.ts';
-import { eventIconName } from '/utils/event-icon.js';
+import { eventIconName } from '/utils/event-icon.ts';
 import { refresh as refreshReminders } from '/reminders.js';
 import { naiveUtc } from '/utils/reminder-offset.ts';
 import { getSelectedUserIds } from '/components/user-multi-select.js';
-import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
+import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.ts';
 import { isGone } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { calHooks, state } from './state.ts';
@@ -26,7 +26,7 @@ import type { CalendarReminder, ReminderEvent } from './reminders.ts';
 import { populateLocalCalendarSelect, syncLocalCalendarUploadHint } from './sync-targets.ts';
 import { calendarSaveErrorMessage, confirmCalendarOverrideOrphans, confirmLocalWholeSeriesEdit, eventFormChanged, eventGone, hostedHere, notifyAwayChanged, recurringScopeChoice, reloadEventsAfterGone, seriesEndConflict } from './series-scope.ts';
 import type { ApiErrorLike, AttachmentState, RecurringScope } from './series-scope.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** The save button back to its label, for another try. */
 function releaseSaveButton(saveBtn: HTMLButtonElement, mode: 'create' | 'edit') {

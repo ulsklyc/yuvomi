@@ -22,7 +22,7 @@ import { defaultNutritionVisibility, nutrition } from '../views/nutrition-model.
 import { commitPendingDelete, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
 import { reportError, restoreOrReload } from '../reload.ts';
 import type { NutritionEntryRow } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Eine Eintragszeile, wie der Dialog ihre Naehrwert-Spalten liest (NUTRIENTS keyed). */
 type NutritionEntry = NutritionEntryRow & Record<string, unknown>;

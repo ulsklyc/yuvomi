@@ -28,7 +28,7 @@ import { pushOverlay, dropOverlay } from '/utils/overlay-history.ts';
 import { durationToken } from '/utils/ux.js';
 import { detailPaneHeaderEl } from '/utils/master-detail.ts';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
-import { initials } from '/utils/initials.js';
+import { initials } from '/utils/initials.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 
 // Ab dieser Breite ist ein Popover am Auslöser die bessere Präsentation: Der

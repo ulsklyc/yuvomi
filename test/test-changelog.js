@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import changelogRouter, { buildRouter, __test } from '../server/routes/changelog.js';
-import { compareVersions, isNewerVersion, displayVersion, releasesNewForMe, changelogReleasesToShow } from '../public/utils/version.js';
+import { compareVersions, isNewerVersion, displayVersion, releasesNewForMe, changelogReleasesToShow } from '../public/utils/version.ts';
 
 test('parseReleaseBody keeps release sections and removes GitHub noise', () => {
   const sections = __test.parseReleaseBody(`
@@ -993,7 +993,7 @@ test('der Rubrik-Guard erkennt eine doppelte Rubrik im selben Block', () => {
 // "Aenderungen" erschien fuer jedes Mitglied - handeln kann nur, wer den
 // Server betreibt.
 test('pendingUpdateFor: der Update-Hinweis gilt nur fuer Admins', async () => {
-  const { pendingUpdateFor } = await import('../public/utils/version.js');
+  const { pendingUpdateFor } = await import('../public/utils/version.ts');
   const base = { latest: '2.80.0', current: '2.77.2', seen: '' };
   assert.equal(pendingUpdateFor({ ...base, isAdmin: true }), '2.80.0');
   assert.equal(pendingUpdateFor({ ...base, isAdmin: false }), '', 'ein Mitglied ohne Adminrolle sieht den Punkt');

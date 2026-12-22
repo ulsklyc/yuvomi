@@ -548,7 +548,7 @@ const STUBS = {
         : String(value ?? '')
     );
   `,
-  '/utils/sortable.js': `
+  '/utils/sortable.ts': `
     // Suiten, die pruefen wollen, WORAUF eine Seite das Ziehen ueberhaupt
     // einhaengt, setzen globalThis.__sortableCalls auf ein Array und bekommen
     // je Aufruf das Element und die Optionen - dasselbe Muster wie __apiStub in
@@ -610,7 +610,7 @@ const STUBS = {
     // setzen globalThis.__sharedSurname auf die echte Funktion; sonst keiner.
     export const sharedSurname = (...args) => globalThis.__sharedSurname?.(...args) ?? '';
   `,
-  '/utils/shopping-categories.js': `
+  '/utils/shopping-categories.ts': `
     export const DEFAULT_CATEGORY_NAME = 'Sonstiges';
     // __categoryLabel: ein Test sieht so, dass die Seite den Namen hierher reicht (test-shopping-page.js).
     export const categoryLabel = (category) => globalThis.__categoryLabel?.(category) ?? category?.name ?? String(category ?? '');
@@ -646,8 +646,8 @@ const STUBS = {
   // showToast ist ein Modul (utils/toast-show.js), keine Shell-Funktion; die
   // Suiten pruefen Rueckmeldungen aber am window.yuvomi.showToast-Stub. Der
   // Rest des Moduls bleibt echt (test:toast-show laedt es relativ, ungestubbt).
-  '/utils/toast-show.js': `
-    export * from '${new URL('../public/utils/toast-show.js', import.meta.url).href}';
+  '/utils/toast-show.ts': `
+    export * from '${new URL('../public/utils/toast-show.ts', import.meta.url).href}';
     export const showToast = (...args) => globalThis.window?.yuvomi?.showToast?.(...args);
   `,
   // pdf.js (gevendort) liest im Browser Worker, Canvas und Netz. Ein Test, der

@@ -16,7 +16,7 @@ import { shiftFields } from '../form-fields.ts';
 import { shiftTypeFieldsEditor } from '../views/shift-types.ts';
 import { wireEditorActions, wireShiftTypeFieldSortables, collectShiftTypeFields } from './editor.ts';
 import type { ShiftType } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Bearbeiten einer Schichtart: DERSELBE Dialog wie das Anlegen (Entscheidung

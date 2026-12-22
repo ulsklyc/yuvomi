@@ -25,7 +25,7 @@ import { birthdayAdvancedTopics, birthdayPreviewHtml } from './form-parts.ts';
 import { openBirthdayReadModal } from './read.ts';
 import { CONTACT_CHOICE_REFUSALS, mayLinkContacts, contactLinkFieldHtml, fillContactLinkOptions } from './contact-link.ts';
 import type { Birthday, BirthdayModalOptions, ReminderFields } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Der Koerper, den der Editor an POST und PUT /birthdays schickt; die Erinnerung kommt mit Object.assign dazu. */
 interface BirthdayBody {

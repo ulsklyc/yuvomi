@@ -19,7 +19,7 @@ import { chosenFactor, recipesMod } from '../state.ts';
 import { reportError } from '../errors.ts';
 import type { DialogHandle } from '/components/modal.js';
 import type { Recipe } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Zutaten → Einkaufsliste

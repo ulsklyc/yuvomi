@@ -28,7 +28,7 @@ const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../pu
 
 import { pageSource } from './page-files.js';
 import { markupOf, litDocument } from './lit-markup.js';
-const { initials } = /** @type {{ initials: (name: string, fallback: string) => string }} */ (await import('../public/utils/initials.js'));
+const { initials } = /** @type {{ initials: (name: string, fallback: string) => string }} */ (await import('../public/utils/initials.ts'));
 
 /**
  * Runs `fn` with lit-html's document: the card draws its picture with lit (a fragment).

@@ -20,7 +20,7 @@ import { vitals } from '../vitals-state.ts';
 import { reportError } from '../reload.ts';
 import type { VitalRow } from '../types.ts';
 import type { VitalMetric } from '../format.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** Was der Dialog von aussen bekommt: der Bestand und die Rueckwege. */
 export interface OpenVitalOptions {

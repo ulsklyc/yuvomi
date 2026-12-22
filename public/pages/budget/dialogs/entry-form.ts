@@ -14,7 +14,7 @@ import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { amountAttrs } from '/utils/amount-attrs.ts';
 import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.js';
 import { isImeComposing } from '/utils/ux.js';
-import { wireTablist } from '/utils/tablist.js';
+import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
@@ -43,7 +43,7 @@ import { recurringChoiceModal, occurrenceSeriesBody, anchorSeriesBody } from './
 import { deleteEntry } from '../entry-actions.ts';
 import { optionalAttr } from '../attrs.ts';
 import { saveLoanFromPanel } from './loan-save.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * Hinweis unter "Erst nach Bestaetigung buchen" (#2534): an einer Serie wartet

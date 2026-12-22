@@ -8,7 +8,7 @@ import { refreshKitchenBadges } from '/utils/kitchen-tabs.ts';
 import { scaledIngredients } from '/utils/scale-quantity.ts';
 import { mayWritePath } from '/utils/module-access.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { DOSE_RETRY_WINDOW_MS, randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.ts';
 import { mayTakeFromPantry } from './access.ts';
 import { chosenFactor, recipesMod } from './state.ts';

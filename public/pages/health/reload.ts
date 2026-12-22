@@ -6,7 +6,7 @@
 import { closeModal, refocusAfterRender } from '/components/modal.js';
 import { errorSentence, isGone } from '/utils/friendly-error.ts';
 import { loadCareGrants } from './access.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /**
  * EIN WEG FUER DIE FEHLER-TOASTS DER SEITE (#1909).

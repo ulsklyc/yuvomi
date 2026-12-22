@@ -16,7 +16,7 @@
  * Fehlt hier einer, wirft createNavigate() beim Erzeugen: der Helfer veraltet
  * laut, nicht still.
  */
-import { unknownPathDetour, publicPathDetour, detourPaths } from '../public/utils/unknown-route.js';
+import { unknownPathDetour, publicPathDetour, detourPaths } from '../public/utils/unknown-route.ts';
 import { createNavigate, unlessAborted } from '../public/utils/router-navigate.ts';
 
 /** Routen wie in der Tabelle des Routers: Pfad, Anmeldepflicht, Modul. */

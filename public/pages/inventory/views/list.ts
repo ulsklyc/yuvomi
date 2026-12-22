@@ -19,7 +19,7 @@ import { scheduleUndoableDelete } from '/utils/ux.js';
 import { redrawList, collapseRow } from '/utils/list-motion.ts';
 import { whenHistorySettled } from '/utils/overlay-history.ts';
 import { setNavBadge } from '/utils/nav-badges.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import { state, inventoryState, inventoryHooks, pendingItemDeletes } from '../state.ts';
 import { readOnly, itemCategoryLabel, categoryLabel, mayChangeItem, statusLabel } from '../common.ts';
 import { loadItems } from '../data.ts';

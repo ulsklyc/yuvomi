@@ -891,7 +891,7 @@ export function scanRowCheckbox(src) {
  * `indicator`). Die Bausteine selbst (sub-tabs.js, tablist.js, der Indikator)
  * zaehlen nicht. Kanon: utils/segment-indicator.js.
  */
-const SEGMENT_KIT = new Set(['public/utils/sub-tabs.js', 'public/utils/tablist.js', 'public/utils/segment-indicator.ts']);
+const SEGMENT_KIT = new Set(['public/utils/sub-tabs.ts', 'public/utils/tablist.ts', 'public/utils/segment-indicator.ts']);
 const SEGMENT_CLASS = /(?:^|\s)(?:segmented|sub-tabs-bar|group-toggle|documents-view-toggle)(?=\s|$)/;
 export function scanSegmentIndicator(src, file = '') {
   if (SEGMENT_KIT.has(file)) return [];
@@ -971,7 +971,7 @@ export function scanSearchWidth(css, classes) {
  * utils/sheet-drag.js.
  */
 export function scanSheetDrag(src, file = '') {
-  if (file === 'public/utils/sheet-drag.js') return [];
+  if (file === 'public/utils/sheet-drag.ts') return [];
   const found = [];
   const re = /\b(\w*(?:[Ss]heet|[Pp]anel))\.addEventListener\(\s*['"](touch(?:start|move|end|cancel))['"]/g;
   let m;
@@ -1645,7 +1645,7 @@ test('Scanner: segment-indicator zaehlt Leisten minus Anschluesse und laesst die
     renderSubTabs(container, { semantics: 'nav', tabs, indicator: { key: 'health' } });
     import { attachSegmentIndicator } from '/utils/segment-indicator.ts';`;
   assert.deepEqual(scanSegmentIndicator(good, 'public/pages/x.js'), []);
-  assert.deepEqual(scanSegmentIndicator(bad, 'public/utils/sub-tabs.js'), [], 'der Baustein selbst zaehlt nicht');
+  assert.deepEqual(scanSegmentIndicator(bad, 'public/utils/sub-tabs.ts'), [], 'der Baustein selbst zaehlt nicht');
 });
 
 test('Scanner: search-width faengt Modulbreiten der Kopfsuche, nicht Aussehen und nicht Suchen ausserhalb des Kopfes', () => {
@@ -1868,7 +1868,7 @@ test('Scanner: sheet-drag faengt Touch-Gesten an Blatt und Tafel ausserhalb des 
     panel.addEventListener('touchstart', (e) => {}, { passive: true });
     sheet.addEventListener("touchend", (e) => {});`;
   assert.equal(scanSheetDrag(bad, 'public/router.js').length, 2);
-  assert.deepEqual(scanSheetDrag(bad, 'public/utils/sheet-drag.js'), [], 'der Helfer selbst zaehlt nicht');
+  assert.deepEqual(scanSheetDrag(bad, 'public/utils/sheet-drag.ts'), [], 'der Helfer selbst zaehlt nicht');
   assert.deepEqual(scanSheetDrag(`rows.addEventListener('touchstart', f);\n// panel.addEventListener('touchmove', g)`, 'public/pages/x.js'), []);
 });
 
@@ -2136,7 +2136,7 @@ const PENDING = {
     'public/pages/health/views/fasting.ts': 1,
     'public/settings/pages/admin-api.js': 1,
     'public/settings/pages/personal-calendar-subscriptions.js': 1,
-    'public/utils/ingredient-row.js': 1,
+    'public/utils/ingredient-row.ts': 1,
   },
   'search-field': {},
   'list-rows': {
@@ -2637,7 +2637,7 @@ test('N3: der Ziehplatz ist ein leerer Schlitz, das Ziehbild deckend, die Kurve 
   const ghost = layout.find((r) => r.selector.trim() === '.sortable-ghost' && !r.at.length);
   assert.match(ghost.body, /opacity:\s*1\b/);
   assert.ok(layout.some((r) => r.selector.trim() === '.sortable-ghost > *' && /visibility:\s*hidden/.test(r.body)), 'der Inhalt des Platzes ist unsichtbar');
-  const sortable = readFileSync(join(PUBLIC, 'utils/sortable.js'), 'utf8');
+  const sortable = readFileSync(join(PUBLIC, 'utils/sortable.ts'), 'utf8');
   // onStart takes the event since Phase 3, P2 (rendererOwned records where the row was picked up).
   assert.match(sortable, /onStart\([^)]*\) \{\s*liftDragImage\(\);/, 'die Inline-0.8 von SortableJS wird zurueckgenommen');
   assert.match(sortable, /clone\.style\.opacity = ''/);

@@ -4,7 +4,7 @@
 
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
-import { wireTablist } from '/utils/tablist.js';
+import { wireTablist } from '/utils/tablist.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
@@ -27,7 +27,7 @@ import { openBudgetModal } from '../dialogs/entry-form.ts';
 import { openLoanReport } from '../dialogs/loan-report.ts';
 import { optionalAttr } from '../attrs.ts';
 import type { BudgetEntry, BudgetLoan, LoanPayment } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 type TargetEvent = Event & { target: any; currentTarget: any };
 

@@ -16,7 +16,7 @@ import type { CalendarEvent } from './state.ts';
 import { localDate } from './dates.ts';
 import { AGENDA_SELECTED_ROW } from './day-items.ts';
 import { reloadCalendarEventsOnly } from './data.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 /** The part of an API error these helpers read: the HTTP status and the reason the server gives. */
 export interface ApiErrorLike {

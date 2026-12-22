@@ -7,7 +7,7 @@
  * die tote Adresse verlaesst die History, und ein Hinweis sagt es einmal.
  *
  * router.js ist browser-gekoppelt und nicht importierbar. Die Entscheidung und
- * ihre Wirkung stehen deshalb in `public/utils/unknown-route.js` und laufen
+ * ihre Wirkung stehen deshalb in `public/utils/unknown-route.ts` und laufen
  * hier als Programm. Seit #1640 laeuft auch `navigate()` selbst, seit #1657
  * als importiertes Modul (public/utils/router-navigate.ts): der Helfer
  * test/router-navigate-harness.js gibt ihm aufzeichnende Stellvertreter, und
@@ -23,7 +23,7 @@ import { readFileSync } from 'node:fs';
 import { createNavigateHarness, HARNESS_ROUTES } from './router-navigate-harness.js';
 import { appSources } from './app-sources.js';
 
-const load = () => import('../public/utils/unknown-route.js');
+const load = () => import('../public/utils/unknown-route.ts');
 // navigate() steht seit #1657 in einem eigenen Modul. Der Verdrahtungsteil liest
 // BEIDE Dateien als einen Text: "genau ein Aufrufer" und "Hinweis genau einmal"
 // gelten ueber den Router samt Modul, nicht nur ueber die Datei, die uebrig blieb.
@@ -443,7 +443,7 @@ test('ein Seitenabbruch traegt einen festen Grund statt einer neuen Ausnahme mit
   // Wer die alte Seite noch haelt, haelt nur ihre leere Huelle.
   assert.match(router, /const oldPages = \[\.\.\.content\.children\];[\s\S]{0,200}?content\.replaceChildren\(pageWrapper\);[\s\S]{0,1600}?content\.scrollTop = 0;\s*for \(const old of oldPages\) old\.replaceChildren\(\);/,
     'die alte Seite bleibt als ganzer Baum haengen');
-  const vt = readFileSync(new URL('../public/utils/view-transition.js', import.meta.url), 'utf8');
+  const vt = readFileSync(new URL('../public/utils/view-transition.ts', import.meta.url), 'utf8');
   assert.match(vt, /oldToolbar\.style\.viewTransitionName = '';\s*oldToolbar = null;/, 'der Tausch-Rueckruf haelt den alten Kopf (und mit ihm den alten Baum)');
   // Einkauf: dass die Zieh-Instanzen mit der Seite gehen, misst test:shopping-page am Abbruch.
   for (const [file, destroy] of [['pages/tasks/index.ts', /signal\?\.addEventListener\('abort', \(\) => \{ destroyTaskSortables\(\); destroyKanbanSortables\(\); \}/]]) {

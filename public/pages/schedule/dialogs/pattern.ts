@@ -17,7 +17,7 @@ import { formField, patternFields } from '../form-fields.ts';
 import { patternDaysEditorHtml, updateCycleDayHeadersFor, dayRowFieldsHtml } from '../views/patterns.ts';
 import { wireEditorActions, syncPatternDayGroups, collectPatternDays } from './editor.ts';
 import type { SchedulePattern } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 type PatternForm = HTMLFormElement & { elements: HTMLFormControlsCollection & { is_active: HTMLInputElement } };
 

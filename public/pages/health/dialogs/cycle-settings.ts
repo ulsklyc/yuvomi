@@ -19,7 +19,7 @@ import { cycle } from '../views/cycle-model.ts';
 import type { CycleSettingsValues } from '../views/cycle-model.ts';
 import { readOnly } from '../access.ts';
 import { reportError } from '../reload.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Einstellungs-Modal (persönliche Vorhersage-Parameter)

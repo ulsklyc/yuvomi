@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { draw, foreign, ElementAttributes, type Markup } from '/utils/lit-draw.ts';
 import { safeUrl } from '/utils/safe-url.ts';
 import { previewKind } from '/utils/document-preview.ts';
-import { fileShareSupport } from '/utils/web-share.js';
+import { fileShareSupport } from '/utils/web-share.ts';
 import { rowActionHtml } from '/utils/row-action.ts';
 import { hidesPrivacyControls } from '/utils/household.ts';
 import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.ts';
@@ -24,7 +24,7 @@ import { renderPdfPages } from './viewer-pdf.ts';
 import { expiryViewerMarkup, subjectMetaMarkup } from '../views/card.ts';
 import { filteredDocuments } from '../views/list.ts';
 import type { FamilyDocument } from '../types.ts';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 
 // --------------------------------------------------------
 // Document Viewer

@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { showToast } from '/utils/toast-show.js';
+import { showToast } from '/utils/toast-show.ts';
 import {
   closeModal,
   refocusAfterRender,
@@ -14,7 +14,7 @@ import {
 } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { getSelectedUserIds } from '/components/user-multi-select.js';
-import { maxUploadBytes } from '/utils/upload-limit.js';
+import { maxUploadBytes } from '/utils/upload-limit.ts';
 import { isGone } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { docState, state } from '../state.ts';
