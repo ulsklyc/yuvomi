@@ -2615,6 +2615,11 @@ test('a group whose bookings add up past 2^63 still answers with its balances', 
   const cols = db.prepare("SELECT name FROM pragma_table_info('expenses') WHERE name <> 'id'").all().map((/** @type {any} */ c) => c.name).join(', ');
   db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
     INSERT INTO expenses (${cols}) SELECT ${cols} FROM expenses, n WHERE id = ?`).run(copies, one.body.data.id);
+  // Each copy with the share of the first: the shares add up past the range as well.
+  const splitCols = db.prepare("SELECT name FROM pragma_table_info('expense_splits') WHERE name NOT IN ('id', 'expense_id')").all().map((/** @type {any} */ c) => c.name).join(', ');
+  db.prepare(`INSERT INTO expense_splits (expense_id, ${splitCols})
+    SELECT e.id, ${splitCols.split(', ').map((/** @type {string} */ name) => `s.${name}`).join(', ')} FROM expenses e JOIN expense_splits s ON s.expense_id = @first
+    WHERE e.group_id = @groupId AND e.id <> @first`).run({ first: one.body.data.id, groupId });
 
   const balances = await call('GET', `/groups/${groupId}/balances`, { actor: OWNER_A });
   assert.equal(balances.status, 200, JSON.stringify(balances.body));
@@ -2624,6 +2629,9 @@ test('a group whose bookings add up past 2^63 still answers with its balances', 
   assert.equal(net.get(OWNER), -net.get(MEM));
   assert.equal(balances.body.data.simplified_debts.length, 1);
   assert.equal(balances.body.data.category_totals.length, 1);
+  const totals = new Map(balances.body.data.member_totals.map((/** @type {any} */ t) => [t.user_id, t]));
+  assert.ok(Math.abs(totals.get(OWNER).paid_minor - expected) < expected / 1e12, String(totals.get(OWNER).paid_minor));
+  assert.ok(Math.abs(totals.get(MEM).share_minor - expected) < expected / 1e12, String(totals.get(MEM).share_minor));
   const dashboard = await call('GET', '/dashboard', { actor: OWNER_A });
   assert.equal(dashboard.status, 200, JSON.stringify(dashboard.body));
   db.prepare('DELETE FROM expense_groups WHERE id = ?').run(groupId);

@@ -452,6 +452,15 @@ test('a category named like a built-in property does not break the metadata', as
   assert.ok(Object.hasOwn(meta.body.data.subcategories, 'constructor'));
   assert.deepEqual(meta.body.data.subcategories.constructor, []);
 
+  // `__proto__` is no own key of a plain object, however often it is assigned.
+  db.prepare("INSERT INTO budget_categories (key, name, type, sort_order) VALUES ('__proto__', 'Proto', 'expense', 91)").run();
+  db.prepare("INSERT INTO budget_subcategories (category_key, key, name, sort_order) VALUES ('__proto__', 'crane', 'Crane', 1)").run();
+  meta = await call('GET', '/meta');
+  assert.equal(meta.status, 200, JSON.stringify(meta.body));
+  assert.deepEqual(Object.getOwnPropertyDescriptor(meta.body.data.subcategories, '__proto__')?.value?.map((/** @type {any} */ s) => s.name), ['Crane']);
+  db.prepare("DELETE FROM budget_subcategories WHERE category_key = '__proto__'").run();
+  db.prepare("DELETE FROM budget_categories WHERE key = '__proto__'").run();
+
   // A new one gets a key that no plain object carries already.
   db.prepare("DELETE FROM budget_categories WHERE key = 'constructor'").run();
   const fresh = await newCategory('Constructor');

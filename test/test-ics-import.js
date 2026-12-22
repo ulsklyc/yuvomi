@@ -392,6 +392,18 @@ test('stored series with values that are no dates leave the calendar readable', 
       assert.deepEqual(got.map((/** @type {any} */ e) => [e.start_datetime.slice(0, 10), e.end_datetime]), [['2026-03-01', null], ['2026-03-02', null]], `row ${row.id}`);
     }
   }
+  // All day, up to the last day there is: a later occurrence has no end any more,
+  // and the jump to the window does not reach past the calendar either.
+  const endless = { ...base, id: 7, start_datetime: '2026-01-01', end_datetime: '+275760-09-13', all_day: 1 };
+  for (const resumeAtWindow of [false, true]) {
+    /** @type {any[]} */
+    const got = expandRecurringEvents([endless], '2026-03-01', '2026-03-02', null, /** @type {any} */ ({ resumeAtWindow }));
+    assert.equal(got.find((e) => e.start_datetime === '2026-03-01')?.end_datetime, null, `resumeAtWindow ${resumeAtWindow}`);
+  }
+  // Begun long ago, the length alone would carry the jump past the first day there is.
+  /** @type {any[]} */
+  const old = expandRecurringEvents([{ ...endless, start_datetime: '1760-01-01' }], '2026-03-01', '2026-03-02', null, /** @type {any} */ ({ resumeAtWindow: true }));
+  assert.equal(old[0]?.start_datetime, '1760-01-01');
   // A step past the calendar ends the series instead of failing the read.
   for (const freq of ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY']) {
     const far = { ...base, id: 6, start_datetime: '2026-03-01T10:00:00Z', end_datetime: null, recurrence_rule: `FREQ=${freq};INTERVAL=99999999999` };
