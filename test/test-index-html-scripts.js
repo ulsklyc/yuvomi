@@ -19,6 +19,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveTs } from './serve-public.js';
+import { withoutHtmlComments } from './source-text.js';
 import { tempDir } from './tmp-dir.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -26,12 +27,13 @@ const PUBLIC = join(ROOT, 'public');
 const VITE = join(ROOT, 'node_modules/vite/bin/vite.js');
 
 /**
- * Jedes `<script src>` einer Seite, ohne auskommentierte.
+ * Jedes `<script src>` einer Seite, ohne auskommentierte: withoutHtmlComments() liest die Kommentare
+ * wie der Browser, auch einen offenen (er reicht bis zum Ende der Seite).
  * @param {string} html
  * @returns {{ src: string, module: boolean }[]}
  */
 function scripts(html) {
-  return [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<script\b([^>]*)>/gi)]
+  return [...withoutHtmlComments(html).matchAll(/<script\b([^>]*)>/gi)]
     .map((m) => ({ src: /\bsrc="([^"]+)"/i.exec(m[1])?.[1] ?? '', module: /\btype="module"/i.test(m[1]) }))
     .filter((s) => s.src);
 }
@@ -61,6 +63,16 @@ const missing = (dir, list) => list.map((s) => s.src)
 
 const source = scripts(readFileSync(join(PUBLIC, 'index.html'), 'utf8'));
 const sourceModules = source.filter((s) => s.module);
+
+test('Leser: ein auskommentiertes Skript zaehlt nicht, auch hinter einem offenen Kommentar (erfundene Faelle)', () => {
+  assert.deepEqual(scripts([
+    '<script src="/classic.js"></script>',
+    '<!-- <script src="/commented.js"></script> -->',
+    '<script type="module" src="/module.ts"></script>',
+    '<!-- nie geschlossen',
+    '<script type="module" src="/after-open-comment.js"></script>',
+  ].join('\n')), [{ src: '/classic.js', module: false }, { src: '/module.ts', module: true }]);
+});
 
 test('Reichweite: index.html nennt klassische und Modul-Skripte, darunter eine .ts-Quelle', () => {
   assert.ok(sourceModules.length >= 5, `nur ${sourceModules.length} Modul-Skripte gelesen`);
