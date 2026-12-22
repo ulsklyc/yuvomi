@@ -27,6 +27,7 @@ delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import crypto from 'node:crypto';
 import { register } from 'node:module';
 import express from 'express';
 
@@ -36,6 +37,8 @@ const dbmod = await import('../server/db.js');
 const { CASE_MESSAGES } = await import('../public/utils/friendly-error.js');
 const { default: shoppingRouter, __setWebhookTimeoutForTests } = await import('../server/routes/shopping/index.ts');
 const { default: preferencesRouter } = await import('../server/routes/preferences.js');
+const { requireAuth } = await import('../server/auth.js');
+const { tokenAccessRequirement, tokenAllows } = await import('../server/scopes.js');
 const db = dbmod.get();
 
 const ADMIN = db.prepare(
@@ -59,6 +62,48 @@ app.use('/api/v1/shopping', shoppingRouter);
 const server = app.listen(0, '127.0.0.1');
 const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
 
+// Eine zweite App, echter Token-Pfad: `requireAuth` authentifiziert das
+// Bearer-Token wirklich, und die Nachbildung von `tokenScopeGate`
+// (server/index.js) prueft Modul-Scope VOR der Route - wie in Produktion.
+// Zweck: die Adresse ist admin-only ueber `isAdminRequest` (Rolle), der
+// Scope-Gate ist eine ZWEITE, unabhaengige Schranke (Modul `shopping`). Ein
+// auf `shopping` beschraenktes Token loest die Rollenschranke nicht auf - es
+// bleibt dabei, wer das Subjekt des Tokens ist.
+const tokenApp = express();
+tokenApp.use(express.json());
+tokenApp.use(requireAuth);
+tokenApp.use('/api/v1', (req, res, next) => {
+  if (req.authScopes == null) return next();
+  const { moduleKey, access } = tokenAccessRequirement(req.path, req.method);
+  if (tokenAllows(req.authScopes, moduleKey, access)) return next();
+  return res.status(403).json({ error: 'Token scope does not permit this operation.', code: 403 });
+});
+tokenApp.use('/api/v1/shopping', shoppingRouter);
+const tokenServer = tokenApp.listen(0, '127.0.0.1');
+const tokenBaseUrl = await new Promise((r) => tokenServer.on('listening', () => r(`http://127.0.0.1:${tokenServer.address().port}`)));
+
+function mintToken(credential, { subject = ADMIN, scopes = null } = {}) {
+  db.prepare(`
+    INSERT INTO api_tokens (name, token_hash, token_prefix, created_by, subject_user_id, scopes)
+    VALUES (?, ?, 'yuvomi_test', ?, ?, ?)
+  `).run(`token-${credential}`, crypto.createHash('sha256').update(credential).digest('hex'),
+    ADMIN, subject, scopes === null ? null : JSON.stringify(scopes));
+  return credential;
+}
+
+async function callWithToken(method, path, credential, body) {
+  const res = await fetch(`${tokenBaseUrl}${path}`, {
+    method,
+    headers: {
+      authorization: `Bearer ${credential}`,
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null };
+}
+
 /** Das Ziel des Webhooks: ein echter Server, der mitschreibt, was ankommt. */
 const received = [];
 const target = http.createServer((req, res) => {
@@ -72,7 +117,7 @@ const target = http.createServer((req, res) => {
 await new Promise((r) => target.listen(0, '127.0.0.1', r));
 const targetUrl = `http://127.0.0.1:${target.address().port}/hook`;
 
-test.after(() => { server.close(); target.close(); });
+test.after(() => { server.close(); target.close(); tokenServer.close(); });
 
 const asAdmin  = { id: ADMIN,  role: 'admin' };
 const asMember = { id: MEMBER, role: 'member' };
@@ -119,6 +164,54 @@ test('GET/PUT /shopping/webhook: ein Mitglied darf weder lesen noch schreiben', 
 
   const after = await call('GET', '/api/v1/shopping/webhook', { as: asAdmin });
   assert.equal(after.body.data.url, null, 'der abgewiesene PUT hat nichts geschrieben');
+});
+
+// --------------------------------------------------------
+// Ein auf `shopping` beschraenktes Token (Review #2509)
+// --------------------------------------------------------
+
+test('ein auf shopping:write beschraenktes Token eines Mitglieds erreicht die Adresse trotzdem nicht', async () => {
+  // Der Scope-Gate (server/index.js) prueft nur das Modul - `shopping:write`
+  // deckt /shopping/webhook formal ab. Die Rollenschranke der Route
+  // (isAdminRequest) ist eine ZWEITE, unabhaengige Grenze: das Subjekt des
+  // Tokens ist hier ein Mitglied, also bleibt es bei 403 admin_required, genau
+  // wie am Session-Pfad oben.
+  const credential = mintToken('shopping-member-token', { subject: MEMBER, scopes: ['shopping:write'] });
+  const putR = await callWithToken('PUT', '/api/v1/shopping/webhook', credential, { url: 'https://example.com/hook' });
+  assert.equal(putR.status, 403);
+  assert.equal(putR.body.reason, 'admin_required');
+
+  const getR = await callWithToken('GET', '/api/v1/shopping/webhook', credential);
+  assert.equal(getR.status, 403);
+  assert.equal(getR.body.reason, 'admin_required');
+});
+
+test('ein auf shopping:write beschraenktes Token der Adminperson erreicht die Adresse wie ein unbeschraenktes', async () => {
+  // Gegenprobe: der Scope engt das MODUL ein, nicht die ROLLE - ein Token, das
+  // auf die Adminperson selbst lautet, bleibt admin, auch nur mit
+  // `shopping:write` beschraenkt. Das Scoping eines Integrations-Tokens ist
+  // also KEIN Schutz fuer diese Adresse, solange das Token auf eine
+  // Adminperson lautet - nur der Token-Subjekt entscheidet.
+  const credential = mintToken('shopping-admin-token', { subject: ADMIN, scopes: ['shopping:write'] });
+  const putR = await callWithToken('PUT', '/api/v1/shopping/webhook', credential, { url: 'https://example.com/hook' });
+  assert.equal(putR.status, 200);
+  assert.equal(putR.body.data.url, 'https://example.com/hook');
+
+  const getR = await callWithToken('GET', '/api/v1/shopping/webhook', credential);
+  assert.equal(getR.status, 200);
+  assert.equal(getR.body.data.url, 'https://example.com/hook');
+
+  await setUrl(null, asAdmin); // aufgeraeumt fuer die folgenden Proben
+});
+
+test('ein auf health:write beschraenktes Token der Adminperson erreicht die Adresse gar nicht erst', async () => {
+  // Die Gegenprobe zu beiden Faellen oben: ein falsches Modul wird schon am
+  // Scope-Gate abgewiesen, bevor die Rollenschranke der Route ueberhaupt
+  // gefragt wird.
+  const credential = mintToken('health-admin-token', { subject: ADMIN, scopes: ['health:write'] });
+  const putR = await callWithToken('PUT', '/api/v1/shopping/webhook', credential, { url: 'https://example.com/hook' });
+  assert.equal(putR.status, 403);
+  assert.equal(putR.body.error, 'Token scope does not permit this operation.');
 });
 
 test('GET /shopping/webhook: nur die Adminperson bekommt die Adresse; GET /preferences gibt jedem nur das Flag', async () => {
