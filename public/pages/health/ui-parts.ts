@@ -6,7 +6,7 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { wireWhoSees } from '/utils/health-person-switcher.ts';
-import { symptomIntensityLabelKey } from '/shared/health-cycle.js';
+import { symptomIntensityLabelKey } from '/shared/health-cycle/vocabulary.js';
 import { writeHealthPerson } from '/utils/health-person.ts';
 import type { AreaState, HealthMember } from './types.ts';
 

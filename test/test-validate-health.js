@@ -58,7 +58,7 @@ import { VITAL_UNITS } from '../public/shared/vital-units.ts';
 const dbmod = await import('../server/db.js');
 const { buildOpenApiSpec } = await import('../server/openapi.js');
 const fields = await import('../server/services/health-fields.js');
-const cycleLists = await import('../public/shared/health-cycle.js');
+const cycleLists = await import('../public/shared/health-cycle/vocabulary.js');
 const nutrition = await import('../public/utils/health-nutrition.ts');
 const { validateBasalTemp } = await import('../server/routes/health/cycle.js');
 const { default: healthRouter } = await import('../server/routes/health.js');

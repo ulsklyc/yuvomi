@@ -510,7 +510,7 @@ test('R24 G5 P2-6/P3-2/P3-3: eine Zeitraum-Zeile, eine Kachel, Diagramm mit fest
 
 test('R24 G5 P3-4/P3-5: ein Wert fuer die naechste Periode, der Analyt waehlt seinen Verlauf', async () => {
   const { cycleStatsMarkup } = await import('../public/pages/health/views/cycle-bubble.ts');
-  const { predictCycle } = await import('../public/shared/health-cycle.js');
+  const { predictCycle } = await import('../public/shared/health-cycle/prediction.js');
   const perioden = ['2026-01-01', '2026-01-25', '2026-02-26', '2026-03-26'].map((s, i) => ({ id: i + 1, start_date: s, end_date: addLocalDays(s, 4) }));
   const naechste = (/** @type {unknown} */ vorhersage) => parseHtml(`<div>${markupOf(cycleStatsMarkup(/** @type {Parameters<typeof cycleStatsMarkup>[0]} */ (vorhersage)))}</div>`).children[0]
     .querySelectorAll('.cycle-stat__head').filter((k) => k.textContent.includes('health.cycle.status.nextPeriod'));

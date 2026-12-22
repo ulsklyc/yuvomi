@@ -9,7 +9,11 @@ import { dateText } from '/utils/date-format.ts';
 import { foreignSvg } from '/utils/lit-draw.ts';
 import { CHART, chartScales, chartGridMarkup, chartXLabelsMarkup, chartX, chartY, niceDomain } from '/utils/chart.ts';
 import { todayKey } from '/shared/date.ts';
-import { SYMPTOM_TYPES, symptomType, moodType, PHASE, cycleStats, MIN_HISTORY_GAPS, symptomIntensityLabelKey, cycleLengthTrend, symptomFrequencyByPhase, feelingFrequencyByPhase, bbtSeries, symptomIntensityTrend, symptomCyclePattern, TYPICAL_CYCLE_RANGE, isTypicalCycleLength, sortPeriodsAsc, periodFlowLoad, heavyBleedingSignal, painSummary, daysBetween } from '/shared/health-cycle.js';
+import { SYMPTOM_TYPES, symptomType, moodType, PHASE, symptomIntensityLabelKey, TYPICAL_CYCLE_RANGE } from '/shared/health-cycle/vocabulary.js';
+import { cycleStats, MIN_HISTORY_GAPS, cycleLengthTrend, isTypicalCycleLength, sortPeriodsAsc, daysBetween } from '/shared/health-cycle/stats.js';
+import { symptomFrequencyByPhase, feelingFrequencyByPhase, symptomIntensityTrend, symptomCyclePattern } from '/shared/health-cycle/symptoms.js';
+import { bbtSeries } from '/shared/health-cycle/temperature.js';
+import { periodFlowLoad, heavyBleedingSignal, painSummary } from '/shared/health-cycle/bleeding-pain.js';
 import { fmtNum } from '../format.ts';
 import { CYCLE_TREND_CHART, chartRatioStyle, type ChartGeo } from '../charts.ts';
 import { cycle, cycleSettings } from './cycle-model.ts';
@@ -513,7 +517,7 @@ function feelingFrequencyChartMarkup(freq: PhaseFrequencyRow[]) {
  * dessen Typisch/Atypisch-Referenzband: es gibt keinen "allgemein üblichen"
  * Blutungslast-Bereich wie TYPICAL_CYCLE_RANGE bei der Zykluslänge - eine
  * erfundene Referenz wäre unbegründet. `trend` kommt aus periodFlowLoad()
- * (health-cycle.js), nur für Perioden mit mindestens einem Flow-Log.
+ * (health-cycle/), nur für Perioden mit mindestens einem Flow-Log.
  */
 function flowLoadTrendChartMarkup(trend: FlowLoadPoint[]) {
   const geo = CYCLE_TREND_CHART;
@@ -572,7 +576,7 @@ function flowLoadTrendChartMarkup(trend: FlowLoadPoint[]) {
 
 /**
  * B-4: ruhiger, nicht-alarmistischer Hinweis, wenn heavyBleedingSignal()
- * (health-cycle.js) ein wiederholtes Muster findet - Ton/Optik wie der
+ * (health-cycle/) ein wiederholtes Muster findet - Ton/Optik wie der
  * bestehende Disclaimer (.health-disclaimer, kein Warnfarbton), Mustersprache
  * statt Diagnose. Der allgemeine "kein Medizinprodukt"-Disclaimer steht schon
  * im Footer der Seite (cycleFooterMarkup(), außerhalb dieses Bereichs) - kein
@@ -586,7 +590,7 @@ function heavyBleedingHintMarkup(signal: false | 'heavy' | 'long') {
 
 /**
  * Kompakte Schmerz-Kachel am ANFANG des Trends-Bereichs (eine Kachel,
- * kein Chart) - painSummary() (health-cycle.js) liefert die drei Zahlen
+ * kein Chart) - painSummary() (health-cycle/) liefert die drei Zahlen
  * bereits fertig gerechnet, hier nur Layout/i18n. `avgPainDaysPerCycle`/
  * `avgIntensity` können `null` sein (noch keine abgeschlossenen Zyklen bzw.
  * keine gradierte Auswahl) - dann steht ein "-" statt einer erfundenen Zahl.

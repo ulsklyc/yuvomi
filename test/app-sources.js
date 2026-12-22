@@ -30,7 +30,7 @@ export const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
  */
 export const FLOOR = {
   '': 862, pages: 540, components: 34, 'components/category-manager': 5, 'components/datepicker': 5, settings: 66, 'settings/pages': 45, 'settings/pages/personal-account': 6, 'settings/pages/personal-appearance': 7, 'settings/shell': 7,
-  shared: 25, shell: 33, utils: 160,
+  shared: 30, shell: 33, utils: 160,
 };
 
 /** @param {string} dir @returns {string[]} every file below, relative to `dir`, `/` separated, sorted */
