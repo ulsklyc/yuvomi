@@ -7,7 +7,7 @@ import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
 import { HEALTH_ROUTES, HEALTH_OVERVIEW_ID } from '/utils/health-tabs.js';
-import { emptyStateHTML } from '/utils/empty-state.js';
+import { emptyStateHTML } from '/utils/empty-state.ts';
 import { healthState } from './state.ts';
 
 // Panel-Definitionen je Route. Icons folgen den Sub-Tab-Icons (health-tabs.js).

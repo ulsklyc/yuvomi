@@ -38,7 +38,7 @@ const avatarColors = ['#007AFF', '#34C759', '#FF9500', '#FF3B30', '#AF52DE', '#F
 export const randomAvatarColor = () => avatarColors[Math.floor(Math.random() * avatarColors.length)];
 
 // Derselbe Waehrungsvorrat wie in den Einstellungen und in den Abos - eine
-// Liste fuer Server und Browser (#841, public/shared/currency-codes.js).
+// Liste fuer Server und Browser (#841, public/shared/currency-codes.ts).
 // Die Listen stehen in services/split-expense-fields.js, die auch das
 // OpenAPI-Dokument liest (#2810).
 

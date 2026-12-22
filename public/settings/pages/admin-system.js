@@ -1,6 +1,6 @@
 import { api } from '/api.js';
 import { t, formatUnit } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { savePreferences } from '/settings/preferences-cache.ts';
 import {
   createInfoList,
@@ -9,7 +9,7 @@ import {
   settingRowHtml,
 } from '/settings/components.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
-import { dateTimeText } from '/utils/date-format.js';
+import { dateTimeText } from '/utils/date-format.ts';
 
 const APP_NAME_STORAGE_KEY = 'yuvomi-app-name';
 const DEFAULT_APP_NAME = 'Yuvomi';

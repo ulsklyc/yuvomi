@@ -271,6 +271,16 @@ export default {
       to: { path: '^public/pages/[^/]+/', pathNot: ['^public/pages/$1/', '^public/pages/[^/]+/index\\.ts$'] },
     },
     {
+      name: 'app-not-to-facade-shim',
+      comment: 'public/utils/html.js is the facade for third-party modules only; the app imports html.ts (phase 4, R5). '
+        + 'In the modules build (preserveModules, [name].js) both would become utils/html.js, and Rolldown renames one '
+        + 'without a warning (html2.js, measured on #3445); the production build resolves such an import through to the '
+        + 'implementation and leaves no edge in the manifest. Only the import graph before bundling sees it.',
+      severity: 'error',
+      from: { path: '^public/' },
+      to: { path: '^public/utils/html\\.js$' },
+    },
+    {
       name: 'public-not-to-server',
       comment: 'Browser code never imports server code.',
       severity: 'error',

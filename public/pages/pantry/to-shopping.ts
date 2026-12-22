@@ -7,7 +7,7 @@ import { t } from '/i18n.js';
 import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferPantryToShopping } from '/utils/kitchen-transfer.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
-import { normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.js';
+import { normalizePantryQuantity, pantryQuantityLabel } from '/shared/pantry-units.ts';
 import { formatQuantity } from './format.ts';
 import { ensureLists } from './data.ts';
 import type { PantryItem, PantryProductEntry, PantryProductItem, PantryShortfallItem, PantryTransferEntry } from './types.ts';

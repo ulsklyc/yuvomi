@@ -9,5 +9,9 @@
     "paths": { "/*": ["./*"] }
   },
   "include": ["./**/*", "../types/**/*.d.ts"],
-  "exclude": ["./vendor/**"]
+  "exclude": [
+    "./vendor/**",
+    "./browser-floor.js", "./night-hours.js", "./theme-init.js", "./lang-init.js",
+    "./static-page-title.js", "./boot-fetch.js", "./lucide-scope.js"
+  ]
 }

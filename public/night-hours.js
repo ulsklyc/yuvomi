@@ -1,3 +1,4 @@
+// @ts-check
 // DIE NACHTSTUNDEN DIESES GERAETS - EINE FUNKTION FUER ZWEI LESER (#1901, #2234).
 //
 // Wand-Modus und Bildschirmschoner dunkeln in denselben Stunden ab. Gefragt
@@ -36,6 +37,10 @@
   var DEFAULT_FROM = 22;
   var DEFAULT_TO = 6;
 
+  /** @typedef {{ from: number, to: number }} NightHours */
+  /** @typedef {{ getItem(key: string): string | null }} HourStorage */
+
+  /** @param {unknown} n */
   function isHour(n) {
     return typeof n === 'number' && n % 1 === 0 && n >= 0 && n <= 23;
   }
@@ -46,6 +51,8 @@
    * Vorgabe zurueck, nicht auf ein Fenster, das niemand gewaehlt hat. Gleiche
    * Grenzen waeren ein leeres Fenster - ein "Aus", das die Einstellung nicht
    * anbietet (die Auswahl sperrt die Stunde der anderen Grenze).
+   * @param {unknown} value
+   * @returns {NightHours}
    */
   function parse(value) {
     var m = /^(\d{1,2})-(\d{1,2})$/.exec(String(value == null ? '' : value));
@@ -57,12 +64,19 @@
     return { from: DEFAULT_FROM, to: DEFAULT_TO };
   }
 
-  /** Die Schreibweise im Speicher: "22-6". */
+  /**
+   * Die Schreibweise im Speicher: "22-6".
+   * @param {NightHours} hours
+   */
   function serialize(hours) {
     return hours.from + '-' + hours.to;
   }
 
-  /** Die Stunden dieses Geraets aus einem Storage (blockiert -> Vorgabe). */
+  /**
+   * Die Stunden dieses Geraets aus einem Storage (blockiert -> Vorgabe).
+   * @param {HourStorage} storage
+   * @returns {NightHours}
+   */
   function read(storage) {
     try {
       return parse(storage.getItem(KEY));
@@ -71,7 +85,11 @@
     }
   }
 
-  /** Die Haushaltszone aus einem Storage, oder null. */
+  /**
+   * Die Haushaltszone aus einem Storage, oder null.
+   * @param {HourStorage} storage
+   * @returns {string | null}
+   */
   function readZone(storage) {
     try {
       return storage.getItem(ZONE_KEY) || null;
@@ -84,12 +102,16 @@
    * Die Stunde von `now` auf der Uhr von `zone`; ohne oder mit unbekannter
    * Zone die des Geraets (wie `displayTimeZone()` eine ungueltige Zone
    * verwirft).
+   * @param {Date} now
+   * @param {string | null | undefined} zone
+   * @returns {number}
    */
   function hourIn(now, zone) {
     if (zone) {
       try {
-        var parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: '2-digit', hour12: false })
-          .formatToParts(now);
+        // formatToParts ist juenger als ES5; der try faengt eine Engine ohne.
+        var parts = /** @type {Intl.DateTimeFormat & { formatToParts(date: Date): Array<{ type: string, value: string }> }} */ (
+          new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: '2-digit', hour12: false })).formatToParts(now);
         for (var i = 0; i < parts.length; i++) {
           // Manche Engines schreiben Mitternacht als "24".
           if (parts[i].type === 'hour') return Number(parts[i].value) % 24;
@@ -103,6 +125,10 @@
    * Liegt `now` in den Nachtstunden? Ueber Mitternacht hinweg (22-6) ist es
    * ein ODER, am selben Tag (1-5) ein UND - dieselbe Falle, die das
    * Tagesprogramm beim Mitternachts-Ausblick schon einmal hatte.
+   * @param {Date} now
+   * @param {string | null | undefined} zone
+   * @param {NightHours | null | undefined} [hours]
+   * @returns {boolean}
    */
   function isNight(now, zone, hours) {
     var h = hourIn(now, zone);
@@ -122,4 +148,7 @@
     hourIn: hourIn,
     isNight: isNight,
   });
-})(globalThis);
+// globalThis ist ES2020; die Hinweisseite laedt diese Datei gerade in Browsern
+// ohne es. Dort ist `this` hier oben das window des klassischen Skripts; als
+// Modul (utils/night-hours.js) gibt es globalThis immer.
+})(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -4,7 +4,7 @@
 
 // The rule of a dose (#2069): a key per action, kept when the outcome is open.
 import { doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
-import { normalizePantryQuantity } from '/shared/pantry-units.js';
+import { normalizePantryQuantity } from '/shared/pantry-units.ts';
 import { api } from '/api.js';
 import { showToast } from '/utils/toast-show.js';
 import { t, getLocale } from '/i18n.js';

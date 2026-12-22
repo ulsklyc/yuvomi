@@ -423,7 +423,7 @@ test('die Kartensuche räumt den Ortstext über das ECHTE fmtLocation auf (#1110
   // test:calendar läuft mit dem Browser-Loader, und der ersetzt `/utils/html.js`
   // durch einen Stub mit `fmtLocation = Identität`. Was das Aufräumen braucht,
   // lässt sich dort nicht messen - hier ohne Loader, gegen die echte Funktion.
-  const { fmtLocation } = await import('../public/utils/html.js');
+  const { fmtLocation } = await import('../public/utils/html.ts');
   assert.equal(fmtLocation('Rathaus\\nMarktplatz 1\\, 12345 Musterstadt'), 'Rathaus, Marktplatz 1, 12345 Musterstadt',
     'eine ICS-escapte, mehrzeilige Adresse wird EINE Suchzeile');
   assert.equal(fmtLocation('\\n'), '', 'nur ein escapter Umbruch: nichts zu suchen, also keine Aktion');
@@ -1320,7 +1320,7 @@ test('R20: keine Leseansicht zieht einen Farbstreifen im blossen Modulton', asyn
  * unsafe-inline), eine zweite Schicht gab es nicht.
  */
 test('externalHref laesst nur http(s) als Linkziel durch', async () => {
-  const { externalHref } = await import('../public/utils/html.js');
+  const { externalHref } = await import('../public/utils/html.ts');
   assert.equal(typeof externalHref, 'function', 'utils/html.js exportiert externalHref');
   assert.equal(externalHref('https://example.org/a?b=1'), 'https://example.org/a?b=1');
   assert.equal(externalHref('  HTTP://example.org  '), 'HTTP://example.org');

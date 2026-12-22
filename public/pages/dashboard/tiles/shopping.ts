@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { TILE_GEOMETRY } from '/utils/dashboard-widgets.js';
+import { TILE_GEOMETRY } from '/utils/dashboard-widgets.ts';
 import { MODULE_ICON } from '/nav-icons.js';
 import { TILE_PARTS, emptySpan, listMoreLine, listTotal, tileSpan } from '../tile-grid.ts';
 import { emptyRouteAction, widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';

@@ -292,7 +292,7 @@ test('invitations: the join page passes and creates the account, a token that is
   // sign-in on the route asks for it in its own sentence.
   const noPassword = await call('POST', '/invites/accept', { json: { token, username: 'joiner', display_name: 'Joiner' } });
   assert.deepEqual(noPassword.body, { error: 'Token and password are required.', code: 400 });
-  // public/pages/join.js
+  // public/pages/join/index.ts
   const accepted = await call('POST', '/invites/accept', { json: { token, username: 'joiner', display_name: 'Joiner', password: 'longenough1' } });
   assert.equal(accepted.status, 201, JSON.stringify(accepted.body));
 });

@@ -1,12 +1,12 @@
 import { html, nothing } from 'lit-html';
 import { navModuleAccess } from '/permissions.js';
 import { t } from '/i18n.js';
-import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.js';
+import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.ts';
 import { sortMembers } from '/utils/member-order.js';
-import { dateText } from '/utils/date-format.js';
+import { dateText } from '/utils/date-format.ts';
 import { initials } from '/utils/initials.js';
-import { todayKey as householdToday, addLocalDays } from '/shared/date.js';
-import { zonedDateKey } from '/shared/timezone.js';
+import { todayKey as householdToday, addLocalDays } from '/shared/date.ts';
+import { zonedDateKey } from '/shared/timezone.ts';
 import { nextRewardGoal } from '/utils/reward-goal.js';
 import { formatPoints } from '../format.ts';
 import { TILE_PARTS, fillMore, fillRows, tileSpan } from '../tile-grid.ts';

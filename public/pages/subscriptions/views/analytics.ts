@@ -5,7 +5,7 @@
 
 import { html, nothing } from 'lit-html';
 import { getNumberFormat, t } from '/i18n.js';
-import { todayKey } from '/shared/date.js';
+import { todayKey } from '/shared/date.ts';
 import { state } from '../state.ts';
 import type { AmountBucket, Subscription } from '../types.ts';
 import { categoryLabel, money, paymentMethodLabel } from '../common.ts';

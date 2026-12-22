@@ -4,9 +4,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { renderSkeletonCard, renderSkeletonList, placeSkeletonUntilContent } from '../public/utils/skeleton.js';
+import { settingsShellSource } from './page-files.js';
 
 test('renderSkeletonCard: Default = 2 Zeilen (Titel + 1)', () => {
   const html = renderSkeletonCard();
@@ -152,7 +152,7 @@ test('placeSkeletonUntilContent: ersetzt der Abschnitt den Traeger, bleibt nur s
 });
 
 test('die Einstellungs-Shell legt ihr Skelett ueber placeSkeletonUntilContent', () => {
-  const shell = readFileSync(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
+  const shell = settingsShellSource();
   // Seit R22 (D4) steht waehrend des Ladens EIN Skelett an der Kante zum
   // ersten wartenden Abschnitt (revealSectionsInOrder raeumt es bei jedem
   // Schritt und am Ende); ein Abschnitt, der die Frist reisst, bekommt sein

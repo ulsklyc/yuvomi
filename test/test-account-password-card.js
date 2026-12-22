@@ -23,6 +23,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { AUTH_PREFIX, createAuthApp } from './auth-app.js';
+import { settingsShellSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -156,7 +157,7 @@ test('die Unterzeile nennt fuer ein Konto ohne Passwort kein Passwort', () => {
 test('Kopf und Uebersichtszeile der Einstellungen reichen das Konto an die Unterzeile weiter', () => {
   // Die Regel kann stimmen, waehrend die Shell sie ohne Konto aufruft - dann
   // stuende dort weiter die Fassung mit Passwort.
-  const shellSrc = readFileSync(new URL('../public/settings/shell.js', import.meta.url), 'utf8');
+  const shellSrc = settingsShellSource();
   const calls = shellSrc.match(/settingsLeafDescription\([^)]*\)/g) ?? [];
   assert.ok(calls.length >= 2);
   for (const call of calls) assert.match(call, /, user\)$/, call);

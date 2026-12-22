@@ -342,6 +342,14 @@ test('each of the other layer rules fires, and an unresolved local import is key
     const hard = run(dir);
     assert.equal(hard.code, 1, hard.out);
     assert.match(hard.out, /Hard rules[\s\S]*server\/services\/w\.js\s+depcruise\/web-push-only-in-push-service\s+1/);
+    // Phase 4, R5: the html facade shim is for third-party modules; an app module importing it
+    // puts two files on utils/html.js in the modules build. Hard, the app stands at zero.
+    writeFileSync(join(dir, 'public', 'utils', 'html.js'), "export { u as esc } from './u.js';\n");
+    writeFileSync(join(dir, 'public', 'pages', 'shim-user.js'), "import { esc } from '../utils/html.js';\nexport const e = esc;\n");
+    const shim = run(dir);
+    assert.equal(shim.code, 1, shim.out);
+    assert.match(shim.out, /Hard rules[\s\S]*public\/pages\/shim-user\.js\s+depcruise\/app-not-to-facade-shim\s+1/);
+    assert.doesNotMatch(shim.out, /public\/utils\/html\.js\s+depcruise\/app-not-to-facade-shim/, 'the shim itself imports its source, not itself');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
