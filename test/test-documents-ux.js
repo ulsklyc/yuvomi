@@ -341,9 +341,7 @@ test('Zeile und Viewer lesen den Ablauf aus EINER Regel (als Programm)', () => {
 // --------------------------------------------------------
 
 const thumbs = await import('../public/utils/document-thumbs.ts').catch(() => null);
-const thumbsSrc = (() => {
-  try { return read('../public/utils/document-thumbs.ts'); } catch { return ''; }
-})();
+const thumbsSrc = read('../public/utils/document-thumbs.ts');
 
 const MB = 1024 * 1024;
 const localDoc = (over = {}) => ({

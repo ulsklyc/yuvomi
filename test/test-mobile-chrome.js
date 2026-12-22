@@ -22,6 +22,7 @@ import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { pageSourceFiles, pageSource, healthSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const layoutCss = read('../public/styles/layout.css');
@@ -389,12 +390,8 @@ test('R17: der Kalenderkopf ist eingeklappt EINE Zeile, und was weicht, kommt im
 test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt', () => {
   const pub = new URL('../public/', import.meta.url);
   const carriers = [];
-  for (const dir of ['pages', 'utils', 'components']) {
-    // pages/ also holds folder pages (pages/calendar/index.ts and its parts).
-    const names = dir === 'pages' ? pageSourceFiles() : readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n));
-    for (const f of names) {
-      if (readFileSync(new URL(`${dir}/${f}`, pub), 'utf8').includes(PERIOD_TITLE)) carriers.push(`${dir}/${f}`);
-    }
+  for (const f of appSources()) {
+    if (readFileSync(new URL(f, pub), 'utf8').includes(PERIOD_TITLE)) carriers.push(f);
   }
   assert.deepEqual(carriers.sort(), [...PERIOD_TITLE_MODULES].sort(),
     'wer den Zeitraum-Kopf traegt, steht in DESIGN.md und in PERIOD_TITLE_MODULES');
@@ -420,18 +417,14 @@ const TITLE_TOOLS_MODULES = [
 test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben einer Bar-Zeile', () => {
   const pub = new URL('../public/', import.meta.url);
   const carriers = [];
-  for (const dir of ['pages', 'utils', 'components', 'settings', 'settings/shell']) {
-    // pages/ also holds folder pages (pages/calendar/index.ts and its parts).
-    const names = dir === 'pages' ? pageSourceFiles() : readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n));
-    for (const f of names) {
-      // The helpers themselves and their lit twins carry every option, no page.
-      if (`${dir}/${f}` === 'utils/page-layout.js' || `${dir}/${f}` === 'utils/page-frame.ts') continue;
-      const src = readFileSync(new URL(`${dir}/${f}`, pub), 'utf8');
-      if (!src.includes(TITLE_TOOLS) && !/\btitleTools:\s*true\b/.test(src)) continue;
-      carriers.push(`${dir}/${f}`);
-      assert.doesNotMatch(src, /page-toolbar__bar|\bbar:\s/,
-        `${dir}/${f}: ein Kopf mit Bar-Zeile (Tab-Leiste, Segment) traegt seine Werkzeuge dort, nicht in der Titelzeile`);
-    }
+  for (const f of appSources()) {
+    // The helpers themselves and their lit twins carry every option, no page.
+    if (f === 'utils/page-layout.js' || f === 'utils/page-frame.ts') continue;
+    const src = readFileSync(new URL(f, pub), 'utf8');
+    if (!src.includes(TITLE_TOOLS) && !/\btitleTools:\s*true\b/.test(src)) continue;
+    carriers.push(f);
+    assert.doesNotMatch(src, /page-toolbar__bar|\bbar:\s/,
+      `${f}: ein Kopf mit Bar-Zeile (Tab-Leiste, Segment) traegt seine Werkzeuge dort, nicht in der Titelzeile`);
   }
   assert.deepEqual(carriers.sort(), [...TITLE_TOOLS_MODULES].sort(),
     'wer die Werkzeuge in die Titelzeile stellt, steht in DESIGN.md und in TITLE_TOOLS_MODULES');

@@ -18,10 +18,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 
 // Ein Element, das jede Zuweisung an `src`, `loading` und `decoding` der Reihe
 // nach mitschreibt - genau die Reihenfolge, auf die es ankommt.
@@ -105,22 +106,11 @@ test('#2048 die echten Aufrufer reichen die Version durch', () => {
 // Jedes <img>, das per DOM-API entsteht und faul laden soll, setzt `loading`
 // vor `src`. Gelesen wird der Block ab `createElement('img')` bis zum
 // naechsten `createElement` derselben Variable oder 40 Zeilen.
-function jsFiles(dir) {
-  const out = [];
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (name === 'vendor') continue;
-    if (statSync(full).isDirectory()) out.push(...jsFiles(full));
-    else if (/\.(js|ts)$/.test(name)) out.push(full);
-  }
-  return out;
-}
-
 test('#2048 Sweep: kein <img> aus der DOM-API setzt src vor loading', () => {
   const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
   const offenders = [];
   let checked = 0;
-  for (const file of jsFiles(publicDir)) {
+  for (const file of appSources().map((f) => join(publicDir, f))) {
     const lines = readFileSync(file, 'utf8').split('\n');
     lines.forEach((line, i) => {
       const m = /(?:const|let)\s+(\w+)\s*=\s*document\.createElement\(\s*['"]img['"]\s*\)/.exec(line);

@@ -4,10 +4,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
 import { pageSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 
 // Minimales Window/Navigator-Mock für Node
 const { stagger, vibrate, withBusy, scheduleUndoableDelete, wireSwipeToDismiss, wireCollapsingHeader, requestHeadCollapse, HEAD_COLLAPSE_EVENT, collapseOut, expandIn, watchNavCapsuleHeight, wireScrollFade, nextNavMinimized, NAV_MINIMIZE_DOWN, NAV_MINIMIZE_UP, bindNavMinimize, navPillGeometry, NAV_PILL_MAX_INNER, STAGGER_ROWS, durationToken, isImeComposing, drawIconsInSightOrder } = await (async () => {
@@ -186,8 +187,8 @@ test('stagger: ein neuer Traeger (Seite neu aufgebaut) blendet wieder ein', () =
  */
 test('stagger: jeder Aufruf in public/ nennt seinen Listentraeger (host)', () => {
   const offenders = [];
-  for (const file of globSync('public/**/*.{js,ts}', { cwd: fileURLToPath(new URL('..', import.meta.url)) })) {
-    if (file.includes('vendor') || file.endsWith('utils/ux.js')) continue;
+  for (const file of appSources().map((f) => `public/${f}`)) {
+    if (file.endsWith('utils/ux.js')) continue;
     const src = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
     for (const m of src.matchAll(/\bstagger\(/g)) {
       // Bis zur schliessenden Klammer des Aufrufs: Klammern zaehlen.
@@ -579,8 +580,7 @@ test('scheduleUndoableDelete ist das einzige Undo-Löschmuster', () => {
 
   // Aufruf oder Import — erklärende Kommentare dürfen den alten Namen nennen.
   const usage = /deleteWithUndo\s*\(|import\s*\{[^}]*\bdeleteWithUndo\b/;
-  const pages = globSync('public/{pages,settings/pages,components,utils}/**/*.{js,ts}');
-  const offenders = pages.filter((file) => usage.test(readFileSync(file, 'utf8')));
+  const offenders = appSources().filter((file) => usage.test(readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8')));
   assert.deepEqual(offenders, [], 'deleteWithUndo darf nirgends mehr verwendet werden');
 });
 
@@ -2243,8 +2243,8 @@ test('jeder Enter-Handler eines Textfelds fragt isImeComposing', () => {
   const allowed = new Set(['utils/master-detail.js']);
   const root = fileURLToPath(new URL('../public/', import.meta.url));
   const offenders = [];
-  for (const rel of globSync('**/*.{js,ts}', { cwd: root })) {
-    if (rel.startsWith('vendor/') || allowed.has(rel)) continue;
+  for (const rel of appSources()) {
+    if (allowed.has(rel)) continue;
     const lines = readFileSync(root + rel, 'utf8').split('\n');
     lines.forEach((line, i) => {
       if (!/\.key\s*[!=]==\s*'Enter'/.test(line) || /'\s'/.test(line)) return;
