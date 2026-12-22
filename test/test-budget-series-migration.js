@@ -380,20 +380,25 @@ test('v296: was bis dahin als bestaetigt galt, bekommt das Merkmal - sonst nicht
   db.close();
 });
 
-// ── v297 (#3493): das Raster einer beendeten Serie ──────────────────────────
+// ── v296 (#3493): das Raster einer beendeten Serie ──────────────────────────
 
-test('v297: eine beendete Serie behaelt ihr Raster, auch die aus dem Bestand', () => {
+test('v296: eine beendete Serie behaelt ihr Raster, auch die aus dem Bestand', () => {
   const { db, ids } = legacyDb();
   migrate(db, MIGRATIONS);
-  const grid = (/** @type {any} */ id) => db.prepare(`SELECT start_date, grid_from, recurrence_interval AS interval,
-    recurrence_interval_count AS count, recurrence_virtual AS virtual FROM budget_series_ended WHERE anchor_id = ?`).get(id);
+  const grid = (/** @type {any} */ id) => db.prepare(`SELECT start_date, grid_from, anchor_date, ended_on, recurrence_rule AS rule,
+    recurrence_interval AS interval, recurrence_interval_count AS count, recurrence_virtual AS virtual
+    FROM budget_series_ended WHERE anchor_id = ?`).get(id);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM budget_series_ended').get().n, 1, 'nur die Zeitung ist beendet');
-  assert.deepEqual(grid(ids.ended), { start_date: '2019-01-03', grid_from: null, interval: 'monthly', count: 1, virtual: 0 });
+  assert.deepEqual(grid(ids.ended), { start_date: null, grid_from: null, anchor_date: '2019-01-03', ended_on: null,
+    rule: null, interval: 'monthly', count: 1, virtual: 0 });
 
-  // Der Rhythmus VOR der Anfrage zaehlt, nicht der, den sie mitbringt.
+  // Der Rhythmus VOR der Anfrage zaehlt, nicht der, den sie mitbringt; das Datum ist das danach.
   db.prepare("UPDATE budget_series SET start_date = '2020-01-06', grid_from = '2021-05-01' WHERE anchor_id = ?").run(ids.policy);
-  db.prepare("UPDATE budget_entries SET is_recurring = 0, recurrence_virtual = 0, recurrence_interval = 'weekly' WHERE id = ?").run(ids.policy);
-  assert.deepEqual(grid(ids.policy), { start_date: '2020-01-06', grid_from: '2021-05-01', interval: 'yearly', count: 1, virtual: 1 });
+  db.prepare("UPDATE budget_entries SET recurrence_rule = 'FREQ=YEARLY' WHERE id = ?").run(ids.policy);
+  db.prepare(`UPDATE budget_entries SET is_recurring = 0, recurrence_virtual = 0, recurrence_interval = 'weekly',
+    recurrence_rule = NULL, date = '2020-01-07' WHERE id = ?`).run(ids.policy);
+  assert.deepEqual(grid(ids.policy), { start_date: '2020-01-06', grid_from: '2021-05-01', anchor_date: '2020-01-07', ended_on: null,
+    rule: 'FREQ=YEARLY', interval: 'yearly', count: 1, virtual: 1 });
   assert.equal(definition(db, ids.policy), undefined);
 
   db.prepare('DELETE FROM budget_entries WHERE id = ?').run(ids.policy);

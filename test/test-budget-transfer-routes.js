@@ -266,6 +266,15 @@ test('#3489: a second rhythm change of a transfer series keeps the confirmed per
   assert.deepEqual((await instances(anchor)).map((/** @type {any} */ e) => e.date), ['2045-02-10', '2045-02-10']);
 });
 
+test('#3489: a moved, still expected transfer survives a new rhythm with both halves', async () => {
+  const anchor = await create({ is_recurring: true, recurrence_confirm: true });
+  const [out, into] = await instances(anchor);
+  assert.equal((await call('PUT', `/transfers/${out.id}`, { date: '2045-02-14' })).status, 200);
+  assert.equal((await call('PUT', `/transfers/${anchor.id}/series`, { recurrence_interval: 'yearly' })).status, 200);
+  assert.equal(row(out.id)?.date, '2045-02-14');
+  assertPair(row(out.id), row(into.id));
+});
+
 test('#3489: a rhythm change fills the months of a transfer series before the last confirmed pair', async () => {
   const anchor = await create({ is_recurring: true, recurrence_confirm: true });
   const [first] = await instances(anchor, '2045-04');

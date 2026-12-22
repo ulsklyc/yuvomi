@@ -381,6 +381,9 @@ const SERIES_SELECT = `
       JOIN budget_entries a ON a.id = s.anchor_id
      WHERE a.is_recurring = 1`;
 
+/** Eine Serie aus dieser Abfrage. @param {any} database @param {number} anchorId @returns {any} */
+export const seriesRow = (database, anchorId) => database.prepare(`${SERIES_SELECT} AND a.id = ?`).get(anchorId);
+
 /**
  * Schreibt ein Vorkommen einer Serie an einem Tag - oder nichts, wenn es dort
  * schon eines gibt oder es geloescht (uebersprungen) wurde. Die eine Stelle,
@@ -594,7 +597,7 @@ export function materializeSeriesStart(database, anchorId) {
  * @returns {number} neu angelegte Vorkommen
  */
 export function freezeSeriesPast(database, anchorId, cutoffDate) {
-  const orig = database.prepare(`${SERIES_SELECT} AND a.id = ?`).get(anchorId);
+  const orig = seriesRow(database, anchorId);
   if (!orig) return 0;
   const writeOccurrence = occurrenceWriter(database);
   let created = 0;
@@ -603,33 +606,12 @@ export function freezeSeriesPast(database, anchorId, cutoffDate) {
 }
 
 /**
- * Eine Serie war beendet und laeuft wieder (#3493): die Faelligkeitstage vor
- * heute, an denen es keine Buchung gibt, gelten als uebersprungen. In der Pause
- * wurde nichts faellig, und was vor ihr lag, hat das Beenden eingefroren.
- * Uebersprungen und nicht ueber grid_from: das hiesse "neues Raster" und
- * verkuerzte den Zeitraum, den eine bestaetigte Buchung abdeckt (#3489).
- * @param {import('better-sqlite3-multiple-ciphers').Database} database
- * @param {number} anchorId
- * @param {string} today  YYYY-MM-DD
- */
-export function skipSeriesPause(database, anchorId, today) {
-  const orig = database.prepare(`${SERIES_SELECT} AND a.id = ?`).get(anchorId);
-  if (!orig) return;
-  const skip = database.prepare(`
-    INSERT OR IGNORE INTO budget_recurrence_skipped (parent_id, date)
-    SELECT @anchorId, @date WHERE NOT EXISTS (
-      SELECT 1 FROM budget_entries WHERE recurrence_parent_id = @anchorId AND COALESCE(due_date, date) = @date)
-  `);
-  for (const date of seriesDatesBefore(orig, today)) skip.run({ anchorId, date });
-}
-
-/**
  * Die Faelligkeitstage einer Serie auf ihrem jetzigen Raster vor `cutoffDate`.
  * @param {any} orig  eine Zeile aus SERIES_SELECT
  * @param {string} cutoffDate  YYYY-MM-DD
  * @returns {Generator<string>}
  */
-function* seriesDatesBefore(orig, cutoffDate) {
+export function* seriesDatesBefore(orig, cutoffDate) {
   const lastMonth = cutoffDate.slice(0, 7);
   // Wie generateRecurringInstances(): ab dem Monat NACH dem Starttag (dessen
   // Monat gehoert der ersten Buchung), und vor einer frueheren

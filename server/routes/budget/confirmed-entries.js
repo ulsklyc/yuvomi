@@ -4,7 +4,8 @@
  * bestaetigte Buchung weder verloren geht noch eine zweite neben sich bekommt.
  */
 import { shiftDateKey } from '../../utils/timezone.js';
-import { MAX_INTERVAL_COUNT, effectiveMonthly, seedSeriesResponsibles, seriesDatesInMonth, skipSeriesPause } from './helpers.js';
+import { MAX_INTERVAL_COUNT, seriesDatesInMonth } from './helpers.js';
+import { endedGrid } from './series-restart.js';
 
 /** Der Zeitstempel einer Bestaetigung (`confirmed_at`), in der Form der uebrigen Spalten. */
 export const confirmationTime = () => new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -136,8 +137,9 @@ export function recordCoverage(database, id) {
 /**
  * Eine Serien-Aenderung verschiebt das Raster: Vorkommen, die ab `gridStart`
  * faellig sind, fallen weg und entstehen beim naechsten Aufruf neu, davor
- * entsteht nichts mehr. Bestaetigte bleiben immer (#3489), und was vor heute
- * steht, ist gebucht.
+ * entsteht nichts mehr. Bestaetigte bleiben immer (#3489), ebenso von Hand
+ * verlegte (`due_date`): ihr Datum hat jemand gewaehlt. Was vor heute steht, ist
+ * gebucht.
  * @param {any} database
  * @param {number} anchorId
  * @param {string} gridStart  aus gridStartAfterConfirmed()
@@ -146,7 +148,7 @@ export function recordCoverage(database, id) {
 export function moveSeriesGrid(database, anchorId, gridStart, today) {
   database.prepare(`
     DELETE FROM budget_entries
-     WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) >= ? AND date >= ? AND confirmed_at IS NULL
+     WHERE recurrence_parent_id = ? AND date >= ? AND date >= ? AND confirmed_at IS NULL AND due_date IS NULL
   `).run(anchorId, gridStart, today);
   // Zieht nur der Tag um, beginnt es vor dem Ende des bestaetigten Zeitraums: das
   // endet dann hier, auch fuer einen spaeteren Neustart der Serie.
@@ -159,47 +161,4 @@ export function moveSeriesGrid(database, anchorId, gridStart, today) {
   // zweite Buchung fuer denselben Zeitraum (Review-Befund in #1585). Siehe
   // occurrenceWriter().
   database.prepare('UPDATE budget_series SET grid_from = ? WHERE anchor_id = ?').run(gridStart, anchorId);
-}
-
-/**
- * Das Raster einer beendeten Serie (`budget_series_ended`, #3493), oder null:
- * die Buchung war nie eine Serie, oder sie laeuft gerade.
- * @param {any} database
- * @param {any} anchor
- * @returns {any}
- */
-export function endedGrid(database, anchor) {
-  if (anchor.is_recurring) return null;
-  return database.prepare(`
-    SELECT start_date, grid_from, recurrence_rule, recurrence_interval, recurrence_interval_count, recurrence_virtual
-      FROM budget_series_ended WHERE anchor_id = ?
-  `).get(anchor.id) ?? null;
-}
-
-/**
- * Eine beendete Serie laeuft wieder: zuerst genau so, wie sie aufgehoert hat, auf
- * ihrem alten Raster und ohne die Tage der Pause. Was die Anfrage daran aendert,
- * behandelt der Aufrufer danach wie an jeder laufenden Serie. Damit gibt es fuer
- * den Neustart keine eigenen Regeln: gleiches Raster heisst, dass nichts
- * wegfaellt, ein anderes beginnt nach der letzten bestaetigten Buchung.
- * @param {any} database
- * @param {any} anchor  der Anker VOR der Aenderung
- * @param {any} grid  aus endedGrid()
- * @param {number} confirm  der neue Schalter: beim Beenden ist er geloescht worden
- * @param {string} today  YYYY-MM-DD
- */
-export function resumeSeries(database, anchor, grid, confirm, today) {
-  database.prepare(`
-    UPDATE budget_entries SET is_recurring = 1, recurrence_confirm = ?, recurrence_rule = ?,
-      recurrence_interval = ?, recurrence_interval_count = ?, recurrence_virtual = ?
-     WHERE id = ?
-  `).run(confirm, grid.recurrence_rule, grid.recurrence_interval, grid.recurrence_interval_count, grid.recurrence_virtual, anchor.id);
-  // Beendet traegt der Anker den Betrag der Periode, ein geglaettetes Vorkommen den Monatsanteil.
-  const share = grid.recurrence_virtual
-    ? effectiveMonthly(anchor.amount, grid.recurrence_interval, grid.recurrence_interval_count) : anchor.amount;
-  database.prepare('UPDATE budget_series SET start_date = ?, grid_from = ?, amount = ?, full_amount = ? WHERE anchor_id = ?')
-    .run(grid.start_date, grid.grid_from, share, grid.recurrence_virtual ? anchor.amount : null, anchor.id);
-  seedSeriesResponsibles(anchor.id);
-  database.prepare('DELETE FROM budget_series_ended WHERE anchor_id = ?').run(anchor.id);
-  skipSeriesPause(database, anchor.id, today);
 }
