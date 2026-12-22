@@ -123,6 +123,7 @@ test('ein beliebig weites Fenster bleibt je Serie bei der Standardgrenze', () =>
 // occurrences before it computed (`resumeCountedSeries`).
 // --------------------------------------------------------------------------
 const { expandRecurringEvents, occurrenceSlotOf } = await import('../server/services/calendar-events.js');
+const { shiftDateKey } = await import('../server/utils/timezone.js');
 
 /** @param {any} row @param {string} from @param {string} to @param {any} options */
 const expandOne = (row, from, to, options) => expandRecurringEvents([row], from, to, null, options)
@@ -158,7 +159,7 @@ test('a COUNT series gives the same occurrences with and without the jump', () =
         const row = {
           id: 1, tzid: clock.tzid, all_day: clock.all_day, recurrence_rule: rule + end,
           start_datetime: start + clock.time,
-          end_datetime: clock.days ? new Date(Date.parse(start) + clock.days * 864e5).toISOString().slice(0, 10) : null,
+          end_datetime: clock.days ? shiftDateKey(start, clock.days) : null,
         };
         for (const [from, to] of [['2024-02-20', '2024-03-31'], ['2026-03-01', '2026-04-05']]) {
           const options = { windowZone: e % 2 ? 'Europe/Berlin' : null, maxIterations: MAX_EXPANSION_ITERATIONS };

@@ -2,8 +2,10 @@
  * Modul: Wiederholungsregeln (Recurrence)
  * Zweck: RRULE-Subset-Parser (FREQ=DAILY/WEEKLY/MONTHLY, BYDAY, INTERVAL, UNTIL)
  *        + Berechnung des nächsten Fälligkeitsdatums für wiederkehrende Aufgaben
- * Abhängigkeiten: keine
+ * Abhängigkeiten: server/utils/timezone.js
  */
+
+import { utcDateKey } from '../utils/timezone.js';
 
 const DAY_MAP = { MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6, SU: 0 };
 
@@ -575,7 +577,7 @@ function resumeCountedSeries(fromKey, parsed, notBeforeKey, { utcDiffersFromLoca
     const periods = Math.floor((toMs - fromMs) / 86400000 / period);
     if (periods < 1) return null;
     const occurrences = periods * (byday.length ? new Set(byday).size : 1);
-    const key = new Date(fromMs + periods * period * 86400000).toISOString().slice(0, 10);
+    const key = utcDateKey(new Date(fromMs + periods * period * 86400000));
     return { key, iterations: occurrences, occurrences };
   }
   if (freq !== 'MONTHLY') return null;
@@ -585,13 +587,13 @@ function resumeCountedSeries(fromKey, parsed, notBeforeKey, { utcDiffersFromLoca
   // rechnet damit: diese Folge laeuft ueber die Schleife.
   if (start.getUTCFullYear() < 100) return null;
   const startDay = start.getUTCDate();
-  const lastDayOf = (month) => new Date(Date.UTC(0, month + 1, 0)).getUTCDate();
+  const lastDayOf = (/** @type {number} */ month) => new Date(Date.UTC(0, month + 1, 0)).getUTCDate();
   const monthEnd = bymonthday === -1 && !utcDiffersFromLocal;
-  const ruleDay = (month) => {
+  const ruleDay = (/** @type {number} */ month) => {
     if (bydayOrdinal) return nthWeekdayOfMonth(0, month, bydayOrdinal.weekday, bydayOrdinal.ordinal);
     return monthEnd ? lastDayOf(month) : Math.min(startDay, lastDayOf(month));
   };
-  const matches = (month, day) => (!monthEnd || day === lastDayOf(month))
+  const matches = (/** @type {number} */ month, /** @type {number} */ day) => (!monthEnd || day === lastDayOf(month))
     && (!bydayOrdinal || utcDiffersFromLocal || day === ruleDay(month))
     && (!byday.length || byday.includes(new Date(Date.UTC(0, month, day)).getUTCDay()));
 
@@ -612,7 +614,7 @@ function resumeCountedSeries(fromKey, parsed, notBeforeKey, { utcDiffersFromLoca
     day = nextDay;
   }
   if (!iterations) return null;
-  return { key: new Date(Date.UTC(0, month, day)).toISOString().slice(0, 10), iterations, occurrences };
+  return { key: utcDateKey(new Date(Date.UTC(0, month, day))), iterations, occurrences };
 }
 
 /**

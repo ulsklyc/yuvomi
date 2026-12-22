@@ -359,6 +359,7 @@ test('#513: COUNT counts excluded occurrences (EXDATE does not shift the limit)'
 const oneEvent = (lines) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 
 test('an end that is no date is imported as no end', async () => {
+  /** @type {[string, string[]][]} */
   const cases = [
     ['timed', ['DTSTART:20260101T100000Z', 'DTEND:20269999T999999Z']],
     ['all day', ['DTSTART;VALUE=DATE:20260101', 'DTEND;VALUE=DATE:20269999']],
@@ -388,7 +389,7 @@ test('stored series with values that are no dates leave the calendar readable', 
   for (const row of rows) {
     for (const resumeAtWindow of [false, true]) {
       const got = expandRecurringEvents([row], '2026-03-01', '2026-03-02', null, /** @type {any} */ ({ resumeAtWindow }));
-      assert.deepEqual(got.map((e) => [e.start_datetime.slice(0, 10), e.end_datetime]), [['2026-03-01', null], ['2026-03-02', null]], `row ${row.id}`);
+      assert.deepEqual(got.map((/** @type {any} */ e) => [e.start_datetime.slice(0, 10), e.end_datetime]), [['2026-03-01', null], ['2026-03-02', null]], `row ${row.id}`);
     }
   }
   // A step past the calendar ends the series instead of failing the read.
@@ -400,8 +401,11 @@ test('stored series with values that are no dates leave the calendar readable', 
 
 test('a readable end keeps its length in every stored form', () => {
   const base = { id: 1, all_day: 0, tzid: null, recurrence_rule: 'FREQ=DAILY' };
-  const second = (/** @type {any} */ row) => expandRecurringEvents([{ ...base, ...row }], '2026-01-02', '2026-01-02')
-    .find((e) => e.start_datetime.startsWith('2026-01-02')).end_datetime;
+  const second = (/** @type {any} */ row) => {
+    /** @type {any[]} */
+    const got = expandRecurringEvents([{ ...base, ...row }], '2026-01-02', '2026-01-02');
+    return got.find((e) => e.start_datetime.startsWith('2026-01-02')).end_datetime;
+  };
   assert.equal(second({ start_datetime: '2026-01-01T10:00:00Z', end_datetime: '2026-01-01T11:30:00Z' }), '2026-01-02T11:30:00Z');
   assert.equal(second({ start_datetime: '2026-01-01T10:00', end_datetime: '2026-01-01T11:30' }), '2026-01-02T11:30');
   assert.equal(second({ start_datetime: '2026-01-01', end_datetime: '2026-01-03', all_day: 1 }), '2026-01-04');

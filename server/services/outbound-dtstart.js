@@ -192,7 +192,8 @@ function verschiebe(wert, tage) {
 export function outboundDateRange(event, { zone = null, householdZone = null } = {}) {
   const roh = event?.start_datetime;
   // Ein gespeichertes Ende, das kein Datum ist, geht nicht hinaus.
-  const ende = isReadableStamp(event?.end_datetime) ? event.end_datetime : null;
+  const gespeichert = event?.end_datetime;
+  const ende = isReadableStamp(gespeichert) ? gespeichert : null;
   const unveraendert = { start_datetime: roh, end_datetime: ende };
   if (!roh || !event?.recurrence_rule || !istEigen(event)) return unveraendert;
   const rechenZone = zone || event.tzid;
