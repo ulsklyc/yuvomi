@@ -274,7 +274,7 @@ function cyclePolar(cx: number, cy: number, r: number, frac: number) {
 }
 
 export function cycleRingMarkup(prediction: CyclePrediction) {
-  const ring = cycleRing(prediction) as CycleRingShape;
+  const ring = cycleRing(prediction as Parameters<typeof cycleRing>[0]) as CycleRingShape;
   const CX = 110, CY = 110, R = 86, SW = 20;
   const C = 2 * Math.PI * R;
 

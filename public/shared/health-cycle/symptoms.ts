@@ -20,7 +20,7 @@ export interface PhaseFrequency {
   avgIntensity: number | null;
 }
 
-export interface SymptomPatternCycle {
+interface SymptomPatternCycle {
   cycleStart: string;
   cycleLength: number;
   occurredOnDays: number[];

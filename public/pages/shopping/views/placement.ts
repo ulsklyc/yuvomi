@@ -338,7 +338,7 @@ export const ICON_ROWS_NOW = 30;
  * (100 ms bei 4x CPU am Laptop).
  */
 export function drawItemIcons(listEl: HTMLElement) {
-  drawIconsInSightOrder(listEl, { rowSelector: '.swipe-row', rowsNow: ICON_ROWS_NOW } as { rowsNow?: number });
+  drawIconsInSightOrder(listEl, { rowSelector: '.swipe-row', rowsNow: ICON_ROWS_NOW });
 }
 
 export function updateItemsList(container: HTMLElement) {

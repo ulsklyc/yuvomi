@@ -224,7 +224,7 @@ function glideThenClose(items: HTMLElement[], { duration, easing }: MotionTiming
       if (done) return;
       done = true;
       close();
-      for (const m of moves) if (m.el.style[m.prop] === m.held) m.el.style[m.prop] = m.prev;
+      for (const m of moves) if (m.el.style[m.prop] === m.held) m.el.style[m.prop] = m.prev!;
       resolve();
     };
     if (document.visibilityState === 'hidden' || typeof requestAnimationFrame !== 'function') { finish(); return; }

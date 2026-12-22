@@ -37,7 +37,7 @@ const SERVER_DIR = path.join(ROOT, 'server');
 // .dependency-cruiser.mjs. Names without extension: a rename to TypeScript is no new target.
 const SHARED_ISOMORPHIC = new Set(SHARED_MODULES.map((name) => `${SHARED_DIR}${name}`));
 // A name can be a folder (health-cycle/): the reason covers its parts, one level deep.
-const isShared = (rel) => SHARED_ISOMORPHIC.has(rel.replace(/\.[jt]s$/, '')) || SHARED_ISOMORPHIC.has(path.posix.dirname(rel));
+const isShared = (/** @type {string} */ rel) => SHARED_ISOMORPHIC.has(rel.replace(/\.[jt]s$/, '')) || SHARED_ISOMORPHIC.has(path.posix.dirname(rel));
 
 const SOURCE_EXT = /\.(js|mjs|ts)$/;
 
@@ -168,7 +168,7 @@ test('public/shared/ holds exactly the modules SHARED_MODULES names with their r
 test('keine Quelldatei enthaelt ein rohes NUL-Byte', () => {
   const roots = ['server', 'public', 'tools', 'test'];
   const files = [];
-  const walk = (dir) => {
+  const walk = (/** @type {string} */ dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
       const full = path.join(dir, entry.name);

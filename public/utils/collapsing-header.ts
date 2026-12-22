@@ -318,7 +318,7 @@ export function wireCollapsingHeader(toolbar: HTMLElement | null, opts: { sealIc
     // die Stellvertreter, und nur fuer das, was gerade WIRKLICH nicht zu
     // sehen ist: wo das Stylesheet nichts ausblendet (breiter Kopf, aktiver
     // Filter), entsteht auch kein zweiter Weg zur selben Handlung.
-    const foldMenu = capped ? toolbar.querySelector('[data-collapse-fold-menu][popovertarget]') : null;
+    const foldMenu = capped ? toolbar.querySelector<HTMLElement>('[data-collapse-fold-menu][popovertarget]') : null;
     if (foldMenu && foldMenu.getAttribute('popovertarget') === panel.id) {
       clearDockFoldItems(panel, foldMenu);
       if ((e as ToggleEvent).newState === 'open' && toolbar.classList.contains('is-collapsed')) {

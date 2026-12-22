@@ -2292,7 +2292,7 @@ test('R21 S7: angedockt gleitet die Leiste als Ganzes, nicht nur ihre Reiter', a
  */
 test('R22 D22: drawIconsInSightOrder zeichnet je Zeile, der Rest folgt in eigenen Tasks', async () => {
   const replaced = [];
-  global.window.lucide = { createIcons: ({ el }) => replaced.push(el.id) };
+  global.window.lucide = { createIcons: (/** @type {any} */ { el }) => replaced.push(el.id) };
   try {
     const rows = Array.from({ length: 40 }, (_, i) => ({ i }));
     const nodes = [{ id: 'kopf', closest: () => null },

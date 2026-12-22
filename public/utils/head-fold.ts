@@ -4,7 +4,7 @@
  */
 
 /** Attribut am Port, dessen Scrollen den Kopf NICHT faltet - das Modul tut es per Ereignis. */
-export const HEAD_COLLAPSE_ATTR = 'data-head-collapse';
+const HEAD_COLLAPSE_ATTR = 'data-head-collapse';
 
 /** Gesten, die einen Scroll als den des Nutzers ausweisen. */
 export const GESTURES = ['wheel', 'touchstart', 'pointerdown', 'keydown'];

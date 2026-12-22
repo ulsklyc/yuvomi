@@ -13,7 +13,7 @@ export interface CyclePeriod {
 }
 
 /** Ein Symptom-Eintrag, wie ihn die Datenbank oder ein Formular liefert. */
-export interface RawSymptomEntry {
+interface RawSymptomEntry {
   key?: string | null;
   intensity?: number | string | null;
 }
