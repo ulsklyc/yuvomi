@@ -214,15 +214,31 @@ interface SplitBalances {
   budget_category_totals?: CategoryTotal[];
 }
 
+/** Linked Budget income summary attached to a settlement in the activity feed (#2593). */
+interface SettlementBudgetIncome {
+  id: number;
+  title: string;
+  amount: number;
+  date: string;
+  account_id: number | null;
+  owner_id: number | null;
+  category: string;
+  edited: boolean;
+  can_remove: boolean;
+}
+
 /** A payment in the activity. */
 export interface Settlement {
   id: number;
+  payer_id?: number;
+  payee_id?: number;
   payer_name?: string | null;
   payee_name?: string | null;
   amount: string;
   currency: string;
   reversed_at?: string | null;
   can_reverse?: boolean;
+  budget_income?: SettlementBudgetIncome | null;
 }
 
 /** An entry of the group activity (/groups/:id/activity). */

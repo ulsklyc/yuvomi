@@ -1,0 +1,345 @@
+/**
+ * Module: Split Expenses - settlement budget income link (#2593)
+ * Purpose: Optional, user-confirmed creation of a Budget income entry from a
+ *          settlement, default account/owner resolution, edit detection via
+ *          creation snapshot, and safe reversal handling.
+ */
+
+import { str, date as validateDate, MAX_TITLE } from '../../api/formats.ts';
+import {
+  canEditEntry,
+  normalizeBudgetVisibility,
+  resolveBudgetMode,
+  visibleWhere,
+} from '../../authorize/index.ts';
+import { cents, accountGoneFor, listAccounts, budgetFilter } from '../budget/helpers.js';
+import { householdMemberSql, memberOrderSql } from '../../services/household-members.js';
+import { minorToDecimal, parseMoneyToMinor } from '../../services/split-expenses.js';
+import { todayKey } from '../../utils/timezone.js';
+import { Refusal, isSplitGuest, userId } from './core.ts';
+
+type Db = ReturnType<typeof import('../../db.js').get>;
+
+const PREFERRED_INCOME_CATEGORY = 'Geschenke & Transfers';
+
+interface BudgetEntryRow {
+  id: number;
+  title: string;
+  amount: number;
+  category: string;
+  subcategory?: string | null;
+  date: string;
+  account_id: number | null;
+  owner_id: number | null;
+  created_by: number;
+  visibility: string;
+  transfer_entry_id?: number | null;
+}
+
+function incomeEntrySnapshot(entry: {
+  title: string;
+  amount: number;
+  category: string;
+  subcategory?: string | null;
+  date: string;
+  account_id: number | null;
+  owner_id: number | null;
+  visibility: string;
+}) {
+  return JSON.stringify({
+    title: entry.title,
+    amount: Number(entry.amount),
+    category: entry.category,
+    subcategory: entry.subcategory || '',
+    date: entry.date,
+    account_id: entry.account_id ?? null,
+    owner_id: entry.owner_id ?? null,
+    visibility: entry.visibility,
+  });
+}
+
+function isLinkedIncomeEdited(
+  settlement: { budget_entry_snapshot?: string | null },
+  entry: BudgetEntryRow,
+): boolean {
+  if (!settlement.budget_entry_snapshot) return true;
+  let snap: Record<string, unknown>;
+  try {
+    snap = JSON.parse(settlement.budget_entry_snapshot);
+  } catch {
+    return true;
+  }
+  if (!snap || typeof snap !== 'object') return true;
+  return snap.title !== entry.title
+    || Number(snap.amount) !== Number(entry.amount)
+    || snap.category !== entry.category
+    || (snap.subcategory || '') !== (entry.subcategory || '')
+    || snap.date !== entry.date
+    || (snap.account_id ?? null) !== (entry.account_id ?? null)
+    || (snap.owner_id ?? null) !== (entry.owner_id ?? null)
+    || snap.visibility !== entry.visibility;
+}
+
+function defaultIncomeCategory(database: Db): string {
+  const preferred = database.prepare(
+    "SELECT key FROM budget_categories WHERE key = ? AND type = 'income'",
+  ).get(PREFERRED_INCOME_CATEGORY) as { key: string } | undefined;
+  if (preferred) return preferred.key;
+  const first = database.prepare(
+    "SELECT key FROM budget_categories WHERE type = 'income' ORDER BY sort_order ASC, name COLLATE NOCASE ASC LIMIT 1",
+  ).get() as { key: string } | undefined;
+  return first?.key || 'Sonstiges Einkommen';
+}
+
+function isHouseholdMember(database: Db, id: number): boolean {
+  return Boolean(
+    database.prepare(`SELECT 1 FROM users u WHERE u.id = ? AND ${householdMemberSql('u')}`).get(id),
+  );
+}
+
+function defaultIncomeAccount(
+  database: Db,
+  ownerId: number,
+  viewerId: number,
+  mode: 'shared' | 'personal',
+): { accountId: number | null; source: 'last_income' | 'default_account' | 'none' } {
+  const visClause = mode === 'personal' ? ` AND ${visibleWhere('budget', 'e', '?', { mode })}` : '';
+  const visParams = mode === 'personal' ? [viewerId] : [];
+  const lastIncome = database.prepare(`
+    SELECT e.account_id
+    FROM budget_entries e
+    JOIN budget_accounts a ON a.id = e.account_id
+    WHERE e.owner_id = ?
+      AND e.amount > 0
+      AND e.is_recurring = 0
+      AND e.recurrence_parent_id IS NULL
+      AND e.transfer_entry_id IS NULL
+      AND e.account_id IS NOT NULL
+      AND a.archived = 0
+      AND NOT EXISTS (SELECT 1 FROM budget_loan_payments lp WHERE lp.budget_entry_id = e.id)
+      AND NOT EXISTS (SELECT 1 FROM settlements st WHERE st.budget_entry_id = e.id)
+      ${visClause}
+    ORDER BY e.date DESC, e.id DESC
+    LIMIT 1
+  `).get(ownerId, ...visParams) as { account_id: number } | undefined;
+  if (lastIncome?.account_id) {
+    return { accountId: lastIncome.account_id, source: 'last_income' };
+  }
+  const ownDefault = database.prepare(`
+    SELECT id
+    FROM budget_accounts
+    WHERE created_by = ? AND archived = 0
+    ORDER BY sort_order ASC, id ASC
+    LIMIT 1
+  `).get(ownerId) as { id: number } | undefined;
+  if (ownDefault?.id) {
+    return { accountId: ownDefault.id, source: 'default_account' };
+  }
+  return { accountId: null, source: 'none' };
+}
+
+export function settlementIncomeDefaults(database: Db, req: any, rawPayeeId: unknown) {
+  const me = userId(req);
+  const mode = resolveBudgetMode(database);
+  const requested = rawPayeeId !== undefined && rawPayeeId !== null && rawPayeeId !== ''
+    ? Number(rawPayeeId)
+    : me;
+  const ownerId = Number.isInteger(requested) && requested > 0 && isHouseholdMember(database, requested)
+    ? requested
+    : me;
+  const { accountId, source } = defaultIncomeAccount(database, ownerId, me, mode);
+  const owners = database.prepare(`
+    SELECT u.id, u.display_name
+    FROM users u
+    WHERE ${householdMemberSql('u')}
+    ORDER BY ${memberOrderSql('u')}
+  `).all();
+  const accounts = listAccounts(false, budgetFilter(req, 'e', { scoped: false }) as any)
+    .map((a: any) => ({ id: a.id, name: a.name, currency: a.currency ?? null }));
+  const categories = database.prepare(
+    "SELECT key, name FROM budget_categories WHERE type = 'income' ORDER BY sort_order ASC, name COLLATE NOCASE ASC",
+  ).all();
+  return {
+    owner_id: ownerId,
+    account_id: accountId,
+    account_source: source,
+    category: defaultIncomeCategory(database),
+    date: todayKey(database),
+    owners,
+    accounts,
+    categories,
+  };
+}
+
+function canSeeLinkedIncome(
+  database: Db,
+  entry: BudgetEntryRow | undefined,
+  req: any,
+): boolean {
+  if (!entry || isSplitGuest(req)) return false;
+  const me = userId(req);
+  const mode = resolveBudgetMode(database);
+  if (mode !== 'personal') return true;
+  const visible = Boolean(database.prepare(
+    `SELECT 1 FROM budget_entries e WHERE e.id = ? AND ${visibleWhere('budget', 'e', '?', { mode })}`,
+  ).get(entry.id, me));
+  return visible || canEditEntry(entry, { id: me });
+}
+
+export function budgetIncomeMeta(
+  settlement: { budget_entry_id?: number | null; budget_entry_snapshot?: string | null },
+  entry: BudgetEntryRow | undefined,
+  database: Db,
+  req: any,
+) {
+  if (!settlement.budget_entry_id || !entry || !canSeeLinkedIncome(database, entry, req)) {
+    return null;
+  }
+  const me = userId(req);
+  const mode = resolveBudgetMode(database);
+  const canRemove = mode !== 'personal' || canEditEntry(entry, { id: me });
+  return {
+    id: entry.id,
+    title: entry.title,
+    amount: entry.amount,
+    date: entry.date,
+    account_id: entry.account_id ?? null,
+    owner_id: entry.owner_id ?? null,
+    category: entry.category,
+    edited: isLinkedIncomeEdited(settlement, entry),
+    can_remove: canRemove,
+  };
+}
+
+function parsePositiveAmount(rawAmount: unknown, currency: string): number {
+  const text = typeof rawAmount === 'number' ? String(rawAmount) : String(rawAmount ?? '').trim();
+  const minor = parseMoneyToMinor(text, currency);
+  const decimal = minorToDecimal(minor, currency);
+  const value = cents(Number(decimal));
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Refusal(400, 'Amount must be greater than zero.', 'amount_invalid');
+  }
+  return value;
+}
+
+export function createLinkedSettlementIncome(
+  database: Db,
+  settlement: any,
+  group: any,
+  body: Record<string, any>,
+  req: any,
+) {
+  if (isSplitGuest(req)) throw new Refusal(403, 'Not authorized.', 'split_guest_scope');
+  const me = userId(req);
+
+  const ownerId = body.owner_id !== undefined && body.owner_id !== null
+    ? Number(body.owner_id)
+    : Number(settlement.payee_id);
+  if (!Number.isInteger(ownerId) || ownerId <= 0 || !isHouseholdMember(database, ownerId)) {
+    throw new Refusal(400, 'Income owner must be an active household member.', 'budget_owner_invalid');
+  }
+
+  let accountId: number | null = null;
+  if (body.account_id !== undefined && body.account_id !== null && body.account_id !== '') {
+    const candidate = Number(body.account_id);
+    if (!Number.isInteger(candidate) || candidate <= 0) {
+      throw new Refusal(400, 'account_id must be a valid account id.', 'budget_account_invalid');
+    }
+    const accountRow = database.prepare('SELECT id, archived FROM budget_accounts WHERE id = ?').get(candidate) as { id: number; archived: number } | undefined;
+    if (!accountRow || accountRow.archived !== 0 || accountGoneFor(accountRow, budgetFilter(req, 'e', { scoped: false }) as any)) {
+      throw new Refusal(400, 'Account not found or archived.', 'budget_account_invalid');
+    }
+    accountId = candidate;
+  }
+
+  const amount = body.amount !== undefined && body.amount !== null && body.amount !== ''
+    ? parsePositiveAmount(body.amount, settlement.currency)
+    : cents(Number(minorToDecimal(settlement.amount_minor, settlement.currency)));
+
+  let category: string;
+  if (body.category !== undefined && body.category !== null && body.category !== '') {
+    const key = String(body.category);
+    const known = database.prepare("SELECT key FROM budget_categories WHERE key = ? AND type = 'income'").get(key) as { key: string } | undefined;
+    if (!known) throw new Refusal(400, 'Unknown income category.', 'budget_category_invalid');
+    category = known.key;
+  } else {
+    category = defaultIncomeCategory(database);
+  }
+
+  const vDate = body.date !== undefined && body.date !== null && body.date !== ''
+    ? validateDate(body.date, 'Date', true)
+    : { value: todayKey(database), error: null };
+  if (vDate.error) throw new Refusal(400, vDate.error, 'budget_date_invalid');
+
+  let title: string;
+  if (body.title !== undefined && body.title !== null && String(body.title).trim() !== '') {
+    const vTitle = str(body.title, 'Title', { max: MAX_TITLE });
+    if (vTitle.error) throw new Refusal(400, vTitle.error, 'budget_title_invalid');
+    title = vTitle.value!;
+  } else {
+    const payer = database.prepare('SELECT display_name FROM users WHERE id = ?').get(settlement.payer_id) as { display_name?: string } | undefined;
+    title = payer?.display_name
+      ? `Settlement: ${payer.display_name}`
+      : `Settlement: ${group?.name || ''}`.trim();
+  }
+
+  const mode = resolveBudgetMode(database);
+  const defaultVis = mode === 'personal' && ownerId === me ? 'private' : 'shared';
+  const visibility = normalizeBudgetVisibility(body.visibility, defaultVis);
+
+  const insert = database.prepare(`
+    INSERT INTO budget_entries
+      (title, amount, category, subcategory, date, is_recurring, recurrence_rule,
+       recurrence_interval, recurrence_interval_count, recurrence_virtual,
+       recurrence_confirm, is_pending, recurrence_full_amount, account_id,
+       created_by, owner_id, visibility)
+    VALUES (?, ?, ?, '', ?, 0, NULL, 'monthly', 1, 0, 0, 0, NULL, ?, ?, ?, ?)
+  `).run(title, amount, category, vDate.value, accountId, me, ownerId, visibility);
+
+  const entryId = Number(insert.lastInsertRowid);
+  const entry = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(entryId) as BudgetEntryRow;
+  const snapshot = incomeEntrySnapshot(entry);
+  database.prepare('UPDATE settlements SET budget_entry_id = ?, budget_entry_snapshot = ? WHERE id = ?')
+    .run(entryId, snapshot, settlement.id);
+  return entry;
+}
+
+export function removeLinkedIncomeOnReversal(
+  database: Db,
+  settlement: any,
+  body: Record<string, any> | undefined,
+  req: any,
+): boolean {
+  if (body?.remove_budget_income !== true) return false;
+  if (isSplitGuest(req)) throw new Refusal(403, 'Not authorized.', 'split_guest_scope');
+  if (!settlement.budget_entry_id) return false;
+
+  const entry = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(settlement.budget_entry_id) as BudgetEntryRow | undefined;
+  if (!entry) {
+    database.prepare('UPDATE settlements SET budget_entry_id = NULL, budget_entry_snapshot = NULL WHERE id = ?').run(settlement.id);
+    return false;
+  }
+
+  const mode = resolveBudgetMode(database);
+  if (mode === 'personal' && !canEditEntry(entry, { id: userId(req) })) {
+    throw new Refusal(403, 'Not authorized to remove this budget entry.', 'budget_entry_forbidden');
+  }
+  if (entry.transfer_entry_id != null) {
+    throw new Refusal(409, 'The linked budget entry is a transfer and cannot be removed here.', 'budget_entry_transfer');
+  }
+  const loanLinked = database.prepare('SELECT 1 FROM budget_loan_payments WHERE budget_entry_id = ?').get(entry.id);
+  if (loanLinked) {
+    throw new Refusal(409, 'The linked budget entry belongs to a loan payment and cannot be removed here.', 'budget_entry_loan');
+  }
+  if (isLinkedIncomeEdited(settlement, entry) && body?.confirm_edited_budget_income !== true) {
+    throw new Refusal(
+      409,
+      'The linked budget income was edited after creation. Confirm removal explicitly to delete it.',
+      'budget_income_edited',
+    );
+  }
+
+  database.prepare('DELETE FROM budget_entries WHERE id = ?').run(entry.id);
+  database.prepare('UPDATE settlements SET budget_entry_id = NULL, budget_entry_snapshot = NULL WHERE id = ?').run(settlement.id);
+  return true;
+}

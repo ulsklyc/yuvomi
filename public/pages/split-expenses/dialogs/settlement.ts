@@ -12,9 +12,10 @@ import { html } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { amountPlaceholder, amountToInput } from '/utils/money.ts';
 import { state, splitHooks } from '../state.ts';
-import { dialogBody, readOnly } from '../common.ts';
+import { dialogBody, isSplitGuest, readOnly } from '../common.ts';
 import { loadGroupData, refreshDashboard } from '../data.ts';
 import { decimalString, memberOptions, rejectSplitAmount } from './split-form.ts';
+import { openSettlementIncomeModal } from './settlement-income.ts';
 
 export function openSettlementModal() {
   if (readOnly()) return;
@@ -106,8 +107,9 @@ export function openSettlementModal() {
         const proofIds = proof ? await proof.commit() : [];
         if (proofIds.length) data.proof_document_id = proofIds[0];
         // IDs als Zahl (#2810): Ziffern-Text nimmt der Server nur noch als Altform.
-        await api.post(`/split-expenses/groups/${state.activeGroupId}/settlements`,
+        const res = await api.post(`/split-expenses/groups/${state.activeGroupId}/settlements`,
           { ...data, payer_id: Number(data.payer_id), payee_id: Number(data.payee_id) });
+        const created = res?.data;
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
         const ownDialog = isOwnModalOpen(dialog);
@@ -115,7 +117,17 @@ export function openSettlementModal() {
         await refreshDashboard();
         await loadGroupData();
         splitHooks.renderAll!();
-        if (ownDialog) refocusAfterRender();
+        if (created?.id && !isSplitGuest() && !readOnly()) {
+          const members = state.groupMembers.length ? state.groupMembers : state.members;
+          const nameOf = (uid: unknown) => members.find((m) => String(m.id ?? m.user_id) === String(uid))?.display_name ?? null;
+          await openSettlementIncomeModal({
+            ...created,
+            payer_name: nameOf(created.payer_id ?? data.payer_id),
+            payee_name: nameOf(created.payee_id ?? data.payee_id),
+          });
+        } else if (ownDialog) {
+          refocusAfterRender();
+        }
       });
     },
   });

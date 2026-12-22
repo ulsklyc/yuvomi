@@ -4,11 +4,75 @@
  */
 
 import { api } from '/api.js';
-import { confirmModal, refocusAfterRender } from '/components/modal.js';
+import { closeModal, confirmModal, openModal as openSharedModal, refocusAfterRender } from '/components/modal.js';
 import { t } from '/i18n.js';
+import { dateText } from '/utils/date-format.ts';
+import { html, nothing } from 'lit-html';
 import { state, splitHooks } from './state.ts';
-import { paymentParams, readOnly } from './common.ts';
+import { dialogBody, money, paymentParams, readOnly } from './common.ts';
 import { loadGroupData, loadGroups, refreshDashboard } from './data.ts';
+import type { Settlement } from './types.ts';
+
+function confirmReverseWithLinkedIncome(settlement: Settlement): Promise<{ confirmed: boolean; removeIncome: boolean; confirmEdited: boolean }> {
+  const income = settlement.budget_income!;
+  const incomeParams = {
+    title: income.title,
+    amount: money(income.amount, settlement.currency),
+    date: dateText(income.date),
+  };
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (result: { confirmed: boolean; removeIncome: boolean; confirmEdited: boolean }) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+    openSharedModal({
+      title: t('splitExpenses.reversePaymentConfirm'),
+      onClose: () => finish({ confirmed: false, removeIncome: false, confirmEdited: false }),
+      mount: dialogBody(html`
+        <form id="split-reverse-income-form" class="split-form" novalidate>
+          <p class="form-hint">${t('splitExpenses.reversePaymentConfirmDetail', paymentParams(settlement))}</p>
+          ${income.edited ? html`
+            <p class="form-hint field-hint--warn" role="alert">
+              <i data-lucide="alert-triangle" aria-hidden="true"></i>
+              <span>${t('splitExpenses.reverseLinkedIncomeEditedWarning', incomeParams)}</span>
+            </p>
+          ` : nothing}
+          ${income.can_remove ? html`
+            <label class="form-check">
+              <input type="checkbox" name="remove_budget_income">
+              <span>${t(income.edited ? 'splitExpenses.reverseRemoveEditedIncome' : 'splitExpenses.reverseRemoveIncome', incomeParams)}</span>
+            </label>
+          ` : html`
+            <p class="form-hint">${t('splitExpenses.reverseLinkedIncomeReadOnly', incomeParams)}</p>
+          `}
+          <div class="modal-panel__footer modal-panel__footer--plain">
+            <button class="btn btn--secondary" type="button" id="split-cancel-reverse">${t('common.cancel')}</button>
+            <button class="btn btn--primary" type="submit" id="split-confirm-reverse">${t('splitExpenses.reversePayment')}</button>
+          </div>
+        </form>
+      `),
+      onSave(panel: HTMLElement) {
+        const form = panel.querySelector<HTMLFormElement>('#split-reverse-income-form')!;
+        panel.querySelector('#split-cancel-reverse')?.addEventListener('click', () => {
+          finish({ confirmed: false, removeIncome: false, confirmEdited: false });
+          closeModal({ force: true });
+        });
+        form.addEventListener('submit', (e: SubmitEvent) => {
+          e.preventDefault();
+          const removeChecked = Boolean(form.querySelector<HTMLInputElement>('[name="remove_budget_income"]')?.checked);
+          finish({
+            confirmed: true,
+            removeIncome: removeChecked,
+            confirmEdited: removeChecked && income.edited,
+          });
+          closeModal({ force: true });
+        });
+      },
+    });
+  });
+}
 
 /**
  * Storno einer Zahlung (#1309): Rueckfrage, dann die Gegenbuchung auf dem
@@ -24,13 +88,23 @@ export async function reverseSettlement(settlementId: number) {
   const settlement = state.activity.find((item) => item.settlement?.id === settlementId)?.settlement;
   if (!settlement?.can_reverse || settlement.reversed_at) return;
   const groupId = state.activeGroupId;
-  const confirmed = await confirmModal(t('splitExpenses.reversePaymentConfirm'), {
-    confirmLabel: t('splitExpenses.reversePayment'),
-    detail: t('splitExpenses.reversePaymentConfirmDetail', paymentParams(settlement)),
-  });
-  if (!confirmed) return;
+  let body: Record<string, boolean> = {};
+  if (settlement.budget_income) {
+    const choice = await confirmReverseWithLinkedIncome(settlement);
+    if (!choice.confirmed) return;
+    body = {
+      remove_budget_income: choice.removeIncome,
+      ...(choice.confirmEdited ? { confirm_edited_budget_income: true } : {}),
+    };
+  } else {
+    const confirmed = await confirmModal(t('splitExpenses.reversePaymentConfirm'), {
+      confirmLabel: t('splitExpenses.reversePayment'),
+      detail: t('splitExpenses.reversePaymentConfirmDetail', paymentParams(settlement)),
+    });
+    if (!confirmed) return;
+  }
   try {
-    await api.post(`/split-expenses/groups/${groupId}/settlements/${settlementId}/reverse`, {});
+    await api.post(`/split-expenses/groups/${groupId}/settlements/${settlementId}/reverse`, body);
   } finally {
     await refreshDashboard();
     await loadGroupData();

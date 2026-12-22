@@ -601,8 +601,26 @@ button.split-expense:hover {
   flex: 1 1 auto;
 }
 
-.split-reverse-payment {
+.split-reverse-payment,
+.split-add-income {
   flex: 0 0 auto;
+}
+
+.split-activity-item > .split-activity-actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: flex-end;
+}
+
+.split-activity-item span.split-activity-income {
+  align-self: flex-start;
+  padding: var(--space-0h) var(--space-2);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--module-accent) var(--tint-surface), var(--color-surface-2));
+  font-weight: var(--font-weight-medium);
 }
 
 .split-activity-item--reversed .split-activity-payment {

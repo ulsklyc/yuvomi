@@ -542,6 +542,8 @@
  "POST /api/v1/split-expenses/expenses/:id/comments [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/split-expenses/groups/:id/balances [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/split-expenses/groups/:id/settlements [validateRequestMiddleware, <anonymous>]",
+ "GET /api/v1/split-expenses/groups/:id/settlement-income-defaults [refuseSplitGuest, validateRequestMiddleware, <anonymous>]",
+ "POST /api/v1/split-expenses/groups/:id/settlements/:settlementId/budget-income [refuseSplitGuest, validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/split-expenses/groups/:id/settlements/:settlementId/reverse [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/split-expenses/groups/:id/activity [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/split-expenses/groups/:id/recurring [validateRequestMiddleware, <anonymous>]",

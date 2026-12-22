@@ -2174,43 +2174,90 @@ main#component-root
                         color: rgb(99, 97, 91)
                         font-size: 13px
                         line-height: 19.11px
-                    button.btn.btn--secondary.split-reverse-payment
+                    div.split-activity-actions
                       display: flex
-                      min-width: auto
-                      min-height: 40px
-                      padding-top: 8px
-                      padding-right: 16px
-                      padding-bottom: 8px
-                      padding-left: 16px
-                      border-top-width: 1px
-                      border-right-width: 1px
-                      border-bottom-width: 1px
-                      border-left-width: 1px
-                      border-top-style: solid
-                      border-right-style: solid
-                      border-bottom-style: solid
-                      border-left-style: solid
-                      border-top-color: rgb(228, 224, 215)
-                      border-right-color: rgb(228, 224, 215)
-                      border-bottom-color: rgb(228, 224, 215)
-                      border-left-color: rgb(228, 224, 215)
-                      border-top-left-radius: 9999px
-                      border-top-right-radius: 9999px
-                      border-bottom-right-radius: 9999px
-                      border-bottom-left-radius: 9999px
-                      background-color: rgba(0, 0, 0, 0)
+                      box-sizing: border-box
+                      min-height: auto
+                      flex-wrap: wrap
                       flex-shrink: 0
-                      justify-content: center
-                      align-items: center
-                      row-gap: 8px
-                      column-gap: 8px
-                      color: rgb(108, 58, 237)
-                      font-size: 14px
-                      font-weight: 500
-                      line-height: 20.58px
-                      text-align: center
-                      white-space: nowrap
-                      cursor: pointer
+                      justify-content: flex-end
+                      row-gap: 4px
+                      column-gap: 4px
+                      overflow-wrap: anywhere
+                      button.btn.btn--secondary.split-add-income
+                        display: flex
+                        min-width: auto
+                        min-height: 40px
+                        padding-top: 8px
+                        padding-right: 16px
+                        padding-bottom: 8px
+                        padding-left: 16px
+                        border-top-width: 1px
+                        border-right-width: 1px
+                        border-bottom-width: 1px
+                        border-left-width: 1px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgb(228, 224, 215)
+                        border-right-color: rgb(228, 224, 215)
+                        border-bottom-color: rgb(228, 224, 215)
+                        border-left-color: rgb(228, 224, 215)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgba(0, 0, 0, 0)
+                        flex-shrink: 0
+                        justify-content: center
+                        align-items: center
+                        row-gap: 8px
+                        column-gap: 8px
+                        color: rgb(108, 58, 237)
+                        font-size: 14px
+                        font-weight: 500
+                        line-height: 20.58px
+                        text-align: center
+                        white-space: nowrap
+                        cursor: pointer
+                      button.btn.btn--secondary.split-reverse-payment
+                        display: flex
+                        min-width: auto
+                        min-height: 40px
+                        padding-top: 8px
+                        padding-right: 16px
+                        padding-bottom: 8px
+                        padding-left: 16px
+                        border-top-width: 1px
+                        border-right-width: 1px
+                        border-bottom-width: 1px
+                        border-left-width: 1px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgb(228, 224, 215)
+                        border-right-color: rgb(228, 224, 215)
+                        border-bottom-color: rgb(228, 224, 215)
+                        border-left-color: rgb(228, 224, 215)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgba(0, 0, 0, 0)
+                        flex-shrink: 0
+                        justify-content: center
+                        align-items: center
+                        row-gap: 8px
+                        column-gap: 8px
+                        color: rgb(108, 58, 237)
+                        font-size: 14px
+                        font-weight: 500
+                        line-height: 20.58px
+                        text-align: center
+                        white-space: nowrap
+                        cursor: pointer
                   div.split-activity-item
                     display: flex
                     box-sizing: border-box

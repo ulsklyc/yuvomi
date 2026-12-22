@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Split settlements can be added to the budget as income in one confirmed step** (Refs #2593).
+  Recording a settlement never creates a budget entry automatically. Non-guest users with budget
+  write access are offered an optional confirmation step right after recording (and an "Add as
+  income" action on active unlinked settlements in the activity feed) with amount, date, title,
+  category, owner (defaulting to the receiver), and account (defaulting to the receiver's last
+  visible manual income entry account, or their first active budget account) prefilled and editable.
+  Reversing a settlement never silently changes the budget: it offers the option to remove the
+  linked income, and if that income was edited after creation it warns and requires explicit
+  confirmation before removing it (otherwise returning `409` with `reason: "budget_income_edited"`
+  and rolling back the reversal atomically). New endpoints:
+  `GET /api/v1/split-expenses/groups/{id}/settlement-income-defaults` and
+  `POST /api/v1/split-expenses/groups/{id}/settlements/{settlementId}/budget-income`.
+
 ## [2.101.0] - 2026-12-22
 
 ### Added

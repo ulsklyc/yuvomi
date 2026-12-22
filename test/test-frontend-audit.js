@@ -21750,7 +21750,7 @@ test('R17 E6: die Dialoge der Aufteilung tragen Label, Stern und Betrag des Budg
   // Baustein amountFieldHtml (Waehrung als Wahl im Suffix); die Zahlung bleibt
   // ein Feld im Label.
   const bausteine = src.match(/amountFieldHtml\(\{ id: 'split-[\w-]+', name: 'amount'/g) ?? [];
-  assert.equal(amounts.length + bausteine.length, 3, 'Ausgabe, Serie und Zahlung haben je ein Betragsfeld');
+  assert.equal(amounts.length + bausteine.length, 4, 'Ausgabe, Serie, Zahlung und Einnahme haben je ein Betragsfeld');
   assert.equal(bausteine.length, 2, 'Ausgabe und Serie nehmen den Baustein');
   for (const field of amounts) {
     assert.match(tagOf(field), /class="form-input budget-amount-input"/, 'der Betrag ist 48px/20/600 wie im Budget-Eintrag');
