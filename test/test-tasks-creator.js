@@ -24,7 +24,6 @@
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
 import { litDocument } from './lit-document.mjs';
-import { pageSource } from './page-files.js';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
@@ -55,7 +54,8 @@ const { default: dashboardRouter } = await import('../server/routes/dashboard.js
 const { resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
 // `state` ist dort ein Objektliteral mit `[]`-Startwerten (Typ never[]): fuer
 // die Proben hier zaehlt das Verhalten, nicht dieser Typ.
-const tasksPage = /** @type {any} */ ((await import('../public/pages/tasks/index.ts')).__test);
+const { __test: tasksHooks, openTaskById } = await import('../public/pages/tasks/index.ts');
+const tasksPage = /** @type {any} */ (tasksHooks);
 // Das Filterblatt baut seine Gruppen mit lit-html (views/filters.ts, sheetMarkup):
 // im Browser in `document`, hier im Dokument von lit-html.
 globalThis.document ??= /** @type {any} */ (litDocument);
@@ -266,22 +266,50 @@ test('das Dashboard traegt die Ersteller-Felder NICHT an den dringenden Aufgaben
   }
 });
 
-// Codex-Review zu #3215, Punkt 1: `render()` der Aufgabenseite laeuft auf
-// diesem Weg nicht - ohne einen eigenen, frischen Lader bliebe
-// state.showCreator beim Anfangswert `false`, oder bei einem veralteten Stand
-// nach dem Umschalten der Einstellung, bis die Aufgabenseite selbst besucht
-// wurde. `ensureAwayMeta` traegt den Lader schon (Codex-Review zu #2451); hier
-// steht nur noch fest, dass `openTaskById` ihn auch wirklich aufruft, bevor es
-// state.showCreator liest.
-test('#3215: wer die Aufgabe von aussen oeffnet (Uebersicht, Kalender), liest die Ersteller-Einstellung frisch', () => {
-  const src = pageSource('tasks');
-  const fn = src.slice(src.indexOf('async function ensureAwayMeta('), src.indexOf('export async function openTaskById('));
-  assert.match(fn, /showCreator\s*=\s*prefs\?\.tasks_show_creator\s*===\s*true/,
-    'ensureAwayMeta liest die Einstellung aus einer frischen /preferences-Antwort');
-  const block = src.slice(src.indexOf('export async function openTaskById('));
-  assert.match(block, /await ensureAwayMeta\(/,
-    'openTaskById ruft ensureAwayMeta auf - sonst bliebe state.showCreator auf diesem Weg stehen, wo es ist');
-});
+// #3215, Punkt 1: von der Uebersicht und aus dem Kalender laeuft `render()` der
+// Aufgabenseite nicht. Ohne einen eigenen, frischen Lader (ensureAwayMeta)
+// bliebe state.showCreator beim Anfangswert `false`, oder beim Stand vor dem
+// Umschalten der Einstellung, bis jemand die Aufgabenseite selbst besucht.
+// Beide Richtungen, jeweils mit dem GEGENTEIL als altem Stand: gemessen an den
+// Zeilen, die die Leseansicht wirklich bekommt.
+for (const [setting, stale] of [[true, false], [false, true]]) {
+  test(`#3215: eine Aufgabe, von aussen geoeffnet, folgt der frischen Ersteller-Einstellung (${setting ? 'an' : 'aus'})`, async () => {
+    const g = /** @type {any} */ (globalThis);
+    const before = { api: g.__apiStub, view: g.__openDetailView, sheets: Object.getOwnPropertyDescriptor(g.document, 'styleSheets'), window: g.window };
+    /** @type {any} */
+    let view = null;
+    /** @type {string[]} */
+    const asked = [];
+    g.__openDetailView = (/** @type {any} */ options) => { view = options; };
+    g.__apiStub = {
+      get: async (/** @type {string} */ path) => {
+        asked.push(path);
+        if (path === '/tasks/77') {
+          return { data: { id: 77, title: 'Muell', status: 'open', priority: 'none', created_by: 802, created_by_name: 'Ben', created_at: '2026-11-02T08:00:00Z' } };
+        }
+        if (path === '/preferences') return { data: { tasks_show_creator: setting } };
+        return { data: null };
+      },
+    };
+    Object.defineProperty(g.document, 'styleSheets', { configurable: true, value: [{ href: '/styles/tasks.css' }] });
+    g.window ??= { yuvomi: {} };
+    tasksPage.state.showCreator = stale;
+    try {
+      await openTaskById(77, { user: { id: 801, role: 'member' } });
+      assert.ok(asked.includes('/preferences'), 'die Einstellung kommt frisch vom Server');
+      const row = view?.sections.find((/** @type {any} */ s) => s?.label === 'tasks.createdByLabel');
+      if (setting) assert.match(row?.value ?? '', /^Ben /, 'die Leseansicht nennt den Ersteller');
+      else assert.equal(row, undefined, 'die Leseansicht nennt keinen Ersteller');
+    } finally {
+      g.__apiStub = before.api;
+      g.__openDetailView = before.view;
+      if (before.window === undefined) delete g.window;
+      if (before.sheets) Object.defineProperty(g.document, 'styleSheets', before.sheets);
+      else delete g.document.styleSheets;
+      tasksPage.state.showCreator = false;
+    }
+  });
+}
 
 test('der Client-Filter vergleicht created_by, nicht den Namen', async () => {
   // Der Filterwert ist eine id (`state.filters.creator`), und der Vergleich
@@ -398,10 +426,9 @@ test('Einstellung an: das gemerkte Set nennt den Ersteller und setzt ihn', async
   tasksPage.state.filters.creator = null;
 });
 
-// Codex-Review zu #3215: der Ersteller-Zweig von onFilterSheetClick setzt den
-// Filter und zeichnet neu, rief aber saveRecentFilter() nicht auf, anders als
-// toggleValueFilter()/toggleTagFilter() fuer jede andere Achse - ein Klick auf
-// einen Ersteller-Chip im Filterblatt hinterliess also kein gemerktes Set.
+// #3215, Punkt 3: ein Klick auf einen Ersteller-Chip merkt das Set wie jede
+// andere Achse (toggleValueFilter, toggleTagFilter). Der Zweig setzte frueher
+// nur den Filter und rief saveRecentFilter() nicht auf.
 test('#3215: ein Ersteller-Chip im Filterblatt merkt das Set, wie jede andere Achse', async () => {
   creatorPage({ showCreator: true });
   const chip = {
