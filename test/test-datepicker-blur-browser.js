@@ -12,6 +12,7 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+// @ts-expect-error express 5 ships no type declarations (TS7016)
 import express from 'express';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
@@ -20,14 +21,18 @@ import { serveTs, LIT_IMPORT_MAP } from './serve-public.js';
 
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
 
+/** @type {import('node:http').Server} */
 let server;
+/** @type {string} */
 let baseUrl;
+/** @type {import('puppeteer').Browser} */
 let browser;
+/** @type {import('puppeteer').Page} */
 let page;
 
 before(async () => {
   const app = express();
-  app.get('/__datepicker-probe.html', (_req, res) => res.type('html').send(`<!doctype html>
+  app.get('/__datepicker-probe.html', (/** @type {any} */ _req, /** @type {any} */ res) => res.type('html').send(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8">${LIT_IMPORT_MAP}<link rel="stylesheet" href="/styles/tokens.css"></head>
 <body>
 <yuvomi-datepicker id="dp" type="date"></yuvomi-datepicker>
@@ -50,7 +55,7 @@ before(async () => {
   app.use(express.static(PUBLIC));
   server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.on('listening', resolve));
-  baseUrl = `http://127.0.0.1:${server.address().port}`;
+  baseUrl = `http://127.0.0.1:${/** @type {any} */ (server.address()).port}`;
   browser = await launchBrowser(puppeteer, { headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 });
 
@@ -71,7 +76,7 @@ test('ein Blur ohne Wertaenderung (leer -> leer) feuert weder input noch change'
   const p = await freshPage();
   await p.focus('#dp .ydp__input');
   await p.click('#after'); // laesst das Feld blur werden, ohne zu tippen
-  const events = await p.evaluate(() => window.__events);
+  const events = await p.evaluate(() => /** @type {any} */ (window).__events);
   assert.deepEqual(events, [], 'ein blankes Feld, das ungetippt verlaesst, darf nichts feuern');
 });
 
@@ -83,24 +88,24 @@ test('ein vollstaendig getippter, gueltiger Wert emittiert schon beim letzten Ta
   // gueltig und live-tippen emittiert laengst (#3453 betrifft das nicht -
   // "Live-Tippen" oben). Gemessen wird nur, was der BLUR selbst noch drauflegt.
   await p.type('#dp .ydp__input', '15/03/2027');
-  const iso = await p.evaluate(() => document.getElementById('dp').value);
+  const iso = await p.evaluate(() => /** @type {any} */ (document.getElementById('dp')).value);
   assert.equal(iso, '2027-03-15', 'der letzte Tastendruck liefert schon den vollen ISO-Wert');
 
   await p.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
-  await p.evaluate(() => { window.__events.length = 0; });
+  await p.evaluate(() => { /** @type {any} */ (window).__events.length = 0; });
   await p.click('#after');
-  const afterBlur = await p.evaluate(() => window.__events);
+  const afterBlur = await p.evaluate(() => /** @type {any} */ (window).__events);
   assert.deepEqual(afterBlur, [],
     'der Blur normalisiert nur noch die Anzeige (15/03/2027 -> 15.03.2027); der ISO-Wert und die Gueltigkeit aendern sich dabei nicht, also feuert er nichts mehr');
-  const display = await p.$eval('#dp .ydp__input', (el) => el.value);
+  const display = await p.$eval('#dp .ydp__input', (/** @type {any} */ el) => el.value);
   assert.equal(display, '15.03.2027', 'die Anzeige wurde trotzdem normalisiert');
 
   // Zurueck ins Feld und ohne weitere Aenderung erneut heraus: derselbe Wert,
   // also wieder kein Ereignis - das ist der eigentliche Fehler (#3453).
-  await p.evaluate(() => { window.__events.length = 0; });
+  await p.evaluate(() => { /** @type {any} */ (window).__events.length = 0; });
   await p.focus('#dp .ydp__input');
   await p.click('#after');
-  const events = await p.evaluate(() => window.__events);
+  const events = await p.evaluate(() => /** @type {any} */ (window).__events);
   assert.deepEqual(events, [], 'erneutes Blur desselben, schon normalisierten Werts feuert nichts');
 });
 
@@ -109,16 +114,16 @@ test('eine ungueltige Eingabe markiert sich bei Blur genau einmal (keine Doppel-
   await p.focus('#dp .ydp__input');
   await p.type('#dp .ydp__input', 'keine-datum');
   await p.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
-  await p.evaluate(() => { window.__events.length = 0; });
+  await p.evaluate(() => { /** @type {any} */ (window).__events.length = 0; });
   await p.click('#after');
-  const invalid = await p.$eval('#dp .ydp__sub', (el) => el.classList.contains('is-invalid'));
+  const invalid = await p.$eval('#dp .ydp__sub', (/** @type {any} */ el) => el.classList.contains('is-invalid'));
   assert.equal(invalid, true, 'eine unlesbare Eingabe bleibt am Blur ungueltig markiert');
-  const afterBlur = await p.evaluate(() => window.__events);
+  const afterBlur = await p.evaluate(() => /** @type {any} */ (window).__events);
   assert.deepEqual(afterBlur, ['input', 'change'], 'der Wechsel in den ungueltigen Zustand feuert genau einmal');
 
-  await p.evaluate(() => { window.__events.length = 0; });
+  await p.evaluate(() => { /** @type {any} */ (window).__events.length = 0; });
   await p.focus('#dp .ydp__input');
   await p.click('#after');
-  const events = await p.evaluate(() => window.__events);
+  const events = await p.evaluate(() => /** @type {any} */ (window).__events);
   assert.deepEqual(events, [], 'erneutes Blur derselben ungueltigen Eingabe feuert nichts mehr');
 });
