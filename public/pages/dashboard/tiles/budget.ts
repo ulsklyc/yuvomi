@@ -6,13 +6,14 @@ import { emptyRouteAction, widgetEmpty, widgetHeader } from '../tile-parts.ts';
 
 interface BudgetTopExpense {
   category: string;
+  name?: string | null;
   amount: number;
 }
 
 /** The single top expense: the category and its amount come together or not at all. */
 type BudgetTopExpenseSummary =
-  | { topExpenseCategory?: null | undefined; topExpenseAmount?: number }
-  | { topExpenseCategory: string; topExpenseAmount: number };
+  | { topExpenseCategory?: null | undefined; topExpenseCategoryName?: null; topExpenseAmount?: number }
+  | { topExpenseCategory: string; topExpenseCategoryName?: string | null; topExpenseAmount: number };
 
 export type BudgetData = {
   income?: number | null;
@@ -96,11 +97,13 @@ function renderBudgetTopExpenses(budget: BudgetData | null | undefined, currency
   const cap = listRowCap(size) === LIST_ROWS_TALL ? BUDGET_TOP_TALL : 1;
   const rows = (Array.isArray(budget?.topExpenses) && budget.topExpenses.length
     ? budget.topExpenses
-    : budget?.topExpenseCategory ? [{ category: budget.topExpenseCategory, amount: budget.topExpenseAmount }] : [])
+    : budget?.topExpenseCategory
+      ? [{ category: budget.topExpenseCategory, name: budget.topExpenseCategoryName, amount: budget.topExpenseAmount }]
+      : [])
     .slice(0, cap + (cap > 1 ? fill : 0));
   if (!rows.length) return nothing;
   if (rows.length === 1) {
-    return html`<div class="budget-widget__footer">${t('dashboard.topExpense')}: <strong>${budgetCategoryLabel(rows[0].category)}</strong> · ${formatCurrency(rows[0].amount, currency)}</div>`;
+    return html`<div class="budget-widget__footer">${t('dashboard.topExpense')}: <strong>${budgetCategoryLabel(rows[0].category, rows[0].name)}</strong> · ${formatCurrency(rows[0].amount, currency)}</div>`;
   }
   return html`
     <div class="budget-widget__footer budget-widget__top">
@@ -108,7 +111,7 @@ function renderBudgetTopExpenses(budget: BudgetData | null | undefined, currency
       <ul class="budget-widget__top-list">
         ${rows.map((row, index) => html`
         <li class="budget-widget__top-row" ?data-fill-row=${index >= cap}>
-          <span>${budgetCategoryLabel(row.category)}</span>
+          <span>${budgetCategoryLabel(row.category, row.name)}</span>
           <strong>${formatCurrency(row.amount, currency)}</strong>
         </li>`)}
       </ul>

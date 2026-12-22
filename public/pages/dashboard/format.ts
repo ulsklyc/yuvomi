@@ -178,9 +178,12 @@ export const MEAL_ICONS = {
   snack:     'apple',
 };
 
-export function budgetCategoryLabel(category: string | null | undefined) {
+// Ein eingebauter Schluessel bleibt client-uebersetzt; `name` (#3420, vom
+// Server mitgeschickt) ist nur der Rueckfall fuer eine eigene Kategorie -
+// ohne sie zeigte die Kachel den internen Schluessel statt ihres Namens.
+export function budgetCategoryLabel(category: string | null | undefined, name?: string | null) {
   const key = BUDGET_CATEGORY_LABEL_KEYS[category as keyof typeof BUDGET_CATEGORY_LABEL_KEYS];
-  return key ? t(`budget.${key}`) : (category || '-');
+  return key ? t(`budget.${key}`) : (name || category || '-');
 }
 
 export function formatCurrency(amount: number, currency = 'EUR') {

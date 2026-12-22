@@ -157,13 +157,14 @@ test('budget: sums, signs, top five by absolute amount, pending and transfers le
     balance: 909.25,
     entryCount: 8,
     topExpenseCategory: 'housing',
+    topExpenseCategoryName: 'Housing / Home',
     topExpenseAmount: 40,
     topExpenses: [
-      { category: 'housing', amount: 40 },
-      { category: 'food', amount: 35.25 },
-      { category: 'education', amount: 7 },
-      { category: 'leisure', amount: 5 },
-      { category: 'transport', amount: 3 },
+      { category: 'housing', name: 'Housing / Home', amount: 40 },
+      { category: 'food', name: 'Food', amount: 35.25 },
+      { category: 'education', name: 'Education', amount: 7 },
+      { category: 'leisure', name: 'Leisure and Entertainment', amount: 5 },
+      { category: 'transport', name: 'Transport', amount: 3 },
     ],
     savingsGoal: 123.46,
   });
@@ -176,9 +177,35 @@ test('budget: personal mode reads only the reader\'s own entries', () => {
     assert.equal(budget.entryCount, 1);
     assert.equal(budget.expenses, 25.25);
     assert.equal(budget.income, 0);
-    assert.deepEqual(budget.topExpenses, [{ category: 'food', amount: 25.25 }]);
+    assert.deepEqual(budget.topExpenses, [{ category: 'food', name: 'Food', amount: 25.25 }]);
   } finally {
     db.prepare("DELETE FROM sync_config WHERE key = 'budget_mode'").run();
+  }
+});
+
+// #3420: the tile showed the internal key of a category of one's own, never
+// its current name - a rename of that category went unnoticed, because the
+// route only ever selected `category`, never `budget_categories.name`.
+test('budget: a category of one\'s own carries its current display name, a renamed one its new one, a deleted one none', () => {
+  db.prepare("INSERT INTO budget_categories (key, name, type) VALUES ('hund_katze', 'Hund & Katze', 'expense')").run();
+  addEntry(-80, 'hund_katze', '2026-05-01', ANNA);
+  addEntry(-20, 'no_longer_exists', '2026-05-02', ANNA);
+  try {
+    const before = budgetOverviewSlice(db, anna, CTX, { month: '2026-05' }).budget;
+    assert.deepEqual(before.topExpenses, [
+      { category: 'hund_katze', name: 'Hund & Katze', amount: 80 },
+      { category: 'no_longer_exists', name: null, amount: 20 },
+    ], 'die eigene Kategorie traegt ihren Namen, eine geloeschte keinen');
+    assert.equal(before.topExpenseCategory, 'hund_katze');
+    assert.equal(before.topExpenseCategoryName, 'Hund & Katze');
+
+    db.prepare("UPDATE budget_categories SET name = 'Tiere' WHERE key = 'hund_katze'").run();
+    const after = budgetOverviewSlice(db, anna, CTX, { month: '2026-05' }).budget;
+    assert.equal(after.topExpenseCategoryName, 'Tiere', 'eine Umbenennung zeigt sich sofort, ohne die alten Eintraege anzufassen');
+    assert.equal(after.topExpenses[0].name, 'Tiere');
+  } finally {
+    db.prepare("DELETE FROM budget_entries WHERE date LIKE '2026-05-%'").run();
+    db.prepare("DELETE FROM budget_categories WHERE key = 'hund_katze'").run();
   }
 });
 
@@ -226,7 +253,7 @@ test('the empty forms carry the keys of the slices, the failure values the old c
   assert.deepEqual(Object.keys(emptyBudgetOverview('2026-03').budget), budgetKeys);
   assert.deepEqual(emptyBudgetOverview('2026-03').budget, {
     month: '2026-03', income: 0, expenses: 0, balance: 0, entryCount: 0,
-    topExpenseCategory: null, topExpenseAmount: 0, topExpenses: [], savingsGoal: null,
+    topExpenseCategory: null, topExpenseCategoryName: null, topExpenseAmount: 0, topExpenses: [], savingsGoal: null,
   });
   assert.deepEqual(Object.keys(budgetBlockFailed('2026-03').budget), budgetKeys.filter((k) => k !== 'savingsGoal'));
   assert.notEqual(emptyBudgetOverview('2026-03'), emptyBudgetOverview('2026-03'), 'a fresh object per call');
@@ -255,7 +282,7 @@ test('through the slices a failing read answers its failure value under its old 
   const budget = budgetOverviewSlice(broken, anna, CTX, { month: '2026-03' }, sliceRunner(budgetLog));
   assert.deepEqual(budget, budgetBlockFailed('2026-03'));
   assert.deepEqual(Object.keys(budget.budget), ['month', 'income', 'expenses', 'balance', 'entryCount',
-    'topExpenseCategory', 'topExpenseAmount', 'topExpenses'], 'the failure has no savingsGoal, as the old catch');
+    'topExpenseCategory', 'topExpenseCategoryName', 'topExpenseAmount', 'topExpenses'], 'the failure has no savingsGoal, as the old catch');
   assert.deepEqual(budgetLog.lines, [['budget error:', 'no such table: budget_entries']]);
   assert.throws(() => budgetOverviewSlice(broken, anna, CTX, { month: '2026-03' }), /no such table/,
     'without a guard a failing read throws');
