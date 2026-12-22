@@ -1,6 +1,5 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/preferences 200
-# GET /api/v1/tasks/sync-targets 403
 <main id="component-root">
   <div class="settings-page settings-page--leaf" style="--settings-head-block: measured;">
     <div class="page-toolbar page-toolbar--title-tools settings-shell-header" data-mode="leaf">
@@ -291,14 +290,9 @@
                       </p>
                     </div>
                   </div>
-                  <div class="settings-retry-state">
-                    <p class="settings-inline-error" role="alert">
-                      Die Erinnerungslisten konnten nicht geladen werden.
-                    </p>
-                    <button class="btn btn--secondary settings-retry-state__button" type="button">
-                      Erneut versuchen
-                    </button>
-                  </div>
+                  <p class="form-hint">
+                    Für Aufgaben ist noch keine Erinnerungsliste freigegeben. Welche Listen der Haushalt abgleicht, entscheidet ein Admin - bis dahin bleiben neue Aufgaben nur in Yuvomi.
+                  </p>
                 </div>
               </section>
             </div>
