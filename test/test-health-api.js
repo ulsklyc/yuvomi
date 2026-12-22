@@ -437,14 +437,15 @@ test('#2429: POST und PATCH nehmen nur eine bekannte Messart, Altzeilen bleiben 
   const before = db.prepare('SELECT COUNT(*) AS n FROM health_vitals').get().n;
   for (const type of ['hr', 'Weight', 'constructor', '__proto__']) {
     const res = await call('POST', '/vitals', { type, value_num: 60, measured_at: at });
-    assert.equal(res.status, 400, type);
-    assert.match(res.body.error, /type must be one of: bp, glucose, weight/, type);
+    // POST: die Liste steht im Schema, die Absage kommt vor der Route.
+    assert.deepEqual([res.status, res.body.reason, res.body.fields], [400, 'validation', [{ path: 'body/type', rule: 'enum' }]], type);
   }
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM health_vitals').get().n, before, 'nichts geschrieben');
 
   const created = await call('POST', '/vitals', { type: 'weight', value_num: 80, unit: 'kg', measured_at: at });
   let res = await call('PATCH', `/vitals/${created.body.data.id}`, { type: 'hr' });
   assert.equal(res.status, 400);
+  assert.match(res.body.error, /type must be one of: bp, glucose, weight/);
 
   const old = db.prepare(`INSERT INTO health_vitals (user_id, type, value_num, unit, measured_at) VALUES (?, 'hr', 60, 'bpm', '2020-03-01T08:00')`)
     .run(userA).lastInsertRowid;

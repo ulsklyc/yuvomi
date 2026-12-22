@@ -10,13 +10,14 @@ import {
   BASAL_TEMP_UNITS, CERVIX_MUCUS_VALUES, CONTRACEPTION_VALUES, FLOW_VALUES, INTENSITY_LEVELS, INTIMACY_VALUES, MOOD_VALUES,
   TEST_RESULT_VALUES,
 } from '../../../public/shared/health-cycle.js';
+import { VITAL_UNITS } from '../../../public/shared/vital-units.ts';
 import { MAX_KEYS, MAX_LAB_RESULTS, MAX_MEMBER_IDS, MAX_RAW_ENTRIES } from '../array-limits.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 6). Die Wertelisten und
 // Grenzen kommen aus derselben Quelle, aus der die Route prueft
-// (server/services/health-fields.js, public/shared/health-cycle.js), nie als
-// Abschrift.
+// (server/services/health-fields.js, public/shared/health-cycle.js,
+// public/shared/vital-units.ts), nie als Abschrift.
 // ---------------------------------------------------------------------------
 
 /**
@@ -183,6 +184,9 @@ const VITAL_FIELDS = {
   note: NOTE,
   visibility: VISIBILITY,
 };
+// Nur beim Anlegen im Schema (#2429): beim PATCH kennt erst die Route den Typ,
+// den eine Altzeile schon traegt und behalten darf.
+const VITAL_TYPE = oneOf(Object.keys(VITAL_UNITS), 'The metric.');
 
 const MED_FIELDS = {
   name: text(MAX_TITLE, 'The name; empty after trimming is refused.', { nullable: false }),
@@ -452,7 +456,7 @@ function healthRecordPaths() {
   return {
     '/api/v1/health/vitals': {
       get: checked({ summary: 'List vital measurements', tag: 'Health', params: [PERSON_QUERY, typeQuery('measurements'), ...boundQueries('measured_at')], description: 'Scoped to the viewer; `?user_id=` filters to a family member (only their `family`-visible rows).' }),
-      post: checked({ summary: 'Create a vital measurement', tag: 'Health', stateChanging: true, requestBody: body({ required: ['type', 'measured_at'], properties: { ...VITAL_FIELDS, user_id: OWNER } }), description: (WALL_CLOCK_INPUT + VITAL_LIMITS).trim() }),
+      post: checked({ summary: 'Create a vital measurement', tag: 'Health', stateChanging: true, requestBody: body({ required: ['type', 'measured_at'], properties: { ...VITAL_FIELDS, type: VITAL_TYPE, user_id: OWNER } }), description: (WALL_CLOCK_INPUT + VITAL_LIMITS).trim() }),
     },
     '/api/v1/health/vitals/{id}': {
       patch: checked({ summary: 'Update a vital measurement', tag: 'Health', params: [VITAL_ID], stateChanging: true, requestBody: body({ properties: VITAL_FIELDS }), description: `${PARTIAL} \`null\` or \`""\` clears a value, the unit or the note; \`type\` and \`measured_at\` cannot be cleared.${WALL_CLOCK_INPUT}${VITAL_LIMITS}` }),

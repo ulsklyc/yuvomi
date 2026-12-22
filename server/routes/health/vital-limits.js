@@ -94,8 +94,8 @@ export function vitalUnitError({ type, unit }) {
 }
 
 /**
- * Ist `type` eine der Messarten (#2429)? Die Route fragt das nur, wenn ein
- * Aufruf den Typ setzt oder aendert - eine Altzeile behaelt ihren.
+ * Ist `type` eine der Messarten (#2429)? Beim Anlegen prueft das Schema; die
+ * Route fragt nur beim PATCH, der den Typ aendert - eine Altzeile behaelt ihren.
  *
  * @param {string|null} type
  */

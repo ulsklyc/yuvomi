@@ -41,26 +41,25 @@ router.get('/vitals', validateRequest(), (req, res) => {
 router.post('/vitals', validateRequest(), (req, res) => {
   const viewer = viewerId(req);
   const b = req.body || {};
-  const type       = v.str(b.type, 'type', { max: MAX_TYPE });
   const unit       = v.str(b.unit, 'unit', { max: MAX_UNIT, required: false });
   const measuredAt = v.datetime(b.measured_at, 'measured_at', true, wallClockInput());
   const note       = v.str(b.note, 'note', { max: v.MAX_TEXT, required: false });
-  // Zahlen und Sichtbarkeit prueft das Schema vor der Route (#2810): eine
-  // Zahl oder null, `private`/`family` oder null.
+  // Messart, Zahlen und Sichtbarkeit prueft das Schema vor der Route (#2810,
+  // #2429): ein Typ der Liste, eine Zahl oder null, `private`/`family` oder null.
+  const type       = b.type;
   const valueNum   = b.value_num ?? null;
   const valueNum2  = b.value_num2 ?? null;
   const valueNum3  = b.value_num3 ?? null;
 
-  const errors = v.collectErrors([type, unit, measuredAt, note]);
+  const errors = v.collectErrors([unit, measuredAt, note]);
   if (errors.length) return badRequest(res, errors);
-  if (!isVitalType(type.value)) return badRequest(res, [VITAL_TYPE_ERROR]);
 
-  const accepted = vitalUnitError({ type: type.value, unit: unit.value });
+  const accepted = vitalUnitError({ type, unit: unit.value });
   if (accepted) return refuseVitalUnit(res, accepted);
 
   // Unmoegliches gar nicht erst speichern (Critique R19, vital-limits.js).
   const measurement = {
-    type: /** @type {string} */ (type.value), unit: unit.value,
+    type, unit: unit.value,
     value_num: valueNum, value_num2: valueNum2, value_num3: valueNum3,
   };
   const impossible = vitalLimitError(measurement);
@@ -73,11 +72,11 @@ router.post('/vitals', validateRequest(), (req, res) => {
   const result = db.get().prepare(`
     INSERT INTO health_vitals (user_id, type, value_num, value_num2, value_num3, unit, measured_at, note, visibility)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(owner.ownerId, type.value, valueNum, valueNum2, valueNum3,
+  `).run(owner.ownerId, type, valueNum, valueNum2, valueNum3,
          unit.value, measuredAt.value, note.value,
          // Fehlt das Feld, gilt die Wahl des EIGENTUEMERS fuer diese Metrik
          // (#958) - nicht die der erfassenden Person: die Zeile gehoert ihm.
-         b.visibility || defaultVisibilityFor(db.get(), owner.ownerId, vitalScopeKey(type.value)));
+         b.visibility || defaultVisibilityFor(db.get(), owner.ownerId, vitalScopeKey(type)));
 
   const row = db.get().prepare('SELECT * FROM health_vitals WHERE id = ?').get(result.lastInsertRowid);
   res.status(201).json({ data: row });
