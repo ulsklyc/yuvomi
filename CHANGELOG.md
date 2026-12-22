@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Successful response" before, so `data`, `products`, `locations` and `categories` could not be
   validated against the document - the pantry page's golden master (#3348) had to check its stub
   against a live response instead of the spec.
+- **A recurring budget series can now have an end date.** The recurring-entry dialog
+  has a new "End on (optional)" date field. Once the end date passes, the series stops
+  generating new occurrences and later ones that are still open go. Entries booked
+  before today are kept, and in a series that waits for your confirmation the confirmed ones too. The
+  end date does not apply to transfers.
+  The end date is also accepted by `PUT /api/v1/budget/{id}/series` and
+  `POST /api/v1/budget` for new recurring entries. An empty string clears the date.
+  (Refs #1742)
 - **A failed automatic backup now tells the administrators** (#2519). When the nightly backup
   does not run, every administrator who has push notifications on gets one pointing at Settings >
   Household > Backup and restore, where the backup card shows the reason. Until now the failure
@@ -177,6 +185,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   kitchen button in the phone's tab bar always did. And when an extension module was switched on
   or off while the overview was open, a press on a task or an event there opened its card but also
   took you away to the tasks or the calendar; the overview now stays.
+- **Changing a recurring budget entry leaves confirmed payments alone** (#1742). In a series that
+  waits for your confirmation, any change to the whole series, even just the title, set the
+  payments you had already confirmed from today on back to open and replaced their amount with that
+  of the series. They now stay as you confirmed them.
 - **The page for browsers that are too old no longer throws in exactly those browsers.**
   `night-hours.js` handed `globalThis` (ES2020) to its wrapper, so a browser without it logged a
   ReferenceError on that page and the night hours stayed unset there. It now falls back to the
