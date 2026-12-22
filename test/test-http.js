@@ -399,6 +399,16 @@ test('lookup, der ablehnt, bricht die Anfrage ab (SSRF-Block)', async () => {
   }
 });
 
+// Beides wirft node:http schon beim Bauen der Anfrage. Als Ausnahme ausserhalb des
+// Promise beendete das den Prozess, statt beim Aufrufer anzukommen.
+test('eine Anfrage, die sich nicht bauen laesst, lehnt ab statt den Prozess zu beenden', async () => {
+  await assert.rejects(() => safeRequest('ftp://nas.local/backup'), { code: 'ERR_INVALID_PROTOCOL' });
+  await assert.rejects(
+    () => safeRequest('http://127.0.0.1:2/', { headers: { 'x-api-key': 'schluessel\u{1F600}' } }),
+    { code: 'ERR_INVALID_CHAR' },
+  );
+});
+
 test('idleTimeout: ein Server, der schweigt, endet als Timeout', async () => {
   const { base, close } = await startServer(() => { /* antwortet nie */ });
   try {

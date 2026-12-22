@@ -270,6 +270,19 @@ test('eine Weiterleitung traegt den API-Schluessel nicht zu einem anderen Server
   }
 });
 
+test('ein API-Schluessel mit unzulaessigem Zeichen scheitert im Verbindungstest, nicht im Server', async () => {
+  process.env.IMMICH_URL = 'http://127.0.0.1:2';
+  process.env.IMMICH_API_KEY = 'schluessel\u{1F600}';
+  try {
+    const r = await call('POST', '/test');
+    assert.equal(r.status, 502);
+    assert.equal(r.body.reason, 'immich_unreachable');
+  } finally {
+    delete process.env.IMMICH_URL;
+    delete process.env.IMMICH_API_KEY;
+  }
+});
+
 test('der Wechsel von http auf https desselben Servers bleibt erlaubt', () => {
   const may = (/** @type {string} */ from, /** @type {string} */ to) => __test.staysOnServer(new URL(from), new URL(to));
   assert.equal(may('http://photos.example/api', 'https://photos.example/api'), true);

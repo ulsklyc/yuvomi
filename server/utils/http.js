@@ -270,6 +270,8 @@ export function safeRequest(rawUrl, {
       resolve(fetchLike(res));
     });
 
+    // `catch` statt eines zweiten Arguments: node:http wirft synchron bei einem fremden
+    // Schema oder einem unzulaessigen Zeichen im Header, und das muss ablehnen.
     assertLookupAcceptsLiteral(lookup, url).then(() => {
       const req = start();
       req.on('error', reject);
@@ -281,7 +283,7 @@ export function safeRequest(rawUrl, {
       });
       if (hasBody) req.write(body);
       req.end();
-    }, reject);
+    }).catch(reject);
   });
 }
 

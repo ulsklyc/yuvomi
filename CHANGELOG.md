@@ -151,6 +151,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pantryProductId` instead.
 
 ### Fixed
+- **An access key with a character that cannot be sent no longer stops the server.** With an emoji
+  in the API key or token of an integration, such as a recipe server or a notification channel, the
+  request failed in a way that ended the whole process. It now fails like any other connection.
 - **The page for browsers that are too old no longer throws in exactly those browsers.**
   `night-hours.js` handed `globalThis` (ES2020) to its wrapper, so a browser without it logged a
   ReferenceError on that page and the night hours stayed unset there. It now falls back to the

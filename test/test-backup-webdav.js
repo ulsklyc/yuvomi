@@ -777,6 +777,13 @@ describe('Wohin das Backup gehen darf', () => {
     );
   });
 
+  it('meldet eine Adresse mit fremdem Schema als gescheiterten Verbindungstest', async () => {
+    await assert.rejects(
+      () => ui.testConnection(db, { url: 'ftp://nas.local', username: 'u', password: 'p' }),
+      (err) => { assert.deepEqual(remoteFailure(err), { reason: 'remote_failed' }); return true; },
+    );
+  });
+
   it('schickt die Datenbank bei einer Weiterleitung nicht an einen anderen Server', async () => {
     nas.redirectTo = foreign.base;
     await assert.rejects(
