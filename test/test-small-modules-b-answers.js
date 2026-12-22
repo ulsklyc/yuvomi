@@ -17,7 +17,8 @@
  *          The clock stands still (`mock.timers`, 18.11.2026 12:00 UTC) and the
  *          household lives in Europe/Berlin (`household_timezone`): without it
  *          "today" follows the process TZ, and from UTC+12 on noon UTC is
- *          already the next day. Immich is a stub behind `fetch`.
+ *          already the next day. Immich is a local server; its address stands as
+ *          IMMICH_BASE in the answers.
  *
  *          The second part: an unexpected error in each file reaches the
  *          central error handler - 500 with its fixed sentence and its log line
@@ -35,6 +36,7 @@ process.env.DB_PATH = ':memory:';
 process.env.RATE_LIMIT_MAX_ATTEMPTS = '1000';
 for (const key of ['IMMICH_URL', 'IMMICH_API_KEY', 'IMMICH_SCREENSAVER_ALBUM_ID']) delete process.env[key];
 
+import http from 'node:http';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 // @ts-expect-error express 5 ships no type declarations (TS7016)
@@ -71,34 +73,32 @@ function user(username, role, familyRole) {
 const ADMIN = user('linda', 'admin', 'mom');
 const MEMBER = user('tom', 'member', 'dad');
 
-// ── Immich behind fetch: the suite's own requests go through the real one ──
+// ── Immich: a local server that answers by `immich.mode` ──
 
-const realFetch = globalThis.fetch;
-const IMMICH = 'https://photos.example';
 const PHOTO = '0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f';
 const PHOTO2 = '2d6b7c4a-8b3c-4e5f-a0b1-3c4d5e6f7081';
 const ALBUM = '1c5a6b3f-7a2b-4d4e-8f9a-2b3c4d5e6f70';
 const immich = { mode: 'ok' };
-/**
- * @param {string | URL | Request} input
- * @param {RequestInit} [init]
- */
-globalThis.fetch = async (input, init) => {
-  const url = String(input);
-  if (!url.startsWith(IMMICH)) return realFetch(input, init);
-  if (immich.mode === 'throw') throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } });
-  if (immich.mode === 'refused') return new Response('{}', { status: 401 });
-  if (immich.mode === 'http') return new Response('{}', { status: 503 });
+const immichServer = http.createServer((req, res) => {
+  const url = req.url ?? '';
+  /** @param {number} status @param {string} type @param {string | Buffer} body */
+  const answer = (status, type, body) => { res.writeHead(status, { 'Content-Type': type }); res.end(body); };
+  if (immich.mode === 'throw') { req.socket.destroy(); return; }
+  if (immich.mode === 'refused') { answer(401, 'application/json', '{}'); return; }
+  if (immich.mode === 'http') { answer(503, 'application/json', '{}'); return; }
   if (url.endsWith('/search/random')) {
-    return Response.json([
+    answer(200, 'application/json', JSON.stringify([
       { id: PHOTO, localDateTime: '2026-06-01T10:00:00', exifInfo: { city: 'Berlin', country: 'Germany' } },
       { id: 'not-a-uuid' },
       { id: PHOTO2, fileCreatedAt: '2025-01-02T03:04:05Z' },
-    ]);
+    ]));
+    return;
   }
-  if (immich.mode === 'text') return new Response('<html></html>', { headers: { 'content-type': 'text/html' } });
-  return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { headers: { 'content-type': 'image/jpeg' } });
-};
+  if (immich.mode === 'text') { answer(200, 'text/html', '<html></html>'); return; }
+  answer(200, 'image/jpeg', Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+});
+await new Promise((r) => { immichServer.listen(0, '127.0.0.1', () => r(undefined)); });
+const IMMICH = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (immichServer.address()).port}`;
 
 /** @type {{ warn: string[], error: string[] }} */
 const logged = { warn: [], error: [] };
@@ -156,7 +156,8 @@ const server = app.listen(0, '127.0.0.1');
 const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
 test.after(() => {
   server.close();
-  globalThis.fetch = realFetch;
+  immichServer.closeAllConnections();
+  immichServer.close();
 });
 
 const NO_BODY = Symbol('no body');
@@ -177,7 +178,7 @@ async function call(method, path, body, { actor, raw } = {}) {
   const headers = {};
   if (body !== NO_BODY) headers['Content-Type'] = 'application/json';
   if (actor) headers['x-actor'] = actor;
-  const res = await realFetch(`${baseUrl}/api/v1${path}`, {
+  const res = await fetch(`${baseUrl}/api/v1${path}`, {
     method,
     headers,
     body: body === NO_BODY ? undefined : raw ? /** @type {string} */ (body) : JSON.stringify(body),
@@ -198,6 +199,8 @@ function normalized(value) {
     if (VOLATILE.has(key) && v !== null) return '<clock>';
     // A pairing code is chance; the numeric `code` of an error body stays.
     if (key === 'code' && typeof v === 'string') return '<code>';
+    // The port of the local Immich is chance too.
+    if (v === IMMICH) return 'IMMICH_BASE';
     return v;
   });
 }
@@ -510,7 +513,7 @@ const EXPECTED = {
   "ss put clear text": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"body/clearApiKey","rule":"type"}]}},
   "ss put empty": {"status":200,"body":{"data":{"enabled":false,"apiKeySet":false}}},
   "ss put all": {"status":200,"body":{"data":{"enabled":true,"apiKeySet":true}}},
-  "ss config set": {"status":200,"body":{"data":{"url":"https://photos.example","albumId":"1C5A6B3F-7A2B-4D4E-8F9A-2B3C4D5E6F70","apiKeySet":true,"enabled":true,"envControlled":{"url":false,"apiKey":false,"albumId":false}}}},
+  "ss config set": {"status":200,"body":{"data":{"url":"IMMICH_BASE","albumId":"1C5A6B3F-7A2B-4D4E-8F9A-2B3C4D5E6F70","apiKeySet":true,"enabled":true,"envControlled":{"url":false,"apiKey":false,"albumId":false}}}},
   "ss test ok": {"status":200,"body":{"data":{"ok":true,"photoCount":3}}},
   "ss photos": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00","city":"Berlin","country":"Germany"},{"id":"2d6b7c4a-8b3c-4e5f-a0b1-3c4d5e6f7081","takenAt":"2025-01-02T03:04:05Z","city":null,"country":null}]}}},
   "ss photos display": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00","city":"Berlin","country":"Germany"},{"id":"2d6b7c4a-8b3c-4e5f-a0b1-3c4d5e6f7081","takenAt":"2025-01-02T03:04:05Z","city":null,"country":null}]}}},

@@ -3765,7 +3765,8 @@
         "ssoOnlyHint": "이 가정의 로그인은 SSO로만 이루어집니다.",
         "guestPasswordLogin": "비밀번호로 게스트 로그인",
         "accountCannotSignIn": "이 계정은 로그인할 수 없습니다. 가정의 관리자에게 문의해 주세요.",
-        "invalidCredentialsAskAdmin": "잘못된 로그인 정보입니다. 비밀번호를 잊으셨나요? 가정의 관리자가 새 비밀번호를 설정할 수 있습니다."
+        "invalidCredentialsAskAdmin": "잘못된 로그인 정보입니다. 비밀번호를 잊으셨나요? 가정의 관리자가 새 비밀번호를 설정할 수 있습니다.",
+        "pairWallTablet": "이 기기를 벽면 태블릿으로 페어링"
     },
     "setup": {
         "title": "Yuvomi에 오신 것을 환영합니다",

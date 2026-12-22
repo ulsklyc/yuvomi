@@ -3991,7 +3991,8 @@
         "ssoOnlyHint": "Logowanie do tego gospodarstwa domowego odbywa się wyłącznie przez SSO.",
         "guestPasswordLogin": "Logowanie gościa hasłem",
         "accountCannotSignIn": "To konto nie może się zalogować. Skontaktuj się z administratorem swojego gospodarstwa domowego.",
-        "invalidCredentialsAskAdmin": "Nieprawidłowe dane logowania. Nie pamiętasz hasła? Administrator gospodarstwa domowego może ustawić nowe."
+        "invalidCredentialsAskAdmin": "Nieprawidłowe dane logowania. Nie pamiętasz hasła? Administrator gospodarstwa domowego może ustawić nowe.",
+        "pairWallTablet": "Sparuj to urządzenie jako tablet ścienny"
     },
     "setup": {
         "title": "Witamy w Yuvomi",

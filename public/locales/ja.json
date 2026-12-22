@@ -3747,7 +3747,8 @@
         "ssoOnlyHint": "この世帯へのサインインは SSO のみです。",
         "guestPasswordLogin": "ゲストとしてパスワードでサインイン",
         "accountCannotSignIn": "このアカウントはサインインできません。世帯の管理者にお問い合わせください。",
-        "invalidCredentialsAskAdmin": "ユーザー名またはパスワードが正しくありません。パスワードを忘れた場合は、世帯の管理者が新しいパスワードを設定できます。"
+        "invalidCredentialsAskAdmin": "ユーザー名またはパスワードが正しくありません。パスワードを忘れた場合は、世帯の管理者が新しいパスワードを設定できます。",
+        "pairWallTablet": "このデバイスを壁掛けタブレットとしてペアリング"
     },
     "setup": {
         "title": "Yuvomi へようこそ",

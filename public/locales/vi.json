@@ -3747,7 +3747,8 @@
         "ssoOnlyHint": "Việc đăng nhập vào hộ gia đình này chỉ diễn ra qua SSO.",
         "guestPasswordLogin": "Đăng nhập khách bằng mật khẩu",
         "accountCannotSignIn": "Tài khoản này không thể đăng nhập. Vui lòng liên hệ quản trị viên hộ gia đình của bạn.",
-        "invalidCredentialsAskAdmin": "Thông tin đăng nhập không hợp lệ. Quên mật khẩu? Quản trị viên hộ gia đình có thể đặt mật khẩu mới."
+        "invalidCredentialsAskAdmin": "Thông tin đăng nhập không hợp lệ. Quên mật khẩu? Quản trị viên hộ gia đình có thể đặt mật khẩu mới.",
+        "pairWallTablet": "Ghép nối thiết bị này làm máy tính bảng gắn tường"
     },
     "setup": {
         "title": "Chào mừng đến với Yuvomi",
