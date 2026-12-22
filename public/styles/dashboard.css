@@ -8437,7 +8437,7 @@ button.today-cockpit__more--link {
 
 .widget--fasting { container-type: inline-size; }
 /* Ring NEBEN dem Satz (DW-P3-5): hoechstens 120px - die Viewbox des Rings
- * (components/fasting-dial.js) -, in jeder Kachelgroesse. Ohne Stundenmarken
+ * (components/fasting-dial.ts) -, in jeder Kachelgroesse. Ohne Stundenmarken
  * und Zusatztage: bei dieser Groesse waeren sie 6px-Schrift, und Tag und Uhr
  * stehen ohnehin als Text daneben. */
 .widget--fasting .fasting-widget { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4) var(--space-4); }

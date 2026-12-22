@@ -1787,7 +1787,7 @@
    * beim Ausloesen aufgedeckt ist, ist dann auch vollstaendig zu lesen. */
   --swipe-threshold: 80px;
   /* Der Fastenring als Begleiter eines Satzes (Uebersicht, DW-P3-5): die
-   * Viewbox des Rings (components/fasting-dial.js) in Pixeln - groesser
+   * Viewbox des Rings (components/fasting-dial.ts) in Pixeln - groesser
    * fuehrt er, kleiner wird der Ring zur Glyphe. */
   --fasting-widget-dial: 120px;
   --fab-size: 52px;

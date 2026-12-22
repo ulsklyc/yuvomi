@@ -11,7 +11,7 @@ import { budgetCategoryLabel } from '/utils/category-labels.ts';
 import { todayKey, monthPeriodKeys, defaultDateInPeriod } from '/shared/date.ts';
 import { parseAmountInput, amountToInput } from '/utils/money.ts';
 import { amountFieldHtml, setAmountUnit, amountFieldError } from '/utils/amount-field.ts';
-import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.js';
+import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.ts';
 import { subcategoryLabel } from '../categories.ts';
 import type { BudgetEntry, BudgetAccount } from '../types.ts';
 

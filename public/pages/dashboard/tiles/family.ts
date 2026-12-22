@@ -178,7 +178,7 @@ export function renderFamilyWidget(users: Member[], data: FamilyData | null | un
   // kommen vom Server; der Client prueft kein Verfallsdatum mehr.
   const availByUser = new Map<number, AvailabilityRow>(
     (Array.isArray(data?.familyStatuses) ? data.familyStatuses : [])
-      .map((/** @type {import('/components/availability-modal.js').AvailabilityRow} */ r) => [r.user_id, r])
+      .map((/** @type {import('/components/availability-modal.ts').AvailabilityRow} */ r) => [r.user_id, r])
   );
   // Eigene Termine je Mitglied (#1449): die Liste der Kachel ist bei fuenf
   // Kommenden gedeckelt und traegt deren „nur meine". Ein aelterer Server ohne

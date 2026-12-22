@@ -8,7 +8,7 @@
  *          (express.json, defaultEmptyBody, the router, the central error
  *          handler; test/health-app.js):
  *            - THE OWN CALLERS: the requests public/pages/health.js,
- *              health-fasting.js, components/fasting-controls.js and the
+ *              health-fasting.js, components/fasting-controls.ts and the
  *              settings pages (personal-health, modules-health, admin-family,
  *              personal-feeds) send pass, ids as numbers and as legacy digit
  *              text; the cycle day log with `""` for a choice not pressed
@@ -53,6 +53,7 @@ import { createHealthApp } from './health-app.js';
 import { assertArrayLimit } from './array-limit-cases.js';
 import { MAX_LAB_RESULTS } from '../server/openapi/array-limits.js';
 import { healthSource } from './page-files.js';
+import { VITAL_UNITS } from '../public/shared/vital-units.ts';
 
 const dbmod = await import('../server/db.js');
 const { buildOpenApiSpec } = await import('../server/openapi.js');
@@ -470,7 +471,10 @@ test('one source: every list of the schemas is the constant the handler reads', 
   const strip = (/** @type {unknown[]} */ list) => list.filter((v) => v !== null && v !== '');
   const vitals = bodyOf('/api/v1/health/vitals', 'post').properties;
   assert.deepEqual(strip(vitals.visibility.enum), [...fields.VISIBILITIES]);
-  assert.equal(vitals.type.maxLength, fields.MAX_TYPE);
+  // Creating takes a type of the list (#2429); a PATCH leaves the type to the route, an older row keeps its own.
+  assert.deepEqual(vitals.type.enum, Object.keys(VITAL_UNITS));
+  const vitalsPatch = bodyOf('/api/v1/health/vitals/{id}', 'patch').properties;
+  assert.deepEqual([vitalsPatch.type.enum, vitalsPatch.type.maxLength], [undefined, fields.MAX_TYPE]);
   assert.equal(vitals.unit.maxLength, fields.MAX_UNIT);
   assert.deepEqual(strip(bodyOf('/api/v1/health/medications/{id}/logs', 'post').properties.status.enum), [...fields.LOG_STATUS]);
   const meds = bodyOf('/api/v1/health/medications', 'post').properties;

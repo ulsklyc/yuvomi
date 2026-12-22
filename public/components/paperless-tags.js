@@ -1,6 +1,6 @@
 /** Tag names and assignment stay live in Paperless, never in a local snapshot. */
 import { reloadAfterSave } from '/utils/reload-after-save.js';
-import { paperlessControl, paperlessApiError } from '/components/paperless-dom.js';
+import { paperlessControl, paperlessApiError } from '/components/paperless-dom.ts';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.ts';
