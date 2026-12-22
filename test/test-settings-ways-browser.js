@@ -465,6 +465,16 @@ test('a section that fails says so in its place and leaves the others alone; a r
       standing: [...document.querySelectorAll('.settings-sheet-section')].filter((el) => !el.querySelector('.settings-retry-state') && (el.textContent ?? '').trim().length > 0).length,
     };
   });
+  // A section is emptied first and drawn when its answer is there: between the two
+  // neither the message nor its content stands. So the case waits for what it counts.
+  const settled = async (/** @type {number} */ failing, /** @type {number} */ standing) => {
+    let now = await state();
+    for (let tries = 0; (now.failed !== failing || now.standing !== standing) && tries < 100; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      now = await state();
+    }
+    return now;
+  };
   const real = await settings.page.evaluate((path) => fetch(path).then((answer) => answer.json()), LOAD);
   settings.stub('GET', LOAD, { error: 'no' }, 500);
   // The failure comes after the sheet stopped waiting: only then its section
@@ -473,7 +483,7 @@ test('a section that fails says so in its place and leaves the others alone; a r
   await settings.draw(THREE_SECTIONS, { waitFor: '.settings-leaf' });
   assert.ok(await settings.heldCount() > 0, 'the case is real: the section still loads');
   await settings.release();
-  await settings.page.waitForSelector('.settings-retry-state', { timeout: 3000 });
+  await settled(1, 2);
   await settings.page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
   const failed = await state();
   assert.match(failed.text ?? '', /konnten nicht geladen werden.*Erneut versuchen/);
@@ -492,8 +502,7 @@ test('a section that fails says so in its place and leaves the others alone; a r
 
   settings.stub('GET', LOAD, real);
   await settings.page.click('.settings-retry-state button');
-  await settings.page.waitForFunction(() => !document.querySelector('.settings-retry-state'), { polling: 50, timeout: 3000 }).catch(() => {});
-  const well = await state();
+  const well = await settled(0, 3);
   assert.deepEqual([well.failed, well.standing], [0, 3], 'the answer takes the place of the message');
   // The frame reports each failure with its section, and nothing else.
   const errors = settings.takeErrors();
