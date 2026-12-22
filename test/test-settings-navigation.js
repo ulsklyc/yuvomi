@@ -2301,14 +2301,11 @@ test('all locales contain the settings IA translation foundation', async () => {
  * KOPFREGEL MOBIL (2026-09-26, Critique A7 P1 + A8). Die Einstellungen hatten
  * mobil drei Ebenen (vier Bereichszeilen, eine Bereichsseite mit 88px-Zeilen,
  * das Blatt), keinen geteilten Kopf, keine Suche und einen Rueckweg, der als
- * Textlink im Inhalt mit wegscrollte. Die drei Tests halten die drei Zusagen.
+ * Textlink im Inhalt mit wegscrollte. Die drei Zusagen halten seit R1 3a
+ * test-settings-shell-browser.js (Kopf, Suche) und test-settings-ways-browser.js
+ * (eine Liste).
  */
 const settingsCssRules = async () => [...eachRule(await readFile(new URL('../public/styles/settings.css', import.meta.url), 'utf8'))];
-const ruleBody = (rules, selector, atPattern = null) => rules
-  .filter((r) => r.selector.split(',').map((s) => s.trim()).includes(selector))
-  .filter((r) => (atPattern ? r.at.some((a) => atPattern.test(a)) : r.at.length === 0))
-  .map((r) => r.body)
-  .join(';');
 
 /**
  * KEIN GRUENES „AKTIVIERT" NEBEN EINEM SCHALTER (Critique 2026-09-26, A7 P2).

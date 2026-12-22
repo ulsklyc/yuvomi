@@ -477,6 +477,8 @@ test('a section that fails says so in its place and leaves the others alone; a r
   const real = await settings.page.evaluate((path) => fetch(path).then((answer) => answer.json()), LOAD);
   settings.stub('GET', LOAD, { error: 'no' }, 500);
   await settings.draw(THREE_SECTIONS, { waitFor: '.settings-retry-state' });
+  // The focus would move in the frame after the message stands.
+  await settings.page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
   const failed = await state();
   assert.match(failed.text ?? '', /konnten nicht geladen werden.*Erneut versuchen/);
   assert.deepEqual([failed.failed, failed.standing], [1, 2], 'one of three sections');
