@@ -19,7 +19,7 @@
  *           ihn bei Nur-lesen per `display: none` ausgeblendet hatte - auf
  *           jeder Seite ohne eigenen Riegel im FAB-Handler oeffnete sich der
  *           Anlegedialog. Gemessen am EFFEKT: der Klick erreicht den FAB nicht.
- *        3. `components/document-attach.js` hatte keine Rechteabfrage. Wer
+ *        3. `components/document-attach.ts` hatte keine Rechteabfrage. Wer
  *           `tasks: write` und `documents: read` hatte, sah ein Hochladen-Feld,
  *           dessen Speichern im 403 endete - auf der als fertig gefuehrten
  *           Aufgabenseite. Gefahren wird der ECHTE bind() gegen ein Feld, das
@@ -57,7 +57,7 @@ const serverPerms = await import('../server/authorize/index.ts');
 const { setPermissions, clearPermissions, isNavModuleReadOnly } = await import('../public/permissions.ts');
 const access = await import('../public/utils/module-access.ts');
 const fab = await import('../public/utils/fab.ts');
-const attach = await import('../public/components/document-attach.js');
+const attach = await import('../public/components/document-attach.ts');
 const transfer = await import('../public/utils/kitchen-transfer.ts');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
@@ -329,7 +329,7 @@ test('Aufrufer des Helfers fragen mit einem lesbaren Pfad in ein Rechte-Modul', 
     }
   }
   for (const erwartet of [
-    'components/document-attach.js /documents',
+    'components/document-attach.ts /documents',
     'utils/kitchen-transfer.ts /shopping',
     'utils/kitchen-transfer.ts /shopping/items/undo-transfer',
   ]) {
@@ -426,7 +426,7 @@ test('`n`, Router und CSS lesen DASSELBE Attribut', () => {
 });
 
 // =========================================================================
-// 4. Das Beleg-Feld (components/document-attach.js)
+// 4. Das Beleg-Feld (components/document-attach.ts)
 // =========================================================================
 
 const entschaerfen = (s) => s

@@ -457,7 +457,7 @@ test('items: replace with tracked_dates or attachment_document_ids as null is a 
 
 test('items: attachment_document_ids holds whole numbers only; a bad element on a replace leaves the links standing', async () => {
   // The app sends the ids it got from the server as numbers
-  // (public/components/document-attach.js, commit()); numbers as text are no form of an own caller.
+  // (public/components/document-attach.ts, commit()); numbers as text are no form of an own caller.
   const doc = newDocument();
   const item = await newItem({ attachment_document_ids: [doc] });
   const links = () => db.prepare('SELECT COUNT(*) AS n FROM inventory_item_documents WHERE item_id = ?').get(item.id).n;

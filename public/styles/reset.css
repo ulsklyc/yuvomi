@@ -21,7 +21,7 @@
  * nativen Dialog in der linken oberen Ecke kleben, festgenagelt an `inset: 0`.
  *
  * Betroffen war nicht eine Stelle, sondern jede: die Symbolauswahl
- * (components/icon-picker.js - Schnellzugriffe, Kalender, Schichtplan,
+ * (components/icon-picker.ts - Schnellzugriffe, Kalender, Schichtplan,
  * Abfallarten) und der Zuschnitt-Dialog fuers Profilbild (utils/avatar-crop.js).
  * Beide bringen eigene Regeln mit, keine der beiden setzte einen Abstand, und
  * beide erbten deshalb dieselbe Ecke. Genau deshalb wird das hier zurueckgeholt

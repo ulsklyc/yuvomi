@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
 import { render } from '../public/settings/pages/documents-live-folders.js';
-import { openPaperlessTags } from '../public/components/paperless-tags.js';
+import { openPaperlessTags } from '../public/components/paperless-tags.ts';
 
 class Node {
   constructor(tag = 'div') {

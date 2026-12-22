@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { wireMarkdownToolbar } from '/utils/markdown-toolbar.ts';
 import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
-import { bindDocumentAttachField } from '/components/document-attach.js';
+import { bindDocumentAttachField } from '/components/document-attach.ts';
 import { normalizeTagList } from '/utils/task-fields.ts';
 import { deleteTaskWithUndo } from '/components/task-detail.js';
 import { taskState, state } from '../state.ts';

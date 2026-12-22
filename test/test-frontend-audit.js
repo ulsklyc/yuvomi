@@ -19303,7 +19303,7 @@ test('PAGE composition: there is no toolbar rail element anywhere under public/'
 // Gefunden auf einem echten Mobilgeraet (Schichtplan v3, Symbol-Feld): die CSS
 // setzte `display:flex; flex-direction:column; max-height:inherit;
 // min-height:0` auf `.icon-picker__form`, das erzeugte Markup in
-// buildDialog() (public/components/icon-picker.js) baut aber einen Wrapper
+// buildDialog() (public/components/icon-picker.ts) baut aber einen Wrapper
 // mit der Klasse `.icon-picker__body`. Ohne Treffer griff die Flex/Scroll-
 // Kette nie: das Ergebnis-Raster wuchs auf seine natuerliche Hoehe statt zu
 // scrollen, und die Fusszeile (Loeschen/Abbrechen) landete unterhalb des
@@ -19313,7 +19313,7 @@ test('PAGE composition: there is no toolbar rail element anywhere under public/'
 // dem Desktop blieb genug Raum, dass es nie auffiel.
 // --------------------------------------------------------------------------
 test('die Scroll-Klasse der Symbolauswahl-CSS trifft einen wirklich erzeugten Wrapper', () => {
-  const js = read('../public/components/icon-picker.js');
+  const js = read('../public/components/icon-picker.ts');
   const css = read('../public/styles/icon-picker.css');
 
   const wrapperMatch = /<div class="(icon-picker__\w+)">/.exec(js);

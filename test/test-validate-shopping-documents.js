@@ -12,7 +12,7 @@
  *            - THE OWN CALLERS: the requests public/pages/shopping.js,
  *              components/category-manager.js, utils/kitchen-transfer.js,
  *              pages/pantry/, pages/documents.js (after its switch to
- *              numeric folder and account ids), components/document-attach.js,
+ *              numeric folder and account ids), components/document-attach.ts,
  *              pages/housekeeping.js, settings/pages/documents-storage.js and
  *              documents-dms.js send pass, ids as numbers and as legacy digit
  *              text, an upload as a base64 data URL, a real OAuth callback;
@@ -239,7 +239,7 @@ test('documents: the upload dialog, the attachment component, the folder tree an
   const created = await call('POST', '/documents', { json: { ...payload, original_name: 'vertrag.txt', content_data: TEXT_FILE } });
   assert.equal(created.status, 201, JSON.stringify(created.body));
   const doc = created.body.data.id;
-  // components/document-attach.js and pages/housekeeping.js.
+  // components/document-attach.ts and pages/housekeeping.js.
   assertPassed(await call('POST', '/documents', { json: {
     name: 'Beleg', description: '', category: 'finance', visibility: 'family', status: 'active', allowed_member_ids: [],
     original_name: 'beleg.txt', content_data: TEXT_FILE, folder_key: 'budget', folder_name: 'Budget',

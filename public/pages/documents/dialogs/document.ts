@@ -10,7 +10,7 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
 import { bindUserMultiSelect } from '/components/user-multi-select.js';
 import { maxUploadBytes } from '/utils/upload-limit.ts';
-import { holdDocumentAttachStyle } from '/components/document-attach.js';
+import { holdDocumentAttachStyle } from '/components/document-attach.ts';
 import { mayManage, readOnly } from '../access.ts';
 import { CATEGORIES, categoryLabels, SUBJECT_INPUT } from '../common.ts';
 import { documentVisibilityFieldMarkup, memberOptions, subjectPickerMarkup, syncSubjectAccess } from './document-fields.ts';

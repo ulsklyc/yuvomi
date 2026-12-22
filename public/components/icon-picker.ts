@@ -84,7 +84,7 @@ const SUGGESTIONS = [
  * Exportiert, weil die Reihenfolge das Einzige an diesem Dialog ist, was man
  * ohne Browser prüfen kann (test/test-quick-link-icons.js).
  */
-export function searchIcons(term, vocabulary = iconNames(), suggestions = SUGGESTIONS) {
+export function searchIcons(term: string | null | undefined, vocabulary: string[] = iconNames(), suggestions: string[] = SUGGESTIONS): string[] {
   const needle = String(term ?? '').trim().toLowerCase().replace(/\s+/g, '-');
   if (!needle) {
     // Nur Vorschläge, die es auch wirklich gibt: ein umbenanntes Symbol soll
@@ -93,8 +93,8 @@ export function searchIcons(term, vocabulary = iconNames(), suggestions = SUGGES
     return suggestions.filter((name) => known.has(name));
   }
 
-  const starts = [];
-  const contains = [];
+  const starts: string[] = [];
+  const contains: string[] = [];
   for (const name of vocabulary) {
     if (name.startsWith(needle)) starts.push(name);
     else if (contains.length < MAX_RESULTS && name.includes(needle)) contains.push(name);
@@ -110,7 +110,7 @@ export function searchIcons(term, vocabulary = iconNames(), suggestions = SUGGES
  * `iconElement()` kommt - fertig gebaut, statt als Markup zusammengesetzt und
  * wieder geparst.
  */
-function tile(name, isCurrent) {
+function tile(name: string, isCurrent: boolean) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = `icon-picker__tile${isCurrent ? ' icon-picker__tile--current' : ''}`;
@@ -125,7 +125,11 @@ function tile(name, isCurrent) {
   return btn;
 }
 
-function buildDialog(current, resolve, suggestions) {
+/** Name, `null` für „kein Symbol", `undefined` bei Abbruch. */
+type IconChoice = string | null | undefined;
+type ResolveChoice = (value: IconChoice) => void;
+
+function buildDialog(current: string | null, resolve: ResolveChoice, suggestions: string[]) {
   const dialog = document.createElement('dialog');
   // `.dialog-surface`: Tafel, Grund, Ein- und Ausgang wie das geteilte Modal (D7).
   dialog.className = 'icon-picker dialog-surface';
@@ -153,14 +157,14 @@ function buildDialog(current, resolve, suggestions) {
       </footer>
     </div>`);
 
-  const results = dialog.querySelector('#icon-picker-results');
-  const empty = dialog.querySelector('#icon-picker-empty');
-  const input = dialog.querySelector('#icon-picker-search');
+  const results = dialog.querySelector<HTMLElement>('#icon-picker-results')!;
+  const empty = dialog.querySelector<HTMLElement>('#icon-picker-empty')!;
+  const input = dialog.querySelector<HTMLInputElement>('#icon-picker-search')!;
 
-  let token = null;
+  let token: ReturnType<typeof attachOverlay> | null = null;
   let settled = false;
 
-  function finish(value) {
+  function finish(value: IconChoice) {
     if (settled) return;
     settled = true;
     if (token !== null) dropOverlay(token);
@@ -172,7 +176,7 @@ function buildDialog(current, resolve, suggestions) {
   /* Ein Ergebnis ist EIN Zustand und wird als Ganzes neu gezeichnet. Einzelne
    * Kacheln nachzuführen hiesse, die Reihenfolge zweimal zu kennen - einmal in
    * `searchIcons()` und einmal im Abgleich. */
-  const paint = (term) => {
+  const paint = (term: string) => {
     const names = searchIcons(term, iconNames(), suggestions);
     results.replaceChildren(...names.map((n) => tile(n, n === current)));
     empty.hidden = names.length > 0;
@@ -187,12 +191,12 @@ function buildDialog(current, resolve, suggestions) {
   wirePageSearch(dialog, { id: 'icon-picker-search', delay: 120, onQuery: paint });
 
   results.addEventListener('click', (e) => {
-    const chosen = e.target.closest('.icon-picker__tile');
+    const chosen = (e.target as Element).closest<HTMLElement>('.icon-picker__tile');
     if (chosen) finish(chosen.dataset.icon);
   });
 
-  dialog.querySelector('#icon-picker-clear').addEventListener('click', () => finish(null));
-  dialog.querySelector('#icon-picker-cancel').addEventListener('click', () => finish(undefined));
+  dialog.querySelector('#icon-picker-clear')!.addEventListener('click', () => finish(null));
+  dialog.querySelector('#icon-picker-cancel')!.addEventListener('click', () => finish(undefined));
 
   /* Escape sagt dasselbe wie „Abbrechen": nichts ändern. `undefined` ist
    * deshalb nicht dasselbe wie `null` - `null` ist die ausdrückliche Wahl
@@ -232,18 +236,25 @@ function buildDialog(current, resolve, suggestions) {
  * endet ebenso - es sei denn, die wartende ist schon veraltet; dann tritt er
  * an ihre Stelle.
  */
-let active = null;
+interface IconRequest {
+  owner: Element | null;
+  path: string;
+  dialog: HTMLDialogElement | null;
+  drop: () => void;
+}
+let active: IconRequest | null = null;
 
 const pagePath = () => (typeof window !== 'undefined' ? window.location?.pathname ?? '' : '');
 
-function isStale(request) {
+function isStale(request: IconRequest) {
   if (request.dialog) return !request.dialog.isConnected;
   if (request.owner && request.owner.isConnected === false) return true;
   return request.path !== pagePath();
 }
 
 /** Baut den echten Dialog und zeigt ihn; Tests setzen eine Attrappe ein. */
-let present = (current, resolve, suggestions) => {
+type Presenter = (current: string | null, resolve: ResolveChoice, suggestions: string[]) => HTMLDialogElement | null | undefined;
+let present: Presenter = (current, resolve, suggestions) => {
   const picker = buildDialog(current, resolve, suggestions);
   document.body.appendChild(picker.dialog);
   // Lupe und Leeren-Knopf des geteilten Suchfelds sind <i data-lucide>; die
@@ -259,18 +270,20 @@ let present = (current, resolve, suggestions) => {
 /**
  * Öffnet die Symbolauswahl.
  *
- * @param {string|null} [current] der bisher gewählte Name, wird hervorgehoben
- * @param {Object} [opts]
- * @param {string[]} [opts.suggestions] eigene Starthilfe statt der allgemeinen
+ * @param current der bisher gewählte Name, wird hervorgehoben
+ * @param opts.suggestions eigene Starthilfe statt der allgemeinen
  *   Reihe (siehe SUGGESTIONS). Ändert NUR, was ohne Suchbegriff im Raster
  *   steht - gesucht wird weiterhin im ganzen Vorrat.
- * @param {Element|null} [opts.owner] der Ausloeser im Formular. Ist er nicht
+ * @param opts.owner der Ausloeser im Formular. Ist er nicht
  *   mehr im Dokument, wenn das Blatt da ist, oeffnet nichts (siehe oben).
- * @returns {Promise<string|null|undefined>} Name, `null` für „kein Symbol",
+ * @returns Name, `null` für „kein Symbol",
  *   `undefined` bei Abbruch - drei Ausgänge, weil „entfernen" und „nichts
  *   ändern" verschiedene Dinge sind.
  */
-export function openIconPicker(current = null, { suggestions = SUGGESTIONS, owner = null } = {}) {
+export function openIconPicker(
+  current: string | null = null,
+  { suggestions = SUGGESTIONS, owner = null }: { suggestions?: string[]; owner?: Element | null } = {},
+): Promise<IconChoice> {
   return new Promise((resolve) => {
     if (!iconNames().length) {
       // Lucide ist noch nicht da (oder ausgefallen): ein leerer Dialog wäre die
@@ -285,7 +298,7 @@ export function openIconPicker(current = null, { suggestions = SUGGESTIONS, owne
     }
     active?.drop();
 
-    const request = { owner, path: pagePath(), dialog: null };
+    const request = { owner, path: pagePath(), dialog: null } as IconRequest;
     request.drop = () => {
       if (active === request) active = null;
       resolve(undefined);
@@ -310,6 +323,6 @@ export function openIconPicker(current = null, { suggestions = SUGGESTIONS, owne
 
 /** Nur fuer Tests (test-icon-picker-request.js). */
 export const __test = {
-  setPresenter(fn) { present = fn; },
+  setPresenter(fn: Presenter) { present = fn; },
   reset() { active = null; },
 };

@@ -2,7 +2,7 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
-import { attachmentLinksNode } from '/components/document-attach.js';
+import { attachmentLinksNode } from '/components/document-attach.ts';
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';

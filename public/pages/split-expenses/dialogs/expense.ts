@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
-import { renderDocumentAttachField, bindDocumentAttachField, attachmentLinksNode } from '/components/document-attach.js';
+import { renderDocumentAttachField, bindDocumentAttachField, attachmentLinksNode } from '/components/document-attach.ts';
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';

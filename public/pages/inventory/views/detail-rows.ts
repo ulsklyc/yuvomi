@@ -187,7 +187,7 @@ function photoDetailNode(photoData: string | null | undefined) {
 /**
  * Die Belege fuer die Detailansicht. Sie gehoeren dem Dokumente-Modul: bei
  * `documents: none` gibt es keine Zeile, jeder Link ginge ins 403 (dieselbe
- * Antwort wie attachmentLinksNode in components/document-attach.js). Ohne
+ * Antwort wie attachmentLinksNode in components/document-attach.ts). Ohne
  * Leserecht kommt vom Server `attachments: null` (#1358) - dann gibt es keine
  * Zeile und keinen Hinweis; eine Zeile ohne ID wird nie zum Link.
  */

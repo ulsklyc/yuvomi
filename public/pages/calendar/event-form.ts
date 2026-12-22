@@ -18,7 +18,7 @@ import { othersCanRead } from '/utils/household.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { assigneeSyncTarget } from '/shared/sync-target.ts';
 import { nowFields } from '/shared/timezone.ts';
-import { holdDocumentAttachStyle } from '/components/document-attach.js';
+import { holdDocumentAttachStyle } from '/components/document-attach.ts';
 import { pathAccess } from '/utils/module-access.ts';
 import { state } from './state.ts';
 import type { CalendarEvent } from './state.ts';
@@ -504,7 +504,7 @@ function defaultNewEventTime(dateStr: string) {
  * Dokumente-Modul, das Hochladen also eine ausdrueckliche Uebertragung dorthin
  * (docs/DECISIONS.md, Eintrag 10): die Ablage steht nur, wer dort schreiben darf
  * - der Server verlangt dasselbe (`attachmentUploadRefused()`). Die drei Stufen
- * wie in components/document-attach.js:
+ * wie in components/document-attach.ts:
  *   - `write`: Ablage, Vorschau, Entfernen;
  *   - `read`: keine Ablage, ein sichtbarer Anhang bleibt mit Vorschau und
  *     Entfernen (das Loesen legt nichts im Dokumente-Modul an);

@@ -377,7 +377,7 @@ Join table linking documents from the Documents module to a task, so the informa
 
 **Uploading from the task (#733).** Until v2.17.0 the task modal carried its own picker, and it could
 only link what was already filed: attaching a photo of a note meant leaving the task, uploading it in
-Documents and coming back. The field is now the shared `components/document-attach.js` — the same one
+Documents and coming back. The field is now the shared `components/document-attach.ts` — the same one
 Budget, Shared Expenses and Inventory use, and which has been able to upload since #583 — so a file
 can be picked, dropped onto the field or chosen from the existing documents; new uploads land in the
 Documents module (folder `documents.tasksFolder`) and stay linked. Dropping is new to the shared

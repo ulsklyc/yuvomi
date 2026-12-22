@@ -857,8 +857,8 @@ const publicSource = (rel) => readFileSync(new URL(`../public/${rel}`, import.me
 
 // Grund -> Datei unter public/, die ihn liest.
 const REASONS_READ_BY_A_PAGE = new Map([
-  ['paperless_personal_token_required', 'components/paperless-folders.js'],
-  ['paperless_dms_forbidden', 'components/paperless-folders.js'],
+  ['paperless_personal_token_required', 'components/paperless-folders.ts'],
+  ['paperless_dms_forbidden', 'components/paperless-folders.ts'],
   ['ATTACHMENT_CHANGE_REFUSED', 'pages/calendar/series-scope.ts'],
   ['ATTACHMENT_UPLOAD_REFUSED', 'pages/calendar/series-scope.ts'],
   // Ein Mitglied loescht einen Kalender, den ein Admin exportiert (#1909): das

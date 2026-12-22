@@ -63,7 +63,7 @@
  *    aus: kein `wireSwipeRows()`, kein `makeSortable()`, keine `drop`-Listener.
  *    Ein Riegel im Ende-Handler reicht nicht - dann ist die Zeile schon
  *    verschoben oder weggewischt, bevor jemand fragt. Vorbild ist
- *    `components/document-attach.js`: ohne Hochladen-Recht haengt am Feld kein
+ *    `components/document-attach.ts`: ohne Hochladen-Recht haengt am Feld kein
  *    `drop`.
  *
  * 4. WANDTABLETT: eine Ausnahme, die ERLAUBNIS steuert, kommt nur aus

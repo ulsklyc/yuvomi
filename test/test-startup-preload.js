@@ -186,8 +186,8 @@ test('die defer-Skripte im Kopf laden mit hoher Prioritaet - die Modulskripte wa
 const LAZY = {
   datepicker: ['/components/datepicker/index.ts'],
   'category-manager': ['/components/category-manager.js', '/components/tag-manager.js'],
-  'icon-picker': ['/components/icon-picker.js'],
-  'document-attach': ['/components/document-attach.js'],
+  'icon-picker': ['/components/icon-picker.ts'],
+  'document-attach': ['/components/document-attach.ts'],
   screensaver: ['/components/photo-screensaver.js'],
 };
 

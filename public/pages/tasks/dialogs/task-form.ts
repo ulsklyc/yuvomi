@@ -12,7 +12,7 @@ import { REQUIRED_MARK } from '/utils/html.ts';
 import { renderMarkdownToolbar } from '/utils/markdown-toolbar.ts';
 import { renderUserMultiSelect } from '/components/user-multi-select.js';
 import { withChosenPeople } from '/utils/people-picker.ts';
-import { renderDocumentAttachField } from '/components/document-attach.js';
+import { renderDocumentAttachField } from '/components/document-attach.ts';
 import { isSoloHousehold, hidesPrivacyControls } from '/utils/household.ts';
 import { formSwitchRowHtml } from '/components/toggle-row.ts';
 import { PRIORITIES, STATUSES, FALLBACK_CATEGORY } from '/utils/task-fields.ts';
