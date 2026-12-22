@@ -63,6 +63,7 @@ import {
   loadVisibleEvent,
   refuseForeignEvent,
   mayEditEventNow,
+  runDeletion,
   attachmentLockedNow,
   sendCalendarOccurrenceError,
 } from './core.ts';
@@ -748,26 +749,23 @@ function registerOccurrenceDeleteRoutes(router: any) {
   });
 
   router.delete('/:seriesId/occurrences/:recurrenceId/following', validateRequest(), (req: any, res: any) => {
-    try {
-      const seriesId = pathId(req, 'seriesId');
+    const seriesId = pathId(req, 'seriesId');
+    return runDeletion(res, (cloneOptions) => {
       const master = loadVisibleEvent(seriesId, req);
       if (!master) {
-        return sendCalendarOccurrenceError(res, new CalendarOccurrenceError(
+        throw new CalendarOccurrenceError(
           'Calendar series not found.',
           { status: 404, code: 'calendar_series_not_found' },
-        ));
+        );
       }
-      if (refuseForeignEvent(req, res, master)) return;
+      if (!mayEditEventNow(req, master)) throw new RefusedAfterUploadError(sendNotOwner);
       truncateSeries(db.get(), {
         seriesId,
         recurrenceId: req.params.recurrenceId,
         actorId: getUserId(req),
         isAdmin: isAdminRequest(req),
+        ...cloneOptions,
       });
-      res.status(204).end();
-    } catch (err) {
-      if (err instanceof CalendarOccurrenceError) return sendCalendarOccurrenceError(res, err);
-      throw err;
-    }
+    }, () => res.status(204).end());
   });
 }

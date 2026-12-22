@@ -104,7 +104,7 @@
 ["paths /api/v1/tasks/reorder","42d7ca3efc2869acf0d4367bdd42dfd3b2345a6cbd046023983fe6df5f621d80"],
 ["paths /api/v1/tasks/reorder/reset","22f0c36c2425692d8c91e6f89f1e4a88b5ce4bf141a9095391d65626d8f1fa71"],
 ["paths /api/v1/tasks/tags/{tag}","363870c8cc32e662e483981537ff42200eb01555eee9b346a6c00381dbcb969a"],
-["paths /api/v1/tasks/{id}","070167708de0ac08d5763bfeaa23dbfdb12f4e122b64a80335f72dbb4472e3d4"],
+["paths /api/v1/tasks/{id}","53407fcae8f63d388e9cb80c8f22f8143961f8ab43c03c5105d2f1229eb0eaa7"],
 ["paths /api/v1/tasks/{id}/status","6b1085c33d8a4f11ed79599aa6a5c468977f47f821e7f2e931abcaf213aaec18"],
 ["paths /api/v1/tasks/{id}/archive","9d998435d55d4b6fd203995167dd9836d3436df25689e54e9f1404d5e1552c1f"],
 ["paths /api/v1/tasks/{id}/check","d06b36486ed46e854341d60fc4fd68b29c19a6d72811c9d8550fa021d0bd2ca2"],

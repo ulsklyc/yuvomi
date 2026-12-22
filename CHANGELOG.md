@@ -267,6 +267,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   most 2000 characters.** Anything else is a 400. A larger one already stored stays when it is sent
   back unchanged.
 - **Shared expenses: adding a guest or a contact checks your rights again when it is saved.**
+- **Calendar: deleting a series keeps the appointments you cannot see.** If somebody changed one
+  appointment of a series and set it to private, it stays as a single event for them when another
+  person deletes the series or everything from a day on.
+- **Tasks: a locked subtask keeps its task.** A task can no longer be deleted while it has a locked
+  subtask that you may not delete yourself. The app says that the task is locked.
+- **Tasks: deleting a task keeps the subtasks you cannot see.** A subtask somebody else set to
+  private stays for them as a task of its own.
+- **Tasks: opening a recurring task again keeps the next one if somebody changed it.** Until now
+  only its subtasks counted. A next task somebody edited, assigned, commented on or set to private
+  now stays, an unchanged one is still removed.
 
 ### Security
 - **A session that was ended stays ended**, also when one of its requests was still running.

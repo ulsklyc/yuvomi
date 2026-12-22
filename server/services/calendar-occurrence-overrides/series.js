@@ -5,6 +5,7 @@
 // --------------------------------------------------------
 
 import { isOccurrenceKey, occurrenceClock, occurrenceSlotOf } from '../calendar-events.js';
+import { rowVisible } from '../../authorize/index.ts';
 import { fanOutEventReminders } from '../event-reminder-fanout.js';
 import { hasExplicitZone, householdTimeZone } from '../../utils/timezone.js';
 import {
@@ -39,6 +40,14 @@ export function linkedChildren(database, seriesId, fromDay = null, orderOf = nul
     .filter(({ at }) => at >= fromDay)
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : Number(a.row.id) - Number(b.row.id)))
     .map(({ row }) => row);
+}
+
+/**
+ * The occurrences of `children` that `actorId` does not see.
+ * @param {any} database @param {any[]} children @param {any} actorId
+ */
+export function hiddenChildren(database, children, actorId) {
+  return children.filter((child) => !rowVisible(database, 'events', child, actorId));
 }
 
 const SERIES_UPDATE_FIELDS = Object.freeze([

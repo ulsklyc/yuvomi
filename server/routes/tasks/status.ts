@@ -33,6 +33,7 @@ import {
 import {
   nextDueDateAfter,
   discardRecurrenceFollowup,
+  followupSource,
   spawnRecurrenceFollowup,
 } from './recurrence.ts';
 
@@ -244,7 +245,7 @@ export function registerStatusRoute(router: any) {
       // Sonst stünde die beim Erledigen erzeugte nächste Instanz neben der wieder
       // geöffneten Aufgabe - die Serie sähe doppelt aus.
       if (prev.status === 'done' && status !== 'done') {
-        undone = discardRecurrenceFollowup(pathId(req));
+        undone = discardRecurrenceFollowup(pathId(req), followupSource(prev));
       }
 
       // Wiederkehrende Aufgabe: nächste Instanz erstellen wenn erledigt
