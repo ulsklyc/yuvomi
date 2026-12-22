@@ -1,7 +1,9 @@
 /**
  * The settings shell: navigation, overview and leaf in one page, the split layout and its watchers.
  */
+import { html } from 'lit-html';
 import { swapRegion } from '/utils/content-swap.ts';
+import { elementsOf } from '/utils/lit-draw.ts';
 import { resetPreferencesCache } from '../preferences-cache.ts';
 import { filterSettingsDomains, findSettingsLeaf, firstSettingsSheet, type SettingsLeaf, type SettingsUser } from '../registry.ts';
 import { createNavigation, revealActiveNavigationLink, updateNavigationActiveState } from './navigation.ts';
@@ -140,24 +142,18 @@ export async function renderSettingsShell(container: HTMLElement, {
     // Header and body are siblings: the header is full-bleed and pads itself via
     // --page-inline-pad (#577), the body carries the same edge. The page is the
     // container the split threshold measures against.
-    const page = document.createElement('div');
-    page.className = 'settings-page';
-
-    const toolbar = document.createElement('div');
-    toolbar.className = 'page-toolbar settings-shell-header';
-
-    const body = document.createElement('div');
-    body.className = 'settings-page__body';
-
-    shell = document.createElement('div');
-    shell.className = 'settings-shell';
     const navigation = createNavigation(domains, user, activeLeaf);
-    content = document.createElement('div');
-    content.className = 'settings-shell__content';
-    content.id = 'settings-sheet';
-    shell.append(navigation, content);
-    body.appendChild(shell);
-    page.append(toolbar, body);
+    const [page] = elementsOf(html`<div class="settings-page"
+      ><div class="page-toolbar settings-shell-header"></div
+      ><div class="settings-page__body"
+        ><div class="settings-shell"
+          >${navigation}<div class="settings-shell__content" id="settings-sheet"></div
+        ></div
+      ></div
+    ></div>`);
+    const toolbar = page.querySelector<HTMLElement>('.settings-shell-header')!;
+    shell = page.querySelector<HTMLElement>('.settings-shell')!;
+    content = page.querySelector<HTMLElement>('.settings-shell__content')!;
     container.replaceChildren(page);
     watchHeadBlock(page, toolbar);
     requestAnimationFrame(() => revealActiveNavigationLink(navigation));

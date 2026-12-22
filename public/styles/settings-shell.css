@@ -189,7 +189,7 @@
   color: var(--color-text-primary);
 }
 
-/* DAS SIEGEL AM BLATT-TITEL (R22, D13; shell.js createLeafHeader). Unter
+/* DAS SIEGEL AM BLATT-TITEL (R22, D13; settings/shell leafHeader). Unter
  * 1024px nennt der Kopf das Modul nicht (nur "< Einstellungen"), also steht
  * das Siegel dort am Titel - im Large-Title-Rang wie im Gesundheitsbereich
  * (layout.css, --seal-head-size am Kopf). Ab 1024px traegt es der Kopf mit
@@ -748,7 +748,7 @@
  * die Marken seit R20 um, weil die scrollende Zeile am Desktop zwei Marken
  * ohne Anriss abschnitt; dafuer stand im Kalender-Blatt „Termine" allein in
  * einer zweiten Reihe und las sich wie ein eigener Block. Seit R22 (D13) traegt
- * die Zeile den geteilten Anriss (wireScrollFade, shell.js createSheetJump) -
+ * die Zeile den geteilten Anriss (wireScrollFade, settings/shell sheetJump) -
  * damit ist das Abschneiden kein stilles mehr, und die Zeile bleibt eine
  * Zeile, wie jede Chip- und Reiterleiste der App. */
 

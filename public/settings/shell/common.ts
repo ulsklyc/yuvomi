@@ -5,7 +5,7 @@ import { moduleAccentVar } from '/utils/module-accent.ts';
 import { navigate } from '/shell/navigation.ts';
 import type { SettingsLeaf } from '../registry.ts';
 
-export function createIcon(name: string, className: string): HTMLElement {
+function createIcon(name: string, className: string): HTMLElement {
   const icon = document.createElement('i');
   icon.className = className;
   icon.dataset.lucide = name;
@@ -74,14 +74,6 @@ export function goTo(href: string): (event: MouseEvent) => void {
     // these links (R15 A7 P1-1).
     void navigate(href);
   };
-}
-
-export function createLink(href: string, className: string): HTMLAnchorElement {
-  const link = document.createElement('a');
-  link.href = href;
-  link.className = className;
-  link.addEventListener('click', goTo(href));
-  return link;
 }
 
 /**
