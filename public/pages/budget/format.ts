@@ -3,8 +3,8 @@
  */
 
 import { t, formatMonthYear } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
-import { toLocalDateKey, parseLocalDateKey, addLocalDays, todayKey } from '/shared/date.js';
+import { dateText } from '/utils/date-format.ts';
+import { toLocalDateKey, parseLocalDateKey, addLocalDays, todayKey } from '/shared/date.ts';
 import { formatMoney, formatSignedAmount } from '/utils/money.js';
 import { fitMetricLeads, trendValence, trendIcon } from '/utils/metric-card.js';
 import { html, nothing } from 'lit-html';

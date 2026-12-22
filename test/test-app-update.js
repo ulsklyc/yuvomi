@@ -5,7 +5,7 @@
  *      frisch installierte Service Worker eine Seite uebernimmt, die vorher
  *      keinen hatte. public/sw-register.js lud dann nach 200 ms neu - mitten
  *      ins Anmeldeformular (gemessen 1,0 bis 4,5 s nach dem Start).
- *   2. EIN UPDATE-WEG, NIE MITTEN IN DER EINGABE. public/utils/app-update.js
+ *   2. EIN UPDATE-WEG, NIE MITTEN IN DER EINGABE. public/utils/app-update.ts
  *      laedt nur neu, wenn kein Dialog offen ist, kein Verlassen-Schutz greift
  *      und niemand tippt; sonst steht der Hinweis da und die Shell gilt als alt.
  * Ausfuehren: node --test test/test-app-update.js
@@ -18,7 +18,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createUpdateFlow, isTyping, isUserBusy } from '../public/utils/app-update.js';
+import { createUpdateFlow, isTyping, isUserBusy } from '../public/utils/app-update.ts';
 import { isPrecachedSource } from './dist-build.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -352,5 +352,5 @@ test('sw-register.js reloads only as the orphan fallback', () => {
 
 test('the update module ships with the shell', () => {
   // Seit dem Build: die Liste schreibt Vite (dist/sw.js), das Modul liegt in einem precachten Chunk.
-  assert.ok(isPrecachedSource('/utils/app-update.js'), '/utils/app-update.js liegt in keinem precachten Chunk');
+  assert.ok(isPrecachedSource('/utils/app-update.ts'), '/utils/app-update.ts liegt in keinem precachten Chunk');
 });

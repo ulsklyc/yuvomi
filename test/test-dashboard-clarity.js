@@ -26,7 +26,7 @@ import { markupOf } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
-const tz = await import('/shared/timezone.js');
+const tz = await import('/shared/timezone.ts');
 const { __test, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
 const { renderBudgetWidget } = await import('../public/pages/dashboard/tiles/budget.ts');
 
@@ -1135,7 +1135,7 @@ test('Anpassen-Modus: das Raster traegt eine Kante, keine Toenung ueber allen Ka
 // tragen zwei waehlbare Groessen denselben Namen.
 test('die Groessennamen der Uebersicht sagen die Form, in jeder Sprache verschieden', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
-  const { WIDGET_SIZE_PRESETS } = await import('../public/utils/dashboard-widgets.js');
+  const { WIDGET_SIZE_PRESETS } = await import('../public/utils/dashboard-widgets.ts');
   const dir = new URL('../public/locales/', import.meta.url);
   // Umbenannt ist nur der Name, nie der gespeicherte Wert: Nutzer- und
   // Haushalts-Layouts (DB, Layout-Hinweis im Geraet) tragen '2x1' - wanderte der
@@ -1161,7 +1161,7 @@ test('die Groessennamen der Uebersicht sagen die Form, in jeder Sprache verschie
 // nicht gibt, ist dieselbe Sorte Fehler wie „Schmal" fuer zwei Spalten.
 test('2×2 heisst nach seiner Form, nicht „Standard" - keine Kachel beginnt in dieser Groesse', async () => {
   const { readFileSync, readdirSync } = await import('node:fs');
-  const { WIDGET_SIZE_PRESETS, WIDGET_IDS, defaultWidgetSize } = await import('../public/utils/dashboard-widgets.js');
+  const { WIDGET_SIZE_PRESETS, WIDGET_IDS, defaultWidgetSize } = await import('../public/utils/dashboard-widgets.ts');
   const square = WIDGET_SIZE_PRESETS.find((p) => p.value === '2x2');
   assert.ok(square, '2x2 ist keine waehlbare Groesse mehr - der Test prueft dann nichts');
   // Die Voraussetzung des Namens, gemessen statt behauptet: sobald ein Widget
@@ -1600,7 +1600,7 @@ test('Router (falls mit router.js): der Plus-Knopf dockt ab der Breite der Seite
 // Anzeige: das Overlay faengt weiter die Klicks, und die Tafel liegt ueber
 // seinem Abdunkler (positioniert), sonst stuende sie selbst im Grau.
 test('Onboarding: Bildmarke im ersten Schritt, Lichtring auf Leiste und Plus-Knopf (Re-Critique 2026-10-17)', async () => {
-  const { brandMarkSvg } = await import('../public/utils/brand-mark.js');
+  const { brandMarkSvg } = await import('../public/utils/brand-mark.ts');
   const markBox = /viewBox="([^"]+)"/.exec(brandMarkSvg())?.[1];
   assert.ok(markBox, 'Vorbedingung: die Bildmarke ist ein SVG mit viewBox');
   const desktop = await walkTour(1280);

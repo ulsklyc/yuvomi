@@ -4,8 +4,8 @@
 
 import { html, nothing } from 'lit-html';
 import { t, getNumberFormat } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
-import { todayKey } from '/shared/date.js';
+import { dateText } from '/utils/date-format.ts';
+import { todayKey } from '/shared/date.ts';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.js';

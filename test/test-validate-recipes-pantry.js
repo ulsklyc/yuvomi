@@ -708,7 +708,7 @@ for (const [site, method, mount, pattern, request] of FRONTEND_CALLS) {
 // ── ONE SOURCE ──────────────────────────────────────────────────────────────
 
 const { buildOpenApiSpec } = await import('../server/openapi.js');
-const { PANTRY_UNITS } = await import('../public/shared/pantry-units.js');
+const { PANTRY_UNITS } = await import('../public/shared/pantry-units.ts');
 const { DATE_PATTERN } = await import('../server/utils/datetime-pattern.js');
 const SPEC = buildOpenApiSpec();
 
@@ -795,7 +795,7 @@ test('pantry: the kind enum of the undo is exactly the kinds a take-over answers
 });
 
 test('pantry: the amount of a take and its undo is at least 0.01 and at most MAX_PANTRY_QUANTITY (#1891)', async () => {
-  const { MAX_PANTRY_QUANTITY, normalizePantryQuantity } = await import('../public/shared/pantry-units.js');
+  const { MAX_PANTRY_QUANTITY, normalizePantryQuantity } = await import('../public/shared/pantry-units.ts');
   for (const path of ['/api/v1/pantry/{itemId}/take', '/api/v1/pantry/{itemId}/take/undo']) {
     const schema = bodySchema(path, 'post');
     assert.deepEqual(schema.required, ['amount'], path);

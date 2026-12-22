@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const CROP_MODULE = path.join(PUBLIC_DIR, 'utils/avatar-crop.js');
+const CROP_MODULE = path.join(PUBLIC_DIR, 'utils/avatar-crop.ts');
 
 const cropSource = readFileSync(CROP_MODULE, 'utf8');
 

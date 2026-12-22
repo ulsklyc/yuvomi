@@ -14,8 +14,8 @@ import { renderKitchenTabsBar, mountKitchenSearchTrailing } from '/utils/kitchen
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { pageToolsMenuHtml, installPopoverMenus } from '/utils/popover-menu.js';
-import { mountLoadError } from '/utils/empty-state.js';
-import { todayKey } from '/shared/date.js';
+import { mountLoadError } from '/utils/empty-state.ts';
+import { todayKey } from '/shared/date.ts';
 import { pantryFilterFromSearch } from '/utils/pantry-status.js';
 import { pantryMod, pantryHooks, state, expandedProducts } from './state.ts';
 import { readOnly } from './common.ts';

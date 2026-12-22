@@ -3,7 +3,7 @@
  * Purpose: `BACKUP_SCHEDULE` is a free cron line from the environment. Showing it raw
  *          ("0 2 * * *") requires the operator to read cron; the administration page
  *          therefore names the time first and only shows the expression as proof.
- * Dependencies: /i18n.js, /shared/timezone.js.
+ * Dependencies: /i18n.js, /shared/timezone.ts.
  *
  * TWO ZONES, ONE TIME. The cron runs in the server's zone (`TZ`, otherwise UTC),
  * the card shows "Next backup" in the household zone. The sentence therefore does
@@ -14,7 +14,7 @@
  */
 
 import { t, formatTime, getLocale } from '/i18n.js';
-import { isValidTimeZone, wallTimeCandidates, zonedFields, zonedWeekday } from '/shared/timezone.js';
+import { isValidTimeZone, wallTimeCandidates, zonedFields, zonedWeekday } from '/shared/timezone.ts';
 
 const NUMBER = /^\d+$/;
 const STEP = /^\*\/(\d+)$/;

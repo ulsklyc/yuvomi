@@ -1,8 +1,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { dateText } from '/utils/date-format.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
-import { openModal as openHostModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent, confirmModal as confirmHostModal, constraintErrors, reportFieldErrors } from '/components/modal.js';
+import { dateText } from '/utils/date-format.ts';
+import { esc, REQUIRED_MARK } from '/utils/html.ts';
+import { openModal as openHostModal, closeModal, captureModalContext, beginModalOpen, confirmModal as confirmHostModal, constraintErrors, reportFieldErrors } from '/components/modal.js';
 import { settingRowHtml } from '/settings/components.ts';
 import { createPasskey, usePasskey, passkeyErrorText, passkeysSupported } from '/utils/passkeys.js';
 
@@ -83,13 +83,15 @@ async function reauthenticate(state: PasskeyState) {
   });
 }
 
+// The re-authentication dialog opens only after an answer (#1997): the wish falls with a newer
+// dialog, a newer wish or the page, and then nothing opens.
 async function withRecentAuthentication<T>(action: () => Promise<T>) {
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   try { return await action(); }
   catch (error) {
     if (!(error instanceof Object && 'data' in error && (error.data as { reason?: string } | undefined)?.reason === 'passkey_reauth_required')) throw error;
     const { data: state } = await api.get('/auth/passkeys');
-    if (!isModalContextCurrent(context)) throw Object.assign(new Error(), { name: 'AbortError' });
+    if (wish.aborted) throw Object.assign(new Error(), { name: 'AbortError' });
     if (!state?.enrollment_allowed) throw error;
     if (!await reauthenticate(state)) throw Object.assign(new Error(), { name: 'AbortError' });
     return action();

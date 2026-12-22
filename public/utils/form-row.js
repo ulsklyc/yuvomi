@@ -51,7 +51,7 @@
  * `esc()`; `control` und `extra` sind Markup des Aufrufers.
  */
 
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 
 function attrsHtml(attrs) {
   return Object.entries(attrs ?? {})

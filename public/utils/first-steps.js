@@ -20,7 +20,7 @@
  * zeigt sie nicht, und das ist gewollt.
  */
 
-import { esc } from './html.js';
+import { esc } from './html.ts';
 
 const STORAGE_KEY = 'yuvomi-first-steps';
 

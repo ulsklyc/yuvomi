@@ -68,11 +68,11 @@ import { live } from 'lit-html/directives/live.js';
 import { guard } from 'lit-html/directives/guard.js';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { USER_COLOR_DEFAULT } from '/utils/color.js';
-import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
-import { prefersInkText } from '/utils/contrast.js';
+import { USER_COLOR_DEFAULT } from '/utils/color.ts';
+import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
+import { prefersInkText } from '/utils/contrast.ts';
 import { openModal, closeModal, captureModalContext, isOwnModalOpen, beginModalOpen, confirmOverModal, reportFieldError, btnError, dialogInitialFocus } from '/components/modal.js';
-import { normalizeQuickLinkUrl, quickLinkHost } from '/shared/quick-link-url.js';
+import { normalizeQuickLinkUrl, quickLinkHost } from '/shared/quick-link-url.ts';
 import { iconElement } from '/utils/lucide-icons.js';
 import { sortableSet } from '/utils/sortable.js';
 import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
@@ -237,7 +237,7 @@ function faceInk(color: string): string {
  * @returns Data-URL, oder undefined bei Abbruch
  */
 async function readIconAsDataUrl(file: File | undefined): Promise<string | undefined> {
-  const { pickCroppedImage } = await import('/utils/avatar-crop.js');
+  const { pickCroppedImage } = await import('/utils/avatar-crop.ts');
   return pickCroppedImage(file, {
     maxDataLength: MAX_ICON_DATA_LENGTH,
     messageKeys: {

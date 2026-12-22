@@ -7,11 +7,11 @@ import {
   t,
 } from '/i18n.js';
 import { api } from '/api.js';
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { nightHourOptions } from '/settings/night-hour-options.ts';
 import { persistCurrencySelection } from '/settings/currency.ts';
 import { currencyName, currencyShortLabel } from '/components/currency-select.ts';
-import { CURRENCY_CODES } from '/shared/currency-codes.js';
+import { CURRENCY_CODES } from '/shared/currency-codes.ts';
 import { getPreferences, resetPreferencesCache, savePreferences } from '/settings/preferences-cache.ts';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.ts';
 import { KITCHEN_CHILD_IDS } from '/shell/module-order.ts';
@@ -24,7 +24,7 @@ import {
   readThemeDeclarations,
   surfaceColors,
 } from '/utils/module-color-overrides.js';
-import { colorPickerHtml, familyColorOptions, sameColor, wireColorPicker } from '/utils/color-picker.js';
+import { colorPickerHtml, familyColorOptions, sameColor, wireColorPicker } from '/utils/color-picker.ts';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { isWallModeEnabled, setWallModeEnabled } from '/utils/wall-mode.js';
@@ -38,7 +38,7 @@ import {
   setScreensaverCoverOn,
   setScreensaverIdleSeconds,
 } from '/utils/screensaver-idle.js';
-import { setDisplayTimeZone } from '/shared/timezone.js';
+import { setDisplayTimeZone } from '/shared/timezone.ts';
 import { adoptZone, zoneHintEl, zoneMismatch } from '/utils/household-zone-hint.js';
 import {
   CUSTOM_REGION,

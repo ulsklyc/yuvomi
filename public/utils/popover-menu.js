@@ -27,7 +27,7 @@
  * shopping.css). Die Rechnung unten ist dieselbe wie in contacts.js.
  */
 
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 
 /**
  * Baut Trigger und Panel als HTML-String.

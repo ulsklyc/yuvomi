@@ -23,7 +23,7 @@ import { BIRTHDAY_BADGE_DAYS } from '../public/utils/nav-badges.js';
 
 const birthdays = await import('../public/pages/birthdays/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
-const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.js');
+const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.ts');
 
 test('person detail preselects the stored name-day month and day', () => {
   assert.equal(typeof birthdays.renderNameDayField, 'function');
@@ -313,7 +313,7 @@ test('R19: die Liste gruppiert nach Monat und hebt den naechsten hervor', async 
 // --------------------------------------------------------------------------
 // Geburtstag ohne Jahr (#2095): nie ein Jahr, nie ein Alter.
 // --------------------------------------------------------------------------
-const { birthDateText, birthDateShort, birthDateFieldHtml } = await import('../public/utils/birth-date.js');
+const { birthDateText, birthDateShort, birthDateFieldHtml } = await import('../public/utils/birth-date.ts');
 
 test('ohne Jahr nennt die Zeile nur den Tag, kein Alter', () => {
   // Seit R23 (D11) mit kurzem Wochentag vorn (utils/date-format.js dateText) -
@@ -386,7 +386,7 @@ test('Mitglied ohne Geburtsjahr: Liste ohne 2000, Editoren mit "Jahr unbekannt"'
   } finally {
     delete globalThis.__locale;
   }
-  const { birthDateControlHtml } = await import('../public/utils/birth-date.js');
+  const { birthDateControlHtml } = await import('../public/utils/birth-date.ts');
   const control = birthDateControlHtml({ id: 'profile-birth-date', value: '2000-03-15', yearUnknown: true, describedBy: 'profile-error' });
   assert.match(control, /id="profile-birth-date-year-unknown" checked/);
   assert.match(control, /aria-describedby="profile-error"/);

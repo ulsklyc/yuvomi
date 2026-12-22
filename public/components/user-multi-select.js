@@ -1,12 +1,12 @@
 /**
  * Modul: User Multi-Select
  * Zweck: Wiederverwendbare Mehrfachauswahl-Komponente für Benutzer (Tasks & Kalender)
- * Abhängigkeiten: public/utils/html.js, public/i18n.js
+ * Abhängigkeiten: public/utils/html.ts, public/i18n.js
  */
 
-import { esc } from '/utils/html.js';
+import { esc } from '/utils/html.ts';
 import { t } from '/i18n.js';
-import { getReadableTextColor, safeHexColor } from '/utils/color.js';
+import { getReadableTextColor, safeHexColor } from '/utils/color.ts';
 import { initials, compactInitials, sharedSurname } from '/utils/initials.js';
 
 // Der Rand von `.avatar-stack__item` (user-multi-select.css). Er steht hier

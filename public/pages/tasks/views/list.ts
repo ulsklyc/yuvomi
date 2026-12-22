@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { emptyStateHTML, mountLoadError, searchEmptyHTML } from '/utils/empty-state.js';
+import { emptyStateHTML, mountLoadError, searchEmptyHTML } from '/utils/empty-state.ts';
 import { taskState, taskHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { taskSortNow, sortTasks, sortTasksManual, canReorderTasks } from '../common.ts';
