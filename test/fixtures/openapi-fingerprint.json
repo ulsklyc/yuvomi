@@ -359,6 +359,7 @@
 ["paths /api/v1/preferences/holidays/groups/{countryCode}","889db43eea3dbd65d6667483ec70bb1d9d7f2aca816cf21e3c2c01fe59c1689e"],
 ["paths /api/v1/preferences/holidays/groups/{countryCode}/{subdivisionCode}","2b6fd4c3bbb279aec5485f7caf7b4569d1feae9cdcb53bbbc7c3deac05e36e94"],
 ["paths /api/v1/preferences/holidays/sync","9dc10472f8a724c6150360451bce8f0a937c075179b90e8100966af04daca7bb"],
+["paths /api/v1/preferences/users/{id}/reset-layout","855dff86d8699a7838b8acca00802f43aac969a09fdb65ef2f8c09340dcf8238"],
 ["paths /api/v1/reminders/pending","efa0bb507a87463b75793626408e848d998d0ce5106528612b2c2c57a666505c"],
 ["paths /api/v1/reminders/upcoming","67d4cfab2c32cb0ed523bf7a415bfdb07b4b89257497e0624840d38589dd161b"],
 ["paths /api/v1/reminders/all","a5175995c7b755a4297133c42b42b731fa3dfbd05ea1e42e186ef63c78f24c4a"],

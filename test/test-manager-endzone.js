@@ -365,21 +365,26 @@ test('Familie: Mitgliedszeile endet [Mehr][Griff], der Zeilentipp bearbeitet, En
   assert.doesNotMatch(row, /05\.04|2010|memberBirthday/);
   assert.match(row, /z@x\.de/);
   const items = menuItems(row);
-  assert.deepEqual(items.map((x) => x.action), ['remove-member']);
-  assert.ok(items[0].danger);
-  assert.match(items[0].tag, /data-delete-user="2"/);
+  assert.deepEqual(items.map((x) => x.action), ['reset-member-layout', 'remove-member']);
+  assert.ok(!items[0].danger);
+  assert.match(items[0].tag, /data-reset-layout="2"/);
   assert.match(items[0].tag, /data-name="Zoe"/);
+  assert.ok(items[1].danger);
+  assert.match(items[1].tag, /data-delete-user="2"/);
+  assert.match(items[1].tag, /data-name="Zoe"/);
   assert.doesNotMatch(row, /row-action--danger/);
 });
 
-test('Familie: die eigene Zeile haelt den Platz des Mehr-Knopfs frei, der Griff bleibt zuletzt', () => {
+test('Familie: die eigene Zeile hat Layout zuruecksetzen im Mehr-Menue, der Griff bleibt zuletzt', () => {
   const row = family.memberHtml(member(1, 'Mara', { role: 'admin' }), 1, { orderable: true, aligned: true });
-  assert.deepEqual(endzone(row), ['handle']);
+  assert.deepEqual(endzone(row), ['more', 'handle']);
+  assert.deepEqual(menuItems(row).map((x) => x.action), ['reset-member-layout']);
   assert.match(row, /data-edit-user="1"/, 'auch die eigene Zeile oeffnet per Tipp');
-  assert.ok(row.indexOf('settings-member__slot') < row.indexOf('settings-member__drag'), 'der freie Platz steht vor dem Griff');
-  // Ehemalig: kein Bearbeiten, der Platzhalter des Griffs am Ende.
+  assert.ok(row.indexOf('popover-menu__trigger') < row.indexOf('settings-member__drag'), 'das Mehr-Menue steht vor dem Griff');
+  // Ehemalig: kein Bearbeiten, kein Layout-Zuruecksetzen, der Platzhalter des Griffs am Ende.
   const former = family.memberHtml(member(3, 'Alt', { deactivated_at: '2026-01-01T00:00:00Z' }), 1, { orderable: false, aligned: true });
   assert.deepEqual(endzone(former), ['more']);
+  assert.deepEqual(menuItems(former).map((x) => x.action), ['remove-member']);
   assert.doesNotMatch(former, /data-edit-user/, 'Ehemalige lassen sich nicht bearbeiten');
   assert.ok(former.indexOf('popover-menu__trigger') < former.indexOf('settings-member__drag--none'));
 });

@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Admins can reset a member's overview and menu layout** (#1560). In Settings > Household >
+  Family members, the menu on each active member row (including the admin's own row) has a "Reset
+  layout" action with a confirmation dialog naming the person and explaining what changes.
+  Confirming calls `POST /api/v1/preferences/users/{id}/reset-layout`: it removes the member's
+  personal overview arrangement (desktop, header band, phone) so they follow the household default
+  again including later changes to it, and resets `module_order`, `mobile_nav_order`, and
+  `hidden_modules` to standard. `module_order:user:<id>` is written as `[]` rather than deleted so
+  it does not fall back to a legacy pre-16.08 household `module_order` row. Module permissions and
+  household-disabled modules are never changed.
 - **A recipe has a field for the preparation** (#1751). Write one step per line in the recipe
   form; the recipe shows it in its own section under the ingredients, and search finds it.
   Recipes mirrored from Mealie and Tandoor take the instructions of their source after the next
