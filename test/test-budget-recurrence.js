@@ -48,6 +48,7 @@ function freshDb() {
       category               TEXT    NOT NULL DEFAULT 'Sonstiges',
       subcategory            TEXT    NOT NULL DEFAULT '',
       date                   TEXT    NOT NULL,
+      due_date TEXT,
       is_recurring           INTEGER NOT NULL DEFAULT 0,
       recurrence_rule        TEXT,
       recurrence_parent_id   INTEGER REFERENCES budget_entries(id) ON DELETE SET NULL,

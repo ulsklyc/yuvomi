@@ -394,7 +394,7 @@ function occurrenceWriter(database) {
     'SELECT 1 FROM budget_recurrence_skipped WHERE parent_id = ? AND date = ?'
   );
   const existsStmt = database.prepare(
-    'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND date = ?'
+    'SELECT id FROM budget_entries WHERE recurrence_parent_id = ? AND COALESCE(due_date, date) = ?'
   );
   const insertStmt = database.prepare(`
     INSERT INTO budget_entries
@@ -436,7 +436,8 @@ function occurrenceWriter(database) {
     // deshalb leer: welches Raster damals galt, weiss die Serie nicht mehr.
     if (orig.grid_from && date < orig.grid_from) return false;
     // Übersprungen (eine gelöschte Instanz) oder schon vorhanden? Beides wird am
-    // Fälligkeitstag geprüft, nicht am Monat: eine Wochenserie hat mehrere pro
+    // Fälligkeitstag geprüft (`due_date`, sobald das Datum verlegt ist, #3489),
+    // nicht am Monat: eine Wochenserie hat mehrere pro
     // Monat, und ein gelöschter Dienstag darf die übrigen nicht mitnehmen.
     if (skipStmt.get(orig.id, date)) return false;
     if (existsStmt.get(orig.id, date)) return false;
@@ -583,13 +584,13 @@ export function materializeSeriesStart(database, anchorId) {
  * je Aenderung: woechentlich seit 2000 rund 1400 Zeilen in 24 ms, seit 1970
  * rund 3000 in 54 ms; das Aeusserste, was die Datumspruefung zulaesst
  * (woechentlich seit dem Jahr 1000), rund 54.000 in 0,9 s. Linear nur dank
- * idx_budget_parent_date (v229) - ohne ihn las jede Existenzfrage alle
+ * idx_budget_parent_due (v296) - ohne ihn las jede Existenzfrage alle
  * Buchungen der Serie. Eine Obergrenze gibt es deshalb nicht: sie risse
  * genau die Luecken wieder auf, die das Einfrieren schliesst.
  * @param {import('better-sqlite3-multiple-ciphers').Database} database
  * @param {number} anchorId
  * @param {string} cutoffDate  YYYY-MM-DD, aus gridStartAfterConfirmed(): heute in der
- *   Haushaltszone oder der Tag nach dem Zeitraum der letzten bestaetigten Buchung
+ *   Haushaltszone oder das Ende des Zeitraums der letzten bestaetigten Buchung
  * @returns {number} neu angelegte Vorkommen
  */
 export function freezeSeriesPast(database, anchorId, cutoffDate) {

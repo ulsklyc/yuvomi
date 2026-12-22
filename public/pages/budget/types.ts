@@ -20,6 +20,8 @@ export interface BudgetEntry {
   is_recurring?: number | boolean;
   is_pending?: number | boolean;
   confirmed_at?: string | null;
+  /** The due day of an occurrence whose date was moved (#3489). */
+  due_date?: string | null;
   recurrence_parent_id?: number | null;
   recurrence_virtual?: number | boolean;
   recurrence_interval?: string | null;

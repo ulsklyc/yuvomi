@@ -366,8 +366,16 @@ test('v296: was bis dahin als bestaetigt galt, bekommt das Merkmal - sonst nicht
   row('einzeln', '2026-02-01');
   row('einzeln offen', '2026-02-01', { pending: 1 });
 
+  // Beendet: der Schalter ist weg, ein noch offenes Vorkommen verraet ihn.
+  const ended = row('beendet', '2025-01-01');
+  row('beendet bestaetigt', '2025-02-01', { parent: ended });
+  row('beendet offen', '2025-03-01', { parent: ended, pending: 1 });
+  const endedPlain = row('beendet ohne', '2025-01-01');
+  row('beendet erzeugt', '2025-02-01', { parent: endedPlain });
+
   migrate(db, MIGRATIONS);
   const marked = db.prepare('SELECT title, confirmed_at FROM budget_entries WHERE confirmed_at IS NOT NULL').all();
-  assert.deepEqual(marked, [{ title: 'mit bestaetigt', confirmed_at: '2026-02-03T04:05:06Z' }]);
+  assert.deepEqual(marked, ['mit bestaetigt', 'beendet bestaetigt'].map((title) => (
+    { title, confirmed_at: '2026-02-03T04:05:06Z' })));
   db.close();
 });

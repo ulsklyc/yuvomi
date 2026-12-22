@@ -9,7 +9,7 @@ import { todayKey } from '../../utils/timezone.js';
 import { createTransfer, transferPair, mirrorTransfer, transferIncomeCategory, TRANSFER_SAVING_CATEGORY, TRANSFER_SAVING_SUBCATEGORY } from '../../services/budget-transfers.js';
 import { budgetFilter, mayEdit, getBudgetMode, defaultCategory, validExpenseCategoryKeys, validateSubcategory, validateAccountRef, transferCurrenciesMatch, isArchivedBudgetAccount, transferAmountFitsCurrency, budgetAccountCurrency,
   RECURRENCE_INTERVAL_KEYS, MAX_INTERVAL_COUNT, freezeSeriesPast, materializeSeriesStart } from './helpers.js';
-import { gridStartAfterConfirmed, moveSeriesGrid, confirmationTime, settleDueDay } from './confirmed-entries.js';
+import { gridStartAfterConfirmed, moveSeriesGrid, confirmationTime, keepDueDay } from './confirmed-entries.js';
 
 const router = express.Router();
 
@@ -117,7 +117,7 @@ function writeBooking(entry, v) {
     date = ?, account_id = ?, visibility = ?, is_pending = ?,
     confirmed_at = CASE WHEN ? = is_pending OR ? THEN confirmed_at WHEN is_pending = 1 THEN ? END WHERE id = ?`)
     .run(v.title, -v.amount, v.category, v.subcategory, v.date, v.from_account_id, v.visibility, pending, pending, v.generated ? 1 : 0, confirmationTime(), entry.id);
-  settleDueDay(database, entry, v.date);
+  keepDueDay(database, entry, v.date);
   database.prepare(`UPDATE budget_entries SET account_id = ?, category = ?, subcategory = '' WHERE id = ?`)
     .run(v.to_account_id, transferIncomeCategory(database), partner.id);
   mirrorTransfer(database, entry.id);
@@ -152,7 +152,8 @@ router.put('/transfers/:id/series', validateRequest(), (req, res) => {
   const cutoff = todayKey(db.get());
   const gridChanged = v.date !== definition.start_date || v.recurrence_interval !== anchor.recurrence_interval || v.recurrence_interval_count !== anchor.recurrence_interval_count;
   if (gridChanged && anchor.date < cutoff && v.date.slice(0, 7) < anchor.date.slice(0, 7)) return res.status(400).json({ error: 'Series start cannot precede its first booked month.', code: 400 });
-  const gridStart = gridChanged ? gridStartAfterConfirmed(db.get(), anchor, definition.start_date, cutoff) : cutoff;
+  const sameRhythm = v.recurrence_interval === anchor.recurrence_interval && v.recurrence_interval_count === anchor.recurrence_interval_count;
+  const gridStart = gridChanged ? gridStartAfterConfirmed(db.get(), anchor, definition, cutoff, sameRhythm) : cutoff;
   withTx(db.get(), () => {
     if (gridChanged) freezeSeriesPast(db.get(), anchor.id, gridStart);
     for (const [row, sign, account, category, subcategory] of [
@@ -166,7 +167,7 @@ router.put('/transfers/:id/series', validateRequest(), (req, res) => {
     }
     if (anchor.date >= cutoff) writeBooking(anchor, v);
     if (gridChanged) {
-      for (const leg of [anchor, partner]) moveSeriesGrid(db.get(), leg.id, gridStart);
+      for (const leg of [anchor, partner]) moveSeriesGrid(db.get(), leg.id, gridStart, cutoff);
       if (anchor.date < cutoff && v.date >= cutoff) materializeSeriesStart(db.get(), anchor.id);
     }
     // Confirmed occurrences are booked and stay as they are (#3489); the open

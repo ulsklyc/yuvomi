@@ -48,8 +48,8 @@ export function mirrorTransfer(database, id) {
   const entry = database.prepare('SELECT * FROM budget_entries WHERE id = ?').get(id);
   const partner = transferPair(database, entry);
   database.prepare(`UPDATE budget_entries SET amount = ?, title = ?, date = ?,
-    visibility = ?, is_pending = ?, confirmed_at = ? WHERE id = ?`)
-    .run(-entry.amount, entry.title, entry.date, entry.visibility, entry.is_pending, entry.confirmed_at, partner.id);
+    visibility = ?, is_pending = ?, confirmed_at = ?, due_date = ? WHERE id = ?`)
+    .run(-entry.amount, entry.title, entry.date, entry.visibility, entry.is_pending, entry.confirmed_at, entry.due_date, partner.id);
 }
 
 export function deleteTransfer(database, entry) {
@@ -58,7 +58,7 @@ export function deleteTransfer(database, entry) {
     for (const row of [entry, partner]) {
       if (row.recurrence_parent_id) database.prepare(`
         INSERT OR IGNORE INTO budget_recurrence_skipped (parent_id, date) VALUES (?, ?)
-      `).run(row.recurrence_parent_id, row.date);
+      `).run(row.recurrence_parent_id, row.due_date ?? row.date);
     }
     // Deleting a series anchor ends both series and removes their instances.
     if (entry.is_recurring || partner.is_recurring) database.prepare(`
