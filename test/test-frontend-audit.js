@@ -20,6 +20,7 @@ import {
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
 import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, formerPageName, settingsShellSource } from './page-files.js';
+import { appSourceAsJs, appSourceDirs, appSources } from './app-sources.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -52,17 +53,20 @@ const pageExists = (name) => existsSync(new URL(`../public/pages/${name}`, impor
 // (`attrs: { id: 'foo' }`). Beide meinen dasselbe gerenderte Attribut.
 const controlIdPattern = (id) => new RegExp(`id="${id}"|id:\\s*['"]${id}['"]`);
 
-// TypeScript modules count as script (Phase 3, P1: quick-links-manager.ts is the first under
-// public/). A walker that kept `.js` only would let every guard below lose a module silently
-// when it is renamed to `.ts`.
-function walkJsFiles(dir) {
-  const entries = readdirSync(new URL(dir, import.meta.url), { withFileTypes: true });
-  return entries.flatMap((entry) => {
-    const path = `${dir}${entry.name}`;
-    if (entry.isDirectory()) return walkJsFiles(`${path}/`);
-    return entry.isFile() && /\.(js|ts)$/.test(entry.name) ? [path] : [];
-  });
-}
+/** `../public/pages/` -> `pages`: the directory under public/ that appSources() takes. */
+const underPublic = (dir) => {
+  assert.ok(dir.startsWith('../public/'), `${dir} is not under public/`);
+  return dir.slice('../public/'.length).replace(/\/$/, '');
+};
+
+// The files come from test/app-sources.js: `.js` and `.ts`, without vendor, with a floor.
+const walkJsFiles = (dir) => appSources({ dirs: [underPublic(dir)] }).map((file) => `../public/${file}`);
+
+/**
+ * The directories a check of dialogs and focus walks folder by folder. Derived, not listed: with
+ * `settings/pages` written by hand five checks never saw settings/*.ts and settings/shell/.
+ */
+const SCREEN_DIRS = ['pages', ...appSourceDirs('components'), ...appSourceDirs('settings')].map((dir) => `../public/${dir}`);
 
 /**
  * The `.js` and `.ts` files of one directory; under pages/ also each folder page by its former
@@ -70,22 +74,15 @@ function walkJsFiles(dir) {
  * directory flat lost a page the moment it was cut into a folder (phase 4, C), and a file the
  * moment it became `.ts` (R4: the sign-in pages, R5: utils; measured 21.12.2026).
  * @param {string} dir
- * @param {URL} basis
  */
-function flatJsWithFolderPages(dir, basis) {
-  const names = readdirSync(basis).filter((f) => /\.(?:js|ts)$/.test(f));
+function flatJsWithFolderPages(dir) {
+  const own = underPublic(`${dir}/`.replace(/\/\/$/, '/'));
+  const names = appSources({ dirs: [own] }).map((f) => f.slice(own.length + 1)).filter((f) => !f.includes('/'));
   if (!/\/public\/pages\/?$/.test(dir)) return names;
   return [...names, ...pageEntries().filter((e) => e.includes('/')).map((e) => `${e.split('/')[0]}.js`)];
 }
 
-function walkFrontendFiles(dir) {
-  const entries = readdirSync(new URL(dir, import.meta.url), { withFileTypes: true });
-  return entries.flatMap((entry) => {
-    const path = `${dir}${entry.name}`;
-    if (entry.isDirectory()) return walkFrontendFiles(`${path}/`);
-    return entry.isFile() && /\.(html|js|ts)$/.test(entry.name) ? [path] : [];
-  });
-}
+const walkFrontendFiles = (dir) => appSources({ dirs: [underPublic(dir)], html: true }).map((file) => `../public/${file}`);
 
 /**
  * Die beiden Dark-Bloecke von tokens.css - ueber `eachRule()`, nicht ueber ein
@@ -1403,7 +1400,8 @@ test('jede matchMedia-Grenze einer Seite kennt ihr CSS auch', () => {
 
   const offenders = [];
   for (const path of walkJsFiles('../public/pages/')) {
-    const page = path.split('/').pop().replace(/\.js$/, '');
+    // The stylesheet belongs to the page, also for a part of a folder page (pages/tasks/views/list.ts -> tasks.css).
+    const page = path.slice('../public/pages/'.length).split('/')[0].replace(/\.(?:js|ts)$/, '');
     const cssPath = `../public/styles/${page}.css`;
     const own = new Set(shared);
     if (existsSync(new URL(cssPath, import.meta.url))) {
@@ -1582,13 +1580,15 @@ test('der Wischhinweis feuert hoechstens einmal je Seitenbesuch', () => {
  * Der Preis ist ein Bruchteil einer Sekunde je Datei; der Nutzen ist, dass der
  * Fehler dort gemeldet wird, wo er entstanden ist.
  */
-test('jede JS-Datei unter public/ ist syntaktisch gueltiges ESM', () => {
-  const files = walkFrontendFiles('../public/').filter((f) => f.endsWith('.js') && !f.includes('/vendor/'));
-  assert.ok(files.length > 100, `Nur ${files.length} JS-Dateien gefunden - der Scanner findet public/ nicht mehr.`);
+test('jede .js- und .ts-Datei unter public/ ist syntaktisch gueltiges ESM', () => {
+  const files = walkJsFiles('../public/');
 
   const offenders = [];
   for (const file of files) {
     try {
+      // TypeScript parst im Prozess (0,5 s fuer alle): das Entfernen der Typen wirft bei jedem Syntaxfehler
+      // und bei jeder Syntax, die sich nicht entfernen laesst (enum, namespace).
+      if (file.endsWith('.ts')) { appSourceAsJs(file.slice('../public/'.length)); continue; }
       // `node --check` liest den Modultyp aus package.json ("type": "module"),
       // parst also als ESM - `import`/`export` auf oberster Ebene sind erlaubt.
       execFileSync(process.execPath, ['--check', fileURLToPath(new URL(file, import.meta.url))], { stdio: 'pipe' });
@@ -4586,7 +4586,7 @@ test('wer seinen eigenen Scrollport mitbringt, markiert ihn', () => {
   })).values()];
   for (const root of new Set(eigenerPort)) {
     const traeger = seiten.filter(({ src }) => src.includes(root));
-    assert.ok(traeger.length > 0, `kein public/pages/*.js rendert ${root}`);
+    assert.ok(traeger.length > 0, `keine Seite unter public/pages/ rendert ${root}`);
     for (const { f, src } of traeger) {
       assert.match(src, /page-scrollport/,
         `${f}: rendert ${root} (height:100% + overflow:hidden, scrollt also nicht selbst), `
@@ -9308,17 +9308,7 @@ test('keine spezifischere Regel ueberschreibt eine zurueckgenommene Zustandsrege
 
   // Mitklassen aus den Vorlagen: jede `class="..."`-Stelle in public/, die die
   // Zustandsklasse nennt, liefert die Klassen, die am selben Element sitzen.
-  const templateSources = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === 'vendor' || entry.name === 'styles') continue;
-      const url = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, dir);
-      if (entry.isDirectory()) walk(url);
-      // .ts dazu: die Ordnerseiten aus Phase 4 tragen ihre Vorlagen dort.
-      else if (/\.(js|ts)$/.test(entry.name)) templateSources.push(readFileSync(url, 'utf8'));
-    }
-  };
-  walk(new URL('../public/', import.meta.url));
+  const templateSources = walkJsFiles('../public/').map((file) => read(file));
   const coClassesOf = (stateClass) => {
     const name = stateClass.replace(/^\./, '');
     const found = new Set();
@@ -12187,8 +12177,8 @@ test('das einmalig sichtbare API-Token laesst sich kopieren', () => {
 test('kein Kopier-Aufruf verschluckt die fehlende Zwischenablage per optionaler Kette', () => {
   const silent = /clipboard\?\.writeText\s*\(|writeText\?\.\s*\(/;
   const files = [
-    ...walkFrontendFiles('../public/').filter((f) => !f.startsWith('../public/vendor/')),
-    ...walkFrontendFiles('../tools/installer/'),
+    ...walkFrontendFiles('../public/'),
+    ...readdirSync(new URL('../tools/installer/', import.meta.url)).filter((f) => /\.(?:html|js|ts)$/.test(f)).map((f) => `../tools/installer/${f}`),
   ];
   const offenders = [];
   for (const file of files) {
@@ -12587,14 +12577,8 @@ function readOptionValue(call, name) {
 
 function collectDialogCalls() {
   const base = new URL('../public/', import.meta.url);
-  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const child = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, dir);
-    if (entry.isDirectory()) return walk(child);
-    return /\.(js|ts)$/.test(entry.name) ? [child] : [];
-  });
-
   const calls = [];
-  for (const file of walk(base)) {
+  for (const file of appSources().map((f) => new URL(f, base))) {
     const src = readFileSync(file, 'utf8').replace(/\r/g, '');
     const label = decodeURIComponent(file.href.slice(base.href.length));
     for (const fn of DIALOG_FNS) {
@@ -12720,11 +12704,7 @@ test('jeder als gefaehrlich markierte Dialog nennt seine Folgen', () => {
 // kennen: wer die Komponente einbindet, muss den Folgentext mitliefern.
 test('jeder Nutzer des Category-Managers liefert seinen eigenen Folgentext', () => {
   const base = new URL('../public/', import.meta.url);
-  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const child = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, dir);
-    if (entry.isDirectory()) return walk(child);
-    return /\.(js|ts)$/.test(entry.name) ? [child] : [];
-  });
+  const walk = () => appSources().map((f) => new URL(f, base));
 
   const de = JSON.parse(read('../public/locales/de.json'));
   const laenge = (key) => {
@@ -12733,7 +12713,7 @@ test('jeder Nutzer des Category-Managers liefert seinen eigenen Folgentext', () 
   };
 
   const nutzer = [];
-  for (const file of walk(base)) {
+  for (const file of walk()) {
     const src = readFileSync(file, 'utf8').replace(/\r/g, '');
     const label = decodeURIComponent(file.href.slice(base.href.length));
     if (label === 'components/category-manager.js') continue;
@@ -13433,7 +13413,7 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
 
   // Folder pages whole (read() joins the parts): the reveal and the function it calls can stand
   // in two parts of the page.
-  for (const file of flatJsWithFolderPages('../public/pages/', new URL('../public/pages/', import.meta.url))) {
+  for (const file of flatJsWithFolderPages('../public/pages/')) {
     const source = read(`../public/pages/${file}`);
 
     const actions = [];
@@ -14064,19 +14044,7 @@ test('wer sein Label verliert, bleibt ein volles Ziel', () => {
  * eine weite, die auf Vermutungen steht.
  */
 test('ein Umschalt-Knopf traegt seinen Namen selbst, nicht in einem Kind', () => {
-  const dateien = [];
-  const sammle = (verzeichnis) => {
-    for (const eintrag of readdirSync(verzeichnis, { withFileTypes: true })) {
-      const pfad = new URL(`${eintrag.name}${eintrag.isDirectory() ? '/' : ''}`, verzeichnis);
-      if (eintrag.isDirectory()) {
-        if (eintrag.name === 'vendor') continue;
-        sammle(pfad);
-      } else if (/\.(?:js|html)$/.test(eintrag.name)) {
-        dateien.push(pfad);
-      }
-    }
-  };
-  sammle(new URL('../public/', import.meta.url));
+  const dateien = appSources({ html: true }).map((f) => new URL(`../public/${f}`, import.meta.url));
 
   const namenlos = [];
   for (const datei of dateien) {
@@ -14390,10 +14358,9 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
     const page = block.match(/page:\s*'([^']+)'/)?.[1];
     const file = importedFrom.get(symbol);
     if (!page || !file) continue;
-    let source;
     // A folder page (`/pages/x/index.ts`) is read as a whole, under its former name.
     const folder = /^\/pages\/([\w-]+)\/index\.ts$/.exec(file);
-    try { source = read(folder ? `../public/pages/${folder[1]}.js` : `../public${file}`); } catch { continue; }
+    const source = read(folder ? `../public/pages/${folder[1]}.js` : `../public${file}`);
     const declaration = source.slice(source.indexOf(`export const ${symbol}`));
     const body = declaration.slice(0, declaration.indexOf('\n]'));
     const paths = [...body.matchAll(/path:\s*'([^']+)'/g)].map((p) => p[1]);
@@ -14440,14 +14407,13 @@ test('ob ein Seitentitel ueber einer Leiste steht, entscheidet der module:-Wert 
   for (const r of routes) if (r.module && !pageOf.has(r.module)) pageOf.set(r.module, r.page);
 
   const sourcesOf = (pagePath) => {
-    let pageSrc;
     // A folder page (`/pages/x/index.ts`) is read as a whole, not just its entry file.
     const folder = /^\/pages\/([\w-]+)\/index\.ts$/.exec(pagePath);
-    try { pageSrc = folder ? pageSource(folder[1]) : read(`../public${pagePath}`); } catch { return []; }
+    const pageSrc = folder ? pageSource(folder[1]) : read(`../public${pagePath}`);
     const out = [pageSrc];
     for (const m of pageSrc.matchAll(/from\s+'(\/(?:utils|settings)\/[\w./-]+\.(?:js|ts))'/g)) {
       // The settings shell is a folder (R1, 1b): its entry is read with all its parts.
-      try { out.push(m[1] === '/settings/shell/index.ts' ? settingsShellSource() : read(`../public${m[1]}`)); } catch { /* nicht aufloesbar - ueberspringen */ }
+      out.push(m[1] === '/settings/shell/index.ts' ? settingsShellSource() : read(`../public${m[1]}`));
     }
     return out;
   };
@@ -15636,13 +15602,8 @@ test('kein var() auf ein Token, das nirgends entsteht', () => {
 
   const runtime = new Set();
   const collectJs = (dir) => {
-    for (const entry of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
-      if (entry.isDirectory()) {
-        if (entry.name !== 'vendor') collectJs(`${dir}${entry.name}/`);
-        continue;
-      }
-      if (!/\.(js|ts)$/.test(entry.name)) continue;
-      const src = read(`${dir}${entry.name}`);
+    for (const file of walkJsFiles(dir)) {
+      const src = read(file);
       for (const m of src.matchAll(/setProperty\(\s*['"`](--[\w-]+)/g)) runtime.add(m[1]);
       // Ein style-Attribut kann MEHRERE Properties tragen
       // (`style="--point-x:..;--point-slots:.."`): erst das Attribut greifen,
@@ -19735,9 +19696,7 @@ const griffeJeSeite = new Map();
 function seitenGriffe(datei) {
   const ordner = datei.replace(/\.js$/, '');
   if (!griffeJeSeite.has(ordner)) {
-    const dir = `../public/pages/${ordner}/`;
-    /** @type {string[]} */
-    const teile = existsSync(new URL(dir, import.meta.url)) ? walkFrontendFiles(dir).filter((/** @type {string} */ f) => f.endsWith('.ts')) : [];
+    const teile = walkJsFiles('../public/pages/').filter((f) => f.startsWith(`../public/pages/${ordner}/`));
     griffeJeSeite.set(ordner, teile.flatMap((f) => griffNamen(readFileSync(new URL(f, import.meta.url), 'utf8'))));
   }
   return griffeJeSeite.get(ordner) ?? [];
@@ -20015,12 +19974,11 @@ function rumpfAb(lines, i, baut, grenze = 2000) {
  * auskommentierten und bei einem geloeschten Aufruf, gemessen je 1 von 364.
  */
 test('jede Seite, die nach einem await neu rendert, zieht den Fokus nach', () => {
-  const dirs = ['../public/pages', '../public/components', '../public/settings/pages'];
+  const dirs = SCREEN_DIRS;
   /** @type {string[]} */
   const fehlend = [];
   for (const dir of dirs) {
-    const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of flatJsWithFolderPages(dir, basis)) {
+    for (const datei of flatJsWithFolderPages(dir)) {
       // Neutralisieren, sonst zaehlt ein auskommentierter Aufruf als vorhanden.
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       fehlend.push(...fokusLuecken(datei, lines));
@@ -20038,6 +19996,13 @@ test('jede Seite, die nach einem await neu rendert, zieht den Fokus nach', () =>
     ['quick-links-manager.ts', {
       test: 'test-quick-links-browser.js',
       haelt: ["'the focus is on the row that was added'", "'the focus is back on the row that was edited'"],
+    }],
+    // Der Knopf des entfernten Passkeys ist nach dem Neuzeichnen nicht wiederzufinden,
+    // refocusAfterRender() landete auf der Seitenwurzel. Die Karte nennt ihr Ziel selbst.
+    ['passkeys.ts', {
+      test: 'test-passkey-card-browser.js',
+      haelt: ["'removing a passkey moves the focus to the row that takes its place'",
+        "'removing the only passkey moves the focus to the title of the card, not into a text field'"],
     }],
   ]);
   for (const [datei, { test: suite, haelt }] of AUSGENOMMEN) {
@@ -20206,9 +20171,8 @@ function inVerschachtelterFunktion(lines, start, zeile) {
  */
 test('ein Handler, der bei offenem Dialog asynchron rendert, zieht den Fokus nach', () => {
   const fehlend = [];
-  for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
-    const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of flatJsWithFolderPages(dir, basis)) {
+  for (const dir of SCREEN_DIRS) {
+    for (const datei of flatJsWithFolderPages(dir)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const wrapper = rendererIn(lines);
       const starts = [];
@@ -20273,9 +20237,8 @@ test('ein Handler, der bei offenem Dialog asynchron rendert, zieht den Fokus nac
  */
 test('refocusAfterRender steht nach dem LETZTEN Neuaufbau im Block', () => {
   const zuFrueh = [];
-  for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
-    const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of flatJsWithFolderPages(dir, basis)) {
+  for (const dir of SCREEN_DIRS) {
+    for (const datei of flatJsWithFolderPages(dir)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const wrapper = rendererIn(lines);
       lines.forEach((zeile, i) => {
@@ -20319,8 +20282,7 @@ test('refocusAfterRender steht nach dem LETZTEN Neuaufbau im Block', () => {
 test('jede exportierte close-Fassade steht in SCHLIESS_FASSADEN', () => {
   const fehlend = [];
   for (const dir of ['../public/components', '../public/utils']) {
-    const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of flatJsWithFolderPages(dir, basis)) {
+    for (const datei of flatJsWithFolderPages(dir)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const grenzen = [];
       lines.forEach((l, i) => { if (/^(?:export )?(?:async )?function [A-Za-z_]/.test(l)) grenzen.push(i); });
@@ -20338,6 +20300,25 @@ test('jede exportierte close-Fassade steht in SCHLIESS_FASSADEN', () => {
     'Diese exportierten Funktionen schliessen den Dialog, stehen aber nicht in SCHLIESS_FASSADEN - '
     + 'die Focus-Guards sehen ihren Schliess-und-Rendern-Weg deshalb nicht:\n  ' + fehlend.join('\n  '));
 });
+
+
+/**
+ * Pfeilfunktionen INNERHALB einer Funktion, die einen Knoten neu fuellen
+ * (`const fill = (items) => { ... list.replaceChildren(); ... }` in
+ * settings/signed-in-devices.ts). rendererIn() kennt nur Funktionen der obersten
+ * Ebene. Nur fuer die Frage, ob vor einem refocusAfterRender() etwas gebaut wurde:
+ * dort macht ein Name mehr den Guard nicht blind, sondern nimmt ihm einen Fehlalarm.
+ * @param {string[]} lines
+ * @returns {string[]}
+ */
+function lokaleErbauer(lines) {
+  return lines.flatMap((zeile, i) => {
+    const m = /^(\s+)const (\w+) = (?:async )?\([^=]*\)[^=]*=> \{\s*$/.exec(zeile);
+    if (!m) return [];
+    const ende = lines.findIndex((l, j) => j > i && l.startsWith(`${m[1]}}`));
+    return /\.replaceChildren\(|\.insertAdjacentHTML\(/.test(lines.slice(i, ende).join('\n')) ? [m[2]] : [];
+  });
+}
 
 
 /* KEIN AUFRUF INS LEERE.
@@ -20359,9 +20340,8 @@ test('jede exportierte close-Fassade steht in SCHLIESS_FASSADEN', () => {
  */
 test('kein refocusAfterRender ohne ein Schliessen, auf das es sich beziehen kann', () => {
   const tot = [];
-  for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
-    const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of flatJsWithFolderPages(dir, basis)) {
+  for (const dir of SCREEN_DIRS) {
+    for (const datei of flatJsWithFolderPages(dir)) {
       const lines = withoutCommentsKeepingLines(read(`${dir}/${datei}`)).split('\n');
       const schliesst = schliessNamen(lines, seitenGriffe(datei));
       const grenzen = [];
@@ -20404,7 +20384,8 @@ test('kein refocusAfterRender ohne ein Schliessen, auf das es sich beziehen kann
         }
         if (schliessZeile !== -1) {
           const dazwischen = lines.slice(schliessZeile + 1, i);
-          if (!dazwischen.some((x) => istNeuaufbau(x, rendererIn(lines)))) {
+          const baut = new Set([...rendererIn(lines), ...lokaleErbauer(lines)]);
+          if (!dazwischen.some((x) => istNeuaufbau(x, baut) || istSchliessen(x, baut))) {
             tot.push(`${datei}:${i + 1} - zwischen dem Schliessen und dem Aufruf wird nichts neu gebaut`);
             return;
           }
@@ -20624,9 +20605,8 @@ test('jeder Wechsel des handelnden Kontos leert den API-Cache', () => {
 
 test('wer refocusAfterRender importiert, ruft es auch', () => {
   const tot = [];
-  for (const dir of ['../public/pages', '../public/components', '../public/settings/pages']) {
-    const basis = new URL(`${dir}/`, import.meta.url);
-    for (const datei of flatJsWithFolderPages(dir, basis)) {
+  for (const dir of SCREEN_DIRS) {
+    for (const datei of flatJsWithFolderPages(dir)) {
       const src = withoutCommentsKeepingLines(read(`${dir}/${datei}`));
       const importiert = /import\s*\{[^}]*\brefocusAfterRender\b[^}]*\}\s*from\s*'\/components\/modal\.js'/.test(src);
       if (!importiert) continue;
@@ -23308,14 +23288,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
     'settings/pages/personal-account.', 'settings/pages/admin-family.',
     'settings/passkeys.', // Current Yuvomi password for inline reauthentication.
   ];
-  const root = fileURLToPath(new URL('../public/', import.meta.url));
-  /** @param {string} dir @returns {string[]} */
-  const walk = (dir) => readdirSync(root + dir, { withFileTypes: true }).flatMap((entry) => {
-    const rel = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) return walk(rel);
-    return /\.(?:js|ts)$/.test(entry.name) ? [rel] : [];
-  });
-  const files = ['pages', 'settings', 'components'].flatMap(walk);
+  const files = appSources({ dirs: ['pages', 'settings', 'components'] });
   // Reichweite: eine Ordnerseite und eine .ts-Datei unter settings muessen dabei
   // sein, sonst ist der Guard wieder blind.
   assert.ok(files.includes('pages/split-expenses/dialogs/member.ts'), 'der Guard liest die Ordnerseiten');

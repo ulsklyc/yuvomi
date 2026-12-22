@@ -20,9 +20,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { appSources, readAppSource } from './app-sources.js';
 
 const ROOT       = fileURLToPath(new URL('../', import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -44,25 +45,6 @@ function bundledIcons() {
 /** `tag-off` → `TagOff`, so wie lucide.createIcons() den Namen aufloest. */
 const toPascal = (kebab) => kebab.split('-').map((s) => s[0].toUpperCase() + s.slice(1)).join('');
 
-// public/shared/ and public/utils/ become TypeScript in phase 4, R5: the scan keeps reading them
-// under their new name, or a renamed module would leave the scan without a trace. Opening .ts
-// everywhere else is a measurement change of its own (#3305).
-/** @param {string} full */
-const renamedTs = (full) => /\.ts$/.test(full) && /^(shared|utils)\//.test(path.relative(PUBLIC_DIR, full).split(path.sep).join('/'));
-
-function sourceFiles(dir, out = []) {
-  for (const name of readdirSync(dir)) {
-    const full = path.join(dir, name);
-    if (statSync(full).isDirectory()) {
-      // vendor/ ist Fremdcode, locales/ traegt keine Icons.
-      if (name !== 'vendor' && name !== 'locales') sourceFiles(full, out);
-    } else if ((/\.(js|html)$/.test(name) || renamedTs(full)) && name !== 'lucide.min.js') {
-      out.push(full);
-    }
-  }
-  return out;
-}
-
 /**
  * Alle benutzten Icon-Namen samt Fundstelle.
  *
@@ -82,10 +64,10 @@ function usedIcons() {
   const used = new Map();
   const add = (name, file) => {
     if (!used.has(name)) used.set(name, new Set());
-    used.get(name).add(path.relative(ROOT, file));
+    used.get(name).add(`public/${file}`);
   };
-  for (const file of sourceFiles(PUBLIC_DIR)) {
-    const src = readFileSync(file, 'utf8');
+  for (const file of appSources({ html: true })) {
+    const src = readAppSource(file);
     for (const m of src.matchAll(/data-lucide="([a-z0-9-]+)"/g)) add(m[1], file);
     for (const m of src.matchAll(/\bicon:\s*['"]([a-z0-9-]+)['"]/g)) add(m[1], file);
     for (const name of suggestionNames(src)) add(name, file);

@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { pageSourceFiles, pageSource } from './page-files.js';
+import { appSources, readAppSource } from './app-sources.js';
 
 const STYLES_DIR = new URL('../public/styles/', import.meta.url);
 
@@ -239,17 +240,7 @@ test('die Typografie-Rollen-Schicht steht als Regel, und der Eyebrow bleibt entf
  * „fehlt" ihr Stil.
  */
 test('kein Markup greift die entfallene Eyebrow-Klasse wieder auf', () => {
-  const roots = ['../public/pages/', '../public/components/', '../public/settings/', '../public/utils/'];
-  const offenders = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
-      const path = `${dir}${entry.name}`;
-      if (entry.isDirectory()) { walk(`${path}/`); continue; }
-      if (!/\.(js|ts)$/.test(entry.name)) continue;
-      if (/\bu-eyebrow\b/.test(readFileSync(new URL(path, import.meta.url), 'utf8'))) offenders.push(path);
-    }
-  };
-  for (const root of roots) walk(root);
+  const offenders = appSources().filter((file) => /\bu-eyebrow\b/.test(readAppSource(file)));
   assert.deepEqual(offenders, [], `u-eyebrow ist entfallen und steht wieder im Markup:\n${offenders.join('\n')}`);
 });
 
@@ -277,20 +268,7 @@ test('die Kopf-Titelrolle ist nicht frei adressierbar (u-toolbar-title bleibt en
     );
   }
 
-  const roots = ['../public/pages/', '../public/components/', '../public/settings/', '../public/utils/'];
-  const offenders = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(new URL(dir, import.meta.url), { withFileTypes: true })) {
-      const path = `${dir}${entry.name}`;
-      if (entry.isDirectory()) { walk(`${path}/`); continue; }
-      if (!/\.(js|ts)$/.test(entry.name)) continue;
-      if (/\bu-toolbar-title\b/.test(readFileSync(new URL(path, import.meta.url), 'utf8'))) offenders.push(path);
-    }
-  };
-  for (const root of roots) walk(root);
-  for (const single of ['../public/router.js', '../public/index.html', '../public/offline.html']) {
-    if (/\bu-toolbar-title\b/.test(readFileSync(new URL(single, import.meta.url), 'utf8'))) offenders.push(single);
-  }
+  const offenders = appSources({ html: true }).filter((file) => /\bu-toolbar-title\b/.test(readAppSource(file)));
   assert.deepEqual(
     offenders,
     [],
@@ -1052,11 +1030,7 @@ test('R21: die Metazeile ist eine Rolle - Footnote 13, kein Modul setzt eine eig
     }
   }
   const PUBLIC = new URL('../', STYLES_DIR);
-  const jsFiles = (dir) => readdirSync(new URL(dir, PUBLIC), { withFileTypes: true }).flatMap((e) => {
-    if (e.isDirectory()) return e.name === 'vendor' ? [] : jsFiles(`${dir}${e.name}/`);
-    return /\.(js|ts)$/.test(e.name) ? [`${dir}${e.name}`] : [];
-  });
-  for (const file of jsFiles('')) {
+  for (const file of appSources()) {
     const src = readFileSync(new URL(file, PUBLIC), 'utf8');
     for (const m of src.matchAll(/class(?:Name)?\s*[=:]\s*["'`]([^"'`]*)["'`]/g)) {
       for (const k of m[1].matchAll(META)) merke(k[1], file);

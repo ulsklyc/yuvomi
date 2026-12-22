@@ -38,6 +38,7 @@ import test from 'node:test';
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource, settingsShellSource } from './page-files.js';
+import { appSources } from './app-sources.js';
 // A part of the budget folder as it stands (budget PR 3d: no reconstructed budget.js any more).
 const budgetPartSource = (/** @type {string} */ file) => readFileSync(new URL(`../public/pages/budget/${file}`, import.meta.url), 'utf8');
 
@@ -358,16 +359,7 @@ test('reduzierte Bewegung hat EINE "aus"-Konvention: 0s aus reset.css, kein 0.01
  *     swipe-row.js (`0.2s ease`), sortable.js (die Federkurve als zweite
  *     Quelle) und im Shadow Tree des Installationsbanners (0.35s, 0.15s).
  */
-function frontendScripts(dir = new URL('../public/', import.meta.url)) {
-  const out = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'vendor' || entry.name === 'locales') continue;
-    const url = new URL(entry.name + (entry.isDirectory() ? '/' : ''), dir);
-    if (entry.isDirectory()) out.push(...frontendScripts(url));
-    else if (/\.(js|ts)$/.test(entry.name)) out.push(url);
-  }
-  return out;
-}
+const frontendScripts = () => appSources().map((file) => new URL(`../public/${file}`, import.meta.url));
 
 test('Skripte: keine Literal-Dauer, kein Keyword und keine Literal-Kurve in Transition-Texten', () => {
   const scripts = frontendScripts();
@@ -2817,14 +2809,7 @@ test('Glasfeder D1: linear()-Feder nur als @supports-Verfeinerung, gleicher Gipf
 test('jede @keyframes hat einen Nutzer - im Stylesheet oder im Skript', () => {
   const stripCss = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '');
   const sheets = allSheets.map((f) => stripCss(css(f)).replace(/@keyframes\s+[\w-]+/g, ''));
-  const scripts = [];
-  const walk = (dir) => {
-    for (const ent of readdirSync(dir, { withFileTypes: true })) {
-      const url = new URL(ent.name + (ent.isDirectory() ? '/' : ''), dir);
-      if (ent.isDirectory()) { if (ent.name !== 'vendor') walk(url); } else if (/\.(?:js|ts|html)$/.test(ent.name)) scripts.push(readFileSync(url, 'utf8'));
-    }
-  };
-  walk(new URL('../public/', import.meta.url));
+  const scripts = appSources({ html: true }).map((file) => readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8'));
   const used = (name) => {
     const word = new RegExp(`(?<![\\w-])${name}(?![\\w-])`);
     return sheets.some((s) => word.test(s)) || scripts.some((s) => word.test(s));

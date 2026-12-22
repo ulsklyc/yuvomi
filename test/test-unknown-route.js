@@ -21,6 +21,7 @@ import assert from 'node:assert/strict';
 import { FakeDocument } from './fake-dom.js';
 import { readFileSync } from 'node:fs';
 import { createNavigateHarness, HARNESS_ROUTES } from './router-navigate-harness.js';
+import { appSources } from './app-sources.js';
 
 const load = () => import('../public/utils/unknown-route.js');
 // navigate() steht seit #1657 in einem eigenen Modul. Der Verdrahtungsteil liest
@@ -776,7 +777,6 @@ test('ein eingeschaltetes Modul bleibt beim Kaltstart erreichbar', async () => {
 // war so eines - die Route heisst `/health/meds`.
 
 test('jedes woertliche navigate()-Ziel in public/ ist eine Route', async () => {
-  const { readdirSync, statSync } = await import('node:fs');
   const { HEALTH_ROUTES } = await import('../public/utils/health-tabs.js');
   const { SCHEDULE_ROUTES } = await import('../public/utils/schedule-tabs.js');
 
@@ -790,16 +790,7 @@ test('jedes woertliche navigate()-Ziel in public/ ist eine Route', async () => {
   ]);
   assert.ok(routes.has('/') && routes.has('/settings') && routes.has('/health/meds'), 'Routentabelle unvollstaendig gelesen');
 
-  const root = new URL('../public/', import.meta.url);
-  const files = [];
-  (function walk(dir) {
-    for (const name of readdirSync(dir)) {
-      if (name === 'vendor' || name === 'locales') continue;
-      const url = new URL(name, dir);
-      if (statSync(url).isDirectory()) walk(new URL(`${name}/`, dir));
-      else if (/\.(js|ts)$/.test(name) && !name.endsWith('.min.js')) files.push(url);
-    }
-  }(root));
+  const files = appSources().map((file) => new URL(`../public/${file}`, import.meta.url));
 
   const targets = [];
   for (const url of files) {
