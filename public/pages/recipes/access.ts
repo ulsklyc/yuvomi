@@ -3,7 +3,7 @@
  */
 
 import { navModuleAccess } from '/permissions.js';
-import { mayWritePath } from '/utils/module-access.js';
+import { mayWritePath } from '/utils/module-access.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 
 /**

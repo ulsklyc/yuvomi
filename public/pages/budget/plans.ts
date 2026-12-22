@@ -11,7 +11,7 @@ import { openModal, closeModal, captureModalContext, reportFieldError, refocusAf
 import { vibrate, isImeComposing } from '/utils/ux.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.ts';
-import { parseAmountInput } from '/utils/money.js';
+import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';

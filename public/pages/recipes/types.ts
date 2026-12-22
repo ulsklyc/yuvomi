@@ -7,8 +7,8 @@
  */
 
 import type { onSplitClick } from './actions.ts';
-import type { mountMasterDetail } from '/utils/master-detail.js';
-import type { wirePageSearch } from '/utils/page-search.js';
+import type { mountMasterDetail } from '/utils/master-detail.ts';
+import type { wirePageSearch } from '/utils/page-search.ts';
 
 /** An ingredient of a recipe (GET /recipes, `ingredients`), with its household pantry match. */
 export interface RecipeIngredient {

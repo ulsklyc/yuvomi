@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { datesForTemplateInRange, mealWeekday } from '../server/services/meal-recurrence.js';
 import { __test as mealsUi } from '../public/pages/meals/index.ts';
-import { toDecimalString } from '../public/utils/money.js';
+import { toDecimalString } from '../public/utils/money.ts';
 import { todayKey } from '../public/shared/date.ts';
 import { t } from '../public/i18n.js';
 import { setDisplayTimeZone, _resetDisplayTimeZoneCache } from '../public/shared/timezone.ts';

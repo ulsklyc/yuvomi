@@ -14,7 +14,7 @@
  *        server/authorize/rows/documents.ts). Mit `documents: write` trug
  *        trotzdem jedes fremde Familien-Dokument das volle Menue.
  *
- *        Die Regel (Kopf von public/utils/module-access.js):
+ *        Die Regel (Kopf von public/utils/module-access.ts):
  *          - Handlungen verschwinden, der Zustand bleibt (Regel 2).
  *          - Die Leseansicht zeigt alles, was der Editor zeigt (Regel 9): im
  *            Inventar die Detailansicht, in den Dokumenten der Betrachter - was

@@ -13,7 +13,7 @@ import { installPopoverMenus } from '/utils/popover-menu.js';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { errorSentence, isAlreadyDeleted, isGone } from '/utils/friendly-error.js';
-import { overlayHost } from '/utils/overlay-host.js';
+import { overlayHost } from '/utils/overlay-host.ts';
 import { isPermAdmin, moduleAccess } from '/permissions.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { calHooks, state } from './state.ts';

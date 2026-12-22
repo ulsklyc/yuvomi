@@ -23,7 +23,7 @@ const { KITCHEN_ROUTES, KITCHEN_STORAGE_KEY, getLastKitchenRoute, isKitchenRoute
   };
   global.sessionStorage = storage;
   global.t = (k) => k;
-  return import('../public/utils/kitchen-tabs.js');
+  return import('../public/utils/kitchen-tabs.ts');
 })();
 
 test('KITCHEN_ROUTES enthält alle vier Sub-Routen in Kreislauf-Reihenfolge', () => {
@@ -349,7 +349,7 @@ test('Indikator: beobachtet die Leiste als BORDER-Box - sonst steht die Kuechen-
 });
 
 test('Kueche: nutzt den geteilten Indikator und baut keinen eigenen mehr', () => {
-  const src = readSrc('../public/utils/kitchen-tabs.js');
+  const src = readSrc('../public/utils/kitchen-tabs.ts');
   assert.match(src, /attachSegmentIndicator\(_bar/);
   assert.doesNotMatch(src, /\.animate\(|new ResizeObserver|kitchen-tabs-bar__indicator/,
     'Gleiten und Nachziehen stehen im Helfer, nicht in der Kueche');
@@ -530,7 +530,7 @@ test('Kueche mobil: die Leiste passt bei 375px in allen vier Tabs ohne Scrollen 
 // nach - synchron und ohne Gleiten, im Update-Callback des Seitenwechsels.
 // --------------------------------------------------------
 test('Kueche D1: die Auswahl wechselt erst mit dem Inhalt - nicht beim Tipp, und dann ohne Gleiten', () => {
-  const kitchen = readSrc('../public/utils/kitchen-tabs.js');
+  const kitchen = readSrc('../public/utils/kitchen-tabs.ts');
   const subTabs = readSrc('../public/utils/sub-tabs.js');
   assert.match(kitchen, /markOnNavigate: false,\s*onChange: onTabChosen,/, 'die Kuechen-Leiste markiert den Reiter weiter beim Tipp');
   const chosen = kitchen.slice(kitchen.indexOf('function onTabChosen('), kitchen.indexOf('export function renderKitchenTabsBar('));
@@ -593,7 +593,7 @@ test('Trailing-Zone: Mahlzeiten und Einkauf leeren die Zone', () => {
 });
 
 test('Trailing-Zone: der geteilte Helfer steckt den Schalter und klappt Zeile 2 erst beim Laden ein', () => {
-  const src = readSrc('../public/utils/kitchen-tabs.js');
+  const src = readSrc('../public/utils/kitchen-tabs.ts');
   const helper = src.slice(src.indexOf('export function mountKitchenSearchTrailing('));
   assert.ok(helper.length > 0, 'mountKitchenSearchTrailing ist exportiert');
   assert.match(helper, /setKitchenTabsTrailing\(btn\)/, 'der Helfer setzt den Knopf in die Trailing-Zone');
@@ -620,7 +620,7 @@ test('Trailing-Zone: der Rand neben dem Suchschalter kommt aus der Abstandsskala
 });
 
 test('Trailing-Zone: Tabs sind text-only, kein Werkzeugknopf direkt in renderKitchenTabsBar', () => {
-  const kitchen = readSrc('../public/utils/kitchen-tabs.js');
+  const kitchen = readSrc('../public/utils/kitchen-tabs.ts');
   // Nur der Leisten-Baustein selbst darf keine Icon-Knoepfe einbauen;
   // mountKitchenSearchTrailing (der Helfer dahinter) darf sie weiterhin nutzen.
   const start = kitchen.indexOf('export function renderKitchenTabsBar(');

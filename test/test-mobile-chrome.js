@@ -419,7 +419,7 @@ test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben eine
   const carriers = [];
   for (const f of appSources()) {
     // The helpers themselves and their lit twins carry every option, no page.
-    if (f === 'utils/page-layout.js' || f === 'utils/page-frame.ts') continue;
+    if (f === 'utils/page-layout.ts' || f === 'utils/page-frame.ts') continue;
     const src = readFileSync(new URL(f, pub), 'utf8');
     if (!src.includes(TITLE_TOOLS) && !/\btitleTools:\s*true\b/.test(src)) continue;
     carriers.push(f);
@@ -428,7 +428,7 @@ test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben eine
   }
   assert.deepEqual(carriers.sort(), [...TITLE_TOOLS_MODULES].sort(),
     'wer die Werkzeuge in die Titelzeile stellt, steht in DESIGN.md und in TITLE_TOOLS_MODULES');
-  assert.match(read('../public/utils/page-layout.js'), /titleTools && 'page-toolbar--title-tools'/,
+  assert.match(read('../public/utils/page-layout.ts'), /titleTools && 'page-toolbar--title-tools'/,
     'renderPageHeader reicht die Variante als Option durch');
 
   const own = sheets.flatMap(({ file, css }) => rules(css).filter((r) => r.selector.includes(`.${TITLE_TOOLS}`))

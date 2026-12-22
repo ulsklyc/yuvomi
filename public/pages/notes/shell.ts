@@ -9,7 +9,7 @@ import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { wireScrollFade } from '/utils/ux.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.js';
 import { findPageFab } from '/utils/fab.js';
 import { state } from './state.ts';

@@ -202,7 +202,7 @@ export function publicUser(row: any) {
     // Position in der Haushaltsreihenfolge (#1644), `null` fuer ein nicht
     // platziertes Mitglied und fuer jedes Konto, das kein Mitglied ist. Kommt
     // aus `memberPositionSql()` und nie als rohe Spalte: der Vergleich im
-    // Browser (public/utils/member-order.js) liest dieses Feld.
+    // Browser (public/utils/member-order.ts) liest dieses Feld.
     sort_order: row.sort_order ?? null,
     // Ob dieses Konto ein Haushaltsmitglied ist - die Menge, die
     // `/family/members` zeigt und die allein eine Position haben kann. Die

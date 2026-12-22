@@ -6,7 +6,7 @@
  * eines Cross-Page-Imports (Begruendung wie utils/recipe-to-meal.js).
  */
 
-import { toDecimalString, breaksOffAtSeparator, toStoredNumber } from '/utils/money.js';
+import { toDecimalString, breaksOffAtSeparator, toStoredNumber } from '/utils/money.ts';
 
 /**
  * Die Unicode-Bruchzeichen aus dem Block "Number Forms" (U+00BC-00BE,

@@ -8,7 +8,7 @@ import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { stagger } from '/utils/ux.js';
-import { redrawList } from '/utils/list-motion.js';
+import { redrawList } from '/utils/list-motion.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { state, splitState } from '../state.ts';
 import { groupTypeLabel, isArchivedView, isSplitGuest, readOnly, sectionTitle } from '../common.ts';

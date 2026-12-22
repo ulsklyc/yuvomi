@@ -4,8 +4,8 @@
  * Part of the contacts page; the entry and the order of the parts: contacts/index.ts.
  */
 
-import type { mountMasterDetail } from '/utils/master-detail.js';
-import type { wirePageSearch } from '/utils/page-search.js';
+import type { mountMasterDetail } from '/utils/master-detail.ts';
+import type { wirePageSearch } from '/utils/page-search.ts';
 
 /** One value of a multi-value group (phone, mail) as GET /contacts/:id answers it. */
 interface ContactValue {

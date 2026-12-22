@@ -4,7 +4,7 @@
  * Part of the notes page; the entry and the order of the parts: notes/index.ts.
  */
 
-import type { wirePageSearch } from '/utils/page-search.js';
+import type { wirePageSearch } from '/utils/page-search.ts';
 
 /** A note category as GET /notes/categories answers it, and as a note carries it. */
 export interface NoteCategory {

@@ -2,7 +2,7 @@ import { html, nothing } from 'lit-html';
 import { navModuleAccess } from '/permissions.js';
 import { t } from '/i18n.js';
 import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.ts';
-import { sortMembers } from '/utils/member-order.js';
+import { sortMembers } from '/utils/member-order.ts';
 import { dateText } from '/utils/date-format.ts';
 import { initials } from '/utils/initials.js';
 import { todayKey as householdToday, addLocalDays } from '/shared/date.ts';

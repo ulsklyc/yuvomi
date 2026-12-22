@@ -14,7 +14,7 @@ import { prefersInkText } from '/utils/contrast.ts';
 import { settingRowHtml } from '/settings/components.ts';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.ts';
 import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.ts';
-import { mediaPickerBadgeHtml } from '/utils/media-picker.js';
+import { mediaPickerBadgeHtml } from '/utils/media-picker.ts';
 import { bindSignedInDevices, signedInDevicesCardHtml } from '/settings/signed-in-devices.ts';
 
 function avatarHtml(user, className = 'settings-avatar') {

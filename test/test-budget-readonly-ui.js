@@ -51,7 +51,7 @@ const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { pathAccess } = await import('../public/utils/module-access.js');
+const { pathAccess } = await import('../public/utils/module-access.ts');
 const { budgetDoor: budget } = await import('./budget-door.js');
 const { __test: plans } = await import('../public/pages/budget/plans.ts');
 // Seit Budget PR 2c liefern die Plan-Renderer Vorlagen: die Suite liest ihr Markup.

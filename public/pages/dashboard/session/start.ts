@@ -2,7 +2,7 @@
 import { STOP } from './types.ts';
 import type { ConfirmModal, MountFirstSteps, OverviewSession } from './types.ts';
 import { overviewState } from '../state.ts';
-import { createPageController } from '/utils/page-lifecycle.js';
+import { createPageController } from '/utils/page-lifecycle.ts';
 import { isWallActive, syncWallMode } from '/utils/wall-mode.js';
 import { overviewMemoKey, overviewSignature, staleOnReturn, usableOverviewMemo, watchOverviewWrites } from '../overview-memo.ts';
 import { todayKey as householdToday } from '/shared/date.ts';
@@ -25,12 +25,12 @@ import { buildDefaultWidgetConfig, normalizeDashboardConfigWithExtensions } from
 import { dashboardQuery, dashboardQueryFiltersCounts, dashboardRequest } from '/utils/dashboard-widgets.ts';
 import { loadPendingReminders, todayFingerprint } from './helpers.ts';
 import { MEAL_ORDER, greeting, greetingPeriod, mastheadDateLabel, normalizeVisibleMealTypes } from '../format.ts';
-import { primeMealTypeNames } from '/utils/meal-types.js';
+import { primeMealTypeNames } from '/utils/meal-types.ts';
 import { localizeEventLists } from '../events.ts';
 import { mergePhoneDisplayCfg } from '../customize/controls.ts';
 import { confirmModal } from '/components/modal.js';
 import { customizeHasChanges, customizeLeaveAllowed } from '../customize/overview.ts';
-import { setLeaveGuard } from '/utils/leave-guard.js';
+import { setLeaveGuard } from '/utils/leave-guard.ts';
 import { createWallFit } from '../wall/program.ts';
 import { findPageFab } from '/utils/fab.js';
 import { primeModuleCountsFrom } from '/shell/modules.ts';

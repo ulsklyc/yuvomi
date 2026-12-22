@@ -8,11 +8,11 @@ import { openModal as openSharedModal, selectModal, askOverModal, wireBlurValida
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
-import { announceTransfer, transferMessage, mountMissingShoppingList, mayTransferMealToShopping } from '/utils/kitchen-transfer.js';
+import { announceTransfer, transferMessage, mountMissingShoppingList, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
 import { ingredientRowHTML } from '/utils/ingredient-row.js';
 import { scaleQuantityText } from '/utils/scale-quantity.js';
 import { servingsStepperHtml, wireServingsSteppers } from '/utils/servings-stepper.js';
-import { mayWritePath } from '/utils/module-access.js';
+import { mayWritePath } from '/utils/module-access.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';

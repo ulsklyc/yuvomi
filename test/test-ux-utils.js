@@ -2240,7 +2240,7 @@ test('jeder Enter-Handler eines Textfelds fragt isImeComposing', () => {
   // Ein Handler, der Enter OHNE Leertaste prueft, gehoert einem Textfeld;
   // Enter-oder-Leertaste ist die Tastaturbedienung eines Knopfs. Die
   // Listenzeile in master-detail.js ist kein Textfeld.
-  const allowed = new Set(['utils/master-detail.js']);
+  const allowed = new Set(['utils/master-detail.ts']);
   const root = fileURLToPath(new URL('../public/', import.meta.url));
   const offenders = [];
   for (const rel of appSources()) {

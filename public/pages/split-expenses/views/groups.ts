@@ -8,7 +8,7 @@ import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { popoverMenuHtml } from '/utils/popover-menu.js';
-import { renderPageSearch } from '/utils/page-search.js';
+import { renderPageSearch } from '/utils/page-search.ts';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
 import { state, splitState, splitHooks } from '../state.ts';
 import { groupIcon, groupTypeLabel, isArchivedView, isSplitGuest, readOnly } from '../common.ts';

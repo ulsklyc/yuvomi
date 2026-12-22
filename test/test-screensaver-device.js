@@ -604,7 +604,7 @@ test('without Immich the device sheet shows one row instead of three dead option
 // this device, read on the household's clock - by theme-init.js for the first
 // paint and by the modules afterwards, through the same function.
 
-const night = await import('../public/utils/night-hours.js');
+const night = await import('../public/utils/night-hours.ts');
 const { setDisplayTimeZone: setZone } = await import('../public/shared/timezone.ts');
 
 /** A `Date` whose `new Date()` is `iso` and whose DEVICE hour is always `deviceHour`. */

@@ -4,7 +4,7 @@
  */
 
 import { t } from '/i18n.js';
-import { hasUpcomingDeadline } from '/utils/inventory-warranty.js';
+import { hasUpcomingDeadline } from '/utils/inventory-warranty.ts';
 import { state } from './state.ts';
 import { itemCategoryLabel } from './common.ts';
 import type { InventoryItem, InventoryLocation, ItemGroup } from './types.ts';

@@ -6,7 +6,7 @@ import { bindRRuleEvents } from '/rrule-ui.js';
 import { openModal as openSharedModal, wireBlurValidation, dialogInitialFocus } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
-import { wireMarkdownToolbar } from '/utils/markdown-toolbar.js';
+import { wireMarkdownToolbar } from '/utils/markdown-toolbar.ts';
 import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
 import { bindDocumentAttachField } from '/components/document-attach.js';
 import { normalizeTagList } from '/utils/task-fields.js';

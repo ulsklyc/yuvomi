@@ -2,7 +2,7 @@
  * The navigation column of the settings shell: the list of leaves, its search, the index of domains and the skip link to the sheet.
  */
 import { t } from '/i18n.js';
-import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
+import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { searchEmptyEl } from '/utils/empty-state.ts';
 import {
   searchSettings,

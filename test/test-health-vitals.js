@@ -1369,7 +1369,7 @@ test('die Kacheln der Browser-Sonde haben die Bauart beider Kachelbauer und Rast
 // Budget und Statistik weiter nutzen: steigend, fallend, null, Paar-Einheit.
 test('2c: deltaMarkup zeichnet dasselbe wie trendMarkup (utils/metric-card.js)', async () => {
   const { deltaMarkup } = await import('../public/pages/health/views/vitals-cards.ts');
-  const { trendMarkup } = await import('../public/utils/metric-card.js');
+  const { trendMarkup } = await import('../public/utils/metric-card.ts');
   const { esc } = await import('../public/utils/html.ts');
   const { fmtVitalDelta } = await import('../public/pages/health/format.ts');
   const { parseHtml } = await import('./fake-dom.js');

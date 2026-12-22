@@ -2,7 +2,7 @@
  * Part of the contacts page; the entry and the order of the parts: contacts/index.ts.
  */
 
-import { mountMasterDetail } from '/utils/master-detail.js';
+import { mountMasterDetail } from '/utils/master-detail.ts';
 import { state } from './state.ts';
 import { contactById, readOnly } from './common.ts';
 import { openContactModal } from './dialogs/contact-form.ts';

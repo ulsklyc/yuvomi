@@ -26,7 +26,7 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 const { budgetDoor: budget } = await import('./budget-door.js');
 const {
   LOAN_SORTS, DEFAULT_LOAN_SORT, normalizeLoanSort, sortLoans, groupLoans, loanGroup, loanSortRate, loanSortBalance,
-} = await import('../public/utils/loan-order.js');
+} = await import('../public/utils/loan-order.ts');
 
 function withAccess(modules, fn) {
   setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });

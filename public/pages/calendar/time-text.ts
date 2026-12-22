@@ -4,7 +4,7 @@
  */
 
 import { t } from '/i18n.js';
-import { assignLanesByPerson, memberRank } from '/utils/overlap-lanes.js';
+import { assignLanesByPerson, memberRank } from '/utils/overlap-lanes.ts';
 import { nowFields } from '/shared/timezone.ts';
 import { clockText, timeSpanText } from '/utils/date-format.ts';
 import { state } from './state.ts';

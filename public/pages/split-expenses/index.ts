@@ -11,7 +11,7 @@ import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
-import { metricGlanceSkeletonHtml, metricCardsSkeletonHtml } from '/utils/metric-glance.js';
+import { metricGlanceSkeletonHtml, metricCardsSkeletonHtml } from '/utils/metric-glance.ts';
 import { state, splitState, splitHooks } from './state.ts';
 import { readOnly } from './common.ts';
 import { loadInitial } from './data.ts';

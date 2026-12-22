@@ -509,7 +509,7 @@ const STUBS = {
       return { transition: false, finished: Promise.resolve() };
     }
   `,
-  '/utils/list-motion.js': `
+  '/utils/list-motion.ts': `
     export function redrawList(host, render, opts = {}) {
       globalThis.__motionStub?.('redrawList', host, opts);
       render();
@@ -619,7 +619,7 @@ const STUBS = {
   // ueber __renderKitchenTabsBar die ECHTE Funktion ein; sonst bleibt sie still.
   // __setKitchenTabsTrailing ebenso (der Einkauf-Harness zeichnet mit, was die Seite in die Zone legt)
   // und __mountKitchenSearchTrailing (der Vorrats-Harness).
-  '/utils/kitchen-tabs.js': `
+  '/utils/kitchen-tabs.ts': `
     export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
     export const refreshKitchenBadges = () => {};
     export const setKitchenTabsTrailing = (...args) => globalThis.__setKitchenTabsTrailing?.(...args);

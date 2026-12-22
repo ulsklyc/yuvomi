@@ -9,7 +9,7 @@ import { setPermissions, clearPermissions } from '/permissions.js';
 import { setHouseholdSize, setOtherReaders, clearHouseholdSize } from '/utils/household.js';
 import { setInitialsRoster, clearInitialsRoster } from '/utils/initials.js';
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.ts';
-import { forgetParkedSteps } from '/utils/pantry-outbox.js';
+import { forgetParkedSteps } from '/utils/pantry-outbox.ts';
 import { t } from '/i18n.js';
 import { REFUSAL_MESSAGES } from '/utils/friendly-error.js';
 import { currentPushFingerprint, SIGN_IN_CHANGE_PATH } from '/utils/push-fingerprint.js';

@@ -95,7 +95,7 @@ export async function renderMeals({
   };
   const api = apiStub({ get: async (path) => answer(path), post: async () => ({ data: {} }), put: async () => ({ data: {} }) });
   // Die ECHTE Kuechen-Leiste (relativ geladen, am Stub des Loaders vorbei): sie setzt `.has-kitchen-tabs`.
-  const kitchenTabs = await import('../public/utils/kitchen-tabs.js');
+  const kitchenTabs = await import('../public/utils/kitchen-tabs.ts');
   /** @type {any[]} */
   const opened = [];
   const restoreHooks = installGlobals({

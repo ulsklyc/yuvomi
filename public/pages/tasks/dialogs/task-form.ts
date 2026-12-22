@@ -9,7 +9,7 @@ import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { t, getLocale, formatDateInput, formatTimeInput } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { renderMarkdownToolbar } from '/utils/markdown-toolbar.js';
+import { renderMarkdownToolbar } from '/utils/markdown-toolbar.ts';
 import { renderUserMultiSelect } from '/components/user-multi-select.js';
 import { withChosenPeople } from '/utils/people-picker.js';
 import { renderDocumentAttachField } from '/components/document-attach.js';

@@ -8,7 +8,7 @@ import { t } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { promptModal, refocusAfterRender } from '/components/modal.js';
-import { mayImportMealPlan } from '/utils/kitchen-transfer.js';
+import { mayImportMealPlan } from '/utils/kitchen-transfer.ts';
 import { pageToolsMenuHtml } from '/utils/popover-menu.js';
 import { shopState, shopHooks, state } from '../state.ts';
 import { checkedOf } from '../sync.ts';

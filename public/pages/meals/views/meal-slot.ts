@@ -14,7 +14,7 @@ import { dayLongName } from '../common.ts';
 import { mealCanTransfer, readOnly } from '../access.ts';
 import { mealCookMark } from '../cook.ts';
 import type { Meal } from '../types.ts';
-import type { mealTypeList } from '/utils/meal-types.js';
+import type { mealTypeList } from '/utils/meal-types.ts';
 
 type MealTypeEntry = ReturnType<typeof mealTypeList>[number];
 import { isModuleDisabled } from '/shell/modules.ts';

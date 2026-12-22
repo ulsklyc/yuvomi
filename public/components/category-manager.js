@@ -52,7 +52,7 @@
  * stehen - er oeffnete dann einen Dialog, in dem
  * es nichts zu tun gibt. `npm run test:module-write-access` haelt die
  * Voraussetzung: ein `basePath` in ein FREMDES Modul macht die Suite rot, denn
- * dort muesste der Aufrufer `mayWritePath()` aus /utils/module-access.js fragen.
+ * dort muesste der Aufrufer `mayWritePath()` aus /utils/module-access.ts fragen.
  */
 import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';

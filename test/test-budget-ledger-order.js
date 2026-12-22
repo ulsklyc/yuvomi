@@ -27,7 +27,7 @@ installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { budgetDoor: budget } = await import('./budget-door.js');
-const { LEDGER_SORTS, DEFAULT_LEDGER_SORT, normalizeLedgerSort, sortLedger } = await import('../public/utils/ledger-order.js');
+const { LEDGER_SORTS, DEFAULT_LEDGER_SORT, normalizeLedgerSort, sortLedger } = await import('../public/utils/ledger-order.ts');
 
 function withAccess(modules, fn) {
   setPermissions({ admin: false, modules, widgets: {}, capabilities: {} });

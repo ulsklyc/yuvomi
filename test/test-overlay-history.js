@@ -1,6 +1,6 @@
 /**
  * Tests: Zurueck schliesst, was oben liegt (#871)
- * Modul: /public/utils/overlay-history.js
+ * Modul: /public/utils/overlay-history.ts
  *
  * WARUM VERHALTENSTESTS UND KEIN QUELLTEXT-GUARD: die Wege aus einem Dialog
  * (Zurueck-Geste, X, abgelehntes Verwerfen, Navigation, Sitzungsende)
@@ -109,7 +109,7 @@ async function freshModule(historyOptions) {
     observe() {}
     disconnect() { this.disconnected = true; }
   };
-  const mod = await import(`../public/utils/overlay-history.js?instance=${++instanceSeq}`);
+  const mod = await import(`../public/utils/overlay-history.ts?instance=${++instanceSeq}`);
   history.setPopHandler(async (state) => {
     const handled = await mod.handleBackNavigation();
     if (!handled) history.navigations.push(state?.path ?? null);

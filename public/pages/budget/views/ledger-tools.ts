@@ -6,7 +6,7 @@ import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { safeUrl } from '/utils/safe-url.ts';
 import type { Markup } from '/utils/lit-draw.ts';
-import { LEDGER_SORTS, DEFAULT_LEDGER_SORT, normalizeLedgerSort } from '/utils/ledger-order.js';
+import { LEDGER_SORTS, DEFAULT_LEDGER_SORT, normalizeLedgerSort } from '/utils/ledger-order.ts';
 import { LEDGER_SORT_KEY } from '../constants.ts';
 import { state } from '../state.ts';
 import { readOnly } from '../read-only.ts';

@@ -2,7 +2,7 @@
  * Part of the birthdays page; the entry and the order of the parts: birthdays/index.ts.
  */
 
-import { mountMasterDetail } from '/utils/master-detail.js';
+import { mountMasterDetail } from '/utils/master-detail.ts';
 import { state } from './state.ts';
 import { readOnly } from './common.ts';
 import { openBirthdayModal } from './dialogs/birthday-form.ts';

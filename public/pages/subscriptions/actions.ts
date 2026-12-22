@@ -8,7 +8,7 @@ import { refocusAfterRender } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { offerUndo, scheduleUndoableDelete } from '/utils/ux.js';
 import { dateText } from '/utils/date-format.ts';
-import { collapseRow } from '/utils/list-motion.js';
+import { collapseRow } from '/utils/list-motion.ts';
 import { isAlreadyDeleted } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';

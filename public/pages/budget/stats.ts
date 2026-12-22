@@ -11,7 +11,7 @@ import { renderSkeletonChart } from '/utils/skeleton.js';
 import { growBars, drawChartOnce } from '/utils/ux.js';
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.ts';
 import { CHART, chartX, chartY, chartGridMarkup, chartXLabelsMarkup, calmDomain } from '/utils/chart.ts';
-import { formatMoneyAxis, formatSignedAmount, sharePercent, roundToCurrency } from '/utils/money.js';
+import { formatMoneyAxis, formatSignedAmount, sharePercent, roundToCurrency } from '/utils/money.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { safeUrl } from '/utils/safe-url.ts';
 import { draw, foreign, foreignSvg } from '/utils/lit-draw.ts';
